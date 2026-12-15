@@ -1,0 +1,1089 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   NEXUS UNIVERSAL THEME & 7-ROLE MATERIAL DESIGN SYSTEM
+   Supports: NEXUS Signature, Glassmorphism, and Gold Sovereign
+   Independent Dark & Light Appearances with Zero-Leakage Semantic Tokens
+   ========================================================================== */
+
+:root {
+  /* Brand & Accent Defaults (Synchronized dynamically by themeRegistry.ts) */
+  --nexus-royal: #2563eb;
+  --nexus-royal-rgb: 37, 99, 235;
+  --nexus-accent: #38bdf8;
+  --nexus-accent-rgb: 56, 189, 248;
+  --nexus-accent-ink: #38bdf8;
+  --brand-mark-shadow: drop-shadow(0 6px 15px rgba(28, 99, 242, 0.44));
+
+  /* Spatial, Control Height & Geometry Scale (4px / 8px Grid) */
+  --nexus-radius-xs: 8px;
+  --nexus-radius-sm: 12px;
+  --nexus-radius-md: 16px;
+  --nexus-radius-lg: 20px;
+  --nexus-radius-xl: 24px;
+  --nexus-control-h-sm: 32px;
+  --nexus-control-h-md: 38px;
+  --nexus-control-h-lg: 42px;
+  --nexus-grid-gap: 16px;
+  --nexus-card-padding: 20px;
+
+  /* Motion Timing Tokens */
+  --nexus-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --nexus-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --nexus-duration-instant: 90ms;
+  --nexus-duration-fast: 150ms;
+  --nexus-duration-base: 220ms;
+  --nexus-duration-overlay: 180ms;
+
+  /* Role 1: Ambient Canvas */
+  --bg-base: #040814;
+  --bg-secondary: #081022;
+  --bg-elevated: #0d172e;
+  --canvas-bg: #040814;
+  --canvas-secondary: #081022;
+  --mat-ambient-gradient:
+    radial-gradient(64% 52% at 12% 6%, rgba(var(--nexus-royal-rgb), 0.18), transparent 68%),
+    radial-gradient(52% 46% at 88% 10%, rgba(var(--nexus-accent-rgb), 0.14), transparent 68%),
+    radial-gradient(48% 48% at 50% 98%, rgba(79, 70, 229, 0.10), transparent 72%),
+    linear-gradient(160deg, #040814 0%, #081022 100%);
+
+  /* Role 2: Subtle Surface */
+  --mat-subtle-bg: #0e1930;
+  --mat-subtle-border: rgba(148, 163, 184, 0.16);
+  --mat-subtle-blur: none;
+  --mat-subtle-shadow: none;
+  --border-subtle: rgba(148, 163, 184, 0.16);
+
+  /* Role 3: Standard Card Surface */
+  --mat-standard-bg: #0b1326;
+  --mat-standard-hover-bg: #101b34;
+  --mat-standard-border: rgba(148, 163, 184, 0.16);
+  --mat-standard-hover-border: rgba(var(--nexus-accent-rgb), 0.44);
+  --mat-standard-blur: none;
+  --mat-standard-shadow:
+    0 12px 28px -10px rgba(2, 6, 23, 0.62),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  --mat-standard-hover-shadow:
+    0 20px 40px -12px rgba(2, 6, 23, 0.76),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+
+  /* Role 4: Elevated Shell Surface */
+  --mat-elevated-bg: rgba(11, 19, 38, 0.72);
+  --mat-elevated-border: rgba(148, 163, 184, 0.16);
+  --mat-elevated-blur: blur(22px) saturate(180%);
+  --mat-elevated-shadow:
+    0 20px 48px -14px rgba(2, 6, 23, 0.72),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+
+  /* Role 5: Floating Surface */
+  --mat-floating-bg: rgba(12, 21, 42, 0.88);
+  --mat-floating-border: rgba(148, 163, 184, 0.24);
+  --mat-floating-blur: blur(24px) saturate(185%);
+  --mat-floating-shadow:
+    0 24px 56px -12px rgba(2, 6, 23, 0.82),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+  --backdrop-scrim: rgba(2, 6, 23, 0.66);
+
+  /* Role 6: Interactive Controls */
+  --mat-interactive-bg: rgba(15, 25, 48, 0.60);
+  --mat-interactive-hover-bg: rgba(148, 163, 184, 0.14);
+  --mat-interactive-active-bg: rgba(148, 163, 184, 0.20);
+  --mat-interactive-border: rgba(148, 163, 184, 0.16);
+  --mat-interactive-blur: blur(16px) saturate(165%);
+  --mat-active-pill-bg: linear-gradient(
+    135deg,
+    rgba(var(--nexus-royal-rgb), 0.30) 0%,
+    rgba(var(--nexus-accent-rgb), 0.22) 100%
+  );
+  --mat-active-pill-border: rgba(var(--nexus-accent-rgb), 0.44);
+  --mat-active-pill-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.20),
+    0 6px 18px -6px rgba(var(--nexus-accent-rgb), 0.30);
+
+  /* Role 7: Solid Fallback Surface (Telemetry, Inputs, Spec Rows, Code) */
+  --solid-card-bg: #0b1326;
+  --solid-card-elevated: #101b34;
+  --solid-card-subtle: #080f1f;
+  --glass-input: #0a1224;
+  --surface-code: #070d1b;
+  --surface-code-header: #0e182e;
+  --solid-card-border: rgba(148, 163, 184, 0.16);
+  --solid-card-hover-border: rgba(var(--nexus-accent-rgb), 0.44);
+  --solid-shadow:
+    0 12px 28px -10px rgba(2, 6, 23, 0.62),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  --solid-shadow-elevated:
+    0 20px 40px -12px rgba(2, 6, 23, 0.76),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+
+  /* Shared Token Aliases */
+  --glass-surface: var(--mat-elevated-bg);
+  --glass-surface-hover: var(--mat-standard-hover-bg);
+  --glass-subtle: var(--mat-interactive-bg);
+  --glass-track: var(--mat-interactive-hover-bg);
+  --glass-border: var(--mat-elevated-border);
+  --glass-border-strong: var(--mat-floating-border);
+  --glass-shadow: var(--mat-elevated-shadow);
+
+  /* Typography Contrast Hierarchy */
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-subtle: #64748b;
+  --text-on-primary: #ffffff;
+  --text-code: #e2e8f0;
+
+  /* Action & Badge Tokens */
+  --cta-gradient: linear-gradient(135deg, #1d4ed8 0%, #1e40af 52%, #0369a1 100%);
+  --cta-border: rgba(255, 255, 255, 0.26);
+  --cta-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 8px 22px -6px rgba(var(--nexus-accent-rgb), 0.42);
+  --cta-text: #ffffff;
+  --focus-ring-color: #38bdf8;
+  --focus-ring-glow: rgba(56, 189, 248, 0.24);
+  --control-checked-bg: #38bdf8;
+  --control-checked-fg: #0b1120;
+  --control-checked-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230b1120' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.2 6.6 11.3 12.5 4.8'/%3E%3C/svg%3E");
+
+  --tinted-cta-bg: rgba(var(--nexus-accent-rgb), 0.14);
+  --tinted-cta-text: var(--nexus-accent-ink);
+  --tinted-cta-border: rgba(var(--nexus-accent-rgb), 0.32);
+
+  --accent-pill-bg: rgba(var(--nexus-accent-rgb), 0.14);
+  --accent-pill-text: var(--nexus-accent-ink);
+  --accent-pill-border: rgba(var(--nexus-accent-rgb), 0.30);
+
+  /* Semantic Status Tokens */
+  --tone-emerald: #34d399;
+  --tone-emerald-rgb: 52, 211, 153;
+  --status-success-bg: rgba(16, 185, 129, 0.14);
+  --status-success-text: #34d399;
+  --status-success-border: rgba(16, 185, 129, 0.34);
+
+  --tone-amber: #fbbf24;
+  --tone-amber-rgb: 251, 191, 36;
+  --status-warning-bg: rgba(245, 158, 11, 0.14);
+  --status-warning-text: #fbbf24;
+  --status-warning-border: rgba(245, 158, 11, 0.34);
+
+  --tone-rose: #fb7185;
+  --tone-rose-rgb: 251, 113, 133;
+  --status-danger-bg: rgba(244, 63, 94, 0.14);
+  --status-danger-text: #fb7185;
+  --status-danger-border: rgba(244, 63, 94, 0.34);
+
+  --tone-indigo: #60a5fa;
+  --tone-indigo-rgb: 96, 165, 250;
+  --status-info-bg: rgba(59, 130, 246, 0.15);
+  --status-info-text: #93c5fd;
+  --status-info-border: rgba(59, 130, 246, 0.34);
+
+  /* Chart & Scrollbars */
+  --chart-grid: rgba(148, 163, 184, 0.12);
+  --chart-axis: #94a3b8;
+  --scrollbar-thumb: rgba(148, 163, 184, 0.26);
+  --scrollbar-thumb-hover: rgba(148, 163, 184, 0.44);
+}
+
+/* ==========================================================================
+   LIGHT APPEARANCE — WCAG-Calibrated Semantic Utility Overrides
+   ========================================================================== */
+[data-theme="light"] .text-emerald-400,
+[data-theme="light"] .text-emerald-300,
+[data-theme="light"] .text-emerald-500 {
+  color: #064e3b !important;
+}
+
+[data-theme="light"] .text-amber-400,
+[data-theme="light"] .text-amber-300,
+[data-theme="light"] .text-amber-500 {
+  color: #78350f !important;
+}
+
+[data-theme="light"] .text-rose-400,
+[data-theme="light"] .text-rose-300 {
+  color: #881337 !important;
+}
+
+[data-theme="light"] .text-indigo-400,
+[data-theme="light"] .text-indigo-300 {
+  color: #3730a3 !important;
+}
+
+[data-theme="light"] .text-violet-400 {
+  color: #5b21b6 !important;
+}
+
+[data-theme="light"] .text-sky-400:not(.nexus-dark-pill),
+[data-theme="light"] .text-sky-300:not(.nexus-dark-pill),
+[data-theme="light"] .text-sky-500:not(.nexus-dark-pill),
+[data-theme="light"] .text-cyan-400:not(.nexus-dark-pill),
+[data-theme="light"] .text-cyan-300:not(.nexus-dark-pill) {
+  color: #075985 !important;
+}
+
+.nexus-dark-pill {
+  background: rgba(6, 10, 20, 0.86);
+  color: #7dd3fc !important;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+[data-theme="dark"] .text-indigo-400 {
+  color: #a5b4fc;
+}
+
+[data-theme="light"] .text-blue-400,
+[data-theme="light"] .text-blue-300 {
+  color: #1e40af !important;
+}
+
+/* Semantic Status Badges */
+.tone-success-badge {
+  background: var(--status-success-bg);
+  color: var(--status-success-text);
+  border: 1px solid var(--status-success-border);
+}
+
+.tone-warning-badge {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  border: 1px solid var(--status-warning-border);
+}
+
+.tone-danger-badge {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+  border: 1px solid var(--status-danger-border);
+}
+
+.tone-info-badge {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+  border: 1px solid var(--status-info-border);
+}
+
+.tone-warning-text {
+  color: var(--status-warning-text);
+}
+
+/* ==========================================================================
+   BASE TYPOGRAPHY & CANVAS RESET
+   ========================================================================== */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Role 1: Ambient Canvas */
+.nexus-ambient-bg {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--bg-base);
+}
+
+.nexus-ambient-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--mat-ambient-gradient);
+  transform: translateZ(0);
+}
+
+/* Typography Hierarchy Helpers */
+.nexus-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.nexus-heading-lg {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  color: var(--text-primary);
+}
+
+.nexus-heading-md {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.nexus-metric-xl {
+  font-size: 1.75rem;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.nexus-metric-lg {
+  font-size: 1.375rem;
+  line-height: 1.18;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   7-ROLE MATERIAL SURFACES
+   ========================================================================== */
+
+/* Role 4: Elevated Shell Surface (Sidebar, Topbar, Primary Command Bars) */
+.liquid-glass {
+  background: var(--mat-elevated-bg);
+  backdrop-filter: var(--mat-elevated-blur);
+  -webkit-backdrop-filter: var(--mat-elevated-blur);
+  border: 1px solid var(--mat-elevated-border);
+  box-shadow: var(--mat-elevated-shadow);
+}
+
+.liquid-glass-interactive {
+  transition:
+    background-color var(--nexus-duration-fast) var(--nexus-ease-standard),
+    border-color var(--nexus-duration-fast) var(--nexus-ease-standard),
+    box-shadow var(--nexus-duration-fast) var(--nexus-ease-standard),
+    transform var(--nexus-duration-fast) var(--nexus-ease-spring);
+}
+
+.liquid-glass-interactive:hover {
+  background: var(--mat-standard-hover-bg);
+  border-color: var(--mat-standard-hover-border);
+}
+
+/* Role 2: Subtle Surface (Secondary Groupings, Passive Strips, Notification Cards) */
+.liquid-glass-subtle {
+  background: var(--mat-subtle-bg);
+  backdrop-filter: var(--mat-subtle-blur);
+  -webkit-backdrop-filter: var(--mat-subtle-blur);
+  border: 1px solid var(--mat-subtle-border);
+  box-shadow: var(--mat-subtle-shadow);
+}
+
+/* Role 3: Standard Workspace Card Surface (Translucent in Glassmorphism, Solid in NEXUS & Gold) */
+.nexus-card-standard {
+  background-color: var(--mat-standard-bg);
+  backdrop-filter: var(--mat-standard-blur);
+  -webkit-backdrop-filter: var(--mat-standard-blur);
+  border: 1px solid var(--mat-standard-border);
+  box-shadow: var(--mat-standard-shadow);
+}
+
+[data-glass-theme="true"][data-theme="dark"] .nexus-card-standard {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0.008) 38%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+[data-glass-theme="true"][data-theme="light"] .nexus-card-standard {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.48) 0%,
+    rgba(255, 255, 255, 0.08) 42%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.nexus-card-standard-interactive {
+  transition:
+    transform var(--nexus-duration-fast) var(--nexus-ease-spring),
+    border-color var(--nexus-duration-fast) var(--nexus-ease-standard),
+    background-color var(--nexus-duration-fast) var(--nexus-ease-standard),
+    box-shadow var(--nexus-duration-fast) var(--nexus-ease-standard);
+}
+
+.nexus-card-standard-interactive:hover {
+  background-color: var(--mat-standard-hover-bg);
+  border-color: var(--mat-standard-hover-border);
+  box-shadow: var(--mat-standard-hover-shadow);
+}
+
+/* Role 5: Floating Surface (Modals, Spotlight, ConfirmDialogs, Popovers, Toasts) */
+.nexus-floating-surface {
+  background-color: var(--mat-floating-bg);
+  backdrop-filter: var(--mat-floating-blur);
+  -webkit-backdrop-filter: var(--mat-floating-blur);
+  border: 1px solid var(--mat-floating-border);
+  border-radius: var(--nexus-radius-lg);
+  box-shadow: var(--mat-floating-shadow);
+  transition:
+    opacity var(--nexus-duration-overlay) var(--nexus-ease-standard),
+    transform var(--nexus-duration-overlay) var(--nexus-ease-spring);
+}
+
+[data-glass-theme="true"][data-theme="dark"] .nexus-floating-surface {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.065) 0%,
+    rgba(255, 255, 255, 0.01) 34%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+[data-glass-theme="true"][data-theme="light"] .nexus-floating-surface {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.14) 38%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* True Apple Liquid Glass Floating Composer (AI Studio) */
+.liquid-glass-composer {
+  background-color: var(--mat-floating-bg);
+  backdrop-filter: var(--mat-floating-blur);
+  -webkit-backdrop-filter: var(--mat-floating-blur);
+  border: 1px solid var(--mat-floating-border);
+  border-radius: var(--nexus-radius-xl);
+  box-shadow: var(--mat-floating-shadow);
+  transition:
+    border-color var(--nexus-duration-base) var(--nexus-ease-standard),
+    box-shadow var(--nexus-duration-base) var(--nexus-ease-standard),
+    transform var(--nexus-duration-base) var(--nexus-ease-spring);
+}
+
+.liquid-glass-composer:focus-within {
+  border-color: rgba(var(--nexus-accent-rgb), 0.52);
+  box-shadow:
+    var(--mat-floating-shadow),
+    0 0 0 3px var(--focus-ring-glow);
+}
+
+[data-glass-theme="true"][data-theme="dark"] .liquid-glass-composer {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.075) 0%,
+    rgba(255, 255, 255, 0.012) 38%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+[data-glass-theme="true"][data-theme="light"] .liquid-glass-composer {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.18) 42%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+[data-nexus-theme="gold"] .liquid-glass-composer {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-image: none;
+}
+
+.nexus-modal-backdrop {
+  background: var(--backdrop-scrim);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity var(--nexus-duration-overlay) var(--nexus-ease-standard);
+}
+
+[data-nexus-theme="gold"] .nexus-modal-backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Role 6: Interactive Segmented Rails & Active Pills */
+.liquid-segmented-strip {
+  background: var(--mat-interactive-bg);
+  backdrop-filter: var(--mat-interactive-blur);
+  -webkit-backdrop-filter: var(--mat-interactive-blur);
+  border: 1px solid var(--mat-interactive-border);
+  border-radius: var(--nexus-radius-md);
+  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.24);
+}
+
+[data-theme="light"] .liquid-segmented-strip {
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.liquid-active-pill {
+  background: var(--mat-active-pill-bg);
+  border: 1px solid var(--mat-active-pill-border);
+  border-radius: var(--nexus-radius-sm);
+  box-shadow: var(--mat-active-pill-shadow);
+}
+
+.glass-hover:hover {
+  background: var(--mat-interactive-hover-bg);
+}
+
+.glass-track {
+  background: var(--mat-interactive-hover-bg);
+  border-radius: var(--nexus-radius-xs);
+}
+
+/* Role 7: Solid High-Contrast Fallback Surfaces in NEXUS/Gold; Frosted Sapphire Glass at Top-Level in Glassmorphism */
+.solid-surface,
+.solid-surface-card,
+.solid-telemetry-card {
+  background: var(--solid-card-bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--solid-card-border);
+  box-shadow: var(--solid-shadow);
+}
+
+[data-glass-theme="true"][data-theme="dark"] .solid-surface,
+[data-glass-theme="true"][data-theme="dark"] .solid-surface-card,
+[data-glass-theme="true"][data-theme="dark"] .solid-telemetry-card {
+  background-color: rgba(10, 22, 48, 0.62);
+  background-image: linear-gradient(
+    180deg,
+    rgba(232, 244, 255, 0.055) 0%,
+    rgba(255, 255, 255, 0.008) 40%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  border-color: rgba(176, 210, 255, 0.22);
+  box-shadow:
+    0 16px 36px -14px rgba(2, 6, 23, 0.66),
+    inset 0 1px 0 0 rgba(232, 244, 255, 0.18);
+}
+
+[data-glass-theme="true"][data-theme="light"] .solid-surface,
+[data-glass-theme="true"][data-theme="light"] .solid-surface-card,
+[data-glass-theme="true"][data-theme="light"] .solid-telemetry-card {
+  background-color: rgba(255, 255, 255, 0.78);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.08) 42%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow:
+    0 14px 30px -12px rgba(15, 23, 42, 0.09),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.94);
+}
+
+/* GPU Multi-Pass Blur Guard: Never execute redundant nested backdrop-filter inside an already-blurred glass parent */
+:is(.nexus-card-standard, .liquid-glass-elevated, .nexus-floating-surface, .liquid-glass-composer)
+  :is(.solid-telemetry-card, .solid-surface, .solid-surface-card, .liquid-glass-subtle) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-nexus-theme="gold"] :is(.solid-surface, .solid-surface-card, .solid-telemetry-card, .liquid-glass, .liquid-glass-subtle, .nexus-card-standard, .nexus-floating-surface, .liquid-segmented-strip) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Role 4 Explicit Elevated Shell Surface (Sidebar, Top Command Bar) */
+.liquid-glass-elevated {
+  background-color: var(--mat-elevated-bg);
+  backdrop-filter: var(--mat-elevated-blur);
+  -webkit-backdrop-filter: var(--mat-elevated-blur);
+  border-color: var(--mat-elevated-border);
+  box-shadow: var(--mat-elevated-shadow);
+}
+
+[data-glass-theme="true"][data-theme="dark"] .liquid-glass-elevated {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0) 32%
+  );
+}
+
+[data-glass-theme="true"][data-theme="light"] .liquid-glass-elevated {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.08) 38%
+  );
+}
+
+[data-nexus-theme="gold"] .liquid-glass-elevated {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-image: none;
+}
+
+/* Spatial Grid & Control Sizing Helpers Binding :root Tokens */
+.nexus-grid-layout {
+  gap: var(--nexus-grid-gap);
+}
+
+.nexus-card-pad {
+  padding: var(--nexus-card-padding);
+}
+
+.nexus-ctl-sm {
+  min-height: var(--nexus-control-h-sm);
+}
+
+.nexus-ctl-md {
+  min-height: var(--nexus-control-h-md);
+}
+
+.nexus-ctl-lg {
+  min-height: var(--nexus-control-h-lg);
+}
+
+.solid-surface-subtle {
+  background: var(--solid-card-subtle);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--solid-card-border);
+}
+
+[data-glass-theme="true"][data-theme="dark"] .solid-surface-subtle {
+  background: rgba(7, 16, 36, 0.54);
+  border-color: rgba(168, 204, 255, 0.16);
+  box-shadow: inset 0 1px 0 0 rgba(232, 244, 255, 0.07);
+}
+
+[data-glass-theme="true"][data-theme="light"] .solid-surface-subtle {
+  background: rgba(232, 241, 252, 0.68);
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.82);
+}
+
+[data-glass-theme="true"][data-theme="dark"] .solid-surface-interactive:hover {
+  background-color: rgba(16, 32, 68, 0.72);
+  border-color: rgba(var(--nexus-accent-rgb), 0.52);
+  box-shadow:
+    0 20px 42px -12px rgba(2, 6, 23, 0.76),
+    inset 0 1px 0 0 rgba(255, 248, 228, 0.24);
+}
+
+[data-glass-theme="true"][data-theme="light"] .solid-surface-interactive:hover {
+  background-color: rgba(255, 255, 255, 0.90);
+  border-color: rgba(37, 99, 235, 0.40);
+}
+
+.solid-surface-interactive {
+  transition:
+    transform var(--nexus-duration-fast) var(--nexus-ease-spring),
+    border-color var(--nexus-duration-fast) var(--nexus-ease-standard),
+    background-color var(--nexus-duration-fast) var(--nexus-ease-standard),
+    box-shadow var(--nexus-duration-fast) var(--nexus-ease-standard);
+}
+
+.solid-surface-interactive:hover {
+  background: var(--solid-card-elevated);
+  border-color: var(--solid-card-hover-border);
+  box-shadow: var(--solid-shadow-elevated);
+}
+
+/* Code & Terminal Surface (Theme-Adaptive Solid Fallback) */
+.nexus-code-surface {
+  background: var(--surface-code);
+  border: 1px solid var(--solid-card-border);
+  color: var(--text-code);
+}
+
+.nexus-code-header {
+  background: var(--surface-code-header);
+  border-bottom: 1px solid var(--solid-card-border);
+}
+
+/* ==========================================================================
+   MICRODETAIL FORM CONTROLS, BUTTONS, CHECKBOXES & ACCESSIBILITY FOCUS RINGS
+   ========================================================================== */
+
+/* Crisp Solid Inputs (Never Blurred Glass-on-Glass) */
+.liquid-input,
+.glass-input {
+  background-color: var(--glass-input);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--solid-card-border);
+  color: var(--text-primary);
+  transition:
+    border-color var(--nexus-duration-fast) var(--nexus-ease-standard),
+    box-shadow var(--nexus-duration-fast) var(--nexus-ease-standard);
+}
+
+.liquid-input:hover:not(:disabled):not(:focus),
+.glass-input:hover:not(:disabled):not(:focus) {
+  border-color: var(--glass-border-strong);
+}
+
+.liquid-input:focus,
+.glass-input:focus {
+  outline: none;
+  border-color: var(--focus-ring-color);
+  box-shadow: 0 0 0 3px var(--focus-ring-glow);
+}
+
+.liquid-input:disabled,
+.glass-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.liquid-input::placeholder,
+.glass-input::placeholder {
+  color: var(--text-muted);
+}
+
+/* Optical Custom Select Dropdown Indicator */
+select.liquid-input,
+select.glass-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.15rem !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 14px 14px;
+}
+
+[data-theme="light"] select.liquid-input,
+[data-theme="light"] select.glass-input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Custom Theme-Native Checkbox Control (Eliminates Stark White OS Square in Dark Mode) */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0;
+  border-radius: 5px;
+  background-color: var(--glass-input);
+  border: 1.5px solid var(--glass-border-strong);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  vertical-align: middle;
+  transition:
+    background-color var(--nexus-duration-instant) var(--nexus-ease-standard),
+    border-color var(--nexus-duration-instant) var(--nexus-ease-standard),
+    box-shadow var(--nexus-duration-instant) var(--nexus-ease-standard);
+}
+
+input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--focus-ring-color);
+}
+
+input[type="checkbox"]:checked {
+  background-color: var(--control-checked-bg);
+  border-color: var(--control-checked-bg);
+  background-image: var(--control-checked-mark);
+  background-size: 12px 12px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Keyboard Accessibility Focus-Visible Rings */
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+/* Inset razor-clean focus ring on Sidebar & Segmented Tab pills (prevents double outer border clipping) */
+[data-nav-item="true"]:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 1.5px solid var(--focus-ring-color);
+  outline-offset: -1.5px;
+}
+
+/* Never flash focus ring on mouse/touch pointer clicks in Sidebar (even right after Escape/Ctrl+K);
+   keyboard Tab / Arrow navigation clears data-pointer-focus and retains full :focus-visible ring */
+[data-nav-item="true"][data-pointer-focus="true"]:focus-visible {
+  outline: none;
+}
+
+/* Sidebar Scroll Container: Zero Overscroll Bounce, Zero Edge Seam, Subtle Thin Scrollbar */
+.nexus-sidebar-scroll {
+  overscroll-behavior: none;
+}
+
+.nexus-sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.nexus-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.nexus-sidebar-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 9999px;
+}
+
+/* Sidebar Active Pill: Pure Theme Accent Tint & Border, Zero White Top-Edge Glare */
+[data-nav-item="true"] .liquid-active-pill,
+[data-sidebar-active-pill="true"] {
+  box-shadow: 0 6px 16px -6px rgba(var(--nexus-accent-rgb), 0.26);
+}
+
+/* Sidebar >0.5s (500ms) Click-Hold Crisp Edge Highlight (Only Shown After Continuous >500ms Hold) */
+.nexus-nav-hold-edge {
+  border: 1.5px solid rgba(248, 250, 252, 0.86);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.24),
+    0 0 12px -2px rgba(248, 250, 252, 0.28);
+}
+
+[data-theme="light"] .nexus-nav-hold-edge {
+  border: 1.5px solid rgba(15, 23, 42, 0.62);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.94),
+    0 0 10px -2px rgba(15, 23, 42, 0.18);
+}
+
+/* Primary, Tinted & Accent Pill Controls */
+.accent-glow-btn {
+  background: var(--cta-gradient);
+  color: var(--cta-text);
+  border: 1px solid var(--cta-border);
+  box-shadow: var(--cta-shadow);
+  transition:
+    transform var(--nexus-duration-fast) var(--nexus-ease-spring),
+    filter var(--nexus-duration-fast) var(--nexus-ease-standard),
+    box-shadow var(--nexus-duration-fast) var(--nexus-ease-standard);
+}
+
+.accent-glow-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-0.5px);
+}
+
+.accent-glow-btn:active:not(:disabled) {
+  filter: brightness(0.98);
+  transform: scale(0.985);
+}
+
+.liquid-cta-tinted {
+  background: var(--tinted-cta-bg);
+  color: var(--tinted-cta-text);
+  border: 1px solid var(--tinted-cta-border);
+  transition:
+    transform var(--nexus-duration-fast) var(--nexus-ease-spring),
+    filter var(--nexus-duration-fast) var(--nexus-ease-standard),
+    background-color var(--nexus-duration-fast) var(--nexus-ease-standard);
+}
+
+.liquid-cta-tinted:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.liquid-cta-tinted:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.accent-pill {
+  background: var(--accent-pill-bg);
+  color: var(--accent-pill-text);
+  border: 1px solid var(--accent-pill-border);
+}
+
+/* Unified 40x40 Module Header Emblem */
+.nexus-module-header-badge {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--accent-pill-bg);
+  color: var(--accent-pill-text);
+  border: 1px solid var(--accent-pill-border);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+.nexus-module-header-badge:hover {
+  transform: translateY(-1px) scale(1.04);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    0 8px 20px -8px rgba(var(--nexus-accent-rgb), 0.42);
+}
+
+/* Refined Theme-Adaptive Scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* ==========================================================================
+   REDUCED MOTION ACCESSIBILITY (Explicit In-App Setting)
+   ========================================================================== */
+[data-user-motion-off="true"] *,
+[data-user-motion-off="true"] *::before,
+[data-user-motion-off="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+[data-user-motion-off="true"] .animate-ping,
+[data-user-motion-off="true"] .animate-pulse {
+  animation: none !important;
+}
+
+/* Precision Architectural Media Stage Tokens (Dark, Light & Glassmorphism Overrides) */
+:root,
+[data-theme="dark"] {
+  --media-stage-surface: #0C0E14;
+  --media-stage-grid: rgba(255, 255, 255, 0.036);
+  --media-stage-strip-bg: rgba(18, 20, 28, 0.94);
+  --media-stage-strip-border: rgba(255, 255, 255, 0.09);
+  --media-stage-input-bg: #090B10;
+  --media-stage-subbtn-bg: rgba(255, 255, 255, 0.045);
+  --media-stage-subbtn-border: rgba(255, 255, 255, 0.13);
+}
+
+[data-theme="light"] {
+  --media-stage-surface: #F8FAFC;
+  --media-stage-grid: rgba(15, 23, 42, 0.046);
+  --media-stage-strip-bg: rgba(241, 245, 249, 0.96);
+  --media-stage-strip-border: rgba(15, 23, 42, 0.10);
+  --media-stage-input-bg: #FFFFFF;
+  --media-stage-subbtn-bg: rgba(15, 23, 42, 0.045);
+  --media-stage-subbtn-border: rgba(15, 23, 42, 0.14);
+}
+
+[data-glass-theme="true"][data-theme="dark"] {
+  --media-stage-surface: rgba(11, 23, 50, 0.56);
+  --media-stage-grid: rgba(186, 218, 255, 0.055);
+  --media-stage-strip-bg: rgba(8, 18, 40, 0.66);
+  --media-stage-strip-border: rgba(176, 212, 255, 0.22);
+  --media-stage-input-bg: rgba(6, 14, 32, 0.84);
+  --media-stage-subbtn-bg: rgba(37, 99, 235, 0.15);
+  --media-stage-subbtn-border: rgba(176, 212, 255, 0.24);
+}
+
+[data-glass-theme="true"][data-theme="light"] {
+  --media-stage-surface: rgba(255, 255, 255, 0.74);
+  --media-stage-grid: rgba(15, 23, 42, 0.046);
+  --media-stage-strip-bg: rgba(232, 241, 252, 0.84);
+  --media-stage-strip-border: rgba(37, 99, 235, 0.16);
+  --media-stage-input-bg: rgba(255, 255, 255, 0.94);
+  --media-stage-subbtn-bg: rgba(37, 99, 235, 0.08);
+  --media-stage-subbtn-border: rgba(37, 99, 235, 0.18);
+}
+
+.nexus-media-glass-stage {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-glass-theme="true"] .nexus-media-glass-stage {
+  backdrop-filter: blur(20px) saturate(172%);
+  -webkit-backdrop-filter: blur(20px) saturate(172%);
+}
+
+[data-glass-theme="true"][data-theme="dark"] .nexus-media-glass-stage {
+  background-image: linear-gradient(
+    180deg,
+    rgba(232, 244, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0.008) 38%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+[data-glass-theme="true"][data-theme="light"] .nexus-media-glass-stage {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.08) 42%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Sweeping Diagonal Midnight-to-Sapphire Ambient Light Waves (Static GPU Layer, 0% Idle CPU) */
+[data-glass-theme="true"][data-theme="dark"] .nexus-ambient-bg::before {
+  background-image:
+    linear-gradient(
+      126deg,
+      rgba(218, 168, 92, 0.065) 0%,
+      rgba(5, 11, 26, 0) 24%,
+      rgba(29, 92, 238, 0.16) 58%,
+      rgba(56, 189, 248, 0.11) 76%,
+      rgba(5, 22, 54, 0.04) 100%
+    ),
+    var(--mat-ambient-gradient);
+}
+
+[data-glass-theme="true"][data-theme="dark"] .nexus-module-header-badge {
+  background: linear-gradient(
+    135deg,
+    rgba(37, 99, 235, 0.24) 0%,
+    rgba(var(--nexus-accent-rgb), 0.16) 72%,
+    rgba(218, 168, 92, 0.14) 100%
+  );
+  border-color: rgba(147, 197, 253, 0.36);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 248, 228, 0.22),
+    0 6px 16px -6px rgba(37, 99, 235, 0.36);
+}
+
+

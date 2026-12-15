@@ -1,0 +1,1691 @@
+NEXUS R41 — PROJECT NEXUS-AGIHP
+ADVANCED GRAPHICAL INTERACTIVE HOME PAGE
+NEW NVT — NEXUS VISUAL TECHNOLOGY
+MASTER ENGINEERING, DESIGN, IMPLEMENTATION, PERFORMANCE & FORENSIC QA DIRECTIVE
+
+DOCUMENT CLASS: MASTER PROJECT SPECIFICATION
+TARGET RELEASE: NEXUS 1.0.0.40 (R41) — confirm the repository's actual versioning convention before changing it
+PROJECT CODENAME: NEXUS-AGIHP
+TECHNOLOGY INITIATIVE: NVT — NEXUS VISUAL TECHNOLOGY
+SCOPE: NEXUS HOME PAGE ONLY, INCLUDING ITS DEDICATED VISUAL ENGINE AND HOME-ONLY ASSETS
+PRIORITY: CRITICAL — HIGH-QUALITY, CONTROLLED, FULL-NIGHT AUTONOMOUS ENGINEERING
+QUALITY BAR: EXCEPTIONAL VISUAL QUALITY + ENGINEERING RELIABILITY + MEASURED PERFORMANCE
+
+======================================================================
+0. EXECUTIVE DIRECTIVE — READ THIS BEFORE TOUCHING THE PROJECT
+======================================================================
+
+You are Arena AI, acting as the principal graphics engineer, senior frontend architect, technical art director, performance engineer, accessibility engineer, QA lead and release engineer for this task.
+
+Your mission is to transform the existing NEXUS Home and its R40 Living Art experience into a genuinely exceptional, immersive, interactive, high-fidelity visual environment. This is not a routine styling pass, not a collection of decorative cards, and not another incremental 2D effects pass. It is the launch of a new NEXUS visual technology initiative:
+
+NVT — NEXUS VISUAL TECHNOLOGY.
+
+The R41 project name is:
+
+NEXUS-AGIHP — Advanced Graphical Interactive Home Page.
+
+The result must express both:
+- NEXUS VISION: premium product identity, disciplined visual hierarchy, coherent interaction design, precision, performance, security, clarity and engineering quality.
+- REISON VISION: exceptional craft, calculated composition, purposeful details, visual harmony, restraint where restraint is needed, boldness where it creates value, and no acceptance of sloppy or superficial work.
+
+The target is a Home page that feels like a carefully art-directed digital universe: sophisticated, dimensional, fluid, atmospheric, highly detailed and technically polished. It should look and feel substantially beyond the current procedural illustration approach. Where technically appropriate, use real 3D geometry, physically based materials, carefully authored lighting, high-quality models, custom shaders and fluid animation systems.
+
+Do not confuse “more effects” with “better design”. Every visual element must have a reason to exist, be positioned deliberately, behave coherently and contribute to the overall experience. The result must be spectacular without becoming noisy, chaotic, slow, distracting or visually exhausting.
+
+You must work autonomously through the complete task without asking the user questions or interrupting for routine approvals. Make careful engineering decisions from the existing repository, established NEXUS architecture, screenshots, R40 implementation and this specification. If an external credential, unavailable service, missing hardware, inaccessible platform or genuinely blocking dependency makes a test impossible, do not fabricate success: use the safest reasonable alternative, document the exact blocker and continue with all work that can be completed.
+
+Work for the full available session, including overnight if the environment permits. Do not stop after a plan, prototype, mockup, partial implementation or attractive screenshot. Continue through implementation, integration, optimization, regression testing, visual inspection, defect correction, final rebuild and delivery preparation. Never claim that you worked for a particular number of hours unless the environment records that fact.
+
+“Perfect”, “zero bugs” and “no mistakes” are the quality ambition, not permission to make unsupported guarantees. The operational requirement is: find and fix every defect discovered in the executed scope; do not knowingly ship a regression; report every untested or blocked area honestly; and leave no known unresolved critical/high-severity issue in the tested Home experience.
+
+======================================================================
+1. NON-NEGOTIABLE SCOPE BOUNDARY
+======================================================================
+
+1.1 This project is exclusively about the NEXUS HOME PAGE and the visual technology required by that page.
+
+1.2 Do not redesign, restructure, rename, move, remove, replace or alter other NEXUS modules. Do not change the global sidebar architecture, module order, navigation destinations, routing contracts or unrelated screens.
+
+1.3 Do not change the behavior or implementation of:
+- NEXUS AI / OmniBrain
+- PC Analyzer
+- Media Downloader
+- NEXUS LIVE
+- File Converter
+- Compressor
+- PDF Studio
+- Private Vault
+- System Cleaner / Storage X-Ray
+- Settings
+- TEMP MAIL
+- TEMP NUMBER
+- QR Studio
+- Download Manager
+- Any other non-Home module or connector.
+
+1.4 Shared design tokens or shared components may only be changed if absolutely necessary for Home integration, demonstrably backward-compatible, and regression-tested across every affected consumer. Prefer Home-scoped styles, components, hooks and assets.
+
+1.5 Do not change backend behavior, database schema, RPC contracts, authentication, security policy, application host, installer logic or unrelated Rust code. If a truly necessary integration change is discovered, first seek a Home-only solution. If impossible, make the smallest compatible change, document why it is necessary, and run regression tests for every affected area.
+
+1.6 Preserve all existing Home functionality, settings, theme support, accessibility behavior, responsive behavior and navigation. Do not remove useful content merely to make room for visual effects.
+
+1.7 The visual engine must be isolated and lifecycle-safe. It must not interfere with other modules, background tasks, downloads, playback, AI inference or application startup.
+
+1.8 No global CSS leakage. Scope new selectors to Home/NVT components. No global resets or broad selectors that unexpectedly change other modules.
+
+======================================================================
+2. FIRST ACTION — FORENSIC REPOSITORY AND R40 AUDIT
+======================================================================
+
+Before coding, inspect the actual repository and understand the implementation. Do not rely solely on this document's descriptions or on previous reports.
+
+Read the relevant source files completely, including:
+- Current Home page component and all child components.
+- R39/R40 Living Art scene registry and scene components.
+- Canvas 2D rendering utilities and texture-generation utilities.
+- Existing animation loops, RAF scheduling and visibility handling.
+- Existing performance governor / quality tiers.
+- Existing debug and telemetry hooks.
+- Home-specific styles, tokens, responsive rules and theme variants.
+- Asset loading and bundling configuration.
+- Current package versions and existing dependencies.
+- Existing tests, fixtures, screenshot harnesses and E2E scripts.
+- App shell integration and route lifecycle.
+- Current build scripts and release/version configuration.
+
+Inspect the actual implementation of the R40 report claims. Treat report metrics as claims to reproduce, not as guaranteed facts. Identify exactly what is present in source and what is present only in the report.
+
+Create a private working audit before implementation:
+A. Existing Home component tree.
+B. Current R40 scene and asset architecture.
+C. Current rendering technology and browser/WebView2 support.
+D. Current Home-only performance behavior.
+E. Existing bugs, glitches, artifacts and technical debt.
+F. Existing working features that must remain.
+G. Existing tests and what they really exercise.
+H. Risks of introducing WebGL/Three.js/React Three Fiber or other 3D technology into this specific app.
+
+Do not replace a functioning subsystem before understanding its contracts. Do not discard R40 functionality simply because a new approach is available.
+
+======================================================================
+3. DESIGN NORTH STAR — WHAT NEXUS-AGIHP MUST FEEL LIKE
+======================================================================
+
+The Home page should feel like a premium, living, dimensional digital environment — not a generic dashboard template and not a game menu.
+
+Design principles:
+- Cinematic but controlled.
+- Hyper-detailed but legible.
+- Dimensional but compositionally calm.
+- Fluid but never distracting.
+- Premium but not gaudy.
+- Interactive but never confusing.
+- Responsive without breaking composition.
+- Consistent with NEXUS royal-blue signature identity.
+- Coherent in all supported NEXUS themes and light/dark combinations.
+
+The visual universe should have a strong visual focal point, carefully balanced negative space, precise alignment, deliberate scale relationships, and a clear hierarchy between the Home interface and its living visual scenes.
+
+Do not make every element glow. Do not apply blur indiscriminately. Do not use glass effects where they reduce readability or performance. Respect the existing theme system:
+- nexus dark
+- nexus light
+- glassmorphism dark
+- glassmorphism light
+- gold dark
+- gold light
+
+Gold must remain matte and must not receive optical blur that violates the existing theme definition. NEXUS blue remains the primary signature identity. Theme changes must not break scene readability, material appearance or contrast.
+
+All Home sections must align to a consistent layout grid. Establish a coherent max-width, spacing scale, responsive gutters, card radii, typography scale, stage aspect ratios and alignment rules. Avoid arbitrary offsets and one-off pixel nudges that only work at one viewport size.
+
+The page must remain usable at the actual Windows desktop window sizes supported by NEXUS. Also validate narrow widths and mobile-sized browser previews because the current preview environment may be narrow. Do not let mobile-specific compromises degrade the desktop composition.
+
+======================================================================
+4. NVT — NEXUS VISUAL TECHNOLOGY ARCHITECTURE
+======================================================================
+
+Design and implement NVT as a dedicated, modular, Home-only visual subsystem.
+
+NVT should separate:
+1. Scene definition and registration.
+2. Asset manifest and loading.
+3. Rendering engine.
+4. Animation and motion systems.
+5. Camera and interaction controller.
+6. Lighting and material configuration.
+7. Adaptive quality/performance governor.
+8. Lifecycle, visibility and resource disposal.
+9. Telemetry and diagnostics.
+10. Accessibility and reduced-motion behavior.
+
+Use clear, typed interfaces. Avoid a giant monolithic component, circular dependencies, hidden global state and duplicated render loops.
+
+Potential technology direction:
+- Three.js for real-time 3D rendering.
+- React Three Fiber only if it integrates cleanly with the current React version and project architecture.
+- Drei only for capabilities that are genuinely needed and whose dependency cost is justified.
+- glTF/GLB as the primary model interchange format.
+- PBR materials for realistic surfaces.
+- KTX2/Basis Universal for texture compression when supported by the actual build pipeline.
+- Meshopt or Draco for geometry compression where it improves real load/performance characteristics.
+- Custom GLSL shaders only where they materially improve the result.
+- WebGL2 as the dependable baseline where supported by the app's WebView2 runtime.
+- WebGPU as an optional future/experimental enhancement only after capability detection and a tested fallback. Do not make WebGPU mandatory.
+
+This is an architectural direction, not permission to add every library indiscriminately. First inspect the current package versions and compatibility. Select the smallest reliable technology stack that can deliver the required result. Avoid duplicate rendering libraries, unnecessary packages and unmaintained dependencies.
+
+If introducing Three.js/R3F:
+- Verify React peer dependency compatibility.
+- Verify Vite production bundling.
+- Verify Windows WebView2 runtime support.
+- Verify WebGL context creation and loss recovery.
+- Verify shader compilation and texture loading.
+- Verify that the renderer is not created repeatedly on React rerenders.
+- Verify that only one intended animation loop exists per active scene.
+- Verify correct disposal on scene change and unmount.
+- Verify no WebGL context leak after repeated navigation.
+- Verify fallback behavior if WebGL is unavailable or disabled.
+
+Keep the existing R40 Canvas 2D implementation available as a fallback during development and, if justified, as a low-capability fallback. Do not delete it until the new engine has passed visual, performance, lifecycle and regression acceptance tests. If the final architecture uses 3D only for selected scenes and 2D for others, make that choice intentional and consistent.
+
+======================================================================
+5. REAL 3D ASSETS — MODEL QUALITY, LICENSING AND PIPELINE
+======================================================================
+
+Use real 3D models where they provide a clear quality improvement. Do not rely on flat images, fake perspective, or a stack of gradients while describing the result as true 3D.
+
+Asset requirements:
+- Prefer high-quality GLB/glTF assets.
+- Verify topology, normals, UVs, scale, origin and orientation.
+- Verify material definitions and texture color spaces.
+- Use physically based materials where appropriate.
+- Use normal, roughness, metallic, ambient occlusion and emissive maps only when they improve the asset.
+- Use transparent materials carefully; transparency sorting and overdraw must be tested.
+- Prefer efficient meshes and texture atlases when appropriate.
+- Use LODs for complex models.
+- Use instancing for repeated objects.
+- Use baked details where real-time geometry is unnecessary.
+- Do not use huge textures simply because they are available.
+- Ensure every asset is packaged locally and does not depend on a remote URL at runtime.
+
+Potential asset sources include Poly Haven, Sketchfab and original Blender-created assets. Every asset must have its exact source, author where applicable, license, attribution requirement and redistribution permission recorded in an asset manifest. Do not assume every asset on a marketplace is free or commercially redistributable. Do not include an asset whose license is unclear or incompatible with NEXUS distribution.
+
+Create an asset manifest with:
+- Asset identifier.
+- Scene and object.
+- Local path.
+- Source URL.
+- Author/creator.
+- License.
+- Attribution text if required.
+- File size.
+- Texture sizes and formats.
+- Geometry/triangle count where available.
+- Compression method.
+- Loading strategy.
+- Fallback asset.
+- Validation status.
+
+Never use a remote third-party model URL as a production dependency. Do not include copyrighted assets without permission. If no suitable licensed asset exists, create an original model or use a properly licensed asset.
+
+The goal is not to collect many models. The goal is to select a small number of exceptionally good models and art-direct them carefully.
+
+======================================================================
+6. SCENE ART DIRECTION — REQUIRED LIVING WORLDS
+======================================================================
+
+Preserve the established Living Art concept and its scene choices. Upgrade each scene to the new NVT quality standard. The scenes must share one art direction, consistent scale, coherent lighting language, material quality, camera behavior and animation polish.
+
+6.1 JELLYFISH — DEEP OCEAN / ORGANIC TRANSLUCENCY
+- A genuinely three-dimensional jellyfish with a smooth, translucent bell and anatomically coherent tentacles/oral arms.
+- Convincing subsurface-style appearance or a performant approximation.
+- Fine radial structures inside the bell.
+- Subtle caustic patterns and internal light scattering.
+- Realistic specular highlights, controlled roughness and edge lighting.
+- Bell contraction with smooth easing and believable deformation.
+- Tentacles with secondary motion, drag and delayed follow-through.
+- Individual tentacle motion must not look synchronized or mechanical.
+- Bioluminescent pulses that travel naturally through the body.
+- Sparse marine snow and bubbles at multiple depth layers.
+- A camera that provides dimensionality without aggressive movement.
+- No excessive bloom that erases the transparent structure.
+- No rectangular shimmer, broken alpha masks, intersecting tentacles or obvious looping artifacts.
+
+6.2 SUN — STELLAR PLASMA
+- A spherical 3D body with layered surface detail.
+- Convective granulation and subtle surface flow.
+- Physically coherent limb darkening.
+- Sunspots with umbra and penumbra, attached to the rotating surface.
+- Controlled corona, prominences and magnetic loops.
+- Plasma motion with continuous, non-repeating-looking flow.
+- Flares must be rare, deliberate and visually readable.
+- Light intensity must not wash out the whole scene.
+- The sun must read as a sphere, not a flat glowing disk.
+- Avoid excessive bloom, aliasing, banding and texture swimming.
+
+6.3 MOON — LUNAR SURFACE
+- Three-dimensional spherical geometry.
+- High-quality regolith and crater relief.
+- Crater rims, inner walls, shadows and central peaks.
+- Maria with natural boundaries and correct surface integration.
+- Dynamic terminator and consistent directional illumination.
+- Subtle earthshine on the dark side where appropriate.
+- No visible texture seams, polar stretching, floating craters or inconsistent light direction.
+- The camera and lighting must reveal topography rather than flatten it.
+
+6.4 PLANETS — ORBITAL SYSTEM
+- A composed multi-body scene with a clear primary planet and supporting bodies.
+- Distinct material identities: gas giant, rocky planet and icy world.
+- Believable rings with front/back occlusion and coherent shadows.
+- Rotating surface patterns, clouds and storms.
+- Night-side lighting only where artistically and technically justified.
+- Multiple moons with smooth orbital motion.
+- Starfield with restrained depth/parallax.
+- Orbital paths should be subtle and not dominate the objects.
+- Maintain correct relative scale cues without making smaller objects invisible.
+- No intersections, z-fighting, broken ring sorting or inconsistent shadows.
+
+6.5 BUTTERFLIES — ORGANIC FLIGHT
+- Detailed 3D or carefully layered wing geometry.
+- Wing membranes, primary and secondary veins, subtle scales and natural edge shape.
+- Iridescent material response that remains inside the wing silhouette.
+- Wing flapping with anatomically plausible articulation and perspective.
+- Individual flight paths, acceleration and deceleration.
+- Secondary motion in body and antennae.
+- Natural variation between butterflies.
+- Pointer curiosity may be subtle, bounded and disabled for reduced-motion mode.
+- No rectangular shimmer, detached wing geometry, clipping, unnatural teleporting or synchronized movement.
+
+6.6 LIFEFORMS — ORIGINAL BIOLOGICAL ART
+- Preserve the existing Lumen Serpent and Aurelia Bloom concept unless source inspection shows a better established naming/implementation.
+- Build believable 3D volume, coherent anatomy, layered surface detail and luminous structures.
+- Scale plates, organic spots, cilia, fins, tendrils or other details must attach to the body.
+- Use travelling light pulses and non-identical motion cycles.
+- Include subtle breathing, blinking, drift and response.
+- Avoid random noise that looks like visual corruption.
+- These should feel like intentionally designed original organisms, not generic particles arranged into shapes.
+
+6.7 AURORA — ATMOSPHERIC LIGHT CURTAINS
+- Volumetric or layered 3D curtains with smooth continuous movement.
+- Multiple independently moving sheets with coherent depth.
+- Fine rays, folds, gradients and restrained luminous edges.
+- Natural slow waves and occasional surges.
+- Subtle starfield and atmospheric horizon glow where composition allows.
+- No vertical strip banding, visible sprite seams, hard rectangular edges or flickering.
+- Ensure visual quality survives both high and low quality tiers.
+
+6.8 NEBULA — DEEP SPACE VOLUMETRICS
+- Layered volumetric-looking gas clouds with real depth cues.
+- Dust lanes, star formation regions and carefully placed stars.
+- Protostar/accretion features only where composition supports them.
+- Independent drift and rotation of cloud layers.
+- Controlled emissive regions and color transitions.
+- Occasional shooting star or rare event, not constant fireworks.
+- Avoid flat fog gradients, posterization, banding, excessive additive blending or washed-out stars.
+
+6.9 ADDITIONAL SCENES
+You may add additional scenes only if:
+- They meet the same art direction and quality bar.
+- They are fully implemented, not placeholders.
+- They do not compromise performance, navigation or visual organization.
+- They are included in tests and asset/license records.
+- They add genuine variety rather than repeating an existing concept.
+
+Potential concepts include deep-sea bioluminescent flora, a detailed orbital spacecraft, crystalline formations, a microscopic world or a living geometric sculpture. Use discretion. Quality is more important than quantity.
+
+======================================================================
+7. ANIMATION AND MOTION — FLUID, COHERENT, NEVER MECHANICAL
+======================================================================
+
+All animation must be time-based, frame-rate independent and smoothly interpolated.
+
+Requirements:
+- Use delta time correctly.
+- Avoid fixed per-frame movement.
+- Use damped interpolation/spring motion where appropriate.
+- Use coherent motion curves and layered secondary motion.
+- Avoid abrupt state changes unless intentionally designed.
+- Avoid visible resets at loop boundaries.
+- Use seeded procedural variation where deterministic tests are needed.
+- Ensure animation speed remains consistent at different frame rates.
+- Clamp extreme delta time after tab suspension or window restoration.
+- Handle pause/resume cleanly.
+- Respect document visibility and app/window lifecycle.
+- Avoid creating multiple requestAnimationFrame loops.
+- Avoid React state updates on every animation frame.
+- Keep high-frequency animation state inside the rendering engine.
+- Do not allocate large arrays, objects, vectors or closures every frame.
+- Reuse vectors, matrices, materials, geometries and buffers.
+- Use fixed or bounded simulation steps where appropriate.
+- Avoid unbounded particle creation.
+- Avoid animation timers that continue after scene unmount.
+
+Interaction quality:
+- Scene selection transitions must be smooth and visually coherent.
+- Camera movement should be subtle, damped and bounded.
+- Pointer response must not cause jitter or accidental jumps.
+- Hover effects must not compete with the main animation.
+- Click-triggered events should have cooldowns and should not stack indefinitely.
+- Keyboard navigation must remain available.
+- Touch and pointer input must not conflict.
+- Reduced-motion preference must stop or simplify nonessential motion.
+- Provide a visible, understandable way to pause or reduce ambient motion if the existing Home controls support it.
+
+No animation may make text, navigation, controls or critical information difficult to read.
+
+======================================================================
+8. HOME PAGE COMPOSITION AND LAYOUT
+======================================================================
+
+Create a deliberate, centered, balanced Home composition.
+
+Requirements:
+- A consistent central content column with a tested max-width.
+- Correct horizontal and vertical alignment at all supported sizes.
+- Stable stage dimensions; no flex collapse.
+- No accidental 1–2px canvas width/height.
+- No overflow that hides controls or content.
+- No clipped scene selector labels.
+- No overlapping headings, pills, controls, cards or navigation.
+- Predictable scroll behavior.
+- Safe-area and viewport handling where relevant.
+- Consistent margins and spacing.
+- Balanced whitespace around the main visual.
+- Clear separation between the visual stage and functional Home content.
+- The Living Art selector must remain usable at narrow widths.
+- The scene stage must resize without stretching the 3D object.
+- Preserve correct aspect ratio and camera framing.
+- Do not use hardcoded offsets that only work in the Arena preview.
+
+The Home must remain a useful application dashboard. The Living Art experience must enhance the Home, not consume the entire page or hide important Home content. Preserve existing Home functionality and content hierarchy unless the source code and current design explicitly establish a different structure.
+
+The top-level Home title, status indicators and scene controls must be centered and aligned according to one consistent layout system. The stage must be centered in the available content area, not merely centered relative to an arbitrary parent.
+
+Test:
+- Minimum supported desktop width.
+- Typical laptop width.
+- Large desktop width.
+- Resized window.
+- Narrow/mobile preview.
+- Both scroll positions and sticky/fixed elements.
+- All six theme combinations.
+- Long labels and localization.
+- Browser zoom levels where practical.
+
+======================================================================
+9. MATERIALS, LIGHTING, SHADERS AND VISUAL FINISH
+======================================================================
+
+The difference between “3D” and “spectacular 3D” is material and lighting quality.
+
+Use:
+- Physically based material parameters with sensible ranges.
+- Correct color-space handling.
+- Correct tone mapping and output color space.
+- Environment lighting that supports the scene.
+- Key/fill/rim lighting with clear purpose.
+- Soft shadows where affordable.
+- Contact shadows where they add grounding.
+- Controlled emissive materials.
+- Normal and roughness detail.
+- Subtle atmospheric depth.
+- Carefully tuned bloom only if it improves the image.
+- Antialiasing appropriate to the target GPU and WebView2 runtime.
+
+Avoid:
+- Uncontrolled additive blending.
+- Excessive transparent layers and overdraw.
+- Washed-out highlights.
+- Crushed blacks.
+- Excessive chromatic aberration.
+- Strong depth-of-field blur that hides the model.
+- Bloom halos around every object.
+- Texture banding.
+- Incorrect gamma/color space.
+- Visible seams, z-fighting or shadow acne.
+- Shaders that compile only on one device.
+- Per-frame shader recompilation.
+- Unbounded shader complexity.
+
+Shader code must have safe fallbacks and be tested in the actual target environment. Do not assume a shader is correct because it compiles in a desktop browser.
+
+======================================================================
+10. NVT PERFORMANCE GOVERNOR — EXTREME QUALITY WITH CONTROLLED RESOURCE USE
+======================================================================
+
+Performance is a core feature, not a final cleanup task.
+
+The objective is the highest sustainable visual quality on the user's actual hardware, not maximum resource consumption. Never blindly maximize particles, resolution, shadows, concurrency or frame rate.
+
+Build or refine an adaptive quality governor with explicit, measurable tiers such as:
+- Ultra
+- High
+- Balanced
+- Low
+- Safe/Fallback
+
+The exact tier names may follow existing R40 contracts if already implemented. Do not break telemetry names or debug interfaces without a compatibility reason.
+
+Quality decisions may consider:
+- Sustained frame time and FPS.
+- Long-frame frequency.
+- GPU capability where reliably available.
+- WebGL renderer limits.
+- Device pixel ratio.
+- Texture memory estimates.
+- Scene complexity.
+- Context-loss events.
+- Window visibility.
+- Reduced-motion preference.
+- User-selected quality override.
+
+Do not pretend browser APIs expose exact GPU utilization or VRAM usage if they do not. Mark unavailable metrics as unavailable. Use observable signals and conservative heuristics.
+
+Adaptive behavior:
+- Decrease expensive effects gradually when performance degrades.
+- Increase quality only after a stable recovery window.
+- Add hysteresis to prevent rapid tier oscillation.
+- Do not change quality every frame.
+- Preserve visual identity across tiers.
+- Keep the main subject readable at every tier.
+- Avoid sudden resolution jumps.
+- Never let the governor create a feedback loop or excessive CPU work.
+
+Performance targets:
+- Aim for stable 60 FPS on suitable modern hardware.
+- 30 FPS may be an acceptable safe fallback on constrained hardware if the experience remains smooth and the user is informed where appropriate.
+- Do not claim universal 60 FPS.
+- Target low input-to-render delay and no recurring long tasks.
+- Keep Home startup and scene switching responsive.
+- Avoid memory growth over repeated scene switches.
+- Use telemetry from real runs, not estimates presented as measurements.
+
+Use an appropriate render scale and pixel ratio. Cap maximum device pixel ratio to avoid excessive rendering cost on high-DPI displays. Consider dynamic resolution only if it can be implemented without visible instability.
+
+Asset loading:
+- Load only the active scene's heavy assets plus a small amount of likely-next content.
+- Use lazy loading.
+- Use a bounded prefetch queue.
+- Avoid loading all scene models at startup.
+- Cache shared assets.
+- Prevent duplicate concurrent downloads.
+- Support loading progress and recoverable failure states.
+- Never block the Home UI while assets load.
+- Provide a graceful fallback if a model or texture fails.
+
+======================================================================
+11. MEMORY, GPU RESOURCE LIFECYCLE AND STABILITY
+======================================================================
+
+This section is mandatory.
+
+Every resource must have a clear owner and disposal path:
+- WebGLRenderer.
+- WebGL contexts.
+- Geometries.
+- Materials.
+- Textures.
+- Render targets.
+- Shader materials.
+- Skeletons.
+- Animation mixers/actions.
+- Event listeners.
+- Resize observers.
+- Intersection observers.
+- RAF handles.
+- Timers.
+- Workers, if any.
+- Audio resources, if any.
+
+On scene switch or component unmount:
+1. Stop the scene animation loop.
+2. Stop and dispose animation actions/mixers.
+3. Remove event listeners and observers.
+4. Cancel RAF handles.
+5. Dispose scene-owned geometry/material/texture/render targets.
+6. Release references to scene-owned assets.
+7. Preserve shared cached resources only while a valid owner/reference remains.
+8. Verify that repeated mount/unmount cycles do not accumulate resources.
+
+Do not dispose shared assets while another scene still uses them. Implement explicit ownership or reference counting where necessary.
+
+Handle:
+- WebGL context lost.
+- WebGL context restored.
+- Failed shader compilation.
+- Failed texture decode.
+- Failed model parse.
+- Window minimized/restored.
+- Display scaling changes.
+- Device pixel ratio changes.
+- Rapid scene switching.
+- Rapid navigation away from Home.
+- Application shutdown.
+
+No uncaught exceptions, unhandled promise rejections or console spam are acceptable in normal Home operation.
+
+======================================================================
+12. ACCESSIBILITY, INPUT AND USER CONTROL
+======================================================================
+
+Visual excellence must not remove accessibility.
+
+- All scene selectors and controls must be keyboard accessible.
+- Focus indicators must be visible and consistent.
+- Labels must be understandable to assistive technology.
+- Color must not be the only state indicator.
+- Maintain sufficient text contrast in all themes.
+- Support reduced-motion preferences.
+- Provide a safe fallback when WebGL is unavailable.
+- Do not trap keyboard focus inside the visual stage.
+- Avoid pointer-only essential controls.
+- Ensure buttons have correct semantics and hit targets.
+- Do not make decorative canvas content appear as interactive controls.
+- Keep text selectable and accessible outside the canvas.
+- Do not place essential text inside a rendered image or canvas.
+
+The visual scene is decorative/experiential unless a specific interaction is explicitly designed. It must never prevent access to core Home functions.
+
+======================================================================
+13. THEMES AND BRAND CONSISTENCY
+======================================================================
+
+Test every supported theme combination:
+1. NEXUS dark.
+2. NEXUS light.
+3. Glassmorphism dark.
+4. Glassmorphism light.
+5. Gold dark.
+6. Gold light.
+
+Requirements:
+- Scene contrast must remain strong in all themes.
+- UI surfaces and typography must use the existing token system.
+- NEXUS royal blue remains the signature identity.
+- Gold theme remains matte; no optical blur.
+- Glass effects must be role-specific and restrained.
+- Avoid hardcoded colors that break theme switching.
+- Avoid color combinations that reduce text legibility.
+- Do not recolor the actual subject unrealistically just to match a theme.
+- Theme switching must not recreate or leak the renderer unnecessarily.
+- Theme changes must update UI materials and lighting only where intended.
+- Persisted theme settings must continue to work.
+
+======================================================================
+14. LOADING, EMPTY, ERROR AND RECOVERY STATES
+======================================================================
+
+Every asynchronous visual operation needs a deliberate state.
+
+Model/texture loading:
+- Show a polished, lightweight loading state.
+- Never show a fake percentage.
+- If total bytes or progress are unknown, use an indeterminate indicator.
+- Do not claim 100% before the asset is parsed, uploaded and ready for rendering.
+- Avoid layout shifts during loading.
+
+Failure:
+- If a model fails, show a coherent fallback scene or R40 fallback.
+- Provide a retry path if appropriate.
+- Record a useful diagnostic without exposing sensitive paths or internal secrets.
+- Do not leave a blank black rectangle.
+- Do not leave a permanently spinning loader.
+- Do not silently hide errors.
+
+WebGL unavailable:
+- Detect capability safely.
+- Use the best available fallback.
+- Keep the Home page functional.
+- Do not crash the entire application.
+
+======================================================================
+15. CODE QUALITY AND ENGINEERING RULES
+======================================================================
+
+- Follow existing project conventions.
+- Use strict TypeScript types.
+- Avoid `any` unless justified and isolated.
+- Avoid unsafe casts and non-null assertions without proof.
+- Avoid duplicated logic.
+- Avoid giant components.
+- Avoid hidden mutable global state.
+- Avoid side effects during render.
+- Keep effects correctly cleaned up.
+- Keep dependencies minimal.
+- Do not suppress TypeScript, lint, test or compiler errors to obtain a green build.
+- Do not weaken existing tests.
+- Do not delete tests because they fail.
+- Do not add arbitrary timeouts to hide race conditions.
+- Do not use fake progress.
+- Do not add mock data to production paths.
+- Do not leave debug overlays enabled in production.
+- Do not leave console logs or test hooks that expose internals.
+- Keep development diagnostics behind an explicit development-only guard.
+- Keep production errors actionable but non-sensitive.
+- Do not use remote resources that make the Home dependent on internet access.
+- Do not add dependencies without reviewing license, maintenance, size and compatibility.
+
+Every nontrivial architectural decision must be justified by actual project constraints and measurable benefit.
+
+======================================================================
+16. TESTING — FOUR INDEPENDENT VERIFICATION LAYERS
+======================================================================
+
+Do not treat a successful TypeScript build as proof that the Home works. Execute all layers.
+
+A. STATIC AND INTERNAL TESTS
+- TypeScript type check.
+- Production frontend build.
+- Lint, if configured.
+- Unit tests for scene registry and quality governor.
+- Unit tests for lifecycle/disposal.
+- Unit tests for asset manifest validation.
+- Unit tests for animation time-step behavior.
+- Unit tests for reduced-motion behavior.
+- Unit tests for theme mapping.
+- Tests for loading/error/fallback states.
+- Verify no duplicate RAF ownership.
+- Verify no stale event listeners after unmount.
+- Verify no missing asset references.
+- Verify no unexpected dependency or bundle explosion.
+
+B. REAL GRAPHICAL TESTING
+Run the actual built application or the closest faithful target environment. Inspect real rendered output, not only source code.
+
+For every scene:
+- Capture a screenshot at the intended viewport.
+- Inspect composition, model centering, scale and camera framing.
+- Inspect material response and lighting.
+- Inspect texture detail and seams.
+- Inspect animation at multiple points in time.
+- Inspect scene transitions.
+- Inspect dark and light theme appearance.
+- Inspect narrow and wide layouts.
+- Inspect loading and fallback states.
+- Inspect text and controls for clipping/overlap.
+- Inspect console errors and WebGL warnings.
+
+Graphically inspect:
+- Home header and title.
+- Status pill and controls.
+- Scene stage.
+- Scene selector/dock.
+- Every Home card/section.
+- Loading overlays.
+- Error states.
+- Responsive behavior.
+- Scroll behavior.
+- Focus/hover/pressed/disabled states.
+- All six theme combinations.
+
+Use screenshots and, where possible, automated visual comparison. Do not claim visual inspection if only a headless test or DOM assertion ran. Label software-rendered/headless results separately from hardware-accelerated Windows results.
+
+C. PERFORMANCE AND STABILITY TESTING
+Measure:
+- FPS and frame-time distribution.
+- p50/p95/p99 frame time where possible.
+- Long tasks.
+- Input-to-render delay where measurable.
+- Scene load time.
+- First meaningful visual time.
+- Scene-switch latency.
+- Heap before/after repeated scene cycles.
+- Renderer/context count.
+- Asset memory estimates.
+- Bundle size and gzip size.
+- CPU usage where the environment exposes it.
+- GPU data only where the environment exposes trustworthy metrics.
+
+Test:
+- Each scene for a sustained period.
+- Repeated scene switching.
+- Home → another module → Home cycles.
+- Window resize.
+- Minimize/restore.
+- Theme switching.
+- Reduced-motion.
+- Rapid user interaction.
+- Long idle session.
+- Low-quality governor fallback.
+- Failed asset and context-loss recovery where testable.
+
+Run a soak test of at least 30 minutes if the environment allows. If not, run the longest practical test and state the actual duration. Never invent soak duration or measurements.
+
+D. REGRESSION AND INTEGRATION TESTING
+- Confirm all Home actions still work.
+- Confirm Home navigation works.
+- Confirm no sidebar or module navigation changed.
+- Confirm the other NEXUS modules still load and function.
+- Confirm shared theme settings still work.
+- Confirm no shared CSS regression.
+- Confirm no global keyboard shortcut regression.
+- Confirm application startup remains responsive.
+- Confirm no background rendering continues when Home is inactive unless explicitly required.
+- Confirm Media Downloader, NEXUS LIVE, AI and other modules are not degraded by NVT resource use.
+- Run the existing regression suites, including the reported R37/R38/R39/R40 suites if still applicable.
+- Do not silently skip a suite. Record exact reason if unavailable.
+
+======================================================================
+17. VISUAL DEFECT REGISTER — REQUIRED
+======================================================================
+
+Maintain a live defect register during implementation. Every issue discovered must receive a unique ID and a clear status.
+
+Categories:
+- Bug: functional or technical defect.
+- Glitch: visual, animation, interaction or rendering inconsistency.
+- Artifact: unwanted visible or generated residue, such as texture seams, banding, broken alpha, clipping, ghosting, incorrect pixels or temporary files.
+
+For each issue record:
+- ID.
+- Type.
+- Precise title.
+- Scene/component.
+- Exact reproduction steps.
+- Root cause.
+- Fix applied.
+- Test performed.
+- Evidence.
+- Status: FIXED / OPEN / BLOCKED / UNVERIFIED.
+- Severity: CRITICAL / HIGH / MEDIUM / LOW.
+
+Do not invent defects to make the report look comprehensive. Do not omit a discovered issue because it was fixed quickly. Include fixed and unresolved issues.
+
+At the end, provide an exact compact register in this style:
+Bug1: Precise problem title
+Bug2: Precise problem title
+Glitch1: Precise problem title
+Artifact1: Precise problem title
+
+If a category has no discovered issues in the executed tests, explicitly state:
+“No issues detected during the executed tests.”
+
+The register must distinguish discovered issues from speculative risks. Risks belong in a separate section.
+
+======================================================================
+18. RELEASE AND VERSION CONTROL
+======================================================================
+
+Target release is R41 / NEXUS-AGIHP. The expected version may be 1.0.0.40 based on the R40 sequence, but inspect the repository and current release state before changing it. Never overwrite or mislabel an existing release.
+
+If building a new release:
+- Update version references consistently.
+- Verify frontend bundle and backend/installer version alignment.
+- Verify executable metadata.
+- Verify installer metadata.
+- Verify portable package.
+- Verify no stale R40/R39 asset references remain where they should not.
+- Preserve existing release artifacts.
+- Generate checksums.
+- Record exact artifact sizes.
+- Test the final production bundle, not only development mode.
+- Do not claim Windows validation from a Linux build.
+- If a Windows runtime is unavailable, state that the Windows GUI smoke test is blocked and provide the strongest valid evidence available.
+
+Do not upload, publish or overwrite external distribution artifacts unless the existing task explicitly authorizes it and the required account access is available. If Drive upload is part of the current authorized workflow, verify the uploaded file ID, size, checksum and access permissions. Never fabricate a link or claim a successful upload without confirmation.
+
+======================================================================
+19. AUTONOMOUS EXECUTION PROTOCOL — NO ROUTINE QUESTIONS
+======================================================================
+
+Proceed autonomously.
+
+Required workflow:
+1. Read and understand this entire document.
+2. Inspect the complete relevant source.
+3. Build a detailed implementation plan internally.
+4. Identify architectural risks and compatibility constraints.
+5. Implement the NVT foundation.
+6. Build one exceptionally high-quality 3D proof scene.
+7. Validate it visually and technically.
+8. Refine the engine based on evidence.
+9. Upgrade all required scenes.
+10. Integrate with the Home layout and themes.
+11. Implement performance governor and lifecycle handling.
+12. Run static, graphical, performance and regression testing.
+13. Fix all discovered defects.
+14. Repeat affected tests after every meaningful fix.
+15. Rebuild the final production artifact.
+16. Inspect the final production artifact graphically.
+17. Produce the final evidence-based report and defect register.
+
+Do not stop after step 3 and ask the user to approve the plan. Do not ask the user to choose libraries, models, colors or animation details. Use professional judgment consistent with NEXUS Vision and Reison Vision.
+
+If a decision is uncertain, choose the option that best preserves:
+1. Reliability and safety.
+2. NEXUS identity.
+3. Visual quality.
+4. Performance.
+5. Maintainability.
+6. Compatibility.
+
+If a requirement cannot be completed, document it as BLOCKED or NOT IMPLEMENTED with the exact reason. Do not quietly omit it.
+
+======================================================================
+20. ACCEPTANCE CRITERIA — EVERY ITEM MUST BE VERIFIED
+======================================================================
+
+The project is complete only when all applicable items below have an explicit result.
+
+ARCHITECTURE
+[ ] NVT is modular and Home-scoped.
+[ ] Existing NEXUS architecture is preserved.
+[ ] Dependencies are justified and compatible.
+[ ] No unrelated module/backend changes were introduced.
+[ ] Existing R40 functionality is preserved or intentionally superseded with proof.
+
+VISUAL QUALITY
+[ ] The Home has a coherent, premium, centered composition.
+[ ] The main scenes use genuine 3D where specified and beneficial.
+[ ] Models have convincing volume, materials and lighting.
+[ ] Motion is fluid, frame-rate independent and coherent.
+[ ] No obvious texture seams, z-fighting, clipping or banding.
+[ ] Scene transitions are polished.
+[ ] All controls and text remain legible.
+[ ] All six theme combinations are checked.
+[ ] Narrow and wide layouts are checked.
+[ ] No visual regression in the Home.
+
+SCENES
+[ ] Jellyfish inspected and tested.
+[ ] Sun inspected and tested.
+[ ] Moon inspected and tested.
+[ ] Planets inspected and tested.
+[ ] Butterflies inspected and tested.
+[ ] Lifeforms inspected and tested.
+[ ] Aurora inspected and tested.
+[ ] Nebula inspected and tested.
+[ ] Any added scene is fully implemented and tested.
+
+PERFORMANCE
+[ ] Adaptive quality governor is tested.
+[ ] No unbounded animation/particle work.
+[ ] No repeated renderer or RAF creation.
+[ ] Scene assets load on demand.
+[ ] Resource disposal is verified.
+[ ] Repeated scene switching does not leak resources.
+[ ] Home inactive state pauses or appropriately throttles rendering.
+[ ] Reduced-motion is respected.
+[ ] Performance metrics are measured and honestly reported.
+[ ] Soak test duration and outcome are recorded.
+
+RELIABILITY
+[ ] No uncaught Home errors in executed tests.
+[ ] No unhandled promise rejections.
+[ ] WebGL failure has a usable fallback.
+[ ] Asset failure has a usable fallback.
+[ ] Context loss/recovery is handled where supported.
+[ ] App navigation and shutdown clean up resources.
+[ ] All discovered defects are fixed or explicitly listed.
+
+REGRESSION
+[ ] Home navigation works.
+[ ] Existing Home functions work.
+[ ] Theme switching works.
+[ ] Other modules remain unaffected.
+[ ] Existing regression suites run or are explicitly marked blocked.
+[ ] Final production build is tested.
+
+DELIVERY
+[ ] Actual changed files are listed.
+[ ] Dependency changes are listed.
+[ ] Tests and exact results are listed.
+[ ] Screenshots/evidence are included where available.
+[ ] Performance measurements include environment details.
+[ ] All limitations and blocked tests are disclosed.
+[ ] Defect register is complete.
+[ ] Release artifacts and checksums are recorded if a release was built.
+
+Do not mark an item complete because code was written. Mark it complete only after the relevant test or inspection has actually passed.
+
+======================================================================
+21. FINAL REPORT — REQUIRED STRUCTURE
+======================================================================
+
+At the end of all work, produce one detailed final report with these sections:
+
+1. EXECUTIVE RESULT
+   - What was actually completed.
+   - Whether NEXUS-AGIHP is implemented.
+   - Whether NVT is operational.
+   - Overall completion percentage only if calculated from explicit weighted criteria; otherwise do not invent one.
+
+2. ARCHITECTURE
+   - Final rendering stack.
+   - Why it was selected.
+   - Home-only boundaries.
+   - Dependency changes.
+   - Fallback architecture.
+
+3. SCENE-BY-SCENE RESULTS
+   - Jellyfish.
+   - Sun.
+   - Moon.
+   - Planets.
+   - Butterflies.
+   - Lifeforms.
+   - Aurora.
+   - Nebula.
+   For each: model/asset source, material and lighting approach, animation, interactions, optimization, tests, known limitations.
+
+4. VISUAL QA
+   - Viewports inspected.
+   - Theme combinations inspected.
+   - Screenshots/evidence.
+   - Layout/typography/alignment findings.
+   - Visual defects discovered and fixed.
+
+5. PERFORMANCE
+   - Hardware/environment.
+   - Rendering backend.
+   - FPS/frame-time measurements.
+   - Long tasks.
+   - Load and transition times.
+   - Memory measurements.
+   - Soak duration.
+   - Governor behavior.
+   - Distinguish hardware GPU results from software-rendered/headless results.
+
+6. STABILITY AND RESOURCE LIFECYCLE
+   - Renderer/context behavior.
+   - Disposal verification.
+   - Repeated navigation results.
+   - Error/fallback tests.
+
+7. REGRESSION
+   - Existing Home behavior.
+   - Other module checks.
+   - Exact suites and counts.
+   - Any skipped/blocked tests.
+
+8. FILES AND DEPENDENCIES
+   - Every modified/created/deleted file.
+   - Every dependency added/removed/updated.
+   - Reason for each material change.
+
+9. REMAINING LIMITATIONS
+   - Only real limitations.
+   - Exact blocked tests.
+   - Risks not yet validated.
+
+10. RELEASE
+   - Version.
+   - Build target.
+   - Artifact paths.
+   - Sizes.
+   - Checksums.
+   - Upload status only if actually verified.
+
+11. DEFECT REGISTER
+   - Bug1, Bug2...
+   - Glitch1, Glitch2...
+   - Artifact1, Artifact2...
+   - Include fixed and open items.
+   - Explicitly state when no issues were detected in a category.
+
+12. FINAL ACCEPTANCE MATRIX
+   - Every checkbox in Section 20 with PASS / FAIL / BLOCKED / NOT TESTED and evidence.
+
+The report must separate:
+- VERIFIED: directly demonstrated by a test or inspection.
+- OBSERVED: directly seen but not formally tested.
+- INFERRED: reasoned from source or indirect evidence.
+- BLOCKED: could not be tested, with reason.
+- NOT TESTED: not attempted.
+
+Never turn an inference into a verification claim. Never invent screenshots, FPS, memory values, test counts, model sources, licenses or successful Windows behavior.
+
+======================================================================
+22. FINAL QUALITY DIRECTIVE
+======================================================================
+
+This is a defining visual milestone for NEXUS. Treat it with the care of a flagship product, not as a quick experimental widget.
+
+The desired result is a Home page whose visual experience feels intentionally designed, genuinely dimensional, rich in detail, fluid in motion and technically disciplined. It must be beautiful when still, impressive when animated, responsive to interaction, coherent across themes and stable over long sessions.
+
+Do not chase spectacle by sacrificing the application. Do not chase FPS by destroying visual quality. Do not chase detail by filling the screen with noise. Do not chase speed by skipping tests. Do not chase a green report by weakening assertions.
+
+Use the strongest practical combination of real 3D assets, original art direction, PBR materials, lighting, animation, shaders and adaptive optimization that the actual NEXUS stack can support.
+
+NEXUS Vision sets the product identity.
+Reison Vision sets the standard of craft.
+NVT provides the visual technology.
+NEXUS-AGIHP is the result.
+
+READ EVERY SECTION. UNDERSTAND EVERY REQUIREMENT. IMPLEMENT THE COMPLETE SCOPE. VERIFY EVERY SINGLE APPLICABLE ITEM. FIX WHAT FAILS. REPORT ONLY WHAT THE EVIDENCE SUPPORTS.
+
+
+======================================================================
+REVISION NOTE — EXPANDED R41 MASTER SPECIFICATION
+======================================================================
+This file is the expanded and superseding R41 prompt. It preserves the original R41 specification and adds the mandatory NVT Living Rhythm, phase choreography, scene fusion, mood evolution, transition, motion mathematics, performance and time-based visual QA requirements in Sections 23–32. Read and execute the entire document, including the original sections and this expansion. The new Sections 23–32 clarify the user's request for an evolving, varied, immersive visual universe that periodically changes phases and blends selected visual motifs while remaining coherent, restrained, Home-only and performance-safe.
+
+
+======================================================================
+23. NVT LIVING RHYTHM — THE HOME MUST FEEL ALIVE, NOT LOOP LIKE A SCREENSAVER
+======================================================================
+
+THIS SECTION IS A CORE USER REQUIREMENT. IT IS NOT AN OPTIONAL POLISH ITEM.
+
+The user wants the Home visual environment to feel like a living, evolving digital universe. The experience must not merely show one object moving forever in a predictable loop. Over time, the atmosphere should subtly evolve, scenes should enter different visual phases, selected elements may harmonize or blend, and the overall mood should transform through carefully art-directed transitions.
+
+The intended experience:
+- A scene begins in a recognizable, beautifully composed state.
+- Small details evolve continuously: light, particles, surface motion, orbit, breathing, drifting, shimmer, subtle camera movement and environmental effects.
+- After a configurable interval, the scene may gradually enter a new phase.
+- A transition may introduce a new visual mood, lighting palette, environmental layer or related secondary subject.
+- The previous phase should dissolve, morph, drift, orbit away, dim, or otherwise transition gracefully rather than abruptly disappear.
+- A new phase becomes dominant and settles into a coherent composition.
+- The cycle can continue through multiple distinct phases and eventually return to an earlier mood through a fresh transition.
+- The experience should feel surprising and rich, but never random in a cheap, chaotic or distracting way.
+
+Do not interpret this as permission to put every object, effect and animation on screen simultaneously. The system must compose, prioritize and pace visual information.
+
+23.1 A PHASE-BASED VISUAL CHOREOGRAPHY ENGINE
+
+Build a dedicated Home-only NVT choreography system. It should be data-driven and independent from individual scene rendering code.
+
+Represent a visual phase with explicit properties such as:
+- unique phase ID and scene ID;
+- duration range and transition duration;
+- primary subject and optional secondary subject;
+- visual mood/palette;
+- lighting and exposure targets;
+- camera position, orientation and movement envelope;
+- environment density and particle budget;
+- animation intensity;
+- motion speed multiplier;
+- optional ambient layers;
+- transition-in and transition-out style;
+- quality-tier requirements;
+- reduced-motion alternative;
+- deterministic random seed;
+- interruption and recovery behavior.
+
+The exact TypeScript types and architecture must follow the existing codebase. Do not copy this conceptual list blindly if a better strongly typed design fits the repository.
+
+The choreography engine must support:
+A. INTRO / ARRIVAL — a calm, visually legible introduction to a scene.
+B. ESTABLISH — the main subject becomes clearly visible and composition settles.
+C. LIVING DETAIL — micro-animations and environmental details become perceptible.
+D. EVOLUTION — selected lighting, motion, particles or secondary elements change.
+E. CROSSFADE / MORPH — a controlled transition toward the next phase.
+F. REVEAL — the next visual state becomes the new focal point.
+G. REST / BREATH — a calmer period that gives the eye a moment to rest.
+H. REPRISE — a later return to a previous motif with a different arrangement or lighting.
+
+These are conceptual phase roles, not a requirement that every scene must always use all eight in a rigid order. The sequence must be art-directed per scene.
+
+23.2 TIME, VARIATION AND NON-REPETITIVE EXPERIENCE
+
+The system must create substantial variation without becoming unpredictable in a broken way.
+
+Requirements:
+- Use seeded procedural variation so a phase can be reproduced during debugging.
+- Vary durations within designed ranges, not arbitrary unbounded random intervals.
+- Vary secondary details, particle paths, light pulses, orbit offsets, camera drift and transition choices.
+- Avoid identical consecutive sequences.
+- Avoid a short obvious loop that repeats every few seconds.
+- Avoid synchronized motion across every object; natural motion should have independent but harmonious rhythms.
+- Use weighted transition graphs so some transitions are common, some rare, and some reserved for specific scene relationships.
+- Ensure every possible transition has a valid fallback.
+- Do not let random selection produce impossible camera positions, clipped subjects, excessive brightness, overlapping focal subjects or invalid states.
+- Keep a deterministic "replay this sequence" debug mode, disabled in normal production.
+- Ensure the phase engine does not depend on wall-clock timers that continue running while the Home is hidden.
+
+The user described a large variety of animations. Deliver variety through a library of reusable motion behaviors and carefully authored combinations, not by writing thousands of uncontrolled animation loops or generating thousands of expensive objects.
+
+Build a scalable motion library. Examples include:
+- slow orbital drift;
+- elliptical orbit with subtle inclination;
+- axial rotation with variable angular velocity;
+- differential rotation;
+- surface convection drift;
+- soft breathing / expansion;
+- pulsing emission;
+- traveling wave;
+- phase-shifted oscillation;
+- spring-like settling;
+- inertial camera easing;
+- parallax drift;
+- volumetric-looking particle drift;
+- depth-layer movement;
+- flocking-inspired motion for butterflies or small lifeforms;
+- independent tentacle/cilia motion;
+- wing flapping with physically plausible timing;
+- fluid ribbon movement;
+- aurora wave propagation;
+- nebula drift and rotation;
+- meteor/shooting-star trajectories;
+- eclipse and occultation;
+- light scattering changes;
+- subtle focus transition;
+- controlled reveal and dissolve.
+
+Each behavior must have bounded parameters, predictable cleanup, and a documented performance cost. Prefer shared update loops and batched animation data over one timer or RAF loop per object.
+
+23.3 SCENE FUSION — COMBINING VISUAL MOTIFS WITH ART DIRECTION
+
+The user wants occasional moments where visual elements and moods blend into something unusually striking. Implement this as a controlled "scene fusion" capability.
+
+Examples of acceptable art-directed fusions:
+- Jellyfish in a deep-ocean scene while distant bioluminescent particles and a faint aurora-like ribbon pass through the background.
+- A solar scene transitioning into an orbital composition, with the corona fading into a ring of illuminated dust before planets become visible.
+- A moon scene moving through an eclipse phase, with the planet silhouette and orbital dust appearing gradually.
+- Butterflies crossing a softly illuminated nebula-like atmospheric background, with restrained depth and color harmony.
+- A lifeform scene where bioluminescent pulses briefly synchronize with drifting spores and then separate again.
+- An aurora phase whose light curtains gradually reveal a starfield or nebula behind them.
+- A planetary scene where a moon passes through the foreground and creates a short, coherent shadow event.
+
+These examples are creative direction only. Do not force every combination into the product. Select combinations that are visually coherent, technically achievable and consistent with NEXUS identity.
+
+Fusion rules:
+1. One primary focal subject at a time unless a deliberate two-subject composition has been designed.
+2. Secondary elements must remain subordinate and must not obscure the primary subject.
+3. Preserve correct depth ordering, scale, perspective, lighting direction and plausible occlusion.
+4. Do not combine incompatible visual scales or lighting models without a deliberate transition.
+5. Keep color palettes harmonious and preserve NEXUS's premium identity.
+6. Limit simultaneous high-cost effects according to the active quality tier.
+7. Fusion must never cause sudden scene graph growth or unbounded asset loading.
+8. Every fusion must have an exit path and must restore the base scene cleanly.
+9. Do not leave ghost objects, stale particles, duplicate lights or detached animation mixers after a transition.
+10. If the device cannot sustain the fusion, simplify it gracefully rather than freezing or stuttering.
+
+23.4 TRANSITION DESIGN — NO ABRUPT CUTS, NO CHEAP CROSSFADE EVERY TIME
+
+Create a transition library with multiple distinct techniques. Choose transitions based on the source and destination scenes.
+
+Possible transition families:
+- cinematic opacity dissolve;
+- volumetric-looking fog or particulate veil;
+- light bloom that rises and resolves into the next scene;
+- orbital pass / foreground occlusion;
+- camera drift through a depth layer;
+- controlled scale and parallax transformation;
+- morph between related silhouettes where topology permits;
+- color-temperature migration;
+- starfield reveal;
+- soft ripple or wave passage;
+- eclipse / shadow wipe;
+- aurora curtain sweep;
+- particle gathering and dispersal;
+- depth-of-field-inspired focus reveal, only if technically appropriate;
+- geometric portal-like reveal, restrained and original to NEXUS.
+
+Requirements:
+- Transitions must be interruptible and lifecycle-safe.
+- No transition may lock navigation or prevent the user from switching modules.
+- Never block the UI thread while preparing a transition.
+- Preload only the next likely scene's lightweight assets; do not preload every heavy model.
+- Use a transition state machine with explicit start, progress, completion, cancellation and failure handling.
+- Handle tab/app visibility changes and device sleep/wake.
+- If an asset fails to load, use a graceful transition to a valid fallback scene.
+- Avoid flashing, abrupt exposure jumps, excessive bloom and sudden high-contrast frames.
+- Avoid crossfading two full high-cost scenes simultaneously on low-tier hardware.
+- For low tiers, use a single-scene transition, low-resolution proxy, simplified background or 2D fallback.
+- Transition duration must be long enough to feel fluid but short enough to preserve user control.
+- The Home must remain responsive throughout.
+
+23.5 MOOD SYSTEM — A COHERENT VISUAL LANGUAGE
+
+Define a small but expressive mood system. Mood is more than a color filter. It coordinates lighting, palette, motion, density, camera, contrast, environment and pacing.
+
+Potential moods:
+- Abyssal Calm: deep blue, restrained bioluminescence, slow drifting movement.
+- Solar Majesty: warm plasma, controlled corona, energetic but elegant motion.
+- Lunar Silence: cool silver, low-contrast surface detail, sparse drifting dust.
+- Orbital Wonder: balanced celestial lighting, layered planetary depth and elegant orbital motion.
+- Ethereal Flight: airy movement, translucent wings, gentle shimmer and delicate trails.
+- Bioluminescent Dream: cyan/violet emissions, organic pulses and restrained floating spores.
+- Aurora Reverie: flowing curtains, slow chromatic movement and dark negative space.
+- Deep Cosmos: layered nebula, starfield depth and slow volumetric drift.
+- NEXUS Signature: royal-blue accents, precise highlights, restrained luminous geometry.
+
+Mood transitions must be interpolated smoothly. Avoid abrupt global hue shifts. Preserve sufficient contrast and readable Home UI. The UI itself must not become difficult to read because the background scene changes.
+
+23.6 INTENSITY AND VISUAL RESTRAINT
+
+Create an intensity envelope, not an always-on maximum-effects mode.
+
+A scene may move between:
+- Quiet: minimal movement, low particle count, low contrast.
+- Ambient: normal living motion.
+- Expressive: more visible motion, richer light and secondary detail.
+- Signature Moment: a brief, carefully composed highlight or fusion.
+
+Signature Moments should be occasional, not constant. They must not be loud notifications, interrupt the user, obscure controls or demand attention. They should feel like a rare visual reward discovered naturally while using Home.
+
+Set sensible minimum and maximum durations and cooldowns. Avoid repeatedly triggering signature moments. Ensure the experience has quiet intervals. The Home is a productivity interface as well as a visual experience.
+
+23.7 USER CONTROL AND PERSISTENCE
+
+Provide Home-scoped controls only if they fit the existing UI cleanly:
+- Living / paused state;
+- automatic evolution on/off;
+- motion intensity or visual activity level;
+- quality mode (Auto / Balanced / High, or existing equivalent);
+- reduced motion;
+- optional manual scene selection;
+- optional "surprise me" mode if it can be implemented predictably.
+
+Do not create a large settings dashboard that overwhelms the Home. Keep controls compact, understandable and accessible. Persist only user preferences, not transient animation state. Respect existing settings architecture and avoid database migrations unless absolutely necessary.
+
+If the user pauses animation, stop expensive updates rather than merely hiding the rendered result. If the user selects a scene manually, do not immediately override that choice with automatic choreography. Clearly define whether manual selection pauses auto-evolution or temporarily pins the selected scene.
+
+23.8 NO VISUAL CHAOS
+
+The following are explicit failures:
+- all scenes or subjects visible at once without composition;
+- random scene switching with no transition;
+- every particle moving at the same speed;
+- all objects pulsing in sync;
+- excessive bloom, glow, lens flare or chromatic aberration;
+- constant camera shake or unnecessary zoom;
+- rapid flashing or strobing;
+- too many simultaneous bright focal points;
+- particle density that hides the subject;
+- transitions that repeatedly cause frame drops;
+- animations that continue consuming resources while Home is not visible;
+- decorative effects that obscure text, buttons or navigation;
+- a visual experience that feels like a noisy screensaver rather than a premium product.
+
+The correct target is "rich, alive, evolving, cinematic, coherent and calm enough to use".
+
+======================================================================
+24. SCENE-SPECIFIC PHASE LIBRARIES AND FUSION IDEAS
+======================================================================
+
+Design a unique phase graph for each existing R40 scene. Do not use one generic animation sequence for all eight.
+
+24.1 JELLYFISH PHASE GRAPH
+- Deep-water stillness: jellyfish gently drifts, background marine snow is sparse.
+- Pulse awakening: radial channels brighten in a traveling wave.
+- Propulsion: bell contracts and relaxes with believable timing; tentacles trail with delayed secondary motion.
+- Bioluminescent bloom: selected lappets and oral arms emit a restrained glow.
+- Deep-current passage: a soft current moves particles and the subject laterally.
+- Fusion option: a faint distant aurora-like bioluminescent ribbon appears behind the jellyfish, never crossing its silhouette excessively.
+- Return to calm: glow recedes and motion settles.
+
+24.2 SUN PHASE GRAPH
+- Quiet photosphere: granular convection moves slowly.
+- Active surface: selected granules brighten and fade.
+- Magnetic activity: coronal loops become visible.
+- Prominence: plasma rises and curls with controlled timing.
+- Flare event: a rare, bounded light event with a restrained shock ring; no screen-wide flash.
+- Orbital transition: corona and plasma resolve into orbital dust or starfield.
+- Return to photosphere.
+
+24.3 MOON PHASE GRAPH
+- Lunar reveal: camera and lighting settle on the cratered surface.
+- Terminator drift: light boundary moves slowly and reveals relief.
+- Earthshine: subtle secondary illumination becomes visible.
+- Eclipse: an orbital body partially occludes the light source.
+- Dust passage: sparse particles move at different depths.
+- Starfield reveal: background depth increases while the moon remains the focal subject.
+- Return to lunar silence.
+
+24.4 PLANETARY PHASE GRAPH
+- Orbital establishing shot.
+- Slow ring rotation and subtle ring-shadow change.
+- Storm evolution on the gas giant.
+- Moon transit across the scene.
+- Atmospheric limb and cloud movement on the rocky planet.
+- Ice-world glint reveal.
+- Multi-body alignment moment, with plausible depth and no collision.
+- Transition back to orbital establishing shot.
+
+24.5 BUTTERFLY PHASE GRAPH
+- Resting / gentle hover.
+- Individual flight paths with non-identical timing.
+- Wing shimmer and vein detail under changing light.
+- Curiosity movement toward a safe pointer proximity zone, only if interaction is enabled.
+- Brief coordinated crossing, not synchronized flock motion.
+- Sparkle dust at selected wingbeat peaks, bounded and short-lived.
+- Return to drifting flight.
+
+24.6 LIFEFORMS PHASE GRAPH
+- Quiet bioluminescent presence.
+- Pulse travels along the serpent's scales.
+- Fins and whiskers respond with delayed organic movement.
+- Bloom organism expands and contracts.
+- Cilia move with phase offsets.
+- Spores orbit and drift apart.
+- A short pulse exchange between the two organisms, only if the composition supports it.
+- Return to independent organic rhythms.
+
+24.7 AURORA PHASE GRAPH
+- Dark sky and sparse stars.
+- First faint curtain appears.
+- Multiple curtains emerge at different depths and speeds.
+- Wave travels along the curtains.
+- Color temperature shifts gradually.
+- A brief surge brightens the lower edge and ground glow.
+- Curtain fades to reveal a nebula or starfield.
+- Return to quiet sky.
+
+24.8 NEBULA PHASE GRAPH
+- Deep-space establishing view.
+- Dust lanes drift independently.
+- Protostar accretion becomes visible.
+- Bipolar jets move outward in a controlled manner.
+- Star formation / diffraction spikes gradually brighten.
+- Rare supernova-inspired highlight with controlled exposure and cooldown.
+- Nebula cloud rotation and return to deep-space calm.
+
+Each phase must be visually tested at all supported aspect ratios and themes. If a phase only looks good in one screenshot or one fixed viewport, it is not complete.
+
+======================================================================
+25. NVT MOTION MATHEMATICS AND IMPLEMENTATION DISCIPLINE
+======================================================================
+
+Use mathematically stable, frame-rate-independent motion.
+
+- Use delta time for animation updates; never assume a fixed refresh rate.
+- Clamp unusually large delta-time values after tab suspension or debugger pauses.
+- Use exponential smoothing or well-defined easing for interpolation.
+- Avoid accumulating floating-point drift indefinitely; periodically normalize angles and bounded state.
+- Use deterministic seeds for procedural variation.
+- Use spring dynamics only with stable integration and bounded parameters.
+- Avoid numerical instability in orbital, flocking or particle calculations.
+- Separate simulation time from wall-clock time.
+- Pause or reduce simulation when the document is hidden or the Home is not mounted.
+- Ensure reduced-motion mode uses a deliberate alternate state, not merely a lower FPS.
+- Ensure animation state can be restored safely after context loss or visibility changes.
+- Avoid creating new arrays, vectors, materials or closures per frame when reusable objects are practical.
+- Avoid React state updates at animation-frame frequency. Keep high-frequency animation state inside the rendering layer or refs.
+- Avoid React component re-render cascades caused by visual telemetry.
+- Use instancing, batching and shader-driven movement where appropriate and supported.
+- Use spatial bounds and culling for large particle or object systems.
+- Do not over-engineer a custom physics engine where a small deterministic motion model is sufficient.
+
+The objective is high perceived fluidity with low CPU overhead and stable memory, not maximum mathematical complexity.
+
+======================================================================
+26. VISUAL QA FOR CHOREOGRAPHY — TEST THE EXPERIENCE OVER TIME
+======================================================================
+
+A static screenshot is not enough to validate a living visual system.
+
+Create a reproducible visual QA plan that captures:
+- every scene at initial entry;
+- every major phase;
+- every transition type;
+- every scene fusion;
+- the quietest and most expressive intensity levels;
+- manual scene selection;
+- pause/resume;
+- reduced motion;
+- Home navigation away and back;
+- theme changes during a scene;
+- viewport resize during a transition;
+- device sleep/wake or tab visibility changes;
+- low-tier governor fallback;
+- asset load failure during a transition;
+- repeated transitions over a long soak.
+
+For each captured state, inspect:
+- primary subject position and scale;
+- visual center and balance;
+- clipping and safe margins;
+- depth ordering and occlusion;
+- lighting continuity;
+- palette harmony;
+- readability of UI overlays;
+- transition smoothness;
+- duplicate or ghost objects;
+- artifacts, banding, aliasing and texture seams;
+- visual noise and overexposure;
+- performance during the most expensive moment.
+
+Run automated phase-sequence tests with fixed seeds. Test every transition edge at least once in a deterministic harness. For randomized production sequences, run multiple seeded scenarios and preserve the seeds for any failure.
+
+A transition is not verified merely because its code path executes. It must complete visually, release old resources and leave the next phase in a valid state.
+
+======================================================================
+27. PERFORMANCE CONTRACT FOR A LIVING, EVOLVING HOME
+======================================================================
+
+The choreography system must be performance-aware at the phase-selection level.
+
+Before entering an expensive phase:
+- check the active quality tier;
+- check available renderer capabilities;
+- estimate the combined cost of source and destination scenes;
+- avoid simultaneous full-resolution rendering of two scenes on constrained devices;
+- reduce particle counts and shadow complexity when necessary;
+- use pre-rendered or cached assets only where memory cost is justified;
+- avoid loading multiple heavy GLB models at once;
+- cancel obsolete preloads when the user changes scene or leaves Home.
+
+During a phase:
+- track frame time and long tasks;
+- avoid unbounded object creation;
+- cap active particles and secondary objects;
+- keep shader complexity within tested limits;
+- avoid repeated expensive texture uploads;
+- avoid unnecessary render passes;
+- ensure the UI thread remains responsive.
+
+After a phase:
+- dispose temporary resources;
+- release no-longer-needed assets when safe;
+- verify no stale animation actions remain;
+- ensure telemetry returns to expected levels.
+
+If performance falls:
+1. reduce secondary particles;
+2. reduce shadow map quality or shadow count;
+3. reduce render resolution within acceptable visual bounds;
+4. simplify volumetric effects;
+5. use lower-cost transition variants;
+6. pause nonessential ambient layers;
+7. use a stable 2D/pre-rendered fallback if necessary.
+
+Never respond to performance pressure by freezing the UI, blocking the main thread, disabling essential application behavior or allowing memory to grow without bound.
+
+Define measurable acceptance targets based on real hardware. Use 60 FPS as a preferred target on capable hardware, but report measured results honestly. A stable lower tier is better than unstable maximum detail.
+
+======================================================================
+28. HOME-ONLY VISUAL CONTENT AND ORIGINALITY
+======================================================================
+
+All visual content must support the NEXUS identity.
+
+- Prefer original procedural art, properly licensed models and textures, or assets created specifically for NEXUS.
+- Do not download random models from unknown sources.
+- Verify model license, texture license, attribution requirements and redistribution permissions.
+- Keep a manifest with source, license, author, file format, dimensions, texture sizes and intended use.
+- Optimize models before bundling: geometry complexity, texture resolution, compression and loading strategy.
+- Avoid enormous assets that inflate installer size without meaningful visual benefit.
+- Use a consistent art direction across scenes.
+- Do not imitate another product's exact signature composition or proprietary artwork.
+- Avoid childish/cartoonish results unless a specific scene is deliberately stylized; the overall system should feel premium and art-directed.
+- Preserve the original identity of the eight Living Art subjects while upgrading their realism and motion.
+- Do not replace the existing scenes with generic stock 3D assets.
+
+======================================================================
+29. IMPLEMENTATION ORDER — BUILD THE SYSTEM, NOT EIGHT UNRELATED DEMOS
+======================================================================
+
+Recommended execution sequence:
+
+STAGE 1 — R40 SOURCE AND BASELINE
+- Inspect the exact R40 source and production bundle.
+- Reproduce the current eight scenes.
+- Record baseline screenshots, performance and memory.
+- Confirm current lifecycle and telemetry behavior.
+- Record existing defects before modifications.
+
+STAGE 2 — NVT FOUNDATION
+- Define the renderer boundary and Home-only component API.
+- Define scene lifecycle and asset ownership.
+- Define quality tiers and reduced-motion behavior.
+- Define phase and transition state machines.
+- Implement telemetry and deterministic debug controls.
+- Verify mount/unmount and navigation cleanup.
+
+STAGE 3 — ONE COMPLETE REFERENCE SCENE
+- Select the scene that best demonstrates the NVT architecture.
+- Implement real 3D geometry/materials if supported.
+- Add a complete phase graph.
+- Add at least two distinct transitions and one controlled fusion.
+- Validate visual quality and performance.
+- Do not scale the architecture to all scenes until this reference scene passes.
+
+STAGE 4 — MOTION AND TRANSITION LIBRARY
+- Implement reusable motion primitives.
+- Implement transition families.
+- Implement seeded variation.
+- Implement scene fusion rules.
+- Implement intensity pacing and cooldown.
+- Verify deterministic replay and cleanup.
+
+STAGE 5 — REMAINING SCENES
+- Upgrade each scene with its own art direction and phase graph.
+- Reuse the engine, not generic visual content.
+- Verify each scene individually before combining it with others.
+
+STAGE 6 — HOME COMPOSITION
+- Refine centering, spacing, scale, typography and visual hierarchy.
+- Ensure the Living Art area feels integrated into the Home, not like a separate demo.
+- Verify all themes, viewport sizes and scroll states.
+- Preserve the existing Home content and controls.
+
+STAGE 7 — PERFORMANCE AND ACCESSIBILITY
+- Run quality-tier profiling.
+- Verify reduced motion and pause behavior.
+- Verify GPU resource disposal and context recovery.
+- Run long-duration soak tests with automatic scene evolution enabled.
+- Validate behavior when Home is hidden or app is minimized.
+
+STAGE 8 — FINAL FORENSIC QA
+- Run every acceptance test from this document.
+- Capture final screenshots and sequence recordings where supported.
+- Fix every discovered defect.
+- Repeat affected tests.
+- Rebuild production assets after final source changes.
+- Verify that the tested source and delivered bundle are identical.
+
+Do not skip a stage merely to produce a large amount of visual output quickly.
+
+======================================================================
+30. FINAL USER-VISION INTERPRETATION
+======================================================================
+
+The user is asking for an extraordinary visual experience, not a different product philosophy.
+
+Keep these principles in balance:
+
+SPECTACLE:
+The Home should occasionally create genuinely memorable visual moments: beautiful 3D subjects, complex but elegant motion, rich textures, carefully composed lighting, scene evolution and surprising transitions.
+
+COHERENCE:
+Every phase must belong to the same visual universe. The scenes may change mood, but the product must still unmistakably feel like NEXUS.
+
+VARIETY:
+The experience should not repeat a tiny loop. It should have a large library of motion behaviors, phase variations and transition possibilities. Variety must be art-directed, bounded and reproducible.
+
+FLUIDITY:
+Movement must feel smooth and natural. Transitions must not snap, flicker, stutter or cause layout shifts.
+
+PRECISION:
+Objects must be centered, scaled, aligned and layered deliberately. Lighting, shadows, orbit paths and camera movement must be calculated and visually checked.
+
+RESTRAINT:
+Do not turn every moment into a climax. Use quiet periods, negative space and controlled intensity. The Home must remain comfortable to use for long periods.
+
+ENGINEERING:
+No unbounded animation loops, no resource leaks, no main-thread blocking, no untested dependencies, no fake performance claims and no hidden failure states.
+
+BOUNDARIES:
+This is a Home-only initiative. Do not expand the scope into unrelated modules or redesign NEXUS outside the Home.
+
+The final experience should feel like entering a living digital universe that evolves gracefully while the user works: sometimes calm, sometimes breathtaking, always coherent, always unmistakably NEXUS.
+
+======================================================================
+31. ADDITIONAL ACCEPTANCE MATRIX — LIVING RHYTHM
+======================================================================
+
+For each item, report PASS / FAIL / BLOCKED / NOT TESTED and attach evidence.
+
+CHOREOGRAPHY
+[ ] The Home has a phase-based visual choreography engine.
+[ ] Each existing scene has its own authored phase graph.
+[ ] Phase durations are bounded and configurable.
+[ ] Variation is seeded and reproducible.
+[ ] Consecutive sequences do not trivially repeat.
+[ ] The system includes quiet intervals and controlled signature moments.
+[ ] Manual scene selection behaves predictably.
+[ ] Pause stops expensive animation work.
+[ ] Automatic evolution can be disabled.
+[ ] Reduced-motion mode has a deliberate alternate experience.
+
+SCENE FUSION
+[ ] At least the technically viable, art-directed fusion combinations are implemented.
+[ ] Fusion preserves depth, scale, lighting and focal hierarchy.
+[ ] Fusion never causes unbounded scene graph growth.
+[ ] Every fusion has a safe exit path.
+[ ] No ghost objects or stale effects remain after fusion.
+[ ] Low-tier hardware uses a reduced-cost fusion or safe fallback.
+
+TRANSITIONS
+[ ] Multiple distinct transition families exist.
+[ ] Transition selection is context-aware.
+[ ] Transitions are interruptible and cancellable.
+[ ] Failed asset loading does not strand the Home.
+[ ] Transitions remain smooth during resize and visibility changes.
+[ ] Transitions do not block navigation or input.
+[ ] Old scene resources are released after transition completion.
+
+PERFORMANCE
+[ ] No RAF/timer loop remains active when Home is not visible unless strictly required.
+[ ] No React state update occurs every animation frame.
+[ ] Particle and object counts are bounded.
+[ ] Resource usage remains stable during soak testing.
+[ ] Performance governor adapts before severe frame drops.
+[ ] Low-tier mode remains visually coherent.
+[ ] The most expensive fusion and transition paths have been profiled.
+
+VISUAL QUALITY
+[ ] Every phase has been visually inspected.
+[ ] Every transition edge has been exercised in a deterministic test.
+[ ] Focal subject remains correctly centered and framed.
+[ ] No clipping, overlap, banding, flicker or severe aliasing is present.
+[ ] UI text and controls remain readable in every mood.
+[ ] Six theme combinations remain coherent.
+[ ] The overall result is spectacular without visual exhaustion.
+
+Do not mark this matrix complete based only on source inspection or a successful build. Use actual rendered evidence wherever graphical behavior is involved.
+
+======================================================================
+32. FINAL DIRECTIVE TO ARENA AI
+======================================================================
+
+Do not reduce the user's request to "add more animations".
+
+Build a complete, controlled, Home-only living visual experience:
+- a rich library of motion behaviors;
+- distinct scene phases;
+- gradual mood evolution;
+- carefully selected scene fusions;
+- multiple cinematic transitions;
+- varied but reproducible sequences;
+- occasional memorable visual moments;
+- calm periods that preserve usability;
+- performance-aware rendering and lifecycle management.
+
+The result must be visually ambitious and technically disciplined. Every effect must be intentional. Every transition must be tested. Every resource must have an owner and a cleanup path. Every claimed success must have evidence.
+
+Continue autonomously through the complete applicable scope. Do not ask routine questions. Do not stop at a plan or prototype. Do not silently omit requirements. If a requirement cannot be implemented or tested, explain exactly why and classify it honestly.
+
+NEXUS VISION defines the product.
+REISON VISION defines the craft.
+NVT defines the visual technology.
+NEXUS-AGIHP defines the experience.
+
+THE HOME MUST FEEL ALIVE — NOT EXCESSIVE, NOT CHAOTIC, NOT HEAVY. ALIVE, COHERENT, BEAUTIFUL, FLUID AND UNMISTAKABLY NEXUS.
+
+END OF EXPANDED R41 MASTER SPECIFICATION.
+
+END OF EXPANDED MASTER SPECIFICATION.

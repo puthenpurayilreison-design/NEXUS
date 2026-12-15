@@ -1,0 +1,126 @@
+{
+  "checks": [
+    {
+      "name": "served_logo_byte_identical_youtube",
+      "passed": true,
+      "details": "sha256=eaf75558361eac8b\u2026 (15367 bytes)"
+    },
+    {
+      "name": "served_logo_byte_identical_tiktok",
+      "passed": true,
+      "details": "sha256=3a75d4c3396a4a84\u2026 (41699 bytes)"
+    },
+    {
+      "name": "served_logo_byte_identical_instagram",
+      "passed": true,
+      "details": "sha256=5851f1494d20b184\u2026 (166077 bytes)"
+    },
+    {
+      "name": "served_logo_byte_identical_facebook",
+      "passed": true,
+      "details": "sha256=bdff6b47a87f2918\u2026 (26391 bytes)"
+    },
+    {
+      "name": "served_logo_byte_identical_x",
+      "passed": true,
+      "details": "sha256=43cd6b9aea76a30c\u2026 (22942 bytes)"
+    },
+    {
+      "name": "pc_analyzer_main_screen_clutter_removed",
+      "passed": true,
+      "details": "Only CPU, GPU, RAM, Storage, and System shown on main screen"
+    },
+    {
+      "name": "pc_analyzer_honest_sensor_temperatures",
+      "passed": true,
+      "details": "cpu_temp=None, gpu_temp=None"
+    },
+    {
+      "name": "pc_analyzer_secondary_diagnostics_toggle",
+      "passed": true,
+      "details": "Toggled Advanced -> Essential cleanly"
+    },
+    {
+      "name": "storage_xray_content_verified_duplicates_and_largest_files",
+      "passed": true,
+      "details": "Verified SHA-256 duplicate shown while same-name different-content file excluded"
+    },
+    {
+      "name": "storage_xray_optional_technical_details_toggle",
+      "passed": true,
+      "details": "Verified secondary details hidden by default"
+    },
+    {
+      "name": "media_all_11_mandatory_urls_exact_logos_zero_layout_shift",
+      "passed": true,
+      "details": "All 11 URL patterns matched exact supplied PNGs with 0px layout shift"
+    },
+    {
+      "name": "media_progressive_typing_detection",
+      "passed": true,
+      "details": "All 5 platforms stay neutral without `/` and activate immediately once `/` is added"
+    },
+    {
+      "name": "media_mixed_case_recognized_and_input_unmodified",
+      "passed": true,
+      "details": "preserved='  HTTPS://WWW.INSTAGRAM.COM/Reel/C999/  '"
+    },
+    {
+      "name": "media_clear_resets_immediately_to_neutral",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "media_rejects_unknown_lookalike_and_path_query_urls",
+      "passed": true,
+      "details": "Verified 7 negative/spoof URLs stay neutral"
+    },
+    {
+      "name": "theme_combo_nexus_dark_clean",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "theme_combo_nexus_light_clean",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "theme_combo_glassmorphism_light_clean",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "theme_combo_glassmorphism_dark_clean",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "theme_combo_gold_dark_clean",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "theme_combo_gold_light_clean",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "zero_page_errors",
+      "passed": true,
+      "details": "errors=[]"
+    }
+  ],
+  "screenshots": [
+    "/home/user/NEXUS/verification/final_clean_ui_screenshots/01_pc_analyzer_essential_main.png",
+    "/home/user/NEXUS/verification/final_clean_ui_screenshots/02_storage_xray_clean_overview.png",
+    "/home/user/NEXUS/verification/final_clean_ui_screenshots/03_media_downloader_neutral_idle.png",
+    "/home/user/NEXUS/verification/final_clean_ui_screenshots/04_media_logo_youtube.png",
+    "/home/user/NEXUS/verification/final_clean_ui_screenshots/04_media_logo_tiktok.png",
+    "/home/user/NEXUS/verification/final_clean_ui_screenshots/04_media_logo_instagram.png",
+    "/home/user/NEXUS/verification/final_clean_ui_screenshots/04_media_logo_facebook.png",
+    "/home/user/NEXUS/verification/final_clean_ui_screenshots/04_media_logo_x.png",
+    "/home/user/NEXUS/verification/final_clean_ui_screenshots/05_theme_nexus_light_media_x.png",
+    "/home/user/NEXUS/verification/final_clean_ui_screenshots/05_theme_gold_dark_media_x.png"
+  ]
+}

@@ -1,0 +1,1426 @@
+# NEXUS — ADVANCED MEDIA DOWNLOADER
+## REISON VISION · MASTER INTEGRATION, PREMIUM UI & ANIMATION DIRECTIVE
+
+You are working on NEXUS, an existing Windows desktop utility suite.
+
+I have supplied an HTML/CSS/JavaScript prototype for a Universal Media Downloader. I also have the original file available in the project.
+
+Your task is to study this prototype and transform its strongest ideas into a fully integrated, production-quality NEXUS module.
+
+**This is not a request to paste the HTML into NEXUS.**
+
+You must adapt, redesign, engineer, integrate, animate, test and refine it until it feels like it was originally designed as part of NEXUS.
+
+The governing philosophy is **REISON VISION**.
+
+---
+
+# 1. THE NON-NEGOTIABLE PHILOSOPHY
+
+Quality over quantity.
+
+I do not want 1,000 mediocre features. I want a small number of exceptionally well-designed, genuinely useful and reliable features.
+
+Do not rush.
+Do not implement features simply because they appear in the prototype.
+Do not introduce unnecessary complexity.
+Do not sacrifice stability for visual effects.
+Do not leave placeholder functionality disguised as completed functionality.
+
+Take the time necessary to make good engineering decisions.
+
+If an idea from the prototype is technically weak, unsuitable for NEXUS or unnecessarily complicated, improve it or replace it with a better solution.
+
+Your responsibility is to preserve the original concept while elevating its execution.
+
+The finished module must demonstrate:
+- Premium visual design.
+- Precise spacing and alignment.
+- Excellent typography.
+- Consistent NEXUS identity.
+- Premium, purposeful animations.
+- Real functionality.
+- Reliable error handling.
+- Strong security.
+- Efficient performance.
+- Thorough testing.
+- Excellent Windows desktop integration.
+
+# 2. FIRST: STUDY THE EXISTING NEXUS ARCHITECTURE
+
+Before modifying anything:
+
+1. Inspect the complete existing Media Downloader implementation.
+2. Identify the frontend components, Rust backend services, RPC commands, download engine, state management, database integration and existing download history.
+3. Identify which features already work.
+4. Identify missing functionality and existing bugs.
+5. Inspect the current NEXUS design system, themes, colors, typography, spacing, animations and reusable components.
+6. Understand how the module communicates with the rest of the application.
+7. Identify existing functionality that must be preserved.
+
+Do not create a parallel downloader engine if a suitable one already exists.
+
+Do not duplicate existing services.
+
+Do not break the Download Manager or any other NEXUS module.
+
+Produce a short implementation plan before making changes.
+
+# 3. USE THE PROVIDED HTML AS A DESIGN REFERENCE
+
+Study the supplied prototype carefully.
+
+Preserve and improve its strongest concepts:
+
+- Central media downloader card.
+- Platform auto-detection.
+- Platform-specific visual identity.
+- Dynamic accent colors.
+- Animated platform hero.
+- URL input and inspection action.
+- Single URL and playlist mode.
+- Batch URL mode, if genuinely supported.
+- Download history.
+- Platform detection test strip, if useful.
+- Responsive layout.
+- Visual feedback for application states.
+
+The prototype currently contains several simulated interactions. For example, the Inspect Media button only displays a toast, and the Paste fallback loads a sample URL.
+
+These must never be mistaken for real functionality.
+
+Replace simulations with actual functionality or remove them.
+
+Do not promise a platform, format, quality or capability that the backend cannot genuinely provide.
+
+# 4. PREMIUM ANIMATION SYSTEM — MANDATORY
+
+This is a major part of the task.
+
+I want the finished Media Downloader to feel exceptionally polished and alive, with animations that communicate state, provide feedback and create a premium experience.
+
+Do not simply copy the existing CSS animations. Evaluate them, improve them and integrate them into the NEXUS animation system.
+
+## 4.1 Platform detection animation
+
+When a supported URL is detected:
+
+- The interface should smoothly transition into the detected platform state.
+- The platform emblem should appear with a refined spring animation.
+- The platform title and supporting information should reveal progressively.
+- Feature indicators should appear with subtle staggered timing.
+- The accent color should transition smoothly.
+- The input field should acknowledge the detected platform.
+- A restrained visual scan or light sweep may communicate successful recognition.
+
+When switching between platforms, the animation must transition naturally without flicker, layout jumps or duplicated animation triggers.
+
+## 4.2 Premium hero animation
+
+The detected platform emblem should have a carefully designed entrance.
+
+Use:
+- Controlled spring motion.
+- Subtle scale and rotation.
+- Natural settling.
+- Refined opacity transitions.
+- Optional restrained glow where appropriate.
+
+Avoid excessive bouncing, cartoon-like motion or distracting effects.
+
+## 4.3 Input interaction animations
+
+Implement polished interactions for:
+- Input focus.
+- URL paste.
+- URL validation.
+- Platform recognition.
+- Invalid URL feedback.
+- Clearing the input.
+- Loading and inspection.
+- Successful inspection.
+- Errors and recovery.
+
+The input must feel responsive and precise.
+
+## 4.4 Button micro-interactions
+
+Buttons should have consistent and refined:
+- Hover transitions.
+- Press feedback.
+- Focus indicators.
+- Loading states.
+- Disabled states.
+- Success and error feedback.
+
+Do not make every button glow or bounce.
+
+## 4.5 Loading and progress animations
+
+Real downloads and inspections need meaningful progress feedback.
+
+Where supported, display:
+- Inspection progress.
+- Download progress.
+- Download speed.
+- Estimated remaining time, only when reliable.
+- Current download status.
+- Completion feedback.
+- Error and retry states.
+
+Use smooth progress transitions without fabricating progress values.
+
+## 4.6 Transitions between modes
+
+Single URL, playlist, batch and history modes should transition smoothly.
+
+Avoid abrupt content replacement, excessive movement or changes in container dimensions that make the interface feel unstable.
+
+## 4.7 Reduced-motion support
+
+Respect the operating system's reduced-motion preference.
+
+When reduced motion is enabled:
+- Remove unnecessary movement.
+- Disable decorative shockwaves and large scaling effects.
+- Preserve clear state transitions.
+- Keep the interface fully usable.
+
+## 4.8 Animation performance
+
+Animations must be efficient.
+
+Prefer compositor-friendly properties such as transform and opacity.
+
+Avoid:
+- Excessive backdrop-filter usage.
+- Continuous unnecessary animations.
+- Expensive layout recalculations.
+- Animation loops that continue when the module is hidden.
+- Memory leaks from event listeners or animation timers.
+- Multiple conflicting animation systems.
+
+Use the existing NEXUS animation presets wherever possible.
+
+The final result must feel premium without compromising responsiveness.
+
+# 5. NEXUS VISUAL IDENTITY
+
+The prototype uses its own dark navy and platform-specific colors.
+
+Do not allow it to look like a separate website embedded inside NEXUS.
+
+Integrate it into the existing NEXUS design language.
+
+Requirements:
+
+- Use NEXUS typography and design tokens.
+- Respect the active NEXUS theme.
+- Support all existing theme and appearance combinations.
+- Preserve the NEXUS royal-blue signature identity.
+- Use platform colors as contextual accents, not as replacements for the overall NEXUS identity.
+- Respect the existing Liquid Glass design system.
+- Apply glass effects selectively and intentionally.
+- Avoid excessive blur.
+- Preserve the special zero-blur treatment of the Gold theme.
+- Use consistent radii, borders, shadows and spacing.
+- Maintain excellent contrast and readability.
+
+The result must look native to NEXUS in every theme.
+
+# 6. UI PRECISION AND LAYOUT
+
+Perform a complete visual refinement.
+
+Inspect:
+- Header alignment.
+- Main card dimensions.
+- Input proportions.
+- Platform selector spacing.
+- Icon sizes.
+- Typography hierarchy.
+- Vertical rhythm.
+- Responsive behavior.
+- Empty states.
+- Loading states.
+- Error states.
+- Download results.
+- History layout.
+
+Prevent:
+- Overflow.
+- Clipped text.
+- Misaligned icons.
+- Uneven padding.
+- Unnecessary whitespace.
+- Duplicated information.
+- Unstable component heights.
+- Layout shifts during animations.
+
+Test different window sizes and Windows display scaling settings.
+
+Do not assume the prototype's fixed 960px layout is appropriate for every NEXUS window size.
+
+# 7. FUNCTIONAL ENGINEERING
+
+Every visible control must have a real purpose.
+
+## URL detection
+
+Implement robust URL parsing and validation.
+
+Do not rely exclusively on regular expressions to establish that a URL belongs to a platform.
+
+Validate hostnames correctly, including subdomains and supported short-link domains.
+
+Reject malformed URLs and misleading lookalike domains.
+
+Do not automatically trust a URL simply because its text contains a platform name.
+
+## Media inspection
+
+The Inspect Media action must call the actual NEXUS backend.
+
+Where supported, return:
+- Media title.
+- Thumbnail.
+- Duration.
+- Available formats.
+- Available resolutions.
+- Available audio streams.
+- File size estimates, when available.
+- Playlist information.
+- Platform and source information.
+
+Represent unavailable information honestly.
+
+## Download functionality
+
+Connect to the existing download engine.
+
+Support only capabilities that can be implemented reliably.
+
+Where supported:
+- Video downloads.
+- Audio extraction.
+- Resolution selection.
+- Format selection.
+- Playlist downloads.
+- Batch processing.
+- Download cancellation.
+- Retry.
+- Progress monitoring.
+- Download history.
+
+Do not claim universal 4K, 60fps, watermark removal or 320 kbps availability. These depend on the actual source and available media streams.
+
+## Clipboard
+
+Implement genuine clipboard integration.
+
+If clipboard access fails, show a clear explanation.
+
+Never replace a failed clipboard operation with a fake sample URL.
+
+## History
+
+Use the existing NEXUS persistence architecture where appropriate.
+
+History should be accurate, useful and consistent with the Download Manager.
+
+Avoid storing unnecessary sensitive information.
+
+# 8. SECURITY, PRIVACY AND PLATFORM COMPLIANCE
+
+Treat every submitted URL as untrusted input.
+
+Implement appropriate protections against:
+- SSRF.
+- Localhost and private-network access.
+- Redirect-based host changes.
+- DNS rebinding where applicable.
+- Unsafe URL schemes.
+- Malformed URLs.
+- Unexpected response sizes.
+- Unsafe filenames.
+- Path traversal.
+- Command injection.
+- Untrusted metadata.
+- Malicious media files.
+
+Validate every redirect destination before following it.
+
+Do not expose internal backend paths, credentials or sensitive diagnostics in the frontend.
+
+Respect copyright, platform terms and access restrictions.
+
+Do not bypass DRM, paywalls, authentication requirements, private content restrictions or other access controls.
+
+Support legitimate downloading and processing of content the user is authorized to access.
+
+# 9. PLATFORM COMPATIBILITY
+
+The prototype lists:
+
+- YouTube.
+- TikTok.
+- Instagram.
+- Facebook.
+- X.
+- TamilMV.
+- 4KHDHub.
+
+Treat these as candidate platform integrations, not guaranteed capabilities.
+
+For each platform:
+
+1. Verify the actual backend support.
+2. Verify whether public media inspection works.
+3. Verify which media formats are available.
+4. Verify playlist or batch support where applicable.
+5. Handle unsupported URLs honestly.
+6. Handle platform changes and temporary failures gracefully.
+
+Do not fabricate successful platform detection as proof that media extraction works.
+
+Keep platform detection separate from actual media inspection.
+
+# 10. ERROR HANDLING AND RELIABILITY
+
+Create clear, useful states for:
+
+- Invalid URL.
+- Unsupported platform.
+- Private or inaccessible content.
+- Network failure.
+- Rate limiting.
+- Platform restrictions.
+- Expired media links.
+- Extraction failure.
+- Download failure.
+- Insufficient storage.
+- Permission errors.
+- Cancelled operations.
+
+Do not show generic success messages when an operation has not succeeded.
+
+Allow recovery where possible.
+
+Never lose existing download history because of an inspection or download failure.
+
+# 11. PERFORMANCE AND CODE QUALITY
+
+Inspect the implementation for:
+
+- Duplicate code.
+- Unnecessary dependencies.
+- Dead code.
+- Memory leaks.
+- Unnecessary re-renders.
+- Excessive polling.
+- Blocking operations.
+- Unnecessary database queries.
+- Inefficient media processing.
+- Unhandled asynchronous operations.
+
+Keep expensive operations outside the UI thread.
+
+Use appropriate cancellation and concurrency controls.
+
+Keep frontend and Rust responsibilities cleanly separated.
+
+Do not create abstractions that add complexity without a real benefit.
+
+# 12. COMPLETE TESTING
+
+Test the actual implementation, not just the appearance.
+
+Include:
+
+- Rust unit tests.
+- Frontend tests.
+- RPC integration tests.
+- URL parsing tests.
+- Platform detection tests.
+- Invalid URL tests.
+- Redirect security tests.
+- Download cancellation tests.
+- Error recovery tests.
+- History persistence tests.
+- Theme compatibility tests.
+- Reduced-motion tests.
+- Animation state tests.
+- Window resizing tests.
+- Windows display scaling tests.
+
+Where live platform access is unavailable, clearly distinguish mocked tests from live tests.
+
+Do not report mocked success as live platform verification.
+
+Capture screenshots of the final interface across the existing NEXUS themes and appearances.
+
+Inspect the screenshots manually for visual defects.
+
+Run a regression test on the other NEXUS modules.
+
+# 13. FINAL REFINEMENT
+
+After implementation, do not immediately declare completion.
+
+Perform a dedicated refinement pass.
+
+Ask yourself:
+
+- Does this genuinely look like NEXUS?
+- Are the animations elegant rather than excessive?
+- Does every button work?
+- Is any information repeated?
+- Is anything visually misaligned?
+- Does the interface remain stable during transitions?
+- Does the module behave correctly when a platform fails?
+- Are the loading and error states polished?
+- Is the implementation maintainable?
+- Is there any feature that should be removed because it adds complexity without value?
+
+Fix everything that can reasonably be fixed.
+
+Do not introduce new features during this final pass unless they solve a clearly identified problem.
+
+# 14. COMPLETION REPORT
+
+Provide a factual report containing:
+
+1. Existing architecture inspected.
+2. Files and components modified.
+3. Features implemented.
+4. Features deliberately excluded and why.
+5. Animation system implemented.
+6. UI and visual refinements.
+7. Security improvements.
+8. Tests executed and exact results.
+9. Live versus mocked verification.
+10. Known limitations.
+11. Regression results for other NEXUS modules.
+12. Final build and release status.
+
+Include screenshots of the finished module and relevant test evidence.
+
+Do not claim Windows runtime verification if it was not actually performed.
+
+# FINAL DIRECTIVE
+
+Take your time.
+
+Work carefully and patiently. There is no requirement to finish quickly.
+
+Do not sacrifice quality to complete more features.
+
+Preserve the existing NEXUS architecture and functionality.
+
+The HTML prototype is a starting point, not a limitation and not a final design.
+
+I want the finished result to feel like a premium, native NEXUS product, with genuinely excellent animations, precise UI, reliable engineering and no careless shortcuts.
+
+**Better five exceptional features than fifty mediocre ones.**
+
+**REISON VISION.**
+# NEXUS — LOCKED VAULT
+## REISON VISION · MAXIMUM SECURITY & CRYPTOGRAPHIC AUDIT
+
+This task is dedicated exclusively to the security of the existing NEXUS Locked Vault.
+
+I want you to perform an extremely thorough security audit of the Vault, verify its actual encryption implementation, identify weaknesses, and improve anything that does not meet a high-security standard.
+
+**Do not assume the Vault is secure simply because it has a password screen, encryption functions or a lock icon. Prove what is actually protected.**
+
+This is a security-critical component. Work patiently, carefully and methodically.
+
+## 1. COMPLETE SECURITY ARCHITECTURE AUDIT
+
+Inspect the entire Vault implementation:
+
+- Rust backend.
+- Frontend and UI.
+- Encryption and decryption routines.
+- Key derivation.
+- Password verification.
+- SQLite storage.
+- File storage.
+- Temporary files.
+- Memory handling.
+- IPC and RPC communication.
+- Windows-specific integrations.
+- Backup and recovery mechanisms.
+- Session and lock management.
+
+Trace the complete lifecycle of sensitive data, from import to encryption, storage, retrieval, decryption and deletion.
+
+Identify every location where plaintext or cryptographic keys could exist.
+
+Do not modify unrelated NEXUS modules.
+
+## 2. ENCRYPTION STRENGTH
+
+Verify whether the Vault uses a modern, authenticated encryption algorithm.
+
+Evaluate appropriate standards, such as:
+
+- AES-256-GCM.
+- XChaCha20-Poly1305.
+
+Use a well-maintained, audited cryptographic library rather than implementing cryptographic primitives yourself.
+
+Verify:
+
+- Authenticated encryption is actually used.
+- Every encrypted object has appropriate authentication.
+- Nonces are generated securely and never reused with the same key.
+- Authentication failures are handled safely.
+- Ciphertext cannot be silently modified without detection.
+- Encryption keys are not hardcoded.
+- Encryption keys are not derived through weak or predictable methods.
+
+Choose an appropriate design and document why.
+
+## 3. MASTER PASSWORD AND KEY DERIVATION
+
+Audit the password-based key derivation system.
+
+Prefer a modern, memory-hard password KDF such as Argon2id, with parameters selected according to current security guidance and measured Windows performance.
+
+Verify:
+
+- Unique random salts.
+- Adequate memory cost.
+- Adequate iteration/time cost.
+- Adequate parallelism.
+- Secure password handling.
+- No plaintext password storage.
+- No reversible password storage.
+- No weak fallback when key derivation fails.
+
+Do not confuse password verification with encryption-key security.
+
+Ensure that the master password is not recoverable from the database.
+
+## 4. KEY MANAGEMENT
+
+This is one of the most important parts of the audit.
+
+Verify that:
+
+- Encryption keys are never stored in plaintext beside encrypted data.
+- Keys are not exposed through frontend state.
+- Keys are not sent unnecessarily through IPC.
+- Keys are not written to logs.
+- Keys are not included in crash reports.
+- Keys are not persisted in temporary files.
+- Sensitive keys are cleared from memory as soon as reasonably possible.
+- Key rotation is considered where appropriate.
+- Recovery mechanisms do not silently undermine the encryption model.
+
+Evaluate Windows DPAPI or Windows Credential Manager where appropriate.
+
+However, do not introduce a design that makes the Vault dependent on an insecure plaintext key cache.
+
+Clearly explain the threat model and consequences of device compromise.
+
+## 5. DATABASE AND FILE SYSTEM PROTECTION
+
+Inspect SQLite and every file-storage location.
+
+Determine whether sensitive content, filenames, metadata, thumbnails, previews, attachments or temporary files remain exposed.
+
+Check:
+
+- Database contents.
+- WAL files.
+- SHM files.
+- Journal files.
+- Temporary extraction directories.
+- Application logs.
+- Windows temporary directories.
+- Crash dumps.
+- Backups.
+- Exported files.
+- Thumbnail caches.
+
+Ensure sensitive data is encrypted wherever the security model requires it.
+
+Do not assume encrypting the main database automatically encrypts WAL files or external files.
+
+Ensure database migrations preserve existing user data.
+
+## 6. MEMORY AND RUNTIME SECURITY
+
+Investigate whether decrypted content or keys remain accessible after the Vault is locked.
+
+Check:
+
+- Frontend memory.
+- Rust process memory.
+- Temporary buffers.
+- Clipboard contents.
+- Image previews.
+- File previews.
+- Background tasks.
+- Cached decrypted content.
+- Application suspension and shutdown.
+
+Implement reasonable memory hygiene.
+
+Use zeroization techniques where appropriate, while documenting their limitations.
+
+Locking the Vault should terminate or invalidate access to decrypted content and sensitive operations.
+
+Test whether previously opened content remains accessible after locking.
+
+## 7. BRUTE-FORCE AND UNAUTHORIZED ACCESS
+
+Audit the authentication and unlock mechanism.
+
+Test:
+
+- Repeated incorrect passwords.
+- Password guessing.
+- Rate limiting.
+- Timing differences.
+- Authentication bypass.
+- Session reuse.
+- Stale unlock tokens.
+- RPC calls while locked.
+- Direct backend calls bypassing frontend restrictions.
+- Unauthorized file access.
+
+Do not rely exclusively on the frontend to enforce Vault locking
+# NEXUS — UNIVERSAL COMPRESSOR
+## REISON VISION · THREE INTELLIGENT COMPRESSION MODES
+
+Upgrade the existing NEXUS Universal Compressor with a refined three-mode compression system.
+
+The user must be able to choose between exactly three primary modes:
+
+1. **High Quality**
+2. **Balanced**
+3. **Smallest Size — Maximum Compression**
+
+The implementation must be genuinely functional, intelligently optimized for each file type and fully integrated into NEXUS.
+
+Do not simply create three UI presets that use the same compression settings.
+
+Each mode must have a meaningful and measurable difference.
+
+# 1. THREE COMPRESSION MODES
+
+## MODE 1 — HIGH QUALITY
+
+Purpose: preserve the original quality as much as possible while still reducing file size where feasible.
+
+Requirements:
+- Prioritize visual, audio or document quality.
+- Use lossless compression whenever it provides a meaningful benefit.
+- For lossy formats, use very high-quality encoding settings.
+- Avoid unnecessary resizing or resolution reduction.
+- Preserve metadata where appropriate and safe.
+- Avoid transformations that unnecessarily degrade the original.
+
+The resulting file should remain as close to the original as technically possible.
+
+## MODE 2 — BALANCED
+
+Purpose: achieve a sensible compromise between quality and file size.
+
+Requirements:
+- Use intelligent compression settings based on file type.
+- Reduce unnecessary file overhead.
+- Apply appropriate image optimization.
+- Optimize audio and video encoding when supported.
+- Preserve important metadata.
+- Avoid noticeable quality degradation under normal viewing or listening conditions.
+
+This should be the recommended default mode.
+
+## MODE 3 — SMALLEST SIZE (MAXIMUM COMPRESSION)
+
+<badge>Highest priority for this task</badge>
+
+Purpose: achieve the smallest practical output file while preserving the greatest quality that the selected compression ratio allows.
+
+This mode must be genuinely aggressive and intelligently optimized.
+
+Example target:
+
+Original file: 200 KB
+
+Desired output: approximately 40 KB or smaller, where technically achievable.
+
+The objective is to approach or exceed an 80% reduction while retaining the best possible perceptual quality.
+
+Do not simply reduce quality blindly.
+
+Use an intelligent optimization process:
+
+1. Inspect the input file.
+2. Identify its actual format and characteristics.
+3. Estimate achievable compression.
+4. Select suitable encoding parameters.
+5. Generate a candidate output.
+6. Measure the resulting size.
+7. Evaluate quality where appropriate.
+8. Retry with carefully adjusted parameters if worthwhile.
+9. Stop when further compression would cause unacceptable degradation or no meaningful size improvement.
+
+The system should seek the best quality-to-size result, not blindly pursue a numerical target.
+
+If 40 KB is not achievable without severe degradation, explain this honestly and return the best acceptable result.
+
+Never claim that the output is visually identical if lossy compression has changed it.
+
+# 2. FORMAT-SPECIFIC INTELLIGENCE
+
+Do not use one universal compression algorithm for every file.
+
+Detect file types and select suitable techniques.
+
+## Images
+
+Support appropriate formats such as:
+- JPEG.
+- PNG.
+- WebP.
+- AVIF, where supported.
+- Other existing supported formats.
+
+For Maximum Compression:
+- Optimize encoding quality.
+- Remove unnecessary metadata when appropriate.
+- Analyze dimensions and image complexity.
+- Use palette reduction for suitable graphics.
+- Consider WebP or AVIF conversion when appropriate.
+- Preserve transparency when required.
+- Avoid destructive transformations for images that require exact pixel preservation.
+
+A photograph and a transparent logo must not receive the same optimization strategy.
+
+## PDF
+
+Where supported:
+- Optimize embedded images.
+- Remove unnecessary document overhead.
+- Compress streams.
+- Preserve fonts and text.
+- Preserve document structure.
+- Avoid rasterizing the entire document unnecessarily.
+- Preserve readability and important interactive elements.
+
+## Video
+
+Where supported:
+- Select efficient codecs and encoding settings.
+- Optimize bitrate based on resolution and content.
+- Preserve audio quality appropriately.
+- Avoid unnecessary resolution changes.
+- Estimate output size.
+- Provide an honest quality-versus-size trade-off.
+
+## Audio
+
+Where supported:
+- Select efficient codecs.
+- Use suitable bitrate settings.
+- Preserve sample rate and channels where appropriate.
+- Avoid unnecessary transcoding.
+- Do not convert lossless audio into lossy audio without clearly communicating the quality trade-off.
+
+## Archives and other files
+
+Use appropriate compression algorithms and levels.
+
+Recognize that already-compressed formats may not become meaningfully smaller.
+
+Do not repeatedly recompress files when doing so provides no benefit.
+
+# 3. INTELLIGENT MAXIMUM COMPRESSION ENGINE
+
+Build a controlled optimization process.
+
+Where appropriate, generate multiple candidate outputs with different compression parameters.
+
+Compare:
+- Output size.
+- Quality.
+- Processing time.
+- Compatibility.
+- Format limitations.
+
+Select the best result according to the selected mode.
+
+Do not create unlimited encoding loops.
+
+Use sensible iteration limits, cancellation support and resource limits.
+
+Allow the user to cancel processing safely.
+
+Preserve the original file at all times.
+
+Never overwrite the original automatically.
+
+# 4. QUALITY AND SIZE TRANSPARENCY
+
+Show clear before-and-after information:
+
+- Original file size.
+- Compressed file size.
+- Percentage reduction.
+- Amount of space saved.
+- Output format.
+- Selected compression mode.
+- Processing duration.
+
+For images, show a before-and-after preview where appropriate.
+
+For formats where quality cannot be measured objectively, do not invent a quality score.
+
+If the requested target cannot be reached, explain why.
+
+Do not display misleading claims such as "100% quality" or "identical quality" after lossy conversion.
+
+# 5. PREMIUM NEXUS UI
+
+Integrate the three modes into the existing Universal Compressor.
+
+The selection interface should be exceptionally clean and understandable.
+
+Each mode should have:
+- Clear name.
+- Short explanation.
+- Distinct visual identity.
+- Selected state.
+- Smooth transitions.
+- Appropriate icons or indicators.
+
+Make Maximum Compression visually recognizable without making it look dangerous or unnecessarily aggressive.
+
+Use the existing NEXUS design system, themes, typography and animation presets.
+
+Support all existing theme and appearance combinations.
+
+Add refined animations for:
+- Mode selection.
+- File inspection.
+- Compression start.
+- Progress updates.
+- Completion.
+- Before-and-after comparison.
+- Error and recovery states.
+
+Respect reduced-motion settings.
+
+Do not overload the screen with cards, graphs or unnecessary metrics.
+
+# 6. PERFORMANCE AND RESOURCE MANAGEMENT
+
+Compression can be computationally expensive.
+
+Ensure:
+- Work does not freeze the interface.
+- Cancellation works.
+- Temporary files are cleaned up.
+- Memory usage is controlled.
+- Large files are processed safely.
+- Progress reflects actual work.
+- Failed operations do not corrupt the original.
+- Concurrent operations are controlled.
+
+Reuse existing NEXUS infrastructure wherever possible.
+
+# 7. TESTING
+
+Test each compression mode independently.
+
+Include:
+- Small images.
+- Large images.
+- Photographs.
+- Transparent PNGs.
+- Logos and icons.
+- PDFs with text.
+- PDFs with images.
+- Audio.
+- Video.
+- Already-compressed files.
+- Unsupported formats.
+- Corrupted files.
+- Large files.
+- Cancellation.
+- Insufficient storage.
+- Output integrity.
+
+Create a representative benchmark set.
+
+For each test, record:
+- Original size.
+- Output size.
+- Reduction percentage.
+- Processing time.
+- Quality observations.
+- Whether the output opens correctly.
+
+Include a test case for a 200 KB image and investigate whether approximately 40 KB can be achieved without unacceptable quality loss.
+
+Do not manipulate benchmark results or select only easy examples.
+
+# 8. FINAL ACCEPTANCE CRITERIA
+
+The three modes must produce meaningfully different behavior.
+
+High Quality must prioritize fidelity.
+
+Balanced must provide a sensible compromise.
+
+Smallest Size must intelligently pursue the smallest practical file while preserving the best achievable quality.
+
+Every mode must work with the formats it claims to support.
+
+The original file must remain safe.
+
+The UI must clearly communicate what happened.
+
+Do not add unnecessary features.
+
+Do not rush.
+
+REISON VISION: maximum quality, maximum engineering precision, and maximum useful compression — without pretending that physical or mathematical limitations do not exist.
+# ADDITIONAL REQUIREMENT — PDF STUDIO + UNIVERSAL COMPRESSOR
+
+Implement the three compression modes in BOTH NEXUS modules:
+
+1. Universal Compressor.
+2. PDF Studio, specifically its PDF compression functionality.
+
+Both modules must offer:
+
+- High Quality
+- Balanced
+- Smallest Size (Maximum Compression)
+
+## UNIVERSAL COMPRESSOR
+
+Apply intelligent, format-specific compression to supported images, videos, audio files, PDFs and other supported formats.
+
+## PDF STUDIO
+
+Implement dedicated PDF optimization for all three modes.
+
+**High Quality**
+- Preserve document quality and readability.
+- Preserve images at high quality.
+- Preserve fonts, text, vector elements and document structure.
+- Avoid unnecessary transformations.
+
+**Balanced**
+- Optimize embedded images.
+- Compress PDF streams.
+- Remove unnecessary overhead.
+- Preserve text, fonts, links and document structure wherever possible.
+
+**Smallest Size — Maximum Compression**
+- Aggressively optimize embedded images while retaining the best achievable visual quality.
+- Select suitable image formats and encoding parameters.
+- Remove unnecessary metadata and redundant objects where safe.
+- Optimize fonts and PDF resources.
+- Compress streams and document structures.
+- Avoid unnecessary rasterization.
+- Preserve searchable text, links, page order and document usability wherever technically possible.
+
+Use an iterative optimization strategy where appropriate: generate candidate outputs, measure their sizes, evaluate quality and select the best acceptable result.
+
+A 200 KB PDF should be tested against a target of approximately 40 KB or less, when technically achievable. This is a target, never a guaranteed result.
+
+## SHARED EXPERIENCE
+
+Both modules must use consistent:
+- Mode names.
+- Visual hierarchy.
+- Theme integration.
+- Typography.
+- Animations.
+- Before-and-after statistics.
+- Progress indicators.
+- Error handling.
+
+However, do not force the same underlying compression algorithm onto every file type.
+
+The Universal Compressor and PDF Studio should reuse appropriate shared infrastructure without duplicating code or creating unnecessary coupling.
+
+Test both modules independently, including PDF integrity, searchable text, embedded images, links, fonts and document readability.
+
+Preserve original files. Never silently overwrite them.
+
+**Important:** Both modules must have genuinely working compression modes, not just three selectable UI buttons.
+
+REISON VISION. Quality over quantity.
+# NEXUS — PREMIUM INTERACTIVE SEGMENTED CONTROL
+## REISON VISION · ADVANCED GLASSMORPHIC DRAG-TO-SWITCH SYSTEM
+
+I have supplied an HTML/CSS/JavaScript prototype implementing a glassmorphic segmented control with a spring-animated sliding indicator, pointer dragging, horizontal scrolling and keyboard navigation.
+
+Your task is to study it and transform its strongest interaction and visual ideas into a native, reusable NEXUS component.
+
+This is not a request to embed the HTML page into NEXUS.
+
+I want you to engineer a polished, production-quality interaction system that feels naturally integrated into NEXUS.
+
+**The central feature is the animated sliding selection pill that physically follows the user's drag and smoothly settles into the selected option.**
+
+The result must follow REISON VISION: precision, elegance, excellent interaction design, restrained visual effects and reliable engineering.
+
+---
+
+# 1. INSPECT BEFORE IMPLEMENTING
+
+First inspect:
+
+- Existing NEXUS frontend architecture.
+- React and TypeScript conventions.
+- Existing segmented controls, tabs and selectors.
+- Shared component library.
+- Animation utilities and spring presets.
+- Theme tokens.
+- Liquid Glass design system.
+- Reduced-motion handling.
+- Windows desktop input behavior.
+- Existing modules that could benefit from this component.
+
+Determine whether a similar component already exists.
+
+Reuse and improve existing infrastructure rather than creating duplicate systems.
+
+Do not modify unrelated modules unnecessarily.
+
+# 2. THE CORE INTERACTION
+
+Recreate and refine the prototype's most important feature:
+
+A sliding active indicator that moves naturally between selectable options.
+
+It must support:
+
+- Normal click selection.
+- Touch selection where supported.
+- Left-click and hold.
+- Horizontal drag-to-switch.
+- Smooth spring interpolation.
+- Natural settling when released.
+- Elastic resistance at the boundaries.
+- Subtle stretching or compression during movement.
+- Accurate alignment with each option.
+- Smooth transitions when the selected option changes programmatically.
+
+The indicator must follow the actual pointer movement during a drag, not merely jump between predefined positions.
+
+The interaction should feel tactile, fluid and precise.
+
+Do not introduce excessive bounce or artificial movement.
+
+# 3. PREMIUM SPRING PHYSICS
+
+The original prototype uses a spring simulation for the sliding pill.
+
+Study its approach, but do not copy it blindly.
+
+Create or reuse a stable spring animation implementation.
+
+Requirements:
+
+- Consistent movement at different frame rates.
+- Smooth settling without oscillation.
+- No visible jitter.
+- No geometry drift.
+- No animation loop running unnecessarily.
+- Correct behavior when the component resizes.
+- Correct behavior when the active option changes during animation.
+- Safe handling of pointer cancellation.
+- No stuck dragging state.
+
+Use appropriate damping and stiffness values.
+
+Prefer transform-based animation where practical.
+
+Avoid continuously animating layout properties when a transform-based solution is sufficient.
+
+The indicator should feel responsive without appearing mechanical.
+
+# 4. DRAG EXPERIENCE
+
+Implement a polished drag interaction.
+
+The user should be able to:
+
+1. Press and hold the segmented control.
+2. Drag horizontally.
+3. See the active indicator follow the movement.
+4. See subtle elastic resistance at the edges.
+5. Release.
+6. Have the selection settle naturally into the appropriate option.
+
+Requirements:
+
+- Distinguish horizontal dragging from normal vertical scrolling.
+- Avoid accidental selection while scrolling the page.
+- Support pointer capture correctly.
+- Handle pointerup and pointercancel.
+- Handle mouse and touch input.
+- Prevent accidental text selection during dragging.
+- Preserve normal click behavior.
+- Prevent duplicate click events after a drag.
+- Support dragging across multiple options when appropriate.
+
+Do not make the entire control difficult to use with a normal click.
+
+# 5. ADDITIONAL NAVIGATION
+
+Support:
+
+- Click or tap.
+- Left and right arrow keys.
+- Home and End where appropriate.
+- Horizontal mouse wheel.
+- Shift + vertical wheel where appropriate.
+- Trackpad horizontal scrolling.
+
+Keyboard navigation must follow accessible segmented-control or tab semantics.
+
+Do not create confusing focus behavior.
+
+# 6. PREMIUM LIQUID GLASS DESIGN
+
+Adapt the prototype to the actual NEXUS design system.
+
+Do not preserve its independent navy/amber visual identity as a separate design language.
+
+Requirements:
+
+- NEXUS royal-blue signature identity.
+- Existing typography.
+- Existing spacing and radius tokens.
+- Existing border and shadow system.
+- Selective Liquid Glass treatment.
+- Restrained highlights.
+- Refined active-state illumination.
+- Precise visual hierarchy.
+- Clear selected and unselected states.
+
+Platform-specific or module-specific accent colors may be used only when appropriate and consistent with NEXUS.
+
+Do not use amber everywhere simply because the prototype uses amber.
+
+## Theme compatibility
+
+The component must work across all six existing theme and appearance combinations:
+
+- NEXUS Dark.
+- NEXUS Light.
+- Glassmorphism Dark.
+- Glassmorphism Light.
+- Gold Dark.
+- Gold Light.
+
+Respect the special Gold theme requirement: zero optical blur.
+
+Do not force a glass effect onto every theme.
+
+Use the existing design tokens instead of hardcoded colors.
+
+# 7. PREMIUM MICRO-ANIMATIONS
+
+Refine the following interactions:
+
+- Active indicator movement.
+- Indicator stretching during drag.
+- Selection settling.
+- Label color transitions.
+- Icon transitions.
+- Hover feedback.
+- Press feedback.
+- Focus indicators.
+- Content transitions after selection.
+- Boundary resistance.
+- Optional subtle edge feedback.
+
+Use restrained, elegant effects.
+
+Avoid:
+- Excessive glow.
+- Constant pulsing.
+- Large scale changes.
+- Distracting background movement.
+- Unnecessary particle effects.
+- Animation that delays interaction.
+
+Animations must enhance the experience rather than compete with the content.
+
+Respect reduced-motion preferences.
+
+# 8. RESPONSIVE GEOMETRY
+
+The original prototype calculates tab geometry dynamically.
+
+Retain this important principle.
+
+The active indicator must always align with the actual dimensions of the selected option.
+
+Support:
+- Different option widths.
+- Variable label lengths.
+- Different font sizes.
+- Different window dimensions.
+- Windows display scaling.
+- Responsive layouts.
+- Localization and longer translated labels.
+- Optional icons.
+- Optional badges where justified.
+
+Do not assume all options always have identical widths.
+
+Avoid text clipping and indicator misalignment.
+
+Use appropriate resize observation and cleanup.
+
+# 9. COMPONENT ARCHITECTURE
+
+Build this as a reusable NEXUS component.
+
+Potential uses include:
+
+- Media Downloader: Single / Playlist / Batch / History.
+- Universal Compressor: High Quality / Balanced / Smallest Size.
+- PDF Studio: relevant PDF operation modes.
+- Other modules where segmented selection genuinely improves usability.
+
+Do not force the component into every module.
+
+Use controlled state so the selected option always reflects the actual application state.
+
+Changing the visual selection must also trigger the appropriate real module behavior.
+
+Never implement a selector that changes its appearance without changing the selected functionality.
+
+Keep the component flexible without creating an unnecessarily complicated API.
+
+# 10. ACCESSIBILITY
+
+Implement:
+
+- Correct accessible roles.
+- Correct selected-state announcements.
+- Keyboard navigation.
+- Visible focus indicators.
+- Sufficient contrast.
+- Screen-reader labels.
+- Reduced-motion support.
+- Usable interaction without dragging.
+
+Dragging must be an enhancement, never the only way to change options.
+
+# 11. PERFORMANCE AND STABILITY
+
+Check:
+
+- React re-render frequency.
+- Pointer event performance.
+- Animation frame lifecycle.
+- Resize observer cleanup.
+- Event listener cleanup.
+- Memory leaks.
+- Unnecessary forced layouts.
+- State synchronization.
+- Component unmount during drag.
+- Rapid repeated selection.
+
+Do not run an infinite animation loop when no animation is needed.
+
+Avoid unnecessary dependencies.
+
+Use existing NEXUS infrastructure wherever possible.
+
+# 12. TESTING
+
+Test:
+
+- Normal click selection.
+- Dragging left and right.
+- Dragging across multiple options.
+- Boundary elasticity.
+- Pointer cancellation.
+- Touch input.
+- Mouse input.
+- Vertical page scrolling.
+- Horizontal wheel navigation.
+- Keyboard navigation.
+- Rapid selection changes.
+- Resizing during and after interaction.
+- Different option widths.
+- Long labels.
+- All six theme/appearance combinations.
+- Reduced motion.
+- Different Windows scaling settings.
+
+Capture screenshots and inspect the component visually.
+
+Verify that the indicator remains correctly aligned throughout interaction.
+
+Run regression tests on every module where the new component is integrated.
+
+# 13. FINAL REFINEMENT
+
+Before declaring completion, evaluate:
+
+- Does the indicator follow the pointer naturally?
+- Does the spring feel premium?
+- Does it settle without jitter?
+- Are the labels perfectly aligned?
+- Does the component look native to NEXUS?
+- Does it work equally well in all themes?
+- Does it remain usable without dragging?
+- Are the animations smooth without unnecessary CPU usage?
+- Does the selected state always match actual application state?
+- Is the implementation reusable and maintainable?
+
+Fix every defect found.
+
+Do not add unnecessary visual features just to make the component look more complicated.
+
+# 14. COMPLETION REPORT
+
+Provide:
+
+1. Architecture inspected.
+2. Existing components reused or replaced.
+3. Files modified.
+4. Animation and spring implementation.
+5. Input methods supported.
+6. Accessibility implementation.
+7. Theme compatibility results.
+8. Tests executed and actual results.
+9. Screenshots.
+10. Known limitations.
+11. Regression results.
+
+Clearly distinguish tested behavior from unverified assumptions.
+
+---
+
+# FINAL DIRECTIVE
+
+The supplied HTML is a reference for interaction quality, not a limitation on the final implementation.
+
+Create a native NEXUS segmented control that feels precise, tactile, elegant and exceptionally polished.
+
+The sliding indicator should be the defining interaction: fluidly following the user's movement and settling with a beautifully controlled spring.
+
+Do not sacrifice accessibility, performance or reliability for visual effects.
+
+Take the time necessary.
+
+**REISON VISION.**

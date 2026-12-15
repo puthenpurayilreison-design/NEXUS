@@ -1,0 +1,1014 @@
+use crate::db::Database;
+use crate::error::{NexusError, NexusResult};
+use crate::logging::StructuredLogger;
+use crate::settings::SettingsManager;
+use chrono::{DateTime, Utc};
+use futures_util::StreamExt;
+use reqwest::header::{ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, RANGE, USER_AGENT};
+use rusqlite::{params, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::io::AsyncWriteExt;
+use tokio::sync::watch;
+use url::Url;
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DownloadItem {
+    pub id: String,
+    pub url: String,
+    pub filename: String,
+    pub destination_dir: String,
+    pub final_path: String,
+    pub category: String,
+    pub total_bytes: Option<u64>,
+    pub downloaded_bytes: u64,
+    pub status: String, // queued | scheduled | downloading | paused | completed | failed | cancelled
+    pub speed_bps: u64,
+    pub eta_secs: Option<u64>,
+    pub resumable: bool,
+    pub sha256: Option<String>,
+    pub error_msg: Option<String>,
+    pub scheduled_at: Option<String>,
+    pub created_at: String,
+    pub completed_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpeedSample {
+    pub timestamp_ms: i64,
+    pub speed_bps: u64,
+    pub active_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DownloadOverview {
+    pub items: Vec<DownloadItem>,
+    pub aggregate_speed_bps: u64,
+    pub active_count: usize,
+    pub queued_count: usize,
+    pub completed_count: usize,
+    pub speed_history: Vec<SpeedSample>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EnqueueDownloadRequest {
+    pub url: String,
+    pub filename: Option<String>,
+    pub category: Option<String>,
+    pub destination_dir: Option<String>,
+    pub scheduled_at: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ControlSignal {
+    Run,
+    Pause,
+    Cancel,
+}
+
+#[derive(Clone)]
+pub struct DownloadManager {
+    db: Database,
+    settings: Arc<SettingsManager>,
+    logger: StructuredLogger,
+    client: reqwest::Client,
+    controls: Arc<Mutex<HashMap<String, watch::Sender<ControlSignal>>>>,
+    active_count: Arc<AtomicUsize>,
+    global_speed_bps: Arc<AtomicU64>,
+    speed_history: Arc<Mutex<VecDeque<SpeedSample>>>,
+    scheduler_running: Arc<AtomicBool>,
+}
+
+impl DownloadManager {
+    pub fn new(db: Database, settings: Arc<SettingsManager>, logger: StructuredLogger) -> Self {
+        let client = reqwest::Client::builder()
+            .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+            .connect_timeout(Duration::from_secs(15))
+            .redirect(reqwest::redirect::Policy::limited(10))
+            .build()
+            .expect("reqwest client");
+
+        let mgr = Self {
+            db,
+            settings,
+            logger,
+            client,
+            controls: Arc::new(Mutex::new(HashMap::new())),
+            active_count: Arc::new(AtomicUsize::new(0)),
+            global_speed_bps: Arc::new(AtomicU64::new(0)),
+            speed_history: Arc::new(Mutex::new(VecDeque::with_capacity(60))),
+            scheduler_running: Arc::new(AtomicBool::new(false)),
+        };
+
+        // Recover interrupted downloads from previous session safely as "paused"
+        let _ = mgr.recover_interrupted();
+        mgr.start_background_scheduler();
+        mgr
+    }
+
+    pub fn active_count(&self) -> usize {
+        self.active_count.load(Ordering::SeqCst)
+    }
+
+    fn recover_interrupted(&self) -> NexusResult<()> {
+        self.db.with_conn(|conn| {
+            conn.execute(
+                "UPDATE downloads SET status = 'paused', speed_bps = 0, eta_secs = NULL WHERE status = 'downloading'",
+                [],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn start_background_scheduler(&self) {
+        if self
+            .scheduler_running
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return;
+        }
+        let mgr = self.clone();
+        // Spawn only if inside a Tokio runtime
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(async move {
+                let mut interval = tokio::time::interval(Duration::from_millis(800));
+                loop {
+                    interval.tick().await;
+                    mgr.tick_scheduler().await;
+                }
+            });
+        } else {
+            self.scheduler_running.store(false, Ordering::SeqCst);
+        }
+    }
+
+    async fn tick_scheduler(&self) {
+        // 1. Promote scheduled downloads whose scheduled_at <= now to 'queued'
+        let now = Utc::now();
+        let scheduled_ids: Vec<(String, String)> = self
+            .db
+            .with_conn(|conn| {
+                let mut stmt = conn.prepare(
+                    "SELECT id, scheduled_at FROM downloads WHERE status = 'scheduled' AND scheduled_at IS NOT NULL",
+                )?;
+                let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                let mut v = Vec::new();
+                for r in rows {
+                    v.push(r?);
+                }
+                Ok(v)
+            })
+            .unwrap_or_default();
+
+        for (id, sched_str) in scheduled_ids {
+            if let Ok(dt) = DateTime::parse_from_rfc3339(&sched_str) {
+                if dt.with_timezone(&Utc) <= now {
+                    let _ = self.db.with_conn(|conn| {
+                        conn.execute(
+                            "UPDATE downloads SET status = 'queued' WHERE id = ?1",
+                            params![id],
+                        )?;
+                        Ok(())
+                    });
+                }
+            }
+        }
+
+        // 2. Check available concurrency slots and launch queued downloads
+        let max_slots = self
+            .settings
+            .get()
+            .map(|s| s.max_simultaneous_downloads)
+            .unwrap_or(3);
+        let current_active = self.active_count.load(Ordering::SeqCst);
+
+        if current_active < max_slots {
+            let slots = max_slots - current_active;
+            let next_ids: Vec<String> = self
+                .db
+                .with_conn(|conn| {
+                    let mut stmt = conn.prepare(
+                        "SELECT id FROM downloads WHERE status = 'queued' ORDER BY created_at ASC LIMIT ?1",
+                    )?;
+                    let rows = stmt.query_map(params![slots as i64], |r| r.get(0))?;
+                    let mut out = Vec::new();
+                    for r in rows {
+                        out.push(r?);
+                    }
+                    Ok(out)
+                })
+                .unwrap_or_default();
+
+            for id in next_ids {
+                self.spawn_worker(id);
+            }
+        }
+
+        // 3. Record aggregate speed sample
+        let total_speed: u64 = self
+            .db
+            .with_conn(|conn| {
+                let s: i64 = conn.query_row(
+                    "SELECT COALESCE(SUM(speed_bps), 0) FROM downloads WHERE status = 'downloading'",
+                    [],
+                    |r| r.get(0),
+                )?;
+                Ok(s.max(0) as u64)
+            })
+            .unwrap_or(0);
+
+        self.global_speed_bps.store(total_speed, Ordering::SeqCst);
+        let sample = SpeedSample {
+            timestamp_ms: Utc::now().timestamp_millis(),
+            speed_bps: total_speed,
+            active_count: self.active_count.load(Ordering::SeqCst),
+        };
+        if let Ok(mut hist) = self.speed_history.lock() {
+            if hist.len() >= 60 {
+                hist.pop_front();
+            }
+            hist.push_back(sample);
+        }
+    }
+
+    pub fn classify_category(filename: &str) -> String {
+        let ext = Path::new(filename)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        match ext.as_str() {
+            "mp4" | "mkv" | "mov" | "avi" | "webm" | "m4v" => "Video",
+            "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" => "Audio",
+            "jpg" | "jpeg" | "png" | "webp" | "avif" | "bmp" | "tiff" | "svg" | "gif" => "Images",
+            "pdf" | "txt" | "csv" | "docx" | "doc" | "xlsx" | "pptx" | "md" => "Documents",
+            "zip" | "7z" | "tar" | "gz" | "xz" | "rar" => "Archives",
+            "exe" | "msi" | "dmg" | "deb" | "appimage" => "Software",
+            _ => "Other",
+        }
+        .to_string()
+    }
+
+    fn sanitize_filename(raw: &str) -> String {
+        let cleaned: String = raw
+            .chars()
+            .map(|c| match c {
+                '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '\0' => '_',
+                _ => c,
+            })
+            .collect();
+        let trimmed = cleaned.trim().trim_matches('.');
+        if trimmed.is_empty() {
+            format!("download_{}.bin", &Uuid::new_v4().to_string()[..8])
+        } else {
+            trimmed.to_string()
+        }
+    }
+
+    fn infer_filename_from_url(parsed: &Url) -> String {
+        parsed
+            .path_segments()
+            .and_then(|mut segs| segs.next_back())
+            .filter(|s| !s.is_empty())
+            .map(Self::sanitize_filename)
+            .unwrap_or_else(|| format!("download_{}.bin", &Uuid::new_v4().to_string()[..8]))
+    }
+
+    pub fn enqueue(&self, req: EnqueueDownloadRequest) -> NexusResult<DownloadItem> {
+        self.start_background_scheduler();
+        let parsed = Url::parse(req.url.trim()).map_err(|_| {
+            NexusError::Validation("Please enter a valid HTTP or HTTPS URL.".into())
+        })?;
+        if parsed.scheme() != "http" && parsed.scheme() != "https" {
+            return Err(NexusError::Validation(
+                "Only http:// and https:// download URLs are supported.".into(),
+            ));
+        }
+
+        let filename = req
+            .filename
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .map(Self::sanitize_filename)
+            .unwrap_or_else(|| Self::infer_filename_from_url(&parsed));
+
+        let category = req
+            .category
+            .filter(|c| !c.trim().is_empty())
+            .unwrap_or_else(|| Self::classify_category(&filename));
+
+        let app_settings = self.settings.get()?;
+        let mut dest_dir = req
+            .destination_dir
+            .filter(|d| !d.trim().is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(&app_settings.download_dir));
+
+        if app_settings.auto_organize_folders {
+            let already_suffixed = dest_dir
+                .file_name()
+                .and_then(|s| s.to_str())
+                .map(|s| s.eq_ignore_ascii_case(&category))
+                .unwrap_or(false);
+            if !already_suffixed {
+                dest_dir = dest_dir.join(&category);
+            }
+        }
+        std::fs::create_dir_all(&dest_dir)?;
+
+        // Avoid overwriting existing completed files by suffixing if needed
+        let mut final_path = dest_dir.join(&filename);
+        if final_path.exists() {
+            let stem = Path::new(&filename)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("file");
+            let ext = Path::new(&filename)
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| format!(".{}", e))
+                .unwrap_or_default();
+            for idx in 1..1000 {
+                let candidate = dest_dir.join(format!("{}_{}{}", stem, idx, ext));
+                if !candidate.exists() {
+                    final_path = candidate;
+                    break;
+                }
+            }
+        }
+        let actual_filename = final_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(&filename)
+            .to_string();
+
+        let status = if let Some(ref sched) = req.scheduled_at {
+            let dt = DateTime::parse_from_rfc3339(sched).map_err(|_| {
+                NexusError::Validation("Scheduled time must be valid ISO-8601 / RFC3339.".into())
+            })?;
+            if dt.with_timezone(&Utc) > Utc::now() {
+                "scheduled"
+            } else {
+                "queued"
+            }
+        } else {
+            "queued"
+        };
+
+        let item = DownloadItem {
+            id: Uuid::new_v4().to_string(),
+            url: parsed.to_string(),
+            filename: actual_filename,
+            destination_dir: dest_dir.to_string_lossy().into_owned(),
+            final_path: final_path.to_string_lossy().into_owned(),
+            category,
+            total_bytes: None,
+            downloaded_bytes: 0,
+            status: status.to_string(),
+            speed_bps: 0,
+            eta_secs: None,
+            resumable: false,
+            sha256: None,
+            error_msg: None,
+            scheduled_at: req.scheduled_at,
+            created_at: Utc::now().to_rfc3339(),
+            completed_at: None,
+        };
+
+        self.db.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT INTO downloads (
+                    id, url, filename, destination_dir, final_path, category,
+                    total_bytes, downloaded_bytes, status, speed_bps, eta_secs,
+                    resumable, sha256, error_msg, scheduled_at, created_at, completed_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, 0, ?7, 0, NULL, 0, NULL, NULL, ?8, ?9, NULL)
+                "#,
+                params![
+                    item.id,
+                    item.url,
+                    item.filename,
+                    item.destination_dir,
+                    item.final_path,
+                    item.category,
+                    item.status,
+                    item.scheduled_at,
+                    item.created_at,
+                ],
+            )?;
+            Ok(())
+        })?;
+
+        if item.status == "queued" {
+            let max_slots = app_settings.max_simultaneous_downloads;
+            if self.active_count.load(Ordering::SeqCst) < max_slots {
+                self.spawn_worker(item.id.clone());
+            }
+        }
+
+        Ok(item)
+    }
+
+    fn spawn_worker(&self, id: String) {
+        if let Ok(mut controls) = self.controls.lock() {
+            if controls.contains_key(&id) {
+                return;
+            }
+            let (tx, rx) = watch::channel(ControlSignal::Run);
+            controls.insert(id.clone(), tx);
+            self.active_count.fetch_add(1, Ordering::SeqCst);
+
+            let _ = self.db.with_conn(|conn| {
+                conn.execute(
+                    "UPDATE downloads SET status = 'downloading', error_msg = NULL WHERE id = ?1",
+                    params![id],
+                )?;
+                Ok(())
+            });
+
+            let mgr = self.clone();
+            tokio::spawn(async move {
+                let res = mgr.run_download_task(&id, rx).await;
+                if let Ok(mut c) = mgr.controls.lock() {
+                    c.remove(&id);
+                }
+                mgr.active_count.fetch_sub(1, Ordering::SeqCst);
+
+                if let Err(err) = res {
+                    match err {
+                        NexusError::Cancelled => {}
+                        other => {
+                            mgr.logger
+                                .error("downloader", &format!("Download {} failed: {}", id, other));
+                            let _ = mgr.db.with_conn(|conn| {
+                                conn.execute(
+                                    "UPDATE downloads SET status = 'failed', speed_bps = 0, eta_secs = NULL, error_msg = ?1 WHERE id = ?2 AND status NOT IN ('paused', 'cancelled')",
+                                    params![other.to_string(), id],
+                                )?;
+                                Ok(())
+                            });
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    async fn run_download_task(
+        &self,
+        id: &str,
+        mut rx: watch::Receiver<ControlSignal>,
+    ) -> NexusResult<()> {
+        let item = self
+            .get_item(id)?
+            .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))?;
+
+        let final_path = PathBuf::from(&item.final_path);
+        if let Some(p) = final_path.parent() {
+            tokio::fs::create_dir_all(p).await?;
+        }
+        let part_path = PathBuf::from(format!("{}.part", item.final_path));
+
+        let mut existing_offset = match tokio::fs::metadata(&part_path).await {
+            Ok(m) => m.len(),
+            Err(_) => 0,
+        };
+
+        let mut req_builder = self
+            .client
+            .get(&item.url)
+            .header(
+                USER_AGENT,
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            );
+        if existing_offset > 0 {
+            req_builder = req_builder.header(RANGE, format!("bytes={}-", existing_offset));
+        }
+
+        let resp = req_builder.send().await?;
+        let status_code = resp.status();
+        if !status_code.is_success() {
+            return Err(NexusError::Network(format!(
+                "Server returned HTTP {}",
+                status_code
+            )));
+        }
+
+        // Check if server honored our byte range request
+        let is_partial = status_code == reqwest::StatusCode::PARTIAL_CONTENT;
+        let accepts_ranges = resp
+            .headers()
+            .get(ACCEPT_RANGES)
+            .and_then(|v| v.to_str().ok())
+            .map(|v| v.contains("bytes"))
+            .unwrap_or(false)
+            || is_partial;
+
+        if existing_offset > 0 && !is_partial {
+            // Server ignored Range and sent full body from 0; restart .part safely
+            existing_offset = 0;
+        }
+
+        // Extract Content-Disposition filename if generic
+        if let Some(cd) = resp
+            .headers()
+            .get(CONTENT_DISPOSITION)
+            .and_then(|v| v.to_str().ok())
+        {
+            if item.filename.starts_with("download_") {
+                if let Some(idx) = cd.find("filename=") {
+                    let raw_name = cd[idx + 9..].trim_matches(|c| c == '"' || c == ';' || c == ' ');
+                    let clean = Self::sanitize_filename(raw_name);
+                    if !clean.is_empty() {
+                        let _ = self.db.with_conn(|conn| {
+                            conn.execute(
+                                "UPDATE downloads SET filename = ?1 WHERE id = ?2",
+                                params![clean, id],
+                            )?;
+                            Ok(())
+                        });
+                    }
+                }
+            }
+        }
+
+        let content_len = resp
+            .headers()
+            .get(CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<u64>().ok())
+            .or_else(|| resp.content_length());
+
+        let total_bytes = content_len.map(|cl| cl + existing_offset);
+
+        self.db.with_conn(|conn| {
+            conn.execute(
+                "UPDATE downloads SET total_bytes = ?1, downloaded_bytes = ?2, resumable = ?3 WHERE id = ?4",
+                params![
+                    total_bytes.map(|v| v as i64),
+                    existing_offset as i64,
+                    if accepts_ranges { 1 } else { 0 },
+                    id
+                ],
+            )?;
+            Ok(())
+        })?;
+
+        let mut file = if existing_offset > 0 {
+            tokio::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&part_path)
+                .await?
+        } else {
+            tokio::fs::File::create(&part_path).await?
+        };
+
+        let mut downloaded = existing_offset;
+        let mut stream = resp.bytes_stream();
+        let mut last_db_update = Instant::now();
+        let mut window_bytes = 0u64;
+        let mut window_start = Instant::now();
+
+        loop {
+            tokio::select! {
+                _ = rx.changed() => {
+                    let sig = *rx.borrow();
+                    if sig == ControlSignal::Pause {
+                        file.flush().await?;
+                        self.db.with_conn(|conn| {
+                            conn.execute(
+                                "UPDATE downloads SET status = 'paused', downloaded_bytes = ?1, speed_bps = 0, eta_secs = NULL WHERE id = ?2",
+                                params![downloaded as i64, id],
+                            )?;
+                            Ok(())
+                        })?;
+                        return Err(NexusError::Cancelled);
+                    } else if sig == ControlSignal::Cancel {
+                        drop(file);
+                        let _ = tokio::fs::remove_file(&part_path).await;
+                        self.db.with_conn(|conn| {
+                            conn.execute(
+                                "UPDATE downloads SET status = 'cancelled', downloaded_bytes = 0, speed_bps = 0, eta_secs = NULL WHERE id = ?1",
+                                params![id],
+                            )?;
+                            Ok(())
+                        })?;
+                        return Err(NexusError::Cancelled);
+                    }
+                }
+                chunk_opt = stream.next() => {
+                    match chunk_opt {
+                        Some(Ok(chunk)) => {
+                            file.write_all(&chunk).await?;
+                            let len = chunk.len() as u64;
+                            downloaded += len;
+                            window_bytes += len;
+
+                            // Enforce token-bucket speed limit if configured
+                            let limit_kbps = self.settings.get().map(|s| s.speed_limit_kbps).unwrap_or(0);
+                            if limit_kbps > 0 {
+                                let max_bps = limit_kbps * 1024;
+                                let elapsed_secs = window_start.elapsed().as_secs_f64().max(0.001);
+                                let expected_secs = (window_bytes as f64) / (max_bps as f64);
+                                if expected_secs > elapsed_secs {
+                                    let sleep_dur = Duration::from_secs_f64((expected_secs - elapsed_secs).min(1.0));
+                                    tokio::time::sleep(sleep_dur).await;
+                                }
+                            }
+
+                            if downloaded == len || last_db_update.elapsed() >= Duration::from_millis(120) {
+                                let dt = window_start.elapsed().as_secs_f64().max(0.05);
+                                let speed_bps = (window_bytes as f64 / dt) as u64;
+                                let eta_secs = match (total_bytes, speed_bps > 0) {
+                                    (Some(tot), true) if tot > downloaded => Some((tot - downloaded) / speed_bps),
+                                    _ => None,
+                                };
+                                let _ = self.db.with_conn(|conn| {
+                                    conn.execute(
+                                        "UPDATE downloads SET downloaded_bytes = ?1, speed_bps = ?2, eta_secs = ?3 WHERE id = ?4",
+                                        params![
+                                            downloaded as i64,
+                                            speed_bps as i64,
+                                            eta_secs.map(|e| e as i64),
+                                            id
+                                        ],
+                                    )?;
+                                    Ok(())
+                                });
+                                last_db_update = Instant::now();
+                                if window_start.elapsed() >= Duration::from_secs(2) {
+                                    window_bytes = 0;
+                                    window_start = Instant::now();
+                                }
+                            }
+                        }
+                        Some(Err(e)) => {
+                            file.flush().await?;
+                            return Err(NexusError::Network(format!("Transfer interrupted: {}", e)));
+                        }
+                        None => break,
+                    }
+                }
+            }
+        }
+
+        file.flush().await?;
+        drop(file);
+
+        // Compute SHA-256 of completed file on blocking pool
+        let part_clone = part_path.clone();
+        let sha256_hex = tokio::task::spawn_blocking(move || -> NexusResult<String> {
+            let mut f = std::fs::File::open(&part_clone)?;
+            let mut hasher = Sha256::new();
+            std::io::copy(&mut f, &mut hasher)?;
+            Ok(hex::encode(hasher.finalize()))
+        })
+        .await
+        .map_err(|e| NexusError::Internal(e.to_string()))??;
+
+        tokio::fs::rename(&part_path, &final_path).await?;
+        let now = Utc::now().to_rfc3339();
+
+        self.db.with_conn(|conn| {
+            conn.execute(
+                r#"
+                UPDATE downloads
+                SET status = 'completed',
+                    downloaded_bytes = ?1,
+                    total_bytes = ?1,
+                    speed_bps = 0,
+                    eta_secs = 0,
+                    sha256 = ?2,
+                    completed_at = ?3
+                WHERE id = ?4
+                "#,
+                params![downloaded as i64, sha256_hex, now, id],
+            )?;
+            Ok(())
+        })?;
+
+        let _ = self.db.push_notification(
+            "success",
+            "Download Manager",
+            "Download Completed",
+            &format!("{} finished ({} bytes).", item.filename, downloaded),
+        );
+        self.logger.info(
+            "downloader",
+            &format!(
+                "Completed download {} ({} bytes).",
+                item.filename, downloaded
+            ),
+        );
+        Ok(())
+    }
+
+    pub fn pause(&self, id: &str) -> NexusResult<DownloadItem> {
+        if let Ok(controls) = self.controls.lock() {
+            if let Some(tx) = controls.get(id) {
+                let _ = tx.send(ControlSignal::Pause);
+            }
+        }
+        let disk_part_len = self
+            .get_item(id)?
+            .and_then(|it| std::fs::metadata(format!("{}.part", it.final_path)).ok())
+            .map(|m| m.len());
+
+        self.db.with_conn(|conn| {
+            if let Some(bytes_on_disk) = disk_part_len {
+                conn.execute(
+                    "UPDATE downloads SET status = 'paused', downloaded_bytes = MAX(downloaded_bytes, ?1), speed_bps = 0, eta_secs = NULL WHERE id = ?2 AND status IN ('downloading', 'queued', 'scheduled')",
+                    params![bytes_on_disk as i64, id],
+                )?;
+            } else {
+                conn.execute(
+                    "UPDATE downloads SET status = 'paused', speed_bps = 0, eta_secs = NULL WHERE id = ?1 AND status IN ('downloading', 'queued', 'scheduled')",
+                    params![id],
+                )?;
+            }
+            Ok(())
+        })?;
+        self.get_item(id)?
+            .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))
+    }
+
+    pub fn resume(&self, id: &str) -> NexusResult<DownloadItem> {
+        self.start_background_scheduler();
+        self.db.with_conn(|conn| {
+            conn.execute(
+                "UPDATE downloads SET status = 'queued', error_msg = NULL, scheduled_at = NULL WHERE id = ?1 AND status IN ('paused', 'failed', 'scheduled')",
+                params![id],
+            )?;
+            Ok(())
+        })?;
+        let max_slots = self
+            .settings
+            .get()
+            .map(|s| s.max_simultaneous_downloads)
+            .unwrap_or(3);
+        if self.active_count.load(Ordering::SeqCst) < max_slots {
+            self.spawn_worker(id.to_string());
+        }
+        self.get_item(id)?
+            .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))
+    }
+
+    pub fn cancel(&self, id: &str) -> NexusResult<DownloadItem> {
+        if let Ok(controls) = self.controls.lock() {
+            if let Some(tx) = controls.get(id) {
+                let _ = tx.send(ControlSignal::Cancel);
+            }
+        }
+        if let Some(item) = self.get_item(id)? {
+            let part_path = format!("{}.part", item.final_path);
+            let _ = std::fs::remove_file(part_path);
+        }
+        self.db.with_conn(|conn| {
+            conn.execute(
+                "UPDATE downloads SET status = 'cancelled', downloaded_bytes = 0, speed_bps = 0, eta_secs = NULL WHERE id = ?1",
+                params![id],
+            )?;
+            Ok(())
+        })?;
+        self.get_item(id)?
+            .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))
+    }
+
+    pub fn delete(&self, id: &str, delete_file: bool) -> NexusResult<()> {
+        let _ = self.cancel(id);
+        if delete_file {
+            if let Some(item) = self.get_item(id)? {
+                let _ = std::fs::remove_file(&item.final_path);
+                let _ = std::fs::remove_file(format!("{}.part", item.final_path));
+            }
+        }
+        self.db.with_conn(|conn| {
+            conn.execute("DELETE FROM downloads WHERE id = ?1", params![id])?;
+            Ok(())
+        })
+    }
+
+    pub fn clear_completed(&self) -> NexusResult<usize> {
+        self.db.with_conn(|conn| {
+            let count = conn.execute(
+                "DELETE FROM downloads WHERE status IN ('completed', 'cancelled')",
+                [],
+            )?;
+            Ok(count)
+        })
+    }
+
+    pub fn get_item(&self, id: &str) -> NexusResult<Option<DownloadItem>> {
+        self.db.with_conn(|conn| {
+            conn.query_row(
+                r#"
+                SELECT id, url, filename, destination_dir, final_path, category,
+                       total_bytes, downloaded_bytes, status, speed_bps, eta_secs,
+                       resumable, sha256, error_msg, scheduled_at, created_at, completed_at
+                FROM downloads WHERE id = ?1
+                "#,
+                params![id],
+                Self::map_row,
+            )
+            .optional()
+            .map_err(NexusError::from)
+        })
+    }
+
+    fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<DownloadItem> {
+        Ok(DownloadItem {
+            id: row.get(0)?,
+            url: row.get(1)?,
+            filename: row.get(2)?,
+            destination_dir: row.get(3)?,
+            final_path: row.get(4)?,
+            category: row.get(5)?,
+            total_bytes: row.get::<_, Option<i64>>(6)?.map(|v| v as u64),
+            downloaded_bytes: row.get::<_, i64>(7)? as u64,
+            status: row.get(8)?,
+            speed_bps: row.get::<_, i64>(9)? as u64,
+            eta_secs: row.get::<_, Option<i64>>(10)?.map(|v| v as u64),
+            resumable: row.get::<_, i64>(11)? != 0,
+            sha256: row.get(12)?,
+            error_msg: row.get(13)?,
+            scheduled_at: row.get(14)?,
+            created_at: row.get(15)?,
+            completed_at: row.get(16)?,
+        })
+    }
+
+    pub fn overview(&self) -> NexusResult<DownloadOverview> {
+        self.start_background_scheduler();
+        let items = self.db.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                r#"
+                SELECT id, url, filename, destination_dir, final_path, category,
+                       total_bytes, downloaded_bytes, status, speed_bps, eta_secs,
+                       resumable, sha256, error_msg, scheduled_at, created_at, completed_at
+                FROM downloads ORDER BY created_at DESC
+                "#,
+            )?;
+            let rows = stmt.query_map([], Self::map_row)?;
+            let mut out = Vec::new();
+            for r in rows {
+                out.push(r?);
+            }
+            Ok(out)
+        })?;
+
+        let mut aggregate_speed_bps = 0u64;
+        let mut active_count = 0usize;
+        let mut queued_count = 0usize;
+        let mut completed_count = 0usize;
+
+        for item in &items {
+            match item.status.as_str() {
+                "downloading" => {
+                    active_count += 1;
+                    aggregate_speed_bps += item.speed_bps;
+                }
+                "queued" | "scheduled" => queued_count += 1,
+                "completed" => completed_count += 1,
+                _ => {}
+            }
+        }
+
+        let speed_history = self
+            .speed_history
+            .lock()
+            .map(|h| h.iter().cloned().collect())
+            .unwrap_or_default();
+
+        Ok(DownloadOverview {
+            items,
+            aggregate_speed_bps,
+            active_count,
+            queued_count,
+            completed_count,
+            speed_history,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        body::Body,
+        extract::State,
+        http::{HeaderMap, StatusCode},
+        response::Response,
+        routing::get,
+        Router,
+    };
+    use tempfile::tempdir;
+
+    async fn range_handler(State(payload): State<Arc<Vec<u8>>>, headers: HeaderMap) -> Response {
+        // Drip bytes slowly enough to test real pause and byte-range resume!
+        let total = payload.len();
+        let mut start = 0usize;
+        let mut status = StatusCode::OK;
+
+        if let Some(range_val) = headers.get("range").and_then(|v| v.to_str().ok()) {
+            if let Some(rest) = range_val.strip_prefix("bytes=") {
+                if let Some(s_str) = rest.split('-').next() {
+                    if let Ok(s) = s_str.parse::<usize>() {
+                        if s < total {
+                            start = s;
+                            status = StatusCode::PARTIAL_CONTENT;
+                        }
+                    }
+                }
+            }
+        }
+
+        let slice = payload[start..].to_vec();
+        let len = slice.len();
+        let stream = async_stream_chunks(slice);
+
+        Response::builder()
+            .status(status)
+            .header("Accept-Ranges", "bytes")
+            .header("Content-Length", len.to_string())
+            .body(Body::from_stream(stream))
+            .unwrap()
+    }
+
+    fn async_stream_chunks(
+        data: Vec<u8>,
+    ) -> impl futures_util::Stream<Item = Result<Vec<u8>, std::io::Error>> {
+        futures_util::stream::unfold((data, 0usize), |(buf, pos)| async move {
+            if pos >= buf.len() {
+                return None;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+            let end = (pos + 16_384).min(buf.len());
+            Some((Ok(buf[pos..end].to_vec()), (buf, end)))
+        })
+    }
+
+    #[tokio::test]
+    async fn download_pause_resume_and_sha256_integrity() {
+        let payload: Vec<u8> = (0..256_000).map(|i| ((i * 31 + 7) % 251) as u8).collect();
+        let expected_sha = hex::encode(Sha256::digest(&payload));
+
+        let app = Router::new()
+            .route("/testfile.bin", get(range_handler))
+            .with_state(Arc::new(payload.clone()));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let dir = tempdir().unwrap();
+        let db = Database::open(&dir.path().join("dl.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), dir.path().to_path_buf()));
+        let mgr = DownloadManager::new(db, settings, StructuredLogger::new());
+
+        let item = mgr
+            .enqueue(EnqueueDownloadRequest {
+                url: format!("http://{}/testfile.bin", addr),
+                filename: Some("archive.bin".into()),
+                category: None,
+                destination_dir: Some(dir.path().to_string_lossy().into_owned()),
+                scheduled_at: None,
+            })
+            .unwrap();
+
+        for _ in 0..30 {
+            tokio::time::sleep(Duration::from_millis(40)).await;
+            if mgr.get_item(&item.id).unwrap().unwrap().downloaded_bytes > 0 {
+                break;
+            }
+        }
+        let paused = mgr.pause(&item.id).unwrap();
+        assert_eq!(paused.status, "paused");
+        assert!(paused.downloaded_bytes > 0 && paused.downloaded_bytes < 256_000);
+
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        mgr.resume(&item.id).unwrap();
+
+        // Wait until completed
+        for _ in 0..50 {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let cur = mgr.get_item(&item.id).unwrap().unwrap();
+            if cur.status == "completed" {
+                assert_eq!(cur.sha256.as_deref(), Some(expected_sha.as_str()));
+                let disk_bytes = std::fs::read(&cur.final_path).unwrap();
+                assert_eq!(disk_bytes.len(), payload.len());
+                assert_eq!(disk_bytes, payload);
+                return;
+            }
+        }
+        panic!("Download did not complete in time");
+    }
+}

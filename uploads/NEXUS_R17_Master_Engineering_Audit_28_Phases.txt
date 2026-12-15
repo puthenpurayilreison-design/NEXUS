@@ -1,0 +1,376 @@
+NEXUS — R17
+MASTER ENGINEERING AUDIT, OPTIMIZATION, IMPLEMENTATION & QUALITY VERIFICATION
+DOCUMENTO MASTER — 28 FASI
+
+OBIETTIVO GENERALE
+
+Questo documento definisce il lavoro di consolidamento, verifica, ottimizzazione e rifinitura di NEXUS. Non è una richiesta di riscrivere il progetto da zero e non autorizza modifiche indiscriminate. È una missione di ingegneria approfondita sul progetto esistente.
+
+Il risultato desiderato è una versione di NEXUS stabile, sicura, veloce, coerente, visivamente premium e realmente affidabile nell'uso quotidiano su Windows.
+
+REISON VISION — PRINCIPI NON NEGOZIABILI
+
+1. QUALITÀ SOPRA QUANTITÀ
+Non voglio 1.000 funzionalità mediocri, superficiali, ridondanti o implementate male. Preferisco 5 funzionalità eccellenti, utili, curate e affidabili a 100 funzionalità scadenti. Ogni funzione deve avere uno scopo chiaro, essere adatta a NEXUS e funzionare davvero.
+
+2. NIENTE IMPLEMENTAZIONI GREZZE
+Non consegnare soluzioni approssimative, hack temporanei, UI che sembra funzionare ma non lo fa, mock spacciati per integrazioni reali, pulsanti decorativi, workaround fragili o codice scritto soltanto per far diventare verde una suite di test.
+
+3. CALMA, PAZIENZA E TEMPO ADEGUATO
+Lavora con calma e pazienza. Prenditi tutto il tempo necessario per comprendere il codice, verificare le dipendenze, progettare correttamente, implementare, testare e rifinire. Non sacrificare la qualità per la velocità di consegna. Non saltare verifiche perché il lavoro sembra lungo. Non dichiarare concluso un compito finché non è stato verificato in modo adeguato.
+
+4. ISPEZIONA PRIMA DI MODIFICARE
+Prima di cambiare il codice, ricostruisci lo stato reale del progetto. Preserva ciò che funziona. Non riscrivere componenti funzionanti senza una ragione tecnica dimostrabile. Correggi le cause alla radice, non nascondere i sintomi.
+
+5. IMPLEMENTA SOLO CIÒ CHE È ADATTO A NEXUS
+Prendi iniziativa nel valutare quali miglioramenti siano davvero utili, coerenti e sostenibili nell'applicazione. Non aggiungere funzionalità solo perché tecnicamente possibili o perché presenti in altri prodotti. Ogni aggiunta deve migliorare concretamente l'esperienza, la qualità o l'affidabilità di NEXUS. Se una proposta è superflua, fragile, non autorizzata o inadatta, non implementarla: spiegane il motivo.
+
+6. PERFEZIONE PRATICA, NON COMPLESSITÀ INUTILE
+La perfezione richiesta significa comportamento corretto, dettagli curati, coerenza, sicurezza, prestazioni, chiarezza e assenza di difetti noti. Non significa accumulare opzioni, schermate, badge, pannelli, animazioni o astrazioni prive di valore.
+
+7. VERITÀ E PROVE
+Non inventare API, disponibilità, risultati, compatibilità, misurazioni o test. Distingui sempre test mock, test automatici, test d'integrazione, verifiche live e prove manuali su Windows. Se qualcosa non è verificabile, dichiaralo chiaramente.
+
+8. NON REGREDIRE
+Ogni modifica deve preservare le funzionalità esistenti, la sicurezza, la compatibilità e l'integrità dei dati. Esegui test mirati e regressioni dopo le modifiche.
+
+9. REFINEMENT COMPLETO
+Non fermarti quando il codice compila. Controlla il comportamento reale, la qualità del codice, la velocità, le comunicazioni, la UI, le animazioni, la sicurezza e l'esperienza complessiva.
+
+10. REGOLA FINALE
+Meglio una funzione in meno, ma eccellente, che una funzione in più, fatta male.
+
+CONTESTO E VINCOLI GIÀ NOTI
+
+- NEXUS è un'applicazione desktop Windows con backend Rust, frontend React/TypeScript, Tauri, host locale Axum/Tokio e SQLite.
+- Il progetto comprende moduli applicativi, servizi, provider, componenti UI e comunicazioni IPC/RPC.
+- TEMP NUMBER deve rimanere esclusivamente gratuito e basato su inbox SMS pubblici condivisi: niente numeri noleggiati, acquisti, abbonamenti, lease, API key a pagamento o fallback a pagamento.
+- Private Mailbox è stata rimossa. Non reintrodurla.
+- Il report precedente di Arena indica che TEMP NUMBER integra SMSToMe SMS e ReceiveSMS.co; indica inoltre che temp-number.com è stato escluso dall'aggregazione automatizzata perché i termini vietano scraping/crawling/automated access al sito e la sua API ufficiale riguarda numeri privati a pagamento. Verificare lo stato reale prima di qualsiasi modifica, senza aggirare restrizioni.
+- Il report precedente indica che il gate account per UK su SMSToMe è stato classificato separatamente per Paese, con conteggi e Auto aggiornati. Riprodurre e verificare il comportamento.
+- TEMP MAIL Auto è stato aggiornato con ranking evidence-driven. Verificare l'implementazione reale e la qualità del ranking.
+- I domini premiummail.online ed expressmail.online sono stati riferiti come esclusivi SMSToMe; il report precedente afferma che le relative endpoint email sono vietate ai crawler/automated access e che non esiste un'API ufficiale disponibile. Non integrare tramite scraping non autorizzato.
+- pickmail.org è stato riferito come disponibile tramite API ufficiale DropMail, con dominio rotante e indicazione di scadenza. Verificare il comportamento effettivo.
+- L'utente ha riferito esperienze positive con GitHub per premiummail.online, pickmail.org ed expressmail.online. Sono osservazioni personali, non garanzie di compatibilità universale.
+- La presenza pubblica di un endpoint, una pagina, un robots.txt permissivo o codice sorgente pubblico non costituisce da sola autorizzazione all'accesso automatizzato.
+- Se SMSToMe TEMP EMAIL non offre un metodo ufficiale o esplicitamente autorizzato, non simulare l'integrazione e non effettuare scraping vietato. Documentare la limitazione con prove.
+- Conservare il lavoro esistente e distinguere i risultati dichiarati da Arena dalle verifiche effettivamente ripetute durante questa attività.
+
+PIANO DI LAVORO — 28 FASI
+
+PHASE 1 — COMPLETE PROJECT STATE AUDIT
+
+Prima di modificare il progetto, ispezionare:
+- Workspace e crate Rust.
+- Architettura frontend React/TypeScript.
+- Tauri e configurazione Windows.
+- NEXUS Host, Axum, Tokio e NEXUS Core.
+- SQLite, schema, indici e migration.
+- Provider adapters e servizi esterni.
+- TEMP MAIL e TEMP NUMBER.
+- Auto-selection e AutoDetection.
+- Country/domain discovery.
+- Inbox e message retrieval.
+- OTP detection, MIME parsing e link detection.
+- IPC/RPC, eventi, comandi e serializzazione.
+- Keyring e gestione credenziali.
+- Cache, polling, task in background e gestione errori.
+- UI state, componenti, stili e temi.
+- Test, fixture, script, build e installer.
+- Documentazione e report precedenti.
+
+Classificare ogni funzionalità come: implementata e verificata; implementata ma non verificata; parziale; solo mock; solo UI; non funzionante; obsoleta; non applicabile. Riprodurre i comportamenti importanti. Creare una mappa delle dipendenze e dei rischi prima delle modifiche.
+
+PHASE 2 — SMSToMe FREE TEMP EMAIL INVESTIGATION & INTEGRATION
+
+Indagare il servizio email SMSToMe separatamente dal servizio SMS:
+- Pagina ufficiale e domini offerti.
+- premiummail.online.
+- Creazione mailbox e indirizzo.
+- Recupero inbox e dettagli messaggi.
+- Refresh, retention e scadenza.
+- OTP, messaggi di verifica e link.
+- Accesso anonimo, autenticazione e restrizioni.
+- API ufficiali, documentazione e termini.
+- Metodi di integrazione esplicitamente autorizzati.
+
+Non inventare endpoint, parametri o formati. Non confondere API SMS ed email. Non aggirare CAPTCHA, autenticazione, rate limit, restrizioni o protezioni anti-automazione.
+
+Se esiste un'interfaccia autorizzata, implementare un adapter indipendente dentro l'architettura TEMP MAIL esistente. Se non esiste, documentare la ragione e lasciare la funzione non integrata: niente scraping vietato, mock presentati come servizio reale o funzionalità fittizie.
+
+Se autorizzato, verificare creazione, inbox, refresh, dettagli, mittente, oggetto, contenuto, timestamp, OTP, link, copia, scadenza, errori e identità mailbox.
+
+PHASE 3 — TEMP MAIL COMPLETE FUNCTIONAL VERIFICATION
+
+Verificare tutti i provider e tutte le funzioni esistenti.
+
+Creazione:
+- Creazione automatica e prefisso personalizzato, se supportati.
+- Selezione dominio/provider.
+- Unicità ove applicabile.
+- Risposte invalide, cataloghi vuoti, outage e timeout.
+- Richieste duplicate e recupero dopo errori.
+- Non dichiarare creata una mailbox prima della conferma del provider.
+
+Inbox:
+- Caricamento iniziale e refresh manuale/automatico.
+- Apertura/chiusura messaggi.
+- Cambio mailbox/provider.
+- Ordinamento, unread count e deduplicazione.
+- Messaggi mancanti, sessioni scadute e interruzioni.
+- Race condition e risposte asincrone obsolete.
+- Nessuna risposta tardiva deve sovrascrivere la mailbox selezionata.
+- Nessuna contaminazione tra mailbox o provider.
+
+OTP e link:
+- Codici da 4 a 8 cifre con analisi contestuale.
+- Lingue diverse, numeri multipli, date, telefoni e riferimenti ordine.
+- HTML e testo semplice.
+- Link di conferma.
+- Riduzione dei falsi positivi.
+- Nessuna modifica al messaggio originale.
+- Nessuna apertura automatica di link esterni.
+
+Sessioni:
+- Distinguere durata documentata, osservata, stimata e sconosciuta.
+- Keepalive solo se supportato.
+- Non promettere durata illimitata.
+- Non sostituire silenziosamente un indirizzo esistente.
+- Se il recupero è impossibile, comunicarlo in modo conciso e proporre una nuova mailbox.
+
+PHASE 4 — TEMP MAIL ADVANCED AUTO ENGINE
+
+Verificare e migliorare il ranking dinamico basato su:
+- Successo recente di creazione mailbox.
+- Accessibilità reale dell'inbox.
+- Recupero recente di messaggi.
+- Freschezza dell'evidenza.
+- Osservazioni positive di consegna, se realmente osservabili.
+- Stabilità e retention documentata.
+- Errori recenti, rate limit e restrizioni.
+- Storico locale con decadimento temporale.
+
+Un provider che fallisce ora non deve vincere solo grazie a uno storico positivo. Implementare ranking spiegabile, fallback controllato, cache con scadenza, retry sicuri, deduplicazione, recupero e gestione delle risposte asincrone. Non migrare silenziosamente una mailbox esistente. Non dichiarare compatibilità universale con GitHub o altri servizi.
+
+PHASE 5 — TEMP NUMBER COMPLETE VERIFICATION
+
+TEMP NUMBER deve restare 100% gratuito, con soli inbox SMS pubblici condivisi:
+- Nessun numero noleggiato.
+- Nessun acquisto, abbonamento o lease.
+- Nessuna API key a pagamento.
+- Nessun fallback a pagamento.
+- Mantenere la disclosure sulla natura pubblica/condivisa degli inbox.
+
+Riprodurre il precedente problema UK (+44): distinguere account gate, rate limit, errore di rete, parsing e assenza reale di numeri. Conteggi e UI devono rappresentare disponibilità verificata, non conteggi pubblicizzati ma inaccessibili. Auto deve escludere le combinazioni provider/Paese ristrette e rivalutarle quando il servizio torna accessibile.
+
+Verificare country discovery, prefissi, selezione numero, inbox, refresh, messaggi, OTP, Unicode, SMS concatenati, ordinamento, duplicati, switching, errori e scomparsa dei numeri. Non mostrare un numero come verificato se l'inbox non è stato effettivamente accessibile.
+
+PHASE 6 — TEMP NUMBER MULTI-PROVIDER AGGREGATION
+
+Ogni provider autorizzato deve avere un adapter indipendente e coerente per:
+- Country discovery.
+- Number discovery.
+- Inbox retrieval.
+- Normalizzazione messaggi.
+- Verifica disponibilità.
+- Health reporting.
+- Classificazione errori.
+- Freschezza dei dati.
+
+Valutare le sorgenti candidate, ma integrare solo quelle con accesso automatizzato consentito e gratuità coerente con il prodotto. La pagina pubblica non equivale a un'autorizzazione API; un'API privata a pagamento non soddisfa il requisito. Usare timeout indipendenti, rispetto dei rate limit, cache intelligente, deduplicazione, normalizzazione Paesi, attribuzione provider, isolamento errori e recupero. Non mescolare messaggi tra numeri o provider.
+
+PHASE 7 — PRIVATE MAILBOX REMOVAL VERIFICATION
+
+Verificare che Private Mailbox sia completamente rimossa da UI, backend, IMAP dedicato, RPC, modelli, database, keyring, impostazioni, Spotlight, test e documentazione. Rimuovere residui e segreti legacy in sicurezza. Conservare codice condiviso ancora usato da TEMP MAIL, come MIME, parsing, sicurezza e networking. Verificare migration e installazioni esistenti. Non reintrodurre la funzione.
+
+PHASE 8 — SECURITY & PRIVACY AUDIT
+
+Eseguire una revisione di sicurezza su:
+- Segreti, token, credenziali e keyring.
+- IPC/RPC e confini di fiducia.
+- Database e log.
+- Rendering HTML email, sanitizzazione e sandbox.
+- Immagini remote e tracking pixel.
+- Link esterni e allegati.
+- Validazione URL e richieste di rete.
+- SSRF, loopback, reti private e redirect.
+- Isolamento dei messaggi e delle mailbox.
+- Input malevoli e risposte provider manipolate.
+
+Non esporre segreti in frontend, log o storage in chiaro. Bloccare immagini di tracking per default. Non aprire link automaticamente. Nessun contenuto ricevuto deve poter eseguire codice nell'applicazione. Conservare le protezioni esistenti e aggiungere test di regressione.
+
+PHASE 9 — COMPLETE UI & TYPOGRAPHY AUDIT
+
+Ispezionare l'interfaccia effettivamente renderizzata di TEMP MAIL e TEMP NUMBER. Controllare font, dimensione, peso, line-height, letter-spacing, contrasto, allineamento, wrapping, troncamento e leggibilità numerica. Verificare dimensioni, padding, margini, gap, bordi, raggi, icone, proporzioni, overflow, scroll e stati di interazione.
+
+Controllare tutte le schermate: header, inbox, history, provider, ricerca, selezione dominio/Paese, card, numeri, messaggi, OTP, dettagli, loading, empty, error, success e refresh.
+
+Verificare sei combinazioni:
+1. Nexus Dark.
+2. Nexus Light.
+3. Glassmorphism Dark.
+4. Glassmorphism Light.
+5. Gold Dark.
+6. Gold Light.
+
+Gold deve mantenere identità matte e zero optical blur. Liquid Glass va usato selettivamente, non applicato indiscriminatamente. Testare dimensioni finestra, scaling DPI Windows, tastiera e reduced motion. Usare screenshot e rendering reali, non soltanto ispezione CSS.
+
+PHASE 10 — PERFORMANCE & CODE QUALITY
+
+Cercare memory leak, rerender inutili, richieste duplicate, polling eccessivo, risposte stale, race condition, cache errata, resource leak, listener non rimossi, task in background eccessivi, parsing lento, dead code, dipendenze inutili e gestione errori incoerente.
+
+Ottimizzare con misurazioni prima/dopo. Non ridurre controlli di sicurezza o correttezza per guadagnare velocità.
+
+PHASE 11 — COMPREHENSIVE TESTING
+
+Eseguire test unitari, integrazione, E2E, mock, live e verifiche manuali. Coprire provider, Paesi, numeri, mailbox, inbox, messaggi, OTP, link, sessioni, fallback, cache, rate limit, sicurezza, migration, temi, dimensioni, DPI, tastiera, reduced motion e stati UI.
+
+Per ogni test indicare chiaramente se usa mock o servizi live. Non riportare mock success come live verification. Non sopprimere test falliti. Investigare i fallimenti e documentare quelli bloccati da limiti esterni.
+
+PHASE 12 — FULL NEXUS REGRESSION
+
+Verificare che le modifiche non danneggino gli altri moduli. Eseguire Rust tests, TypeScript checks, build frontend, E2E, security/forensic, AETHER, Cleaner restore/undo e test cross-module. Prestare particolare attenzione a ripristino byte-identico, cross-filesystem restore, migration, provider failover, Windows keyring e filesystem Windows. Non liquidare un vecchio errore come non correlato senza indagine.
+
+PHASE 13 — WINDOWS RELEASE VERIFICATION
+
+Aggiornare versioni coerentemente. Costruire frontend production, Windows x64, NSIS installer e portable package. Verificare contenuti, architettura, versione incorporata, risorse, integrità e SHA-256. Distinguere cross-compilation, verifica packaging e test nativo Windows. Non dichiarare test Windows nativo se non è stato eseguito.
+
+PHASE 14 — FINAL DELIVERY REPORT
+
+Produrre report dettagliato con:
+- Stato iniziale e funzionalità già operative.
+- Correzioni, aggiunte e rimozioni.
+- Elementi lasciati invariati e motivazione.
+- Stato reale SMSToMe TEMP EMAIL e metodo autorizzato, oppure motivo documentato della mancata integrazione.
+- Stato dei domini premiummail.online, pickmail.org, expressmail.online.
+- Provider TEMP NUMBER ricercati e integrati.
+- Paesi verificati e soluzione UK.
+- Auto-selection e AutoDetection.
+- Sicurezza, performance, UI, temi e regressioni.
+- Per ogni suite: comando esatto, pass/fail/skip e natura mock/live.
+- Versione, installer, portable, SHA-256 e stato test Windows.
+- Limiti e verifiche non completate.
+
+PHASE 15 — SINGLE-USER UX OPTIMIZATION & PREMIUM POLISH
+
+NEXUS è un'app desktop personale usata da un solo utente. Ridurre spiegazioni ovvie, descrizioni ripetute, metadati eccessivi, onboarding, tutorial, istruzioni per pulsanti ovvi, badge ridondanti, helper text e card decorative. Non rimuovere avvisi di sicurezza, disclosure degli inbox pubblici, restrizioni provider, errori reali, istruzioni di recupero, scadenze rilevanti o conferme per azioni distruttive/sensibili.
+
+Eliminare assunzioni multi-user non necessarie: niente profili o account management superflui, welcome generici o conferme per azioni innocue e reversibili. Mantenere accessibili dettagli avanzati tramite strumenti contestuali quando utili. Per ogni elemento chiedersi se aiuta un'azione, è duplicato, è necessario per sicurezza, merita spazio permanente e può essere comunicato meglio.
+
+Prima di rimuovere UI, tracciare dipendenze e distinguere presentazione, controlli funzionali, stato backend, accessibilità e sicurezza. Dopo la semplificazione, verificare tutti i controlli e i sei temi. Principio: l'app non deve spiegare tutto al proprietario; deve comunicare ciò che conta quando serve.
+
+PHASE 16 — DEEP CODEBASE & ARCHITECTURE AUDIT
+
+Analizzare ogni crate, modulo, componente, servizio e dipendenza. Verificare responsabilità, accoppiamento, contratti tra livelli, tipi, serializzazione, gestione errori, sicurezza e manutenibilità. Identificare implementazioni fragili, duplicate, incomplete e comportamenti non coperti dai test. Nessun refactor ampio senza una motivazione misurabile e un piano di regressione.
+
+PHASE 17 — DEAD CODE & REPOSITORY PURIFICATION
+
+Individuare funzioni, moduli, componenti, CSS, asset, script, fixture, dipendenze e percorsi non usati. Rimuovere solo dopo aver verificato riferimenti statici e dinamici, feature flag, reflection, IPC e uso cross-module. Pulire codice legacy e duplicazioni senza eliminare componenti condivisi. Eseguire build e regressioni dopo ogni gruppo di rimozioni.
+
+PHASE 18 — PERFORMANCE ENGINEERING & RESPONSE TIME
+
+Misurare avvio, apertura moduli, risposta comandi, caricamento inbox, recupero messaggi, discovery Paesi/numeri/domini, operazioni AI, rendering e aggiornamenti UI. Misurare CPU, RAM, I/O, latenza e tempi di parsing. Stabilire benchmark ripetibili, workload realistici e baseline. Ottimizzare i colli di bottiglia effettivi e confrontare prima/dopo. Non dichiarare miglioramenti senza numeri, ambiente e metodo.
+
+PHASE 19 — RUST BACKEND ↔ WINDOWS COMMUNICATION OPTIMIZATION
+
+Analizzare il percorso React → Tauri → NEXUS Host/Axum/Tokio → Core → SQLite/OS/provider e ritorno. Misurare IPC/RPC, serializzazione, payload, eventi, richieste duplicate, thread/task bloccanti, deadlock, race, timeout, cancellazione e propagazione errori. Ridurre round-trip e aggiornamenti inutili senza introdurre accoppiamento fragile. Verificare comportamento su Windows e distinguere latenza locale da latenza dei servizi esterni.
+
+PHASE 20 — NEXUS AUTODETECTION OF SMS AND MAIL
+
+Audit e miglioramento del motore AutoDetection per SMS ed email. Verificare riconoscimento OTP, codici di verifica, link di conferma, messaggi di autenticazione e contenuti multilingue. Gestire codici di 4–8 cifre, più codici, date, telefoni, importi, riferimenti ordine, HTML, testo semplice, MIME e SMS concatenati/Unicode. Misurare precisione, recall, falsi positivi e falsi negativi su dataset rappresentativi e test avversariali. Non inventare codici e non classificare numeri casuali come OTP. Verificare integrazione e tempi di risposta nei moduli TEMP MAIL e TEMP NUMBER. Conservare il messaggio originale.
+
+PHASE 21 — NETWORK, EMAIL & SMS RELIABILITY
+
+Verificare DNS, TLS, timeout, retry, backoff, rate limit, connessioni interrotte, proxy se supportati, cache e recupero. Email: creazione, inbox, dettagli, MIME, HTML, allegati, OTP, link, sessioni e scadenze. SMS: discovery, accessibilità, inbox, messaggi concatenati, Unicode, OTP, refresh, restrizioni e fallback. Distinguere errori NEXUS da indisponibilità provider. Nessun retry aggressivo o polling contrario ai limiti del servizio.
+
+PHASE 22 — UI GEOMETRIC PRECISION & LAYOUT VERIFICATION
+
+Verificare posizione e dimensione di ogni elemento: allineamenti, baseline, padding, margini, gap, proporzioni, icone, badge, overflow, clipping, scroll e pixel alignment. Usare screenshot/rendering con viewport e scaling DPI noti. Individuare sovrapposizioni, elementi fuori griglia, spazi incoerenti e differenze tra temi. Correggere con precisione, senza compensazioni CSS casuali o valori speciali fragili.
+
+PHASE 23 — ANIMATION & TRANSITION ENGINEERING
+
+Verificare apertura e chiusura di moduli, finestre, dialog, modal, dropdown, popover, sidebar, inbox, messaggi e pannelli. Verificare tab switching, refresh, loading/skeleton, success/error, hover/focus/active e transizioni tema. Curare durata, easing, spring, continuità, sincronizzazione e assenza di scatti, flicker o layout shift. Le animazioni non devono bloccare input, aumentare inutilmente CPU/GPU o nascondere stati. Rispettare reduced motion e coerenza del design system. Testare anche interruzione/chiusura durante un'animazione e transizioni rapide consecutive.
+
+PHASE 24 — COMPLETE VISUAL REGRESSION CAMPAIGN
+
+Eseguire audit visivo dell'intera applicazione, non solo TEMP MAIL e TEMP NUMBER. Moduli da includere: Home Command Center, AI Assistant, Media Downloader, Download Manager, Universal File Converter, Universal Compressor, PDF Studio, QR Studio, Private Vault, PC Analyzer, Settings Center, System Cleaner, TEMP MAIL e TEMP NUMBER. Ispezionare schermate, stati e interazioni pertinenti. Acquisire screenshot coerenti prima/dopo, confrontare regressioni e verificare tutte le sei combinazioni tema e le dimensioni rilevanti. Non basarsi solo su CSS o codice sorgente.
+
+PHASE 25 — COMPONENT & TOOL-LEVEL VERIFICATION
+
+Testare componenti e tool singolarmente: pulsanti, input, select, dropdown, modal, dialog, tooltip, menu, tab, card, tabelle, liste, toast, progress, skeleton, file picker, drag-and-drop, navigazione, shortcut, eventi IPC e comandi backend. Ogni controllo visibile deve avere un comportamento reale, stati corretti, accessibilità e gestione errori. Nessun pulsante decorativo o interazione morta. Verificare tastiera, focus, disabled, loading, success e failure.
+
+PHASE 26 — SECURITY HARDENING & THREAT REGRESSION
+
+Estendere la revisione ai confini di fiducia frontend/backend, validazione input, autorizzazioni IPC, isolamento processi, dati locali, segreti, dipendenze vulnerabili, integrità file, migration e log. Valutare minacce realistiche e regressioni delle protezioni. Non introdurre nuove superfici d'attacco con ottimizzazioni o nuove integrazioni. Documentare severità, riproducibilità, mitigazione e rischio residuo.
+
+PHASE 27 — BEST SINGLE-USER EXPERIENCE
+
+Applicare la filosofia single-user all'intero NEXUS. Ridurre passaggi, spiegazioni, conferme superflue e rumore visivo. Rendere rapide le operazioni frequenti, coerenti le impostazioni, intuitive le scorciatoie e uniforme la navigazione. Conservare funzionalità avanzate quando apportano valore reale. Non trasformare l'app in un SaaS multiutente e non aggiungere profili, onboarding o pannelli generici non necessari.
+
+PHASE 28 — FINAL OPTIMIZATION, BENCHMARK & ACCEPTANCE
+
+Ripetere benchmark, test automatici, live checks, verifiche sicurezza, comunicazioni, tempi di risposta, test Windows e visual regression. Confrontare con baseline e soglie concordate. Controllare log, crash, regressioni, artefatti e installer. Nessuna regressione nota va nascosta per ottenere una build verde. Consegnare un report di accettazione con risultati oggettivi, limiti e prove.
+
+REQUISITI TRASVERSALI PER OGNI FASE
+
+A. Piano prima dell'intervento
+Per ogni modifica non banale, descrivere problema, causa ipotizzata, evidenza, soluzione proposta, rischio e test di regressione. Evitare refactor massivi non necessari.
+
+B. Implementazione accurata
+Scrivere codice idiomatico, tipizzato, leggibile, modulare e coerente con l'architettura esistente. Gestire errori, cancellazione, timeout, concorrenza, risorse e stati limite. Evitare duplicazioni e astrazioni premature.
+
+C. Verifica prima di dichiarare completato
+Dopo ogni modifica eseguire test mirati e build pertinenti. Dopo gruppi di modifiche eseguire regressioni più ampie. Verificare i comportamenti reali, non soltanto la presenza di funzioni o schermate.
+
+D. Misurazioni
+Per prestazioni e tempi, registrare ambiente, hardware/OS se noto, metodo, numero di campioni, mediana e percentili utili. Separare tempi interni NEXUS da tempi di rete/provider. Confrontare baseline e risultato.
+
+E. Verifiche visive
+Usare screenshot reali con tema, risoluzione, dimensione finestra e DPI dichiarati. Controllare allineamenti e stati. Confrontare prima/dopo. Non dichiarare un audit visivo completo se sono state ispezionate solo alcune schermate.
+
+F. Separazione mock/live
+Etichettare con chiarezza ogni test come unit, integration, E2E, mock, live o manuale. Un test mock non dimostra che un provider esterno funzioni. Un build riuscito non dimostra il corretto comportamento runtime.
+
+G. Nessun risultato inventato
+Non falsificare risposte provider, conteggi, screenshot, benchmark, checksum, test o stati di release. Se un servizio è indisponibile o non autorizza l'accesso, riportarlo senza aggirare il limite.
+
+H. Protezione del lavoro
+Prima di modifiche rischiose, assicurare un punto di ripristino/versionamento. Non sovrascrivere artefatti buoni senza conservarne la possibilità di confronto. Non ricostruire file da binari o fonti parziali senza documentare il rischio e verificare la completezza.
+
+I. Priorità
+1. Correttezza e sicurezza.
+2. Stabilità e integrità dati.
+3. Affidabilità delle integrazioni.
+4. Performance misurata.
+5. UX e precisione visiva.
+6. Rifiniture e dettagli estetici.
+Non sacrificare un livello superiore per migliorare uno inferiore.
+
+J. Criterio di accettazione
+Una funzionalità è pronta solo quando è adatta a NEXUS, implementata correttamente, verificata con prove appropriate, integrata nell'UX, sicura, mantenibile e priva di difetti noti non dichiarati.
+
+ISTRUZIONI FINALI AD ARENA
+
+- Completa prima il lavoro già in corso e poi avvia questa missione.
+- Non partire riscrivendo tutto: esegui audit, mappa lo stato, stabilisci priorità e procedi per incrementi.
+- Lavora con calma, pazienza e attenzione ai dettagli. Prenditi tutto il tempo necessario: la qualità è più importante della velocità di consegna.
+- Non aggiungere funzionalità per quantità. Valuta ogni proposta in base al valore reale per NEXUS.
+- Se una funzione non può essere implementata in modo affidabile, sicuro e autorizzato, non inserirla. Spiega perché e proponi eventualmente un'alternativa legittima.
+- Non consegnare codice grezzo, scorciatoie, finzioni o UI solo apparentemente funzionanti.
+- Non interrompere la verifica al primo test verde.
+- Correggi le cause alla radice e ripeti i test.
+- Mantieni TEMP NUMBER gratuito e pubblico.
+- Non reintrodurre Private Mailbox.
+- Rispetta termini e limiti dei provider.
+- Verifica l'intera applicazione, non solo i file modificati.
+- Mantieni Reison Vision in ogni decisione.
+
+RISULTATO ATTESO
+
+Voglio un NEXUS rifinito con cura, non un prodotto gonfiato di funzioni. Voglio pochi strumenti eccellenti, affidabili, veloci, sicuri, precisi e piacevoli da usare. Ogni funzione implementata deve essere completata fino in fondo: backend, frontend, comunicazione, stati, error handling, sicurezza, prestazioni, test e rifinitura visiva.
+
+Non avere fretta. Non fare le cose "alla buona". Analizza, pianifica, implementa, verifica, correggi e perfeziona. Prenditi il tempo necessario per fare un lavoro di qualità elevata.
+
+MENO RUMORE. PIÙ CHIAREZZA. PIÙ PRECISIONE. MIGLIORE ESECUZIONE.
+
+Meglio 5 funzionalità eccellenti che 1.000 funzionalità mediocri.

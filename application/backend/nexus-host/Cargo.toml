@@ -1,0 +1,17 @@
+[package]
+name = "nexus-host"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "NEXUS local IPC host & preview server wrapping nexus-core"
+
+[dependencies]
+nexus-core = { path = "../nexus-core" }
+tokio = { version = "1.40", features = ["full"] }
+axum = { version = "0.7", features = ["ws"] }
+tower-http = { version = "0.5", features = ["cors", "fs"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+mime_guess = "2.0"
+futures-util = "0.3"

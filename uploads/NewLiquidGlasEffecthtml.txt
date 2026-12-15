@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apple Liquid Glass Segmented Slider Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #030a1a;
+      color: #f4f7ff;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Ambient Backdrop Presets */
+    .backdrop-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .backdrop-navy {
+      background:
+        radial-gradient(ellipse 85% 65% at 78% 22%, rgba(16, 78, 184, 0.42) 0%, rgba(10, 42, 108, 0.16) 52%, transparent 78%),
+        radial-gradient(ellipse 70% 60% at 18% 82%, rgba(8, 38, 102, 0.45) 0%, transparent 72%),
+        linear-gradient(135deg, #020816 0%, #05132e 48%, #071e46 100%);
+    }
+
+    .backdrop-mesh {
+      background:
+        radial-gradient(circle at 18% 24%, rgba(56, 189, 248, 0.24) 0%, transparent 45%),
+        radial-gradient(circle at 82% 28%, rgba(251, 191, 36, 0.18) 0%, transparent 44%),
+        radial-gradient(circle at 52% 84%, rgba(99, 102, 241, 0.26) 0%, transparent 52%),
+        linear-gradient(150deg, #040b1d 0%, #091a3d 55%, #051129 100%);
+    }
+
+    .backdrop-grid {
+      background-color: #030b1c;
+      background-image:
+        radial-gradient(circle at 50% 20%, rgba(28, 105, 224, 0.22) 0%, transparent 62%),
+        linear-gradient(to right, rgba(148, 197, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 197, 255, 0.06) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px, 28px 28px;
+    }
+
+    /* Reference Deep-Navy Glass Card */
+    .conversion-card {
+      background: linear-gradient(
+        180deg,
+        rgba(12, 34, 78, 0.62) 0%,
+        rgba(7, 22, 54, 0.76) 100%
+      );
+      border: 1px solid rgba(132, 178, 255, 0.18);
+      box-shadow:
+        0 24px 64px -18px rgba(0, 4, 15, 0.85),
+        inset 0 1px 0 0 rgba(214, 232, 255, 0.14),
+        inset 0 -1px 0 0 rgba(3, 10, 28, 0.75);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    /* Segmented Track Shell */
+    .glass-track-shell {
+      position: relative;
+      width: 100%;
+      height: 52px;
+      border-radius: 9999px;
+      background: linear-gradient(
+        180deg,
+        rgba(4, 13, 33, 0.82) 0%,
+        rgba(7, 20, 48, 0.68) 100%
+      );
+      border: 1px solid rgba(126, 174, 255, 0.16);
+      box-shadow:
+        inset 0 2px 7px rgba(0, 3, 12, 0.78),
+        inset 0 1px 1px rgba(185, 215, 255, 0.09),
+        0 1px 0 rgba(160, 200, 255, 0.08);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+      outline: none;
+    }
+
+    .glass-track-shell:active {
+      cursor: grabbing;
+    }
+
+    .glass-track-shell:focus-visible {
+      box-shadow:
+        0 0 0 2px rgba(56, 189, 248, 0.7),
+        0 0 0 4px rgba(56, 189, 248, 0.2),
+        inset 0 2px 7px rgba(0, 3, 12, 0.78);
+    }
+
+    #liquid-glass-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Custom Range Sliders */
+    input[type='range'].studio-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(148, 184, 244, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type='range'].studio-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #bae6fd 0%, #38bdf8 55%, #f59e0b 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      transition: transform 0.15s ease;
+    }
+
+    input[type='range'].studio-range::-webkit-slider-thumb:hover {
+      transform: scale(1.14);
+    }
+
+    input[type='range'].studio-range::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #bae6fd 0%, #38bdf8 55%, #f59e0b 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+
+    /* Scrollbar for Code Drawer */
+    .code-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .code-scroll::-webkit-scrollbar-track {
+      background: rgba(3, 10, 26, 0.7);
+    }
+    .code-scroll::-webkit-scrollbar-thumb {
+      background: rgba(125, 168, 235, 0.25);
+      border-radius: 9999px;
+    }
+    .code-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(125, 168, 235, 0.42);
+    }
+  </style>
+</head>
+<body>
+  <!-- Dynamic Backdrop Layer -->
+  <div id="backdrop-layer" class="backdrop-layer backdrop-navy" aria-hidden="true"></div>
+
+  <!-- Main Application Shell -->
+  <main class="relative z-10 min-h-screen w-full flex flex-col items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
+    <div class="w-full max-w-4xl flex flex-col gap-5">
+      <!-- Top Header Badge & Backdrop Switcher -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+        <div class="inline-flex items-center gap-2 rounded-full border border-sky-300/15 bg-slate-950/55 px-3.5 py-1.5 text-xs font-medium text-sky-200/85 backdrop-blur-md">
+          <span class="h-2 w-2 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.85)]"></span>
+          <span>Liquid Glass Optical Shader · WebGL2 SDF</span>
+        </div>
+
+        <!-- Backdrop Switcher -->
+        <div
+          class="inline-flex items-center rounded-full border border-sky-200/15 bg-slate-950/60 p-1 text-xs backdrop-blur-md"
+          role="group"
+          aria-label="Backdrop preset"
+        >
+          <button
+            type="button"
+            data-backdrop="navy"
+            class="backdrop-btn rounded-full px-3 py-1 font-medium text-white bg-sky-500/25 border border-sky-300/30 transition"
+          >
+            Navy
+          </button>
+          <button
+            type="button"
+            data-backdrop="mesh"
+            class="backdrop-btn rounded-full px-3 py-1 font-medium text-slate-300/80 hover:text-white border border-transparent transition"
+          >
+            Mesh
+          </button>
+          <button
+            type="button"
+            data-backdrop="grid"
+            class="backdrop-btn rounded-full px-3 py-1 font-medium text-slate-300/80 hover:text-white border border-transparent transition"
+          >
+            Grid
+          </button>
+        </div>
+      </div>
+
+      <!-- Primary Reference Card: CONVERSION QUALITY -->
+      <section
+        class="conversion-card rounded-3xl p-5 sm:p-7 transition-all"
+        aria-label="Conversion Quality Settings"
+      >
+        <div class="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5 mb-5">
+          <h1 class="text-xs sm:text-[13px] font-semibold uppercase tracking-[0.14em] text-sky-100/80">
+            CONVERSION QUALITY
+          </h1>
+          <p
+            id="quality-description"
+            class="text-xs sm:text-sm text-sky-100/75 font-normal transition-opacity duration-200"
+          >
+            High quality — near-source results with moderate savings.
+          </p>
+        </div>
+
+        <!-- Interactive Segmented Slider Track -->
+        <div
+          id="liquid-slider"
+          class="glass-track-shell"
+          role="slider"
+          tabindex="0"
+          aria-label="Conversion Quality"
+          aria-valuemin="0"
+          aria-valuemax="3"
+          aria-valuenow="1"
+          aria-valuetext="High"
+        >
+          <canvas id="liquid-glass-canvas"></canvas>
+        </div>
+
+        <!-- Quick Segment Pills (Accessible & Responsive Helpers) -->
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-200/60">
+          <span>Drag, click a segment, or use Left / Right arrow keys</span>
+          <span id="active-readout" class="font-mono text-[11px] text-amber-200/85">
+            Selected: High (2 / 4)
+          </span>
+        </div>
+      </section>
+
+      <!-- Optical Tuning & Code Drawer Card -->
+      <section class="rounded-3xl border border-sky-200/12 bg-slate-950/55 p-5 sm:p-6 backdrop-blur-xl shadow-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-sky-200/75">
+              Optical &amp; Fluidity Controls
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Tune convex lens refraction, RGB dispersion, and cohesive capsule fluidity in real time.
+            </p>
+          </div>
+
+          <button
+            id="toggle-code-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="code-drawer"
+            class="inline-flex items-center gap-2 rounded-xl border border-sky-300/25 bg-sky-400/10 hover:bg-sky-400/20 px-3.5 py-2 text-xs font-medium text-sky-100 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+            <span id="toggle-code-label">View Source Code</span>
+          </button>
+        </div>
+
+        <!-- 3 Live Sliders -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+          <!-- Refraction -->
+          <div class="rounded-2xl border border-sky-200/10 bg-slate-900/55 p-3.5">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <label for="ctrl-refraction" class="font-medium text-sky-100/90">Refraction</label>
+              <span id="val-refraction" class="font-mono text-sky-300">1.15</span>
+            </div>
+            <input
+              id="ctrl-refraction"
+              type="range"
+              min="0.2"
+              max="2.2"
+              step="0.05"
+              value="1.15"
+              class="studio-range"
+            />
+          </div>
+
+          <!-- Dispersion -->
+          <div class="rounded-2xl border border-sky-200/10 bg-slate-900/55 p-3.5">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <label for="ctrl-dispersion" class="font-medium text-sky-100/90">RGB Dispersion</label>
+              <span id="val-dispersion" class="font-mono text-amber-300">0.85</span>
+            </div>
+            <input
+              id="ctrl-dispersion"
+              type="range"
+              min="0.0"
+              max="2.2"
+              step="0.05"
+              value="0.85"
+              class="studio-range"
+            />
+          </div>
+
+          <!-- Fluidity -->
+          <div class="rounded-2xl border border-sky-200/10 bg-slate-900/55 p-3.5">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <label for="ctrl-fluidity" class="font-medium text-sky-100/90">Fluidity</label>
+              <span id="val-fluidity" class="font-mono text-cyan-300">1.20</span>
+            </div>
+            <input
+              id="ctrl-fluidity"
+              type="range"
+              min="0.1"
+              max="2.0"
+              step="0.05"
+              value="1.20"
+              class="studio-range"
+            />
+          </div>
+        </div>
+
+        <!-- Collapsible Source Code Drawer -->
+        <div
+          id="code-drawer"
+          class="hidden mt-5 rounded-2xl border border-sky-200/15 bg-[#020714] overflow-hidden"
+        >
+          <div class="flex items-center justify-between px-4 py-2.5 border-b border-sky-200/10 bg-slate-900/70">
+            <div class="flex items-center gap-2 text-xs font-mono text-sky-200/80">
+              <span>liquid_glass_slider.html</span>
+              <span class="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] text-sky-300">Self-Contained</span>
+            </div>
+            <button
+              id="copy-code-btn"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-sky-300/25 bg-sky-400/10 hover:bg-sky-400/20 px-2.5 py-1 text-xs font-medium text-sky-100 transition cursor-pointer"
+            >
+              <span id="copy-code-label">Copy Code</span>
+            </button>
+          </div>
+          <pre
+            id="source-code-pre"
+            class="code-scroll max-h-96 overflow-auto p-4 text-xs font-mono leading-relaxed text-sky-100/85"
+          ></pre>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Segment definitions matching the Conversion Quality specification
+      const SEGMENTS = [
+        {
+          label: 'Lossless',
+          description: 'Bit-exact fidelity — largest file size, zero loss.',
+        },
+        {
+          label: 'High',
+          description: 'High quality — near-source results with moderate savings.',
+        },
+        {
+          label: 'Balanced',
+          description: 'Smart balance — crisp clarity with strong compression.',
+        },
+        {
+          label: 'Compact',
+          description: 'Maximum savings — smallest footprint for fast transfer.',
+        },
+      ];
+
+      // DOM References
+      const sliderEl = document.getElementById('liquid-slider');
+      const canvas = document.getElementById('liquid-glass-canvas');
+      const descEl = document.getElementById('quality-description');
+      const readoutEl = document.getElementById('active-readout');
+      const backdropLayer = document.getElementById('backdrop-layer');
+      const backdropButtons = Array.from(document.querySelectorAll('.backdrop-btn'));
+
+      const refractionInput = document.getElementById('ctrl-refraction');
+      const dispersionInput = document.getElementById('ctrl-dispersion');
+      const fluidityInput = document.getElementById('ctrl-fluidity');
+      const refractionValEl = document.getElementById('val-refraction');
+      const dispersionValEl = document.getElementById('val-dispersion');
+      const fluidityValEl = document.getElementById('val-fluidity');
+
+      const toggleCodeBtn = document.getElementById('toggle-code-btn');
+      const toggleCodeLabel = document.getElementById('toggle-code-label');
+      const codeDrawer = document.getElementById('code-drawer');
+      const copyCodeBtn = document.getElementById('copy-code-btn');
+      const copyCodeLabel = document.getElementById('copy-code-label');
+      const sourceCodePre = document.getElementById('source-code-pre');
+
+      // Populate full HTML source into the code viewer
+      sourceCodePre.textContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+      // Optical & Fluid Parameters
+      const params = {
+        refraction: parseFloat(refractionInput.value),
+        dispersion: parseFloat(dispersionInput.value),
+        fluidity: parseFloat(fluidityInput.value),
+      };
+
+      // Layout & Physics State (all coordinates in CSS pixels relative to sliderEl)
+      const state = {
+        widthCss: 680,
+        heightCss: 52,
+        dpr: Math.min(window.devicePixelRatio || 1, 3),
+        selectedIndex: 1, // Starts at "High"
+        hoverIndex: -1,
+        // Capsule center X & velocity
+        centerX: 0,
+        velX: 0,
+        // Subtle leading/trailing spring asymmetry for cohesive liquid stretch
+        leadOffsetX: 0,
+        leadVelX: 0,
+        trailOffsetX: 0,
+        trailVelX: 0,
+        // Press / drag state
+        isPointerDown: false,
+        isDragging: false,
+        activePointerId: null,
+        pointerDownX: 0,
+        pointerDownY: 0,
+        pointerDownTime: 0,
+        dragOffsetFromCenter: 0,
+        lastPointerX: 0,
+        lastPointerTime: 0,
+        pointerVelX: 0,
+        pressSquash: 0,
+        pressSquashVel: 0,
+        ripplePhase: 0,
+        rippleAmp: 0,
+        lastPreviewIndex: 1,
+      };
+
+      // Offscreen 2D Canvas for crisp upright track + labels
+      const trackCanvas = document.createElement('canvas');
+      const trackCtx = trackCanvas.getContext('2d');
+
+      // Compute segment geometry in CSS pixels
+      function getSegmentMetrics() {
+        const padX = 4;
+        const innerW = Math.max(state.widthCss - padX * 2, 120);
+        const segW = innerW / SEGMENTS.length;
+        const pillHeight = Math.max(state.heightCss - 8, 28);
+        const pillRadius = pillHeight * 0.5;
+        const pillWidth = Math.max(segW - 2, pillRadius * 2 + 8);
+        return { padX, innerW, segW, pillHeight, pillRadius, pillWidth };
+      }
+
+      function getSegmentCenterX(index) {
+        const { padX, segW } = getSegmentMetrics();
+        const clamped = Math.max(0, Math.min(SEGMENTS.length - 1, index));
+        return padX + (clamped + 0.5) * segW;
+      }
+
+      function getClampedCenterBounds(pillWidth) {
+        const { padX, innerW } = getSegmentMetrics();
+        const halfPill = pillWidth * 0.5;
+        const minX = padX + halfPill;
+        const maxX = padX + innerW - halfPill;
+        return minX <= maxX ? { minX, maxX } : { minX: state.widthCss * 0.5, maxX: state.widthCss * 0.5 };
+      }
+
+      function findNearestSegmentIndex(xCss) {
+        const { padX, segW } = getSegmentMetrics();
+        const rel = (xCss - padX) / segW;
+        return Math.max(0, Math.min(SEGMENTS.length - 1, Math.round(rel - 0.5)));
+      }
+
+      function findHoveredSegmentIndex(xCss, yCss) {
+        if (yCss < 0 || yCss > state.heightCss || xCss < 0 || xCss > state.widthCss) {
+          return -1;
+        }
+        const { padX, innerW, segW } = getSegmentMetrics();
+        if (xCss < padX || xCss > padX + innerW) return -1;
+        return Math.max(0, Math.min(SEGMENTS.length - 1, Math.floor((xCss - padX) / segW)));
+      }
+
+      // Update descriptive copy & ARIA attributes
+      function updateReadouts(index) {
+        const seg = SEGMENTS[index] || SEGMENTS[1];
+        descEl.textContent = seg.description;
+        readoutEl.textContent = `Selected: ${seg.label} (${index + 1} / ${SEGMENTS.length})`;
+        sliderEl.setAttribute('aria-valuenow', String(index));
+        sliderEl.setAttribute('aria-valuetext', seg.label);
+      }
+
+      // Render upright track & labels onto 2D canvas at native DPR
+      function renderTrackCanvas() {
+        const wPx = Math.max(1, Math.round(state.widthCss * state.dpr));
+        const hPx = Math.max(1, Math.round(state.heightCss * state.dpr));
+
+        if (trackCanvas.width !== wPx || trackCanvas.height !== hPx) {
+          trackCanvas.width = wPx;
+          trackCanvas.height = hPx;
+        }
+
+        const ctx = trackCtx;
+        ctx.save();
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        ctx.clearRect(0, 0, state.widthCss, state.heightCss);
+
+        // Subtle recessed inner track base
+        const trackGrad = ctx.createLinearGradient(0, 0, 0, state.heightCss);
+        trackGrad.addColorStop(0, 'rgba(4, 14, 36, 0.92)');
+        trackGrad.addColorStop(0.5, 'rgba(7, 22, 54, 0.85)');
+        trackGrad.addColorStop(1, 'rgba(4, 12, 31, 0.95)');
+        ctx.fillStyle = trackGrad;
+        ctx.fillRect(0, 0, state.widthCss, state.heightCss);
+
+        // Subtle top inner shadow line
+        ctx.fillStyle = 'rgba(0, 2, 10, 0.55)';
+        ctx.fillRect(0, 0, state.widthCss, 1.5);
+
+        const { padX, segW } = getSegmentMetrics();
+        const midY = state.heightCss * 0.5;
+
+        // Draw subtle hover highlight & segment dividers
+        for (let i = 0; i < SEGMENTS.length; i++) {
+          const segLeft = padX + i * segW;
+
+          if (i === state.hoverIndex && i !== state.selectedIndex && !state.isDragging) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(125, 185, 255, 0.06)';
+            ctx.beginPath();
+            ctx.roundRect(segLeft + 4, 5, segW - 8, state.heightCss - 10, 999);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          if (i > 0) {
+            ctx.fillStyle = 'rgba(148, 190, 255, 0.10)';
+            ctx.fillRect(Math.round(segLeft), Math.round(state.heightCss * 0.26), 1, Math.round(state.heightCss * 0.48));
+          }
+        }
+
+        // Draw upright segment labels
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const fontSize = state.widthCss < 420 ? 12.5 : 14;
+        ctx.font = `600 ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+
+        for (let i = 0; i < SEGMENTS.length; i++) {
+          const cx = padX + (i + 0.5) * segW;
+          const isActive = i === state.selectedIndex;
+          const isHovered = i === state.hoverIndex;
+
+          if (isActive) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.98)';
+            ctx.shadowColor = 'rgba(125, 211, 252, 0.35)';
+            ctx.shadowBlur = 8;
+          } else if (isHovered) {
+            ctx.fillStyle = 'rgba(226, 238, 255, 0.90)';
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+          } else {
+            ctx.fillStyle = 'rgba(186, 208, 242, 0.72)';
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+          }
+
+          ctx.fillText(SEGMENTS[i].label, cx, midY + 0.5);
+        }
+
+        ctx.restore();
+      }
+
+      // WebGL2 Setup with Analytical Single-Capsule SDF Shader
+      const gl = canvas.getContext('webgl2', {
+        alpha: true,
+        antialias: true,
+        premultipliedAlpha: true,
+        powerPreference: 'high-performance',
+      });
+
+      if (!gl) {
+        console.error('WebGL2 is not supported in this browser.');
+        return;
+      }
+
+      const vertexShaderSource = `#version 300 es
+        precision highp float;
+
+        layout(location = 0) in vec2 aPos;
+        out vec2 vUv;
+
+        void main() {
+          // aPos is in [-1, 1]; vUv.y = 0 at bottom, 1 at top in GL texture space
+          vUv = aPos * 0.5 + 0.5;
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+
+      // Single cohesive uneven-capsule SDF liquid glass shader (never detaches into a ball or tail)
+      const fragmentShaderSource = `#version 300 es
+        precision highp float;
+
+        in vec2 vUv;
+        out vec4 fragColor;
+
+        uniform sampler2D uTrackTex;
+        uniform vec2 uResolutionPx;
+        uniform vec2 uTrackSizeCss;
+        uniform float uDpr;
+        uniform float uTime;
+
+        // Single cohesive capsule bounds & radii in CSS pixels
+        uniform float uLeftX;
+        uniform float uRightX;
+        uniform float uRadiusLeft;
+        uniform float uRadiusRight;
+
+        // Motion & optical controls
+        uniform float uVelocity;
+        uniform float uFluidity;
+        uniform float uRefraction;
+        uniform float uDispersion;
+        uniform float uPressSquash;
+        uniform float uRipplePhase;
+        uniform float uRippleAmp;
+
+        // Analytical uneven capsule SDF centered vertically at centerY:
+        // Connects circular endcaps at (uLeftX, centerY, uRadiusLeft) and (uRightX, centerY, uRadiusRight)
+        float sdUnevenCapsule(vec2 p, vec2 p1, vec2 p2, float r1, float r2) {
+          p.x = abs(p.x);
+          vec2 b = vec2(p2.x - p1.x, r2 - r1);
+          float l = length(b);
+          if (l < 1e-4) {
+            return length(p - p1) - r1;
+          }
+          float h = clamp(dot(p - p1, b) / dot(b, b), 0.0, 1.0);
+          return length(p - p1 - b * h) - mix(r1, r2, h);
+        }
+
+        // Smooth organic edge modulation along the single capsule (keeps one unified pill)
+        float pillSDF(vec2 pCss, float centerY) {
+          float squashScale = clamp(1.0 - uPressSquash * 0.14, 0.78, 1.08);
+          float rL = max(uRadiusLeft * squashScale, 6.0);
+          float rR = max(uRadiusRight * squashScale, 6.0);
+
+          vec2 q = vec2(pCss.x, centerY + (pCss.y - centerY) / max(squashScale, 0.5));
+          float span = max(uRightX - uLeftX, 1.0);
+          float u = clamp((pCss.x - uLeftX) / span, 0.0, 1.0);
+          float vNorm = (pCss.y - centerY) / max(0.5 * (rL + rR), 1.0);
+
+          float d = sdUnevenCapsule(q, vec2(uLeftX, centerY), vec2(uRightX, centerY), rL, rR);
+
+          // Traveling meniscus wave + gentle breathing fluidity along the top/bottom capsule walls
+          float fluid = clamp(uFluidity, 0.0, 2.0);
+          float velNorm = clamp(uVelocity / 700.0, -1.5, 1.5);
+          float wave1 = sin(u * 6.2831853 - uTime * 3.1 - velNorm * 1.6) * (0.45 + 0.55 * fluid);
+          float wave2 = cos(u * 12.5663706 + uTime * 4.4) * 0.25 * fluid;
+          float ripple = sin(u * 18.8495559 - uRipplePhase) * uRippleAmp * exp(-abs(vNorm) * 1.4);
+
+          // Attenuate wave near extreme outer boundary so edges stay smooth and artifact-free
+          float edgeFade = smoothstep(7.0, 0.0, abs(d));
+          float wallWeight = smoothstep(0.15, 0.95, abs(vNorm));
+          float organicShift = (wave1 + wave2) * 0.65 * wallWeight + ripple;
+
+          return (d - organicShift * edgeFade * 0.45) * squashScale;
+        }
+
+        // Central-difference gradient of the capsule SDF for smooth surface normals
+        vec2 pillGrad(vec2 pCss, float centerY) {
+          float eps = 0.75;
+          float dx = pillSDF(pCss + vec2(eps, 0.0), centerY) - pillSDF(pCss - vec2(eps, 0.0), centerY);
+          float dy = pillSDF(pCss + vec2(0.0, eps), centerY) - pillSDF(pCss - vec2(0.0, eps), centerY);
+          vec2 g = vec2(dx, dy);
+          float len = length(g);
+          return len > 1e-5 ? g / len : vec2(0.0, -1.0);
+        }
+
+        // Sample track upright: UNPACK_FLIP_Y_WEBGL = true maps top-of-canvas y=0 to v=1.0
+        vec4 sampleTrack(vec2 pPx) {
+          vec2 clampedPx = clamp(pPx, vec2(0.5), uResolutionPx - vec2(0.5));
+          vec2 uv = vec2(clampedPx.x / uResolutionPx.x, 1.0 - (clampedPx.y / uResolutionPx.y));
+          return texture(uTrackTex, uv);
+        }
+
+        void main() {
+          // Top-down CSS/pixel coordinates: (0, 0) at top-left, (uTrackSizeCss) at bottom-right
+          vec2 pPx = vec2(vUv.x * uResolutionPx.x, (1.0 - vUv.y) * uResolutionPx.y);
+          vec2 pCss = pPx / max(uDpr, 1.0);
+          float centerY = uTrackSizeCss.y * 0.5;
+          float avgR = max(0.5 * (uRadiusLeft + uRadiusRight), 8.0);
+
+          // 1. Upright base track & labels
+          vec3 baseTrack = sampleTrack(pPx).rgb;
+
+          // 2. Single cohesive glass capsule SDF & gradient
+          float sdf = pillSDF(pCss, centerY);
+          vec2 grad = pillGrad(pCss, centerY);
+
+          // Anti-aliased pill coverage mask (1.0 inside glass pill, 0.0 outside)
+          float aaWidth = max(0.85, 0.85 / max(uDpr, 1.0));
+          float pillMask = 1.0 - smoothstep(-aaWidth, aaWidth, sdf);
+
+          if (pillMask <= 0.0005) {
+            fragColor = vec4(baseTrack, 1.0);
+            return;
+          }
+
+          // Interior depth profile: 0.0 at outer perimeter, 1.0 at dome apex
+          float insideDepth = clamp(-sdf / (avgR * 0.92), 0.0, 1.0);
+          float domeCurve = sqrt(max(insideDepth, 0.0));
+          float rimCurve = pow(clamp(1.0 - insideDepth, 0.0, 1.0), 1.75) * step(sdf, 0.85);
+
+          float minX = uLeftX - uRadiusLeft;
+          float maxX = uRightX + uRadiusRight;
+          float pillW = max(maxX - minX, 1.0);
+          float uPill = clamp((pCss.x - minX) / pillW, 0.0, 1.0);
+          float vNorm = clamp((pCss.y - centerY) / avgR, -1.0, 1.0);
+          vec2 relPos = vec2(uPill * 2.0 - 1.0, vNorm);
+
+          // Smooth liquid meniscus flow inside the glass dome
+          float fluid = clamp(uFluidity, 0.0, 2.0);
+          float velNorm = clamp(uVelocity / 700.0, -1.5, 1.5);
+          float flowWave =
+            (sin(relPos.x * 4.71238898 - uTime * 3.2 - velNorm * 1.7) * 0.72 +
+             cos(relPos.x * 2.35619449 + uTime * 2.1) * 0.30) *
+            (0.45 + 0.65 * fluid);
+
+          // Convex lens & meniscus refraction offset in CSS pixels, then scaled to physical pixels
+          vec2 edgeRefractCss = -grad * rimCurve * (8.4 * uRefraction);
+          vec2 domeRefractCss = -relPos * domeCurve * vec2(4.4, 2.5) * uRefraction;
+          vec2 flowShiftCss = vec2(velNorm * 1.5 * domeCurve * fluid, flowWave * domeCurve * 2.15);
+          vec2 totalOffsetPx = (edgeRefractCss + domeRefractCss + flowShiftCss) * uDpr;
+
+          // Subtle RGB chromatic dispersion along the surface normal
+          vec2 dispSplitPx = -grad * (rimCurve * 1.85 + 0.14) * uDispersion * uDpr;
+
+          vec3 refracted;
+          refracted.r = sampleTrack(pPx + totalOffsetPx + dispSplitPx).r;
+          refracted.g = sampleTrack(pPx + totalOffsetPx).g;
+          refracted.b = sampleTrack(pPx + totalOffsetPx - dispSplitPx).b;
+
+          // Clear Apple-style glass tint: cool cyan-blue center transitioning toward warm amber-gold on right
+          vec3 coolTint = vec3(0.11, 0.44, 0.88);
+          vec3 warmTint = vec3(0.86, 0.56, 0.16);
+          vec3 glassTint = mix(coolTint, warmTint, smoothstep(0.18, 0.95, uPill));
+
+          // Subtle internal caustic sheen sloshing gently with motion
+          float causticWave = 0.5 + 0.5 * sin(uPill * 9.424778 - velNorm * 1.4 + uTime * 1.8);
+          vec3 glassBody = mix(refracted * vec3(1.03, 1.05, 1.08), glassTint, 0.24);
+          glassBody += glassTint * causticWave * 0.08 * domeCurve;
+
+          // Top/bottom internal specular highlight inside the glass pill
+          float topSpec = exp(-pow((vNorm + 0.68) / 0.24, 2.0)) * (0.65 + 0.35 * cos(uPill * 3.14159 - 0.8));
+          float botSpec = exp(-pow((vNorm - 0.74) / 0.28, 2.0)) * 0.22;
+          glassBody += vec3(0.75, 0.90, 1.0) * topSpec * 0.18;
+          glassBody += vec3(0.98, 0.78, 0.42) * botSpec * 0.14;
+
+          // Warm-amber to cool-cyan Fresnel rim highlight along the capsule contour
+          float rimBand = exp(-pow((sdf + 1.1) / 1.45, 2.0));
+          vec3 warmRim = vec3(1.0, 0.76, 0.34);
+          vec3 cyanRim = vec3(0.52, 0.88, 1.0);
+          float rimMix = clamp(uPill * 0.75 + (-grad.x) * 0.25, 0.0, 1.0);
+          vec3 rimColor = mix(cyanRim, warmRim, smoothstep(0.22, 0.88, rimMix));
+
+          vec3 finalGlass = glassBody + rimColor * rimBand * (0.58 + 0.22 * rimCurve);
+
+          // Blend smoothly over the upright track
+          vec3 outColor = mix(baseTrack, finalGlass, pillMask);
+          fragColor = vec4(outColor, 1.0);
+        }
+      `;
+
+      function compileShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          const info = gl.getShaderInfoLog(shader);
+          gl.deleteShader(shader);
+          throw new Error('WebGL shader compile error: ' + info);
+        }
+        return shader;
+      }
+
+      let program = null;
+      let uniforms = {};
+      let trackTexture = null;
+
+      try {
+        const vs = compileShader(gl.VERTEX_SHADER, vertexShaderSource);
+        const fs = compileShader(gl.FRAGMENT_SHADER, fragmentShaderSource);
+        program = gl.createProgram();
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.linkProgram(program);
+
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          throw new Error('WebGL program link error: ' + gl.getProgramInfoLog(program));
+        }
+
+        gl.useProgram(program);
+
+        // Fullscreen quad geometry
+        const quadBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+          gl.STATIC_DRAW
+        );
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+        // Create texture with UNPACK_FLIP_Y_WEBGL = true so 2D canvas top-left maps upright
+        trackTexture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, trackTexture);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+        uniforms = {
+          uTrackTex: gl.getUniformLocation(program, 'uTrackTex'),
+          uResolutionPx: gl.getUniformLocation(program, 'uResolutionPx'),
+          uTrackSizeCss: gl.getUniformLocation(program, 'uTrackSizeCss'),
+          uDpr: gl.getUniformLocation(program, 'uDpr'),
+          uTime: gl.getUniformLocation(program, 'uTime'),
+          uLeftX: gl.getUniformLocation(program, 'uLeftX'),
+          uRightX: gl.getUniformLocation(program, 'uRightX'),
+          uRadiusLeft: gl.getUniformLocation(program, 'uRadiusLeft'),
+          uRadiusRight: gl.getUniformLocation(program, 'uRadiusRight'),
+          uVelocity: gl.getUniformLocation(program, 'uVelocity'),
+          uFluidity: gl.getUniformLocation(program, 'uFluidity'),
+          uRefraction: gl.getUniformLocation(program, 'uRefraction'),
+          uDispersion: gl.getUniformLocation(program, 'uDispersion'),
+          uPressSquash: gl.getUniformLocation(program, 'uPressSquash'),
+          uRipplePhase: gl.getUniformLocation(program, 'uRipplePhase'),
+          uRippleAmp: gl.getUniformLocation(program, 'uRippleAmp'),
+        };
+
+        gl.uniform1i(uniforms.uTrackTex, 0);
+      } catch (err) {
+        console.error(err);
+      }
+
+      // Resize handler for DPR-aware canvas & WebGL viewport
+      function resizeSlider(initialSnap = false) {
+        const rect = sliderEl.getBoundingClientRect();
+        state.widthCss = Math.max(rect.width || 640, 220);
+        state.heightCss = Math.max(rect.height || 52, 44);
+        state.dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+        const wPx = Math.round(state.widthCss * state.dpr);
+        const hPx = Math.round(state.heightCss * state.dpr);
+
+        if (canvas.width !== wPx || canvas.height !== hPx) {
+          canvas.width = wPx;
+          canvas.height = hPx;
+        }
+
+        gl.viewport(0, 0, wPx, hPx);
+
+        if (initialSnap) {
+          state.centerX = getSegmentCenterX(state.selectedIndex);
+          state.velX = 0;
+          state.leadOffsetX = 0;
+          state.leadVelX = 0;
+          state.trailOffsetX = 0;
+          state.trailVelX = 0;
+        } else {
+          const { pillWidth } = getSegmentMetrics();
+          const { minX, maxX } = getClampedCenterBounds(pillWidth);
+          state.centerX = Math.max(minX, Math.min(maxX, state.centerX));
+        }
+
+        renderTrackCanvas();
+      }
+
+      // Trigger selection change and subtle surface ripple
+      function selectSegment(index, triggerRipple = true) {
+        const clamped = Math.max(0, Math.min(SEGMENTS.length - 1, index));
+        const changed = clamped !== state.selectedIndex;
+        state.selectedIndex = clamped;
+        updateReadouts(clamped);
+        renderTrackCanvas();
+
+        if (triggerRipple) {
+          state.rippleAmp = Math.min(1.0, state.rippleAmp + (changed ? 0.65 : 0.35));
+        }
+      }
+
+      // Step cohesive spring physics (single capsule, never splits into ball or tail)
+      function stepPhysics(dt) {
+        const clampedDt = Math.min(dt, 0.033);
+        const { pillWidth, pillRadius } = getSegmentMetrics();
+        const { minX, maxX } = getClampedCenterBounds(pillWidth);
+
+        const fluid = Math.max(0.1, params.fluidity);
+        const targetX = state.isDragging
+          ? Math.max(minX, Math.min(maxX, state.centerX))
+          : getSegmentCenterX(state.selectedIndex);
+
+        if (!state.isDragging) {
+          // Smooth spring toward target segment center
+          const stiffness = 195 / (0.85 + 0.15 * fluid);
+          const damping = 2 * Math.sqrt(stiffness) * 0.96;
+          const force = (targetX - state.centerX) * stiffness;
+          state.velX = (state.velX + force * clampedDt) * Math.exp(-damping * clampedDt);
+          state.centerX += state.velX * clampedDt;
+
+          // Keep strictly within track bounds
+          if (state.centerX < minX) {
+            state.centerX = minX;
+            if (state.velX < 0) state.velX *= -0.2;
+          } else if (state.centerX > maxX) {
+            state.centerX = maxX;
+            if (state.velX > 0) state.velX *= -0.2;
+          }
+        }
+
+        // Subtle cohesive leading & trailing edge asymmetry (stays one unified capsule)
+        const maxEdgeStretch = Math.min(14, pillRadius * 0.55) * (0.45 + 0.45 * fluid);
+        const velFactor = Math.max(-1.4, Math.min(1.4, state.velX / 680));
+
+        const targetLead = Math.max(0, velFactor) * maxEdgeStretch;
+        const targetTrail = Math.min(0, velFactor) * maxEdgeStretch;
+
+        const edgeStiffness = 150;
+        const edgeDamping = 22;
+
+        const leadForce = (targetLead - state.leadOffsetX) * edgeStiffness;
+        state.leadVelX = (state.leadVelX + leadForce * clampedDt) * Math.exp(-edgeDamping * clampedDt);
+        state.leadOffsetX += state.leadVelX * clampedDt;
+
+        const trailForce = (targetTrail - state.trailOffsetX) * edgeStiffness;
+        state.trailVelX = (state.trailVelX + trailForce * clampedDt) * Math.exp(-edgeDamping * clampedDt);
+        state.trailOffsetX += state.trailVelX * clampedDt;
+
+        // Press / drag squash spring
+        const targetSquash = state.isPointerDown ? 1.0 : 0.0;
+        const squashForce = (targetSquash - state.pressSquash) * 240;
+        state.pressSquashVel = (state.pressSquashVel + squashForce * clampedDt) * Math.exp(-24 * clampedDt);
+        state.pressSquash += state.pressSquashVel * clampedDt;
+
+        // Damped capillary wave along the glass surface
+        state.ripplePhase += clampedDt * 12.5;
+        state.rippleAmp *= Math.exp(-5.2 * clampedDt);
+
+        // Compute cohesive capsule endpoints & radii in CSS pixels
+        const halfCore = Math.max(pillWidth * 0.5 - pillRadius, 1);
+        const rawLeft = state.centerX - halfCore + state.trailOffsetX * 0.85;
+        const rawRight = state.centerX + halfCore + state.leadOffsetX * 0.85;
+
+        const leftX = Math.max(minX - halfCore, Math.min(maxX - halfCore, rawLeft));
+        const rightX = Math.max(minX + halfCore, Math.min(maxX + halfCore, rawRight));
+        const safeRightX = Math.max(leftX + 2, rightX);
+
+        // Slight radius taper on trailing side during fast movement while staying cohesive
+        const taperAmount = Math.abs(velFactor) * 1.4 * Math.min(fluid, 1.6);
+        const radiusLeft = Math.max(pillRadius - (velFactor > 0.15 ? taperAmount : 0), pillRadius * 0.84);
+        const radiusRight = Math.max(pillRadius - (velFactor < -0.15 ? taperAmount : 0), pillRadius * 0.84);
+
+        return { leftX, rightX: safeRightX, radiusLeft, radiusRight };
+      }
+
+      // Render WebGL2 frame
+      function renderFrame(timeSec, capsule) {
+        if (!program) return;
+
+        gl.useProgram(program);
+
+        // Upload latest upright 2D track canvas
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, trackTexture);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, trackCanvas);
+
+        gl.uniform2f(uniforms.uResolutionPx, canvas.width, canvas.height);
+        gl.uniform2f(uniforms.uTrackSizeCss, state.widthCss, state.heightCss);
+        gl.uniform1f(uniforms.uDpr, state.dpr);
+        gl.uniform1f(uniforms.uTime, timeSec);
+
+        gl.uniform1f(uniforms.uLeftX, capsule.leftX);
+        gl.uniform1f(uniforms.uRightX, capsule.rightX);
+        gl.uniform1f(uniforms.uRadiusLeft, capsule.radiusLeft);
+        gl.uniform1f(uniforms.uRadiusRight, capsule.radiusRight);
+
+        gl.uniform1f(uniforms.uVelocity, state.velX);
+        gl.uniform1f(uniforms.uFluidity, params.fluidity);
+        gl.uniform1f(uniforms.uRefraction, params.refraction);
+        gl.uniform1f(uniforms.uDispersion, params.dispersion);
+        gl.uniform1f(uniforms.uPressSquash, state.pressSquash);
+        gl.uniform1f(uniforms.uRipplePhase, state.ripplePhase);
+        gl.uniform1f(uniforms.uRippleAmp, state.rippleAmp);
+
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+
+      // Main animation loop
+      let lastTimestamp = performance.now();
+      function animate(now) {
+        const dt = (now - lastTimestamp) * 0.001;
+        lastTimestamp = now;
+
+        const capsule = stepPhysics(dt);
+        renderFrame(now * 0.001, capsule);
+
+        requestAnimationFrame(animate);
+      }
+
+      // Pointer & Hover Interactions (Click-to-snap + Smooth Drag Scrubbing)
+      sliderEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+        const rect = sliderEl.getBoundingClientRect();
+        const xCss = e.clientX - rect.left;
+        const yCss = e.clientY - rect.top;
+
+        state.isPointerDown = true;
+        state.isDragging = false;
+        state.activePointerId = e.pointerId;
+        state.pointerDownX = xCss;
+        state.pointerDownY = yCss;
+        state.pointerDownTime = performance.now();
+        state.lastPointerX = xCss;
+        state.lastPointerTime = performance.now();
+        state.pointerVelX = 0;
+        state.dragOffsetFromCenter = state.centerX - xCss;
+        state.lastPreviewIndex = state.selectedIndex;
+
+        sliderEl.setPointerCapture(e.pointerId);
+      });
+
+      sliderEl.addEventListener('pointermove', (e) => {
+        const rect = sliderEl.getBoundingClientRect();
+        const xCss = e.clientX - rect.left;
+        const yCss = e.clientY - rect.top;
+
+        if (!state.isPointerDown || e.pointerId !== state.activePointerId) {
+          const nextHover = findHoveredSegmentIndex(xCss, yCss);
+          if (nextHover !== state.hoverIndex) {
+            state.hoverIndex = nextHover;
+            renderTrackCanvas();
+          }
+          return;
+        }
+
+        const dx = Math.abs(xCss - state.pointerDownX);
+        const dy = Math.abs(yCss - state.pointerDownY);
+
+        if (!state.isDragging && (dx > 5 || dy > 8)) {
+          state.isDragging = true;
+          // If pointer started outside the pill, anchor smoothly to cursor X
+          if (Math.abs(xCss - state.centerX) > getSegmentMetrics().pillWidth * 0.55) {
+            state.dragOffsetFromCenter = 0;
+          }
+        }
+
+        if (state.isDragging) {
+          const now = performance.now();
+          const dtMs = Math.max(now - state.lastPointerTime, 1);
+          const instantVel = ((xCss - state.lastPointerX) / dtMs) * 1000;
+          state.pointerVelX = state.pointerVelX * 0.55 + instantVel * 0.45;
+
+          const { pillWidth } = getSegmentMetrics();
+          const { minX, maxX } = getClampedCenterBounds(pillWidth);
+          const desiredX = Math.max(minX, Math.min(maxX, xCss + state.dragOffsetFromCenter));
+
+          state.velX = ((desiredX - state.centerX) / (dtMs * 0.001)) * 0.65 + state.pointerVelX * 0.35;
+          state.centerX = desiredX;
+          state.lastPointerX = xCss;
+          state.lastPointerTime = now;
+
+          const previewIdx = findNearestSegmentIndex(state.centerX);
+          if (previewIdx !== state.lastPreviewIndex) {
+            state.lastPreviewIndex = previewIdx;
+            updateReadouts(previewIdx);
+          }
+        }
+      });
+
+      function finishPointerInteraction(e, cancelled = false) {
+        if (!state.isPointerDown) return;
+        if (e && state.activePointerId !== null && e.pointerId !== state.activePointerId) return;
+
+        const rect = sliderEl.getBoundingClientRect();
+        const xCss = e ? e.clientX - rect.left : state.pointerDownX;
+        const yCss = e ? e.clientY - rect.top : state.pointerDownY;
+        const elapsedMs = performance.now() - state.pointerDownTime;
+        const movedDist = Math.hypot(xCss - state.pointerDownX, yCss - state.pointerDownY);
+
+        if (e && sliderEl.hasPointerCapture(e.pointerId)) {
+          sliderEl.releasePointerCapture(e.pointerId);
+        }
+
+        state.isPointerDown = false;
+        state.activePointerId = null;
+
+        if (!cancelled) {
+          if (!state.isDragging && movedDist <= 6 && elapsedMs <= 320) {
+            // Deliberate click / tap on a segment
+            const clickedIdx = findNearestSegmentIndex(xCss);
+            selectSegment(clickedIdx, true);
+          } else {
+            // Release from drag with subtle flick bias
+            const flickProjectedX = state.centerX + state.pointerVelX * 0.12;
+            const targetIdx = findNearestSegmentIndex(flickProjectedX);
+            state.velX = state.pointerVelX * 0.65;
+            selectSegment(targetIdx, true);
+          }
+        } else {
+          selectSegment(state.selectedIndex, false);
+        }
+
+        state.isDragging = false;
+        state.hoverIndex = findHoveredSegmentIndex(xCss, yCss);
+        renderTrackCanvas();
+      }
+
+      sliderEl.addEventListener('pointerup', (e) => finishPointerInteraction(e, false));
+      sliderEl.addEventListener('pointercancel', (e) => finishPointerInteraction(e, true));
+      sliderEl.addEventListener('pointerleave', () => {
+        if (!state.isPointerDown && state.hoverIndex !== -1) {
+          state.hoverIndex = -1;
+          renderTrackCanvas();
+        }
+      });
+
+      // Keyboard Navigation
+      sliderEl.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          state.velX = 280;
+          selectSegment((state.selectedIndex + 1) % SEGMENTS.length, true);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          state.velX = -280;
+          selectSegment((state.selectedIndex - 1 + SEGMENTS.length) % SEGMENTS.length, true);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          state.velX = -420;
+          selectSegment(0, true);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          state.velX = 420;
+          selectSegment(SEGMENTS.length - 1, true);
+        }
+      });
+
+      // Optical Control Listeners
+      refractionInput.addEventListener('input', () => {
+        params.refraction = parseFloat(refractionInput.value);
+        refractionValEl.textContent = params.refraction.toFixed(2);
+      });
+
+      dispersionInput.addEventListener('input', () => {
+        params.dispersion = parseFloat(dispersionInput.value);
+        dispersionValEl.textContent = params.dispersion.toFixed(2);
+      });
+
+      fluidityInput.addEventListener('input', () => {
+        params.fluidity = parseFloat(fluidityInput.value);
+        fluidityValEl.textContent = params.fluidity.toFixed(2);
+      });
+
+      // Backdrop Switcher Listeners
+      backdropButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-backdrop');
+          backdropLayer.className = 'backdrop-layer backdrop-' + mode;
+
+          backdropButtons.forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? 'backdrop-btn rounded-full px-3 py-1 font-medium text-white bg-sky-500/25 border border-sky-300/30 transition cursor-pointer'
+              : 'backdrop-btn rounded-full px-3 py-1 font-medium text-slate-300/80 hover:text-white border border-transparent transition cursor-pointer';
+          });
+        });
+      });
+
+      // Code Drawer Toggle & Copy
+      toggleCodeBtn.addEventListener('click', () => {
+        const isHidden = codeDrawer.classList.contains('hidden');
+        codeDrawer.classList.toggle('hidden', !isHidden);
+        toggleCodeBtn.setAttribute('aria-expanded', String(isHidden));
+        toggleCodeLabel.textContent = isHidden ? 'Hide Source Code' : 'View Source Code';
+      });
+
+      copyCodeBtn.addEventListener('click', () => {
+        const text = sourceCodePre.textContent || '';
+        let copied = false;
+
+        try {
+          const tempArea = document.createElement('textarea');
+          tempArea.value = text;
+          tempArea.setAttribute('readonly', '');
+          tempArea.style.position = 'fixed';
+          tempArea.style.left = '-9999px';
+          document.body.appendChild(tempArea);
+          tempArea.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(tempArea);
+        } catch (_err) {
+          copied = false;
+        }
+
+        copyCodeLabel.textContent = copied ? 'Copied!' : 'Select & Copy';
+        setTimeout(() => {
+          copyCodeLabel.textContent = 'Copy Code';
+        }, 1600);
+      });
+
+      // Observe container resize for crisp responsive retina rendering
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => resizeSlider(false));
+        ro.observe(sliderEl);
+      }
+      window.addEventListener('resize', () => resizeSlider(false));
+
+      // Initialize & Start
+      updateReadouts(state.selectedIndex);
+      resizeSlider(true);
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

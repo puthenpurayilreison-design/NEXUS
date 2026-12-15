@@ -1,0 +1,63 @@
+[workspace]
+resolver = "2"
+members = [
+  "nexus-core",
+  "nexus-host",
+]
+default-members = [
+  "nexus-core",
+  "nexus-host",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+authors = ["NEXUS Engineering Team"]
+license = "MIT"
+
+[profile.dev]
+debug = 0
+opt-level = 1
+codegen-units = 16
+
+[profile.dev.package.nexus-core]
+opt-level = 0
+codegen-units = 16
+
+[profile.test]
+debug = 0
+opt-level = 1
+codegen-units = 16
+
+[profile.test.package.nexus-core]
+opt-level = 0
+codegen-units = 16
+
+[profile.release]
+debug = false
+opt-level = "s"
+lto = false
+codegen-units = 16
+strip = true
+panic = "unwind"
+
+# Huge Win32/COM binding crates contain pure FFI/vtable wrappers; opt-level=0 avoids 1.2GB LLVM spikes on 2GB builders
+[profile.release.package.windows]
+opt-level = 0
+codegen-units = 4
+
+[profile.release.package.tiny-skia]
+opt-level = 1
+codegen-units = 1
+
+[profile.release.package.resvg]
+opt-level = 1
+codegen-units = 1
+
+[profile.release.package.nexus-core]
+opt-level = 1
+codegen-units = 4
+
+[profile.release.package.nexus-host]
+opt-level = 1
+codegen-units = 4

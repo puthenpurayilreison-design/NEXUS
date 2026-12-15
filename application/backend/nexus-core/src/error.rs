@@ -1,0 +1,111 @@
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum NexusError {
+    #[error("Database error: {0}")]
+    Database(String),
+
+    #[error("Vault is locked. Unlock your Private Vault to continue.")]
+    VaultLocked,
+
+    #[error("Vault is not initialized yet.")]
+    VaultNotInitialized,
+
+    #[error("Vault is already initialized.")]
+    VaultAlreadyInitialized,
+
+    #[error("Authentication failed: invalid master password or recovery key.")]
+    InvalidCredentials,
+
+    #[error("Authentication error: {0}")]
+    Auth(String),
+
+    #[error("Cryptographic operation failed: {0}")]
+    Crypto(String),
+
+    #[error("Validation error: {0}")]
+    Validation(String),
+
+    #[error("Network error: {0}")]
+    Network(String),
+
+    #[error("Media restriction: {0}")]
+    MediaRestricted(String),
+
+    #[error("Conversion error: {0}")]
+    Conversion(String),
+
+    #[error("File system error: {0}")]
+    Io(String),
+
+    #[error("Operation cancelled by user.")]
+    Cancelled,
+
+    #[error("Resource not found: {0}")]
+    NotFound(String),
+
+    #[error("Internal error: {0}")]
+    Internal(String),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ApiErrorPayload {
+    pub code: String,
+    pub message: String,
+}
+
+impl NexusError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            NexusError::Database(_) => "DATABASE_ERROR",
+            NexusError::VaultLocked => "VAULT_LOCKED",
+            NexusError::VaultNotInitialized => "VAULT_NOT_INITIALIZED",
+            NexusError::VaultAlreadyInitialized => "VAULT_ALREADY_INITIALIZED",
+            NexusError::InvalidCredentials => "INVALID_CREDENTIALS",
+            NexusError::Auth(_) => "AUTH_ERROR",
+            NexusError::Crypto(_) => "CRYPTO_ERROR",
+            NexusError::Validation(_) => "VALIDATION_ERROR",
+            NexusError::Network(_) => "NETWORK_ERROR",
+            NexusError::MediaRestricted(_) => "MEDIA_RESTRICTED",
+            NexusError::Conversion(_) => "CONVERSION_ERROR",
+            NexusError::Io(_) => "IO_ERROR",
+            NexusError::Cancelled => "CANCELLED",
+            NexusError::NotFound(_) => "NOT_FOUND",
+            NexusError::Internal(_) => "INTERNAL_ERROR",
+        }
+    }
+
+    pub fn to_payload(&self) -> ApiErrorPayload {
+        ApiErrorPayload {
+            code: self.code().to_string(),
+            message: self.to_string(),
+        }
+    }
+}
+
+impl From<rusqlite::Error> for NexusError {
+    fn from(err: rusqlite::Error) -> Self {
+        NexusError::Database(err.to_string())
+    }
+}
+
+impl From<std::io::Error> for NexusError {
+    fn from(err: std::io::Error) -> Self {
+        NexusError::Io(err.to_string())
+    }
+}
+
+impl From<reqwest::Error> for NexusError {
+    fn from(err: reqwest::Error) -> Self {
+        NexusError::Network(err.to_string())
+    }
+}
+
+impl From<serde_json::Error> for NexusError {
+    fn from(err: serde_json::Error) -> Self {
+        NexusError::Internal(format!("Serialization error: {}", err))
+    }
+}
+
+pub type NexusResult<T> = Result<T, NexusError>;

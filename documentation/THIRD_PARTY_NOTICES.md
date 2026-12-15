@@ -1,0 +1,28 @@
+# Third-Party Open-Source Notices
+
+NEXUS is licensed under the **MIT License** (`LICENSES/LICENSE.txt`) and incorporates the following open-source libraries and companion tools:
+
+## Frontend Packages (`application/frontend/package.json`)
+- **React & React DOM** (`18.3.x`) — MIT License, Meta Platforms, Inc.
+- **Framer Motion** (`11.x`) — MIT License, Framer B.V.
+- **Lucide React** (`0.468.x`) — ISC License, Lucide Contributors
+- **Tailwind CSS, PostCSS & Autoprefixer** — MIT License, Tailwind Labs, Inc.
+- **Tauri JS API (`@tauri-apps/api`)** (`2.x`) — Apache-2.0 OR MIT License, Tauri Programme within The Commons Conservancy
+- **Vite & TypeScript** — MIT / Apache-2.0 Licenses
+
+## Rust Crates (`application/backend/Cargo.toml`)
+- **Tauri (`tauri`, `tauri-build`, `wry`, `tao`)** (`2.x`) — Apache-2.0 OR MIT License
+- **Tokio & Axum (`tokio`, `axum`, `tower-http`)** — MIT License, Tokio Contributors
+- **Reqwest (`reqwest`, `rustls`)** — MIT OR Apache-2.0 License
+- **Rusqlite & Bundled SQLite (`rusqlite`, `libsqlite3-sys`)** — MIT License (SQLite is Public Domain)
+- **RustCrypto (`argon2`, `chacha20poly1305`, `sha2`, `zeroize`, `subtle`)** — MIT OR Apache-2.0 License
+- **Randomness (`rand`)** — MIT OR Apache-2.0 License
+- **QR Encoding & Decoding (`qrcode`, `rqrr`)** — MIT OR Apache-2.0 License
+- **Image, SVG & PDF Processing (`image`, `resvg`, `tiny-skia`, `printpdf`)** — MIT / MPL-2.0 Licenses
+- **Archive Processing (`zip`, `tar`, `flate2`, `sevenz-rust`)** — MIT / Apache-2.0 Licenses
+- **HTML & XML Parsing (`scraper`, `quick-xml`)** — MIT / MPL-2.0 Licenses
+- **System Telemetry (`sysinfo`, `winreg`)** — MIT License
+
+## External Companion Binaries (Optional Runtime Tools)
+- **FFmpeg / FFprobe** (`https://ffmpeg.org`) — Licensed under the **LGPL v2.1+ or GPL v2+/v3+** depending on enabled codec flags in the user-supplied or bundled build. Invoked strictly as an external out-of-process CLI executable (`std::process::Command` / `tokio::process::Command`) without static linking into NEXUS binaries.
+- **yt-dlp** (`https://github.com/yt-dlp/yt-dlp`) — **Unlicense** (Public Domain). Optional user-supplied external CLI helper for public, non-DRM media format inspection.

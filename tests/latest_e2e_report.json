@@ -1,0 +1,192 @@
+{
+  "suite": "NEXUS Playwright E2E + FFmpeg + Security Suite",
+  "passed": 37,
+  "failed": 0,
+  "results": [
+    {
+      "test": "Backend Host Health",
+      "status": "PASS",
+      "detail": "nexus-host listening on http://127.0.0.1:43519"
+    },
+    {
+      "test": "Security: File Endpoint & RPC Path Sandboxing",
+      "status": "PASS",
+      "detail": "Blocked /etc/passwd and internal SQLite nexus.db across /api/file (HTTP 403) and converter_preview_text RPC"
+    },
+    {
+      "test": "Universal File Converter (All 5 Format Families + FFmpeg)",
+      "status": "PASS",
+      "detail": "Verified 15/15 real conversions: WEBM, MKV, MP3, FLAC, M4A, OGG, WEBP, AVIF, JPG, SVG, PDF, DOCX, CSV->PDF, TAR, 7Z"
+    },
+    {
+      "test": "Compliance: DRM Stream Refusal",
+      "status": "PASS",
+      "detail": "Explicitly refused Widevine/MPD DRM page without bypass attempt"
+    },
+    {
+      "test": "Compliance: Access-Control / Paywall Respect",
+      "status": "PASS",
+      "detail": "Explicitly refused HTTP 403 protected URL with clear explanation"
+    },
+    {
+      "test": "UI Shell & NEXUS Home Command Center",
+      "status": "PASS",
+      "detail": "Rendered Liquid Glass sidebar (all 11 modules), radial CPU/GPU/RAM/Storage telemetry, live multi-series chart & Customize Dashboard persistence"
+    },
+    {
+      "test": "Responsive Multi-Viewport Layout Audit",
+      "status": "PASS",
+      "detail": "Verified zero horizontal overflow across 1280x800, 1440x900 & 1920x1080 viewports"
+    },
+    {
+      "test": "Selective Liquid Glass & Solid Telemetry Contrast Audit",
+      "status": "PASS",
+      "detail": "Verified blur on floating sidebar/topbar and zero blur (solid high-contrast dark surfaces) on CPU/GPU/RAM/Storage/Chart cards"
+    },
+    {
+      "test": "UI Theme Switcher & Global Spotlight Search",
+      "status": "PASS",
+      "detail": "Verified Dark/Light theme switching and Spotlight module jump"
+    },
+    {
+      "test": "QR Studio Generation, Scannability & Unsafe URL Gate",
+      "status": "PASS",
+      "detail": "Generated rounded QR, verified rqrr decode & flagged non-HTTPS IP URL"
+    },
+    {
+      "test": "Media Downloader 5-Platform Brand Stage & Centered Logos",
+      "status": "PASS",
+      "detail": "Verified reactive color aura & centered vector emblems for YouTube, TikTok, Instagram, Facebook & X"
+    },
+    {
+      "test": "Universal Media Downloader + FFmpeg Audio Extraction",
+      "status": "PASS",
+      "detail": "Inspected OpenGraph stream and extracted NEXUS_Crystal_Demo_Stream.mp3"
+    },
+    {
+      "test": "Media Downloader Playlist Picker & Selective Queue Progress",
+      "status": "PASS",
+      "detail": "Detected 3-video playlist, selectively queued 2 videos & completed both with 100% live progress (2 completed)"
+    },
+    {
+      "test": "Advanced Download Manager + SHA-256 Integrity",
+      "status": "PASS",
+      "detail": "Downloaded 1.5 MiB binary & verified SHA-256 (2d8ac86e460a...)"
+    },
+    {
+      "test": "Private Vault Security & Zero-Plaintext SQLite/Log Audit",
+      "status": "PASS",
+      "detail": "Verified Argon2id + XChaCha20-Poly1305 encryption, recovery gate, clipboard timer & zero leaks on disk/logs"
+    },
+    {
+      "test": "PC Analyzer 10-Category Hardware Intelligence, Performance Lab, Diagnostics & PC DNA Export",
+      "status": "PASS",
+      "detail": "Verified all 10 hardware tabs, executed Full + CPU native benchmarks with run-over-run delta comparison, audited diagnostics & exported HTML/JSON PC DNA reports"
+    },
+    {
+      "test": "Settings Persistence Across Browser Reload",
+      "status": "PASS",
+      "detail": "Verified Emerald accent (#10B981) and Reduced Motion persisted in SQLite"
+    },
+    {
+      "test": "Modal Escape Dismissal, Light/Dark Theme & Host Heartbeat",
+      "status": "PASS",
+      "detail": "Verified Escape closes dialogs, Light/Dark CSS tokens toggle cleanly & /api/heartbeat returns 200"
+    },
+    {
+      "test": "PDF Studio (2/5): Images-to-PDF Multi-Image Merge, Reorder & Compression",
+      "status": "PASS",
+      "detail": "Merged & reordered 2 images into E2E-Merged-Album-47dbcf.pdf (15766 bytes)"
+    },
+    {
+      "test": "PDF Studio (1/5): One-Click PDF Compression & % Saved Metrics",
+      "status": "PASS",
+      "detail": "Verified Smallest Size preset compression, original vs. compressed size & instant download"
+    },
+    {
+      "test": "PDF Studio (3/5): Merge & Split PDFs + Interactive Page Thumbnails",
+      "status": "PASS",
+      "detail": "Rendered 4 live pdfjs thumbnails across 2 PDFs, deleted page #4, extracted custom range 1-2 & verified output"
+    },
+    {
+      "test": "PDF Studio (4/5): High-DPI PDF to Images (PNG/JPG/WebP + ZIP)",
+      "status": "PASS",
+      "detail": "Rendered 300 DPI PNG pages via HTML5 canvas & packaged verified ZIP archive"
+    },
+    {
+      "test": "PDF Studio (5/5): Diagonal Watermark Stamping & Hidden Metadata Scrubber",
+      "status": "PASS",
+      "detail": "Stamped diagonal CONFIDENTIAL vector overlay & scrubbed hidden PDF Info/XMP metadata"
+    },
+    {
+      "test": "Universal Compressor (PDF, Image, Video & ZIP)",
+      "status": "PASS",
+      "detail": "Compressed PDF, PNG, MP4 & ZIP with Before/After size metrics and instant download"
+    },
+    {
+      "test": "AI (1/9): Offline / Missing Ollama Diagnostic State & Zero Auto-Download",
+      "status": "PASS",
+      "detail": "Verified actionable offline diagnostic card on default localhost:11434 with zero auto-pull calls"
+    },
+    {
+      "test": "AI (2/9): Strict Non-Qwen-3.5 Exclusion & No-Qwen-3.5 Diagnostic State",
+      "status": "PASS",
+      "detail": "Excluded llama3.2/qwen2.5/deepseek-r1 from selector and surfaced No Qwen 3.5 Model state without auto-pulling"
+    },
+    {
+      "test": "AI (3/9): Qwen 3.5 Model Discovery & /api/show Vision/Thinking Gating",
+      "status": "PASS",
+      "detail": "Verified strict Qwen 3.5 selector & automatic Vision attachment gating from /api/show capabilities"
+    },
+    {
+      "test": "AI (4/9): Vision Image, Special-Char Filename, PDF Text Extraction & Binary Rejection",
+      "status": "PASS",
+      "detail": "Prepared base64 vision image + UTF-8 special-char file + PDF text extraction and rejected .exe cleanly"
+    },
+    {
+      "test": "AI (5/9): NDJSON Streaming, Collapsible Thinking, Markdown/XSS Guard, Code Save & Confirmed Sandbox",
+      "status": "PASS",
+      "detail": "Verified multi-chunk streaming, collapsed-by-default Thinking trace, XSS block, snippet save & confirmed JS sandbox"
+    },
+    {
+      "test": "AI (6/9): Mid-Stream Stop / Abort Cancellation Without Stuck State",
+      "status": "PASS",
+      "detail": "Aborted active NDJSON stream cleanly and restored composer & Idle state immediately"
+    },
+    {
+      "test": "AI (7/9): Model VRAM Load/Unload (keep_alive: 0) & Explicit Two-Step Confirmed Pull",
+      "status": "PASS",
+      "detail": "Verified VRAM unload/load lifecycle and two-step confirmed /api/pull progress stream"
+    },
+    {
+      "test": "AI (8/9): Cross-Module State Preservation & Dark/Light Liquid Glass Parity",
+      "status": "PASS",
+      "detail": "Preserved active AI conversation & composer draft across PDF Studio and PC Analyzer navigation"
+    },
+    {
+      "test": "AI (9/10): SQLite Persistence Across Restart/Reload",
+      "status": "PASS",
+      "detail": "Restored conversation history, Markdown/Thinking messages, selected Qwen 3.5 model & runtime config from SQLite"
+    },
+    {
+      "test": "AI (10/11): OmniBrain Auto-Routing, Deterministic Tool Engine, Verification Drawer & Memory Privacy",
+      "status": "PASS",
+      "detail": "Verified Auto OmniBrain routing, sub-5ms AST calculator, Verified badge + evidence drawer & memory wipe"
+    },
+    {
+      "test": "AI (11/11): Floating Liquid Glass Composer & Live 16-Tool OmniBrain Inspector",
+      "status": "PASS",
+      "detail": "Verified Role 5 floating composer and live dimensional_physics_engine execution (43.2 Wh CubeSat check)"
+    },
+    {
+      "test": "System Cleaner & Storage X-Ray: Scan -> Classify -> 7-Part Explain -> Trash -> Byte-Verified Restore",
+      "status": "PASS",
+      "detail": "Verified isolated custom scan, SHA-256 duplicates, RED doc protection, explicit Trash confirmation & live one-click restore"
+    },
+    {
+      "test": "Zero Console / Runtime Errors",
+      "status": "PASS",
+      "detail": "0 uncaught exceptions and 0 console.error messages across all 12 modules"
+    }
+  ]
+}

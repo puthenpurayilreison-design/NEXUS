@@ -1,0 +1,20 @@
+{
+  "theme_id": "nexus",
+  "theme": "dark",
+  "accent_color": "#38BDF8",
+  "animation_intensity": "fluid",
+  "reduced_motion": false,
+  "sidebar_collapsed": false,
+  "max_simultaneous_downloads": 3,
+  "speed_limit_kbps": 0,
+  "auto_organize_folders": true,
+  "default_conversion_quality": "high",
+  "preserve_metadata": true,
+  "vault_auto_lock_minutes": 15,
+  "clipboard_auto_clear_secs": 20,
+  "redact_previews": true,
+  "notifications_enabled": true,
+  "launch_on_startup": false,
+  "start_minimized": false,
+  "update_channel": "stable"
+}

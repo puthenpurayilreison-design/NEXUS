@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glassmorphic Drag-to-Switch Segmented Control</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Base Typography & Viewport Setup */
+    :root {
+      --bg-deep: #061026;
+      --bg-mid: #0b2356;
+      --bg-glow: #143f94;
+      --glass-surface: rgba(11, 27, 63, 0.68);
+      --glass-border: rgba(130, 175, 255, 0.16);
+      --amber-glow: rgba(245, 166, 35, 0.35);
+      --amber-border: rgba(245, 166, 35, 0.85);
+      --emerald-accent: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-deep);
+      color: #f1f5f9;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Deep Navy / Cobalt Gradient Backdrop matching reference */
+    .ocean-backdrop {
+      background:
+        radial-gradient(circle at 72% 14%, rgba(33, 96, 219, 0.36) 0%, transparent 48%),
+        radial-gradient(circle at 22% 78%, rgba(16, 55, 138, 0.42) 0%, transparent 55%),
+        linear-gradient(155deg, #07132e 0%, #091d47 46%, #050e24 100%);
+    }
+
+    /* Subtle Blueprint / Telemetry Grid Overlay */
+    .subtle-grid {
+      background-image:
+        linear-gradient(to right, rgba(120, 170, 255, 0.065) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(120, 170, 255, 0.065) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.85) 26%, rgba(0, 0, 0, 1) 100%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.85) 26%, rgba(0, 0, 0, 1) 100%);
+    }
+
+    /* Glassmorphic Card / Track Surfaces */
+    .glass-track {
+      background: linear-gradient(180deg, rgba(10, 25, 58, 0.82) 0%, rgba(6, 16, 40, 0.9) 100%);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(125, 172, 255, 0.16);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.07),
+        0 16px 36px -12px rgba(2, 8, 23, 0.78);
+    }
+
+    .glass-panel {
+      background: linear-gradient(165deg, rgba(11, 29, 68, 0.56) 0%, rgba(7, 19, 46, 0.74) 100%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(125, 172, 255, 0.15);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 24px 48px -18px rgba(1, 6, 18, 0.85);
+    }
+
+    /* Active Sliding Pill Highlight */
+    .active-pill {
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      left: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(245, 166, 35, 0.18) 0%, rgba(217, 119, 6, 0.10) 55%, rgba(30, 64, 130, 0.25) 100%);
+      border: 1.5px solid rgba(245, 166, 35, 0.82);
+      box-shadow:
+        0 0 22px rgba(245, 166, 35, 0.28),
+        0 0 8px rgba(245, 166, 35, 0.22),
+        inset 0 1px 0 rgba(255, 224, 150, 0.35);
+      will-change: transform, width, box-shadow;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .active-pill.is-dragging {
+      border-color: rgba(251, 191, 36, 0.98);
+      box-shadow:
+        0 0 30px rgba(245, 166, 35, 0.46),
+        0 0 12px rgba(251, 191, 36, 0.35),
+        inset 0 1px 0 rgba(255, 240, 190, 0.52);
+    }
+
+    /* Directional Edge Cue Glows during drag */
+    .edge-glow-left {
+      box-shadow: inset 18px 0 24px -16px rgba(245, 166, 35, 0.36);
+    }
+
+    .edge-glow-right {
+      box-shadow: inset -18px 0 24px -16px rgba(245, 166, 35, 0.36);
+    }
+
+    /* Status Badge Pulse */
+    @keyframes statusPulse {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+      }
+      50% {
+        transform: scale(1.08);
+        opacity: 0.9;
+        box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+      }
+    }
+
+    .status-dot {
+      animation: statusPulse 2.4s ease-in-out infinite;
+    }
+
+    /* Panel Content Switch Transition */
+    @keyframes panelEnter {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.992);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .panel-animate {
+      animation: panelEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Tab Button Label Transition */
+    .tab-item {
+      position: relative;
+      z-index: 2;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+      transition: color 0.18s ease, transform 0.18s ease;
+    }
+
+    .tab-item.active-tab {
+      color: #ffffff;
+    }
+
+    .tab-item:not(.active-tab) {
+      color: rgba(203, 213, 225, 0.78);
+    }
+
+    .tab-item:not(.active-tab):hover {
+      color: #f8fafc;
+    }
+  </style>
+</head>
+<body class="ocean-backdrop min-h-screen flex flex-col justify-between relative selection:bg-amber-400/25 selection:text-amber-200">
+
+  <!-- Subtle Background Grid Layer -->
+  <div class="subtle-grid fixed inset-0 pointer-events-none z-0" aria-hidden="true"></div>
+
+  <!-- Soft Ambient Light Orbs -->
+  <div class="fixed -top-24 right-1/4 w-96 h-96 rounded-full bg-blue-500/10 blur-3xl pointer-events-none z-0" aria-hidden="true"></div>
+  <div class="fixed bottom-10 left-1/5 w-80 h-80 rounded-full bg-amber-500/5 blur-3xl pointer-events-none z-0" aria-hidden="true"></div>
+
+  <!-- Top Header Bar -->
+  <header class="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-8 pt-6 pb-2 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-2.5 text-xs sm:text-sm text-slate-300/80">
+      <span class="inline-flex h-2 w-2 rounded-full bg-sky-400/90 shadow-[0_0_8px_rgba(56,189,248,0.8)]"></span>
+      <span class="font-medium tracking-wide text-slate-200/90">Stream Engine UI</span>
+      <span class="hidden sm:inline text-slate-500">/</span>
+      <span class="hidden sm:inline text-slate-400">Interactive Gesture Demo</span>
+    </div>
+
+    <!-- Top Right "Glassmorphism" Pill Badge -->
+    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#09193c]/75 border border-sky-300/20 backdrop-blur-md shadow-[0_8px_24px_rgba(2,8,23,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]">
+      <!-- Palette SVG Icon -->
+      <svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+        <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+        <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+        <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+        <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+      </svg>
+      <span class="text-xs sm:text-sm font-semibold tracking-tight text-white">Glassmorphism</span>
+    </div>
+  </header>
+
+  <!-- Main Interactive Stage -->
+  <main class="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-10 flex-1 flex flex-col justify-center">
+
+    <!-- Segmented Tab Bar & Unobtrusive Gesture Hint -->
+    <section aria-label="Source Mode Selector" class="w-full max-w-3xl mx-auto mb-7">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 px-1">
+        <div class="inline-flex items-center gap-2 text-xs text-slate-300/85">
+          <!-- Drag / Hand Gesture Icon -->
+          <svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path>
+            <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"></path>
+            <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"></path>
+            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path>
+          </svg>
+          <span>
+            <strong class="font-semibold text-amber-300/95">Left-click, hold &amp; drag</strong> left or right to animate and switch options
+          </span>
+        </div>
+
+        <span id="gestureReadout" class="text-[11px] font-mono text-sky-300/75 tracking-wide">
+          Ready · Click, Drag, or Scroll
+        </span>
+      </div>
+
+      <!-- Segmented Control Container -->
+      <div
+        id="segmentedTrack"
+        role="tablist"
+        aria-label="Stream Input Mode"
+        class="glass-track relative w-full rounded-2xl p-1.5 grid grid-cols-3 items-center cursor-grab active:cursor-grabbing select-none overflow-hidden transition-shadow duration-200"
+      >
+        <!-- Spring-Animated Highlight Pill -->
+        <div id="activePill" class="active-pill" aria-hidden="true"></div>
+
+        <!-- Tab 1: Single / Playlist URL -->
+        <button
+          type="button"
+          role="tab"
+          id="tab-0"
+          aria-selected="true"
+          data-index="0"
+          class="tab-item active-tab flex items-center justify-center gap-2 sm:gap-2.5 px-2.5 sm:px-5 py-3 sm:py-3.5 rounded-xl text-xs sm:text-[15px] font-semibold tracking-tight cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70"
+        >
+          <!-- Link Icon -->
+          <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 text-slate-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+          </svg>
+          <span class="truncate">Single / Playlist URL</span>
+        </button>
+
+        <!-- Tab 2: Batch Multi-URL -->
+        <button
+          type="button"
+          role="tab"
+          id="tab-1"
+          aria-selected="false"
+          data-index="1"
+          class="tab-item flex items-center justify-center gap-2 sm:gap-2.5 px-2.5 sm:px-5 py-3 sm:py-3.5 rounded-xl text-xs sm:text-[15px] font-semibold tracking-tight cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70"
+        >
+          <!-- Layers / Stack Icon -->
+          <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+          <span class="truncate">Batch Multi-URL</span>
+        </button>
+
+        <!-- Tab 3: History -->
+        <button
+          type="button"
+          role="tab"
+          id="tab-2"
+          aria-selected="false"
+          data-index="2"
+          class="tab-item flex items-center justify-center gap-2 sm:gap-2.5 px-2.5 sm:px-5 py-3 sm:py-3.5 rounded-xl text-xs sm:text-[15px] font-semibold tracking-tight cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70"
+        >
+          <!-- Clock / History Icon -->
+          <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span class="truncate">History</span>
+        </button>
+      </div>
+
+      <!-- Subtle Drag Progress Indicator Track -->
+      <div class="mt-2.5 px-2 flex items-center justify-between text-[11px] text-slate-400">
+        <div class="flex items-center gap-1.5">
+          <span id="dot-0" class="w-5 h-1 rounded-full bg-amber-400 transition-all duration-200"></span>
+          <span id="dot-1" class="w-2 h-1 rounded-full bg-slate-600/80 transition-all duration-200"></span>
+          <span id="dot-2" class="w-2 h-1 rounded-full bg-slate-600/80 transition-all duration-200"></span>
+        </div>
+        <span id="dragDeltaLabel" class="font-mono text-slate-400/90">Option 1 of 3</span>
+      </div>
+    </section>
+
+    <!-- Glassmorphic Workspace Card with Top-Right "Stream Engine Ready" Badge -->
+    <section
+      aria-live="polite"
+      class="glass-panel relative w-full rounded-3xl p-5 sm:p-8 min-h-[270px] flex flex-col justify-between overflow-hidden"
+    >
+      <!-- Top Row inside Card: Mode Badge + "Stream Engine Ready" Green Status Pill -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-sky-300/10">
+        <div class="flex items-center gap-2.5">
+          <span id="modeBadgeDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]"></span>
+          <span class="text-xs font-semibold uppercase tracking-wider text-sky-200/80">Active Mode</span>
+          <span class="text-slate-600">•</span>
+          <span id="activeModeName" class="text-sm sm:text-base font-semibold text-white">Single / Playlist URL</span>
+        </div>
+
+        <!-- Green "Stream Engine Ready" Badge matching screenshot -->
+        <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-emerald-950/65 border border-emerald-400/45 shadow-[0_0_20px_rgba(16,185,129,0.16),inset_0_1px_0_rgba(167,243,208,0.18)]">
+          <span class="status-dot w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <span class="text-xs sm:text-sm font-semibold text-emerald-300 tracking-tight">Stream Engine Ready</span>
+        </div>
+      </div>
+
+      <!-- Dynamic Contextual Preview Content -->
+      <div id="modePreviewContainer" class="panel-animate py-6 flex-1 flex flex-col justify-center">
+        <!-- Populated dynamically by JavaScript -->
+      </div>
+
+      <!-- Bottom Quick Switch Bar -->
+      <div class="pt-4 border-t border-sky-300/10 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+        <span>Tip: Drag horizontally across the tabs above or use horizontal scroll / Shift+Scroll.</span>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="prevModeBtn"
+            class="px-3 py-1.5 rounded-lg bg-slate-900/70 hover:bg-slate-800/90 text-slate-200 border border-sky-300/15 transition cursor-pointer"
+          >
+            ← Prev
+          </button>
+          <button
+            type="button"
+            id="nextModeBtn"
+            class="px-3 py-1.5 rounded-lg bg-slate-900/70 hover:bg-slate-800/90 text-slate-200 border border-sky-300/15 transition cursor-pointer"
+          >
+            Next →
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Subtle Footer -->
+  <footer class="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-8 py-4 text-center sm:text-left text-xs text-slate-500">
+    Spring-interpolated horizontal pointer drag &amp; wheel scroll tab switcher · Glassmorphic Dark Navy Theme
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. Mode Configurations for Contextual Preview Panel
+      // =========================================================================
+      const MODES = [
+        {
+          id: 'single-playlist',
+          title: 'Single / Playlist URL',
+          subtitle: 'Inspect a single media stream or resolve an entire playlist into queued tracks.',
+          placeholder: 'https://stream.example.com/watch?v=9xK4mP2_playlist',
+          ctaLabel: 'Analyze Stream',
+          accentClass: 'text-amber-300',
+          badgeColor: 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.75)]',
+          stats: [
+            { label: 'Target Type', value: 'Single / Playlist' },
+            { label: 'Resolution', value: 'Auto / 4K HDR' },
+            { label: 'Buffer Mode', value: 'Low-Latency' }
+          ]
+        },
+        {
+          id: 'batch-multi',
+          title: 'Batch Multi-URL',
+          subtitle: 'Paste multiple stream or playlist endpoints to process concurrently in one batch.',
+          placeholder: 'https://stream.example.com/item-01\nhttps://stream.example.com/item-02\nhttps://stream.example.com/item-03',
+          ctaLabel: 'Queue Batch (3 URLs)',
+          accentClass: 'text-sky-300',
+          badgeColor: 'bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.75)]',
+          stats: [
+            { label: 'Concurrency', value: '4 Workers' },
+            { label: 'Queue State', value: 'Standby' },
+            { label: 'Retry Policy', value: '3x Exponential' }
+          ]
+        },
+        {
+          id: 'history',
+          title: 'History',
+          subtitle: 'Review recently inspected streams, playlists, and completed batch jobs.',
+          placeholder: 'Filter past sessions by URL, title, or status...',
+          ctaLabel: 'Export Log',
+          accentClass: 'text-emerald-300',
+          badgeColor: 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.75)]',
+          stats: [
+            { label: 'Stored Sessions', value: '24 Entries' },
+            { label: 'Success Rate', value: '99.2%' },
+            { label: 'Retention', value: '30 Days' }
+          ]
+        }
+      ];
+
+      // =========================================================================
+      // 2. DOM References
+      // =========================================================================
+      const trackEl = document.getElementById('segmentedTrack');
+      const pillEl = document.getElementById('activePill');
+      const tabButtons = Array.from(document.querySelectorAll('.tab-item'));
+      const previewContainer = document.getElementById('modePreviewContainer');
+      const activeModeNameEl = document.getElementById('activeModeName');
+      const modeBadgeDotEl = document.getElementById('modeBadgeDot');
+      const gestureReadoutEl = document.getElementById('gestureReadout');
+      const dragDeltaLabelEl = document.getElementById('dragDeltaLabel');
+      const prevModeBtn = document.getElementById('prevModeBtn');
+      const nextModeBtn = document.getElementById('nextModeBtn');
+      const stepDots = [
+        document.getElementById('dot-0'),
+        document.getElementById('dot-1'),
+        document.getElementById('dot-2')
+      ];
+
+      // =========================================================================
+      // 3. Physics & Gesture State
+      // =========================================================================
+      let activeIndex = 0;
+
+      // Current visual geometry of the pill (in coordinates relative to trackEl)
+      let currentLeft = 0;
+      let currentWidth = 0;
+      let velocityLeft = 0;
+      let velocityWidth = 0;
+
+      // Target geometry driven by activeIndex or active horizontal drag offset
+      let targetLeft = 0;
+      let targetWidth = 0;
+
+      // Pointer drag tracking
+      let isPointerDown = false;
+      let isDragging = false;
+      let pointerStartX = 0;
+      let pointerStartY = 0;
+      let dragDeltaX = 0;
+      let pressedTabIndex = null;
+      let suppressNextClick = false;
+
+      // Wheel scroll throttle/accumulation
+      let wheelAccumX = 0;
+      let wheelResetTimer = null;
+
+      // Spring constants (tactile, snappy yet smooth)
+      const STIFFNESS = 230;
+      const DAMPING = 24;
+      const CLICK_MAX_TRAVEL_PX = 6;
+      const DRAG_THRESHOLD_PX = 6;
+      const SWITCH_DISTANCE_PX = 42;
+      let lastFrameTime = performance.now();
+
+      // =========================================================================
+      // 4. Geometry Helpers & Elastic Clamping
+      // =========================================================================
+
+      /**
+       * Returns the exact inner left and width of a given tab button relative to trackEl.
+       */
+      function getTabBounds(index) {
+        const clamped = Math.max(0, Math.min(MODES.length - 1, index));
+        const btn = tabButtons[clamped];
+        if (!btn || !trackEl) {
+          return { left: 6, width: 140 };
+        }
+        const trackRect = trackEl.getBoundingClientRect();
+        const btnRect = btn.getBoundingClientRect();
+        return {
+          left: btnRect.left - trackRect.left,
+          width: btnRect.width
+        };
+      }
+
+      /**
+       * Applies rubber-band elasticity when dragging past the first or last tab.
+       */
+      function applyRubberBand(offset, limit = 68) {
+        if (offset >= 0) {
+          return (offset * limit) / (offset + limit);
+        }
+        const abs = Math.abs(offset);
+        return -((abs * limit) / (abs + limit));
+      }
+
+      /**
+       * Computes target pill position/width based on activeIndex and optional horizontal drag offset.
+       */
+      function computeTargetGeometry(index, rawDeltaX = 0) {
+        const base = getTabBounds(index);
+        const first = getTabBounds(0);
+        const last = getTabBounds(MODES.length - 1);
+
+        let desiredLeft = base.left + rawDeltaX;
+        let desiredWidth = base.width;
+
+        // Elastic resistance beyond left/right boundaries
+        if (desiredLeft < first.left) {
+          const overflow = desiredLeft - first.left;
+          desiredLeft = first.left + applyRubberBand(overflow, 44);
+          desiredWidth = Math.max(80, base.width - Math.min(12, Math.abs(overflow) * 0.08));
+        } else if (desiredLeft + desiredWidth > last.left + last.width) {
+          const overflow = (desiredLeft + desiredWidth) - (last.left + last.width);
+          const elasticOverflow = applyRubberBand(overflow, 44);
+          desiredLeft = (last.left + last.width - desiredWidth) + elasticOverflow;
+          desiredWidth = Math.max(80, base.width - Math.min(12, Math.abs(overflow) * 0.08));
+        } else if (Math.abs(rawDeltaX) > 4) {
+          // Subtle stretch/squeeze feel while dragging mid-track
+          const stretch = Math.min(10, Math.abs(rawDeltaX) * 0.06);
+          desiredWidth = base.width + stretch;
+        }
+
+        // Update edge glow feedback on track
+        trackEl.classList.toggle('edge-glow-left', rawDeltaX < -8 && index === 0);
+        trackEl.classList.toggle('edge-glow-right', rawDeltaX > 8 && index === MODES.length - 1);
+
+        return { left: desiredLeft, width: desiredWidth };
+      }
+
+      /**
+       * Updates tab button ARIA states, active class, step dots, and contextual preview card.
+       */
+      function syncModeUI(newIndex, triggerPanelAnim = true) {
+        activeIndex = Math.max(0, Math.min(MODES.length - 1, newIndex));
+        const mode = MODES[activeIndex];
+
+        tabButtons.forEach((btn, idx) => {
+          const isSelected = idx === activeIndex;
+          btn.setAttribute('aria-selected', String(isSelected));
+          btn.classList.toggle('active-tab', isSelected);
+          const icon = btn.querySelector('svg');
+          if (icon) {
+            icon.classList.toggle('text-amber-300', isSelected);
+            icon.classList.toggle('text-slate-300', !isSelected);
+          }
+        });
+
+        stepDots.forEach((dot, idx) => {
+          if (!dot) return;
+          if (idx === activeIndex) {
+            dot.className = 'w-5 h-1 rounded-full bg-amber-400 transition-all duration-200';
+          } else {
+            dot.className = 'w-2 h-1 rounded-full bg-slate-600/80 transition-all duration-200';
+          }
+        });
+
+        dragDeltaLabelEl.textContent = `Option ${activeIndex + 1} of ${MODES.length}`;
+        activeModeNameEl.textContent = mode.title;
+        modeBadgeDotEl.className = `w-2.5 h-2.5 rounded-full ${mode.badgeColor}`;
+
+        renderPreviewPanel(mode, triggerPanelAnim);
+      }
+
+      /**
+       * Renders the live contextual panel inside the glassmorphic workspace card.
+       */
+      function renderPreviewPanel(mode, animate) {
+        if (!previewContainer) return;
+
+        const statsHtml = mode.stats
+          .map(
+            (s) => `
+            <div class="rounded-xl bg-[#071636]/75 border border-sky-300/10 px-3.5 py-2.5">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">${s.label}</div>
+              <div class="text-sm font-semibold text-slate-100 mt-0.5">${s.value}</div>
+            </div>
+          `
+          )
+          .join('');
+
+        const isBatch = mode.id === 'batch-multi';
+        const inputControlHtml = isBatch
+          ? `<textarea
+              rows="2"
+              aria-label="${mode.title} input"
+              class="w-full rounded-xl bg-[#051029]/85 border border-sky-300/20 focus:border-amber-400/75 focus:outline-none px-3.5 py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 resize-none transition"
+            >${mode.placeholder}</textarea>`
+          : `<input
+              type="text"
+              value="${mode.placeholder}"
+              aria-label="${mode.title} input"
+              class="w-full rounded-xl bg-[#051029]/85 border border-sky-300/20 focus:border-amber-400/75 focus:outline-none px-3.5 py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 transition"
+            />`;
+
+        previewContainer.innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                <span class="${mode.accentClass}">${mode.title}</span>
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-300/80 mt-1">${mode.subtitle}</p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div class="flex-1">${inputControlHtml}</div>
+              <button
+                type="button"
+                class="px-4 py-2.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/60 font-semibold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer shadow-[0_0_18px_rgba(245,166,35,0.16)]"
+              >
+                ${mode.ctaLabel}
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              ${statsHtml}
+            </div>
+          </div>
+        `;
+
+        if (animate) {
+          previewContainer.classList.remove('panel-animate');
+          void previewContainer.offsetWidth; // Force reflow for clean re-animation
+          previewContainer.classList.add('panel-animate');
+        }
+      }
+
+      // =========================================================================
+      // 5. Spring Animation Loop (requestAnimationFrame)
+      // =========================================================================
+      function stepSpring(now) {
+        try {
+          const dt = Math.min(0.032, Math.max(0.001, (now - lastFrameTime) / 1000));
+          lastFrameTime = now;
+
+          // If not actively dragging, keep target anchored to active tab
+          if (!isDragging) {
+            const snapped = getTabBounds(activeIndex);
+            targetLeft = snapped.left;
+            targetWidth = snapped.width;
+          }
+
+          // Damped harmonic oscillator for pill left position
+          const forceLeft = (targetLeft - currentLeft) * STIFFNESS - velocityLeft * DAMPING;
+          velocityLeft += forceLeft * dt;
+          currentLeft += velocityLeft * dt;
+
+          // Damped harmonic oscillator for pill width
+          const forceWidth = (targetWidth - currentWidth) * STIFFNESS - velocityWidth * DAMPING;
+          velocityWidth += forceWidth * dt;
+          currentWidth += velocityWidth * dt;
+
+          // Apply transform & width
+          const scaleY = isDragging ? 1.03 : 1;
+          pillEl.style.width = `${Math.max(40, currentWidth)}px`;
+          pillEl.style.transform = `translate3d(${currentLeft}px, 0, 0) scaleY(${scaleY})`;
+        } catch (err) {
+          console.error('Animation loop error:', err);
+        }
+
+        requestAnimationFrame(stepSpring);
+      }
+
+      // =========================================================================
+      // 6. Pointer Drag-to-Switch Handlers (Left Click + Hold + Drag Left/Right)
+      // =========================================================================
+      function handlePointerDown(e) {
+        // Primary left-click / touch only
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+        isPointerDown = true;
+        isDragging = false;
+        pointerStartX = e.clientX;
+        pointerStartY = e.clientY;
+        dragDeltaX = 0;
+
+        const clickedTab = e.target.closest('.tab-item');
+        pressedTabIndex = clickedTab ? Number(clickedTab.dataset.index) : null;
+
+        try {
+          trackEl.setPointerCapture(e.pointerId);
+        } catch (_) {
+          // Ignore if capture is unsupported in synthetic events
+        }
+      }
+
+      function handlePointerMove(e) {
+        if (!isPointerDown) return;
+
+        const dx = e.clientX - pointerStartX;
+        const dy = e.clientY - pointerStartY;
+        const travel = Math.hypot(dx, dy);
+
+        if (!isDragging && travel > DRAG_THRESHOLD_PX && Math.abs(dx) >= Math.abs(dy) * 0.75) {
+          isDragging = true;
+          suppressNextClick = true;
+          pillEl.classList.add('is-dragging');
+          gestureReadoutEl.textContent = 'Dragging · Release to snap';
+        }
+
+        if (isDragging) {
+          dragDeltaX = dx;
+          const nextGeom = computeTargetGeometry(activeIndex, dragDeltaX);
+          targetLeft = nextGeom.left;
+          targetWidth = nextGeom.width;
+
+          // Live preview of directional intent
+          if (dragDeltaX > SWITCH_DISTANCE_PX && activeIndex < MODES.length - 1) {
+            dragDeltaLabelEl.textContent = `Release → ${MODES[activeIndex + 1].title}`;
+          } else if (dragDeltaX < -SWITCH_DISTANCE_PX && activeIndex > 0) {
+            dragDeltaLabelEl.textContent = `Release → ${MODES[activeIndex - 1].title}`;
+          } else {
+            dragDeltaLabelEl.textContent = `Drag ${dragDeltaX >= 0 ? '→' : '←'} ${Math.round(Math.abs(dragDeltaX))}px`;
+          }
+        }
+      }
+
+      function finishPointerGesture(e) {
+        if (!isPointerDown) return;
+
+        if (e && trackEl.hasPointerCapture && trackEl.hasPointerCapture(e.pointerId)) {
+          try {
+            trackEl.releasePointerCapture(e.pointerId);
+          } catch (_) {
+            // Ignore release errors
+          }
+        }
+
+        const wasDragging = isDragging;
+        const finalDeltaX = dragDeltaX;
+        const releaseTravel = e
+          ? Math.hypot(e.clientX - pointerStartX, e.clientY - pointerStartY)
+          : 0;
+        const targetTabIdx = pressedTabIndex;
+
+        isPointerDown = false;
+        isDragging = false;
+        dragDeltaX = 0;
+        pressedTabIndex = null;
+        pillEl.classList.remove('is-dragging');
+        trackEl.classList.remove('edge-glow-left', 'edge-glow-right');
+
+        if (wasDragging) {
+          let nextIndex = activeIndex;
+
+          // Determine if drag crossed switch threshold to adjacent option
+          if (finalDeltaX > SWITCH_DISTANCE_PX && activeIndex < MODES.length - 1) {
+            nextIndex = activeIndex + 1;
+          } else if (finalDeltaX < -SWITCH_DISTANCE_PX && activeIndex > 0) {
+            nextIndex = activeIndex - 1;
+          } else {
+            // Also check closest tab center if dragged far across the bar
+            const pillCenter = currentLeft + currentWidth / 2;
+            let bestDist = Infinity;
+            tabButtons.forEach((btn, idx) => {
+              const b = getTabBounds(idx);
+              const center = b.left + b.width / 2;
+              const dist = Math.abs(pillCenter - center);
+              if (dist < bestDist) {
+                bestDist = dist;
+                nextIndex = idx;
+              }
+            });
+          }
+
+          const changed = nextIndex !== activeIndex;
+          syncModeUI(nextIndex, changed);
+
+          // Add subtle impulse velocity for tactile snap
+          const snapped = getTabBounds(activeIndex);
+          targetLeft = snapped.left;
+          targetWidth = snapped.width;
+          velocityLeft += (snapped.left - currentLeft) * 4.5;
+
+          gestureReadoutEl.textContent = changed
+            ? `Switched to ${MODES[activeIndex].title}`
+            : `Snapped back to ${MODES[activeIndex].title}`;
+
+          setTimeout(() => {
+            suppressNextClick = false;
+          }, 60);
+        } else {
+          // Quick single left-click / tap within threshold cleanly selects the tab
+          suppressNextClick = true;
+          if (
+            targetTabIdx !== null &&
+            !Number.isNaN(targetTabIdx) &&
+            releaseTravel <= CLICK_MAX_TRAVEL_PX
+          ) {
+            const changed = targetTabIdx !== activeIndex;
+            syncModeUI(targetTabIdx, changed);
+            const snapped = getTabBounds(activeIndex);
+            targetLeft = snapped.left;
+            targetWidth = snapped.width;
+            velocityLeft += (snapped.left - currentLeft) * 2.5;
+            gestureReadoutEl.textContent = `Selected ${MODES[activeIndex].title}`;
+          }
+          setTimeout(() => {
+            suppressNextClick = false;
+          }, 60);
+        }
+      }
+
+      // =========================================================================
+      // 7. Click, Horizontal Wheel Scroll & Keyboard Support
+      // =========================================================================
+      tabButtons.forEach((btn, idx) => {
+        btn.addEventListener('click', () => {
+          if (suppressNextClick) {
+            suppressNextClick = false;
+            return;
+          }
+          const changed = idx !== activeIndex;
+          syncModeUI(idx, changed);
+          const snapped = getTabBounds(activeIndex);
+          targetLeft = snapped.left;
+          targetWidth = snapped.width;
+          velocityLeft += (snapped.left - currentLeft) * 2.5;
+          gestureReadoutEl.textContent = `Selected ${MODES[activeIndex].title}`;
+        });
+
+        btn.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            const next = Math.min(MODES.length - 1, activeIndex + 1);
+            syncModeUI(next, next !== activeIndex);
+            tabButtons[next].focus();
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const prev = Math.max(0, activeIndex - 1);
+            syncModeUI(prev, prev !== activeIndex);
+            tabButtons[prev].focus();
+          }
+        });
+      });
+
+      // Horizontal mouse wheel / trackpad scroll over the segmented control
+      trackEl.addEventListener(
+        'wheel',
+        (e) => {
+          const horizontalDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+            ? e.deltaX
+            : (e.shiftKey ? e.deltaY : 0);
+
+          if (Math.abs(horizontalDelta) < 2) return;
+
+          e.preventDefault();
+          wheelAccumX += horizontalDelta;
+
+          if (wheelResetTimer) clearTimeout(wheelResetTimer);
+          wheelResetTimer = setTimeout(() => {
+            wheelAccumX = 0;
+          }, 220);
+
+          const WHEEL_THRESHOLD = 48;
+          if (wheelAccumX > WHEEL_THRESHOLD && activeIndex < MODES.length - 1) {
+            wheelAccumX = 0;
+            syncModeUI(activeIndex + 1, true);
+            gestureReadoutEl.textContent = `Scrolled → ${MODES[activeIndex].title}`;
+          } else if (wheelAccumX < -WHEEL_THRESHOLD && activeIndex > 0) {
+            wheelAccumX = 0;
+            syncModeUI(activeIndex - 1, true);
+            gestureReadoutEl.textContent = `Scrolled ← ${MODES[activeIndex].title}`;
+          }
+        },
+        { passive: false }
+      );
+
+      prevModeBtn.addEventListener('click', () => {
+        const prev = (activeIndex - 1 + MODES.length) % MODES.length;
+        syncModeUI(prev, prev !== activeIndex);
+        gestureReadoutEl.textContent = `Switched to ${MODES[activeIndex].title}`;
+      });
+
+      nextModeBtn.addEventListener('click', () => {
+        const next = (activeIndex + 1) % MODES.length;
+        syncModeUI(next, next !== activeIndex);
+        gestureReadoutEl.textContent = `Switched to ${MODES[activeIndex].title}`;
+      });
+
+      // Attach pointer listeners
+      trackEl.addEventListener('pointerdown', handlePointerDown);
+      trackEl.addEventListener('pointermove', handlePointerMove);
+      trackEl.addEventListener('pointerup', finishPointerGesture);
+      trackEl.addEventListener('pointercancel', finishPointerGesture);
+
+      // Recalculate pill bounds cleanly on window resize
+      window.addEventListener('resize', () => {
+        const bounds = getTabBounds(activeIndex);
+        targetLeft = bounds.left;
+        targetWidth = bounds.width;
+        if (!isDragging) {
+          currentLeft = bounds.left;
+          currentWidth = bounds.width;
+        }
+      });
+
+      // =========================================================================
+      // 8. Initialization
+      // =========================================================================
+      function init() {
+        syncModeUI(0, false);
+        const initial = getTabBounds(0);
+        currentLeft = initial.left;
+        currentWidth = initial.width;
+        targetLeft = initial.left;
+        targetWidth = initial.width;
+        pillEl.style.width = `${currentWidth}px`;
+        pillEl.style.transform = `translate3d(${currentLeft}px, 0, 0)`;
+        requestAnimationFrame(stepSpring);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>

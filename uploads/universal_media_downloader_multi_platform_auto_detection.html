@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal Media Downloader — Multi-Platform Auto-Detection</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-deep: #060d24;
+      --spring-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --active-accent: #3b82f6;
+      --active-glow: rgba(59, 130, 246, 0.25);
+      --active-border: rgba(96, 165, 250, 0.35);
+      --active-radial: rgba(59, 130, 246, 0.14);
+      --active-btn-from: #273763;
+      --active-btn-to: #1d2a4d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 75% 80%, rgba(20, 62, 145, 0.42) 0%, transparent 55%),
+        radial-gradient(circle at 22% 20%, rgba(12, 34, 84, 0.6) 0%, transparent 50%),
+        linear-gradient(165deg, #060d24 0%, #091738 55%, #050a1c 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    .mono-url {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Subtle technical grid inside the main glass card */
+    .card-grid {
+      background-size: 46px 46px;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+    }
+
+    /* Main Liquid Glass Container */
+    .downloader-card {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(14, 28, 64, 0.72) 0%, rgba(9, 20, 48, 0.86) 100%);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(96, 165, 250, 0.22);
+      box-shadow:
+        0 28px 65px -15px rgba(2, 6, 23, 0.8),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      transition:
+        border-color 0.55s var(--smooth-out),
+        box-shadow 0.65s var(--smooth-out);
+    }
+
+    .downloader-card.has-platform {
+      border-color: var(--active-border);
+      box-shadow:
+        0 28px 70px -15px rgba(2, 6, 23, 0.85),
+        0 0 55px -6px var(--active-glow),
+        inset 0 0 38px var(--active-radial),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+    }
+
+    /* Ambient Radial Glow Layer */
+    .ambient-glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        circle at 50% 42%,
+        var(--active-radial) 0%,
+        transparent 68%
+      );
+      opacity: 0;
+      transform: scale(0.86);
+      transition:
+        opacity 0.6s var(--smooth-out),
+        transform 0.75s var(--smooth-out);
+    }
+
+    .downloader-card.has-platform .ambient-glow {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Shockwave Ring (re-triggered cleanly via JS animation reset) */
+    .shockwave-ring {
+      position: absolute;
+      top: 41%;
+      left: 50%;
+      width: 78px;
+      height: 78px;
+      border-radius: 26px;
+      border: 2px solid var(--active-accent);
+      box-shadow: 0 0 28px var(--active-glow);
+      transform: translate(-50%, -50%) scale(0.45);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .shockwave-ring.is-firing {
+      animation: shockwavePulse 0.78s var(--smooth-out) forwards;
+    }
+
+    @keyframes shockwavePulse {
+      0% {
+        opacity: 0.92;
+        transform: translate(-50%, -50%) scale(0.5);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(4.5);
+      }
+    }
+
+    /* Input Laser Scan Sweep */
+    .scan-beam {
+      position: absolute;
+      top: 0;
+      left: -35%;
+      width: 32%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, var(--active-glow), rgba(255, 255, 255, 0.35), transparent);
+      transform: skewX(-22deg);
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .scan-beam.is-firing {
+      animation: scanSweep 0.72s var(--smooth-out) forwards;
+    }
+
+    @keyframes scanSweep {
+      0% { left: -35%; opacity: 0; }
+      20% { opacity: 1; }
+      100% { left: 115%; opacity: 0; }
+    }
+
+    /* Fixed-height Center Stage for Zero Vertical Layout Shift */
+    .center-stage {
+      position: relative;
+      height: 245px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    /* Idle Multi-Platform Dock State */
+    .idle-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition:
+        opacity 0.32s var(--smooth-out),
+        transform 0.45s var(--smooth-out),
+        filter 0.32s ease;
+    }
+
+    .downloader-card.has-platform .idle-stage {
+      opacity: 0;
+      transform: scale(0.88) translateY(-10px);
+      filter: blur(8px);
+      pointer-events: none;
+    }
+
+    /* Detected Platform Hero Stage */
+    .hero-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.76) translateY(14px);
+      transition:
+        opacity 0.42s var(--smooth-out),
+        transform 0.65s var(--spring-bounce);
+    }
+
+    .downloader-card.has-platform .hero-stage {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1) translateY(0);
+    }
+
+    /* Hero Icon Squircle Box */
+    .hero-icon-box {
+      width: 76px;
+      height: 76px;
+      border-radius: 22px;
+      background: linear-gradient(145deg, rgba(22, 27, 44, 0.95), rgba(11, 15, 26, 0.98));
+      border: 1px solid var(--active-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 18px 38px rgba(0, 0, 0, 0.6),
+        0 0 34px var(--active-glow),
+        inset 0 1px 1px rgba(255, 255, 255, 0.16);
+      transform: scale(0.52) rotate(-8deg);
+      transition:
+        transform 0.7s var(--spring-bounce),
+        border-color 0.5s ease,
+        box-shadow 0.55s ease;
+    }
+
+    .downloader-card.has-platform .hero-icon-box {
+      transform: scale(1) rotate(0deg);
+    }
+
+    /* Re-bounce trigger class when switching directly from one platform to another */
+    .hero-stage.re-pop .hero-icon-box {
+      animation: iconPopSettle 0.62s var(--spring-bounce) forwards;
+    }
+
+    @keyframes iconPopSettle {
+      0% { transform: scale(0.62) rotate(-9deg); }
+      65% { transform: scale(1.06) rotate(1.5deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    /* Staggered Reveal for Title, Subtitle & Feature Pills */
+    .hero-title,
+    .hero-subtitle,
+    .hero-pills {
+      opacity: 0;
+      transform: translateY(10px);
+      transition:
+        opacity 0.42s var(--smooth-out),
+        transform 0.55s var(--spring-bounce);
+    }
+
+    .downloader-card.has-platform .hero-title {
+      opacity: 1;
+      transform: translateY(0);
+      transition-delay: 0.06s;
+    }
+
+    .downloader-card.has-platform .hero-subtitle {
+      opacity: 1;
+      transform: translateY(0);
+      transition-delay: 0.12s;
+    }
+
+    .downloader-card.has-platform .hero-pills {
+      opacity: 1;
+      transform: translateY(0);
+      transition-delay: 0.18s;
+    }
+
+    /* Input Box & Inspect CTA Morph */
+    .url-input-box {
+      background: rgba(7, 14, 34, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+      transition:
+        border-color 0.45s var(--smooth-out),
+        box-shadow 0.45s var(--smooth-out);
+    }
+
+    .url-input-box:focus-within {
+      border-color: rgba(96, 165, 250, 0.5);
+    }
+
+    .downloader-card.has-platform .url-input-box {
+      border-color: var(--active-border);
+      box-shadow:
+        0 0 24px var(--active-radial),
+        inset 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .input-badge-icon {
+      transition: transform 0.5s var(--spring-bounce);
+    }
+
+    .downloader-card.has-platform .input-badge-icon {
+      transform: scale(1.1);
+    }
+
+    .inspect-btn {
+      background: linear-gradient(135deg, var(--active-btn-from), var(--active-btn-to));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition:
+        background 0.45s var(--smooth-out),
+        border-color 0.45s var(--smooth-out),
+        box-shadow 0.45s var(--smooth-out),
+        transform 0.3s var(--spring-bounce);
+    }
+
+    .downloader-card.has-platform .inspect-btn {
+      border-color: var(--active-border);
+      box-shadow: 0 6px 26px var(--active-glow);
+    }
+
+    .inspect-btn:hover {
+      transform: translateY(-1px) scale(1.015);
+    }
+
+    .inspect-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Top Platform Switcher Pills */
+    .platform-pill {
+      transition:
+        background-color 0.35s var(--smooth-out),
+        color 0.3s ease,
+        border-color 0.35s ease,
+        box-shadow 0.4s ease,
+        transform 0.35s var(--spring-bounce);
+    }
+
+    .platform-pill:hover {
+      background-color: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+    }
+
+    /* Test Strip Pills */
+    .test-chip {
+      transition:
+        background-color 0.25s ease,
+        border-color 0.25s ease,
+        transform 0.25s var(--spring-bounce),
+        box-shadow 0.25s ease;
+    }
+
+    .test-chip:hover {
+      transform: translateY(-1px);
+    }
+
+    .test-chip:active {
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full flex flex-col items-center justify-center px-4 py-8 sm:px-6">
+
+  <!-- Centered 960px Symmetrical Container -->
+  <div class="w-full max-w-[960px] mx-auto flex flex-col items-center gap-5">
+
+    <!-- 1. TOP HEADER BAR -->
+    <header class="w-full flex flex-col md:flex-row items-center justify-between gap-4 px-1">
+      <div class="flex flex-col sm:flex-row items-center text-center sm:text-left gap-3.5">
+        <div class="w-11 h-11 rounded-full bg-amber-500/10 border border-amber-400/35 flex items-center justify-center text-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.18)] shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white leading-tight">
+            Universal Media Downloader
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Zero-login stream &amp; playlist inspector, 4K/HD quality selector &amp; studio audio extractor
+          </p>
+        </div>
+      </div>
+
+      <!-- Segmented Mode Switcher -->
+      <div class="inline-flex items-center justify-center bg-[#08122b]/90 border border-slate-700/60 rounded-full p-1 shadow-inner shrink-0">
+        <button type="button" data-mode="single" class="mode-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-amber-500/15 border border-amber-400/50 text-amber-100 shadow-[0_0_12px_rgba(245,158,11,0.16)] transition">
+          <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+          <span>Single / Playlist URL</span>
+        </button>
+        <button type="button" data-mode="batch" class="mode-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+          </svg>
+          <span>Batch Multi-URL</span>
+        </button>
+        <button type="button" data-mode="history" class="mode-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>History</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. MAIN LIQUID GLASS DOWNLOADER CARD -->
+    <main id="downloaderCard" class="downloader-card p-6 sm:p-7">
+      <div class="card-grid absolute inset-0 pointer-events-none"></div>
+      <div class="ambient-glow"></div>
+      <div id="shockwaveRing" class="shockwave-ring"></div>
+
+      <!-- Top Row: Platform Pill Bar + Engine Status Pill -->
+      <div class="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-3 mb-2">
+        <div id="platformBar" class="inline-flex flex-wrap items-center justify-center gap-1 bg-[#071127]/90 border border-white/10 rounded-full p-1.5 shadow-inner">
+          <!-- Populated cleanly via JS -->
+        </div>
+
+        <div id="engineStatus" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 transition-all duration-300 shrink-0">
+          <span id="engineDot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+          <span id="engineText">Stream Engine Ready</span>
+        </div>
+      </div>
+
+      <!-- Fixed-Height 245px Center Stage -->
+      <div class="center-stage z-10">
+        <!-- Idle Multi-Platform Dock -->
+        <div class="idle-stage">
+          <div id="idleIconDock" class="flex flex-wrap items-center justify-center gap-2.5 p-2.5 rounded-2xl bg-slate-950/75 border border-white/10 shadow-lg mb-4">
+            <!-- 7 crisp mini emblems -->
+          </div>
+          <h2 class="text-white font-bold text-lg sm:text-xl tracking-tight">Paste any link...</h2>
+          <p class="text-slate-400 text-xs sm:text-sm mt-1 max-w-lg">
+            Instant auto-detection for YouTube, TikTok, Instagram, Facebook, X, TamilMV &amp; 4KHDHub
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+            <span class="px-3.5 py-1 rounded-full text-[11px] font-medium bg-blue-950/65 border border-blue-500/30 text-blue-200">4K / 60fps Video</span>
+            <span class="px-3.5 py-1 rounded-full text-[11px] font-medium bg-blue-950/65 border border-blue-500/30 text-blue-200">320 kbps Audio</span>
+            <span class="px-3.5 py-1 rounded-full text-[11px] font-medium bg-blue-950/65 border border-blue-500/30 text-blue-200">Playlists &amp; Batch</span>
+          </div>
+        </div>
+
+        <!-- Detected Platform Hero Reveal -->
+        <div id="heroStage" class="hero-stage">
+          <div id="heroIconBox" class="hero-icon-box mb-3.5">
+            <!-- Dynamic SVG emblem -->
+          </div>
+          <h2 id="heroTitle" class="hero-title text-white font-bold text-xl sm:text-2xl tracking-tight">
+            YouTube
+          </h2>
+          <p id="heroSubtitle" class="hero-subtitle text-slate-300 text-xs sm:text-sm mt-1">
+            Channels, Playlists, Shorts &amp; Live Streams
+          </p>
+          <div id="heroPills" class="hero-pills flex flex-wrap items-center justify-center gap-2 mt-4">
+            <!-- 3 platform-specific feature pills -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: URL Input + CTA Button -->
+      <div class="relative z-10 flex flex-col gap-3 mt-1">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div class="url-input-box relative flex-1 flex items-center gap-3 px-4 py-2.5 rounded-xl overflow-hidden">
+            <div id="scanBeam" class="scan-beam"></div>
+
+            <!-- Left Platform Badge / Link Icon -->
+            <div id="inputPrefixIcon" class="input-badge-icon w-6 h-6 flex items-center justify-center text-slate-400 shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+            </div>
+
+            <input
+              id="urlInput"
+              type="text"
+              value=""
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Paste any link — YouTube, TikTok, Instagram, Facebook, X, TamilMV, 4KHDHub..."
+              class="mono-url w-full bg-transparent text-xs sm:text-sm text-white placeholder-slate-400/75 outline-none"
+            />
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                id="pasteBtn"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d1d42] hover:bg-[#132859] border border-slate-700/70 text-[11px] font-medium text-slate-200 transition cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                <span class="hidden md:inline">Paste from Clipboard</span>
+                <span class="md:hidden">Paste</span>
+              </button>
+
+              <button
+                id="clearBtn"
+                type="button"
+                class="hidden items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0d1d42] hover:bg-rose-950/60 border border-slate-700/70 hover:border-rose-500/40 text-[11px] font-medium text-slate-300 hover:text-rose-200 transition cursor-pointer"
+              >
+                <span>×</span>
+                <span>Clear</span>
+              </button>
+            </div>
+          </div>
+
+          <button
+            id="inspectBtn"
+            type="button"
+            class="inspect-btn inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs sm:text-sm font-semibold text-white whitespace-nowrap cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+            </svg>
+            <span>Inspect Media</span>
+          </button>
+        </div>
+
+        <p class="text-[11px] text-slate-400/80 text-center">
+          Zero-login public stream inspection for YouTube, TikTok, Instagram, Facebook, X, TamilMV &amp; 4KHDHub — no accounts or cookies required.
+        </p>
+      </div>
+    </main>
+
+    <!-- 3. COMPACT CENTERED INSTANT DETECTION TEST BAR -->
+    <section class="w-full max-w-[960px] mx-auto bg-[#071127]/85 backdrop-blur-md border border-white/10 rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xl">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+        <span class="text-xs font-medium text-slate-300">Instant Detection Test:</span>
+      </div>
+
+      <div id="testStrip" class="flex flex-wrap items-center justify-center gap-1.5">
+        <!-- Populated cleanly via JS -->
+      </div>
+
+      <button
+        id="resetBtn"
+        type="button"
+        class="test-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 cursor-pointer shrink-0"
+      >
+        <span>↺</span>
+        <span>Reset</span>
+      </button>
+    </section>
+
+    <!-- Subtle Non-Intrusive Status Toast -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300 bg-slate-950/95 border border-white/15 text-slate-100 px-4 py-2 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2">
+      <span id="toastDot" class="w-2 h-2 rounded-full bg-sky-400"></span>
+      <span id="toastMsg">Ready</span>
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * Platform Configuration Registry
+     * Every platform has bespoke spring-physics colors, SVG emblems, regex detection, and feature pills.
+     */
+    const PLATFORMS = {
+      youtube: {
+        id: 'youtube',
+        name: 'YouTube',
+        sampleUrl: 'youtube.com/',
+        regex: /(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/|youtu\.be\/)/i,
+        subtitle: 'Channels, Playlists, Shorts & Live Streams',
+        pills: ['4K / 1080p Video', 'Playlists & Shorts', 'Audio Extraction'],
+        accent: '#FF0000',
+        glow: 'rgba(255, 0, 0, 0.36)',
+        border: 'rgba(255, 65, 65, 0.65)',
+        radial: 'rgba(255, 0, 0, 0.18)',
+        btnFrom: '#991b1b',
+        btnTo: '#450a0a',
+        pillBg: 'rgba(220, 38, 38, 0.16)',
+        pillBorder: 'rgba(248, 113, 113, 0.35)',
+        pillText: '#fecaca',
+        tabActiveStyle: 'background:#dc2626;color:#fff;border-color:#f87171;box-shadow:0 0 18px rgba(239,68,68,0.45);',
+        statusText: '● YouTube Stream Locked',
+        statusStyle: 'background:rgba(239,68,68,0.14);color:#fca5a5;border-color:rgba(248,113,113,0.35);',
+        dotColor: '#ef4444',
+        heroSvg: `
+          <svg class="w-10 h-10" viewBox="0 0 24 24">
+            <rect x="2" y="4.5" width="20" height="15" rx="4.5" fill="#FF0000" />
+            <polygon points="10,8.5 16,12 10,15.5" fill="#FFFFFF" />
+          </svg>
+        `,
+        miniSvg: `
+          <span class="w-6 h-4 rounded-[4px] bg-[#FF0000] flex items-center justify-center shadow-[0_0_10px_rgba(255,0,0,0.6)]">
+            <svg class="w-2.5 h-2.5 text-white fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </span>
+        `,
+        dockSvg: `
+          <div class="w-9 h-9 rounded-xl bg-[#FF0000] flex items-center justify-center shadow-md">
+            <svg class="w-4 h-4 text-white fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </div>
+        `
+      },
+
+      tiktok: {
+        id: 'tiktok',
+        name: 'TikTok',
+        sampleUrl: 'tiktok.com/',
+        regex: /(?:https?:\/\/)?(?:www\.|vm\.|vt\.)?tiktok\.com\//i,
+        subtitle: 'Videos, Slideshows, Profiles & Original Audio',
+        pills: ['No Watermark HD', 'Photo Carousels', 'MP3 Sound Track'],
+        accent: '#00F2EA',
+        glow: 'rgba(0, 242, 234, 0.34)',
+        border: 'rgba(0, 242, 234, 0.62)',
+        radial: 'rgba(255, 0, 80, 0.16)',
+        btnFrom: '#0e7490',
+        btnTo: '#831843',
+        pillBg: 'rgba(0, 242, 234, 0.12)',
+        pillBorder: 'rgba(0, 242, 234, 0.35)',
+        pillText: '#a5f3fc',
+        tabActiveStyle: 'background:linear-gradient(135deg,#0891b2,#be185d);color:#fff;border-color:#22d3ee;box-shadow:0 0 18px rgba(0,242,234,0.4);',
+        statusText: '● TikTok Stream Locked',
+        statusStyle: 'background:rgba(0,242,234,0.12);color:#67e8f9;border-color:rgba(34,211,238,0.35);',
+        dotColor: '#00F2EA',
+        heroSvg: `
+          <svg class="w-10 h-10" viewBox="0 0 24 24">
+            <path transform="translate(-1.1, -0.8)" fill="#00F2EA" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+            <path transform="translate(1.1, 0.8)" fill="#FF0050" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+            <path fill="#FFFFFF" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+          </svg>
+        `,
+        miniSvg: `
+          <span class="w-5 h-5 rounded-md bg-slate-950 border border-cyan-400/50 flex items-center justify-center">
+            <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>
+          </span>
+        `,
+        dockSvg: `
+          <div class="w-9 h-9 rounded-xl bg-slate-950 border border-white/15 flex items-center justify-center shadow-md">
+            <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>
+          </div>
+        `
+      },
+
+      instagram: {
+        id: 'instagram',
+        name: 'Instagram',
+        sampleUrl: 'instagram.com/',
+        regex: /(?:https?:\/\/)?(?:www\.)?(?:instagram\.com\/|instagr\.am\/)/i,
+        subtitle: 'Reels, Stories, Carousels & IGTV Streams',
+        pills: ['1080p Reels', 'Carousel Batch', 'Original Audio'],
+        accent: '#DD2A7B',
+        glow: 'rgba(221, 42, 123, 0.38)',
+        border: 'rgba(244, 114, 182, 0.65)',
+        radial: 'rgba(221, 42, 123, 0.18)',
+        btnFrom: '#be185d',
+        btnTo: '#6b21a8',
+        pillBg: 'rgba(221, 42, 123, 0.16)',
+        pillBorder: 'rgba(244, 114, 182, 0.35)',
+        pillText: '#fbcfe8',
+        tabActiveStyle: 'background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af);color:#fff;border-color:#f472b6;box-shadow:0 0 18px rgba(221,42,123,0.45);',
+        statusText: '● Instagram Stream Locked',
+        statusStyle: 'background:rgba(221,42,123,0.14);color:#f9a8d4;border-color:rgba(244,114,182,0.35);',
+        dotColor: '#DD2A7B',
+        heroSvg: `
+          <svg class="w-10 h-10" viewBox="0 0 24 24">
+            <defs>
+              <linearGradient id="igGradHero" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#F58529" />
+                <stop offset="50%" stop-color="#DD2A7B" />
+                <stop offset="100%" stop-color="#8134AF" />
+              </linearGradient>
+            </defs>
+            <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="url(#igGradHero)" />
+            <rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+            <circle cx="12" cy="12" r="2.8" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+            <circle cx="15.8" cy="8.2" r="1" fill="#FFFFFF" />
+          </svg>
+        `,
+        miniSvg: `
+          <span class="w-5 h-5 rounded-md bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 flex items-center justify-center">
+            <span class="w-2.5 h-2.5 rounded-full border-[1.5px] border-white"></span>
+          </span>
+        `,
+        dockSvg: `
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 flex items-center justify-center shadow-md">
+            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="5" />
+              <circle cx="12" cy="12" r="4" />
+              <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
+        `
+      },
+
+      facebook: {
+        id: 'facebook',
+        name: 'Facebook',
+        sampleUrl: 'facebook.com/',
+        regex: /(?:https?:\/\/)?(?:www\.|m\.|web\.)?(?:facebook\.com\/|fb\.watch\/)/i,
+        subtitle: 'Watch Videos, Reels, Public Posts & Live Streams',
+        pills: ['HD / 4K Watch', 'Public Reels', 'Audio Stream'],
+        accent: '#1877F2',
+        glow: 'rgba(24, 119, 242, 0.38)',
+        border: 'rgba(59, 130, 246, 0.68)',
+        radial: 'rgba(24, 119, 242, 0.18)',
+        btnFrom: '#1d4ed8',
+        btnTo: '#1e3a8a',
+        pillBg: 'rgba(24, 119, 242, 0.16)',
+        pillBorder: 'rgba(96, 165, 250, 0.38)',
+        pillText: '#bfdbfe',
+        tabActiveStyle: 'background:#1877F2;color:#fff;border-color:#60a5fa;box-shadow:0 0 18px rgba(24,119,242,0.5);',
+        statusText: '● Facebook Stream Locked',
+        statusStyle: 'background:rgba(24,119,242,0.15);color:#93c5fd;border-color:rgba(96,165,250,0.38);',
+        dotColor: '#1877F2',
+        heroSvg: `
+          <svg class="w-10 h-10" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" fill="#1877F2" />
+            <path fill="#FFFFFF" d="M15.12 13.5l.44-2.88h-2.76V8.75c0-.79.39-1.56 1.63-1.56h1.26V4.74s-1.14-.2-2.24-.2c-2.28 0-3.78 1.38-3.78 3.89v2.19H7.14v2.88h2.53v6.96a10.1 10.1 0 0 0 3.13 0V13.5h2.32z"/>
+          </svg>
+        `,
+        miniSvg: `
+          <span class="w-5 h-5 rounded-full bg-[#1877F2] text-white flex items-center justify-center font-bold text-xs">f</span>
+        `,
+        dockSvg: `
+          <div class="w-9 h-9 rounded-xl bg-[#1877F2] flex items-center justify-center text-white font-bold text-lg shadow-md">f</div>
+        `
+      },
+
+      x: {
+        id: 'x',
+        name: 'X',
+        sampleUrl: 'x.com/',
+        regex: /(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x\.com\/|twitter\.com\/)/i,
+        subtitle: 'Videos, Spaces, GIFs & Media Threads',
+        pills: ['1080p60 Video', 'Thread Media', 'Spaces Audio'],
+        accent: '#E2E8F0',
+        glow: 'rgba(226, 232, 240, 0.28)',
+        border: 'rgba(226, 232, 240, 0.55)',
+        radial: 'rgba(226, 232, 240, 0.12)',
+        btnFrom: '#334155',
+        btnTo: '#0f172a',
+        pillBg: 'rgba(226, 232, 240, 0.12)',
+        pillBorder: 'rgba(226, 232, 240, 0.3)',
+        pillText: '#f1f5f9',
+        tabActiveStyle: 'background:#f8fafc;color:#090d16;border-color:#ffffff;box-shadow:0 0 18px rgba(255,255,255,0.35);',
+        statusText: '● X Stream Locked',
+        statusStyle: 'background:rgba(226,232,240,0.12);color:#f1f5f9;border-color:rgba(226,232,240,0.35);',
+        dotColor: '#E2E8F0',
+        heroSvg: `
+          <svg class="w-9 h-9 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+          </svg>
+        `,
+        miniSvg: `
+          <span class="w-5 h-5 rounded-md bg-black border border-white/25 text-white flex items-center justify-center font-bold text-[11px]">𝕏</span>
+        `,
+        dockSvg: `
+          <div class="w-9 h-9 rounded-xl bg-black border border-white/15 flex items-center justify-center text-white font-bold text-sm shadow-md">𝕏</div>
+        `
+      },
+
+      tamilmv: {
+        id: 'tamilmv',
+        name: 'TamilMV',
+        sampleUrl: 'tamilmv.org/',
+        regex: /(?:https?:\/\/)?(?:www\.|1)?tamilmv(?:\.[a-z]{2,6})?\//i,
+        subtitle: 'Movies, Series, TV Shows & Media Streams',
+        pills: ['HD / 4K Movies & Series', 'Multiple Audio & Subtitles', 'Stream & Torrent Inspection'],
+        accent: '#06B6D4',
+        glow: 'rgba(6, 182, 212, 0.4)',
+        border: 'rgba(34, 211, 238, 0.68)',
+        radial: 'rgba(6, 182, 212, 0.2)',
+        btnFrom: '#0891b2',
+        btnTo: '#164e63',
+        pillBg: 'rgba(6, 182, 212, 0.16)',
+        pillBorder: 'rgba(34, 211, 238, 0.38)',
+        pillText: '#a5f3fc',
+        tabActiveStyle: 'background:linear-gradient(135deg,#06b6d4,#0284c7);color:#fff;border-color:#67e8f9;box-shadow:0 0 18px rgba(6,182,212,0.5);',
+        statusText: '● TamilMV Stream Locked',
+        statusStyle: 'background:rgba(6,182,212,0.15);color:#67e8f9;border-color:rgba(34,211,238,0.38);',
+        dotColor: '#06B6D4',
+        /* Circular blue-cyan play emblem ONLY (zero text inside) */
+        heroSvg: `
+          <svg class="w-11 h-11" viewBox="0 0 40 40">
+            <defs>
+              <linearGradient id="tmvBlueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#22D3EE" />
+                <stop offset="100%" stop-color="#0284C7" />
+              </linearGradient>
+            </defs>
+            <circle cx="20" cy="20" r="17" fill="url(#tmvBlueGrad)" />
+            <polygon points="16,12.5 28.5,20 16,27.5" fill="#F8FAFC" />
+          </svg>
+        `,
+        miniSvg: `
+          <span class="w-5 h-5 rounded-full bg-gradient-to-br from-cyan-400 to-sky-600 flex items-center justify-center shadow-[0_0_8px_rgba(6,182,212,0.6)]">
+            <svg class="w-2.5 h-2.5 text-white fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </span>
+        `,
+        dockSvg: `
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-sky-600 flex items-center justify-center shadow-md">
+            <svg class="w-4 h-4 text-white fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </div>
+        `
+      },
+
+      '4khdhub': {
+        id: '4khdhub',
+        name: '4KHDHub',
+        sampleUrl: '4khdhub.com/',
+        regex: /(?:https?:\/\/)?(?:www\.)?(?:4khdhub|4khub4u)(?:\.[a-z]{2,6}|\/)/i,
+        subtitle: '4K HDR Releases, Remuxes & Multi-Audio Movies',
+        pills: ['2160p HDR10 / DV', 'Multi-Audio Tracks', 'Direct File & Mirror Check'],
+        accent: '#F59E0B',
+        glow: 'rgba(245, 158, 11, 0.38)',
+        border: 'rgba(251, 191, 36, 0.65)',
+        radial: 'rgba(245, 158, 11, 0.17)',
+        btnFrom: '#b45309',
+        btnTo: '#451a03',
+        pillBg: 'rgba(245, 158, 11, 0.15)',
+        pillBorder: 'rgba(251, 191, 36, 0.36)',
+        pillText: '#fde68a',
+        tabActiveStyle: 'background:linear-gradient(135deg,#d97706,#92400e);color:#fff;border-color:#fbbf24;box-shadow:0 0 18px rgba(245,158,11,0.48);',
+        statusText: '● 4KHDHub Stream Locked',
+        statusStyle: 'background:rgba(245,158,11,0.14);color:#fcd34d;border-color:rgba(251,191,36,0.38);',
+        dotColor: '#F59E0B',
+        /* Gold filigree corner brackets + bold 4K cinema emblem */
+        heroSvg: `
+          <svg class="w-11 h-11" viewBox="0 0 44 44">
+            <path d="M6 16V8.5C6 7.1 7.1 6 8.5 6H16" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="9.5" cy="9.5" r="1.2" fill="#FBBF24"/>
+            <path d="M38 28V35.5C38 36.9 36.9 38 35.5 38H28" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="34.5" cy="34.5" r="1.2" fill="#FBBF24"/>
+            <text x="22" y="26.5" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-weight="800" font-size="15" letter-spacing="-0.5">4K</text>
+          </svg>
+        `,
+        miniSvg: `
+          <span class="w-5 h-5 rounded-md bg-neutral-950 border border-amber-400/60 text-amber-300 flex items-center justify-center font-extrabold text-[9px]">4K</span>
+        `,
+        dockSvg: `
+          <div class="w-9 h-9 rounded-xl bg-neutral-950 border border-amber-400/50 flex items-center justify-center text-amber-300 font-extrabold text-xs shadow-md">4K</div>
+        `
+      }
+    };
+
+    const PLATFORM_ORDER = ['youtube', 'tiktok', 'instagram', 'facebook', 'x', 'tamilmv', '4khdhub'];
+
+    // DOM References
+    const card = document.getElementById('downloaderCard');
+    const platformBar = document.getElementById('platformBar');
+    const idleIconDock = document.getElementById('idleIconDock');
+    const heroStage = document.getElementById('heroStage');
+    const heroIconBox = document.getElementById('heroIconBox');
+    const heroTitle = document.getElementById('heroTitle');
+    const heroSubtitle = document.getElementById('heroSubtitle');
+    const heroPills = document.getElementById('heroPills');
+    const shockwaveRing = document.getElementById('shockwaveRing');
+    const scanBeam = document.getElementById('scanBeam');
+    const engineStatus = document.getElementById('engineStatus');
+    const engineDot = document.getElementById('engineDot');
+    const engineText = document.getElementById('engineText');
+    const urlInput = document.getElementById('urlInput');
+    const inputPrefixIcon = document.getElementById('inputPrefixIcon');
+    const pasteBtn = document.getElementById('pasteBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const inspectBtn = document.getElementById('inspectBtn');
+    const testStrip = document.getElementById('testStrip');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let activePlatformId = null;
+    let toastTimeout = null;
+
+    // Build Top Platform Pills, Idle Icon Dock, and Bottom Test Strip
+    function initUI() {
+      PLATFORM_ORDER.forEach((key) => {
+        const p = PLATFORMS[key];
+
+        // 1. Top Platform Pill
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.id = `top-pill-${p.id}`;
+        pill.className = 'platform-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 border border-transparent cursor-pointer';
+        pill.innerHTML = `${p.miniSvg}<span>${p.name}</span>`;
+        pill.addEventListener('click', () => {
+          urlInput.value = p.sampleUrl;
+          updateClearVisibility();
+          activatePlatform(p.id, true);
+          urlInput.focus();
+          urlInput.setSelectionRange(urlInput.value.length, urlInput.value.length);
+        });
+        platformBar.appendChild(pill);
+
+        // 2. Idle Center Dock Icon
+        const dockItem = document.createElement('div');
+        dockItem.innerHTML = p.dockSvg;
+        idleIconDock.appendChild(dockItem.firstElementChild);
+
+        // 3. Bottom Test Strip Chip
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'test-chip inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-xs text-slate-200 mono-url cursor-pointer';
+        chip.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background:${p.accent}"></span><span>${p.sampleUrl}</span>`;
+        chip.addEventListener('click', () => {
+          urlInput.value = p.sampleUrl;
+          updateClearVisibility();
+          activatePlatform(p.id, true);
+          urlInput.focus();
+          urlInput.setSelectionRange(urlInput.value.length, urlInput.value.length);
+        });
+        testStrip.appendChild(chip);
+      });
+    }
+
+    // Fire shockwave & laser scan animations cleanly
+    function triggerKineticEffects() {
+      shockwaveRing.classList.remove('is-firing');
+      scanBeam.classList.remove('is-firing');
+      heroStage.classList.remove('re-pop');
+
+      void shockwaveRing.offsetWidth; // force reflow
+
+      shockwaveRing.classList.add('is-firing');
+      scanBeam.classList.add('is-firing');
+      heroStage.classList.add('re-pop');
+    }
+
+    // Apply Platform Theme & Hero State
+    function activatePlatform(platformId, forceReplay = false) {
+      const p = PLATFORMS[platformId];
+      if (!p) return;
+
+      const isSwitch = activePlatformId !== platformId;
+      if (!isSwitch && !forceReplay) return;
+
+      activePlatformId = platformId;
+
+      // Update CSS Custom Properties on root
+      const root = document.documentElement.style;
+      root.setProperty('--active-accent', p.accent);
+      root.setProperty('--active-glow', p.glow);
+      root.setProperty('--active-border', p.border);
+      root.setProperty('--active-radial', p.radial);
+      root.setProperty('--active-btn-from', p.btnFrom);
+      root.setProperty('--active-btn-to', p.btnTo);
+
+      card.classList.add('has-platform');
+
+      // Update Top Platform Pills
+      PLATFORM_ORDER.forEach((key) => {
+        const el = document.getElementById(`top-pill-${key}`);
+        if (key === platformId) {
+          el.setAttribute('style', p.tabActiveStyle);
+        } else {
+          el.removeAttribute('style');
+        }
+      });
+
+      // Update Status Badge
+      engineStatus.setAttribute('style', p.statusStyle);
+      engineDot.style.backgroundColor = p.dotColor;
+      engineDot.style.boxShadow = `0 0 10px ${p.dotColor}`;
+      engineText.textContent = p.statusText.replace(/^●\s*/, '');
+
+      // Populate Hero Stage
+      heroIconBox.innerHTML = p.heroSvg;
+      heroTitle.textContent = p.name;
+      heroSubtitle.textContent = p.subtitle;
+      heroPills.innerHTML = p.pills
+        .map(
+          (label) =>
+            `<span class="px-3.5 py-1 rounded-full text-[11px] font-medium border transition-all" style="background:${p.pillBg};border-color:${p.pillBorder};color:${p.pillText};">${label}</span>`
+        )
+        .join('');
+
+      // Update Input Left Icon
+      inputPrefixIcon.innerHTML = p.miniSvg;
+
+      // Trigger shockwave + scan beam + spring icon pop
+      triggerKineticEffects();
+    }
+
+    // Reset back to Neutral Multi-Platform Idle State
+    function resetToIdle(clearText = true) {
+      activePlatformId = null;
+      card.classList.remove('has-platform');
+
+      const root = document.documentElement.style;
+      root.setProperty('--active-accent', '#3b82f6');
+      root.setProperty('--active-glow', 'rgba(59, 130, 246, 0.25)');
+      root.setProperty('--active-border', 'rgba(96, 165, 250, 0.35)');
+      root.setProperty('--active-radial', 'rgba(59, 130, 246, 0.14)');
+      root.setProperty('--active-btn-from', '#273763');
+      root.setProperty('--active-btn-to', '#1d2a4d');
+
+      PLATFORM_ORDER.forEach((key) => {
+        const el = document.getElementById(`top-pill-${key}`);
+        if (el) el.removeAttribute('style');
+      });
+
+      engineStatus.removeAttribute('style');
+      engineDot.removeAttribute('style');
+      engineText.textContent = 'Stream Engine Ready';
+
+      inputPrefixIcon.innerHTML = `
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+        </svg>
+      `;
+
+      if (clearText) {
+        urlInput.value = '';
+      }
+      updateClearVisibility();
+    }
+
+    // Detect platform from URL string
+    function detectPlatform(value) {
+      const trimmed = value.trim();
+      if (!trimmed) {
+        resetToIdle(false);
+        return;
+      }
+
+      for (const key of PLATFORM_ORDER) {
+        if (PLATFORMS[key].regex.test(trimmed)) {
+          activatePlatform(key, false);
+          return;
+        }
+      }
+
+      if (activePlatformId) {
+        resetToIdle(false);
+      }
+    }
+
+    function updateClearVisibility() {
+      if (urlInput.value.length > 0) {
+        clearBtn.classList.remove('hidden');
+        clearBtn.classList.add('inline-flex');
+      } else {
+        clearBtn.classList.add('hidden');
+        clearBtn.classList.remove('inline-flex');
+      }
+    }
+
+    function showToast(message, accent = '#38bdf8') {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastDot = document.getElementById('toastDot');
+      toastMsg.textContent = message;
+      toastDot.style.backgroundColor = accent;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    // Event Listeners
+    urlInput.addEventListener('input', (e) => {
+      updateClearVisibility();
+      detectPlatform(e.target.value);
+    });
+
+    clearBtn.addEventListener('click', () => {
+      resetToIdle(true);
+      urlInput.focus();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      resetToIdle(true);
+      urlInput.focus();
+    });
+
+    pasteBtn.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const clip = await navigator.clipboard.readText();
+          if (clip && clip.trim()) {
+            urlInput.value = clip.trim();
+            updateClearVisibility();
+            detectPlatform(urlInput.value);
+            showToast('Pasted URL from clipboard');
+            return;
+          }
+        }
+      } catch (_) {
+        // Fallback when clipboard permission is restricted in embedded iframe
+      }
+      // Cycle to next sample platform if clipboard is empty/restricted
+      const currentIdx = activePlatformId ? PLATFORM_ORDER.indexOf(activePlatformId) : -1;
+      const nextPlatform = PLATFORMS[PLATFORM_ORDER[(currentIdx + 1) % PLATFORM_ORDER.length]];
+      urlInput.value = nextPlatform.sampleUrl;
+      updateClearVisibility();
+      activatePlatform(nextPlatform.id, true);
+      showToast(`Loaded ${nextPlatform.name} sample URL`, nextPlatform.accent);
+    });
+
+    inspectBtn.addEventListener('click', () => {
+      if (!activePlatformId) {
+        showToast('Type or select a supported platform URL first (e.g. youtube.com/)');
+        urlInput.focus();
+        return;
+      }
+      const p = PLATFORMS[activePlatformId];
+      showToast(`Inspecting ${p.name} stream manifest...`, p.accent);
+    });
+
+    // Mode Switcher Interaction
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach((b) => {
+          b.className = 'mode-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition cursor-pointer';
+        });
+        btn.className = 'mode-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-amber-500/15 border border-amber-400/50 text-amber-100 shadow-[0_0_12px_rgba(245,158,11,0.16)] transition cursor-pointer';
+      });
+    });
+
+    // Initialize UI on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      initUI();
+      urlInput.focus();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+[package]
+name = "nexus-desktop"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "NEXUS — Ultimate PC Toolbox (Tauri 2 Windows Desktop Application)"
+default-run = "nexus-desktop"
+
+[[bin]]
+name = "nexus-desktop"
+path = "src/main.rs"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+nexus-core = { path = "../nexus-core" }
+tauri = { version = "2", features = [] }
+tokio = { version = "1.40", features = ["full"] }
+serde_json = "1.0"

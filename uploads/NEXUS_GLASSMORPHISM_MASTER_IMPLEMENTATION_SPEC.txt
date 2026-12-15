@@ -1,0 +1,1347 @@
+NEXUS MASTER ENGINEERING SPECIFICATION GLASSMORPHISM THEME INTRODUCTION,
+UNIVERSAL THEME SYSTEM, APPLICATION-WIDE VISUAL REFINEMENT, MICRO-DETAIL
+QUALITY CONTROL, AND FULL REGRESSION VERIFICATION
+
+DOCUMENT PURPOSE AND AUTHORITY
+
+This document is the authoritative implementation specification for
+introducing GLASSMORPHISM into the existing NEXUS Windows desktop
+application and for bringing the complete existing theme ecosystem to a
+consistent, production-grade standard.
+
+Treat this document as an engineering contract, not as inspiration, a
+mood board, a mockup request, or permission to replace the product’s
+identity. Implement the requirements against the actual repository,
+actual application architecture, actual runtime behavior, and actual
+supported Windows environment.
+
+The required outcome is a complete, integrated, maintainable
+implementation. A visual demonstration, static mockup, isolated preview
+page, partial theme, screenshot-only change, or collection of
+disconnected CSS edits is not an acceptable substitute.
+
+All decisions must be grounded in inspection of the existing codebase.
+Where the specification refers to an existing capability, preserve its
+behavior. Where a capability or technology is not present, do not invent
+it or claim it exists. Record material uncertainties and resolve them
+through repository inspection and executable verification.
+
+Professional standards: - Use precise, neutral, technical language in
+code, comments, commit messages, and the final report. - Do not use
+jokes, conversational filler, exaggerated claims, promotional language,
+or unsupported superlatives in project documentation. - Do not claim
+completion based on file edits alone. - Do not fabricate screenshots,
+test results, performance figures, hardware readings, or verification. -
+Do not suppress warnings, disable tests, weaken assertions, or remove
+functionality to obtain a clean report. - Do not introduce unnecessary
+dependencies or rewrite stable subsystems without a documented technical
+reason. - Do not treat any theme or appearance mode as secondary.
+
+====================================================================== 1.
+PROJECT OBJECTIVE
+======================================================================
+
+Introduce GLASSMORPHISM as a first-class, fully integrated NEXUS theme.
+The theme must deliver a refined, contemporary, Apple-inspired glass
+material language while retaining NEXUS’s existing brand identity,
+information architecture, navigation, module organization, and
+functional behavior.
+
+The intended visual language is based on controlled translucent
+surfaces, carefully layered depth, restrained background blur, subtle
+reflections, fine borders, soft elevation, disciplined typography,
+precise alignment, and coherent motion.
+
+The intended result is not an imitation of another product. It is a
+NEXUS-native implementation that uses glass materials as a deliberate
+design system.
+
+This project also requires the existing theme system to remain complete
+and equally maintained. GLASSMORPHISM must not displace, weaken,
+overwrite, or visually homogenize any existing theme.
+
+The following are mandatory: 1. Add GLASSMORPHISM as a selectable theme.
+2. Implement GLASSMORPHISM DARK as a complete appearance. 3. Implement
+GLASSMORPHISM LIGHT as a complete appearance. 4. Preserve GOLD and
+implement or verify GOLD DARK and GOLD LIGHT. 5. Identify every other
+existing theme and ensure each supports complete DARK and LIGHT
+appearances. 6. Maintain equal engineering quality, component coverage,
+interaction fidelity, accessibility, and regression standards across all
+themes. 7. Preserve existing NEXUS branding and product behavior. 8.
+Build a maintainable theme architecture that prevents future components
+from being implemented for only one theme. 9. Verify the result in the
+running application, not only in source code or static previews. 10.
+Deliver an evidence-based final report that distinguishes
+implementation, testing, direct verification, and unresolved
+limitations.
+
+The implementation must be complete across the application, not
+restricted to the Home screen or theme selector.
+
+======================================================================
+2. PRODUCT PRESERVATION AND CHANGE BOUNDARIES
+======================================================================
+
+2.1 Preserve product identity
+
+Inspect and preserve the existing: - NEXUS name and branding. - N logo
+and its approved usage. - Brand colors and royal-blue accents where they
+are part of the existing identity. - Navigation structure and feature
+grouping. - Existing page hierarchy and workflows. - Existing
+application shell and Windows integration. - Existing terminology,
+labels, and user-facing concepts unless a correction is necessary. -
+Existing functional controls and their expected behavior.
+
+GLASSMORPHISM may reinterpret the material treatment of these elements,
+but must not remove their identity or change their meaning.
+
+2.2 Do not perform an unrelated redesign
+
+Do not replace the application with a generic dashboard template. Do not
+invent a new information architecture. Do not remove useful content to
+create visual whitespace. Do not change navigation order, feature names,
+workflows, or command behavior unless a verified defect requires a
+change and the reason is documented.
+
+2.3 Preserve all functionality
+
+Visual changes must not break: - Routing and navigation. - Keyboard
+interactions. - Application state. - Settings persistence. - File
+selection and file operations. - Downloads and queue management. -
+Conversion and compression. - PDF operations. - QR generation. - Private
+Vault operations. - PC Analyzer data collection and diagnostics. -
+Backend commands and events. - Window controls and Windows
+integration. - Existing integrations and supported workflows.
+
+Do not replace functional components with decorative lookalikes.
+
+2.4 Scope discipline
+
+Inspect the complete repository and identify all user-facing surfaces.
+The modules listed in this document are a starting inventory, not an
+exhaustive limit. Any additional route, modal, secondary screen, hidden
+workflow, or shared component discovered in the project is in scope for
+compatibility review.
+
+======================================================================
+3. PRE-IMPLEMENTATION DISCOVERY AND BASELINE
+======================================================================
+
+Do not begin broad visual changes until the existing implementation has
+been inspected.
+
+3.1 Repository inventory
+
+Identify: - Frontend entry points. - Backend entry points. - Frameworks
+and libraries. - Styling architecture. - Theme definitions. - Shared
+component libraries. - Route definitions. - State-management
+mechanisms. - Persistence mechanisms. - Native desktop integration. -
+Rust modules and command registration, if present. - Build scripts. -
+Packaging scripts. - Test suites. - Visual testing tools. - Asset
+directories. - Fonts and icon sources. - Existing design
+documentation. - Existing configuration and feature flags.
+
+Record the location and responsibility of relevant files. Do not assume
+that filenames accurately describe their runtime role.
+
+3.2 Runtime inventory
+
+Run the application using the project’s supported development or
+verification procedure. Establish: - Which routes actually render. -
+Which themes are registered. - Which appearance modes are selectable. -
+Which components are reused across routes. - Which states appear during
+real workflows. - Which native Windows surfaces are controlled by the
+application. - Which styling is provided by the operating system or
+framework. - Which effects are supported by the actual rendering
+environment.
+
+Do not claim control over native or operating-system-owned surfaces
+unless the codebase demonstrates that control.
+
+3.3 Baseline evidence
+
+Capture representative baseline screenshots and record existing defects
+before changes. Include, where available: - Home. - PC Analyzer. - Every
+major tool. - Settings and theme selection. - Dialogs and menus. -
+Loading and empty states. - Error and success states. - Narrow and wide
+window configurations. - Existing themes in their current appearance
+modes.
+
+Record the application build or revision used for the baseline. Keep
+baseline evidence separate from post-change evidence.
+
+3.4 Existing behavior baseline
+
+Identify the workflows that must continue to work. Record the relevant
+tests and manual verification steps. Do not use visual changes as a
+reason to reduce existing test coverage.
+
+3.5 Unknowns and constraints
+
+Create an explicit list of unknowns, unsupported effects, framework
+limitations, platform restrictions, and incomplete existing features.
+Resolve what can be resolved through inspection. Do not conceal
+unresolved constraints.
+
+======================================================================
+4. DESIGN PRINCIPLES AND VISUAL QUALITY STANDARD
+======================================================================
+
+Apply the following principles to every screen and every theme.
+
+4.1 Hierarchy before decoration
+
+The user must immediately understand: - Where they are. - What the page
+is for. - Which information is most important. - Which actions are
+primary. - Which actions are secondary. - Which elements are
+interactive. - Which states require attention.
+
+Do not let glass, gradients, shadows, or animation compete with content
+hierarchy.
+
+4.2 Consistency without homogenization
+
+Shared components must behave consistently, but distinct modules may
+retain layouts appropriate to their tasks. Themes must share structural
+rules without losing their individual identities.
+
+4.3 Precision
+
+Use deliberate, repeatable values for spacing, dimensions, typography,
+radius, elevation, and control sizing. Avoid arbitrary one-off values.
+Document justified exceptions.
+
+4.4 Restraint
+
+Use visual effects only when they improve grouping, hierarchy, feedback,
+or material definition. Do not add effects merely because the new theme
+supports them.
+
+4.5 Readability
+
+Content must remain readable over every supported surface, background,
+blur condition, and appearance mode. If an effect reduces readability,
+adjust or remove the effect.
+
+4.6 Functional clarity
+
+A control’s visual treatment must accurately communicate its behavior
+and state. A disabled control must not look enabled. A selected item
+must be distinguishable without relying only on color. A destructive
+action must be visually and semantically clear.
+
+4.7 Optical alignment
+
+Do not rely only on matching CSS dimensions. Inspect visual centering,
+icon optical weight, text baselines, label-to-control alignment, and
+perceived balance. Correct small but visible misalignments.
+
+======================================================================
+5. GLASSMORPHISM MATERIAL SYSTEM
+======================================================================
+
+Create a coherent material system rather than applying the same
+translucent panel style everywhere.
+
+5.1 Material roles
+
+Define named material roles with documented intended use. At minimum
+consider:
+
+A. Ambient background material Used for large background regions and
+non-interactive environmental surfaces.
+
+B. Subtle glass material Used for low-emphasis surfaces and secondary
+groupings.
+
+C. Standard glass material Used for ordinary cards, content panels, and
+grouped controls.
+
+D. Elevated glass material Used for prominent cards, focused content,
+and surfaces that must visually separate from their surroundings.
+
+E. Floating glass material Used for popovers, menus, tooltips where
+appropriate, drawers, and dialogs.
+
+F. Interactive glass material Used for buttons, selectable cards,
+navigation items, and other interactive surfaces where glass treatment
+is appropriate.
+
+G. Solid fallback material Used when translucency or backdrop filtering
+is unsupported, inaccessible, too expensive, or visually unsuitable.
+
+Each material role must specify: - Surface color. - Opacity or
+compositing behavior. - Blur behavior. - Border color and opacity. -
+Highlight behavior. - Shadow or elevation. - Text contrast
+expectations. - Intended component contexts. - Fallback appearance. -
+DARK and LIGHT definitions.
+
+5.2 Layer hierarchy
+
+Define an explicit layer hierarchy. A surface’s visual elevation must be
+understandable from its combined material, border, shadow, and stacking
+behavior.
+
+Avoid: - Multiple indistinguishable panels stacked together. - Excessive
+nested translucency. - Repeated blur on every ancestor and child. -
+Ambiguous surface boundaries. - Uncontrolled alpha compositing. -
+Inconsistent z-index values. - Dialogs appearing behind menus or
+tooltips. - Floating surfaces clipping at window edges.
+
+5.3 Transparency
+
+Choose transparency based on the actual background behind the surface.
+Verify the result against varied content, not only a single idealized
+background.
+
+Inspect: - Text over busy backgrounds. - Small labels over translucent
+surfaces. - Icons over gradients. - Charts behind or within glass
+containers. - Overlapping cards. - Dialogs over complex pages. -
+Scrolling content behind fixed translucent headers.
+
+Avoid opacity values that make content or controls difficult to
+perceive.
+
+5.4 Backdrop blur
+
+Use backdrop blur selectively. Specify blur by material role, not by
+arbitrary per-component experimentation.
+
+Verify: - Actual rendering support. - Performance on supported Windows
+hardware. - Behavior during scrolling. - Behavior with nested
+surfaces. - Behavior during animation. - Edge artifacts. - Blur
+clipping. - Unexpected repainting. - Readability when the background
+changes.
+
+Do not apply blur to every component. Avoid redundant blur layers.
+Prefer a visually appropriate solid or lightly translucent fallback when
+needed.
+
+5.5 Borders and edge definition
+
+Use fine, restrained borders to define surface boundaries. Ensure
+borders remain visible in both DARK and LIGHT modes without appearing
+harsh.
+
+Inspect border consistency at: - Card corners. - Rounded controls. -
+Dialog edges. - Nested panels. - Focused controls. - Selected items. -
+Disabled controls.
+
+Avoid double borders caused by nested components unless intentional.
+
+5.6 Reflections and highlights
+
+Use highlights sparingly to suggest material depth. They must be subtle,
+consistent, and aligned with the lighting language of the theme.
+
+Do not use strong glossy streaks, exaggerated specular effects, random
+glow, or decorative reflections that reduce clarity.
+
+5.7 Shadows and elevation
+
+Define shadow roles centrally. Shadows must communicate depth and
+separation rather than create a heavy floating appearance.
+
+Check shadows against both light and dark backgrounds. Avoid black
+shadows that appear dirty in LIGHT mode or broad halos in DARK mode.
+
+5.8 Glass under real content
+
+Test materials with actual application content: text, numbers, icons,
+thumbnails, charts, progress bars, tables, filenames, and status
+indicators. Do not approve materials based only on empty cards.
+
+======================================================================
+6. GLASSMORPHISM DARK SPECIFICATION
+======================================================================
+
+Design DARK as a complete, deliberate visual system.
+
+6.1 Backgrounds Use a sophisticated dark foundation with enough tonal
+variation to distinguish the application background, content regions,
+and elevated surfaces. Avoid flattening the entire interface into one
+black tone.
+
+6.2 Surface hierarchy Differentiate subtle, standard, elevated, and
+floating materials. Ensure the hierarchy remains visible without
+excessive brightness or glow.
+
+6.3 Typography Use high-contrast primary text, legible secondary text,
+and carefully controlled muted text. Muted text must remain readable at
+the actual sizes used in the interface.
+
+6.4 Accent use Preserve NEXUS identity and use royal-blue accents where
+appropriate. Apply accents consistently to primary actions, focus,
+selection, and key status information. Do not turn every border and icon
+blue.
+
+6.5 Interactive states Define separate default, hover, pressed, focused,
+selected, disabled, loading, success, warning, and error appearances as
+applicable.
+
+6.6 Charts and metrics Ensure chart lines, grid lines, legends, labels,
+tooltips, and data points remain distinguishable. Do not use glow as a
+substitute for contrast.
+
+6.7 Edge conditions Verify that subtle borders remain visible on dark
+backgrounds and that shadow-based elevation does not disappear or create
+muddy halos.
+
+======================================================================
+7. GLASSMORPHISM LIGHT SPECIFICATION
+======================================================================
+
+Design LIGHT independently. It must not be a mechanical inversion of
+DARK.
+
+7.1 Backgrounds Use a clean, carefully balanced light foundation. Avoid
+excessive pure white across every region if it causes visual flattening
+or glare.
+
+7.2 Surface hierarchy Distinguish background, ordinary glass, elevated
+glass, and floating surfaces through appropriate surface tones,
+translucency, borders, and restrained shadows.
+
+7.3 Typography Use dark, highly readable primary text. Secondary and
+muted text must remain legible. Do not use pale gray for essential
+information.
+
+7.4 Accent use Use NEXUS accents with controlled saturation and
+sufficient contrast. Ensure selected and focused states are clearly
+identifiable.
+
+7.5 Reflections and borders Use subtle highlights and delicate borders
+that remain visible on light surfaces. Avoid white-on-white effects that
+disappear.
+
+7.6 Shadows Use soft, restrained shadows. Ensure the interface does not
+appear washed out, dirty, or excessively elevated.
+
+7.7 Charts and metrics Ensure all chart elements, data labels, status
+colors, and boundaries are clear against light surfaces.
+
+7.8 Independent visual review Approve LIGHT only after reviewing actual
+screens and interactions. Do not infer its quality from DARK.
+
+======================================================================
+8. ALL THEMES: EQUAL STATUS AND COMPLETE COVERAGE
+======================================================================
+
+The theme ecosystem is a mandatory deliverable, not an optional side
+effect.
+
+8.1 Theme inventory
+
+Discover every theme actually registered in the application. Use the
+actual theme identifiers and preserve backward compatibility where
+required.
+
+8.2 Required appearance coverage
+
+For every theme, verify: - DARK. - LIGHT.
+
+For GLASSMORPHISM, verify: - GLASSMORPHISM DARK. - GLASSMORPHISM LIGHT.
+
+For GOLD, verify: - GOLD DARK. - GOLD LIGHT.
+
+For every additional theme, verify its own complete DARK and LIGHT
+design.
+
+8.3 Preserve distinctive theme identity
+
+Do not convert every theme into a glass theme. GLASSMORPHISM defines its
+own material language. GOLD retains its gold character. Other themes
+retain their own recognizable colors, materials, and visual signatures.
+
+Shared components must adapt through semantic tokens and theme-aware
+styling.
+
+8.4 GOLD quality requirements
+
+Preserve the existing GOLD identity and refine it without excessive
+yellow, cheap metallic gradients, over-bright highlights, or poor
+contrast.
+
+Define GOLD DARK and GOLD LIGHT independently. Check gold accents
+against every relevant surface and text role.
+
+8.5 Theme parity
+
+Create a coverage matrix showing every theme, appearance mode, module,
+shared component, and state. Missing or unverified combinations must be
+explicitly identified.
+
+No theme may be marked complete merely because the theme selector
+displays its name.
+
+======================================================================
+9. THEME ENGINE AND TOKEN ARCHITECTURE
+======================================================================
+
+Implement a robust and maintainable architecture compatible with the
+project’s actual framework.
+
+9.1 Independent state dimensions
+
+Represent selected theme and appearance mode as independent settings. A
+theme change must not unexpectedly alter the appearance preference. An
+appearance change must not unexpectedly change the theme.
+
+9.2 Semantic tokens
+
+Prefer semantic tokens over hardcoded theme-specific colors. Define
+roles such as: - app background; - content background; - primary
+surface; - secondary surface; - elevated surface; - floating surface; -
+primary text; - secondary text; - muted text; - disabled text; - primary
+accent; - secondary accent; - border; - subtle border; - divider; -
+focus ring; - selected surface; - hover surface; - pressed surface; -
+success; - warning; - error; - informational status.
+
+Define material tokens for: - transparency; - blur; - border opacity; -
+highlight; - shadow; - elevation; - fallback surface.
+
+Define layout tokens for: - spacing; - radii; - control heights; - icon
+sizes; - content widths; - sidebar dimensions; - header dimensions; -
+grid gaps; - card padding; - dialog padding.
+
+Define typography tokens for: - font family; - size; - weight; - line
+height; - letter spacing; - numeric presentation; - heading levels.
+
+Define motion tokens for: - duration; - easing; - distance; - scale; -
+opacity; - spring behavior where supported; - reduced-motion
+alternatives.
+
+9.3 Typed definitions and validation
+
+Use the project’s appropriate type system to define and validate theme
+structure. Do not introduce an incompatible architecture solely for
+stylistic preference.
+
+Validate that every registered theme provides all required semantic
+roles and both appearance modes. Validate required component states and
+material roles.
+
+9.4 Safe fallback behavior
+
+Missing or invalid theme configuration must not produce an unstyled or
+unreadable interface. Provide a deliberate safe fallback and report
+configuration problems through appropriate diagnostics.
+
+Do not silently substitute unrelated colors that create an inconsistent
+theme.
+
+9.5 CSS isolation and leakage
+
+Prevent theme styles from leaking into other themes. Avoid overly broad
+selectors, fragile DOM assumptions, duplicated overrides, and
+uncontrolled specificity escalation.
+
+Do not accumulate layers of obsolete CSS overrides. Consolidate styles
+into a maintainable structure.
+
+9.6 Theme initialization
+
+Ensure the correct theme and appearance are applied during startup
+without a visible flash of an incorrect mode where the architecture
+permits prevention.
+
+Avoid applying theme state too late in the render lifecycle. Verify
+initialization in the actual desktop runtime.
+
+9.7 Persistence and migration
+
+Preserve existing saved preferences. If the schema changes, implement a
+safe migration with sensible defaults and backward compatibility.
+
+Test: - First launch. - Existing user configuration. - Missing
+preference. - Invalid preference. - Theme change. - Appearance change. -
+Application restart. - Configuration migration. - Recovery after
+malformed settings.
+
+Do not overwrite user settings unnecessarily.
+
+9.8 Theme preview
+
+If the application provides theme previews, ensure they accurately
+represent the real theme. A preview must not use a separate
+approximation that differs from the applied interface.
+
+======================================================================
+10. DESIGN SYSTEM MICRODETAILS
+======================================================================
+
+Review and standardize the following details across the application.
+
+10.1 Spacing Define a consistent spacing scale. Inspect internal card
+padding, label-to-control spacing, title-to-content spacing, section
+gaps, grid gaps, sidebar grouping, dialog padding, and edge margins.
+
+Avoid values that differ by a few pixels without a clear reason. Correct
+inconsistent spacing while respecting module-specific content density.
+
+10.2 Alignment Inspect horizontal and vertical alignment of: - Page
+titles. - Section headings. - Icons and labels. - Buttons. - Input
+controls. - Card contents. - Numeric values. - Chart legends. - Table
+columns. - Progress indicators. - Status badges. - Dialog actions.
+
+Check optical alignment as well as bounding-box alignment.
+
+10.3 Typography Define a clear type scale. Verify font family, size,
+weight, line height, letter spacing, text color, baseline, and wrapping.
+
+Inspect: - Single-line labels. - Multi-line descriptions. - Large
+numeric metrics. - Units and suffixes. - Long filenames. - Long URLs. -
+Empty-state copy. - Error descriptions. - Tooltips. - Small captions. -
+Button labels.
+
+Prevent clipping, unintended truncation, inconsistent font weights, and
+awkward wrapping.
+
+10.4 Numeric and technical data Use consistent numeric precision and
+unit formatting. Align comparable values where appropriate. Distinguish
+value, unit, label, and status. Do not invent precision or telemetry.
+
+10.5 Icons Use a coherent icon family and consistent optical size,
+stroke weight, alignment, and semantic meaning. Inspect icons next to
+text and within fixed-size controls.
+
+10.6 Border radii Define a deliberate radius scale. Avoid unrelated
+radii on adjacent elements. Ensure nested surfaces have coherent corner
+relationships.
+
+10.7 Control dimensions Standardize heights and padding for buttons,
+inputs, selectors, tabs, and other repeated controls. Preserve usability
+and accessibility.
+
+10.8 Scrollbars Inspect scrollbar visibility, thickness, contrast, hover
+behavior, and theme compatibility. Do not make scrollbars so subtle that
+users cannot discover scrolling.
+
+10.9 Focus indicators Focus must be visible against every surface and
+theme. It must not be confused with hover, selection, or a decorative
+border.
+
+10.10 Disabled states Disabled elements must remain legible enough to
+understand while clearly communicating that interaction is unavailable.
+Do not rely on opacity alone if it makes content unreadable.
+
+10.11 Selected states Selection must be apparent through more than a
+barely visible color difference. Use appropriate surface, border,
+indicator, or typography changes.
+
+10.12 Status colors Use consistent semantic colors for success, warning,
+error, and information. Verify their contrast in every theme and
+appearance mode.
+
+10.13 Empty states Provide useful, concise explanations and a relevant
+next action where appropriate. Empty states must not look like broken or
+unfinished screens.
+
+10.14 Loading states Use clear progress or loading feedback. Avoid
+excessive skeleton shimmer, decorative motion, and layout shifts.
+
+10.15 Error states Explain the issue clearly, preserve user context
+where possible, and provide an actionable recovery path when available.
+
+10.16 Success states Confirm completion without unnecessary animation or
+intrusive decoration.
+
+10.17 Tooltips Check placement, delay, readability, clipping, stacking,
+and keyboard accessibility. Prevent tooltips from appearing outside the
+visible window.
+
+10.18 Menus and popovers Check anchor alignment, width, item spacing,
+separators, keyboard navigation, dismissal behavior, and window-edge
+collision handling.
+
+10.19 Dialogs Check dimensions, centering, title alignment, content
+padding, action order, focus handling, scrolling, dismissal, and
+stacking.
+
+10.20 Notifications Check placement, duration, stacking, dismissal,
+contrast, and overlap with other controls. Ensure important errors are
+not dismissed before users can understand them.
+
+======================================================================
+11. APPLICATION SHELL AND NAVIGATION
+======================================================================
+
+11.1 Main shell
+
+Refine the application background, sidebar, header, navigation, page
+container, floating surfaces, and notification layers while preserving
+the existing product structure.
+
+11.2 Sidebar
+
+Inspect: - NEXUS logo sizing and clear space. - Brand label alignment. -
+Navigation group spacing. - Icon alignment. - Label baseline. - Active
+indicator. - Hover treatment. - Focus treatment. - Collapsed behavior,
+if supported. - Tooltips. - Scroll behavior. - Bottom-anchored controls,
+if present.
+
+Do not change navigation semantics or remove existing destinations.
+
+11.3 Header and page titles
+
+Ensure consistent page title position, hierarchy, action alignment, and
+responsive behavior. Avoid headers that occupy excessive vertical space
+or collide with content.
+
+11.4 Content frame
+
+Define consistent page margins and maximum widths. Ensure that wide
+screens do not stretch content beyond comfortable reading and scanning
+widths. Ensure narrower windows do not crush cards or controls.
+
+11.5 Layer management
+
+Establish consistent layering for: - Main content. - Sticky headers. -
+Sidebar. - Menus. - Tooltips. - Notifications. - Drawers. - Dialogs. -
+Modal backdrops.
+
+Verify that z-index behavior is predictable and does not rely on
+arbitrary large values.
+
+======================================================================
+12. MODULE-BY-MODULE REQUIREMENTS
+======================================================================
+
+Inspect every module present in the repository. The following modules
+must be covered if they exist.
+
+12.1 Home / Command Center
+
+Review system identity, Windows version/build, host, architecture, CPU,
+GPU, memory, storage, utilization, live charts, transfer activity,
+downloads, Private Vault status, quick actions, recent files, and recent
+activity.
+
+Microdetails: - Align labels and values. - Use consistent units and
+precision. - Make primary metrics visually scannable. - Distinguish live
+values from static metadata. - Show unavailable readings honestly. -
+Keep chart axes, labels, legends, and tooltips readable. - Prevent cards
+from changing height unexpectedly when values update. - Avoid excessive
+card nesting. - Ensure all actions remain functional.
+
+12.2 PC Analyzer
+
+Cover every actual section, including Overview, Processor, Graphics,
+Memory, Storage, Motherboard, Network, Operating System, Performance
+Lab, Diagnostics, benchmark controls, results, and reports where
+present.
+
+Microdetails: - Consistent metric naming. - Correct units. - Appropriate
+precision. - Clear data-source status. - Distinction between unavailable
+and zero values. - Readable technical descriptions. - Chart scale and
+legend clarity. - Warning severity hierarchy. - Diagnostic result
+grouping. - Benchmark progress and result states. - No fabricated
+hardware data.
+
+12.3 PDF Studio
+
+Cover file selection, images-to-PDF, merge, split, compression,
+PDF-to-images, watermark, metadata cleaning, progress, success, and
+error states where present.
+
+Inspect file rows, selection controls, operation summaries, destination
+display, progress feedback, and destructive-action confirmation.
+
+12.4 Media Downloader
+
+Cover URL entry, media metadata, format and quality selection, playlist
+selection, batch selection, queue, progress, completion, and errors.
+
+Inspect long titles, thumbnails, metadata alignment, queue density,
+progress clarity, and action discoverability.
+
+12.5 Download Manager
+
+Cover active, queued, completed, failed, and paused states if supported.
+Inspect progress bars, transfer speed, file metadata, actions, sorting,
+empty states, and error recovery.
+
+Do not display invented speed or remaining-time values.
+
+12.6 File Converter
+
+Cover input selection, input metadata, output format, settings,
+destination, progress, completion, and error states. Preserve conversion
+behavior.
+
+12.7 Compressor
+
+Cover file selection, compression settings, level selection, output
+information, progress, results, and errors. Keep configuration clear and
+avoid ambiguous controls.
+
+12.8 QR Studio
+
+Cover content input, validation, generation, customization, preview,
+export, and errors. Ensure the QR output remains correctly proportioned
+and visually crisp.
+
+12.9 Private Vault
+
+Cover vault status, lock/unlock, file listing, import/export,
+confirmation, empty, loading, and error states. Preserve security
+semantics and avoid exposing sensitive data through decorative previews
+or unintended UI surfaces.
+
+12.10 Settings
+
+Cover all existing settings, not only theme selection. Inspect labels,
+descriptions, controls, current values, grouping, persistence feedback,
+and recovery from invalid configuration.
+
+12.11 Additional modules
+
+Create a discovered-module inventory and apply the same review. No route
+or feature may be silently omitted.
+
+======================================================================
+13. COMPONENT STATE MATRIX
+======================================================================
+
+For each shared component, identify which states are applicable and
+verify them in every theme and appearance mode.
+
+Potential states: - Default. - Hover. - Focus-visible. - Pressed. -
+Selected. - Expanded. - Collapsed. - Disabled. - Loading. - Success. -
+Warning. - Error. - Read-only. - Drag-over. - Validation-failed. -
+Validation-passed.
+
+Do not create meaningless states for components that do not support
+them. Document applicable states and ensure none are missing.
+
+Test state combinations that can expose defects, such as: - Focused
+control inside a selected card. - Disabled action inside an elevated
+panel. - Error input inside a dialog. - Loading button in a narrow
+layout. - Selected navigation item in collapsed sidebar. - Open dropdown
+near a window boundary. - Notification over a floating panel.
+
+======================================================================
+14. MOTION AND TRANSITION SYSTEM
+======================================================================
+
+14.1 Motion purpose
+
+Motion must communicate a state transition or spatial relationship. Do
+not animate every element simply because animation is possible.
+
+14.2 Motion tokens
+
+Define reusable motion tokens for duration, easing, distance, opacity,
+scale, and any supported spring behavior. Avoid scattered, inconsistent
+transition values.
+
+14.3 Interaction details
+
+Inspect: - Button hover and press feedback. - Navigation selection. -
+Tab changes. - Dropdown open/close. - Dialog entrance and dismissal. -
+Drawer entrance and dismissal. - Expand/collapse. - Theme switching. -
+Appearance switching. - Progress changes. - Loading transitions. -
+Notifications. - Page transitions where appropriate.
+
+14.4 Animation constraints
+
+Avoid: - Layout thrashing. - Repeated forced reflow. - Large animated
+blur regions. - Continuous decorative animation. - Unnecessary scale
+changes. - Excessive bounce. - Flicker. - Stutter. - Delayed input
+response. - Animations that hide or move a control before the user can
+interact.
+
+Prefer compositor-friendly properties where appropriate, but verify
+actual runtime performance rather than assuming a property is
+automatically inexpensive.
+
+14.5 Reduced motion
+
+Respect operating-system and application reduced-motion preferences.
+Provide immediate or minimal alternatives. Verify that reduced motion
+does not break state feedback or navigation comprehension.
+
+14.6 Theme switching
+
+Theme transitions must be coherent and must not create flashes,
+mixed-theme frames, stale component colors, or delayed updates. Do not
+animate every property if that creates visual noise or unnecessary
+rendering cost.
+
+======================================================================
+15. RESPONSIVE LAYOUT AND WINDOWS ENVIRONMENT
+======================================================================
+
+Verify all supported window sizes and display configurations.
+
+Inspect: - Minimum supported window dimensions. - Typical desktop
+dimensions. - Wide windows. - Narrow windows. - Resized windows. -
+High-DPI displays. - Windows scaling settings. - Text scaling. -
+Multi-monitor movement where relevant. - Window restoration after
+restart.
+
+Check: - Grid reflow. - Card minimum widths. - Sidebar behavior. -
+Header collision. - Dialog sizing. - Menu placement. - Scroll
+containers. - Long content. - Text wrapping. - Icon scaling. - Chart
+responsiveness. - Table overflow.
+
+Avoid hardcoded dimensions that fail outside one screenshot size. Use
+the project’s appropriate responsive layout mechanisms.
+
+Do not invent support for display configurations that cannot be tested.
+Document unverified configurations.
+
+======================================================================
+16. ACCESSIBILITY AND INPUT METHODS
+======================================================================
+
+Verify accessibility across every theme.
+
+16.1 Contrast Check text, icons, borders, focus indicators, status
+indicators, and control states against their actual backgrounds. Use
+applicable contrast standards and record failures.
+
+16.2 Keyboard Verify logical tab order, visible focus, keyboard
+activation, escape behavior, menu navigation, dialog focus management,
+and focus restoration after dismissal.
+
+16.3 Semantics Use correct semantic roles, labels, accessible names, and
+descriptions according to the framework and platform.
+
+16.4 Screen readers Verify that important controls, values, statuses,
+and errors are announced meaningfully. Avoid redundant announcements.
+
+16.5 Non-color communication Do not communicate status or selection
+through color alone.
+
+16.6 Scaling and readability Verify readable text at supported scaling
+levels and ensure content does not clip when text size increases.
+
+16.7 Reduced motion Verify the reduced-motion behavior described in the
+motion system.
+
+16.8 Pointer and touch targets Ensure interactive targets are
+appropriately sized and spaced for supported input methods. Do not make
+controls difficult to activate for the sake of compactness.
+
+======================================================================
+17. PERFORMANCE AND RESOURCE MANAGEMENT
+======================================================================
+
+Establish a baseline and compare actual measurements after
+implementation.
+
+17.1 Areas to inspect - Startup and initial rendering. - Theme
+initialization. - Theme switching. - Appearance switching. - Navigation
+responsiveness. - Component rendering. - Large lists. - Charts. -
+Backdrop blur. - Transparency. - Shadows. - Gradients. - Animations. -
+Memory usage. - CPU usage. - GPU usage where measurable. - Event
+listeners. - Timers. - Subscriptions. - Image and asset loading. -
+Background tasks.
+
+17.2 Rendering efficiency Avoid unnecessary component updates, repeated
+calculations, duplicated style work, and expensive effects on large
+areas.
+
+17.3 Glass effect optimization Use the minimum number of blur layers
+needed to achieve the intended design. Avoid placing expensive effects
+on rapidly changing or continuously scrolling surfaces unless
+performance has been verified.
+
+17.4 Resource cleanup Verify cleanup of listeners, observers, timers,
+subscriptions, animation resources, and other allocated resources when
+components unmount or operations end.
+
+17.5 Measurement integrity Record the measurement method, environment,
+build, and relevant conditions. Do not compare unrelated environments or
+present estimates as measurements.
+
+17.6 No fabricated performance targets Do not invent baseline numbers or
+claim an improvement without an actual measurement. Report any inability
+to measure a category.
+
+======================================================================
+18. SOURCE CODE QUALITY AND DEFECT AUDIT
+======================================================================
+
+Perform a structured audit of relevant source code and integration
+points.
+
+18.1 Frontend Inspect component logic, props, state, effects, rendering,
+event handling, styling, accessibility, route behavior, and error
+handling.
+
+18.2 Styling Inspect token usage, selector scope, specificity,
+duplicated declarations, obsolete rules, responsive behavior, theme
+leakage, unsupported properties, and fallback behavior.
+
+18.3 Backend Inspect relevant commands, APIs, serialization, validation,
+file operations, error propagation, event handling, and security
+boundaries.
+
+18.4 Rust Where Rust is present, inspect command registration,
+ownership, concurrency, error handling, path validation, resource
+management, and compatibility with frontend calls.
+
+18.5 State and persistence Inspect initialization, synchronization,
+stale state, race conditions, persistence, migration, and recovery
+behavior.
+
+18.6 Asynchronous operations Inspect cancellation, duplicate execution,
+race conditions, error propagation, cleanup, and state updates after
+unmount or route changes.
+
+18.7 Security Check that visual changes do not weaken security-sensitive
+flows. Review relevant file access, path handling, validation, sensitive
+information display, and permission boundaries.
+
+18.8 Dependencies Review dependencies introduced or modified. Avoid
+unnecessary packages, unmaintained packages, duplicate functionality,
+and avoidable bundle growth.
+
+18.9 Defect workflow For each confirmed defect: 1. Record the affected
+file and location. 2. Describe the observed behavior. 3. Reproduce the
+issue where feasible. 4. Identify the root cause. 5. Implement a focused
+fix. 6. Add or update a regression test. 7. Execute the test. 8. Verify
+the actual behavior. 9. Check adjacent functionality for regressions.
+10. Record the result.
+
+Do not make speculative changes without evidence. Distinguish confirmed
+defects from suspected risks and design preferences.
+
+======================================================================
+19. DEAD CODE REVIEW AND SAFE CLEANUP
+======================================================================
+
+Identify genuinely unused code and remove it only after checking all
+reference mechanisms.
+
+Review: - Unused imports. - Unused variables. - Unreferenced
+functions. - Obsolete components. - Unused styles. - Unused selectors. -
+Duplicate helpers. - Obsolete theme definitions. - Dead configuration. -
+Unused dependencies. - Superseded implementations.
+
+Before deletion, inspect: - Static references. - Dynamic imports. -
+Runtime registration. - Reflection. - Plugin registration. - Rust
+command registration. - Event names. - String-based references. - Build
+scripts. - Configuration-driven references. - Generated references. -
+External integrations. - Test-only references.
+
+Do not delete code merely because a static search does not find a direct
+reference.
+
+Do not remove compatibility behavior without proving it is obsolete and
+understanding its consumers.
+
+Keep cleanup changes reviewable and explain significant removals.
+
+======================================================================
+20. VISUAL FORENSIC VERIFICATION
+======================================================================
+
+Visual verification is mandatory.
+
+20.1 Actual runtime Run the actual application in the supported
+environment. Do not approve the implementation from source inspection
+alone.
+
+20.2 Coverage matrix Capture and inspect all applicable combinations: -
+Every registered theme. - DARK and LIGHT for each theme. - Every
+module. - Every major route. - Shared components. - Relevant component
+states. - Supported window sizes. - Supported scaling configurations.
+
+20.3 Geometry inspection Check exact alignment, centering, spacing,
+dimensions, padding, margins, grid structure, and content boundaries.
+
+20.4 Material inspection Check transparency, blur, border definition,
+highlights, shadows, elevation, surface separation, and fallbacks.
+
+20.5 Typography inspection Check font rendering, baselines, wrapping,
+truncation, numeric alignment, labels, units, and small text.
+
+20.6 Interaction inspection Exercise hover, focus, pressed, selected,
+disabled, expanded, collapsed, loading, success, warning, and error
+states where applicable.
+
+20.7 Rendering defect inspection Look for clipping, overflow, overlap,
+flicker, artifacts, incorrect stacking, missing assets, stale colors,
+mixed themes, and broken transitions.
+
+20.8 Comparison Compare against baseline and design intent. Use
+pixel-difference tools where useful, but manually interpret changes. Not
+every pixel difference is a defect, and a visually similar screenshot
+does not prove functional correctness.
+
+20.9 Correction loop Record each defect, fix its root cause, and repeat
+the relevant inspection. Do not close an issue merely because the
+screenshot looks better at one size.
+
+======================================================================
+21. AUTOMATED, MANUAL, AND REGRESSION TESTING
+======================================================================
+
+Use the actual test architecture present in the repository.
+
+21.1 Static checks Run applicable type checking, linting, formatting
+checks, and static analysis. Do not suppress warnings merely to obtain a
+clean output.
+
+21.2 Unit tests Test theme definitions, token resolution, fallback
+behavior, persistence, and reusable component logic where appropriate.
+
+21.3 Integration tests Test theme switching, appearance switching,
+application initialization, settings persistence, shared component
+integration, and relevant native/backend boundaries.
+
+21.4 End-to-end tests Exercise real user workflows across representative
+modules and all relevant appearance combinations.
+
+21.5 Visual regression Use visual regression checks where supported.
+Maintain consistent capture conditions and document intentional changes.
+
+21.6 Manual testing Manually inspect behavior that cannot be adequately
+validated through automated checks, especially native Windows rendering,
+visual material quality, focus behavior, and complex interactions.
+
+21.7 Existing functionality Retest all affected workflows and critical
+existing workflows. Do not assume a styling-only change cannot affect
+behavior.
+
+21.8 Clean build Perform the project’s appropriate clean production
+build. Verify the resulting application or package using supported
+procedures.
+
+21.9 Test integrity Never: - Disable a failing test to obtain a pass. -
+Weaken assertions without a justified correction. - Skip a test and
+report it as passed. - Fabricate test output. - Treat compilation as
+proof of runtime correctness. - Treat a screenshot as proof of workflow
+correctness.
+
+======================================================================
+22. CHANGE CONTROL AND DATA PROTECTION
+======================================================================
+
+Before substantial modifications, create a recoverable checkpoint using
+the repository’s available version-control or backup mechanism.
+
+Protect: - User files. - User settings. - Local databases. -
+Credentials. - Tokens. - Private Vault content. - Downloaded content. -
+Configuration files. - Build signing material. - Environment-specific
+secrets.
+
+Do not print secrets in logs or reports.
+
+Avoid destructive commands and broad cleanup operations unless their
+exact effects have been inspected and approved by the project context.
+
+Keep changes incremental and traceable. Record relevant files and
+reasons for significant changes.
+
+Do not modify unrelated subsystems simply to make the code look uniform.
+
+======================================================================
+23. REQUIRED PROJECT TRACKING ARTIFACTS
+======================================================================
+
+Maintain internal project records during implementation.
+
+23.1 Theme registry matrix Record every theme identifier, DARK/LIGHT
+support, required tokens, and verification status.
+
+23.2 Module coverage matrix Record every module, route, shared
+component, state, theme, appearance mode, and verification status.
+
+23.3 File review ledger For each relevant file, record: - Inspected. -
+Modified. - Reason for modification. - Tests or checks applied. -
+Verification status. - Remaining concerns.
+
+23.4 Defect ledger For each issue, record: - Identifier. - Category. -
+Severity. - Location. - Reproduction. - Root cause. - Fix. - Regression
+test. - Verification evidence. - Status.
+
+23.5 Test ledger Record exact commands, environment, results, failures,
+skipped tests, and unverified areas.
+
+23.6 Visual evidence Keep baseline and final screenshots clearly
+separated and associated with the relevant theme, appearance, module,
+window dimensions, and build.
+
+23.7 Performance evidence Record actual measurement method, conditions,
+results, and limitations.
+
+Do not create fake evidence or mark incomplete records as complete.
+
+======================================================================
+24. FINAL DELIVERY REPORT
+======================================================================
+
+At completion, produce a concise but technically complete report with
+the following sections.
+
+A. Executive status State what was completed and the overall
+verification status without promotional language.
+
+B. Theme inventory List every theme discovered and the status of its
+DARK and LIGHT appearances.
+
+C. GLASSMORPHISM Describe the actual implementation of DARK and LIGHT,
+including material roles, token architecture, fallbacks, and
+integration.
+
+D. GOLD and other themes Describe what was preserved, refined, and
+verified for each theme.
+
+E. Application coverage List every module inspected, modified, tested,
+and directly verified.
+
+F. Architecture Describe theme engine, token system, persistence,
+initialization, component changes, and important design decisions.
+
+G. Files changed List significant files and explain the purpose of each
+group of changes.
+
+H. Defects List confirmed defects found, root causes, corrections, and
+remaining known issues.
+
+I. Cleanup List dead code removed and the evidence used to establish
+that it was safe to remove.
+
+J. Testing List exact commands executed, test results, build results,
+and tests not run.
+
+K. Visual verification List theme/module combinations and display
+conditions actually inspected. Identify any missing coverage.
+
+L. Performance Report measured results and conditions. Explicitly
+identify categories that were not measurable.
+
+M. Security and data integrity Summarize relevant checks and any
+limitations.
+
+N. Outstanding work List incomplete, unverified, blocked, or risky
+items. Do not omit known limitations.
+
+24.1 Status terminology
+
+Use these terms accurately: - IMPLEMENTED: the code or configuration has
+been changed. - TESTED: a relevant test or check was actually
+executed. - VERIFIED: the behavior was directly observed or otherwise
+confirmed by reliable evidence. - UNVERIFIED: evidence is insufficient
+to confirm the result. - BLOCKED: verification or implementation could
+not proceed, with the reason recorded.
+
+A file edit is not proof of implementation correctness. A successful
+build is not proof of correct runtime behavior. A passing test is
+evidence only for the behavior that the test covers.
+
+======================================================================
+25. ACCEPTANCE CRITERIA
+======================================================================
+
+The implementation may be considered complete only when all applicable
+criteria are satisfied or explicitly documented as blocked.
+
+Theme system: - GLASSMORPHISM is registered and selectable. -
+GLASSMORPHISM DARK is complete. - GLASSMORPHISM LIGHT is complete. -
+GOLD DARK and GOLD LIGHT are complete. - Every other existing theme has
+complete DARK and LIGHT support. - Theme identity and appearance mode
+are independent. - Theme persistence and initialization work. - Theme
+definitions are validated. - Fallbacks are deliberate and readable. -
+Theme styles do not leak across themes.
+
+Visual system: - Glass material roles are defined and applied
+consistently. - Blur and transparency are restrained and readable. -
+Borders, shadows, highlights, and elevation are coherent. - Typography,
+spacing, dimensions, and alignment are consistent. - Interactive states
+are complete. - Empty, loading, success, warning, and error states are
+designed. - No confirmed clipping, overlap, or rendering defects remain
+in the verified scope.
+
+Application coverage: - Every discovered module has been reviewed. -
+Existing navigation and functionality are preserved. - Shared components
+work across all themes. - Important workflows are retested. - Windows
+behavior is verified within the available test environment.
+
+Motion and performance: - Transitions are coherent and restrained. -
+Reduced-motion behavior is supported. - No confirmed animation-induced
+interaction defects remain. - Glass effects have been evaluated for
+resource cost. - Performance claims are supported by actual
+measurements.
+
+Engineering: - Relevant source code has been reviewed. - Confirmed
+defects have been addressed or documented. - Dead-code removal is
+evidence-based. - Tests have not been disabled or weakened to
+manufacture success. - Production build has been executed. - Final
+report is evidence-based.
+
+Do not claim absolute absence of all possible defects. The completion
+standard is zero known unresolved critical defects within the inspected
+and verified scope, with all remaining uncertainties and limitations
+explicitly disclosed.
+
+======================================================================
+26. EXECUTION RULES
+======================================================================
+
+Follow these rules throughout the project:
+
+1.  Inspect before changing.
+2.  Understand existing behavior before refactoring.
+3.  Preserve product identity and functionality.
+4.  Implement GLASSMORPHISM as a complete theme, not a visual overlay.
+5.  Maintain every existing theme as a first-class theme.
+6.  Implement DARK and LIGHT independently for every theme.
+7.  Use semantic tokens and maintainable architecture.
+8.  Apply changes consistently across all modules.
+9.  Review microdetails rather than relying on broad visual impressions.
+10. Validate actual runtime rendering.
+11. Measure performance rather than guessing.
+12. Test interactions and workflows, not only screenshots.
+13. Remove dead code only after checking dynamic references.
+14. Preserve user data and project integrity.
+15. Fix root causes rather than hiding symptoms.
+16. Keep evidence and status records accurate.
+17. Do not stop at a successful compile.
+18. Do not stop at a visually convincing Home screen.
+19. Do not neglect secondary screens or less frequently used modules.
+20. Do not report unverified work as complete.
+
+======================================================================
+27. FINAL IMPLEMENTATION DIRECTIVE
+======================================================================
+
+Deliver a complete, NEXUS-native GLASSMORPHISM theme and a fully
+coherent theme ecosystem.
+
+GLASSMORPHISM must have a deliberate material system, complete DARK and
+LIGHT appearances, accurate component states, refined motion, readable
+content, reliable fallbacks, and verified performance.
+
+GOLD and every other existing theme must retain their identities and
+receive the same completeness, visual care, component compatibility, and
+verification standards. No theme is permitted to become an unsupported
+legacy option.
+
+The work must extend through the actual application: shell, navigation,
+Home, PC Analyzer, every tool, settings, dialogs, menus, notifications,
+shared controls, loading states, error states, and all other discovered
+surfaces.
+
+The smallest details matter. Inspect icon alignment, text baselines,
+border consistency, radius relationships, control heights, padding,
+label spacing, numeric alignment, blur boundaries, surface contrast,
+shadow behavior, focus visibility, tooltip placement, menu anchoring,
+clipping, overflow, animation timing, and state transitions.
+
+Do not add decoration without purpose. Do not simplify away useful
+information. Do not introduce arbitrary redesign decisions. Do not
+compromise readability or performance for a glass effect. Do not
+compromise any existing theme to improve GLASSMORPHISM.
+
+The finished application must be visually coherent, technically
+maintainable, functionally intact, accessible within the supported
+environment, and verified through actual tests and runtime inspection.
+
+Deliver the implementation itself, its verification evidence, and an
+accurate final engineering report. Do not substitute promises, mockups,
+screenshots, or claims for completed and verified work.

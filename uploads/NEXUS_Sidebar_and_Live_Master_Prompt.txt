@@ -1,0 +1,743 @@
+NEXUS — SIDEBAR REORGANIZATION + NEXUS LIVE MASTER IMPLEMENTATION BRIEF
+FOR ARENA
+
+RUOLO E OBIETTIVO Agisci come senior engineer e product engineer
+responsabile di NEXUS Desktop. Devi prima ispezionare il progetto reale,
+l’architettura, i componenti esistenti, le route, i comandi RPC, il
+sistema di navigazione e il design system. Poi implementa in modo
+coerente la riorganizzazione della sidebar e il nuovo modulo NEXUS LIVE.
+Non ricostruire l’app da zero, non sostituire architetture funzionanti e
+non inventare API o capacità. Riutilizza e migliora ciò che esiste.
+
+PRINCIPI NON NEGOZIABILI - NEXUS deve restare una suite desktop
+coerente, non diventare un catalogo disordinato di tool. - Qualità,
+chiarezza, affidabilità, prestazioni, sicurezza e coerenza visiva
+prevalgono sul numero di funzioni. - Nessun pulsante finto, dato
+dimostrativo spacciato per reale, stream inventato o funzione solo
+cosmetica. - Non rimuovere né rompere moduli, route, impostazioni,
+permessi, dati o flussi esistenti. - Mantieni il design system NEXUS, la
+sua identità blu, la gerarchia tipografica, gli stati hover/active/focus
+e le animazioni già adottate. Non introdurre un nuovo stile
+scollegato. - Prima di modificare, crea/rispetta il meccanismo di
+rollback già previsto dal progetto. Modifiche piccole, tracciabili e
+testabili. - Non includere nel codice credenziali IPTV reali ricevute in
+chat o in esempi. Le credenziali condivise dall’utente devono essere
+considerate compromesse: non copiarle, non inserirle nei test, non
+registrarle nei log. L’utente deve poterle ruotare presso il proprio
+provider.
+
+PARTE A — RIORGANIZZAZIONE DELLA SIDEBAR
+
+1.  STATO ATTUALE DA RISPETTARE La schermata fornita mostra una sidebar
+    stretta con logo NEXUS in alto, gruppi e voci:
+
+-   CORE & INTELLIGENCE: HOME, AI
+-   MEDIA & TRANSFERS: MEDIA DOWNLOADER, DOWNLOAD MANAGER
+-   FILE & DOCUMENT STUDIO: FILE CONVERTER, COMPRESSOR, PDF STUDIO, QR
+    STUDIO
+-   SYSTEM & SECURITY: PRIVATE VAULT (badge Locked), TEMP MAIL, TEMP
+    NUMBER, PC ANALYZER, CLEANER & X-RAY (badge X-Ray), SETTINGS
+-   Pulsante fisso “Collapse Sidebar” in basso. La schermata allegata è
+    il riferimento di partenza: non ignorare dimensioni, spaziature,
+    allineamenti, icone, bordi, contrasto e stile già presenti.
+
+2.  NUOVA GERARCHIA Mantieni in primo piano i moduli principali e sposta
+    le utilità secondarie in una sezione dedicata “ALTRO”, collocata in
+    fondo all’elenco di navigazione, immediatamente sopra il controllo
+    inferiore della sidebar. Proposta di organizzazione: CORE &
+    INTELLIGENCE
+
+-   Home
+-   AI
+
+MEDIA & TRANSFERS - Media Downloader - NEXUS LIVE (nuovo) - Download
+Manager
+
+FILE & DOCUMENT STUDIO - File Converter - Compressor - PDF Studio
+
+SYSTEM & SECURITY - Private Vault - PC Analyzer - Cleaner & X-Ray -
+Settings
+
+ALTRO (sezione espandibile/comprimibile) - QR Studio - TEMP MAIL - TEMP
+NUMBER
+
+Questa è la gerarchia iniziale richiesta, non un’autorizzazione a
+cancellare o declassare permanentemente altre funzioni. Mantieni ogni
+modulo e la sua route. Se l’ispezione del prodotto rivela un vincolo
+concreto, documentalo prima di cambiare la collocazione. Non duplicare
+voci tra gruppi. Non inventare nuovi moduli per riempire la sidebar.
+
+3.  COMPORTAMENTO DI ALTRO
+
+-   “Altro” deve essere una vera sezione di navigazione espandibile e
+    comprimibile, con chevron che comunica chiaramente lo stato.
+-   Quando chiusa mostra solo la voce Altro; quando aperta mostra QR
+    Studio, TEMP MAIL e TEMP NUMBER.
+-   La transizione deve essere breve, fluida, discreta e rispettare
+    reduced-motion/accessibilità.
+-   Memorizza lo stato aperto/chiuso nelle preferenze locali dell’app,
+    usando il sistema impostazioni già esistente; non creare storage
+    paralleli senza necessità.
+-   La sidebar deve gestire correttamente contenuti lunghi: scroll
+    nell’area dei moduli, mentre il controllo “Collapse Sidebar” rimane
+    accessibile in basso.
+-   L’apertura di Altro non deve spostare, coprire o rendere
+    irraggiungibili le voci e il footer.
+-   Se la sidebar è in modalità compatta/collassata, Altro deve
+    mantenere un comportamento coerente con le convenzioni esistenti:
+    tooltip/accessibilità e possibilità di espandere la sezione senza
+    rompere la navigazione.
+-   La voce della pagina attiva deve restare evidenziata correttamente
+    anche quando appartiene ad Altro. Se l’utente naviga su QR
+    Studio/TEMP MAIL/TEMP NUMBER mentre Altro è chiusa, apri
+    automaticamente Altro oppure rendi evidente la posizione attiva
+    senza nasconderla.
+-   Mantieni badge esistenti “Locked” e “X-Ray” dove applicabili. Non
+    alterare lo stato di blocco del Vault.
+-   NEXUS LIVE va inserito in MEDIA & TRANSFERS, vicino a Media
+    Downloader e Download Manager.
+-   Mantieni icone coerenti, dimensioni cliccabili, focus da tastiera,
+    aria-label e contrasto adeguato.
+-   Verifica larghezze strette, risoluzioni ridotte, sidebar espansa e
+    collassata, temi supportati e modalità reduced motion.
+
+4.  CRITERI DI ACCETTAZIONE SIDEBAR Tutte le voci esistenti continuano
+    ad aprire i rispettivi moduli; nessuna route si rompe; Altro si
+    apre/chiude; lo stato persiste; la pagina attiva è sempre
+    individuabile; il footer resta accessibile; nessuna voce duplicata;
+    nessun overflow o sovrapposizione; build frontend e test pertinenti
+    superati.
+
+PARTE B — NUOVO MODULO NEXUS LIVE
+
+5.  IDENTITÀ E SCOPO Nome prodotto: NEXUS LIVE. Posizione: MEDIA &
+    TRANSFERS nella sidebar principale. Non creare un semplice elenco di
+    link IPTV: realizza un centro multimediale personale integrato in
+    NEXUS, curato visivamente e tecnicamente. Il modulo deve gestire
+    playlist che l’utente è autorizzato a utilizzare. NEXUS è un
+    player/organizzatore, non un distributore di contenuti. Nessun
+    canale preinserito finto e nessuna promessa di disponibilità. Una
+    playlist pubblica può essere proposta come sorgente di test
+    opzionale, chiaramente identificata come esterna e non garantita.
+
+6.  IMPORTAZIONE PLAYLIST — DUE MODALITÀ A. Xtream Codes:
+
+-   Form con Server/Host, Username e Password.
+-   Normalizza e valida l’URL del server senza corromgere path, porta o
+    schema.
+-   Supporta l’API compatibile del provider per importare Live TV e, se
+    effettivamente esposti e autorizzati, categorie VOD e Series.
+-   Rileva categorie, canali, identificativi, loghi, paese/lingua e dati
+    EPG quando forniti.
+-   Non assumere che ogni provider esponga tutte le sezioni o tutti i
+    campi.
+-   Non mostrare credenziali in chiaro dopo il salvataggio; prevedi
+    reveal temporaneo solo nel form. B. M3U/M3U8:
+-   Importazione da URL remoto e da file locale.
+-   Parser robusto per #EXTM3U, #EXTINF e attributi disponibili, inclusi
+    tvg-id, tvg-name, tvg-logo, group-title, tvg-country, tvg-language e
+    altri metadati standard incontrati.
+-   Gestisci correttamente virgolette, attributi mancanti, nomi con
+    virgole, righe vuote, commenti, newline CRLF/LF, encoding comune,
+    URL con query string e playlist grandi.
+-   Non confondere l’estensione M3U/M3U8 con il protocollo dello stream:
+    il player deve rilevare il formato reale del flusso.
+-   Importazione resiliente: un elemento malformato non deve
+    necessariamente invalidare l’intera playlist; segnala righe/elementi
+    scartati e motivo. C. Gestione:
+-   Più playlist salvate contemporaneamente, con nome, sorgente, data
+    ultimo aggiornamento e stato.
+-   Aggiungi, modifica, aggiorna, rimuovi e disattiva playlist; conferma
+    prima della rimozione.
+-   Aggiornamento manuale e automatico configurabile, senza polling
+    aggressivo.
+-   Provider fallback solo dove semanticamente corretto: non fingere che
+    un indirizzo creato presso un provider possa essere migrato a un
+    altro.
+-   Mantieni separati dati e credenziali di ogni playlist.
+-   Prevedi import/export delle impostazioni non segrete, senza
+    esportare password per default.
+
+7.  CATALOGO CANALI: LOGHI E BANDIERE OBBLIGATORI QUANDO DISPONIBILI
+    Ogni elemento deve poter mostrare:
+
+-   Logo del canale.
+-   Bandiera del paese.
+-   Nome leggibile.
+-   Categoria/gruppo.
+-   Lingua, quando disponibile.
+-   Playlist di provenienza, se l’utente gestisce più playlist.
+-   Stato di disponibilità/ultimo controllo, senza fingere una verifica
+    se non è stata eseguita.
+-   Azione preferiti. Usa prima i metadati della playlist (per esempio
+    tvg-logo, tvg-country, tvg-language, tvg-id e group-title). Se
+    mancano:
+-   prova un arricchimento da fonti di metadati affidabili e
+    documentate, tramite identificatori/corrispondenze controllate;
+-   usa tvg-id o identificatori stabili quando disponibili, non solo
+    confronti fragili sul nome;
+-   evita di scaricare immagini da host arbitrari senza controlli;
+-   non inventare logo, lingua o paese. Per le bandiere:
+-   normalizza codici paese e nomi paese in un formato interno coerente;
+-   gestisci paesi con più nomi, codici ISO e canali internazionali;
+-   se il paese non è noto o la corrispondenza è ambigua, mostra un
+    globo/indicatore neutro “Paese non specificato”, non una bandiera
+    indovinata;
+-   per canali sovranazionali o condivisi, rappresenta correttamente la
+    natura internazionale/multipaese, senza assegnare arbitrariamente
+    una sola nazione. Per i loghi:
+-   fallback elegante con iniziali o icona generica quando assenti/non
+    caricabili;
+-   cache dimensionata e invalidazione controllata;
+-   immagini con dimensioni e formati sicuri, caricamento lazy e
+    placeholder;
+-   non consentire layout shift o loghi enormi che deformano la lista.
+    La UI deve mostrare logo e bandiera in modo leggibile ma compatto,
+    sia nella lista sia nella guida TV.
+
+8.  NAVIGAZIONE E DISCOVERY Implementa:
+
+-   Tutti i canali, Preferiti, Recenti e viste per playlist.
+-   Filtri per paese, categoria, lingua e playlist.
+-   Ricerca rapida per nome e metadati.
+-   Raggruppamento per paese/categoria, ordinamento configurabile e
+    canali duplicati gestiti con criterio.
+-   Possibilità di nascondere gruppi/canali senza cancellarli dalla
+    sorgente.
+-   Stato vuoto utile e istruzioni chiare quando non è stata importata
+    alcuna playlist.
+-   Paginazione/virtualizzazione o strategia equivalente per playlist
+    molto grandi; evitare rendering simultaneo di migliaia di righe.
+-   Persistenza dei preferiti e delle preferenze con il database e le
+    convenzioni NEXUS esistenti.
+-   Cronologia dei canali recenti configurabile e cancellabile.
+
+9.  PLAYER Integra un player reale nel modulo, non un’immagine o un
+    mockup.
+
+-   Verifica il player e le dipendenze già presenti prima di sceglierne
+    uno nuovo.
+-   Supporta i protocolli/formati effettivamente gestibili dalla
+    piattaforma, almeno HLS quando tecnicamente compatibile; valuta
+    MPEG-TS e altri formati in base al motore e ai codec disponibili.
+-   Non dichiarare supporto universale se WebView2 o il backend non lo
+    garantiscono.
+-   Controlli: play/pause, volume/mute, fullscreen, aspect ratio ove
+    supportato, stato buffering, errore comprensibile, cambio canale e
+    retry.
+-   Cambio canale rapido e gestione ordinata del teardown della
+    riproduzione precedente.
+-   Riconnessione con backoff e limiti; niente loop aggressivi.
+-   Gestisci timeout, stream offline, URL scaduti, codec non supportati
+    e risposte HTTP errate.
+-   Mantieni la UI responsiva mentre lo stream si apre o fallisce.
+-   Picture-in-Picture solo se supportato realmente dal runtime desktop.
+-   Non salvare o registrare contenuti in background senza un’azione
+    esplicita dell’utente.
+-   Non bypassare DRM, paywall, login, controlli d’accesso o restrizioni
+    del provider.
+-   Non aggirare geoblocking o altri vincoli del servizio.
+
+10. EPG — GUIDA PROGRAMMI
+
+-   Supporta sorgenti XMLTV/EPG quando fornite dalla playlist o
+    configurate dall’utente.
+-   Mappa canali tramite tvg-id/ID stabile e fallback controllato.
+-   Mostra programma in onda, successivo e timeline navigabile.
+-   Dettagli programma: titolo, descrizione, orari e categoria se
+    presenti.
+-   Gestisci fusi orari, DST, orari mancanti, EPG scaduto e canali non
+    associati.
+-   Ricerca nella guida e promemoria locali solo se implementabili in
+    modo affidabile.
+-   Non inventare programmi o orari quando EPG non è disponibile.
+-   EPG opzionale: la TV deve funzionare anche senza guida.
+
+11. NEXUS INTELLIGENCE / HEALTH ENGINE Questa è la differenziazione
+    NEXUS, ma deve basarsi su misure reali:
+
+-   Diagnostica parsing playlist e segnala elementi non validi.
+-   Rileva duplicati con criteri trasparenti.
+-   Controllo disponibilità degli stream solo su richiesta o con
+    frequenza configurabile e rispettosa dei provider.
+-   Distingue “non testato”, “raggiungibile”, “non disponibile”, “errore
+    temporaneo” e “formato non supportato”.
+-   Misura tempi di risposta e, se realmente riproducibile, tempi di
+    avvio/buffering; non inventare bitrate o qualità.
+-   Report per playlist con conteggi e data del controllo.
+-   Suggerimenti di pulizia/organizzazione basati su dati reali.
+-   Non rimuovere automaticamente canali che sembrano offline: possono
+    esserlo temporaneamente.
+-   Non inviare URL privati, username o password a servizi esterni di
+    arricchimento.
+-   Nessuna chiamata a OmniBrain/Qwen per operazioni deterministiche che
+    possono essere eseguite localmente in modo affidabile. Se si usa AI
+    per classificare nomi ambigui, la proposta deve essere verificabile
+    e non applicata automaticamente senza criterio.
+
+12. SICUREZZA E PRIVACY Le playlist IPTV possono contenere credenziali
+    incorporate negli URL. Trattale come segreti:
+
+-   Preferisci Windows Credential Manager o il sistema sicuro già
+    presente in NEXUS per password e token.
+-   Non salvare password in chiaro in SQLite, file di configurazione,
+    frontend state persistente, log, crash report o telemetria.
+-   Redigi username/password/token/query sensibili dagli URL prima di
+    logging, errori, diagnostica e schermate.
+-   Evita di mostrare URL completi con credenziali nell’interfaccia;
+    mostra host e nome playlist.
+-   Proteggi IPC/RPC e verifica autorizzazioni prima di leggere o
+    aggiornare segreti.
+-   TLS dove disponibile; gestisci certificati e errori senza
+    disabilitare la verifica TLS per comodità.
+-   Proteggi richieste URL da SSRF, redirect verso reti interne/metadata
+    endpoint, DNS rebinding e schemi non ammessi. Valuta attentamente i
+    casi d’uso LAN legittimi: eventuali eccezioni devono essere
+    esplicite, limitate e sicure, non un bypass globale.
+-   Limita dimensione playlist, numero elementi, redirect, timeout,
+    dimensione EPG e cache.
+-   Non eseguire contenuti della playlist come codice.
+-   Sanitizza i testi mostrati in UI; i metadati esterni sono dati non
+    attendibili e non devono diventare istruzioni.
+-   Proteggi immagini/loghi remoti da tracking e caricamenti
+    incontrollati; cache proxy solo se coerente con la sicurezza del
+    progetto.
+-   Non includere credenziali reali o URL con password in fixture,
+    screenshot, test o commit.
+-   Prevedi cancellazione completa di playlist, credenziali, cache e
+    cronologia.
+-   Rispetta licenze, condizioni dei provider e diritti sui contenuti.
+
+13. PLAYLIST PUBBLICA DI TEST L’utente ha indicato questa playlist
+    pubblica come possibile sorgente:
+    https://iptv-org.github.io/iptv/index.m3u Può essere aggiunta come
+    sorgente dimostrativa opzionale/importabile, mai come contenuto
+    garantito, né come playlist predefinita che si attiva senza
+    consenso. Verifica la disponibilità e i metadati effettivi al
+    momento del test. Non presumere che tutti gli stream siano attivi,
+    ufficiali, autorizzati in ogni territorio o stabili. Mantieni chiara
+    la provenienza esterna. Non copiare la playlist dentro NEXUS come
+    catalogo proprietario.
+
+14. UX E DESIGN
+
+-   Segui il linguaggio visivo NEXUS già presente: premium, pulito,
+    organizzato, blu NEXUS, gerarchia chiara e densità informativa
+    controllata.
+-   Home NEXUS LIVE con azione “Aggiungi playlist”, playlist recenti,
+    preferiti e accesso alla guida.
+-   Schermata di importazione chiara, con scelta Xtream Codes / M3U URL
+    / File M3U.
+-   Catalogo canali con logo + nome + bandiera, categoria e stato.
+-   Player con layout dedicato, controlli accessibili e pannello canali
+    senza sovraccaricare la visione.
+-   EPG in una vista separata e leggibile.
+-   Gestione playlist e diagnostica in impostazioni del modulo.
+-   Stati loading, empty, offline, error, success e partial import ben
+    progettati.
+-   Niente animazioni pesanti, blur indiscriminato, card eccessive o
+    effetti che peggiorino la leggibilità.
+-   Supporta temi NEXUS già esistenti, dark/light e reduced motion.
+-   Responsive rispetto alla dimensione della finestra desktop, senza
+    sacrificare il layout principale.
+-   Tutte le stringhe localizzabili; italiano e inglese secondo il
+    sistema esistente.
+-   Non aggiungere voci inutili alla sidebar oltre a NEXUS LIVE e Altro.
+
+15. ARCHITETTURA E INTEGRAZIONE Prima di implementare, mappa il flusso
+    attuale:
+
+-   frontend React/TypeScript e sistema routing/navigazione;
+-   backend Rust, workspace e convenzioni esistenti;
+-   IPC/RPC/host locale e autorizzazioni;
+-   SQLite/schema/migrazioni;
+-   storage sicuro credenziali;
+-   logging, error handling, task lifecycle e cancellazione;
+-   player/media engine già disponibile. Integra NEXUS LIVE in questi
+    pattern. Evita un secondo database o un servizio separato se non
+    strettamente necessario. Le operazioni di rete/parsing pesanti non
+    devono bloccare UI o runtime asincrono. Usa timeout, cancellation,
+    limiti di concorrenza e task ownership corretti. Le migrazioni
+    devono essere additive, versionate e reversibili dove possibile. Non
+    cambiare moduli estranei.
+
+16. TEST OBBLIGATORI Scrivi ed esegui test reali, non dichiarare test
+    non eseguiti. Parser:
+
+-   M3U minimo, M3U grande, CRLF/LF, attributi con virgolette, campi
+    mancanti, righe malformate, encoding e URL con query.
+-   tvg-logo, tvg-country, tvg-language, tvg-id, group-title.
+-   duplicati e fallback logo/paese sconosciuto. Xtream:
+-   risposta valida, credenziali errate, timeout, provider che non
+    espone VOD/Series, JSON malformato e rate limit.
+-   usa mock/fixture sintetiche, mai credenziali reali. EPG:
+-   XMLTV valido, canali non mappati, timezone/DST, dati scaduti e XML
+    malformato. Sicurezza:
+-   redazione credenziali nei log, URL malevoli, redirect, SSRF, file
+    troppo grandi, input HTML/script, cancellazione segreti. Player:
+-   stream valido di test autorizzato, stream offline, timeout,
+    codec/formato non supportato, cambio canale, teardown e retry. UI:
+-   importazione, modifica/rimozione playlist, ricerca, filtri,
+    bandiere, loghi mancanti, preferiti, EPG, stati di errore, sidebar
+    Altro aperta/chiusa e persistenza.
+-   verifica che l’app non si blocchi durante parsing/importazione.
+    Regressione:
+-   tutti i moduli e route esistenti, Vault, Download Manager, Media
+    Downloader, Converter, Compressor, PDF, QR, TEMP MAIL, TEMP NUMBER,
+    PC Analyzer, Cleaner, Settings.
+-   cargo check/test, build frontend, build desktop/host pertinenti e
+    smoke test secondo toolchain effettivamente disponibile.
+-   se un test o una build non può essere eseguita, scrivi chiaramente
+    “NON ESEGUITO” e perché. Non sostituire il risultato con una
+    supposizione.
+
+17. PIANO DI LAVORO Fase 1: audit del codice e piano breve con
+    file/componenti da toccare, dipendenze riutilizzabili e rischi. Fase
+    2: riorganizzazione sidebar e test di regressione. Fase 3: modello
+    dati, migrazioni e storage sicuro. Fase 4: parser M3U/M3U8 e
+    importazione Xtream. Fase 5: catalogo con loghi, bandiere,
+    categorie, ricerca e preferiti. Fase 6: player reale e gestione
+    errori. Fase 7: EPG e Health Engine. Fase 8: test end-to-end,
+    accessibilità, prestazioni e regressioni. Non fingere di completare
+    tutte le fasi in una singola risposta. Procedi con implementazioni
+    verticali funzionanti e mantieni il progetto compilabile.
+
+18. REPORT FINALE OBBLIGATORIO Consegna un report verificabile con:
+
+-   riepilogo delle modifiche effettive;
+-   file modificati e motivazione;
+-   nuova gerarchia sidebar;
+-   funzionalità NEXUS LIVE realmente implementate, distinguendo
+    COMPLETE / PARZIALI / NON IMPLEMENTATE;
+-   protocolli/formati testati e limiti del player;
+-   gestione effettiva di logo e bandiere, fonti e fallback;
+-   schema DB/migrazioni e storage credenziali;
+-   test eseguiti con comandi e risultati numerici;
+-   build effettuate e piattaforma/target;
+-   test non eseguiti e motivazione;
+-   problemi residui, rischi e decisioni da prendere;
+-   conferma che nessuna credenziale reale è stata inserita nel codice,
+    nei log o nei test. Non affermare che NEXUS LIVE è completo se una
+    delle funzioni principali è solo UI/mockup. Non dichiarare “supporta
+    tutti i formati” senza test. Non fare release o distribuire
+    installer senza richiesta esplicita.
+
+RISULTATO ATTESO Una sidebar più ordinata, con strumenti principali
+sempre accessibili e sezione Altro richiudibile, e un NEXUS LIVE
+integrato nativamente, affidabile e curato: importazione Xtream/M3U,
+catalogo canali con loghi e bandiere quando disponibili, filtri per
+paese/categoria/lingua, preferiti, EPG e player reale. La suite deve
+sembrare più organizzata e più potente, non più affollata.
+
+======================================================================
+PARTE C — BLOCCANTE: MEDIA DOWNLOADER NON SCARICA I VIDEO
+======================================================================
+
+19. PROBLEMA OSSERVATO NELLO SCREENSHOT — DA RISOLVERE
+Lo screenshot allegato mostra il modulo Media Downloader con un URL YouTube riconosciuto automaticamente. La fase Inspect Media visualizza correttamente:
+- provider YouTube riconosciuto;
+- anteprima/thumbnail;
+- titolo “Aathiram — Slowed + Reverb | TVK BEATS”;
+- creator “TVK BEATS”;
+- durata 2:34;
+- modalità Video + Audio, Audio Only e Cover Image;
+- qualità selezionabili Best (1080p), 1080p, 720p, 480p, 360p e 240p;
+- indicazione “Stream Ready” e “6 Formats”.
+
+Tuttavia, il riquadro “Stream Inspection Notice” mostra:
+“Extractor exited successfully but no media file was found in the output folder.”
+
+Nella sezione Recent Downloads compaiono due tentativi dello stesso video, entrambi con stato “Failed” e lo stesso messaggio. Compare inoltre una notifica “Action Required”. Quindi la UI riesce almeno in parte a ispezionare e mostrare i metadati, ma il flusso di download non produce un file multimediale verificabile. L'etichetta “Stream Ready” non deve essere interpretata come prova che il file sia stato scaricato.
+
+Questo è un bug bloccante del prodotto. Non limitarti a nascondere l'errore, cambiare il testo, ritentare automaticamente o marcare il job come completato. Devi individuare e correggere la causa reale end-to-end.
+
+20. INVESTIGAZIONE OBBLIGATORIA DEL DOWNLOAD
+Traccia l'intero percorso reale:
+URL input → validazione/provider detection → media inspection → selezione formato/qualità → creazione job → comando extractor → stdout/stderr/exit status → percorso di output → verifica file → registrazione job/history → endpoint di download/save → frontend → file effettivo sul disco.
+
+Verifica almeno:
+- comando effettivo e argomenti passati all'estrattore;
+- versione e disponibilità del binario/estrattore;
+- directory di output effettiva, permessi, quoting e gestione Unicode;
+- template del nome file e collisioni;
+- selezione dei formati e merge audio/video;
+- comportamento di ffmpeg o di eventuali dipendenze quando serve unire stream separati;
+- stdout e stderr completi, con segreti e URL sensibili redatti;
+- codici di uscita, segnali, timeout, cancellazione e processi figli;
+- file temporanei, estensioni .part, file finali e rinomina atomica;
+- differenza tra percorso stampato dall'estrattore e percorso reale;
+- directory scansionata dal backend rispetto alla directory del job;
+- stato DB e history rispetto all'esito filesystem;
+- route API usata per salvare/servire il file;
+- Content-Type, Content-Disposition, dimensione e contenuto effettivo della risposta;
+- gestione dei download concorrenti e di file preesistenti.
+
+Non assumere che il messaggio di errore abbia una sola causa. Usa log diagnostici circoscritti e sicuri; non registrare credenziali, cookie, header di autorizzazione o URL sensibili.
+
+21. INVARIANTI DI CORRETTEZZA — MAI DICHIARARE SUCCESSO FALSO
+Un job può essere marcato Completed/Success soltanto quando:
+- l'estrattore è terminato correttamente;
+- il file finale atteso esiste;
+- il percorso è un file regolare, non una directory;
+- il file appartiene a quello specifico job e non è un file preesistente o prodotto da un altro download;
+- il file non è vuoto e supera controlli di integrità ragionevoli;
+- per video/audio, il contenuto è coerente con il formato atteso, con verifica tramite probe/media metadata quando disponibile;
+- il merge richiesto è completato e non resta solo un file temporaneo o una traccia parziale;
+- il percorso registrato nel DB è quello effettivo e recuperabile dal sistema Save.
+
+Se una condizione fallisce, il job deve risultare Failed con errore utile e diagnostica correlata, mai Completed.
+Non usare come fallback il path della directory di output al posto del file finale.
+Non scegliere semplicemente “il file più recente” in una cartella condivisa senza dimostrare che appartiene al job: download concorrenti, file preesistenti e conversioni potrebbero causare associazioni errate.
+Preferisci directory di staging univoca per job o identificazione robusta dei file creati dal job; poi sposta/committa il risultato in modo atomico nella destinazione finale.
+La scansione deve escludere file .part, .tmp, .txt, log, immagini di anteprima e altri artefatti non richiesti.
+Gestisci titoli Unicode, caratteri non validi per filesystem, nomi lunghi, collisioni e cancellazione.
+Il completamento deve essere idempotente: non creare due record o due file finali per lo stesso job a causa di callback ripetuti.
+
+22. VERIFICA REALE DEL FILE E DEL SALVATAGGIO
+Per ogni test di download:
+- registra job ID, provider, formato richiesto, stato e percorso finale redatto;
+- verifica esistenza, tipo file, dimensione maggiore di zero e firma/contenuto coerente;
+- esegui media probe quando disponibile per verificare stream video/audio e durata;
+- verifica che Save restituisca i byte del file multimediale, non HTML/JSON di errore salvato come .txt;
+- verifica status HTTP, Content-Type, Content-Disposition e lunghezza;
+- confronta byte ricevuti e byte del file sorgente;
+- verifica che il nome salvato abbia estensione coerente con il contenuto;
+- verifica che un errore API non venga presentato al browser come file da scaricare;
+- verifica che un download interrotto o fallito non lasci un falso elemento “completato” nella cronologia.
+
+Non basta che l'API risponda 200: controlla il contenuto reale. Non basta che il player mostri una thumbnail o che Inspect Media trovi formati: il file deve essere scaricato e verificato.
+
+23. TEST DI REGRESSIONE MEDIA DOWNLOADER
+Usa un URL di test autorizzato e disponibile al momento del test, e fixture locali controllate per i casi d'errore. Non tentare di aggirare DRM, paywall, autenticazione, restrizioni di accesso o protezioni della piattaforma. Se il contenuto di test non è scaricabile legalmente/tecnicamente, usa un asset di test controllato e documenta il limite; non simulare un successo.
+Test minimi:
+- ispezione URL valida e metadati;
+- download video + audio;
+- download audio-only;
+- cover image;
+- ogni preset di qualità effettivamente selezionabile;
+- formato singolo e merge di tracce separate, se previsto;
+- extractor che termina con exit code 0 ma non crea file;
+- extractor con exit code non-zero;
+- file zero-byte;
+- file temporaneo .part non finalizzato;
+- directory stampata al posto del file;
+- output path Unicode;
+- titolo con caratteri speciali e collisione nome;
+- download concorrenti nella stessa destinazione;
+- file preesistente più recente di quello del job;
+- cancellazione durante download e cleanup;
+- timeout, rete interrotta e stream non disponibile;
+- dipendenza ffmpeg mancante o fallimento merge;
+- job history coerente con stato reale;
+- Save e apertura/rivelazione file nella cartella quando supportata;
+- nessun file Video.txt o altro .txt contenente un errore al posto del media.
+
+La UI deve distinguere con precisione:
+- “Media inspection successful”: metadati/formati individuati;
+- “Download in progress”;
+- “Download completed”: file finale verificato;
+- “Download failed”: nessun file valido prodotto, con motivo utile.
+Non mostrare “Stream Ready” se significa soltanto che la fase di ispezione ha trovato metadati: usa un'etichetta non ambigua, per esempio “Formats detected” o “Inspection successful”. Mantieni separati stato di ispezione e stato del download.
+
+24. CRITERI DI ACCETTAZIONE BLOCCANTI PER MEDIA DOWNLOADER
+Il problema dello screenshot è risolto soltanto se:
+- l'errore “Extractor exited successfully but no media file was found in the output folder” non si presenta nel caso di test valido;
+- il job produce un file video/audio reale e verificato;
+- il download Save restituisce il contenuto multimediale corretto;
+- la cronologia riporta Completed solo per file validi;
+- fallimenti reali sono riportati come Failed senza file fittizi;
+- nessun errore viene scaricato come Video.txt;
+- concorrenza, output path e file preesistenti non causano associazioni errate;
+- i test automatici e almeno uno smoke test end-to-end del flusso reale passano.
+Non dichiarare il problema risolto sulla base di un singolo test isolato o di una compilazione riuscita.
+
+======================================================================
+PARTE D — AUDIT FUNZIONALE DI TUTTI I MODULI/TOOL NEXUS
+======================================================================
+
+25. AUDIT COMPLETO DI OGNI TOOL ESISTENTE
+Oltre alla sidebar e a NEXUS LIVE, esegui un audit funzionale sistematico di tutti i moduli e di tutte le azioni effettivamente presenti nell'app. L'obiettivo è individuare e correggere i difetti riproducibili, non limitarsi a controllare che le schermate si aprano.
+
+Inventaria tutte le voci e le funzioni reali nel repository, incluse quelle non visibili nella schermata o raggiungibili da menu secondari. Parti almeno da:
+- Home Command Center;
+- NEXUS AI Assistant / AI Studio / OmniBrain, secondo i moduli effettivamente esistenti;
+- Media Downloader;
+- Download Manager;
+- File Converter;
+- Universal Compressor;
+- PDF Studio;
+- QR Studio;
+- Private Vault;
+- PC Analyzer;
+- Settings Center;
+- Smart System Cleaner & Storage X-Ray;
+- TEMP MAIL;
+- TEMP NUMBER;
+- NEXUS LIVE (nuovo);
+- eventuali altre funzioni effettivamente presenti, senza inventarne.
+
+Per ciascun modulo, ispeziona tutte le azioni, pulsanti, menu, form, tab, stati, route, RPC/IPC, API e operazioni backend associate. Costruisci un inventario con:
+- nome modulo e funzione;
+- percorso UI;
+- azione attesa;
+- handler frontend;
+- comando RPC/API/backend;
+- dipendenze esterne;
+- test automatico/manuale;
+- esito;
+- bug/rischio;
+- correzione applicata o motivo per cui non è stato possibile correggere.
+
+26. METODO DI TEST PER OGNI TOOL
+Esegui tutti i test che sono realmente possibili nell'ambiente disponibile:
+A. Statici:
+- build e type-check frontend;
+- cargo check, clippy mirato se configurato e test Rust;
+- analisi route/handler non collegati, callback vuote, TODO, placeholder, pulsanti senza azione;
+- controlli su error handling, panic, unwrap/expect in percorsi di input/rete/file;
+- verifica migrazioni e compatibilità schema;
+- ricerca di comandi RPC dichiarati ma non implementati e di funzioni UI scollegate.
+B. Unit e integration:
+- test dei parser, validatori, trasformatori, algoritmi e modelli;
+- test backend/API con fixture e mock deterministici;
+- test errori, timeout, input malformati, permessi negati, file mancanti e dipendenze assenti;
+- test di persistenza, cancellazione e recupero stato;
+- test sicurezza e limiti di input.
+C. UI/E2E:
+- navigazione verso ogni modulo;
+- verifica che ogni pulsante visibile produca l'azione dichiarata;
+- flussi principali dall'inizio alla fine;
+- stati loading/success/error/empty;
+- nessun freeze, overlay bloccante, route rotta o notifica ingannevole;
+- verifica responsive, tastiera, focus e reduced motion dove applicabile.
+D. Dipendenze esterne:
+- verifica con mock per test ripetibili;
+- smoke test live soltanto se accessibile, autorizzato e sicuro;
+- distinguere “servizio non disponibile” da “bug locale”;
+- non dichiarare funzionante un provider esterno non raggiungibile durante il test.
+
+27. COPERTURA E PRIORITÀ
+Non limitarti a provare un solo pulsante per modulo. Testa ogni azione visibile e ogni flusso critico identificato nel codice.
+Priorità:
+P0: perdita dati, sicurezza, credenziali, corruzione file, falsi successi, operazioni irreversibili, download errati.
+P1: funzioni principali non operative, errori di parsing, conversione, player, import/export, persistenza.
+P2: filtri, ricerca, ordinamento, preferiti, impostazioni, accessibilità.
+P3: dettagli estetici e microinterazioni.
+Correggi prima P0 e P1. Non introdurre regressioni nei moduli già funzionanti.
+Per funzioni che dipendono da account, API key, provider, hardware o servizi esterni non disponibili, crea test mock appropriati e marca la verifica live come BLOCCATA/ NON ESEGUITA, non come PASS.
+
+28. REGOLA “NESSUN ERRORE” E ONESTÀ DEL REPORT
+L'obiettivo di rilascio è zero errori riproducibili nei flussi testati e nessun bug P0/P1 aperto. Non promettere matematicamente “100% privo di bug”: è impossibile dimostrarlo con test finiti.
+Prima di dichiarare completato:
+- ripeti i test dopo ogni fix;
+- esegui l'intera suite di regressione;
+- verifica i log per errori nuovi durante gli smoke test;
+- controlla che non siano stati introdotti warning/errori di build;
+- registra ogni test fallito, flaky, ignorato o non eseguito;
+- non nascondere errori, non ridurre assertion, non disabilitare test per ottenere verde;
+- non trasformare un test non eseguito in PASS;
+- non affermare che tutti i tool funzionano se alcuni non sono stati testati.
+Se l'ambiente non consente di testare una funzione, dichiarala esplicitamente e indica il test necessario sulla macchina Windows reale.
+
+29. REGISTRO DI VERIFICA PER MODULO
+Il report finale deve contenere una tabella con colonne:
+Modulo | Azioni/flussi verificati | Unit/Integration | UI/E2E | Stato | Difetti trovati | Fix | Limiti/non eseguito.
+Usa solo stati:
+PASS = test eseguito e superato;
+FAIL = test eseguito e fallito;
+BLOCKED = impossibile testare per dipendenza/ambiente;
+NOT RUN = non eseguito.
+Non usare “100% tested” se non c'è copertura completa documentata.
+Allega comandi, output essenziali, conteggi test e riferimenti ai file/log diagnostici privi di segreti.
+
+30. GATE FINALE — NON DISTRIBUIRE CON P0/P1 APERTI
+La modifica può essere considerata pronta per il rilascio soltanto quando:
+- il bug Media Downloader dello screenshot è riprodotto, corretto e coperto da test di regressione;
+- il download reale produce e salva un file multimediale verificato;
+- la sidebar non rompe nessuna route o modulo;
+- NEXUS LIVE ha le funzioni dichiarate complete e testate, oppure le funzioni parziali/non implementate sono chiaramente dichiarate;
+- ogni modulo esistente è stato inventariato e testato per quanto possibile;
+- nessun P0/P1 riproducibile resta aperto;
+- build e test richiesti sono verdi;
+- test bloccati/non eseguiti sono elencati con motivazione e piano di verifica su Windows;
+- nessuna credenziale reale è stata esposta.
+Non creare installer, non sovrascrivere release funzionanti e non distribuire senza autorizzazione esplicita dell'utente.
+
+ISTRUZIONE FINALE
+Inizia dall'audit del codice e dalla riproduzione del bug Media Downloader, perché è un difetto visibile e bloccante. Poi affronta i fix P0/P1 e la verifica degli altri moduli. Procedi con modifiche piccole e sicure, mantenendo il progetto compilabile. Non fermarti a un report teorico: implementa e testa ciò che l'ambiente permette. Fornisci evidenze verificabili e separa sempre i risultati reali dalle ipotesi.
+
+======================================================================
+PARTE E — MEDIA DOWNLOADER: CONTROLLI VISIVI BRAND-AWARE PER PIATTAFORMA
+======================================================================
+
+31. RIFERIMENTO VISIVO AGGIUNTIVO
+Usa anche il nuovo screenshot allegato del pannello Media Downloader come riferimento. In esso sono visibili:
+- selettore segmented “Video + Audio / Audio Only / Cover Image”;
+- opzioni qualità in card selezionabili (Best, 1080p, 720p, 480p, 360p, 240p);
+- selezione attiva 1080p;
+- pulsante “Open Queue”;
+- pulsante primario “Download 1080p (MP4)”.
+Il layout generale può essere mantenuto se funziona, ma i controlli devono essere rifiniti: nello screenshot il controllo segmented presenta un contorno/evidenziazione apparentemente sovrapposto o disallineato attorno all'opzione selezionata. Verifica e correggi eventuali bordi doppi, indicatori duplicati, dimensioni incoerenti, stati hover/focus sovrapposti e allineamenti. Deve esserci un solo indicatore di selezione chiaro e stabile.
+
+32. STILE DEI CONTROLLI ISPIRATO ALL'ESPERIENZA YOUTUBE
+Per i controlli del Media Downloader, in particolare selettori modalità, opzioni qualità, slider e pulsante Download, adotta una UX ispirata alla chiarezza e immediatezza dei controlli YouTube:
+- controlli compatti, immediatamente comprensibili e con gerarchia visiva chiara;
+- segmented control con selezione attiva ben distinta, transizione fluida e nessun bordo duplicato;
+- opzioni qualità simili a scelte di preset video, con risoluzione/formato e dimensione stimata chiaramente separati;
+- slider con track, thumb, stato attivo/inattivo e valori leggibili, se presenti nel modulo;
+- pulsante primario di download evidente, con etichetta dinamica coerente con modalità e qualità selezionate;
+- stati hover, pressed, selected, disabled, loading e focus da tastiera coerenti;
+- hit target adeguati, contrasto accessibile e supporto reduced motion.
+Prendi ispirazione dal modello di interazione e dalla chiarezza di YouTube, NON copiare pixel per pixel la sua UI, i suoi asset proprietari o il suo layout. Il risultato deve restare NEXUS: premium, pulito, coerente con la suite e con il design system esistente.
+
+33. ACCENTO CROMATICO DINAMICO PER PIATTAFORMA
+I controlli del Media Downloader devono adattare i propri accenti visivi alla piattaforma riconosciuta dall'URL, in modo che ogni provider abbia una propria identità cromatica. Il colore deve essere determinato dal provider rilevato dal backend o dal risultato affidabile di inspection, non da una semplice ricerca testuale fragile nell'URL.
+Esempi di direzione cromatica:
+- YouTube: rosso YouTube come accento primario, con varianti accessibili per hover/pressed e gradienti molto controllati dove appropriato.
+- Instagram: gradiente ispirato alla palette ufficiale Instagram (viola, magenta, rosa, arancio/giallo), applicato con moderazione a indicatori attivi, accenti o CTA; non usare un gradiente caotico su ogni elemento.
+- TikTok: identità scura con accenti ciano e magenta, mantenendo testo e controlli leggibili.
+- Twitch: viola come accento distintivo.
+- Vimeo: blu come accento distintivo.
+- Facebook: blu come accento distintivo.
+- X: palette monocromatica ad alto contrasto, senza forzare un gradiente.
+- Altri provider effettivamente supportati: definisci token coerenti con il brand e verificati; provider sconosciuti o non riconosciuti usano il fallback NEXUS blu.
+I colori sono esempi di direzione e devono rispettare linee guida del brand, contrasto, accessibilità e uso consentito dei marchi. Non inventare provider supportati: applica il tema solo ai provider realmente riconosciuti e gestiti dal downloader.
+
+34. COME APPLICARE IL TEMA DEL PROVIDER
+- Crea una mappa centralizzata e tipizzata provider → design tokens, riutilizzabile dai componenti del Media Downloader.
+- Token suggeriti: accent, accent-hover, accent-pressed, accent-soft, gradient, focus-ring, selected-border, slider-track, slider-thumb, CTA-text.
+- Applica il tema dinamicamente dopo il riconoscimento del provider e aggiornalo quando cambia URL/provider.
+- Applica l'accento soprattutto a selezione modalità, card qualità attiva, slider, indicatori e CTA primaria. Mantieni superfici, pannelli, tipografia e struttura NEXUS coerenti.
+- Evita di colorare ogni card o ogni testo: il colore brand deve guidare l'attenzione, non saturare l'interfaccia.
+- Per Instagram e altri brand con gradiente, usa il gradiente solo sugli elementi dove resta leggibile; prevedi colore solido di fallback per stati, superfici e piattaforme che non supportano bene i gradienti.
+- Non affidare il significato dello stato al solo colore: conserva icone, testo, check e indicatori.
+- Gestisci correttamente contrasto del testo sopra gradienti, dark/light theme, focus visibile e reduced motion.
+- Il cambio provider non deve lasciare colori residui o contaminare altri moduli NEXUS.
+- I token devono essere locali al Media Downloader/provider theme, non modificare globalmente il colore primario della suite.
+- Mantieni il blu NEXUS come identità generale dell'app; l'accento provider è un livello contestuale limitato al downloader.
+- Non usare loghi o asset di terzi come decorazioni non necessarie; usa i marchi solo per identificare correttamente la piattaforma quando consentito.
+
+35. TEST VISIVI E FUNZIONALI DEI CONTROLLI
+Verifica con test UI e screenshot:
+- YouTube: selezione modalità, qualità, slider e CTA in stato normale/hover/selected/disabled/loading.
+- Instagram: gradiente leggibile, non tagliato e con contrasto sufficiente.
+- TikTok: ciano/magenta senza conflitti o perdita di leggibilità.
+- Twitch/Vimeo/Facebook/X e provider aggiuntivi solo se realmente supportati.
+- URL provider sconosciuto: fallback NEXUS blu.
+- cambio rapido tra provider: nessun colore residuo, flicker o stato selezionato errato.
+- cambio modalità e qualità: label del pulsante Download aggiornata correttamente.
+- stato loading: impedisce invii duplicati senza rendere la UI bloccante.
+- controlli keyboard/focus, dark/light e reduced motion.
+- layout a larghezze differenti e zoom/accessibilità.
+- verifica specifica che il segmented control non mostri contorni o indicatori duplicati come nell'immagine.
+Il tema cromatico non deve cambiare la logica di download, la selezione del formato o i dati inviati al backend.
+
+36. CRITERI DI ACCETTAZIONE DESIGN BRAND-AWARE
+La parte visuale è accettata solo se:
+- controlli e slider sono immediati e leggibili, con UX ispirata a YouTube ma chiaramente NEXUS;
+- ogni piattaforma supportata applica il proprio accento/gradiente appropriato;
+- provider sconosciuti ricadono sul blu NEXUS;
+- il tema provider è isolato al Media Downloader;
+- selezioni, slider e CTA riflettono lo stato reale del download;
+- nessun bordo doppio, indicatore sovrapposto, contrasto insufficiente o animazione eccessiva;
+- i test visivi e funzionali sono documentati nel report.

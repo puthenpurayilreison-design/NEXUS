@@ -1,0 +1,109 @@
+{
+  "checks": [
+    {
+      "name": "live_preview_4173_canonical_favicon_ico",
+      "passed": true,
+      "details": "bytes=120263"
+    },
+    {
+      "name": "viewport_1366x768_all_12_modules_visible_unclipped",
+      "passed": true,
+      "details": "modules=12, cleaner_nav='CLEANER & X-RAY\\nX-Ray'"
+    },
+    {
+      "name": "home_storage_card_routes_to_cleaner",
+      "passed": true,
+      "details": "Clicked home-storage-card -> module-system-cleaner"
+    },
+    {
+      "name": "about_credits_modal_exact_5_rows_credits_only",
+      "passed": true,
+      "details": "Verified exact 5-row Credits-only modal (Reison + Arena AI + Stack + Build)"
+    },
+    {
+      "name": "collapsed_sidebar_cleaner_and_about_accessible",
+      "passed": true,
+      "details": "Verified 76px collapsed rail"
+    },
+    {
+      "name": "cleaner_no_raw_win32_api_jargon",
+      "passed": true,
+      "details": "Zero SHFileOperationW/FOF_ALLOWUNDO/\\\\?\\ leaks"
+    },
+    {
+      "name": "cleaner_iec_si_unit_toggle_verified",
+      "passed": true,
+      "details": "SI='24.58 KB' / IEC='24.00 KiB'"
+    },
+    {
+      "name": "cleaner_no_trash_or_staging_resurrection_findings",
+      "passed": true,
+      "details": "leaked=[] (0 expected: trash/staging dirs are scan-invisible)"
+    },
+    {
+      "name": "cleaner_reversible_trash_and_instant_reconciliation",
+      "passed": true,
+      "details": "shader2_moved=True, remaining_rows=0"
+    },
+    {
+      "name": "cleaner_undo_restore_byte_identical_verified",
+      "passed": true,
+      "details": "restored_bytes=24576"
+    },
+    {
+      "name": "media_downloader_graphical_hero_and_url_controls",
+      "passed": true,
+      "details": "Verified graphical hero stage + auto-detection + Clear/Paste"
+    },
+    {
+      "name": "omnibrain_grounded_visual_callout_and_chart_toggle",
+      "passed": true,
+      "details": "Verified ai-verified-callout + Table->Chart proportional bars"
+    },
+    {
+      "name": "theme_nexus_dark_rendered",
+      "passed": true,
+      "details": "backdropFilter='blur(20px) saturate(1.7)'"
+    },
+    {
+      "name": "theme_nexus_light_rendered",
+      "passed": true,
+      "details": "backdropFilter='blur(18px) saturate(1.65)'"
+    },
+    {
+      "name": "theme_glassmorphism_light_rendered",
+      "passed": true,
+      "details": "backdropFilter='blur(18px) saturate(1.65)'"
+    },
+    {
+      "name": "theme_glassmorphism_dark_rendered",
+      "passed": true,
+      "details": "backdropFilter='blur(22px) saturate(1.75)'"
+    },
+    {
+      "name": "theme_gold_dark_strict_zero_blur",
+      "passed": true,
+      "details": "backdropFilter='none'"
+    },
+    {
+      "name": "theme_gold_light_strict_zero_blur",
+      "passed": true,
+      "details": "backdropFilter='none'"
+    },
+    {
+      "name": "zero_uncaught_page_errors",
+      "passed": true,
+      "details": "errors=[]"
+    }
+  ],
+  "screenshots": [
+    "/home/user/NEXUS/verification/aether_screenshots/01_home_command_center_1440x900.png",
+    "/home/user/NEXUS/verification/aether_screenshots/02_about_and_credits_modal.png",
+    "/home/user/NEXUS/verification/aether_screenshots/03_system_cleaner_storage_xray.png",
+    "/home/user/NEXUS/verification/aether_screenshots/04_cleaner_storage_xray_view.png",
+    "/home/user/NEXUS/verification/aether_screenshots/05_media_downloader_brand_identities.png",
+    "/home/user/NEXUS/verification/aether_screenshots/06_omnibrain_verified_callout_and_chart.png",
+    "/home/user/NEXUS/verification/aether_screenshots/08_glassmorphism_light_theme.png",
+    "/home/user/NEXUS/verification/aether_screenshots/07_gold_dark_matte_zero_blur.png"
+  ]
+}
