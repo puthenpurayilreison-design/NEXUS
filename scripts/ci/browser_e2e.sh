@@ -29,9 +29,9 @@ fi
 
 # --- python deps used by qr_real / fixtures ---
 python3 -m pip install --quiet --disable-pip-version-check \
-  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp pypdf 2>/dev/null || \
+  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp pypdf zxing-cpp 2>/dev/null || \
 python3 -m pip install --user --quiet --disable-pip-version-check \
-  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp pypdf
+  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp pypdf zxing-cpp
 
 # --- fixtures (cv/ + fake site + slow root) ---
 bash "$REPO/scripts/ci/mkfixtures.sh" "$QA" || { echo "FIXTURES FAILED"; exit 91; }
@@ -77,7 +77,7 @@ run_suite() { # run_suite <name> <timeout-seconds>
   code=$?
   tail -n 10 "$log"
   # surface every failed assertion of the suite in the aggregate output
-  grep -E '^(FAILED |  FAIL )' "$log" | head -n 25 | sed 's/^/!! /' || true
+  grep -E '^(FAILED| *FAIL)' "$log" | head -n 25 | sed 's/^/!! /' || true
   local counts
   counts=$(grep -oE '[0-9]+ ok, [0-9]+ failed' "$log" | tail -1)
   local bad

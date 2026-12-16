@@ -4,7 +4,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 const OUT = 'cvout/qr'; fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 let ok = 0, bad = 0; const check = (n, c, x = '') => { if (c) { ok++; console.log('  ok', n); } else { bad++; console.log('  FAILED', n, x); } };
-const cvOld = (f) => execFileSync('python3', ['-c', `import cv2,sys\nim=cv2.imread(sys.argv[1],cv2.IMREAD_UNCHANGED)\nif im.ndim==3 and im.shape[2]==4:\n  import numpy as np\n  a=im[:,:,3:]/255.0; im=(im[:,:,:3]*a+255*(1-a)).astype(np.uint8)\nd=cv2.QRCodeDetector();t,_,_=d.detectAndDecode(im)\nprint(t,end='')`, f]).toString();
+const cvOld = (f) => execFileSync('python3', ['-c', `import sys\np=sys.argv[1]\ntry:\n  from PIL import Image\n  import zxingcpp\n  im=Image.open(p)\n  if im.mode in ('RGBA','LA','P'):\n    im=im.convert('RGBA'); bg=Image.new('RGBA', im.size, (255,255,255,255)); im=Image.alpha_composite(bg, im)\n  im=im.convert('RGB')\n  r=zxingcpp.read_barcodes(im)\n  print(r[0].text if r else '', end='')\nexcept ImportError:\n  import cv2\n  im=cv2.imread(p, cv2.IMREAD_UNCHANGED)\n  if im.ndim==3 and im.shape[2]==4:\n    import numpy as np\n    a=im[:,:,3:]/255.0; im=(im[:,:,:3]*a+255*(1-a)).astype(np.uint8)\n  d=cv2.QRCodeDetector(); t,_,_=d.detectAndDecode(im)\n  print(t,end='')`, f]).toString();
 // Claude's fast zxing binary lives outside the repo; on machines without it the
 // suite falls back to the OpenCV reader (cvOld) instead of crashing.
 const zx = (f) => { try { return execFileSync('/home/claude/rxt/target/release/one', [f]).toString(); } catch { return cvOld(f); } };

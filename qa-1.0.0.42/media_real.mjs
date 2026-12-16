@@ -10,7 +10,7 @@ const p = await ctx.newPage(); const log = []; watch(p, log); const t = (id) => 
 await p.goto(`${BASE}/#media`); await t('media-url-input').waitFor();
 console.log('# empty');
 ok(await t('platform-stage-idle').isVisible(), 'neutral stage'); ok((await t('media-hero-title').innerText()) === 'Paste any link...', 'neutral title'); ok(await t('media-inspect-btn').isDisabled(), 'nothing to read yet');
-await p.waitForTimeout(1200); const box0 = await t('media-url-input').boundingBox(); const btn0 = await t('media-inspect-btn').boundingBox();
+await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(1200); const box0 = await t('media-url-input').boundingBox(); const btn0 = await t('media-inspect-btn').boundingBox();
 for (const [u, pl, title] of [['https://www.youtube.com/watch?v=a', 'youtube', 'YouTube'], ['https://x.com/nasa/status/1', 'x', 'X (Twitter)'], ['https://www.facebook.com/watch/?v=9', 'facebook', 'Facebook'], ['https://www.tiktok.com/@c/video/1', 'tiktok', 'TikTok'], ['https://www.instagram.com/reel/C/', 'instagram', 'Instagram'], ['https://youtube.com.example.org/watch', null, 'youtube.com.example.org']]) {
   await t('media-url-input').fill(u); await p.waitForTimeout(650); const i = await t('media-url-input').boundingBox(), c = await t('media-inspect-btn').boundingBox();
   ok((await t('media-hero-title').last().innerText()) === title && (pl ? await t(`platform-stage-${pl}`).isVisible() : await t('platform-stage-idle').isVisible()) && Math.abs(i.width - box0.width) < 1 && Math.abs(c.width - btn0.width) < 1 && Math.abs(i.y - box0.y) < 1, `recognises ${title}, nothing moves`, [await t('media-hero-title').allInnerTexts(), i.width - box0.width, i.y - box0.y]);
