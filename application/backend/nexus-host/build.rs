@@ -156,7 +156,7 @@ fn main() {
         println!("cargo:rerun-if-changed={}", ico_path.display());
 
         let rc_path = out_dir.join("nexus.rc");
-        let res_path = out_dir.join("nexus.res");
+        let res_path = out_dir.join(if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") { "nexus_res.o" } else { "nexus.res" });
         let ico_escaped = ico_path.to_string_lossy().replace('\\', "/");
 
         let rc_content = format!(
@@ -189,14 +189,17 @@ END
         );
         fs::write(&rc_path, rc_content).unwrap();
 
-            let rc_bin = env::var("RC").unwrap_or_else(|_| "llvm-rc".to_string());
-        let status = Command::new(&rc_bin)
-            .args(["/FO", res_path.to_str().unwrap(), rc_path.to_str().unwrap()])
-            .status();
-        if let Ok(st) = status {
-            if st.success() && res_path.exists() {
-                println!("cargo:rustc-link-arg-bins={}", res_path.display());
-            }
+        // The GNU linker wants the icon and the version as an object file.
+        let gnu = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default() == "gnu";
+        let (tool, args) = if gnu {
+            ("x86_64-w64-mingw32-windres", vec!["-O", "coff", "-c", "65001", "-i", rc_path.to_str().unwrap(), "-o", res_path.to_str().unwrap()])
+        } else {
+            ("llvm-rc", vec!["/FO", res_path.to_str().unwrap(), rc_path.to_str().unwrap()])
+        };
+        let tool = env::var("RC").unwrap_or_else(|_| tool.to_string());
+        match Command::new(&tool).args(&args).status() {
+            Ok(st) if st.success() && res_path.exists() => println!("cargo:rustc-link-arg-bins={}", res_path.display()),
+            other => println!("cargo:warning=NEXUS.exe gets no icon: {tool} said {other:?}"),
         }
 
         // Statically link WebView2LoaderStatic.lib + Win32 desktop shell libraries for native HWND windowing
@@ -206,7 +209,11 @@ END
             vendor_x64.join("WebView2LoaderStatic.lib").display()
         );
         println!("cargo:rustc-link-search=native={}", vendor_x64.display());
-        println!("cargo:rustc-link-lib=static=WebView2LoaderStatic");
+        // The static library needs Microsoft's compiler. Built with another one,
+        // NEXUS carries the small loader file and opens it from there.
+        if !gnu {
+            println!("cargo:rustc-link-lib=static=WebView2LoaderStatic");
+        }
         for sys_lib in [
             "user32", "gdi32", "shell32", "ole32", "advapi32", "dwmapi", "version", "shlwapi",
         ] {

@@ -6,9 +6,10 @@
 //! while delegating all external http/https links to the user's default OS browser (e.g. Firefox).
 
 use core::ffi::c_void;
-use std::path::Path;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 
 type HRESULT = i32;
 type BOOL = i32;
@@ -36,6 +37,8 @@ const WS_CLIPCHILDREN: DWORD = 0x0200_0000;
 const CS_HREDRAW: UINT = 0x0002;
 const CS_VREDRAW: UINT = 0x0001;
 
+const SW_HIDE: i32 = 0;
+const SW_SHOWMAXIMIZED: i32 = 3;
 const SW_SHOW: i32 = 5;
 const SW_SHOWMINNOACTIVE: i32 = 7;
 const SW_RESTORE: i32 = 9;
@@ -47,7 +50,22 @@ const WM_MOVE: UINT = 0x0003;
 const WM_SIZE: UINT = 0x0005;
 const WM_GETMINMAXINFO: UINT = 0x0024;
 const WM_DPICHANGED: UINT = 0x02E0;
+const WM_NULL: UINT = 0x0000;
+const WM_CLOSE: UINT = 0x0010;
+const WM_ENDSESSION: UINT = 0x0016;
+const WM_TIMER: UINT = 0x0113;
+const WM_LBUTTONUP: UINT = 0x0202;
+const WM_RBUTTONUP: UINT = 0x0205;
+const SIZE_MINIMIZED: WPARAM = 1;
 const WM_APP_WEBVIEW_FALLBACK: UINT = 0x8001;
+/// Something happened to the small icon beside the clock.
+const WM_APP_TRAY: UINT = 0x8002;
+/// NEXUS was started again: the window comes back.
+const WM_APP_REVEAL: UINT = 0x8003;
+/// The page changed its colours.
+const WM_APP_COLOURS: UINT = 0x8004;
+const WM_APP_ZOOM: UINT = 0x8005;
+const TIMER_STILL_NEEDED: usize = 1;
 
 const GWLP_USERDATA: i32 = -21;
 const IMAGE_ICON: UINT = 1;
@@ -69,10 +87,8 @@ const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
 const DWMWA_USE_IMMERSIVE_DARK_MODE: DWORD = 20;
 const DWMWA_WINDOW_CORNER_PREFERENCE: DWORD = 33;
 const DWMWA_CAPTION_COLOR: DWORD = 35;
+const DWMWA_TEXT_COLOR: DWORD = 36;
 const DWMWCP_ROUND: i32 = 2;
-
-// Exact Glassmorphism midnight-sapphire base (#050B1A -> R=5, G=11, B=26 -> COLORREF 0x00BBGGRR)
-const NEXUS_BG_COLORREF: DWORD = 0x001A_0B05;
 
 const WINDOW_CLASS_NAME: &str = "NEXUS_NATIVE_DESKTOP_WINDOW_CLASS";
 const WINDOW_TITLE: &str = "NEXUS \u{2014} Ultimate PC Toolbox";
@@ -335,6 +351,37 @@ struct ICoreWebView2NavigationStartingEventArgsVtbl {
     set_cancel: unsafe extern "system" fn(*mut c_void, BOOL) -> HRESULT,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct WINDOWPLACEMENT {
+    length: UINT,
+    flags: UINT,
+    show_cmd: UINT,
+    pt_min_position: POINT,
+    pt_max_position: POINT,
+    rc_normal_position: RECT,
+}
+
+#[repr(C)]
+struct NOTIFYICONDATAW {
+    cb_size: DWORD,
+    hwnd: HWND,
+    id: UINT,
+    flags: UINT,
+    callback_message: UINT,
+    icon: HICON,
+    tip: [u16; 128],
+    state: DWORD,
+    state_mask: DWORD,
+    info: [u16; 256],
+    version: UINT,
+    info_title: [u16; 64],
+    info_flags: DWORD,
+    guid: GUID,
+    balloon_icon: HICON,
+}
+
+#[cfg(not(target_env = "gnu"))]
 extern "system" {
     fn CreateCoreWebView2EnvironmentWithOptions(
         browser_executable_folder: LPCWSTR,
@@ -342,6 +389,60 @@ extern "system" {
         environment_options: *mut c_void,
         environment_created_handler: *mut c_void,
     ) -> HRESULT;
+}
+
+#[cfg(target_env = "gnu")]
+type CreateEnvironment = unsafe extern "system" fn(LPCWSTR, LPCWSTR, *mut c_void, *mut c_void) -> HRESULT;
+
+/// Microsoft's loader, from the folder of NEXUS or else from the copy inside
+/// this program.
+#[cfg(target_env = "gnu")]
+fn loader(into: &Path) -> Option<CreateEnvironment> {
+    extern "system" {
+        fn LoadLibraryW(name: LPCWSTR) -> HINSTANCE;
+        fn GetProcAddress(module: HINSTANCE, name: *const u8) -> *mut c_void;
+    }
+    const LOADER: &[u8] = include_bytes!("../vendor/x64/WebView2Loader.dll");
+    let open = |path: &Path| unsafe {
+        let module = LoadLibraryW(to_wide(&path.to_string_lossy()).as_ptr());
+        if module.is_null() {
+            return None;
+        }
+        let f = GetProcAddress(module, c"CreateCoreWebView2EnvironmentWithOptions".as_ptr().cast());
+        (!f.is_null()).then(|| std::mem::transmute::<*mut c_void, CreateEnvironment>(f))
+    };
+    let beside = std::env::current_exe().ok().map(|e| e.with_file_name("WebView2Loader.dll")).filter(|p| p.is_file());
+    if let Some(f) = beside.and_then(|p| open(&p)) {
+        return Some(f);
+    }
+    let own = into.join("WebView2Loader.dll");
+    if std::fs::metadata(&own).map(|m| m.len()).unwrap_or(0) != LOADER.len() as u64 {
+        std::fs::create_dir_all(into).ok()?;
+        std::fs::write(&own, LOADER).ok()?;
+    }
+    open(&own)
+}
+
+extern "system" {
+    fn GetWindowPlacement(h_wnd: HWND, placement: *mut WINDOWPLACEMENT) -> BOOL;
+    fn SetWindowPlacement(h_wnd: HWND, placement: *const WINDOWPLACEMENT) -> BOOL;
+    fn MonitorFromRect(rect: *const RECT, flags: DWORD) -> *mut c_void;
+    fn IsWindowVisible(h_wnd: HWND) -> BOOL;
+    fn SetTimer(h_wnd: HWND, id: usize, every_ms: UINT, f: *mut c_void) -> usize;
+    fn KillTimer(h_wnd: HWND, id: usize) -> BOOL;
+    fn RegisterWindowMessageW(name: LPCWSTR) -> UINT;
+    fn AllowSetForegroundWindow(process: DWORD) -> BOOL;
+    fn GetCursorPos(point: *mut POINT) -> BOOL;
+    fn CreatePopupMenu() -> HMENU;
+    fn AppendMenuW(menu: HMENU, flags: UINT, id: usize, text: LPCWSTR) -> BOOL;
+    fn SetMenuDefaultItem(menu: HMENU, item: UINT, by_position: UINT) -> BOOL;
+    fn TrackPopupMenu(menu: HMENU, flags: UINT, x: i32, y: i32, reserved: i32, h_wnd: HWND, rect: *const RECT) -> BOOL;
+    fn DestroyMenu(menu: HMENU) -> BOOL;
+    fn Shell_NotifyIconW(message: DWORD, data: *const NOTIFYICONDATAW) -> BOOL;
+    fn SHCreateItemFromParsingName(path: LPCWSTR, bind: *mut c_void, iid: *const GUID, out: *mut *mut c_void) -> HRESULT;
+    fn CoCreateInstance(class: *const GUID, outer: *mut c_void, context: DWORD, iid: *const GUID, out: *mut *mut c_void) -> HRESULT;
+    fn InvalidateRect(h_wnd: HWND, rect: *const RECT, erase: BOOL) -> BOOL;
+    fn SetClassLongPtrW(h_wnd: HWND, index: i32, value: isize) -> usize;
 
     fn CoInitializeEx(pv_reserved: *mut c_void, dw_co_init: DWORD) -> HRESULT;
     fn CoUninitialize();
@@ -474,7 +575,8 @@ pub fn open_url_in_default_browser(url: &str) {
     }
 }
 
-/// Brings an already-running native NEXUS desktop window to the foreground.
+/// Brings back the window of a NEXUS that already runs, also when it only
+/// shows the small icon beside the clock.
 pub fn focus_existing_nexus_window() -> bool {
     let cls = to_wide(WINDOW_CLASS_NAME);
     unsafe {
@@ -482,14 +584,174 @@ pub fn focus_existing_nexus_window() -> bool {
         if hwnd.is_null() {
             return false;
         }
-        if IsIconic(hwnd) != 0 {
-            ShowWindow(hwnd, SW_RESTORE);
-        } else {
-            ShowWindow(hwnd, SW_SHOW);
-        }
-        SetForegroundWindow(hwnd);
-        true
+        // This program was just started by a click, so it may hand over the front.
+        const ANY_PROCESS: DWORD = u32::MAX;
+        AllowSetForegroundWindow(ANY_PROCESS);
+        PostMessageW(hwnd, WM_APP_REVEAL, 0, 0) != 0
     }
+}
+
+// ============================================================================
+// What the window keeps between two starts
+// ============================================================================
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Kept {
+    /// left, top, right, bottom
+    place: Option<[i32; 4]>,
+    maximized: bool,
+    dark: bool,
+    /// 0xRRGGBB
+    bar: u32,
+    text: u32,
+    /// Percent.
+    zoom: u32,
+}
+
+impl Default for Kept {
+    fn default() -> Self {
+        Self { place: None, maximized: false, dark: true, bar: 0x050B1A, text: 0xF8FAFC, zoom: 100 }
+    }
+}
+
+impl Kept {
+    fn read(file: &Path) -> Self {
+        std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+    fn write(&self, file: &Path) {
+        if let Ok(text) = serde_json::to_vec(self) {
+            let _ = std::fs::write(file, text);
+        }
+    }
+}
+
+/// Windows writes colours the other way round.
+fn colorref(rgb: u32) -> DWORD {
+    (rgb & 0xFF) << 16 | (rgb & 0xFF00) | rgb >> 16 & 0xFF
+}
+
+unsafe fn colour_title_bar(hwnd: HWND, kept: &Kept) {
+    let dark = i32::from(kept.dark);
+    let (bar, text) = (colorref(kept.bar), colorref(kept.text));
+    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&dark as *const i32).cast(), 4);
+    DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, (&bar as *const DWORD).cast(), 4);
+    DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, (&text as *const DWORD).cast(), 4);
+}
+
+// ============================================================================
+// What the page may ask the window
+// ============================================================================
+
+static WINDOW: AtomicIsize = AtomicIsize::new(0);
+static OUT_OF_SIGHT: AtomicBool = AtomicBool::new(false);
+static ZOOM: AtomicU32 = AtomicU32::new(100);
+
+fn window() -> Option<HWND> {
+    Some(WINDOW.load(Ordering::SeqCst)).filter(|h| *h != 0).map(|h| h as HWND)
+}
+
+/// Minimised, or only the icon beside the clock.
+pub fn out_of_sight() -> bool {
+    OUT_OF_SIGHT.load(Ordering::Relaxed)
+}
+
+/// The size of everything in percent, when there is a window of our own.
+pub fn zoom() -> Option<u32> {
+    window().map(|_| ZOOM.load(Ordering::Relaxed))
+}
+
+pub fn set_zoom(percent: u32) {
+    if let Some(hwnd) = window() {
+        unsafe { PostMessageW(hwnd, WM_APP_ZOOM, percent as WPARAM, 0) };
+    }
+}
+
+/// Gives the title bar the colours of the page.
+pub fn set_colours(dark: bool, bar: u32, text: u32) {
+    if let Some(hwnd) = window() {
+        unsafe { PostMessageW(hwnd, WM_APP_COLOURS, (bar as usize) | usize::from(dark) << 24, text as LPARAM) };
+    }
+}
+
+/// The folder window of Windows. Blocks until it is closed; `None` when the
+/// person changed their mind.
+pub fn pick_folder(title: &str, start: &str) -> Result<Option<String>, String> {
+    const CLASS: GUID = GUID::from_u128(0xDC1C5A9C_E88A_4DDE_A5A1_60F82A20AEF7);
+    const DIALOG: GUID = GUID::from_u128(0xD57C7288_D4AD_4768_BE02_9D969532D960);
+    const ITEM: GUID = GUID::from_u128(0x43826D1E_E718_42EE_BC55_A1E261C37BFE);
+    const IN_PROCESS: DWORD = 1;
+    const FOLDERS_ON_DISK: DWORD = 0x20 | 0x40 | 0x800 | 0x8;
+    const FILE_SYSTEM_PATH: u32 = 0x8005_8000;
+    const CHANGED_MIND: HRESULT = 0x8007_04C7u32 as i32;
+    // Places in the list of functions, in the order of the Windows header.
+    const SHOW: usize = 3;
+    const SET_OPTIONS: usize = 9;
+    const SET_FOLDER: usize = 12;
+    const SET_TITLE: usize = 17;
+    const GET_RESULT: usize = 20;
+    const ITEM_NAME: usize = 5;
+    unsafe fn f(object: *mut c_void, at: usize) -> *const c_void {
+        *(*(object as *const *const *const c_void)).add(at)
+    }
+    type One = unsafe extern "system" fn(*mut c_void, *mut c_void) -> HRESULT;
+    unsafe {
+        let started = CoInitializeEx(null_mut(), COINIT_APARTMENTTHREADED) >= 0;
+        let mut dialog: *mut c_void = null_mut();
+        let hr = CoCreateInstance(&CLASS, null_mut(), IN_PROCESS, &DIALOG, &mut dialog);
+        let answer = if hr < 0 || dialog.is_null() {
+            Err(format!("Windows could not open the folder window (0x{:08X}).", hr as u32))
+        } else {
+            let options: unsafe extern "system" fn(*mut c_void, DWORD) -> HRESULT = std::mem::transmute(f(dialog, SET_OPTIONS));
+            options(dialog, FOLDERS_ON_DISK);
+            let name: One = std::mem::transmute(f(dialog, SET_TITLE));
+            name(dialog, to_wide(title).as_ptr() as *mut c_void);
+            let mut here: *mut c_void = null_mut();
+            if Path::new(start).is_dir() && SHCreateItemFromParsingName(to_wide(start).as_ptr(), null_mut(), &ITEM, &mut here) >= 0 {
+                let folder: One = std::mem::transmute(f(dialog, SET_FOLDER));
+                folder(dialog, here);
+                com_release(here);
+            }
+            let show: One = std::mem::transmute(f(dialog, SHOW));
+            let shown = show(dialog, window().unwrap_or(null_mut()));
+            if shown == CHANGED_MIND {
+                Ok(None)
+            } else if shown < 0 {
+                Err(format!("Windows closed the folder window (0x{:08X}).", shown as u32))
+            } else {
+                let mut item: *mut c_void = null_mut();
+                let result: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> HRESULT = std::mem::transmute(f(dialog, GET_RESULT));
+                if result(dialog, &mut item) < 0 || item.is_null() {
+                    Ok(None)
+                } else {
+                    let mut path: LPWSTR = null_mut();
+                    let of: unsafe extern "system" fn(*mut c_void, u32, *mut LPWSTR) -> HRESULT = std::mem::transmute(f(item, ITEM_NAME));
+                    let named = of(item, FILE_SYSTEM_PATH, &mut path);
+                    com_release(item);
+                    if named < 0 {
+                        Err("This place has no path on a drive.".into())
+                    } else {
+                        Ok(pwstr_to_string_and_free(path))
+                    }
+                }
+            }
+        };
+        com_release(dialog);
+        if started {
+            CoUninitialize();
+        }
+        answer
+    }
+}
+
+/// Whether NEXUS goes on when its window is closed.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Stay {
+    /// The person wants it to wait beside the clock.
+    Always,
+    /// Something is still being downloaded or converted.
+    Working,
+    No,
 }
 
 fn is_internal_app_uri(uri: &str, local_port: u16) -> bool {
@@ -508,6 +770,15 @@ fn is_internal_app_uri(uri: &str, local_port: u16) -> bool {
 
 struct WindowShellState {
     hwnd: HWND,
+    kept: Kept,
+    kept_file: PathBuf,
+    stays: Box<dyn Fn() -> Stay>,
+    icon: HICON,
+    in_tray: bool,
+    told: bool,
+    quitting: bool,
+    /// Sent by Windows when the bar with the icons was built anew.
+    bar_is_new: UINT,
     ui_url: Vec<u16>,
     ui_url_str: String,
     local_port: u16,
@@ -517,6 +788,128 @@ struct WindowShellState {
 }
 
 impl WindowShellState {
+    unsafe fn remember_place(&mut self) {
+        let mut p = WINDOWPLACEMENT { length: core::mem::size_of::<WINDOWPLACEMENT>() as UINT, ..Default::default() };
+        if GetWindowPlacement(self.hwnd, &mut p) != 0 {
+            let r = p.rc_normal_position;
+            self.kept.place = Some([r.left, r.top, r.right, r.bottom]);
+            const WAS_MAXIMIZED: UINT = 0x2;
+            self.kept.maximized = p.show_cmd == SW_SHOWMAXIMIZED as UINT || (p.show_cmd == 2 && p.flags & WAS_MAXIMIZED != 0);
+            self.kept.write(&self.kept_file);
+        }
+    }
+
+    /// A page nobody sees draws nothing: no animation, no readings.
+    unsafe fn show_page(&self, visible: bool) {
+        OUT_OF_SIGHT.store(!visible, Ordering::Relaxed);
+        if !self.controller.is_null() {
+            let vtbl = *(self.controller as *mut *const ICoreWebView2ControllerVtbl);
+            ((*vtbl).set_is_visible)(self.controller, i32::from(visible));
+        }
+    }
+
+    unsafe fn apply_zoom(&self) {
+        ZOOM.store(self.kept.zoom, Ordering::Relaxed);
+        if !self.controller.is_null() {
+            let vtbl = *(self.controller as *mut *const ICoreWebView2ControllerVtbl);
+            ((*vtbl).set_zoom_factor)(self.controller, f64::from(self.kept.zoom) / 100.0);
+        }
+    }
+
+    /// The icon beside the clock. `say` is shown once as a message from it.
+    unsafe fn tray(&mut self, on: bool, say: Option<(&str, &str)>) {
+        const ADD: DWORD = 0;
+        const MODIFY: DWORD = 1;
+        const DELETE: DWORD = 2;
+        const MESSAGE: UINT = 0x1;
+        const ICON: UINT = 0x2;
+        const TIP: UINT = 0x4;
+        const INFO: UINT = 0x10;
+        const USE_OUR_ICON: DWORD = 0x4;
+        let mut d: NOTIFYICONDATAW = core::mem::zeroed();
+        d.cb_size = core::mem::size_of::<NOTIFYICONDATAW>() as DWORD;
+        d.hwnd = self.hwnd;
+        d.id = 1;
+        if !on {
+            Shell_NotifyIconW(DELETE, &d);
+            self.in_tray = false;
+            return;
+        }
+        let put = |into: &mut [u16], text: &str| {
+            let last = into.len() - 1;
+            for (slot, c) in into[..last].iter_mut().zip(text.encode_utf16()) {
+                *slot = c;
+            }
+        };
+        d.flags = MESSAGE | ICON | TIP;
+        d.callback_message = WM_APP_TRAY;
+        d.icon = self.icon;
+        put(&mut d.tip, "NEXUS");
+        if let Some((title, text)) = say {
+            d.flags |= INFO;
+            d.info_flags = USE_OUR_ICON;
+            d.balloon_icon = self.icon;
+            put(&mut d.info_title, title);
+            put(&mut d.info, text);
+        }
+        Shell_NotifyIconW(if self.in_tray { MODIFY } else { ADD }, &d);
+        self.in_tray = true;
+    }
+
+    /// Closing the window while there is a reason to stay.
+    unsafe fn step_back(&mut self, why: Stay) {
+        ShowWindow(self.hwnd, SW_HIDE);
+        self.show_page(false);
+        let say = match why {
+            Stay::Working => Some(("NEXUS finishes its work", "It closes by itself when everything is done.")),
+            _ if !self.told => Some(("NEXUS stays here", "Click the icon to open it again. The right button quits it.")),
+            _ => None,
+        };
+        self.told = true;
+        self.tray(true, say);
+        SetTimer(self.hwnd, TIMER_STILL_NEEDED, 2500, null_mut());
+    }
+
+    unsafe fn come_back(&mut self) {
+        KillTimer(self.hwnd, TIMER_STILL_NEEDED);
+        if self.in_tray {
+            self.tray(false, None);
+        }
+        ShowWindow(self.hwnd, if IsIconic(self.hwnd) != 0 { SW_RESTORE } else { SW_SHOW });
+        self.show_page(true);
+        self.sync_bounds();
+        SetForegroundWindow(self.hwnd);
+    }
+
+    unsafe fn tray_menu(&mut self) {
+        const OPEN: usize = 1;
+        const QUIT: usize = 2;
+        const RETURN_CHOICE: UINT = 0x100;
+        const RIGHT_BUTTON: UINT = 0x2;
+        let menu = CreatePopupMenu();
+        if menu.is_null() {
+            return;
+        }
+        AppendMenuW(menu, 0, OPEN, to_wide("Open NEXUS").as_ptr());
+        AppendMenuW(menu, 0, QUIT, to_wide("Quit NEXUS").as_ptr());
+        SetMenuDefaultItem(menu, OPEN as UINT, 0);
+        let mut at = POINT::default();
+        GetCursorPos(&mut at);
+        // Without this the menu stays open when somebody clicks elsewhere.
+        SetForegroundWindow(self.hwnd);
+        let choice = TrackPopupMenu(menu, RETURN_CHOICE | RIGHT_BUTTON, at.x, at.y, 0, self.hwnd, null());
+        PostMessageW(self.hwnd, WM_NULL, 0, 0);
+        DestroyMenu(menu);
+        match choice as usize {
+            OPEN => self.come_back(),
+            QUIT => {
+                self.quitting = true;
+                DestroyWindow(self.hwnd);
+            }
+            _ => {}
+        }
+    }
+
     unsafe fn sync_bounds(&self) {
         if self.controller.is_null() || self.hwnd.is_null() {
             return;
@@ -716,7 +1109,7 @@ unsafe extern "system" fn ctrl_invoke(
     com_add_ref(created_ctrl);
     (*st).controller = created_ctrl;
 
-    // Paint exact #050B1A midnight-sapphire background on ICoreWebView2Controller2 before first frame
+    // The colour of the page before its first picture, so nothing flashes.
     let ctrl_unk = *(created_ctrl as *mut *const IUnknownVtbl);
     let mut ctrl2: *mut c_void = null_mut();
     if ((*ctrl_unk).query_interface)(created_ctrl, &IID_CONTROLLER2, &mut ctrl2) >= 0
@@ -727,9 +1120,9 @@ unsafe extern "system" fn ctrl_invoke(
             ctrl2,
             COREWEBVIEW2_COLOR {
                 a: 255,
-                r: 5,
-                g: 11,
-                b: 26,
+                r: ((*st).kept.bar >> 16) as u8,
+                g: ((*st).kept.bar >> 8) as u8,
+                b: (*st).kept.bar as u8,
             },
         );
         com_release(ctrl2);
@@ -788,7 +1181,8 @@ unsafe extern "system" fn ctrl_invoke(
     nav_release(nav_handler as *mut c_void);
 
     (*st).sync_bounds();
-    let _ = ((*ctrl_vtbl).set_is_visible)(created_ctrl, 1);
+    (*st).apply_zoom();
+    (*st).show_page(IsWindowVisible((*st).hwnd) != 0 && IsIconic((*st).hwnd) == 0);
     let _ = ((*wv_vtbl).navigate)(webview, (*st).ui_url.as_ptr());
 
     S_OK
@@ -956,7 +1350,73 @@ unsafe extern "system" fn nexus_wnd_proc(
     match msg {
         WM_SIZE => {
             if !state_ptr.is_null() {
+                (*state_ptr).show_page(w_param != SIZE_MINIMIZED && IsWindowVisible(hwnd) != 0);
                 (*state_ptr).sync_bounds();
+            }
+            0
+        }
+        WM_CLOSE => {
+            if !state_ptr.is_null() {
+                (*state_ptr).remember_place();
+                let why = ((*state_ptr).stays)();
+                if why != Stay::No && !(*state_ptr).quitting {
+                    (*state_ptr).step_back(why);
+                    return 0;
+                }
+            }
+            DestroyWindow(hwnd);
+            0
+        }
+        WM_ENDSESSION => {
+            if w_param != 0 && !state_ptr.is_null() {
+                (*state_ptr).remember_place();
+            }
+            0
+        }
+        WM_TIMER => {
+            if w_param == TIMER_STILL_NEEDED && !state_ptr.is_null() && ((*state_ptr).stays)() == Stay::No {
+                KillTimer(hwnd, TIMER_STILL_NEEDED);
+                DestroyWindow(hwnd);
+            }
+            0
+        }
+        WM_APP_TRAY => {
+            if !state_ptr.is_null() {
+                match l_param as UINT & 0xFFFF {
+                    WM_LBUTTONUP => (*state_ptr).come_back(),
+                    WM_RBUTTONUP => (*state_ptr).tray_menu(),
+                    _ => {}
+                }
+            }
+            0
+        }
+        WM_APP_REVEAL => {
+            if !state_ptr.is_null() {
+                (*state_ptr).come_back();
+            }
+            0
+        }
+        WM_APP_COLOURS => {
+            if !state_ptr.is_null() {
+                let st = &mut *state_ptr;
+                let (bar, text, dark) = (w_param as u32 & 0xFF_FFFF, l_param as u32 & 0xFF_FFFF, w_param >> 24 & 1 == 1);
+                if (st.kept.bar, st.kept.text, st.kept.dark) != (bar, text, dark) {
+                    st.kept = Kept { bar, text, dark, ..st.kept };
+                    st.kept.write(&st.kept_file);
+                    colour_title_bar(hwnd, &st.kept);
+                    const BACKGROUND: i32 = -10;
+                    SetClassLongPtrW(hwnd, BACKGROUND, CreateSolidBrush(colorref(bar)) as isize);
+                    InvalidateRect(hwnd, null(), 1);
+                }
+            }
+            0
+        }
+        WM_APP_ZOOM => {
+            if !state_ptr.is_null() {
+                let st = &mut *state_ptr;
+                st.kept.zoom = (w_param as u32).clamp(75, 175);
+                st.kept.write(&st.kept_file);
+                st.apply_zoom();
             }
             0
         }
@@ -1002,10 +1462,22 @@ unsafe extern "system" fn nexus_wnd_proc(
             0
         }
         WM_DESTROY => {
+            WINDOW.store(0, Ordering::SeqCst);
             if !state_ptr.is_null() {
+                if (*state_ptr).in_tray {
+                    (*state_ptr).tray(false, None);
+                }
                 (*state_ptr).shutdown_webview();
             }
             PostQuitMessage(0);
+            0
+        }
+        // The bar with the icons crashed and came back without ours.
+        _ if !state_ptr.is_null() && msg != 0 && msg == (*state_ptr).bar_is_new => {
+            if (*state_ptr).in_tray {
+                (*state_ptr).in_tray = false;
+                (*state_ptr).tray(true, None);
+            }
             0
         }
         _ => DefWindowProcW(hwnd, msg, w_param, l_param),
@@ -1019,7 +1491,10 @@ pub fn run_native_desktop_window(
     local_port: u16,
     data_dir: &Path,
     start_minimized: bool,
+    stays: Box<dyn Fn() -> Stay>,
 ) -> bool {
+    let kept_file = data_dir.join("window.json");
+    let kept = Kept::read(&kept_file);
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let aumid = to_wide(APP_USER_MODEL_ID);
@@ -1050,7 +1525,7 @@ pub fn run_native_desktop_window(
             LR_SHARED | LR_DEFAULTSIZE,
         );
 
-        let bg_brush = CreateSolidBrush(NEXUS_BG_COLORREF);
+        let bg_brush = CreateSolidBrush(colorref(kept.bar));
 
         let wcx = WNDCLASSEXW {
             cb_size: core::mem::size_of::<WNDCLASSEXW>() as UINT,
@@ -1097,31 +1572,20 @@ pub fn run_native_desktop_window(
             return false;
         }
 
-        // Apply Windows 11 Immersive Dark Titlebar, Rounded Corners & Midnight Sapphire Caption
-        let dark_mode: i32 = 1;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_USE_IMMERSIVE_DARK_MODE,
-            &dark_mode as *const i32 as *const c_void,
-            4,
-        );
         let corner_pref: i32 = DWMWCP_ROUND;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE,
-            &corner_pref as *const i32 as *const c_void,
-            4,
-        );
-        let caption_color: DWORD = NEXUS_BG_COLORREF;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_CAPTION_COLOR,
-            &caption_color as *const DWORD as *const c_void,
-            4,
-        );
+        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&corner_pref as *const i32).cast(), 4);
+        colour_title_bar(hwnd, &kept);
 
         let mut shell_state = Box::new(WindowShellState {
             hwnd,
+            kept,
+            kept_file,
+            stays,
+            icon: icon_small,
+            in_tray: false,
+            told: false,
+            quitting: false,
+            bar_is_new: RegisterWindowMessageW(to_wide("TaskbarCreated").as_ptr()),
             ui_url: to_wide(ui_url),
             ui_url_str: ui_url.to_string(),
             local_port,
@@ -1132,15 +1596,33 @@ pub fn run_native_desktop_window(
         let state_raw: *mut WindowShellState = &mut *shell_state;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, state_raw as isize);
 
-        ShowWindow(
-            hwnd,
-            if start_minimized {
+        WINDOW.store(hwnd as isize, Ordering::SeqCst);
+        ZOOM.store(kept.zoom, Ordering::Relaxed);
+
+        // Where it was last time, if that screen is still there.
+        if let Some([left, top, right, bottom]) = kept.place {
+            let rect = RECT { left, top, right, bottom };
+            if right - left >= 600 && bottom - top >= 400 && !MonitorFromRect(&rect, 0).is_null() {
+                let p = WINDOWPLACEMENT { length: core::mem::size_of::<WINDOWPLACEMENT>() as UINT, show_cmd: SW_HIDE as UINT, rc_normal_position: rect, ..Default::default() };
+                SetWindowPlacement(hwnd, &p);
+            }
+        }
+        if start_minimized && (shell_state.stays)() == Stay::Always {
+            // Started with Windows and allowed to stay: the icon is enough.
+            shell_state.told = true;
+            OUT_OF_SIGHT.store(true, Ordering::Relaxed);
+            shell_state.tray(true, None);
+        } else {
+            let how = if start_minimized {
                 SW_SHOWMINNOACTIVE
+            } else if kept.maximized {
+                SW_SHOWMAXIMIZED
             } else {
                 SW_SHOW
-            },
-        );
-        UpdateWindow(hwnd);
+            };
+            ShowWindow(hwnd, how);
+            UpdateWindow(hwnd);
+        }
 
         let wv_profile_dir = data_dir.join("WebView2Runtime");
         let _ = std::fs::create_dir_all(&wv_profile_dir);
@@ -1152,6 +1634,12 @@ pub fn run_native_desktop_window(
             state_ptr: state_raw,
         }));
 
+        #[cfg(target_env = "gnu")]
+        let hr = match loader(&wv_profile_dir) {
+            Some(create) => create(null(), user_data_wide.as_ptr(), null_mut(), env_handler as *mut c_void),
+            None => E_POINTER,
+        };
+        #[cfg(not(target_env = "gnu"))]
         let hr = CreateCoreWebView2EnvironmentWithOptions(
             null(),
             user_data_wide.as_ptr(),

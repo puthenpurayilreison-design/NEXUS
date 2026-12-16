@@ -116,12 +116,87 @@ struct RpcResponse {
     error: Option<nexus_core::error::ApiErrorPayload>,
 }
 
+/// What only the window around the page can do. Everything else is the
+/// engine's business and answers `None` here.
+async fn window_command(cmd: &str, args: &Value) -> Option<nexus_core::error::NexusResult<Value>> {
+    use nexus_core::error::NexusError;
+    let text = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    Some(match cmd {
+        "window_info" => {
+            #[cfg(target_os = "windows")]
+            let (zoom, picks) = (win32_webview::zoom(), win32_webview::zoom().is_some());
+            #[cfg(not(target_os = "windows"))]
+            let (zoom, picks) = (None::<u32>, folder_program().is_some());
+            Ok(json!({ "native": zoom.is_some(), "zoom": zoom, "can_pick_folder": picks }))
+        }
+        "window_pick_folder" => {
+            let (title, start) = (text("title"), text("start"));
+            let picked = tokio::task::spawn_blocking(move || pick_folder(&title, &start)).await;
+            match picked {
+                Ok(Ok(path)) => Ok(json!({ "path": path })),
+                Ok(Err(e)) => Err(NexusError::Validation(e)),
+                Err(e) => Err(NexusError::Internal(e.to_string())),
+            }
+        }
+        #[cfg(target_os = "windows")]
+        "window_zoom" => {
+            win32_webview::set_zoom(args.get("percent").and_then(|v| v.as_u64()).unwrap_or(100) as u32);
+            Ok(json!({ "ok": true }))
+        }
+        #[cfg(target_os = "windows")]
+        "window_colours" => {
+            let rgb = |k: &str| u32::from_str_radix(text(k).trim_start_matches('#'), 16).unwrap_or(0) & 0xFF_FFFF;
+            win32_webview::set_colours(args.get("dark").and_then(|v| v.as_bool()).unwrap_or(true), rgb("bar"), rgb("text"));
+            Ok(json!({ "ok": true }))
+        }
+        #[cfg(not(target_os = "windows"))]
+        "window_zoom" | "window_colours" => Ok(json!({ "ok": false })),
+        _ => return None,
+    })
+}
+
+#[cfg(target_os = "windows")]
+fn pick_folder(title: &str, start: &str) -> Result<Option<String>, String> {
+    win32_webview::pick_folder(title, start)
+}
+
+/// The folder window of the desktop, where one is installed.
+#[cfg(not(target_os = "windows"))]
+fn folder_program() -> Option<&'static str> {
+    if std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        return None;
+    }
+    let path = std::env::var_os("PATH")?;
+    ["zenity", "kdialog"].into_iter().find(|p| std::env::split_paths(&path).any(|d| d.join(p).is_file()))
+}
+
+#[cfg(not(target_os = "windows"))]
+fn pick_folder(title: &str, start: &str) -> Result<Option<String>, String> {
+    let program = folder_program().ok_or("This desktop has no folder window. Type the path instead.")?;
+    let mut cmd = std::process::Command::new(program);
+    if program == "zenity" {
+        cmd.args(["--file-selection", "--directory", "--title", title]);
+        if Path::new(start).is_dir() {
+            cmd.arg(format!("--filename={}/", start.trim_end_matches('/')));
+        }
+    } else {
+        cmd.args(["--title", title, "--getexistingdirectory", start]);
+    }
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    Ok((out.status.success() && !path.is_empty()).then_some(path))
+}
+
 async fn handle_rpc(
     State(engine): State<NexusEngine>,
     Json(req): Json<RpcEnvelope>,
 ) -> impl IntoResponse {
     record_client_activity();
-    match engine.dispatch(&req.cmd, req.args).await {
+    let answer = match window_command(&req.cmd, &req.args).await {
+        Some(a) => a,
+        None => engine.dispatch(&req.cmd, req.args).await,
+    };
+    match answer {
         Ok(data) => (
             StatusCode::OK,
             Json(RpcResponse {
@@ -989,6 +1064,10 @@ async fn main() {
             if ACTIVE_WS_CLIENTS.load(Ordering::SeqCst) == 0 {
                 continue;
             }
+            #[cfg(target_os = "windows")]
+            if win32_webview::out_of_sight() {
+                continue;
+            }
             let a = sampler.analyzer.clone();
             let _ = tokio::task::spawn_blocking(move || a.sample_if_idle(every * 3 / 4)).await;
         }
@@ -1106,38 +1185,33 @@ async fn main() {
             let native_fallback_mode = std::sync::Arc::new(AtomicBool::new(false));
             let fallback_flag_ui = native_fallback_mode.clone();
 
+            let runtime = tokio::runtime::Handle::current();
             let _ = std::thread::Builder::new()
                 .name("nexus-native-window".into())
                 .stack_size(4 * 1024 * 1024)
                 .spawn(move || {
-                    let ran_native = win32_webview::run_native_desktop_window(
-                        &ui_url,
-                        local_port,
-                        &ui_data_dir,
-                        start_minimized_arg,
-                    );
-                    if !ran_native {
+                    let asked = win_engine.clone();
+                    let stays = move || {
+                        if asked.settings.get().map(|s| s.minimize_to_tray).unwrap_or(false) {
+                            win32_webview::Stay::Always
+                        } else if has_active_background_work(&asked) {
+                            win32_webview::Stay::Working
+                        } else {
+                            win32_webview::Stay::No
+                        }
+                    };
+                    if !win32_webview::run_native_desktop_window(&ui_url, local_port, &ui_data_dir, start_minimized_arg, Box::new(stays)) {
                         fallback_flag_ui.store(true, Ordering::SeqCst);
                         return;
                     }
-                    // Native desktop window was closed by the user:
-                    // finish any in-flight background transfer/conversion cleanly unless minimize_to_tray is enabled.
-                    let keep_in_bg = win_engine
-                        .settings
-                        .get()
-                        .map(|s| s.minimize_to_tray)
-                        .unwrap_or(false);
-                    if keep_in_bg {
-                        return;
-                    }
-                    while has_active_background_work(&win_engine) {
-                        std::thread::sleep(std::time::Duration::from_secs(2));
-                    }
+                    // The window is gone for good: the media engine is a
+                    // program of its own and goes with it.
+                    runtime.block_on(win_engine.shutdown());
                     std::process::exit(0);
                 });
 
-            // Fallback browser lifecycle (used only if native WebView2 fell back to OS default browser
-            // or minimize_to_tray was enabled):
+            // Without the WebView2 runtime the page lives in the browser. NEXUS
+            // ends when nobody has looked at it for a while.
             tokio::spawn(async move {
                 let mut interval = tokio::time::interval(std::time::Duration::from_secs(5));
                 loop {
