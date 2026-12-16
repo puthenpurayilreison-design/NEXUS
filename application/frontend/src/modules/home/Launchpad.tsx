@@ -34,8 +34,8 @@ const GROUPS: App[][] = [
     { id: 'live', label: 'Live', hint: 'Your own TV playlists', icon: Tv },
   ],
   [
-    { id: 'converter', label: 'Converter', hint: 'Video, audio, pictures, documents', icon: RefreshCw },
-    { id: 'compressor', label: 'Compressor', hint: 'Smaller files and ZIP archives', icon: Minimize2 },
+    { id: 'converter', label: 'Convert', hint: 'Video, audio, pictures, documents', icon: RefreshCw },
+    { id: 'compressor', label: 'Compress', hint: 'Smaller files and ZIP archives', icon: Minimize2 },
     { id: 'images-pdf', label: 'PDF', hint: 'Merge, split, shrink, clean', icon: Layers },
     { id: 'qr', label: 'QR', hint: 'Create and scan codes', icon: QrCode },
   ],
@@ -43,7 +43,7 @@ const GROUPS: App[][] = [
     { id: 'ai', label: 'AI', hint: 'A local assistant, offline', icon: Bot },
     { id: 'vault', label: 'Vault', hint: 'Encrypted passwords and notes', icon: Lock },
     { id: 'tempmail', label: 'Temp Mail', hint: 'A throwaway address', icon: Mail },
-    { id: 'tempnumber', label: 'Temp Number', hint: 'Public numbers for SMS', icon: Smartphone },
+    { id: 'tempnumber', label: 'Temp SMS', hint: 'Public numbers for SMS', icon: Smartphone },
   ],
   [
     { id: 'analyzer', label: 'Analyzer', hint: 'Hardware and benchmarks', icon: Cpu },

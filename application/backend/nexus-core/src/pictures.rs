@@ -320,6 +320,33 @@ pub fn draw_words(text: &str, rgb: (f32, f32, f32)) -> NexusResult<DynamicImage>
     ))
 }
 
+/// Draws a square plan of `units` fields on a picture of exactly `px` pixels.
+/// Every field gets a whole number of pixels, so straight edges stay sharp;
+/// what is left over widens the border.
+pub fn draw_grid(svg: &str, units: u32, px: u32, paper: Option<[u8; 4]>) -> NexusResult<image::RgbaImage> {
+    let tree = resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default())
+        .map_err(|e| NexusError::Internal(format!("drawing: {e}")))?;
+    let mut map = resvg::tiny_skia::Pixmap::new(px, px).ok_or_else(|| NexusError::Internal("drawing size".into()))?;
+    if let Some([r, g, b, _]) = paper {
+        map.fill(resvg::tiny_skia::Color::from_rgba8(r, g, b, 255));
+    }
+    let field = (px / units).max(1);
+    let border = (px.saturating_sub(units * field) / 2) as f32;
+    // The drawing says how wide it is in pixels; its fields are counted in units.
+    let k = (units * field) as f32 / tree.size().width();
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(k, k).post_translate(border, border), &mut map.as_mut());
+    Ok(plain_pixels(&map))
+}
+
+fn plain_pixels(map: &resvg::tiny_skia::Pixmap) -> image::RgbaImage {
+    let mut out = image::RgbaImage::new(map.width(), map.height());
+    for (to, from) in out.pixels_mut().zip(map.pixels()) {
+        let c = from.demultiply();
+        to.0 = [c.red(), c.green(), c.blue(), c.alpha()];
+    }
+    out
+}
+
 fn draw_svg_data(bytes: &[u8], folder: Option<&Path>) -> NexusResult<DynamicImage> {
     let mut opt = resvg::usvg::Options {
         resources_dir: folder.map(Path::to_path_buf),
@@ -342,14 +369,7 @@ fn draw_svg_data(bytes: &[u8], folder: Option<&Path>) -> NexusResult<DynamicImag
         resvg::tiny_skia::Transform::from_scale(pw as f32 / w, ph as f32 / h),
         &mut map.as_mut(),
     );
-    let mut raw = Vec::with_capacity((pw * ph * 4) as usize);
-    for p in map.pixels() {
-        let c = p.demultiply();
-        raw.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
-    }
-    image::RgbaImage::from_raw(pw, ph, raw)
-        .map(DynamicImage::ImageRgba8)
-        .ok_or_else(|| NexusError::Internal("The drawing could not be copied.".into()))
+    Ok(DynamicImage::ImageRgba8(plain_pixels(&map)))
 }
 
 #[cfg(test)]

@@ -1319,7 +1319,7 @@ fn pdf_text(s: &str) -> Object {
 }
 
 /// The bytes of a text in the encoding of the built-in PDF fonts.
-fn winansi(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn winansi(text: &str) -> Option<Vec<u8>> {
     let (bytes, _, missing) = encoding_rs::WINDOWS_1252.encode(text);
     (!missing && !bytes.iter().any(|b| *b < 0x20)).then(|| bytes.into_owned())
 }
@@ -1876,7 +1876,7 @@ fn escape_pdf_literal_text(raw: &str) -> String {
 
 /// Width of a text in Helvetica Bold, from the published metrics of the font.
 /// The guess used before put long words a few points beside the middle.
-fn helvetica_bold_width(text: &str, font_size: f32) -> f32 {
+pub(crate) fn helvetica_bold_width(text: &str, font_size: f32) -> f32 {
     #[rustfmt::skip]
     const ASCII: [u16; 95] = [
         278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,

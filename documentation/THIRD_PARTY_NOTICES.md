@@ -17,7 +17,7 @@ NEXUS is licensed under the **MIT License** (`LICENSES/LICENSE.txt`) and incorpo
 - **Rusqlite & Bundled SQLite (`rusqlite`, `libsqlite3-sys`)** — MIT License (SQLite is Public Domain)
 - **RustCrypto (`argon2`, `chacha20poly1305`, `sha2`, `zeroize`, `subtle`)** — MIT OR Apache-2.0 License
 - **Randomness (`rand`)** — MIT OR Apache-2.0 License
-- **QR Encoding & Decoding (`qrcode`, `rqrr`)** — MIT OR Apache-2.0 License
+- **QR Encoding & Decoding (`qrcode`, `rqrr`, `rxing`)** — MIT OR Apache-2.0 License (`rxing`, a port of ZXing: Apache-2.0)
 - **Image, SVG & PDF Processing (`image`, `resvg`, `tiny-skia`, `printpdf`)** — MIT / MPL-2.0 Licenses
 - **Archive Processing (`zip`, `tar`, `flate2`, `sevenz-rust`)** — MIT / Apache-2.0 Licenses
 - **HTML & XML Parsing (`scraper`, `quick-xml`)** — MIT / MPL-2.0 Licenses

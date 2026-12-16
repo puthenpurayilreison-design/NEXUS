@@ -149,23 +149,23 @@ interface UiToast {
 // r37: HOME is rendered as the very first navigation item (top of the
 // sidebar, below the brand header) via SidebarNav's homeItem prop).
 const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
-  { id: 'home', label: 'HOME', subtitle: 'Command Center', group: 'Home', icon: Home },
-  { id: 'ai', label: 'NEXUS AI', subtitle: 'Local Qwen 3.5', group: 'Core & Intelligence', icon: Bot },
-  { id: 'analyzer', label: 'PC ANALYZER', subtitle: 'Hardware Intelligence', group: 'Core & Intelligence', icon: Cpu },
-  { id: 'media', label: 'MEDIA DOWNLOADER', subtitle: 'Video & Audio', group: 'Media & Transfers', icon: Globe },
-  { id: 'converter', label: 'FILE CONVERTER', subtitle: '26 Formats', group: 'File & Document Studio', icon: RefreshCw },
-  { id: 'compressor', label: 'COMPRESSOR', subtitle: 'PDF • Media • ZIP', group: 'File & Document Studio', icon: Minimize2 },
-  { id: 'images-pdf', label: 'PDF STUDIO', subtitle: 'Vector Engine', group: 'File & Document Studio', icon: Layers },
-  { id: 'vault', label: 'PRIVATE VAULT', subtitle: 'Zero-Plaintext AEAD', group: 'System & Security', icon: Lock },
-  { id: 'cleaner', label: 'SYSTEM CLEANER', subtitle: 'Storage X-Ray & Safe Trash', group: 'System & Security', icon: Sparkles },
+  { id: 'home', label: 'HOME', subtitle: 'Overview', group: 'Home', icon: Home },
+  { id: 'ai', label: 'NEXUS AI', subtitle: 'Runs on this computer', group: 'Core & Intelligence', icon: Bot },
+  { id: 'analyzer', label: 'PC ANALYZER', subtitle: 'Hardware and performance', group: 'Core & Intelligence', icon: Cpu },
+  { id: 'media', label: 'MEDIA DOWNLOADER', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
+  { id: 'converter', label: 'FILE CONVERTER', subtitle: 'Change the format', group: 'File & Document Studio', icon: RefreshCw },
+  { id: 'compressor', label: 'COMPRESSOR', subtitle: 'Smaller files', group: 'File & Document Studio', icon: Minimize2 },
+  { id: 'images-pdf', label: 'PDF STUDIO', subtitle: 'Everything for PDFs', group: 'File & Document Studio', icon: Layers },
+  { id: 'vault', label: 'PRIVATE VAULT', subtitle: 'Passwords and notes', group: 'System & Security', icon: Lock },
+  { id: 'cleaner', label: 'SYSTEM CLEANER', subtitle: 'Free up space', group: 'System & Security', icon: Sparkles },
   { id: 'settings', label: 'SETTINGS', subtitle: 'Preferences', group: 'System & Security', icon: Settings },
   // r37: NEXUS LIVE moved from the main sidebar into the collapsible OTHER
   // section (user requirement) — same module id/route, first OTHER entry.
-  { id: 'live', label: 'NEXUS LIVE', subtitle: 'IPTV Media Center', group: 'Altro', icon: Tv },
-  { id: 'tempmail', label: 'TEMP MAIL', subtitle: 'Disposable & Catch-All', group: 'Altro', icon: Mail },
-  { id: 'tempnumber', label: 'TEMP NUMBER', subtitle: 'Free Public SMS', group: 'Altro', icon: Smartphone },
-  { id: 'qr', label: 'QR STUDIO', subtitle: 'Create & Scan', group: 'Altro', icon: QrCode },
-  { id: 'downloads', label: 'DOWNLOAD MANAGER', subtitle: 'Multi-Stream Queue', group: 'Altro', icon: ArrowDownToLine },
+  { id: 'live', label: 'NEXUS LIVE', subtitle: 'Your TV playlists', group: 'Altro', icon: Tv },
+  { id: 'tempmail', label: 'TEMP MAIL', subtitle: 'Throwaway addresses', group: 'Altro', icon: Mail },
+  { id: 'tempnumber', label: 'TEMP NUMBER', subtitle: 'Public SMS numbers', group: 'Altro', icon: Smartphone },
+  { id: 'qr', label: 'QR STUDIO', subtitle: 'Create and read codes', group: 'Altro', icon: QrCode },
+  { id: 'downloads', label: 'DOWNLOAD MANAGER', subtitle: 'Files from any link', group: 'Altro', icon: ArrowDownToLine },
 ];
 
 const NAV_GROUPS: NavGroupKey[] = [

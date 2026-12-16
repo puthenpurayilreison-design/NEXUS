@@ -50,6 +50,7 @@ encoding_rs = "0.8"
 ttf-parser = "0.21"
 qrcode = "0.14"
 rqrr = "0.8"
+rxing = { version = "0.9.4", default-features = false, features = ["decoders", "qrcode", "encoding_rs", "multi_barcode_readers"] }
 printpdf = { version = "0.7", features = ["embedded_images"] }
 lopdf = "0.34"
 

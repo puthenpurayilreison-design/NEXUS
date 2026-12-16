@@ -1,0 +1,107 @@
+/* ==========================================================================
+   r43 QR Studio
+   ========================================================================== */
+.qr-work { grid-template-columns: minmax(0, 1fr) 372px; }
+.qr-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 18px 20px 22px; }
+.qr-kinds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.qr-kinds button { display: grid; justify-items: center; gap: 7px; padding: 12px 4px 10px; border-radius: 14px; font-size: 13.5px; font-weight: 600; color: var(--text-secondary); transition: background-color 150ms, color 150ms, transform 150ms var(--nexus-ease-spring); }
+.qr-kinds button:hover { background: var(--mat-interactive-hover-bg); color: var(--text-primary); }
+.qr-kinds button[aria-checked='true'] { background: var(--mat-active-pill-bg); color: var(--text-primary); }
+.qr-kinds button[aria-checked='true'] svg { color: var(--nexus-accent-ink); }
+.qr-kinds button:active { transform: scale(0.96); }
+:is(.qr-kinds, .qr-looks) button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
+.qr-fields.pd-side { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-content: start; min-height: 88px; }
+.qr-fields [data-wide='true'] { grid-column: 1 / -1; }
+.qr-fields :is(input[type='email'], input[type='tel'], textarea) { width: 100%; min-height: 40px; padding: 0 13px; border-radius: 11px; font-size: 14.5px; color: var(--text-primary); background: var(--glass-input); border: 1px solid var(--solid-card-border); outline: none; transition: border-color 150ms, box-shadow 150ms; }
+.qr-fields textarea { padding: 10px 13px; line-height: 1.5; resize: vertical; }
+.qr-fields :is(input, textarea):focus { border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
+.qr-fields input:disabled { opacity: 0.5; }
+.qr-check { align-self: center; }
+.qr-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding-top: 20px; border-top: 1px solid var(--border-subtle); }
+.qr-looks button { display: grid; justify-items: center; gap: 9px; padding: 13px 8px 11px; border-radius: 16px; font-size: 13.5px; font-weight: 600; color: var(--text-secondary); background: var(--mat-interactive-hover-bg); transition: color 150ms, box-shadow 150ms, transform 150ms var(--nexus-ease-spring); }
+.qr-looks svg { width: 62px; height: 62px; }
+.qr-looks button:hover { color: var(--text-primary); }
+.qr-looks button:active { transform: scale(0.97); }
+.qr-looks button[aria-checked='true'] { color: var(--text-primary); box-shadow: inset 0 0 0 2px var(--nexus-accent); }
+.qr-tune { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 22px; }
+.qr-well { position: relative; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 570; cursor: pointer; transition: opacity 150ms; }
+.qr-well[data-off='true'] { opacity: 0.4; pointer-events: none; }
+.qr-well i { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 1px var(--glass-border-strong), inset 0 0 0 2px rgba(255, 255, 255, 0.22); }
+.qr-well input { position: absolute; left: 0; width: 30px; height: 30px; opacity: 0; cursor: pointer; }
+.qr-well:focus-within i { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+.qr-tune .qr-check { margin-left: auto; padding: 0; align-items: center; }
+.qr-tune .qr-check input { margin: 0; }
+.qr-logo { display: flex; align-items: center; gap: 16px; min-height: 48px; }
+.qr-logo img { width: 48px; height: 48px; object-fit: contain; padding: 5px; border-radius: 12px; background: #fff; }
+.qr-logo .pd-field { flex: 1; max-width: 340px; }
+.qr-code { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 22px; overflow: hidden; background: var(--surface-code); }
+.qr-code > * { grid-area: 1 / 1; }
+.qr-code img { width: 100%; height: 100%; object-fit: contain; border-radius: 22px; }
+/* A code without background on the pattern everybody knows for "nothing here". */
+.qr-code[data-clear='true'] { background: repeating-conic-gradient(#dfe5ef 0 25%, #fff 0 50%) 0 0 / 22px 22px; }
+.qr-code p { display: grid; justify-items: center; gap: 14px; max-width: 24ch; text-align: center; font-size: 14.5px; line-height: 1.45; color: var(--text-muted); }
+.qr-code p[data-tone='bad'] { color: var(--status-danger-text); }
+.qr-state { display: flex; align-items: flex-start; gap: 9px; min-height: 22px; font-size: 14px; font-weight: 600; }
+.qr-state svg { flex-shrink: 0; margin-top: 2px; }
+.qr-state small { display: block; margin-top: 3px; font-size: 13px; font-weight: 450; line-height: 1.45; color: var(--text-secondary); }
+.qr-state[data-tone='good'] { color: var(--status-success-text); }
+.qr-state[data-tone='warn'] { color: var(--status-warning-text); }
+.qr-state[data-tone='bad'] { color: var(--status-danger-text); }
+.qr-save { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; gap: 8px; }
+.qr-save button { min-height: 44px; }
+.qr-more { display: flex; justify-content: space-between; gap: 8px; margin: -6px -6px 0; }
+
+.qr-read { display: grid; gap: 22px; justify-items: center; padding: 34px 24px 30px; transition: border-color 180ms, box-shadow 180ms; }
+.qr-read[data-over='true'] { border-color: var(--nexus-accent-ink); box-shadow: 0 0 0 5px var(--focus-ring-glow); }
+.qr-drop { display: grid; justify-items: center; text-align: center; }
+.qr-drop h3 { margin-top: 20px; font-size: 20px; font-weight: 670; letter-spacing: -0.018em; }
+.qr-drop p { margin-top: 7px; max-width: 46ch; font-size: 14.5px; line-height: 1.5; color: var(--text-secondary); }
+/* The frame a camera draws around a code. */
+.qr-target { position: relative; display: grid; place-items: center; width: 136px; height: 136px; color: var(--text-secondary); background: linear-gradient(var(--nexus-accent), var(--nexus-accent)) 0 0 / 30px 4px, linear-gradient(var(--nexus-accent), var(--nexus-accent)) 0 0 / 4px 30px, linear-gradient(var(--nexus-accent), var(--nexus-accent)) 100% 0 / 30px 4px, linear-gradient(var(--nexus-accent), var(--nexus-accent)) 100% 0 / 4px 30px, linear-gradient(var(--nexus-accent), var(--nexus-accent)) 0 100% / 30px 4px, linear-gradient(var(--nexus-accent), var(--nexus-accent)) 0 100% / 4px 30px, linear-gradient(var(--nexus-accent), var(--nexus-accent)) 100% 100% / 30px 4px, linear-gradient(var(--nexus-accent), var(--nexus-accent)) 100% 100% / 4px 30px; background-repeat: no-repeat; }
+.qr-target i, .qr-camera > i { position: absolute; left: 10px; right: 10px; top: 14px; height: 2px; border-radius: 2px; background: var(--nexus-accent); animation: qr-pass 2.6s ease-in-out infinite alternate; }
+@keyframes qr-pass { to { transform: translateY(106px); } }
+html[data-user-motion-off='true'] :is(.qr-target i, .qr-camera > i) { animation: none; top: 50%; }
+.qr-read-do { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.qr-camera { position: relative; width: min(100%, 520px); aspect-ratio: 4 / 3; border-radius: 20px; overflow: hidden; background: #000; }
+.qr-camera video { width: 100%; height: 100%; object-fit: cover; }
+.qr-camera > i { left: 12%; right: 12%; top: 18%; animation-name: qr-pass-cam; }
+@keyframes qr-pass-cam { to { top: 80%; } }
+.qr-camera p { position: absolute; left: 50%; bottom: 14px; padding: 6px 13px; border-radius: 10px; font-size: 13px; font-weight: 600; white-space: nowrap; color: #fff; background: rgba(8, 11, 20, 0.72); transform: translateX(-50%); }
+.qr-nothing { padding: 40px 10px; text-align: center; font-size: 14.5px; line-height: 1.5; color: var(--text-muted); }
+.qr-nothing[data-tone='bad'] { color: var(--status-danger-text); }
+.qr-found-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.qr-found h3 { font-size: 18px; font-weight: 670; letter-spacing: -0.016em; }
+.qr-found dl { display: grid; gap: 4px; margin: 0 -6px; }
+.qr-found dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 11px; }
+.qr-found dl > div:hover { background: var(--mat-interactive-hover-bg); }
+.qr-found dt { font-size: 13px; color: var(--text-muted); }
+.qr-found dd { font-size: 14.5px; font-weight: 570; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.qr-text { padding: 13px 15px; border-radius: 13px; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; background: var(--surface-code); }
+.qr-found .md-notice { list-style: none; }
+.qr-found .md-notice li + li { margin-top: 6px; }
+.qr-others { display: grid; gap: 4px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
+.qr-others h4 { margin-bottom: 4px; font-size: 13.5px; font-weight: 600; color: var(--text-secondary); }
+.qr-others button { padding: 8px 11px; border-radius: 10px; text-align: left; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-others button:hover { background: var(--mat-interactive-hover-bg); }
+.qr-others button[aria-pressed='true'] { background: var(--mat-active-pill-bg); }
+.qr-rename { display: flex; gap: 8px; }
+.qr-rename input { flex: 1; min-width: 0; height: 34px; padding: 0 11px; border-radius: 10px; font-size: 14px; color: var(--text-primary); background: var(--glass-input); border: 1px solid var(--focus-ring-color); outline: none; }
+
+/* Not enough room for two columns: the code stays in sight above the form. */
+@container fw (max-width: 900px) {
+  .qr-work { grid-template-columns: minmax(0, 1fr); }
+  .qr-result { position: static; order: -1; grid-template-columns: 196px minmax(0, 1fr); gap: 12px 22px; align-items: start; align-content: start; padding: 16px; }
+  .qr-result .qr-code { grid-row: 1 / span 4; border-radius: 16px; }
+  .qr-result .qr-code img { border-radius: 16px; }
+  .qr-result .qr-code p { padding: 0 14px; font-size: 13.5px; }
+}
+@container fw (max-width: 620px) {
+  .qr-kinds { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -6px; }
+  .qr-kinds button { flex: 0 0 74px; }
+  .qr-fields.pd-side { grid-template-columns: minmax(0, 1fr); }
+  .qr-looks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qr-result { order: 0; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px; }
+  .qr-result .qr-code { grid-row: auto; }
+  .qr-tune .qr-check { margin-left: 0; }
+  .qr-form { padding: 16px; }
+}

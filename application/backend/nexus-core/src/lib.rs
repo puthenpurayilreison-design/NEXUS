@@ -1428,11 +1428,7 @@ impl NexusEngine {
                     let s = self.settings.get()?;
                     let dir = PathBuf::from(&s.download_dir).join("QR-Exports");
                     std::fs::create_dir_all(&dir)?;
-                    dir.join(format!(
-                        "nexus_qr_{}.{}",
-                        &uuid::Uuid::new_v4().to_string()[..8],
-                        format
-                    ))
+                    free_path(&dir, &QrStudioManager::file_stem(&req)?, &format)
                 };
                 let (saved, verification) = self.qr.export_to_file(req, &format, &out_path)?;
                 Ok(json!({
