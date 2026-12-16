@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ExternalLink, FolderOpen, Music } from 'lucide-react';
-import { formatBytes, getFileUrl, openOutputFile, revealOutputFile } from '../api/client';
+import { formatBytes, getFileUrl, nexusRpc, openOutputFile, revealOutputFile } from '../api/client';
 import { GlassButton, GlassModal } from './GlassUI';
 import { MediaTransport } from './MediaTransport';
 
@@ -37,11 +37,20 @@ export const QuickLook: React.FC<{
   // The dialog keeps its content while it closes.
   const [shown, setShown] = useState<QuickLookItem | null>(item);
   const [failed, setFailed] = useState(false);
+  const [words, setWords] = useState<string | null>(null);
   useEffect(() => {
-    if (item) {
-      setShown(item);
-      setFailed(false);
-    }
+    if (!item) return undefined;
+    setShown(item);
+    setFailed(false);
+    setWords(null);
+    if (!/\.(txt|csv|tsv|md|log)$/i.test(item.path)) return undefined;
+    let gone = false;
+    nexusRpc<{ content: string }>('file_preview_text', { path: item.path })
+      .then((r) => !gone && setWords(r.content))
+      .catch(() => !gone && setFailed(true));
+    return () => {
+      gone = true;
+    };
   }, [item]);
   if (!shown) return null;
   const kind = fileKind(shown.path);
@@ -54,7 +63,7 @@ export const QuickLook: React.FC<{
       title={shown.title}
       subtitle={note}
       onClose={onClose}
-      maxWidth={kind === 'video' || kind === 'image' ? 'max-w-3xl' : 'max-w-lg'}
+      maxWidth={kind === 'video' || kind === 'image' ? 'max-w-3xl' : words !== null ? 'max-w-2xl' : 'max-w-lg'}
       testId="quick-look"
     >
       {kind === 'audio' && (
@@ -66,9 +75,10 @@ export const QuickLook: React.FC<{
       {kind === 'image' && !failed && (
         <img className="nx-look-image" src={src} alt={shown.title} onError={() => setFailed(true)} />
       )}
+      {words !== null && <pre className="nx-look-text">{words || 'The file is empty.'}</pre>}
       {failed && (
         <p className="text-sm text-[var(--text-secondary)]">
-          This format cannot be shown inside NEXUS. Your own player can open it.
+          This file cannot be shown inside NEXUS. Your own program can open it.
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
@@ -88,7 +98,7 @@ export const QuickLook: React.FC<{
             );
           }}
         >
-          <ExternalLink className="w-4 h-4" /> Open in player
+          <ExternalLink className="w-4 h-4" /> {kind === 'video' || kind === 'audio' ? 'Open in your player' : 'Open in your own program'}
         </GlassButton>
       </div>
     </GlassModal>

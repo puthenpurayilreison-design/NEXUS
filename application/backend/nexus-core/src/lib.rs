@@ -64,6 +64,21 @@ use tempmail::{
 use tempnumber::TempNumberManager;
 use vault::{PasswordGenOptions, VaultItemInput, VaultManager};
 
+/// The name somebody gave a file. Copies in the Staging folder carry a prefix
+/// that keeps equal names apart. It used to reach the results, so a converted
+/// photo was called "187f3c…_0001_Foto al mare.png".
+pub(crate) fn given_name(path: &Path) -> String {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let staged = path.parent().and_then(|p| p.file_name()).is_some_and(|d| d == "Staging");
+    let hex = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
+    let mut parts = name.splitn(3, '_');
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(a), Some(b), Some(rest)) if staged && hex(a, 16) && hex(b, 4) && !rest.is_empty() => rest.into(),
+        (Some(a), Some(b), _) if staged && hex(a, 8) && !b.is_empty() => name[9..].into(),
+        _ => name.into(),
+    }
+}
+
 /// "Name.ext", then "Name (2).ext": a result never replaces an older one.
 pub(crate) fn free_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
     let mut n = 1;
@@ -1266,15 +1281,10 @@ impl NexusEngine {
                 let bytes = B64
                     .decode(clean_b64.trim())
                     .map_err(|e| NexusError::Validation(format!("Invalid base64: {}", e)))?;
+                // Only what a file system refuses is replaced.
                 let safe_name: String = filename
                     .chars()
-                    .map(|c| {
-                        if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' {
-                            c
-                        } else {
-                            '_'
-                        }
-                    })
+                    .map(|c| if c.is_control() || "/\\:*?\"<>|%".contains(c) { '_' } else { c })
                     .collect();
                 let staged_dir = self.data_dir.join("Staging");
                 std::fs::create_dir_all(&staged_dir)?;
@@ -2229,6 +2239,16 @@ impl NexusEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_staging_prefix_never_reaches_a_name() {
+        let g = |p: &str| given_name(Path::new(p));
+        assert_eq!(g("/d/Staging/187f3cab01020304_0001_Foto al mare.png"), "Foto al mare.png");
+        assert_eq!(g("/d/Staging/a1b2c3d4_a_b.txt"), "a_b.txt");
+        assert_eq!(g("/d/Staging/note_di_classe.txt"), "note_di_classe.txt");
+        // Somebody's own file may look the same: it keeps its name.
+        assert_eq!(g("/home/x/deadbeef_note.txt"), "deadbeef_note.txt");
+    }
     use tempfile::tempdir;
 
     #[test]

@@ -246,17 +246,8 @@ impl PdfStudioManager {
     }
 
     fn clean_stem(raw_name: &str) -> String {
-        let p = Path::new(raw_name);
-        let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("document");
-        let stripped = if stem.len() > 9
-            && stem.as_bytes().get(8) == Some(&b'_')
-            && stem[..8].chars().all(|c| c.is_ascii_hexdigit())
-        {
-            &stem[9..]
-        } else {
-            stem
-        };
-        file_stem_from_title(stripped)
+        let stem = Path::new(raw_name).file_stem().and_then(|s| s.to_str()).unwrap_or("document");
+        file_stem_from_title(stem)
     }
 
     /// A name somebody typed: "Report v1.2" has no file ending to cut off.
@@ -396,8 +387,7 @@ impl PdfStudioManager {
         let metadata = extract_metadata_fields(&doc);
         let filename = display_name
             .filter(|s| !s.trim().is_empty())
-            .or_else(|| path.file_name().and_then(|s| s.to_str()).map(String::from))
-            .unwrap_or_else(|| "document.pdf".into());
+            .unwrap_or_else(|| crate::given_name(path));
 
         Ok(PdfInspectResult {
             filename,
@@ -436,8 +426,7 @@ impl PdfStudioManager {
         let raw_name = req
             .display_name
             .clone()
-            .or_else(|| src.file_name().and_then(|s| s.to_str()).map(String::from))
-            .unwrap_or_else(|| "document.pdf".into());
+            .unwrap_or_else(|| crate::given_name(&src));
         let stem = Self::clean_stem(&raw_name);
         let out_dir = self.studio_dir("Compressed")?;
         let out_path = crate::free_path(&out_dir, &format!("{stem} small"), "pdf");

@@ -291,11 +291,12 @@ impl ConverterManager {
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(&settings.conversion_output_dir));
         std::fs::create_dir_all(&dir)?;
-        let stem = src.file_stem().and_then(|s| s.to_str()).filter(|s| !s.trim().is_empty()).unwrap_or("converted");
+        let name = crate::given_name(&src);
+        let stem = Path::new(&name).file_stem().and_then(|s| s.to_str()).filter(|s| !s.trim().is_empty()).unwrap_or("converted");
         let output = self.free_output(&dir, stem, &target_format, &src)?;
         Ok(ConversionJob {
             id: Uuid::new_v4().to_string(),
-            source_name: src.file_name().and_then(|n| n.to_str()).unwrap_or("file").to_string(),
+            source_name: name.clone(),
             source_path: src.to_string_lossy().into_owned(),
             source_format,
             target_format,
@@ -363,7 +364,7 @@ impl ConverterManager {
                     let p = PathBuf::from(req.source_path.trim());
                     let j = ConversionJob {
                         id: Uuid::new_v4().to_string(),
-                        source_name: p.file_name().and_then(|n| n.to_str()).unwrap_or("file").to_string(),
+                        source_name: crate::given_name(&p),
                         source_path: p.to_string_lossy().into_owned(),
                         source_format: p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase(),
                         target_format: plain(&req.target_format),

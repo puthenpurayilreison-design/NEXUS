@@ -66,6 +66,24 @@ export function isStaticEdition(): boolean {
   return resolvedBackendMode === 'static';
 }
 
+/**
+ * Questions. Asking twice changes nothing, so a lost answer is asked again.
+ * Everything else is sent once: the answer can get lost after the work was
+ * done, and a repeated "start this download" starts a second one.
+ */
+const QUESTIONS = new Set(
+  `activity app_info global_search logs_recent dashboard_overview settings_get notifications_list
+   downloads_overview media_inspect media_engine_status media_activity media_history
+   converter_formats converter_list file_preview_text compressor_list pdf_images_history pdf_inspect pdf_studio_history
+   live_playlists_list live_channels live_channel_resolve live_groups live_facets live_epg_now live_playlist_health_report
+   qr_history qr_evaluate_safety vault_status vault_list_items vault_generate_password
+   analyzer_snapshot analyzer_startup_apps analyzer_list_benchmarks analyzer_diagnostics
+   cleaner_scan_progress cleaner_latest_report cleaner_calculate_selection cleaner_execute_progress cleaner_history
+   ai_status ai_get_config ai_inspect_model ai_tools_list ai_memory_list ai_telemetry_summary ai_list_conversations ai_get_conversation
+   tempmail_get_state tempmail_get_message tempnumber_get_state tempnumber_countries tempnumber_numbers tempnumber_messages
+   tempnumber_search_messages`.split(/\s+/)
+);
+
 export async function nexusRpc<T = unknown>(
   cmd: string,
   args: Record<string, unknown> = {}
@@ -94,7 +112,7 @@ export async function nexusRpc<T = unknown>(
 
   const body = JSON.stringify({ cmd, args });
   const endpoints = ['./api/rpc', '/api/rpc'];
-  const retryDelaysMs = [0, 350, 900];
+  const retryDelaysMs = QUESTIONS.has(cmd) ? [0, 350, 900] : [0];
   let lastNetworkErr: unknown = null;
 
   for (let attempt = 0; attempt < retryDelaysMs.length; attempt++) {
@@ -135,7 +153,7 @@ export async function nexusRpc<T = unknown>(
   const fallbackMsg =
     lastNetworkErr instanceof Error && !/failed to fetch/i.test(lastNetworkErr.message)
       ? lastNetworkErr.message
-      : 'NEXUS local engine connection was interrupted. Ensure NEXUS is running and click Retry.';
+      : 'NEXUS did not answer. If it was closed, open it again.';
   throw new NexusRpcError('CONNECTION_OFFLINE', fallbackMsg);
 }
 
@@ -284,30 +302,49 @@ export interface StagedWorkspaceFile {
 }
 
 /**
- * Fast raw-binary upload to local workspace Staging/ directory via POST ./api/upload
- * (avoids 33% Base64 memory inflation on large MP4/MOV/WebM videos, PDFs & photo batches),
- * with automatic fallback to converter_stage_base64_file on Tauri IPC.
+ * Hands a chosen file to the engine. The page never learns where a file is on
+ * the disk, so a copy travels through the local connection; `onProgress` tells
+ * how much of it has arrived.
  */
-export async function stageWorkspaceFile(file: File): Promise<StagedWorkspaceFile> {
-  if (!isTauriDesktop()) {
-    try {
-      const resp = await fetch(`./api/upload?filename=${encodeURIComponent(file.name)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: file,
-      });
-      const payload = await resp.json().catch(() => null);
-      if (resp.ok && payload?.ok && payload?.data?.staged_path) {
-        return payload.data as StagedWorkspaceFile;
-      }
-    } catch {
-      // Fall through to RPC base64 staging
-    }
+export async function stageWorkspaceFile(
+  file: File,
+  onProgress?: (share: number) => void,
+  signal?: AbortSignal
+): Promise<StagedWorkspaceFile> {
+  if (isTauriDesktop()) {
+    return nexusRpc<StagedWorkspaceFile>('converter_stage_base64_file', {
+      filename: file.name,
+      data_b64: await fileToDataUrl(file),
+    });
   }
-  const dUrl = await fileToDataUrl(file);
-  return nexusRpc<StagedWorkspaceFile>('converter_stage_base64_file', {
-    filename: file.name,
-    data_b64: dUrl,
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    const stop = () => x.abort();
+    const end = (f: () => void) => {
+      signal?.removeEventListener('abort', stop);
+      f();
+    };
+    x.open('POST', `./api/upload?filename=${encodeURIComponent(file.name)}`);
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.responseType = 'json';
+    if (onProgress) {
+      x.upload.onprogress = (e) => e.lengthComputable && e.total > 0 && onProgress(e.loaded / e.total);
+    }
+    x.onload = () =>
+      end(() => {
+        const r = x.response as { ok?: boolean; data?: StagedWorkspaceFile; error?: { message?: string } } | null;
+        if (x.status < 300 && r?.ok && r.data?.staged_path) resolve(r.data);
+        else reject(new Error(r?.error?.message || `${file.name} could not be read (${x.status}).`));
+      });
+    // A folder dropped as if it were a file ends here, too.
+    x.onerror = () => end(() => reject(new Error(`${file.name} could not be read.`)));
+    x.onabort = () => end(() => reject(new DOMException('Stopped', 'AbortError')));
+    if (signal?.aborted) {
+      reject(new DOMException('Stopped', 'AbortError'));
+      return;
+    }
+    signal?.addEventListener('abort', stop);
+    x.send(file);
   });
 }
 

@@ -20,6 +20,8 @@ export type CompressionPreset = 'high_quality' | 'balanced' | 'smallest_size';
 export interface CompressionJob {
   id: string;
   source_name: string;
+  /** The original, while it is still there. */
+  source_path: string | null;
   category: 'pdf' | 'image' | 'video' | 'archive' | string;
   preset: CompressionPreset | string;
   original_bytes: number;
@@ -27,7 +29,9 @@ export interface CompressionJob {
   saved_bytes: number | null;
   reduction_pct: number | null;
   output_path: string;
-  status: 'compressing' | 'completed' | 'failed' | string;
+  status: 'queued' | 'compressing' | 'completed' | 'failed' | 'cancelled';
+  /** Measured share of the work, 0 while nothing measures it. */
+  progress_pct: number;
   duration_ms: number | null;
   sha256: string | null;
   error_msg: string | null;
@@ -655,6 +659,8 @@ export interface SupportedFormatsMatrix {
   image: string[];
   document: string[];
   archive: string[];
+  /** What can be written. The lists above are what can be opened. */
+  outputs: Record<'video' | 'audio' | 'image' | 'document' | 'archive', string[]>;
   ffmpeg_available: boolean;
   ffmpeg_version: string | null;
 }

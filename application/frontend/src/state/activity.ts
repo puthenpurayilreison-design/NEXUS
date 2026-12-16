@@ -146,7 +146,7 @@ export async function cancelActivity(item: ActivityItem): Promise<void> {
     media: 'media_cancel',
     downloads: 'downloads_cancel',
     converter: 'converter_cancel',
-    compressor: null,
+    compressor: 'compressor_cancel',
     cleaner: null,
   }[item.module];
   if (cmd) await nexusRpc(cmd, { id: item.id });

@@ -68,8 +68,8 @@ function choicesFor(files: File[]): Choice[] {
   }
   if (only('video')) return [convert, compress];
   if (only('audio')) return [convert];
-  if (only('document')) return [convert, { ...compress, label: 'Pack into a ZIP' }];
-  return [{ ...compress, label: files.length > 1 ? 'Pack into a ZIP' : 'Compress' }];
+  if (only('document')) return [convert, { ...compress, label: 'Pack into a ZIP', intent: 'zip' }];
+  return [{ ...compress, label: 'Pack into a ZIP', intent: 'zip' }];
 }
 
 /**

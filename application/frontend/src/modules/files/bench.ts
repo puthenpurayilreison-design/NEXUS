@@ -1,0 +1,242 @@
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { stageWorkspaceFile } from '../../api/client';
+
+/** A file as it comes from a drop or a dialog, with its place in the folder. */
+export interface Incoming {
+  file: File;
+  rel: string;
+}
+
+/** A file on the bench: chosen, and on its way to the engine or already there. */
+export interface Held {
+  id: string;
+  name: string;
+  rel: string;
+  ext: string;
+  size: number;
+  /** Address of the copy the engine works on. Empty while it is being read. */
+  path: string;
+  /** How much of it has been read, 0 to 1. */
+  share: number;
+  error?: string;
+  /** A picture can be shown before it was read. */
+  preview?: string;
+  /** Format it should become. */
+  target?: string;
+}
+
+export const extOf = (name: string): string => /\.([^./\\]{1,10})$/.exec(name)?.[1].toLowerCase() ?? '';
+
+const SHOWN_BY_BROWSER = new Set(['jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif', 'bmp', 'svg', 'avif', 'ico']);
+const AT_ONCE = 2;
+
+/**
+ * The files waiting on one page. The list lives outside the page, so opening
+ * another tool for a moment does not empty it.
+ */
+export class Bench {
+  private items: Held[] = [];
+  private readonly files = new Map<string, File>();
+  private readonly stops = new Map<string, AbortController>();
+  private readonly readers = new Set<() => void>();
+  private running = 0;
+  private count = 0;
+  private told = false;
+
+  readonly subscribe = (fn: () => void): (() => void) => {
+    this.readers.add(fn);
+    return () => this.readers.delete(fn);
+  };
+  readonly get = (): Held[] => this.items;
+
+  private set(items: Held[]): void {
+    this.items = items;
+    // A folder with thousands of files reports many times a frame.
+    if (this.told) return;
+    this.told = true;
+    window.setTimeout(() => {
+      this.told = false;
+      this.readers.forEach((r) => r());
+    }, 16);
+  }
+
+  patch(id: string, part: Partial<Held>): void {
+    if (this.items.some((i) => i.id === id)) this.set(this.items.map((i) => (i.id === id ? { ...i, ...part } : i)));
+  }
+
+  add(list: Incoming[], target?: (ext: string) => string | undefined): void {
+    const fresh = list.map(({ file, rel }): Held => {
+      this.count += 1;
+      const id = `h${this.count}`;
+      const ext = extOf(file.name);
+      this.files.set(id, file);
+      return {
+        id,
+        name: file.name,
+        rel,
+        ext,
+        size: file.size,
+        path: '',
+        share: 0,
+        // A picture of 60 MB decoded for a thumbnail costs more than it gives.
+        preview: SHOWN_BY_BROWSER.has(ext) && file.size < 40e6 ? URL.createObjectURL(file) : undefined,
+        target: target?.(ext),
+      };
+    });
+    this.set([...this.items, ...fresh]);
+    this.next();
+  }
+
+  /** A file that is named by its place on the disk: nothing is copied. */
+  addPath(path: string, target?: (ext: string) => string | undefined): void {
+    const clean = path.trim().replace(/^"+|"+$/g, '');
+    const name = clean.split(/[\\/]/).pop() ?? '';
+    if (!name || this.items.some((i) => i.path === clean)) return;
+    this.count += 1;
+    const ext = extOf(name);
+    this.set([...this.items, { id: `h${this.count}`, name, rel: name, ext, size: 0, path: clean, share: 1, target: target?.(ext) }]);
+  }
+
+  private next(): void {
+    while (this.running < AT_ONCE) {
+      const item = this.items.find((i) => !i.path && !i.error && this.files.has(i.id));
+      if (!item) return;
+      const file = this.files.get(item.id) as File;
+      this.files.delete(item.id);
+      const stop = new AbortController();
+      this.stops.set(item.id, stop);
+      this.running += 1;
+      let last = 0;
+      stageWorkspaceFile(
+        file,
+        (share) => {
+          if (share - last < 0.02) return;
+          last = share;
+          this.patch(item.id, { share });
+        },
+        stop.signal
+      )
+        .then((r) => this.patch(item.id, { path: r.staged_path, size: r.size_bytes, share: 1 }))
+        .catch((e: unknown) => {
+          if (!stop.signal.aborted) this.patch(item.id, { error: e instanceof Error ? e.message : 'It could not be read.' });
+        })
+        .finally(() => {
+          this.stops.delete(item.id);
+          this.running -= 1;
+          this.next();
+        });
+    }
+  }
+
+  private drop(gone: Held[]): void {
+    for (const i of gone) {
+      this.files.delete(i.id);
+      this.stops.get(i.id)?.abort();
+      if (i.preview) URL.revokeObjectURL(i.preview);
+    }
+  }
+
+  remove(id: string): void {
+    this.drop(this.items.filter((i) => i.id === id));
+    this.set(this.items.filter((i) => i.id !== id));
+  }
+
+  clear(): void {
+    this.drop(this.items);
+    this.set([]);
+  }
+}
+
+export function useBench(bench: Bench): Held[] {
+  return useSyncExternalStore(bench.subscribe, bench.get);
+}
+
+/* ---- what was dropped --------------------------------------------------------- */
+
+const asFile = (e: FileSystemFileEntry): Promise<File> => new Promise((ok, no) => e.file(ok, no));
+
+async function walk(entry: FileSystemEntry, base: string, out: Incoming[]): Promise<void> {
+  if (entry.isFile) {
+    const file = await asFile(entry as FileSystemFileEntry).catch(() => null);
+    if (file) out.push({ file, rel: base + entry.name });
+    return;
+  }
+  const reader = (entry as FileSystemDirectoryEntry).createReader();
+  // The browser hands out a folder in portions of a hundred.
+  for (;;) {
+    const part = await new Promise<FileSystemEntry[]>((ok) => reader.readEntries(ok, () => ok([])));
+    if (!part.length) return;
+    for (const e of part) await walk(e, `${base}${entry.name}/`, out);
+  }
+}
+
+/** Files of a drop, with everything inside dropped folders. */
+export function filesIn(dt: DataTransfer): Promise<{ list: Incoming[]; folder: string | null }> {
+  // The list of entries is only readable now, not after the first await.
+  const entries = Array.from(dt.items)
+    .filter((i) => i.kind === 'file')
+    .map((i) => i.webkitGetAsEntry?.() ?? null);
+  const plain = Array.from(dt.files).map((file) => ({ file, rel: file.name }));
+  const folders = entries.filter((e): e is FileSystemEntry => Boolean(e?.isDirectory));
+  if (!folders.length) return Promise.resolve({ list: plain, folder: null });
+  return (async () => {
+    const list: Incoming[] = [];
+    for (const e of entries) if (e) await walk(e, '', list);
+    return { list, folder: folders[0].name };
+  })();
+}
+
+/** Files of a dialog. A chosen folder brings its own paths. */
+export function filesOf(list: FileList | null): { list: Incoming[]; folder: string | null } {
+  const all = Array.from(list ?? []).map((file) => ({ file, rel: file.webkitRelativePath || file.name }));
+  const top = all[0]?.rel.includes('/') ? all[0].rel.split('/')[0] : null;
+  return { list: all, folder: top };
+}
+
+/**
+ * The whole page takes what is dropped, so nobody has to aim. `onOver` gets the
+ * kinds of the files while they hang over the page, as far as the system tells.
+ */
+export function usePageDrop(onDrop: (dt: DataTransfer) => void, onOver: (types: string[] | null) => void): void {
+  const ref = useRef({ onDrop, onOver });
+  ref.current = { onDrop, onOver };
+  useEffect(() => {
+    let depth = 0;
+    const files = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+    const end = () => {
+      depth = 0;
+      ref.current.onOver(null);
+    };
+    const enter = (e: DragEvent) => {
+      if (!files(e)) return;
+      depth += 1;
+      if (depth === 1) {
+        ref.current.onOver(Array.from(e.dataTransfer?.items ?? []).filter((i) => i.kind === 'file').map((i) => i.type));
+      }
+    };
+    const leave = (e: DragEvent) => {
+      if (!files(e)) return;
+      depth -= 1;
+      if (depth <= 0) end();
+    };
+    const move = (e: DragEvent) => {
+      if (files(e)) e.preventDefault();
+    };
+    const drop = (e: DragEvent) => {
+      end();
+      if (e.defaultPrevented || !e.dataTransfer || !files(e)) return;
+      e.preventDefault();
+      ref.current.onDrop(e.dataTransfer);
+    };
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('dragover', move);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('dragover', move);
+      window.removeEventListener('drop', drop);
+    };
+  }, []);
+}

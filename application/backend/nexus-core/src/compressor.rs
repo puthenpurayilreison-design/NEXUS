@@ -13,9 +13,6 @@ use color_quant::NeuQuant;
 use flate2::write::ZlibEncoder;
 use flate2::Compression;
 use image::codecs::jpeg::JpegEncoder;
-use image::codecs::png::{
-    CompressionType as ImgPngCompression, FilterType as ImgPngFilter, PngEncoder,
-};
 use image::imageops::FilterType;
 use image::{DynamicImage, GenericImageView, ImageEncoder, RgbImage};
 use lopdf::{dictionary, Document, Object, Stream};
@@ -36,7 +33,10 @@ use uuid::Uuid;
 pub struct CompressionJob {
     pub id: String,
     pub source_name: String,
-    pub category: String, // pdf | image | video | archive
+    /// The original, while it is still there: for looking at both.
+    #[serde(default)]
+    pub source_path: Option<String>,
+    pub category: String, // pdf | image | video | archive | file
     pub preset: String,   // high_quality | balanced | smallest_size
     pub original_bytes: u64,
     pub compressed_bytes: Option<u64>,
@@ -198,22 +198,8 @@ impl CompressorManager {
     }
 
     fn clean_stem(raw_name: &str) -> String {
-        let p = Path::new(raw_name);
-        let stem = p
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("compressed");
-        // Strip leading 8-char UUID staging prefix if present (e.g. "a1b2c3d4_report")
-        let stripped = if stem.len() > 9
-            && stem.as_bytes().get(8) == Some(&b'_')
-            && stem[..8].chars().all(|c| c.is_ascii_hexdigit())
-        {
-            &stem[9..]
-        } else {
-            stem
-        };
-        // "Foto estate (2)" stays as it is: only what a file system refuses goes.
-        file_stem_from_title(stripped)
+        let stem = Path::new(raw_name).file_stem().and_then(|s| s.to_str()).unwrap_or("compressed");
+        file_stem_from_title(stem)
     }
 
     /// "Foto small.jpg", then "Foto small (2).jpg". Names of running jobs count.
@@ -254,7 +240,7 @@ impl CompressorManager {
                 r#"
                 SELECT id, source_name, category, preset, original_bytes,
                        compressed_bytes, saved_bytes, reduction_pct, output_path,
-                       status, duration_ms, sha256, error_msg, created_at, completed_at, progress_pct
+                       status, duration_ms, sha256, error_msg, created_at, completed_at, progress_pct, work_json
                 FROM compression_jobs
                 ORDER BY created_at DESC
                 LIMIT 200
@@ -278,6 +264,13 @@ impl CompressorManager {
                     created_at: row.get(13)?,
                     completed_at: row.get(14)?,
                     progress_pct: row.get::<_, Option<f64>>(15)?.unwrap_or(0.0),
+                    source_path: row
+                        .get::<_, Option<String>>(16)?
+                        .and_then(|w| serde_json::from_str::<Work>(&w).ok())
+                        .and_then(|w| match w {
+                            Work::File(p) if p.is_file() => Some(p.to_string_lossy().into_owned()),
+                            _ => None,
+                        }),
                 })
             })?;
             let mut out = Vec::new();
@@ -339,6 +332,7 @@ impl CompressorManager {
         CompressionJob {
             id: Uuid::new_v4().to_string(),
             source_name: name,
+            source_path: None,
             category: category.to_string(),
             preset: preset.to_string(),
             original_bytes: bytes,
@@ -377,8 +371,7 @@ impl CompressorManager {
         let name = req
             .display_name
             .clone()
-            .or_else(|| src.file_name().and_then(|s| s.to_str()).map(String::from))
-            .unwrap_or_else(|| "file".into());
+            .unwrap_or_else(|| crate::given_name(&src));
         let out_ext = match (category, ext.as_str()) {
             ("archive", _) => "zip",
             ("video", "mov" | "webm" | "mkv") => ext.as_str(),
@@ -436,10 +429,7 @@ impl CompressorManager {
                 Ok(j) => out.push(j),
                 Err(e) => {
                     let src = PathBuf::from(req.source_path.trim());
-                    let name = req
-                        .display_name
-                        .or_else(|| src.file_name().and_then(|n| n.to_str()).map(String::from))
-                        .unwrap_or_else(|| "file".into());
+                    let name = req.display_name.unwrap_or_else(|| crate::given_name(&src));
                     let bytes = std::fs::metadata(&src).map(|m| m.len()).unwrap_or(0);
                     let mut j = Self::new_job(name, "file", Self::normalize_preset(&req.preset), bytes, Path::new(""));
                     self.insert_job(&j, &Work::File(src))?;
@@ -891,286 +881,118 @@ impl CompressorManager {
         Ok(None)
     }
 
-    /// Compresses JPG, PNG, WebP, BMP, GIF, and TIFF with preset quality & palette optimization.
+    /// One still picture: JPEG, PNG or WebP out of anything that can be opened.
+    ///
+    /// - `high_quality` keeps every pixel and looks the same.
+    /// - `balanced` limits the longer side to 2560 pixels.
+    /// - `smallest_size` goes through a short list from better to smaller and
+    ///   stops at the first one below a fifth of the original. It used to take
+    ///   the smallest of the list, which was always the last and worst one.
     pub fn compress_image_blocking(src: &Path, dst: &Path, preset: &str) -> NexusResult<()> {
-        let original_bytes = std::fs::metadata(src)?.len();
-        let ext = dst
-            .extension()
-            .or_else(|| src.extension())
-            .and_then(|e| e.to_str())
-            .unwrap_or("jpg")
-            .to_lowercase();
-
-        // For WebP, prefer FFmpeg libwebp lossy encoder when available for genuine preset compression
-        if ext == "webp" {
-            if let Some(ffmpeg) = ConverterManager::find_binary("ffmpeg") {
-                // The encoder gets the upright picture, not the stored grid.
-                let upright = tempfile::Builder::new().prefix("nexus_").suffix(".png").tempfile()?.into_temp_path();
-                pictures::write_png(&pictures::open(src)?.image, None, false, &upright)?;
-                // r20: bounded candidate ladder (max 2 real encodes) mirroring the
-                // JPEG approach — smallest_size evaluates (1600, q42) then
-                // (1280, q34) and keeps the smaller real output.
-                let ladder: &[(&str, Option<&str>)] = match preset {
-                    "high_quality" => &[("84", None)],
-                    "smallest_size" => &[
-                        ("42", Some("scale='if(gte(iw,ih),min(1600,iw),-1)':'if(gte(iw,ih),-1,min(1600,ih))'")),
-                        ("34", Some("scale='if(gte(iw,ih),min(1280,iw),-1)':'if(gte(iw,ih),-1,min(1280,ih))'")),
-                    ],
-                    _ => &[("68", None)],
-                };
-                let mut best_file: Option<std::path::PathBuf> = None;
-                let mut best_len: u64 = u64::MAX;
-                for (idx, (q, vf)) in ladder.iter().enumerate() {
-                    let cand = dst.with_extension(format!("cand{}.webp", idx));
-                    let mut cmd = crate::std_cmd_no_window(&ffmpeg);
-                    cmd.args(["-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-i"])
-                        .arg(&upright)
-                        .stdin(std::process::Stdio::null());
-                    if let Some(v) = vf {
-                        cmd.args(["-vf", v]);
-                    }
-                    cmd.args(["-c:v", "libwebp", "-quality", q, "-compression_level", "6"])
-                        .arg(&cand);
-                    if let Ok(out) = cmd.output() {
-                        if out.status.success() && cand.exists() {
-                            let len = std::fs::metadata(&cand).map(|m| m.len()).unwrap_or(u64::MAX);
-                            if len < best_len {
-                                best_len = len;
-                                best_file = Some(cand);
-                            } else {
-                                let _ = std::fs::remove_file(&cand);
-                            }
-                        }
-                    }
-                }
-                if let Some(bf) = best_file {
-                    if best_len <= original_bytes {
-                        std::fs::rename(&bf, dst)?;
-                    } else {
-                        let _ = std::fs::remove_file(&bf);
-                        std::fs::copy(src, dst)?;
-                    }
-                    return Ok(());
-                }
+        let ext = |p: &Path| p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        let plain = |e: String| if e == "jpeg" { "jpg".to_string() } else { e };
+        let before = std::fs::metadata(src)?.len();
+        let to = plain(ext(dst));
+        // A better and smaller original is the best result there is, as long
+        // as it is the same kind of file.
+        let finish = |made: Vec<u8>| -> NexusResult<()> {
+            if made.len() as u64 >= before && plain(ext(src)) == to {
+                std::fs::copy(src, dst)?;
+            } else {
+                std::fs::write(dst, made)?;
             }
-        }
-
-        // Turned the way the camera held it: the note about that is gone after
-        // encoding, and the photo used to lie on its side.
-        let pictures::Picture { image: mut img, exif } = pictures::open(src)?;
-
-        let max_dim: u32 = match preset {
-            "high_quality" => 3840,
-            "smallest_size" => 1600,
-            _ => 2560,
+            Ok(())
         };
-        let (w, h) = img.dimensions();
-        if w > max_dim || h > max_dim {
-            img = img.resize(max_dim, max_dim, FilterType::Lanczos3);
-        }
+        let enough = before / 5;
+        let small = preset == "smallest_size";
+        let pictures::Picture { image: img, exif } = pictures::open(src)?;
+        let within = |side: u32| -> DynamicImage {
+            if side > 0 && img.width().max(img.height()) > side {
+                img.resize(side, side, FilterType::Lanczos3)
+            } else {
+                img.clone()
+            }
+        };
 
-        match ext.as_str() {
-            "jpg" | "jpeg" => {
-                let rgb = pictures::on_white(&img);
-                let (src_w, src_h) = (rgb.width(), rgb.height());
-
-                // r20: bounded candidate ladder. smallest_size is INTELLIGENTLY
-                // aggressive: it evaluates explicit (max_dim, quality) candidates,
-                // measures each real output and keeps the smallest. The floors
-                // (1024px / q32) are the documented line past which degradation
-                // would become severe — the loop is bounded (3 candidates max),
-                // deterministic and never infinite. Other presets are single-shot.
-                let ladder: &[(u32, u8)] = match preset {
-                    "high_quality" => &[(3840, 84)],
-                    "smallest_size" => &[(1600, 46), (1280, 38), (1024, 32)],
-                    _ => &[(2560, 68)],
+        match to.as_str() {
+            "jpg" => {
+                let encode = |side: u32, q: u8| -> NexusResult<Vec<u8>> {
+                    let rgb = pictures::on_white(&within(side));
+                    let mut out = Vec::new();
+                    JpegEncoder::new_with_quality(&mut out, q)
+                        .write_image(rgb.as_raw(), rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8)
+                        .map_err(|e| NexusError::Conversion(e.to_string()))?;
+                    Ok(out)
                 };
-
-                let mut best_buf: Option<Vec<u8>> = None;
-                let mut best_len: u64 = u64::MAX;
-                let mut best_q: u8 = 0;
-                for &(max_dim, q) in ladder {
-                    let encoded = if src_w > max_dim || src_h > max_dim {
-                        let scaled = image::DynamicImage::ImageRgb8(rgb.clone())
-                            .resize(max_dim, max_dim, FilterType::Lanczos3)
-                            .to_rgb8();
-                        let mut buf = Vec::new();
-                        JpegEncoder::new_with_quality(&mut buf, q)
-                            .write_image(
-                                scaled.as_raw(),
-                                scaled.width(),
-                                scaled.height(),
-                                image::ExtendedColorType::Rgb8,
-                            )
-                            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                        buf
-                    } else {
-                        let mut buf = Vec::new();
-                        JpegEncoder::new_with_quality(&mut buf, q)
-                            .write_image(
-                                rgb.as_raw(),
-                                rgb.width(),
-                                rgb.height(),
-                                image::ExtendedColorType::Rgb8,
-                            )
-                            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                        buf
-                    };
-                    if (encoded.len() as u64) < best_len {
-                        best_len = encoded.len() as u64;
-                        best_buf = Some(encoded);
-                        best_q = q;
+                let mut best = match preset {
+                    "high_quality" => encode(0, 84)?,
+                    "smallest_size" => first_small_enough(
+                        [(1600, 46), (1280, 38), (1024, 32)].iter().map(|(s, q)| encode(*s, *q)),
+                        enough,
+                    )?,
+                    _ => {
+                        let first = encode(2560, 68)?;
+                        // Compressed before: one step further, still fine to look at.
+                        if first.len() as u64 >= before { encode(2560, 50)? } else { first }
                     }
-                }
-                let mut best_buf = best_buf.ok_or_else(|| {
-                    NexusError::Conversion("JPEG candidate encoding failed".into())
-                })?;
-
-                // If source JPEG was already heavily compressed, step down slightly to beat original if possible
-                if best_len >= original_bytes && best_q > 42 {
-                    let mut alt = Vec::new();
-                    if JpegEncoder::new_with_quality(&mut alt, best_q.saturating_sub(18))
-                        .write_image(
-                            rgb.as_raw(),
-                            rgb.width(),
-                            rgb.height(),
-                            image::ExtendedColorType::Rgb8,
-                        )
-                        .is_ok()
-                        && alt.len() < best_buf.len()
-                    {
-                        best_buf = alt;
-                    }
-                }
-
+                };
                 // Date, place and camera weigh a few kilobytes and sort the album.
                 if let Some(x) = exif.as_deref().filter(|x| x.len() < 60_000) {
-                    best_buf = pictures::jpeg_with_exif(best_buf, x);
+                    best = pictures::jpeg_with_exif(best, x);
                 }
-                if (best_buf.len() as u64) < original_bytes {
-                    std::fs::write(dst, best_buf)?;
-                } else {
-                    std::fs::copy(src, dst)?;
-                }
+                finish(best)
             }
             "png" => {
-                let rgba = img.to_rgba8();
-                let (pw, ph) = rgba.dimensions();
-
-                // Candidate 1: Lossless Best-Compression Adaptive PNG
-                let mut lossless_buf = Vec::new();
-                PngEncoder::new_with_quality(
-                    &mut lossless_buf,
-                    ImgPngCompression::Best,
-                    ImgPngFilter::Adaptive,
-                )
-                .write_image(rgba.as_raw(), pw, ph, image::ExtendedColorType::Rgba8)
-                .map_err(|e| NexusError::Conversion(e.to_string()))?;
-
-                let mut chosen = lossless_buf;
-
-                // Candidate 2: NeuQuant Indexed Palette PNG (TinyPNG-grade 65-80% reduction!) for Balanced & Smallest
-                // r20: smallest_size additionally evaluates a tighter 64-color
-                // candidate and keeps whichever real output is smaller (bounded).
+                let img = within(match preset {
+                    "high_quality" => 0,
+                    "smallest_size" => 1600,
+                    _ => 2560,
+                });
+                let tmp = tempfile::Builder::new().prefix("nexus_").suffix(".png").tempfile()?.into_temp_path();
+                pictures::write_png(&img, exif.as_deref(), true, &tmp)?;
+                let mut best = std::fs::read(&tmp)?;
                 if preset != "high_quality" {
-                    let colors: usize = if preset == "smallest_size" { 96 } else { 256 };
-                    let sample_fac = if (pw * ph) > 1_000_000 { 15 } else { 10 };
-                    let nq = NeuQuant::new(sample_fac, colors, rgba.as_raw());
-                    let indices: Vec<u8> =
-                        rgba.pixels().map(|px| nq.index_of(&px.0) as u8).collect();
-                    let cmap = nq.color_map_rgba();
-                    let mut pal_rgb = Vec::with_capacity(colors * 3);
-                    let mut trns = Vec::with_capacity(colors);
-                    let mut any_alpha = false;
-                    for chunk in cmap.as_chunks::<4>().0 {
-                        pal_rgb.extend_from_slice(&chunk[0..3]);
-                        trns.push(chunk[3]);
-                        if chunk[3] < 255 {
-                            any_alpha = true;
-                        }
-                    }
-
-                    let mut indexed_buf = Vec::new();
-                    {
-                        let mut enc = png::Encoder::new(&mut indexed_buf, pw, ph);
-                        enc.set_color(png::ColorType::Indexed);
-                        enc.set_depth(png::BitDepth::Eight);
-                        enc.set_compression(png::Compression::Best);
-                        enc.set_palette(pal_rgb);
-                        if any_alpha {
-                            enc.set_trns(trns);
-                        }
-                        if let Ok(mut writer) = enc.write_header() {
-                            let _ = writer.write_image_data(&indices);
-                        }
-                    }
-                    if !indexed_buf.is_empty() && indexed_buf.len() < chosen.len() {
-                        chosen = indexed_buf;
-                    }
-
-                    // r20: extra 64-color candidate for smallest_size only.
-                    if preset == "smallest_size" {
-                        let nq64 = NeuQuant::new(sample_fac, 64, rgba.as_raw());
-                        let indices64: Vec<u8> =
-                            rgba.pixels().map(|px| nq64.index_of(&px.0) as u8).collect();
-                        let cmap64 = nq64.color_map_rgba();
-                        let mut pal64 = Vec::with_capacity(64 * 3);
-                        let mut trns64 = Vec::with_capacity(64);
-                        let mut any_alpha64 = false;
-                        for chunk in cmap64.as_chunks::<4>().0 {
-                            pal64.extend_from_slice(&chunk[0..3]);
-                            trns64.push(chunk[3]);
-                            if chunk[3] < 255 {
-                                any_alpha64 = true;
-                            }
-                        }
-                        let mut buf64 = Vec::new();
-                        {
-                            let mut enc = png::Encoder::new(&mut buf64, pw, ph);
-                            enc.set_color(png::ColorType::Indexed);
-                            enc.set_depth(png::BitDepth::Eight);
-                            enc.set_compression(png::Compression::Best);
-                            enc.set_palette(pal64);
-                            if any_alpha64 {
-                                enc.set_trns(trns64);
-                            }
-                            if let Ok(mut writer) = enc.write_header() {
-                                let _ = writer.write_image_data(&indices64);
-                            }
-                        }
-                        if !buf64.is_empty() && buf64.len() < chosen.len() {
-                            chosen = buf64;
+                    if let Some(p) = palette_png(&img.to_rgba8(), if small { 96 } else { 256 }) {
+                        if p.len() < best.len() {
+                            best = p;
                         }
                     }
                 }
-
-                if (chosen.len() as u64) < original_bytes {
-                    std::fs::write(dst, chosen)?;
-                } else {
-                    std::fs::copy(src, dst)?;
-                }
+                finish(best)
             }
             "webp" => {
-                // Pure-Rust fallback if FFmpeg was unavailable
-                let mut out_buf = std::io::Cursor::new(Vec::new());
-                img.write_to(&mut out_buf, image::ImageFormat::WebP)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                let bytes = out_buf.into_inner();
-                if (bytes.len() as u64) < original_bytes {
-                    std::fs::write(dst, bytes)?;
-                } else {
-                    std::fs::copy(src, dst)?;
-                }
+                let Some(ffmpeg) = ConverterManager::find_binary("ffmpeg") else {
+                    let mut out = std::io::Cursor::new(Vec::new());
+                    img.write_to(&mut out, image::ImageFormat::WebP)
+                        .map_err(|e| NexusError::Conversion(e.to_string()))?;
+                    return finish(out.into_inner());
+                };
+                let encode = |side: u32, q: &str| -> NexusResult<Vec<u8>> {
+                    let scratch = |ext: &str| tempfile::Builder::new().prefix("nexus_").suffix(ext).tempfile();
+                    let (from, out) = (scratch(".png")?.into_temp_path(), scratch(".webp")?.into_temp_path());
+                    pictures::write_png(&within(side), None, false, &from)?;
+                    let run = crate::std_cmd_no_window(&ffmpeg)
+                        .args(["-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-i"])
+                        .arg(&from)
+                        .args(["-c:v", "libwebp", "-quality", q, "-compression_level", "6"])
+                        .arg(&out)
+                        .stdin(std::process::Stdio::null())
+                        .output()?;
+                    if !run.status.success() {
+                        return Err(NexusError::Conversion(ffmpeg::reason(&String::from_utf8_lossy(&run.stderr))));
+                    }
+                    Ok(std::fs::read(&out)?)
+                };
+                finish(match preset {
+                    "high_quality" => encode(0, "84")?,
+                    "smallest_size" => {
+                        first_small_enough([(1600, "42"), (1280, "34")].iter().map(|(s, q)| encode(*s, q)), enough)?
+                    }
+                    _ => encode(2560, "68")?,
+                })
             }
-            _ => {
-                img.save(dst)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                if std::fs::metadata(dst).map(|m| m.len()).unwrap_or(u64::MAX) > original_bytes {
-                    std::fs::copy(src, dst)?;
-                }
-            }
+            other => Err(NexusError::Conversion(format!("NEXUS cannot make a .{other} picture smaller."))),
         }
-        Ok(())
     }
 
     /// Smaller films: a stronger encoding, and for the two smaller presets a
@@ -1678,6 +1500,79 @@ impl CompressorManager {
         let output_bytes = std::fs::metadata(dst)?.len();
         Ok((count, total_input_bytes, output_bytes))
     }
+}
+
+/// From better to smaller: the first that is small enough, or the last.
+fn first_small_enough(
+    list: impl Iterator<Item = NexusResult<Vec<u8>>>,
+    enough: u64,
+) -> NexusResult<Vec<u8>> {
+    let mut best: Option<Vec<u8>> = None;
+    for made in list {
+        let made = made?;
+        if best.as_ref().is_none_or(|b| made.len() < b.len()) {
+            best = Some(made);
+        }
+        if best.as_ref().is_some_and(|b| b.len() as u64 <= enough) {
+            break;
+        }
+    }
+    best.ok_or_else(|| NexusError::Internal("Nothing was encoded.".into()))
+}
+
+/// A PNG with a palette. What one pixel misses goes on to its neighbours, so a
+/// sky stays smooth instead of turning into stripes; areas the palette already
+/// hits stay perfectly clean.
+fn palette_png(img: &image::RgbaImage, colors: usize) -> Option<Vec<u8>> {
+    let (w, h) = img.dimensions();
+    let wide = w as usize;
+    let sample = if w as u64 * h as u64 > 1_000_000 { 15 } else { 10 };
+    let nq = NeuQuant::new(sample, colors, img.as_raw());
+    let map = nq.color_map_rgba();
+    let colour = |i: usize| [map[i * 4], map[i * 4 + 1], map[i * 4 + 2]];
+    let mut out = Vec::with_capacity(wide * h as usize);
+    let mut row = vec![[0f32; 3]; wide + 2];
+    let mut below = row.clone();
+    for line in img.rows() {
+        for (x, p) in line.enumerate() {
+            let p = p.0;
+            let near = nq.index_of(&p);
+            let c = colour(near);
+            let off = (0..3).map(|k| (p[k] as i32 - c[k] as i32).abs()).max().unwrap_or(0);
+            if p[3] == 0 || off <= 3 {
+                out.push(near as u8);
+                continue;
+            }
+            let carried = row[x + 1];
+            let want: [f32; 3] = std::array::from_fn(|k| (p[k] as f32 + carried[k] * 0.8).clamp(0.0, 255.0));
+            let i = nq.index_of(&[want[0] as u8, want[1] as u8, want[2] as u8, p[3]]);
+            out.push(i as u8);
+            let got = colour(i);
+            for k in 0..3 {
+                let e = want[k] - got[k] as f32;
+                row[x + 2][k] += e * 7.0 / 16.0;
+                below[x][k] += e * 3.0 / 16.0;
+                below[x + 1][k] += e * 5.0 / 16.0;
+                below[x + 2][k] += e / 16.0;
+            }
+        }
+        std::mem::swap(&mut row, &mut below);
+        below.fill([0.0; 3]);
+    }
+    let mut made = Vec::new();
+    let mut enc = png::Encoder::new(&mut made, w, h);
+    enc.set_color(png::ColorType::Indexed);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.set_compression(png::Compression::Best);
+    enc.set_palette(map.as_chunks::<4>().0.iter().flat_map(|c| [c[0], c[1], c[2]]).collect::<Vec<u8>>());
+    let alpha: Vec<u8> = map.as_chunks::<4>().0.iter().map(|c| c[3]).collect();
+    if alpha.iter().any(|a| *a < 255) {
+        enc.set_trns(alpha);
+    }
+    let mut writer = enc.write_header().ok()?;
+    writer.write_image_data(&out).ok()?;
+    writer.finish().ok()?;
+    Some(made)
 }
 
 fn said(e: &NexusError) -> String {
@@ -2267,5 +2162,51 @@ mod tests {
         names.sort();
         assert_eq!(names, ["a (2).txt", "a.txt", "evil.txt", "x/b.txt"]);
         assert!(top > 70.0);
+    }
+
+    /// A clear sky in a palette PNG: no stripes, and the flat bar stays flat.
+    #[test]
+    fn skies_stay_smooth_and_flat_areas_clean() {
+        let mut img = image::RgbaImage::new(600, 400);
+        for (x, y, p) in img.enumerate_pixels_mut() {
+            *p = if y >= 360 {
+                image::Rgba([24, 26, 32, 255])
+            } else {
+                let t = y as f32 / 360.0 + (x as f32 / 600.0) * 0.3;
+                image::Rgba([(40.0 + t * 130.0) as u8, (90.0 + t * 110.0) as u8, (170.0 + t * 60.0) as u8, 255])
+            };
+        }
+        let made = image::load_from_memory(&palette_png(&img, 32).unwrap()).unwrap().to_rgba8();
+        // Averaged over a small tile, the colour is right everywhere.
+        for (bx, by) in [(40, 30), (300, 180), (520, 320)] {
+            let mean = |i: &image::RgbaImage, k: usize| {
+                (0..16).flat_map(|x| (0..16).map(move |y| (x, y))).map(|(x, y)| i.get_pixel(bx + x, by + y).0[k] as f32).sum::<f32>() / 256.0
+            };
+            for k in 0..3 {
+                assert!((mean(&img, k) - mean(&made, k)).abs() < 5.0, "{bx},{by}: {} {}", mean(&img, k), mean(&made, k));
+            }
+        }
+        let bar = made.get_pixel(5, 380);
+        assert!((360..400).all(|y| (0..600).all(|x| made.get_pixel(x, y) == bar || y < 362)));
+    }
+
+    /// 12 megapixels for a chat: much smaller, and not shrunk to a stamp.
+    #[test]
+    fn the_smallest_photo_is_not_the_worst_one() {
+        let dir = TempDir::new().unwrap();
+        let src = make_photo_like_jpeg(&dir, 3600, 2400);
+        let dst = dir.path().join("s.jpg");
+        CompressorManager::compress_image_blocking(&src, &dst, "smallest_size").unwrap();
+        let (a, b) = (std::fs::metadata(&src).unwrap().len(), std::fs::metadata(&dst).unwrap().len());
+        assert!(b * 5 <= a, "{a} -> {b}");
+        assert_eq!(image::open(&dst).unwrap().dimensions(), (1600, 1067));
+        CompressorManager::compress_image_blocking(&src, &dst, "high_quality").unwrap();
+        assert_eq!(image::open(&dst).unwrap().dimensions(), (3600, 2400), "every pixel stays");
+        // A scan becomes a PNG, whatever its size.
+        let tif = dir.path().join("t.tif");
+        image::RgbImage::from_pixel(3, 3, image::Rgb([1, 2, 3])).save(&tif).unwrap();
+        let png = dir.path().join("t.png");
+        CompressorManager::compress_image_blocking(&tif, &png, "balanced").unwrap();
+        assert!(std::fs::read(&png).unwrap().starts_with(b"\x89PNG"));
     }
 }
