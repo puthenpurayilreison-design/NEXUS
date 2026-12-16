@@ -4,11 +4,13 @@ pub mod activity;
 pub mod ai;
 pub mod analyzer;
 pub mod cleaner;
+pub mod clipboard;
 pub mod compressor;
 pub mod converter;
 pub mod db;
 pub mod downloader;
 pub mod error;
+pub mod gpu_counter;
 pub mod live;
 pub mod logging;
 pub mod media;
@@ -84,6 +86,19 @@ pub fn tokio_cmd_no_window<S: AsRef<OsStr>>(program: S) -> tokio::process::Comma
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd
+}
+
+/// File types whose default program only shows or plays them.
+fn opens_without_running_code(p: &Path) -> bool {
+    const FINE: [&str; 36] = [
+        "mp4", "mkv", "webm", "mov", "avi", "m4v", "mp3", "m4a", "wav", "flac", "ogg", "opus",
+        "aac", "jpg", "jpeg", "png", "webp", "gif", "bmp", "tiff", "avif", "svg", "pdf", "txt",
+        "csv", "md", "docx", "xlsx", "pptx", "odt", "ods", "zip", "7z", "tar", "gz", "srt",
+    ];
+    p.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| FINE.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
 }
 
 fn required_id(args: &Value) -> NexusResult<&str> {
@@ -163,6 +178,9 @@ pub struct RecentFileEntry {
     pub size_bytes: Option<u64>,
     pub completed_at: String,
     pub exists: bool,
+    /// r43: small picture for the shelf, when the library has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -462,6 +480,7 @@ impl NexusEngine {
                     .clone()
                     .unwrap_or_else(|| d.created_at.clone()),
                 exists: p.exists(),
+                cover_path: None,
             });
         }
 
@@ -483,10 +502,11 @@ impl NexusEngine {
                     .clone()
                     .unwrap_or_else(|| c.created_at.clone()),
                 exists: p.exists(),
+                cover_path: None,
             });
         }
 
-        if let Ok(media_hist) = self.media.list_history() {
+        if let Ok(media_hist) = self.media.history(limit * 4) {
             for m in media_hist
                 .iter()
                 .filter(|h| h.status == "completed")
@@ -506,8 +526,9 @@ impl NexusEngine {
                             path: out_p.clone(),
                             source_module: format!("Media Downloader ({})", m.platform),
                             size_bytes,
-                            completed_at: m.created_at.clone(),
+                            completed_at: m.completed_at.clone().unwrap_or_else(|| m.created_at.clone()),
                             exists: true,
+                            cover_path: m.cover_path.clone(),
                         });
                     }
                 }
@@ -537,6 +558,7 @@ impl NexusEngine {
                             .clone()
                             .unwrap_or_else(|| j.created_at.clone()),
                         exists: true,
+                        cover_path: None,
                     });
                 }
             }
@@ -553,6 +575,7 @@ impl NexusEngine {
                         size_bytes: Some(m.output_pdf_bytes),
                         completed_at: m.created_at.clone(),
                         exists: true,
+                        cover_path: None,
                     });
                 }
             }
@@ -569,6 +592,7 @@ impl NexusEngine {
                         size_bytes: Some(s.output_bytes),
                         completed_at: s.created_at.clone(),
                         exists: true,
+                        cover_path: None,
                     });
                 }
             }
@@ -793,6 +817,29 @@ impl NexusEngine {
                     "widgets": settings.dashboard_widgets,
                 }))
             }
+
+            // A password on its way to another program (see clipboard.rs).
+            "clipboard_copy_secret" => {
+                let text = args
+                    .get("text")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| NexusError::Validation("Missing text.".into()))?;
+                let secs = args
+                    .get("clear_after_secs")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(25)
+                    .clamp(5, 600);
+                let native = clipboard::copy_secret(text);
+                if native {
+                    // Here and not in the window: it may be closed by then.
+                    tokio::spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
+                        clipboard::clear_secret();
+                    });
+                }
+                Ok(json!({ "native": native }))
+            }
+            "clipboard_clear_secret" => Ok(json!({ "cleared": clipboard::clear_secret() })),
 
             // What is running, and how the jobs the client was following ended.
             "activity" => {
@@ -1684,6 +1731,26 @@ impl NexusEngine {
                 Ok(json!({ "opened": true }))
             }
 
+            // r43: play or read a finished file with the program the person has
+            // chosen for it. Nothing that could run code is ever started.
+            "open_file" => {
+                let target = args
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| NexusError::Validation("Missing path".into()))?;
+                let canonical = self.validate_permitted_path(Path::new(target))?;
+                if !canonical.is_file() {
+                    return Err(NexusError::NotFound("This file is no longer there.".into()));
+                }
+                if !opens_without_running_code(&canonical) {
+                    return Err(NexusError::Validation(
+                        "NEXUS opens media, documents and archives. This kind of file can only be shown in its folder.".into(),
+                    ));
+                }
+                self.open_directory_in_file_manager(&canonical)?;
+                Ok(json!({ "opened": true }))
+            }
+
             // r34: open THE authoritative NEXUS media directory itself — the
             // same effective_media_dir() used by Media Downloader. Explicit
             // errors; no fallback folder.
@@ -2083,6 +2150,16 @@ impl NexusEngine {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn only_harmless_files_can_be_opened() {
+        for ok in ["a.mp4", "b.PDF", "c.zip", "d e.m4a"] {
+            assert!(opens_without_running_code(Path::new(ok)), "{ok}");
+        }
+        for no in ["a.exe", "b.bat", "c.ps1", "d.lnk", "e.html", "f.js", "g", "h.mp4.exe", "i.msi"] {
+            assert!(!opens_without_running_code(Path::new(no)), "{no}");
+        }
+    }
 
     #[tokio::test]
     async fn test_rpc_file_sandboxing_and_global_search_ai_deeplink() {

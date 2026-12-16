@@ -790,6 +790,7 @@ export interface RecentFileEntry {
   size_bytes: number | null;
   completed_at: string;
   exists: boolean;
+  cover_path?: string | null;
 }
 
 export interface DashboardOverview {

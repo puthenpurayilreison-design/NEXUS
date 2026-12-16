@@ -16,7 +16,9 @@ use uuid::Uuid;
 #[cfg(not(target_os = "windows"))]
 use sysinfo::{Components, DiskKind, Disks, Networks, System};
 
-const MAX_HISTORY_SAMPLES: usize = 120;
+/// Four to five minutes at one reading every two seconds.
+const MAX_HISTORY_SAMPLES: usize = 150;
+const MIN_SAMPLE_GAP: std::time::Duration = std::time::Duration::from_millis(700);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CpuTelemetry {
@@ -1446,6 +1448,7 @@ struct AnalyzerState {
     last_net_sample: Instant,
     history: VecDeque<TelemetryPoint>,
     cached_gpu: Option<(Instant, GpuTelemetry)>,
+    last_overview: Option<(Instant, FullSystemSnapshot)>,
     cpu_model: String,
     cpu_vendor: String,
     cpu_mhz: u64,
@@ -1465,6 +1468,7 @@ struct AnalyzerState {
     last_net_sample: Instant,
     history: VecDeque<TelemetryPoint>,
     cached_gpu: Option<(Instant, GpuTelemetry)>,
+    last_overview: Option<(Instant, FullSystemSnapshot)>,
     static_cpu: StaticCpuDetails,
     motherboard: MotherboardTelemetry,
 }
@@ -1472,6 +1476,7 @@ struct AnalyzerState {
 #[derive(Clone)]
 pub struct PcAnalyzer {
     state: Arc<Mutex<AnalyzerState>>,
+    gpu_probe_running: Arc<std::sync::atomic::AtomicBool>,
     db: Option<Database>,
     data_dir: PathBuf,
 }
@@ -1557,6 +1562,7 @@ impl PcAnalyzer {
                 last_net_sample: Instant::now(),
                 history: VecDeque::with_capacity(MAX_HISTORY_SAMPLES),
                 cached_gpu: None,
+                last_overview: None,
                 cpu_model,
                 cpu_vendor,
                 cpu_mhz,
@@ -1566,6 +1572,7 @@ impl PcAnalyzer {
                 motherboard: win32_ffi::probe_windows_motherboard(),
                 os_specs,
             })),
+            gpu_probe_running: Default::default(),
             db: None,
             data_dir: std::env::temp_dir(),
         }
@@ -1588,41 +1595,124 @@ impl PcAnalyzer {
                 last_net_sample: Instant::now(),
                 history: VecDeque::with_capacity(MAX_HISTORY_SAMPLES),
                 cached_gpu: None,
+                last_overview: None,
                 static_cpu: probe_linux_cpu_details(),
                 motherboard: probe_linux_motherboard(),
             })),
+            gpu_probe_running: Default::default(),
             db: None,
             data_dir: std::env::temp_dir(),
         }
     }
 
     fn resolve_gpu_cached(&self, overview_mode: bool) -> NexusResult<GpuTelemetry> {
-        {
-            let guard = self
-                .state
-                .lock()
-                .map_err(|_| NexusError::Internal("Analyzer mutex poisoned".into()))?;
-            if let Some((ts, g)) = &guard.cached_gpu {
-                let ttl_secs = if g.usage_pct.is_some() {
-                    if overview_mode { 15 } else { 5 }
-                } else {
-                    300
-                };
-                if ts.elapsed().as_secs() < ttl_secs {
-                    return Ok(g.clone());
+        let cached = self
+            .state
+            .lock()
+            .map_err(|_| NexusError::Internal("Analyzer mutex poisoned".into()))?
+            .cached_gpu
+            .clone();
+        let fresh = cached.as_ref().is_some_and(|(ts, g)| {
+            let ttl = if g.usage_pct.is_none() {
+                300
+            } else if overview_mode {
+                15
+            } else {
+                5
+            };
+            ts.elapsed().as_secs() < ttl
+        });
+        let mut gpu = match cached {
+            Some((_, g)) if fresh => g,
+            // The overview answers at once. Asking the driver takes up to a
+            // second or two, and the first page used to wait for it.
+            other if overview_mode => {
+                self.refresh_gpu_in_background();
+                other.map(|(_, g)| g).unwrap_or_else(|| GpuTelemetry {
+                    detected: false,
+                    model: None,
+                    vendor: None,
+                    driver_version: None,
+                    driver_date: None,
+                    usage_pct: None,
+                    temperature_celsius: None,
+                    vram_total_mb: None,
+                    vram_used_mb: None,
+                    adapters: Vec::new(),
+                    note: "Detecting graphics hardware".into(),
+                })
+            }
+            _ => {
+                // Outside the state mutex, so other readers are not blocked.
+                let probed = Self::probe_gpu();
+                if let Ok(mut guard) = self.state.lock() {
+                    guard.cached_gpu = Some((Instant::now(), probed.clone()));
                 }
+                probed
+            }
+        };
+        if let Some(load) = crate::gpu_counter::sample() {
+            gpu.usage_pct = Some(load.usage_pct);
+            gpu.vram_used_mb = load.vram_used_mb.or(gpu.vram_used_mb);
+            if let Some(first) = gpu.adapters.first_mut() {
+                first.usage_pct = gpu.usage_pct;
+                first.vram_used_mb = gpu.vram_used_mb;
+            }
+            if gpu.detected && gpu.note.contains("requires vendor SMI") {
+                gpu.note = "Live load from the Windows GPU counters".into();
             }
         }
-        // Probe outside the state mutex so subprocess calls never block concurrent readers
-        let probed = Self::probe_gpu();
-        if let Ok(mut guard) = self.state.lock() {
-            guard.cached_gpu = Some((Instant::now(), probed.clone()));
+        Ok(gpu)
+    }
+
+    fn refresh_gpu_in_background(&self) {
+        use std::sync::atomic::Ordering;
+        if self.gpu_probe_running.swap(true, Ordering::SeqCst) {
+            return;
         }
-        Ok(probed)
+        let me = self.clone();
+        let started = std::thread::Builder::new()
+            .name("nexus-gpu-probe".into())
+            .spawn(move || {
+                let probed = Self::probe_gpu();
+                if let Ok(mut guard) = me.state.lock() {
+                    guard.cached_gpu = Some((Instant::now(), probed));
+                }
+                me.gpu_probe_running.store(false, Ordering::SeqCst);
+            });
+        if started.is_err() {
+            self.gpu_probe_running.store(false, Ordering::SeqCst);
+        }
     }
 
     pub fn snapshot_overview(&self) -> NexusResult<FullSystemSnapshot> {
-        self.snapshot_inner(false)
+        // Loads are differences between two readings. Two questions within a
+        // moment would measure a few milliseconds and answer with noise.
+        if let Ok(guard) = self.state.lock() {
+            if let Some((at, last)) = &guard.last_overview {
+                if at.elapsed() < MIN_SAMPLE_GAP {
+                    return Ok(last.clone());
+                }
+            }
+        }
+        let snap = self.snapshot_inner(false)?;
+        if let Ok(mut guard) = self.state.lock() {
+            guard.last_overview = Some((Instant::now(), snap.clone()));
+        }
+        Ok(snap)
+    }
+
+    /// Keeps the history continuous while no page asks for it, so a chart that
+    /// opens later is not empty.
+    pub fn sample_if_idle(&self, min_age: std::time::Duration) {
+        let recent = self
+            .state
+            .lock()
+            .map(|g| g.last_net_sample.elapsed() < min_age)
+            .unwrap_or(true);
+        if !recent {
+            let _ = self.snapshot_overview();
+        }
     }
 
     pub fn snapshot(&self) -> NexusResult<FullSystemSnapshot> {

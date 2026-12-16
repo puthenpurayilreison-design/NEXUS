@@ -234,6 +234,11 @@ export async function revealOutputFile(path: string): Promise<boolean> {
   }
 }
 
+/** Opens a finished file with the program the person uses for it. */
+export async function openOutputFile(path: string): Promise<void> {
+  await nexusRpc('open_file', { path });
+}
+
 /**
  * Opens an external http(s) URL in the user's OS default browser (e.g., Firefox on Windows 11).
  * Inside the native Win32 WebView2 host, `NewWindowRequested` intercepts `window.open` and calls `ShellExecuteW("open")`.
@@ -325,12 +330,24 @@ export function formatSpeed(bps: number | null | undefined): string {
 export function formatEta(secs: number | null | undefined): string {
   if (secs === null || secs === undefined || !Number.isFinite(secs)) return '—';
   if (secs <= 0) return 'Done';
-  if (secs < 60) return `${Math.floor(secs)}s`;
+  // Rounded the way people say it: nobody needs the seconds of half an hour.
+  if (secs < 60) return `${Math.ceil(secs)} s`;
   const m = Math.floor(secs / 60);
   const s = Math.floor(secs % 60);
-  if (m < 60) return `${m}m ${s}s`;
+  if (m < 5) return s ? `${m} min ${s} s` : `${m} min`;
+  if (m < 60) return `${Math.round(secs / 60)} min`;
   const h = Math.floor(m / 60);
-  return `${h}h ${m % 60}m`;
+  return `${h} h ${m % 60} min`;
+}
+
+/** Length of a recording: 0:42, 12:05, 1:02:33. */
+export function formatClock(secs: number | null | undefined): string {
+  if (secs === null || secs === undefined || !Number.isFinite(secs) || secs < 0) return '';
+  const t = Math.round(secs);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = String(t % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
 export function formatDuration(seconds: number | null | undefined): string {

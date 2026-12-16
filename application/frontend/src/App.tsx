@@ -40,12 +40,11 @@ import {
   AppNotification,
   AppSettings,
   DashboardOverview,
-  GlobalSearchHit,
   ModuleId,
   PdfStudioTabId,
   ThemeId,
 } from './types/nexus';
-import { nexusRpc } from './api/client';
+import { copyTextToClipboard, nexusRpc } from './api/client';
 import {
   applyThemeToDocument,
   normalizeAppearance,
@@ -66,6 +65,11 @@ import {
 } from './components/GlassUI';
 import { HomeDashboard } from './modules/HomeDashboard';
 import { AboutModal } from './components/AboutModal';
+import { LiveIsland } from './components/LiveIsland';
+import { Spotlight } from './components/Spotlight';
+import { subscribeSettled } from './state/activity';
+import { detectMediaPlatform } from './utils/platformDetect';
+import { handOff } from './utils/handoff';
 import {
   NavGroupKey,
   SidebarNav,
@@ -133,6 +137,9 @@ interface UiToast {
   message: string;
   tone: 'success' | 'error' | 'info';
   timestamp: string;
+  at: number;
+  /** Comes from the engine, not from this window. */
+  stored?: boolean;
   read: boolean;
 }
 
@@ -274,6 +281,8 @@ export const App: React.FC = () => {
   );
   const [bellPulseSeq, setBellPulseSeq] = useState(0);
   const navDelayTimerRef = useRef<number | null>(null);
+  /** For effects that run before the function below exists. */
+  const navigateRef = useRef<(id: ModuleId) => void>(() => undefined);
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const [pdfInitialTab, setPdfInitialTab] = useState<PdfStudioTabId>(
     initialRoute.pdfTab || 'images-to-pdf'
@@ -400,8 +409,7 @@ export const App: React.FC = () => {
 
   // Global Spotlight Search
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<GlobalSearchHit[]>([]);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
 
   // Sensitive Clipboard Auto-Clear Countdown
   const [clipboardRemaining, setClipboardRemaining] = useState<number>(0);
@@ -426,14 +434,11 @@ export const App: React.FC = () => {
       const entry: UiToast = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         title:
-          tone === 'success'
-            ? 'Completed'
-            : tone === 'error'
-              ? 'Action Required'
-              : 'NEXUS Notice',
+          tone === 'success' ? 'Done' : tone === 'error' ? 'That did not work' : 'NEXUS',
         message,
         tone,
-        timestamp: new Date().toLocaleTimeString(),
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        at: Date.now(),
         read: !notificationsEnabledRef.current && tone !== 'error',
       };
       setNotifications((prev) => [entry, ...prev].slice(0, 50));
@@ -441,20 +446,59 @@ export const App: React.FC = () => {
         setToasts((prev) => [entry, ...prev].slice(0, 2));
         window.setTimeout(() => {
           setToasts((prev) => prev.filter((t) => t.id !== entry.id));
-        }, 3200);
+        }, Math.min(9000, 3200 + Math.max(0, message.length - 60) * 35));
       }
     },
     []
   );
 
+  // One question at a time: on a busy machine the answers used to pile up and
+  // an old one could replace a newer one.
+  const overviewAsked = useRef(false);
   const refreshOverview = useCallback(async () => {
+    if (overviewAsked.current) return;
+    overviewAsked.current = true;
     try {
       const ov = await nexusRpc<DashboardOverview>('dashboard_overview');
       setOverview(ov);
     } catch {
       // ignore transient startup poll
+    } finally {
+      overviewAsked.current = false;
     }
   }, []);
+
+  // Stored notifications (finished downloads, mails, conversions). They were
+  // read at the start only: whatever happened later never reached this list.
+  const loadNotifications = useCallback(() => {
+    nexusRpc<AppNotification[]>('notifications_list')
+      .then((rows) => {
+        if (!Array.isArray(rows)) return;
+        const stored: UiToast[] = rows.map((r) => ({
+          id: r.id,
+          title: r.title,
+          message: r.message,
+          tone: r.level === 'error' ? 'error' : r.level === 'success' ? 'success' : 'info',
+          timestamp: new Date(r.created_at).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          at: new Date(r.created_at).getTime(),
+          stored: true,
+          read: r.read,
+        }));
+        setNotifications((prev) =>
+          [...prev.filter((p) => !p.stored), ...stored]
+            .sort((a, b) => b.at - a.at)
+            .slice(0, 60)
+        );
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(
+    () => subscribeSettled(() => window.setTimeout(loadNotifications, 250)),
+    [loadNotifications]
+  );
 
   // Load persisted settings, SQLite notifications & dashboard overview on startup
   useEffect(() => {
@@ -483,36 +527,9 @@ export const App: React.FC = () => {
         setSettings(merged);
       })
       .catch(() => {});
-    nexusRpc<AppNotification[]>('notifications_list')
-      .then((rows) => {
-        if (Array.isArray(rows) && rows.length > 0) {
-          setNotifications((prev) => {
-            const existingIds = new Set(prev.map((p) => p.id));
-            const mapped: UiToast[] = rows
-              .filter((r) => !existingIds.has(r.id))
-              .map((r) => ({
-                id: r.id,
-                title: r.title,
-                message: r.message,
-                tone:
-                  r.level === 'error'
-                    ? 'error'
-                    : r.level === 'success'
-                      ? 'success'
-                      : 'info',
-                timestamp: new Date(r.created_at).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                }),
-                read: r.read,
-              }));
-            return [...prev, ...mapped].slice(0, 60);
-          });
-        }
-      })
-      .catch(() => {});
+    loadNotifications();
     refreshOverview();
-  }, [refreshOverview]);
+  }, [refreshOverview, loadNotifications]);
 
   // Subscribe to OS prefers-reduced-motion media query
   useEffect(() => {
@@ -595,6 +612,22 @@ export const App: React.FC = () => {
     applyThemeToDocument(settings, osReducedMotion);
   }, [settings, osReducedMotion]);
 
+  // `/?capture=<address>` comes from the bookmark button. The page only opens
+  // with the link filled in: any web site can open this address, so nothing may
+  // start without a click.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const link = q.get('capture')?.trim();
+    if (!link || !/^https?:\/\//i.test(link)) return;
+    q.delete('capture');
+    const rest = q.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+    const isFile = /\.(zip|7z|rar|exe|msi|iso|pdf|docx?|xlsx?|pptx?|apk|dmg|gz|tar)(\?|#|$)/i.test(link);
+    const module = isFile && !detectMediaPlatform(link) ? 'downloads' : 'media';
+    handOff({ module, url: link });
+    navigateRef.current(module);
+  }, []);
+
   // Global Ctrl+K / Cmd+K search shortcut
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -606,20 +639,6 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
-
-  // Guarded Global Search query (cancels stale out-of-order RPC responses)
-  useEffect(() => {
-    if (!searchOpen) return;
-    let cancelled = false;
-    nexusRpc<GlobalSearchHit[]>('global_search', { query: searchQuery })
-      .then((hits) => {
-        if (!cancelled) setSearchResults(hits);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [searchOpen, searchQuery]);
 
   // Keep desktop host window-presence alive via persistent WebSocket + relative heartbeat
   useEffect(() => {
@@ -710,42 +729,89 @@ export const App: React.FC = () => {
     };
   }, [refreshOverview]);
 
-  // Sensitive clipboard copy + auto-clear countdown lifecycle
-  const handleSensitiveCopy = useCallback(
-    (text: string, label: string) => {
-      navigator.clipboard?.writeText(text).catch(() => {});
-      const clearSecs = Math.max(5, settings.clipboard_auto_clear_secs || 25);
-      if (clipboardTimerRef.current) {
-        window.clearInterval(clipboardTimerRef.current);
+  // A password on the clipboard is removed after a while. In the Windows app the
+  // engine does it natively, also while this window is in the background. In a
+  // browser it can only happen while the page has the focus, so it is done on
+  // return, and the pill says so.
+  const secretRef = useRef<{ text: string; native: boolean } | null>(null);
+  const [clipboardDue, setClipboardDue] = useState(false);
+
+  const stopClipboardClock = useCallback(() => {
+    if (clipboardTimerRef.current) {
+      window.clearInterval(clipboardTimerRef.current);
+      clipboardTimerRef.current = null;
+    }
+  }, []);
+
+  const wipeClipboard = useCallback(async (): Promise<boolean> => {
+    const secret = secretRef.current;
+    if (!secret) return true;
+    if (secret.native) {
+      await nexusRpc('clipboard_clear_secret').catch(() => undefined);
+    } else {
+      if (!document.hasFocus()) return false;
+      try {
+        // Something copied later belongs to the person, not to the vault.
+        const now = await navigator.clipboard.readText().catch(() => secret.text);
+        if (now === secret.text) await navigator.clipboard.writeText('');
+      } catch {
+        return false;
       }
+    }
+    secretRef.current = null;
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (!clipboardDue) return undefined;
+    const tryNow = () => {
+      wipeClipboard().then((done) => {
+        if (done) setClipboardDue(false);
+      });
+    };
+    tryNow();
+    window.addEventListener('focus', tryNow);
+    return () => window.removeEventListener('focus', tryNow);
+  }, [clipboardDue, wipeClipboard]);
+
+  const handleSensitiveCopy = useCallback(
+    async (text: string, label: string) => {
+      const clearSecs = Math.max(5, settings.clipboard_auto_clear_secs || 25);
+      const native = await nexusRpc<{ native: boolean }>('clipboard_copy_secret', {
+        text,
+        clear_after_secs: clearSecs,
+      })
+        .then((r) => r.native)
+        .catch(() => false);
+      if (!native && !(await copyTextToClipboard(text))) {
+        notify(`${label} could not be copied.`, 'error');
+        return;
+      }
+      secretRef.current = { text, native };
+      stopClipboardClock();
+      setClipboardDue(false);
       setClipboardRemaining(clearSecs);
-      notify(
-        `${label} copied. Clipboard auto-clears in ${clearSecs}s.`,
-        'info'
-      );
+      notify(`${label} copied. It leaves the clipboard in ${clearSecs} seconds.`, 'info');
+      const end = Date.now() + clearSecs * 1000;
       clipboardTimerRef.current = window.setInterval(() => {
-        setClipboardRemaining((prev) => {
-          if (prev <= 1) {
-            if (clipboardTimerRef.current) {
-              window.clearInterval(clipboardTimerRef.current);
-            }
-            navigator.clipboard?.writeText('').catch(() => {});
-            return 0;
-          }
-          return prev - 1;
-        });
+        const left = Math.ceil((end - Date.now()) / 1000);
+        if (left > 0) {
+          setClipboardRemaining(left);
+          return;
+        }
+        stopClipboardClock();
+        setClipboardRemaining(0);
+        setClipboardDue(true);
       }, 1000);
     },
-    [notify, settings.clipboard_auto_clear_secs]
+    [notify, settings.clipboard_auto_clear_secs, stopClipboardClock]
   );
 
   const clearSensitiveClipboardNow = () => {
-    if (clipboardTimerRef.current) {
-      window.clearInterval(clipboardTimerRef.current);
-    }
-    navigator.clipboard?.writeText('').catch(() => {});
+    stopClipboardClock();
     setClipboardRemaining(0);
-    notify('Sensitive clipboard cleared.', 'info');
+    setClipboardDue(true);
+    notify('The clipboard is empty.', 'success');
   };
 
   const toggleSidebar = async () => {
@@ -788,6 +854,17 @@ export const App: React.FC = () => {
       // ignore
     }
   };
+
+  // Below this width the open sidebar would take a third of the window. The
+  // saved preference is not touched.
+  const [tight, setTight] = useState(() => window.matchMedia('(max-width: 900px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 900px)');
+    const on = () => setTight(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  const railed = settings.sidebar_collapsed || tight;
 
   const aiSnap = useNexusAiStore();
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -856,6 +933,7 @@ export const App: React.FC = () => {
       }
       setPendingModule(nextId);
       if (nextId === activeModule) {
+        mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
       if (navDelayTimerRef.current !== null) {
@@ -870,6 +948,8 @@ export const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [activeModule, disableMotion, ensureAltroRevealed]
   );
+
+  navigateRef.current = navigateToModule;
 
   // r31.1: modules living inside the collapsible OTHER section auto-expand it
   // whenever they become the target — user navigation AND deep links (#hash
@@ -954,7 +1034,7 @@ export const App: React.FC = () => {
         data-surface="liquid-glass-nav"
         data-material-role="elevated"
         initial={false}
-        animate={{ width: settings.sidebar_collapsed ? 76 : 254 }}
+        animate={{ width: railed ? 76 : 254 }}
         transition={disableMotion ? { duration: 0 } : APPLE_SPRING_SIDEBAR}
         className="nexus-sidebar-desktop liquid-glass-elevated border-r border-[var(--glass-border)] h-full hidden lg:flex lg:flex-col justify-between z-20 shrink-0 overflow-hidden"
       >
@@ -962,7 +1042,7 @@ export const App: React.FC = () => {
           {/* Brand Header with Full-Bleed Liquid Glass Squircle Icon + Top-Right About Info Button */}
           <div
             className={`${
-              settings.sidebar_collapsed
+              railed
                 ? 'py-2.5 px-2 flex flex-col items-center justify-center gap-1.5'
                 : 'h-16 px-3.5 flex items-center justify-between gap-2'
             } border-b border-[var(--glass-border)] shrink-0 transition-all duration-200`}
@@ -976,20 +1056,20 @@ export const App: React.FC = () => {
               whileHover={disableMotion ? undefined : { scale: 1.02 }}
               whileTap={disableMotion ? undefined : { scale: 0.96 }}
               transition={APPLE_SPRING_SNAPPY}
-              title={settings.sidebar_collapsed ? 'NEXUS — Command Center' : undefined}
+              title={railed ? 'NEXUS — Command Center' : undefined}
               className={`flex items-center ${
-                settings.sidebar_collapsed ? 'justify-center' : 'gap-3'
+                railed ? 'justify-center' : 'gap-3'
               } min-w-0 text-left group`}
             >
               <motion.div
-                animate={disableMotion ? undefined : { scale: settings.sidebar_collapsed ? 0.94 : 1 }}
+                animate={disableMotion ? undefined : { scale: railed ? 0.94 : 1 }}
                 transition={APPLE_SPRING_SNAPPY}
                 className="shrink-0 inline-flex items-center justify-center"
               >
-                <NexusLogoMark size={settings.sidebar_collapsed ? 34 : 36} />
+                <NexusLogoMark size={railed ? 34 : 36} />
               </motion.div>
               <AnimatePresence initial={false}>
-                {!settings.sidebar_collapsed && (
+                {!railed && (
                   <motion.div
                     key="brand-wordmark"
                     initial={disableMotion ? false : { opacity: 0, x: -8 }}
@@ -1022,7 +1102,7 @@ export const App: React.FC = () => {
                 setAboutOpen(true);
               }}
               className={`${
-                settings.sidebar_collapsed ? 'h-6 w-8 rounded-lg' : 'h-7 w-7 rounded-xl'
+                railed ? 'h-6 w-8 rounded-lg' : 'h-7 w-7 rounded-xl'
               } liquid-glass-subtle glass-hover flex items-center justify-center shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--nexus-accent)] transition-colors`}
             >
               <Info className="w-3.5 h-3.5" />
@@ -1034,7 +1114,7 @@ export const App: React.FC = () => {
             items={NAV_ITEMS}
             groups={NAV_GROUPS}
             pendingModule={pendingModule}
-            sidebarCollapsed={settings.sidebar_collapsed}
+            sidebarCollapsed={railed}
             disableMotion={disableMotion}
             vaultInitialized={Boolean(vaultStatus?.initialized)}
             vaultUnlocked={vaultUnlocked}
@@ -1049,11 +1129,11 @@ export const App: React.FC = () => {
         </div>
 
         {/* Collapse Footer with Spring Chevron Rotation */}
-        <div className="p-3 border-t border-[var(--glass-border)]">
+        <div className={`p-3 border-t border-[var(--glass-border)]${tight ? ' hidden' : ''}`}>
           <motion.button
             type="button"
             data-testid="sidebar-collapse-btn"
-            aria-label={settings.sidebar_collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            aria-label={railed ? 'Expand Sidebar' : 'Collapse Sidebar'}
             whileHover={disableMotion ? undefined : { scale: 1.015 }}
             whileTap={disableMotion ? undefined : { scale: 0.97 }}
             transition={APPLE_SPRING_SNAPPY}
@@ -1062,7 +1142,7 @@ export const App: React.FC = () => {
           >
             <motion.span
               animate={
-                disableMotion ? undefined : { rotate: settings.sidebar_collapsed ? 180 : 0 }
+                disableMotion ? undefined : { rotate: railed ? 180 : 0 }
               }
               transition={APPLE_SPRING_SNAPPY}
               className="inline-flex items-center justify-center shrink-0"
@@ -1070,7 +1150,7 @@ export const App: React.FC = () => {
               <ChevronLeft className="w-4 h-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
             </motion.span>
             <AnimatePresence initial={false}>
-              {!settings.sidebar_collapsed && (
+              {!railed && (
                 <motion.span
                   key="collapse-label"
                   initial={disableMotion ? false : { opacity: 0, width: 0 }}
@@ -1140,7 +1220,7 @@ export const App: React.FC = () => {
               <span className="flex items-center gap-2 truncate">
                 <Search className="w-3.5 h-3.5 text-[var(--nexus-accent-ink)] shrink-0" />
                 <span className="truncate">
-                  Search AI, PDF Studio, Temp Mail, Vault & recent files...
+                  Search or paste a link
                 </span>
               </span>
               <kbd className="px-1.5 py-0.5 rounded glass-track text-[10px] font-mono shrink-0 ml-2">
@@ -1150,16 +1230,19 @@ export const App: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {clipboardRemaining > 0 && (
+            <LiveIsland onNavigate={navigateToModule} />
+            {(clipboardRemaining > 0 || clipboardDue) && (
               <button
                 type="button"
                 data-testid="clipboard-countdown-pill"
                 onClick={clearSensitiveClipboardNow}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl tone-warning-badge text-xs tabular-nums"
-                title="Click to wipe clipboard immediately"
+                title="Remove it now"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
-                Clipboard clears in {clipboardRemaining}s
+                {clipboardRemaining > 0
+                  ? `Clipboard clears in ${clipboardRemaining} s`
+                  : 'Clipboard still holds a secret'}
               </button>
             )}
 
@@ -1302,8 +1385,12 @@ export const App: React.FC = () => {
                 if (e.detail > 0) e.currentTarget.blur();
                 setBellPulseSeq((s) => s + 1);
                 setNotifDrawerOpen((o) => !o);
-                setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-                nexusRpc('notifications_mark_read').catch(() => {});
+                nexusRpc('notifications_mark_read')
+                  .catch(() => {})
+                  .finally(() => {
+                    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+                    loadNotifications();
+                  });
               }}
               className="relative h-9 w-9 inline-flex items-center justify-center rounded-xl liquid-segmented-strip liquid-glass-interactive text-[var(--text-secondary)] hover:text-[var(--nexus-accent-ink)]"
               title="Notification Center"
@@ -1446,82 +1533,46 @@ export const App: React.FC = () => {
         </main>
       </div>
 
-      {/* Global Spotlight Search Modal */}
-      <GlassModal
+      {/* Global search, Ctrl+K */}
+      <Spotlight
         open={searchOpen}
-        title="NEXUS Spotlight Search"
-        subtitle="Instant jump across modules, AI chats, downloads, conversions, QR history & unlocked Vault titles"
-        onClose={() => setSearchOpen(false)}
-      >
-        <div className="space-y-3">
-          <input
-            data-testid="global-search-input"
-            type="text"
-            autoFocus
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Type to jump to any module, file, QR code, or unlocked Vault entry..."
-            className="liquid-input w-full rounded-xl px-4 py-2.5 text-sm"
-          />
-          <div className="max-h-72 overflow-y-auto divide-y divide-[var(--glass-border)]">
-            {searchResults.length === 0 ? (
-              <p className="text-xs text-[var(--text-muted)] py-6 text-center">
-                No matching items found.
-              </p>
-            ) : (
-              searchResults.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => {
-                    if (r.kind === 'ai_conversation' && r.target_id) {
-                      nexusAiStore.selectConversation(r.target_id);
-                    } else if (r.kind === 'Mailbox' && r.target_id) {
-                      nexusRpc('tempmail_switch_mailbox', { mailbox_id: r.target_id })
-                        .then(() => {
-                          window.dispatchEvent(
-                            new CustomEvent('nexus:tempmail-event', {
-                              detail: {
-                                event: 'mailbox_switched',
-                                payload: { mailbox_id: r.target_id },
-                              },
-                            })
-                          );
-                        })
-                        .catch(() => {});
-                    }
-                    navigateToModule(r.module);
-                    setSearchOpen(false);
-                  }}
-                  className="w-full py-2.5 px-2.5 flex items-center justify-between gap-3 text-left glass-hover rounded-xl"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium truncate">{r.title}</div>
-                    <div className="text-xs text-[var(--text-muted)] truncate">
-                      {r.subtitle}
-                    </div>
-                  </div>
-                  <StatusBadge
-                    label={r.kind === 'ai_conversation' ? 'AI Chat' : r.kind}
-                    tone="accent"
-                  />
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-      </GlassModal>
+        onClose={closeSearch}
+        pages={NAV_ITEMS}
+        onOpenPage={navigateToModule}
+        onOpenLink={(url, module) => {
+          handOff({ module, url });
+          navigateToModule(module);
+        }}
+        onOpenHit={(r) => {
+          if (r.kind === 'ai_conversation' && r.target_id) {
+            nexusAiStore.selectConversation(r.target_id);
+          } else if (r.kind === 'Mailbox' && r.target_id) {
+            nexusRpc('tempmail_switch_mailbox', { mailbox_id: r.target_id })
+              .then(() => {
+                window.dispatchEvent(
+                  new CustomEvent('nexus:tempmail-event', {
+                    detail: { event: 'mailbox_switched', payload: { mailbox_id: r.target_id } },
+                  })
+                );
+              })
+              .catch(() => {});
+          } else if (r.kind === 'Media') {
+            handOff({ module: 'media', intent: `show:${r.id}` });
+          }
+          navigateToModule(r.module);
+        }}
+      />
 
       {/* Notification Center Drawer */}
       <GlassModal
         open={notifDrawerOpen}
-        title="Notification Center"
+        title="Notifications"
         onClose={() => setNotifDrawerOpen(false)}
       >
         <div className="space-y-3">
           <div className="flex justify-between items-center">
             <span className="text-xs text-[var(--text-muted)]">
-              {notifications.length} recent events
+              {notifications.length === 1 ? '1 message' : `${notifications.length} messages`}
             </span>
             {notifications.length > 0 && (
               <GlassButton
@@ -1538,7 +1589,7 @@ export const App: React.FC = () => {
           </div>
           {notifications.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)] py-8 text-center">
-              All caught up — no notifications.
+              Nothing new.
             </p>
           ) : (
             <div className="max-h-80 overflow-y-auto space-y-2">
@@ -1783,6 +1834,8 @@ export const App: React.FC = () => {
                       const clip = await navigator.clipboard.readText();
                       if (clip) {
                         t.focus();
+                        // Number and e-mail fields report no caret and throw
+                        // when one is set: the paste never reached the page.
                         const s = t.selectionStart ?? t.value.length;
                         const eIdx = t.selectionEnd ?? t.value.length;
                         const proto =
@@ -1794,7 +1847,7 @@ export const App: React.FC = () => {
                         if (setter) setter.call(t, nextVal);
                         else t.value = nextVal;
                         const caret = s + clip.length;
-                        t.setSelectionRange(caret, caret);
+                        if (t.selectionStart !== null) t.setSelectionRange(caret, caret);
                         t.dispatchEvent(new Event('input', { bubbles: true }));
                       }
                     } catch {
@@ -1830,7 +1883,7 @@ export const App: React.FC = () => {
       </AnimatePresence>
 
       {/* Floating Role-5 Toasts */}
-      <div className="fixed bottom-5 right-5 z-50 space-y-2 w-80 pointer-events-none">
+      <div className="nx-toasts">
         <AnimatePresence initial={false}>
           {toasts.map((t) => (
             <motion.div
@@ -1844,9 +1897,10 @@ export const App: React.FC = () => {
                 duration: disableMotion ? 0 : 0.16,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="nexus-floating-surface rounded-xl px-4 py-3 text-xs flex items-start justify-between gap-2 pointer-events-none"
+              role={t.tone === 'error' ? 'alert' : 'status'}
+              className="nexus-floating-surface rounded-xl px-4 py-3 text-[13px] flex items-start justify-between gap-2 pointer-events-none"
             >
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 min-w-0 break-words">
                 <div className="font-semibold">{t.title}</div>
                 <div className="text-[var(--text-secondary)]">{t.message}</div>
               </div>
@@ -1855,6 +1909,7 @@ export const App: React.FC = () => {
                 onClick={() =>
                   setToasts((prev) => prev.filter((item) => item.id !== t.id))
                 }
+                aria-label="Close message"
                 className="pointer-events-auto text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
               >
                 <X className="w-3.5 h-3.5" />

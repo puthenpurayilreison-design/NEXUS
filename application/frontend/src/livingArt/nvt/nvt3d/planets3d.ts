@@ -84,7 +84,7 @@ export function buildPlanets3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene 
   scene.add(gas);
 
   /* ---------------------------------------------------------------- ring */
-  const ringUniforms = { uTime: { value: 0 }, uOpacity: { value: 1 }, uGlow: { value: 1 } };
+  const ringUniforms = { uTime: { value: 0 }, uOpacity: { value: 1 }, uGlow: { value: 1 }, uPlanetX: { value: -1.35 } };
   const ringMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -107,6 +107,7 @@ export function buildPlanets3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene 
       uniform float uTime;
       uniform float uOpacity;
       uniform float uGlow;
+      uniform float uPlanetX;
       void main() {
         float r = vUv.x; // radius 0..1 across the ring strip
         // radial striations + Cassini division
@@ -116,7 +117,7 @@ export function buildPlanets3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene 
         float a = (0.30 + fine * 0.4) * (1.0 - cassini) * (1.0 - innerGap);
         a *= smoothstep(0.0, 0.05, r) * smoothstep(1.0, 0.94, r);
         // planet shadow across the ring (cylindrical projection)
-        float shadowA = smoothstep(-1.1, -0.35, vWorldPos.x) * 0.0 + (vWorldPos.x < -1.35 - 0.95 ? 0.25 : 1.0);
+        float shadowA = vWorldPos.x < uPlanetX - 0.95 ? 0.25 : 1.0;
         vec3 col = mix(vec3(0.86, 0.76, 0.6), vec3(0.62, 0.5, 0.38), fine);
         gl_FragColor = vec4(col * uGlow * shadowA, a * uOpacity);
       }
@@ -265,6 +266,7 @@ export function buildPlanets3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene 
 
   // orbit traces (subtle)
   const traceMats: import('three').LineBasicMaterial[] = [];
+  const traces: { line: import('three').Line; center: import('three').Vector3 }[] = [];
   for (const spec of moonSpecs) {
     const pts: import('three').Vector3[] = [];
     for (let i = 0; i <= 64; i++) {
@@ -276,6 +278,7 @@ export function buildPlanets3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene 
     traceMats.push(m);
     const line = new THREE.Line(g, m);
     line.position.copy(spec.center);
+    traces.push({ line, center: spec.center });
     scene.add(line);
   }
 
@@ -343,6 +346,20 @@ export function buildPlanets3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene 
     },
     resize(w: number, h: number) {
       camera.aspect = Math.max(0.4, w / Math.max(1, h));
+      // r43: these worlds were placed for a wide stage. On the round one the
+      // giant was cut by the left edge and the ice world by the lower right.
+      const round = Math.min(1, Math.max(0, (1.9 - camera.aspect) / 0.9));
+      const at = (o: import('three').Object3D, a: number[], b: number[]) =>
+        o.position.set(a[0] + (b[0] - a[0]) * round, a[1] + (b[1] - a[1]) * round, a[2] + (b[2] - a[2]) * round);
+      at(gas, [-1.35, -0.12, 0], [-0.42, -0.1, 0]);
+      at(rock, [1.75, 0.7, -0.5], [1.28, 1.42, -0.5]);
+      at(ice, [1.5, -0.85, 0.9], [0.95, -1.42, 0.7]);
+      camera.position.z = 5.4 + 0.9 * round;
+      (sharedLight.uCamPos.value as import('three').Vector3).copy(camera.position);
+      ring.position.copy(gas.position);
+      clouds.position.copy(rock.position);
+      ringUniforms.uPlanetX.value = gas.position.x;
+      for (const t of traces) t.line.position.copy(t.center);
       camera.updateProjectionMatrix();
     },
     click(_x: number, _y: number, _w: number, _h: number) {

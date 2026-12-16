@@ -918,6 +918,22 @@ async fn main() {
     let lifecycle_engine = engine.clone();
     let stop_engine = engine.clone();
 
+    // While a window is open the history goes on, whatever page it shows.
+    let sampler = engine.clone();
+    tokio::spawn(async move {
+        let every = std::time::Duration::from_secs(2);
+        let mut tick = tokio::time::interval(every);
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            tick.tick().await;
+            if ACTIVE_WS_CLIENTS.load(Ordering::SeqCst) == 0 {
+                continue;
+            }
+            let a = sampler.analyzer.clone();
+            let _ = tokio::task::spawn_blocking(move || a.sample_if_idle(every * 3 / 4)).await;
+        }
+    });
+
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(|origin, req| {
             origin

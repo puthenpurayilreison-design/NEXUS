@@ -1131,6 +1131,29 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
   },
 };
 
+/**
+ * r43: colours of the live charts and rings. One hue per resource, the same one
+ * everywhere, checked for colour-blind separation and for contrast on the card
+ * surface of each theme. They do not follow the accent colour: an accent close
+ * to another resource made two lines look the same.
+ */
+interface VizPalette {
+  cpu: string;
+  gpu: string;
+  ram: string;
+  disk: string;
+  down: string;
+  up: string;
+}
+const VIZ_BLUE: Record<AppearanceMode, VizPalette> = {
+  dark: { cpu: '#338ced', gpu: '#e76624', ram: '#00a888', disk: '#d28e05', down: '#338ced', up: '#e24d8b' },
+  light: { cpu: '#1f74d8', gpu: '#d9571a', ram: '#008f73', disk: '#b87a00', down: '#1f74d8', up: '#c93a77' },
+};
+const VIZ_GOLD: Record<AppearanceMode, VizPalette> = {
+  dark: { cpu: '#c08c28', gpu: '#7e97e6', ram: '#2fa37a', disk: '#d9704a', down: '#c08c28', up: '#7e97e6' },
+  light: { cpu: '#9a6812', gpu: '#4f66c4', ram: '#0b7f5c', disk: '#c24a22', down: '#9a6812', up: '#4f66c4' },
+};
+
 export interface ResolvedThemeVariableMap {
   themeId: ThemeId;
   appearance: AppearanceMode;
@@ -1145,6 +1168,7 @@ export function resolveThemeVariables(
   const appearance = normalizeAppearance(settings.theme);
   const spec = THEME_REGISTRY[themeId].appearances[appearance];
   const { materials: m, semantic: s } = spec;
+  const viz = (themeId === 'gold' ? VIZ_GOLD : VIZ_BLUE)[appearance];
 
   const userHex =
     typeof settings.accent_color === 'string' &&
@@ -1309,6 +1333,12 @@ export function resolveThemeVariables(
     '--status-info-border': s.statusInfo.border,
 
     // Charts & Scrollbars
+    '--viz-cpu': viz.cpu,
+    '--viz-gpu': viz.gpu,
+    '--viz-ram': viz.ram,
+    '--viz-disk': viz.disk,
+    '--viz-down': viz.down,
+    '--viz-up': viz.up,
     '--chart-grid': s.chartGrid,
     '--chart-axis': s.chartAxis,
     '--scrollbar-thumb': s.scrollbarThumb,

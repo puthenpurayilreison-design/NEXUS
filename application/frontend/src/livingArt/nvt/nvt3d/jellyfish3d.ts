@@ -21,7 +21,7 @@ const SNOW_MAX = 220;
 const BUBBLE_MAX = 26;
 
 /** Merged shader-bent tentacle ribbon geometry (attributes drive the sway). */
-function buildTentacleGeometry(THREE: THREE, ribbons: number, segs: number, _width0: number, spreadX: number, spreadZ: number, anchorY: number): import('three').BufferGeometry {
+function buildTentacleGeometry(THREE: THREE, ribbons: number, segs: number, length: number, spreadX: number, spreadZ: number, anchorY: number): import('three').BufferGeometry {
   const ribCount = ribbons * segs * 2; // triangle strip pairs → indexed quads
   const positions = new Float32Array(ribCount * 3);
   const aT = new Float32Array(ribCount);
@@ -37,7 +37,7 @@ function buildTentacleGeometry(THREE: THREE, ribbons: number, segs: number, _wid
       const u = s / (segs - 1);
       for (const side of [-1, 1]) {
         positions[vi * 3] = ax;
-        positions[vi * 3 + 1] = anchorY - u * 1.9;
+        positions[vi * 3 + 1] = anchorY - u * length;
         positions[vi * 3 + 2] = az;
         aT[vi] = u;
         aRib[vi] = r;
@@ -66,11 +66,15 @@ const TENT_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uSpeed;
   uniform float uContraction;
+  uniform float uWidth;
+  uniform float uRuffle;
   varying float vT;
   varying float vRib;
+  varying float vSide;
   void main() {
     vT = aT;
     vRib = aRib;
+    vSide = aSide;
     vec3 p = position;
     float phase = aRib * 5.1;
     float sway = sin(uTime * (1.15 + fract(aRib * 0.37) * 0.5) * uSpeed + aT * 3.4 + phase) * (0.16 + 0.1 * sin(uTime * 0.7 + phase));
@@ -79,6 +83,12 @@ const TENT_VERT = /* glsl */ `
     // propulsion drag — tentacles trail the bell contraction
     p.y += uContraction * 0.14 * aT;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    // r43: both edges of every ribbon stood on the same line, so the triangles
+    // had no area and the jellyfish was drawn without any tentacles. The width
+    // is added facing the viewer; arms are ruffled along their edge.
+    float taper = mix(1.0, 0.22, aT) * smoothstep(0.0, 0.06, aT + 0.03);
+    float frill = 1.0 + uRuffle * sin(aT * 26.0 - uTime * 2.1 * uSpeed + phase + aSide * 0.9);
+    mv.x += aSide * uWidth * taper * frill;
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -86,6 +96,7 @@ const TENT_VERT = /* glsl */ `
 const TENT_FRAG = /* glsl */ `
   varying float vT;
   varying float vRib;
+  varying float vSide;
   uniform float uGlow;
   uniform float uPulse;
   uniform vec3 uTint;
@@ -94,7 +105,9 @@ const TENT_FRAG = /* glsl */ `
     float bead = smoothstep(0.82, 1.0, sin(vT * 21.0 + vRib * 2.2) * 0.5 + 0.5) * 0.5;
     float glow = (0.42 + uPulse * 0.5) * uGlow;
     vec3 col = uTint * (0.75 + bead * 0.8);
-    float a = fade * glow * (0.55 + bead * 0.45);
+    // Soft towards the edges: a strand, not a strip of paper.
+    float body = 1.0 - smoothstep(0.35, 1.0, abs(vSide));
+    float a = fade * glow * (0.55 + bead * 0.45) * (0.25 + body * 0.75);
     gl_FragColor = vec4(col, a);
   }
 `;
@@ -181,9 +194,17 @@ export function buildJellyfish3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScen
     depthWrite: false,
     side: THREE.DoubleSide,
   });
+  // The animal is one body: it used to fill the upper half of the picture up to
+  // the rim, with its lower edge seen exactly from the side, as a straight cut.
+  const body = new THREE.Group();
+  body.scale.setScalar(0.76);
+  body.position.y = 0.2;
+  body.rotation.x = 0.3;
+  scene.add(body);
+
   const bell = new THREE.Mesh(bellGeo, bellMat);
   bell.position.y = 0.35;
-  scene.add(bell);
+  body.add(bell);
 
   // inner luminous dome (additive)
   const innerMat = new THREE.ShaderMaterial({
@@ -212,14 +233,16 @@ export function buildJellyfish3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScen
   const innerGeo = new THREE.SphereGeometry(0.82, 40, 26, 0, Math.PI * 2, 0, Math.PI * 0.58);
   const inner = new THREE.Mesh(innerGeo, innerMat);
   inner.position.y = 0.42;
-  scene.add(inner);
+  body.add(inner);
 
   // tentacles — merged shader-bent ribbons
-  const tentGeo = buildTentacleGeometry(THREE, TENTACLES, TENT_SEGS, 0.02, 0.62, 0.2, -0.16);
+  const tentGeo = buildTentacleGeometry(THREE, TENTACLES, TENT_SEGS, 1.75, 0.74, 0.5, -0.3);
   const tentUniforms = {
     uTime: { value: 0 },
     uSpeed: { value: 1 },
     uContraction: { value: 0 },
+    uWidth: { value: 0.017 },
+    uRuffle: { value: 0 },
     uGlow: { value: 1 },
     uPulse: { value: 0 },
     uTint: { value: new THREE.Color('#6fd4ff') },
@@ -236,14 +259,16 @@ export function buildJellyfish3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScen
   const tentacles = new THREE.Mesh(tentGeo, tentMat);
   tentacles.position.y = 0.3;
   tentacles.frustumCulled = false;
-  scene.add(tentacles);
+  body.add(tentacles);
 
   // oral arms — 4 wider ribbons
-  const armGeo = buildTentacleGeometry(THREE, ARMS, 16, 0.06, 0.16, 0.06, -0.1);
+  const armGeo = buildTentacleGeometry(THREE, ARMS, 22, 1.3, 0.17, 0.12, -0.05);
   const armUniforms = {
     uTime: { value: 0 },
     uSpeed: { value: 1 },
     uContraction: { value: 0 },
+    uWidth: { value: 0.062 },
+    uRuffle: { value: 0.42 },
     uGlow: { value: 1 },
     uPulse: { value: 0 },
     uTint: { value: new THREE.Color('#a8e9ff') },
@@ -253,7 +278,7 @@ export function buildJellyfish3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScen
   const arms = new THREE.Mesh(armGeo, armMat);
   arms.position.y = 0.32;
   arms.frustumCulled = false;
-  scene.add(arms);
+  body.add(arms);
 
   // marine snow — bounded Points with real depth
   const snow = buildStarfield(THREE, SNOW_MAX, 3.6, 0x51e2f1);
@@ -390,6 +415,10 @@ export function buildJellyfish3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScen
       const g = scene;
       g.position.x = Math.sin(time * 0.16) * drift + Math.sin(time * 0.043) * drift * 0.6;
       g.position.y = Math.sin(time * 0.11 + 1.2) * drift * 0.7;
+      // It swims: a little lift on every contraction and a slow lean.
+      body.position.y = 0.2 + contraction * 0.05;
+      body.rotation.z = Math.sin(time * 0.23) * 0.09;
+      body.rotation.y = time * 0.09;
 
       // snow density follows env multiplier (drawRange — bounded, no rebuild)
       snow.setDensity(Math.min(1, phase.envMul * 0.72));
@@ -422,6 +451,10 @@ export function buildJellyfish3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScen
     resize(w: number, h: number) {
       camera.aspect = Math.max(0.4, w / Math.max(1, h));
       camera.updateProjectionMatrix();
+    },
+    pointer(nx: number, ny: number) {
+      pointerX = nx;
+      pointerY = ny;
     },
     click(x: number, y: number, w: number, h: number) {
       pointerX = (x / Math.max(1, w)) * 2 - 1;
