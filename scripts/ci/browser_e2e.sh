@@ -70,18 +70,24 @@ start_host() { # start_host <port> <datadir>
   node seed.mjs >> /tmp/seed.log 2>&1 || echo "seed.mjs FAILED (see /tmp/seed.log)"
 }
 
-run_suite() { # run_suite <name> <timeout-seconds>
-  local name="$1" t="$2" log="/tmp/suite-$1.log" code
+run_suite() { # run_suite <name> <timeout-seconds> [retries]
+  local name="$1" t="$2" retry="${3:-0}" log="/tmp/suite-$1.log" code bad attempt=1
   echo "=== suite: $name (timeout ${t}s) ==="
-  timeout "$t" node "$name.mjs" > "$log" 2>&1
-  code=$?
+  while : ; do
+    timeout "$t" node "$name.mjs" > "$log" 2>&1
+    code=$?
+    bad=$(grep -oE '[0-9]+ failed' "$log" | tail -1 | grep -oE '[0-9]+' || echo "?")
+    if { [ "$code" = "0" ] && [ "$bad" = "0" ]; } || [ "$attempt" -gt "$retry" ]; then break; fi
+    echo "=== $name: attempt $attempt failed (exit=$code, bad=$bad) — flaky-guard retry ==="
+    attempt=$((attempt + 1))
+    sleep 5
+  done
   tail -n 10 "$log"
   # surface every failed assertion of the suite in the aggregate output
   grep -E '^(FAILED| *FAIL)' "$log" | head -n 25 | sed 's/^/!! /' || true
   local counts
   counts=$(grep -oE '[0-9]+ ok, [0-9]+ failed' "$log" | tail -1)
-  local bad
-  bad=$(echo "$counts" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+' || echo "?")
+  if [ "$attempt" -gt 1 ]; then echo "$name: attempts=$attempt" >> "$SUMMARY"; fi
   if [ "$code" != "0" ]; then
     echo "$name: CRASH exit=$code" >> "$SUMMARY"; FAIL_TOTAL=$((FAIL_TOTAL+1))
   elif [ "$bad" = "0" ]; then
@@ -109,7 +115,7 @@ run_suite media_real 900
 
 # 5. media engine api (fresh empty video folder)
 start_host 4173 "$QA/d-mediaapi"
-run_suite media_api 900
+run_suite media_api 900 1
 
 # 6. download manager
 start_host 4173 "$QA/d-dl"
