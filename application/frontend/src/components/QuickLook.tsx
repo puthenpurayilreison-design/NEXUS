@@ -3,6 +3,7 @@ import { ExternalLink, FolderOpen, Music } from 'lucide-react';
 import { formatBytes, getFileUrl, nexusRpc, openOutputFile, revealOutputFile } from '../api/client';
 import { GlassButton, GlassModal } from './GlassUI';
 import { MediaTransport } from './MediaTransport';
+import { PdfPages } from './PdfPages';
 
 export type FileKind = 'video' | 'audio' | 'image' | 'pdf' | 'archive' | 'document' | 'other';
 
@@ -63,7 +64,7 @@ export const QuickLook: React.FC<{
       title={shown.title}
       subtitle={note}
       onClose={onClose}
-      maxWidth={kind === 'video' || kind === 'image' ? 'max-w-3xl' : words !== null ? 'max-w-2xl' : 'max-w-lg'}
+      maxWidth={kind === 'video' || kind === 'image' || kind === 'pdf' ? 'max-w-3xl' : words !== null ? 'max-w-2xl' : 'max-w-lg'}
       testId="quick-look"
     >
       {kind === 'audio' && (
@@ -75,6 +76,7 @@ export const QuickLook: React.FC<{
       {kind === 'image' && !failed && (
         <img className="nx-look-image" src={src} alt={shown.title} onError={() => setFailed(true)} />
       )}
+      {kind === 'pdf' && !failed && <PdfPages key={shown.path} src={src} onFailed={() => setFailed(true)} />}
       {words !== null && <pre className="nx-look-text">{words || 'The file is empty.'}</pre>}
       {failed && (
         <p className="text-sm text-[var(--text-secondary)]">

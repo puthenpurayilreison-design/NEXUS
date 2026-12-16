@@ -1874,19 +1874,52 @@ fn escape_pdf_literal_text(raw: &str) -> String {
     out
 }
 
-fn approx_helvetica_bold_width(text: &str, font_size: f32) -> f32 {
-    let mut units = 0.0f32;
-    for ch in text.chars() {
-        units += match ch {
-            'I' | 'i' | 'l' | '!' | '.' | ',' | ':' | ';' | '|' | ' ' => 0.29,
-            'J' | 'f' | 'j' | 'r' | 't' | '-' | '(' | ')' => 0.36,
-            'M' | 'W' | 'm' | 'w' | '@' | '%' => 0.88,
-            'A'..='Z' => 0.69,
-            '0'..='9' => 0.56,
-            _ => 0.56,
-        };
-    }
-    units * font_size
+/// Width of a text in Helvetica Bold, from the published metrics of the font.
+/// The guess used before put long words a few points beside the middle.
+fn helvetica_bold_width(text: &str, font_size: f32) -> f32 {
+    #[rustfmt::skip]
+    const ASCII: [u16; 95] = [
+        278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+        556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+        975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+        667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+        333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+        611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
+    ];
+    // A letter with an accent is as wide as the letter.
+    let plain = |c: char| match c {
+        'À'..='Å' => 'A',
+        'Ç' => 'C',
+        'È'..='Ë' => 'E',
+        'Ì'..='Ï' => 'I',
+        'Ñ' => 'N',
+        'Ò'..='Ö' | 'Ø' => 'O',
+        'Ù'..='Ü' => 'U',
+        'Ý' | 'Ÿ' => 'Y',
+        'à'..='å' => 'a',
+        'ç' => 'c',
+        'è'..='ë' => 'e',
+        'ì'..='ï' => 'i',
+        'ñ' => 'n',
+        'ò'..='ö' | 'ø' => 'o',
+        'ù'..='ü' => 'u',
+        'ý' | 'ÿ' => 'y',
+        'Š' => 'S',
+        'š' => 's',
+        'Ž' => 'Z',
+        'ž' => 'z',
+        '‘' | '’' => '\'',
+        '…' | '—' | '™' => '@',
+        c => c,
+    };
+    let units: u32 = text
+        .chars()
+        .map(|c| {
+            let i = (plain(c) as u32).wrapping_sub(32) as usize;
+            *ASCII.get(i).unwrap_or(&556) as u32
+        })
+        .sum();
+    units as f32 / 1000.0 * font_size
 }
 
 fn build_text_watermark_ops(
@@ -1909,7 +1942,7 @@ fn build_text_watermark_ops(
     ops.push_str(&format!("{:.3} {:.3} {:.3} rg ", rgb.0, rgb.1, rgb.2));
 
     let stamp_at = |cx: f32, cy: f32, fsize: f32, theta_cos: f32, theta_sin: f32| -> String {
-        let tw = approx_helvetica_bold_width(text, fsize);
+        let tw = helvetica_bold_width(text, fsize);
         let th = fsize * 0.72;
         format!(
             "q 1 0 0 1 {:.2} {:.2} cm {:.5} {:.5} {:.5} {:.5} 0 0 cm BT /NxWmFont {:.2} Tf {:.2} {:.2} Td ({}) Tj ET Q ",
@@ -1986,7 +2019,7 @@ fn build_drawn_text_ops(
     let size = |font: f32| {
         let h = font * 0.95;
         let w = h * lw as f32 / lh.max(1) as f32;
-        let most = approx_helvetica_bold_width(text, font).max(pw * 0.9);
+        let most = helvetica_bold_width(text, font).max(pw * 0.9);
         let k = (most / w).min(1.0);
         (w * k, h * k)
     };
@@ -2601,5 +2634,11 @@ mod tests {
         let names: Vec<_> = r.parts.iter().map(|p| p.filename.as_str()).collect();
         assert_eq!(names, ["Parti part 1, pages 1-2.pdf", "Parti part 2, page 3.pdf"]);
         assert_eq!(r.primary_filename, "Parti.zip");
+    }
+
+    #[test]
+    fn words_are_measured_like_the_font_draws_them() {
+        assert_eq!(helvetica_bold_width("CONFIDENTIAL", 1000.0), 7444.0);
+        assert_eq!(helvetica_bold_width("PERCHÉ", 10.0), helvetica_bold_width("PERCHE", 10.0));
     }
 }

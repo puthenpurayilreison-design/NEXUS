@@ -1323,17 +1323,20 @@ impl CompressorManager {
             (8192, 95)
         };
 
+        // A scan of several pages in one TIFF brings all of them.
+        let mut sheets: Vec<(&PdfImagePageInput, usize)> = Vec::with_capacity(req.images.len());
         for item in &req.images {
             let p = Path::new(&item.path);
-            if !p.exists() || !p.is_file() {
-                return Err(NexusError::Validation(format!(
-                    "Image file not found: {}",
-                    item.path
-                )));
+            if !p.is_file() {
+                return Err(NexusError::NotFound(format!("{} is not there any more.", crate::given_name(p))));
             }
             total_input_bytes += std::fs::metadata(p)?.len();
+            sheets.extend((0..pictures::tiff_pages(p)).map(|n| (item, n)));
+        }
 
-            let shown = p.file_name().and_then(|s| s.to_str()).unwrap_or("This picture").to_string();
+        for (item, sheet) in sheets {
+            let p = Path::new(&item.path);
+            let shown = crate::given_name(p);
             // Without compression a JPEG goes in exactly as it is. Writing it
             // again cost quality and made the PDF larger.
             let exact = if !req.compress && item.rotation_deg.rem_euclid(360) == 0 {
@@ -1341,7 +1344,7 @@ impl CompressorManager {
             } else {
                 None
             };
-            let mut img = pictures::open(p)
+            let mut img = pictures::open_page(p, sheet)
                 .map_err(|e| NexusError::Conversion(format!("{shown}: {e}").replace("Conversion error: ", "")))?
                 .image;
 

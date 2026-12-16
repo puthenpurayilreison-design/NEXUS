@@ -11,7 +11,7 @@ use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageEncoder, ImageReader, RgbImage};
-use std::io::{BufWriter, Write};
+use std::io::{BufRead, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 pub struct Picture {
@@ -21,19 +21,58 @@ pub struct Picture {
     pub exif: Option<Vec<u8>>,
 }
 
+fn broken(e: impl std::fmt::Display) -> NexusError {
+    NexusError::Conversion(format!("This picture cannot be read: {e}"))
+}
+
+/// Any picture NEXUS knows, drawings and AVIF included.
 pub fn open(path: &Path) -> NexusResult<Picture> {
-    let broken = |e: String| {
-        NexusError::Conversion(format!("This picture cannot be read: {e}"))
-    };
+    let mut head = Vec::new();
+    std::fs::File::open(path)?.take(512).read_to_end(&mut head)?;
+    let named = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    if named == "svg" || head.windows(4).any(|w| w == b"<svg") {
+        return Ok(Picture { image: draw_svg(path)?, exif: None });
+    }
+    if head.len() > 12 && &head[4..8] == b"ftyp" && matches!(&head[8..12], b"avif" | b"avis") {
+        let bin = crate::converter::ConverterManager::find_binary("ffmpeg")
+            .ok_or_else(|| NexusError::Conversion("FFmpeg is needed to read AVIF pictures.".into()))?;
+        let png = tempfile::Builder::new().prefix("nexus_").suffix(".png").tempfile()?.into_temp_path();
+        let run = crate::std_cmd_no_window(bin)
+            .args(["-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-i"])
+            .arg(path)
+            .args(["-frames:v", "1"])
+            .arg(&png)
+            .stdin(std::process::Stdio::null())
+            .output()?;
+        if !run.status.success() {
+            return Err(broken(crate::ffmpeg::reason(&String::from_utf8_lossy(&run.stderr))));
+        }
+        return decode(std::io::BufReader::new(std::fs::File::open(&png)?));
+    }
+    decode(std::io::BufReader::new(std::fs::File::open(path)?))
+}
+
+/// One page of a scan that was saved as a single TIFF. The file begins with the
+/// address of its first page: with another address there, that page is first.
+pub fn open_page(path: &Path, page: usize) -> NexusResult<Picture> {
+    if page == 0 {
+        return open(path);
+    }
+    let (little, starts) = tiff_starts(path).unwrap_or_default();
+    let at = *starts.get(page).ok_or_else(|| broken("this page does not exist"))?;
+    let mut all = std::fs::read(path)?;
+    all[4..8].copy_from_slice(&if little { at.to_le_bytes() } else { at.to_be_bytes() });
+    decode(std::io::Cursor::new(all))
+}
+
+fn decode(from: impl BufRead + Seek) -> NexusResult<Picture> {
     // By content, not by name: a JPEG called ".png" is common on the web.
-    let reader = ImageReader::open(path)?
-        .with_guessed_format()
-        .map_err(|e| broken(e.to_string()))?;
-    let mut dec = reader.into_decoder().map_err(|e| broken(e.to_string()))?;
+    let reader = ImageReader::new(from).with_guessed_format().map_err(broken)?;
+    let mut dec = reader.into_decoder().map_err(broken)?;
     let turn = dec.orientation().unwrap_or(Orientation::NoTransforms);
     let icc = dec.icc_profile().ok().flatten();
     let mut exif = dec.exif_metadata().ok().flatten();
-    let mut image = DynamicImage::from_decoder(dec).map_err(|e| broken(e.to_string()))?;
+    let mut image = DynamicImage::from_decoder(dec).map_err(broken)?;
     image.apply_orientation(turn);
     if let Some(x) = exif.as_mut() {
         let _ = Orientation::remove_from_exif_chunk(x);
@@ -204,38 +243,37 @@ pub fn jpeg_parts(b: &[u8]) -> Option<u8> {
 
 /// How many pages a TIFF has. Anything else counts as one.
 pub fn tiff_pages(path: &Path) -> usize {
-    use std::io::{Read, Seek, SeekFrom};
-    let count = || -> Option<usize> {
-        let mut f = std::fs::File::open(path).ok()?;
-        let mut h = [0u8; 8];
-        f.read_exact(&mut h).ok()?;
-        let little = match &h[..4] {
-            b"II*\0" => true,
-            b"MM\0*" => false,
-            _ => return None,
-        };
-        let u32_ = |b: &[u8]| {
-            let a = [b[0], b[1], b[2], b[3]];
-            if little { u32::from_le_bytes(a) } else { u32::from_be_bytes(a) }
-        };
-        let u16_ = |b: &[u8]| {
-            if little { u16::from_le_bytes([b[0], b[1]]) } else { u16::from_be_bytes([b[0], b[1]]) }
-        };
-        let mut at = u32_(&h[4..]);
-        let mut n = 0;
-        while at != 0 && n < 5000 {
-            n += 1;
-            f.seek(SeekFrom::Start(at as u64)).ok()?;
-            let mut c = [0u8; 2];
-            f.read_exact(&mut c).ok()?;
-            f.seek(SeekFrom::Current(u16_(&c) as i64 * 12)).ok()?;
-            let mut next = [0u8; 4];
-            f.read_exact(&mut next).ok()?;
-            at = u32_(&next);
-        }
-        Some(n)
+    tiff_starts(path).map(|(_, s)| s.len()).unwrap_or(1).max(1)
+}
+
+/// Byte order, and where every page begins.
+fn tiff_starts(path: &Path) -> Option<(bool, Vec<u32>)> {
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut h = [0u8; 8];
+    f.read_exact(&mut h).ok()?;
+    let little = match &h[..4] {
+        b"II*\0" => true,
+        b"MM\0*" => false,
+        _ => return None,
     };
-    count().unwrap_or(1).max(1)
+    let u32_ = |b: &[u8]| {
+        let a = [b[0], b[1], b[2], b[3]];
+        if little { u32::from_le_bytes(a) } else { u32::from_be_bytes(a) }
+    };
+    let mut at = u32_(&h[4..]);
+    let mut starts = Vec::new();
+    while at != 0 && starts.len() < 5000 && !starts.contains(&at) {
+        starts.push(at);
+        f.seek(SeekFrom::Start(at as u64)).ok()?;
+        let mut c = [0u8; 2];
+        f.read_exact(&mut c).ok()?;
+        let entries = if little { u16::from_le_bytes(c) } else { u16::from_be_bytes(c) };
+        f.seek(SeekFrom::Current(entries as i64 * 12)).ok()?;
+        let mut next = [0u8; 4];
+        f.read_exact(&mut next).ok()?;
+        at = u32_(&next);
+    }
+    Some((little, starts))
 }
 
 /// Draws an SVG. Its size is only a proportion, so both sides grow or shrink
@@ -407,5 +445,38 @@ pub(crate) mod tests {
         let mut img = DynamicImage::ImageRgb8(RgbImage::from_pixel(2, 2, image::Rgb([200, 100, 100])));
         to_srgb(&mut img, &srgb);
         assert_eq!(img.to_rgb8().get_pixel(0, 0).0, [200, 100, 100]);
+    }
+
+    /// Three pages in one file, written by hand: every page has its own shade.
+    #[test]
+    fn every_page_of_a_scan_is_found() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("scan.tif");
+        let (w, h) = (4u32, 2u32);
+        let mut f = b"II*\0\0\0\0\0".to_vec();
+        let mut hole = 4;
+        for shade in [10u8, 120, 240] {
+            let data = f.len() as u32;
+            f.extend(vec![shade; (w * h) as usize]);
+            let ifd = f.len() as u32;
+            f[hole..hole + 4].copy_from_slice(&ifd.to_le_bytes());
+            let tags: [(u16, u16, u32); 8] =
+                [(256, 4, w), (257, 4, h), (258, 3, 8), (259, 3, 1), (262, 3, 1), (273, 4, data), (278, 4, h), (279, 4, w * h)];
+            f.extend((tags.len() as u16).to_le_bytes());
+            for (tag, kind, v) in tags {
+                f.extend(tag.to_le_bytes());
+                f.extend(kind.to_le_bytes());
+                f.extend(1u32.to_le_bytes());
+                f.extend(v.to_le_bytes());
+            }
+            hole = f.len();
+            f.extend([0u8; 4]);
+        }
+        std::fs::write(&p, f).unwrap();
+        assert_eq!(tiff_pages(&p), 3);
+        for (i, shade) in [10u8, 120, 240].iter().enumerate() {
+            assert_eq!(open_page(&p, i).unwrap().image.to_luma8().get_pixel(1, 1).0[0], *shade);
+        }
+        assert!(open_page(&p, 3).is_err());
     }
 }

@@ -28,7 +28,7 @@
 /* ---- the sheet --------------------------------------------------------------- */
 .fw-scene { position: relative; display: grid; place-items: center; height: 208px; perspective: 760px; }
 .fw-scene > * { grid-area: 1 / 1; }
-.fw-sheet { width: 118px; height: 152px; }
+.fw-sheet { position: relative; width: 118px; height: 152px; }
 .fw-flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
 .fw-face { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: 22px 16px 14px; border-radius: 13px; background: var(--fw-paper); backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 20px 34px -18px rgba(2, 8, 28, 0.6), 0 0 0 1px rgba(36, 48, 74, 0.1); overflow: hidden; }
 .fw-face::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--kind); }
@@ -65,6 +65,7 @@
 .fw-hint { margin-top: 12px; padding: 11px 14px; border-radius: 13px; font-size: 13.5px; line-height: 1.5; color: var(--text-secondary); background: var(--mat-interactive-hover-bg); }
 .fw-thumb { position: relative; display: grid; place-content: center; justify-items: center; gap: 1px; width: 46px; height: 46px; flex-shrink: 0; border-radius: 12px; color: var(--kind); background: color-mix(in srgb, var(--kind) 15%, transparent); }
 .fw-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--border-subtle); }
+.fw-thumb[data-kind='document'] img { object-position: top; }
 .fw-thumb em { font-style: normal; font-size: 10px; line-height: 1.1; font-weight: 750; letter-spacing: 0; }
 .fw-thumb-ring { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: rgba(8, 11, 20, 0.6); }
 .fw-thumb-ring .nx-ring { --nx-track: rgba(255, 255, 255, 0.28); }

@@ -7,6 +7,7 @@ import './styles/shared.css';
 import './styles/home.css';
 import './styles/media.css';
 import './styles/files.css';
+import './styles/pdf.css';
 
 // NEX-6 r24: auto-recognize platform (site / iOS / PC) before first paint
 applyPlatformAttributes();

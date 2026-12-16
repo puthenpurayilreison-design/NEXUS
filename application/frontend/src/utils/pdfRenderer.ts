@@ -14,7 +14,8 @@ export interface RenderedPageThumbnail {
 export interface HighDpiRenderedPage {
   pageNumber: number;
   blob: Blob;
-  previewDataUrl: string;
+  /** What was really reached. A very large sheet does not fit at 600. */
+  dpi: number;
   widthPx: number;
   heightPx: number;
   mimeType: string;
@@ -84,26 +85,6 @@ export async function renderPdfPageThumbnail(
   };
 }
 
-export async function renderAllPdfThumbnails(
-  file: File,
-  maxDimPx = 280,
-  onProgress?: (completed: number, total: number) => void
-): Promise<{ pageCount: number; pages: RenderedPageThumbnail[] }> {
-  const doc = await loadPdfDocument(file);
-  try {
-    const total = doc.numPages;
-    const pages: RenderedPageThumbnail[] = [];
-    for (let p = 1; p <= total; p++) {
-      const thumb = await renderPdfPageThumbnail(doc, p, maxDimPx);
-      pages.push(thumb);
-      onProgress?.(p, total);
-    }
-    return { pageCount: total, pages };
-  } finally {
-    await doc.destroy();
-  }
-}
-
 export async function renderPdfPageHighDpi(
   doc: pdfjsLib.PDFDocumentProxy,
   pageNumber: number,
@@ -116,8 +97,13 @@ export async function renderPdfPageHighDpi(
   const rawScale = clampedDpi / 72;
 
   const baseVp = page.getViewport({ scale: 1 });
-  // Cap single-side canvas dimension at 5400px to guard GPU memory on huge architectural sheets
-  const maxAllowedScale = Math.min(rawScale, 5400 / Math.max(baseVp.width, baseVp.height, 1));
+  // A4 at 600 dots is 4960 × 7016. The old limit of 5400 pixels made 461 of it
+  // and still said 600. Only very large sheets meet these limits.
+  const maxAllowedScale = Math.min(
+    rawScale,
+    9000 / Math.max(baseVp.width, baseVp.height, 1),
+    Math.sqrt(64e6 / Math.max(baseVp.width * baseVp.height, 1))
+  );
   const viewport = page.getViewport({ scale: maxAllowedScale });
 
   const canvas = document.createElement('canvas');
@@ -154,27 +140,14 @@ export async function renderPdfPageHighDpi(
     );
   });
 
-  // Generate lightweight preview thumbnail dataURL for the UI gallery
-  const previewCanvas = document.createElement('canvas');
-  const previewScale = Math.min(1, 340 / Math.max(widthPx, heightPx));
-  previewCanvas.width = Math.max(1, Math.round(widthPx * previewScale));
-  previewCanvas.height = Math.max(1, Math.round(heightPx * previewScale));
-  const pCtx = previewCanvas.getContext('2d');
-  if (pCtx) {
-    pCtx.drawImage(canvas, 0, 0, previewCanvas.width, previewCanvas.height);
-  }
-  const previewDataUrl = previewCanvas.toDataURL('image/jpeg', 0.82);
-
   canvas.width = 0;
   canvas.height = 0;
-  previewCanvas.width = 0;
-  previewCanvas.height = 0;
   page.cleanup();
 
   return {
     pageNumber,
     blob,
-    previewDataUrl,
+    dpi: Math.round(maxAllowedScale * 72),
     widthPx,
     heightPx,
     mimeType,
@@ -197,57 +170,25 @@ export function parsePageRangeSpec(spec: string, totalPages: number): {
     };
   }
 
-  const tokens = trimmed
-    .split(/[,;]+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
-
+  const no = (error: string) => ({ pages: [], groups: [], error });
+  const number = (t: string) => (/^\d+$/.test(t.trim()) ? Number(t) : NaN);
   const allPages: number[] = [];
   const groups: { label: string; pages: number[] }[] = [];
-
-  for (const token of tokens) {
-    if (token.includes('-')) {
-      const [rawStart, rawEnd, ...extra] = token.split('-').map((s) => s.trim());
-      if (extra.length > 0 || !rawStart) {
-        return { pages: [], groups: [], error: `Invalid range "${token}". Example: 1-3, 5` };
-      }
-      const start = Number(rawStart);
-      const end = !rawEnd || rawEnd.toLowerCase() === 'end' ? totalPages : Number(rawEnd);
-      if (
-        !Number.isInteger(start) ||
-        !Number.isInteger(end) ||
-        start < 1 ||
-        end < 1 ||
-        start > totalPages ||
-        end > totalPages
-      ) {
-        return {
-          pages: [],
-          groups: [],
-          error: `Range "${token}" exceeds document bounds (1–${totalPages})`,
-        };
-      }
-      const groupPages: number[] = [];
-      if (start <= end) {
-        for (let p = start; p <= end; p++) groupPages.push(p);
-      } else {
-        for (let p = start; p >= end; p--) groupPages.push(p);
-      }
-      allPages.push(...groupPages);
-      groups.push({ label: `${start}-${end}`, pages: groupPages });
-    } else {
-      const p = Number(token);
-      if (!Number.isInteger(p) || p < 1 || p > totalPages) {
-        return {
-          pages: [],
-          groups: [],
-          error: `Page "${token}" is outside bounds (1–${totalPages})`,
-        };
-      }
-      allPages.push(p);
-      groups.push({ label: `p${p}`, pages: [p] });
-    }
+  // The same rules as the engine: "1–3" and "1; 3" are common, "5-" goes to
+  // the end and "-3" starts at the first page.
+  for (const token of trimmed.replace(/[–—−]/g, '-').split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean)) {
+    const cut = token.indexOf('-');
+    const left = cut < 0 ? token : token.slice(0, cut);
+    const right = cut < 0 ? token : token.slice(cut + 1);
+    if (cut >= 0 && !left.trim() && !right.trim()) return no('Write for example 1-3, 5');
+    const a = cut >= 0 && !left.trim() ? 1 : number(left);
+    const b = cut >= 0 && !right.trim() ? totalPages : number(right);
+    if (Number.isNaN(a) || Number.isNaN(b)) return no(`“${token}” is not a page. Write for example 1-3, 5`);
+    const wrong = [a, b].find((p) => p < 1 || p > totalPages);
+    if (wrong !== undefined) return no(`There is no page ${wrong}: the document has ${totalPages}`);
+    const pages = Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => (a <= b ? a + i : a - i));
+    allPages.push(...pages);
+    groups.push({ label: cut < 0 ? `${a}` : `${a}-${b}`, pages });
   }
-
-  return { pages: allPages, groups, error: null };
+  return { pages: allPages, groups, error: groups.length ? null : 'Write for example 1-3, 5' };
 }

@@ -67,7 +67,7 @@ export function useJobs<T extends { status: string }>(cmd: string): { jobs: T[] 
 }
 
 const FIRST = 24;
-const LOOKS = new Set(['video', 'audio', 'image']);
+const LOOKS = new Set(['video', 'audio', 'image', 'pdf']);
 const READS = new Set(['txt', 'csv', 'md', 'log', 'tsv']);
 
 export const JobList: React.FC<{

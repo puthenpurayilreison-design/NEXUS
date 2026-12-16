@@ -32,12 +32,15 @@ const FLIPS: [Kind, string, string][] = [
   ['document', 'DOCX', 'PDF'],
 ];
 
+const PICTURES = ['JPG', 'PNG', 'WEBP', 'TIFF'];
+
 /** One sheet, two sides: the same file in another format. */
-export const FlipScene: React.FC<{ waiting: string[] | null }> = ({ waiting }) => {
+export const FlipScene: React.FC<{ waiting: string[] | null; only?: 'image' | 'pdf'; to?: string }> = ({ waiting, only, to: goal }) => {
   const still = isMotionDisabled();
   const n = useSteps(1700, waiting === null);
   const at = Math.floor(n / 2);
-  const [kind, from, to] = FLIPS[at % FLIPS.length];
+  const [kind, from, to]: [Kind, string, string] =
+    only === 'image' ? ['image', PICTURES[at % 4], goal ?? 'PDF'] : only === 'pdf' ? ['document', 'PDF', PICTURES[at % 3]] : FLIPS[at % FLIPS.length];
   if (waiting) return <WaitingScene types={waiting} />;
   return (
     <div className="fw-scene" aria-hidden="true">

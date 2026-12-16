@@ -633,7 +633,12 @@ impl ConverterManager {
         tokio::task::spawn_blocking(move || {
             let src = Path::new(&job.source_path);
             match job.category.as_str() {
-                "image" => convert_image(&job, &work).map(|_| None),
+                "image" => convert_image(&job, &work).map(|_| {
+                    let pages = pictures::tiff_pages(src);
+                    (pages > 1).then(|| {
+                        format!("This file has {pages} pages and only the first one fits. PDF Studio keeps them all.")
+                    })
+                }),
                 "document" => {
                     let from = plain(&job.source_format);
                     let content = documents::read(src, &from)?;
@@ -864,15 +869,7 @@ fn scratch_png() -> NexusResult<tempfile::TempPath> {
 
 fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
     let src = Path::new(&job.source_path);
-    let pic = match job.source_format.as_str() {
-        "svg" => pictures::Picture { image: pictures::draw_svg(src)?, exif: None },
-        "avif" => {
-            let tmp = scratch_png()?;
-            run_tool(&["-i", &src.to_string_lossy(), "-frames:v", "1", &tmp.to_string_lossy()])?;
-            pictures::open(&tmp)?
-        }
-        _ => pictures::open(src)?,
-    };
+    let pic = pictures::open(src)?;
     let exif = pic.exif.as_deref().filter(|_| job.preserve_metadata);
     let q = job.quality_preset.as_str();
     let eight = |i: &DynamicImage| -> DynamicImage {
