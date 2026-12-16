@@ -4,11 +4,11 @@
   <img src="application/frontend/web-bundle/icon.png" alt="NEXUS logo" width="96"/>
 </p>
 
-**Versione:** 1.0.0.41 · **Piattaforma:** Windows 11 / Windows 10 x64 (binario msvc) + Linux x64 (binario GNU) · **Licenza:** MIT
+**Versione:** 1.0.0.42 · **Piattaforma:** Windows 11 / Windows 10 x64 (binario msvc) + Linux x64 (binario GNU) · **Licenza:** MIT
 
 **NEXUS** è una suite desktop "all-in-one" con interfaccia **Liquid Glass** in stile Apple: pannelli traslucidi con profondità smerigliata, bordi speculari, tema chiaro/scuro indipendente dal tema visivo, palette di accenti personalizzabili e modalità **motion ridotto** per l'accessibilità. Tutti i dati restano sul tuo PC: nessun account, nessuna telemetria di fondo.
 
-> ⚠️ Nota onesta: il progetto è sviluppato e verificato su Windows come piattaforma primaria. Gli screenshot in questo repo provengono dall'app reale 1.0.0.41 servita dal suo backend (dati di sistema **finti** e coerenti, nessuna informazione personale).
+> ⚠️ Nota onesta: il progetto è sviluppato su Windows come piattaforma primaria; per la **1.0.0.42** gli exe sono **costruiti** su runner GitHub Actions Windows (MSVC nativa, `-C target-feature=+crt-static`) ma la validazione GUI su Windows reale **non è stata eseguita**. Gli screenshot in questo repo provengono dall'app reale 1.0.0.42 servita dal suo backend (dati di sistema **finti** e coerenti, nessuna informazione personale; PC Analyzer fotografato con dati finti `qa-1.0.0.42/fakepc.mjs`).
 
 ---
 
@@ -57,7 +57,7 @@ Altri screenshot: [`documentation/screenshots/current/`](documentation/screensho
 
 ### Installer o Portable?
 
-| | **NEXUS-Setup-1.0.0.41.exe** | **NEXUS-Portable-1.0.0.41.zip** |
+| | **NEXUS-Setup-1.0.0.42.exe** | **NEXUS-Portable-1.0.0.42.zip** |
 |---|---|---|
 | Installazione | Guidata (Program Files, scorciatoie, disinstallatore) | Nessuna: estrai ed esegui `Launch-NEXUS-Portable.bat` |
 | Registro | Chiavi HKLM + voce "App e funzionalità" | Nessuna chiave |
@@ -70,7 +70,7 @@ Altri screenshot: [`documentation/screenshots/current/`](documentation/screensho
 - Disco: ~200 MB + spazio per i dati (download, conversioni, Vault)
 
 ### Avviso SmartScreen
-L'installer e l'exe **non sono firmati con un certificato code-signing**: alla prima esecuzione Windows SmartScreen può mostrare *"Windows ha protetto il PC"*. Se hai compilato/scaricato tu il binario, scegli **"Informazioni aggiuntive" → "Esegui comunque"**. Questo avviso è normale per software open source non firmato: verifica sempre gli **SHA-256** pubblicati in [`installers/SHA256SUMS-1.0.0.41.txt`](installers/SHA256SUMS-1.0.0.41.txt).
+L'installer e l'exe **non sono firmati con un certificato code-signing**: alla prima esecuzione Windows SmartScreen può mostrare *"Windows ha protetto il PC"*. Se hai compilato/scaricato tu il binario, scegli **"Informazioni aggiuntive" → "Esegui comunque"**. Questo avviso è normale per software open source non firmato: verifica sempre gli **SHA-256** pubblicati in [`installers/SHA256SUMS-1.0.0.42.txt`](installers/SHA256SUMS-1.0.0.42.txt).
 
 ---
 
@@ -134,7 +134,7 @@ NEXUS/
 │   ├── configuration/         # configurazioni applicative
 │   └── frontend/              # React 18 + TypeScript + Vite; src/livingArt (scene+engine NVT); web-bundle/ (output build)
 ├── documentation/             # README tecnico, R42_REPORT (attuale), guide, archivio report, screenshots/current
-├── installers/                # 1.0.0.41 (attuale), versioni vecchie e SHA256SUMS
+├── installers/                # 1.0.0.42 (attuale), versioni vecchie e SHA256SUMS
 ├── pack30/                    # vecchio script NSIS 1.0.0.30 (storico)
 ├── uploads/, screenshots/, r4*_shots/, NEXUS-iPhone-Screenshots/   # materiale storico
 ├── scripts/                   # e2e/probe Playwright (.mjs), benchmark, nexus_setup.nsi
@@ -149,7 +149,8 @@ NEXUS/
 
 ## Problemi noti e cose non testate
 
-- **Validazione GUI su Windows reale: non eseguita** per 1.0.0.41 (la compilazione xwin è verificata exit 0; il frontend è verificato E2E 61/61 ×2 su Chromium/Linux). Coerenza con le release 1.0.0.39–1.0.0.40 documentata nei report.
+- **Validazione GUI su Windows reale: non eseguita** per 1.0.0.42: gli exe sono costruiti su runner GitHub Actions Windows (MSVC nativa, `RUSTFLAGS=-C target-feature=+crt-static`), le proprietà PE `FileVersion`/`ProductVersion` = `1.0.0.42` sono verificate dal job `wine-final`, i test motore girano su runner Linux (`263 passed; 0 failed; 1 ignored` + nexus-host `6 passed`) e i browser test su runner Linux/Chromium. I test motore Windows nel run di release danno `260 passed; 2 failed` (2 soli falliti di timing, soglie invariate: batch1499 in12.2s e cleanup5000 in48.0s su runner condiviso; i2 falliti da `%TEMP%` corto `RUNNER~1` sono spariti con `TEMP` lungo) — report-only, non bloccante.
+- **Browser E2E (moduli tutti tranne PC Analyzer, come da work order) — run finale**: `files35/0 · pdf26/0 · qr31/0 · media_api48/0 · vault39/0 · clean22/0` PASS; `media_real40/1` (un solo flake: chiusura menu con Escape) e `dl_real` crash noto sul passo Stop→`Try again` (gara, superato in altri run) — entrambi documentati per1.0.0.43.
 - **Soak 30 min "pulito": non testato** (l'ambiente di build aveva carico esterno 7–10; il run disponibile ha 0 frame errors e 9 switch-fail attribuiti all'ambiente — dettagli in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md) §5-c).
 - **nexus-desktop (Tauri)**: non compilabile qui per mancanza delle dev-lib GTK; i binari distribuiti usano nexus-host (server locale + WebView).
 - **Media Downloader su YouTube**: il bot-gate di YouTube blocca alcuni download anche con yt-dlp aggiornato (verificato identico su 1.0.0.40 e 1.0.0.41) — limitazione esterna.
