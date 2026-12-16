@@ -32,15 +32,15 @@ Questo documento descrive **ogni cartella e ogni exe/zip rilasciato**: cos'è, v
 
 | File | Versione | Data (UTC) | Dimensione | SHA-256 (vedi `installers/SHA256SUMS-1.0.0.42.txt`) |
 |---|---|---|---|---|
-| `installers/NEXUS-Linux-1.0.0.42.zip` | 1.0.0.42 | 16 dic 2026, 21:43 | 14.017.670 B | `bd679b08…f30a2a` |
-| `installers/NEXUS-Portable-1.0.0.42.zip` | 1.0.0.42 | 16 dic 2026, 21:47 | 12.353.693 B | `af3de236…78296` |
-| `installers/NEXUS-Setup-1.0.0.42.exe` | 1.0.0.42 (NSIS) | 16 dic 2026, 21:47 | 9.702.505 B | `2271c148…84549` |
-| `NEXUS.exe` (dentro lo zip Portable) | 1.0.0.42 (PE32+ x86-64, FileVersion/ProductVersion verificate con `strings -el`) | 16 dic 2026, 21:47 | 33.302.016 B | dentro lo zip |
-| `nexus-host` (dentro lo zip Linux) | 1.0.0.42 (ELF x86-64) | 16 dic 2026, 21:43 | 41.183.312 B | dentro lo zip |
+| `installers/NEXUS-Linux-1.0.0.42.zip` | 1.0.0.42 | 16 dic 2026 | 14.017.074 B | `91dda564…cfe771` |
+| `installers/NEXUS-Portable-1.0.0.42.zip` | 1.0.0.42 | 16 dic 2026 | 12.352.448 B | `41f7d364…3cd03d` |
+| `installers/NEXUS-Setup-1.0.0.42.exe` | 1.0.0.42 (NSIS) | 16 dic 2026 | 9.706.259 B | `4254f747…906ac0` |
+| `NEXUS.exe` (dentro lo zip Portable) | 1.0.0.42 (PE32+ x86-64) | 16 dic 2026 | 33.293.824 B | dentro lo zip |
+| `nexus-host` (dentro lo zip Linux) | 1.0.0.42 (ELF x86-64, glibc 2.39 o più recente) | 16 dic 2026 | 41.182.960 B | dentro lo zip |
 
 \* gli hash completi sono in `installers/SHA256SUMS-1.0.0.42.txt` (verificato con `sha256sum -c`, **OK ×3**).
 
-**Provenienza**: pipeline GitHub Actions `.github/workflows/release-42.yml`, run `49910208084` (16 dic 2026, 21:33–21:51 UTC): frontend `npm ci`+`npm run build` exit 0, `cargo test --release` Linux `263/0/1` + nexus-host `6/0`, Windows `260/2/1` (2 timing) + `6/0`, exe MSVC con `RUSTFLAGS=-C target-feature=+crt-static`, screenshot ufficiali rigenerati (21 PNG), `sha256sum -c` OK ×3 nel job `collect` (commit `[skip ci]` `19f186b`).
+**Provenienza**: GitHub Actions `.github/workflows/release-42.yml`, branch `claude-1.0.0.42-final`, run `49918525824`, sorgente `12a0a33`, pacchetti nel commit `e6358c6`. Test del motore: Linux tutti passati, Windows 260 passati e 2 falliti per limite di tempo (System Cleaner). Test del browser: sulla macchina di GitHub 5 gruppi su 8 passati, gli altri 3 falliti per i tempi; gli stessi 3 passano quando sono rifatti su un altro computer Linux.
 
 ### VECCHI (storico, presenti in `installers/`)
 
@@ -56,4 +56,4 @@ Questo documento descrive **ogni cartella e ogni exe/zip rilasciato**: cos'è, v
 
 ---
 
-*Aggiornato alla 1.0.0.42 (16 dic 2026, run di release49910208084). Versioni ricavate da nomi file, proprietà exe e report; dove indicato, verificate con `file`/`sha256sum`.*
+*Aggiornato alla 1.0.0.42 (16 dic 2026, run di release 49918525824). Versioni ricavate da nomi file, proprietà exe e report; dove indicato, verificate con `file`/`sha256sum`.*
