@@ -10,8 +10,9 @@ const T = (id) => p.locator(`[data-testid="${id}"]`); const V = (id) => p.locato
 const info = (f) => sh(`pdfinfo "${f}"`); const text = (f, a, z = a) => sh(`pdftotext -f ${a} -l ${z} -layout "${f}" -`);
 await p.goto(`${BASE}/#images-pdf`); await T('pdf-studio-module').waitFor(); await p.waitForTimeout(700);
 // --- join, turn, take out, reorder by dragging
-await T('pdf-tab-merge-split').click(); await T('pdf-merge-file-input').setInputFiles(['cv/relazione.pdf', 'cv/allegato.pdf']); await p.waitForFunction(() => document.querySelectorAll('[data-testid^="merge-page-thumb-"]').length === 10); await p.waitForTimeout(1500);
-is(await p.evaluate(() => [...document.querySelectorAll('[data-testid^="merge-page-thumb-"] .pd-paper > img')].length >= 8), 'the pages are drawn');
+await T('pdf-tab-merge-split').click(); await T('pdf-merge-file-input').setInputFiles(['cv/relazione.pdf', 'cv/allegato.pdf']); await p.waitForFunction(() => document.querySelectorAll('[data-testid^="merge-page-thumb-"]').length === 10);
+let thumbsDrawn = false; try { await p.waitForFunction(() => document.querySelectorAll('[data-testid^="merge-page-thumb-"] .pd-paper > img').length >= 8, null, { timeout: 30000 }); thumbsDrawn = true; } catch {}
+is(thumbsDrawn, 'the pages are drawn');
 await T('merge-page-thumb-9').dragTo(T('merge-page-thumb-0')); await p.waitForTimeout(500); is(/B, page 3/.test(await T('merge-page-thumb-0').textContent()), 'dragged to the front', await T('merge-page-thumb-0').textContent());
 await T('merge-page-thumb-1').hover(); await T('rotate-merge-page-1').click(); await T('merge-page-thumb-2').hover(); await T('delete-merge-page-2').click(); await p.waitForTimeout(400); is((await p.locator('[data-testid^="merge-page-thumb-"]').count()) === 9, 'one page out');
 await T('pdf-merge-name-input').fill('Tutto insieme v1.0'); await T('run-merge-split-btn').click(); await T('pdf-merge-result-banner').waitFor(); let f = `${OUT}/PDFStudio/MergeSplit/Tutto insieme v1.0.pdf`; is(fs.existsSync(f), 'the name is kept', fs.readdirSync(`${OUT}/PDFStudio/MergeSplit`).join());

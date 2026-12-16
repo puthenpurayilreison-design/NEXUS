@@ -26,7 +26,7 @@ import qrcode
 # compressor's smallest_size preset drops it — that is what pushes the
 # reduction past the test's >75% threshold.
 import numpy as np
-w, h = 1600, 1000
+w, h = 1600, 1200  # 4:3 landscape — PDF Studio's "like the picture" page aspect
 grad = np.zeros((h, w, 3), dtype=np.float64)
 for y in range(h):
     t = y / h

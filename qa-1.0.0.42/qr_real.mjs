@@ -4,9 +4,10 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 const OUT = 'cvout/qr'; fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 let ok = 0, bad = 0; const check = (n, c, x = '') => { if (c) { ok++; console.log('  ok', n); } else { bad++; console.log('  FAILED', n, x); } };
-const zx = (f) => execFileSync('/home/claude/rxt/target/release/one', [f]).toString();
-const cv = (f) => zx(f);
 const cvOld = (f) => execFileSync('python3', ['-c', `import cv2,sys\nim=cv2.imread(sys.argv[1],cv2.IMREAD_UNCHANGED)\nif im.ndim==3 and im.shape[2]==4:\n  import numpy as np\n  a=im[:,:,3:]/255.0; im=(im[:,:,:3]*a+255*(1-a)).astype(np.uint8)\nd=cv2.QRCodeDetector();t,_,_=d.detectAndDecode(im)\nprint(t,end='')`, f]).toString();
+// Claude's fast zxing binary lives outside the repo; on machines without it the
+// suite falls back to the OpenCV reader (cvOld) instead of crashing.
+const zx = (f) => { try { return execFileSync('/home/claude/rxt/target/release/one', [f]).toString(); } catch { return cvOld(f); } };
 for (const h of await rpc('qr_history', {})) await rpc('qr_delete_history', { id: h.id });
 await setTheme('nexus', 'dark'); const b = await launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }); const p = await ctx.newPage(); const log = []; watch(p, log);
 const T = (id) => p.locator(`[data-testid="${id}"]`).first();

@@ -187,12 +187,13 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$EC" -ne 0 ]; then
-            MSG=$(tail -n 150 "$RUNNER_TEMP/browser-e2e.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
+            { grep -A9 "=== E2E SUMMARY ===" "$RUNNER_TEMP/browser-e2e.txt" || true; grep -h "^!! " "$RUNNER_TEMP/browser-e2e.txt" || true; tail -n 60 "$RUNNER_TEMP/browser-e2e.txt"; } > "$RUNNER_TEMP/e2e-annot.txt"
+            MSG=$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' "$RUNNER_TEMP/e2e-annot.txt" | tr -d '\n' | head -c 60000)
             echo "::error title=browser-e2e failed (exit $EC)::${MSG:-no output}"
-            for f in /tmp/suite-files_real.log /tmp/suite-media_real.log /tmp/seed.log; do
+            for f in /tmp/suite-*.log; do
               if [ -f "$f" ]; then
-                M2=$(tail -n 25 "$f" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 4000)
-                echo "::error title=$(basename $f) tail::$M2"
+                M2=$(tail -n 40 "$f" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+                echo "::error title=$(basename "$f") tail::$M2"
               fi
             done
           else
