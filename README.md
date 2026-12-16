@@ -134,8 +134,9 @@ NEXUS/
 │   ├── configuration/         # configurazioni applicative
 │   └── frontend/              # React 18 + TypeScript + Vite; src/livingArt (scene+engine NVT); web-bundle/ (output build)
 ├── documentation/             # README tecnico, R42_REPORT (attuale), guide, archivio report, screenshots/current
-├── installers/                # artefatti rilasciati 1.0.0.41 + SHA256SUMS
-├── pack41/                    # payload di packaging ATTUALE (NEXUS-Portable, NEXUS-Linux)
+├── installers/                # 1.0.0.41 (attuale), versioni vecchie e SHA256SUMS
+├── pack30/                    # vecchio script NSIS 1.0.0.30 (storico)
+├── uploads/, screenshots/, r4*_shots/, NEXUS-iPhone-Screenshots/   # materiale storico
 ├── scripts/                   # e2e/probe Playwright (.mjs), benchmark, nexus_setup.nsi
 ├── tests/                     # suite storiche Python/.mjs e risultati
 ├── verification/              # evidenze e2e (screenshot/report JSON)
