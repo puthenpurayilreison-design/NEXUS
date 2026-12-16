@@ -177,6 +177,7 @@ jobs:
           set -o pipefail
           EC=0
           bash scripts/ci/browser_e2e.sh "$GITHUB_WORKSPACE" 2>&1 | tee "$RUNNER_TEMP/browser-e2e.txt" || EC=$?
+          set +e
           {
             echo "### browser-e2e (exit $EC)"
             echo '```'
