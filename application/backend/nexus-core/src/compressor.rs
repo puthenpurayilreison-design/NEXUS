@@ -1,8 +1,12 @@
-use crate::converter::ConverterManager;
+use crate::archives::{self, Meter};
 use crate::converter::bounded_worker_count;
+use crate::converter::ConverterManager;
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
+use crate::ffmpeg::{self, Kind};
 use crate::logging::StructuredLogger;
+use crate::media_jobs::file_stem_from_title;
+use crate::pictures;
 use crate::settings::SettingsManager;
 use chrono::Utc;
 use color_quant::NeuQuant;
@@ -22,10 +26,11 @@ use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use tokio::sync::watch;
 use uuid::Uuid;
-use zip::write::SimpleFileOptions;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CompressionJob {
@@ -38,7 +43,10 @@ pub struct CompressionJob {
     pub saved_bytes: Option<i64>,
     pub reduction_pct: Option<f64>,
     pub output_path: String,
-    pub status: String, // compressing | completed | failed
+    pub status: String, // queued | compressing | completed | failed | cancelled
+    /// Measured share of the work; zero while nothing measures it.
+    #[serde(default)]
+    pub progress_pct: f64,
     pub duration_ms: Option<u64>,
     pub sha256: Option<String>,
     pub error_msg: Option<String>,
@@ -114,6 +122,14 @@ impl Drop for ActiveJobGuard {
     }
 }
 
+/// What a job works on. Kept with the job, so it can run again.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Work {
+    File(PathBuf),
+    Bundle(Vec<ZipBundleItem>),
+}
+
 #[derive(Clone)]
 pub struct CompressorManager {
     db: Database,
@@ -123,6 +139,8 @@ pub struct CompressorManager {
     active_jobs: Arc<AtomicUsize>,
     /// r34: bounded worker pool for compression jobs.
     job_slots: Arc<tokio::sync::Semaphore>,
+    cancels: Arc<Mutex<HashMap<String, watch::Sender<bool>>>>,
+    naming: Arc<Mutex<()>>,
 }
 
 impl CompressorManager {
@@ -139,6 +157,8 @@ impl CompressorManager {
             data_dir,
             active_jobs: Arc::new(AtomicUsize::new(0)),
             job_slots: Arc::new(tokio::sync::Semaphore::new(bounded_worker_count(4))),
+            cancels: Arc::default(),
+            naming: Arc::default(),
         }
     }
 
@@ -171,7 +191,7 @@ impl CompressorManager {
         match ext.trim().trim_start_matches('.').to_lowercase().as_str() {
             "pdf" => Some("pdf"),
             "jpg" | "jpeg" | "png" | "webp" | "bmp" | "gif" | "tiff" | "tif" => Some("image"),
-            "mp4" | "mov" | "webm" | "mkv" | "avi" | "m4v" => Some("video"),
+            "mp4" | "mov" | "webm" | "mkv" | "avi" | "m4v" | "wmv" | "flv" | "mpg" | "mpeg" | "3gp" | "ts" => Some("video"),
             "zip" | "tar" => Some("archive"),
             _ => None,
         }
@@ -192,21 +212,25 @@ impl CompressorManager {
         } else {
             stem
         };
-        let sanitized: String = stripped
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        let trimmed = sanitized.trim();
-        if trimmed.is_empty() {
-            "compressed_file".into()
-        } else {
-            trimmed.to_string()
+        // "Foto estate (2)" stays as it is: only what a file system refuses goes.
+        file_stem_from_title(stripped)
+    }
+
+    /// "Foto small.jpg", then "Foto small (2).jpg". Names of running jobs count.
+    fn free_output(&self, dir: &Path, stem: &str, ext: &str) -> NexusResult<PathBuf> {
+        let taken: Vec<String> = self.db.with_conn(|c| {
+            let mut st = c.prepare("SELECT output_path FROM compression_jobs WHERE status IN ('queued', 'compressing')")?;
+            let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+            Ok(rows.flatten().collect())
+        })?;
+        let mut n = 1;
+        loop {
+            let name = if n == 1 { format!("{stem}.{ext}") } else { format!("{stem} ({n}).{ext}") };
+            let p = dir.join(name);
+            if !p.exists() && !taken.iter().any(|t| Path::new(t) == p) {
+                return Ok(p);
+            }
+            n += 1;
         }
     }
 
@@ -230,7 +254,7 @@ impl CompressorManager {
                 r#"
                 SELECT id, source_name, category, preset, original_bytes,
                        compressed_bytes, saved_bytes, reduction_pct, output_path,
-                       status, duration_ms, sha256, error_msg, created_at, completed_at
+                       status, duration_ms, sha256, error_msg, created_at, completed_at, progress_pct
                 FROM compression_jobs
                 ORDER BY created_at DESC
                 LIMIT 200
@@ -253,6 +277,7 @@ impl CompressorManager {
                     error_msg: row.get(12)?,
                     created_at: row.get(13)?,
                     completed_at: row.get(14)?,
+                    progress_pct: row.get::<_, Option<f64>>(15)?.unwrap_or(0.0),
                 })
             })?;
             let mut out = Vec::new();
@@ -266,191 +291,205 @@ impl CompressorManager {
     pub fn clear_history(&self) -> NexusResult<usize> {
         self.db.with_conn(|conn| {
             let n = conn.execute(
-                "DELETE FROM compression_jobs WHERE status IN ('completed', 'failed')",
+                "DELETE FROM compression_jobs WHERE status IN ('completed', 'failed', 'cancelled')",
                 [],
             )?;
             Ok(n)
         })
     }
 
+    pub fn get_job(&self, id: &str) -> NexusResult<Option<CompressionJob>> {
+        Ok(self.list_jobs()?.into_iter().find(|j| j.id == id))
+    }
+
     pub fn delete_job(&self, id: &str) -> NexusResult<()> {
+        let _ = self.cancel(id);
         self.db.with_conn(|conn| {
             conn.execute("DELETE FROM compression_jobs WHERE id = ?1", params![id])?;
             Ok(())
         })
     }
 
-    pub fn enqueue_file(&self, req: CompressFileRequest) -> NexusResult<CompressionJob> {
-        let src = PathBuf::from(&req.source_path);
-        if !src.exists() || !src.is_file() {
-            return Err(NexusError::Validation(format!(
-                "Source file does not exist: {}",
-                req.source_path
-            )));
+    pub fn cancel(&self, id: &str) -> NexusResult<()> {
+        if let Ok(map) = self.cancels.lock() {
+            if let Some(tx) = map.get(id) {
+                let _ = tx.send(true);
+            }
         }
-        let meta = std::fs::metadata(&src)?;
-        let original_bytes = meta.len();
-        if original_bytes == 0 {
-            return Err(NexusError::Validation(
-                "Cannot compress an empty (0-byte) file.".into(),
-            ));
-        }
+        self.db.with_conn(|c| {
+            c.execute(
+                "UPDATE compression_jobs SET status = 'cancelled' WHERE id = ?1 AND status IN ('queued', 'compressing')",
+                params![id],
+            )?;
+            Ok(())
+        })
+    }
 
-        let ext = src
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_lowercase();
-        let category = Self::classify_extension(&ext).ok_or_else(|| {
-            NexusError::Validation(format!(
-                "Unsupported file format '.{}'. Supported: PDF, JPG, PNG, WebP, MP4, MOV, WebM, MKV, ZIP.",
-                ext
-            ))
-        })?;
+    fn set_progress(&self, id: &str, pct: f64) {
+        let _ = self.db.with_conn(|c| {
+            c.execute(
+                "UPDATE compression_jobs SET status = 'compressing', progress_pct = ?1 WHERE id = ?2 AND status IN ('queued', 'compressing')",
+                params![pct.clamp(0.0, 99.9), id],
+            )?;
+            Ok(())
+        });
+    }
 
-        let preset = Self::normalize_preset(&req.preset).to_string();
-        let raw_display = req
-            .display_name
-            .clone()
-            .or_else(|| src.file_name().and_then(|s| s.to_str()).map(String::from))
-            .unwrap_or_else(|| "file".into());
-        let stem = Self::clean_stem(&raw_display);
-
-        let out_ext = match (category, ext.as_str()) {
-            ("archive", _) => "zip",
-            ("video", "mov") => "mov",
-            ("video", "webm") => "webm",
-            ("video", "mkv") => "mkv",
-            ("video", _) => "mp4",
-            ("image", "jpeg") => "jpg",
-            _ => ext.as_str(),
-        };
-
-        let out_dir = self.output_dir("UniversalCompressor")?;
-        let short_id = &Uuid::new_v4().to_string()[..6];
-        let out_path = out_dir.join(format!("{}-compressed-{}.{}", stem, short_id, out_ext));
-
-        let job = CompressionJob {
+    fn new_job(name: String, category: &str, preset: &str, bytes: u64, out: &Path) -> CompressionJob {
+        CompressionJob {
             id: Uuid::new_v4().to_string(),
-            source_name: raw_display,
+            source_name: name,
             category: category.to_string(),
-            preset: preset.clone(),
-            original_bytes,
+            preset: preset.to_string(),
+            original_bytes: bytes,
             compressed_bytes: None,
             saved_bytes: None,
             reduction_pct: None,
-            output_path: out_path.to_string_lossy().into_owned(),
-            status: "compressing".into(),
+            output_path: out.to_string_lossy().into_owned(),
+            status: "queued".into(),
+            progress_pct: 0.0,
             duration_ms: None,
             sha256: None,
             error_msg: None,
             created_at: Utc::now().to_rfc3339(),
             completed_at: None,
+        }
+    }
+
+    pub fn enqueue_file(&self, req: CompressFileRequest) -> NexusResult<CompressionJob> {
+        let src = PathBuf::from(req.source_path.trim());
+        if !src.is_file() {
+            return Err(NexusError::NotFound(format!("There is no file at {}", src.display())));
+        }
+        let bytes = std::fs::metadata(&src)?.len();
+        if bytes == 0 {
+            return Err(NexusError::Validation("This file is empty.".into()));
+        }
+        let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        let category = Self::classify_extension(&ext).ok_or_else(|| {
+            NexusError::Validation(if ext.is_empty() {
+                "This file has no known format. Pack it into a ZIP instead.".into()
+            } else {
+                format!("A .{ext} file cannot be made smaller by itself. Pack it into a ZIP instead.")
+            })
+        })?;
+        let preset = Self::normalize_preset(&req.preset).to_string();
+        let name = req
+            .display_name
+            .clone()
+            .or_else(|| src.file_name().and_then(|s| s.to_str()).map(String::from))
+            .unwrap_or_else(|| "file".into());
+        let out_ext = match (category, ext.as_str()) {
+            ("archive", _) => "zip",
+            ("video", "mov" | "webm" | "mkv") => ext.as_str(),
+            ("video", _) => "mp4",
+            // These two store every dot of the picture. PNG keeps them all, too.
+            ("image", "bmp" | "tif" | "tiff") => "png",
+            ("image", "jpeg") => "jpg",
+            _ => ext.as_str(),
+        }
+        .to_string();
+        let job = {
+            let _one = self.naming.lock();
+            let out = self.free_output(&self.output_dir("Compressed")?, &format!("{} small", Self::clean_stem(&name)), &out_ext)?;
+            let job = Self::new_job(name, category, &preset, bytes, &out);
+            self.insert_job(&job, &Work::File(src.clone()))?;
+            job
         };
-
-        self.insert_job(&job)?;
-
-        let mgr = self.clone();
-        let job_clone = job.clone();
-        let src_clone = src.clone();
-        tokio::spawn(async move {
-            // r34: bounded concurrency — take a worker slot before running.
-            let _permit = mgr.job_slots.clone().acquire_owned().await;
-            let _guard = ActiveJobGuard::new(mgr.active_jobs.clone());
-            let started = Instant::now();
-            let res = mgr.run_single_compression(&src_clone, &job_clone).await;
-            mgr.finalize_job(&job_clone, started.elapsed().as_millis() as u64, res);
-        });
-
+        self.start(job.clone(), Work::File(src));
         Ok(job)
     }
 
     pub fn enqueue_zip_bundle(&self, req: CompressZipBundleRequest) -> NexusResult<CompressionJob> {
         if req.items.is_empty() {
-            return Err(NexusError::Validation(
-                "Select at least one file or folder to compress into ZIP.".into(),
-            ));
+            return Err(NexusError::Validation("Choose at least one file to pack.".into()));
         }
-
-        let mut total_bytes: u64 = 0;
+        let mut bytes: u64 = 0;
         for item in &req.items {
             let p = Path::new(&item.staged_path);
-            if !p.exists() || !p.is_file() {
-                return Err(NexusError::Validation(format!(
-                    "Missing staged file: {}",
-                    item.relative_path
-                )));
+            if !p.is_file() {
+                return Err(NexusError::NotFound(format!("{} is not there any more.", item.relative_path)));
             }
-            total_bytes += std::fs::metadata(p)?.len();
+            bytes += std::fs::metadata(p)?.len();
         }
-        if total_bytes == 0 {
-            return Err(NexusError::Validation(
-                "Selected files contain 0 bytes.".into(),
-            ));
-        }
-
+        let work = Work::Bundle(req.items);
         let preset = Self::normalize_preset(&req.preset).to_string();
-        let stem = Self::clean_stem(&req.archive_name);
-        let out_dir = self.output_dir("UniversalCompressor")?;
-        let short_id = &Uuid::new_v4().to_string()[..6];
-        let out_path = out_dir.join(format!("{}-{}.zip", stem, short_id));
-
-        let label = if req.items.len() == 1 {
-            format!("{} (ZIP)", req.items[0].relative_path)
-        } else {
-            format!("{}.zip ({} files)", stem, req.items.len())
+        let stem = Self::clean_stem(&format!("{}.zip", req.archive_name.trim().trim_end_matches(".zip")));
+        let job = {
+            let _one = self.naming.lock();
+            let out = self.free_output(&self.output_dir("Compressed")?, &stem, "zip")?;
+            let name = out.file_name().and_then(|n| n.to_str()).unwrap_or("archive.zip").to_string();
+            let job = Self::new_job(name, "archive", &preset, bytes, &out);
+            self.insert_job(&job, &work)?;
+            job
         };
-
-        let job = CompressionJob {
-            id: Uuid::new_v4().to_string(),
-            source_name: label,
-            category: "archive".into(),
-            preset: preset.clone(),
-            original_bytes: total_bytes,
-            compressed_bytes: None,
-            saved_bytes: None,
-            reduction_pct: None,
-            output_path: out_path.to_string_lossy().into_owned(),
-            status: "compressing".into(),
-            duration_ms: None,
-            sha256: None,
-            error_msg: None,
-            created_at: Utc::now().to_rfc3339(),
-            completed_at: None,
-        };
-
-        self.insert_job(&job)?;
-
-        let mgr = self.clone();
-        let job_clone = job.clone();
-        let items = req.items;
-        tokio::spawn(async move {
-            let _guard = ActiveJobGuard::new(mgr.active_jobs.clone());
-            let started = Instant::now();
-            let dst = PathBuf::from(&job_clone.output_path);
-            let preset_str = job_clone.preset.clone();
-            let res = tokio::task::spawn_blocking(move || {
-                Self::compress_items_to_zip_blocking(&items, &dst, &preset_str)
-            })
-            .await
-            .map_err(|e| NexusError::Internal(e.to_string()))
-            .and_then(|r| r);
-            mgr.finalize_job(&job_clone, started.elapsed().as_millis() as u64, res);
-        });
-
+        self.start(job.clone(), work);
         Ok(job)
     }
 
-    fn insert_job(&self, job: &CompressionJob) -> NexusResult<()> {
+    /// A list of files. One that cannot be used shows up as failed with the
+    /// reason; it used to stop the whole list halfway.
+    pub fn enqueue_all(&self, list: Vec<CompressFileRequest>) -> NexusResult<Vec<CompressionJob>> {
+        let mut out = Vec::with_capacity(list.len());
+        for req in list {
+            match self.enqueue_file(req.clone()) {
+                Ok(j) => out.push(j),
+                Err(e) => {
+                    let src = PathBuf::from(req.source_path.trim());
+                    let name = req
+                        .display_name
+                        .or_else(|| src.file_name().and_then(|n| n.to_str()).map(String::from))
+                        .unwrap_or_else(|| "file".into());
+                    let bytes = std::fs::metadata(&src).map(|m| m.len()).unwrap_or(0);
+                    let mut j = Self::new_job(name, "file", Self::normalize_preset(&req.preset), bytes, Path::new(""));
+                    self.insert_job(&j, &Work::File(src))?;
+                    self.fail(&j.id, 0, &e)?;
+                    j.status = "failed".into();
+                    j.error_msg = Some(said(&e));
+                    out.push(j);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Runs a stopped or failed job again with the same settings.
+    pub fn retry(&self, id: &str) -> NexusResult<CompressionJob> {
+        let old = self
+            .get_job(id)?
+            .ok_or_else(|| NexusError::NotFound("This file is no longer in the list.".into()))?;
+        let work: Option<String> = self.db.with_conn(|c| {
+            Ok(c.query_row("SELECT work_json FROM compression_jobs WHERE id = ?1", params![id], |r| r.get(0))?)
+        })?;
+        let work: Work = work
+            .and_then(|w| serde_json::from_str(&w).ok())
+            .ok_or_else(|| NexusError::NotFound("Add the file again: this entry is from an older version.".into()))?;
+        let new = match work {
+            Work::File(p) => self.enqueue_file(CompressFileRequest {
+                source_path: p.to_string_lossy().into_owned(),
+                display_name: Some(old.source_name),
+                preset: old.preset,
+            })?,
+            Work::Bundle(items) => self.enqueue_zip_bundle(CompressZipBundleRequest {
+                archive_name: old.source_name,
+                items,
+                preset: old.preset,
+            })?,
+        };
+        if matches!(old.status.as_str(), "failed" | "cancelled") {
+            self.delete_job(id)?;
+        }
+        Ok(new)
+    }
+
+    fn insert_job(&self, job: &CompressionJob, work: &Work) -> NexusResult<()> {
+        let work = serde_json::to_string(work)?;
         self.db.with_conn(|conn| {
             conn.execute(
-                r#"
-                INSERT INTO compression_jobs (
-                    id, source_name, category, preset, original_bytes,
-                    compressed_bytes, saved_bytes, reduction_pct, output_path,
-                    status, duration_ms, sha256, error_msg, created_at, completed_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, NULL, ?6, ?7, NULL, NULL, NULL, ?8, NULL)
-                "#,
+                "INSERT INTO compression_jobs (id, source_name, category, preset, original_bytes, \
+                 compressed_bytes, saved_bytes, reduction_pct, output_path, status, duration_ms, \
+                 sha256, error_msg, created_at, completed_at, progress_pct, work_json) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, NULL, ?6, ?7, NULL, NULL, NULL, ?8, NULL, 0, ?9)",
                 params![
                     job.id,
                     job.source_name,
@@ -460,120 +499,154 @@ impl CompressorManager {
                     job.output_path,
                     job.status,
                     job.created_at,
+                    work,
                 ],
             )?;
             Ok(())
         })
     }
 
-    fn finalize_job(&self, job: &CompressionJob, duration_ms: u64, result: NexusResult<()>) {
+    fn start(&self, job: CompressionJob, work: Work) {
+        let (tx, mut rx) = watch::channel(false);
+        if let Ok(mut m) = self.cancels.lock() {
+            m.insert(job.id.clone(), tx);
+        }
+        let me = self.clone();
+        tokio::spawn(async move {
+            let slot = tokio::select! {
+                s = me.job_slots.clone().acquire_owned() => s.ok(),
+                _ = rx.wait_for(|c| *c) => None,
+            };
+            let stopped = *rx.borrow();
+            let started = Instant::now();
+            let result = if stopped || slot.is_none() {
+                Err(NexusError::Cancelled)
+            } else {
+                let _guard = ActiveJobGuard::new(me.active_jobs.clone());
+                me.set_progress(&job.id, 0.0);
+                me.run(&job, work, rx).await
+            };
+            me.finalize_job(&job, started.elapsed().as_millis() as u64, result);
+            if let Ok(mut m) = me.cancels.lock() {
+                m.remove(&job.id);
+            }
+        });
+    }
+
+    /// Writes next to the result under a hidden name and renames at the end.
+    async fn run(&self, job: &CompressionJob, work: Work, mut rx: watch::Receiver<bool>) -> NexusResult<(PathBuf, Option<String>)> {
+        let target = PathBuf::from(&job.output_path);
+        let dir = target.parent().map(Path::to_path_buf).unwrap_or_default();
+        let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("bin").to_string();
+        let part = dir.join(format!(".nexus-{}.{ext}", &job.id[..8]));
+        let mut last = 0.0;
+        let me = self.clone();
+        let id = job.id.clone();
+        let mut report = move |p: f64| {
+            if p - last >= 0.4 {
+                last = p;
+                me.set_progress(&id, p);
+            }
+        };
+        let made: NexusResult<Option<String>> = match work {
+            Work::File(src) if job.category == "video" => {
+                Self::compress_video(&src, &part, &job.preset, &mut rx, &mut report).await
+            }
+            work => {
+                let (p, preset, category) = (part.clone(), job.preset.clone(), job.category.clone());
+                let watch = rx.clone();
+                tokio::task::spawn_blocking(move || {
+                    let cancelled = || *watch.borrow();
+                    match work {
+                        Work::Bundle(items) => Self::pack_items(&items, &p, &preset, &mut report, &cancelled).map(|_| None),
+                        Work::File(src) => match category.as_str() {
+                            "pdf" => Self::compress_pdf_blocking(&src, &p, &preset).map(|_| None),
+                            "image" => Self::compress_picture(&src, &p, &preset),
+                            _ => Self::recompress_archive(&src, &p, &preset, &mut report, &cancelled),
+                        },
+                    }
+                })
+                .await
+                .map_err(|e| NexusError::Internal(e.to_string()))
+                .and_then(|r| r)
+            }
+        };
+        let made = made.and_then(|n| if *rx.borrow() { Err(NexusError::Cancelled) } else { Ok(n) });
+        let done = made.and_then(|note| {
+            let _one = self.naming.lock();
+            let end = if target.exists() {
+                let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("compressed").to_string();
+                self.free_output(&dir, &stem, &ext)?
+            } else {
+                target.clone()
+            };
+            std::fs::rename(&part, &end)?;
+            Ok((end, note))
+        });
+        if done.is_err() {
+            let _ = std::fs::remove_file(&part);
+        }
+        done
+    }
+
+    fn finalize_job(&self, job: &CompressionJob, duration_ms: u64, result: NexusResult<(PathBuf, Option<String>)>) {
         let now = Utc::now().to_rfc3339();
         match result {
-            Ok(()) => {
-                let dst = Path::new(&job.output_path);
-                let comp_bytes = std::fs::metadata(dst)
-                    .map(|m| m.len())
-                    .unwrap_or(job.original_bytes);
-                let saved = (job.original_bytes as i64) - (comp_bytes as i64);
+            Ok((path, note)) => {
+                let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(job.original_bytes);
+                let saved = job.original_bytes as i64 - size as i64;
                 let pct = if job.original_bytes > 0 {
-                    ((saved as f64) / (job.original_bytes as f64) * 1000.0).round() / 10.0
+                    (saved as f64 / job.original_bytes as f64 * 1000.0).round() / 10.0
                 } else {
                     0.0
                 };
-                let sha = Self::compute_sha256(dst).ok();
+                let sha = Self::compute_sha256(&path).ok();
                 let _ = self.db.with_conn(|conn| {
                     conn.execute(
-                        r#"
-                        UPDATE compression_jobs
-                        SET status = 'completed',
-                            compressed_bytes = ?1,
-                            saved_bytes = ?2,
-                            reduction_pct = ?3,
-                            duration_ms = ?4,
-                            sha256 = ?5,
-                            completed_at = ?6
-                        WHERE id = ?7
-                        "#,
-                        params![
-                            comp_bytes as i64,
-                            saved,
-                            pct,
-                            duration_ms as i64,
-                            sha,
-                            now,
-                            job.id
-                        ],
+                        "UPDATE compression_jobs SET status = 'completed', progress_pct = 100, \
+                         compressed_bytes = ?1, saved_bytes = ?2, reduction_pct = ?3, duration_ms = ?4, \
+                         sha256 = ?5, completed_at = ?6, output_path = ?7, error_msg = ?8 WHERE id = ?9",
+                        params![size as i64, saved, pct, duration_ms as i64, sha, now, path.to_string_lossy(), note, job.id],
                     )?;
                     Ok(())
                 });
+                let _ = self.db.push_notification(
+                    "success",
+                    "Compressor",
+                    "Compression finished",
+                    &if saved > 0 {
+                        format!("{} is {pct:.0}% smaller", job.source_name)
+                    } else {
+                        format!("{} was already as small as it gets", job.source_name)
+                    },
+                );
                 self.logger.info(
                     "compressor",
-                    &format!(
-                        "Compressed '{}' ({} -> {} bytes, {:.1}% saved)",
-                        job.source_name, job.original_bytes, comp_bytes, pct
-                    ),
+                    &format!("{} -> {} bytes, {pct:.1}% saved", job.original_bytes, size),
                 );
             }
-            Err(e) => {
-                let err_str = e.to_string();
-                let _ = self.db.with_conn(|conn| {
-                    conn.execute(
-                        r#"
-                        UPDATE compression_jobs
-                        SET status = 'failed',
-                            duration_ms = ?1,
-                            error_msg = ?2,
-                            completed_at = ?3
-                        WHERE id = ?4
-                        "#,
-                        params![duration_ms as i64, err_str, now, job.id],
-                    )?;
+            Err(NexusError::Cancelled) => {
+                let _ = self.db.with_conn(|c| {
+                    c.execute("UPDATE compression_jobs SET status = 'cancelled', progress_pct = 0 WHERE id = ?1", params![job.id])?;
                     Ok(())
                 });
-                self.logger
-                    .error("compressor", &format!("Compression failed: {}", err_str));
+            }
+            Err(e) => {
+                let _ = self.fail(&job.id, duration_ms, &e);
             }
         }
     }
 
-    async fn run_single_compression(&self, src: &Path, job: &CompressionJob) -> NexusResult<()> {
-        let dst = PathBuf::from(&job.output_path);
-        match job.category.as_str() {
-            "pdf" => {
-                let s = src.to_path_buf();
-                let d = dst.clone();
-                let p = job.preset.clone();
-                tokio::task::spawn_blocking(move || Self::compress_pdf_blocking(&s, &d, &p))
-                    .await
-                    .map_err(|e| NexusError::Internal(e.to_string()))??;
-            }
-            "image" => {
-                let s = src.to_path_buf();
-                let d = dst.clone();
-                let p = job.preset.clone();
-                tokio::task::spawn_blocking(move || Self::compress_image_blocking(&s, &d, &p))
-                    .await
-                    .map_err(|e| NexusError::Internal(e.to_string()))??;
-            }
-            "video" => {
-                Self::compress_video_ffmpeg(src, &dst, &job.preset).await?;
-            }
-            "archive" => {
-                let s = src.to_path_buf();
-                let d = dst.clone();
-                let p = job.preset.clone();
-                tokio::task::spawn_blocking(move || Self::recompress_archive_blocking(&s, &d, &p))
-                    .await
-                    .map_err(|e| NexusError::Internal(e.to_string()))??;
-            }
-            other => {
-                return Err(NexusError::Validation(format!(
-                    "Unsupported compression category: {}",
-                    other
-                )))
-            }
-        }
-        Ok(())
+    fn fail(&self, id: &str, duration_ms: u64, e: &NexusError) -> NexusResult<()> {
+        let text = said(e);
+        self.logger.error("compressor", &format!("Compression failed: {text}"));
+        self.db.with_conn(|conn| {
+            conn.execute(
+                "UPDATE compression_jobs SET status = 'failed', duration_ms = ?1, error_msg = ?2, completed_at = ?3 WHERE id = ?4",
+                params![duration_ms as i64, text, Utc::now().to_rfc3339(), id],
+            )?;
+            Ok(())
+        })
     }
 
     /// Native Rust PDF optimizer:
@@ -589,7 +662,10 @@ impl CompressorManager {
         };
 
         let mut doc = Document::load(src)
-            .map_err(|e| NexusError::Conversion(format!("Invalid or encrypted PDF: {}", e)))?;
+            .map_err(|e| NexusError::Conversion(format!("This PDF cannot be read: {e}")))?;
+        if doc.is_encrypted() {
+            return Err(NexusError::Conversion("This PDF is protected with a password.".into()));
+        }
 
         // Strip bulky XMP Metadata stream references on Catalog if not high_quality
         if preset != "high_quality" {
@@ -614,7 +690,19 @@ impl CompressorManager {
             if is_image {
                 let has_mask =
                     stream.dict.get(b"SMask").is_ok() || stream.dict.get(b"ImageMask").is_ok();
-                if has_mask {
+                // Printing colours (CMYK), spot colours and pictures with their
+                // own value map come out wrong when they are written again.
+                let plain = match stream.dict.get(b"ColorSpace") {
+                    Ok(Object::Name(n)) => matches!(n.as_slice(), b"DeviceRGB" | b"DeviceGray" | b"RGB" | b"G"),
+                    Ok(Object::Array(a)) => a
+                        .first()
+                        .and_then(|f| f.as_name().ok())
+                        .is_some_and(|n| matches!(n, b"ICCBased" | b"CalRGB" | b"CalGray")),
+                    // Written down elsewhere: the number of channels decides below.
+                    Ok(Object::Reference(_)) => true,
+                    _ => false,
+                };
+                if has_mask || !plain || stream.dict.get(b"Decode").is_ok() {
                     continue;
                 }
 
@@ -632,8 +720,11 @@ impl CompressorManager {
 
                 let mut decoded_img: Option<DynamicImage> = None;
 
-                if filter_name.as_deref() == Some(b"DCTDecode") {
-                    decoded_img = image::load_from_memory(&stream.content).ok();
+                let jpeg = filter_name.as_deref() == Some(b"DCTDecode");
+                if jpeg {
+                    if matches!(pictures::jpeg_parts(&stream.content), Some(1 | 3)) {
+                        decoded_img = image::load_from_memory(&stream.content).ok();
+                    }
                 } else {
                     let w = stream
                         .dict
@@ -684,18 +775,22 @@ impl CompressorManager {
                         img = img.resize(max_dim, max_dim, FilterType::Lanczos3);
                     }
                     let (nw, nh) = img.dimensions();
-                    let rgb = composite_over_white(&img);
+                    // A grey scan stays grey: three equal channels only add size.
+                    let grey = matches!(img, DynamicImage::ImageLuma8(_));
+                    let (raw, kind) = if grey {
+                        (img.to_luma8().into_raw(), image::ExtendedColorType::L8)
+                    } else {
+                        (pictures::on_white(&img).into_raw(), image::ExtendedColorType::Rgb8)
+                    };
                     let mut jpg_buf = Vec::new();
                     if JpegEncoder::new_with_quality(&mut jpg_buf, jpeg_q)
-                        .write_image(rgb.as_raw(), nw, nh, image::ExtendedColorType::Rgb8)
+                        .write_image(&raw, nw, nh, kind)
                         .is_ok()
                         && jpg_buf.len() + 32 < orig_len
                     {
                         stream.dict.set("Width", Object::Integer(nw as i64));
                         stream.dict.set("Height", Object::Integer(nh as i64));
-                        stream
-                            .dict
-                            .set("ColorSpace", Object::Name(b"DeviceRGB".to_vec()));
+                        // The colour space stays: same channels, same meaning.
                         stream.dict.set("BitsPerComponent", Object::Integer(8));
                         stream
                             .dict
@@ -737,6 +832,65 @@ impl CompressorManager {
         Ok(())
     }
 
+    /// One picture. Moving ones used to come back as their first frame, and scans
+    /// with several pages as the first page.
+    fn compress_picture(src: &Path, dst: &Path, preset: &str) -> NexusResult<Option<String>> {
+        let head = {
+            let mut b = Vec::new();
+            File::open(src)?.take(64).read_to_end(&mut b)?;
+            b
+        };
+        if head.starts_with(b"GIF8") {
+            return Self::compress_gif(src, dst, preset);
+        }
+        // "VP8X" with the animation bit.
+        if head.len() > 20 && &head[8..12] == b"WEBP" && &head[12..16] == b"VP8X" && head[20] & 0x02 != 0 {
+            std::fs::copy(src, dst)?;
+            return Ok(Some("This WebP moves. It was kept as it is.".into()));
+        }
+        let pages = pictures::tiff_pages(src);
+        if pages > 1 {
+            return Err(NexusError::Conversion(format!(
+                "This TIFF has {pages} pages. Make a PDF from it in PDF Studio instead."
+            )));
+        }
+        Self::compress_image_blocking(src, dst, preset).map(|_| None)
+    }
+
+    fn compress_gif(src: &Path, dst: &Path, preset: &str) -> NexusResult<Option<String>> {
+        let Some(bin) = ConverterManager::find_binary("ffmpeg") else {
+            std::fs::copy(src, dst)?;
+            return Ok(Some("FFmpeg is needed to make a GIF smaller.".into()));
+        };
+        let (colors, side) = match preset {
+            "high_quality" => (256, 0),
+            "smallest_size" => (64, 480),
+            _ => (128, 800),
+        };
+        let size = if side > 0 {
+            format!("scale='if(gte(iw,ih),min({side},iw),-1)':'if(gte(iw,ih),-1,min({side},ih))':flags=lanczos,")
+        } else {
+            String::new()
+        };
+        let filter = format!(
+            "[0:v]{size}split[a][b];[a]palettegen=max_colors={colors}:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
+        );
+        let out = crate::std_cmd_no_window(bin)
+            .args(["-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-i"])
+            .arg(src)
+            .args(["-filter_complex", &filter, "-loop", "0"])
+            .arg(dst)
+            .stdin(std::process::Stdio::null())
+            .output()?;
+        if !out.status.success() {
+            return Err(NexusError::Conversion(ffmpeg::reason(&String::from_utf8_lossy(&out.stderr))));
+        }
+        if std::fs::metadata(dst)?.len() >= std::fs::metadata(src)?.len() {
+            std::fs::copy(src, dst)?;
+        }
+        Ok(None)
+    }
+
     /// Compresses JPG, PNG, WebP, BMP, GIF, and TIFF with preset quality & palette optimization.
     pub fn compress_image_blocking(src: &Path, dst: &Path, preset: &str) -> NexusResult<()> {
         let original_bytes = std::fs::metadata(src)?.len();
@@ -750,14 +904,17 @@ impl CompressorManager {
         // For WebP, prefer FFmpeg libwebp lossy encoder when available for genuine preset compression
         if ext == "webp" {
             if let Some(ffmpeg) = ConverterManager::find_binary("ffmpeg") {
+                // The encoder gets the upright picture, not the stored grid.
+                let upright = tempfile::Builder::new().prefix("nexus_").suffix(".png").tempfile()?.into_temp_path();
+                pictures::write_png(&pictures::open(src)?.image, None, false, &upright)?;
                 // r20: bounded candidate ladder (max 2 real encodes) mirroring the
                 // JPEG approach — smallest_size evaluates (1600, q42) then
                 // (1280, q34) and keeps the smaller real output.
                 let ladder: &[(&str, Option<&str>)] = match preset {
                     "high_quality" => &[("84", None)],
                     "smallest_size" => &[
-                        ("42", Some("scale='min(1600,iw)':-2")),
-                        ("34", Some("scale='min(1280,iw)':-2")),
+                        ("42", Some("scale='if(gte(iw,ih),min(1600,iw),-1)':'if(gte(iw,ih),-1,min(1600,ih))'")),
+                        ("34", Some("scale='if(gte(iw,ih),min(1280,iw),-1)':'if(gte(iw,ih),-1,min(1280,ih))'")),
                     ],
                     _ => &[("68", None)],
                 };
@@ -766,8 +923,9 @@ impl CompressorManager {
                 for (idx, (q, vf)) in ladder.iter().enumerate() {
                     let cand = dst.with_extension(format!("cand{}.webp", idx));
                     let mut cmd = crate::std_cmd_no_window(&ffmpeg);
-                    cmd.args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
-                        .arg(src);
+                    cmd.args(["-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-i"])
+                        .arg(&upright)
+                        .stdin(std::process::Stdio::null());
                     if let Some(v) = vf {
                         cmd.args(["-vf", v]);
                     }
@@ -797,8 +955,9 @@ impl CompressorManager {
             }
         }
 
-        let mut img = image::open(src)
-            .map_err(|e| NexusError::Conversion(format!("Failed to decode image: {}", e)))?;
+        // Turned the way the camera held it: the note about that is gone after
+        // encoding, and the photo used to lie on its side.
+        let pictures::Picture { image: mut img, exif } = pictures::open(src)?;
 
         let max_dim: u32 = match preset {
             "high_quality" => 3840,
@@ -812,7 +971,7 @@ impl CompressorManager {
 
         match ext.as_str() {
             "jpg" | "jpeg" => {
-                let rgb = composite_over_white(&img);
+                let rgb = pictures::on_white(&img);
                 let (src_w, src_h) = (rgb.width(), rgb.height());
 
                 // r20: bounded candidate ladder. smallest_size is INTELLIGENTLY
@@ -884,6 +1043,10 @@ impl CompressorManager {
                     }
                 }
 
+                // Date, place and camera weigh a few kilobytes and sort the album.
+                if let Some(x) = exif.as_deref().filter(|x| x.len() < 60_000) {
+                    best_buf = pictures::jpeg_with_exif(best_buf, x);
+                }
                 if (best_buf.len() as u64) < original_bytes {
                     std::fs::write(dst, best_buf)?;
                 } else {
@@ -1010,222 +1173,176 @@ impl CompressorManager {
         Ok(())
     }
 
-    /// Compresses MP4, MOV, WebM, MKV, and AVI via FFmpeg with CRF & resolution optimization.
-    async fn compress_video_ffmpeg(src: &Path, dst: &Path, preset: &str) -> NexusResult<()> {
-        let ffmpeg = ConverterManager::find_binary("ffmpeg").ok_or_else(|| {
-            NexusError::Conversion(
-                "FFmpeg is required for video compression (place ffmpeg in NEXUS/bin or system PATH).".into(),
-            )
-        })?;
-        let original_bytes = std::fs::metadata(src)?.len();
-        let ext = dst
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("mp4")
-            .to_lowercase();
-
-        let mut cmd = crate::tokio_cmd_no_window(ffmpeg);
-        cmd.args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
-            .arg(src)
-            .args(["-map_metadata", "-1"]);
-
-        if ext == "webm" {
-            let (crf, ab, scale) = match preset {
-                "high_quality" => ("28", "128k", None),
-                "smallest_size" => ("40", "64k", Some("scale='min(1280,iw)':-2")),
-                _ => ("34", "96k", Some("scale='min(1920,iw)':-2")),
-            };
-            if let Some(vf) = scale {
-                cmd.args(["-vf", vf]);
-            }
-            cmd.args([
-                "-c:v",
-                "libvpx-vp9",
-                "-crf",
-                crf,
-                "-b:v",
-                "0",
-                "-row-mt",
-                "1",
-                "-cpu-used",
-                "4",
-                "-c:a",
-                "libopus",
-                "-b:a",
-                ab,
-            ]);
-        } else {
-            let (crf, ab, scale) = match preset {
-                "high_quality" => ("23", "160k", None),
-                "smallest_size" => ("34", "96k", Some("scale='min(1280,iw)':-2")),
-                _ => ("28", "128k", Some("scale='min(1920,iw)':-2")),
-            };
-            if let Some(vf) = scale {
-                cmd.args(["-vf", vf]);
-            }
-            cmd.args([
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                crf,
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                ab,
-                "-movflags",
-                "+faststart",
-            ]);
+    /// Smaller films: a stronger encoding, and for the two smaller presets a
+    /// limit for the longer side. The old limit looked at the width only, so an
+    /// upright 4K film from a phone stayed twice as large as a lying one.
+    async fn compress_video(
+        src: &Path,
+        dst: &Path,
+        preset: &str,
+        cancel: &mut watch::Receiver<bool>,
+        report: &mut (dyn FnMut(f64) + Send),
+    ) -> NexusResult<Option<String>> {
+        let before = std::fs::metadata(src)?.len();
+        let to = dst.extension().and_then(|e| e.to_str()).unwrap_or("mp4").to_lowercase();
+        let probe = ffmpeg::probe(src).await.unwrap_or_default();
+        if !probe.streams.is_empty() && probe.first(Kind::Video).is_none() {
+            return Err(NexusError::Conversion("There is no picture in this file.".into()));
         }
-
-        cmd.arg(dst);
-        let out = cmd.output().await?;
-        if !out.status.success() {
-            return Err(NexusError::Conversion(format!(
-                "Video compression failed: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            )));
-        }
-
-        if let Ok(m) = std::fs::metadata(dst) {
-            if m.len() > original_bytes && src.extension() == dst.extension() {
-                std::fs::copy(src, dst)?;
-            }
-        }
-        Ok(())
-    }
-
-    /// Recompresses an existing `.zip` or `.tar` archive into a maximum-deflate `.zip`
-    /// while stripping OS junk entries (`__MACOSX`, `.DS_Store`, `Thumbs.db`).
-    pub fn recompress_archive_blocking(src: &Path, dst: &Path, preset: &str) -> NexusResult<()> {
-        let original_bytes = std::fs::metadata(src)?.len();
-        let ext = src
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("zip")
-            .to_lowercase();
-
-        let level: i64 = match preset {
-            "high_quality" => 6,
-            _ => 9,
+        let long = probe.first(Kind::Video).map(|v| v.width.max(v.height)).unwrap_or(0);
+        let limit = match preset {
+            "high_quality" => 0,
+            "smallest_size" => 1280,
+            _ => 1920,
         };
-        let opts = SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated)
-            .compression_level(Some(level));
-
-        let out_file = BufWriter::new(File::create(dst)?);
-        let mut writer = zip::ZipWriter::new(out_file);
-
-        if ext == "tar" {
-            let mut archive = tar::Archive::new(BufReader::new(File::open(src)?));
-            for entry_res in archive.entries()? {
-                let mut entry = entry_res?;
-                if entry.header().entry_type().is_dir() {
-                    continue;
-                }
-                let rel = entry.path()?.to_string_lossy().replace('\\', "/");
-                if is_os_junk_entry(&rel) {
-                    continue;
-                }
-                writer
-                    .start_file(&rel, opts)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                std::io::copy(&mut entry, &mut writer)?;
+        let mut a: Vec<String> = vec!["-i".into(), src.to_string_lossy().into_owned()];
+        let mut add = |l: &[&str]| a.extend(l.iter().map(|s| s.to_string()));
+        if !probe.streams.is_empty() {
+            add(&["-map", "0:V:0", "-map", if to == "webm" { "0:a:0?" } else { "0:a?" }]);
+            // Subtitles weigh nothing: losing them would be a bad surprise.
+            let words = ["subrip", "ass", "ssa", "webvtt", "mov_text", "text"];
+            let subs: Vec<String> = probe
+                .all(Kind::Subtitle)
+                .filter(|s| to == "mkv" || (to != "webm" && words.contains(&s.codec.as_str())))
+                .map(|s| format!("0:{}", s.index))
+                .collect();
+            for m in &subs {
+                add(&["-map", m]);
             }
+            if !subs.is_empty() {
+                add(&["-c:s", if to == "mkv" { "copy" } else { "mov_text" }]);
+            }
+        }
+        let even = "trunc(iw/2)*2:trunc(ih/2)*2".to_string();
+        let scale = if limit > 0 && long > limit {
+            format!("'if(gte(iw,ih),{limit},-2)':'if(gte(iw,ih),-2,{limit})'")
         } else {
-            let mut archive = zip::ZipArchive::new(BufReader::new(File::open(src)?))
-                .map_err(|e| NexusError::Conversion(format!("Invalid ZIP archive: {}", e)))?;
-            for i in 0..archive.len() {
-                let mut entry = archive
-                    .by_index(i)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                if entry.is_dir() {
-                    continue;
-                }
-                let rel = entry.name().replace('\\', "/");
-                if preset != "high_quality" && is_os_junk_entry(&rel) {
-                    continue;
-                }
-                writer
-                    .start_file(&rel, opts)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                std::io::copy(&mut entry, &mut writer)?;
+            even
+        };
+        add(&["-vf", &format!("scale={scale}")]);
+        if to == "webm" {
+            let (crf, ab) = match preset {
+                "high_quality" => ("28", "128k"),
+                "smallest_size" => ("40", "64k"),
+                _ => ("34", "96k"),
+            };
+            add(&["-c:v", "libvpx-vp9", "-crf", crf, "-b:v", "0", "-row-mt", "1", "-cpu-used", "4", "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", ab]);
+        } else {
+            let (crf, ab) = match preset {
+                "high_quality" => ("23", "160k"),
+                "smallest_size" => ("32", "96k"),
+                _ => ("27", "128k"),
+            };
+            add(&["-c:v", "libx264", "-preset", "fast", "-crf", crf, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", ab]);
+            if to != "mkv" {
+                add(&["-movflags", "+faststart"]);
             }
         }
+        add(&["-map_metadata", "0"]);
+        a.push(dst.to_string_lossy().into_owned());
+        ffmpeg::run(&a, probe.duration, cancel, report).await?;
 
-        writer
-            .finish()
-            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-
-        if ext == "zip" {
-            if let Ok(m) = std::fs::metadata(dst) {
-                if m.len() > original_bytes {
-                    std::fs::copy(src, dst)?;
-                }
+        if std::fs::metadata(dst)?.len() >= before {
+            // The original is better and smaller: never hand over a worse file.
+            let same = src.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(&to));
+            if same {
+                std::fs::copy(src, dst)?;
+            } else {
+                return Err(NexusError::Conversion(
+                    "This film is already compressed well. The result would be larger, so nothing was saved.".into(),
+                ));
             }
         }
-        Ok(())
+        Ok(None)
     }
 
-    pub fn compress_items_to_zip_blocking(
+    /// Packs an existing archive again, as tightly as ZIP can, without the
+    /// files macOS and Windows hide in there.
+    fn recompress_archive(
+        src: &Path,
+        dst: &Path,
+        preset: &str,
+        report: &mut dyn FnMut(f64),
+        cancelled: &dyn Fn() -> bool,
+    ) -> NexusResult<Option<String>> {
+        let before = std::fs::metadata(src)?.len();
+        let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("zip").to_lowercase();
+        let room = tempfile::Builder::new().prefix("nexus_arc_").tempdir()?;
+        let links = {
+            // `unpack` counts to one half: the other half is packing.
+            let mut m = Meter { total: 0, done: 0, report: &mut *report, cancelled };
+            archives::unpack(src, &ext, room.path(), &mut m)?
+        };
+        let mut files = Vec::new();
+        archives::list(room.path(), room.path(), &mut files)?;
+        let items: Vec<ZipBundleItem> = files
+            .into_iter()
+            .map(|(full, rel, dir)| ZipBundleItem {
+                staged_path: full.to_string_lossy().into_owned(),
+                relative_path: format!("{}{}", rel.to_string_lossy(), if dir { "/" } else { "" }),
+            })
+            .collect();
+        Self::pack_items(&items, dst, preset, &mut |p| report(50.0 + p / 2.0), cancelled)?;
+        if ext == "zip" && links == 0 && std::fs::metadata(dst)?.len() >= before {
+            std::fs::copy(src, dst)?;
+        }
+        Ok((links > 0).then(|| "Links to files outside the archive were left out.".to_string()))
+    }
+
+    fn pack_items(
         items: &[ZipBundleItem],
         dst: &Path,
         preset: &str,
+        report: &mut dyn FnMut(f64),
+        cancelled: &dyn Fn() -> bool,
     ) -> NexusResult<()> {
-        let level: i64 = match preset {
-            "high_quality" => 6,
-            _ => 9,
-        };
-        let opts = SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated)
-            .compression_level(Some(level));
-
-        let out_file = BufWriter::new(File::create(dst)?);
-        let mut writer = zip::ZipWriter::new(out_file);
-        let mut used_names = std::collections::HashSet::new();
-
+        let level: i64 = if preset == "high_quality" { 6 } else { 9 };
+        let total = items
+            .iter()
+            .filter_map(|i| std::fs::metadata(&i.staged_path).ok())
+            .filter(|m| m.is_file())
+            .map(|m| m.len())
+            .sum();
+        let mut meter = Meter { total, done: 0, report, cancelled };
+        let mut writer = zip::ZipWriter::new(BufWriter::new(File::create(dst)?));
+        let mut used = std::collections::HashSet::new();
         for item in items {
-            let clean_rel = sanitize_zip_rel_path(&item.relative_path);
-            if clean_rel.is_empty() || (preset != "high_quality" && is_os_junk_entry(&clean_rel)) {
+            let rel = sanitize_zip_rel_path(&item.relative_path);
+            if rel.is_empty() || (preset != "high_quality" && is_os_junk_entry(&rel)) {
                 continue;
             }
-            let mut final_rel = clean_rel.clone();
-            let mut dup = 1usize;
-            while used_names.contains(&final_rel) {
-                let p = Path::new(&clean_rel);
-                let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
-                let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
-                let parent = p
-                    .parent()
-                    .map(|pr| pr.to_string_lossy().replace('\\', "/"))
-                    .unwrap_or_default();
-                let fname = if ext.is_empty() {
-                    format!("{}_{}", stem, dup)
-                } else {
-                    format!("{}_{}.{}", stem, dup, ext)
-                };
-                final_rel = if parent.is_empty() {
-                    fname
-                } else {
-                    format!("{}/{}", parent, fname)
-                };
-                dup += 1;
+            let full = Path::new(&item.staged_path);
+            if full.is_dir() {
+                writer
+                    .add_directory(format!("{rel}/"), archives::zip_options(full))
+                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
+                continue;
             }
-            used_names.insert(final_rel.clone());
-
-            writer
-                .start_file(&final_rel, opts)
-                .map_err(|e| NexusError::Conversion(e.to_string()))?;
-            let mut src_f = BufReader::new(File::open(&item.staged_path)?);
-            std::io::copy(&mut src_f, &mut writer)?;
+            // Two files of the same name from different folders.
+            let mut name = rel.clone();
+            let mut n = 2;
+            while !used.insert(name.to_lowercase()) {
+                let (head, file) = rel.rsplit_once('/').map(|(h, f)| (format!("{h}/"), f)).unwrap_or((String::new(), &rel));
+                name = match file.rsplit_once('.').filter(|(s, _)| !s.is_empty()) {
+                    Some((s, e)) => format!("{head}{s} ({n}).{e}"),
+                    None => format!("{head}{file} ({n})"),
+                };
+                n += 1;
+            }
+            // Pictures, films and archives do not shrink twice: trying takes
+            // minutes and makes them a little larger.
+            let options = if is_packed_already(&name) {
+                archives::zip_options(full).compression_method(zip::CompressionMethod::Stored)
+            } else {
+                archives::zip_options(full).compression_level(Some(level))
+            };
+            writer.start_file(&name, options).map_err(|e| NexusError::Conversion(e.to_string()))?;
+            meter.copy(&mut BufReader::new(File::open(full)?), &mut writer)?;
         }
-
         writer
             .finish()
-            .map_err(|e| NexusError::Conversion(e.to_string()))?;
+            .map_err(|e| NexusError::Conversion(e.to_string()))?
+            .flush()?;
         Ok(())
     }
 
@@ -1245,11 +1362,11 @@ impl CompressorManager {
             .output_filename
             .clone()
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "NEXUS-Merged-Images".into());
-        let stem = Self::clean_stem(&raw_name);
-        let short_id = &Uuid::new_v4().to_string()[..6];
-        let filename = format!("{}-{}.pdf", stem, short_id);
-        let out_path = out_dir.join(&filename);
+            .unwrap_or_else(|| "Images".into());
+        // A title the person typed: "Report v1.2" is no file with an ending.
+        let stem = file_stem_from_title(raw_name.trim().trim_end_matches(".pdf"));
+        let out_path = crate::free_path(&out_dir, &stem, "pdf");
+        let filename = out_path.file_name().and_then(|n| n.to_str()).unwrap_or("images.pdf").to_string();
 
         let req_clone = req.clone();
         let out_clone = out_path.clone();
@@ -1394,13 +1511,17 @@ impl CompressorManager {
             }
             total_input_bytes += std::fs::metadata(p)?.len();
 
-            let mut img = image::open(p).map_err(|e| {
-                NexusError::Conversion(format!(
-                    "Failed to decode image '{}': {}",
-                    p.file_name().and_then(|s| s.to_str()).unwrap_or("image"),
-                    e
-                ))
-            })?;
+            let shown = p.file_name().and_then(|s| s.to_str()).unwrap_or("This picture").to_string();
+            // Without compression a JPEG goes in exactly as it is. Writing it
+            // again cost quality and made the PDF larger.
+            let exact = if !req.compress && item.rotation_deg.rem_euclid(360) == 0 {
+                pictures::plain_jpeg(p)
+            } else {
+                None
+            };
+            let mut img = pictures::open(p)
+                .map_err(|e| NexusError::Conversion(format!("{shown}: {e}").replace("Conversion error: ", "")))?
+                .image;
 
             // Apply requested user rotation (90 / 180 / 270 deg)
             match item.rotation_deg.rem_euclid(360) {
@@ -1420,12 +1541,18 @@ impl CompressorManager {
             }
 
             let (enc_w, enc_h) = img.dimensions();
-            let rgb = composite_over_white(&img);
-
-            let mut jpeg_bytes = Vec::new();
-            JpegEncoder::new_with_quality(&mut jpeg_bytes, jpeg_q)
-                .write_image(rgb.as_raw(), enc_w, enc_h, image::ExtendedColorType::Rgb8)
-                .map_err(|e| NexusError::Conversion(e.to_string()))?;
+            let grey = exact.as_ref().is_some_and(|e| e.grey);
+            let jpeg_bytes = match exact {
+                Some(e) => e.bytes,
+                None => {
+                    let rgb = pictures::on_white(&img);
+                    let mut out = Vec::new();
+                    JpegEncoder::new_with_quality(&mut out, jpeg_q)
+                        .write_image(rgb.as_raw(), enc_w, enc_h, image::ExtendedColorType::Rgb8)
+                        .map_err(|e| NexusError::Conversion(e.to_string()))?;
+                    out
+                }
+            };
 
             // Create PDF Image XObject stream
             let img_dict = dictionary! {
@@ -1433,7 +1560,7 @@ impl CompressorManager {
                 "Subtype" => "Image",
                 "Width" => enc_w as i64,
                 "Height" => enc_h as i64,
-                "ColorSpace" => "DeviceRGB",
+                "ColorSpace" => if grey { "DeviceGray" } else { "DeviceRGB" },
                 "BitsPerComponent" => 8,
                 "Filter" => "DCTDecode",
             };
@@ -1553,27 +1680,20 @@ impl CompressorManager {
     }
 }
 
-/// Composites any image (including RGBA transparent PNGs/WebPs) over crisp white `(255, 255, 255)`
-/// so JPEG / PDF streams never show black halos on transparent pixels.
-fn composite_over_white(img: &DynamicImage) -> RgbImage {
-    let rgba = img.to_rgba8();
-    let (w, h) = rgba.dimensions();
-    let mut rgb = RgbImage::new(w, h);
-    for (x, y, px) in rgba.enumerate_pixels() {
-        let a = px[3] as u16;
-        if a == 255 {
-            rgb.put_pixel(x, y, image::Rgb([px[0], px[1], px[2]]));
-        } else if a == 0 {
-            rgb.put_pixel(x, y, image::Rgb([255, 255, 255]));
-        } else {
-            let inv = 255 - a;
-            let r = ((px[0] as u16 * a + 255 * inv + 127) / 255) as u8;
-            let g = ((px[1] as u16 * a + 255 * inv + 127) / 255) as u8;
-            let b = ((px[2] as u16 * a + 255 * inv + 127) / 255) as u8;
-            rgb.put_pixel(x, y, image::Rgb([r, g, b]));
-        }
+fn said(e: &NexusError) -> String {
+    match e {
+        NexusError::Conversion(m) | NexusError::Validation(m) | NexusError::NotFound(m) | NexusError::Io(m) => m.clone(),
+        other => other.to_string(),
     }
-    rgb
+}
+
+fn is_packed_already(name: &str) -> bool {
+    let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
+    matches!(
+        ext.as_str(),
+        "jpg" | "jpeg" | "png" | "webp" | "avif" | "heic" | "gif" | "mp4" | "m4v" | "mov" | "mkv" | "webm" | "mp3" | "m4a"
+            | "aac" | "ogg" | "opus" | "flac" | "zip" | "7z" | "rar" | "gz" | "xz" | "zst" | "docx" | "xlsx" | "pptx" | "apk" | "jar"
+    )
 }
 
 fn is_os_junk_entry(rel: &str) -> bool {
@@ -2015,5 +2135,137 @@ mod tests {
                 }
             }
         }
+    }
+
+    fn manager(tmp: &TempDir) -> CompressorManager {
+        let db = Database::open(&tmp.path().join("test.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), tmp.path().to_path_buf()));
+        // Results go into this test's folder, not into the real Downloads.
+        let mut s = settings.get().unwrap();
+        s.conversion_output_dir = tmp.path().join("out").to_string_lossy().into_owned();
+        settings.save(&s).unwrap();
+        CompressorManager::new(db, settings, StructuredLogger::new(), tmp.path().to_path_buf())
+    }
+
+    async fn settle(m: &CompressorManager, id: &str) -> CompressionJob {
+        for _ in 0..600 {
+            let j = m.get_job(id).unwrap().unwrap();
+            if !matches!(j.status.as_str(), "queued" | "compressing") {
+                return j;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        panic!("the job never ended");
+    }
+
+    fn file(path: &Path) -> CompressFileRequest {
+        CompressFileRequest {
+            source_path: path.to_string_lossy().into_owned(),
+            display_name: None,
+            preset: "balanced".into(),
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn one_bad_file_does_not_stop_the_others_and_names_never_collide() {
+        let tmp = TempDir::new().unwrap();
+        let m = manager(&tmp);
+        std::fs::create_dir_all(tmp.path().join("b")).unwrap();
+        let one = tmp.path().join("Foto al mare.png");
+        let two = tmp.path().join("b/Foto al mare.png");
+        make_noisy_image(300, 200).save(&one).unwrap();
+        make_noisy_image(200, 300).save(&two).unwrap();
+        let odd = tmp.path().join("notes.xyz");
+        std::fs::write(&odd, b"x").unwrap();
+        let jobs = m.enqueue_all(vec![file(&one), file(&odd), file(&two)]).unwrap();
+        assert_eq!(jobs[1].status, "failed");
+        assert!(jobs[1].error_msg.as_deref().unwrap().contains("ZIP"));
+        let a = settle(&m, &jobs[0].id).await;
+        let b = settle(&m, &jobs[2].id).await;
+        assert_eq!((a.status.as_str(), b.status.as_str()), ("completed", "completed"));
+        assert_ne!(a.output_path, b.output_path);
+        assert!(a.output_path.ends_with("Foto al mare small.png"), "{}", a.output_path);
+        assert_eq!(image::open(&b.output_path).unwrap().dimensions(), (200, 300));
+        let left: Vec<_> = std::fs::read_dir(Path::new(&a.output_path).parent().unwrap())
+            .unwrap()
+            .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with(".nexus-"))
+            .collect();
+        assert!(left.is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_film_can_be_stopped_and_started_again() {
+        if ConverterManager::find_binary("ffmpeg").is_none() {
+            return;
+        }
+        let tmp = TempDir::new().unwrap();
+        let m = manager(&tmp);
+        // 321 x 241: both sides odd, two languages, upright note in the file.
+        let src = tmp.path().join("film.mkv");
+        let ok = std::process::Command::new(ConverterManager::find_binary("ffmpeg").unwrap())
+            .args(["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=321x241:d=20:r=25", "-f", "lavfi", "-i", "sine=d=20"])
+            .args(["-f", "lavfi", "-i", "sine=f=900:d=20", "-map", "0", "-map", "1", "-map", "2"])
+            .args(["-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv444p", "-c:a", "aac"])
+            .arg(&src)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+        let job = m.enqueue_file(file(&src)).unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        m.cancel(&job.id).unwrap();
+        assert_eq!(m.get_job(&job.id).unwrap().unwrap().status, "cancelled");
+        let again = m.retry(&job.id).unwrap();
+        assert!(m.get_job(&job.id).unwrap().is_none(), "the stopped entry is replaced");
+        let done = settle(&m, &again.id).await;
+        assert_eq!(done.status, "completed", "{:?}", done.error_msg);
+        let p = ffmpeg::probe(Path::new(&done.output_path)).await.unwrap();
+        let v = p.first(Kind::Video).unwrap();
+        assert_eq!((v.width, v.height), (320, 240));
+        assert_eq!(p.all(Kind::Audio).count(), 2, "both languages stay");
+    }
+
+    #[test]
+    fn a_moving_gif_keeps_moving() {
+        let Some(ff) = ConverterManager::find_binary("ffmpeg") else { return };
+        let tmp = TempDir::new().unwrap();
+        let src = tmp.path().join("a.gif");
+        let ok = std::process::Command::new(&ff)
+            .args(["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=900x500:d=1.2:r=10"])
+            .arg(&src)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+        let dst = tmp.path().join("b.gif");
+        CompressorManager::compress_picture(&src, &dst, "smallest_size").unwrap();
+        use image::AnimationDecoder;
+        let frames = image::codecs::gif::GifDecoder::new(BufReader::new(File::open(&dst).unwrap()))
+            .unwrap()
+            .into_frames()
+            .collect_frames()
+            .unwrap();
+        assert!(frames.len() > 5, "{} frames left", frames.len());
+        assert_eq!(frames[0].buffer().dimensions().0, 480);
+        assert!(std::fs::metadata(&dst).unwrap().len() < std::fs::metadata(&src).unwrap().len());
+    }
+
+    #[test]
+    fn files_of_the_same_name_both_reach_the_zip() {
+        let tmp = TempDir::new().unwrap();
+        let mut items = Vec::new();
+        for (i, rel) in ["a.txt", "a.txt", "x/.DS_Store", "x/b.txt", "../../evil.txt"].iter().enumerate() {
+            let p = tmp.path().join(format!("{i}"));
+            std::fs::write(&p, format!("{i}").repeat(2000)).unwrap();
+            items.push(ZipBundleItem { staged_path: p.to_string_lossy().into_owned(), relative_path: rel.to_string() });
+        }
+        let dst = tmp.path().join("o.zip");
+        let mut top = 0.0;
+        CompressorManager::pack_items(&items, &dst, "balanced", &mut |p| top = p, &|| false).unwrap();
+        let z = zip::ZipArchive::new(File::open(&dst).unwrap()).unwrap();
+        let mut names: Vec<&str> = z.file_names().collect();
+        names.sort();
+        assert_eq!(names, ["a (2).txt", "a.txt", "evil.txt", "x/b.txt"]);
+        assert!(top > 70.0);
     }
 }

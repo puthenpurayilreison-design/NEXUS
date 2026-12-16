@@ -404,7 +404,7 @@ impl Database {
                 UPDATE compression_jobs
                 SET status = 'failed',
                     error_msg = COALESCE(error_msg, 'Compression interrupted when application closed.')
-                WHERE status = 'compressing';
+                WHERE status IN ('queued', 'compressing');
 
                 UPDATE media_history
                 SET status = 'failed',
@@ -533,6 +533,11 @@ impl Database {
                     &format!("ALTER TABLE media_history ADD COLUMN {column}"),
                     [],
                 );
+            }
+            // r43: measured progress of a compression and what it works on, so it
+            // can run again; NULL on older rows.
+            for column in ["progress_pct REAL", "work_json TEXT"] {
+                let _ = conn.execute(&format!("ALTER TABLE compression_jobs ADD COLUMN {column}"), []);
             }
             // NEX-6: Vault multi-method authentication (email+password / pin+password /
             // access-key). Idempotent nullable columns; legacy rows keep 'password'.

@@ -2,6 +2,8 @@ use crate::compressor::CompressorManager;
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
+use crate::media_jobs::file_stem_from_title;
+use crate::pictures;
 use crate::settings::SettingsManager;
 use chrono::Utc;
 use flate2::write::ZlibEncoder;
@@ -254,22 +256,14 @@ impl PdfStudioManager {
         } else {
             stem
         };
-        let sanitized: String = stripped
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        let trimmed = sanitized.trim();
-        if trimmed.is_empty() {
-            "NEXUS-Document".into()
-        } else {
-            trimmed.replace(' ', "-")
-        }
+        file_stem_from_title(stripped)
+    }
+
+    /// A name somebody typed: "Report v1.2" has no file ending to cut off.
+    fn typed_stem(name: &str) -> String {
+        let n = name.trim();
+        let n = n.strip_suffix(".pdf").or_else(|| n.strip_suffix(".PDF")).unwrap_or(n);
+        file_stem_from_title(n)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -446,9 +440,8 @@ impl PdfStudioManager {
             .unwrap_or_else(|| "document.pdf".into());
         let stem = Self::clean_stem(&raw_name);
         let out_dir = self.studio_dir("Compressed")?;
-        let short_id = &Uuid::new_v4().to_string()[..6];
-        let filename = format!("{}-compressed-{}.pdf", stem, short_id);
-        let out_path = out_dir.join(&filename);
+        let out_path = crate::free_path(&out_dir, &format!("{stem} small"), "pdf");
+        let filename = file_name(&out_path);
 
         let src_c = src.clone();
         let out_c = out_path.clone();
@@ -456,17 +449,12 @@ impl PdfStudioManager {
 
         let started = Instant::now();
         let page_count = tokio::task::spawn_blocking(move || -> NexusResult<usize> {
-            let inspect_doc = Document::load(&src_c)
-                .map_err(|e| NexusError::Conversion(format!("Invalid PDF: {}", e)))?;
-            if inspect_doc.is_encrypted() {
-                return Err(NexusError::Validation(
-                    "Encrypted PDFs cannot be recompressed without unlocking.".into(),
-                ));
+            let pages = open_pdf(&src_c)?.get_pages().len();
+            if let Err(e) = CompressorManager::compress_pdf_blocking(&src_c, &out_c, &preset_c) {
+                let _ = std::fs::remove_file(&out_c);
+                return Err(e);
             }
-            let p_count = inspect_doc.get_pages().len();
-            drop(inspect_doc);
-            CompressorManager::compress_pdf_blocking(&src_c, &out_c, &preset_c)?;
-            Ok(p_count)
+            Ok(pages)
         })
         .await
         .map_err(|e| NexusError::Internal(e.to_string()))??;
@@ -488,7 +476,11 @@ impl PdfStudioManager {
             original_bytes,
             compressed_bytes,
             page_count,
-            &format!("{} preset ({:.1}% saved)", preset, reduction_pct.max(0.0)),
+            &if reduction_pct > 0.0 {
+                format!("{reduction_pct:.0}% smaller")
+            } else {
+                "Already as small as it gets".to_string()
+            },
         );
 
         self.logger.info(
@@ -529,12 +521,21 @@ impl PdfStudioManager {
         }
 
         let out_dir = self.studio_dir("MergeSplit")?;
-        let base_stem = Self::clean_stem(
+        let base_stem = Self::typed_stem(
             req.output_filename
                 .as_deref()
                 .filter(|s| !s.trim().is_empty())
-                .unwrap_or("NEXUS-PDF-Export"),
+                .unwrap_or("Document"),
         );
+        let input_bytes: u64 = {
+            let mut seen = HashSet::new();
+            req.pages
+                .iter()
+                .filter(|p| seen.insert(p.source_path.clone()))
+                .filter_map(|p| std::fs::metadata(&p.source_path).ok())
+                .map(|m| m.len())
+                .sum()
+        };
 
         let req_c = req.clone();
         let out_dir_c = out_dir.clone();
@@ -550,16 +551,14 @@ impl PdfStudioManager {
             "merge_split",
             &res.primary_filename,
             &res.primary_output_path,
-            0,
+            input_bytes,
             res.primary_size_bytes,
             res.total_pages_exported,
-            &format!(
-                "{} • {} page(s) ({} file{})",
-                res.export_mode,
-                res.total_pages_exported,
-                res.parts.len(),
-                if res.parts.len() == 1 { "" } else { "s" }
-            ),
+            &if res.parts.len() == 1 {
+                pages_said(res.total_pages_exported)
+            } else {
+                format!("{} in {} files", pages_said(res.total_pages_exported), res.parts.len())
+            },
         );
 
         Ok(res)
@@ -650,19 +649,17 @@ impl PdfStudioManager {
                         placement.source_path
                     )));
                 }
-                let d = Document::load(p).map_err(|e| {
-                    NexusError::Conversion(format!("Failed to load source PDF: {}", e))
-                })?;
-                if d.is_encrypted() {
-                    return Err(NexusError::Validation(
-                        "Cannot merge or split password-encrypted PDFs.".into(),
-                    ));
-                }
-                doc_cache.insert(placement.source_path.clone(), d);
+                doc_cache.insert(placement.source_path.clone(), open_pdf(p)?);
             }
         }
 
-        let short_batch = &Uuid::new_v4().to_string()[..6];
+        // Several results share one folder-like name, so a second export of the
+        // same document stands beside the first.
+        let set = if groups.len() > 1 {
+            file_stem(&crate::free_path(out_dir, base_stem, "zip"))
+        } else {
+            base_stem.to_string()
+        };
         let mut parts: Vec<PdfOutputPart> = Vec::with_capacity(groups.len());
         let mut total_pages_exported = 0usize;
 
@@ -672,20 +669,24 @@ impl PdfStudioManager {
             if placements.is_empty() {
                 continue;
             }
-            let part_filename = if groups.len() == 1 && mode == "merge_single" {
-                format!("{}-{}.pdf", base_stem, short_batch)
+            let wanted = if groups.len() == 1 && mode == "merge_single" {
+                base_stem.to_string()
+            } else if mode == "split_each_page" {
+                // Numbers of equal length keep the files in order.
+                format!("{set} page {:0w$}", indices0[0] + 1, w = total_visual.to_string().len())
             } else {
-                format!(
-                    "{}-part{:02}-{}-{}.pdf",
-                    base_stem,
-                    g_idx + 1,
-                    label,
-                    short_batch
-                )
+                format!("{set} part {:0w$}, {}", g_idx + 1, pages_label(label), w = groups.len().to_string().len())
             };
-            let part_path = out_dir.join(&part_filename);
+            let part_path = crate::free_path(out_dir, &wanted, "pdf");
+            let part_filename = file_name(&part_path);
 
-            build_lossless_assembled_pdf(&placements, &doc_cache, &part_path)?;
+            if let Err(e) = build_lossless_assembled_pdf(&placements, &doc_cache, &part_path) {
+                let _ = std::fs::remove_file(&part_path);
+                for p in &parts {
+                    let _ = std::fs::remove_file(&p.output_path);
+                }
+                return Err(e);
+            }
             let part_bytes = std::fs::metadata(&part_path)?.len();
             total_pages_exported += placements.len();
 
@@ -706,8 +707,8 @@ impl PdfStudioManager {
 
         // If multiple split files were produced (or split mode was explicitly requested with >1 part), bundle into a clean .ZIP as primary download while keeping individual parts downloadable!
         if parts.len() > 1 {
-            let zip_filename = format!("{}-split-{}.zip", base_stem, short_batch);
-            let zip_path = out_dir.join(&zip_filename);
+            let zip_path = crate::free_path(out_dir, &set, "zip");
+            let zip_filename = file_name(&zip_path);
             let zf = BufWriter::new(File::create(&zip_path)?);
             let mut zip_writer = zip::ZipWriter::new(zf);
             let opts = SimpleFileOptions::default()
@@ -774,21 +775,27 @@ impl PdfStudioManager {
         }
         .to_string();
         let stem = Self::clean_stem(&req.source_name);
-        let short_id = &Uuid::new_v4().to_string()[..6];
-        let export_dir = self
-            .studio_dir("PDF-to-Images")?
-            .join(format!("{}-{}", stem, short_id));
+        let export_dir = {
+            let base = self.studio_dir("PDF-to-Images")?;
+            let mut n = 1;
+            loop {
+                let d = base.join(if n == 1 { stem.clone() } else { format!("{stem} ({n})") });
+                if !d.exists() {
+                    break d;
+                }
+                n += 1;
+            }
+        };
         std::fs::create_dir_all(&export_dir)?;
 
         let req_c = req.clone();
         let fmt_c = fmt.clone();
         let stem_c = stem.clone();
-        let short_c = short_id.to_string();
         let dir_c = export_dir.clone();
 
         let res = tokio::task::spawn_blocking(move || -> NexusResult<PdfImagesExportResult> {
             let mut exported_items = Vec::with_capacity(req_c.images.len());
-            let mut total_raw_bytes = 0u64;
+            let digits = req_c.images.iter().map(|i| i.page_number).max().unwrap_or(1).to_string().len();
 
             for item in &req_c.images {
                 let staged = Path::new(&item.staged_path);
@@ -798,11 +805,10 @@ impl PdfStudioManager {
                         item.page_number
                     )));
                 }
-                let fname = format!("{}_page_{:03}.{}", stem_c, item.page_number, fmt_c);
+                let fname = format!("{} page {:0digits$}.{}", stem_c, item.page_number, fmt_c);
                 let dst = dir_c.join(&fname);
                 std::fs::copy(staged, &dst)?;
                 let sz = std::fs::metadata(&dst)?.len();
-                total_raw_bytes += sz;
 
                 exported_items.push(ExportedPdfImageItem {
                     page_number: item.page_number,
@@ -814,13 +820,12 @@ impl PdfStudioManager {
                 });
             }
 
-            let zip_filename = format!("{}-{}-{}dpi-{}.zip", stem_c, fmt_c, req_c.dpi, short_c);
+            let zip_filename = format!("{stem_c}.zip");
             let zip_path = dir_c.join(&zip_filename);
             let zf = BufWriter::new(File::create(&zip_path)?);
             let mut writer = zip::ZipWriter::new(zf);
-            let opts = SimpleFileOptions::default()
-                .compression_method(zip::CompressionMethod::Deflated)
-                .compression_level(Some(6));
+            // Pictures are packed already.
+            let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
 
             for exp in &exported_items {
                 writer
@@ -833,7 +838,6 @@ impl PdfStudioManager {
                 .finish()
                 .map_err(|e| NexusError::Conversion(e.to_string()))?;
             let zip_size = std::fs::metadata(&zip_path)?.len();
-            let _ = total_raw_bytes;
 
             Ok(PdfImagesExportResult {
                 id: Uuid::new_v4().to_string(),
@@ -859,9 +863,10 @@ impl PdfStudioManager {
             res.zip_size_bytes,
             res.image_count,
             &format!(
-                "{} {} image(s) @ {} DPI",
+                "{} {} picture{}, {} dpi",
                 res.image_count,
                 res.format.to_uppercase(),
+                if res.image_count == 1 { "" } else { "s" },
                 res.dpi
             ),
         );
@@ -886,7 +891,7 @@ impl PdfStudioManager {
         }
         if !req.watermark_enabled && !req.strip_metadata {
             return Err(NexusError::Validation(
-                "Enable at least Watermark Stamping or Metadata Cleaning before exporting.".into(),
+                "Switch on the watermark or the cleaning first.".into(),
             ));
         }
 
@@ -896,23 +901,24 @@ impl PdfStudioManager {
             .as_deref()
             .filter(|s| !s.trim().is_empty())
             .or(req.display_name.as_deref())
-            .unwrap_or("NEXUS-Protected-PDF");
-        let stem = Self::clean_stem(raw_base);
-        let suffix = match (req.watermark_enabled, req.strip_metadata) {
-            (true, true) => "watermarked-clean",
-            (true, false) => "watermarked",
-            (false, true) => "clean",
-            _ => "processed",
+            .unwrap_or("Document");
+        let typed = req.output_filename.as_deref().is_some_and(|s| !s.trim().is_empty());
+        let stem = if typed { Self::typed_stem(raw_base) } else { Self::clean_stem(raw_base) };
+        let wanted = match (typed, req.watermark_enabled) {
+            (true, _) => stem,
+            (false, true) => format!("{stem} with watermark"),
+            (false, false) => format!("{stem} clean"),
         };
-        let short_id = &Uuid::new_v4().to_string()[..6];
-        let filename = format!("{}-{}-{}.pdf", stem, suffix, short_id);
-        let out_path = out_dir.join(&filename);
+        let out_path = crate::free_path(&out_dir, &wanted, "pdf");
+        let filename = file_name(&out_path);
 
         let req_c = req.clone();
         let out_c = out_path.clone();
 
         let res = tokio::task::spawn_blocking(move || {
-            Self::watermark_and_clean_blocking(&req_c, &out_c, &filename)
+            Self::watermark_and_clean_blocking(&req_c, &out_c, &filename).inspect_err(|_| {
+                let _ = std::fs::remove_file(&out_c);
+            })
         })
         .await
         .map_err(|e| NexusError::Internal(e.to_string()))??;
@@ -924,10 +930,15 @@ impl PdfStudioManager {
             res.input_bytes,
             res.output_bytes,
             res.page_count,
-            &format!(
-                "{} page(s) stamped • {} metadata field(s) scrubbed",
-                res.watermarked_pages, res.scrubbed_fields_count
-            ),
+            &match (res.watermarked_pages, res.scrubbed_fields_count) {
+                (0, n) => format!("{n} hidden detail{} removed", if n == 1 { "" } else { "s" }),
+                (p, 0) => format!("Watermark on {}", pages_said(p)),
+                (p, n) => format!(
+                    "Watermark on {}, {n} hidden detail{} removed",
+                    pages_said(p),
+                    if n == 1 { "" } else { "s" }
+                ),
+            },
         );
 
         Ok(res)
@@ -940,13 +951,7 @@ impl PdfStudioManager {
     ) -> NexusResult<PdfWatermarkCleanResult> {
         let src = Path::new(&req.source_path);
         let input_bytes = std::fs::metadata(src)?.len();
-        let mut doc = Document::load(src)
-            .map_err(|e| NexusError::Conversion(format!("Invalid PDF: {}", e)))?;
-        if doc.is_encrypted() {
-            return Err(NexusError::Validation(
-                "Cannot modify password-encrypted PDFs without unlocking.".into(),
-            ));
-        }
+        let mut doc = open_pdf(src)?;
 
         let pages_map = doc.get_pages();
         let total_pages = pages_map.len();
@@ -991,8 +996,19 @@ impl PdfStudioManager {
             // Prepare either shared Font object OR shared Image XObject (+ optional SMask)
             let mut wm_font_id: Option<ObjectId> = None;
             let mut wm_logo_info: Option<(ObjectId, u32, u32)> = None;
+            let colour = parse_hex_rgb_f32(&req.color_hex);
+            let words = req.text.as_deref().map(str::trim).unwrap_or("").to_string();
+            if !is_image_wm && words.is_empty() {
+                return Err(NexusError::Validation("Write the text of the watermark first.".into()));
+            }
+            // The built-in font of a PDF writes western European text only. Any
+            // other script used to leave blank spaces: it is drawn instead.
+            let drawn = !is_image_wm && winansi(&words).is_none();
 
-            if is_image_wm {
+            if is_image_wm || drawn {
+                let img = if drawn {
+                    pictures::draw_words(&words, colour)?
+                } else {
                 let logo_p = req
                     .logo_staged_path
                     .as_deref()
@@ -1002,9 +1018,14 @@ impl PdfStudioManager {
                             "Upload a PNG, JPG, or WebP logo image for Logo Watermark mode.".into(),
                         )
                     })?;
-                let img = image::open(logo_p).map_err(|e| {
-                    NexusError::Validation(format!("Unable to decode watermark logo image: {}", e))
-                })?;
+                let img = pictures::open(Path::new(logo_p))?.image;
+                // Enough for print at this size; a 40-megapixel logo is not.
+                if img.width().max(img.height()) > 1600 {
+                    img.resize(1600, 1600, image::imageops::FilterType::Lanczos3)
+                } else {
+                    img
+                }
+                };
                 let (lw, lh) = img.dimensions();
                 if lw == 0 || lh == 0 {
                     return Err(NexusError::Validation(
@@ -1064,15 +1085,6 @@ impl PdfStudioManager {
                     doc.add_object(Stream::new(img_dict, rgb_deflated).with_compression(false));
                 wm_logo_info = Some((logo_id, lw, lh));
             } else {
-                let txt_check = req
-                    .text
-                    .as_deref()
-                    .map(|s| s.trim())
-                    .filter(|s| !s.is_empty())
-                    .ok_or_else(|| {
-                        NexusError::Validation("Enter watermark text (e.g. CONFIDENTIAL).".into())
-                    })?;
-                let _ = txt_check;
                 let fid = doc.add_object(dictionary! {
                     "Type" => "Font",
                     "Subtype" => "Type1",
@@ -1082,12 +1094,6 @@ impl PdfStudioManager {
                 wm_font_id = Some(fid);
             }
 
-            let (cr, cg, cb) = parse_hex_rgb_f32(&req.color_hex);
-            let wm_text = req
-                .text
-                .as_deref()
-                .map(|s| s.trim())
-                .unwrap_or("CONFIDENTIAL");
 
             // Save-state prefix stream (`q\n`) so original page transforms never leak into our watermark
             let q_save_id = doc.add_object(Stream::new(dictionary! {}, b"q\n".to_vec()));
@@ -1096,24 +1102,18 @@ impl PdfStudioManager {
                 if !target_pages.contains(&page_num) {
                     continue;
                 }
-                let (pw, ph) = resolve_page_dimensions(&doc, page_id);
-                let ops = if let Some((logo_id, lw, lh)) = wm_logo_info {
-                    let _ = logo_id;
-                    build_logo_watermark_ops(pw, ph, lw, lh, scale, rot_deg, &placement)
-                } else {
-                    build_text_watermark_ops(
-                        pw,
-                        ph,
-                        wm_text,
-                        scale,
-                        rot_deg,
-                        (cr, cg, cb),
-                        &placement,
-                    )
+                // Where the page is on the sheet, and how it is turned: the mark is
+                // laid out on the page the way people see it.
+                let frame = page_frame(&doc, page_id);
+                let (pw, ph) = (frame.seen_w, frame.seen_h);
+                let ops = match wm_logo_info {
+                    Some((_, lw, lh)) if drawn => build_drawn_text_ops(pw, ph, &words, lw, lh, scale, rot_deg, &placement),
+                    Some((_, lw, lh)) => build_logo_watermark_ops(pw, ph, lw, lh, scale, rot_deg, &placement),
+                    None => build_text_watermark_ops(pw, ph, &words, scale, rot_deg, colour, &placement),
                 };
 
-                // Prepend `Q\n` to close the `q\n` wrapper around original contents, then draw watermark in clean CTM!
-                let full_ops = format!("Q\n{}", ops);
+                // Close the `q` around the page first, then draw from a clean start.
+                let full_ops = format!("Q\nq {} cm\n{ops}Q\n", frame.matrix);
                 let mut z = ZlibEncoder::new(Vec::new(), Compression::best());
                 z.write_all(full_ops.as_bytes())?;
                 let wm_stream_id = doc.add_object(
@@ -1163,12 +1163,18 @@ impl PdfStudioManager {
                 doc.objects.remove(&mid);
             }
 
-            // Also strip any page-level /PieceInfo or /Metadata streams
-            for &pid in pages_map.values() {
-                if let Ok(pdict) = doc.get_dictionary_mut(pid) {
-                    pdict.remove(b"PieceInfo");
-                    pdict.remove(b"LastModified");
-                    pdict.remove(b"Metadata");
+            // Pages and the pictures on them carry notes of their own: which
+            // camera, which program, when.
+            for obj in doc.objects.values_mut() {
+                let dict = match obj {
+                    Object::Dictionary(d) => d,
+                    Object::Stream(s) => &mut s.dict,
+                    _ => continue,
+                };
+                dict.remove(b"PieceInfo");
+                dict.remove(b"LastModified");
+                if !dict.get(b"Type").and_then(|t| t.as_name()).is_ok_and(|t| t == b"Metadata") {
+                    dict.remove(b"Metadata");
                 }
             }
 
@@ -1187,10 +1193,10 @@ impl PdfStudioManager {
             if clean_t.is_some() || clean_a.is_some() {
                 let mut clean_info = Dictionary::new();
                 if let Some(t) = clean_t {
-                    clean_info.set("Title", Object::string_literal(t));
+                    clean_info.set("Title", pdf_text(t));
                 }
                 if let Some(a) = clean_a {
-                    clean_info.set("Author", Object::string_literal(a));
+                    clean_info.set("Author", pdf_text(a));
                 }
                 let new_info_id = doc.add_object(clean_info);
                 doc.trailer.set("Info", new_info_id);
@@ -1233,30 +1239,27 @@ pub fn parse_page_ranges(expr: &str, max_page: usize) -> NexusResult<Vec<(String
         return Err(NexusError::Validation("Document has 0 pages.".into()));
     }
     let mut groups = Vec::new();
+    // Keyboards and phones write "1–3" and "1; 3" just as often.
+    let expr = expr.replace(['–', '—', '−'], "-").replace([';', '\n'], ",");
+    let number = |s: &str, whole: &str| -> NexusResult<usize> {
+        s.trim()
+            .parse()
+            .map_err(|_| NexusError::Validation(format!("\"{}\" is not a page. Write for example 1-3, 5.", whole.trim())))
+    };
     for raw_token in expr.split(',') {
         let token = raw_token.trim();
         if token.is_empty() {
             continue;
         }
         if let Some((lhs, rhs)) = token.split_once('-') {
-            let a: usize = lhs.trim().parse().map_err(|_| {
-                NexusError::Validation(format!(
-                    "Invalid page number '{}' in range '{}'.",
-                    lhs.trim(),
-                    token
-                ))
-            })?;
-            let b: usize = rhs.trim().parse().map_err(|_| {
-                NexusError::Validation(format!(
-                    "Invalid page number '{}' in range '{}'.",
-                    rhs.trim(),
-                    token
-                ))
-            })?;
+            // "5-" goes to the end and "-3" starts at the first page.
+            let a = if lhs.trim().is_empty() && !rhs.trim().is_empty() { 1 } else { number(lhs, token)? };
+            let b = if rhs.trim().is_empty() { max_page } else { number(rhs, token)? };
             if a == 0 || b == 0 || a > max_page || b > max_page {
                 return Err(NexusError::Validation(format!(
-                    "Page range '{}' is outside document bounds (1–{}).",
-                    token, max_page
+                    "There is no page {}: the document has {}.",
+                    if a == 0 || a > max_page { a } else { b },
+                    pages_said(max_page)
                 )));
             }
             let seq: Vec<usize> = if a <= b {
@@ -1266,13 +1269,11 @@ pub fn parse_page_ranges(expr: &str, max_page: usize) -> NexusResult<Vec<(String
             };
             groups.push((format!("p{}-{}", a, b), seq));
         } else {
-            let p: usize = token.parse().map_err(|_| {
-                NexusError::Validation(format!("Invalid page number '{}'. Use e.g. 1-3, 5.", token))
-            })?;
+            let p = number(token, token)?;
             if p == 0 || p > max_page {
                 return Err(NexusError::Validation(format!(
-                    "Page {} is outside document bounds (1–{}).",
-                    p, max_page
+                    "There is no page {p}: the document has {}.",
+                    pages_said(max_page)
                 )));
             }
             groups.push((format!("p{}", p), vec![p]));
@@ -1280,10 +1281,84 @@ pub fn parse_page_ranges(expr: &str, max_page: usize) -> NexusResult<Vec<(String
     }
     if groups.is_empty() {
         return Err(NexusError::Validation(
-            "Enter at least one valid page number or range (e.g. 1-3, 5).".into(),
+            "Write which pages, for example 1-3, 5.".into(),
         ));
     }
     Ok(groups)
+}
+
+fn pages_said(n: usize) -> String {
+    format!("{n} page{}", if n == 1 { "" } else { "s" })
+}
+
+/// "p3-5" becomes "pages 3-5".
+fn pages_label(label: &str) -> String {
+    let l = label.trim_start_matches('p');
+    if l.contains('-') { format!("pages {l}") } else { format!("page {l}") }
+}
+
+fn file_name(p: &Path) -> String {
+    p.file_name().and_then(|n| n.to_str()).unwrap_or("document.pdf").to_string()
+}
+
+fn file_stem(p: &Path) -> String {
+    p.file_stem().and_then(|n| n.to_str()).unwrap_or("document").to_string()
+}
+
+fn open_pdf(path: &Path) -> NexusResult<Document> {
+    if !path.is_file() {
+        return Err(NexusError::NotFound(format!("{} is not there any more.", file_name(path))));
+    }
+    let doc = Document::load(path)
+        .map_err(|e| NexusError::Conversion(format!("This PDF cannot be read: {e}")))?;
+    if doc.is_encrypted() {
+        return Err(NexusError::Validation(
+            "This PDF is protected with a password. Save a copy without it first.".into(),
+        ));
+    }
+    Ok(doc)
+}
+
+/// Text for a reader to show: plain, or UTF-16 as soon as one letter needs it.
+fn pdf_text(s: &str) -> Object {
+    if s.is_ascii() {
+        return Object::string_literal(s);
+    }
+    let mut b = vec![0xFE, 0xFF];
+    b.extend(s.encode_utf16().flat_map(|u| u.to_be_bytes()));
+    Object::String(b, lopdf::StringFormat::Hexadecimal)
+}
+
+/// The bytes of a text in the encoding of the built-in PDF fonts.
+fn winansi(text: &str) -> Option<Vec<u8>> {
+    let (bytes, _, missing) = encoding_rs::WINDOWS_1252.encode(text);
+    (!missing && !bytes.iter().any(|b| *b < 0x20)).then(|| bytes.into_owned())
+}
+
+/// The page as people see it: turned, and with its corner moved to zero.
+struct Frame {
+    seen_w: f32,
+    seen_h: f32,
+    matrix: String,
+}
+
+fn page_frame(doc: &Document, page_id: ObjectId) -> Frame {
+    let (x, y, w, h) = [&b"CropBox"[..], b"MediaBox"]
+        .iter()
+        .filter_map(|k| lookup_inherited(doc, page_id, k))
+        .find_map(|b| box_rect(doc, b))
+        .unwrap_or((0.0, 0.0, 595.28, 841.89));
+    let (seen_w, seen_h, m) = match resolve_page_rotation(doc, page_id) {
+        90 => (h, w, [0.0, 1.0, -1.0, 0.0, x + w, y]),
+        180 => (w, h, [-1.0, 0.0, 0.0, -1.0, x + w, y + h]),
+        270 => (h, w, [0.0, -1.0, 1.0, 0.0, x, y + h]),
+        _ => (w, h, [1.0, 0.0, 0.0, 1.0, x, y]),
+    };
+    Frame {
+        seen_w,
+        seen_h,
+        matrix: m.iter().map(|v| format!("{v:.2}")).collect::<Vec<_>>().join(" "),
+    }
 }
 
 fn obj_as_f32(o: &Object) -> Option<f32> {
@@ -1316,6 +1391,11 @@ fn lookup_inherited<'a>(
 }
 
 fn resolve_box_dims(doc: &Document, box_obj: &Object) -> Option<(f32, f32)> {
+    box_rect(doc, box_obj).map(|(_, _, w, h)| (w, h))
+}
+
+/// Left, bottom, width, height.
+fn box_rect(doc: &Document, box_obj: &Object) -> Option<(f32, f32, f32, f32)> {
     let arr = match box_obj {
         Object::Array(a) => a,
         Object::Reference(rid) => doc.get_object(*rid).ok()?.as_array().ok()?,
@@ -1331,7 +1411,7 @@ fn resolve_box_dims(doc: &Document, box_obj: &Object) -> Option<(f32, f32)> {
     let w = (x1 - x0).abs();
     let h = (y1 - y0).abs();
     if w > 1.0 && h > 1.0 {
-        Some((w, h))
+        Some((x0.min(x1), y0.min(y1), w, h))
     } else {
         None
     }
@@ -1393,7 +1473,11 @@ fn decode_pdf_string(obj: &Object) -> Option<String> {
             .collect();
         String::from_utf16_lossy(&u16s)
     } else {
-        String::from_utf8_lossy(bytes).into_owned()
+        // Older programs write one byte for a letter: "Perché" is no UTF-8.
+        match std::str::from_utf8(bytes) {
+            Ok(t) => t.to_string(),
+            Err(_) => encoding_rs::WINDOWS_1252.decode(bytes).0.into_owned(),
+        }
     };
     let trimmed = decoded.trim_matches('\0').trim().to_string();
     if trimmed.is_empty() {
@@ -1489,11 +1573,13 @@ fn clone_pdf_object_into(
 ) -> Object {
     match obj {
         Object::Reference(src_id) => {
-            if skip_page_tree_ids.contains(src_id) {
-                return Object::Null;
-            }
+            // Pages of the new document are in here from the start, so a link
+            // to page 5 finds its page again.
             if let Some(&mapped) = memo.get(src_id) {
                 return Object::Reference(mapped);
+            }
+            if skip_page_tree_ids.contains(src_id) {
+                return Object::Null;
             }
             let placeholder_id = dst_doc.new_object_id();
             memo.insert(*src_id, placeholder_id);
@@ -1515,10 +1601,6 @@ fn clone_pdf_object_into(
         Object::Dictionary(dict) => {
             let mut new_dict = Dictionary::new();
             for (k, v) in dict.iter() {
-                // Avoid copying back-pointers to old page tree nodes inside annotations
-                if k.as_slice() == b"P" {
-                    continue;
-                }
                 new_dict.set(
                     k.clone(),
                     clone_pdf_object_into(src_doc, v, dst_doc, memo, skip_page_tree_ids),
@@ -1557,6 +1639,62 @@ fn collect_page_tree_ids(doc: &Document) -> HashSet<ObjectId> {
     ids
 }
 
+/// Form fields on the copied pages stay fields that can be filled in. Signature
+/// fields stay as a picture: a signature covers the document it was made for.
+fn carry_form(
+    order: &[&String],
+    docs: &HashMap<String, Document>,
+    memos: &mut HashMap<String, HashMap<ObjectId, ObjectId>>,
+    skip: &HashMap<String, HashSet<ObjectId>>,
+    out: &mut Document,
+) -> Option<Object> {
+    let mut fields: Vec<Object> = Vec::new();
+    let mut form = Dictionary::new();
+    for name in order {
+        let src = docs.get(*name)?;
+        let Some(old) = src.catalog().ok().and_then(|c| c.get(b"AcroForm").ok()).and_then(|f| match f {
+            Object::Reference(id) => src.get_dictionary(*id).ok(),
+            Object::Dictionary(d) => Some(d),
+            _ => None,
+        }) else {
+            continue;
+        };
+        let list = match old.get(b"Fields") {
+            Ok(Object::Array(a)) => a.clone(),
+            Ok(Object::Reference(id)) => src.get_object(*id).ok().and_then(|o| o.as_array().ok()).cloned().unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let memo = memos.get_mut(*name)?;
+        let before = fields.len();
+        for f in list {
+            let Object::Reference(id) = f else { continue };
+            let signed = src
+                .get_dictionary(id)
+                .ok()
+                .and_then(|d| d.get(b"FT").ok())
+                .and_then(|t| t.as_name().ok())
+                .is_some_and(|t| t == b"Sig");
+            // Only fields that came along with one of the pages.
+            if let (Some(new), false) = (memo.get(&id), signed) {
+                fields.push(Object::Reference(*new));
+            }
+        }
+        if fields.len() > before {
+            for k in [&b"DR"[..], b"DA", b"Q"] {
+                if let (false, Ok(v)) = (form.has(k), old.get(k)) {
+                    let v = clone_pdf_object_into(src, v, out, memo, &skip[*name]);
+                    form.set(k.to_vec(), v);
+                }
+            }
+        }
+    }
+    if fields.is_empty() {
+        return None;
+    }
+    form.set("Fields", fields);
+    Some(Object::Dictionary(form))
+}
+
 fn build_lossless_assembled_pdf(
     placements: &[&PdfPagePlacement],
     doc_cache: &HashMap<String, Document>,
@@ -1582,7 +1720,18 @@ fn build_lossless_assembled_pdf(
         }
     }
 
-    for placement in placements {
+    // The addresses of the new pages, before anything is copied. A page that is
+    // used twice is the target of links only once.
+    let mut new_ids: Vec<ObjectId> = Vec::with_capacity(placements.len());
+    for p in placements {
+        let id = out_doc.new_object_id();
+        new_ids.push(id);
+        if let Some(old) = pages_lookup[&p.source_path].get(&p.page_number) {
+            memos.get_mut(&p.source_path).unwrap().entry(*old).or_insert(id);
+        }
+    }
+
+    for (placement, &new_page_id) in placements.iter().zip(&new_ids) {
         let src_doc = doc_cache.get(&placement.source_path).unwrap();
         let pmap = pages_lookup.get(&placement.source_path).unwrap();
         let skip_ids = skip_sets.get(&placement.source_path).unwrap();
@@ -1659,9 +1808,17 @@ fn build_lossless_assembled_pdf(
         new_page.set("Type", "Page");
         new_page.set("Parent", out_pages_id);
 
-        let new_page_id = out_doc.add_object(new_page);
+        out_doc.objects.insert(new_page_id, Object::Dictionary(new_page));
         kids.push(new_page_id.into());
     }
+
+    let mut order: Vec<&String> = Vec::new();
+    for p in placements {
+        if !order.contains(&&p.source_path) {
+            order.push(&p.source_path);
+        }
+    }
+    let form = carry_form(&order, doc_cache, &mut memos, &skip_sets, &mut out_doc);
 
     let count = kids.len() as i64;
     out_doc.objects.insert(
@@ -1676,10 +1833,14 @@ fn build_lossless_assembled_pdf(
     let info_id = out_doc.add_object(dictionary! {
         "Producer" => Object::string_literal("NEXUS PDF Studio Suite"),
     });
-    let catalog_id = out_doc.add_object(dictionary! {
+    let mut catalog = dictionary! {
         "Type" => "Catalog",
         "Pages" => out_pages_id,
-    });
+    };
+    if let Some(f) = form {
+        catalog.set("AcroForm", f);
+    }
+    let catalog_id = out_doc.add_object(catalog);
     out_doc.trailer.set("Root", catalog_id);
     out_doc.trailer.set("Info", info_id);
 
@@ -1709,16 +1870,16 @@ fn parse_hex_rgb_f32(hex: &str) -> (f32, f32, f32) {
 
 fn escape_pdf_literal_text(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len() + 8);
-    for ch in raw.chars() {
-        // WinAnsi safe printable subset + PDF parenthesis/backslash escaping
-        let code = ch as u32;
-        if ch == '\\' || ch == '(' || ch == ')' {
-            out.push('\\');
-            out.push(ch);
-        } else if (0x20..=0x7E).contains(&code) || (0xA0..=0xFF).contains(&code) {
-            out.push(ch);
-        } else {
-            out.push(' ');
+    for b in winansi(raw).unwrap_or_default() {
+        match b {
+            b'\\' | b'(' | b')' => {
+                out.push('\\');
+                out.push(b as char);
+            }
+            0x20..=0x7E => out.push(b as char),
+            // Written as a number: the stream itself is UTF-8 and would turn
+            // one letter into two wrong ones.
+            b => out.push_str(&format!("\\{b:03o}")),
         }
     }
     out
@@ -1816,6 +1977,57 @@ fn build_text_watermark_ops(
 
     ops.push_str("Q\n");
     ops
+}
+
+/// The same places and the same size as the typed watermark, with a picture of
+/// the words.
+#[allow(clippy::too_many_arguments)]
+fn build_drawn_text_ops(
+    pw: f32,
+    ph: f32,
+    text: &str,
+    lw: u32,
+    lh: u32,
+    scale: f32,
+    rot_deg: f32,
+    placement: &str,
+) -> String {
+    let base = (pw.min(ph) * 0.095 * scale).clamp(10.0, 180.0);
+    // Capitals are 0.72 of the font size; letters of other scripts are close.
+    let size = |font: f32| {
+        let h = font * 0.95;
+        let w = h * lw as f32 / lh.max(1) as f32;
+        let most = approx_helvetica_bold_width(text, font).max(pw * 0.9);
+        let k = (most / w).min(1.0);
+        (w * k, h * k)
+    };
+    let (sin, cos) = rot_deg.to_radians().sin_cos();
+    let stamp = |cx: f32, cy: f32, (w, h): (f32, f32), c: f32, s: f32| {
+        format!(
+            "q 1 0 0 1 {cx:.2} {cy:.2} cm {c:.5} {s:.5} {:.5} {c:.5} 0 0 cm {w:.2} 0 0 {h:.2} {:.2} {:.2} cm /NxWmLogo Do Q ",
+            -s,
+            -w / 2.0,
+            -h / 2.0
+        )
+    };
+    let mut ops = String::from("q /NxWmGS gs ");
+    match placement {
+        "tiled" => {
+            let s = size((base * 0.52).clamp(9.0, 72.0));
+            for r in 0..4 {
+                for c in 0..3 {
+                    ops += &stamp(pw * (c as f32 + 0.5) / 3.0, ph * (r as f32 + 0.5) / 4.0, s, cos, sin);
+                }
+            }
+        }
+        "header" | "footer" => {
+            let f = (base * 0.45).clamp(9.0, 48.0);
+            let y = if placement == "header" { ph - (f * 1.35).max(28.0) } else { (f * 1.15).max(24.0) };
+            ops += &stamp(pw / 2.0, y, size(f), 1.0, 0.0);
+        }
+        _ => ops += &stamp(pw / 2.0, ph / 2.0, size(base), cos, sin),
+    }
+    ops + "Q\n"
 }
 
 fn build_logo_watermark_ops(
@@ -2264,5 +2476,141 @@ mod tests {
         assert_eq!(bundle.image_count, 1);
         assert!(Path::new(&bundle.zip_output_path).exists());
         assert!(Path::new(&bundle.items[0].output_path).exists());
+    }
+
+    fn studio(dir: &Path) -> PdfStudioManager {
+        let db = Database::open(&dir.join("t.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), dir.to_path_buf()));
+        let mut s = settings.get().unwrap();
+        s.conversion_output_dir = dir.join("out").to_string_lossy().into_owned();
+        settings.save(&s).unwrap();
+        PdfStudioManager::new(db, settings, StructuredLogger::new(), dir.to_path_buf())
+    }
+
+    fn stamp(src: &Path, text: &str) -> PdfWatermarkCleanRequest {
+        PdfWatermarkCleanRequest {
+            source_path: src.to_string_lossy().into_owned(),
+            display_name: Some("Relazione finale.pdf".into()),
+            output_filename: None,
+            watermark_enabled: true,
+            watermark_type: "text".into(),
+            text: Some(text.into()),
+            logo_staged_path: None,
+            opacity: 1.0,
+            rotation_deg: 0.0,
+            scale: 1.0,
+            color_hex: "#FF0000".into(),
+            placement: "header".into(),
+            page_range: None,
+            strip_metadata: false,
+            clean_title: None,
+            clean_author: None,
+        }
+    }
+
+    fn streams(path: &str) -> String {
+        let doc = Document::load(path).unwrap();
+        let mut all = String::new();
+        for id in doc.get_pages().values() {
+            all += &String::from_utf8_lossy(&doc.get_page_content(*id).unwrap());
+        }
+        all
+    }
+
+    #[test]
+    fn ranges_are_read_the_way_people_write_them() {
+        let pages = |e: &str| parse_page_ranges(e, 9).map(|g| g.into_iter().map(|x| x.1).collect::<Vec<_>>());
+        assert_eq!(pages("1–3; 5").unwrap(), [vec![1, 2, 3], vec![5]]);
+        assert_eq!(pages("8-, -2, 3-1").unwrap(), [vec![8, 9], vec![1, 2], vec![3, 2, 1]]);
+        assert!(pages("10").unwrap_err().to_string().contains("no page 10"));
+        assert!(pages("uno").unwrap_err().to_string().contains("uno"));
+        assert!(pages("-").is_err() && pages(" ").is_err());
+    }
+
+    #[tokio::test]
+    async fn the_mark_stands_upright_on_a_turned_page_and_writes_accents() {
+        let dir = tempdir().unwrap();
+        let src = dir.path().join("a.pdf");
+        make_sample_pdf_with_metadata(&src, 1, "Zoë");
+        // A scan stored lying down, its corner away from zero.
+        let mut doc = Document::load(&src).unwrap();
+        let page = doc.get_pages()[&1];
+        let d = doc.get_dictionary_mut(page).unwrap();
+        d.set("Rotate", 90);
+        d.set("MediaBox", vec![10.into(), 20.into(), 610.into(), 420.into()]);
+        doc.save(&src).unwrap();
+        let st = studio(dir.path());
+        let r = st.watermark_and_clean(stamp(&src, "PERCHÉ 25 €")).await.unwrap();
+        assert_eq!(r.filename, "Relazione finale with watermark.pdf");
+        let s = streams(&r.output_path);
+        assert!(s.contains("q 0.00 1.00 -1.00 0.00 610.00 20.00 cm"), "{s}");
+        assert!(s.contains("PERCH\\311 25 \\200"), "{s}");
+        // Seen on screen it is 400 wide and 600 high, so "header" is near 600.
+        assert!(s.contains("q 1 0 0 1 200.00 572.00 cm"), "{s}");
+        let again = st.watermark_and_clean(stamp(&src, "x")).await.unwrap();
+        assert_eq!(again.filename, "Relazione finale with watermark (2).pdf");
+        assert!(st.watermark_and_clean(stamp(&src, "  ")).await.is_err());
+        // The old way to write "ë" is one byte.
+        assert_eq!(decode_pdf_string(&Object::String(b"Zo\xEB".to_vec(), lopdf::StringFormat::Literal)).unwrap(), "Zoë");
+        assert_eq!(decode_pdf_string(&pdf_text("Città – 日本")).unwrap(), "Città – 日本");
+    }
+
+    #[tokio::test]
+    async fn joined_pages_keep_links_forms_and_oddly_named_fonts() {
+        let dir = tempdir().unwrap();
+        let src = dir.path().join("a.pdf");
+        make_sample_pdf_with_metadata(&src, 3, "A");
+        let mut doc = Document::load(&src).unwrap();
+        let pages = doc.get_pages();
+        let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Courier" });
+        let field = doc.add_object(dictionary! {
+            "Type" => "Annot", "Subtype" => "Widget", "FT" => "Tx", "T" => Object::string_literal("name"),
+            "Rect" => vec![0.into(), 0.into(), 90.into(), 20.into()], "P" => pages[&1],
+        });
+        let link = doc.add_object(dictionary! {
+            "Type" => "Annot", "Subtype" => "Link", "Rect" => vec![0.into(), 0.into(), 9.into(), 9.into()],
+            "Dest" => vec![pages[&3].into(), "Fit".into()],
+        });
+        let d = doc.get_dictionary_mut(pages[&1]).unwrap();
+        d.set("Annots", vec![field.into(), link.into()]);
+        d.get_mut(b"Resources").unwrap().as_dict_mut().unwrap().set("Font", dictionary! { "P" => font });
+        let cat = doc.catalog_mut().unwrap();
+        cat.set("AcroForm", dictionary! { "Fields" => vec![field.into()], "DA" => Object::string_literal("/Helv 0 Tf") });
+        doc.save(&src).unwrap();
+
+        let place = |n| PdfPagePlacement { source_path: src.to_string_lossy().into_owned(), page_number: n, extra_rotation_deg: 0 };
+        let st = studio(dir.path());
+        let r = st
+            .merge_or_split_pdfs(PdfMergeSplitRequest {
+                pages: vec![place(3), place(1)],
+                export_mode: "merge_single".into(),
+                range_expr: None,
+                output_filename: Some("Progetto v1.2".into()),
+            })
+            .await
+            .unwrap();
+        assert_eq!(r.primary_filename, "Progetto v1.2.pdf");
+        let out = Document::load(&r.primary_output_path).unwrap();
+        let pages = out.get_pages();
+        let two = out.get_dictionary(pages[&2]).unwrap();
+        assert!(two.get(b"Resources").unwrap().as_dict().unwrap().get(b"Font").unwrap().as_dict().unwrap().has(b"P"));
+        let notes = two.get(b"Annots").unwrap().as_array().unwrap();
+        let link = out.get_dictionary(notes[1].as_reference().unwrap()).unwrap();
+        assert_eq!(link.get(b"Dest").unwrap().as_array().unwrap()[0].as_reference().unwrap(), pages[&1], "page 3 is page 1 now");
+        let form = out.catalog().unwrap().get(b"AcroForm").unwrap().as_dict().unwrap();
+        assert_eq!(form.get(b"Fields").unwrap().as_array().unwrap()[0], notes[0]);
+
+        let r = st
+            .merge_or_split_pdfs(PdfMergeSplitRequest {
+                pages: vec![place(1), place(2), place(3)],
+                export_mode: "split_ranges".into(),
+                range_expr: Some("1-2, 3".into()),
+                output_filename: Some("Parti".into()),
+            })
+            .await
+            .unwrap();
+        let names: Vec<_> = r.parts.iter().map(|p| p.filename.as_str()).collect();
+        assert_eq!(names, ["Parti part 1, pages 1-2.pdf", "Parti part 2, page 3.pdf"]);
+        assert_eq!(r.primary_filename, "Parti.zip");
     }
 }

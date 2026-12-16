@@ -3,13 +3,16 @@
 pub mod activity;
 pub mod ai;
 pub mod analyzer;
+mod archives;
 pub mod cleaner;
 pub mod clipboard;
 pub mod compressor;
 pub mod converter;
 pub mod db;
+mod documents;
 pub mod downloader;
 pub mod error;
+mod ffmpeg;
 pub mod gpu_counter;
 pub mod live;
 pub mod logging;
@@ -22,6 +25,7 @@ pub mod omnibrain_router;
 pub mod omnibrain_tools;
 pub mod omnibrain_verifier;
 pub mod pdf_studio;
+mod pictures;
 pub mod qr;
 pub mod settings;
 pub mod tempmail;
@@ -59,6 +63,18 @@ use tempmail::{
 };
 use tempnumber::TempNumberManager;
 use vault::{PasswordGenOptions, VaultItemInput, VaultManager};
+
+/// "Name.ext", then "Name (2).ext": a result never replaces an older one.
+pub(crate) fn free_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
+    let mut n = 1;
+    loop {
+        let p = dir.join(if n == 1 { format!("{stem}.{ext}") } else { format!("{stem} ({n}).{ext}") });
+        if !p.exists() {
+            return p;
+        }
+        n += 1;
+    }
+}
 
 /// Create a `std::process::Command` configured with `CREATE_NO_WINDOW` on Windows
 /// so background probes/transcodes never flash black console windows.
@@ -1202,11 +1218,10 @@ impl NexusEngine {
                         "Add at least one file to convert.".into(),
                     ));
                 }
-                let mut jobs = Vec::new();
-                for r in requests {
-                    jobs.push(self.converter.enqueue(r)?);
-                }
-                Ok(serde_json::to_value(jobs)?)
+                Ok(serde_json::to_value(self.converter.enqueue_all(requests)?)?)
+            }
+            "converter_retry" => {
+                Ok(serde_json::to_value(self.converter.retry(required_id(&args)?)?)?)
             }
             "converter_cancel" => {
                 let id = args
@@ -1216,12 +1231,19 @@ impl NexusEngine {
                 Ok(serde_json::to_value(self.converter.cancel(id)?)?)
             }
             "converter_delete" => {
-                let id = args
-                    .get("id")
-                    .and_then(|v| v.as_str())
-                    .ok_or_else(|| NexusError::Validation("Missing job id".into()))?;
+                let id = required_id(&args)?;
+                let file = args.get("delete_file").and_then(|v| v.as_bool()).unwrap_or(false);
+                let path = self
+                    .converter
+                    .get_job(id)?
+                    .filter(|j| file && j.status == "completed")
+                    .map(|j| j.output_path);
+                let file_deleted = match path {
+                    Some(p) => self.recycle(&p).await?,
+                    None => false,
+                };
                 self.converter.delete(id)?;
-                Ok(json!({ "ok": true }))
+                Ok(json!({ "ok": true, "file_deleted": file_deleted }))
             }
             "converter_clear_history" => {
                 let n = self.converter.clear_history()?;
@@ -1289,11 +1311,14 @@ impl NexusEngine {
                         "Add at least one file to compress.".into(),
                     ));
                 }
-                let mut out = Vec::new();
-                for r in requests {
-                    out.push(self.compressor.enqueue_file(r)?);
-                }
-                Ok(serde_json::to_value(out)?)
+                Ok(serde_json::to_value(self.compressor.enqueue_all(requests)?)?)
+            }
+            "compressor_cancel" => {
+                self.compressor.cancel(required_id(&args)?)?;
+                Ok(json!({ "ok": true }))
+            }
+            "compressor_retry" => {
+                Ok(serde_json::to_value(self.compressor.retry(required_id(&args)?)?)?)
             }
             "compressor_zip_bundle" => {
                 let req: CompressZipBundleRequest = serde_json::from_value(args)?;
@@ -1302,12 +1327,19 @@ impl NexusEngine {
                 )?)
             }
             "compressor_delete" => {
-                let id = args
-                    .get("id")
-                    .and_then(|v| v.as_str())
-                    .ok_or_else(|| NexusError::Validation("Missing job id".into()))?;
+                let id = required_id(&args)?;
+                let file = args.get("delete_file").and_then(|v| v.as_bool()).unwrap_or(false);
+                let path = self
+                    .compressor
+                    .get_job(id)?
+                    .filter(|j| file && j.status == "completed")
+                    .map(|j| j.output_path);
+                let file_deleted = match path {
+                    Some(p) => self.recycle(&p).await?,
+                    None => false,
+                };
                 self.compressor.delete_job(id)?;
-                Ok(json!({ "ok": true }))
+                Ok(json!({ "ok": true, "file_deleted": file_deleted }))
             }
             "compressor_clear_history" => {
                 let removed = self.compressor.clear_history()?;

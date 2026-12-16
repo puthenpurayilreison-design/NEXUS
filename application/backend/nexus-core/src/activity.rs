@@ -119,16 +119,20 @@ impl NexusEngine {
         }
 
         for j in self.compressor.list_jobs()? {
-            if j.status != "compressing" {
-                continue;
-            }
+            let status = match j.status.as_str() {
+                "compressing" => "running",
+                "queued" => "waiting",
+                _ => continue,
+            };
             out.push(ActivityItem {
                 id: j.id,
                 module: "compressor",
                 title: j.source_name,
-                status: "running",
-                phase: Some("compressing".into()),
+                status,
+                phase: Some(if status == "running" { "compressing" } else { "waiting" }.into()),
+                progress_pct: Some(j.progress_pct).filter(|p| status == "running" && *p > 0.0),
                 started_at: j.created_at,
+                can_cancel: true,
                 ..Default::default()
             });
         }

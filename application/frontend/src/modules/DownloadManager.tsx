@@ -473,7 +473,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
               </select>
             </label>
             <label>
-              <span>Start</span>
+              <span>Start later</span>
               <input type="datetime-local" value={later} min={localNow()} onChange={(e) => setLater(e.target.value)} aria-label="Start later, empty means now" />
             </label>
           </div>

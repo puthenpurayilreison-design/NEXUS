@@ -1,0 +1,411 @@
+//! r43 - opening a picture the way it is meant to be seen.
+//!
+//! `image::open` gives the raw grid of pixels. For a photo taken with a phone
+//! that is a picture lying on its side, because the camera only notes in the
+//! metadata how it was held, and for a photo with a wide colour space it is a
+//! picture with wrong colours once the profile is gone. Converter, Compressor
+//! and PDF Studio all go through here.
+
+use crate::error::{NexusError, NexusResult};
+use image::codecs::jpeg::JpegEncoder;
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+use image::metadata::Orientation;
+use image::{DynamicImage, ImageDecoder, ImageEncoder, ImageReader, RgbImage};
+use std::io::{BufWriter, Write};
+use std::path::Path;
+
+pub struct Picture {
+    pub image: DynamicImage,
+    /// Camera, date and place as stored in the file, with the rotation already
+    /// applied to the pixels and therefore reset here.
+    pub exif: Option<Vec<u8>>,
+}
+
+pub fn open(path: &Path) -> NexusResult<Picture> {
+    let broken = |e: String| {
+        NexusError::Conversion(format!("This picture cannot be read: {e}"))
+    };
+    // By content, not by name: a JPEG called ".png" is common on the web.
+    let reader = ImageReader::open(path)?
+        .with_guessed_format()
+        .map_err(|e| broken(e.to_string()))?;
+    let mut dec = reader.into_decoder().map_err(|e| broken(e.to_string()))?;
+    let turn = dec.orientation().unwrap_or(Orientation::NoTransforms);
+    let icc = dec.icc_profile().ok().flatten();
+    let mut exif = dec.exif_metadata().ok().flatten();
+    let mut image = DynamicImage::from_decoder(dec).map_err(|e| broken(e.to_string()))?;
+    image.apply_orientation(turn);
+    if let Some(x) = exif.as_mut() {
+        let _ = Orientation::remove_from_exif_chunk(x);
+    }
+    if let Some(icc) = icc {
+        to_srgb(&mut image, &icc);
+    }
+    Ok(Picture { image, exif })
+}
+
+/// Translates wide-gamut colours (Display P3, Adobe RGB) into the ones every
+/// program assumes when a file says nothing. Anything unusual is left alone.
+fn to_srgb(img: &mut DynamicImage, icc: &[u8]) {
+    use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
+    let Ok(from) = ColorProfile::new_from_slice(icc) else { return };
+    if from.color_space != DataColorSpace::Rgb {
+        return;
+    }
+    let to = ColorProfile::new_srgb();
+    let near = |a: f64, b: f64| (a - b).abs() < 0.003;
+    let same = [
+        (from.red_colorant, to.red_colorant),
+        (from.green_colorant, to.green_colorant),
+        (from.blue_colorant, to.blue_colorant),
+    ]
+    .iter()
+    .all(|(a, b)| near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z));
+    if same {
+        return;
+    }
+    let alpha = img.color().has_alpha();
+    let layout = if alpha { Layout::Rgba } else { Layout::Rgb };
+    let Ok(t) = from.create_transform_8bit(layout, &to, layout, TransformOptions::default()) else {
+        return;
+    };
+    if alpha {
+        let src = img.to_rgba8();
+        let mut dst = src.clone();
+        if t.transform(src.as_raw(), &mut dst).is_ok() {
+            *img = DynamicImage::ImageRgba8(dst);
+        }
+    } else {
+        let src = img.to_rgb8();
+        let mut dst = src.clone();
+        if t.transform(src.as_raw(), &mut dst).is_ok() {
+            *img = DynamicImage::ImageRgb8(dst);
+        }
+    }
+}
+
+/// JPEG has no transparency. Dropping the alpha channel shows whatever colour
+/// the invisible pixels happened to have, often black: paper is white.
+pub fn on_white(img: &DynamicImage) -> RgbImage {
+    if !img.color().has_alpha() {
+        return img.to_rgb8();
+    }
+    let src = img.to_rgba8();
+    let mut out = RgbImage::new(src.width(), src.height());
+    for (o, p) in out.pixels_mut().zip(src.pixels()) {
+        let a = p.0[3] as u32;
+        for c in 0..3 {
+            o.0[c] = ((p.0[c] as u32 * a + 255 * (255 - a) + 127) / 255) as u8;
+        }
+    }
+    out
+}
+
+pub fn has_transparency(img: &DynamicImage) -> bool {
+    img.color().has_alpha() && img.to_rgba8().pixels().any(|p| p.0[3] < 255)
+}
+
+pub fn write_jpeg(
+    img: &DynamicImage,
+    quality: u8,
+    exif: Option<&[u8]>,
+    dst: &Path,
+) -> NexusResult<()> {
+    let rgb = on_white(img);
+    let mut w = BufWriter::new(std::fs::File::create(dst)?);
+    let mut enc = JpegEncoder::new_with_quality(&mut w, quality);
+    if let Some(x) = exif {
+        let _ = enc.set_exif_metadata(x.to_vec());
+    }
+    enc.encode_image(&rgb)
+        .map_err(|e| NexusError::Conversion(e.to_string()))?;
+    w.flush()?;
+    Ok(())
+}
+
+pub fn write_png(img: &DynamicImage, exif: Option<&[u8]>, small: bool, dst: &Path) -> NexusResult<()> {
+    let mut w = BufWriter::new(std::fs::File::create(dst)?);
+    let level = if small { CompressionType::Best } else { CompressionType::Default };
+    let mut enc = PngEncoder::new_with_quality(&mut w, level, FilterType::Adaptive);
+    if let Some(x) = exif {
+        let _ = enc.set_exif_metadata(x.to_vec());
+    }
+    enc.write_image(img.as_bytes(), img.width(), img.height(), img.color().into())
+        .map_err(|e| NexusError::Conversion(e.to_string()))?;
+    w.flush()?;
+    Ok(())
+}
+
+/// Puts the metadata of the camera back into a finished JPEG.
+pub fn jpeg_with_exif(jpeg: Vec<u8>, exif: &[u8]) -> Vec<u8> {
+    let len = exif.len() + 8;
+    if !jpeg.starts_with(&[0xFF, 0xD8]) || len > 0xFFFF {
+        return jpeg;
+    }
+    let mut out = Vec::with_capacity(jpeg.len() + len + 2);
+    out.extend_from_slice(&[0xFF, 0xD8, 0xFF, 0xE1, (len >> 8) as u8, len as u8]);
+    out.extend_from_slice(b"Exif\0\0");
+    out.extend_from_slice(exif);
+    out.extend_from_slice(&jpeg[2..]);
+    out
+}
+
+pub struct PlainJpeg {
+    pub bytes: Vec<u8>,
+    pub grey: bool,
+}
+
+/// The file itself, when a PDF can show it unchanged: a JPEG in ordinary
+/// colours that nobody has to turn.
+pub fn plain_jpeg(path: &Path) -> Option<PlainJpeg> {
+    let bytes = std::fs::read(path).ok()?;
+    if !bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return None;
+    }
+    let mut dec = image::codecs::jpeg::JpegDecoder::new(std::io::Cursor::new(&bytes)).ok()?;
+    if dec.orientation().ok()? != Orientation::NoTransforms {
+        return None;
+    }
+    if let Some(icc) = dec.icc_profile().ok().flatten() {
+        let p = moxcms::ColorProfile::new_from_slice(&icc).ok()?;
+        let near = (p.red_colorant.x - moxcms::ColorProfile::new_srgb().red_colorant.x).abs() < 0.003;
+        if p.color_space != moxcms::DataColorSpace::Rgb || !near {
+            return None;
+        }
+    }
+    let parts = jpeg_parts(&bytes)?;
+    match parts {
+        1 => Some(PlainJpeg { bytes, grey: true }),
+        3 => Some(PlainJpeg { bytes, grey: false }),
+        _ => None, // CMYK
+    }
+}
+
+/// Number of colour channels, from the frame header.
+pub fn jpeg_parts(b: &[u8]) -> Option<u8> {
+    let mut i = 2;
+    while i + 9 < b.len() {
+        if b[i] != 0xFF {
+            return None;
+        }
+        let m = b[i + 1];
+        if m == 0xFF {
+            i += 1;
+            continue;
+        }
+        if matches!(m, 0xC0..=0xCF) && !matches!(m, 0xC4 | 0xC8 | 0xCC) {
+            return Some(b[i + 9]);
+        }
+        let len = u16::from_be_bytes([b[i + 2], b[i + 3]]) as usize;
+        i += 2 + len;
+    }
+    None
+}
+
+/// How many pages a TIFF has. Anything else counts as one.
+pub fn tiff_pages(path: &Path) -> usize {
+    use std::io::{Read, Seek, SeekFrom};
+    let count = || -> Option<usize> {
+        let mut f = std::fs::File::open(path).ok()?;
+        let mut h = [0u8; 8];
+        f.read_exact(&mut h).ok()?;
+        let little = match &h[..4] {
+            b"II*\0" => true,
+            b"MM\0*" => false,
+            _ => return None,
+        };
+        let u32_ = |b: &[u8]| {
+            let a = [b[0], b[1], b[2], b[3]];
+            if little { u32::from_le_bytes(a) } else { u32::from_be_bytes(a) }
+        };
+        let u16_ = |b: &[u8]| {
+            if little { u16::from_le_bytes([b[0], b[1]]) } else { u16::from_be_bytes([b[0], b[1]]) }
+        };
+        let mut at = u32_(&h[4..]);
+        let mut n = 0;
+        while at != 0 && n < 5000 {
+            n += 1;
+            f.seek(SeekFrom::Start(at as u64)).ok()?;
+            let mut c = [0u8; 2];
+            f.read_exact(&mut c).ok()?;
+            f.seek(SeekFrom::Current(u16_(&c) as i64 * 12)).ok()?;
+            let mut next = [0u8; 4];
+            f.read_exact(&mut next).ok()?;
+            at = u32_(&next);
+        }
+        Some(n)
+    };
+    count().unwrap_or(1).max(1)
+}
+
+/// Draws an SVG. Its size is only a proportion, so both sides grow or shrink
+/// together, and small icons come out large enough to be used.
+pub fn draw_svg(path: &Path) -> NexusResult<DynamicImage> {
+    draw_svg_data(&std::fs::read(path)?, path.parent())
+}
+
+/// One line of writing as a picture with a transparent background, cut to the
+/// letters. Works for every script the fonts of this computer can write.
+pub fn draw_words(text: &str, rgb: (f32, f32, f32)) -> NexusResult<DynamicImage> {
+    let safe: String = text
+        .chars()
+        .map(|c| match c {
+            '&' => "&amp;".to_string(),
+            '<' => "&lt;".to_string(),
+            '>' => "&gt;".to_string(),
+            c if c.is_control() => " ".to_string(),
+            c => c.to_string(),
+        })
+        .collect();
+    let hex = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let wide = (text.chars().count().clamp(2, 120) * 130 + 200) as u32;
+    let svg = format!(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='{wide}' height='320'><text x='{}' y='200' font-size='120' font-weight='700' \
+         font-family='Helvetica, Arial, Nirmala UI, sans-serif' text-anchor='middle' fill='#{:02x}{:02x}{:02x}'>{safe}</text></svg>",
+        wide / 2,
+        hex(rgb.0),
+        hex(rgb.1),
+        hex(rgb.2),
+    );
+    let img = draw_svg_data(svg.as_bytes(), None)?.to_rgba8();
+    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+    for (x, y, p) in img.enumerate_pixels() {
+        if p[3] > 0 {
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+        }
+    }
+    if x0 > x1 {
+        return Err(NexusError::Validation("No font on this computer can write this text.".into()));
+    }
+    Ok(DynamicImage::ImageRgba8(
+        image::imageops::crop_imm(&img, x0, y0, x1 - x0 + 1, y1 - y0 + 1).to_image(),
+    ))
+}
+
+fn draw_svg_data(bytes: &[u8], folder: Option<&Path>) -> NexusResult<DynamicImage> {
+    let mut opt = resvg::usvg::Options {
+        resources_dir: folder.map(Path::to_path_buf),
+        ..Default::default()
+    };
+    // Without fonts every word in the drawing disappears.
+    if bytes.windows(5).any(|w| w == b"<text") {
+        opt.fontdb_mut().load_system_fonts();
+    }
+    let tree = resvg::usvg::Tree::from_data(bytes, &opt)
+        .map_err(|e| NexusError::Conversion(format!("This drawing cannot be read: {e}")))?;
+    let (w, h) = (tree.size().width(), tree.size().height());
+    let long = w.max(h).max(1.0);
+    let k = long.clamp(1024.0, 4096.0) / long;
+    let (pw, ph) = ((w * k).round().max(1.0) as u32, (h * k).round().max(1.0) as u32);
+    let mut map = resvg::tiny_skia::Pixmap::new(pw, ph)
+        .ok_or_else(|| NexusError::Conversion("This drawing is too large.".into()))?;
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(pw as f32 / w, ph as f32 / h),
+        &mut map.as_mut(),
+    );
+    let mut raw = Vec::with_capacity((pw * ph * 4) as usize);
+    for p in map.pixels() {
+        let c = p.demultiply();
+        raw.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
+    }
+    image::RgbaImage::from_raw(pw, ph, raw)
+        .map(DynamicImage::ImageRgba8)
+        .ok_or_else(|| NexusError::Internal("The drawing could not be copied.".into()))
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use image::{Rgba, RgbaImage};
+
+    /// A tiny EXIF block that only says how the camera was held.
+    pub(crate) fn exif_turned(value: u8) -> Vec<u8> {
+        let mut x = b"II*\0\x08\0\0\0\x01\0".to_vec();
+        x.extend_from_slice(&[0x12, 0x01, 0x03, 0x00, 1, 0, 0, 0, value, 0, 0, 0, 0, 0, 0, 0]);
+        x
+    }
+
+    #[test]
+    fn a_photo_held_upright_stays_upright() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("a.jpg");
+        let mut img = RgbImage::from_pixel(80, 60, image::Rgb([240, 240, 240]));
+        for x in 0..80 {
+            for y in 0..12 {
+                img.put_pixel(x, y, image::Rgb([200, 20, 20]));
+            }
+        }
+        let mut w = std::fs::File::create(&p).unwrap();
+        let mut enc = JpegEncoder::new_with_quality(&mut w, 95);
+        enc.set_exif_metadata(exif_turned(6)).unwrap();
+        enc.encode_image(&img).unwrap();
+        drop(w);
+
+        let pic = open(&p).unwrap();
+        assert_eq!((pic.image.width(), pic.image.height()), (60, 80), "turned by 90 degrees");
+        let rgb = pic.image.to_rgb8();
+        assert!(rgb.get_pixel(55, 40).0[1] < 90, "the red band is on the right");
+        assert!(rgb.get_pixel(5, 40).0[1] > 200);
+
+        // Saved again with its metadata, it must not be turned a second time.
+        let q = dir.path().join("b.jpg");
+        write_jpeg(&pic.image, 90, pic.exif.as_deref(), &q).unwrap();
+        let again = open(&q).unwrap();
+        assert_eq!((again.image.width(), again.image.height()), (60, 80));
+        assert!(again.exif.is_some(), "the rest of the metadata is kept");
+    }
+
+    #[test]
+    fn a_jpeg_goes_into_a_pdf_unchanged_only_when_it_can() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("a.jpg");
+        let img = DynamicImage::ImageRgb8(RgbImage::from_pixel(20, 10, image::Rgb([9, 99, 199])));
+        write_jpeg(&img, 90, None, &p).unwrap();
+        let plain = plain_jpeg(&p).unwrap();
+        assert!(!plain.grey && plain.bytes == std::fs::read(&p).unwrap());
+        write_jpeg(&img, 90, Some(&exif_turned(6)), &p).unwrap();
+        assert!(plain_jpeg(&p).is_none(), "it has to be turned first");
+        let back = jpeg_with_exif(std::fs::read(&p).unwrap(), &exif_turned(3));
+        assert!(back.len() > 30 && back[3] == 0xE1);
+        std::fs::write(&p, b"not a picture").unwrap();
+        assert!(plain_jpeg(&p).is_none());
+        assert_eq!(tiff_pages(&p), 1);
+    }
+
+    #[test]
+    fn transparent_pixels_become_white_paper() {
+        let mut img = RgbaImage::from_pixel(4, 4, Rgba([255, 0, 0, 0]));
+        img.put_pixel(1, 1, Rgba([0, 0, 255, 255]));
+        img.put_pixel(2, 2, Rgba([0, 0, 0, 128]));
+        let d = DynamicImage::ImageRgba8(img);
+        assert!(has_transparency(&d));
+        let out = on_white(&d);
+        assert_eq!(out.get_pixel(0, 0).0, [255, 255, 255]);
+        assert_eq!(out.get_pixel(1, 1).0, [0, 0, 255]);
+        assert!((120..=135).contains(&out.get_pixel(2, 2).0[0]));
+    }
+
+    #[test]
+    fn a_wide_drawing_keeps_its_shape() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("a.svg");
+        std::fs::write(&p, r##"<svg xmlns="http://www.w3.org/2000/svg" width="400" height="40"><rect width="400" height="40" fill="#0b5"/></svg>"##).unwrap();
+        let img = draw_svg(&p).unwrap();
+        assert_eq!((img.width(), img.height()), (1024, 102));
+        assert_eq!(img.to_rgba8().get_pixel(500, 50).0, [0, 187, 85, 255]);
+    }
+
+    #[test]
+    fn wide_gamut_colours_are_translated() {
+        let p3 = moxcms::ColorProfile::new_display_p3().encode().unwrap();
+        let mut img = DynamicImage::ImageRgb8(RgbImage::from_pixel(2, 2, image::Rgb([200, 100, 100])));
+        to_srgb(&mut img, &p3);
+        let c = img.to_rgb8().get_pixel(0, 0).0;
+        assert!(c[0] > 205, "a P3 red is stronger than the same numbers in sRGB: {c:?}");
+        let srgb = moxcms::ColorProfile::new_srgb().encode().unwrap();
+        let mut img = DynamicImage::ImageRgb8(RgbImage::from_pixel(2, 2, image::Rgb([200, 100, 100])));
+        to_srgb(&mut img, &srgb);
+        assert_eq!(img.to_rgb8().get_pixel(0, 0).0, [200, 100, 100]);
+    }
+}
