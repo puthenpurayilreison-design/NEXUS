@@ -3508,6 +3508,54 @@ fn resolve_platform_trash_info(_nexus_data_dir: &Path) -> (bool, String, Option<
     }
 }
 
+/// Moves one finished file to the recycle bin. It never deletes for good: where
+/// the system has no bin, the file stays where it is and the caller says so.
+pub(crate) fn recycle_file(
+    path: &Path,
+    nexus_data_dir: &Path,
+    logger: &StructuredLogger,
+) -> NexusResult<()> {
+    let (available, _, dir) = resolve_platform_trash_info(nexus_data_dir);
+    if !available {
+        return Err(NexusError::Io(
+            "This system has no recycle bin NEXUS can use, so the file was kept.".into(),
+        ));
+    }
+    let Some(root) = dir else {
+        #[cfg(target_os = "windows")]
+        {
+            let _com = WindowsComStaGuard::init();
+            return windows_move_batch_to_recycle_bin(&[path.to_path_buf()], logger)
+                .map_err(NexusError::Io);
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = logger;
+            return Err(NexusError::Io("The recycle bin was not found.".into()));
+        }
+    };
+    let info = root.join("info");
+    let has_info = info.is_dir();
+    let files = if has_info { root.join("files") } else { root };
+    let date = Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
+    match move_item_to_directory_trash_fast(
+        path,
+        &files,
+        has_info.then_some(info.as_path()),
+        "nexus",
+        1,
+        &date,
+    ) {
+        Ok(_) => Ok(()),
+        Err(MoveToDirOutcome::AlreadyAbsent) => {
+            Err(NexusError::NotFound("The file is not there any more.".into()))
+        }
+        Err(MoveToDirOutcome::LockedOrDenied(m) | MoveToDirOutcome::Error(m)) => {
+            Err(NexusError::Io(m))
+        }
+    }
+}
+
 enum MoveToDirOutcome {
     AlreadyAbsent,
     LockedOrDenied(String),

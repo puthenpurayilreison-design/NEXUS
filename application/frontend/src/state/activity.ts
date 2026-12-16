@@ -151,7 +151,7 @@ const PHASE: Record<string, string> = {
   connecting: 'Connecting',
   downloading: 'Downloading',
   paused: 'Paused',
-  merging: 'Joining picture and sound',
+  merging: 'Joining video and audio',
   extracting_audio: 'Converting the audio',
   tagging: 'Adding title and cover',
   finalizing: 'Finishing',

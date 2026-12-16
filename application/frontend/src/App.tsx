@@ -1223,7 +1223,7 @@ export const App: React.FC = () => {
                   Search or paste a link
                 </span>
               </span>
-              <kbd className="px-1.5 py-0.5 rounded glass-track text-[10px] font-mono shrink-0 ml-2">
+              <kbd className="nx-kbd px-1.5 py-0.5 rounded glass-track text-[10px] font-mono shrink-0 ml-2">
                 Ctrl+K
               </kbd>
             </motion.button>

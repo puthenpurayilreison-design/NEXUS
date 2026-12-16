@@ -459,6 +459,13 @@ async fn inspect_with_ytdlp(
         val.get("_type").and_then(|v| v.as_str()),
         Some("playlist" | "multi_video")
     ) || is_dedicated_playlist;
+    // The entries of a list are not opened one by one here, so nobody knows
+    // their qualities yet. A ceiling is a promise that can be kept for each.
+    if is_playlist && !is_live && formats.iter().all(|f| !f.id.starts_with("res-")) {
+        if let Some(at) = formats.iter().position(|f| f.id == "best-mp4") {
+            formats.splice(at + 1..at + 1, jobs::ceiling_options());
+        }
+    }
     let mut collection_items = Vec::new();
     let mut fallback_playlist_thumb: Option<String> = None;
 

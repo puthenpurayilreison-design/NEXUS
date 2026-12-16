@@ -893,6 +893,13 @@ impl DownloadManager {
                 let _ = tx.send(ControlSignal::Cancel);
             }
         }
+        // Only a transfer that was writing can have left a finished file behind
+        // (the worker renames `.part` at the very end). For a waiting or paused
+        // one, a file under that name belongs to somebody else.
+        let was_writing = self
+            .get_item(id)?
+            .map(|i| i.status == "downloading")
+            .unwrap_or(false);
         // Guarded transition (mirrors the pause() pattern): only in-flight items can be
         // cancelled. Never corrupt a completed/failed item's status — the last-writer-wins
         // race with the worker's finalize (sha256 → rename → completed) would otherwise
@@ -908,25 +915,35 @@ impl DownloadManager {
                 let _ = std::fs::remove_file(format!("{}.part", item.final_path));
                 // Finalize race: the worker may have renamed .part → final_path between our
                 // status write and now. A cancelled download must not keep a complete file.
-                let _ = std::fs::remove_file(&item.final_path);
+                if was_writing {
+                    let _ = std::fs::remove_file(&item.final_path);
+                }
             }
         }
         self.get_item(id)?
             .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))
     }
 
-    pub fn delete(&self, id: &str, delete_file: bool) -> NexusResult<()> {
+    /// Forgets a download. The caller moves the finished file to the recycle bin.
+    pub fn delete(&self, id: &str) -> NexusResult<()> {
         let _ = self.cancel(id);
-        if delete_file {
-            if let Some(item) = self.get_item(id)? {
-                let _ = std::fs::remove_file(&item.final_path);
-                let _ = std::fs::remove_file(format!("{}.part", item.final_path));
-            }
+        if let Some(item) = self.get_item(id)? {
+            let _ = std::fs::remove_file(format!("{}.part", item.final_path));
         }
         self.db.with_conn(|conn| {
             conn.execute("DELETE FROM downloads WHERE id = ?1", params![id])?;
             Ok(())
         })
+    }
+
+    /// Forgets an intermediate file NEXUS made for itself, file included.
+    pub(crate) fn discard(&self, id: &str) -> NexusResult<()> {
+        if let Some(item) = self.get_item(id)? {
+            if item.status == "completed" {
+                let _ = std::fs::remove_file(&item.final_path);
+            }
+        }
+        self.delete(id)
     }
 
     pub fn clear_completed(&self) -> NexusResult<usize> {

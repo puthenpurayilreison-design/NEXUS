@@ -479,6 +479,39 @@ pub fn audio_args(target: &str, have_ffmpeg: bool) -> Vec<String> {
     a.into_iter().map(String::from).collect()
 }
 
+/// Ceilings offered where the real qualities are only known per video.
+pub fn ceiling_options() -> Vec<MediaFormatOption> {
+    [1080u32, 720, 480]
+        .into_iter()
+        .map(|c| MediaFormatOption {
+            id: format!("res-{c}"),
+            label: format!("{} × {c} at most", if c == 480 { 854 } else { c * 16 / 9 }),
+            quality: format!("Up to {}", class_name(c)),
+            container: "mp4".into(),
+            requires_ytdlp: true,
+            ..Default::default()
+        })
+        .collect()
+}
+
+/// The option that respects a ceiling the source does not offer exactly: the
+/// highest one below it, or the smallest there is.
+pub fn within_ceiling<'a>(
+    formats: &'a [MediaFormatOption],
+    wanted: &str,
+) -> Option<&'a MediaFormatOption> {
+    let class = |id: &str| id.strip_prefix("res-").and_then(|n| n.parse::<u32>().ok());
+    let limit = class(wanted)?;
+    let tiers: Vec<(u32, &MediaFormatOption)> =
+        formats.iter().filter_map(|f| class(&f.id).map(|c| (c, f))).collect();
+    tiers
+        .iter()
+        .filter(|(c, _)| *c <= limit)
+        .max_by_key(|(c, _)| *c)
+        .or_else(|| tiers.iter().min_by_key(|(c, _)| *c))
+        .map(|(_, f)| *f)
+}
+
 pub fn class_name(class: u32) -> String {
     if class >= 2160 {
         "4K".to_string()
@@ -685,6 +718,17 @@ pub fn size_in_url(url: &str) -> Option<(u32, u32)> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_ceiling_never_picks_something_larger_while_a_smaller_one_exists() {
+        let f = |id: &str| MediaFormatOption { id: id.into(), ..Default::default() };
+        let all = [f("best-mp4"), f("res-2160"), f("res-1440"), f("res-720"), f("audio-mp3")];
+        assert_eq!(within_ceiling(&all, "res-1080").unwrap().id, "res-720");
+        assert_eq!(within_ceiling(&all, "res-1440").unwrap().id, "res-1440");
+        assert_eq!(within_ceiling(&all, "res-480").unwrap().id, "res-720", "smallest there is");
+        assert!(within_ceiling(&all, "audio-mp3").is_none());
+        assert!(within_ceiling(&[f("best-mp4")], "res-1080").is_none());
+    }
 
     #[test]
     fn cinemascope_is_classed_like_the_platform_labels_it() {

@@ -310,6 +310,20 @@ impl NexusEngine {
         }
     }
 
+    /// Moves a finished file to the recycle bin, only inside the folders NEXUS
+    /// works in, whatever the database row says. `false`: it was already gone.
+    async fn recycle(&self, path: &str) -> NexusResult<bool> {
+        if !Path::new(path).is_file() {
+            return Ok(false);
+        }
+        let safe = self.validate_permitted_path(Path::new(path))?;
+        let (data_dir, logger) = (self.data_dir.clone(), self.logger.clone());
+        tokio::task::spawn_blocking(move || cleaner::recycle_file(&safe, &data_dir, &logger))
+            .await
+            .map_err(|e| NexusError::Internal(e.to_string()))??;
+        Ok(true)
+    }
+
     pub fn validate_permitted_path(&self, raw_path: &Path) -> NexusResult<PathBuf> {
         let canon = std::fs::canonicalize(raw_path).map_err(|_| {
             NexusError::NotFound(format!("Path does not exist: {}", raw_path.display()))
@@ -932,8 +946,18 @@ impl NexusEngine {
                     .get("delete_file")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
-                self.downloader.delete(id, del_file)?;
-                Ok(json!({ "ok": true }))
+                let finished = self
+                    .downloader
+                    .get_item(id)?
+                    .filter(|i| del_file && i.status == "completed")
+                    .map(|i| i.final_path);
+                // The file first: if it cannot be moved, its row stays too.
+                let file_deleted = match finished {
+                    Some(path) => self.recycle(&path).await?,
+                    None => false,
+                };
+                self.downloader.delete(id)?;
+                Ok(json!({ "ok": true, "file_deleted": file_deleted }))
             }
             "downloads_clear_completed" => {
                 let count = self.downloader.clear_completed()?;
@@ -1120,17 +1144,17 @@ impl NexusEngine {
                     .get("delete_file")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
-                let mut file_deleted = false;
-                let entry = self.media.remove(required_id(&args)?)?;
-                if let Some(path) = entry.and_then(|e| e.output_path).filter(|_| delete_file) {
-                    // Only inside NEXUS folders, whatever the row says.
-                    if let Ok(safe) = self.validate_permitted_path(Path::new(&path)) {
-                        if safe.is_file() {
-                            std::fs::remove_file(&safe)?;
-                            file_deleted = true;
-                        }
-                    }
-                }
+                let id = required_id(&args)?;
+                let path = self
+                    .media
+                    .get_entry(id)?
+                    .filter(|e| delete_file && e.status == "completed")
+                    .and_then(|e| e.output_path);
+                let file_deleted = match path {
+                    Some(p) => self.recycle(&p).await?,
+                    None => false,
+                };
+                self.media.remove(id)?;
                 Ok(json!({ "removed": true, "file_deleted": file_deleted }))
             }
             "media_clear_history" => {

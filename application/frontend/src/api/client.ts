@@ -318,7 +318,9 @@ export function formatBytes(bytes: number | null | undefined, decimals = 1): str
   if (abs < 1) return '0 B';
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
-  const i = Math.min(Math.floor(Math.log(abs) / Math.log(k)), sizes.length - 1);
+  let i = Math.min(Math.floor(Math.log(abs) / Math.log(k)), sizes.length - 1);
+  // "1010.9 MB" is a long way to say 1.0 GB.
+  if (abs / Math.pow(k, i) >= 1000 && i < sizes.length - 1) i += 1;
   return `${sign}${(abs / Math.pow(k, i)).toFixed(i === 0 ? 0 : decimals)} ${sizes[i]}`;
 }
 

@@ -411,7 +411,12 @@ impl MediaDownloaderManager {
     ) -> Option<&'a MediaFormatOption> {
         req.format_id
             .as_ref()
-            .and_then(|id| meta.formats.iter().find(|f| &f.id == id))
+            .and_then(|id| {
+                meta.formats
+                    .iter()
+                    .find(|f| &f.id == id)
+                    .or_else(|| crate::media_jobs::within_ceiling(&meta.formats, id))
+            })
             .or_else(|| {
                 // The exact option may be gone on a retry: stay in the same
                 // family (sound stays sound) instead of switching to video.
@@ -1413,7 +1418,7 @@ impl MediaDownloaderManager {
                 biased;
                 _ = cancel.cancelled() => {
                     let _ = self.converter.cancel(&job.id);
-                    let _ = self.downloader.delete(&dl.id, true);
+                    let _ = self.downloader.discard(&dl.id);
                     remove_staging(&staging);
                     return Err(JobError::Cancelled);
                 }
@@ -1435,7 +1440,7 @@ impl MediaDownloaderManager {
                             .map_err(NexusError::from)?;
                         // The video was only the way to the sound, and the
                         // conversion was a step of this job, not one of its own.
-                        let _ = self.downloader.delete(&dl.id, true);
+                        let _ = self.downloader.discard(&dl.id);
                         let _ = self.converter.delete(&job.id);
                         remove_staging(&staging);
                         return Ok(dest);

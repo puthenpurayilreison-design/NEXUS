@@ -5,6 +5,7 @@ import { applyPlatformAttributes } from './platform';
 import './index.css';
 import './styles/shared.css';
 import './styles/home.css';
+import './styles/media.css';
 
 // NEX-6 r24: auto-recognize platform (site / iOS / PC) before first paint
 applyPlatformAttributes();

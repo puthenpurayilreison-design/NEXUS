@@ -130,7 +130,9 @@
 }
 [data-state='failed'] .nx-island-done { background: var(--status-danger-bg); color: var(--status-danger-text); }
 [data-state='cancelled'] .nx-island-done { background: var(--mat-interactive-hover-bg); color: var(--text-secondary); }
-@media (max-width: 1180px) { .nx-island { max-width: 190px; } }
+@media (max-width: 1180px) { .nx-island { max-width: 226px; } }
+/* A shortcut nobody can press on a touch screen. */
+html.nexus-touch .nx-kbd { display: none; }
 @media (max-width: 720px) {
   .nx-island { max-width: 112px; }
   .nx-island-text { display: none; }
@@ -198,6 +200,11 @@ html[data-user-motion-off='true'] .nx-ring-value { transition: none; }
 .nx-toasts { position: fixed; right: 20px; bottom: 20px; z-index: 55; width: min(340px, calc(100vw - 32px)); display: grid; gap: 8px; pointer-events: none; }
 html.nexus-touch .nx-toasts { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px); right: 16px; }
 
-/* ---- messages ---------------------------------------------------------------- */
-.nx-toasts { position: fixed; right: 20px; bottom: 20px; z-index: 55; width: min(340px, calc(100vw - 32px)); display: grid; gap: 8px; pointer-events: none; }
-html.nexus-touch .nx-toasts { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px); right: 16px; }
+/* ---- menu of a row ------------------------------------------------------------ */
+.nx-menu { position: fixed; z-index: 90; min-width: 210px; max-width: min(320px, calc(100vw - 20px)); padding: 6px; border-radius: 16px; }
+.nx-menu-row { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 12px; border-radius: 10px; font-size: 13.5px; text-align: left; color: var(--text-primary); outline: none; }
+.nx-menu-row svg { color: var(--text-muted); flex-shrink: 0; }
+.nx-menu-row:hover, .nx-menu-row:focus-visible { background: var(--mat-interactive-hover-bg); }
+.nx-menu-row[data-danger='true'], .nx-menu-row[data-danger='true'] svg { color: var(--status-danger-text); }
+.nx-menu-row[data-apart='true'] { margin-top: 13px; }
+.nx-menu-row[data-apart='true']::before { content: ''; position: absolute; left: 14px; right: 14px; height: 1px; margin-top: -27px; background: var(--border-subtle); pointer-events: none; }

@@ -978,7 +978,7 @@ export function SegmentedGlassBar<T extends string>({
   // Horizontal wheel / shift+wheel steps through options (throttled).
   const wheelAccRef = useRef(0);
   const pendingPreviewRef = useRef<T | null>(null);
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+  const onWheel = (e: WheelEvent) => {
     const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
     if (!horizontal && !e.shiftKey) return;
     e.preventDefault();
@@ -997,6 +997,18 @@ export function SegmentedGlassBar<T extends string>({
       commitSelect(opts[next].id, false, el ?? undefined);
     }
   };
+
+  // React listens to the wheel passively, so `preventDefault` there did nothing
+  // except write an error to the console: the page scrolled along.
+  const onWheelRef = useRef(onWheel);
+  onWheelRef.current = onWheel;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return undefined;
+    const h = (e: WheelEvent) => onWheelRef.current(e);
+    el.addEventListener('wheel', h, { passive: false });
+    return () => el.removeEventListener('wheel', h);
+  }, []);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const opts = optionsRef.current;
@@ -1050,7 +1062,6 @@ export function SegmentedGlassBar<T extends string>({
       aria-label={ariaLabel}
       style={{ touchAction: 'pan-y', ...style }}
       onClickCapture={onContainerClick}
-      onWheel={onWheel}
       onKeyDown={onKeyDown}
       className={`liquid-segmented-strip relative inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl select-none ${
         fullWidth ? 'w-full' : ''
@@ -1098,6 +1109,7 @@ export function SegmentedGlassBar<T extends string>({
             aria-disabled={opt.disabled || undefined}
             disabled={opt.disabled}
             title={opt.title}
+            aria-label={opt.label ? undefined : opt.title}
             data-testid={opt.testId}
             whileTap={reduced || opt.disabled ? undefined : { scale: 0.94 }}
             transition={APPLE_SPRING_SNAPPY}
