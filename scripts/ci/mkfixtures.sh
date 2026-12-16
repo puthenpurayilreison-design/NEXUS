@@ -44,10 +44,12 @@ PY
 echo "== 3. relazione.pdf (7 pages, exact A4) + allegato.pdf (3 pages with Anna Conti) =="
 node - <<'JS'
 import { createRequire } from 'module';
-const require = createRequire(process.cwd() + '/../frontend/node_modules/');
+const require = createRequire(process.cwd() + '/../application/frontend/node_modules/noop.js');
 const { chromium } = require('playwright');
 const fs = require('fs');
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
+let exe = '/usr/bin/google-chrome';
+if (!fs.existsSync(exe)) { exe = chromium.executablePath(); }
+const b = await chromium.launch({ executablePath: exe, headless: true, args: ['--no-sandbox'] });
 const p = await b.newPage();
 const page = (n, body) => `<div style="page-break-after:${n < 999 ? 'always' : 'auto'}">${body}</div>`;
 let html = '<style>@page{size:A4;margin:18mm}body{font:12pt sans-serif}</style>';
