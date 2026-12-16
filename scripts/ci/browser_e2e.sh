@@ -16,6 +16,17 @@ sed -i "s#/home/claude/nexus#$REPO#g; s#/home/claude/qa#$QA#g; s#/home/claude/ta
   ./*.mjs ./*.sh ./wine/*.sh 2>/dev/null || true
 sed -i "s#createRequire('/opt/npm-tools/node_modules/')#createRequire('$REPO/application/frontend/node_modules/')#" lib.mjs
 
+# --- chrome: prefer the system Google Chrome, fall back to playwright's chromium ---
+if [ ! -x /usr/bin/google-chrome ] && [ ! -x /usr/bin/google-chrome-stable ]; then
+  CHROME_PATH="$(cd "$REPO/application/frontend" && node -e "console.log(require('playwright').chromium.executablePath())" 2>/dev/null || true)"
+  if [ -n "$CHROME_PATH" ] && [ -x "$CHROME_PATH" ]; then
+    sed -i "s#/usr/bin/google-chrome#$CHROME_PATH#g" lib.mjs
+    echo "google-chrome absent -> playwright chromium: $CHROME_PATH"
+  else
+    echo "WARNING: no chrome binary found (suites will fail at launch)"
+  fi
+fi
+
 # --- python deps used by qr_real / fixtures ---
 python3 -m pip install --quiet --disable-pip-version-check \
   pillow qrcode opencv-python-headless numpy cairosvg yt-dlp 2>/dev/null || \

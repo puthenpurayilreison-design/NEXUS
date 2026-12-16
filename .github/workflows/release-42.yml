@@ -158,12 +158,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils imagemagick ffmpeg
-      - name: frontend build (fresh web-bundle)
+      - name: frontend build (fresh web-bundle) + playwright chromium fallback
         working-directory: application/frontend
         shell: bash
         run: |
           npm ci
           npm run build
+          npx playwright install chromium
       - name: debug host build
         working-directory: application/backend
         shell: bash
