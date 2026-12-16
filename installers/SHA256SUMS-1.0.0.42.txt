@@ -1,3 +1,3 @@
-4f7effceaa0b25437c3666b24d40ee6aaf3c9d508c9a9498f8b560e2478aedae  installers/NEXUS-Portable-1.0.0.42.zip
-aa36facbb86a7af2bb183a2ce7ed00227d904d86c875dd14a3ab6c903cc767df  installers/NEXUS-Setup-1.0.0.42.exe
-ca8c2ed280669cbafb6bff2e1f66708b72a386dd1cbdee87ff89a1018b58f44a  installers/NEXUS-Linux-1.0.0.42.zip
+1059fe76c2b7e63f59e7594faa9c4aaab62aa946a132b54b283d891b22f4139f  installers/NEXUS-Portable-1.0.0.42.zip
+7e9c5d02199d5ae17082221fef554ef97607dddf52b188900e4daf53beab139b  installers/NEXUS-Setup-1.0.0.42.exe
+2f81461376ca05d5c3c22b72c0e1958d5ac0d66ad5db34e8dd4385d737537d7a  installers/NEXUS-Linux-1.0.0.42.zip
