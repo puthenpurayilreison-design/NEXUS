@@ -918,7 +918,7 @@ export const SettingsCenter: React.FC<Props> = ({
             <div>
               <div className="font-medium">Update Channel: {draft.update_channel.toUpperCase()}</div>
               <div className="text-[var(--text-muted)]">
-                NEXUS v{appInfo?.version ?? '1.0.41'} is up to date (local offline build — zero background telemetry)
+                NEXUS v{appInfo?.version ?? '1.0.42'} is up to date (local offline build — zero background telemetry)
               </div>
             </div>
             <StatusBadge label="v1.0.0 Current" tone="success" />
@@ -934,7 +934,7 @@ export const SettingsCenter: React.FC<Props> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold">NEXUS — Ultimate PC Toolbox</h3>
-                <StatusBadge label={`v${appInfo?.version ?? '1.0.41'}`} tone="accent" />
+                <StatusBadge label={`v${appInfo?.version ?? '1.0.42'}`} tone="accent" />
                 {appInfo?.portable_mode && <StatusBadge label="Portable Mode" tone="warning" />}
               </div>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">

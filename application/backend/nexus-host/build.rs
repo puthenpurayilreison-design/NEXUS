@@ -162,8 +162,8 @@ fn main() {
         let rc_content = format!(
             r#"1 ICON "{ico}"
 1 VERSIONINFO
-FILEVERSION 1,0,0,41
-PRODUCTVERSION 1,0,0,41
+FILEVERSION 1,0,0,42
+PRODUCTVERSION 1,0,0,42
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -171,12 +171,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "NEXUS Engineering"
       VALUE "FileDescription", "NEXUS - Ultimate PC Toolbox"
-      VALUE "FileVersion", "1.0.0.41"
+      VALUE "FileVersion", "1.0.0.42"
       VALUE "InternalName", "NEXUS.exe"
       VALUE "LegalCopyright", "Copyright (c) 2026 NEXUS Engineering (MIT)"
       VALUE "OriginalFilename", "NEXUS.exe"
       VALUE "ProductName", "NEXUS - Ultimate PC Toolbox"
-      VALUE "ProductVersion", "1.0.0.41"
+      VALUE "ProductVersion", "1.0.0.42"
     END
   END
   BLOCK "VarFileInfo"
