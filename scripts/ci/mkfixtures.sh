@@ -21,14 +21,21 @@ echo "== 2. missing cv files =="
 python3 - <<'PY'
 from PIL import Image, ImageDraw
 import qrcode
-# foto12.jpg: a plain LANDSCAPE synthetic photo, pure smooth gradient on
-# purpose (the compressor test needs >75% reduction) with no QR code in it.
+# foto12.jpg: a plain LANDSCAPE synthetic photo with no QR code in it. The
+# slight sensor-like noise matters: quality 95 keeps it (big source) while the
+# compressor's smallest_size preset drops it — that is what pushes the
+# reduction past the test's >75% threshold.
+import numpy as np
 w, h = 1600, 1000
-im = Image.new('RGB', (w, h))
-d = ImageDraw.Draw(im)
+grad = np.zeros((h, w, 3), dtype=np.float64)
 for y in range(h):
     t = y / h
-    d.line([(0, y), (w, y)], fill=(int(90 + 130 * t), int(150 + 70 * t), int(215 - 40 * t)))
+    grad[y, :, 0] = int(90 + 130 * t)
+    grad[y, :, 1] = int(150 + 70 * t)
+    grad[y, :, 2] = int(215 - 40 * t)
+rng = np.random.default_rng(42)
+grad += rng.normal(0, 6, grad.shape)
+im = Image.fromarray(np.clip(grad, 0, 255).astype('uint8'), 'RGB')
 im.save('cv/foto12.jpg', quality=95)
 # codice.png: a Wi-Fi QR the scanner must explain ("Casa al mare" / 'onda; "blu"')
 q = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=4)

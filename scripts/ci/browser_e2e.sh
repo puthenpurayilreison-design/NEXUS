@@ -76,6 +76,8 @@ run_suite() { # run_suite <name> <timeout-seconds>
   timeout "$t" node "$name.mjs" > "$log" 2>&1
   code=$?
   tail -n 10 "$log"
+  # surface every failed assertion of the suite in the aggregate output
+  grep -E '^(FAILED |  FAIL )' "$log" | head -n 25 | sed 's/^/!! /' || true
   local counts
   counts=$(grep -oE '[0-9]+ ok, [0-9]+ failed' "$log" | tail -1)
   local bad

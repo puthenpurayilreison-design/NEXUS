@@ -187,7 +187,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$EC" -ne 0 ]; then
-            MSG=$(tail -n 70 "$RUNNER_TEMP/browser-e2e.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
+            MSG=$(tail -n 150 "$RUNNER_TEMP/browser-e2e.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
             echo "::error title=browser-e2e failed (exit $EC)::${MSG:-no output}"
             for f in /tmp/suite-files_real.log /tmp/suite-media_real.log /tmp/seed.log; do
               if [ -f "$f" ]; then
