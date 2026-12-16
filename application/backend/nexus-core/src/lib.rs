@@ -1,5 +1,6 @@
 #![deny(warnings)]
 
+pub mod activity;
 pub mod ai;
 pub mod analyzer;
 pub mod cleaner;
@@ -11,6 +12,9 @@ pub mod error;
 pub mod live;
 pub mod logging;
 pub mod media;
+pub mod media_engine;
+pub mod media_jobs;
+pub mod media_runner;
 pub mod omnibrain_policy;
 pub mod omnibrain_router;
 pub mod omnibrain_tools;
@@ -80,6 +84,13 @@ pub fn tokio_cmd_no_window<S: AsRef<OsStr>>(program: S) -> tokio::process::Comma
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd
+}
+
+fn required_id(args: &Value) -> NexusResult<&str> {
+    args.get("id")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| NexusError::Validation("Missing id.".into()))
 }
 
 fn sync_os_autostart(enabled: bool, start_minimized: bool, portable_mode: bool) {
@@ -361,7 +372,12 @@ impl NexusEngine {
             downloader.clone(),
             converter.clone(),
             logger.clone(),
-        );
+        )
+        .with_covers_dir(data_dir.join("Covers"));
+        media.purge_old_partials();
+        if !cfg!(test) && tokio::runtime::Handle::try_current().is_ok() {
+            media.warm_up();
+        }
         let qr = QrStudioManager::new(db.clone());
         let analyzer = PcAnalyzer::with_storage(db.clone(), data_dir.to_path_buf());
         let cleaner = CleanerManager::new(db.clone(), logger.clone(), data_dir.to_path_buf());
@@ -419,6 +435,11 @@ impl NexusEngine {
             tempmail,
             tempnumber,
         })
+    }
+
+    /// Stops helper programs before the process ends.
+    pub async fn shutdown(&self) {
+        self.media.shutdown().await;
     }
 
     pub fn recent_files(&self, limit: usize) -> NexusResult<Vec<RecentFileEntry>> {
@@ -569,7 +590,8 @@ impl NexusEngine {
         let modules = [
             ("home", "Home Dashboard", "System telemetry, download speed & quick widgets"),
             ("ai", "NEXUS AI (Qwen 3.5 / Ollama)", "Local Qwen 3.5 assistant, streaming reasoning, vision & code studio"),
-            ("media", "Universal Media Downloader", "YouTube, TikTok, Instagram, Facebook, X & Web streams"),
+            ("media", "Universal Media Downloader", "YouTube, TikTok, Instagram, Facebook, X, Vimeo, SoundCloud and other sites"),
+            ("live", "NEXUS Live", "Your own M3U and Xtream playlists, TV guide and favourites"),
             ("downloads", "Advanced Download Manager", "Multi-thread queue, HTTP Range pause/resume, speed limits"),
             ("converter", "Universal File Converter", "Video, Audio, Image, Document & Archive conversion suite"),
             ("compressor", "Universal Compressor (Everything Compression)", "Compress PDFs, JPG/PNG/WebP images, MP4/MOV/WebM videos & ZIP folders"),
@@ -577,6 +599,7 @@ impl NexusEngine {
             ("qr", "QR Studio", "Generate, style, validate & scan QR codes (PNG, SVG, PDF)"),
             ("vault", "Private Vault (PC Vault)", "Argon2id + XChaCha20-Poly1305 encrypted password, login & notes manager"),
             ("tempmail", "Temp Mail (Disposable & Catch-All Inbox)", "Multi-provider temporary email, smart OTP & link extraction, Private Custom-Domain IMAP"),
+            ("tempnumber", "Temp Number", "Public numbers that receive SMS codes"),
             ("analyzer", "PC Analyzer", "Live CPU, GPU, RAM, Drives, Network, Startup & Storage diagnostics"),
             ("cleaner", "Smart System Cleaner & Storage X-Ray", "Evidence-based GREEN/YELLOW/RED safe cleanup, SHA-256 duplicates, Storage X-Ray & Trash recovery"),
             ("settings", "Settings & Personalization", "NEXUS Signature, Glassmorphism & Gold Sovereign themes, motion, limits & backups"),
@@ -771,6 +794,18 @@ impl NexusEngine {
                 }))
             }
 
+            // What is running, and how the jobs the client was following ended.
+            "activity" => {
+                let watch: Vec<String> = args
+                    .get("watch")
+                    .and_then(|v| serde_json::from_value(v.clone()).ok())
+                    .unwrap_or_default();
+                Ok(json!({
+                    "items": self.activity()?,
+                    "settled": self.settled(&watch)?,
+                }))
+            }
+
             "global_search" => {
                 let q = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
                 Ok(serde_json::to_value(self.global_search(q)?)?)
@@ -881,31 +916,21 @@ impl NexusEngine {
                     .get("extract_audio")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
-                if urls.is_empty() {
+                if urls.iter().all(|u| u.trim().is_empty()) {
                     return Err(NexusError::Validation("Provide at least one URL.".into()));
                 }
-                let mut results = Vec::new();
-                let mut errors = Vec::new();
-                for u in urls {
-                    if u.trim().is_empty() {
-                        continue;
-                    }
-                    match self
-                        .media
-                        .start_download(MediaDownloadRequest {
-                            source_url: u.clone(),
-                            format_id: None,
-                            extract_audio,
-                            audio_format: Some("mp3".into()),
-                            selected_collection_indices: None,
-                        })
-                        .await
-                    {
-                        Ok(mut list) => results.append(&mut list),
-                        Err(e) => errors.push(json!({ "url": u, "error": e.to_string() })),
-                    }
-                }
-                Ok(json!({ "queued": results, "errors": errors }))
+                let text = |k: &str| args.get(k).and_then(|v| v.as_str()).map(String::from);
+                let (queued, errors) = self.media.enqueue_links(
+                    &urls,
+                    extract_audio,
+                    text("audio_format"),
+                    text("format_id"),
+                )?;
+                let errors: Vec<Value> = errors
+                    .into_iter()
+                    .map(|(url, error)| json!({ "url": url, "error": error }))
+                    .collect();
+                Ok(json!({ "queued": queued, "errors": errors }))
             }
             "media_engine_status" => Ok(self.media.engine_status()),
 
@@ -1014,13 +1039,53 @@ impl NexusEngine {
                 Ok(self.live.reset_all()?)
             }
             "media_install_engine" => {
-                let path = self.media.ensure_ytdlp_engine().await?;
+                let component = args
+                    .get("component")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("yt-dlp");
+                let force = args.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
+                let path = self.media.install_component(component, force).await?;
                 Ok(json!({
                     "installed": true,
-                    "ytdlp_path": path.to_string_lossy(),
+                    "component": component,
+                    "path": path.to_string_lossy(),
                 }))
             }
-            "media_history" => Ok(serde_json::to_value(self.media.list_history()?)?),
+            "media_activity" => self.media.activity(),
+            "media_history" => {
+                let limit = args
+                    .get("limit")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(300)
+                    .clamp(1, 2000) as usize;
+                Ok(serde_json::to_value(self.media.history(limit)?)?)
+            }
+            "media_cancel" => {
+                if args.get("all").and_then(|v| v.as_bool()) == Some(true) {
+                    return Ok(json!({ "cancelled": self.media.cancel_all()? }));
+                }
+                self.media.cancel(required_id(&args)?)?;
+                Ok(json!({ "cancelled": 1 }))
+            }
+            "media_retry" => Ok(serde_json::to_value(self.media.retry(required_id(&args)?)?)?),
+            "media_remove" => {
+                let delete_file = args
+                    .get("delete_file")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                let mut file_deleted = false;
+                let entry = self.media.remove(required_id(&args)?)?;
+                if let Some(path) = entry.and_then(|e| e.output_path).filter(|_| delete_file) {
+                    // Only inside NEXUS folders, whatever the row says.
+                    if let Ok(safe) = self.validate_permitted_path(Path::new(&path)) {
+                        if safe.is_file() {
+                            std::fs::remove_file(&safe)?;
+                            file_deleted = true;
+                        }
+                    }
+                }
+                Ok(json!({ "removed": true, "file_deleted": file_deleted }))
+            }
             "media_clear_history" => {
                 let n = self.media.clear_history()?;
                 Ok(json!({ "removed": n }))

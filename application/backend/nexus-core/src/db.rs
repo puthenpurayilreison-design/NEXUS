@@ -519,6 +519,21 @@ impl Database {
                 "CREATE INDEX IF NOT EXISTS idx_cleaner_batches_op ON cleaner_batches(operation_id)",
                 [],
             );
+            // r43: media library. Additive, nullable; older rows simply lack them.
+            for column in [
+                "size_bytes INTEGER",
+                "completed_at TEXT",
+                "format_id TEXT",
+                "audio_format TEXT",
+                "cover_path TEXT",
+                "stream_info TEXT",
+                "duration_secs INTEGER",
+            ] {
+                let _ = conn.execute(
+                    &format!("ALTER TABLE media_history ADD COLUMN {column}"),
+                    [],
+                );
+            }
             // NEX-6: Vault multi-method authentication (email+password / pin+password /
             // access-key). Idempotent nullable columns; legacy rows keep 'password'.
             let _ = conn.execute(

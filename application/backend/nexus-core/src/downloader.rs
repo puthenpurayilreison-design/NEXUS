@@ -4,7 +4,7 @@ use crate::logging::StructuredLogger;
 use crate::settings::SettingsManager;
 use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
-use reqwest::header::{ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, RANGE, USER_AGENT};
+use reqwest::header::{ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, RANGE};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -64,6 +64,25 @@ pub struct EnqueueDownloadRequest {
     pub destination_dir: Option<String>,
     pub scheduled_at: Option<String>,
 }
+
+/// `1.4 GB` instead of `1503238553 bytes` in messages meant for people.
+pub(crate) fn human_bytes(n: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let (mut v, mut u) = (n as f64, 0);
+    while v >= 1024.0 && u < UNITS.len() - 1 {
+        v /= 1024.0;
+        u += 1;
+    }
+    if u == 0 || v >= 100.0 {
+        format!("{:.0} {}", v, UNITS[u])
+    } else {
+        format!("{:.1} {}", v, UNITS[u])
+    }
+}
+
+/// A slow transfer is fine; one that stopped is not.
+const STALL_TIMEOUT: Duration = Duration::from_secs(60);
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ControlSignal {
@@ -296,8 +315,71 @@ impl DownloadManager {
             .path_segments()
             .and_then(|mut segs| segs.next_back())
             .filter(|s| !s.is_empty())
-            .map(Self::sanitize_filename)
+            // `My%20File.zip` is the address, `My File.zip` is the name.
+            .map(crate::media_jobs::percent_decode)
+            .map(|s| Self::sanitize_filename(&s))
             .unwrap_or_else(|| format!("download_{}.bin", &Uuid::new_v4().to_string()[..8]))
+    }
+
+    /// File name announced by the server: `filename*=UTF-8''...` first, because
+    /// it is the one that carries accents, then the plain `filename=`.
+    fn filename_from_header(cd: &str) -> Option<String> {
+        let mut plain = None;
+        for part in cd.split(';') {
+            let Some((k, v)) = part.split_once('=') else { continue };
+            let v = v.trim().trim_matches('"');
+            match k.trim().to_ascii_lowercase().as_str() {
+                "filename*" => {
+                    let encoded = v.rsplit("''").next().unwrap_or(v);
+                    let name = crate::media_jobs::percent_decode(encoded);
+                    if !name.trim().is_empty() {
+                        return Some(name);
+                    }
+                }
+                "filename" if !v.is_empty() => plain = Some(v.to_string()),
+                _ => {}
+            }
+        }
+        plain
+    }
+
+    /// First free name in `dir`. A name is taken by a file, by a partial file,
+    /// or by another download that has not written anything yet: two queued
+    /// downloads called `video.mp4` used to share one partial file and damage
+    /// each other.
+    fn free_path(&self, dir: &Path, filename: &str, own_id: Option<&str>) -> PathBuf {
+        let taken = |p: &Path| {
+            let text = p.to_string_lossy().into_owned();
+            p.exists()
+                || Path::new(&format!("{text}.part")).exists()
+                || self
+                    .db
+                    .with_conn(|c| {
+                        Ok(c.query_row(
+                            "SELECT COUNT(*) FROM downloads WHERE final_path = ?1 AND id != ?2 \
+                             AND status IN ('queued', 'scheduled', 'downloading', 'paused')",
+                            params![text, own_id.unwrap_or("")],
+                            |r| r.get::<_, i64>(0),
+                        )?)
+                    })
+                    .unwrap_or(0)
+                    > 0
+        };
+        let first = dir.join(filename);
+        if !taken(&first) {
+            return first;
+        }
+        let as_path = Path::new(filename);
+        let stem = as_path.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
+        let ext = as_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| format!(".{e}"))
+            .unwrap_or_default();
+        (2..10_000)
+            .map(|n| dir.join(format!("{stem} ({n}){ext}")))
+            .find(|p| !taken(p))
+            .unwrap_or_else(|| dir.join(format!("{stem} {}{ext}", Uuid::new_v4())))
     }
 
     pub fn enqueue(&self, req: EnqueueDownloadRequest) -> NexusResult<DownloadItem> {
@@ -351,26 +433,7 @@ impl DownloadManager {
         }
         std::fs::create_dir_all(&dest_dir)?;
 
-        // Avoid overwriting existing completed files by suffixing if needed
-        let mut final_path = dest_dir.join(&filename);
-        if final_path.exists() {
-            let stem = Path::new(&filename)
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("file");
-            let ext = Path::new(&filename)
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| format!(".{}", e))
-                .unwrap_or_default();
-            for idx in 1..1000 {
-                let candidate = dest_dir.join(format!("{}_{}{}", stem, idx, ext));
-                if !candidate.exists() {
-                    final_path = candidate;
-                    break;
-                }
-            }
-        }
+        let final_path = self.free_path(&dest_dir, &filename, None);
         let actual_filename = final_path
             .file_name()
             .and_then(|n| n.to_str())
@@ -498,30 +561,50 @@ impl DownloadManager {
             .get_item(id)?
             .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))?;
 
-        let final_path = PathBuf::from(&item.final_path);
+        let mut final_path = PathBuf::from(&item.final_path);
         if let Some(p) = final_path.parent() {
             tokio::fs::create_dir_all(p).await?;
         }
-        let part_path = PathBuf::from(format!("{}.part", item.final_path));
+        let mut part_path = PathBuf::from(format!("{}.part", item.final_path));
 
         let mut existing_offset = match tokio::fs::metadata(&part_path).await {
             Ok(m) => m.len(),
             Err(_) => 0,
         };
 
-        let mut req_builder = self
-            .client
-            .get(&item.url)
-            .header(
-                USER_AGENT,
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-            );
-        if existing_offset > 0 {
-            req_builder = req_builder.header(RANGE, format!("bytes={}-", existing_offset));
-        }
-
-        let resp = req_builder.send().await?;
-        let status_code = resp.status();
+        let mut attempt = 0;
+        let (resp, status_code) = loop {
+            attempt += 1;
+            let mut req_builder = self.client.get(&item.url);
+            if existing_offset > 0 {
+                req_builder = req_builder.header(RANGE, format!("bytes={}-", existing_offset));
+            }
+            // Pause and Cancel also work while the server has not answered yet.
+            let resp = tokio::select! {
+                _ = rx.changed() => {
+                    if *rx.borrow() == ControlSignal::Cancel {
+                        let _ = tokio::fs::remove_file(&part_path).await;
+                    }
+                    return Err(NexusError::Cancelled);
+                }
+                r = tokio::time::timeout(ANSWER_TIMEOUT, req_builder.send()) => match r {
+                    Ok(r) => r?,
+                    Err(_) => return Err(NexusError::Network(format!(
+                        "The server did not answer within {} seconds.",
+                        ANSWER_TIMEOUT.as_secs()
+                    ))),
+                }
+            };
+            let code = resp.status();
+            if code == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && existing_offset > 0 && attempt == 1 {
+                // The partial file does not match the remote one any more (or is
+                // already complete): start over instead of failing for ever.
+                let _ = tokio::fs::remove_file(&part_path).await;
+                existing_offset = 0;
+                continue;
+            }
+            break (resp, code);
+        };
         if !status_code.is_success() {
             return Err(NexusError::Network(format!(
                 "Server returned HTTP {}",
@@ -544,26 +627,31 @@ impl DownloadManager {
             existing_offset = 0;
         }
 
-        // Extract Content-Disposition filename if generic
-        if let Some(cd) = resp
-            .headers()
-            .get(CONTENT_DISPOSITION)
-            .and_then(|v| v.to_str().ok())
-        {
-            if item.filename.starts_with("download_") {
-                if let Some(idx) = cd.find("filename=") {
-                    let raw_name = cd[idx + 9..].trim_matches(|c| c == '"' || c == ';' || c == ' ');
-                    let clean = Self::sanitize_filename(raw_name);
-                    if !clean.is_empty() {
-                        let _ = self.db.with_conn(|conn| {
-                            conn.execute(
-                                "UPDATE downloads SET filename = ?1 WHERE id = ?2",
-                                params![clean, id],
-                            )?;
-                            Ok(())
-                        });
-                    }
-                }
+        // The address had no usable name: take the one the server announces, for
+        // the file on disk too. Only the list used to change, so it showed a
+        // name that did not exist in the folder.
+        if item.filename.starts_with("download_") && existing_offset == 0 {
+            let announced = resp
+                .headers()
+                .get(CONTENT_DISPOSITION)
+                .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
+                .and_then(|cd| Self::filename_from_header(&cd))
+                .map(|n| Self::sanitize_filename(&n));
+            if let Some(name) = announced {
+                let dir = final_path.parent().unwrap_or(Path::new(".")).to_path_buf();
+                final_path = self.free_path(&dir, &name, Some(id));
+                part_path = PathBuf::from(format!("{}.part", final_path.to_string_lossy()));
+                let shown = final_path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or(name);
+                self.db.with_conn(|conn| {
+                    conn.execute(
+                        "UPDATE downloads SET filename = ?1, final_path = ?2 WHERE id = ?3",
+                        params![shown, final_path.to_string_lossy(), id],
+                    )?;
+                    Ok(())
+                })?;
             }
         }
 
@@ -632,7 +720,16 @@ impl DownloadManager {
                         return Err(NexusError::Cancelled);
                     }
                 }
-                chunk_opt = stream.next() => {
+                next = tokio::time::timeout(STALL_TIMEOUT, stream.next()) => {
+                    let Ok(chunk_opt) = next else {
+                        // Without this a dead connection stayed "downloading" at
+                        // 0 B/s until somebody noticed.
+                        file.flush().await?;
+                        return Err(NexusError::Network(format!(
+                            "No data arrived for {} seconds. Resume continues from here.",
+                            STALL_TIMEOUT.as_secs()
+                        )));
+                    };
                     match chunk_opt {
                         Some(Ok(chunk)) => {
                             file.write_all(&chunk).await?;
@@ -727,14 +824,15 @@ impl DownloadManager {
             "success",
             "Download Manager",
             "Download Completed",
-            &format!("{} finished ({} bytes).", item.filename, downloaded),
+            &format!(
+                "{} is ready ({}).",
+                final_path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(),
+                human_bytes(downloaded)
+            ),
         );
         self.logger.info(
             "downloader",
-            &format!(
-                "Completed download {} ({} bytes).",
-                item.filename, downloaded
-            ),
+            &format!("Completed download {} ({} bytes).", final_path.display(), downloaded),
         );
         Ok(())
     }
@@ -945,6 +1043,134 @@ mod tests {
         Router,
     };
     use tempfile::tempdir;
+
+    fn manager(dir: &Path) -> DownloadManager {
+        let db = Database::open(&dir.join("t.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), dir.to_path_buf()));
+        DownloadManager::new(db, settings, StructuredLogger::new())
+    }
+
+    #[test]
+    fn names_come_out_readable() {
+        let n = |u: &str| DownloadManager::infer_filename_from_url(&Url::parse(u).unwrap());
+        assert_eq!(n("https://a.b/x/My%20File%20%28v2%29.zip?t=1"), "My File (v2).zip");
+        assert_eq!(n("https://a.b/perch%C3%A9.pdf"), "perché.pdf");
+        let h = DownloadManager::filename_from_header;
+        assert_eq!(
+            h("attachment; filename=\"fallback.pdf\"; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf").as_deref(),
+            Some("résumé.pdf")
+        );
+        assert_eq!(h("attachment; filename=report.csv").as_deref(), Some("report.csv"));
+        assert_eq!(h("inline"), None);
+        assert_eq!(human_bytes(1_503_238_553), "1.4 GB");
+        assert_eq!(human_bytes(900), "900 B");
+    }
+
+    #[test]
+    fn two_waiting_downloads_never_share_a_file() {
+        // Outside a runtime nothing starts, so both stay in the queue: exactly
+        // the situation in which the old check saw no file and gave the same
+        // path twice.
+        let dir = tempdir().unwrap();
+        let m = manager(dir.path());
+        let out = dir.path().join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        let path = |m: &DownloadManager| {
+            let p = m.free_path(&out, "video.mp4", None);
+            m.db.with_conn(|c| {
+                c.execute(
+                    "INSERT INTO downloads (id, url, filename, destination_dir, final_path, category, downloaded_bytes, status, speed_bps, resumable, created_at) \
+                     VALUES (?1, 'http://x/v', 'video.mp4', '', ?2, 'Video', 0, 'queued', 0, 0, '2026-01-01T00:00:00Z')",
+                    params![Uuid::new_v4().to_string(), p.to_string_lossy()],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+            p
+        };
+        let (a, b) = (path(&m), path(&m));
+        assert_eq!(a, out.join("video.mp4"));
+        assert_eq!(b, out.join("video (2).mp4"));
+        std::fs::write(out.join("video (3).mp4.part"), b"x").unwrap();
+        assert_eq!(m.free_path(&out, "video.mp4", None), out.join("video (4).mp4"));
+    }
+
+    #[tokio::test]
+    async fn the_announced_name_is_used_on_disk_and_a_stale_partial_restarts() {
+        let app = Router::new()
+            .route(
+                "/",
+                get(|| async {
+                    Response::builder()
+                        .header("Content-Disposition", "attachment; filename*=UTF-8''dati%20finali.csv")
+                        .body(Body::from("a,b"))
+                        .unwrap()
+                }),
+            )
+            .route(
+                "/done.bin",
+                get(|h: HeaderMap| async move {
+                    if h.contains_key("range") {
+                        return Response::builder()
+                            .status(StatusCode::RANGE_NOT_SATISFIABLE)
+                            .body(Body::empty())
+                            .unwrap();
+                    }
+                    Response::new(Body::from("fresh"))
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let dir = tempdir().unwrap();
+        let m = manager(dir.path());
+        let out = dir.path().join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        let start = |url: String, name: Option<&str>| {
+            m.enqueue(EnqueueDownloadRequest {
+                url,
+                filename: name.map(String::from),
+                category: None,
+                destination_dir: Some(out.to_string_lossy().into_owned()),
+                scheduled_at: None,
+            })
+            .unwrap()
+            .id
+        };
+        let wait = |id: String| {
+            let m = m.clone();
+            async move {
+                for _ in 0..100 {
+                    let it = m.get_item(&id).unwrap().unwrap();
+                    if matches!(it.status.as_str(), "completed" | "failed") {
+                        return it;
+                    }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                panic!("the download did not finish");
+            }
+        };
+        let named = wait(start(format!("{base}/"), None)).await;
+        assert_eq!(named.status, "completed", "{:?}", named.error_msg);
+        assert_eq!(named.filename, "dati finali.csv");
+        assert!(Path::new(&named.final_path).is_file());
+        assert!(named.final_path.ends_with("dati finali.csv"));
+
+        // A download that was closed right after its last byte.
+        let id = start(format!("{base}/done.bin"), Some("done.bin"));
+        let first = wait(id.clone()).await;
+        std::fs::rename(&first.final_path, format!("{}.part", first.final_path)).unwrap();
+        m.db.with_conn(|c| {
+            c.execute("UPDATE downloads SET status = 'paused' WHERE id = ?1", params![id])?;
+            Ok(())
+        })
+        .unwrap();
+        m.resume(&id).unwrap();
+        let again = wait(id).await;
+        assert_eq!(again.status, "completed", "{:?}", again.error_msg);
+        assert_eq!(std::fs::read_to_string(&again.final_path).unwrap(), "fresh");
+    }
 
     async fn range_handler(State(payload): State<Arc<Vec<u8>>>, headers: HeaderMap) -> Response {
         // Drip bytes slowly enough to test real pause and byte-range resume!

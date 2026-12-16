@@ -1,0 +1,234 @@
+//! r43 - everything NEXUS is working on right now, in one list.
+//!
+//! The Home page and the activity indicator used to know about the Download
+//! Manager only: a video being saved, a conversion or a compression was
+//! invisible unless its own page was open.
+
+use crate::error::NexusResult;
+use crate::NexusEngine;
+use rusqlite::{params, OptionalExtension};
+use serde::Serialize;
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct ActivityItem {
+    pub id: String,
+    /// media | downloads | converter | compressor | cleaner
+    pub module: &'static str,
+    pub title: String,
+    /// running | waiting | paused
+    pub status: &'static str,
+    pub phase: Option<String>,
+    /// `None` when nothing measures this step. It is never estimated.
+    pub progress_pct: Option<f64>,
+    pub speed_bps: Option<f64>,
+    pub eta_secs: Option<u64>,
+    pub cover_path: Option<String>,
+    pub thumbnail_url: Option<String>,
+    pub started_at: String,
+    pub can_cancel: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SettledItem {
+    pub id: String,
+    pub module: &'static str,
+    pub title: String,
+    /// completed | failed | cancelled | removed
+    pub status: String,
+    pub error: Option<String>,
+}
+
+impl NexusEngine {
+    pub fn activity(&self) -> NexusResult<Vec<ActivityItem>> {
+        let mut out = Vec::new();
+
+        for e in self.media.active_entries()? {
+            let waiting = e.status == "queued";
+            let phase = e.phase.clone().unwrap_or_default();
+            let measured = matches!(phase.as_str(), "downloading" | "paused") && e.total_bytes.is_some();
+            out.push(ActivityItem {
+                id: e.id,
+                module: "media",
+                title: e.title,
+                status: match (waiting, phase.as_str()) {
+                    (true, _) => "waiting",
+                    (_, "paused") => "paused",
+                    _ => "running",
+                },
+                phase: Some(phase).filter(|p| !p.is_empty()),
+                progress_pct: measured.then_some(e.progress_pct),
+                speed_bps: e.speed_bps,
+                eta_secs: e.eta_secs,
+                cover_path: e.cover_path,
+                thumbnail_url: e.thumbnail_url,
+                started_at: e.created_at,
+                can_cancel: true,
+            });
+        }
+
+        // Steps that belong to a media job are already part of its row.
+        let owned = self.media.owned_job_ids();
+
+        for d in self.downloader.overview()?.items {
+            let status = match d.status.as_str() {
+                "downloading" => "running",
+                "queued" => "waiting",
+                // A paused download is the user's decision, not work in progress.
+                _ => continue,
+            };
+            if owned.contains(&d.id) {
+                continue;
+            }
+            let total = d.total_bytes.filter(|t| *t > 0);
+            out.push(ActivityItem {
+                id: d.id,
+                module: "downloads",
+                title: d.filename,
+                status,
+                phase: Some(if status == "running" { "downloading" } else { "waiting" }.into()),
+                progress_pct: total
+                    .map(|t| (d.downloaded_bytes as f64 / t as f64 * 100.0).clamp(0.0, 99.9)),
+                speed_bps: Some(d.speed_bps as f64).filter(|s| *s > 0.0),
+                eta_secs: d.eta_secs.filter(|s| *s > 0),
+                started_at: d.created_at,
+                can_cancel: true,
+                ..Default::default()
+            });
+        }
+
+        for j in self.converter.list_jobs()? {
+            let status = match j.status.as_str() {
+                "converting" => "running",
+                "queued" => "waiting",
+                _ => continue,
+            };
+            if owned.contains(&j.id) {
+                continue;
+            }
+            out.push(ActivityItem {
+                id: j.id,
+                module: "converter",
+                title: format!("{} to {}", j.source_name, j.target_format.to_uppercase()),
+                status,
+                phase: Some(if status == "running" { "converting" } else { "waiting" }.into()),
+                progress_pct: Some(j.progress_pct).filter(|p| status == "running" && *p > 0.0),
+                started_at: j.created_at,
+                can_cancel: true,
+                ..Default::default()
+            });
+        }
+
+        for j in self.compressor.list_jobs()? {
+            if j.status != "compressing" {
+                continue;
+            }
+            out.push(ActivityItem {
+                id: j.id,
+                module: "compressor",
+                title: j.source_name,
+                status: "running",
+                phase: Some("compressing".into()),
+                started_at: j.created_at,
+                ..Default::default()
+            });
+        }
+
+        let scan = self.cleaner.scan_progress();
+        if scan.scanning {
+            out.push(ActivityItem {
+                id: "cleaner-scan".into(),
+                module: "cleaner",
+                title: "Storage scan".into(),
+                status: "running",
+                phase: Some("scanning".into()),
+                ..Default::default()
+            });
+        }
+        let clean = self.cleaner.execute_progress();
+        if clean.running {
+            out.push(ActivityItem {
+                id: "cleaner-run".into(),
+                module: "cleaner",
+                title: "Cleanup".into(),
+                status: "running",
+                phase: Some("cleaning".into()),
+                progress_pct: (clean.total_items > 0).then_some(clean.percent as f64),
+                ..Default::default()
+            });
+        }
+        Ok(out)
+    }
+
+    /// How the jobs a client was following have ended. Rows that are still
+    /// running are left out.
+    pub fn settled(&self, ids: &[String]) -> NexusResult<Vec<SettledItem>> {
+        const SOURCES: [(&str, &str); 4] = [
+            ("media", "SELECT title, status, error_msg FROM media_history WHERE id = ?1"),
+            ("downloads", "SELECT filename, status, error_msg FROM downloads WHERE id = ?1"),
+            ("converter", "SELECT source_name, status, error_msg FROM conversions WHERE id = ?1"),
+            ("compressor", "SELECT source_name, status, error_msg FROM compression_jobs WHERE id = ?1"),
+        ];
+        self.db.with_conn(|c| {
+            let mut out = Vec::new();
+            for id in ids.iter().take(64) {
+                let mut found = false;
+                for (module, sql) in SOURCES {
+                    let row: Option<(String, String, Option<String>)> = c
+                        .prepare_cached(sql)?
+                        .query_row(params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                        .optional()?;
+                    let Some((title, status, error)) = row else { continue };
+                    found = true;
+                    if matches!(status.as_str(), "completed" | "failed" | "cancelled") {
+                        out.push(SettledItem { id: id.clone(), module, title, status, error });
+                    }
+                    break;
+                }
+                if !found {
+                    out.push(SettledItem {
+                        id: id.clone(),
+                        module: "media",
+                        title: String::new(),
+                        status: "removed".into(),
+                        error: None,
+                    });
+                }
+            }
+            Ok(out)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn activity_lists_running_work_once_and_reports_how_it_ended() {
+        let dir = tempfile::tempdir().unwrap();
+        let eng = NexusEngine::init_at(dir.path(), false).unwrap();
+        assert!(eng.activity().unwrap().is_empty());
+        eng.db
+            .with_conn(|c| {
+                c.execute_batch(
+                    "INSERT INTO downloads (id, url, filename, destination_dir, final_path, category, total_bytes, downloaded_bytes, status, speed_bps, eta_secs, resumable, created_at)
+                       VALUES ('d1','http://x/a','a.zip','/tmp','/tmp/a.zip','Archives',200,50,'downloading',10,15,0,'2026-01-01T00:00:00Z'),
+                              ('d2','http://x/b','b.zip','/tmp','/tmp/b.zip','Archives',NULL,50,'downloading',10,NULL,0,'2026-01-01T00:00:01Z'),
+                              ('d3','http://x/c','c.zip','/tmp','/tmp/c.zip','Archives',10,10,'completed',0,0,0,'2026-01-01T00:00:02Z');",
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let a = eng.activity().unwrap();
+        assert_eq!(a.len(), 2);
+        let first = a.iter().find(|i| i.id == "d1").unwrap();
+        assert_eq!(first.progress_pct, Some(25.0));
+        let unknown = a.iter().find(|i| i.id == "d2").unwrap();
+        assert_eq!(unknown.progress_pct, None, "an unknown length has no percentage");
+
+        let s = eng.settled(&["d1".into(), "d3".into(), "gone".into()]).unwrap();
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0].status, "completed");
+        assert_eq!(s[1].status, "removed");
+    }
+}

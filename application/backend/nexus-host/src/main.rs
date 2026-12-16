@@ -228,38 +228,50 @@ async fn handle_browser_capture(
     }
 }
 
+/// Keeps a file name readable: only what a file system refuses is replaced.
+/// "Foto estate (2).jpg" used to come back as "Foto_estate__2_.jpg".
+fn upload_file_name(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '%' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    // Trailing dots and spaces are dropped by Windows, leading dots hide files.
+    let t = cleaned.trim().trim_matches('.').trim();
+    if t.is_empty() {
+        return "upload.bin".into();
+    }
+    let (stem, ext) = match t.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() && e.len() <= 12 => (s, format!(".{e}")),
+        _ => (t, String::new()),
+    };
+    format!("{}{}", stem.chars().take(120).collect::<String>().trim_end(), ext)
+}
+
+/// Writes the body to disk while it arrives. It used to be collected in memory
+/// first, which capped files at 512 MB and needed as much free RAM.
 async fn handle_binary_upload(
     State(engine): State<NexusEngine>,
     Query(params): Query<HashMap<String, String>>,
-    bytes: Bytes,
-) -> impl IntoResponse {
+    body: Body,
+) -> Response {
+    use tokio::io::AsyncWriteExt;
     record_client_activity();
-    let raw_name = params
-        .get("filename")
-        .map(|s| s.as_str())
-        .unwrap_or("upload.bin");
-    let cleaned: String = raw_name
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    let trimmed = cleaned.trim_matches('.').trim();
-    let safe_name = if trimmed.is_empty() {
-        "upload.bin".to_string()
-    } else {
-        trimmed.to_string()
+    let fail = |message: String| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": { "code": "IO_ERROR", "message": message } })),
+        )
+            .into_response()
     };
+    let raw_name = params.get("filename").map(String::as_str).unwrap_or("upload.bin");
+    let safe_name = upload_file_name(raw_name);
     let staged_dir = engine.data_dir.join("Staging");
     if let Err(e) = std::fs::create_dir_all(&staged_dir) {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "ok": false, "error": { "code": "IO_ERROR", "message": e.to_string() } })),
-        );
+        return fail(e.to_string());
     }
     static UPLOAD_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     let seq = UPLOAD_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -269,24 +281,36 @@ async fn handle_binary_upload(
         .unwrap_or(0);
     let unique_prefix = format!("{:016x}_{:04x}", nanos as u64, seq & 0xffff);
     let target = staged_dir.join(format!("{}_{}", unique_prefix, safe_name));
-    if let Err(e) = tokio::fs::write(&target, &bytes).await {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "ok": false, "error": { "code": "IO_ERROR", "message": e.to_string() } })),
-        );
+
+    let written: Result<u64, String> = async {
+        let mut file = tokio::fs::File::create(&target).await.map_err(|e| e.to_string())?;
+        let mut stream = body.into_data_stream();
+        let mut total = 0u64;
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|e| format!("The upload was interrupted: {e}"))?;
+            total += chunk.len() as u64;
+            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+        }
+        file.flush().await.map_err(|e| e.to_string())?;
+        Ok(total)
     }
-    (
-        StatusCode::OK,
-        Json(json!({
+    .await;
+    match written {
+        Ok(size) => Json(json!({
             "ok": true,
             "data": {
                 "staged_path": target.to_string_lossy(),
-                "size_bytes": bytes.len(),
+                "size_bytes": size,
                 "filename": safe_name,
                 "original_filename": raw_name,
             }
-        })),
-    )
+        }))
+        .into_response(),
+        Err(e) => {
+            let _ = tokio::fs::remove_file(&target).await;
+            fail(e)
+        }
+    }
 }
 
 /// Parses a single HTTP `Range: bytes=...` spec into an inclusive
@@ -449,68 +473,85 @@ async fn handle_live_logo(
     }
 }
 
+/// `filename=` for old clients plus `filename*=` (RFC 5987) with the real name:
+/// accents used to be replaced by underscores in every saved file.
+fn content_disposition(kind: &str, name: &str) -> String {
+    let ascii: String = name
+        .chars()
+        .map(|c| match c {
+            '"' | '\\' => '_',
+            c if c.is_ascii() && !c.is_ascii_control() => c,
+            _ => '_',
+        })
+        .collect();
+    let mut out = format!("{kind}; filename=\"{ascii}\"");
+    if ascii != name {
+        out.push_str("; filename*=UTF-8''");
+        for b in name.bytes() {
+            if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
+                out.push(b as char);
+            } else {
+                out.push_str(&format!("%{b:02X}"));
+            }
+        }
+    }
+    out
+}
+
+fn file_body(file: tokio::fs::File, len: u64) -> Body {
+    use tokio::io::AsyncReadExt;
+    let stream = futures_util::stream::unfold((file, len), |(mut file, left)| async move {
+        if left == 0 {
+            return None;
+        }
+        let mut buf = vec![0u8; left.min(256 * 1024) as usize];
+        match file.read(&mut buf).await {
+            Ok(0) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok::<Bytes, std::io::Error>(Bytes::from(buf)), (file, left - n as u64)))
+            }
+            Err(e) => Some((Err(e), (file, 0))),
+        }
+    });
+    Body::from_stream(stream)
+}
+
 async fn handle_file_download(
     State(engine): State<NexusEngine>,
     Query(params): Query<HashMap<String, String>>,
     headers: HeaderMap,
 ) -> Response {
+    use tokio::io::AsyncSeekExt;
     let Some(raw_path) = params.get("path") else {
         return (StatusCode::BAD_REQUEST, "Missing path parameter").into_response();
     };
-    let Ok(canonical) = std::fs::canonicalize(raw_path) else {
-        return (StatusCode::NOT_FOUND, "File not found").into_response();
-    };
-
-    // Never serve internal SQLite database or cryptographic keyring files over HTTP
-    if let Some(fname) = canonical.file_name().and_then(|n| n.to_str()) {
-        let lower_name = fname.to_ascii_lowercase();
-        if lower_name.starts_with("nexus.db")
-            || lower_name.starts_with("tempmail_master")
-            || lower_name.starts_with("tempmail.keyring")
-            || lower_name.starts_with("vault.nexus")
-        {
-            return (StatusCode::FORBIDDEN, "Access denied").into_response();
+    // One rule for every command and for this route. The list kept here had
+    // never learned about the media folder, so on Windows (C:\Nexus-Videos)
+    // no downloaded video could be previewed or saved from the window.
+    let canonical = match engine.validate_permitted_path(Path::new(raw_path)) {
+        Ok(p) => p,
+        Err(nexus_core::error::NexusError::NotFound(_)) => {
+            return (StatusCode::NOT_FOUND, "File not found").into_response()
         }
-    }
-
-    let settings = match engine.settings.get() {
-        Ok(s) => s,
-        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Settings error").into_response(),
+        Err(_) => {
+            return (StatusCode::FORBIDDEN, "File outside permitted NEXUS directories").into_response()
+        }
     };
-
-    let allowed_roots: Vec<PathBuf> = [
-        engine.data_dir.clone(),
-        PathBuf::from(&settings.download_dir),
-        PathBuf::from(&settings.conversion_output_dir),
-        PathBuf::from(&settings.backup_dir),
-    ]
-    .into_iter()
-    .filter_map(|p| {
-        let _ = std::fs::create_dir_all(&p);
-        std::fs::canonicalize(p).ok()
-    })
-    .collect();
-
-    if !allowed_roots.iter().any(|root| canonical.starts_with(root)) {
-        return (
-            StatusCode::FORBIDDEN,
-            "File outside permitted NEXUS directories",
-        )
-            .into_response();
-    }
-
-    let Ok(meta) = tokio::fs::metadata(&canonical).await else {
+    let Ok(mut file) = tokio::fs::File::open(&canonical).await else {
         return (StatusCode::NOT_FOUND, "Unable to read file").into_response();
     };
-    let total_len = meta.len();
-    let Ok(bytes) = tokio::fs::read(&canonical).await else {
+    let Ok(meta) = file.metadata().await else {
         return (StatusCode::NOT_FOUND, "Unable to read file").into_response();
     };
+    if !meta.is_file() {
+        return (StatusCode::NOT_FOUND, "Not a file").into_response();
+    }
+    let total = meta.len();
 
     let is_tempmail_attachment = canonical
         .components()
         .any(|c| c.as_os_str().to_string_lossy() == "TempMailAttachments");
-
     let mime_str = if is_tempmail_attachment {
         "application/octet-stream".to_string()
     } else {
@@ -521,61 +562,52 @@ async fn handle_file_download(
     };
     let filename = canonical
         .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("download.bin");
-    let ascii_safe: String = filename
-        .chars()
-        .map(|c| {
-            if c.is_ascii() && c != '"' && c != '\\' && !c.is_ascii_control() {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "download.bin".into());
     // Security: NEVER allow inline browser rendering of untrusted email attachments!
     let inline = !is_tempmail_attachment
         && params.get("inline").map(|v| v == "1").unwrap_or(false);
-    let disp = if inline {
-        format!("inline; filename=\"{}\"", ascii_safe)
-    } else {
-        format!("attachment; filename=\"{}\"", ascii_safe)
-    };
+    let disp = content_disposition(if inline { "inline" } else { "attachment" }, &filename);
+    let stamp = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let etag = format!("\"{total:x}-{stamp:x}\"");
 
-    // HTTP Range support (r28): browser media elements scrub via byte-range
-    // requests. Without 206 responses every seek resets playback to 0.
-    if let Some((start, end)) = headers
-        .get(header::RANGE)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| parse_byte_range(s, total_len))
-    {
-        let start_u = start as usize;
-        let end_u = (end as usize).min(bytes.len().saturating_sub(1));
-        if !bytes.is_empty() && start_u <= end_u {
-            return Response::builder()
-                .status(StatusCode::PARTIAL_CONTENT)
-                .header(header::CONTENT_TYPE, mime_str)
-                .header(header::CONTENT_DISPOSITION, disp)
-                .header(
-                    header::CONTENT_RANGE,
-                    format!("bytes {start}-{end_u}/{total_len}"),
-                )
-                .header(header::ACCEPT_RANGES, "bytes")
-                .header("X-Content-Type-Options", "nosniff")
-                .header("Content-Security-Policy", "default-src 'none'; sandbox")
-                .body(Body::from(bytes[start_u..=end_u].to_vec()))
-                .unwrap();
-        }
-    }
-
-    Response::builder()
-        .status(StatusCode::OK)
+    let base = Response::builder()
         .header(header::CONTENT_TYPE, mime_str)
         .header(header::CONTENT_DISPOSITION, disp)
         .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::ETAG, etag.as_str())
+        .header(header::CACHE_CONTROL, "private, no-cache")
         .header("X-Content-Type-Options", "nosniff")
-        .header("Content-Security-Policy", "default-src 'none'; sandbox")
-        .body(Body::from(bytes))
+        .header("Content-Security-Policy", "default-src 'none'; sandbox");
+
+    let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
+    if range.is_none()
+        && headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok()) == Some(etag.as_str())
+    {
+        return base.status(StatusCode::NOT_MODIFIED).body(Body::empty()).unwrap();
+    }
+    // HTTP Range support (r28): browser media elements scrub via byte-range
+    // requests. Without 206 responses every seek resets playback to 0.
+    if let Some((start, end)) = range.and_then(|s| parse_byte_range(s, total)) {
+        let len = end - start + 1;
+        if file.seek(std::io::SeekFrom::Start(start)).await.is_err() {
+            return (StatusCode::INTERNAL_SERVER_ERROR, "Unable to read file").into_response();
+        }
+        return base
+            .status(StatusCode::PARTIAL_CONTENT)
+            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))
+            .header(header::CONTENT_LENGTH, len)
+            .body(file_body(file, len))
+            .unwrap();
+    }
+    base.status(StatusCode::OK)
+        .header(header::CONTENT_LENGTH, total)
+        .body(file_body(file, total))
         .unwrap()
 }
 
@@ -668,7 +700,9 @@ async fn security_headers_layer(req: Request<Body>, next: Next) -> Response {
     );
     headers.insert(
         header::HeaderName::from_static("permissions-policy"),
-        HeaderValue::from_static("camera=(), microphone=(), geolocation=(), payment=()"),
+        // The QR scanner needs the webcam; `camera=()` switched it off for
+        // NEXUS itself as well.
+        HeaderValue::from_static("camera=(self), microphone=(), geolocation=(), payment=()"),
     );
     headers.insert(
         header::HeaderName::from_static("cross-origin-opener-policy"),
@@ -687,31 +721,42 @@ struct ClientGuardState {
     windows: Arc<Mutex<HashMap<IpAddr, (std::time::Instant, u32, u32)>>>,
 }
 
+/// Why a request must not be served, or `None` when it is fine.
+fn refusal(method: &Method, path: &str, headers: &HeaderMap) -> Option<&'static str> {
+    let text = |name: HeaderName| {
+        headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string()
+    };
+    // DNS rebinding: a hostile page can point its own domain at 127.0.0.1. The
+    // browser then treats NEXUS as that page's origin, so the name matters.
+    let host = text(header::HOST);
+    if !is_permitted_host(&host) {
+        return Some("FORBIDDEN_HOST");
+    }
+    if !path.starts_with("/api/") {
+        return None;
+    }
+    let origin = text(header::ORIGIN);
+    let known_origin =
+        origin_host_matches(&host, &origin) || is_permitted_cors_origin(&origin, path);
+    // CSRF, and the presence socket: it is a GET that CORS does not cover.
+    let sensitive = *method == Method::POST || path == "/api/ws";
+    if sensitive && !origin.is_empty() && !known_origin {
+        return Some("FORBIDDEN_ORIGIN");
+    }
+    // Reads started by another site, for example <img src=".../api/file">.
+    if text(HeaderName::from_static("sec-fetch-site")) == "cross-site" && !known_origin {
+        return Some("FORBIDDEN_SITE");
+    }
+    None
+}
+
 async fn client_guard_layer(
     State(state): State<ClientGuardState>,
     req: Request<Body>,
     next: Next,
 ) -> Response {
-    // CSRF: reject cross-origin state-changing requests (browser sends Origin).
-    if req.method() == Method::POST {
-        if let Some(origin) = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
-            if !origin.is_empty() {
-                let host_hdr = req
-                    .headers()
-                    .get(header::HOST)
-                    .and_then(|v| v.to_str().ok())
-                    .unwrap_or("");
-                let permitted =
-                    origin_host_matches(host_hdr, origin) || is_permitted_cors_origin(origin);
-                if !permitted {
-                    return (
-                        StatusCode::FORBIDDEN,
-                        Json(json!({ "ok": false, "error": "FORBIDDEN_ORIGIN" })),
-                    )
-                        .into_response();
-                }
-            }
-        }
+    if let Some(why) = refusal(req.method(), req.uri().path(), req.headers()) {
+        return (StatusCode::FORBIDDEN, Json(json!({ "ok": false, "error": why }))).into_response();
     }
     // Per-IP fixed-window rate limit (60s), global + stricter on /api/rpc.
     // NB: tutta la manipolazione della mappa avviene in una fn sincrona —
@@ -869,13 +914,15 @@ async fn main() {
 
     let engine = NexusEngine::init_default().expect("Failed to initialize NEXUS Engine");
     let data_dir = engine.data_dir.clone();
+    #[cfg(target_os = "windows")]
     let lifecycle_engine = engine.clone();
+    let stop_engine = engine.clone();
 
     let cors = CorsLayer::new()
-        .allow_origin(AllowOrigin::predicate(|origin, _req| {
+        .allow_origin(AllowOrigin::predicate(|origin, req| {
             origin
                 .to_str()
-                .map(is_permitted_cors_origin)
+                .map(|o| is_permitted_cors_origin(o, req.uri.path()))
                 .unwrap_or(false)
         }))
         .allow_methods(Any)
@@ -954,10 +1001,7 @@ async fn main() {
     ))
     .with_state(engine);
 
-    #[cfg(target_os = "windows")]
-    let default_host = [127, 0, 0, 1];
-    #[cfg(not(target_os = "windows"))]
-    let default_host = [0, 0, 0, 0];
+    let default_host = bind_host();
 
     let listener =
         match tokio::net::TcpListener::bind(SocketAddr::from((default_host, preferred_port))).await
@@ -1054,25 +1098,106 @@ async fn main() {
     }
 
     #[cfg(not(target_os = "windows"))]
-    let _ = (&data_dir, &lifecycle_engine);
+    let _ = &data_dir;
 
-    axum::serve(
+    // Ctrl+C or a stop request: the media engine is a separate program and has
+    // to be stopped together with NEXUS.
+    let server = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .await
-    .expect("Server error");
+    );
+    tokio::select! {
+        r = async { server.await } => r.expect("Server error"),
+        _ = stop_requested() => stop_engine.shutdown().await,
+    }
 }
 
-fn is_permitted_cors_origin(origin: &str) -> bool {
-    let lower = origin.trim().to_ascii_lowercase();
-    if lower == "tauri://localhost"
-        || lower == "http://tauri.localhost"
-        || lower == "https://tauri.localhost"
-        || lower.starts_with("chrome-extension://")
-        || lower.starts_with("moz-extension://")
+async fn stop_requested() {
+    #[cfg(unix)]
     {
+        use tokio::signal::unix::{signal, SignalKind};
+        if let Ok(mut term) = signal(SignalKind::terminate()) {
+            tokio::select! {
+                _ = term.recv() => {}
+                _ = tokio::signal::ctrl_c() => {}
+            }
+            return;
+        }
+    }
+    if tokio::signal::ctrl_c().await.is_err() {
+        // No console to listen to (the normal case of the Windows window).
+        std::future::pending::<()>().await;
+    }
+}
+
+/// Extra hosts for people who preview NEXUS from a remote workspace, for
+/// example `NEXUS_ALLOWED_HOSTS=.e2b.app`. Empty in every normal installation.
+fn extra_hosts() -> &'static [String] {
+    static HOSTS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    HOSTS.get_or_init(|| parse_hosts(&std::env::var("NEXUS_ALLOWED_HOSTS").unwrap_or_default()))
+}
+
+fn parse_hosts(list: &str) -> Vec<String> {
+    list.split(',')
+        .map(|h| h.trim().to_ascii_lowercase())
+        .filter(|h| !h.is_empty())
+        .collect()
+}
+
+/// `.e2b.app` matches its subdomains, `pc.lan` only itself.
+fn host_in(list: &[String], host: &str) -> bool {
+    list.iter().any(|h| {
+        if h.starts_with('.') {
+            host.ends_with(h.as_str()) && host.len() > h.len()
+        } else {
+            host == h
+        }
+    })
+}
+
+fn host_of(authority: &str) -> String {
+    let a = authority.trim().to_ascii_lowercase();
+    if a.starts_with('[') {
+        a.split(']').next().map(|h| format!("{h}]")).unwrap_or_default()
+    } else {
+        a.split(':').next().unwrap_or("").to_string()
+    }
+}
+
+fn is_loopback_name(host: &str) -> bool {
+    matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "tauri.localhost")
+}
+
+fn is_permitted_host(host_hdr: &str) -> bool {
+    let host = host_of(host_hdr);
+    // HTTP/1.0 tools send none; a browser always does.
+    host.is_empty()
+        || is_loopback_name(&host)
+        || host_in(extra_hosts(), &host)
+        // Reachable from the network only when the owner asked for it, and then
+        // by address: a rebinding attack needs a name.
+        || (bind_host() != IpAddr::from([127, 0, 0, 1])
+            && host.trim_matches(['[', ']']).parse::<IpAddr>().is_ok())
+}
+
+/// NEXUS has no login, so it answers this computer only. `NEXUS_BIND=0.0.0.0`
+/// opens it to the network on purpose. The Linux build used to do that always.
+fn bind_host() -> IpAddr {
+    std::env::var("NEXUS_BIND")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(IpAddr::from([127, 0, 0, 1]))
+}
+
+fn is_permitted_cors_origin(origin: &str, path: &str) -> bool {
+    let lower = origin.trim().to_ascii_lowercase();
+    if lower == "tauri://localhost" {
         return true;
+    }
+    if lower.starts_with("chrome-extension://") || lower.starts_with("moz-extension://") {
+        // An extension may hand over a link. Every other command stays closed:
+        // any installed extension could use it, not only a NEXUS one.
+        return matches!(path, "/api/browser-capture" | "/api/health");
     }
     let Some(rest) = lower
         .strip_prefix("http://")
@@ -1080,35 +1205,117 @@ fn is_permitted_cors_origin(origin: &str) -> bool {
     else {
         return false;
     };
-    let authority = rest.split('/').next().unwrap_or("");
-    let host = if authority.starts_with('[') {
-        authority
-            .split(']')
-            .next()
-            .map(|h| format!("{}]", h))
-            .unwrap_or_default()
-    } else {
-        authority.split(':').next().unwrap_or("").to_string()
-    };
-    host == "127.0.0.1" || host == "localhost" || host == "[::1]" || host.ends_with(".e2b.app")
+    let host = host_of(rest.split('/').next().unwrap_or(""));
+    is_loopback_name(&host) || host_in(extra_hosts(), &host)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::is_permitted_cors_origin;
+    use super::*;
 
     #[test]
     fn cors_origin_predicate_allows_local_and_blocks_external_sites() {
-        assert!(is_permitted_cors_origin("http://127.0.0.1:4173"));
-        assert!(is_permitted_cors_origin("http://localhost:5173"));
-        assert!(is_permitted_cors_origin("http://[::1]:4173"));
-        assert!(is_permitted_cors_origin("tauri://localhost"));
-        assert!(is_permitted_cors_origin("https://4173-sandbox.e2b.app"));
-        assert!(is_permitted_cors_origin(
-            "chrome-extension://abcdefghijklmnop"
-        ));
-        assert!(!is_permitted_cors_origin("https://evil.example"));
-        assert!(!is_permitted_cors_origin("http://127.0.0.1.evil.example"));
-        assert!(!is_permitted_cors_origin("null"));
+        let ok = |o: &str| is_permitted_cors_origin(o, "/api/rpc");
+        assert!(ok("http://127.0.0.1:4173"));
+        assert!(ok("http://localhost:5173"));
+        assert!(ok("http://[::1]:4173"));
+        assert!(ok("tauri://localhost"));
+        assert!(ok("http://tauri.localhost"));
+        assert!(!ok("https://evil.example"));
+        assert!(!ok("http://127.0.0.1.evil.example"));
+        assert!(!ok("null"));
+        assert!(!ok("https://4173-sandbox.e2b.app"), "remote previews are opt-in");
+    }
+
+    #[test]
+    fn extensions_may_only_hand_over_links() {
+        for o in ["chrome-extension://abcdefghijklmnop", "moz-extension://1234"] {
+            assert!(is_permitted_cors_origin(o, "/api/browser-capture"));
+            assert!(!is_permitted_cors_origin(o, "/api/rpc"));
+            assert!(!is_permitted_cors_origin(o, "/api/ws"));
+        }
+    }
+
+    #[test]
+    fn host_names_are_checked() {
+        assert!(is_permitted_host("127.0.0.1:4173"));
+        assert!(is_permitted_host("localhost:4173"));
+        assert!(is_permitted_host("[::1]:4173"));
+        assert!(is_permitted_host(""));
+        assert!(!is_permitted_host("rebind.evil.example:4173"));
+        assert!(!is_permitted_host("192.168.1.20:4173"));
+        let list = parse_hosts(" .e2b.app , PC.lan,, ");
+        assert!(host_in(&list, "4173-x.e2b.app"));
+        assert!(host_in(&list, "pc.lan"));
+        assert!(!host_in(&list, "e2b.app.evil.example"));
+        assert!(!host_in(&list, "other.lan"));
+        assert!(!host_in(&list, ".e2b.app"));
+    }
+
+    #[test]
+    fn other_sites_cannot_read_or_write() {
+        let ask = |method: Method, path: &str, h: &[(&'static str, &str)]| {
+            let mut m = HeaderMap::new();
+            for (k, v) in h {
+                m.insert(*k, HeaderValue::from_str(v).unwrap());
+            }
+            refusal(&method, path, &m)
+        };
+        let me = ("host", "127.0.0.1:4173");
+        assert_eq!(ask(Method::POST, "/api/rpc", &[me, ("origin", "http://127.0.0.1:4173")]), None);
+        assert_eq!(ask(Method::POST, "/api/rpc", &[me]), None, "local tools send no origin");
+        assert_eq!(
+            ask(Method::POST, "/api/rpc", &[me, ("origin", "https://evil.example")]),
+            Some("FORBIDDEN_ORIGIN")
+        );
+        assert_eq!(
+            ask(Method::GET, "/api/ws", &[me, ("origin", "https://evil.example")]),
+            Some("FORBIDDEN_ORIGIN")
+        );
+        assert_eq!(
+            ask(Method::GET, "/api/file", &[me, ("sec-fetch-site", "cross-site")]),
+            Some("FORBIDDEN_SITE")
+        );
+        assert_eq!(ask(Method::GET, "/api/file", &[me, ("sec-fetch-site", "same-origin")]), None);
+        assert_eq!(
+            ask(Method::GET, "/", &[("host", "rebind.example:4173")]),
+            Some("FORBIDDEN_HOST")
+        );
+        // A link on a web page may open NEXUS itself.
+        assert_eq!(ask(Method::GET, "/", &[me, ("sec-fetch-site", "cross-site")]), None);
+        assert_eq!(
+            ask(
+                Method::POST,
+                "/api/browser-capture",
+                &[me, ("origin", "chrome-extension://abc"), ("sec-fetch-site", "cross-site")]
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn saved_files_keep_their_name() {
+        assert_eq!(content_disposition("attachment", "a b.mp4"), "attachment; filename=\"a b.mp4\"");
+        assert_eq!(
+            content_disposition("inline", "perché.mp4"),
+            "inline; filename=\"perch_.mp4\"; filename*=UTF-8''perch%C3%A9.mp4"
+        );
+        assert!(!content_disposition("inline", "a\"\r\nX: y.txt").contains('\n'));
+        assert_eq!(upload_file_name("Foto estate (2).jpg"), "Foto estate (2).jpg");
+        assert_eq!(upload_file_name("../../etc/passwd"), "_.._etc_passwd");
+        assert_eq!(upload_file_name("  ..  "), "upload.bin");
+        assert_eq!(upload_file_name("a:b?.txt "), "a_b_.txt");
+        assert!(upload_file_name(&format!("{}.mp4", "x".repeat(400))).ends_with(".mp4"));
+        assert!(upload_file_name(&"x".repeat(400)).chars().count() <= 120);
+    }
+
+    #[test]
+    fn byte_ranges_are_clamped() {
+        assert_eq!(parse_byte_range("bytes=0-", 10), Some((0, 9)));
+        assert_eq!(parse_byte_range("bytes=2-4", 10), Some((2, 4)));
+        assert_eq!(parse_byte_range("bytes=-3", 10), Some((7, 9)));
+        assert_eq!(parse_byte_range("bytes=5-500", 10), Some((5, 9)));
+        assert_eq!(parse_byte_range("bytes=10-", 10), None);
+        assert_eq!(parse_byte_range("bytes=0-", 0), None);
     }
 }

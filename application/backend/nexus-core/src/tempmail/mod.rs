@@ -701,7 +701,7 @@ impl TempMailEngine {
                 format!("New Mail • {}", sender)
             };
             let body = format!("[{}] {}", mbx.address, msg.subject);
-            let _ = self.db.push_notification("info", &title, &body, "tempmail");
+            let _ = self.db.push_notification("info", "Temp Mail", &title, &body);
         }
         self.emit_ws_event(
             "new_messages",

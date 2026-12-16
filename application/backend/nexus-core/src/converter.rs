@@ -583,12 +583,14 @@ impl ConverterManager {
         }
 
         let crf = match job.quality_preset.as_str() {
-            "lossless" => "16",
+            "lossless" | "studio" => "16",
             "high" => "20",
             "balanced" => "24",
             _ => "29",
         };
         let audio_bitrate = match job.quality_preset.as_str() {
+            // Used by the Media Downloader, whose option says 320 kbps.
+            "studio" => "320k",
             "lossless" | "high" => "256k",
             "balanced" => "192k",
             _ => "128k",
