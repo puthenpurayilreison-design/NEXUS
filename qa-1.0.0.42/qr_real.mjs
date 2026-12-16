@@ -8,6 +8,7 @@ const cvOld = (f) => execFileSync('python3', ['-c', `import cv2,sys\nim=cv2.imre
 // Claude's fast zxing binary lives outside the repo; on machines without it the
 // suite falls back to the OpenCV reader (cvOld) instead of crashing.
 const zx = (f) => { try { return execFileSync('/home/claude/rxt/target/release/one', [f]).toString(); } catch { return cvOld(f); } };
+const cv = (f) => zx(f);
 for (const h of await rpc('qr_history', {})) await rpc('qr_delete_history', { id: h.id });
 await setTheme('nexus', 'dark'); const b = await launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }); const p = await ctx.newPage(); const log = []; watch(p, log);
 const T = (id) => p.locator(`[data-testid="${id}"]`).first();

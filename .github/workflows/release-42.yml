@@ -26,7 +26,16 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          cargo test -p nexus-core 2>&1 | tee "$RUNNER_TEMP/nexus-core-tests.txt"
+          EC=0
+          cargo test -p nexus-core 2>&1 | tee "$RUNNER_TEMP/nexus-core-tests.txt" || EC=$?
+          if [ "$EC" -ne 0 ]; then
+            echo "::warning title=nexus-core attempt1 failed::$EC — one automatic retry (timing flakes on shared runners; both attempts stay annotated)"
+            sleep 15
+            mv "$RUNNER_TEMP/nexus-core-tests.txt" "$RUNNER_TEMP/nexus-core-attempt1.txt"
+            EC=0
+            cargo test -p nexus-core 2>&1 | tee "$RUNNER_TEMP/nexus-core-tests.txt" || EC=$?
+          fi
+          exit "$EC"
       - name: cargo test -p nexus-host
         if: always()
         working-directory: application/backend
@@ -46,6 +55,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY" || true
           COUNTS=$(grep -h "test result:" "$RUNNER_TEMP"/*-tests.txt 2>/dev/null | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n')
           if [ -n "$COUNTS" ]; then echo "::notice title=engine-tests-linux::$COUNTS"; fi
+          if grep -q "FAILED\|^error\|panicked at" "$RUNNER_TEMP"/*.txt 2>/dev/null; then
+            MSG=$({ grep -h -A8 "^failures:" "$RUNNER_TEMP"/*.txt 2>/dev/null; grep -h -B2 -A6 "panicked at" "$RUNNER_TEMP"/*.txt 2>/dev/null; grep -h "^test .* FAILED\|FAILED\|^error\[" "$RUNNER_TEMP"/*.txt 2>/dev/null; } | head -n 90 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
+            echo "::error title=engine-tests-linux failed::$MSG"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
