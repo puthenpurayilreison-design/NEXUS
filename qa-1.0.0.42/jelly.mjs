@@ -1,0 +1,1 @@
+export default async (p) => { await p.evaluate(() => { const k='nexus.livingart.v1'; const v=JSON.parse(localStorage.getItem(k)||'{}'); localStorage.setItem(k, JSON.stringify({...v, scene:'jellyfish'})); }); await p.reload(); await p.waitForTimeout(9000); };

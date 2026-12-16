@@ -1,0 +1,6 @@
+import { rpc } from './lib.mjs'; import fs from 'fs'; import { execSync as x } from 'child_process';
+const D = '/home/claude/qa/cv/'; fs.rmSync('/home/claude/qa/cvout', { recursive: true, force: true });
+const s0 = await rpc('settings_get'); await rpc('settings_save', { ...s0, conversion_output_dir: '/home/claude/qa/cvout' });
+export async function conv(src, to, q = 'balanced', meta = true) { const [j] = await rpc('converter_batch_enqueue', { jobs: [{ source_path: src.startsWith('/') ? src : D + src, target_format: to, quality_preset: q, preserve_metadata: meta, output_dir: null }] }); for (let i = 0; i < 400; i++) { await new Promise((r) => setTimeout(r, 120)); const n = (await rpc('converter_list')).find((k) => k.id === j.id); if (!n) return { gone: true }; if (['completed', 'failed', 'cancelled'].includes(n.status)) return n; } return { status: 'timeout' }; }
+export const sh = (c) => { try { return x(c, { shell: '/bin/bash', stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim(); } catch (e) { return 'ERR ' + (e.stderr?.toString() || e.message).slice(0, 200); } };
+export const px = (f, x0, y0) => sh(`python3 -c "from PIL import Image; im=Image.open('${f}').convert('RGBA'); print(im.size, im.getpixel((${x0},${y0})))"`);

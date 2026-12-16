@@ -1,0 +1,14 @@
+import { launch, setTheme, watch, BASE, rpc } from './lib.mjs';
+const [tm, wh, out] = process.argv.slice(2); const [theme, mode] = tm.split('-'); const [w, h] = wh.split('x').map(Number);
+await setTheme(theme, mode); const b = await launch(); const touch = w < 600; const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }); const p = await ctx.newPage(); const log = []; watch(p, log);
+const T = (id) => p.locator(`[data-testid="${id}"]`).first();
+const shot = async (n) => { const r = await p.evaluate(() => { const m = document.querySelector('main'); return [m.scrollWidth - m.clientWidth, m.scrollHeight]; }); await p.screenshot({ path: `${out}-${n}.png` }); console.log(n, JSON.stringify(r)); };
+await p.goto(`${BASE}/#qr`); await p.waitForTimeout(2200); await shot('link');
+await T('qr-type-wifi').click(); await p.waitForTimeout(600); await shot('wifi0');
+await T('qr-wifi-ssid').fill('Casa al mare'); await T('qr-wifi-password').fill('onda; "blu"'); await T('qr-preset-gradient').click(); await p.waitForTimeout(1200); await shot('wifi');
+await T('qr-type-contact').click(); await T('qr-contact-name').fill('Anna Conti'); await T('qr-preset-branded').click(); await p.waitForTimeout(1200); await shot('contact');
+await T('qr-save-history-btn').click(); await p.waitForTimeout(700);
+await T('qr-tab-scan').click(); await p.waitForTimeout(700); await shot('scan0');
+await T('qr-scan-file-input').setInputFiles([process.env.CODE || 'cv/codice.png']); await p.waitForTimeout(1500); await shot('scan');
+await T('qr-tab-history').click(); await p.waitForTimeout(700); await shot('list');
+console.log(log.filter((l) => !/GL Driver|GPU stall/.test(l)).slice(0, 8).join('\n')); await b.close();
