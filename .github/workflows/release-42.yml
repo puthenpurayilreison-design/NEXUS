@@ -4,12 +4,17 @@ name: release-42
 # window/shutdown protocol from README_ARENA_1.0.0_42.md, the browser QA
 # suites (all modules except PC Analyzer), and the release builds.
 # Release builds only start after the engine tests and the Wine protocol pass.
+# Failure tails and test counts are written to the job step summaries because
+# raw logs are not retrievable from outside GitHub.
 
 on:
   push:
     branches-ignore:
       - main
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   engine-tests-linux:
@@ -29,6 +34,16 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p nexus-host 2>&1 | tee "$RUNNER_TEMP/nexus-host-tests.txt"
+      - name: test counts to step summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### engine-tests-linux"
+            echo '```'
+            grep -h "test result:" "$RUNNER_TEMP"/*-tests.txt 2>/dev/null || echo "no test result lines found"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -53,6 +68,22 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p nexus-host 2>&1 | tee "$RUNNER_TEMP/nexus-host-tests.txt"
+      - name: failure tail + test counts to step summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### engine-tests-windows"
+            echo '```'
+            grep -h "test result:" "$RUNNER_TEMP"/*-tests.txt 2>/dev/null || true
+            echo '--- tail of nexus-core-tests.txt ---'
+            tail -n 80 "$RUNNER_TEMP/nexus-core-tests.txt" 2>/dev/null || echo "(missing)"
+            echo '--- tail of nexus-host-tests.txt ---'
+            tail -n 40 "$RUNNER_TEMP/nexus-host-tests.txt" 2>/dev/null || echo "(missing)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          ERR=$(grep -m1 -E "^error(\[|:)" "$RUNNER_TEMP"/*.txt 2>/dev/null | head -c 1500 || true)
+          if [ -n "$ERR" ]; then echo "::error title=engine-tests-windows::$ERR"; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -83,9 +114,21 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          EC=0
           bash scripts/ci/wine_shutdown.sh qa-1.0.0.42 \
             application/backend/target/x86_64-pc-windows-gnu/debug/nexus-host.exe \
-            2>&1 | tee "$RUNNER_TEMP/wine-protocol.txt"
+            2>&1 | tee "$RUNNER_TEMP/wine-protocol.txt" || EC=$?
+          {
+            echo "### wine-shutdown protocol (exit $EC)"
+            echo '```'
+            cat "$RUNNER_TEMP/wine-protocol.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$EC" -ne 0 ]; then
+            MSG=$(grep -E "^(FAIL|ADVISORY-FAIL|error)" "$RUNNER_TEMP/wine-protocol.txt" | head -20 | tr '\n' ';' | head -c 2000 || true)
+            echo "::error title=wine protocol failed::${MSG:-see summary}"
+          fi
+          exit "$EC"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -116,9 +159,25 @@ jobs:
         run: cargo build -p nexus-host
       - name: run qa-1.0.0.42 suites (except PC Analyzer)
         shell: bash
+        env:
+          NEXUS_HEADLESS: "1"
         run: |
           set -o pipefail
-          bash scripts/ci/browser_e2e.sh "$GITHUB_WORKSPACE" 2>&1 | tee "$RUNNER_TEMP/browser-e2e.txt"
+          EC=0
+          bash scripts/ci/browser_e2e.sh "$GITHUB_WORKSPACE" 2>&1 | tee "$RUNNER_TEMP/browser-e2e.txt" || EC=$?
+          {
+            echo "### browser-e2e (exit $EC)"
+            echo '```'
+            grep -E "^(=== |[0-9]+ ok,|[0-9]+ pass,|SUITE|FAIL|ERROR|Traceback)" "$RUNNER_TEMP/browser-e2e.txt" | tail -n 80
+            echo '--- tail ---'
+            tail -n 60 "$RUNNER_TEMP/browser-e2e.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$EC" -ne 0 ]; then
+            MSG=$(grep -E "FAIL|Traceback|Error|error:" "$RUNNER_TEMP/browser-e2e.txt" | head -15 | tr '\n' ';' | head -c 2000 || true)
+            echo "::error title=browser-e2e failed::${MSG:-see summary}"
+          fi
+          exit "$EC"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -215,6 +274,101 @@ jobs:
           path: |
             installers/NEXUS-Portable-1.0.0.42.zip
             installers/NEXUS-Setup-1.0.0.42.exe
+
+  official-shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: frontend deps + playwright chromium
+        working-directory: application/frontend
+        shell: bash
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: debug host build (fresh embedded bundle)
+        working-directory: application/backend
+        shell: bash
+        run: cargo build -p nexus-host
+      - name: start host :4178 (fresh profile, headless) + sanitize proxy :4177
+        shell: bash
+        run: |
+          set -euo pipefail
+          DATA="$(mktemp -d)"
+          NEXUS_HEADLESS=1 NEXUS_DATA_DIR="$DATA" application/backend/target/debug/nexus-host > /tmp/shots-host.log 2>&1 &
+          UP=0
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:4178/api/rpc -o /dev/null -X POST -H 'content-type: application/json' -d '{"cmd":"app_info","args":{}}'; then UP=1; break; fi
+            sleep 1
+          done
+          if [ "$UP" != "1" ]; then echo "host did not come up"; tail -n 50 /tmp/shots-host.log; exit 1; fi
+          node scripts/r41_sanitize_proxy.mjs > /tmp/shots-proxy.log 2>&1 &
+          PX=0
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:4177/; then PX=1; break; fi
+            sleep 1
+          done
+          if [ "$PX" != "1" ]; then echo "proxy did not come up"; tail -n 50 /tmp/shots-proxy.log; exit 1; fi
+          echo "host+proxy up"
+      - name: shoot the official 21 (via sanitize proxy)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed "s#/home/user/NEXUS#$GITHUB_WORKSPACE#g" scripts/r41_github_shots.mjs > /tmp/r42_shots.mjs
+          node /tmp/r42_shots.mjs
+          COUNT=$(ls documentation/screenshots/current/*.png | wc -l)
+          echo "png count: $COUNT"
+          test "$COUNT" -ge 21
+      - name: shot list to step summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### official-shots"
+            ls -la documentation/screenshots/current/ || true
+            echo '--- host log tail ---'
+            tail -n 30 /tmp/shots-host.log 2>/dev/null || true
+            echo '--- proxy log tail ---'
+            tail -n 20 /tmp/shots-proxy.log 2>/dev/null || true
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: official-shots
+          path: documentation/screenshots/current/*.png
+          if-no-files-found: warn
+
+  collect:
+    needs: [build-linux, build-windows, official-shots]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/artifacts
+      - name: place artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          find /tmp/artifacts -type f | sort
+          cp /tmp/artifacts/NEXUS-Linux-1.0.0.42/NEXUS-Linux-1.0.0.42.zip installers/
+          cp /tmp/artifacts/NEXUS-Windows-1.0.0.42/NEXUS-Portable-1.0.0.42.zip installers/
+          cp /tmp/artifacts/NEXUS-Windows-1.0.0.42/NEXUS-Setup-1.0.0.42.exe installers/
+          cp /tmp/artifacts/official-shots/*.png documentation/screenshots/current/
+          sha256sum installers/NEXUS-Portable-1.0.0.42.zip installers/NEXUS-Setup-1.0.0.42.exe installers/NEXUS-Linux-1.0.0.42.zip > installers/SHA256SUMS-1.0.0.42.txt
+          sha256sum -c installers/SHA256SUMS-1.0.0.42.txt
+      - name: commit and push artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "arena-ci"
+          git config user.email "arena-ci@users.noreply.github.com"
+          git add installers/NEXUS-Portable-1.0.0.42.zip installers/NEXUS-Setup-1.0.0.42.exe installers/NEXUS-Linux-1.0.0.42.zip installers/SHA256SUMS-1.0.0.42.txt documentation/screenshots/current
+          git commit -m "[skip ci] release 1.0.0.42: installers + SHA256SUMS + official screenshots"
+          git pull --rebase origin arena/787370c4-nexus
+          git push origin arena/787370c4-nexus
 
   wine-final:
     needs: [build-windows]
