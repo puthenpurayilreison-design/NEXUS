@@ -29,9 +29,9 @@ fi
 
 # --- python deps used by qr_real / fixtures ---
 python3 -m pip install --quiet --disable-pip-version-check \
-  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp 2>/dev/null || \
+  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp pypdf 2>/dev/null || \
 python3 -m pip install --user --quiet --disable-pip-version-check \
-  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp
+  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp pypdf
 
 # --- fixtures (cv/ + fake site + slow root) ---
 bash "$REPO/scripts/ci/mkfixtures.sh" "$QA" || { echo "FIXTURES FAILED"; exit 91; }
@@ -75,7 +75,7 @@ run_suite() { # run_suite <name> <timeout-seconds>
   echo "=== suite: $name (timeout ${t}s) ==="
   timeout "$t" node "$name.mjs" > "$log" 2>&1
   code=$?
-  tail -4 "$log"
+  tail -n 10 "$log"
   local counts
   counts=$(grep -oE '[0-9]+ ok, [0-9]+ failed' "$log" | tail -1)
   local bad

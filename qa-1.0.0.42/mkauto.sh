@@ -1,4 +1,4 @@
-d=/home/claude/qa/h3/home/.config/autostart; rm -f $d/*
+d=/home/claude/qa/h3/home/.config/autostart; mkdir -p "$d"; rm -f "$d"/*
 w() { printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\n%s' "$2" "$3" "$4" > "$d/$1.desktop"; }
 w spotify Spotify "/home/claude/qa/h3/home/apps/sync --minimized" ""
 w discord Discord "/home/claude/qa/h3/home/apps/sync --start-minimized" ""

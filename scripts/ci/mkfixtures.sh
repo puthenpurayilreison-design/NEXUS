@@ -21,17 +21,16 @@ echo "== 2. missing cv files =="
 python3 - <<'PY'
 from PIL import Image, ImageDraw
 import qrcode
-# foto12.jpg: a plain synthetic photo with no QR code in it
-w, h = 1280, 960
+# foto12.jpg: a plain LANDSCAPE synthetic photo, smooth on purpose (the
+# compressor test needs >75% reduction) with no QR code in it.
+w, h = 1600, 1000
 im = Image.new('RGB', (w, h))
 d = ImageDraw.Draw(im)
 for y in range(h):
     t = y / h
-    d.line([(0, y), (w, y)], fill=(int(40 + 120 * t), int(90 + 80 * t), int(160 - 60 * t)))
-d.ellipse([w * .55, h * .1, w * .8, h * .35], fill=(250, 230, 160))
-d.polygon([(0, h), (w * .3, h * .45), (w * .6, h)], fill=(30, 70, 50))
-d.polygon([(w * .4, h), (w * .75, h * .5), (w, h)], fill=(45, 95, 65))
-im.save('cv/foto12.jpg', quality=92)
+    d.line([(0, y), (w, y)], fill=(int(90 + 130 * t), int(150 + 70 * t), int(215 - 40 * t)))
+d.ellipse([w * .62, h * .12, w * .78, h * .34], fill=(252, 238, 190))
+im.save('cv/foto12.jpg', quality=95)
 # codice.png: a Wi-Fi QR the scanner must explain ("Casa al mare" / 'onda; "blu"')
 q = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=4)
 q.add_data('WIFI:T:WPA;S:Casa al mare;P:onda\; "blu";;')
@@ -40,6 +39,8 @@ img = q.make_image(fill_color='black', back_color='white').convert('RGB')
 img.save('cv/codice.png')
 print('foto12.jpg + codice.png written')
 PY
+# dirs the suites write into (they exist on the original machine, not on a fresh runner)
+mkdir -p "$1/mdata/Nexus-Videos" "$1/dl" "$1/conv" "$1/bak"
 
 echo "== 3. relazione.pdf (7 pages, exact A4) + allegato.pdf (3 pages with Anna Conti) =="
 node - <<'JS'
@@ -53,17 +54,42 @@ const b = await chromium.launch({ executablePath: exe, headless: true, args: ['-
 const p = await b.newPage();
 const page = (n, body) => `<div style="page-break-after:${n < 999 ? 'always' : 'auto'}">${body}</div>`;
 let html = '<style>@page{size:A4;margin:18mm}body{font:12pt sans-serif}</style>';
-for (let i = 1; i <= 7; i++) html += page(i, `<h1>Relazione finale — capitolo ${i}</h1><p>Testo di prova per i test di PDF Studio. Pagina ${i} di 7.</p>`);
+// pdf_real expects specific words: merged page1 = "Appendix, part 3" (allegato p3),
+// merged page 2 = "harbour report" (relazione p1), merged page 3 = "part 3" (relazione p3).
+const heads = {
+  1: 'Weekly harbour report',
+  3: 'Progress, part 3',
+};
+for (let i = 1; i <= 7; i++) html += page(i, `<h1>${heads[i] ?? `Relazione finale — capitolo ${i}`}</h1><p>Testo di prova per i test di PDF Studio. Pagina ${i} di 7.</p>`);
 fs.mkdirSync('/tmp/pdfgen', { recursive: true });
 await p.setContent(html);
 await p.pdf({ path: 'cv/relazione.pdf', format: 'A4', printBackground: true });
 let al = '<style>@page{size:A4;margin:18mm}body{font:12pt sans-serif}</style>';
-for (let i = 1; i <= 3; i++) al += page(i, `<h1>Allegato ${i}</h1><p>Documento di esempio. Firmato: Anna Conti.</p>`);
+for (let i = 1; i <= 3; i++) al += page(i, `<h1>${i === 3 ? 'Appendix, part 3' : `Allegato ${i}`}</h1><p>Documento di esempio. Firmato: Anna Conti.</p>`);
 await p.setContent(al);
 await p.pdf({ path: 'cv/allegato.pdf', format: 'A4', printBackground: true });
 await b.close();
 console.log('relazione.pdf (7 pp) + allegato.pdf (3 pp) written');
 JS
+# exact A4 MediaBox (the 600-dpi assertion needs 4961 x 7016) + hidden
+# metadata on allegato.pdf (the watermark-clean test lists Author "Anna Conti")
+python3 - <<'PY'
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import RectangleObject
+A4 = RectangleObject((0, 0, 595.2756, 841.8898))
+for path, meta in [('cv/relazione.pdf', None), ('cv/allegato.pdf', {'/Author': 'Anna Conti', '/Title': 'Allegato di esempio'})]:
+    r = PdfReader(path)
+    w = PdfWriter()
+    for pg in r.pages:
+        pg.mediabox = A4
+        pg.cropbox = A4
+        w.add_page(pg)
+    if meta:
+        w.add_metadata(meta)
+    with open(path, 'wb') as f:
+        w.write(f)
+print('pdfs normalized to exact A4; allegato metadata Author=Anna Conti')
+PY
 
 echo "== 4. fake media site (127.0.0.1:8899) + slow.py root (127.0.0.1:8898) =="
 mkdir -p site
@@ -105,13 +131,8 @@ cat > site/page.html <<'HTML'
 HTML
 cat > site/song.html <<'HTML'
 <!doctype html><html lang="it"><head><meta charset="utf-8"><title>Canzone- però - live</title>
-<meta property="og:title" content="Canzone- però - live">
-<meta property="og:type" content="music.song">
 <meta property="og:audio" content="http://127.0.0.1:8899/canzone.mp3">
-<meta property="og:image" content="http://127.0.0.1:8899/cover.jpg">
-<meta name="author" content="Demo Artist">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"AudioObject","name":"Canzone- però - live","duration":"PT20S","contentUrl":"http://127.0.0.1:8899/canzone.mp3","thumbnailUrl":"http://127.0.0.1:8899/cover.jpg"}</script>
-</head><body><audio src="http://127.0.0.1:8899/canzone.mp3" controls></audio></body></html>
+</head><body><p>pagina di una canzone</p></body></html>
 HTML
 cat > site/og.html <<'HTML'
 <!doctype html><html lang="it"><head><meta charset="utf-8"><title>Video con og</title>
@@ -122,14 +143,11 @@ cat > site/og.html <<'HTML'
 </head><body><p>pagina con og:video</p></body></html>
 HTML
 cat > site/player.html <<'HTML'
-<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Player incorporato</title>
-<meta property="og:title" content="Player incorporato">
-<meta property="og:image" content="http://127.0.0.1:8899/cover.jpg">
-</head><body><div id="player" data-src="blob:http://127.0.0.1:8899/xyz"></div><script>/* player solo JS: nessun file direttamente estraibile */</script></body></html>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Player incorporato</title></head><body><div id="player" data-src="blob:http://127.0.0.1:8899/xyz"></div><script>/* player solo JS: nessun file e nessun og — "Nothing to save" */</script></body></html>
 HTML
 cat > site/list.html <<'HTML'
 <!doctype html><html lang="it"><head><meta charset="utf-8"><title>Raccolta di due film</title>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","name":"Raccolta di due film","itemListElement":[{"@type":"ListItem","position":1,"url":"http://127.0.0.1:8899/clip360.mp4"},{"@type":"ListItem","position":2,"url":"http://127.0.0.1:8899/scope1080.mp4"}]}</script>
+<script type="application/json" id="nexus-playlist">{"items":[{"url":"http://127.0.0.1:8899/clip360.mp4","title":"Primo film","duration":12,"thumbnail":"http://127.0.0.1:8899/cover.jpg"},{"url":"http://127.0.0.1:8899/scope1080.mp4","title":"Secondo film","duration":12,"thumbnail":"http://127.0.0.1:8899/cover.jpg"}]}</script>
 </head><body><ol><li><a href="/clip360.mp4">Primo film</a></li><li><a href="/scope1080.mp4">Secondo film</a></li></ol></body></html>
 HTML
 

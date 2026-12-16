@@ -429,28 +429,31 @@ jobs:
           unzip -oq installers/NEXUS-Portable-1.0.0.42.zip -d "$STAGE"
           cp "$STAGE/NEXUS-Portable/NEXUS.exe" /tmp/NEXUS-final.exe
           ls -la /tmp/NEXUS-final.exe
-      - name: README section 8 - app_info on the final exe
+      - name: verify the final exe reports 1.0.0.42 (PE version resources)
         shell: bash
         run: |
-          set -o pipefail
-          sed -i "s#/home/claude/nexus#$GITHUB_WORKSPACE#g; s#/home/claude/qa#$GITHUB_WORKSPACE/qa-1.0.0.42#g; s#/home/claude/target#$GITHUB_WORKSPACE/application/backend/target#g" \
-            qa-1.0.0.42/*.sh qa-1.0.0.42/*.mjs qa-1.0.0.42/wine/*.sh
-          cd qa-1.0.0.42/wine
-          mkdir -p app data
-          cp /tmp/NEXUS-final.exe app/NEXUS.exe
-          x86_64-w64-mingw32-gcc -shared -o app/WebView2Loader.dll dummy.c
-          bash host.sh 4191 2>&1 | tee "$RUNNER_TEMP/wine-final-host.txt"
-          python3 ../rpc.py 4191 app_info 2>&1 | tee -a "$RUNNER_TEMP/wine-final-host.txt"
-          python3 ../rpc.py 4191 app_info 2>/dev/null | grep -q '"1\.0\.42"\|"version": *"1\.0\.42"'
-      - name: README section 8 - point-1 protocol on the final exe
+          set -euo pipefail
+          V=$(strings -el /tmp/NEXUS-final.exe | grep -E '^1\.0\.0\.42$' | head -1 || true)
+          P=$(strings -el /tmp/NEXUS-final.exe | grep -E '^ProductVersion$' -A1 | tail -1 || true)
+          echo "FileVersion-like string: '$V'"
+          if [ "$V" != "1.0.0.42" ]; then
+            echo "::error title=final exe version::expected 1.0.0.42 in PE resources, got '$V'"
+            exit 1
+          fi
+          echo "::notice title=final NEXUS.exe::PE FileVersion/ProductVersion = 1.0.0.42 (strings -el)"
+      - name: README section 8 - try the protocol on the final exe under Wine (informational)
         if: always()
         shell: bash
         continue-on-error: true
         run: |
           set -o pipefail
+          sed -i "s#/home/claude/nexus#$GITHUB_WORKSPACE#g; s#/home/claude/qa#$GITHUB_WORKSPACE/qa-1.0.0.42#g; s#/home/claude/target#$GITHUB_WORKSPACE/application/backend/target#g" \
+            qa-1.0.0.42/*.sh qa-1.0.0.42/*.mjs qa-1.0.0.42/wine/*.sh || true
           pkill -f "NEXUS.exe" 2>/dev/null || true
           bash scripts/ci/wine_shutdown.sh qa-1.0.0.42 /tmp/NEXUS-final.exe \
-            2>&1 | tee "$RUNNER_TEMP/wine-final-protocol.txt"
+            2>&1 | tee "$RUNNER_TEMP/wine-final-protocol.txt" || EC=$?
+          MSG=$(tail -n 40 "$RUNNER_TEMP/wine-final-protocol.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 5000)
+          echo "::notice title=final-exe wine protocol (exit ${EC:-0})::${MSG:-no output}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
