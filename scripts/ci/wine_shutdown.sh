@@ -5,6 +5,24 @@
 # Exit code 0 = every check passed. Logs go to stdout.
 set -u
 QA="$(cd "$1" && pwd)"; EXE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+
+# Locate the real wine64 binary (run.sh defaults to /usr/lib/wine/wine64, which
+# does not exist on GitHub's Ubuntu images) and export it for run.sh.
+W64="$(command -v wine64 2>/dev/null || true)"
+if [ -z "$W64" ]; then
+  for p in /usr/lib/wine/wine64 /usr/lib/x86_64-linux-gnu/wine/wine64 /usr/lib/*/wine/wine64; do
+    if [ -x "$p" ]; then W64="$p"; break; fi
+  done
+fi
+if [ -z "$W64" ] || [ ! -x "$W64" ]; then
+  echo "FAIL: wine64 binary not found on this system"
+  command -v wine wine64 wineboot 2>/dev/null || true
+  ls /usr/lib/wine/ 2>/dev/null || true
+  exit 93
+fi
+export WINE64="$W64"
+echo "wine64: $W64"
+
 cd "$QA/wine" || exit 90
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
 
@@ -19,7 +37,7 @@ rm -f xvfb.pid win.pid host.pid
 setsid nohup Xvfb :77 -screen 0 1600x1000x24 > xvfb.log 2>&1 &
 echo $! > xvfb.pid
 sleep 2
-DISPLAY=:77 WINEPREFIX="$PWD/prefix" wineserver64 -k 2>/dev/null || true
+DISPLAY=:77 WINEPREFIX="$PWD/prefix" wineserver64 -k 2>/dev/null || wineserver -k 2>/dev/null || true
 
 FAILS=0; ADVISORY=0
 check() { # check <name> <0/1> [detail]
@@ -48,7 +66,7 @@ else
 fi
 # Make sure nothing lingers for the next test.
 pkill -f "app/NEXUS.exe" 2>/dev/null || true
-DISPLAY=:77 WINEPREFIX="$PWD/prefix" wineserver64 -k 2>/dev/null || true
+DISPLAY=:77 WINEPREFIX="$PWD/prefix" wineserver64 -k 2>/dev/null || wineserver -k 2>/dev/null || true
 sleep 2
 
 echo "=== 2. restart restores a maximised window ==="
@@ -106,7 +124,7 @@ alive && { sleep 5; alive; } && check "process exits after tray disabled" 1 "sti
 echo "=== 4. folder dialog answers ok / no (advisory: Wine dialog behaviour) ==="
 advise() { if [ "$2" = "0" ]; then echo "ADVISORY-PASS: $1${3:+ — $3}"; else echo "ADVISORY-FAIL: $1${3:+ — $3}"; ADVISORY=$((ADVISORY+1)); fi; }
 pkill -f "app/NEXUS.exe" 2>/dev/null || true
-DISPLAY=:77 WINEPREFIX="$PWD/prefix" wineserver64 -k 2>/dev/null || true
+DISPLAY=:77 WINEPREFIX="$PWD/prefix" wineserver64 -k 2>/dev/null || wineserver -k 2>/dev/null || true
 sleep 1
 ./win.sh 4192 >/dev/null 2>&1 || { check "restart for dialog test" 1; }
 ( timeout 60 python3 "$QA/rpc.py" 4192 window_pick_folder '{"title":"Choose","start":"C:\\windows"}' > /tmp/folder_ok.json 2>&1 ) &
@@ -131,7 +149,7 @@ python3 "$QA/rpc.py" 4192 app_info 2>/dev/null | grep -q '"1\.0\.42"\|"version":
 echo "=== cleanup ==="
 pkill -f "app/NEXUS.exe" 2>/dev/null || true
 pkill -f "Xvfb :77" 2>/dev/null || true
-DISPLAY=:77 WINEPREFIX="$PWD/prefix" wineserver64 -k 2>/dev/null || true
+DISPLAY=:77 WINEPREFIX="$PWD/prefix" wineserver64 -k 2>/dev/null || wineserver -k 2>/dev/null || true
 
 echo "WINE_PROTOCOL_FAILS=$FAILS WINE_PROTOCOL_ADVISORY=$ADVISORY"
 exit $(( FAILS > 0 ))

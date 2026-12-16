@@ -34,7 +34,7 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p nexus-host 2>&1 | tee "$RUNNER_TEMP/nexus-host-tests.txt"
-      - name: test counts to step summary
+      - name: test counts to summary + annotation
         if: always()
         shell: bash
         run: |
@@ -43,7 +43,9 @@ jobs:
             echo '```'
             grep -h "test result:" "$RUNNER_TEMP"/*-tests.txt 2>/dev/null || echo "no test result lines found"
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } >> "$GITHUB_STEP_SUMMARY" || true
+          COUNTS=$(grep -h "test result:" "$RUNNER_TEMP"/*-tests.txt 2>/dev/null | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n')
+          if [ -n "$COUNTS" ]; then echo "::notice title=engine-tests-linux::$COUNTS"; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -82,8 +84,14 @@ jobs:
             tail -n 40 "$RUNNER_TEMP/nexus-host-tests.txt" 2>/dev/null || echo "(missing)"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          COUNTS=$(grep -h "test result:" "$RUNNER_TEMP"/*-tests.txt 2>/dev/null | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n')
+          if [ -n "$COUNTS" ]; then echo "::notice title=engine-tests-windows::$COUNTS"; fi
+          if grep -q "FAILED\|^error" "$RUNNER_TEMP"/*.txt 2>/dev/null; then
+            MSG=$({ grep -h -A8 "^failures:$" "$RUNNER_TEMP"/*.txt 2>/dev/null; grep -h "FAILED\|^error" "$RUNNER_TEMP"/*.txt 2>/dev/null; } | head -n 60 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            echo "::error title=engine-tests-windows failed::$MSG"
+          fi
           ERR=$(grep -m1 -E "^error(\[|:)" "$RUNNER_TEMP"/*.txt 2>/dev/null | head -c 1500 || true)
-          if [ -n "$ERR" ]; then echo "::error title=engine-tests-windows::$ERR"; fi
+          if [ -n "$ERR" ]; then echo "::error title=engine-tests-windows compile::$ERR"; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -125,8 +133,11 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$EC" -ne 0 ]; then
-            MSG=$(grep -E "^(FAIL|ADVISORY-FAIL|error)" "$RUNNER_TEMP/wine-protocol.txt" | head -20 | tr '\n' ';' | head -c 2000 || true)
-            echo "::error title=wine protocol failed::${MSG:-see summary}"
+            MSG=$(tail -n 70 "$RUNNER_TEMP/wine-protocol.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            echo "::error title=wine protocol failed (exit $EC)::${MSG:-no output}"
+          else
+            MSG=$(grep -E "^(PASS|FAIL|ADVISORY)" "$RUNNER_TEMP/wine-protocol.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            echo "::notice title=wine protocol result::$MSG"
           fi
           exit "$EC"
       - uses: actions/upload-artifact@v4
@@ -174,8 +185,17 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$EC" -ne 0 ]; then
-            MSG=$(grep -E "FAIL|Traceback|Error|error:" "$RUNNER_TEMP/browser-e2e.txt" | head -15 | tr '\n' ';' | head -c 2000 || true)
-            echo "::error title=browser-e2e failed::${MSG:-see summary}"
+            MSG=$(tail -n 70 "$RUNNER_TEMP/browser-e2e.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            echo "::error title=browser-e2e failed (exit $EC)::${MSG:-no output}"
+            for f in /tmp/suite-files_real.log /tmp/suite-media_real.log /tmp/seed.log; do
+              if [ -f "$f" ]; then
+                M2=$(tail -n 25 "$f" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 4000)
+                echo "::error title=$(basename $f) tail::$M2"
+              fi
+            done
+          else
+            MSG=$(grep -E "ok,|pass," "$RUNNER_TEMP/browser-e2e.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            echo "::notice title=browser-e2e suites::$MSG"
           fi
           exit "$EC"
       - uses: actions/upload-artifact@v4
@@ -297,20 +317,32 @@ jobs:
         run: |
           set -euo pipefail
           DATA="$(mktemp -d)"
-          NEXUS_HEADLESS=1 NEXUS_DATA_DIR="$DATA" application/backend/target/debug/nexus-host > /tmp/shots-host.log 2>&1 &
+          NEXUS_PORT=4178 NEXUS_HEADLESS=1 NEXUS_DATA_DIR="$DATA" application/backend/target/debug/nexus-host > /tmp/shots-host.log 2>&1 &
           UP=0
           for i in $(seq 1 40); do
             if curl -sf http://127.0.0.1:4178/api/rpc -o /dev/null -X POST -H 'content-type: application/json' -d '{"cmd":"app_info","args":{}}'; then UP=1; break; fi
             sleep 1
           done
-          if [ "$UP" != "1" ]; then echo "host did not come up"; tail -n 50 /tmp/shots-host.log; exit 1; fi
+          if [ "$UP" != "1" ]; then
+            echo "host did not come up"
+            tail -n 50 /tmp/shots-host.log
+            MSG=$(tail -n 40 /tmp/shots-host.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            echo "::error title=shots host failed to start::$MSG"
+            exit 1
+          fi
           node scripts/r41_sanitize_proxy.mjs > /tmp/shots-proxy.log 2>&1 &
           PX=0
           for i in $(seq 1 20); do
             if curl -s -o /dev/null http://127.0.0.1:4177/; then PX=1; break; fi
             sleep 1
           done
-          if [ "$PX" != "1" ]; then echo "proxy did not come up"; tail -n 50 /tmp/shots-proxy.log; exit 1; fi
+          if [ "$PX" != "1" ]; then
+            echo "proxy did not come up"
+            tail -n 50 /tmp/shots-proxy.log
+            MSG=$(tail -n 40 /tmp/shots-proxy.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            echo "::error title=shots sanitize proxy failed::$MSG"
+            exit 1
+          fi
           echo "host+proxy up"
       - name: shoot the official 21 (via sanitize proxy)
         shell: bash

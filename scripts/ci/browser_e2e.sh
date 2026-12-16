@@ -47,8 +47,16 @@ start_host() { # start_host <port> <datadir>
   done
   BIN="$BIN" bash start.sh "$1" "$2" "$REPO/application/frontend/web-bundle" >/dev/null 2>&1
   export BASE="http://127.0.0.1:$1"
+  if curl -s --noproxy '*' "$BASE/api/health" >/dev/null 2>&1; then
+    echo "host $1 ($2): HEALTH OK"
+  else
+    echo "host $1 ($2): HEALTH FAILED"
+    echo "--- host log $2/../host-$1.log ---"
+    tail -n 30 "$2/../host-$1.log" 2>/dev/null || echo "(no host log)"
+    echo "--- end host log ---"
+  fi
   sleep 1
-  node seed.mjs >> /tmp/seed.log 2>&1 || true
+  node seed.mjs >> /tmp/seed.log 2>&1 || echo "seed.mjs FAILED (see /tmp/seed.log)"
 }
 
 run_suite() { # run_suite <name> <timeout-seconds>
