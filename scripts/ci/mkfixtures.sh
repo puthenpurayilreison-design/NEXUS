@@ -21,15 +21,14 @@ echo "== 2. missing cv files =="
 python3 - <<'PY'
 from PIL import Image, ImageDraw
 import qrcode
-# foto12.jpg: a plain LANDSCAPE synthetic photo, smooth on purpose (the
-# compressor test needs >75% reduction) with no QR code in it.
+# foto12.jpg: a plain LANDSCAPE synthetic photo, pure smooth gradient on
+# purpose (the compressor test needs >75% reduction) with no QR code in it.
 w, h = 1600, 1000
 im = Image.new('RGB', (w, h))
 d = ImageDraw.Draw(im)
 for y in range(h):
     t = y / h
     d.line([(0, y), (w, y)], fill=(int(90 + 130 * t), int(150 + 70 * t), int(215 - 40 * t)))
-d.ellipse([w * .62, h * .12, w * .78, h * .34], fill=(252, 238, 190))
 im.save('cv/foto12.jpg', quality=95)
 # codice.png: a Wi-Fi QR the scanner must explain ("Casa al mare" / 'onda; "blu"')
 q = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=4)

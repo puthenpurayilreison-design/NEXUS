@@ -87,7 +87,7 @@ jobs:
           COUNTS=$(grep -h "test result:" "$RUNNER_TEMP"/*-tests.txt 2>/dev/null | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n')
           if [ -n "$COUNTS" ]; then echo "::notice title=engine-tests-windows::$COUNTS"; fi
           if grep -q "FAILED\|^error" "$RUNNER_TEMP"/*.txt 2>/dev/null; then
-            MSG=$({ grep -h -A8 "^failures:$" "$RUNNER_TEMP"/*.txt 2>/dev/null; grep -h -B2 -A6 "panicked at" "$RUNNER_TEMP"/*.txt 2>/dev/null; grep -h "FAILED\|^error" "$RUNNER_TEMP"/*.txt 2>/dev/null; } | head -n 90 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            MSG=$({ grep -h -A8 "^failures:$" "$RUNNER_TEMP"/*.txt 2>/dev/null; grep -h -B2 -A6 "panicked at" "$RUNNER_TEMP"/*.txt 2>/dev/null; grep -h "FAILED\|^error" "$RUNNER_TEMP"/*.txt 2>/dev/null; } | head -n 90 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
             echo "::error title=engine-tests-windows failed::$MSG"
           fi
           ERR=$(grep -m1 -E "^error(\[|:)" "$RUNNER_TEMP"/*.txt 2>/dev/null | head -c 1500 || true)
@@ -133,10 +133,10 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$EC" -ne 0 ]; then
-            MSG=$(tail -n 70 "$RUNNER_TEMP/wine-protocol.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            MSG=$(tail -n 70 "$RUNNER_TEMP/wine-protocol.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
             echo "::error title=wine protocol failed (exit $EC)::${MSG:-no output}"
           else
-            MSG=$(grep -E "^(PASS|FAIL|ADVISORY)" "$RUNNER_TEMP/wine-protocol.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            MSG=$(grep -E "^(PASS|FAIL|ADVISORY)" "$RUNNER_TEMP/wine-protocol.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
             echo "::notice title=wine protocol result::$MSG"
           fi
           exit "$EC"
@@ -181,13 +181,13 @@ jobs:
           {
             echo "### browser-e2e (exit $EC)"
             echo '```'
-            grep -E "^(=== |[0-9]+ ok,|[0-9]+ pass,|SUITE|FAIL|ERROR|Traceback)" "$RUNNER_TEMP/browser-e2e.txt" | tail -n 80
+            grep -E "^(=== |FAILED |[0-9]+ ok,|[0-9]+ pass,|SUITE|FAIL|ERROR|Traceback)" "$RUNNER_TEMP/browser-e2e.txt" | tail -n 200
             echo '--- tail ---'
             tail -n 60 "$RUNNER_TEMP/browser-e2e.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$EC" -ne 0 ]; then
-            MSG=$(tail -n 70 "$RUNNER_TEMP/browser-e2e.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            MSG=$(tail -n 70 "$RUNNER_TEMP/browser-e2e.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
             echo "::error title=browser-e2e failed (exit $EC)::${MSG:-no output}"
             for f in /tmp/suite-files_real.log /tmp/suite-media_real.log /tmp/seed.log; do
               if [ -f "$f" ]; then
@@ -196,7 +196,7 @@ jobs:
               fi
             done
           else
-            MSG=$(grep -E "ok,|pass," "$RUNNER_TEMP/browser-e2e.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            MSG=$(grep -E "ok,|pass," "$RUNNER_TEMP/browser-e2e.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
             echo "::notice title=browser-e2e suites::$MSG"
           fi
           exit "$EC"
@@ -332,7 +332,7 @@ jobs:
           if [ "$UP" != "1" ]; then
             echo "host did not come up"
             tail -n 50 /tmp/shots-host.log
-            MSG=$(tail -n 40 /tmp/shots-host.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            MSG=$(tail -n 40 /tmp/shots-host.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
             echo "::error title=shots host failed to start::$MSG"
             exit 1
           fi
@@ -345,7 +345,7 @@ jobs:
           if [ "$PX" != "1" ]; then
             echo "proxy did not come up"
             tail -n 50 /tmp/shots-proxy.log
-            MSG=$(tail -n 40 /tmp/shots-proxy.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
+            MSG=$(tail -n 40 /tmp/shots-proxy.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
             echo "::error title=shots sanitize proxy failed::$MSG"
             exit 1
           fi
