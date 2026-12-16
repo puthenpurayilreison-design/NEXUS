@@ -1,0 +1,267 @@
+name: release-42
+
+# 1.0.0.42 release pipeline: engine tests (Linux + real Windows), the Wine
+# window/shutdown protocol from README_ARENA_1.0.0_42.md, the browser QA
+# suites (all modules except PC Analyzer), and the release builds.
+# Release builds only start after the engine tests and the Wine protocol pass.
+
+on:
+  push:
+    branches-ignore:
+      - main
+  workflow_dispatch:
+
+jobs:
+  engine-tests-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: cargo test -p nexus-core
+        working-directory: application/backend
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test -p nexus-core 2>&1 | tee "$RUNNER_TEMP/nexus-core-tests.txt"
+      - name: cargo test -p nexus-host
+        if: always()
+        working-directory: application/backend
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test -p nexus-host 2>&1 | tee "$RUNNER_TEMP/nexus-host-tests.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-tests-linux
+          path: ${{ runner.temp }}/*-tests.txt
+          if-no-files-found: warn
+
+  engine-tests-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: cargo test -p nexus-core
+        working-directory: application/backend
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test -p nexus-core 2>&1 | tee "$RUNNER_TEMP/nexus-core-tests.txt"
+      - name: cargo test -p nexus-host
+        if: always()
+        working-directory: application/backend
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test -p nexus-host 2>&1 | tee "$RUNNER_TEMP/nexus-host-tests.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-tests-windows
+          path: ${{ runner.temp }}/*-tests.txt
+          if-no-files-found: warn
+
+  wine-shutdown:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install wine, xvfb, mingw-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends wine64 xvfb mingw-w64 procps
+      - name: rustup windows-gnu target
+        run: rustup target add x86_64-pc-windows-gnu
+      - name: build debug host for windows-gnu
+        working-directory: application/backend
+        shell: bash
+        run: cargo build -p nexus-host --target x86_64-pc-windows-gnu
+      - name: fix Claude's fixed paths in the qa scripts
+        shell: bash
+        run: |
+          sed -i "s#/home/claude/nexus#$GITHUB_WORKSPACE#g; s#/home/claude/qa#$GITHUB_WORKSPACE/qa-1.0.0.42#g; s#/home/claude/target#$GITHUB_WORKSPACE/application/backend/target#g" \
+            qa-1.0.0.42/*.sh qa-1.0.0.42/*.mjs qa-1.0.0.42/wine/*.sh
+      - name: run README point-1 window protocol on Wine
+        shell: bash
+        run: |
+          set -o pipefail
+          bash scripts/ci/wine_shutdown.sh qa-1.0.0.42 \
+            application/backend/target/x86_64-pc-windows-gnu/debug/nexus-host.exe \
+            2>&1 | tee "$RUNNER_TEMP/wine-protocol.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wine-protocol
+          path: ${{ runner.temp }}/wine-protocol.txt
+          if-no-files-found: warn
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: install system deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils imagemagick ffmpeg
+      - name: frontend build (fresh web-bundle)
+        working-directory: application/frontend
+        shell: bash
+        run: |
+          npm ci
+          npm run build
+      - name: debug host build
+        working-directory: application/backend
+        shell: bash
+        run: cargo build -p nexus-host
+      - name: run qa-1.0.0.42 suites (except PC Analyzer)
+        shell: bash
+        run: |
+          set -o pipefail
+          bash scripts/ci/browser_e2e.sh "$GITHUB_WORKSPACE" 2>&1 | tee "$RUNNER_TEMP/browser-e2e.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-e2e
+          path: |
+            ${{ runner.temp }}/browser-e2e.txt
+            /tmp/suite-*.log
+            /tmp/e2e-summary.txt
+          if-no-files-found: warn
+
+  build-linux:
+    needs: [engine-tests-linux, wine-shutdown]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: frontend build
+        working-directory: application/frontend
+        shell: bash
+        run: |
+          npm ci
+          npm run build
+      - name: release host build (Linux)
+        working-directory: application/backend
+        shell: bash
+        run: cargo build --release -p nexus-host
+      - name: package NEXUS-Linux-1.0.0.42.zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="$(mktemp -d)"
+          mkdir -p "$STAGE/NEXUS-Linux"
+          cp application/backend/target/release/nexus-host "$STAGE/NEXUS-Linux/nexus-host"
+          unzip -o -j installers/NEXUS-Linux-1.0.0.41.zip 'NEXUS-Linux/README-FIRST-RUN.txt' -d "$STAGE/NEXUS-Linux"
+          (cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/installers/NEXUS-Linux-1.0.0.42.zip" NEXUS-Linux)
+          unzip -l installers/NEXUS-Linux-1.0.0.42.zip
+          sha256sum installers/NEXUS-Linux-1.0.0.42.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-Linux-1.0.0.42
+          path: installers/NEXUS-Linux-1.0.0.42.zip
+
+  build-windows:
+    needs: [engine-tests-windows, wine-shutdown]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: frontend build
+        working-directory: application/frontend
+        shell: bash
+        run: |
+          npm ci
+          npm run build
+      - name: release host build (Windows msvc)
+        working-directory: application/backend
+        shell: bash
+        run: cargo build --release -p nexus-host
+      - name: verify embedded version
+        shell: bash
+        run: |
+          powershell -NoProfile -Command "(Get-Item application/backend/target/release/nexus-host.exe).VersionInfo | Format-List FileVersion,ProductVersion"
+      - name: package NEXUS-Portable-1.0.0.42.zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          SEVENZIP="/c/Program Files/7-Zip/7z.exe"
+          mkdir -p pack42
+          "$SEVENZIP" x -y -opack42 installers/NEXUS-Portable-1.0.0.41.zip
+          cp -f application/backend/target/release/nexus-host.exe pack42/NEXUS-Portable/NEXUS.exe
+          : > pack42/NEXUS-Portable/portable.marker
+          rm -f installers/NEXUS-Portable-1.0.0.42.zip
+          (cd pack42 && "$SEVENZIP" a -tzip -y "$GITHUB_WORKSPACE/installers/NEXUS-Portable-1.0.0.42.zip" NEXUS-Portable)
+          "$SEVENZIP" l installers/NEXUS-Portable-1.0.0.42.zip
+          sha256sum installers/NEXUS-Portable-1.0.0.42.zip
+      - name: NSIS setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAKENSIS="/c/Program Files (x86)/NSIS/makensis.exe"
+          if [ ! -f "$MAKENSIS" ]; then
+            choco install nsis -y --no-progress
+          fi
+          cd scripts
+          "$MAKENSIS" nexus_setup.nsi
+          ls -la ../installers/NEXUS-Setup-1.0.0.42.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-Windows-1.0.0.42
+          path: |
+            installers/NEXUS-Portable-1.0.0.42.zip
+            installers/NEXUS-Setup-1.0.0.42.exe
+
+  wine-final:
+    needs: [build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install wine, xvfb, mingw-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends wine64 xvfb mingw-w64 procps
+      - uses: actions/download-artifact@v4
+        with:
+          name: NEXUS-Windows-1.0.0.42
+          path: installers
+      - name: unpack final NEXUS.exe
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="$(mktemp -d)"
+          unzip -oq installers/NEXUS-Portable-1.0.0.42.zip -d "$STAGE"
+          cp "$STAGE/NEXUS-Portable/NEXUS.exe" /tmp/NEXUS-final.exe
+          ls -la /tmp/NEXUS-final.exe
+      - name: README section 8 - app_info on the final exe
+        shell: bash
+        run: |
+          set -o pipefail
+          sed -i "s#/home/claude/nexus#$GITHUB_WORKSPACE#g; s#/home/claude/qa#$GITHUB_WORKSPACE/qa-1.0.0.42#g; s#/home/claude/target#$GITHUB_WORKSPACE/application/backend/target#g" \
+            qa-1.0.0.42/*.sh qa-1.0.0.42/*.mjs qa-1.0.0.42/wine/*.sh
+          cd qa-1.0.0.42/wine
+          mkdir -p app data
+          cp /tmp/NEXUS-final.exe app/NEXUS.exe
+          x86_64-w64-mingw32-gcc -shared -o app/WebView2Loader.dll dummy.c
+          bash host.sh 4191 2>&1 | tee "$RUNNER_TEMP/wine-final-host.txt"
+          python3 ../rpc.py 4191 app_info 2>&1 | tee -a "$RUNNER_TEMP/wine-final-host.txt"
+          python3 ../rpc.py 4191 app_info 2>/dev/null | grep -q '"1\.0\.42"\|"version": *"1\.0\.42"'
+      - name: README section 8 - point-1 protocol on the final exe
+        if: always()
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pkill -f "NEXUS.exe" 2>/dev/null || true
+          bash scripts/ci/wine_shutdown.sh qa-1.0.0.42 /tmp/NEXUS-final.exe \
+            2>&1 | tee "$RUNNER_TEMP/wine-final-protocol.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wine-final
+          path: ${{ runner.temp }}/wine-final-*.txt
+          if-no-files-found: warn

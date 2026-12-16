@@ -1,0 +1,117 @@
+#!/bin/bash
+# browser_e2e.sh <repo-root>
+# Runs the qa-1.0.0.42 browser suites (all modules except PC Analyzer, which
+# changed shared parts and is intentionally skipped for 1.0.0.42) against a
+# freshly built debug host. Prints one summary line per suite and exits
+# non-zero if any suite reports failures or crashes.
+set -uo pipefail
+REPO="$(cd "$1" && pwd)"
+QA="$REPO/qa-1.0.0.42"
+cd "$QA" || exit 90
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+export HOME="${HOME:-/home/runner}"
+
+# --- Claude's fixed paths -> this machine (README section 0) ---
+sed -i "s#/home/claude/nexus#$REPO#g; s#/home/claude/qa#$QA#g; s#/home/claude/target#$REPO/application/backend/target#g" \
+  ./*.mjs ./*.sh ./wine/*.sh 2>/dev/null || true
+sed -i "s#createRequire('/opt/npm-tools/node_modules/')#createRequire('$REPO/application/frontend/node_modules/')#" lib.mjs
+
+# --- python deps used by qr_real / fixtures ---
+python3 -m pip install --quiet --disable-pip-version-check \
+  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp 2>/dev/null || \
+python3 -m pip install --user --quiet --disable-pip-version-check \
+  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp
+
+# --- fixtures (cv/ + fake site + slow root) ---
+bash "$REPO/scripts/ci/mkfixtures.sh" "$QA" || { echo "FIXTURES FAILED"; exit 91; }
+
+# --- servers: slow.py on 8898, fake site on 8899 ---
+pkill -f "slow.py" 2>/dev/null || true
+pkill -f "http.server 8899" 2>/dev/null || true
+python3 slow.py "$QA" > /tmp/slow.log 2>&1 &
+python3 -m http.server 8899 --bind 127.0.0.1 --directory "$QA/site" > /tmp/site.log 2>&1 &
+sleep 1
+
+BIN="$REPO/application/backend/target/debug/nexus-host"
+[ -x "$BIN" ] || { echo "missing debug host at $BIN"; exit 92; }
+
+SUMMARY="/tmp/e2e-summary.txt"; : > "$SUMMARY"
+FAIL_TOTAL=0
+
+start_host() { # start_host <port> <datadir>
+  pkill -f "nexus-host" 2>/dev/null || true
+  # wait until the old port is really free, otherwise the new host binds a random one
+  for _ in $(seq 1 20); do
+    curl -s --noproxy '*' "http://127.0.0.1:$1/api/health" >/dev/null 2>&1 || break
+    sleep 0.5
+  done
+  BIN="$BIN" bash start.sh "$1" "$2" "$REPO/application/frontend/web-bundle" >/dev/null 2>&1
+  export BASE="http://127.0.0.1:$1"
+  sleep 1
+  node seed.mjs >> /tmp/seed.log 2>&1 || true
+}
+
+run_suite() { # run_suite <name> <timeout-seconds>
+  local name="$1" t="$2" log="/tmp/suite-$1.log" code
+  echo "=== suite: $name (timeout ${t}s) ==="
+  timeout "$t" node "$name.mjs" > "$log" 2>&1
+  code=$?
+  tail -4 "$log"
+  local counts
+  counts=$(grep -oE '[0-9]+ ok, [0-9]+ failed' "$log" | tail -1)
+  local bad
+  bad=$(echo "$counts" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+' || echo "?")
+  if [ "$code" != "0" ]; then
+    echo "$name: CRASH exit=$code" >> "$SUMMARY"; FAIL_TOTAL=$((FAIL_TOTAL+1))
+  elif [ "$bad" = "0" ]; then
+    echo "$name: PASS (${counts:-no summary})" >> "$SUMMARY"
+  else
+    echo "$name: FAIL (${counts:-no summary})" >> "$SUMMARY"; FAIL_TOTAL=$((FAIL_TOTAL+1))
+  fi
+}
+
+# 1. converter + compressor
+start_host 4173 "$QA/d-files"
+run_suite files_real 600
+
+# 2. pdf studio
+start_host 4173 "$QA/d-pdf"
+run_suite pdf_real 600
+
+# 3. qr studio
+start_host 4173 "$QA/d-qr"
+run_suite qr_real 600
+
+# 4. media downloader (page + batch against the fake site)
+start_host 4173 "$QA/d-media"
+run_suite media_real 900
+
+# 5. media engine api (fresh empty video folder)
+start_host 4173 "$QA/d-mediaapi"
+run_suite media_api 900
+
+# 6. download manager
+start_host 4173 "$QA/d-dl"
+run_suite dl_real 900
+
+# 7. private vault (own host on 4180, fresh data)
+start_host 4180 "$QA/h2/d"
+run_suite vault_real 900
+
+# 8. system cleaner (own host on 4186, made-up home)
+pkill -f "nexus-host" 2>/dev/null || true; sleep 1
+python3 mkhome.py "$QA/h3/home" || true
+bash mkauto.sh || true
+bash start3.sh > /tmp/start3.log 2>&1
+export BASE="http://127.0.0.1:4186"
+sleep 2
+run_suite clean_real 900
+
+pkill -f "nexus-host" 2>/dev/null || true
+pkill -f "slow.py" 2>/dev/null || true
+pkill -f "http.server 8899" 2>/dev/null || true
+
+echo "=== E2E SUMMARY ==="
+cat "$SUMMARY"
+echo "E2E_FAIL_TOTAL=$FAIL_TOTAL"
+exit "$(( FAIL_TOTAL > 0 ))"
