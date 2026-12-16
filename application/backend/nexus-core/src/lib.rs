@@ -1773,6 +1773,51 @@ impl NexusEngine {
                 let restored = self.cleaner.restore_item(id)?;
                 Ok(serde_json::to_value(restored)?)
             }
+            "cleaner_batches" => {
+                let cleaner = self.cleaner.clone();
+                let list = tokio::task::spawn_blocking(move || cleaner.list_batches(30))
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(serde_json::to_value(list)?)
+            }
+            "cleaner_places" => Ok(CleanerManager::places()
+                .into_iter()
+                .map(|(name, path)| json!({ "name": name, "path": path }))
+                .collect()),
+            "cleaner_show" => {
+                let path = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+                if !self.cleaner.knows(path) {
+                    return Err(NexusError::Validation("Scan again first: this file is not in the last list.".into()));
+                }
+                let p = Path::new(path);
+                let dir = if p.is_dir() { Some(p) } else { p.parent() };
+                let dir = dir.filter(|d| d.is_dir()).ok_or_else(|| NexusError::NotFound("The folder is not there any more.".into()))?;
+                self.open_directory_in_file_manager(dir)?;
+                Ok(json!({ "opened": true }))
+            }
+            "cleaner_restore_batch" => {
+                let id = args.get("batch_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let cleaner = self.cleaner.clone();
+                let (back, left) = tokio::task::spawn_blocking(move || cleaner.restore_batch(&id))
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(json!({ "restored": back, "left": left }))
+            }
+            "cleaner_bin" => {
+                let cleaner = self.cleaner.clone();
+                let size = tokio::task::spawn_blocking(move || cleaner.bin_size())
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))?;
+                Ok(size.map_or(Value::Null, |(items, bytes)| json!({ "items": items, "bytes": bytes })))
+            }
+            "cleaner_empty_bin" => {
+                let sure = args.get("confirmed_by_user").and_then(|v| v.as_bool()).unwrap_or(false);
+                let cleaner = self.cleaner.clone();
+                let freed = tokio::task::spawn_blocking(move || cleaner.empty_bin(sure))
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(json!({ "freed_bytes": freed }))
+            }
 
             "analyzer_run_benchmark" => {
                 let mode = args

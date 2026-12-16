@@ -1095,16 +1095,6 @@ export interface AiConversationDetail {
 
 export type CleanerRiskTier = 'GREEN' | 'YELLOW' | 'RED';
 
-export interface CleanerItemExplanation {
-  what_it_is: string;
-  why_flagged: string;
-  created_by: string;
-  recreation_behavior: string;
-  deletion_impact: string;
-  risk_reason: string;
-  recommended_action: string;
-}
-
 export interface CleanerCandidateItem {
   id: string;
   name: string;
@@ -1129,7 +1119,6 @@ export interface CleanerCandidateItem {
   hardlink_key: string | null;
   item_state?: string;
   last_error?: string | null;
-  explanation: CleanerItemExplanation;
 }
 
 export interface CleanerCategorySummary {
@@ -1281,6 +1270,17 @@ export interface CleanerMovedRecord {
   error_msg: string | null;
   created_at: string;
   restored_at: string | null;
+  /** It still lies in the bin. */
+  restorable: boolean;
+}
+
+export interface CleanerBatch {
+  id: string;
+  created_at: string;
+  count: number;
+  bytes: number;
+  restored: number;
+  items: CleanerMovedRecord[];
 }
 
 export interface CleanerExecuteResult {
