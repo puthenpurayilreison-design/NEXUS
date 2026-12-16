@@ -785,6 +785,8 @@ export interface VaultStatus {
   initialized: boolean;
   unlocked: boolean;
   item_count: number;
+  /** Entries that could not be opened the last time the list was read. */
+  damaged_count?: number;
   auto_lock_minutes: number;
   idle_seconds: number | null;
   categories: string[];

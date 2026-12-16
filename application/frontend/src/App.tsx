@@ -987,11 +987,7 @@ export const App: React.FC = () => {
   const activeThemeDef = THEME_REGISTRY[activeThemeId];
   const vaultStatus = overview?.vault ?? null;
   const vaultUnlocked = Boolean(vaultStatus?.unlocked);
-  const vaultStateLabel = !vaultStatus?.initialized
-    ? 'Zero-Plaintext AEAD'
-    : vaultUnlocked
-      ? 'Unlocked • AEAD'
-      : 'Locked • AEAD';
+  const vaultStateLabel = !vaultStatus?.initialized ? 'Passwords and notes' : vaultUnlocked ? 'Open' : 'Locked';
   const currentNav = NAV_ITEMS.find((n) => n.id === pendingModule) || NAV_ITEMS[0];
   const ActiveNavIcon =
     currentNav.id === 'vault' && vaultUnlocked ? Unlock : currentNav.icon;

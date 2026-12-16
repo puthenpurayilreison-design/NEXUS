@@ -1670,8 +1670,24 @@ impl NexusEngine {
                     .ok_or_else(|| {
                         NexusError::Validation("Backup file path is required.".into())
                     })?;
-                let restored = self.vault.restore_encrypted_backup(pw, Path::new(bp))?;
-                Ok(json!({ "restored_count": restored }))
+                let result = self.vault.restore_encrypted_backup(pw, Path::new(bp));
+                // The copy made for reading is not needed any more, also when
+                // the password was wrong: the next try brings the file again.
+                if Path::new(bp).starts_with(self.data_dir.join("Staging")) {
+                    let _ = std::fs::remove_file(bp);
+                }
+                let (restored, kept) = result?;
+                Ok(json!({ "restored_count": restored, "kept_count": kept }))
+            }
+            "vault_touch" => Ok(serde_json::to_value(self.vault.touch()?)?),
+            "vault_new_recovery_key" => {
+                let pw = args.get("master_password").and_then(|v| v.as_str()).unwrap_or("");
+                Ok(serde_json::to_value(self.vault.new_recovery_key(pw)?)?)
+            }
+            "vault_import_items" => {
+                let items: Vec<VaultItemInput> = serde_json::from_value(args.get("items").cloned().unwrap_or_default())?;
+                let (added, same) = self.vault.import_items(items)?;
+                Ok(json!({ "added": added, "already_there": same }))
             }
 
             // PC Analyzer

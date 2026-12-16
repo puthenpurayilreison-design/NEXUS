@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, PresenceContext } from 'framer-motion';
 import { AlertTriangle, Check, ChevronDown, Copy, RefreshCw, X } from 'lucide-react';
 import { NEXUS_MARK_DATA_URI } from '../assets/nexusLogo';
 import { formatBytes as clientFormatBytes } from '../api/client';
@@ -1126,11 +1126,16 @@ export function SegmentedGlassBar<T extends string>({
             }`}
           >
             {isHovered && !active && !reduced && (
-              <motion.span
-                layoutId={`${groupLayoutId}-hover`}
-                transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.65 }}
-                className="absolute inset-0 rounded-xl bg-[var(--mat-interactive-hover-bg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-none"
-              />
+              // On its own, not part of what surrounds it: a hint caught in
+              // the middle of its glide kept a closing page or window waiting
+              // for ever.
+              <PresenceContext.Provider value={null}>
+                <motion.span
+                  layoutId={`${groupLayoutId}-hover`}
+                  transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.65 }}
+                  className="absolute inset-0 rounded-xl bg-[var(--mat-interactive-hover-bg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-none"
+                />
+              </PresenceContext.Provider>
             )}
             <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
               {opt.icon}
@@ -1824,6 +1829,21 @@ export const GlassModal: React.FC<{
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const still = isMotionDisabled();
 
+  // A clock takes the window away, not the end of an animation. Waiting for
+  // the animation left, about once in thirty times, an invisible layer behind
+  // that swallowed every click.
+  const [here, setHere] = useState(open);
+  if (open && !here) setHere(true);
+  useEffect(() => {
+    if (open || !here) return undefined;
+    const t = window.setTimeout(() => setHere(false), still ? 0 : 230);
+    return () => window.clearTimeout(t);
+  }, [open, here, still]);
+  // While it fades it keeps showing what it showed.
+  const kept = useRef({ title, subtitle, children, maxWidth, preventClose, testId });
+  if (open) kept.current = { title, subtitle, children, maxWidth, preventClose, testId };
+  const shown = kept.current;
+
   useLayoutEffect(() => {
     if (!open) return undefined;
     const me = {};
@@ -1865,59 +1885,53 @@ export const GlassModal: React.FC<{
     };
   }, [open, preventClose]);
 
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined' || !here) return null;
   return createPortal(
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          initial={still ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: still ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 nexus-modal-backdrop"
-          onClick={() => {
-            if (!preventClose) onCloseRef.current();
-          }}
-        >
-          <motion.div
-            ref={dialogRef}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
-            data-testid={testId}
-            data-surface="liquid-glass-modal"
-            data-material-role="floating"
-            initial={still ? false : { opacity: 0, scale: 0.945, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={still ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
-            transition={{ duration: still ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className={`nx-modal nexus-floating-surface rounded-2xl w-full ${maxWidth} outline-none`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="nx-modal-head">
-              <div className="min-w-0">
-                <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
-                {subtitle && (
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</p>
-                )}
-              </div>
-              {!preventClose && (
-                <button
-                  type="button"
-                  aria-label="Close dialog"
-                  onClick={() => onCloseRef.current()}
-                  className="p-1.5 -mr-1.5 rounded-lg glass-hover text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-            <div className="nx-modal-body">{children}</div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>,
+    <motion.div
+      initial={still ? false : { opacity: 0 }}
+      animate={{ opacity: open ? 1 : 0 }}
+      transition={{ duration: still ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 nexus-modal-backdrop"
+      style={open ? undefined : { pointerEvents: 'none' }}
+      aria-hidden={open ? undefined : true}
+      onClick={() => {
+        if (open && !preventClose) onCloseRef.current();
+      }}
+    >
+      <motion.div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={shown.title}
+        data-testid={shown.testId}
+        data-surface="liquid-glass-modal"
+        data-material-role="floating"
+        initial={still ? false : { opacity: 0, scale: 0.945, y: 12 }}
+        animate={open ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+        transition={{ duration: still ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+        className={`nx-modal nexus-floating-surface rounded-2xl w-full ${shown.maxWidth} outline-none`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="nx-modal-head">
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold tracking-tight">{shown.title}</h3>
+            {shown.subtitle && <p className="text-xs text-[var(--text-muted)] mt-0.5">{shown.subtitle}</p>}
+          </div>
+          {!shown.preventClose && (
+            <button
+              type="button"
+              aria-label="Close dialog"
+              onClick={() => onCloseRef.current()}
+              className="p-1.5 -mr-1.5 rounded-lg glass-hover text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        <div className="nx-modal-body">{shown.children}</div>
+      </motion.div>
+    </motion.div>,
     document.body
   );
 };
