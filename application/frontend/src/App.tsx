@@ -1518,6 +1518,7 @@ export const App: React.FC = () => {
                   <PcAnalyzer
                     fallbackSummary={overview?.system ?? null}
                     notify={notify}
+                    onNavigate={navigateToModule}
                   />
                 )}
                 {activeModule === 'cleaner' && <SystemCleaner notify={notify} />}

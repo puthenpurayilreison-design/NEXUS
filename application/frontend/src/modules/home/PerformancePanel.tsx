@@ -6,6 +6,7 @@ import { formatBytes, formatSpeed } from '../../api/client';
 import { SegmentedGlassBar } from '../../components/GlassUI';
 import { LiveChart, LiveSeries } from '../../components/LiveChart';
 import { AnimatedNumber } from '../../components/motionKit';
+import { tidyModel } from '../../utils/hardware';
 import { isMotionDisabled } from '../../utils/motion';
 import type { Metric, MetricId } from './model';
 import { driveName } from './model';
@@ -62,7 +63,7 @@ const Detail: React.FC<{ id: MetricId; s: FullSystemSnapshot; onNavigate: (m: Mo
     return (
       <>
         <div className="home-detail-head">
-          <span className="home-detail-name" title={s.cpu.model}>{s.cpu.model}</span>
+          <span className="home-detail-name" title={s.cpu.model}>{tidyModel(s.cpu.model)}</span>
           {s.cpu.temperature_celsius !== null && <span>{Math.round(s.cpu.temperature_celsius)} °C</span>}
           {more('PC Analyzer', 'analyzer')}
         </div>
@@ -100,7 +101,7 @@ const Detail: React.FC<{ id: MetricId; s: FullSystemSnapshot; onNavigate: (m: Mo
     return (
       <>
         <div className="home-detail-head">
-          <span className="home-detail-name" title={g.model ?? g.note}>{g.model ?? 'No graphics card reported'}</span>
+          <span className="home-detail-name" title={g.model ?? g.note}>{g.model ? tidyModel(g.model) : 'No graphics card reported'}</span>
           {g.temperature_celsius !== null && <span>{Math.round(g.temperature_celsius)} °C</span>}
           {more('PC Analyzer', 'analyzer')}
         </div>

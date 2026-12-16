@@ -326,8 +326,11 @@ export const LiveChart: React.FC<{
       ctx.fillStyle = l.axis;
       for (let t = Math.ceil(start / every) * every; t <= end; t += every) {
         const x = X(t);
-        ctx.globalAlpha = clamp(Math.min(x - left - 6, right - x) / 26, 0, 1);
-        if (ctx.globalAlpha > 0.02) ctx.fillText(clock(t, seconds), x, l.h - 9);
+        const text = clock(t, seconds);
+        const half = ctx.measureText(text).width / 2;
+        // Fades out before the edge would cut it.
+        ctx.globalAlpha = clamp(Math.min(x - left - 6, l.w - x - half) / 26, 0, 1);
+        if (ctx.globalAlpha > 0.02) ctx.fillText(text, x, l.h - 9);
       }
       ctx.globalAlpha = 1;
 

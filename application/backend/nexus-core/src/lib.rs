@@ -27,6 +27,7 @@ pub mod omnibrain_verifier;
 pub mod pdf_studio;
 mod pictures;
 pub mod qr;
+pub mod readings;
 pub mod settings;
 pub mod tempmail;
 pub mod tempnumber;
@@ -1693,6 +1694,16 @@ impl NexusEngine {
             // PC Analyzer
             "analyzer_snapshot" => Ok(serde_json::to_value(self.analyzer.snapshot()?)?),
             "analyzer_startup_apps" => Ok(serde_json::to_value(PcAnalyzer::list_startup_apps()?)?),
+            // Programs for everyone can be switched off there only.
+            "analyzer_open_task_manager" => {
+                #[cfg(target_os = "windows")]
+                {
+                    std_cmd_no_window("cmd").args(["/C", "start", "", "taskmgr.exe", "/0", "/startup"]).spawn()?;
+                    Ok(json!({ "opened": true }))
+                }
+                #[cfg(not(target_os = "windows"))]
+                Err(NexusError::Validation("This works on Windows only.".into()))
+            }
             "analyzer_toggle_startup" => {
                 let id = args
                     .get("id")
@@ -1709,18 +1720,6 @@ impl NexusEngine {
                 PcAnalyzer::set_startup_app_enabled(id, enabled, confirmed)?;
                 Ok(json!({ "ok": true }))
             }
-            "analyzer_storage_scan" => {
-                let default_root = self.data_dir.to_string_lossy().into_owned();
-                let path_str = args
-                    .get("path")
-                    .and_then(|v| v.as_str())
-                    .filter(|s| !s.trim().is_empty())
-                    .unwrap_or(&default_root);
-                let report = PcAnalyzer::analyze_directory(Path::new(path_str))?;
-                Ok(serde_json::to_value(report)?)
-            }
-
-            // Smart System Cleaner & Storage X-Ray
             "cleaner_scan" => {
                 let req: CleanerScanRequest = if args.is_null() {
                     CleanerScanRequest {
@@ -1819,6 +1818,7 @@ impl NexusEngine {
                 Ok(json!({ "freed_bytes": freed }))
             }
 
+            "analyzer_benchmark_phase" => Ok(json!({ "phase": self.analyzer.benchmark_phase() })),
             "analyzer_run_benchmark" => {
                 let mode = args
                     .get("suite_mode")
@@ -1853,6 +1853,11 @@ impl NexusEngine {
                 let s = self.settings.get()?;
                 let out_dir = PathBuf::from(&s.download_dir).join("System-Reports");
                 let res = self.analyzer.export_dna_report(fmt, &out_dir)?;
+                if args.get("show").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    // The page opens in the browser, the data file in its folder.
+                    let path = Path::new(&res.output_path);
+                    self.open_directory_in_file_manager(if fmt == "json" { &out_dir } else { path })?;
+                }
                 Ok(serde_json::to_value(res)?)
             }
             "open_in_file_explorer" => {

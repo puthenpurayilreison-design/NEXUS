@@ -58,7 +58,9 @@ mod pdh {
         ) -> u32;
     }
 
-    const PDH_FMT_DOUBLE: u32 = 0x0000_0200;
+    /// Numbers with a fraction, and not cut off at 100: a processor runs faster
+    /// than its promised clock.
+    const PDH_FMT_DOUBLE: u32 = 0x0000_0200 | 0x0000_8000;
     const PDH_MORE_DATA: u32 = 0x8000_07D2;
 
     /// `PDH_FMT_COUNTERVALUE_ITEM_W` on 64-bit Windows.
@@ -72,7 +74,8 @@ mod pdh {
 
     struct Query {
         query: Handle,
-        load: Handle,
+        load: Option<Handle>,
+        speed: Option<Handle>,
         memory: Option<Handle>,
         warm: bool,
     }
@@ -103,9 +106,10 @@ mod pdh {
                 (PdhAddEnglishCounterW(query, p.as_ptr(), 0, &mut c) == 0 && !c.is_null())
                     .then_some(c)
             };
-            let load = add(r"\GPU Engine(*)\Utilization Percentage")?;
+            let load = add(r"\GPU Engine(*)\Utilization Percentage");
             let memory = add(r"\GPU Adapter Memory(*)\Dedicated Usage");
-            Some(Query { query, load, memory, warm: false })
+            let speed = add(r"\Processor Information(_Total)\% Processor Performance");
+            (load.is_some() || speed.is_some()).then_some(Query { query, load, speed, memory, warm: false })
         }
     }
 
@@ -170,7 +174,10 @@ mod pdh {
             q.warm = true;
             return None;
         }
-        let usage_pct = busiest_engine(&read(q.load)?)?;
+        if let Some(v) = q.speed.and_then(read).and_then(|v| v.first().map(|(_, v)| *v)).filter(|v| *v > 1.0 && *v < 1000.0) {
+            super::SPEED.store(v.round() as u32, std::sync::atomic::Ordering::Relaxed);
+        }
+        let usage_pct = busiest_engine(&read(q.load?)?)?;
         let vram_used_mb = q
             .memory
             .and_then(read)
@@ -179,6 +186,14 @@ mod pdh {
             .map(|b| (b / 1_048_576.0) as u64);
         Some(GpuLoad { usage_pct, vram_used_mb })
     }
+}
+
+/// The last reading of the processor's speed, in percent of its promised clock.
+static SPEED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// How fast the processor runs now: 1.25 is a quarter above its promised clock.
+pub fn cpu_speed() -> Option<f64> {
+    Some(SPEED.load(std::sync::atomic::Ordering::Relaxed)).filter(|p| *p > 0).map(|p| f64::from(p) / 100.0)
 }
 
 #[cfg(target_os = "windows")]

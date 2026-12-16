@@ -257,6 +257,7 @@ export interface CpuTelemetry {
   logical_cores: number;
   frequency_mhz: number;
   max_frequency_mhz?: number | null;
+  base_frequency_mhz?: number | null;
   l1_cache_kb?: number | null;
   l2_cache_kb?: number | null;
   l3_cache_kb?: number | null;
@@ -305,8 +306,17 @@ export interface MemoryTelemetry {
   swap_free_bytes?: number;
   memory_type?: string | null;
   speed_mts?: number | null;
+  /** "2 of 4" */
   slots_populated?: string | null;
-  hardware_detail_note?: string;
+  modules?: MemoryModule[];
+}
+
+export interface MemoryModule {
+  slot: string;
+  bytes: number;
+  kind: string | null;
+  speed_mts: number | null;
+  maker: string | null;
 }
 
 export interface DriveInfo {
@@ -340,6 +350,7 @@ export interface MotherboardTelemetry {
 export interface NetworkInterfaceStats {
   name: string;
   interface_type?: string;
+  model?: string | null;
   oper_state?: string;
   mac_address?: string | null;
   ip_addresses?: string[];
@@ -379,6 +390,7 @@ export interface ProcessSummary {
   name: string;
   cpu_pct: number;
   memory_bytes: number;
+  count?: number;
 }
 
 export interface TelemetryPoint {
@@ -413,7 +425,6 @@ export interface CpuBenchmarkResult {
   scaling_ratio: number;
   threads_used: number;
   duration_ms: number;
-  interpretive_tier: string;
 }
 
 export interface MemoryBenchmarkResult {
@@ -421,7 +432,6 @@ export interface MemoryBenchmarkResult {
   random_latency_ns: number;
   working_set_mb: number;
   duration_ms: number;
-  interpretive_tier: string;
 }
 
 export interface StorageBenchmarkResult {
@@ -431,7 +441,6 @@ export interface StorageBenchmarkResult {
   test_file_mb: number;
   target_mount: string;
   duration_ms: number;
-  interpretive_tier: string;
 }
 
 export interface GpuBenchmarkResult {
@@ -496,23 +505,7 @@ export interface StartupAppEntry {
   location: string;
   enabled: boolean;
   user_modifiable: boolean;
-}
-
-export interface StorageEntrySummary {
-  name: string;
-  path: string;
-  is_dir: boolean;
-  size_bytes: number;
-  pct_of_scanned: number;
-}
-
-export interface StorageAnalysisReport {
-  root_path: string;
-  total_scanned_bytes: number;
-  file_count: number;
-  dir_count: number;
-  top_entries: StorageEntrySummary[];
-  largest_files: StorageEntrySummary[];
+  missing: boolean;
 }
 
 export interface DownloadItem {
