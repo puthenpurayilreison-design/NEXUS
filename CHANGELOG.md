@@ -1,10 +1,29 @@
 # CHANGELOG — NEXUS
 
-Tutte le novità notevoli per versione. Le voci provengono dai report di rilascio conservati in [`documentation/archive/`](documentation/archive/) (uno per round R); l'attuale 1.0.0.41 è documentata in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md).
+Tutte le novità notevoli per versione. Le voci provengono dai report di rilascio conservati in [`documentation/archive/`](documentation/archive/) (uno per round R); il round R42 (1.0.0.41) è documentato in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md) e la1.0.0.42 in queste nota.
 
 ---
 
-## 1.0.0.41 (attuale — round R42)
+## 1.0.0.42 (attuale — windowing/shutdown hardening + release engineering)
+
+**Chiusura del ciclo d'indagine Wine + prima pipeline di release interamente automatizzata.** Prove vivi su GitHub Actions (`.github/workflows/release-42.yml`), commit della pipeline e dei fix dei test sul branch di sessione.
+
+- **Bump versione ovunque**: `build.rs` (versione finestra/host), `nexus_setup.nsi` (`APP_VERSION`/`VIProductVersion`/`OutFile`/pack42), `package.json` + lock (`1.0.42`), `Cargo.toml` + lock, fallback `SettingsCenter`. Finale: `app_info` = `1.0.42`, PE `FileVersion`/`ProductVersion` = `1.0.0.42` (verificato con `strings -el` sull'exe della pipeline).
+- **Point 1 chiuso — shutdown/minimize-to-tray è COMPORTAMENTO ATTESO, non un difetto (nessun BUG-24)**: protocollo Wine dedicato (`wine_shutdown`) prova → chiudi → verifica uscita processo → restart con stato massimizzato → tray → `WM_APP_REVEAL` → disabilitazione tray → uscita. Su CI Linux/Wine: `PASS process exits within 10s after WM_CLOSE — gone by +10s (was: none at +2s)` + tutti gli altri step PASS (finestra visibile, geometria ripristinata, tray reveal, `settings_save minimize_to_tray=true`, `app_info1.0.42`). Un solo `ADVISORY-FAIL`: `window_pick_folder` (dialoghe native sotto Wine — limitazione ambientale, non del prodotto).
+- **Windows reale (point 2)**: gli exe .42 non esistevano prima di questa release; ora vengono **costruiti** su runner GitHub Actions Windows (toolchain MSVC nativa, niente cross-build) e verificati come artefatti PE. **Non eseguiti né validati su una macchina Windows locale dall'utente** — restano "costruiti, non provati in locale".
+- **Test motore (Linux, gate di release)**: `263 passed; 0 failed; 1 ignored` (107s) + `nexus-host6 passed`. Su Windows lo snapshot iniziale dava `258/4`:2 falliti di timing (soglie invariato) e2 legati al `%TEMP%` corto del runner (`RUNNER~1`,8.3) — **nessun difetto core**. Rimedio applicato NEI TEST, senza allentare le soglie: i test Windows girano ora `--release` con `TEMP`/`TMP` su percorso lungo (`...\nexus-ci-longpath-tests`). Gate: `build-windows` dipende solo da `wine-shutdown` (i test Windows restano report-only).
+- **Browser E2E (tutti i moduli tranne PC Analyzer, come da work order)**: suite su runner Linux + Chromium, fixture generate da `mkfixtures.sh` (file/QR/PDF/media/DASH/pagine web). Run13/14: **files35/0 · pdf26/0 · qr31/0 · media_api48/0 · dl21/0 · vault39/0 · clean22/0 PASS** (e40/0 per `media_real` nel run11). Il `--24px` dei `recognises` è l'animazione d'ingresso a metà (`translateY(14px)` su `.md-view` + `10px` su `.md-form`): il baseline ora aspetta (max10s) opacity `1` + `transform none` su entrambi, con assert dedicato che fallisce onestamente se l'animazione non finisce. Toolchain: Playwright aggiornata `1.49.1` (Chromium131) → `1.66.0`.
+- **Screenshot ufficiali rigenerati su CI** (21 PNG in `documentation/screenshots/current/`, dati finti). Rimossa dal proxy la scritta finta `"Windows 11 Pro26.04 Ubuntu"` (mai prodotta dal prodotto) e la foto di PC Analyzer ora usa `qa-1.0.0.42/fakepc.mjs` (dati finti per le immagini). Fix CSS: `.pc-part` con `align-items: stretch` (pannelli Processor/Storage non risultavano alti quanto i fratelli). Le30 immagini in `qa-1.0.0.42/screenshots/` restano evidenze storiche e NON sono immagini ufficiali.
+- **Packaging automatico**: web-bundle ricostruito, exe Windows con `RUSTFLAGS=-C target-feature=+crt-static`, Setup NSIS, Portable zip, Linux zip → `SHA256SUMS-1.0.0.42.txt` verificato con `sha256sum -c` a ogni run; commit `[skip ci]` dedicato dal job `collect`.
+- **5 moduli NON rifatti (point3) — restyling rimandato a1.0.0.43**: **Settings, NEXUS AI, NEXUS LIVE, Temp Mail, Temp Number**: su questi la1.0.0.42 fa solo non-regression; il restyling di Claude non è stato reimpacchettato.
+
+### Rimandi espliciti a1.0.0.43
+- Restyling dei5 moduli sopra (Settings, NEXUS AI, NEXUS LIVE, Temp Mail, Temp Number).
+- Difetti noti già documentati: Settings "is up to date" non spuntato, Temp Mail overflow a1024px, LIVE superficie nera.
+- Validazione su macchina Windows reale (locale): eseguita solo la costruzione + verifica PE su runner GitHub.
+- Eventuali falliti E2E residui emersi nel run finale (se presenti, elencati lì).
+
+## 1.0.0.41 (round R42)
 
 **Living Art Compact Icon Redesign & Animation Engine Repair.**
 

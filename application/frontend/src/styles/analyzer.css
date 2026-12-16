@@ -13,7 +13,7 @@
 .pc-main { display: grid; grid-template-columns: minmax(330px, 43fr) minmax(0, 57fr); gap: 18px; align-items: stretch; }
 .pc-drawing { display: grid; padding: 20px; }
 .pc-board { --gap: 22px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(112px, 30%); grid-template-rows: minmax(250px, 1fr) auto auto; gap: var(--gap); }
-.pc-part { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; border-radius: 18px; text-align: left; background: var(--solid-card-subtle); border: 1px solid var(--solid-card-border); transition: border-color 180ms, background-color 180ms, box-shadow 180ms, transform 180ms var(--nexus-ease-spring); }
+.pc-part { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; padding: 14px; border-radius: 18px; text-align: left; background: var(--solid-card-subtle); border: 1px solid var(--solid-card-border); transition: border-color 180ms, background-color 180ms, box-shadow 180ms, transform 180ms var(--nexus-ease-spring); }
 [data-glass-theme='true'] .pc-part { background: color-mix(in srgb, var(--solid-card-subtle) 60%, transparent); }
 .pc-part:hover { border-color: color-mix(in srgb, var(--c) 55%, var(--solid-card-border)); }
 .pc-part:active { transform: scale(0.99); }

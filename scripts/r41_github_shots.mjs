@@ -7,6 +7,7 @@
  */
 import { createRequire } from 'module';
 import fs from 'fs';
+import { fake } from '/home/user/NEXUS/qa-1.0.0.42/fakepc.mjs';
 const require = createRequire('/home/user/NEXUS/application/frontend/');
 const { chromium } = require('playwright');
 
@@ -39,6 +40,9 @@ page.on('pageerror', (e) => errors.push(String(e)));
 
 await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 30000 });
 await page.waitForTimeout(4200); // init 3D livingArt ~1.2s + cascade
+// PC Analyzer: answers come from qa-1.0.0.42/fakepc.mjs (fake data for pictures),
+// not from the sanitize proxy's rewritten machine values.
+await fake(page);
 
 async function shot(name) {
   await page.screenshot({ path: `${OUT}/${name}.png` });
@@ -58,6 +62,7 @@ async function gotoModule(id) {
 // 15 moduli nell'appearance di default
 for (const [id, name] of MODULES) {
   await gotoModule(id);
+  if (id === 'analyzer') await page.waitForTimeout(3000);
   await shot(name);
 }
 

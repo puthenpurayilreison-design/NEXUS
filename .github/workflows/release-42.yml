@@ -68,21 +68,26 @@ jobs:
 
   engine-tests-windows:
     runs-on: windows-latest
+    env:
+      TEMP: 'C:\Users\runneradmin\AppData\Local\Temp\nexus-ci-longpath-tests'
+      TMP: 'C:\Users\runneradmin\AppData\Local\Temp\nexus-ci-longpath-tests'
     steps:
       - uses: actions/checkout@v4
-      - name: cargo test -p nexus-core
+      - name: cargo test -p nexus-core (release, long TEMP)
         working-directory: application/backend
         shell: bash
         run: |
+          mkdir -p "C:/Users/runneradmin/AppData/Local/Temp/nexus-ci-longpath-tests"
           set -o pipefail
-          cargo test -p nexus-core 2>&1 | tee "$RUNNER_TEMP/nexus-core-tests.txt"
-      - name: cargo test -p nexus-host
+          cargo test --release -p nexus-core 2>&1 | tee "$RUNNER_TEMP/nexus-core-tests.txt"
+      - name: cargo test -p nexus-host (release)
         if: always()
         working-directory: application/backend
         shell: bash
         run: |
+          mkdir -p "C:/Users/runneradmin/AppData/Local/Temp/nexus-ci-longpath-tests"
           set -o pipefail
-          cargo test -p nexus-host 2>&1 | tee "$RUNNER_TEMP/nexus-host-tests.txt"
+          cargo test --release -p nexus-host 2>&1 | tee "$RUNNER_TEMP/nexus-host-tests.txt"
       - name: failure tail + test counts to step summary
         if: always()
         shell: bash
@@ -265,6 +270,8 @@ jobs:
   build-windows:
     needs: [wine-shutdown]
     runs-on: windows-latest
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

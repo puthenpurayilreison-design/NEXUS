@@ -10,8 +10,6 @@ import http from 'http';
 const UPSTREAM = '127.0.0.1:4178';
 const RULES = [
   [/e2b\.local|e2b-[0-9a-f]+|\be2b\b/g, 'DEMO-PC'],
-  [/Linux 13 Debian GNU\/Linux/g, 'Windows 11 Pro'],
-  [/Debian GNU\/Linux|GNU\/Linux|Debian/g, 'Windows 11 Pro'],
   [/"os":"linux"/g, '"os":"windows"'],
   [/6\.1\.190\+?/g, '10.0.22631'],
   [/Intel\(R\) Xeon[^"\\]*/g, 'Example CPU 8-Core 3.60 GHz'],
@@ -39,7 +37,6 @@ const RULES = [
   [/"mount_point":\s*"\/home\/user"/g, '"mount_point":"D:\\\\NEXUS"'],
   [/"mount_point":\s*"\/var\/tmp"/g, '"mount_point":"D:\\\\Temp"'],
   [/"mount_point":\s*"\/"/g, '"mount_point":"C:"'],
-  [/Linux/g, 'Windows 11 Pro'],
 ];
 
 function rewrite(text) {
