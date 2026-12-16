@@ -56,16 +56,16 @@ import {
 import {
   APPLE_SPRING_SIDEBAR,
   APPLE_SPRING_SNAPPY,
-  GlassButton,
   GlassModal,
   ModuleErrorBoundary,
   NexusLogoMark,
-  StatusBadge,
   ToolCascadeStage,
 } from './components/GlassUI';
 import { HomeDashboard } from './modules/HomeDashboard';
 import { AboutModal } from './components/AboutModal';
 import { LiveIsland } from './components/LiveIsland';
+import { NotificationPanel } from './components/NotificationPanel';
+import { revealLook } from './utils/reveal';
 import { Spotlight } from './components/Spotlight';
 import { subscribeLink, subscribeSettled } from './state/activity';
 import { detectMediaPlatform } from './utils/platformDetect';
@@ -176,6 +176,8 @@ const NAV_GROUPS: NavGroupKey[] = [
   'Altro',
 ];
 
+const navIndex = (id: ModuleId) => NAV_ITEMS.findIndex((n) => n.id === id);
+
 /** Modules presented exclusively inside the expandable OTHER section. */
 const ALTRO_MODULE_IDS: readonly ModuleId[] = [
   'live',
@@ -281,6 +283,8 @@ export const App: React.FC = () => {
   );
   const [bellPulseSeq, setBellPulseSeq] = useState(0);
   const navDelayTimerRef = useRef<number | null>(null);
+  /** 1 when the next page stands below in the sidebar, -1 when above. */
+  const pageWay = useRef<1 | -1>(1);
   /** For effects that run before the function below exists. */
   const navigateRef = useRef<(id: ModuleId) => void>(() => undefined);
   const mainScrollRef = useRef<HTMLElement | null>(null);
@@ -839,7 +843,7 @@ export const App: React.FC = () => {
       theme_id: normalizeThemeId(settings.theme_id),
       theme: nextTheme,
     };
-    setSettings(next);
+    revealLook(() => setSettings(next));
     try {
       await nexusRpc('settings_save', next as unknown as Record<string, unknown>);
     } catch {
@@ -853,8 +857,10 @@ export const App: React.FC = () => {
       theme_id: nextThemeId,
       theme: normalizeAppearance(settings.theme),
     };
-    setSettings(next);
-    setThemeMenuOpen(false);
+    revealLook(() => {
+      setSettings(next);
+      setThemeMenuOpen(false);
+    });
     try {
       await nexusRpc('settings_save', next as unknown as Record<string, unknown>);
     } catch {
@@ -938,6 +944,7 @@ export const App: React.FC = () => {
         mainScrollRef.current?.scrollTo({ top: 0 });
         return;
       }
+      pageWay.current = navIndex(nextId) >= navIndex(activeModule) ? 1 : -1;
       setPendingModule(nextId);
       if (nextId === activeModule) {
         mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -950,7 +957,7 @@ export const App: React.FC = () => {
         navDelayTimerRef.current = null;
         setActiveModule(nextId);
         mainScrollRef.current?.scrollTo({ top: 0 });
-      }, 72);
+      }, 90);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [activeModule, disableMotion, ensureAltroRevealed]
@@ -1436,6 +1443,7 @@ export const App: React.FC = () => {
                 <ToolCascadeStage
                   moduleKey={activeModule}
                   isExitingLeadIn={pendingModule !== activeModule}
+                  way={pageWay.current}
                   subtle={settings.animation_intensity === 'subtle'}
                 >
                 {activeModule === 'home' && (
@@ -1567,63 +1575,15 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Notification Center Drawer */}
-      <GlassModal
+      <NotificationPanel
         open={notifDrawerOpen}
-        title="Notifications"
+        entries={notifications}
         onClose={() => setNotifDrawerOpen(false)}
-      >
-        <div className="space-y-3">
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-[var(--text-muted)]">
-              {notifications.length === 1 ? '1 message' : `${notifications.length} messages`}
-            </span>
-            {notifications.length > 0 && (
-              <GlassButton
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setNotifications([]);
-                  nexusRpc('notifications_clear').catch(() => {});
-                }}
-              >
-                Clear All
-              </GlassButton>
-            )}
-          </div>
-          {notifications.length === 0 ? (
-            <p className="text-xs text-[var(--text-muted)] py-8 text-center">
-              Nothing new.
-            </p>
-          ) : (
-            <div className="max-h-80 overflow-y-auto space-y-2">
-              {notifications.map((n) => (
-                <div
-                  key={n.id}
-                  className="liquid-glass-subtle rounded-xl p-3 text-xs space-y-1"
-                >
-                  <div className="flex justify-between items-center">
-                    <StatusBadge
-                      label={n.title}
-                      tone={
-                        n.tone === 'success'
-                          ? 'success'
-                          : n.tone === 'error'
-                            ? 'danger'
-                            : 'accent'
-                      }
-                    />
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                      {n.timestamp}
-                    </span>
-                  </div>
-                  <p className="text-[var(--text-primary)]">{n.message}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </GlassModal>
+        onClear={() => {
+          setNotifications([]);
+          nexusRpc('notifications_clear').catch(() => {});
+        }}
+      />
 
       {/* About NEXUS & Credits Modal */}
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />

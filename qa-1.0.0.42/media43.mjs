@@ -1,0 +1,9 @@
+// What the stage does, frame by frame, when the address of a platform is typed. node media43.mjs [theme-mode] [WxH] [n frames]
+import { launch, BASE, setTheme } from './lib.mjs'; import fs from 'fs';
+const [tm = 'glassmorphism-dark', wh = '1280x800', only] = process.argv.slice(2); const [a, m] = tm.split('-'); const [w, h] = wh.split('x').map(Number); await setTheme(a, m);
+const b = await launch(); const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('PAGE', e.message)); p.on('console', (x) => { if (x.type() === 'error' && !/accounts.google|ERR_|Failed to load|WebGL|GL /.test(x.text())) console.log(x.text().slice(0, 200)); });
+await p.goto(BASE + '/#media'); await p.waitForTimeout(1500); fs.rmSync('s43/m', { recursive: true, force: true }); fs.mkdirSync('s43/m', { recursive: true }); const cdp = await ctx.newCDPSession(p); let tag = 'idle', t0 = Date.now(); const box = await p.locator('.md-stage').boundingBox(); console.log('stage', JSON.stringify(box));
+cdp.on('Page.screencastFrame', (f) => { fs.writeFileSync(`s43/m/${tag}-${String(Date.now() - t0).padStart(5, '0')}.jpg`, Buffer.from(f.data, 'base64')); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
+await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80 }); const f = p.locator('[data-testid="media-url-input"]');
+for (const [id, u] of [['youtube', 'youtube.com/'], ['tiktok', 'tiktok.com/'], ['instagram', 'instagram.com/'], ['facebook', 'facebook.com/'], ['x', 'x.com/'], ['idle', '']]) { if (only && !only.split(',').includes(id)) continue; tag = id; t0 = Date.now(); await f.fill(u); await p.waitForTimeout(3200); }
+await cdp.send('Page.stopScreencast'); await b.close(); fs.writeFileSync('s43/m/box.json', JSON.stringify(box));

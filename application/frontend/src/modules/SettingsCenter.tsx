@@ -1,46 +1,50 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Check,
-  Info,
-  Moon,
-  Palette,
-  RotateCcw,
-  Save,
-  Shield,
-  Sliders,
-  Sparkles,
-  Sun,
-  Terminal,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, RefreshCw, Sun } from 'lucide-react';
 import { useLaSettings } from '../livingArt/laSettings';
 import { SCENE_DEFS } from '../livingArt/scenes';
 import type { LaSceneChoice } from '../livingArt/laTypes';
-import { SegmentedGlassBar } from '../components/GlassUI';
-import { AppInfo, AppSettings, LogEntry } from '../types/nexus';
+import { AppInfo, AppSettings, LogEntry, ThemeId } from '../types/nexus';
 import { nexusRpc } from '../api/client';
-import {
-  DEFAULT_ACCENT_HEX,
-  normalizeAppearance,
-  normalizeThemeId,
-  REGISTERED_THEME_IDS,
-  THEME_REGISTRY,
-} from '../theme/themeRegistry';
-import {
-  ConfirmDialog,
-  GlassButton,
-  GlassCard,
-  NexusLogoMark,
-  StatusBadge,
-} from '../components/GlassUI';
+import { DEFAULT_ACCENT_HEX, normalizeAppearance, normalizeThemeId, REGISTERED_THEME_IDS, THEME_REGISTRY } from '../theme/themeRegistry';
+import { ConfirmDialog, GlassButton, NexusLogoMark, SegmentedGlassBar } from '../components/GlassUI';
+import { FolderRow, Group, Pick, Row, Stepper, SwitchRow } from '../components/Rows';
+import { isMotionDisabled } from '../utils/motion';
+import { revealLook } from '../utils/reveal';
 
-const ACCENT_SWATCHES = [
-  { name: 'Electric Cyan', hex: '#38BDF8' },
-  { name: 'Sapphire Indigo', hex: '#6366F1' },
-  { name: 'Ultraviolet', hex: '#A855F7' },
-  { name: 'Emerald Glass', hex: '#10B981' },
-  { name: 'Rose Quartz', hex: '#F43F5E' },
-  { name: 'Amber Gold', hex: '#F59E0B' },
+const ACCENTS = [
+  { name: 'Cyan', hex: '#38BDF8' },
+  { name: 'Indigo', hex: '#6366F1' },
+  { name: 'Violet', hex: '#A855F7' },
+  { name: 'Green', hex: '#10B981' },
+  { name: 'Rose', hex: '#F43F5E' },
+  { name: 'Amber', hex: '#F59E0B' },
 ];
+
+const SCENES: { id: LaSceneChoice; label: string }[] = [
+  { id: 'auto', label: 'Changes by itself' },
+  ...SCENE_DEFS.map((d) => ({ id: d.id as LaSceneChoice, label: d.label })),
+];
+
+const SECTIONS = [
+  { id: 'look', label: 'Appearance', icon: Palette },
+  { id: 'art', label: 'Living Art', icon: Orbit },
+  { id: 'downloads', label: 'Downloads', icon: ArrowDownToLine },
+  { id: 'files', label: 'Conversions', icon: RefreshCw },
+  { id: 'vault', label: 'Vault and privacy', icon: Lock },
+  { id: 'app', label: 'App and start-up', icon: AppWindow },
+  { id: 'about', label: 'About', icon: Info },
+] as const;
+type SectionId = (typeof SECTIONS)[number]['id'];
+const PLACE = 'nexus.settings.section';
+const remembered = (): SectionId => {
+  try {
+    const v = sessionStorage.getItem(PLACE);
+    return SECTIONS.find((s) => s.id === v)?.id ?? 'look';
+  } catch {
+    return 'look';
+  }
+};
 
 interface Props {
   settings: AppSettings;
@@ -49,959 +53,319 @@ interface Props {
   onOpenAbout?: () => void;
 }
 
-/* ===================== Living Art configuration (r42) =====================
-   The ONLY configuration surface for the compact Living Art signature — the
-   Home page renders no Living Art controls. Every change applies live via the
-   laSettings store (localStorage, cross-tab sync) without restarting the app. */
-
-const LA_SCENE_OPTIONS: { id: LaSceneChoice; label: string; hint: string }[] = [
-  { id: 'auto', label: 'Auto Rotation', hint: 'Seeded rotation through every scene' },
-  ...SCENE_DEFS.map((d) => ({ id: d.id as LaSceneChoice, label: d.label, hint: d.subtitle })),
-];
-
-const segBtnCls = (active: boolean): string =>
-  `rounded-xl px-3 py-2 text-xs font-semibold transition-all border text-left ${
-    active
-      ? 'border-[var(--nexus-accent)] ring-2 ring-[rgba(var(--nexus-accent-rgb),0.26)] bg-[var(--mat-standard-hover-bg)] text-[var(--text-primary)]'
-      : 'border-[var(--mat-standard-border)] bg-[var(--mat-subtle-bg)] text-[var(--text-secondary)] hover:border-[var(--mat-standard-hover-border)]'
-  }`;
-
-const LivingArtSettingsCard: React.FC = () => {
-  const [la, setLa] = useLaSettings();
-
+/** A small window in the colours of the theme it stands for. */
+const ThemeCard: React.FC<{ id: ThemeId; mode: 'dark' | 'light'; accent: string; on: boolean; pick: () => void }> = ({ id, mode, accent, on, pick }) => {
+  const def = THEME_REGISTRY[id];
+  const { materials: m, semantic: s } = def.appearances[mode];
+  const tint = s.useThemeNativeAccentByDefault && accent.toUpperCase() === DEFAULT_ACCENT_HEX ? s.defaultAccentHex : accent;
   return (
-    <GlassCard className="space-y-4" testId="settings-living-art-card">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <Sparkles className="w-4 h-4 text-[var(--nexus-accent-ink)]" />
-          <div>
-            <h3 className="text-sm font-semibold">Living Art — Compact Signature</h3>
-            <p className="text-xs text-[var(--text-muted)]">
-              The animated artwork beside the Home widgets. Configuration lives only here — changes apply live, no restart.
-            </p>
+    <button type="button" role="radio" aria-checked={on} className="st-theme" data-testid={`settings-theme-card-${id}`} onClick={pick}>
+      <span className="st-mini" style={{ background: m.ambient.gradient }} aria-hidden="true">
+        <span style={{ background: m.elevated.bg, borderColor: m.elevated.border }}>
+          <i style={{ background: tint }} />
+          <i style={{ background: s.textMuted, opacity: 0.5 }} />
+          <i style={{ background: s.textMuted, opacity: 0.5 }} />
+          <i style={{ background: s.textMuted, opacity: 0.5 }} />
+        </span>
+        <span style={{ background: m.standard.bg, borderColor: m.standard.border }}>
+          <b style={{ background: s.textPrimary }} />
+          <b style={{ background: s.textMuted, opacity: 0.6 }} />
+          <u style={{ background: tint }} />
+        </span>
+      </span>
+      <span className="st-theme-name">
+        {def.shortLabel}
+        {on && <Check size={15} />}
+      </span>
+    </button>
+  );
+};
+
+export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, notify, onOpenAbout }) => {
+  const [at, setAt] = useState<SectionId>(remembered);
+  const [way, setWay] = useState(1);
+  const [info, setInfo] = useState<AppInfo | null>(null);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [askReset, setAskReset] = useState(false);
+  const [la, setLa] = useLaSettings();
+  const still = isMotionDisabled();
+
+  useEffect(() => {
+    nexusRpc<AppInfo>('app_info').then(setInfo).catch(() => undefined);
+    nexusRpc<LogEntry[]>('logs_recent').then(setLogs).catch(() => undefined);
+  }, []);
+
+  // Every change is kept at once. Saves run one after the other, so a slow one
+  // can never put back an older value.
+  const now = useRef(settings);
+  now.current = settings;
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const edit = useRef(0);
+  const change = useCallback(
+    (patch: Partial<AppSettings>) => {
+      const next = { ...now.current, ...patch };
+      now.current = next;
+      onSettingsUpdated(next);
+      const me = ++edit.current;
+      queue.current = queue.current.then(async () => {
+        if (me !== edit.current) return;
+        try {
+          const saved = await nexusRpc<AppSettings>('settings_save', next as unknown as Record<string, unknown>);
+          if (me === edit.current) onSettingsUpdated(saved);
+        } catch (e) {
+          notify(e instanceof Error ? e.message : 'This setting was not saved.', 'error');
+          const real = await nexusRpc<AppSettings>('settings_get').catch(() => null);
+          if (real && me === edit.current) onSettingsUpdated(real);
+        }
+      });
+    },
+    [notify, onSettingsUpdated]
+  );
+  const look = (patch: Partial<AppSettings>) => revealLook(() => change(patch));
+
+  const open = (id: SectionId) => {
+    if (id === at) return;
+    const i = (x: SectionId) => SECTIONS.findIndex((s) => s.id === x);
+    setWay(i(id) > i(at) ? 1 : -1);
+    setAt(id);
+    try { sessionStorage.setItem(PLACE, id); } catch { /* only a convenience */ }
+  };
+
+  const reset = async () => {
+    setAskReset(false);
+    try {
+      const fresh = await nexusRpc<AppSettings>('settings_reset');
+      edit.current++;
+      revealLook(() => onSettingsUpdated(fresh));
+      notify('All settings are back to the start.', 'success');
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'The settings were not reset.', 'error');
+    }
+  };
+
+  const themeId = normalizeThemeId(settings.theme_id);
+  const mode = normalizeAppearance(settings.theme);
+  const gold = themeId === 'gold';
+  const accent = settings.accent_color.toUpperCase();
+  const native = gold && accent === DEFAULT_ACCENT_HEX;
+  const goldHex = mode === 'dark' ? '#D4A853' : '#9A6B12';
+  const accents = gold ? [{ name: 'Gold', hex: DEFAULT_ACCENT_HEX, show: goldHex }, ...ACCENTS.filter((a) => a.hex !== DEFAULT_ACCENT_HEX)] : ACCENTS;
+  const own = !accents.some((a) => a.hex === accent);
+  const colourTimer = useRef<number | null>(null);
+  const colour = (hex: string) => {
+    onSettingsUpdated({ ...now.current, accent_color: hex });
+    if (colourTimer.current) window.clearTimeout(colourTimer.current);
+    colourTimer.current = window.setTimeout(() => change({ accent_color: hex }), 220);
+  };
+
+  const pages: Record<SectionId, React.ReactNode> = {
+    look: (
+      <>
+        <Group title="Theme">
+          <div className="st-themes" role="radiogroup" aria-label="Theme">
+            {REGISTERED_THEME_IDS.map((id) => (
+              <ThemeCard key={id} id={id} mode={mode} accent={settings.accent_color} on={themeId === id} pick={() => themeId !== id && look({ theme_id: id, theme: mode })} />
+            ))}
           </div>
-        </div>
-        <StatusBadge label={la.enabled ? 'Active' : 'Disabled'} tone={la.enabled ? 'accent' : 'neutral'} />
-      </div>
-
-      <label className="flex items-center gap-2.5 text-xs cursor-pointer select-none text-[var(--text-primary)]">
-        <input
-          data-testid="settings-la-enabled"
-          type="checkbox"
-          checked={la.enabled}
-          onChange={(e) => setLa({ enabled: e.target.checked })}
-        />
-        <span>Show Living Art on Home</span>
-      </label>
-
-      <div className={`space-y-4 ${la.enabled ? '' : 'opacity-50 pointer-events-none'}`}>
-        <label className="flex items-center gap-2.5 text-xs cursor-pointer select-none text-[var(--text-primary)]">
-          <input
-            data-testid="settings-la-evolution"
-            type="checkbox"
-            checked={la.autoEvolve}
-            onChange={(e) => setLa({ autoEvolve: e.target.checked })}
-          />
-          <span>Automatic evolution (moods &amp; scene rotation)</span>
-        </label>
-
-        <div>
-          <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">Scene</label>
-          <div role="radiogroup" aria-label="Living Art scene" className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            {LA_SCENE_OPTIONS.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                role="radio"
-                aria-checked={la.scene === o.id}
-                data-testid={`settings-la-scene-${o.id}`}
-                title={o.hint}
-                onClick={() => setLa({ scene: o.id })}
-                className={segBtnCls(la.scene === o.id)}
-              >
+          <Row title="Brightness">
+            <SegmentedGlassBar<'dark' | 'light'>
+              ariaLabel="Brightness"
+              size="sm"
+              value={mode}
+              onChange={(theme) => look({ theme, theme_id: themeId })}
+              options={[
+                { id: 'light', label: 'Light', icon: <Sun size={14} />, testId: 'settings-theme-light' },
+                { id: 'dark', label: 'Dark', icon: <Moon size={14} />, testId: 'settings-theme-dark' },
+              ]}
+            />
+          </Row>
+          <Row title="Accent colour">
+            <div className="st-dots" role="radiogroup" aria-label="Accent colour">
+              {accents.map((a) => {
+                const shown = 'show' in a ? (a as { show: string }).show : a.hex;
+                return (
+                  <button key={a.hex} type="button" role="radio" aria-checked={accent === a.hex} aria-label={a.name} title={a.name} data-testid={a.name === 'Gold' ? 'accent-swatch-gold-default' : `accent-swatch-${a.hex}`} style={{ '--dot': shown } as React.CSSProperties} onClick={() => change({ accent_color: a.hex })} />
+                );
+              })}
+              <label data-on={own || undefined} title="Another colour">
+                <input type="color" aria-label="Another colour" value={native ? goldHex : accent} onChange={(e) => colour(e.target.value.toUpperCase())} />
+              </label>
+            </div>
+          </Row>
+        </Group>
+        <Group title="Motion">
+          <Row title="Animations" note="How much things move in the whole app.">
+            <SegmentedGlassBar<AppSettings['animation_intensity']>
+              ariaLabel="Animations"
+              size="sm"
+              value={settings.animation_intensity}
+              onChange={(animation_intensity) => change({ animation_intensity })}
+              options={[
+                { id: 'fluid', label: 'Full', testId: 'settings-motion-fluid' },
+                { id: 'subtle', label: 'Less', testId: 'settings-motion-subtle' },
+                { id: 'none', label: 'Off', testId: 'settings-motion-none' },
+              ]}
+            />
+          </Row>
+          <SwitchRow title="Reduce motion" note="Turns off everything that moves, whatever is chosen above." on={settings.reduced_motion} onChange={(reduced_motion) => change({ reduced_motion })} testId="settings-reduced-motion" />
+        </Group>
+      </>
+    ),
+    art: (
+      <>
+        <Group note="The animated picture beside the charts on Home. Changes are visible at once." testId="settings-living-art-card">
+          <SwitchRow title="Show it on Home" on={la.enabled} onChange={(enabled) => setLa({ enabled })} testId="settings-la-enabled" />
+        </Group>
+        <Group title="Picture">
+          <div className="st-scenes" role="radiogroup" aria-label="Picture" data-off={!la.enabled || undefined}>
+            {SCENES.map((o) => (
+              <button key={o.id} type="button" role="radio" aria-checked={la.scene === o.id} disabled={!la.enabled} data-testid={`settings-la-scene-${o.id}`} onClick={() => setLa({ scene: o.id })}>
                 {o.label}
               </button>
             ))}
           </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">Placement</label>
-            <SegmentedGlassBar<'left' | 'right'>
-              options={[
-                { id: 'left', label: 'Left', testId: 'settings-la-side-left' },
-                { id: 'right', label: 'Right', testId: 'settings-la-side-right' },
-              ]}
-              value={la.side}
-              onChange={(side) => setLa({ side })}
-              size="sm"
-              ariaLabel="Living Art placement (widgets take the opposite side)"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">Compact size</label>
-            <SegmentedGlassBar<'small' | 'medium' | 'large'>
-              options={[
-                { id: 'small', label: 'Small', testId: 'settings-la-size-small' },
-                { id: 'medium', label: 'Medium', testId: 'settings-la-size-medium' },
-                { id: 'large', label: 'Large', testId: 'settings-la-size-large' },
-              ]}
-              value={la.size}
-              onChange={(size) => setLa({ size })}
-              size="sm"
-              ariaLabel="Living Art compact footprint"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">Animation intensity</label>
-            <SegmentedGlassBar<'low' | 'balanced' | 'high'>
-              options={[
-                { id: 'low', label: 'Low', testId: 'settings-la-intensity-low' },
-                { id: 'balanced', label: 'Balanced', testId: 'settings-la-intensity-balanced' },
-                { id: 'high', label: 'High', testId: 'settings-la-intensity-high' },
-              ]}
-              value={la.intensity}
-              onChange={(intensity) => setLa({ intensity })}
-              size="sm"
-              ariaLabel="Living Art animation intensity"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">Quality / performance</label>
-            <SegmentedGlassBar<'auto' | 'high' | 'medium' | 'low'>
-              options={[
-                { id: 'auto', label: 'Auto', testId: 'settings-la-quality-auto' },
-                { id: 'high', label: 'High', testId: 'settings-la-quality-high' },
-                { id: 'medium', label: 'Medium', testId: 'settings-la-quality-medium' },
-                { id: 'low', label: 'Low', testId: 'settings-la-quality-low' },
-              ]}
-              value={la.quality}
-              onChange={(quality) => setLa({ quality })}
-              size="sm"
-              ariaLabel="Living Art quality tier"
-            />
-          </div>
-        </div>
-
-        <label className="flex items-center gap-2.5 text-xs cursor-pointer select-none text-[var(--text-primary)]">
-          <input
-            data-testid="settings-la-reduced-motion"
-            type="checkbox"
-            checked={la.reducedMotion}
-            onChange={(e) => setLa({ reducedMotion: e.target.checked })}
-          />
-          <span>Reduced motion for Living Art (accessibility — shows a static poster)</span>
-        </label>
-      </div>
-    </GlassCard>
-  );
-};
-
-export const SettingsCenter: React.FC<Props> = ({
-  settings,
-  onSettingsUpdated,
-  notify,
-  onOpenAbout,
-}) => {
-  const [draft, setDraft] = useState<AppSettings>(settings);
-  const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
-  const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
-  const [startupConfirmOpen, setStartupConfirmOpen] = useState(false);
-
-  useEffect(() => {
-    setDraft(settings);
-  }, [settings]);
-
-  useEffect(() => {
-    nexusRpc<AppInfo>('app_info').then(setAppInfo).catch(() => {});
-    nexusRpc<LogEntry[]>('logs_recent').then(setLogs).catch(() => {});
-  }, []);
-
-  const persist = async (nextDraft: AppSettings, msg = 'Settings saved persistently.') => {
-    setDraft(nextDraft);
-    onSettingsUpdated(nextDraft);
-    try {
-      const saved = await nexusRpc<AppSettings>('settings_save', nextDraft as unknown as Record<string, unknown>);
-      setDraft(saved);
-      onSettingsUpdated(saved);
-      notify(msg, 'success');
-    } catch (e: unknown) {
-      notify(e instanceof Error ? e.message : 'Failed to save settings', 'error');
-    }
-  };
-
-  const handleReset = async () => {
-    try {
-      const reset = await nexusRpc<AppSettings>('settings_reset');
-      setDraft(reset);
-      onSettingsUpdated(reset);
-      setResetConfirmOpen(false);
-      notify('All settings restored to factory defaults.', 'info');
-    } catch (e: unknown) {
-      notify(e instanceof Error ? e.message : 'Reset failed', 'error');
-    }
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="nexus-module-header-badge">
-            <Sliders className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">Settings & Personalization</h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Universal themes, appearance mode, accessibility, transfer engine limits, Vault security & diagnostics
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <GlassButton
-            variant="ghost"
-            onClick={() => setResetConfirmOpen(true)}
-            testId="settings-reset-btn"
-          >
-            <RotateCcw className="w-4 h-4" /> Reset Defaults
-          </GlassButton>
-          <GlassButton
-            variant="primary"
-            onClick={() => persist(draft)}
-            testId="settings-save-btn"
-          >
-            <Save className="w-4 h-4" /> Save All Changes
-          </GlassButton>
-        </div>
-      </div>
-
-      {/* 1. Universal Theme System, Appearance & Motion */}
-      <GlassCard className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <Palette className="w-4 h-4 text-[var(--nexus-accent-ink)]" />
-            <div>
-              <h3 className="text-sm font-semibold">Appearance, Theme & Motion</h3>
-              <p className="text-xs text-[var(--text-muted)]">
-                Select a visual theme and independently choose Dark or Light appearance
-              </p>
-            </div>
-          </div>
-          <StatusBadge
-            label={`${THEME_REGISTRY[normalizeThemeId(draft.theme_id)].shortLabel} • ${
-              normalizeAppearance(draft.theme) === 'dark' ? 'Dark' : 'Light'
-            }`}
-            tone="accent"
-          />
-        </div>
-
-        {/* Theme Selector with Live Token-Driven Material Preview Cards */}
-        <div>
-          <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">
-            Visual Theme
-          </label>
-          <div
-            role="radiogroup"
-            aria-label="Visual Theme"
-            className="grid grid-cols-1 md:grid-cols-3 gap-3"
-          >
-            {REGISTERED_THEME_IDS.map((tid) => {
-              const def = THEME_REGISTRY[tid];
-              const activeMode = normalizeAppearance(draft.theme);
-              const spec = def.appearances[activeMode];
-              const isSelected = normalizeThemeId(draft.theme_id) === tid;
-              const previewAccent =
-                spec.semantic.useThemeNativeAccentByDefault &&
-                draft.accent_color.toUpperCase() === DEFAULT_ACCENT_HEX
-                  ? spec.semantic.defaultAccentHex
-                  : draft.accent_color;
-
-              return (
-                <button
-                  key={tid}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  data-testid={`settings-theme-card-${tid}`}
-                  onClick={() => {
-                    const next: AppSettings = {
-                      ...draft,
-                      theme_id: tid,
-                      theme: activeMode,
-                    };
-                    persist(next, `Theme set to ${def.label} (${activeMode} mode).`);
-                  }}
-                  className={`group rounded-2xl p-3 text-left transition-all border ${
-                    isSelected
-                      ? 'border-[var(--nexus-accent)] ring-2 ring-[rgba(var(--nexus-accent-rgb),0.26)] bg-[var(--mat-standard-hover-bg)]'
-                      : 'border-[var(--mat-standard-border)] bg-[var(--mat-subtle-bg)] hover:border-[var(--mat-standard-hover-border)]'
-                  }`}
-                >
-                  {/* Live Token-Accurate Miniature Shell Preview */}
-                  <div
-                    className="h-20 w-full rounded-xl overflow-hidden border mb-2.5 flex p-1.5 gap-1.5"
-                    style={{
-                      background: spec.materials.ambient.gradient,
-                      borderColor: spec.materials.standard.border,
-                    }}
-                  >
-                    {/* Miniature Sidebar */}
-                    <div
-                      className="w-10 h-full rounded-lg border p-1 flex flex-col justify-between shrink-0"
-                      style={{
-                        background: spec.materials.elevated.bg,
-                        borderColor: spec.materials.elevated.border,
-                      }}
-                    >
-                      <div className="space-y-1">
-                        <div
-                          className="h-2 w-full rounded-sm"
-                          style={{ background: previewAccent, opacity: 0.85 }}
-                        />
-                        <div
-                          className="h-1.5 w-4/5 rounded-sm"
-                          style={{ background: spec.semantic.textMuted, opacity: 0.45 }}
-                        />
-                        <div
-                          className="h-1.5 w-3/4 rounded-sm"
-                          style={{ background: spec.semantic.textMuted, opacity: 0.3 }}
-                        />
-                      </div>
-                      <div
-                        className="h-1.5 w-full rounded-sm"
-                        style={{ background: spec.materials.interactive.hoverBg }}
-                      />
-                    </div>
-
-                    {/* Miniature Workspace Cards */}
-                    <div className="flex-1 flex flex-col gap-1.5 min-w-0">
-                      <div
-                        className="h-4 w-full rounded-md border px-1.5 flex items-center justify-between"
-                        style={{
-                          background: spec.materials.elevated.bg,
-                          borderColor: spec.materials.elevated.border,
-                        }}
-                      >
-                        <span
-                          className="h-1.5 w-10 rounded-sm"
-                          style={{ background: spec.semantic.textPrimary, opacity: 0.8 }}
-                        />
-                        <span
-                          className="h-2 w-5 rounded-sm"
-                          style={{ background: spec.semantic.ctaGradient }}
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5 flex-1">
-                        <div
-                          className="rounded-lg border p-1.5 flex flex-col justify-between"
-                          style={{
-                            background: spec.materials.standard.bg,
-                            borderColor: spec.materials.standard.border,
-                            boxShadow: spec.isGlassTheme
-                              ? 'inset 0 1px 0 rgba(255,255,255,0.28)'
-                              : 'none',
-                          }}
-                        >
-                          <span
-                            className="h-1.5 w-8 rounded-sm"
-                            style={{ background: spec.semantic.textMuted, opacity: 0.6 }}
-                          />
-                          <span
-                            className="h-2 w-11 rounded-sm"
-                            style={{ background: spec.semantic.textPrimary, opacity: 0.9 }}
-                          />
-                        </div>
-                        <div
-                          className="rounded-lg border p-1.5 flex flex-col justify-between"
-                          style={{
-                            background: spec.materials.solidFallback.bg,
-                            borderColor: spec.materials.solidFallback.border,
-                          }}
-                        >
-                          <span
-                            className="h-1.5 w-7 rounded-sm"
-                            style={{ background: previewAccent, opacity: 0.9 }}
-                          />
-                          <span
-                            className="h-2 w-10 rounded-sm"
-                            style={{ background: spec.semantic.textSecondary, opacity: 0.8 }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[var(--text-primary)] truncate">
-                        {def.label}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)] truncate">
-                        {def.materialBadge}
-                      </div>
-                    </div>
-                    <span
-                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
-                        isSelected
-                          ? 'bg-[var(--control-checked-bg)] border-[var(--control-checked-bg)] text-[var(--control-checked-fg)]'
-                          : 'border-[var(--glass-border-strong)] bg-transparent'
-                      }`}
-                    >
-                      {isSelected && <Check className="w-3 h-3" />}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-1.5 leading-relaxed line-clamp-2">
-                    {def.description}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Independent Appearance Mode, Animation Profile & Reduced Motion */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1 border-t border-[var(--border-subtle)]">
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-              Appearance Mode
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {(['dark', 'light'] as const).map((t) => (
-                <GlassButton
-                  key={t}
-                  size="sm"
-                  variant={draft.theme === t ? 'primary' : 'secondary'}
-                  onClick={() => {
-                    const next: AppSettings = {
-                      ...draft,
-                      theme_id: normalizeThemeId(draft.theme_id),
-                      theme: t,
-                    };
-                    persist(next, `Switched appearance to ${t} mode.`);
-                  }}
-                  testId={`settings-theme-${t}`}
-                >
-                  {t === 'dark' ? (
-                    <>
-                      <Moon className="w-3.5 h-3.5" /> Dark Mode
-                    </>
-                  ) : (
-                    <>
-                      <Sun className="w-3.5 h-3.5" /> Light Mode
-                    </>
-                  )}
-                </GlassButton>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-              Animation Profile
-            </label>
-            <select
-              value={draft.animation_intensity}
-              onChange={(e) => {
-                const next: AppSettings = {
-                  ...draft,
-                  animation_intensity: e.target.value as AppSettings['animation_intensity'],
-                };
-                persist(next, `Animation profile set to ${next.animation_intensity}.`);
-              }}
-              className="liquid-input w-full rounded-xl px-3 py-2 text-xs h-[34px]"
-            >
-              <option value="fluid">Fluid Spring Physics</option>
-              <option value="subtle">Subtle Transitions</option>
-              <option value="none">Instant (No Animations)</option>
-            </select>
-          </div>
-
-          <div className="flex items-end pb-1.5">
-            <label className="flex items-center gap-2.5 text-xs cursor-pointer select-none text-[var(--text-primary)]">
-              <input
-                data-testid="settings-reduced-motion"
-                type="checkbox"
-                checked={draft.reduced_motion}
-                onChange={(e) => {
-                  const next: AppSettings = {
-                    ...draft,
-                    reduced_motion: e.target.checked,
-                  };
-                  persist(next, 'Accessibility motion preference updated.');
-                }}
-              />
-              <span>Enforce Reduced Motion (Accessibility)</span>
-            </label>
-          </div>
-        </div>
-
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <label className="block text-xs font-medium text-[var(--text-secondary)]">
-              Accent Color Palette
-            </label>
-            {normalizeThemeId(draft.theme_id) === 'gold' &&
-              draft.accent_color.toUpperCase() !== DEFAULT_ACCENT_HEX && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next: AppSettings = {
-                      ...draft,
-                      accent_color: DEFAULT_ACCENT_HEX,
-                    };
-                    persist(next, 'Restored Gold theme native aurum accent.');
-                  }}
-                  className="text-[11px] font-medium text-[var(--nexus-accent-ink)] hover:underline"
-                >
-                  Use Gold Native Aurum Accent
-                </button>
-              )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            {normalizeThemeId(draft.theme_id) === 'gold' && (() => {
-              const goldNativeHex = draft.theme === 'dark' ? '#D4A853' : '#9A6B12';
-              const isGoldNative = draft.accent_color.toUpperCase() === DEFAULT_ACCENT_HEX;
-              return (
-                <button
-                  type="button"
-                  data-testid="accent-swatch-gold-default"
-                  onClick={() => {
-                    const next: AppSettings = { ...draft, accent_color: DEFAULT_ACCENT_HEX };
-                    persist(next, 'Accent set to Gold Native Aurum.');
-                  }}
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs transition-colors ${
-                    isGoldNative
-                      ? 'liquid-active-pill text-[var(--text-primary)] font-semibold'
-                      : 'liquid-glass-subtle glass-hover text-[var(--text-secondary)]'
-                  }`}
-                >
-                  <span
-                    className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: goldNativeHex }}
-                  >
-                    {isGoldNative && (
-                      <Check
-                        className="w-3 h-3"
-                        style={{ color: draft.theme === 'dark' ? '#0B1120' : '#FFFFFF' }}
-                      />
-                    )}
-                  </span>
-                  <span>Gold Aurum (Default)</span>
-                </button>
-              );
-            })()}
-            {ACCENT_SWATCHES.map((sw) => {
-              const isGoldTheme = normalizeThemeId(draft.theme_id) === 'gold';
-              const selected =
-                draft.accent_color.toUpperCase() === sw.hex &&
-                !(isGoldTheme && sw.hex === DEFAULT_ACCENT_HEX);
-              if (isGoldTheme && sw.hex === DEFAULT_ACCENT_HEX) {
-                return null;
-              }
-              const lightFill = ['#38BDF8', '#10B981', '#F59E0B', '#D4A853'].includes(
-                sw.hex.toUpperCase()
-              );
-              return (
-                <button
-                  key={sw.hex}
-                  type="button"
-                  data-testid={`accent-swatch-${sw.hex}`}
-                  onClick={() => {
-                    const next: AppSettings = { ...draft, accent_color: sw.hex };
-                    persist(next, `Accent set to ${sw.name}.`);
-                  }}
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs transition-colors ${
-                    selected
-                      ? 'liquid-active-pill text-[var(--text-primary)] font-semibold'
-                      : 'liquid-glass-subtle glass-hover text-[var(--text-secondary)]'
-                  }`}
-                >
-                  <span
-                    className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: sw.hex }}
-                  >
-                    {selected && (
-                      <Check
-                        className="w-3 h-3"
-                        style={{ color: lightFill ? '#0B1120' : '#FFFFFF' }}
-                      />
-                    )}
-                  </span>
-                  <span>{sw.name}</span>
-                </button>
-              );
-            })}
-            {(() => {
-              const effectiveDisplayAccentHex =
-                normalizeThemeId(draft.theme_id) === 'gold' &&
-                draft.accent_color.toUpperCase() === DEFAULT_ACCENT_HEX
-                  ? draft.theme === 'dark'
-                    ? '#D4A853'
-                    : '#9A6B12'
-                  : draft.accent_color.toUpperCase();
-              return (
-                <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl liquid-glass-subtle text-xs cursor-pointer text-[var(--text-secondary)]">
-                  <input
-                    type="color"
-                    value={effectiveDisplayAccentHex}
-                    onChange={(e) =>
-                      setDraft({ ...draft, accent_color: e.target.value.toUpperCase() })
-                    }
-                    className="w-4 h-4 border-0 bg-transparent cursor-pointer"
-                  />
-                  <span className="font-mono">{effectiveDisplayAccentHex}</span>
-                </label>
-              );
-            })()}
-          </div>
-        </div>
-      </GlassCard>
-
-      {/* 1-bis. Living Art — compact signature (r42): configuration lives ONLY
-          here; the Home composition updates live. Stored in localStorage via
-          useLaSettings — no AppSettings schema involvement. */}
-      <LivingArtSettingsCard />
-
-      {/* 2. Downloads & Converter Settings */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <GlassCard className="space-y-3.5">
-          <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-[var(--nexus-accent-ink)]" />
-            <h3 className="text-sm font-semibold">Downloads & Transfer Queue</h3>
-          </div>
-
-          <div>
-            <label className="block text-xs text-[var(--text-muted)] mb-1">
-              Default Download Destination
-            </label>
-            <input
-              type="text"
-              value={draft.download_dir}
-              onChange={(e) => setDraft({ ...draft, download_dir: e.target.value })}
-              className="liquid-input w-full rounded-xl px-3.5 py-2 text-xs font-mono"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-[var(--text-muted)] mb-1">
-                Max Simultaneous Downloads (1–16)
-              </label>
-              <input
-                data-testid="settings-max-downloads"
-                type="number"
-                min={1}
-                max={16}
-                value={draft.max_simultaneous_downloads}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    max_simultaneous_downloads: Number(e.target.value),
-                  })
-                }
-                className="liquid-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-[var(--text-muted)] mb-1">
-                Speed Limit (KB/s, 0 = Unlimited)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={draft.speed_limit_kbps}
-                onChange={(e) =>
-                  setDraft({ ...draft, speed_limit_kbps: Number(e.target.value) })
-                }
-                className="liquid-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2 text-xs cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              checked={draft.auto_organize_folders}
-              onChange={(e) =>
-                setDraft({ ...draft, auto_organize_folders: e.target.checked })
-              }
-              className="rounded accent-[var(--nexus-accent)]"
-            />
-            Automatically organize downloads into category subfolders
-          </label>
-        </GlassCard>
-
-        <GlassCard className="space-y-3.5">
-          <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-[var(--nexus-accent-ink)]" />
-            <h3 className="text-sm font-semibold">Universal File Converter</h3>
-          </div>
-
-          <div>
-            <label className="block text-xs text-[var(--text-muted)] mb-1">
-              Conversion Output Directory
-            </label>
-            <input
-              type="text"
-              value={draft.conversion_output_dir}
-              onChange={(e) =>
-                setDraft({ ...draft, conversion_output_dir: e.target.value })
-              }
-              className="liquid-input w-full rounded-xl px-3.5 py-2 text-xs font-mono"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs text-[var(--text-muted)] mb-1">
-              Default Conversion Quality
-            </label>
-            <select
-              value={draft.default_conversion_quality}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  default_conversion_quality:
-                    e.target.value as AppSettings['default_conversion_quality'],
-                })
-              }
-              className="liquid-input w-full rounded-xl px-3 py-2 text-xs"
-            >
-              <option value="lossless">Lossless / Maximum</option>
-              <option value="high">High Quality</option>
-              <option value="balanced">Balanced</option>
-              <option value="compact">Compact Size</option>
-            </select>
-          </div>
-
-          <label className="flex items-center gap-2 text-xs cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              checked={draft.preserve_metadata}
-              onChange={(e) =>
-                setDraft({ ...draft, preserve_metadata: e.target.checked })
-              }
-              className="rounded accent-[var(--nexus-accent)]"
-            />
-            Preserve EXIF / container metadata where supported
-          </label>
-        </GlassCard>
-      </div>
-
-      {/* 3. Privacy, Vault Security, Notifications & Startup */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <GlassCard className="space-y-3.5">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-emerald-400" />
-            <h3 className="text-sm font-semibold">Privacy, Vault Security & Backups</h3>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-[var(--text-muted)] mb-1">
-                Vault Auto-Lock (Minutes)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={1440}
-                value={draft.vault_auto_lock_minutes}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    vault_auto_lock_minutes: Number(e.target.value),
-                  })
-                }
-                className="liquid-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-[var(--text-muted)] mb-1">
-                Clipboard Auto-Clear (Seconds)
-              </label>
-              <input
-                type="number"
-                min={5}
-                max={300}
-                value={draft.clipboard_auto_clear_secs}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    clipboard_auto_clear_secs: Number(e.target.value),
-                  })
-                }
-                className="liquid-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs text-[var(--text-muted)] mb-1">
-              Encrypted Backup Directory
-            </label>
-            <input
-              type="text"
-              value={draft.backup_dir}
-              onChange={(e) => setDraft({ ...draft, backup_dir: e.target.value })}
-              className="liquid-input w-full rounded-xl px-3.5 py-2 text-xs font-mono"
-            />
-          </div>
-
-          <label className="flex items-center gap-2 text-xs cursor-pointer">
-            <input
-              type="checkbox"
-              checked={draft.redact_previews}
-              onChange={(e) =>
-                setDraft({ ...draft, redact_previews: e.target.checked })
-              }
-              className="rounded accent-[var(--nexus-accent)]"
-            />
-            Redact private note previews in Vault list view
-          </label>
-        </GlassCard>
-
-        <GlassCard className="space-y-3.5">
-          <div className="flex items-center gap-2">
-            <Info className="w-4 h-4 text-[var(--nexus-accent-ink)]" />
-            <h3 className="text-sm font-semibold">Notifications, Startup & Updates</h3>
-          </div>
-
-          <div className="space-y-2.5 text-xs">
-            <label className="flex items-center gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={draft.notifications_enabled}
-                onChange={(e) =>
-                  setDraft({ ...draft, notifications_enabled: e.target.checked })
-                }
-                className="rounded accent-[var(--nexus-accent)]"
-              />
-              Enable in-app Notification Center alerts
-            </label>
-
-            <label className="flex items-center gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={draft.launch_on_startup}
-                onChange={() => setStartupConfirmOpen(true)}
-                className="rounded accent-[var(--nexus-accent)]"
-              />
-              Launch NEXUS on Windows sign-in
-            </label>
-
-            <label className="flex items-center gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={draft.start_minimized}
-                onChange={(e) =>
-                  setDraft({ ...draft, start_minimized: e.target.checked })
-                }
-                className="rounded accent-[var(--nexus-accent)]"
-              />
-              Start minimized when launched automatically
-            </label>
-
-            <label className="flex items-center gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(draft.minimize_to_tray)}
-                onChange={(e) =>
-                  setDraft({ ...draft, minimize_to_tray: e.target.checked })
-                }
-                className="rounded accent-[var(--nexus-accent)]"
-              />
-              Keep NEXUS host running in background when window closes
-            </label>
-          </div>
-
-          <div className="pt-2 border-t border-[var(--glass-border)] flex items-center justify-between text-xs">
-            <div>
-              <div className="font-medium">Update Channel: {draft.update_channel.toUpperCase()}</div>
-              <div className="text-[var(--text-muted)]">
-                NEXUS v{appInfo?.version ?? '1.0.42'} is up to date (local offline build — zero background telemetry)
-              </div>
-            </div>
-            <StatusBadge label="v1.0.0 Current" tone="success" />
-          </div>
-        </GlassCard>
-      </div>
-
-      {/* 4. About NEXUS & Structured Redacted Logs */}
-      <GlassCard className="space-y-4" testId="settings-about-card">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <NexusLogoMark size={44} />
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold">NEXUS — Ultimate PC Toolbox</h3>
-                <StatusBadge label={`v${appInfo?.version ?? '1.0.42'}`} tone="accent" />
-                {appInfo?.portable_mode && <StatusBadge label="Portable Mode" tone="warning" />}
-              </div>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Tauri 2 + Rust Core + React/TypeScript + SQLite WAL + {appInfo?.security.kdf} +{' '}
-                {appInfo?.security.cipher}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="text-xs text-[var(--text-muted)] font-mono">
-              Data Dir: {appInfo?.data_dir}
-            </div>
-            {onOpenAbout && (
-              <GlassButton
-                size="sm"
-                variant="secondary"
-                testId="settings-open-credits-btn"
-                onClick={onOpenAbout}
-              >
-                <Info className="w-3.5 h-3.5" />
-                Credits
-              </GlassButton>
-            )}
-          </div>
-        </div>
-
-        {logs.length > 0 && (
-          <div className="space-y-2 pt-2 border-t border-[var(--glass-border)]">
-            <div className="text-xs font-semibold flex items-center gap-1.5 text-[var(--text-secondary)]">
-              <Terminal className="w-3.5 h-3.5" /> Structured Audit Log (Automatic Secret Redaction Active)
-            </div>
-            <div className="liquid-glass-subtle rounded-xl p-3 max-h-36 overflow-y-auto font-mono text-[11px] space-y-1">
-              {logs.slice(0, 20).map((l, idx) => (
-                <div key={idx} className="text-[var(--text-muted)]">
-                  <span className="text-[var(--nexus-accent-ink)]">[{l.level}]</span> [{l.module}]{' '}
-                  {l.message}
-                </div>
-              ))}
-            </div>
-          </div>
+          <SwitchRow title="Changes over time" note="Colours and movement follow the minutes." on={la.autoEvolve} off={!la.enabled} onChange={(autoEvolve) => setLa({ autoEvolve })} testId="settings-la-evolution" />
+        </Group>
+        <Group title="Size and quality">
+          <Row title="Side" off={!la.enabled}>
+            <SegmentedGlassBar<'left' | 'right'> ariaLabel="Side" size="sm" value={la.side} onChange={(side) => setLa({ side })} options={[{ id: 'left', label: 'Left', testId: 'settings-la-side-left' }, { id: 'right', label: 'Right', testId: 'settings-la-side-right' }]} />
+          </Row>
+          <Row title="Size" off={!la.enabled}>
+            <SegmentedGlassBar<'small' | 'medium' | 'large'> ariaLabel="Size" size="sm" value={la.size} onChange={(size) => setLa({ size })} options={[{ id: 'small', label: 'Small', testId: 'settings-la-size-small' }, { id: 'medium', label: 'Medium', testId: 'settings-la-size-medium' }, { id: 'large', label: 'Large', testId: 'settings-la-size-large' }]} />
+          </Row>
+          <Row title="Movement" off={!la.enabled}>
+            <SegmentedGlassBar<'low' | 'balanced' | 'high'> ariaLabel="Movement" size="sm" value={la.intensity} onChange={(intensity) => setLa({ intensity })} options={[{ id: 'low', label: 'Calm', testId: 'settings-la-intensity-low' }, { id: 'balanced', label: 'Balanced', testId: 'settings-la-intensity-balanced' }, { id: 'high', label: 'Lively', testId: 'settings-la-intensity-high' }]} />
+          </Row>
+          <Row title="Quality" note="Lower is lighter on the graphics card." off={!la.enabled}>
+            <SegmentedGlassBar<'auto' | 'high' | 'medium' | 'low'> ariaLabel="Quality" size="sm" value={la.quality} onChange={(quality) => setLa({ quality })} options={[{ id: 'auto', label: 'Auto', testId: 'settings-la-quality-auto' }, { id: 'high', label: 'High', testId: 'settings-la-quality-high' }, { id: 'medium', label: 'Medium', testId: 'settings-la-quality-medium' }, { id: 'low', label: 'Low', testId: 'settings-la-quality-low' }]} />
+          </Row>
+          <SwitchRow title="Still picture" note="Shows the picture without moving it." on={la.reducedMotion} off={!la.enabled} onChange={(reducedMotion) => setLa({ reducedMotion })} testId="settings-la-reduced-motion" />
+        </Group>
+      </>
+    ),
+    downloads: (
+      <Group note="For the Download Manager.">
+        <FolderRow title="Folder" value={settings.download_dir} onChange={(download_dir) => change({ download_dir })} onError={(m) => notify(m, 'error')} testId="settings-download-dir" />
+        <SwitchRow title="Sort into folders" note="Videos, music, pictures, documents and so on." on={settings.auto_organize_folders} onChange={(auto_organize_folders) => change({ auto_organize_folders })} />
+        <Row title="At the same time" note="The others wait for their turn.">
+          <Stepper label="Downloads at the same time" testId="settings-max-downloads" min={1} max={16} value={settings.max_simultaneous_downloads} onChange={(max_simultaneous_downloads) => change({ max_simultaneous_downloads })} />
+        </Row>
+        <SwitchRow title="Speed limit" on={settings.speed_limit_kbps > 0} onChange={(on) => change({ speed_limit_kbps: on ? 2048 : 0 })} testId="settings-speed-limit-on" />
+        {settings.speed_limit_kbps > 0 && (
+          <Row title="Not faster than">
+            <Stepper label="Speed limit" unit="KB/s" step={256} min={16} max={1048576} value={settings.speed_limit_kbps} onChange={(speed_limit_kbps) => change({ speed_limit_kbps })} testId="settings-speed-limit" />
+          </Row>
         )}
-      </GlassCard>
+      </Group>
+    ),
+    files: (
+      <Group note="For the Converter and PDF Studio.">
+        <FolderRow title="Folder" value={settings.conversion_output_dir} onChange={(conversion_output_dir) => change({ conversion_output_dir })} onError={(m) => notify(m, 'error')} testId="settings-conversion-dir" />
+        <Row title="Quality" note="You can change it for each conversion.">
+          <Pick aria-label="Quality" value={settings.default_conversion_quality} onChange={(e) => change({ default_conversion_quality: e.target.value as AppSettings['default_conversion_quality'] })}>
+            <option value="lossless">Best possible</option>
+            <option value="high">High</option>
+            <option value="balanced">Balanced</option>
+            <option value="compact">Small files</option>
+          </Pick>
+        </Row>
+        <SwitchRow title="Keep details of the file" note="Date, camera, place and similar, where the new format has room for them." on={settings.preserve_metadata} onChange={(preserve_metadata) => change({ preserve_metadata })} />
+      </Group>
+    ),
+    vault: (
+      <>
+        <Group title="Private Vault">
+          <Row title="Locks by itself after">
+            <Stepper label="Minutes until the vault locks" unit="min" min={1} max={1440} value={settings.vault_auto_lock_minutes} onChange={(vault_auto_lock_minutes) => change({ vault_auto_lock_minutes })} />
+          </Row>
+          <Row title="Copied passwords disappear after" note="They are removed from the clipboard.">
+            <Stepper label="Seconds until the clipboard is emptied" unit="s" step={5} min={5} max={300} value={settings.clipboard_auto_clear_secs} onChange={(clipboard_auto_clear_secs) => change({ clipboard_auto_clear_secs })} />
+          </Row>
+          <SwitchRow title="Hide notes in the list" on={settings.redact_previews} onChange={(redact_previews) => change({ redact_previews })} />
+        </Group>
+        <Group title="Backup">
+          <FolderRow title="Folder for backups" value={settings.backup_dir} onChange={(backup_dir) => change({ backup_dir })} onError={(m) => notify(m, 'error')} />
+        </Group>
+      </>
+    ),
+    app: (
+      <>
+        <Group title="Messages">
+          <SwitchRow title="Show messages" note="Problems are always shown." on={settings.notifications_enabled} onChange={(notifications_enabled) => change({ notifications_enabled })} />
+        </Group>
+        <Group title="Start-up and closing" note="Start-up works in the Windows app.">
+          <SwitchRow title="Open when I sign in" on={settings.launch_on_startup} onChange={(launch_on_startup) => change({ launch_on_startup })} testId="settings-startup" />
+          <SwitchRow title="Start hidden" note="Only when it opens by itself." on={settings.start_minimized} off={!settings.launch_on_startup} onChange={(start_minimized) => change({ start_minimized })} />
+          <SwitchRow title="Keep running when I close the window" note="NEXUS stays beside the clock." on={Boolean(settings.minimize_to_tray)} onChange={(minimize_to_tray) => change({ minimize_to_tray })} testId="settings-tray" />
+        </Group>
+        <Group>
+          <Row title="Start over" note="Your passwords, files and downloads stay.">
+            <GlassButton size="sm" variant="danger" onClick={() => setAskReset(true)} testId="settings-reset-btn">Reset settings</GlassButton>
+          </Row>
+        </Group>
+      </>
+    ),
+    about: (
+      <>
+        <div className="st-about" data-testid="settings-about-card">
+          <NexusLogoMark size={84} />
+          <h3>NEXUS</h3>
+          <p>{info ? `Version ${info.version}${info.portable_mode ? ', portable' : ''}` : ' '}</p>
+          {onOpenAbout && <GlassButton size="sm" onClick={onOpenAbout} testId="settings-open-credits-btn">Credits</GlassButton>}
+        </div>
+        <Group note="NEXUS does not look for new versions by itself. You install them from the Setup.">
+          <Row title="Data folder" stack><code className="rw-code">{info?.data_dir ?? ''}</code></Row>
+          {info && <Row title="Vault protection" stack><code className="rw-code">{info.security.kdf}, {info.security.cipher}</code></Row>}
+        </Group>
+        {logs.length > 0 && (
+          <Group title="Recent activity" note="Useful when something goes wrong. Passwords are never written here.">
+            <ul className="st-log">
+              {logs.slice(0, 20).map((l, i) => (
+                <li key={i} data-level={l.level.toLowerCase()}><b>{l.module}</b> {l.message}</li>
+              ))}
+            </ul>
+          </Group>
+        )}
+      </>
+    ),
+  };
 
-      <ConfirmDialog
-        open={resetConfirmOpen}
-        title="Reset Settings to Defaults?"
-        message="Appearance, queue limits, and folder paths will be reset to defaults. Your Vault records and downloaded files will not be deleted."
-        confirmLabel="Reset Settings"
-        danger
-        onCancel={() => setResetConfirmOpen(false)}
-        onConfirm={handleReset}
-      />
-
-      <ConfirmDialog
-        open={startupConfirmOpen}
-        title="Confirm Startup Preference Change"
-        message={`Do you want to ${
-          draft.launch_on_startup ? 'disable' : 'enable'
-        } launching NEXUS at system sign-in?`}
-        confirmLabel="Confirm"
-        onCancel={() => setStartupConfirmOpen(false)}
-        onConfirm={() => {
-          const next = { ...draft, launch_on_startup: !draft.launch_on_startup };
-          setStartupConfirmOpen(false);
-          persist(next, 'Startup preference updated.');
-        }}
-      />
+  const title = SECTIONS.find((s) => s.id === at)!.label;
+  return (
+    <div className="fw st" data-testid="settings-module">
+      <div className="st-work">
+        <nav aria-label="Settings" className="st-nav nexus-card-standard">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" aria-current={id === at ? 'page' : undefined} data-testid={`settings-section-${id}`} onClick={(e) => { open(id); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: still ? 'auto' : 'smooth' }); }}>
+              {id === at && <motion.i layoutId="st-pill" className="st-pill" transition={still ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }} />}
+              <Icon size={17} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="st-page">
+          <AnimatePresence mode="popLayout" initial={false} custom={way}>
+            <motion.div
+              key={at}
+              custom={way}
+              variants={{
+                from: (w: number) => ({ opacity: 0, y: still ? 0 : 22 * w }),
+                here: { opacity: 1, y: 0 },
+                gone: (w: number) => ({ opacity: 0, y: still ? 0 : -14 * w, transition: { duration: still ? 0 : 0.12 } }),
+              }}
+              initial="from"
+              animate="here"
+              exit="gone"
+              transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 38 }}
+              className="st-section"
+            >
+              <h2>{title}</h2>
+              {pages[at]}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+      <ConfirmDialog open={askReset} title="Reset all settings?" message="Appearance, folders and limits go back to how they were at the start. Passwords, files and downloads stay." confirmLabel="Reset settings" danger onCancel={() => setAskReset(false)} onConfirm={reset} />
     </div>
   );
 };

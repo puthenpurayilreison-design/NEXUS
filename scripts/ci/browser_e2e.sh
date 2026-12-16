@@ -80,6 +80,7 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries]
     if { [ "$code" = "0" ] && [ "$bad" = "0" ]; } || [ "$attempt" -gt "$retry" ]; then break; fi
     echo "=== $name: attempt $attempt failed (exit=$code, bad=$bad) — flaky-guard retry ==="
     attempt=$((attempt + 1))
+    rm -rf "$QA/mdata/Nexus-Videos"  # the second try must find the same empty folder
     sleep 5
   done
   tail -n 10 "$log"
@@ -120,6 +121,11 @@ run_suite media_api 900 1
 # 6. download manager
 start_host 4173 "$QA/d-dl"
 run_suite dl_real 900
+
+# the pages redone in 1.0.0.43, and the credits
+start_host 4173 "$QA/d-pages"
+run_suite pages43 400 1
+run_suite credits43 200 1
 
 # 7. private vault (own host on 4180, fresh data)
 start_host 4180 "$QA/h2/d"

@@ -4,11 +4,11 @@
   <img src="application/frontend/web-bundle/icon.png" alt="NEXUS logo" width="96"/>
 </p>
 
-**Versione:** 1.0.0.42 · **Piattaforma:** Windows 11 / Windows 10 x64 (binario msvc) + Linux x64 (binario GNU) · **Licenza:** MIT
+**Versione:** 1.0.0.43 · **Piattaforma:** Windows 11 / Windows 10 x64 (binario msvc) + Linux x64 (binario GNU) · **Licenza:** MIT
 
 **NEXUS** è una suite desktop "all-in-one" con interfaccia **Liquid Glass** in stile Apple: pannelli traslucidi con profondità smerigliata, bordi speculari, tema chiaro/scuro indipendente dal tema visivo, palette di accenti personalizzabili e modalità **motion ridotto** per l'accessibilità. Tutti i dati restano sul tuo PC: nessun account, nessuna telemetria di fondo.
 
-> ⚠️ Nota onesta: il progetto è sviluppato su Windows come piattaforma primaria; per la **1.0.0.42** gli exe sono **costruiti** su runner GitHub Actions Windows (MSVC nativa, `-C target-feature=+crt-static`) ma la validazione GUI su Windows reale **non è stata eseguita**. Gli screenshot in questo repo provengono dall'app reale 1.0.0.42 servita dal suo backend (dati di sistema **finti** e coerenti, nessuna informazione personale; PC Analyzer fotografato con dati finti `qa-1.0.0.42/fakepc.mjs`).
+> ⚠️ Nota onesta: il progetto è sviluppato su Windows come piattaforma primaria; per la **1.0.0.43** gli exe sono **costruiti** su runner GitHub Actions Windows (MSVC nativa, `-C target-feature=+crt-static`) ma la validazione GUI su Windows reale **non è stata eseguita**. Gli screenshot in questo repo provengono dall'app reale 1.0.0.43 servita dal suo backend (dati di sistema **finti** e coerenti, nessuna informazione personale; PC Analyzer fotografato con dati finti `qa-1.0.0.42/fakepc.mjs`).
 
 ---
 
@@ -57,7 +57,7 @@ Altri screenshot: [`documentation/screenshots/current/`](documentation/screensho
 
 ### Installer o Portable?
 
-| | **NEXUS-Setup-1.0.0.42.exe** | **NEXUS-Portable-1.0.0.42.zip** |
+| | **NEXUS-Setup-1.0.0.43.exe** | **NEXUS-Portable-1.0.0.43.zip** |
 |---|---|---|
 | Installazione | Guidata (Program Files, scorciatoie, disinstallatore) | Nessuna: estrai ed esegui `Launch-NEXUS-Portable.bat` |
 | Registro | Chiavi HKLM + voce "App e funzionalità" | Nessuna chiave |
@@ -70,7 +70,7 @@ Altri screenshot: [`documentation/screenshots/current/`](documentation/screensho
 - Disco: ~200 MB + spazio per i dati (download, conversioni, Vault)
 
 ### Avviso SmartScreen
-L'installer e l'exe **non sono firmati con un certificato code-signing**: alla prima esecuzione Windows SmartScreen può mostrare *"Windows ha protetto il PC"*. Se hai compilato/scaricato tu il binario, scegli **"Informazioni aggiuntive" → "Esegui comunque"**. Questo avviso è normale per software open source non firmato: verifica sempre gli **SHA-256** pubblicati in [`installers/SHA256SUMS-1.0.0.42.txt`](installers/SHA256SUMS-1.0.0.42.txt).
+L'installer e l'exe **non sono firmati con un certificato code-signing**: alla prima esecuzione Windows SmartScreen può mostrare *"Windows ha protetto il PC"*. Se hai compilato/scaricato tu il binario, scegli **"Informazioni aggiuntive" → "Esegui comunque"**. Questo avviso è normale per software open source non firmato: verifica sempre gli **SHA-256** pubblicati in [`installers/SHA256SUMS-1.0.0.43.txt`](installers/SHA256SUMS-1.0.0.43.txt).
 
 ---
 
@@ -134,7 +134,7 @@ NEXUS/
 │   ├── configuration/         # configurazioni applicative
 │   └── frontend/              # React 18 + TypeScript + Vite; src/livingArt (scene+engine NVT); web-bundle/ (output build)
 ├── documentation/             # README tecnico, R42_REPORT (attuale), guide, archivio report, screenshots/current
-├── installers/                # 1.0.0.42 (attuale), versioni vecchie e SHA256SUMS
+├── installers/                # 1.0.0.43 (attuale), versioni vecchie e SHA256SUMS
 ├── pack30/                    # vecchio script NSIS 1.0.0.30 (storico)
 ├── uploads/, screenshots/, r4*_shots/, NEXUS-iPhone-Screenshots/   # materiale storico
 ├── scripts/                   # e2e/probe Playwright (.mjs), benchmark, nexus_setup.nsi
@@ -149,7 +149,7 @@ NEXUS/
 
 ## Problemi noti e cose non testate
 
-- **Finestra su un PC Windows vero: non provata** per la 1.0.0.42. Gli exe sono compilati su Windows da GitHub Actions e controllati su Wine; i test del motore girano anche su Windows.
+- **Finestra su un PC Windows vero: non provata** per la 1.0.0.43. Gli exe sono compilati su Windows da GitHub Actions e controllati su Wine; i test del motore girano anche su Windows.
 - **System Cleaner lento su Windows con migliaia di file** (5.000 file in circa 48 secondi sul computer di prova): due test del motore superano il limite di tempo e restano rossi. Dettagli nel [`CHANGELOG.md`](CHANGELOG.md).
 - **Linux**: serve glibc 2.39, cioè Ubuntu 24.04 o più recente.
 - **Soak 30 min "pulito": non testato** (l'ambiente di build aveva carico esterno 7–10; il run disponibile ha 0 frame errors e 9 switch-fail attribuiti all'ambiente — dettagli in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md) §5-c).

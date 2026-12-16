@@ -12,6 +12,7 @@ import './styles/tools.css';
 import './styles/vault.css';
 import './styles/cleaner.css';
 import './styles/analyzer.css';
+import './styles/pages.css';
 
 // NEX-6 r24: auto-recognize platform (site / iOS / PC) before first paint
 applyPlatformAttributes();

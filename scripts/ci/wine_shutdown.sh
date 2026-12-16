@@ -144,7 +144,7 @@ grep -q 'null' /tmp/folder_no.json && advise "window_pick_folder returns null on
 
 echo "=== app_info version ==="
 python3 "$QA/rpc.py" 4192 app_info 2>&1 | head -c 400; echo
-python3 "$QA/rpc.py" 4192 app_info 2>/dev/null | grep -q '"1\.0\.42"\|"version": *"1\.0\.42"' && check "app_info reports 1.0.42" 0 || check "app_info reports 1.0.42" 1
+python3 "$QA/rpc.py" 4192 app_info 2>/dev/null | grep -q '"1\.0\.43"\|"version": *"1\.0\.43"' && check "app_info reports 1.0.42" 0 || check "app_info reports 1.0.42" 1
 
 echo "=== cleanup ==="
 pkill -f "app/NEXUS.exe" 2>/dev/null || true

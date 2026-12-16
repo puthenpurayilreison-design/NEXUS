@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { motion, useIsPresent } from 'framer-motion';
 import { Globe, Link2 } from 'lucide-react';
 import { SUPPLIED_PLATFORM_LOGOS, type SupportedPlatformLogoId } from '../../utils/platformDetect';
+import { LANDING } from './PlatformShow';
 import { PLATFORM_ORDER, type PlatformStageTheme } from './stageThemes';
 
 /* The signature scenes of the link stage (r27, r28), moved here unchanged in
@@ -71,350 +72,138 @@ const STAGE_SPRING = {
   mass: 0.9,
 };
 
-/**
- * r27c "Superstar Entry" — one-shot brand-colored particle rise (bottom → top).
- * Pure decoration: transform/opacity only, absolutely positioned inside an
- * overflow-hidden field layer, zero layout impact, motion-off aware (gated at
- * the mount site). Orbs with bright cores, ember streaks and depth bokeh all
- * rise in the platform brand colours with soft horizontal drift.
- */
-interface StageParticleSpec {
-  id: string;
-  leftPct: number;
-  size: number;
-  delay: number;
-  duration: number;
-  drift: number;
-  blurPx: number;
-  brightCore: boolean;
-}
-const STAGE_PARTICLE_ORBS = 30;
-const STAGE_PARTICLE_SPARKS = 14;
-const STAGE_PARTICLE_BOKEH = 6;
-const STAGE_PARTICLE_TRAVEL_PX = 500;
-
-export const PlatformEntryParticles: React.FC<{ theme: PlatformStageTheme }> = ({
-  theme,
-}) => {
-  const orbs = useMemo<StageParticleSpec[]>(
-    () =>
-      Array.from({ length: STAGE_PARTICLE_ORBS }, (_, i) => ({
-        id: `orb-${i}`,
-        // Half spread wide, half clustered near the center spotlight column.
-        leftPct:
-          i % 2 === 0 ? 4 + Math.random() * 92 : 26 + Math.random() * 48,
-        size: 5 + Math.random() * 9,
-        delay: Math.random() * 0.22,
-        duration: 0.95 + Math.random() * 0.6,
-        drift: (Math.random() - 0.5) * 46,
-        blurPx: Math.random() < 0.22 ? 2 : 0,
-        brightCore: Math.random() < 0.55,
-      })),
-    []
-  );
-  const sparks = useMemo(
-    () =>
-      Array.from({ length: STAGE_PARTICLE_SPARKS }, (_, i) => ({
-        id: `spark-${i}`,
-        leftPct: 6 + Math.random() * 88,
-        height: 13 + Math.random() * 10,
-        delay: Math.random() * 0.2,
-        duration: 0.68 + Math.random() * 0.4,
-        drift: (Math.random() - 0.5) * 36,
-      })),
-    []
-  );
-  const bokeh = useMemo(
-    () =>
-      Array.from({ length: STAGE_PARTICLE_BOKEH }, (_, i) => ({
-        id: `bokeh-${i}`,
-        leftPct: 6 + Math.random() * 88,
-        size: 22 + Math.random() * 20,
-        delay: Math.random() * 0.2,
-        duration: 1.55 + Math.random() * 0.4,
-        drift: (Math.random() - 0.5) * 60,
-      })),
-    []
+/** Letters come up one after the other. Read aloud it stays one word. */
+const Letters: React.FC<{ text: string; wait: number; still: boolean }> = ({ text, wait, still }) =>
+  still ? (
+    <>{text}</>
+  ) : (
+    <>
+      {[...text].map((ch, i) =>
+        ch === ' ' ? ' ' : (
+          <motion.span key={i} className="inline-block" initial={{ opacity: 0, y: 20, rotateX: -70 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 24, delay: wait + i * 0.024 }}>
+            {ch}
+          </motion.span>
+        )
+      )}
+    </>
   );
 
-  const orbBackground = (p: StageParticleSpec) =>
-    p.brightCore
-      ? `radial-gradient(circle, rgba(255,255,255,0.98) 0%, ${theme.accentHex} 38%, transparent 70%)`
-      : `radial-gradient(circle, ${theme.accentHex} 0%, ${theme.accentHex}77 48%, transparent 74%)`;
-
-  return (
-    <div
-      aria-hidden="true"
-      className="nexus-particle-field absolute inset-0 overflow-hidden pointer-events-none"
-    >
-      {/* Stage-light surge from the bottom edge (one-shot flare) */}
-      <motion.span
-        initial={{ opacity: 0, scaleY: 0.6 }}
-        animate={{ opacity: [0, 0.55, 0], scaleY: [0.6, 1, 0.9] }}
-        transition={{ duration: 0.9, ease: 'easeOut', times: [0, 0.28, 1] }}
-        className="absolute bottom-0 left-0 right-0 h-24 origin-bottom"
-        style={{
-          background: `radial-gradient(ellipse 70% 100% at 50% 100%, ${theme.accentHex}70, transparent 74%)`,
-        }}
-      />
-      {/* Depth bokeh — large, heavily blurred, slowest */}
-      {bokeh.map((p) => (
-        <motion.span
-          key={p.id}
-          initial={{ opacity: 0, y: 0, x: 0 }}
-          animate={{
-            opacity: [0, 0.26, 0],
-            y: -STAGE_PARTICLE_TRAVEL_PX,
-            x: p.drift,
-          }}
-          transition={{
-            duration: p.duration,
-            delay: p.delay,
-            times: [0, 0.45, 1],
-            ease: 'linear',
-            y: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
-            x: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
-          }}
-          className="absolute rounded-full"
-          style={{
-            left: `${p.leftPct}%`,
-            top: '104%',
-            width: p.size,
-            height: p.size,
-            filter: 'blur(11px)',
-            background: `radial-gradient(circle, ${theme.glowPrimary} 0%, transparent 72%)`,
-          }}
-        />
-      ))}
-      {/* Glowing orbs — the main confetti of light */}
-      {orbs.map((p) => (
-        <motion.span
-          key={p.id}
-          initial={{ opacity: 0, y: 0, x: 0 }}
-          animate={{
-            opacity: [0, 0.98, 0.9, 0],
-            y: -STAGE_PARTICLE_TRAVEL_PX,
-            x: p.drift,
-          }}
-          transition={{
-            duration: p.duration,
-            delay: p.delay,
-            times: [0, 0.2, 0.8, 1],
-            ease: 'linear',
-            y: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
-            x: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
-          }}
-          className="absolute rounded-full"
-          style={{
-            left: `${p.leftPct}%`,
-            top: '104%',
-            width: p.size,
-            height: p.size,
-            filter: p.blurPx ? `blur(${p.blurPx}px)` : undefined,
-            background: orbBackground(p),
-            boxShadow: `0 0 ${p.size * 2.4}px ${theme.accentHex}80, 0 0 ${p.size * 4}px ${theme.accentHex}33`,
-          }}
-        />
-      ))}
-      {/* Ember streaks — fast thin sparks shooting upward */}
-      {sparks.map((p) => (
-        <motion.span
-          key={p.id}
-          initial={{ opacity: 0, y: 0, x: 0 }}
-          animate={{
-            opacity: [0, 1, 0],
-            y: -STAGE_PARTICLE_TRAVEL_PX * 1.04,
-            x: p.drift,
-          }}
-          transition={{
-            duration: p.duration,
-            delay: p.delay,
-            times: [0, 0.35, 1],
-            ease: 'linear',
-            y: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
-            x: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
-          }}
-          className="absolute rounded-full"
-          style={{
-            left: `${p.leftPct}%`,
-            top: '104%',
-            width: 2,
-            height: p.height,
-            filter: 'blur(0.4px)',
-            background: `linear-gradient(to top, transparent, ${theme.glowSecondary}, rgba(255,255,255,0.9))`,
-          }}
-        />
-      ))}
-    </div>
-  );
+/** How each logo takes the landing. */
+const LANDINGS: Record<SupportedPlatformLogoId, Keyframe[]> = {
+  youtube: [{ transform: 'scale(1)' }, { transform: 'scale(0.82)', offset: 0.18 }, { transform: 'scale(1.1)', offset: 0.46 }, { transform: 'scale(0.98)', offset: 0.72 }, { transform: 'scale(1)' }],
+  tiktok: [{ transform: 'scale(1) rotate(0)' }, { transform: 'scale(1.12) rotate(-9deg)', offset: 0.2 }, { transform: 'scale(0.96) rotate(7deg)', offset: 0.44 }, { transform: 'scale(1.04) rotate(-3deg)', offset: 0.7 }, { transform: 'scale(1) rotate(0)' }],
+  instagram: [{ transform: 'rotate(-200deg) scale(0.86)' }, { transform: 'rotate(14deg) scale(1.1)', offset: 0.56 }, { transform: 'rotate(0) scale(1)' }],
+  facebook: [{ transform: 'translateY(0) scale(1.12, 0.84)' }, { transform: 'translateY(-15px) scale(0.95, 1.07)', offset: 0.34 }, { transform: 'translateY(0) scale(1.05, 0.94)', offset: 0.66 }, { transform: 'translateY(0) scale(1)' }],
+  x: [{ transform: 'perspective(500px) rotateY(0) scale(1)' }, { transform: 'perspective(500px) rotateY(180deg) scale(1.14)', offset: 0.45 }, { transform: 'perspective(500px) rotateY(360deg) scale(1)' }],
 };
 
 /**
- * Presence-aware Hero Scene for all 5 platforms (identical choreography,
- * zero layout shift, and strict singleton testIds during overlapping cross-fades).
+ * The scene of a platform. Its logo leaves the place where the link was
+ * written (or the button that was pressed), flies to the middle and lands.
  */
 export const PlatformHeroStage: React.FC<{
   platform: SupportedPlatformLogoId;
   theme: PlatformStageTheme;
   zeroMotion: boolean;
-  travelDirection?: number;
+  /** Where the logo comes from. */
+  from: 'field' | 'strip';
   /** What is being waited for, while a link is read. */
   reading?: string | null;
-}> = ({ platform, theme, zeroMotion, travelDirection = 0, reading = null }) => {
+}> = ({ platform, theme, zeroMotion, from, reading = null }) => {
   const isPresent = useIsPresent();
+  const tile = useRef<HTMLDivElement>(null);
+  const logo = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const el = tile.current;
+    if (zeroMotion || !el || !el.animate) return undefined;
+    const stage = el.closest('.md-stage');
+    const src = stage?.querySelector(from === 'field' ? '[data-testid="media-url-logo-slot"]' : `[data-testid="platform-chip-${platform}"]`);
+    const a = src?.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    const dx = a ? a.left + Math.min(a.width, 34) / 2 - (b.left + b.width / 2) : 0;
+    const dy = a ? a.top + a.height / 2 - (b.top + b.height / 2) : 60;
+    const up = Math.min(0, dy) - 26;
+    const fly = el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(0.3) rotate(${dx < 0 ? -24 : 24}deg)`, opacity: 0, easing: 'cubic-bezier(0.3, 0, 0.6, 1)' },
+        { opacity: 1, offset: 0.16 },
+        { transform: `translate(${dx * 0.34}px, ${up}px) scale(0.86) rotate(${dx < 0 ? -10 : 10}deg)`, offset: 0.62, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)' },
+        { transform: 'translate(0, 0) scale(1) rotate(0deg)', opacity: 1 },
+      ],
+      { duration: LANDING * 1000, fill: 'backwards' }
+    );
+    const land = logo.current?.animate(LANDINGS[platform], { duration: 760, delay: LANDING * 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    return () => {
+      fly.cancel();
+      land?.cancel();
+    };
+    // Only when the scene opens: a link typed later must not throw the logo again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <motion.div
-      initial={
-        zeroMotion
-          ? false
-          : {
-              opacity: 0,
-              x: travelDirection * 18,
-              y: 14,
-              scale: 0.94,
-              filter: 'blur(6px)',
-            }
-      }
-      animate={{
-        opacity: 1,
-        x: 0,
-        y: 0,
-        scale: 1,
-        filter: 'blur(0px)',
-        transition: zeroMotion
-          ? { duration: 0 }
-          : { duration: 0.5, ease: [0.16, 1, 0.3, 1] },
-      }}
-      exit={
-        zeroMotion
-          ? undefined
-          : {
-              opacity: 0,
-              y: -8,
-              scale: 0.9,
-              filter: 'blur(7px)',
-              transition: { duration: 0.26, ease: [0.5, 0, 0.75, 0.4] },
-            }
-      }
-      className={`absolute inset-0 flex flex-col items-center justify-center space-y-2.5 ${
-        isPresent ? '' : 'pointer-events-none'
-      }`}
+      initial={false}
+      exit={zeroMotion ? undefined : { opacity: 0, scale: 0.86, y: -10, transition: { duration: 0.2, ease: [0.5, 0, 0.9, 0.5] } }}
+      className={`md-hero absolute inset-0 flex flex-col items-center justify-center space-y-2.5 ${isPresent ? '' : 'pointer-events-none'}`}
+      data-platform={platform}
     >
-      <div className="relative flex items-center justify-center">
-        {/* Ambient static halo bloom */}
+      <div ref={tile} className="md-tile-fly relative flex items-center justify-center">
         <motion.div
           aria-hidden="true"
-          initial={zeroMotion ? false : { opacity: 0, scale: 0.68 }}
-          animate={{ opacity: 0.85, scale: 1 }}
-          transition={
-            zeroMotion
-              ? { duration: 0 }
-              : { duration: 0.56, ease: [0.16, 1, 0.3, 1] }
-          }
-          className="absolute -inset-3.5 rounded-[28px] blur-xl pointer-events-none"
-          style={{
-            background:
-              platform === 'tiktok'
-                ? `linear-gradient(135deg, ${theme.glowPrimary}, ${theme.glowSecondary})`
-                : theme.glowPrimary,
-          }}
+          initial={zeroMotion ? false : { opacity: 0, scale: 0.4 }}
+          animate={{ opacity: 0.9, scale: 1 }}
+          transition={zeroMotion ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 18, delay: LANDING }}
+          className="md-halo absolute -inset-4 rounded-[30px] blur-xl pointer-events-none"
+          style={{ background: platform === 'tiktok' ? `linear-gradient(135deg, ${theme.glowPrimary}, ${theme.glowSecondary})` : theme.glowPrimary }}
         />
-        {/* One-shot soft recognition pulse ring (settles to opacity 0) */}
-        {!zeroMotion && (
-          <motion.span
-            aria-hidden="true"
-            initial={{ opacity: 0.55, scale: 0.78 }}
-            animate={{ opacity: 0, scale: 1.48 }}
-            transition={{ duration: 0.72, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-none absolute inset-0 rounded-[22px] border"
-            style={{ borderColor: theme.heroTileBorder }}
-          />
-        )}
-
-        {/* 82x82 Frosted Hero Squircle */}
-        <motion.div
-          initial={zeroMotion ? false : { scale: 0.74, y: 8, opacity: 0 }}
-          animate={{ scale: 1, y: 0, opacity: 1 }}
-          transition={
-            zeroMotion ? { duration: 0 } : { ...STAGE_SPRING, delay: 0.02 }
-          }
-          className="relative w-[82px] h-[82px] rounded-[20px] border flex items-center justify-center overflow-hidden"
-          style={{
-            background: theme.heroTileBg,
-            borderColor: theme.heroTileBorder,
-            boxShadow: theme.heroTileShadow,
-          }}
-        >
-          {!zeroMotion && (
-            <motion.span
-              aria-hidden="true"
-              initial={{ x: '-140%' }}
-              animate={{ x: '185%' }}
-              transition={{ duration: 0.76, delay: 0.12, ease: 'easeInOut' }}
-              className="pointer-events-none absolute inset-y-0 w-2/3 -skew-x-12 z-20"
-              style={{
-                background:
-                  'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.12) 50%, transparent 100%)',
-              }}
-            />
-          )}
-          <SuppliedPlatformLogo
-            platform={platform}
-            size={HERO_EMBLEM_SIZES[platform]}
-            variant="hero"
-            testId={isPresent ? 'media-hero-logo' : undefined}
-          />
-        </motion.div>
+        <div ref={logo} className="relative">
+          <div
+            className="relative w-[84px] h-[84px] rounded-[21px] border flex items-center justify-center overflow-hidden"
+            style={{ background: theme.heroTileBg, borderColor: theme.heroTileBorder, boxShadow: theme.heroTileShadow }}
+          >
+            {!zeroMotion && (
+              <motion.span
+                aria-hidden="true"
+                initial={{ x: '-160%' }}
+                animate={{ x: '200%' }}
+                transition={{ duration: 0.8, delay: LANDING + 0.2, ease: 'easeInOut' }}
+                className="pointer-events-none absolute inset-y-0 w-2/3 -skew-x-12 z-20"
+                style={{ background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent)' }}
+              />
+            )}
+            <SuppliedPlatformLogo platform={platform} size={HERO_EMBLEM_SIZES[platform]} variant="hero" testId={isPresent ? 'media-hero-logo' : undefined} />
+          </div>
+        </div>
         {reading !== null && <ReadingRing color={theme.accentHex} />}
       </div>
 
-      <motion.div
-        initial={zeroMotion ? false : { opacity: 0, y: 9 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={
-          zeroMotion
-            ? { duration: 0 }
-            : { duration: 0.42, delay: 0.1, ease: STAGE_EASE }
-        }
-        className="space-y-0.5 pt-0.5"
-      >
+      <div className="space-y-0.5 pt-0.5">
         <h3
           data-testid={isPresent ? 'media-hero-title' : undefined}
-          className="text-[21px] leading-tight font-extrabold tracking-tight text-[var(--text-primary)]"
+          className="text-[22px] leading-tight font-extrabold tracking-tight text-[var(--text-primary)]"
+          style={{ perspective: 400 }}
         >
-          {theme.title}
+          <Letters text={theme.title} wait={LANDING + 0.02} still={zeroMotion} />
         </h3>
-        <p className="text-[13.5px] text-[var(--text-secondary)]">{reading ?? theme.tagline}</p>
-      </motion.div>
+        <motion.p initial={zeroMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={zeroMotion ? { duration: 0 } : { duration: 0.4, delay: LANDING + 0.18, ease: STAGE_EASE }} className="text-[13.5px] text-[var(--text-secondary)]">
+          {reading ?? theme.tagline}
+        </motion.p>
+      </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
         {theme.capabilities.map((cap, idx) => (
           <motion.span
             key={cap}
-            initial={zeroMotion ? false : { opacity: 0, y: 7, scale: 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={
-              zeroMotion
-                ? { duration: 0 }
-                : {
-                    duration: 0.38,
-                    delay: 0.17 + idx * 0.055,
-                    ease: STAGE_EASE,
-                  }
-            }
-            className="nexus-glass-chip px-3 py-[3px] rounded-full text-[11px] font-semibold border text-[var(--text-primary)]"
+            initial={zeroMotion ? false : { opacity: 0, x: (1 - idx) * 46, scale: 0.6 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            transition={zeroMotion ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 24, delay: LANDING + 0.24 + idx * 0.05 }}
+            className="nexus-glass-chip px-3 py-[3px] rounded-full text-[11.5px] font-semibold border text-[var(--text-primary)]"
             style={
               platform === 'tiktok'
-                ? {
-                    border: '1px solid transparent',
-                    background:
-                      'linear-gradient(var(--media-stage-surface), var(--media-stage-surface)) padding-box, linear-gradient(90deg, rgba(37, 244, 238, 0.45), rgba(254, 44, 85, 0.45)) border-box',
-                  }
-                : {
-                    backgroundColor: theme.capabilityPillBg,
-                    borderColor: theme.capabilityPillBorder,
-                  }
+                ? { border: '1px solid transparent', background: 'linear-gradient(var(--media-stage-surface), var(--media-stage-surface)) padding-box, linear-gradient(90deg, rgba(37, 244, 238, 0.6), rgba(254, 44, 85, 0.6)) border-box' }
+                : { background: `linear-gradient(${theme.capabilityPillBg}, ${theme.capabilityPillBg}), var(--media-stage-surface)`, borderColor: theme.capabilityPillBorder }
             }
           >
             {cap}
@@ -478,13 +267,17 @@ export const NeutralHeroStage: React.FC<{
           }}
           className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-[20px] border"
         >
-          {PLATFORM_ORDER.map((pk) => (
-            <SuppliedPlatformLogo
+          {PLATFORM_ORDER.map((pk, i) => (
+            <motion.span
               key={pk}
-              platform={pk}
-              size={36}
-              testId={isPresent ? `media-neutral-logo-${pk}` : undefined}
-            />
+              className="md-dock"
+              style={{ animationDelay: `${1.4 + i * 0.11}s` }}
+              initial={zeroMotion ? false : { opacity: 0, y: 16, scale: 0.5 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={zeroMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 20, delay: 0.06 + i * 0.05 }}
+            >
+              <SuppliedPlatformLogo platform={pk} size={36} testId={isPresent ? `media-neutral-logo-${pk}` : undefined} />
+            </motion.span>
           ))}
         </div>
       )}

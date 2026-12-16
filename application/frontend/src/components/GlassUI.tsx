@@ -223,44 +223,45 @@ function runStaggerCascade(
 }
 
 /**
- * Stagger Cascade Opening Stage for every NEXUS tool
+ * One page leaves, the next one comes from the side where it stands in the
+ * sidebar. The page moves as a whole: its parts do not fly in one by one.
  */
 export const ToolCascadeStage: React.FC<{
   moduleKey: string;
   isExitingLeadIn?: boolean;
   subtle?: boolean;
+  way?: 1 | -1;
   children: React.ReactNode;
-}> = ({ moduleKey, isExitingLeadIn = false, subtle = false, children }) => {
+}> = ({ moduleKey, isExitingLeadIn = false, subtle = false, way = 1, children }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const reduced = isMotionDisabled();
+  const wayRef = useRef(way);
+  wayRef.current = way;
 
   useLayoutEffect(() => {
-    if (reduced) return;
-    return runStaggerCascade(stageRef.current, 'tool', subtle);
+    const el = stageRef.current;
+    if (reduced || !el || typeof el.animate !== 'function') return undefined;
+    const far = (subtle ? 10 : 34) * wayRef.current;
+    const slide = el.animate(
+      [{ transform: `translate3d(0, ${far}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
+      { duration: subtle ? 260 : 460, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+    );
+    const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: subtle ? 160 : 220, easing: 'ease-out' });
+    return () => {
+      slide.cancel();
+      fade.cancel();
+    };
   }, [moduleKey, reduced, subtle]);
 
   return (
-    <motion.div
+    <div
       ref={stageRef}
       key={moduleKey}
-      initial={false}
-      animate={
-        reduced
-          ? { opacity: 1, scale: 1, y: 0 }
-          : isExitingLeadIn
-            ? { opacity: 0.62, scale: 0.994, y: -3 }
-            : { opacity: 1, scale: 1, y: 0 }
-      }
-      transition={
-        reduced
-          ? { duration: 0 }
-          : isExitingLeadIn
-            ? { duration: 0.072, ease: [0.4, 0, 1, 1] }
-            : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
-      }
+      className="nx-page"
+      data-leaving={!reduced && isExitingLeadIn ? (way > 0 ? 'up' : 'down') : undefined}
     >
       {children}
-    </motion.div>
+    </div>
   );
 };
 

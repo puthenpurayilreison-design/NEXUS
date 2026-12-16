@@ -113,7 +113,11 @@ fn main() {
     let base_csp = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http://127.0.0.1:* http://localhost:* https: data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://*.e2b.app";
     let csp = match fs::read_to_string(&index_html) {
         Ok(html) => {
-            let mut hashes: Vec<String> = Vec::new();
+            // A frame made with `srcdoc` inherits this policy. Temp Mail shows a mail in
+            // one and its own small script (IFRAME_BRIDGE_SCRIPT in TempMail.tsx) tells
+            // the page the height and the clicked link. Without this it never ran.
+            let mut hashes: Vec<String> =
+                vec!["'sha256-KEz5CPzq0vUZGrL3oPN0CBJbed6mNxNV7w1af95c6jo='".to_string()];
             let mut rest: &str = html.as_str();
             while let Some(rel) = rest.find("<script") {
                 let seg = &rest[rel..];
@@ -165,8 +169,8 @@ fn main() {
         let rc_content = format!(
             r#"1 ICON "{ico}"
 1 VERSIONINFO
-FILEVERSION 1,0,0,42
-PRODUCTVERSION 1,0,0,42
+FILEVERSION 1,0,0,43
+PRODUCTVERSION 1,0,0,43
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -174,12 +178,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "NEXUS Engineering"
       VALUE "FileDescription", "NEXUS - Ultimate PC Toolbox"
-      VALUE "FileVersion", "1.0.0.42"
+      VALUE "FileVersion", "1.0.0.43"
       VALUE "InternalName", "NEXUS.exe"
       VALUE "LegalCopyright", "Copyright (c) 2026 NEXUS Engineering (MIT)"
       VALUE "OriginalFilename", "NEXUS.exe"
       VALUE "ProductName", "NEXUS - Ultimate PC Toolbox"
-      VALUE "ProductVersion", "1.0.0.42"
+      VALUE "ProductVersion", "1.0.0.43"
     END
   END
   BLOCK "VarFileInfo"

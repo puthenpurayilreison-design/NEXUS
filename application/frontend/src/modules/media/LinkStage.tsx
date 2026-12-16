@@ -8,9 +8,9 @@ import { fireButtonFx } from '../../utils/buttonFx';
 import { isMotionDisabled } from '../../utils/motion';
 import { hostOf } from './model';
 import { buttonLook, PLATFORM_ORDER, PLATFORM_STAGE_THEMES } from './stageThemes';
+import { PlatformShow } from './PlatformShow';
 import {
   NeutralHeroStage,
-  PlatformEntryParticles,
   PlatformHeroStage,
   STAGE_EASE,
   SuppliedPlatformLogo,
@@ -77,16 +77,6 @@ export const LinkStage: React.FC<LinkStageProps> = ({
   const theme = platform ? PLATFORM_STAGE_THEMES[platform] : null;
   const light = document.documentElement.dataset.theme === 'light';
   const look = buttonLook(theme, light);
-
-  // The new scene enters from the side it stands on.
-  const prev = useRef<SupportedPlatformLogoId | null>(null);
-  let travel = 0;
-  if (prev.current !== platform) {
-    if (prev.current && platform) {
-      travel = Math.sign(PLATFORM_ORDER.indexOf(platform) - PLATFORM_ORDER.indexOf(prev.current));
-    }
-    prev.current = platform;
-  }
 
   useEffect(() => {
     if (!more) return undefined;
@@ -192,20 +182,26 @@ export const LinkStage: React.FC<LinkStageProps> = ({
           {theme && !still && (
             <motion.div key={`wave-${theme.id}`} exit={{ opacity: 0, transition: { duration: 0.18 } }} className="absolute inset-0">
               <motion.span
-                initial={{ opacity: 0.5, scale: 0.962 }}
-                animate={{ opacity: 0, scale: 1.016 }}
-                transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+                initial={{ opacity: 0, scale: 0.962 }}
+                animate={{ opacity: [0.6, 0], scale: [0.962, 1.016] }}
+                transition={{ duration: 0.85, delay: 0.44, ease: [0.16, 1, 0.3, 1] }}
                 className="absolute inset-[7px] rounded-[18px]"
                 style={{ border: `1.5px solid ${theme.accentHex}` }}
               />
               <motion.span
-                initial={{ opacity: 0.26, scale: 0.985 }}
-                animate={{ opacity: 0, scale: 1.05 }}
-                transition={{ duration: 0.6, ease: 'easeOut' }}
+                initial={{ opacity: 0, scale: 0.985 }}
+                animate={{ opacity: [0.5, 0], scale: [0.985, 1.05] }}
+                transition={{ duration: 0.6, delay: 0.44, ease: 'easeOut' }}
                 className="absolute inset-0 rounded-[22px]"
                 style={{ background: `radial-gradient(ellipse 64% 58% at 50% 46%, ${theme.accentHex}38, transparent 72%)` }}
               />
-              {!compact && <PlatformEntryParticles theme={theme} />}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <AnimatePresence initial={false}>
+          {(platform || hasLink) && !still && (
+            <motion.div key={`show-${platform ?? 'site'}`} className="absolute inset-0" exit={{ opacity: 0, transition: { duration: 0.22 } }}>
+              <PlatformShow id={platform ?? 'site'} reading={reading !== null} light={light} gold={document.documentElement.dataset.nexusTheme === 'gold'} quiet={compact} delay={platform ? undefined : 0} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -302,7 +298,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
                 platform={platform}
                 theme={theme}
                 zeroMotion={still}
-                travelDirection={travel}
+                from={detected ? 'field' : 'strip'}
                 reading={reading}
               />
             ) : (
@@ -424,7 +420,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
             {detected ? (
               <>
                 <Check className="w-3.5 h-3.5" style={{ color: PLATFORM_STAGE_THEMES[detected].checkColor }} />
-                This is a {PLATFORM_STAGE_THEMES[detected].shortName} link
+                This is {/^(I|X)/.test(PLATFORM_STAGE_THEMES[detected].shortName) ? 'an' : 'a'} {PLATFORM_STAGE_THEMES[detected].shortName} link
               </>
             ) : hasLink ? (
               `Link to ${hostOf(url)}`

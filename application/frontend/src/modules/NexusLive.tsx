@@ -9,35 +9,14 @@
  * the UI never stores or logs them.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  Eye,
-  EyeOff,
-  Globe,
-  Heart,
-  Loader2,
-  Maximize2,
-  MonitorPlay,
-  Pause,
-  Play,
-  Plus,
-  Radio,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  Settings2,
-  Star,
-  Trash2,
-  Tv,
-  Volume2,
-  VolumeX,
-  X,
-  XCircle,
+  Activity, CalendarClock, CircleAlert, Clock, Eye, FolderMinus, Globe, Heart, Languages, LoaderCircle, Maximize2, Pause, PictureInPicture2, Play, Plus, RefreshCw, Search, Settings2, Trash2, Tv, Volume2, VolumeX, X,
 } from 'lucide-react';
-import { GlassButton, GlassCard, ConfirmDialog, SegmentedGlassBar } from '../components/GlassUI';
+import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
+import { ActionMenu } from '../components/ActionMenu';
+import { PageHead } from '../components/PageHead';
+import { Pick, Row, SwitchRow } from '../components/Rows';
 import { nexusRpc } from '../api/client';
 import { stageWorkspaceFile } from '../api/client';
 import type { ModuleId } from '../types/nexus';
@@ -132,13 +111,13 @@ type Lang = 'en' | 'it';
 const STRINGS = {
   en: {
     title: 'NEXUS LIVE',
-    subtitle: 'Your personal IPTV media center — no channels are bundled.',
+    subtitle: 'Your own TV playlists',
     addPlaylist: 'Add playlist',
     allPlaylists: 'All playlists',
     viewAll: 'All',
     viewFavorites: 'Favorites',
     viewRecent: 'Recent',
-    search: 'Search channels…',
+    search: 'Search a channel',
     category: 'Category',
     country: 'Country',
     language: 'Language',
@@ -146,64 +125,64 @@ const STRINGS = {
     sortNameDesc: 'Name Z→A',
     sortGroup: 'Category',
     sortRecent: 'Recently played',
-    manageGroups: 'Manage categories',
-    checkVisible: 'Check visible channels',
+    manageGroups: 'Hide categories',
+    checkVisible: 'Check if they work',
     healthReport: 'Health report',
-    emptyNoPlaylists: 'No playlist yet',
+    emptyNoPlaylists: 'Watch your own TV playlists',
     emptyNoPlaylistsHint:
-      'Import an M3U/M3U8 playlist or connect an Xtream Codes portal. Nothing is preinstalled — you choose what to add.',
-    tryPublicTest: 'Import public test playlist (iptv-org)',
+      'Add a list from a file, a link or your provider (Xtream Codes).',
+    tryPublicTest: 'Try a public list',
     tryPublicTestNote:
-      'External source: iptv-org community index (~10k public channels). Not bundled with NEXUS and added only on your explicit click.',
-    emptyFilters: 'No channel matches the current filters.',
+      'The public list comes from the iptv-org community. NEXUS contains no channels.',
+    emptyFilters: 'No channel matches.',
     play: 'Play',
     favorites: 'Favorites',
     recent: 'Recent',
     countryUnspecified: 'Country not specified',
     states: {
-      untested: 'Untested',
-      reachable: 'Reachable',
+      untested: 'Not checked',
+      reachable: 'Works',
       unavailable: 'Unavailable',
-      temporary_error: 'Temporary error',
+      temporary_error: 'Not answering now',
       unsupported: 'Unsupported',
     } as Record<ChannelState, string>,
     import: {
-      xtream: 'Xtream Codes',
-      m3uUrl: 'M3U / M3U8 URL',
-      m3uFile: 'M3U / M3U8 file',
-      name: 'Playlist name',
-      host: 'Portal host (e.g. http://portal.example:8080)',
+      xtream: 'Provider',
+      m3uUrl: 'Link',
+      m3uFile: 'File',
+      name: 'Name',
+      host: 'Address of the provider',
       username: 'Username',
       password: 'Password',
       reveal: 'Show password',
       hide: 'Hide password',
-      urlLabel: 'Playlist URL (.m3u / .m3u8)',
-      fileLabel: 'Choose local file',
-      epgUrl: 'EPG XMLTV URL (optional)',
+      urlLabel: 'Link of the list (.m3u, .m3u8)',
+      fileLabel: 'Choose the file',
+      epgUrl: 'Link of the TV guide, if you have one',
       importing: 'Importing…',
-      importBtn: 'Import',
+      importBtn: 'Add',
       note:
-        'The portal password is stored in the OS credential vault (never on disk in plaintext). Everything runs locally.',
+        'The password is kept in the password store of the system.',
     },
     manage: {
-      title: 'Playlist settings',
+      title: 'Playlist',
       rename: 'Name',
-      refreshEvery: 'Auto-refresh',
-      off: 'Manual only',
+      refreshEvery: 'Read it again',
+      off: 'Only when I ask',
       minutes: 'min',
-      epg: 'EPG (XMLTV)',
+      epg: 'TV guide',
       remove: 'Remove playlist',
-      removeWarn: 'Deletes all its channels, favorites, history, EPG data and the stored portal secret. This cannot be undone.',
+      removeWarn: 'Its channels, favorites, guide and saved password go away. This cannot be undone.',
       disable: 'Disabled — excluded from catalog and refresh',
       save: 'Save',
     },
     player: {
       now: 'Now',
       next: 'Next',
-      noEpg: 'No EPG data for this channel',
-      buffering: 'Buffering…',
-      connecting: 'Connecting…',
-      failed: 'Playback failed',
+      noEpg: 'No programme known',
+      buffering: 'Loading',
+      connecting: 'Connecting',
+      failed: 'This channel does not play',
       retry: 'Retry',
       pip: 'Picture-in-Picture',
       fullscreen: 'Fullscreen',
@@ -223,7 +202,7 @@ const STRINGS = {
       show: 'Unhide',
       hidden: 'hidden',
     },
-    epg: { import: 'Import EPG (XMLTV)', imported: 'EPG entries imported' },
+    epg: { import: 'Import EPG (XMLTV)', imported: 'programmes added' },
     refreshed: 'Playlist refreshed',
     removed: 'Playlist removed',
     favAdded: 'Added to favorites',
@@ -234,13 +213,13 @@ const STRINGS = {
   },
   it: {
     title: 'NEXUS LIVE',
-    subtitle: 'Il tuo centro media IPTV personale — nessun canale preinserito.',
+    subtitle: 'Le tue playlist TV',
     addPlaylist: 'Aggiungi playlist',
     allPlaylists: 'Tutte le playlist',
     viewAll: 'Tutti',
     viewFavorites: 'Preferiti',
     viewRecent: 'Recenti',
-    search: 'Cerca canali…',
+    search: 'Cerca un canale',
     category: 'Categoria',
     country: 'Paese',
     language: 'Lingua',
@@ -248,64 +227,64 @@ const STRINGS = {
     sortNameDesc: 'Nome Z→A',
     sortGroup: 'Categoria',
     sortRecent: 'Riproduzione recente',
-    manageGroups: 'Gestisci categorie',
-    checkVisible: 'Verifica canali visibili',
+    manageGroups: 'Nascondi categorie',
+    checkVisible: 'Controlla se funzionano',
     healthReport: 'Report disponibilità',
-    emptyNoPlaylists: 'Nessuna playlist',
+    emptyNoPlaylists: 'Guarda le tue playlist TV',
     emptyNoPlaylistsHint:
-      'Importa una playlist M3U/M3U8 o collega un portale Xtream Codes. Nulla è preinstallato: scegli tu cosa aggiungere.',
-    tryPublicTest: 'Importa playlist di prova pubblica (iptv-org)',
+      'Aggiungi una lista da un file, da un link o dal tuo fornitore (Xtream Codes).',
+    tryPublicTest: 'Prova una lista pubblica',
     tryPublicTestNote:
-      'Fonte esterna: indice community iptv-org (~10k canali pubblici). Non inclusa in NEXUS; viene aggiunta solo con un tuo clic esplicito.',
-    emptyFilters: 'Nessun canale corrisponde ai filtri attuali.',
+      'La lista pubblica è della comunità iptv-org. NEXUS non contiene canali.',
+    emptyFilters: 'Nessun canale trovato.',
     play: 'Riproduci',
     favorites: 'Preferiti',
     recent: 'Recenti',
     countryUnspecified: 'Paese non specificato',
     states: {
-      untested: 'Non verificato',
-      reachable: 'Raggiungibile',
+      untested: 'Non controllato',
+      reachable: 'Funziona',
       unavailable: 'Non disponibile',
-      temporary_error: 'Errore temporaneo',
+      temporary_error: 'Ora non risponde',
       unsupported: 'Non supportato',
     } as Record<ChannelState, string>,
     import: {
-      xtream: 'Xtream Codes',
-      m3uUrl: 'URL M3U / M3U8',
-      m3uFile: 'File M3U / M3U8',
-      name: 'Nome playlist',
-      host: 'Host del portale (es. http://portal.example:8080)',
+      xtream: 'Fornitore',
+      m3uUrl: 'Link',
+      m3uFile: 'File',
+      name: 'Nome',
+      host: 'Indirizzo del fornitore',
       username: 'Nome utente',
       password: 'Password',
       reveal: 'Mostra password',
       hide: 'Nascondi password',
-      urlLabel: 'URL playlist (.m3u / .m3u8)',
-      fileLabel: 'Scegli file locale',
-      epgUrl: 'URL EPG XMLTV (opzionale)',
+      urlLabel: 'Link della lista (.m3u, .m3u8)',
+      fileLabel: 'Scegli il file',
+      epgUrl: 'Link della guida TV, se ce l’hai',
       importing: 'Importazione…',
-      importBtn: 'Importa',
+      importBtn: 'Aggiungi',
       note:
-        'La password del portale è salvata nel vault credenziali del sistema (mai in chiaro su disco). Tutto avviene in locale.',
+        'La password resta nell’archivio password del sistema.',
     },
     manage: {
-      title: 'Impostazioni playlist',
+      title: 'Playlist',
       rename: 'Nome',
-      refreshEvery: 'Auto-aggiornamento',
-      off: 'Solo manuale',
+      refreshEvery: 'Rileggila',
+      off: 'Solo quando chiedo',
       minutes: 'min',
-      epg: 'EPG (XMLTV)',
+      epg: 'Guida TV',
       remove: 'Rimuovi playlist',
-      removeWarn: 'Elimina tutti i suoi canali, preferiti, cronologia, dati EPG e il segreto del portale salvato. Operazione irreversibile.',
+      removeWarn: 'Spariscono canali, preferiti, guida e password salvata. Non si può annullare.',
       disable: 'Disabilitata — esclusa da catalogo e aggiornamenti',
       save: 'Salva',
     },
     player: {
       now: 'Adesso',
       next: 'Dopo',
-      noEpg: 'Nessun dato EPG per questo canale',
-      buffering: 'Buffering…',
-      connecting: 'Connessione…',
-      failed: 'Riproduzione non riuscita',
+      noEpg: 'Programma non disponibile',
+      buffering: 'Caricamento',
+      connecting: 'Connessione',
+      failed: 'Questo canale non parte',
       retry: 'Riprova',
       pip: 'Picture-in-Picture',
       fullscreen: 'Schermo intero',
@@ -325,7 +304,7 @@ const STRINGS = {
       show: 'Mostra',
       hidden: 'nascoste',
     },
-    epg: { import: 'Importa EPG (XMLTV)', imported: 'voci EPG importate' },
+    epg: { import: 'Importa EPG (XMLTV)', imported: 'programmi aggiunti' },
     refreshed: 'Playlist aggiornata',
     removed: 'Playlist rimossa',
     favAdded: 'Aggiunto ai preferiti',
@@ -506,34 +485,11 @@ function classifyHttpFailure(code: number): PlayerFailure {
  */
 function LiveLogo({ url, name }: { url: string | null; name: string }) {
   const [state, setState] = useState<'loading' | 'ok' | 'error'>(url ? 'loading' : 'error');
-  useEffect(() => {
-    setState(url ? 'loading' : 'error');
-  }, [url]);
+  useEffect(() => setState(url ? 'loading' : 'error'), [url]);
   return (
-    <span className="relative flex items-center justify-center w-full h-full">
-      <span
-        data-testid="live-logo-fallback"
-        className={`absolute text-lg font-bold text-[var(--text-muted)] select-none transition-opacity duration-300 ${
-          state === 'ok' ? 'opacity-0' : 'opacity-100'
-        }`}
-      >
-        {initialsFor(name)}
-      </span>
-      {url && (
-        <img
-          src={liveLogoProxy(url)}
-          alt={name}
-          loading="lazy"
-          decoding="async"
-          title={name}
-          data-testid="live-logo-img"
-          className={`relative max-h-full max-w-full object-contain p-2 transition-opacity duration-300 ${
-            state === 'ok' ? 'opacity-100' : 'opacity-0'
-          }`}
-          onLoad={() => setState('ok')}
-          onError={() => setState('error')}
-        />
-      )}
+    <span className="lv-logo" data-state={state}>
+      <b data-testid="live-logo-fallback" aria-hidden="true">{initialsFor(name)}</b>
+      {url && state !== 'error' && <img src={liveLogoProxy(url)} alt="" loading="lazy" decoding="async" data-testid="live-logo-img" onLoad={() => setState('ok')} onError={() => setState('error')} />}
     </span>
   );
 }
@@ -542,14 +498,6 @@ function initialsFor(name: string): string {
   const words = name.trim().split(/\s+/).slice(0, 2);
   return words.map((w) => (w[0] ?? '').toUpperCase()).join('') || 'TV';
 }
-
-const STATE_STYLE: Record<ChannelState, string> = {
-  untested: 'text-[var(--text-muted)] bg-[var(--mat-interactive-hover-bg)]',
-  reachable: 'tone-success-badge',
-  unavailable: 'tone-danger-badge',
-  temporary_error: 'tone-warning-badge',
-  unsupported: 'text-[var(--text-secondary)] bg-[var(--mat-interactive-hover-bg)]',
-};
 
 /** Short localized clock time for EPG rows. */
 function fmtTime(iso: string | undefined, lang: Lang): string {
@@ -629,6 +577,9 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
   const hlsRef = useRef<{ destroy: () => void } | null>(null);
   const retryTimerRef = useRef<number | null>(null);
   const [playing, setPlaying] = useState<LiveChannel | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [awake, setAwake] = useState(true);
+  const awakeTimer = useRef<number | null>(null);
   const [playerStatus, setPlayerStatus] = useState<'idle' | 'connecting' | 'buffering' | 'playing' | 'error'>('idle');
   const [playerError, setPlayerError] = useState('');
   const [muted, setMuted] = useState(false);
@@ -665,11 +616,11 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       const res = await rpc<{ playlists: LivePlaylist[] }>('live_playlists_list');
       setPlaylists(res.playlists ?? []);
     } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
       setPlaylistsLoading(false);
     }
-  }, [rpc, notify, t.errorPrefix]);
+  }, [rpc, notify]);
 
   const loadFacets = useCallback(async () => {
     try {
@@ -713,12 +664,12 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
         setChannels((prev) => (replace ? res.channels : [...prev, ...res.channels]));
         setOffset(nextOffset + (res.channels?.length ?? 0));
       } catch (e) {
-        notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+        notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
       } finally {
         setChannelsLoading(false);
       }
     },
-    [rpc, selectedPlaylist, view, search, group, country, language, sort, notify, t.errorPrefix]
+    [rpc, selectedPlaylist, view, search, group, country, language, sort, notify]
   );
 
   useEffect(() => {
@@ -737,11 +688,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPlaylist, view, search, group, country, language, sort]);
 
-  // EPG Now/Next for the current page (when any playlist has EPG)
-  const epgPlaylistIds = useMemo(
-    () => Array.from(new Set(playlists.map((p) => p.id))),
-    [playlists]
-  );
+  // What is on now, for the channels on the page
   const loadEpgNow = useCallback(async () => {
     const ids = channels.map((c) => c.id);
     if (ids.length === 0) {
@@ -749,19 +696,20 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       return;
     }
     try {
-      const target = selectedPlaylist !== 'all' ? selectedPlaylist : epgPlaylistIds[0];
-      if (!target) return;
-      const res = await rpc<{ entries: EpgNowRow[] }>('live_epg_now', {
-        playlist_id: target,
-        channel_ids: ids.slice(0, PAGE_SIZE),
-      });
+      const byList = new Map<string, string[]>();
+      for (const c of channels.slice(0, PAGE_SIZE)) byList.set(c.playlist_id, [...(byList.get(c.playlist_id) ?? []), c.id]);
       const map: Record<string, EpgNowRow> = {};
-      for (const row of res.entries ?? []) map[row.channel_id] = row;
+      await Promise.all(
+        [...byList].map(async ([playlist_id, channel_ids]) => {
+          const res = await rpc<{ entries: EpgNowRow[] }>('live_epg_now', { playlist_id, channel_ids });
+          for (const row of res.entries ?? []) map[row.channel_id] = row;
+        })
+      );
       setEpgNow(map);
     } catch {
       /* EPG optional — silence */
     }
-  }, [rpc, channels, selectedPlaylist, epgPlaylistIds]);
+  }, [rpc, channels]);
 
   useEffect(() => {
     void loadEpgNow();
@@ -981,7 +929,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       } catch (e) {
         if (gen !== playGenRef.current) return;
         setPlayerFailureKind('unknown');
-        setPlayerError(String(e));
+        setPlayerError(e instanceof Error ? e.message : String(e));
         setPlayerStatus('error');
       }
     },
@@ -1070,12 +1018,11 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     );
     try {
       await rpc('live_channel_favorite', { id: channel.id, favorite: next });
-      notify(next ? t.favAdded : t.favRemoved, next ? 'success' : 'info');
     } catch (e) {
       setChannels((prev) =>
         prev.map((c) => (c.id === channel.id ? { ...c, favorite: !next } : c))
       );
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     }
   };
 
@@ -1094,7 +1041,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       );
       await loadPlaylistHealth();
     } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
       setCheckingIds((prev) => {
         const next = new Set(prev);
@@ -1162,7 +1109,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       await loadPlaylists();
       await loadChannelsPage(0, true);
     } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     }
   };
 
@@ -1176,7 +1123,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       await loadGroups();
       await loadChannelsPage(0, true);
     } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     }
   };
 
@@ -1202,7 +1149,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       setImpFilePath(staged.staged_path);
       if (!impName.trim()) setImpName(file.name.replace(/\.(m3u8?|txt)$/i, ''));
     } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     }
   };
 
@@ -1241,7 +1188,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       await loadFacets();
       await loadGroups();
     } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
       setImportBusy(false);
     }
@@ -1254,14 +1201,14 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
         name: 'iptv-org (public test)',
         url: 'https://iptv-org.github.io/iptv/index.m3u',
       });
-      notify('iptv-org test playlist imported', 'success');
+      notify('iptv-org', 'success');
       setImportOpen(false);
       setSelectedPlaylist(res.playlist?.id ?? 'all');
       await loadPlaylists();
       await loadFacets();
       await loadGroups();
     } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
       setImportBusy(false);
     }
@@ -1288,9 +1235,8 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       });
       setManageId(null);
       await loadPlaylists();
-      notify(t.manage.save, 'success');
-    } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+          } catch (e) {
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
       setMgBusy(false);
     }
@@ -1308,7 +1254,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       await loadFacets();
       await loadGroups();
     } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
       setMgBusy(false);
     }
@@ -1320,12 +1266,11 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       await loadPlaylists();
       await loadChannelsPage(0, true);
     } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     }
   };
 
-  const importEpgForSelected = async (url?: string, file?: File) => {
-    const pid = selectedPlaylist !== 'all' ? selectedPlaylist : playlists[0]?.id;
+  const importEpg = async (pid: string, url?: string, file?: File) => {
     if (!pid) return;
     if (!url && !file) return;
     setEpgBusy(true);
@@ -1341,7 +1286,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       await loadEpgNow();
       await loadPlaylists();
     } catch (e) {
-      notify(`${t.errorPrefix}: ${String(e)}`, 'error');
+      notify(`${e instanceof Error ? e.message : String(e)}`, 'error');
     } finally {
       setEpgBusy(false);
     }
@@ -1355,7 +1300,6 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     () => groups.filter((g) => (selectedPlaylist === 'all' ? true : g.playlist_id === selectedPlaylist)),
     [groups, selectedPlaylist]
   );
-  const hiddenCount = visibleGroups.filter((g) => g.hidden).length;
 
   // Infinite scroll sentinel
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -1378,891 +1322,275 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     return () => obs.disconnect();
   }, [channelsLoading, channels.length, total, offset, loadChannelsPage]);
 
-  // =========================================================================
-  // Render
-  // =========================================================================
+  const still = isMotionDisabled();
+  const it = lang === 'it';
+  const stage = playing !== null;
+  const current = playing ? channels.find((c) => c.id === playing.id) ?? playing : null;
+  const programme = playing ? epgNow[playing.id] : undefined;
+  const filtered = Boolean(group || country || language);
+
+  const wake = useCallback(() => {
+    setAwake(true);
+    if (awakeTimer.current) window.clearTimeout(awakeTimer.current);
+    awakeTimer.current = window.setTimeout(() => setAwake(false), 2600);
+  }, []);
+  useEffect(() => () => { if (awakeTimer.current) window.clearTimeout(awakeTimer.current); }, []);
+  useEffect(() => { if (videoRef.current) videoRef.current.volume = volume; }, [volume]);
+  const stop = () => {
+    playGenRef.current += 1;
+    teardownPlayer();
+    setPlaying(null);
+    setPlayerStatus('idle');
+    if (document.fullscreenElement) void document.exitFullscreen();
+  };
+  const toggle = () => {
+    const v = videoRef.current;
+    if (!v || playerStatus === 'connecting' || playerStatus === 'error') return;
+    if (v.paused) void v.play().catch(() => undefined);
+    else v.pause();
+    wake();
+  };
+  const askGuideFile = (pid: string) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.xml,.xmltv,.gz';
+    input.onchange = () => { const f = input.files?.[0]; if (f) void importEpg(pid, undefined, f); };
+    input.click();
+  };
+  const listed = playlists.find((p) => p.id === selectedPlaylist);
+  const totals = Object.values(healthReport ?? {}).reduce<{ ok: number; bad: number }>((a, s) => ({ ok: a.ok + (s.reachable ?? 0), bad: a.bad + (s.unavailable ?? 0) + (s.temporary_error ?? 0) + (s.unsupported ?? 0) }), { ok: 0, bad: 0 });
 
   return (
-    <div className="space-y-4" data-testid="nexus-live-root">
-      {/* Header */}
-      <GlassCard padding="p-4" testId="nexus-live-header">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="h-9 w-9 rounded-xl bg-[var(--accent-pill-bg)] inline-flex items-center justify-center text-[var(--nexus-accent-ink)]">
-              <Tv className="w-5 h-5" />
-            </span>
-            <div>
-              <h1 className="text-base font-bold text-[var(--text-primary)] tracking-wide">
-                {t.title}
-              </h1>
-              <p className="text-[11.5px] text-[var(--text-muted)]">{t.subtitle}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="live-lang-toggle"
-              onClick={() => setLang((l) => (l === 'en' ? 'it' : 'en'))}
-              className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[var(--text-secondary)] bg-[var(--mat-interactive-hover-bg)] hover:text-[var(--text-primary)] transition-colors"
-            >
-              {lang === 'en' ? 'IT' : 'EN'}
-            </button>
-            <GlassButton
-              size="sm"
-              variant="tinted"
-              onClick={() => openImport('xtream')}
-              testId="live-add-playlist"
-            >
-              <Plus className="w-3.5 h-3.5" /> {t.addPlaylist}
-            </GlassButton>
-          </div>
-        </div>
-      </GlassCard>
+    <div className="fw" data-testid="nexus-live-root">
+      <div>
+      <PageHead icon={<Tv className="w-5 h-5" />} title="NEXUS LIVE" note={t.subtitle}>
+        <button type="button" className="nx-icon-btn" data-testid="live-lang-toggle" title={it ? 'English' : 'Italiano'} aria-label={it ? 'English' : 'Italiano'} onClick={() => setLang((l) => (l === 'en' ? 'it' : 'en'))}><Languages size={18} /></button>
+        {playlists.length > 0 && <GlassButton variant="primary" onClick={() => openImport('m3uUrl')} testId="live-add-playlist"><Plus className="w-4 h-4" /> {t.addPlaylist}</GlassButton>}
+      </PageHead>
 
-      {/* Playlists bar */}
-      <GlassCard padding="p-3" testId="nexus-live-playlists">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-testid="live-playlist-all"
-            onClick={() => setSelectedPlaylist('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              selectedPlaylist === 'all'
-                ? 'text-[var(--text-primary)] liquid-active-pill'
-                : 'text-[var(--text-secondary)] bg-[var(--mat-interactive-hover-bg)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            {t.allPlaylists} ({playlists.reduce((n, p) => n + (p.enabled ? p.channel_count : 0), 0)})
-          </button>
-          {playlists.map((p) => (
-            <span key={p.id} className="inline-flex items-center">
-              <button
-                type="button"
-                data-testid={`live-playlist-${p.id}`}
-                onClick={() => setSelectedPlaylist(p.id)}
-                title={
-                  p.enabled
-                    ? `${p.name} · ${p.channel_count}`
-                    : `${p.name} — ${t.manage.disable}`
-                }
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
-                  selectedPlaylist === p.id
-                    ? 'text-[var(--text-primary)] liquid-active-pill'
-                    : 'text-[var(--text-secondary)] bg-[var(--mat-interactive-hover-bg)] hover:text-[var(--text-primary)]'
-                } ${p.enabled ? '' : 'opacity-55'}`}
-              >
-                <Radio className="w-3 h-3" />
-                {p.name}
-                <span className="text-[10px] text-[var(--text-muted)]">{p.channel_count}</span>
-              </button>
-              <button
-                type="button"
-                data-testid={`live-manage-${p.id}`}
-                onClick={() => openManage(p)}
-                title={t.manage.title}
-                className="ml-1 p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--mat-interactive-hover-bg)]"
-              >
-                <Settings2 className="w-3.5 h-3.5" />
-              </button>
-              {!p.enabled && (
-                <button
-                  type="button"
-                  onClick={() => void togglePlaylistEnabled(p)}
-                  title="Enable"
-                  className="p-1.5 rounded-md text-[var(--status-success-text)] hover:bg-[var(--mat-interactive-hover-bg)]"
-                >
-                  <Play className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </span>
-          ))}
-          {playlistsLoading && <Loader2 className="w-4 h-4 animate-spin text-[var(--text-muted)]" />}
-        </div>
-      </GlassCard>
-
-      {/* Player */}
-      <GlassCard padding="p-4" testId="nexus-live-player">
-        <div ref={containerRef} className="relative rounded-xl overflow-hidden bg-black/60">
-          <div className="aspect-video w-full flex items-center justify-center relative">
-            <video
-              ref={videoRef}
-              className="h-full w-full object-contain"
-              playsInline
-              controls={false}
-              data-testid="live-video"
-              onPlaying={() => setPlayerStatus('playing')}
-              onWaiting={() => setPlayerStatus('buffering')}
-            />
-            {playerStatus === 'idle' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-[var(--text-muted)]">
-                <MonitorPlay className="w-10 h-10" />
-                <span className="text-xs">{t.player.stopped}</span>
-              </div>
-            )}
-            {(playerStatus === 'connecting' || playerStatus === 'buffering') && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                <div className="flex items-center gap-2 text-xs text-[var(--text-primary)] bg-black/60 px-3 py-1.5 rounded-lg">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  {playerStatus === 'connecting' ? t.player.connecting : t.player.buffering}
-                </div>
-              </div>
-            )}
-            {playerStatus === 'error' && (
-              <div
-                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/55"
-                data-testid={`live-error-kind-${playerFailureKind}`}
-              >
-                <XCircle className="w-8 h-8 text-[var(--status-danger-text)]" />
-                <span className="text-xs text-[var(--text-primary)] max-w-md text-center break-words">
-                  {t.player.failed}
-                  {playerError ? ` — ${playerError}` : ''}
-                </span>
-                <GlassButton size="sm" variant="tinted" onClick={handleRetry} testId="live-player-retry">
-                  <RotateCcw className="w-3.5 h-3.5" /> {t.player.retry}
-                </GlassButton>
-                <div data-testid="live-diag" className="flex flex-wrap items-center justify-center gap-1.5 max-w-lg px-3">
-                  {diagBusy && <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--text-muted)]" />}
-                  {diag?.steps.map((s) => (
-                    <span
-                      key={s.name}
-                      title={s.detail}
-                      className={`px-1.5 py-0.5 rounded-md text-[9px] font-semibold inline-flex items-center gap-1 ${
-                        s.ok
-                          ? 'text-emerald-300 bg-emerald-500/15'
-                          : 'text-rose-300 bg-rose-500/15'
-                      }`}
-                    >
-                      {s.ok ? (
-                        <CheckCircle2 className="w-2.5 h-2.5" />
-                      ) : (
-                        <XCircle className="w-2.5 h-2.5" />
-                      )}
-                      {s.name}
-                    </span>
-                  ))}
-                  {diag && (
-                    <span
-                      title={
-                        diag.logo_url_available
-                          ? 'Logo URL present in playlist metadata'
-                          : 'No logo URL in playlist metadata'
-                      }
-                      className={`px-1.5 py-0.5 rounded-md text-[9px] font-semibold inline-flex items-center gap-1 ${
-                        diag.logo_url_available
-                          ? 'text-sky-300 bg-sky-500/15'
-                          : 'text-white/50 bg-white/10'
-                      }`}
-                    >
-                      logo
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-          {/* Controls */}
-          <div className="flex items-center gap-3 px-3 py-2.5 bg-black/70">
-            {playing && playerStatus !== 'idle' ? (
-              <button
-                type="button"
-                data-testid="live-player-pause"
-                onClick={() => {
-                  const v = videoRef.current;
-                  if (!v) return;
-                  if (v.paused) void v.play();
-                  else v.pause();
-                }}
-                className="p-2 rounded-lg text-white hover:bg-white/15"
-                title={t.play}
-              >
-                <Pause className="w-4 h-4" />
-              </button>
-            ) : (
-              <span className="p-2 rounded-lg text-white/50">
-                <Play className="w-4 h-4" />
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={toggleMute}
-              className="p-2 rounded-lg text-white hover:bg-white/15"
-              title={t.player.mute}
-            >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={volume}
-              onChange={(e) => changeVolume(Number(e.target.value))}
-              aria-label="Volume"
-              className="w-24 accent-[var(--nexus-accent)]"
-            />
-            <div className="flex-1 min-w-0 px-2">
-              <div className="text-xs font-semibold text-white truncate">
-                {playing ? playing.name : '—'}
-              </div>
-              <div className="text-[10.5px] text-white/60 truncate">
-                {playing && epgNow[playing.id]?.now ? (
-                  <>
-                    {t.player.now}: {epgNow[playing.id].now?.title} (
-                    {fmtTime(epgNow[playing.id].now?.start, lang)})
-                    {epgNow[playing.id].next?.title
-                      ? ` · ${t.player.next}: ${epgNow[playing.id].next?.title}`
-                      : ''}
-                  </>
-                ) : playing ? (
-                  t.player.noEpg
-                ) : (
-                  ''
-                )}
-              </div>
-            </div>
-            {pipSupported && (
-              <button
-                type="button"
-                onClick={() => void goPip()}
-                className="p-2 rounded-lg text-white hover:bg-white/15"
-                title={t.player.pip}
-              >
-                <MonitorPlay className="w-4 h-4" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={goFullscreen}
-              className="p-2 rounded-lg text-white hover:bg-white/15"
-              title={t.player.fullscreen}
-            >
-              <Maximize2 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </GlassCard>
-
-      {/* Views + filters */}
-      <GlassCard padding="p-3" testId="nexus-live-filters">
-        <div className="flex flex-wrap items-center gap-2">
-          <SegmentedGlassBar
-            ariaLabel={t.viewAll}
-            value={view}
-            onChange={(v) => setView(v)}
-            options={[
-              { id: 'all', label: t.viewAll, testId: 'live-view-all' },
-              { id: 'favorites', label: t.viewFavorites, testId: 'live-view-favorites' },
-              { id: 'recent', label: t.viewRecent, testId: 'live-view-recent' },
-            ]}
-          />
-          <div className="relative flex-1 min-w-[180px]">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-muted)]" />
-            <input
-              data-testid="live-search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t.search}
-              className="w-full pl-8 pr-3 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:ring-2 focus:ring-[var(--nexus-accent)]"
-            />
-          </div>
-          <select
-            data-testid="live-filter-group"
-            value={group}
-            onChange={(e) => setGroup(e.target.value)}
-            className="px-2.5 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none"
-            aria-label={t.category}
-          >
-            <option value="">{t.category}</option>
-            {visibleGroups.map((g) => (
-              <option key={`${g.playlist_id}-${g.group}`} value={g.group}>
-                {g.group} ({g.count})
-              </option>
-            ))}
-          </select>
-          <select
-            value={country}
-            onChange={(e) => setCountry(e.target.value)}
-            className="px-2.5 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none"
-            aria-label={t.country}
-          >
-            <option value="">{t.country}</option>
-            {countries.map((c) => (
-              <option key={c.value} value={c.value}>
-                {countryFlag(c.value) ?? '🌐'} {c.value} ({c.count})
-              </option>
-            ))}
-          </select>
-          <select
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            className="px-2.5 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none"
-            aria-label={t.language}
-          >
-            <option value="">{t.language}</option>
-            {languages.map((l) => (
-              <option key={l.value} value={l.value}>
-                {l.value} ({l.count})
-              </option>
-            ))}
-          </select>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            className="px-2.5 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none"
-            aria-label="Sort"
-          >
-            <option value="name_asc">{t.sortNameAsc}</option>
-            <option value="name_desc">{t.sortNameDesc}</option>
-            <option value="group_asc">{t.sortGroup}</option>
-            <option value="recent">{t.sortRecent}</option>
-          </select>
-          <GlassButton
-            size="sm"
-            variant="ghost"
-            onClick={() => setGroupsPanelOpen((v) => !v)}
-            testId="live-groups-toggle"
-          >
-            <Eye className="w-3.5 h-3.5" /> {t.manageGroups}
-            {hiddenCount > 0 && (
-              <span className="ml-1 text-[10px] text-[var(--text-muted)]">
-                ({hiddenCount} {t.groups.hidden})
-              </span>
-            )}
-          </GlassButton>
-          <GlassButton
-            size="sm"
-            variant="ghost"
-            disabled={healthBusy || channels.length === 0}
-            onClick={() => void checkVisibleChannels()}
-            testId="live-check-visible"
-          >
-            {healthBusy ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            )}
-            {healthBusy ? t.health.checking : t.checkVisible}
-          </GlassButton>
-          <GlassButton
-            size="sm"
-            variant="ghost"
-            disabled={epgBusy || playlists.length === 0}
-            onClick={() => {
-              const pid = selectedPlaylist !== 'all' ? selectedPlaylist : playlists[0]?.id;
-              const p = playlists.find((x) => x.id === pid);
-              if (p) openManage(p);
-              else notify(t.errorPrefix, 'error');
+      {/* The video element is always here, the stage only opens with a channel. */}
+      <div className="lv-open" data-open={stage} data-testid="nexus-live-player">
+        <div>
+          <div
+            ref={containerRef}
+            className="lv-stage"
+            data-awake={awake || paused || playerStatus !== 'playing'}
+            tabIndex={stage ? 0 : -1}
+            role="group"
+            aria-label={playing?.name}
+            onPointerMove={wake}
+            onPointerLeave={() => setAwake(false)}
+            onDoubleClick={goFullscreen}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === ' ' || e.key === 'k') { e.preventDefault(); toggle(); }
+              if (e.key === 'f') goFullscreen();
+              if (e.key === 'm') toggleMute();
             }}
-            testId="live-epg-import-url"
           >
-            {epgBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Clock className="w-3.5 h-3.5" />}
-            {t.epg.import}
-          </GlassButton>
-          <GlassButton
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              const input = document.createElement('input');
-              input.type = 'file';
-              input.accept = '.xml,.xmltv,.gz';
-              input.onchange = () => {
-                const f = input.files?.[0];
-                if (f) void importEpgForSelected(undefined, f);
-              };
-              input.click();
-            }}
-            disabled={epgBusy || playlists.length === 0}
-            testId="live-epg-import-file"
-          >
-            <Clock className="w-3.5 h-3.5" /> XMLTV
-          </GlassButton>
-        </div>
-
-        {/* Hidden-groups manager */}
-        {groupsPanelOpen && (
-          <div className="mt-3 pt-3 border-t border-[var(--glass-border)]">
-            <div className="flex flex-wrap gap-2">
-              {visibleGroups.length === 0 && (
-                <span className="text-[11px] text-[var(--text-muted)]">—</span>
+            <video ref={videoRef} playsInline data-testid="live-video" onClick={toggle} onPlaying={() => { setPaused(false); setPlayerStatus('playing'); wake(); }} onWaiting={() => setPlayerStatus('buffering')} onPause={() => setPaused(true)} onPlay={() => setPaused(false)} />
+            <AnimatePresence>
+              {(playerStatus === 'connecting' || playerStatus === 'buffering') && (
+                <motion.div key="wait" className="lv-mid" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: still ? 0 : 0.2 } }} exit={{ opacity: 0 }}>
+                  <LoaderCircle size={34} className="animate-spin" /><span>{playerStatus === 'connecting' ? t.player.connecting : t.player.buffering}</span>
+                </motion.div>
               )}
-              {visibleGroups.map((g) => (
-                <button
-                  key={`${g.playlist_id}-${g.group}`}
-                  type="button"
-                  onClick={() => void setGroupHidden(g)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 ${
-                    g.hidden
-                      ? 'text-[var(--text-muted)] bg-[var(--mat-interactive-hover-bg)] line-through'
-                      : 'text-[var(--text-secondary)] bg-[var(--mat-interactive-hover-bg)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {g.hidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                  {g.group} ({g.count})
-                  <span className="text-[9px] text-[var(--text-muted)]">
-                    {g.hidden ? t.groups.show : t.groups.hide}
-                  </span>
-                </button>
-              ))}
+              {playerStatus === 'error' && (
+                <motion.div key="bad" className="lv-mid" data-testid={`live-error-kind-${playerFailureKind}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  <CircleAlert size={34} />
+                  <strong>{t.player.failed}</strong>
+                  <span>{playerError}</span>
+                  <GlassButton variant="primary" onClick={handleRetry} testId="live-player-retry">{t.player.retry}</GlassButton>
+                  <small data-testid="live-diag">{diagBusy ? <LoaderCircle size={14} className="animate-spin" /> : diag && diag.summary.includes(' ') ? diag.summary : null}</small>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <div className="lv-top">
+              <div><strong>{playing?.name}</strong><small>{programme?.now?.title ? `${programme.now.title}, ${fmtTime(programme.now.start, lang)}` : t.player.noEpg}{programme?.next?.title ? `. ${t.player.next}: ${programme.next.title}` : ''}</small></div>
+              <button type="button" aria-label={it ? 'Chiudi' : 'Close'} title={it ? 'Chiudi' : 'Close'} data-testid="live-player-close" onClick={stop}><X size={19} /></button>
+            </div>
+            <div className="lv-bar">
+              <button type="button" data-testid="live-player-pause" aria-label={paused ? t.play : it ? 'Pausa' : 'Pause'} onClick={toggle}>{paused ? <Play size={21} fill="currentColor" /> : <Pause size={21} fill="currentColor" />}</button>
+              <button type="button" aria-label={t.player.mute} aria-pressed={muted} title={t.player.mute} onClick={toggleMute}>{muted || volume === 0 ? <VolumeX size={19} /> : <Volume2 size={19} />}</button>
+              <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} style={{ '--at': `${(muted ? 0 : volume) * 100}%` } as React.CSSProperties} aria-label="Volume" onChange={(e) => changeVolume(Number(e.target.value))} />
+              <i />
+              {current && <button type="button" aria-label={t.favorites} aria-pressed={current.favorite} title={t.favorites} onClick={() => void toggleFavorite(current)}><Heart size={18} fill={current.favorite ? 'currentColor' : 'none'} /></button>}
+              {pipSupported && <button type="button" aria-label={t.player.pip} title={t.player.pip} onClick={() => void goPip()}><PictureInPicture2 size={18} /></button>}
+              <button type="button" aria-label={t.player.fullscreen} title={t.player.fullscreen} onClick={goFullscreen}><Maximize2 size={18} /></button>
             </div>
           </div>
-        )}
+        </div>
+      </div>
 
-        {/* Health report strip */}
-        {healthReport && (
-          <div className="mt-3 pt-3 border-t border-[var(--glass-border)] flex flex-wrap gap-3 text-[11px] text-[var(--text-secondary)]">
-            <span className="font-semibold">{t.health.reportTitle}:</span>
-            {Object.entries(healthReport).map(([pid, states]) => {
-              const p = playlists.find((x) => x.id === pid);
-              return (
-                <span key={pid} className="inline-flex items-center gap-1.5">
-                  <span className="font-semibold">{p?.name ?? pid}</span>
-                  <span className={STATE_STYLE.reachable}>✓ {states.reachable ?? 0}</span>
-                  <span className={STATE_STYLE.unavailable}>✕ {states.unavailable ?? 0}</span>
-                  <span className={STATE_STYLE.temporary_error}>
-                    ⚠ {states.temporary_error ?? 0}
-                  </span>
-                  <span className={STATE_STYLE.untested}>? {states.untested ?? 0}</span>
-                </span>
-              );
-            })}
-          </div>
-        )}
-      </GlassCard>
+      </div>
 
-      {/* Catalog */}
-      {playlists.length === 0 && !playlistsLoading ? (
-        <GlassCard padding="p-8" testId="nexus-live-empty">
-          <div className="flex flex-col items-center gap-3 text-center max-w-lg mx-auto">
-            <Tv className="w-10 h-10 text-[var(--text-muted)]" />
-            <h2 className="text-sm font-bold text-[var(--text-primary)]">{t.emptyNoPlaylists}</h2>
-            <p className="text-xs text-[var(--text-muted)]">{t.emptyNoPlaylistsHint}</p>
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              <GlassButton size="sm" variant="tinted" onClick={() => openImport('xtream')} testId="live-empty-add">
-                <Plus className="w-3.5 h-3.5" /> {t.addPlaylist}
-              </GlassButton>
-              <GlassButton
-                size="sm"
-                variant="ghost"
-                disabled={importBusy}
-                onClick={() => void importPublicTest()}
-                testId="live-import-iptvorg"
-              >
-                {importBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5" />}
-                {t.tryPublicTest}
-              </GlassButton>
-            </div>
-            <p className="text-[10.5px] text-[var(--text-muted)] flex items-start gap-1.5 text-left">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--status-warning-text)]" />
-              {t.tryPublicTestNote}
-            </p>
+      {playlistsLoading ? null : playlists.length === 0 ? (
+        <section className="nx-card tm-start" data-testid="nexus-live-empty">
+          <i className="tm-art"><Tv size={38} /></i>
+          <h3>{t.emptyNoPlaylists}</h3>
+          <p>{t.emptyNoPlaylistsHint}</p>
+          <div>
+            <GlassButton variant="primary" size="lg" onClick={() => openImport('m3uUrl')} testId="live-empty-add">{t.addPlaylist}</GlassButton>
+            <GlassButton size="lg" loading={importBusy} onClick={() => void importPublicTest()} testId="live-import-iptvorg">{t.tryPublicTest}</GlassButton>
           </div>
-        </GlassCard>
-      ) : channels.length === 0 && !channelsLoading ? (
-        <GlassCard padding="p-8" testId="nexus-live-empty-filters">
-          <p className="text-xs text-[var(--text-muted)] text-center">{t.emptyFilters}</p>
-        </GlassCard>
+          <small className="lv-small">{t.tryPublicTestNote}</small>
+        </section>
       ) : (
-        <GlassCard padding="p-3" testId="nexus-live-catalog">
-          <div className="flex items-center justify-between px-1 pb-2">
-            <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-              {channels.length} / {total} {t.ofChannels}
-            </span>
-            {channelsLoading && <Loader2 className="w-4 h-4 animate-spin text-[var(--text-muted)]" />}
+        <>
+          <div className="lv-lists" data-testid="nexus-live-playlists" role="radiogroup" aria-label={t.allPlaylists}>
+            {playlists.length > 1 && <button type="button" role="radio" aria-checked={selectedPlaylist === 'all'} data-testid="live-playlist-all" onClick={() => setSelectedPlaylist('all')}>{t.allPlaylists}</button>}
+            {playlists.map((p) => (
+              <span key={p.id} data-off={!p.enabled || undefined}>
+                <button type="button" role="radio" aria-checked={selectedPlaylist === p.id || playlists.length === 1} data-testid={`live-playlist-${p.id}`} title={p.enabled ? undefined : t.manage.disable} onClick={() => setSelectedPlaylist(p.id)}>{p.name}<em>{p.channel_count.toLocaleString(lang)}</em></button>
+                <button type="button" className="nx-icon-btn" data-testid={`live-manage-${p.id}`} aria-label={`${t.manage.title}: ${p.name}`} title={t.manage.title} onClick={() => openManage(p)}><Settings2 size={15} /></button>
+              </span>
+            ))}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
-            {channels.map((c) => {
-              const row = epgNow[c.id];
-              const checking = checkingIds.has(c.id);
-              return (
-                <div
-                  key={c.id}
-                  data-testid={`live-channel-${c.id}`}
-                  className="liquid-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 group"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handlePlay(c)}
-                    className="relative h-24 rounded-lg bg-black/30 overflow-hidden flex items-center justify-center"
-                    title={`${t.play}: ${c.name}`}
-                  >
-                    <LiveLogo url={c.logo_url} name={c.name} />
-                    <span className="absolute inset-0 hidden group-hover:flex items-center justify-center bg-black/45">
-                      <Play className="w-7 h-7 text-white" />
-                    </span>
-                    <span
-                      className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[9px] font-semibold ${STATE_STYLE[c.state]}`}
-                      title={c.state_detail ?? t.states[c.state]}
-                    >
-                      {t.states[c.state]}
-                    </span>
-                  </button>
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                      {c.name}
-                    </div>
-                    <div className="text-[10px] text-[var(--text-muted)] truncate">
-                      {c.group ?? '—'} · {c.playlist_name}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1 text-[10px] text-[var(--text-secondary)]">
-                      <span
-                        title={c.country ? c.country : t.countryUnspecified}
-                        className="inline-flex items-center gap-1"
-                      >
-                        {countryFlag(c.country) ?? <Globe className="w-3 h-3 opacity-60" />}
-                      </span>
-                      {c.language && <span>· {c.language}</span>}
-                      {c.favorite && <Star className="w-3 h-3 text-[var(--status-warning-text)]" />}
-                      {row?.now?.title && (
-                        <span className="truncate ml-auto max-w-[55%]" title={row.now.title}>
-                          {t.player.now}: {row.now.title}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <GlassButton size="sm" variant="tinted" onClick={() => handlePlay(c)} testId="live-play-btn">
-                      <Play className="w-3 h-3" /> {t.play}
-                    </GlassButton>
-                    <button
-                      type="button"
-                      data-testid={`live-fav-${c.id}`}
-                      onClick={() => void toggleFavorite(c)}
-                      className={`p-1.5 rounded-md hover:bg-[var(--mat-interactive-hover-bg)] ${
-                        c.favorite
-                          ? 'text-[var(--status-warning-text)]'
-                          : 'text-[var(--text-muted)]'
-                      }`}
-                      title={t.favorites}
-                    >
-                      <Heart className={`w-3.5 h-3.5 ${c.favorite ? 'fill-current' : ''}`} />
-                    </button>
-                    <button
-                      type="button"
-                      data-testid={`live-check-${c.id}`}
-                      disabled={checking}
-                      onClick={() => void checkChannel(c)}
-                      className={`p-1.5 rounded-md hover:bg-[var(--mat-interactive-hover-bg)] text-[var(--text-muted)] ${
-                        checking ? 'opacity-60' : ''
-                      }`}
-                      title={t.checkVisible}
-                    >
-                      {checking ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div ref={sentinelRef} className="h-1" />
-          {channels.length < total && (
-            <div className="flex justify-center pt-3">
-              <GlassButton
-                size="sm"
-                variant="ghost"
-                disabled={channelsLoading}
-                onClick={() => void loadChannelsPage(offset, false)}
-                testId="live-load-more"
-              >
-                <ChevronDown className="w-3.5 h-3.5" /> {t.loadMore}
-              </GlassButton>
-            </div>
-          )}
-        </GlassCard>
-      )}
 
-      {/* Import modal */}
-      {importOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <GlassCard padding="p-5" testId="nexus-live-import-modal" className="w-full max-w-lg">
-            <div className="flex items-center justify-between pb-3">
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">{t.addPlaylist}</h2>
-              <button
-                type="button"
-                onClick={() => setImportOpen(false)}
-                className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--mat-interactive-hover-bg)]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <SegmentedGlassBar
-              ariaLabel={t.addPlaylist}
-              value={importTab}
-              onChange={(v) => setImportTab(v)}
-              options={[
-                { id: 'xtream', label: t.import.xtream, testId: 'live-import-tab-xtream' },
-                { id: 'm3uUrl', label: t.import.m3uUrl, testId: 'live-import-tab-url' },
-                { id: 'm3uFile', label: t.import.m3uFile, testId: 'live-import-tab-file' },
+          <div className="lv-tools" data-testid="nexus-live-filters">
+            <SegmentedGlassBar<'all' | 'favorites' | 'recent'> ariaLabel={t.viewAll} size="sm" value={view} onChange={setView} options={[{ id: 'all', label: t.viewAll, testId: 'live-view-all' }, { id: 'favorites', label: t.viewFavorites, testId: 'live-view-favorites' }, { id: 'recent', label: t.viewRecent, testId: 'live-view-recent' }]} />
+            <label className="nx-field"><Search size={16} /><input data-testid="live-search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder={t.search} aria-label={t.search} /></label>
+            {visibleGroups.length > 1 && (
+              <Pick testId="live-filter-group" aria-label={t.category} value={group} onChange={(e) => setGroup(e.target.value)}>
+                <option value="">{t.category}</option>
+                {visibleGroups.filter((g) => !g.hidden).map((g) => <option key={`${g.playlist_id}-${g.group}`} value={g.group}>{g.group} ({g.count})</option>)}
+              </Pick>
+            )}
+            {countries.length > 1 && (
+              <Pick aria-label={t.country} value={country} onChange={(e) => setCountry(e.target.value)}>
+                <option value="">{t.country}</option>
+                {countries.map((c) => <option key={c.value} value={c.value}>{countryFlag(c.value) ?? ''} {c.value} ({c.count})</option>)}
+              </Pick>
+            )}
+            {languages.length > 1 && (
+              <Pick aria-label={t.language} value={language} onChange={(e) => setLanguage(e.target.value)}>
+                <option value="">{t.language}</option>
+                {languages.map((l) => <option key={l.value} value={l.value}>{l.value} ({l.count})</option>)}
+              </Pick>
+            )}
+            {filtered && <button type="button" className="rw-btn" onClick={() => { setGroup(''); setCountry(''); setLanguage(''); }}>{it ? 'Togli i filtri' : 'Clear'}</button>}
+            <ActionMenu
+              label={it ? 'Altro' : 'More'}
+              testId="live-more"
+              actions={[
+                { id: 'az', label: sort === 'name_asc' ? t.sortNameDesc : t.sortNameAsc, icon: Clock, run: () => setSort(sort === 'name_asc' ? 'name_desc' : 'name_asc') },
+                { id: 'bygroup', label: it ? 'Ordina per categoria' : 'Sort by category', icon: Clock, run: () => setSort('group_asc') },
+                { id: 'check', label: healthBusy ? t.health.checking : t.checkVisible, icon: Activity, apart: true, run: () => { if (!healthBusy) void checkVisibleChannels(); } },
+                { id: 'groups', label: t.manageGroups, icon: FolderMinus, run: () => setGroupsPanelOpen(true) },
+                ...(listed ?? playlists[0] ? [{ id: 'guide', label: it ? 'Aggiungi la guida TV da un file' : 'Add the TV guide from a file', icon: CalendarClock, run: () => askGuideFile((listed ?? playlists[0]).id) }] : []),
               ]}
             />
-            <div className="pt-3 space-y-2.5">
-              <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                {t.import.name}
-                <input
-                  data-testid="live-import-name"
-                  value={impName}
-                  onChange={(e) => setImpName(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--nexus-accent)]"
-                />
-              </label>
-              {importTab === 'xtream' && (
-                <>
-                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                    {t.import.host}
-                    <input
-                      data-testid="live-import-host"
-                      value={impHost}
-                      onChange={(e) => setImpHost(e.target.value)}
-                      placeholder="http://portal.example:8080"
-                      className="mt-1 w-full px-3 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--nexus-accent)]"
-                    />
-                  </label>
-                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                    {t.import.username}
-                    <input
-                      data-testid="live-import-username"
-                      value={impUser}
-                      onChange={(e) => setImpUser(e.target.value)}
-                      autoComplete="off"
-                      className="mt-1 w-full px-3 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--nexus-accent)]"
-                    />
-                  </label>
-                  <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                    {t.import.password}
-                    <span className="relative mt-1 block">
-                      <input
-                        data-testid="live-import-password"
-                        type={impShowPass ? 'text' : 'password'}
-                        value={impPass}
-                        onChange={(e) => setImpPass(e.target.value)}
-                        autoComplete="new-password"
-                        className="w-full px-3 py-2 pr-9 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--nexus-accent)]"
-                      />
-                      <button
-                        type="button"
-                        data-testid="live-import-reveal"
-                        onClick={() => setImpShowPass((v) => !v)}
-                        title={impShowPass ? t.import.hide : t.import.reveal}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                      >
-                        {impShowPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                    </span>
-                  </label>
-                </>
-              )}
-              {importTab === 'm3uUrl' && (
-                <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                  {t.import.urlLabel}
-                  <input
-                    data-testid="live-import-url"
-                    value={impUrl}
-                    onChange={(e) => setImpUrl(e.target.value)}
-                    placeholder="https://example.com/playlist.m3u8"
-                    className="mt-1 w-full px-3 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--nexus-accent)]"
-                  />
-                </label>
-              )}
-              {importTab === 'm3uFile' && (
-                <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                  {t.import.fileLabel}
-                  <button
-                    type="button"
-                    data-testid="live-import-filepick"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="mt-1 w-full px-3 py-2 rounded-lg text-xs text-left bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] hover:bg-[var(--accent-pill-bg)] transition-colors truncate"
-                  >
-                    {impFilePath || '…'}
-                  </button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".m3u,.m3u8,text/plain"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void pickM3uFile(f);
-                    }}
-                  />
-                </div>
-              )}
-              {(importTab === 'xtream' || importTab === 'm3uUrl') && (
-                <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                  {t.import.epgUrl}
-                  <input
-                    value={impEpgUrl}
-                    onChange={(e) => setImpEpgUrl(e.target.value)}
-                    placeholder="https://example.com/epg.xml"
-                    className="mt-1 w-full px-3 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--nexus-accent)]"
-                  />
-                </label>
-              )}
-              <p className="text-[10px] text-[var(--text-muted)]">{t.import.note}</p>
-              {importTab === 'm3uFile' && !impFilePath && (
-                <p className="text-[10px] text-[var(--status-warning-text)]">
-                  {t.import.fileLabel} → {t.import.importBtn}
-                </p>
-              )}
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <GlassButton size="sm" variant="ghost" onClick={() => setImportOpen(false)}>
-                  <X className="w-3.5 h-3.5" />
-                </GlassButton>
-                <GlassButton
-                  size="sm"
-                  variant="tinted"
-                  disabled={
-                    importBusy ||
-                    !impName.trim() ||
-                    (importTab === 'xtream' && (!impHost.trim() || !impUser.trim() || !impPass.trim())) ||
-                    (importTab === 'm3uUrl' && !impUrl.trim()) ||
-                    (importTab === 'm3uFile' && !impFilePath)
-                  }
-                  onClick={() => void runImport()}
-                  testId="live-import-submit"
-                >
-                  {importBusy ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Plus className="w-3.5 h-3.5" />
-                  )}
-                  {importBusy ? t.import.importing : t.import.importBtn}
-                </GlassButton>
-              </div>
-            </div>
-          </GlassCard>
-        </div>
+          </div>
+          {(healthBusy || healthReport) && (
+            <p className="lv-health">{healthBusy ? <><LoaderCircle size={14} className="animate-spin" /> {t.health.checking}</> : it ? `${totals.ok} funzionano, ${totals.bad} no` : `${totals.ok} work, ${totals.bad} do not`}</p>
+          )}
+
+          {channels.length === 0 && !channelsLoading ? (
+            <p className="vt-none" data-testid="nexus-live-empty-filters">{view === 'favorites' && !search && !filtered ? (it ? 'Tocca il cuore su un canale per tenerlo qui.' : 'Press the heart on a channel to keep it here.') : t.emptyFilters}</p>
+          ) : (
+            <section className="lv-grid" data-testid="nexus-live-catalog" aria-busy={channelsLoading}>
+              {channels.map((c) => {
+                const now = epgNow[c.id]?.now;
+                const checking = checkingIds.has(c.id);
+                return (
+                  <article key={c.id} data-testid={`live-channel-${c.id}`} data-on={playing?.id === c.id || undefined}>
+                    <button type="button" className="lv-tile" data-testid="live-play-btn" aria-label={`${t.play}: ${c.name}`} onClick={() => { handlePlay(c); containerRef.current?.closest('main')?.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); }}>
+                      <LiveLogo url={c.logo_url} name={c.name} />
+                      <span className="lv-play"><Play size={20} fill="currentColor" /></span>
+                      {playing?.id === c.id && playerStatus === 'playing' && !paused && <span className="lv-eq"><i /><i /><i /></span>}
+                    </button>
+                    <div>
+                      <strong title={c.name}>{c.state !== 'untested' && <i className="tm-dot" data-state={c.state === 'reachable' ? 'good' : c.state === 'temporary_error' ? 'wait' : 'bad'} title={c.state_detail ?? t.states[c.state]} />}{c.name}</strong>
+                      <small title={now?.title}>{now?.title ?? [countryFlag(c.country), c.group].filter(Boolean).join(' ')}</small>
+                    </div>
+                    <button type="button" className="nx-icon-btn lv-heart" data-testid={`live-fav-${c.id}`} aria-pressed={c.favorite} aria-label={t.favorites} title={t.favorites} onClick={() => void toggleFavorite(c)}><Heart size={16} fill={c.favorite ? 'currentColor' : 'none'} /></button>
+                    <button type="button" className="nx-icon-btn lv-check" data-testid={`live-check-${c.id}`} disabled={checking} aria-label={t.checkVisible} title={t.checkVisible} onClick={() => void checkChannel(c)}>{checking ? <LoaderCircle size={15} className="animate-spin" /> : <Activity size={15} />}</button>
+                  </article>
+                );
+              })}
+            </section>
+          )}
+          <div ref={sentinelRef} className="h-1" />
+          {channelsLoading && <p className="vt-none"><LoaderCircle size={22} className="animate-spin mx-auto" /></p>}
+          {channels.length > 0 && <p className="lv-health">{channels.length.toLocaleString(lang)} / {total.toLocaleString(lang)} {t.ofChannels}</p>}
+        </>
       )}
 
-      {/* Manage modal */}
-      {managePlaylist && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <GlassCard padding="p-5" testId="nexus-live-manage-modal" className="w-full max-w-md">
-            <div className="flex items-center justify-between pb-3">
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">{t.manage.title}</h2>
-              <button
-                type="button"
-                onClick={() => setManageId(null)}
-                className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--mat-interactive-hover-bg)]"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <GlassModal open={importOpen} onClose={() => !importBusy && setImportOpen(false)} title={t.addPlaylist} maxWidth="max-w-md" testId="nexus-live-import-modal">
+        <form className="tm-sheet dl-form" onSubmit={(e) => { e.preventDefault(); void runImport(); }}>
+          <SegmentedGlassBar<'xtream' | 'm3uUrl' | 'm3uFile'> ariaLabel={t.addPlaylist} value={importTab} onChange={setImportTab} options={[{ id: 'm3uUrl', label: t.import.m3uUrl, testId: 'live-import-tab-url' }, { id: 'm3uFile', label: t.import.m3uFile, testId: 'live-import-tab-file' }, { id: 'xtream', label: t.import.xtream, testId: 'live-import-tab-xtream' }]} />
+          {importTab === 'm3uFile' && (
+            <div>
+              <button type="button" className="vt-file w-full" data-testid="live-import-filepick" data-has={Boolean(impFilePath)} onClick={() => fileInputRef.current?.click()}><Tv size={20} /><span>{impFilePath ? impName || t.import.fileLabel : t.import.fileLabel}</span></button>
+              <input ref={fileInputRef} type="file" accept=".m3u,.m3u8,text/plain" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickM3uFile(f); }} />
             </div>
-            <div className="space-y-2.5">
-              <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                {t.manage.rename}
-                <input
-                  value={mgName}
-                  onChange={(e) => setMgName(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--nexus-accent)]"
-                />
-              </label>
-              <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                {t.manage.refreshEvery}
-                <select
-                  value={mgInterval}
-                  onChange={(e) => setMgInterval(Number(e.target.value))}
-                  className="mt-1 w-full px-3 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none"
-                >
+          )}
+          {importTab === 'm3uUrl' && <label><span>{t.import.urlLabel}</span><input data-testid="live-import-url" spellCheck={false} value={impUrl} onChange={(e) => setImpUrl(e.target.value)} placeholder="https://" /></label>}
+          <label><span>{t.import.name}</span><input data-testid="live-import-name" value={impName} onChange={(e) => setImpName(e.target.value)} /></label>
+          {importTab === 'xtream' && (
+            <>
+              <label><span>{t.import.host}</span><input data-testid="live-import-host" spellCheck={false} value={impHost} onChange={(e) => setImpHost(e.target.value)} placeholder="http://portal.example:8080" /></label>
+              <div className="dl-form-two">
+                <label><span>{t.import.username}</span><input data-testid="live-import-username" autoComplete="off" spellCheck={false} value={impUser} onChange={(e) => setImpUser(e.target.value)} /></label>
+                <label>
+                  <span>{t.import.password}</span>
+                  <div className="vt-pass">
+                    <input data-testid="live-import-password" type={impShowPass ? 'text' : 'password'} autoComplete="new-password" value={impPass} onChange={(e) => setImpPass(e.target.value)} />
+                    <button type="button" className="nx-icon-btn" data-testid="live-import-reveal" aria-label={impShowPass ? t.import.hide : t.import.reveal} onClick={() => setImpShowPass((v) => !v)}><Eye size={16} /></button>
+                  </div>
+                </label>
+              </div>
+              <label><span>{t.import.epgUrl}</span><input spellCheck={false} value={impEpgUrl} onChange={(e) => setImpEpgUrl(e.target.value)} placeholder="https://" /></label>
+              <small>{t.import.note}</small>
+            </>
+          )}
+          <footer>
+            <GlassButton variant="ghost" disabled={importBusy} onClick={() => setImportOpen(false)}>{it ? 'Annulla' : 'Cancel'}</GlassButton>
+            <GlassButton type="submit" variant="primary" loading={importBusy} testId="live-import-submit" disabled={!impName.trim() || (importTab === 'xtream' && (!impHost.trim() || !impUser.trim() || !impPass.trim())) || (importTab === 'm3uUrl' && !impUrl.trim()) || (importTab === 'm3uFile' && !impFilePath)}>{importBusy ? t.import.importing : t.import.importBtn}</GlassButton>
+          </footer>
+        </form>
+      </GlassModal>
+
+      <GlassModal open={managePlaylist !== null} onClose={() => setManageId(null)} title={managePlaylist?.name ?? t.manage.title} maxWidth="max-w-md" testId="nexus-live-manage-modal">
+        {managePlaylist && (
+          <div className="tm-sheet">
+            <div className="rw-box tm-inner">
+              <Row title={t.manage.rename}><input className="rw-input" aria-label={t.manage.rename} value={mgName} onChange={(e) => setMgName(e.target.value)} /></Row>
+              <SwitchRow title={it ? 'Mostra i suoi canali' : 'Show its channels'} on={managePlaylist.enabled} onChange={() => void togglePlaylistEnabled(managePlaylist)} testId="live-manage-toggle" />
+              <Row title={t.manage.refreshEvery}>
+                <Pick aria-label={t.manage.refreshEvery} value={mgInterval} onChange={(e) => setMgInterval(Number(e.target.value))}>
                   <option value={0}>{t.manage.off}</option>
-                  <option value={15}>15 {t.manage.minutes}</option>
-                  <option value={30}>30 {t.manage.minutes}</option>
-                  <option value={60}>60 {t.manage.minutes}</option>
-                  <option value={120}>120 {t.manage.minutes}</option>
-                </select>
-              </label>
-              <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                {t.manage.epg}
-                <input
-                  value={mgEpg}
-                  onChange={(e) => setMgEpg(e.target.value)}
-                  placeholder="https://…/epg.xml"
-                  className="mt-1 w-full px-3 py-2 rounded-lg text-xs bg-[var(--mat-interactive-hover-bg)] text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--nexus-accent)]"
-                />
-              </label>
-              <GlassButton
-                size="sm"
-                variant="ghost"
-                disabled={epgBusy || !mgEpg.trim()}
-                onClick={() => void importEpgForSelected(mgEpg.trim())}
-                testId="live-manage-epg-import"
-              >
-                {epgBusy ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Clock className="w-3.5 h-3.5" />
-                )}
-                {t.epg.import}
-              </GlassButton>
-              <div className="flex items-center gap-2">
-                <GlassButton
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void refreshPlaylist(managePlaylist.id)}
-                  testId="live-manage-refresh"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> Refresh
-                </GlassButton>
-                <GlassButton
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void togglePlaylistEnabled(managePlaylist)}
-                  testId="live-manage-toggle"
-                >
-                  {managePlaylist.enabled ? <EyeOff className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                  {managePlaylist.enabled ? 'Disable' : 'Enable'}
-                </GlassButton>
-                <GlassButton
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setRemoveConfirm(true)}
-                  testId="live-manage-remove"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> {t.manage.remove}
-                </GlassButton>
-              </div>
-              {!managePlaylist.enabled && (
-                <p className="text-[10px] text-[var(--status-warning-text)]">{t.manage.disable}</p>
-              )}
-              <div className="flex justify-end gap-2 pt-1">
-                <GlassButton size="sm" variant="ghost" onClick={() => setManageId(null)}>
-                  <X className="w-3.5 h-3.5" />
-                </GlassButton>
-                <GlassButton
-                  size="sm"
-                  variant="tinted"
-                  disabled={mgBusy || !mgName.trim()}
-                  onClick={() => void saveManage()}
-                  testId="live-manage-save"
-                >
-                  {mgBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                  {t.manage.save}
-                </GlassButton>
-              </div>
+                  {[15, 30, 60, 120].map((n) => <option key={n} value={n}>{it ? `ogni ${n} min` : `every ${n} min`}</option>)}
+                </Pick>
+              </Row>
+              <Row title={t.manage.epg} stack>
+                <div className="rw-path w-full">
+                  <input aria-label={t.manage.epg} spellCheck={false} value={mgEpg} onChange={(e) => setMgEpg(e.target.value)} placeholder="https://" />
+                  <button type="button" className="rw-btn" disabled={epgBusy || !mgEpg.trim()} data-testid="live-manage-epg-import" onClick={() => void importEpg(managePlaylist.id, mgEpg.trim())}>{epgBusy ? <LoaderCircle size={15} className="animate-spin" /> : null} {it ? 'Leggi' : 'Read'}</button>
+                </div>
+              </Row>
             </div>
-          </GlassCard>
+            <div className="lv-manage">
+              <button type="button" className="rw-btn" data-testid="live-manage-refresh" onClick={() => void refreshPlaylist(managePlaylist.id)}><RefreshCw size={15} /> {it ? 'Rileggi ora' : 'Read again now'}</button>
+              <button type="button" className="rw-btn tm-red" data-testid="live-manage-remove" onClick={() => setRemoveConfirm(true)}><Trash2 size={15} /> {t.manage.remove}</button>
+            </div>
+            <footer>
+              <GlassButton variant="ghost" onClick={() => setManageId(null)}>{it ? 'Annulla' : 'Cancel'}</GlassButton>
+              <GlassButton variant="primary" loading={mgBusy} disabled={!mgName.trim()} onClick={() => void saveManage()} testId="live-manage-save">{t.manage.save}</GlassButton>
+            </footer>
+          </div>
+        )}
+      </GlassModal>
+
+      <GlassModal open={groupsPanelOpen} onClose={() => setGroupsPanelOpen(false)} title={t.groups.title} maxWidth="max-w-md">
+        <div className="rw-box tm-inner tm-tidy">
+          {visibleGroups.length === 0 && <p className="vt-none"><Globe size={22} className="mx-auto mb-2" />{t.emptyFilters}</p>}
+          {visibleGroups.map((g) => <SwitchRow key={`${g.playlist_id}-${g.group}`} title={g.group} note={`${g.count} ${t.ofChannels}`} on={!g.hidden} onChange={() => void setGroupHidden(g)} />)}
         </div>
-      )}
+      </GlassModal>
 
-      <ConfirmDialog
-        open={removeConfirm}
-        title={t.manage.remove}
-        message={t.manage.removeWarn}
-        danger
-        confirmLabel={t.manage.remove}
-        onConfirm={() => {
-          setRemoveConfirm(false);
-          void doRemove();
-        }}
-        onCancel={() => setRemoveConfirm(false)}
-      />
-
-      {/* hidden import report sink keeps last report accessible for debugging */}
-      <span className="hidden" data-testid="nexus-live-report-dump">
-        {importReport ? JSON.stringify(importReport.reasons?.slice(0, 3) ?? []) : ''}
-      </span>
+      <ConfirmDialog open={removeConfirm} title={t.manage.remove} message={t.manage.removeWarn} danger confirmLabel={t.manage.remove} onConfirm={() => { setRemoveConfirm(false); void doRemove(); }} onCancel={() => setRemoveConfirm(false)} />
+      <span className="hidden" data-testid="nexus-live-report-dump">{importReport ? JSON.stringify(importReport.reasons?.slice(0, 3) ?? []) : ''}</span>
     </div>
   );
 };

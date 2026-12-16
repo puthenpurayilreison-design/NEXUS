@@ -1,10 +1,35 @@
 # CHANGELOG — NEXUS
 
-Tutte le novità notevoli per versione. Le voci provengono dai report di rilascio conservati in [`documentation/archive/`](documentation/archive/) (uno per round R); il round R42 (1.0.0.41) è documentato in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md) e la 1.0.0.42 qui sotto.
+Tutte le novità notevoli per versione. Le voci provengono dai report di rilascio conservati in [`documentation/archive/`](documentation/archive/) (uno per round R); il round R42 (1.0.0.41) è documentato in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md) e le versioni successive qui sotto.
 
 ---
 
-## 1.0.0.42 (attuale)
+## 1.0.0.43 (attuale)
+
+### Novità
+
+- **Media Downloader**: una scena diversa per ogni piattaforma. Il logo parte dal campo, vola al centro e accende il suo mondo: il corridoio di video di YouTube, il ritmo di TikTok, l'obiettivo e le storie di Instagram, la rete di persone di Facebook, la velocità di X, un globo per tutti gli altri siti. Mentre il link viene letto la scena accelera.
+- **Crediti** nuovi: un piccolo film in tre parti, con Arena × Claude. Si può saltare, rivedere o leggere subito per intero.
+- **Impostazioni** rifatte: sezioni a sinistra, ogni modifica si salva da sola, niente più pulsante "Save". Dove il sistema lo permette le cartelle si scelgono da una finestra.
+- **Temp Mail** rifatta: indirizzi, elenco e lettura uno accanto all'altro, codici pronti da copiare.
+- **Temp Number** rifatta: i messaggi sono fumetti, con il codice sotto.
+- **NEXUS LIVE** rifatta: il riquadro nero non c'è più, il lettore si apre con il canale. La guida TV ora vale per tutte le playlist, non solo per la prima.
+- **NEXUS AI** rifatta: conversazione più pulita, e un segno solo sulle risposte davvero controllate.
+- **Passaggio tra le pagine** nella direzione del menu, **cambio di tema** che si apre a cerchio dal pulsante, **notifiche** in un pannello laterale.
+
+### Corretto
+
+- Temp Mail: in una mail aperta i link non rispondevano e l'altezza era sbagliata, perché la protezione della pagina bloccava lo script del riquadro.
+- Temp Mail non esce più dai bordi a 1024 px.
+- Le Impostazioni non dicono più "is up to date" senza aver controllato: NEXUS non cerca aggiornamenti da solo, e lo dice.
+
+### Difetti noti
+
+- **Nessuno ha ancora provato la finestra su un PC Windows vero.**
+- **System Cleaner lento su Windows con migliaia di file**: 5.000 file in circa 45 secondi. Due test restano rossi per questo.
+- Temp Mail, Temp Number, NEXUS LIVE e le conversazioni di NEXUS AI sono state provate con dati di esempio, non con i servizi veri.
+
+## 1.0.0.42
 
 ### Novità
 
