@@ -1,13 +1,15 @@
-; NEXUS Setup 1.0.0.40 (Final-r37)
+; NEXUS Setup 1.0.0.41 (Final-r37)
 ; NOTE (r30): the original ad-hoc .nsi used for <=.29 lived in /var/tmp and was
 ; lost across sandbox cycles ("scripts in /var/tmp are lost" lesson). This file
 ; is the PERSISTENT, reconstructed installer script. Faithful to the .29
 ; deliverable: same product metadata family, same payload layout (NEXUS.exe +
 ; icon + README + LICENSE), same OutFile naming; now stored in-repo so future
 ; bumps only sed APP_VERSION/VIProductVersion/FileDescription.
+; BUILD (from NEXUS/scripts, NSISDIR = toolchain root):
+;   NSISDIR=/path/to/nsis makensis nexus_setup.nsi
 
 !define APP_NAME "NEXUS"
-!define APP_VERSION "1.0.0.40"
+!define APP_VERSION "1.0.0.41"
 !define APP_PUBLISHER "NEXUS Engineering"
 !define APP_DESC "NEXUS - Ultimate PC Toolbox Final-r37"
 
@@ -16,13 +18,13 @@
 !endif
 
 Name "${APP_NAME} ${APP_VERSION}"
-OutFile "/home/user/NEXUS/installers/NEXUS-Setup-1.0.0.40.exe"
+OutFile "..\installers\NEXUS-Setup-${APP_VERSION}.exe"
 InstallDir "$PROGRAMFILES64\NEXUS"
 InstallDirRegKey HKLM "Software\NEXUS" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
-VIProductVersion 1.0.0.40
+VIProductVersion 1.0.0.41
 VIAddVersionKey "ProductName" "${APP_NAME} - Ultimate PC Toolbox"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
 VIAddVersionKey "FileDescription" "${APP_DESC}"
@@ -32,8 +34,8 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 NEXUS Engineering (MIT)"
 
 !include "MUI2.nsh"
 
-!define MUI_ICON "/home/user/NEXUS/pack40/NEXUS-Portable/icon.ico"
-!define MUI_UNICON "/home/user/NEXUS/pack40/NEXUS-Portable/icon.ico"
+!define MUI_ICON "..\pack41\NEXUS-Portable\icon.ico"
+!define MUI_UNICON "..\pack41\NEXUS-Portable\icon.ico"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -46,10 +48,10 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 NEXUS Engineering (MIT)"
 
 Section "NEXUS" SecNexus
   SetOutPath "$INSTDIR"
-  File "/home/user/NEXUS/pack40/NEXUS-Portable/NEXUS.exe"
-  File "/home/user/NEXUS/pack40/NEXUS-Portable/icon.ico"
-  File "/home/user/NEXUS/pack40/NEXUS-Portable/README-FIRST-RUN.txt"
-  File "/home/user/NEXUS/pack40/NEXUS-Portable/LICENSE.txt"
+  File "..\pack41\NEXUS-Portable\NEXUS.exe"
+  File "..\pack41\NEXUS-Portable\icon.ico"
+  File "..\pack41\NEXUS-Portable\README-FIRST-RUN.txt"
+  File "..\pack41\NEXUS-Portable\LICENSE.txt"
 
   ; Start Menu shortcut
   CreateDirectory "$SMPROGRAMS\NEXUS"

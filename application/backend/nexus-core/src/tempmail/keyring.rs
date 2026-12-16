@@ -174,17 +174,6 @@ impl CredentialVault {
         self.delete_secret(&format!("mbx:{}", mailbox_id))
     }
 
-    pub fn put_imap_password(&self, password: &str) -> NexusResult<()> {
-        self.put_secret("private_imap:password", password)
-    }
-
-    pub fn get_imap_password(&self) -> NexusResult<Option<Zeroizing<String>>> {
-        self.get_secret("private_imap:password")
-    }
-
-    pub fn delete_imap_password(&self) -> NexusResult<()> {
-        self.delete_secret("private_imap:password")
-    }
 
     fn load_or_create_master_key(&self) -> NexusResult<Zeroizing<[u8; 32]>> {
         if self.master_key_path.exists() {

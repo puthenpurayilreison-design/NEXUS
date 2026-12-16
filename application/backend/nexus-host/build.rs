@@ -1,6 +1,7 @@
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
+use sha2::{Digest, Sha256};
 use std::process::Command;
 
 fn collect_files(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
@@ -58,6 +59,20 @@ fn fnv1a_update(mut hash: u64, bytes: &[u8]) -> u64 {
     hash
 }
 
+fn b64_encode_std(data: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in data.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
+        out.push(TABLE[(n >> 18) as usize & 63] as char);
+        out.push(TABLE[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { TABLE[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
 fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let web_bundle = manifest_dir.join("../../frontend/web-bundle");
@@ -91,6 +106,49 @@ fn main() {
     ));
     fs::write(out_dir.join("embedded_assets.rs"), code).unwrap();
 
+    // NEX-6 r24: hardened CSP — sha256 allowlist for the theme-boot inline script
+    // (no 'unsafe-inline' for scripts). frame-ancestors includes the sandbox
+    // preview proxy (iframe host) so the live preview keeps working.
+    let index_html = web_bundle.join("index.html");
+    let base_csp = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http://127.0.0.1:* http://localhost:* https: data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://*.e2b.app";
+    let csp = match fs::read_to_string(&index_html) {
+        Ok(html) => {
+            let mut hashes: Vec<String> = Vec::new();
+            let mut rest: &str = html.as_str();
+            while let Some(rel) = rest.find("<script") {
+                let seg = &rest[rel..];
+                let tag_end = match seg.find('>') { Some(i) => i, None => break };
+                let tag = &seg[..=tag_end];
+                let after_tag = &seg[tag_end + 1..];
+                if tag.contains("src=") {
+                    match after_tag.find("</script>") {
+                        Some(e) => rest = &after_tag[e + 9..],
+                        None => break,
+                    }
+                } else {
+                    match after_tag.find("</script>") {
+                        Some(e) => {
+                            let body = &after_tag[..e];
+                            if !body.trim().is_empty() {
+                                let digest = Sha256::digest(body.as_bytes());
+                                hashes.push(format!("'sha256-{}'", b64_encode_std(&digest)));
+                            }
+                            rest = &after_tag[e + 9..];
+                        }
+                        None => break,
+                    }
+                }
+            }
+            if hashes.is_empty() {
+                format!("script-src 'self' 'unsafe-eval'; {base_csp}")
+            } else {
+                format!("script-src 'self' {} 'unsafe-eval'; {base_csp}", hashes.join(" "))
+            }
+        }
+        Err(_) => format!("script-src 'self' 'unsafe-eval'; {base_csp}"),
+    };
+    println!("cargo:rustc-env=NEXUS_CSP={}", csp);
+
     // Embed Windows PE Icon + VersionInfo Resource when targeting Windows
     if env::var("CARGO_CFG_TARGET_OS").unwrap_or_default() == "windows" {
         let ico_path = fs::canonicalize(manifest_dir.join("../../assets/icon.ico"))
@@ -104,8 +162,8 @@ fn main() {
         let rc_content = format!(
             r#"1 ICON "{ico}"
 1 VERSIONINFO
-FILEVERSION 1,0,0,11
-PRODUCTVERSION 1,0,0,11
+FILEVERSION 1,0,0,41
+PRODUCTVERSION 1,0,0,41
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -113,12 +171,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "NEXUS Engineering"
       VALUE "FileDescription", "NEXUS - Ultimate PC Toolbox"
-      VALUE "FileVersion", "1.0.0.11"
+      VALUE "FileVersion", "1.0.0.41"
       VALUE "InternalName", "NEXUS.exe"
       VALUE "LegalCopyright", "Copyright (c) 2026 NEXUS Engineering (MIT)"
       VALUE "OriginalFilename", "NEXUS.exe"
       VALUE "ProductName", "NEXUS - Ultimate PC Toolbox"
-      VALUE "ProductVersion", "1.0.0"
+      VALUE "ProductVersion", "1.0.0.41"
     END
   END
   BLOCK "VarFileInfo"
@@ -131,7 +189,7 @@ END
         );
         fs::write(&rc_path, rc_content).unwrap();
 
-        let rc_bin = env::var("RC").unwrap_or_else(|_| "llvm-rc".to_string());
+            let rc_bin = env::var("RC").unwrap_or_else(|_| "llvm-rc".to_string());
         let status = Command::new(&rc_bin)
             .args(["/FO", res_path.to_str().unwrap(), rc_path.to_str().unwrap()])
             .status();

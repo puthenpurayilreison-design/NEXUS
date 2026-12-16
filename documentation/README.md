@@ -61,4 +61,4 @@ Run the complete automated verification suite (Rust `nexus-core` unit/integratio
 ./tests/run_all_tests.sh
 ```
 
-See [`documentation/BUILD_AND_INSTALL_GUIDE.md`](./BUILD_AND_INSTALL_GUIDE.md) for Windows installation, portable deployment, and developer build instructions, and [`documentation/FINAL_QUALITY_REPORT.md`](./FINAL_QUALITY_REPORT.md) for full test metrics and platform verification notes.
+See [`documentation/BUILD_AND_INSTALL_GUIDE.md`](./BUILD_AND_INSTALL_GUIDE.md) for Windows installation, portable deployment, and developer build instructions, and [`documentation/archive/FINAL_QUALITY_REPORT.md`](./archive/FINAL_QUALITY_REPORT.md) for full test metrics and platform verification notes.

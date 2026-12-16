@@ -34,6 +34,7 @@ import {
   SegmentedGlassBar,
   StatusBadge,
 } from '../components/GlassUI';
+import { NexusSlider } from '../components/NexusSlider';
 
 interface Props {
   notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
@@ -59,11 +60,23 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
   const [contactEmail, setContactEmail] = useState('');
   const [contactUrl, setContactUrl] = useState('');
   const [phoneVal, setPhoneVal] = useState('');
+  const [geoLat, setGeoLat] = useState('');
+  const [geoLng, setGeoLng] = useState('');
 
   const [fgColor, setFgColor] = useState('#0F172A');
   const [bgColor, setBgColor] = useState('#FFFFFF');
   const [style, setStyle] = useState<'square' | 'rounded' | 'dots'>('rounded');
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
+
+  // r18 advanced styling (progressively disclosed)
+  const [preset, setPreset] = useState<'classic' | 'modern' | 'branded' | 'gradient'>('modern');
+  const [gradientTo, setGradientTo] = useState('#7C3AED');
+  const [quietZone, setQuietZone] = useState(4);
+  const [logoScalePct, setLogoScalePct] = useState(17);
+  const [logoPadUnits, setLogoPadUnits] = useState(3);
+  const [transparentBg, setTransparentBg] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [exportSize, setExportSize] = useState(512);
 
   const [generated, setGenerated] = useState<QrGenerateResponse | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
@@ -84,8 +97,85 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
   // History state
   const [history, setHistory] = useState<QrHistoryItem[]>([]);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyTypeFilter, setHistoryTypeFilter] = useState('');
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [pasteBusy, setPasteBusy] = useState(false);
 
-  const buildRequest = (saveToHistory: boolean): QrGenerateRequest => ({
+  // r18: four curated presets — every mapping is explicit and honest; the
+  // preview immediately re-validates through the backend engine.
+  const applyPreset = (p: 'classic' | 'modern' | 'branded' | 'gradient') => {
+    setPreset(p);
+    if (p === 'classic') {
+      setStyle('square');
+      setFgColor('#000000');
+      setBgColor('#FFFFFF');
+      setLogoDataUrl(null);
+    } else if (p === 'modern') {
+      setStyle('rounded');
+      setFgColor('#0F172A');
+      setBgColor('#F8FAFC');
+    } else if (p === 'branded') {
+      setStyle('dots');
+      setFgColor('#1D4ED8');
+      setBgColor('#FFFFFF');
+      if (!logoDataUrl) {
+        notify('Branded preset — upload a center logo in Advanced styling.', 'info');
+        setAdvancedOpen(true);
+      }
+    } else {
+      setStyle('rounded');
+      setFgColor('#1D4ED8');
+      setGradientTo('#7C3AED');
+      setBgColor('#FFFFFF');
+      setLogoDataUrl(null);
+    }
+  };
+
+  const handlePasteScan = async () => {
+    if (pasteBusy) return;
+    setPasteBusy(true);
+    try {
+      const items = await navigator.clipboard.read();
+      let done = false;
+      for (const item of items) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) {
+          const blob = await item.getType(type);
+          const buf = await blob.arrayBuffer();
+          const b64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+          setScanError(null);
+          setScanResult(null);
+          const res = await nexusRpc<QrScanResult>('qr_scan_base64', {
+            image_b64: `data:${type};base64,${b64}`,
+          });
+          setScanResult(res);
+          done = true;
+          break;
+        }
+      }
+      if (!done) notify('No image found in the clipboard.', 'error');
+    } catch {
+      notify('Clipboard access denied or no image available.', 'error');
+    } finally {
+      setPasteBusy(false);
+    }
+  };
+
+  const submitRename = async () => {
+    if (!renamingId) return;
+    try {
+      await nexusRpc('qr_rename_history', { id: renamingId, label: renameValue });
+      setRenamingId(null);
+      await loadHistory();
+      notify('Entry renamed.', 'success');
+    } catch (e: unknown) {
+      notify(e instanceof Error ? e.message : 'Rename failed', 'error');
+    }
+  };
+
+  const buildRequest = (saveToHistory: boolean, sizeOverride?: number): QrGenerateRequest => ({
     qr_type: qrType,
     url: urlVal,
     text: textVal,
@@ -102,18 +192,27 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
     contact_email: contactEmail,
     contact_url: contactUrl,
     phone: phoneVal,
+    geo_lat: qrType === 'geo' ? Number(geoLat) || undefined : undefined,
+    geo_lng: qrType === 'geo' ? Number(geoLng) || undefined : undefined,
     fg_color: fgColor,
     bg_color: bgColor,
     style,
-    size_px: 512,
+    size_px: sizeOverride ?? 512,
     logo_data_url: logoDataUrl,
     save_to_history: saveToHistory,
+    fg_gradient_to: preset === 'gradient' ? gradientTo : null,
+    quiet_zone: quietZone,
+    logo_scale_pct: logoDataUrl ? logoScalePct : null,
+    logo_padding_units: logoDataUrl ? logoPadUnits : null,
+    transparent_bg: transparentBg,
   });
 
   const loadHistory = async () => {
     try {
       const list = await nexusRpc<QrHistoryItem[]>('qr_history', {
         favorites_only: favoritesOnly,
+        search: historySearch.trim() || undefined,
+        qr_type: historyTypeFilter || undefined,
       });
       setHistory(list);
     } catch {
@@ -123,7 +222,7 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
 
   useEffect(() => {
     loadHistory();
-  }, [favoritesOnly]);
+  }, [favoritesOnly, historySearch, historyTypeFilter]);
 
   // Initial live preview generation (immediate on mount, debounced on edits)
   useEffect(() => {
@@ -164,10 +263,18 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
     contactEmail,
     contactUrl,
     phoneVal,
+    geoLat,
+    geoLng,
     fgColor,
     bgColor,
     style,
     logoDataUrl,
+    preset,
+    gradientTo,
+    quietZone,
+    logoScalePct,
+    logoPadUnits,
+    transparentBg,
   ]);
 
   const saveQrToHistory = async () => {
@@ -186,13 +293,25 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
 
   const exportQr = async (format: 'png' | 'svg' | 'pdf') => {
     try {
-      const res = await nexusRpc<{ output_path: string; format: string }>('qr_export', {
+      const res = await nexusRpc<{
+        output_path: string;
+        format: string;
+        verification: { status: string; notes: string[] };
+      }>('qr_export', {
         format,
-        request: buildRequest(true),
+        request: buildRequest(true, exportSize),
       });
       await loadHistory();
-      triggerBrowserDownload(res.output_path, `nexus_qr.${format}`);
-      notify(`Verified & exported QR code as .${format.toUpperCase()}.`, 'success');
+      triggerBrowserDownload(res.output_path, `nexus_qr_${exportSize}px.${format}`);
+      const v = res.verification;
+      const detail = v.notes[0] ?? '';
+      if (v.status === 'verified') {
+        notify(`Exported .${format.toUpperCase()} (${exportSize}px) — independent verification passed. ${detail}`, 'success');
+      } else if (v.status === 'not_raster_tested') {
+        notify(`Exported .${format.toUpperCase()} — ${detail}`, 'info');
+      } else {
+        notify(`Export saved but verification FAILED: ${detail}`, 'error');
+      }
     } catch (e: unknown) {
       notify(e instanceof Error ? e.message : 'QR export failed', 'error');
     }
@@ -401,6 +520,7 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
                     ['email', 'Email'],
                     ['contact', 'Contact'],
                     ['phone', 'Phone'],
+                    ['geo', 'Location'],
                   ] as const
                 ).map(([id, lbl]) => (
                   <GlassButton
@@ -479,15 +599,19 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
                     <label className="block text-xs text-[var(--text-secondary)] mb-1">
                       Security
                     </label>
-                    <select
-                      value={wifiEncryption}
-                      onChange={(e) => setWifiEncryption(e.target.value)}
-                      className="liquid-input w-full rounded-xl px-3 py-2 text-sm"
-                    >
-                      <option value="WPA">WPA / WPA2 / WPA3</option>
-                      <option value="WEP">WEP</option>
-                      <option value="nopass">Open (No Password)</option>
-                    </select>
+                    <SegmentedGlassBar<'WPA' | 'WEP' | 'nopass'>
+                      layoutId="qr-wifi-security-slider"
+                      size="xs"
+                      fullWidth
+                      fusion
+                      value={wifiEncryption as 'WPA' | 'WEP' | 'nopass'}
+                      onChange={(next) => setWifiEncryption(next)}
+                      options={[
+                        { id: 'WPA', label: 'WPA/WPA2/WPA3', accent: '#1D4ED8', testId: 'qr-wifi-sec-wpa' },
+                        { id: 'WEP', label: 'WEP', accent: '#D97706', testId: 'qr-wifi-sec-wep' },
+                        { id: 'nopass', label: 'Open', accent: '#0D9488', testId: 'qr-wifi-sec-nopass' },
+                      ]}
+                    />
                   </div>
                   <div className="flex items-end pb-2">
                     <label className="flex items-center gap-2 text-xs cursor-pointer">
@@ -569,7 +693,41 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
                 </div>
               )}
 
-              {qrType === 'phone' && (
+              {qrType === 'geo' && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                    Latitude (-90 … 90)
+                  </label>
+                  <input
+                    data-testid="qr-geo-lat"
+                    className="w-full rounded-xl glass-track px-3 py-2 text-sm"
+                    value={geoLat}
+                    onChange={(e) => setGeoLat(e.target.value)}
+                    placeholder="44.494237"
+                    inputMode="decimal"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                    Longitude (-180 … 180)
+                  </label>
+                  <input
+                    data-testid="qr-geo-lng"
+                    className="w-full rounded-xl glass-track px-3 py-2 text-sm"
+                    value={geoLng}
+                    onChange={(e) => setGeoLng(e.target.value)}
+                    placeholder="11.346464"
+                    inputMode="decimal"
+                  />
+                </div>
+                <p className="col-span-2 text-[11px] text-[var(--text-muted)]">
+                  Encodes a standard <code>geo:</code> URI (WGS84 decimal degrees, 6 decimals ≈ 0.1 m).
+                </p>
+              </div>
+            )}
+
+            {qrType === 'phone' && (
                 <div>
                   <label className="block text-xs text-[var(--text-secondary)] mb-1">
                     Telephone Number
@@ -588,7 +746,31 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
             {/* Styling Controls */}
             <div className="pt-3 border-t border-[var(--glass-border)] space-y-3">
               <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                2. Appearance & Center Logo
+                2. Design Preset
+              </label>
+              <div className="grid grid-cols-4 gap-1.5" data-testid="qr-preset-row">
+                {(
+                  [
+                    ['classic', 'Classic'],
+                    ['modern', 'Modern'],
+                    ['branded', 'Branded'],
+                    ['gradient', 'Gradient'],
+                  ] as const
+                ).map(([p, lbl]) => (
+                  <GlassButton
+                    key={p}
+                    size="sm"
+                    variant={preset === p ? 'primary' : 'secondary'}
+                    onClick={() => applyPreset(p)}
+                    testId={`qr-preset-${p}`}
+                  >
+                    {lbl}
+                  </GlassButton>
+                ))}
+              </div>
+
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] pt-1">
+                3. Appearance & Center Logo
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
@@ -632,6 +814,91 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
                 </div>
               </div>
 
+              {/* r18: advanced controls — progressively disclosed */}
+              <button
+                type="button"
+                className="text-xs text-[var(--nexus-accent-ink)] inline-flex items-center gap-1.5 self-start"
+                onClick={() => setAdvancedOpen((v) => !v)}
+                data-testid="qr-advanced-toggle"
+              >
+                {advancedOpen ? '▾' : '▸'} Advanced styling
+              </button>
+              {advancedOpen && (
+                <div className="space-y-2.5 rounded-2xl glass-track p-3" data-testid="qr-advanced-panel">
+                  {preset === 'gradient' && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-[var(--text-muted)] w-36">Gradient end color</span>
+                      <input
+                        type="color"
+                        value={gradientTo}
+                        onChange={(e) => setGradientTo(e.target.value.toUpperCase())}
+                        className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
+                      />
+                      <span className="text-xs font-mono">{gradientTo}</span>
+                    </div>
+                  )}
+                  {logoDataUrl && (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-[var(--text-muted)] w-36">Logo size ({logoScalePct}%)</span>
+                        <NexusSlider
+                          variant="precision"
+                          size="sm"
+                          min={10}
+                          max={20}
+                          step={1}
+                          value={logoScalePct}
+                          onChange={setLogoScalePct}
+                          ariaLabel="Logo size percentage"
+                          formatValue={(v) => `${v}%`}
+                          ticks={11}
+                          testId="qr-logo-scale"
+                          className="flex-1"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-[var(--text-muted)] w-36">Logo padding ({logoPadUnits} modules)</span>
+                        <NexusSlider
+                          variant="precision"
+                          size="sm"
+                          min={2}
+                          max={6}
+                          step={1}
+                          value={logoPadUnits}
+                          onChange={setLogoPadUnits}
+                          ariaLabel="Logo padding modules"
+                          formatValue={(v) => `${v} modules`}
+                          ticks={5}
+                          testId="qr-logo-pad"
+                          className="flex-1"
+                        />
+                      </div>
+                    </>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-[var(--text-muted)] w-36">Quiet zone</span>
+                    <select
+                      value={quietZone}
+                      onChange={(e) => setQuietZone(Number(e.target.value))}
+                      className="liquid-input rounded-lg px-2 py-1 text-xs"
+                    >
+                      {[4, 6, 8].map((q) => (
+                        <option key={q} value={q}>{q} modules{q === 4 ? ' (spec minimum)' : ''}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={transparentBg}
+                      onChange={(e) => setTransparentBg(e.target.checked)}
+                      className="rounded accent-[var(--nexus-accent)]"
+                    />
+                    Transparent background (PNG)
+                  </label>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <label className="inline-flex items-center gap-2 text-xs cursor-pointer liquid-glass-subtle px-3 py-2 rounded-xl glass-hover">
                   <ImagePlus className="w-4 h-4 text-[var(--nexus-accent-ink)]" />
@@ -661,18 +928,26 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
 
           {/* Right Live Preview & Export Panel */}
           <GlassCard className="lg:col-span-5 flex flex-col items-center justify-between space-y-4">
-            <div className="w-full flex items-center justify-between">
+            <div className="w-full flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Live Validated Preview
               </span>
               {generated && (
                 <StatusBadge
                   label={
-                    generated.verified_scannable
-                      ? `Verified Scannable (${generated.contrast_ratio}:1)`
-                      : 'Unverified — Adjust Colors'
+                    generated.validation.status === 'verified'
+                      ? `Verified — independently decoded (${generated.contrast_ratio}:1)`
+                      : generated.validation.status === 'warning'
+                        ? `Warning — decoded with caveats (${generated.contrast_ratio}:1)`
+                        : 'Failed — independent decode could not confirm'
                   }
-                  tone={generated.verified_scannable ? 'success' : 'danger'}
+                  tone={
+                    generated.validation.status === 'verified'
+                      ? 'success'
+                      : generated.validation.status === 'warning'
+                        ? 'warning'
+                        : 'danger'
+                  }
                 />
               )}
             </div>
@@ -696,6 +971,20 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
               )}
             </div>
 
+            {generated && generated.validation.notes.length > 0 && (
+              <div
+                className="w-full rounded-xl p-3 text-xs space-y-1 glass-track"
+                data-testid="qr-validation-notes"
+              >
+                <div className="font-semibold flex items-center gap-1.5">
+                  <ScanLine className="w-4 h-4" /> Validation details
+                </div>
+                {generated.validation.notes.map((n, i) => (
+                  <div key={i}>• {n}</div>
+                ))}
+              </div>
+            )}
+
             {generated && generated.safety.warnings.length > 0 && (
               <div className="w-full tone-warning-badge rounded-xl p-3 text-xs space-y-1">
                 <div className="font-semibold flex items-center gap-1.5">
@@ -708,6 +997,28 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
             )}
 
             <div className="w-full space-y-2">
+              <div className="space-y-2">
+                <span className="text-xs text-[var(--text-muted)]">Export resolution</span>
+                <SegmentedGlassBar<'512' | '1024' | '2048'>
+                  layoutId="qr-export-size-slider"
+                  fullWidth
+                  fusion
+                  value={String(exportSize) as '512' | '1024' | '2048'}
+                  onChange={(next) => setExportSize(Number(next))}
+                  options={[
+                    { id: '512', label: '512px', accent: '#1D4ED8', testId: 'qr-export-512' },
+                    { id: '1024', label: '1024px', accent: '#0EA5E9', testId: 'qr-export-1024' },
+                    { id: '2048', label: '2048px', accent: '#7C3AED', testId: 'qr-export-2048' },
+                  ]}
+                />
+                <span className="block text-[11px] text-[var(--text-muted)]" data-testid="qr-export-size-desc">
+                  {exportSize === 512
+                    ? 'Standard — crisp on screens, smallest file.'
+                    : exportSize === 1024
+                      ? 'High Quality — sharper on large displays.'
+                      : 'Print — maximum detail for physical media.'}
+                </span>
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 <GlassButton
                   variant="primary"
@@ -795,7 +1106,7 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
                 }}
               />
               <QrCode className="w-8 h-8 text-[var(--nexus-accent-ink)] mx-auto mb-2" />
-              <div className="text-sm font-medium">Upload or Drop QR Image (PNG, JPG, WEBP)</div>
+              <div className="text-sm font-medium">Upload, Drop or Paste QR Image (PNG, JPG, WEBP)</div>
               <p className="text-xs text-[var(--text-muted)] mt-1">
                 Decoded locally via pure-Rust rqrr engine
               </p>
@@ -811,6 +1122,14 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
                   Stop Camera
                 </GlassButton>
               )}
+              <GlassButton
+                variant="secondary"
+                loading={pasteBusy}
+                onClick={() => void handlePasteScan()}
+                testId="qr-paste-scan-btn"
+              >
+                <Copy className="w-4 h-4" /> Scan Clipboard Image
+              </GlassButton>
             </div>
 
             {webcamActive && (
@@ -853,6 +1172,18 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
                 <div className="liquid-glass-subtle rounded-xl p-3.5 font-mono text-xs break-all">
                   {scanResult.payload}
                 </div>
+                {(scanResult.all_payloads?.length ?? 0) > 1 && (
+                  <div className="rounded-xl glass-track p-3 text-xs" data-testid="qr-scan-multi-list">
+                    <div className="font-semibold mb-1">
+                      {scanResult.all_payloads!.length} QR codes detected in this image:
+                    </div>
+                    {scanResult.all_payloads!.map((p, i) => (
+                      <div key={i} className="font-mono break-all text-[11px] opacity-80">
+                        {i + 1}. {p}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {scanResult.safety.warnings.length > 0 && (
                   <div className="rounded-xl tone-warning-badge p-3 text-xs space-y-1">
                     {scanResult.safety.warnings.map((w, idx) => (
@@ -889,17 +1220,37 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
 
       {tab === 'history' && (
         <GlassCard className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Saved QR History</h3>
-            <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <div className="flex flex-wrap items-center gap-2">
               <input
-                type="checkbox"
-                checked={favoritesOnly}
-                onChange={(e) => setFavoritesOnly(e.target.checked)}
-                className="rounded accent-[var(--nexus-accent)]"
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                placeholder="Search label or payload…"
+                className="liquid-input rounded-xl px-3 py-1.5 text-xs w-48"
+                data-testid="qr-history-search"
               />
-              Favorites only
-            </label>
+              <select
+                value={historyTypeFilter}
+                onChange={(e) => setHistoryTypeFilter(e.target.value)}
+                className="liquid-input rounded-xl px-2 py-1.5 text-xs"
+                data-testid="qr-history-type-filter"
+              >
+                <option value="">All types</option>
+                {['url', 'text', 'wifi', 'email', 'contact', 'phone', 'geo'].map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={favoritesOnly}
+                  onChange={(e) => setFavoritesOnly(e.target.checked)}
+                  className="rounded accent-[var(--nexus-accent)]"
+                />
+                Favorites only
+              </label>
+            </div>
           </div>
 
           {history.length === 0 ? (
@@ -916,7 +1267,38 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <StatusBadge label={item.qr_type.toUpperCase()} tone="accent" />
-                      <span className="text-sm font-medium truncate">{item.label}</span>
+                      {renamingId === item.id ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <input
+                            value={renameValue}
+                            onChange={(e) => setRenameValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') void submitRename();
+                              if (e.key === 'Escape') setRenamingId(null);
+                            }}
+                            className="liquid-input rounded-lg px-2 py-1 text-xs w-44"
+                            autoFocus
+                            data-testid={`qr-rename-input-${item.id}`}
+                          />
+                          <GlassButton size="sm" variant="primary" onClick={() => void submitRename()}>
+                            Save
+                          </GlassButton>
+                          <GlassButton size="sm" variant="ghost" onClick={() => setRenamingId(null)}>
+                            Cancel
+                          </GlassButton>
+                        </span>
+                      ) : (
+                        <span
+                          className="text-sm font-medium truncate"
+                          onDoubleClick={() => {
+                            setRenamingId(item.id);
+                            setRenameValue(item.label);
+                          }}
+                          title="Double-click to rename"
+                        >
+                          {item.label}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-[var(--text-muted)] font-mono truncate mt-0.5">
                       {item.payload}
@@ -934,6 +1316,18 @@ export const QrStudio: React.FC<Props> = ({ notify }) => {
                           item.favorite ? 'fill-amber-400 text-amber-400' : ''
                         }`}
                       />
+                    </GlassButton>
+                    <GlassButton
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setRenamingId(item.id);
+                        setRenameValue(item.label);
+                      }}
+                      title="Rename"
+                      testId={`qr-rename-btn-${item.id}`}
+                    >
+                      ✎
                     </GlassButton>
                     <GlassButton
                       size="sm"

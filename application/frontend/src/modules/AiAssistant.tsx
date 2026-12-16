@@ -69,6 +69,8 @@ import {
   StatusBadge,
   TelemetryCard,
 } from '../components/GlassUI';
+import { fireButtonFx } from '../utils/buttonFx';
+import { NexusSlider } from '../components/NexusSlider';
 import { AiMarkdown } from '../components/AiMarkdown';
 
 interface Props {
@@ -799,7 +801,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
         subtitle="OmniBrain Multimodal Studio — adaptive Qwen 3.5 routing, deterministic tools, vision & self-verification"
         icon={<Bot className="w-5 h-5" />}
         actions={
-          <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap xl:flex-nowrap items-center gap-2">
             <span data-testid="ai-connection-badge" className="shrink-0">
               <StatusBadge
                 label={connectionBadge.label}
@@ -1400,19 +1402,22 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                           {ai.config.temperature.toFixed(2)}
                         </span>
                       </div>
-                      <input
-                        type="range"
-                        data-testid="ai-temp-input"
+                      <NexusSlider
+                        variant="energy"
+                        size="sm"
                         min={0}
                         max={2}
                         step={0.05}
                         value={ai.config.temperature}
-                        onChange={(e) =>
+                        onChange={(v) =>
                           nexusAiStore
-                            .updateConfig({ temperature: parseFloat(e.target.value) })
+                            .updateConfig({ temperature: v })
                             .catch(() => {})
                         }
-                        className="w-full accent-[var(--nexus-accent)]"
+                        ariaLabel="Sampling temperature"
+                        formatValue={(v) => v.toFixed(2)}
+                        testId="ai-temp-input"
+                        className="w-full"
                       />
                     </div>
 
@@ -2526,7 +2531,10 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                     testId="ai-send-btn"
                     disabled={!canSendCurrentDraft}
                     icon={<Send className="w-4 h-4" />}
-                    onClick={handleSend}
+                    onClick={(e) => {
+                      fireButtonFx(e, 'send');
+                      handleSend();
+                    }}
                     className="shrink-0 h-10"
                   >
                     Send

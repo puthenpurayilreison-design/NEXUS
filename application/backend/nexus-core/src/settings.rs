@@ -29,8 +29,15 @@ pub struct AppSettings {
     pub animation_intensity: String,
     pub reduced_motion: bool,
     pub sidebar_collapsed: bool,
+    /// r31 Part A: open/closed state of the sidebar "Altro" section.
+    #[serde(default)]
+    pub sidebar_altro_open: bool,
 
     pub download_dir: String,
+    /// r33: dedicated root folder for media (video/audio) downloads.
+    /// Empty => platform default: Windows `C:\Nexus-Videos`, otherwise `<download_dir>/Media`.
+    #[serde(default)]
+    pub media_dir: String,
     pub max_simultaneous_downloads: usize,
     pub speed_limit_kbps: u64,
     pub auto_organize_folders: bool,
@@ -72,8 +79,10 @@ impl AppSettings {
             animation_intensity: "fluid".to_string(),
             reduced_motion: false,
             sidebar_collapsed: false,
+            sidebar_altro_open: false,
 
             download_dir: dl_dir.to_string_lossy().into_owned(),
+            media_dir: String::new(),
             max_simultaneous_downloads: 3,
             speed_limit_kbps: 0,
             auto_organize_folders: true,
@@ -169,6 +178,23 @@ impl AppSettings {
             changed = true;
         }
         changed
+    }
+
+    /// r33: the folder media downloads land in. Custom `media_dir` wins; empty
+    /// means platform default: Windows `C:\Nexus-Videos`, otherwise `<download_dir>/Media`.
+    pub fn effective_media_dir(&self) -> PathBuf {
+        let custom = self.media_dir.trim();
+        if !custom.is_empty() {
+            return PathBuf::from(custom);
+        }
+        #[cfg(target_os = "windows")]
+        {
+            return PathBuf::from("C:\\Nexus-Videos");
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            PathBuf::from(&self.download_dir).join("Media")
+        }
     }
 
     pub fn validate(&self) -> NexusResult<()> {
@@ -395,6 +421,7 @@ impl SettingsManager {
     pub fn save(&self, settings: &AppSettings) -> NexusResult<AppSettings> {
         settings.validate()?;
         std::fs::create_dir_all(&settings.download_dir).ok();
+        std::fs::create_dir_all(settings.effective_media_dir()).ok();
         std::fs::create_dir_all(&settings.conversion_output_dir).ok();
         std::fs::create_dir_all(&settings.backup_dir).ok();
 

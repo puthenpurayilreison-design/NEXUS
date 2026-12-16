@@ -85,12 +85,31 @@ pub struct DownloadManager {
     scheduler_running: Arc<AtomicBool>,
 }
 
+/// r17 Phase-8/26 SSRF guard (threat regression): a remote server must never
+/// silently redirect the downloader into private, loopback, link-local or
+/// otherwise non-routable address space. The user may still explicitly
+/// download from their own LAN — only redirect hops are guarded, reusing the
+/// same host standard as untrusted email content (`tempmail::security`).
+fn redirect_target_allowed(url: &reqwest::Url) -> bool {
+    !crate::tempmail::security::is_private_or_loopback_host(url.host_str().unwrap_or(""))
+}
+
+fn ssrf_guarded_redirects(attempt: reqwest::redirect::Attempt) -> reqwest::redirect::Action {
+    if attempt.previous().len() >= 10 {
+        attempt.error("too many redirects")
+    } else if redirect_target_allowed(attempt.url()) {
+        attempt.follow()
+    } else {
+        attempt.error("refusing to follow redirect into a private or loopback address")
+    }
+}
+
 impl DownloadManager {
     pub fn new(db: Database, settings: Arc<SettingsManager>, logger: StructuredLogger) -> Self {
         let client = reqwest::Client::builder()
             .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
             .connect_timeout(Duration::from_secs(15))
-            .redirect(reqwest::redirect::Policy::limited(10))
+            .redirect(reqwest::redirect::Policy::custom(ssrf_guarded_redirects))
             .build()
             .expect("reqwest client");
 
@@ -305,13 +324,22 @@ impl DownloadManager {
             .unwrap_or_else(|| Self::classify_category(&filename));
 
         let app_settings = self.settings.get()?;
+        let explicit_dest = req
+            .destination_dir
+            .as_ref()
+            .map(|d| !d.trim().is_empty())
+            .unwrap_or(false);
         let mut dest_dir = req
             .destination_dir
             .filter(|d| !d.trim().is_empty())
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(&app_settings.download_dir));
 
-        if app_settings.auto_organize_folders {
+        // r34: an explicit destination_dir (e.g. the NEXUS media folder passed
+        // by Media Downloader) is an authoritative instruction — never append
+        // the category subfolder on top of it, or "View in Folder" would land
+        // in <media-dir>/Images instead of <media-dir> itself.
+        if app_settings.auto_organize_folders && !explicit_dest {
             let already_suffixed = dest_dir
                 .file_name()
                 .and_then(|s| s.to_str())
@@ -688,7 +716,7 @@ impl DownloadManager {
                     eta_secs = 0,
                     sha256 = ?2,
                     completed_at = ?3
-                WHERE id = ?4
+                WHERE id = ?4 AND status NOT IN ('cancelled', 'failed')
                 "#,
                 params![downloaded as i64, sha256_hex, now, id],
             )?;
@@ -767,17 +795,24 @@ impl DownloadManager {
                 let _ = tx.send(ControlSignal::Cancel);
             }
         }
-        if let Some(item) = self.get_item(id)? {
-            let part_path = format!("{}.part", item.final_path);
-            let _ = std::fs::remove_file(part_path);
-        }
-        self.db.with_conn(|conn| {
-            conn.execute(
-                "UPDATE downloads SET status = 'cancelled', downloaded_bytes = 0, speed_bps = 0, eta_secs = NULL WHERE id = ?1",
+        // Guarded transition (mirrors the pause() pattern): only in-flight items can be
+        // cancelled. Never corrupt a completed/failed item's status — the last-writer-wins
+        // race with the worker's finalize (sha256 → rename → completed) would otherwise
+        // flip a completed download to 'cancelled'.
+        let cancelled_now = self.db.with_conn(|conn| {
+            Ok(conn.execute(
+                "UPDATE downloads SET status = 'cancelled', downloaded_bytes = 0, speed_bps = 0, eta_secs = NULL WHERE id = ?1 AND status IN ('queued', 'scheduled', 'downloading', 'paused')",
                 params![id],
-            )?;
-            Ok(())
+            )?)
         })?;
+        if cancelled_now > 0 {
+            if let Some(item) = self.get_item(id)? {
+                let _ = std::fs::remove_file(format!("{}.part", item.final_path));
+                // Finalize race: the worker may have renamed .part → final_path between our
+                // status write and now. A cancelled download must not keep a complete file.
+                let _ = std::fs::remove_file(&item.final_path);
+            }
+        }
         self.get_item(id)?
             .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))
     }
@@ -1010,5 +1045,161 @@ mod tests {
             }
         }
         panic!("Download did not complete in time");
+    }
+
+    /// NEX-5 race regression: cancel() on an already-completed download must NOT
+    /// corrupt its status (guarded UPDATE) and must not touch the delivered file.
+    #[tokio::test]
+    async fn cancel_completed_download_keeps_status_and_file() {
+        let payload: Vec<u8> = (0..96_000).map(|i| ((i * 13 + 5) % 251) as u8).collect();
+
+        let app = Router::new()
+            .route("/cancel-done.bin", get(range_handler))
+            .with_state(Arc::new(payload.clone()));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let dir = tempdir().unwrap();
+        let db = Database::open(&dir.path().join("dl2.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), dir.path().to_path_buf()));
+        let mgr = DownloadManager::new(db, settings, StructuredLogger::new());
+
+        let item = mgr
+            .enqueue(EnqueueDownloadRequest {
+                url: format!("http://{}/cancel-done.bin", addr),
+                filename: Some("done.bin".into()),
+                category: None,
+                destination_dir: Some(dir.path().to_string_lossy().into_owned()),
+                scheduled_at: None,
+            })
+            .unwrap();
+
+        let mut completed = None;
+        for _ in 0..80 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            let cur = mgr.get_item(&item.id).unwrap().unwrap();
+            if cur.status == "completed" {
+                completed = Some(cur);
+                break;
+            }
+        }
+        let completed = completed.expect("download did not complete in time");
+        assert!(std::fs::metadata(&completed.final_path).is_ok());
+
+        let after = mgr.cancel(&item.id).unwrap();
+        assert_eq!(after.status, "completed", "cancel must not overwrite completed");
+        assert!(std::fs::metadata(&completed.final_path).is_ok(), "cancel must not delete a completed file");
+    }
+
+    /// NEX-5 race regression: cancel() on an in-flight download transitions to
+    /// 'cancelled', removes the .part file, and the worker's guarded completion
+    /// write can never resurrect the cancelled item (no orphan complete file).
+    #[tokio::test]
+    async fn cancel_inflight_download_is_terminal() {
+        let payload: Vec<u8> = (0..512_000).map(|i| ((i * 7 + 11) % 251) as u8).collect();
+
+        let app = Router::new()
+            .route("/cancel-live.bin", get(range_handler))
+            .with_state(Arc::new(payload.clone()));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let dir = tempdir().unwrap();
+        let db = Database::open(&dir.path().join("dl3.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), dir.path().to_path_buf()));
+        let mgr = DownloadManager::new(db, settings, StructuredLogger::new());
+
+        let item = mgr
+            .enqueue(EnqueueDownloadRequest {
+                url: format!("http://{}/cancel-live.bin", addr),
+                filename: Some("live.bin".into()),
+                category: None,
+                destination_dir: Some(dir.path().to_string_lossy().into_owned()),
+                scheduled_at: None,
+            })
+            .unwrap();
+
+        // Wait until bytes are flowing, then cancel mid-transfer.
+        for _ in 0..40 {
+            tokio::time::sleep(Duration::from_millis(40)).await;
+            if mgr.get_item(&item.id).unwrap().unwrap().downloaded_bytes > 0 {
+                break;
+            }
+        }
+        let cancelled = mgr.cancel(&item.id).unwrap();
+        assert_eq!(cancelled.status, "cancelled");
+
+        // Give any in-flight finalize (sha256 → rename → guarded completion write)
+        // time to land: status must STAY cancelled and no complete file may remain.
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        let after = mgr.get_item(&item.id).unwrap().unwrap();
+        assert_eq!(after.status, "cancelled", "completion write must not resurrect a cancelled item");
+        assert!(
+            !std::fs::metadata(format!("{}.part", after.final_path)).is_ok(),
+            ".part file must be removed after cancel"
+        );
+        assert!(
+            !std::fs::metadata(&after.final_path).is_ok(),
+            "a cancelled download must not keep a complete file"
+        );
+    }
+
+    /// r17 Phase-8/26 threat regression: a public-looking download must never
+    /// be silently redirected into private/link-local space (cloud metadata,
+    /// LAN routers, localhost services).
+    #[tokio::test]
+    async fn redirect_into_private_address_is_refused() {
+        async fn meta_redirect() -> Response {
+            Response::builder()
+                .status(StatusCode::FOUND)
+                .header("location", "http://169.254.169.254/latest/meta-data/")
+                .body(Body::empty())
+                .unwrap()
+        }
+
+        let app = Router::new().route("/r", get(meta_redirect));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let dir = tempdir().unwrap();
+        let db = Database::open(&dir.path().join("dl.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), dir.path().to_path_buf()));
+        let mgr = DownloadManager::new(db, settings, StructuredLogger::new());
+
+        let item = mgr
+            .enqueue(EnqueueDownloadRequest {
+                url: format!("http://{}/r", addr),
+                filename: Some("probe.bin".into()),
+                category: None,
+                destination_dir: Some(dir.path().to_string_lossy().into_owned()),
+                scheduled_at: None,
+            })
+            .unwrap();
+
+        let mut failed = false;
+        for _ in 0..50 {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let cur = mgr.get_item(&item.id).unwrap().unwrap();
+            if cur.status == "failed" {
+                let msg = cur.error_msg.unwrap_or_default();
+                assert!(
+                    msg.contains("private or loopback"),
+                    "expected SSRF guard message, got: {msg}"
+                );
+                failed = true;
+                break;
+            }
+            assert_ne!(cur.status, "completed", "redirect probe must not succeed");
+        }
+        assert!(failed, "download should fail via the SSRF redirect guard");
     }
 }

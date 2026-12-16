@@ -6,6 +6,9 @@ authors.workspace = true
 license.workspace = true
 description = "NEXUS local IPC host & preview server wrapping nexus-core"
 
+[build-dependencies]
+sha2 = "0.10"
+
 [dependencies]
 nexus-core = { path = "../nexus-core" }
 tokio = { version = "1.40", features = ["full"] }

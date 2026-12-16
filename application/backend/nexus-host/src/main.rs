@@ -11,24 +11,28 @@ use axum::{
     body::{Body, Bytes},
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        DefaultBodyLimit, Query, State,
+        ConnectInfo, DefaultBodyLimit, Query, State,
     },
-    http::{header, StatusCode, Uri},
+    http::{header, HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode, Uri},
     response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
+use futures_util::StreamExt;
 use nexus_core::{
     ai::{AiPullModelRequest, AiStreamChatRequest},
     downloader::EnqueueDownloadRequest,
+    live::{LiveProxyPayload, ProxyFetchResult},
     NexusEngine,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use axum::middleware::{self, Next};
 use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
     services::{ServeDir, ServeFile},
@@ -285,9 +289,170 @@ async fn handle_binary_upload(
     )
 }
 
+/// Parses a single HTTP `Range: bytes=...` spec into an inclusive
+/// (start, end) pair clamped to `total`. Handles `bytes=a-b`, open-ended
+/// `bytes=a-` and suffix `bytes=-n`. Multi-range specs are not supported
+/// (the caller falls back to the full 200 response, which browsers accept).
+fn parse_byte_range(spec: &str, total: u64) -> Option<(u64, u64)> {
+    let rest = spec.trim().strip_prefix("bytes=")?;
+    let first = rest.split(',').next()?.trim();
+    if let Some(suffix) = first.strip_prefix('-') {
+        let n: u64 = suffix.trim().parse().ok()?;
+        if n == 0 || total == 0 {
+            return None;
+        }
+        let start = total.saturating_sub(n);
+        return Some((start, total - 1));
+    }
+    let mut parts = first.splitn(2, '-');
+    let start: u64 = parts.next()?.trim().parse().ok()?;
+    let end = match parts.next() {
+        Some(e) if !e.trim().is_empty() => e.trim().parse::<u64>().ok()?,
+        _ => total.saturating_sub(1),
+    };
+    if total == 0 || start >= total || start > end {
+        return None;
+    }
+    Some((start, end.min(total - 1)))
+}
+
+/// r35: same-origin HLS proxy. Fetches upstream server-side with the shared
+/// SSRF guard and rewrites manifest URIs so every child request loops back
+/// through this endpoint (CSP `connect-src 'self'` stays untouched).
+#[derive(Deserialize)]
+struct LiveProxyQuery {
+    url: Option<String>,
+    ch: Option<String>,
+}
+
+async fn handle_live_hls(
+    State(engine): State<NexusEngine>,
+    Query(q): Query<LiveProxyQuery>,
+) -> Response {
+    let result = if let Some(ch) = q.ch.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        engine.live.proxy_fetch_channel(ch).await
+    } else if let Some(u) = q.url.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        engine.live.proxy_fetch(u).await
+    } else {
+        Err(nexus_core::error::NexusError::Validation(
+            "Missing 'ch' or 'url' parameter.".into(),
+        ))
+    };
+    match result {
+        Err(nexus_core::error::NexusError::Validation(msg)) => {
+            (StatusCode::BAD_REQUEST, msg).into_response()
+        }
+        Err(e) => (StatusCode::BAD_GATEWAY, format!("Live proxy error: {e}")).into_response(),
+        Ok(ProxyFetchResult { payload, content_type }) => {
+            let ct = HeaderValue::from_str(&content_type)
+                .unwrap_or(HeaderValue::from_static("application/octet-stream"));
+            match payload {
+                LiveProxyPayload::Manifest { body } => (
+                    [
+                        (header::CONTENT_TYPE, ct),
+                        (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+                        (
+                            HeaderName::from_static("x-nexus-stream-type"),
+                            HeaderValue::from_static("hls"),
+                        ),
+                    ],
+                    body,
+                )
+                    .into_response(),
+                LiveProxyPayload::Direct { mut resp, peeked } => {
+                    let upstream_status = resp.status();
+                    if !upstream_status.is_success() {
+                        // Propagate the honest upstream status so the player can
+                        // classify auth-expiry / not-found instead of guessing.
+                        let mut body = peeked;
+                        while body.len() < 256 * 1024 {
+                            match resp.chunk().await {
+                                Ok(Some(chunk)) => body.extend_from_slice(&chunk),
+                                Ok(None) | Err(_) => break,
+                            }
+                        }
+                        {
+                            let mut res = (
+                                [
+                                    (header::CONTENT_TYPE, ct),
+                                    (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+                                    (
+                                        HeaderName::from_static("x-nexus-stream-type"),
+                                        HeaderValue::from_static("upstream-error"),
+                                    ),
+                                ],
+                                body,
+                            )
+                                .into_response();
+                            *res.status_mut() = StatusCode::from_u16(upstream_status.as_u16())
+                                .unwrap_or(StatusCode::BAD_GATEWAY);
+                            res
+                        }
+                    } else {
+                        let upstream = resp
+                            .bytes_stream()
+                            .map(|r| r.map_err(axum::Error::new));
+                        let first = futures_util::stream::once(async move {
+                            Ok::<Bytes, axum::Error>(Bytes::from(peeked))
+                        });
+                        (
+                            [
+                                (header::CONTENT_TYPE, ct),
+                                (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+                                (
+                                    HeaderName::from_static("x-nexus-stream-type"),
+                                    HeaderValue::from_static("direct"),
+                                ),
+                            ],
+                            Body::from_stream(first.chain(upstream)),
+                        )
+                            .into_response()
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// r35: same-origin logo proxy with bounded cache + image-only enforcement.
+async fn handle_live_logo(
+    State(engine): State<NexusEngine>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let Some(url) = params.get("url").map(String::as_str).map(str::trim).filter(|s| !s.is_empty()) else {
+        return (StatusCode::BAD_REQUEST, "Missing url parameter.").into_response();
+    };
+    match engine.live.logo_fetch(url).await {
+        Ok((ct, bytes, cached)) => (
+            [
+                (
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_str(&ct)
+                        .unwrap_or(HeaderValue::from_static("application/octet-stream")),
+                ),
+                (
+                    header::CACHE_CONTROL,
+                    HeaderValue::from_static("public, max-age=86400"),
+                ),
+                (
+                    HeaderName::from_static("x-nexus-logo-cache"),
+                    HeaderValue::from_static(if cached { "hit" } else { "miss" }),
+                ),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(nexus_core::error::NexusError::Validation(msg)) => {
+            (StatusCode::NOT_FOUND, msg).into_response()
+        }
+        Err(e) => (StatusCode::BAD_GATEWAY, format!("Logo fetch failed: {e}")).into_response(),
+    }
+}
+
 async fn handle_file_download(
     State(engine): State<NexusEngine>,
     Query(params): Query<HashMap<String, String>>,
+    headers: HeaderMap,
 ) -> Response {
     let Some(raw_path) = params.get("path") else {
         return (StatusCode::BAD_REQUEST, "Missing path parameter").into_response();
@@ -334,6 +499,10 @@ async fn handle_file_download(
             .into_response();
     }
 
+    let Ok(meta) = tokio::fs::metadata(&canonical).await else {
+        return (StatusCode::NOT_FOUND, "Unable to read file").into_response();
+    };
+    let total_len = meta.len();
     let Ok(bytes) = tokio::fs::read(&canonical).await else {
         return (StatusCode::NOT_FOUND, "Unable to read file").into_response();
     };
@@ -373,10 +542,37 @@ async fn handle_file_download(
         format!("attachment; filename=\"{}\"", ascii_safe)
     };
 
+    // HTTP Range support (r28): browser media elements scrub via byte-range
+    // requests. Without 206 responses every seek resets playback to 0.
+    if let Some((start, end)) = headers
+        .get(header::RANGE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| parse_byte_range(s, total_len))
+    {
+        let start_u = start as usize;
+        let end_u = (end as usize).min(bytes.len().saturating_sub(1));
+        if !bytes.is_empty() && start_u <= end_u {
+            return Response::builder()
+                .status(StatusCode::PARTIAL_CONTENT)
+                .header(header::CONTENT_TYPE, mime_str)
+                .header(header::CONTENT_DISPOSITION, disp)
+                .header(
+                    header::CONTENT_RANGE,
+                    format!("bytes {start}-{end_u}/{total_len}"),
+                )
+                .header(header::ACCEPT_RANGES, "bytes")
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                .body(Body::from(bytes[start_u..=end_u].to_vec()))
+                .unwrap();
+        }
+    }
+
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, mime_str)
         .header(header::CONTENT_DISPOSITION, disp)
+        .header(header::ACCEPT_RANGES, "bytes")
         .header("X-Content-Type-Options", "nosniff")
         .header("Content-Security-Policy", "default-src 'none'; sandbox")
         .body(Body::from(bytes))
@@ -431,6 +627,154 @@ fn resolve_web_bundle_dir() -> Option<PathBuf> {
         }
     }
     None
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// NEX-6 r24 — Security hardening (anti-bot / anti-XSS / anti-framing)
+//   1. Hardened security headers on every response (CSP with per-build
+//      sha256 allowlist for the theme-boot inline script — no unsafe-inline
+//      for scripts; frame-ancestors permits only self + sandbox preview).
+//   2. CSRF guard: cross-origin state changes (POST with untrusted Origin) 403.
+//   3. Per-IP fixed-window rate limiting on /api/* (anti brute-force).
+// Flagship-safe: transport-level only; crypto/primitives in nexus-core untouched.
+// ═══════════════════════════════════════════════════════════════════════════
+const NEXUS_CSP: &str = env!("NEXUS_CSP");
+
+const RPC_RATE_PER_MIN: u32 = 3000;
+const API_RATE_PER_MIN: u32 = 6000;
+
+async fn security_headers_layer(req: Request<Body>, next: Next) -> Response {
+    let is_sandbox_page = req.uri().path() == "/sandbox.html";
+    let mut res = next.run(req).await;
+    let mut is_html = res
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.starts_with("text/html"))
+        .unwrap_or(false);
+    // /sandbox.html governs its own (permissive, null-origin) CSP via meta —
+    // a header CSP here would combine/intersect with it and break the runner.
+    if is_sandbox_page {
+        is_html = false;
+    }
+    let headers = res.headers_mut();
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("strict-origin-when-cross-origin"),
+    );
+    headers.insert(
+        header::HeaderName::from_static("permissions-policy"),
+        HeaderValue::from_static("camera=(), microphone=(), geolocation=(), payment=()"),
+    );
+    headers.insert(
+        header::HeaderName::from_static("cross-origin-opener-policy"),
+        HeaderValue::from_static("same-origin-allow-popups"),
+    );
+    if is_html {
+        if let Ok(csp) = HeaderValue::from_str(NEXUS_CSP) {
+            headers.insert(header::CONTENT_SECURITY_POLICY, csp);
+        }
+    }
+    res
+}
+
+#[derive(Clone)]
+struct ClientGuardState {
+    windows: Arc<Mutex<HashMap<IpAddr, (std::time::Instant, u32, u32)>>>,
+}
+
+async fn client_guard_layer(
+    State(state): State<ClientGuardState>,
+    req: Request<Body>,
+    next: Next,
+) -> Response {
+    // CSRF: reject cross-origin state-changing requests (browser sends Origin).
+    if req.method() == Method::POST {
+        if let Some(origin) = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
+            if !origin.is_empty() {
+                let host_hdr = req
+                    .headers()
+                    .get(header::HOST)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("");
+                let permitted =
+                    origin_host_matches(host_hdr, origin) || is_permitted_cors_origin(origin);
+                if !permitted {
+                    return (
+                        StatusCode::FORBIDDEN,
+                        Json(json!({ "ok": false, "error": "FORBIDDEN_ORIGIN" })),
+                    )
+                        .into_response();
+                }
+            }
+        }
+    }
+    // Per-IP fixed-window rate limit (60s), global + stricter on /api/rpc.
+    // NB: tutta la manipolazione della mappa avviene in una fn sincrona —
+    // la MutexGuard non vive mai attraverso un punto await (Send-bound).
+    let ip = req
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|c| c.0.ip())
+        .unwrap_or(IpAddr::from([0, 0, 0, 0]));
+    let is_rpc = req.uri().path().starts_with("/api/rpc");
+    let over = {
+        let mut windows = state.windows.lock().unwrap_or_else(|p| p.into_inner());
+        rate_check(&mut windows, ip, is_rpc)
+    };
+    if over {
+        let mut res = (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({ "ok": false, "error": "RATE_LIMITED", "retry_after_s": 20 })),
+        )
+            .into_response();
+        res.headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from_static("20"));
+        return res;
+    }
+    next.run(req).await
+}
+
+fn rate_check(
+    windows: &mut HashMap<IpAddr, (std::time::Instant, u32, u32)>,
+    ip: IpAddr,
+    is_rpc: bool,
+) -> bool {
+    let now = std::time::Instant::now();
+    let entry = windows.entry(ip).or_insert((now, 0u32, 0u32));
+    if now.duration_since(entry.0) >= std::time::Duration::from_secs(60) {
+        *entry = (now, 0, 0);
+    }
+    entry.1 = entry.1.saturating_add(1);
+    if is_rpc {
+        entry.2 = entry.2.saturating_add(1);
+    }
+    let over = if is_rpc {
+        entry.2 > RPC_RATE_PER_MIN
+    } else {
+        entry.1 > API_RATE_PER_MIN
+    };
+    if windows.len() > 8192 {
+        windows.retain(|_, (start, _, _)| {
+            now.duration_since(*start) < std::time::Duration::from_secs(120)
+        });
+    }
+    over
+}
+
+fn origin_host_matches(host_hdr: &str, origin: &str) -> bool {
+    let origin_host = origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"))
+        .unwrap_or("")
+        .split('/')
+        .next()
+        .unwrap_or("");
+    !origin_host.is_empty() && origin_host.eq_ignore_ascii_case(host_hdr.trim())
 }
 
 #[cfg(target_os = "windows")]
@@ -545,6 +889,8 @@ async fn main() {
         .route("/api/ws", get(handle_ws_presence))
         .route("/api/browser-capture", post(handle_browser_capture))
         .route("/api/file", get(handle_file_download))
+        .route("/api/live/hls", get(handle_live_hls))
+        .route("/api/live/logo", get(handle_live_logo))
         .route(
             "/api/heartbeat",
             post(|| async {
@@ -599,6 +945,13 @@ async fn main() {
     }
     .layer(DefaultBodyLimit::max(512 * 1024 * 1024))
     .layer(cors)
+    .layer(middleware::from_fn(security_headers_layer))
+    .layer(middleware::from_fn_with_state(
+        ClientGuardState {
+            windows: Arc::new(Mutex::new(HashMap::new())),
+        },
+        client_guard_layer,
+    ))
     .with_state(engine);
 
     #[cfg(target_os = "windows")]
@@ -703,7 +1056,12 @@ async fn main() {
     #[cfg(not(target_os = "windows"))]
     let _ = (&data_dir, &lifecycle_engine);
 
-    axum::serve(listener, app).await.expect("Server error");
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .expect("Server error");
 }
 
 fn is_permitted_cors_origin(origin: &str) -> bool {

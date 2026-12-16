@@ -6,7 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Unlock } from 'lucide-react';
+import { ChevronDown, Unlock } from 'lucide-react';
 import { ModuleId } from '../types/nexus';
 import { APPLE_SPRING_SNAPPY } from './GlassUI';
 
@@ -14,7 +14,11 @@ export type NavGroupKey =
   | 'Core & Intelligence'
   | 'Media & Transfers'
   | 'File & Document Studio'
-  | 'System & Security';
+  | 'System & Security'
+  | 'Altro'
+  // Sentinel group for HOME: keeps the route/id alive (brand button) without
+  // rendering a nav entry — HOME is not part of the visible hierarchy.
+  | 'Home';
 
 export interface SidebarNavItemSpec {
   id: ModuleId;
@@ -33,6 +37,8 @@ interface HoverBox {
 
 interface SidebarNavProps {
   items: readonly SidebarNavItemSpec[];
+  /** r37: HOME rendered as the very first nav item (below brand header). */
+  homeItem?: SidebarNavItemSpec;
   groups: readonly NavGroupKey[];
   pendingModule: ModuleId;
   sidebarCollapsed: boolean;
@@ -44,6 +50,9 @@ interface SidebarNavProps {
   navPulse: { id: ModuleId; seq: number } | null;
   onPreload: (id: ModuleId) => void;
   onNavigate: (id: ModuleId) => void;
+  /** r31 Part A: Altro section open/closed state (persisted app preference). */
+  altroOpen: boolean;
+  onToggleAltro: () => void;
 }
 
 /** White/luminous perimeter edge appears ONLY when primary click is held > 0.5s (500ms). */
@@ -52,6 +61,7 @@ const HOLD_EDGE_DELAY_MS = 500;
 export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
   ({
     items,
+    homeItem,
     groups,
     pendingModule,
     sidebarCollapsed,
@@ -63,6 +73,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
     navPulse,
     onPreload,
     onNavigate,
+    altroOpen,
+    onToggleAltro,
   }) => {
     const navRef = useRef<HTMLElement | null>(null);
     const hoverBackdropRef = useRef<HTMLDivElement | null>(null);
@@ -213,63 +225,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
       hoveredId !== pendingModule &&
       hoverBox !== null;
 
-    return (
-      <nav
-        ref={navRef}
-        aria-label="Primary Module Navigation"
-        onKeyDown={handleSidebarKeyDown}
-        onScroll={handleNavScroll}
-        onPointerMove={handleNavPointerMove}
-        onMouseLeave={() => {
-          setHoveredId(null);
-          wasHoverVisibleRef.current = false;
-          clearHoldState();
-        }}
-        className="nexus-sidebar-scroll relative px-2.5 py-1.5 flex-1 overflow-y-auto overflow-x-hidden"
-      >
-        {/* Scroll-Space Borderless Soft Hover Capsule (0 white border, 0.00px alignment, 0 scroll drift) */}
-        <div
-          ref={hoverBackdropRef}
-          aria-hidden="true"
-          data-sidebar-hover-backdrop="true"
-          style={{
-            transform: hoverBox
-              ? `translate3d(${hoverBox.left}px, ${hoverBox.top}px, 0)`
-              : 'translate3d(0, 0, 0)',
-            width: hoverBox ? `${hoverBox.width}px` : '0px',
-            height: hoverBox ? `${hoverBox.height}px` : '0px',
-            opacity: showHoverBackdrop && !heldEdgeId ? 1 : 0,
-            transition: disableMotion
-              ? 'none'
-              : hoverAnimateTransform
-                ? 'transform 145ms cubic-bezier(0.22, 1, 0.36, 1), width 120ms ease, height 120ms ease, opacity 105ms ease'
-                : 'opacity 105ms ease',
-          }}
-          className="pointer-events-none absolute top-0 left-0 z-0 rounded-xl bg-[var(--mat-interactive-hover-bg)]"
-        />
-
-        <div className="space-y-1">
-        {groups.map((groupName, gIdx) => {
-          const groupItems = items.filter((it) => it.group === groupName);
-          return (
-            /* Note: no `relative` on group wrapper so button.offsetParent === navRef.current (0.00px exact) */
-            <div key={groupName} className="space-y-0.5">
-              {sidebarCollapsed ? (
-                gIdx > 0 && (
-                  <div className="mx-2 my-1 h-px bg-[var(--border-subtle)] transition-opacity duration-200" />
-                )
-              ) : (
-                <motion.div
-                  initial={disableMotion ? false : { opacity: 0, x: -4 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: disableMotion ? 0 : 0.18 }}
-                  className="px-3 pt-0.5 pb-0.5 text-[9.5px] font-bold uppercase tracking-[0.11em] text-[var(--text-muted)] truncate"
-                >
-                  {groupName}
-                </motion.div>
-              )}
-
-              {groupItems.map((item) => {
+    // r31 Part A: single nav-item renderer shared by regular groups and the
+    // expandable ALTRO section (identical markup, hover system and a11y).
+    const renderNavItem = (item: SidebarNavItemSpec) => {
                 const isVault = item.id === 'vault';
                 const isCleaner = item.id === 'cleaner';
                 const Icon = isVault && vaultUnlocked ? Unlock : item.icon;
@@ -493,7 +451,154 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
                     )}
                   </motion.button>
                 );
-              })}
+    };
+
+    return (
+      <nav
+        ref={navRef}
+        aria-label="Primary Module Navigation"
+        onKeyDown={handleSidebarKeyDown}
+        onScroll={handleNavScroll}
+        onPointerMove={handleNavPointerMove}
+        onMouseLeave={() => {
+          setHoveredId(null);
+          wasHoverVisibleRef.current = false;
+          clearHoldState();
+        }}
+        className="nexus-sidebar-scroll relative px-2.5 py-1.5 flex-1 overflow-y-auto overflow-x-hidden"
+      >
+        {/* Scroll-Space Borderless Soft Hover Capsule (0 white border, 0.00px alignment, 0 scroll drift) */}
+        <div
+          ref={hoverBackdropRef}
+          aria-hidden="true"
+          data-sidebar-hover-backdrop="true"
+          style={{
+            transform: hoverBox
+              ? `translate3d(${hoverBox.left}px, ${hoverBox.top}px, 0)`
+              : 'translate3d(0, 0, 0)',
+            width: hoverBox ? `${hoverBox.width}px` : '0px',
+            height: hoverBox ? `${hoverBox.height}px` : '0px',
+            opacity: showHoverBackdrop && !heldEdgeId ? 1 : 0,
+            transition: disableMotion
+              ? 'none'
+              : hoverAnimateTransform
+                ? 'transform 145ms cubic-bezier(0.22, 1, 0.36, 1), width 120ms ease, height 120ms ease, opacity 105ms ease'
+                : 'opacity 105ms ease',
+          }}
+          className="pointer-events-none absolute top-0 left-0 z-0 rounded-xl bg-[var(--mat-interactive-hover-bg)]"
+        />
+
+        <div className="space-y-1">
+        {/* r37: HOME — absolute first navigation item, above every category.
+            Same renderer/markup/hover/active system as every other module. */}
+        {homeItem && (
+          <>
+            {renderNavItem(homeItem)}
+            {sidebarCollapsed && (
+              <div className="mx-2 my-1 h-px bg-[var(--border-subtle)] transition-opacity duration-200" />
+            )}
+          </>
+        )}
+        {groups.map((groupName, gIdx) => {
+          const groupItems = items.filter((it) => it.group === groupName);
+
+          // r31 Part A: ALTRO — a real expandable/collapsible navigation
+          // section rendered LAST, immediately above the sidebar footer.
+          if (groupName === 'Altro') {
+            return (
+              <div key={groupName} className="space-y-0.5">
+                {sidebarCollapsed ? (
+                  <div className="mx-2 my-1 h-px bg-[var(--border-subtle)] transition-opacity duration-200" />
+                ) : (
+                  <motion.div
+                    initial={disableMotion ? false : { opacity: 0, x: -4 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: disableMotion ? 0 : 0.18 }}
+                    className="px-3 pt-0.5 pb-0.5 text-[9.5px] font-bold uppercase tracking-[0.11em] text-[var(--text-muted)] truncate"
+                  >
+                    OTHER
+                  </motion.div>
+                )}
+
+                <button
+                  type="button"
+                  data-testid="nav-altro-toggle"
+                  aria-expanded={altroOpen}
+                  aria-controls="nav-altro-items"
+                  onClick={onToggleAltro}
+                  title={
+                    sidebarCollapsed
+                      ? `Other — ${groupItems.map((i) => i.label).join(', ')}`
+                      : undefined
+                  }
+                  className={`group relative z-10 flex items-center ${
+                    sidebarCollapsed
+                      ? 'w-11 h-8 mx-auto justify-center px-0'
+                      : 'w-full gap-2.5 pl-3.5 pr-2.5 py-1.5'
+                  } rounded-xl text-xs font-semibold tracking-wide transition-colors duration-150 text-[var(--text-secondary)] hover:text-[var(--text-primary)]`}
+                >
+                  <motion.span
+                    animate={
+                      disableMotion
+                        ? undefined
+                        : { rotate: altroOpen ? -180 : 0 }
+                    }
+                    transition={APPLE_SPRING_SNAPPY}
+                    className="relative z-10 w-4 h-4 inline-flex items-center justify-center shrink-0"
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </motion.span>
+                  {!sidebarCollapsed && (
+                    <span className="relative z-10 truncate flex-1 text-left">
+                      OTHER
+                    </span>
+                  )}
+                </button>
+
+                {sidebarCollapsed ? (
+                  altroOpen && (
+                    <div id="nav-altro-items" className="space-y-0.5">
+                      {groupItems.map((item) => renderNavItem(item))}
+                    </div>
+                  )
+                ) : (
+                  <AnimatePresence initial={false}>
+                    {altroOpen && (
+                      <motion.div
+                        id="nav-altro-items"
+                        initial={disableMotion ? false : { height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={disableMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                        transition={{ duration: disableMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        {groupItems.map((item) => renderNavItem(item))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                )}
+              </div>
+            );
+          }
+
+          return (
+            /* Note: no `relative` on group wrapper so button.offsetParent === navRef.current (0.00px exact) */
+            <div key={groupName} className="space-y-0.5">
+              {sidebarCollapsed ? (
+                gIdx > 0 && (
+                  <div className="mx-2 my-1 h-px bg-[var(--border-subtle)] transition-opacity duration-200" />
+                )
+              ) : (
+                <motion.div
+                  initial={disableMotion ? false : { opacity: 0, x: -4 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: disableMotion ? 0 : 0.18 }}
+                  className="px-3 pt-0.5 pb-0.5 text-[9.5px] font-bold uppercase tracking-[0.11em] text-[var(--text-muted)] truncate"
+                >
+                  {groupName}
+                </motion.div>
+              )}
+              {groupItems.map((item) => renderNavItem(item))}
             </div>
           );
         })}

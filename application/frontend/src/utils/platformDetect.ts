@@ -226,3 +226,78 @@ export function detectMediaPlatform(
 
   return null;
 }
+
+// ---- r20 secondary platforms -------------------------------------------------
+// Recognized through the SAME hostname-validated pipeline as primary platforms
+// (parseHostWithRequiredTrailingSlash), but surfaced differently: they never
+// appear as primary selector buttons and are revealed only when a URL matches.
+// Mirrors the backend SLD rule: rotating digit prefix (0–2) for TamilMV,
+// exact "4khdhub" for 4KHDHub. Capability is never preclaimed by detection.
+export type SecondaryPlatformId = 'tamilmv' | '4khdhub';
+
+export interface SecondaryPlatformSpec {
+  id: SecondaryPlatformId;
+  label: string;
+  monogram: string;
+  accent: string;
+  /** Honest, non-marketing capability line shown in the UI */
+  note: string;
+}
+
+export const SECONDARY_PLATFORMS: Record<SecondaryPlatformId, SecondaryPlatformSpec> = {
+  tamilmv: {
+    id: 'tamilmv',
+    label: 'TamilMV',
+    monogram: 'TM',
+    accent: '#7C3AED',
+    note: 'Index site with rotating domains. Recognized by hostname; Inspect attempts real extraction — availability depends entirely on the source.',
+  },
+  '4khdhub': {
+    id: '4khdhub',
+    label: '4KHDHub',
+    monogram: '4K',
+    accent: '#0D9488',
+    note: 'File-index site. Recognized by hostname; Inspect attempts real extraction — quality varies per source, never guaranteed.',
+  },
+};
+
+export function detectSecondaryPlatform(
+  rawInput: string | null | undefined
+): SecondaryPlatformId | null {
+  const host = parseHostWithRequiredTrailingSlash(rawInput);
+  if (!host) return null;
+  const labels = host.split('.');
+  if (labels.length < 2) return null;
+  const sld = labels[labels.length - 2];
+  if (/^\d{0,2}tamilmv$/.test(sld)) return 'tamilmv';
+  if (sld === '4khdhub') return '4khdhub';
+  // r20b: real-world links from these platforms are direct signed CDN URLs
+  // whose FILENAME embeds the source site (juicybits/R2 style). Mirror of the
+  // backend `embedded_source_platform` rule: path or disposition filename
+  // markers only — never a bare substring in the host.
+  let decoded = '';
+  try {
+    const u = new URL(`https://${rawInput!.replace(/^https?:\/\//i, '')}`);
+    decoded = `${decodeURIComponent(u.pathname)} ${u.search}`.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (decoded.includes('1tamilmv') || decoded.includes('tamilmv.de')) return 'tamilmv';
+  if (decoded.includes('4khdhub')) return '4khdhub';
+  return null;
+}
+
+/** True when the URL is a direct media file (extension in path or disposition). */
+export function isDirectSignedMediaUrl(rawInput: string | null | undefined): boolean {
+  if (!rawInput) return false;
+  try {
+    const u = new URL(`https://${rawInput.replace(/^https?:\/\//i, '')}`);
+    const pathExt = u.pathname.split('.').pop() ?? '';
+    const dispMatch = /filename%3d%22([^%"]+)/i.exec(u.search) ?? /filename="([^"]+)"/i.exec(u.search);
+    const dispExt = dispMatch ? (dispMatch[1].split('.').pop() ?? '') : '';
+    const media = ['mp4', 'webm', 'mkv', 'mov', 'avi', 'mp3', 'wav', 'flac', 'm4a', 'ogg'];
+    return media.includes(pathExt.toLowerCase()) || media.includes(decodeURIComponent(dispExt).toLowerCase());
+  } catch {
+    return false;
+  }
+}

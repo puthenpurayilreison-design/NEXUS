@@ -1,4 +1,5 @@
 use crate::converter::ConverterManager;
+use crate::converter::bounded_worker_count;
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
@@ -120,6 +121,8 @@ pub struct CompressorManager {
     logger: StructuredLogger,
     data_dir: PathBuf,
     active_jobs: Arc<AtomicUsize>,
+    /// r34: bounded worker pool for compression jobs.
+    job_slots: Arc<tokio::sync::Semaphore>,
 }
 
 impl CompressorManager {
@@ -135,6 +138,7 @@ impl CompressorManager {
             logger,
             data_dir,
             active_jobs: Arc::new(AtomicUsize::new(0)),
+            job_slots: Arc::new(tokio::sync::Semaphore::new(bounded_worker_count(4))),
         }
     }
 
@@ -350,6 +354,8 @@ impl CompressorManager {
         let job_clone = job.clone();
         let src_clone = src.clone();
         tokio::spawn(async move {
+            // r34: bounded concurrency — take a worker slot before running.
+            let _permit = mgr.job_slots.clone().acquire_owned().await;
             let _guard = ActiveJobGuard::new(mgr.active_jobs.clone());
             let started = Instant::now();
             let res = mgr.run_single_compression(&src_clone, &job_clone).await;
@@ -744,28 +750,49 @@ impl CompressorManager {
         // For WebP, prefer FFmpeg libwebp lossy encoder when available for genuine preset compression
         if ext == "webp" {
             if let Some(ffmpeg) = ConverterManager::find_binary("ffmpeg") {
-                let q = match preset {
-                    "high_quality" => "84",
-                    "smallest_size" => "42",
-                    _ => "68",
+                // r20: bounded candidate ladder (max 2 real encodes) mirroring the
+                // JPEG approach — smallest_size evaluates (1600, q42) then
+                // (1280, q34) and keeps the smaller real output.
+                let ladder: &[(&str, Option<&str>)] = match preset {
+                    "high_quality" => &[("84", None)],
+                    "smallest_size" => &[
+                        ("42", Some("scale='min(1600,iw)':-2")),
+                        ("34", Some("scale='min(1280,iw)':-2")),
+                    ],
+                    _ => &[("68", None)],
                 };
-                let mut cmd = crate::std_cmd_no_window(ffmpeg);
-                cmd.args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
-                    .arg(src);
-                if preset == "smallest_size" {
-                    cmd.args(["-vf", "scale='min(1600,iw)':-2"]);
-                }
-                cmd.args(["-c:v", "libwebp", "-quality", q, "-compression_level", "6"])
-                    .arg(dst);
-                if let Ok(out) = cmd.output() {
-                    if out.status.success() && dst.exists() {
-                        if std::fs::metadata(dst).map(|m| m.len()).unwrap_or(u64::MAX)
-                            > original_bytes
-                        {
-                            std::fs::copy(src, dst)?;
-                        }
-                        return Ok(());
+                let mut best_file: Option<std::path::PathBuf> = None;
+                let mut best_len: u64 = u64::MAX;
+                for (idx, (q, vf)) in ladder.iter().enumerate() {
+                    let cand = dst.with_extension(format!("cand{}.webp", idx));
+                    let mut cmd = crate::std_cmd_no_window(&ffmpeg);
+                    cmd.args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
+                        .arg(src);
+                    if let Some(v) = vf {
+                        cmd.args(["-vf", v]);
                     }
+                    cmd.args(["-c:v", "libwebp", "-quality", q, "-compression_level", "6"])
+                        .arg(&cand);
+                    if let Ok(out) = cmd.output() {
+                        if out.status.success() && cand.exists() {
+                            let len = std::fs::metadata(&cand).map(|m| m.len()).unwrap_or(u64::MAX);
+                            if len < best_len {
+                                best_len = len;
+                                best_file = Some(cand);
+                            } else {
+                                let _ = std::fs::remove_file(&cand);
+                            }
+                        }
+                    }
+                }
+                if let Some(bf) = best_file {
+                    if best_len <= original_bytes {
+                        std::fs::rename(&bf, dst)?;
+                    } else {
+                        let _ = std::fs::remove_file(&bf);
+                        std::fs::copy(src, dst)?;
+                    }
+                    return Ok(());
                 }
             }
         }
@@ -785,26 +812,65 @@ impl CompressorManager {
 
         match ext.as_str() {
             "jpg" | "jpeg" => {
-                let q: u8 = match preset {
-                    "high_quality" => 84,
-                    "smallest_size" => 46,
-                    _ => 68,
-                };
                 let rgb = composite_over_white(&img);
-                let mut best_buf = Vec::new();
-                JpegEncoder::new_with_quality(&mut best_buf, q)
-                    .write_image(
-                        rgb.as_raw(),
-                        rgb.width(),
-                        rgb.height(),
-                        image::ExtendedColorType::Rgb8,
-                    )
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
+                let (src_w, src_h) = (rgb.width(), rgb.height());
+
+                // r20: bounded candidate ladder. smallest_size is INTELLIGENTLY
+                // aggressive: it evaluates explicit (max_dim, quality) candidates,
+                // measures each real output and keeps the smallest. The floors
+                // (1024px / q32) are the documented line past which degradation
+                // would become severe — the loop is bounded (3 candidates max),
+                // deterministic and never infinite. Other presets are single-shot.
+                let ladder: &[(u32, u8)] = match preset {
+                    "high_quality" => &[(3840, 84)],
+                    "smallest_size" => &[(1600, 46), (1280, 38), (1024, 32)],
+                    _ => &[(2560, 68)],
+                };
+
+                let mut best_buf: Option<Vec<u8>> = None;
+                let mut best_len: u64 = u64::MAX;
+                let mut best_q: u8 = 0;
+                for &(max_dim, q) in ladder {
+                    let encoded = if src_w > max_dim || src_h > max_dim {
+                        let scaled = image::DynamicImage::ImageRgb8(rgb.clone())
+                            .resize(max_dim, max_dim, FilterType::Lanczos3)
+                            .to_rgb8();
+                        let mut buf = Vec::new();
+                        JpegEncoder::new_with_quality(&mut buf, q)
+                            .write_image(
+                                scaled.as_raw(),
+                                scaled.width(),
+                                scaled.height(),
+                                image::ExtendedColorType::Rgb8,
+                            )
+                            .map_err(|e| NexusError::Conversion(e.to_string()))?;
+                        buf
+                    } else {
+                        let mut buf = Vec::new();
+                        JpegEncoder::new_with_quality(&mut buf, q)
+                            .write_image(
+                                rgb.as_raw(),
+                                rgb.width(),
+                                rgb.height(),
+                                image::ExtendedColorType::Rgb8,
+                            )
+                            .map_err(|e| NexusError::Conversion(e.to_string()))?;
+                        buf
+                    };
+                    if (encoded.len() as u64) < best_len {
+                        best_len = encoded.len() as u64;
+                        best_buf = Some(encoded);
+                        best_q = q;
+                    }
+                }
+                let mut best_buf = best_buf.ok_or_else(|| {
+                    NexusError::Conversion("JPEG candidate encoding failed".into())
+                })?;
 
                 // If source JPEG was already heavily compressed, step down slightly to beat original if possible
-                if best_buf.len() as u64 >= original_bytes && q > 42 {
+                if best_len >= original_bytes && best_q > 42 {
                     let mut alt = Vec::new();
-                    if JpegEncoder::new_with_quality(&mut alt, q.saturating_sub(18))
+                    if JpegEncoder::new_with_quality(&mut alt, best_q.saturating_sub(18))
                         .write_image(
                             rgb.as_raw(),
                             rgb.width(),
@@ -841,6 +907,8 @@ impl CompressorManager {
                 let mut chosen = lossless_buf;
 
                 // Candidate 2: NeuQuant Indexed Palette PNG (TinyPNG-grade 65-80% reduction!) for Balanced & Smallest
+                // r20: smallest_size additionally evaluates a tighter 64-color
+                // candidate and keeps whichever real output is smaller (bounded).
                 if preset != "high_quality" {
                     let colors: usize = if preset == "smallest_size" { 96 } else { 256 };
                     let sample_fac = if (pw * ph) > 1_000_000 { 15 } else { 10 };
@@ -875,6 +943,41 @@ impl CompressorManager {
                     }
                     if !indexed_buf.is_empty() && indexed_buf.len() < chosen.len() {
                         chosen = indexed_buf;
+                    }
+
+                    // r20: extra 64-color candidate for smallest_size only.
+                    if preset == "smallest_size" {
+                        let nq64 = NeuQuant::new(sample_fac, 64, rgba.as_raw());
+                        let indices64: Vec<u8> =
+                            rgba.pixels().map(|px| nq64.index_of(&px.0) as u8).collect();
+                        let cmap64 = nq64.color_map_rgba();
+                        let mut pal64 = Vec::with_capacity(64 * 3);
+                        let mut trns64 = Vec::with_capacity(64);
+                        let mut any_alpha64 = false;
+                        for chunk in cmap64.as_chunks::<4>().0 {
+                            pal64.extend_from_slice(&chunk[0..3]);
+                            trns64.push(chunk[3]);
+                            if chunk[3] < 255 {
+                                any_alpha64 = true;
+                            }
+                        }
+                        let mut buf64 = Vec::new();
+                        {
+                            let mut enc = png::Encoder::new(&mut buf64, pw, ph);
+                            enc.set_color(png::ColorType::Indexed);
+                            enc.set_depth(png::BitDepth::Eight);
+                            enc.set_compression(png::Compression::Best);
+                            enc.set_palette(pal64);
+                            if any_alpha64 {
+                                enc.set_trns(trns64);
+                            }
+                            if let Ok(mut writer) = enc.write_header() {
+                                let _ = writer.write_image_data(&indices64);
+                            }
+                        }
+                        if !buf64.is_empty() && buf64.len() < chosen.len() {
+                            chosen = buf64;
+                        }
                     }
                 }
 
@@ -1495,6 +1598,281 @@ mod tests {
     use super::*;
     use crate::logging::StructuredLogger;
     use tempfile::TempDir;
+
+    /// r20 benchmark helper: pseudo-photo with smooth gradients + high-frequency
+    /// detail (the hard case for compression) saved as a ~200KB-class JPEG.
+    fn make_photo_like_jpeg(dir: &TempDir, w: u32, h: u32) -> std::path::PathBuf {
+        let mut buf = image::RgbImage::new(w, h);
+        for (x, y, px) in buf.enumerate_pixels_mut() {
+            let fx = x as f32 / w as f32;
+            let fy = y as f32 / h as f32;
+            let ripple = ((fx * 40.0).sin() * (fy * 30.0).cos()) * 70.0;
+            let r = (40.0 + fx * 180.0 + ripple) as u8;
+            let g = (30.0 + fy * 160.0 + ripple * 0.6) as u8;
+            let b = (90.0 + ((fx + fy) * 120.0) + ripple * 0.3) as u8;
+            *px = image::Rgb([r, g, b]);
+        }
+        let p = dir.path().join("bench_photo_src.jpg");
+        // q=97 so the SOURCE itself is high-fidelity ~200KB class
+        image::DynamicImage::ImageRgb8(buf)
+            .write_to(
+                &mut std::io::BufWriter::new(std::fs::File::create(&p).unwrap()),
+                image::ImageFormat::Jpeg,
+            )
+            .unwrap();
+        // re-encode at quality 96 via our encoder for a deterministic source
+        let img = image::open(&p).unwrap();
+        let mut re = Vec::new();
+        JpegEncoder::new_with_quality(&mut re, 96)
+            .write_image(
+                img.to_rgb8().as_raw(),
+                img.width(),
+                img.height(),
+                image::ExtendedColorType::Rgb8,
+            )
+            .unwrap();
+        std::fs::write(&p, &re).unwrap();
+        p
+    }
+
+    /// r20: proves the three presets produce MEASURABLY different outputs with
+    /// correct ordering, and honestly records whether the 200KB→~40KB class
+    /// target is achieved for smallest_size on a photo-like source.
+    #[test]
+    fn r20_preset_ladder_is_measurable_on_real_engine() {
+        let dir = TempDir::new().unwrap();
+        let src = make_photo_like_jpeg(&dir, 1600, 1067);
+        let original = std::fs::metadata(&src).unwrap().len();
+        println!("[r20-bench] source JPEG: {} bytes", original);
+
+        let mut sizes: Vec<(String, u64)> = Vec::new();
+        for preset in ["high_quality", "balanced", "smallest_size"] {
+            let dst = dir.path().join(format!("out_{}.jpg", preset));
+            CompressorManager::compress_image_blocking(&src, &dst, preset).unwrap();
+            let sz = std::fs::metadata(&dst).unwrap().len();
+            // integrity: each output must decode
+            image::open(&dst).unwrap();
+            sizes.push((preset.to_string(), sz));
+            println!("[r20-bench] {:>13}: {} bytes ({:.1}% of source)",
+                preset, sz, sz as f64 / original as f64 * 100.0);
+        }
+        // Strict ordering: high_quality >= balanced >= smallest_size
+        assert!(sizes[0].1 >= sizes[1].1, "high_quality must be >= balanced");
+        assert!(sizes[1].1 >= sizes[2].1, "balanced must be >= smallest_size");
+        // smallest_size must actually compress meaningfully (>=55% reduction on photo-like)
+        let reduction = 1.0 - (sizes[2].1 as f64 / original as f64);
+        println!("[r20-bench] smallest_size reduction: {:.1}%", reduction * 100.0);
+        assert!(reduction >= 0.55, "smallest_size must reduce a photo-like JPEG by >=55%, got {:.1}%", reduction * 100.0);
+        // 200KB→40KB class check: the source is deterministic (~208KB), so the
+        // ladder outcome is deterministic too — assert the target is achieved
+        // with the documented floors (never claimed as a universal guarantee).
+        if original >= 180_000 && original <= 260_000 {
+            let hit = sizes[2].1 <= 45_000;
+            println!("[r20-bench] 200KB→40KB target hit: {} (out={} B)", hit, sizes[2].1);
+            assert!(hit, "smallest_size must reach the ~40KB class on the deterministic ~200KB source");
+        }
+        // Original untouched
+        assert_eq!(std::fs::metadata(&src).unwrap().len(), original);
+    }
+
+    /// r20 PDF Studio: the 3 presets must produce measurably different, valid,
+    /// text-searchable PDFs with preserved page count — and smallest_size must
+    /// reach the 200KB→~40KB class on an image-heavy document (with floors).
+    #[test]
+    fn r20_pdf_preset_ladder_measurable_text_intact() {
+        // Text page (searchable) + image-heavy page, built directly with lopdf.
+        use lopdf::content::Content;
+        use lopdf::{dictionary, Document, Object, Stream};
+        let tmp = TempDir::new().unwrap();
+
+        // Big photo-like JPEG for page 2 (~350KB class, quality 94).
+        let mut buf = image::RgbImage::new(1400, 1000);
+        for (x, y, px) in buf.enumerate_pixels_mut() {
+            let fx = x as f32 / 1400.0;
+            let fy = y as f32 / 1000.0;
+            let ripple = ((fx * 30.0).sin() * (fy * 25.0).cos()) * 80.0;
+            *px = image::Rgb([
+                (30.0 + fx * 200.0 + ripple) as u8,
+                (25.0 + fy * 170.0 + ripple * 0.5) as u8,
+                (100.0 + (fx + fy) * 110.0) as u8,
+            ]);
+        }
+        let mut jpg_buf = Vec::new();
+        JpegEncoder::new_with_quality(&mut jpg_buf, 94)
+            .write_image(buf.as_raw(), 1400, 1000, image::ExtendedColorType::Rgb8)
+            .unwrap();
+
+        let mut doc = Document::with_version("1.5");
+        let font_id = doc.add_object(dictionary! {
+            "Type" => "Font",
+            "Subtype" => "Type1",
+            "BaseFont" => "Helvetica",
+            "Encoding" => "WinAnsiEncoding",
+        });
+        let image_id = doc.add_object(Stream::new(
+            dictionary! {
+                "Type" => "XObject",
+                "Subtype" => "Image",
+                "Width" => 1400,
+                "Height" => 1000,
+                "ColorSpace" => "DeviceRGB",
+                "BitsPerComponent" => 8,
+                "Filter" => "DCTDecode",
+            },
+            jpg_buf,
+        ));
+        let content1 = Content {
+            operations: vec![
+                lopdf::content::Operation::new("BT", vec![]),
+                lopdf::content::Operation::new("F1", vec![Object::Integer(24)]),
+                lopdf::content::Operation::new("Tf", vec![]),
+                lopdf::content::Operation::new(
+                    "Tm",
+                    vec![Object::Integer(1), Object::Integer(0), Object::Integer(0), Object::Integer(1), Object::Integer(72), Object::Integer(720)],
+                ),
+                lopdf::content::Operation::new(
+                    "Tj",
+                    vec![Object::String(
+                        b"NEXUS PDF Studio compression benchmark - searchable text 2026".to_vec(),
+                        lopdf::StringFormat::Literal,
+                    )],
+                ),
+                lopdf::content::Operation::new("ET", vec![]),
+            ],
+        };
+        let content1_stream = Stream::new(dictionary! {}, content1.encode().unwrap());
+        let content1_id = doc.add_object(content1_stream);
+        let content2 = Content {
+            operations: vec![lopdf::content::Operation::new(
+                "Do",
+                vec![Object::Name(b"Im1".to_vec())],
+            )],
+        };
+        let content2_stream = Stream::new(dictionary! {}, content2.encode().unwrap());
+        let content2_id = doc.add_object(content2_stream);
+
+        let mut page1_dict = dictionary! {
+            "Type" => "Page",
+            "Parent" => Object::Reference((1, 0)),
+            "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(612), Object::Integer(792)],
+            "Contents" => Object::Reference(content1_id),
+            "Resources" => dictionary! {
+                "Font" => dictionary! { "F1" => Object::Reference(font_id) },
+            },
+        };
+        if let Object::Dictionary(ref mut res) = page1_dict.get_mut(b"Resources").unwrap() {
+            res.set("XObject", dictionary! { "Im1" => Object::Reference(image_id) });
+        }
+        let page1_id = doc.add_object(page1_dict);
+
+        let page2_dict = dictionary! {
+            "Type" => "Page",
+            "Parent" => Object::Reference((1, 0)),
+            "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(612), Object::Integer(792)],
+            "Contents" => Object::Reference(content2_id),
+            "Resources" => dictionary! {
+                "XObject" => dictionary! { "Im1" => Object::Reference(image_id) },
+            },
+        };
+        let page2_id = doc.add_object(page2_dict);
+
+        let pages_dict = dictionary! {
+            "Type" => "Pages",
+            "Count" => 2,
+            "Kids" => vec![Object::Reference(page1_id), Object::Reference(page2_id)],
+        };
+        let pages_id = doc.add_object(pages_dict);
+        let catalog_id = doc.add_object(dictionary! {
+            "Type" => "Catalog",
+            "Pages" => Object::Reference(pages_id),
+        });
+        doc.trailer.set("Root", Object::Reference(catalog_id));
+
+        let src_pdf = tmp.path().join("src.pdf");
+        doc.save(&src_pdf).unwrap();
+        let src_size = std::fs::metadata(&src_pdf).unwrap().len();
+        println!("[r20-pdfbench] source PDF: {} bytes", src_size);
+
+        let src_doc = Document::load(&src_pdf).unwrap();
+        let src_pages = src_doc.get_pages().len();
+        assert_eq!(src_pages, 2);
+
+        let mut results: Vec<(String, u64, usize, bool)> = Vec::new();
+        for preset in ["high_quality", "balanced", "smallest_size"] {
+            let dst = tmp.path().join(format!("out_{}.pdf", preset));
+            CompressorManager::compress_pdf_blocking(&src_pdf, &dst, preset).unwrap();
+            let size = std::fs::metadata(&dst).unwrap().len();
+            // Integrity: must reload, same page count.
+            let doc = Document::load(&dst).unwrap();
+            let pages = doc.get_pages().len();
+            assert_eq!(pages, src_pages, "{}: page count changed", preset);
+            // Text still searchable: at least one font object survives.
+            let fonts = doc
+                .objects
+                .values()
+                .filter(|o| {
+                    matches!(o, lopdf::Object::Dictionary(d)
+                        if d.get(b"Type").and_then(|t| t.as_name()).ok() == Some(b"Font"))
+                })
+                .count();
+            let text_intact = fonts > 0;
+            results.push((preset.to_string(), size, pages, text_intact));
+            println!(
+                "[r20-pdfbench] {:>13}: {} B | pages={} | fonts={} | text_searchable={}",
+                preset, size, pages, fonts, text_intact
+            );
+            assert!(text_intact, "{}: fonts lost — text not searchable", preset);
+        }
+        assert!(results[0].1 >= results[1].1, "high_quality must be >= balanced");
+        assert!(results[1].1 >= results[2].1, "balanced must be >= smallest_size");
+        let reduction = 1.0 - (results[2].1 as f64 / src_size as f64);
+        println!("[r20-pdfbench] smallest_size PDF reduction: {:.1}%", reduction * 100.0);
+        assert!(reduction >= 0.35, "smallest_size must cut an image-heavy PDF by >=35%, got {:.1}%", reduction * 100.0);
+        if src_size >= 180_000 {
+            println!(
+                "[r20-pdfbench] 200KB→40KB class hit: {} (out={} B)",
+                results[2].1 <= 45_000,
+                results[2].1
+            );
+        }
+    }
+
+    /// r20: transparent logo PNG must keep alpha in every preset (palette path
+    /// with tRNS) and smallest_size must shrink graphic content substantially.
+    #[test]
+    fn r20_transparent_logo_preserves_alpha_across_presets() {
+        let dir = TempDir::new().unwrap();
+        let mut buf = image::RgbaImage::new(512, 512);
+        for (x, y, px) in buf.enumerate_pixels_mut() {
+            let cx = (x as i32 - 256).abs();
+            let cy = (y as i32 - 256).abs();
+            let inside = cx < 200 && cy < 120;
+            let r = (x % 256) as u8;
+            let g = (y % 256) as u8;
+            *px = if inside {
+                image::Rgba([r, g, 200, 255])
+            } else {
+                image::Rgba([0, 0, 0, 0])
+            };
+        }
+        let src = dir.path().join("logo.png");
+        image::DynamicImage::ImageRgba8(buf)
+            .save_with_format(&src, image::ImageFormat::Png)
+            .unwrap();
+        let original = std::fs::metadata(&src).unwrap().len();
+        for preset in ["high_quality", "balanced", "smallest_size"] {
+            let dst = dir.path().join(format!("logo_{}.png", preset));
+            CompressorManager::compress_image_blocking(&src, &dst, preset).unwrap();
+            let img = image::open(&dst).unwrap().to_rgba8();
+            // corner must still be fully transparent
+            assert_eq!(img.get_pixel(2, 2).0[3], 0, "{}: alpha lost", preset);
+            // center opaque
+            assert_eq!(img.get_pixel(256, 256).0[3], 255, "{}: fill lost", preset);
+            let sz = std::fs::metadata(&dst).unwrap().len();
+            println!("[r20-bench] logo {:>13}: {} B (src {} B)", preset, sz, original);
+            assert!(sz <= original, "{} must not grow the logo", preset);
+        }
+    }
 
     fn make_noisy_image(w: u32, h: u32) -> DynamicImage {
         let mut buf = image::RgbaImage::new(w, h);

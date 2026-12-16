@@ -1,0 +1,26 @@
+{
+  "passed": 4,
+  "total": 4,
+  "checks": [
+    {
+      "check": "phase23_reduced_motion_setting_roundtrip",
+      "passed": true,
+      "detail": "reduced_motion=True"
+    },
+    {
+      "check": "phase22_all_48_module_views_zero_horizontal_overflow",
+      "passed": true,
+      "detail": "violations=none"
+    },
+    {
+      "check": "phase9_required_testids_present_in_every_combination",
+      "passed": true,
+      "detail": "missing=none"
+    },
+    {
+      "check": "phase24_screenshots_captured",
+      "passed": true,
+      "detail": "count=24"
+    }
+  ]
+}

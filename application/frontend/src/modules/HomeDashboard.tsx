@@ -48,6 +48,8 @@ import {
   nexusRpc,
   triggerBrowserDownload,
 } from '../api/client';
+import { LivingArtStage } from '../livingArt/LivingArtStage';
+import { useLaSettings } from '../livingArt/laSettings';
 import {
   AreaSparkline,
   EmptyStatePanel,
@@ -198,6 +200,7 @@ export const HomeDashboard: React.FC<Props> = ({
   onRefresh,
   notify,
 }) => {
+  const [la] = useLaSettings();
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [perfRange, setPerfRange] = useState<TelemetryTimeRange>('1m');
   const [draftWidgets, setDraftWidgets] = useState<DashboardWidgetConfig[]>(
@@ -978,6 +981,8 @@ export const HomeDashboard: React.FC<Props> = ({
 
   // Pair adjacent 'downloads' and 'vault' widgets into a balanced 2-column Command Row
   const renderedBlocks: React.ReactNode[] = [];
+  // r42: the FIRST widget block shares a two-sided row with the compact Living
+  // Art artwork (side is a Settings choice — artwork and widgets exchange sides)
   for (let i = 0; i < orderedWidgets.length; i++) {
     const cur = orderedWidgets[i];
     const nxt = orderedWidgets[i + 1];
@@ -1038,7 +1043,7 @@ export const HomeDashboard: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <GlassButton
             size="sm"
             variant="ghost"
@@ -1066,7 +1071,26 @@ export const HomeDashboard: React.FC<Props> = ({
         </div>
       </div>
 
-      {renderedBlocks}
+      {/* r42 two-sided composition: compact Living Art signature on one side,
+          the primary widget block on the other (Settings → Placement swaps them). */}
+      <div
+        className={`home-duo la-side-${la.side}${renderedBlocks.length === 0 ? ' home-duo-solo' : ''}`}
+        data-testid="home-duo-row"
+        data-la-side={la.side}
+      >
+        {la.enabled && (
+          <div className="home-duo-art" data-testid="home-duo-art">
+            <LivingArtStage settings={settings} />
+          </div>
+        )}
+        {renderedBlocks.length > 0 && (
+          <div className="home-duo-widgets" data-testid="home-duo-widgets">
+            {renderedBlocks[0]}
+          </div>
+        )}
+      </div>
+
+      {renderedBlocks.slice(1)}
 
       <GlassModal
         open={customizeOpen}

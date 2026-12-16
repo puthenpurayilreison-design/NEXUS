@@ -1,0 +1,63 @@
+PASS  A1 compact section mounted
+PASS  A2 engine running on first activation — state=running renderer=nvt3d
+PASS  A3 frames actually advancing (rAF live) — lastFrameAge=1ms
+PASS  A4 frames counter grows while running — delta=10/1.4s
+PASS  A5 circular compact footprint (no rectangle stage) — size=236x236px css
+PASS  A6 footprint compact (≤320px at 1440w) — w=236
+PASS  A7 zero legacy UI elements (dock/popover/header/strip) — all 0
+PASS  A8 no AMBIENT FIELD strip on Home
+PASS  B1 zero Living Art controls on Home — controls=0
+PASS  B2 artwork section holds canvases only (no dock strip) — canvases=3
+PASS  B3 Living Art card exists in Settings
+PASS  B4 all required settings present
+PASS  B5 no settings-testid elements duplicated on Home — count=0
+PASS  C1 duo row present with side attribute — side=right
+PASS  C2 no overlap artwork↔widgets — overlap=0px²
+PASS  C3 widgets occupy the OPPOSITE side (never same side) — side=right widgetsW=842
+PASS  C4 placement=left swaps ENTIRE composition — side=left overlap=0
+PASS  C5 placement=right restores mirrored composition — side=right
+PASS  D1 size=small → 172px footprint — w=172
+PASS  D2 size=small no overlap with widgets — overlap=0
+PASS  D1 size=medium → 236px footprint — w=236
+PASS  D2 size=medium no overlap with widgets — overlap=0
+PASS  D1 size=large → 300px footprint — w=300
+PASS  D2 size=large no overlap with widgets — overlap=0
+PASS  E1 state=running only while loop advances — state=running framesAdvancing=true
+PASS  E2 disabled → compact artwork removed from Home
+PASS  E3 disabled → ZERO animation activity (0 frames) — delta=0
+PASS  E4 re-enable → loop restarts (running again) — state=running
+PASS  E5 frames advancing after re-enable — delta=43/2.5s
+PASS  E6 reduced motion → paused-motion + static poster — framesDelta=0 state=paused-motion:true
+PASS  E7 truthful static badge visible when not animating
+PASS  E8 autoEvolve=false respected (choreo off, loop alive) — autoEvolve=false state=running
+PASS  E9 phase context frozen while evolution off — phaseId=lunar-reveal
+PASS  F1 scene=auto resolves to a seeded scene — scene=planets nextIn=128s
+PASS  F2 rotation advances to a DIFFERENT scene via engine path — planets → sun api=true
+PASS  F3 rotation timer rearmed with fresh cadence — nextIn=145s
+PASS  F4 still running after rotation (crossfade did not stall loop) — state=running
+PASS  G1 scene=jellyfish renders + animates (live switch) — state=running delta=22/2.2s renderer=nvt3d attr=jellyfish
+PASS  G1 scene=sun renders + animates (live switch) — state=running delta=10/2.2s renderer=nvt3d attr=sun
+PASS  G1 scene=moon renders + animates (live switch) — state=running delta=22/2.2s renderer=nvt3d attr=moon
+PASS  G1 scene=planets renders + animates (live switch) — state=running delta=20/2.2s renderer=nvt3d attr=planets
+PASS  G1 scene=butterflies renders + animates (live switch) — state=running delta=45/2.2s renderer=nvt2d attr=butterflies
+PASS  G1 scene=lifeforms renders + animates (live switch) — state=running delta=45/2.2s renderer=nvt2d attr=lifeforms
+PASS  G1 scene=aurora renders + animates (live switch) — state=running delta=53/2.2s renderer=nvt2d attr=aurora
+PASS  G1 scene=nebula renders + animates (live switch) — state=running delta=42/2.2s renderer=nvt2d attr=nebula
+PASS  H1 context lost → engine degrades to 2D fallback — renderer=nvt2d fallback=context-lost
+PASS  H2 loop STAYS alive through fallback (degraded, not frozen) — state=degraded
+PASS  H3 2D fallback keeps animating — delta=21/1s
+PASS  H4 after restore: 3D resumed OR 2D loop demonstrably alive — renderer=nvt2d delta=6/1s
+PASS  I1 intensity+quality changed live via SPA nav (no reload) — intensity=high quality=medium
+PASS  I2 engine survived SPA navigation (same debug object identity)
+PASS  I3 persistence: side/size/scene survive reload — side=left w=300 scene=sun
+PASS  J1 after repeated Home↔Settings navigation loop still runs — delta=20/2.5s state=running
+PASS  J2 no frame-rate anomaly (no double loop) — delta=20/2.5s (≤160 = single rAF)
+PASS  J3 fps in sane single-engine band — fps=22.5
+PASS  K1 responsive @1920px: artwork fits + no overlap — artW=300 side=left
+PASS  K1 responsive @1280px: artwork fits + no overlap — artW=300 side=left
+PASS  K1 responsive @900px: artwork fits + no overlap — artW=566 side=left
+PASS  L1 disabled → 0 frames over 1.6s window — delta=0
+PASS  M1 factory defaults → enabled + running on first Home visit — state=running
+PASS  N1 zero console/page errors across the whole session — clean
+
+TOTAL: 61 pass, 0 fail

@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FolderOpen,
   Gauge,
   Globe,
   Pause,
@@ -17,11 +18,13 @@ import {
 } from 'lucide-react';
 import { AppSettings, DownloadItem, DownloadOverview } from '../types/nexus';
 import {
+  copyTextToClipboard,
   formatBytes,
   formatEta,
   formatSpeed,
   nexusRpc,
-  triggerBrowserDownload,
+  revealOutputFile,
+  saveOutputFile,
 } from '../api/client';
 import {
   AreaSparkline,
@@ -430,8 +433,21 @@ export const DownloadManager: React.FC<Props> = ({
                         )}
                         <GlassButton
                           size="sm"
+                          variant="ghost"
+                          onClick={async () => {
+                            const ok = await revealOutputFile(item.final_path);
+                            if (!ok) notify('Could not open the containing folder.', 'error');
+                          }}
+                        >
+                          <FolderOpen className="w-4 h-4" /> View in Folder
+                        </GlassButton>
+                        <GlassButton
+                          size="sm"
                           variant="secondary"
-                          onClick={() => triggerBrowserDownload(item.final_path, item.filename)}
+                          onClick={async () => {
+                            const ok = await saveOutputFile(item.final_path, item.filename);
+                            if (!ok) notify('File unavailable on disk — it may have been moved or deleted.', 'error');
+                          }}
                         >
                           <ExternalLink className="w-3.5 h-3.5" /> Save File
                         </GlassButton>
@@ -597,9 +613,12 @@ export const DownloadManager: React.FC<Props> = ({
               <GlassButton
                 size="sm"
                 variant="secondary"
-                onClick={() => {
-                  navigator.clipboard.writeText(shaItem.sha256 || '');
-                  notify('SHA-256 hash copied.', 'info');
+                onClick={async () => {
+                  const ok = await copyTextToClipboard(shaItem.sha256 || '');
+                  notify(
+                    ok ? 'SHA-256 hash copied.' : 'Clipboard unavailable in this browser context.',
+                    ok ? 'info' : 'error'
+                  );
                 }}
               >
                 <Copy className="w-3.5 h-3.5" /> Copy Hash
@@ -632,9 +651,12 @@ export const DownloadManager: React.FC<Props> = ({
             <GlassButton
               size="sm"
               variant="primary"
-              onClick={() => {
-                navigator.clipboard.writeText(bookmarkletCode);
-                notify('Bookmarklet copied to clipboard.', 'success');
+              onClick={async () => {
+                const ok = await copyTextToClipboard(bookmarkletCode);
+                notify(
+                  ok ? 'Bookmarklet copied to clipboard.' : 'Clipboard unavailable in this browser context.',
+                  ok ? 'success' : 'error'
+                );
               }}
             >
               <Copy className="w-3.5 h-3.5" /> Copy Bookmarklet

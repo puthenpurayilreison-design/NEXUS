@@ -10,7 +10,7 @@ Unicode True
 
 !define APP_NAME "NEXUS"
 !define APP_FULL_NAME "NEXUS — Ultimate PC Toolbox"
-!define APP_VERSION "1.0.0"
+!define APP_VERSION "1.0.0.29"
 !define APP_PUBLISHER "NEXUS Engineering"
 !define APP_EXE "NEXUS.exe"
 !define UNINSTALL_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXUS"
@@ -24,11 +24,11 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 ; Version Information Resource embedded in Setup .exe
-VIProductVersion "1.0.0.11"
+VIProductVersion "1.0.0.29"
 VIAddVersionKey "ProductName" "${APP_FULL_NAME}"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
-VIAddVersionKey "FileDescription" "${APP_FULL_NAME} Windows x64 Setup (Final-r11)"
-VIAddVersionKey "FileVersion" "${APP_VERSION}.11"
+VIAddVersionKey "FileDescription" "${APP_FULL_NAME} Windows x64 Setup (Final-r29)"
+VIAddVersionKey "FileVersion" "${APP_VERSION}"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 ${APP_PUBLISHER}. MIT License."
 

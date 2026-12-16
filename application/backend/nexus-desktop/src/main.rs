@@ -22,6 +22,7 @@ fn main() {
     let engine = NexusEngine::init_default().expect("Failed to initialize NEXUS Core Engine");
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .manage(engine)
         .invoke_handler(tauri::generate_handler![nexus_rpc])
         .run(tauri::generate_context!())

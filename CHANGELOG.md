@@ -1,0 +1,74 @@
+# CHANGELOG — NEXUS
+
+Tutte le novità notevoli per versione. Le voci provengono dai report di rilascio conservati in [`documentation/archive/`](documentation/archive/) (uno per round R); l'attuale 1.0.0.41 è documentata in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md).
+
+---
+
+## 1.0.0.41 (attuale — round R42)
+
+**Living Art Compact Icon Redesign & Animation Engine Repair.**
+
+- **Redesign compatto della Home**: rimossi stage/strip/dock/popover legacy (0 residui DOM verificati); artwork circolare senza bordi (172/236/300px) con mask feathered e caption liveness; qualità 3D NVT r41 invariata.
+- **Layout two-sided**: l'artwork sta sempre sul lato opposto al primo blocco widget; il Placement L/R in Impostazioni scambia l'intera composizione; sotto 1024px layout a stack.
+- **Configurazione solo in Impostazioni**: nuova card "Living Art — Compact Signature" (enabled/evolution/scena+Auto/placement/size/intensity/quality/reduced-motion) via `useLaSettings` — zero modifiche allo schema `AppSettings`, update live, persistenza reload + cross-tab.
+- **Riparazione motore (root cause reale del "ON ma non parte")**:
+  - BUG-20: `loopStep` senza guardia → catena rAF morta con `running` stale (freeze silenzioso) → guard + escalation onesta a `failed`;
+  - BUG-21: race init 3D → scena 3D-native bloccata su fallback 2D per sempre → il resolve valuta ora il sceneId corrente;
+  - BUG-22: snapshot cross-tab stantii; BUG-23: telemetria bugiarda — entrambi corretti.
+- **Instrumentation rev4**: 8 stati runtime (running / idle-init / paused-disabled / paused-motion / paused-hidden / paused-offscreen / degraded / failed) derivati da **fatti** (frames advancing <2s), mai da intent; debug su `__NEXUS_LA_DEBUG`; badge UI truthfulness.
+- **Rotazione "auto" seedata** (mulberry32 + Fisher-Yates, 110–170s, avanza solo a loop running) + API debug `rotateNow()`.
+- **Test**: suite R42 dedicata **61/61 ×2 run** (0 errori console); regressioni r37 20/20, r31 27/27; r38 5/7 identico su 1.0.0.40 (bot-gate YouTube esterno, non-regressione provata); soak 30' con 0 frame errors (soak "pulito" rinviato: ambiente di build sotto carico esterno 7–10 — **non testato**, documentato).
+- **Packaging**: Linux + Windows (Portable zip e Setup NSIS) ricostruiti dal sorgente aggiornato; `app_info` version `1.0.41`; proprietà exe `1.0.0.41`.
+- *Fonte del confronto con 1.0.0.40: R42_REPORT (il codice 1.0.0.40 non è più nell'albero sorgente — i pack40 contenevano solo binari e sono ora in backup; confronto binario non effettuato).*
+
+## 1.0.0.40 (R41) — NVT Expanded Living Universe
+Espansione universo Living Art 3D (NVT): nuove scene/qualità 3D, probe e soak dedicati, fix remount/entry 3D. Dettagli: `archive/R41_REPORT.md`.
+
+## 1.0.0.39 (R40) — Living Art Hyperreal Upgrade
+Upgrade hyperreal delle scene Living Art. Dettagli: `archive/R40_REPORT.md`.
+
+## 1.0.0.38 (R39) — Project Homing: Living Art Experience
+Introduzione della Living Art Experience sulla Home, engine e telemetria dedicate. Dettagli: `archive/R39_REPORT.md`.
+
+## 1.0.0.37 (R38) — Root cause progresso yt-dlp
+`--print` implicava `--quiet`: sopprimeva TUTTO il progresso dei download social. Fix del flusso di progresso reale. Dettagli: `archive/R38_PROGRESS_FLOW_E2E`… (`R38_REPORT.md`).
+
+## 1.0.0.36 (R37) — Sidebar: HOME restore + NEXUS LIVE → Other
+HOME torna prima voce di navigazione; NEXUS LIVE spostato nel gruppo "Other". Dettagli: `archive/R37_REPORT.md`.
+
+## 1.0.0.35 (R36) — Fix barra di progresso "3% → 100% rapido"
+Root cause della progress bar non precisa; precisione per-byte. Dettagli: `archive/R36_REPORT.md`.
+
+## 1.0.0.34 (R35) — NEXUS LIVE: playback & logo
+Fix critici di riproduzione IPTV e motore logo canali con fallback. Dettagli: `archive/R35_REPORT.md`.
+
+## 1.0.0.33 (R34) — Extreme Performance & Precision Progress Engine
+Motore di performance estremo e progresso preciso; fix "View in Folder". Dettagli: `archive/R34_REPORT.md`.
+
+## 1.0.0.32 (R33) — Media folder `C:\Nexus-Videos` + velocità
+Cartella media dedicata e accelerazione inspect/download. Dettagli: `archive/R33_REPORT.md`.
+
+## 1.0.0.31 (R32) — Sidebar Reorganization
+Riorganizzazione completa della navigazione laterale. Dettagli: `archive/R32_REPORT.md`.
+
+## R31 (report §18, delivery 1.0.0.30 circa)
+Consolidamento sidebar/UI con suite dedicata (27 test). Dettagli: `archive/R31_REPORT.md`.
+
+## R28 — Universal Slider & Liquid Glass Experience
+Slider universali su tutta l'app con audit dedicato. Dettagli: `archive/R28_SLIDER_REPORT.md`.
+
+## R23 / NEX-5 — Campagna forensa master
+OmniBrain: router, tools, verifier, policy. Dettagli: `archive/R23_FORENSIC_MASTER_NEX5_REPORT.md`.
+
+## 1.0.0.20 (R20) — Premium interactions, compression misurata & vault hardening
+Interazioni premium, compressione verificata, hardening del Vault. Dettagli: `archive/R20_PREMIUM_INTERACTIONS_COMPRESSION_VAULT_REPORT.md`.
+
+## 1.0.0.17 (R17) — Consolidation & Freeze / Master Audit 28 fasi
+Audit master a 28 fasi, consolidamento e freeze, acceptance Windows 11. Dettagli: `archive/R17_*`.
+
+## v1.0.0 "Final" (pre-r17, artefatti r9/r11)
+Prime distribuzioni Windows (installer + portable) oggi in backup; il codice corrispondente non è conservato nell'albero.
+
+---
+
+> Nota metodologica: per le versioni ≤ 1.0.0.40 il changelog riassume i titoli/contenuti dei report archiviati (non è stato possibile rieseguire diff di codice per ogni versione). Per 1.0.0.41 la lista sopra riflette le modifiche documentate in R42_REPORT.

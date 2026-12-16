@@ -18,6 +18,7 @@ import {
   Home,
   Info,
   Layers,
+  LayoutGrid,
   Lock,
   Mail,
   Minimize2,
@@ -30,8 +31,10 @@ import {
   ShieldAlert,
   Sparkles,
   Sun,
+  Tv,
   Unlock,
   X,
+  Smartphone,
 } from 'lucide-react';
 import {
   AppNotification,
@@ -74,6 +77,8 @@ const MODULE_LOADERS = {
   ai: () => import('./modules/AiAssistant').then((m) => ({ default: m.AiAssistant })),
   media: () =>
     import('./modules/MediaDownloader').then((m) => ({ default: m.MediaDownloader })),
+  live: () =>
+    import('./modules/NexusLive').then((m) => ({ default: m.NexusLive })),
   downloads: () =>
     import('./modules/DownloadManager').then((m) => ({ default: m.DownloadManager })),
   converter: () =>
@@ -89,6 +94,8 @@ const MODULE_LOADERS = {
     import('./modules/PrivateVault').then((m) => ({ default: m.PrivateVault })),
   tempmail: () =>
     import('./modules/TempMail').then((m) => ({ default: m.TempMail })),
+  tempnumber: () =>
+    import('./modules/TempNumber').then((m) => ({ default: m.TempNumber })),
   analyzer: () =>
     import('./modules/PcAnalyzer').then((m) => ({ default: m.PcAnalyzer })),
   cleaner: () =>
@@ -99,6 +106,7 @@ const MODULE_LOADERS = {
 
 const AiAssistant = React.lazy(MODULE_LOADERS.ai);
 const MediaDownloader = React.lazy(MODULE_LOADERS.media);
+const NexusLive = React.lazy(MODULE_LOADERS.live);
 const DownloadManager = React.lazy(MODULE_LOADERS.downloads);
 const FileConverter = React.lazy(MODULE_LOADERS.converter);
 const UniversalCompressor = React.lazy(MODULE_LOADERS.compressor);
@@ -106,6 +114,7 @@ const PdfStudio = React.lazy(MODULE_LOADERS['images-pdf']);
 const QrStudio = React.lazy(MODULE_LOADERS.qr);
 const PrivateVault = React.lazy(MODULE_LOADERS.vault);
 const TempMail = React.lazy(MODULE_LOADERS.tempmail);
+const TempNumber = React.lazy(MODULE_LOADERS.tempnumber);
 const PcAnalyzer = React.lazy(MODULE_LOADERS.analyzer);
 const SystemCleaner = React.lazy(MODULE_LOADERS.cleaner);
 const SettingsCenter = React.lazy(MODULE_LOADERS.settings);
@@ -127,20 +136,29 @@ interface UiToast {
   read: boolean;
 }
 
+// Definitive sidebar hierarchy (user-mandated): 10 primary modules always
+// visible, 4 secondary modules inside the expandable OTHER section.
+// HOME keeps its route/id but is presented by the brand button (group
+// r37: HOME is rendered as the very first navigation item (top of the
+// sidebar, below the brand header) via SidebarNav's homeItem prop).
 const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
-  { id: 'home', label: 'HOME', subtitle: 'Command Center', group: 'Core & Intelligence', icon: Home },
-  { id: 'ai', label: 'AI', subtitle: 'Local Qwen 3.5', group: 'Core & Intelligence', icon: Bot },
+  { id: 'home', label: 'HOME', subtitle: 'Command Center', group: 'Home', icon: Home },
+  { id: 'ai', label: 'NEXUS AI', subtitle: 'Local Qwen 3.5', group: 'Core & Intelligence', icon: Bot },
+  { id: 'analyzer', label: 'PC ANALYZER', subtitle: 'Hardware Intelligence', group: 'Core & Intelligence', icon: Cpu },
   { id: 'media', label: 'MEDIA DOWNLOADER', subtitle: 'Video & Audio', group: 'Media & Transfers', icon: Globe },
-  { id: 'downloads', label: 'DOWNLOAD MANAGER', subtitle: 'Multi-Stream Queue', group: 'Media & Transfers', icon: ArrowDownToLine },
   { id: 'converter', label: 'FILE CONVERTER', subtitle: '26 Formats', group: 'File & Document Studio', icon: RefreshCw },
   { id: 'compressor', label: 'COMPRESSOR', subtitle: 'PDF • Media • ZIP', group: 'File & Document Studio', icon: Minimize2 },
   { id: 'images-pdf', label: 'PDF STUDIO', subtitle: 'Vector Engine', group: 'File & Document Studio', icon: Layers },
-  { id: 'qr', label: 'QR STUDIO', subtitle: 'Create & Scan', group: 'File & Document Studio', icon: QrCode },
   { id: 'vault', label: 'PRIVATE VAULT', subtitle: 'Zero-Plaintext AEAD', group: 'System & Security', icon: Lock },
-  { id: 'tempmail', label: 'TEMP MAIL', subtitle: 'Disposable & Catch-All', group: 'System & Security', icon: Mail },
-  { id: 'analyzer', label: 'PC ANALYZER', subtitle: 'Hardware Intelligence', group: 'System & Security', icon: Cpu },
-  { id: 'cleaner', label: 'CLEANER & X-RAY', subtitle: 'Storage X-Ray & Safe Trash', group: 'System & Security', icon: Sparkles },
+  { id: 'cleaner', label: 'SYSTEM CLEANER', subtitle: 'Storage X-Ray & Safe Trash', group: 'System & Security', icon: Sparkles },
   { id: 'settings', label: 'SETTINGS', subtitle: 'Preferences', group: 'System & Security', icon: Settings },
+  // r37: NEXUS LIVE moved from the main sidebar into the collapsible OTHER
+  // section (user requirement) — same module id/route, first OTHER entry.
+  { id: 'live', label: 'NEXUS LIVE', subtitle: 'IPTV Media Center', group: 'Altro', icon: Tv },
+  { id: 'tempmail', label: 'TEMP MAIL', subtitle: 'Disposable & Catch-All', group: 'Altro', icon: Mail },
+  { id: 'tempnumber', label: 'TEMP NUMBER', subtitle: 'Free Public SMS', group: 'Altro', icon: Smartphone },
+  { id: 'qr', label: 'QR STUDIO', subtitle: 'Create & Scan', group: 'Altro', icon: QrCode },
+  { id: 'downloads', label: 'DOWNLOAD MANAGER', subtitle: 'Multi-Stream Queue', group: 'Altro', icon: ArrowDownToLine },
 ];
 
 const NAV_GROUPS: NavGroupKey[] = [
@@ -148,6 +166,16 @@ const NAV_GROUPS: NavGroupKey[] = [
   'Media & Transfers',
   'File & Document Studio',
   'System & Security',
+  'Altro',
+];
+
+/** Modules presented exclusively inside the expandable OTHER section. */
+const ALTRO_MODULE_IDS: readonly ModuleId[] = [
+  'live',
+  'tempmail',
+  'tempnumber',
+  'qr',
+  'downloads',
 ];
 
 function resolveRouteFromHash(rawHash: string): {
@@ -179,6 +207,9 @@ function resolveRouteFromHash(rawHash: string): {
   if (clean === 'compressor' || clean === 'universal-compressor' || clean === 'compress') {
     return { moduleId: 'compressor' };
   }
+  if (clean === 'live' || clean === 'nexus-live' || clean === 'iptv') {
+    return { moduleId: 'live' };
+  }
   if (clean === 'pdf' || clean === 'pdf-studio') {
     return { moduleId: 'images-pdf', pdfTab: 'compress' };
   }
@@ -198,6 +229,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   animation_intensity: BOOT_SNAPSHOT.animation_intensity,
   reduced_motion: BOOT_SNAPSHOT.reduced_motion,
   sidebar_collapsed: false,
+  sidebar_altro_open: false,
   download_dir: '',
   max_simultaneous_downloads: 3,
   speed_limit_kbps: 0,
@@ -250,6 +282,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     const onHashChange = () => {
       const target = resolveRouteFromHash(window.location.hash);
+      if (target.moduleId && ALTRO_MODULE_IDS.includes(target.moduleId)) {
+        altroNavIntentRef.current = true;
+        ensureAltroRevealed(target.moduleId);
+      }
       if (target.moduleId) {
         if (navDelayTimerRef.current !== null) {
           window.clearTimeout(navDelayTimerRef.current);
@@ -285,6 +321,7 @@ export const App: React.FC = () => {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [notifications, setNotifications] = useState<UiToast[]>([]);
@@ -422,13 +459,29 @@ export const App: React.FC = () => {
   // Load persisted settings, SQLite notifications & dashboard overview on startup
   useEffect(() => {
     nexusRpc<AppSettings>('settings_get')
-      .then((loaded) =>
-        setSettings({
+      .then((loaded) => {
+        const merged: AppSettings = {
           ...loaded,
           theme_id: normalizeThemeId(loaded.theme_id),
           theme: normalizeAppearance(loaded.theme),
-        })
-      )
+        };
+        // r37: if the mount deep-linked into an OTHER module, keep the section
+        // open even when the persisted payload still says closed (the mount
+        // effect has already persisted the open state); an explicit user
+        // close always wins over both.
+        if (
+          altroNavIntentRef.current &&
+          ALTRO_MODULE_IDS.includes(pendingModuleRef.current) &&
+          !altroUserClosedRef.current &&
+          !merged.sidebar_altro_open
+        ) {
+          merged.sidebar_altro_open = true;
+          void nexusRpc('settings_save', merged as unknown as Record<string, unknown>).catch(
+            () => undefined
+          );
+        }
+        setSettings(merged);
+      })
       .catch(() => {});
     nexusRpc<AppNotification[]>('notifications_list')
       .then((rows) => {
@@ -613,6 +666,11 @@ export const App: React.FC = () => {
               );
               refreshOverview();
             }
+            if (parsed?.type === 'tempnumber_event') {
+              window.dispatchEvent(
+                new CustomEvent('nexus:tempnumber-event', { detail: parsed })
+              );
+            }
           } catch {
             // ignore non-json frames
           }
@@ -740,8 +798,50 @@ export const App: React.FC = () => {
   // Tactile slight-delay module navigation: immediately glides the sidebar pill,
   // rail, click-ripple, and topbar breadcrumb first, then mounts the tool with a
   // multi-row stagger cascade opening transition (~72ms tactile beat).
+  // r31 Part A: ALTRO section toggle — persisted with the existing settings
+  // system (settings_save), same persistence path as sidebar_collapsed.
+  const toggleAltro = async (fromUser = true) => {
+    const next = { ...settings, sidebar_altro_open: !settings.sidebar_altro_open };
+    if (fromUser) {
+      altroUserClosedRef.current = !next.sidebar_altro_open;
+    }
+    setSettings(next);
+    try {
+      await nexusRpc('settings_save', next as unknown as Record<string, unknown>);
+    } catch {
+      // ignore
+    }
+  };
+
+  const altroNavIntentRef = useRef(false);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  // r37: deterministic OTHER reveal for in-session navigation toward one of
+  // its modules — invoked directly from navigateToModule and onHashChange so
+  // it also fires when the target module is ALREADY pending (effect deps
+  // would otherwise skip the update entirely).
+  const ensureAltroRevealed = useCallback((target: ModuleId) => {
+    if (!ALTRO_MODULE_IDS.includes(target)) return;
+    if (altroUserClosedRef.current) {
+      // explicit in-session navigation supersedes the earlier manual close
+      altroUserClosedRef.current = false;
+    }
+    const cur = settingsRef.current;
+    if (cur.sidebar_altro_open) return;
+    const next = { ...cur, sidebar_altro_open: true };
+    settingsRef.current = next;
+    setSettings(next);
+    void nexusRpc('settings_save', next as unknown as Record<string, unknown>).catch(
+      () => undefined
+    );
+  }, []);
+
   const navigateToModule = useCallback(
     (nextId: ModuleId) => {
+      if (ALTRO_MODULE_IDS.includes(nextId)) {
+        altroNavIntentRef.current = true;
+        ensureAltroRevealed(nextId);
+      }
       preloadModuleChunk(nextId);
       setNavPulse({ id: nextId, seq: Date.now() });
       if (disableMotion) {
@@ -767,8 +867,34 @@ export const App: React.FC = () => {
         mainScrollRef.current?.scrollTo({ top: 0 });
       }, 72);
     },
-    [activeModule, disableMotion]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeModule, disableMotion, ensureAltroRevealed]
   );
+
+  // r31.1: modules living inside the collapsible OTHER section auto-expand it
+  // whenever they become the target — user navigation AND deep links (#hash
+  // on first mount), so the active page is never hidden behind a closed group.
+  // r37: hydration-aware. The async settings_get response used to overwrite
+  // the auto-opened state with the stale persisted value (deep-link #live
+  // collapsed again right after mount). Now the hydrated payload is merged
+  // with the mount intent, and an explicit user close always wins.
+  const pendingModuleRef = useRef<ModuleId>(pendingModule);
+  pendingModuleRef.current = pendingModule;
+  const altroUserClosedRef = useRef(false);
+  // r37: in-session navigation intent toward an OTHER module (user click or
+  // hashchange deep link). A plain reload restores the persisted UI state
+  // instead of force-reopening the section over the user's last close.
+
+  useEffect(() => {
+    if (
+      altroNavIntentRef.current &&
+      ALTRO_MODULE_IDS.includes(pendingModule) &&
+      !settings.sidebar_altro_open
+    ) {
+      void toggleAltro();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingModule]);
 
   const activeThemeId = normalizeThemeId(settings.theme_id);
   const activeThemeDef = THEME_REGISTRY[activeThemeId];
@@ -785,8 +911,43 @@ export const App: React.FC = () => {
   const currentNavSubtitle =
     currentNav.id === 'vault' ? vaultStateLabel : currentNav.subtitle;
 
+  // ═══ NEX-6 r24: glass slidable tab bar — sliding indicator + auto-center ═══
+  const tabbarBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [tabbarIndicator, setTabbarIndicator] = useState({ x: 0, w: 0 });
+  React.useLayoutEffect(() => {
+    const scroller = document.querySelector<HTMLElement>(
+      '[data-testid="mobile-tabbar-scroller"]'
+    );
+    const update = () => {
+      const el = tabbarBtnRefs.current[currentNav.id];
+      if (!el) return;
+      setTabbarIndicator({ x: el.offsetLeft, w: el.offsetWidth });
+      if (scroller) {
+        const target = el.offsetLeft - (scroller.clientWidth - el.offsetWidth) / 2;
+        if (Math.abs(scroller.scrollLeft - target) > 24) {
+          scroller.scrollTo({
+            left: target,
+            behavior: disableMotion ? 'auto' : 'smooth',
+          });
+        }
+      }
+    };
+    update();
+    const raf = requestAnimationFrame(update);
+    const t = window.setTimeout(update, 260);
+    window.addEventListener('resize', update);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(t);
+      window.removeEventListener('resize', update);
+    };
+  }, [currentNav.id, disableMotion]);
+
   return (
-    <div className="nexus-ambient-bg h-screen w-screen overflow-hidden flex select-none">
+    <div
+      className="nexus-ambient-bg h-screen w-screen overflow-hidden flex select-none"
+      style={{ height: '100dvh' }}
+    >
       {/* Persistent Floating Apple Liquid Glass Sidebar (Role 4 Elevated) */}
       <motion.aside
         data-testid="nexus-sidebar"
@@ -795,7 +956,7 @@ export const App: React.FC = () => {
         initial={false}
         animate={{ width: settings.sidebar_collapsed ? 76 : 254 }}
         transition={disableMotion ? { duration: 0 } : APPLE_SPRING_SIDEBAR}
-        className="liquid-glass-elevated border-r border-[var(--glass-border)] h-full flex flex-col justify-between z-20 shrink-0 overflow-hidden"
+        className="nexus-sidebar-desktop liquid-glass-elevated border-r border-[var(--glass-border)] h-full hidden lg:flex lg:flex-col justify-between z-20 shrink-0 overflow-hidden"
       >
         <div className="flex-1 min-h-0 flex flex-col">
           {/* Brand Header with Full-Bleed Liquid Glass Squircle Icon + Top-Right About Info Button */}
@@ -869,6 +1030,7 @@ export const App: React.FC = () => {
           </div>
 
           <SidebarNav
+            homeItem={NAV_ITEMS.find((it) => it.group === 'Home')}
             items={NAV_ITEMS}
             groups={NAV_GROUPS}
             pendingModule={pendingModule}
@@ -881,6 +1043,8 @@ export const App: React.FC = () => {
             navPulse={navPulse}
             onPreload={preloadModuleChunk}
             onNavigate={navigateToModule}
+            altroOpen={settings.sidebar_altro_open}
+            onToggleAltro={toggleAltro}
           />
         </div>
 
@@ -924,7 +1088,7 @@ export const App: React.FC = () => {
       </motion.aside>
 
       {/* Main Content Shell */}
-      <div className="flex-1 flex flex-col h-full min-w-0 relative z-10">
+      <div className="flex-1 flex flex-col h-full min-w-0 relative z-10 nexus-tabbar-pad">
         {/* Top Translucent Liquid Glass Command Header (Role 4 Elevated) */}
         <header
           data-surface="liquid-glass-topbar"
@@ -1203,6 +1367,12 @@ export const App: React.FC = () => {
                     notify={notify}
                   />
                 )}
+                {activeModule === 'live' && (
+                  <NexusLive
+                    onNavigate={navigateToModule}
+                    notify={notify}
+                  />
+                )}
                 {activeModule === 'downloads' && (
                   <DownloadManager
                     settings={settings}
@@ -1245,6 +1415,12 @@ export const App: React.FC = () => {
                     settings={settings}
                     onNavigate={navigateToModule}
                     onCopySensitive={handleSensitiveCopy}
+                    notify={notify}
+                  />
+                )}
+                {activeModule === 'tempnumber' && (
+                  <TempNumber
+                    settings={settings}
                     notify={notify}
                   />
                 )}
@@ -1396,6 +1572,138 @@ export const App: React.FC = () => {
 
       {/* About NEXUS & Credits Modal */}
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+
+      {/* ═══ NEX-6 Mobile Bottom Tab Bar (< lg) — glass slidable nav, REISON VISION mobile ═══ */}
+      <nav
+        data-testid="nexus-mobile-tabbar"
+        data-surface="liquid-glass-nav"
+        data-material-role="elevated"
+        className="nexus-mobile-tabbar fixed bottom-0 inset-x-0 lg:hidden liquid-glass-elevated border-t border-[var(--glass-border)] z-40"
+        style={{ height: 'calc(var(--nexus-tabbar-h) + env(safe-area-inset-bottom, 0px))' }}
+      >
+        <div className="nexus-tabbar-scroller" data-testid="mobile-tabbar-scroller">
+          <div className="nexus-tabbar-track">
+            <span
+              aria-hidden="true"
+              data-testid="mobile-tabbar-indicator"
+              className="nexus-tabbar-indicator"
+              style={{
+                transform: `translateX(${tabbarIndicator.x}px)`,
+                width: `${tabbarIndicator.w}px`,
+                opacity: tabbarIndicator.w > 0 ? 1 : 0,
+              }}
+            />
+            {(
+              ['home', 'ai', 'media', 'downloads', 'vault'] as const
+            ).map((id) => {
+              const item = NAV_ITEMS.find((n) => n.id === id);
+              if (!item) return null;
+              const Icon = item.icon;
+              const active = currentNav.id === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  ref={(el) => { tabbarBtnRefs.current[id] = el; }}
+                  data-testid={`mobile-tab-${id}`}
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={(e) => {
+                    if (e.detail > 0) e.currentTarget.blur();
+                    navigateToModule(id);
+                  }}
+                  className={`nexus-tab-item ${
+                    active ? 'text-[var(--nexus-accent-ink)]' : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  <span className="p-1.5">
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <span className="nexus-tab-label">
+                    {item.label === 'MEDIA DOWNLOADER'
+                      ? 'MEDIA'
+                      : item.label === 'DOWNLOAD MANAGER'
+                        ? 'DOWNLOADS'
+                        : item.label === 'PRIVATE VAULT'
+                          ? 'VAULT'
+                          : item.label}
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              ref={(el) => { tabbarBtnRefs.current['more'] = el; }}
+              data-testid="mobile-tab-more"
+              aria-label="All modules"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                setMobileMoreOpen(true);
+              }}
+              className="nexus-tab-item text-[var(--text-muted)]"
+            >
+              <span className="p-1.5">
+                <LayoutGrid className="w-5 h-5" />
+              </span>
+              <span className="nexus-tab-label">MORE</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      {/* NEX-6: mobile all-modules sheet */}
+      <GlassModal
+        open={mobileMoreOpen}
+        title="All NEXUS Modules"
+        subtitle="Tap to navigate — desktop edition keeps the full sidebar"
+        onClose={() => setMobileMoreOpen(false)}
+        maxWidth="max-w-md"
+      >
+        <div className="grid grid-cols-3 gap-2.5" data-testid="mobile-more-grid">
+          {NAV_GROUPS.map((group) => (
+            <React.Fragment key={group}>
+              {NAV_ITEMS.filter((n) => n.group === group).map((item) => {
+                const Icon = item.icon;
+                const active = currentNav.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-testid={`mobile-more-${item.id}`}
+                    onClick={(e) => {
+                      if (e.detail > 0) e.currentTarget.blur();
+                      setMobileMoreOpen(false);
+                      navigateToModule(item.id);
+                    }}
+                    className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 transition-all ${
+                      active
+                        ? 'border-[var(--nexus-accent)] bg-[var(--nexus-accent-soft)]'
+                        : 'border-[var(--solid-card-border)]'
+                    }`}
+                  >
+                    <span className={`p-2 rounded-xl ${active ? 'accent-pill' : 'liquid-glass-subtle'}`}>
+                      <Icon className="w-5 h-5" />
+                    </span>
+                    <span className="text-[10px] font-semibold text-center leading-tight">
+                      {item.label === 'MEDIA DOWNLOADER'
+                        ? 'Media'
+                        : item.label === 'DOWNLOAD MANAGER'
+                          ? 'Downloads'
+                          : item.label === 'PRIVATE VAULT'
+                            ? 'Vault'
+                            : item.label === 'CLEANER & X-RAY'
+                              ? 'Cleaner'
+                              : item.label === 'FILE CONVERTER'
+                                ? 'Converter'
+                                : item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </div>
+      </GlassModal>
 
       {/* Native Glassmorphic Edit Context Menu (Replaces Browser Context Menu) */}
       <AnimatePresence>

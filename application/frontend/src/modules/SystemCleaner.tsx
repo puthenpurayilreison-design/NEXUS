@@ -1080,32 +1080,29 @@ export const SystemCleaner: React.FC<Props> = ({ notify }) => {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {/* Unit Standard Toggle (Decimal SI MB/GB Default vs Binary IEC MiB/GiB) */}
-            <div
-              className="liquid-segmented-strip inline-flex items-center p-0.5 rounded-xl text-[11px]"
-              role="group"
-              aria-label="Storage byte unit standard"
-            >
-              {(['SI', 'IEC'] as ByteUnitStandard[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  data-testid={`cleaner-unit-${m.toLowerCase()}`}
-                  onClick={() => setUnitMode(m)}
-                  title={
-                    m === 'SI'
-                      ? 'Decimal units (1 MB = 1,000 KB, 1 GB = 1,000 MB)'
-                      : 'Binary IEC units (1 MiB = 1,024 KiB, 1 GiB = 1,024 MiB)'
-                  }
-                  className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                    unitMode === m
-                      ? 'liquid-active-pill text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {m === 'SI' ? 'MB / GB' : 'MiB / GiB'}
-                </button>
-              ))}
-            </div>
+            <SegmentedGlassBar<'SI' | 'IEC'>
+              layoutId="cleaner-unit-seg"
+              size="xs"
+              ariaLabel="Storage byte unit standard"
+              value={unitMode}
+              onChange={(next) => setUnitMode(next)}
+              options={[
+                {
+                  id: 'SI',
+                  label: 'MB / GB',
+                  testId: 'cleaner-unit-si',
+                  title: 'Decimal units (1 MB = 1,000 KB, 1 GB = 1,000 MB)',
+                  accent: '#0D9488',
+                },
+                {
+                  id: 'IEC',
+                  label: 'MiB / GiB',
+                  testId: 'cleaner-unit-iec',
+                  title: 'Binary IEC units (1 MiB = 1,024 KiB, 1 GiB = 1,024 MiB)',
+                  accent: '#0EA5E9',
+                },
+              ]}
+            />
 
             {scanning ? (
               <GlassButton
@@ -1778,22 +1775,20 @@ export const SystemCleaner: React.FC<Props> = ({ notify }) => {
                         <span>Drive Capacity — {activeDrive.mount_point}</span>
                       </div>
                       {report.drives.length > 1 && (
-                        <div className="liquid-segmented-strip inline-flex items-center p-0.5 rounded-xl text-[11px]">
-                          {report.drives.slice(0, 6).map((drv, idx) => (
-                            <button
-                              key={drv.mount_point}
-                              type="button"
-                              onClick={() => setSelectedDriveIdx(idx)}
-                              className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                                idx === safeIdx
-                                  ? 'liquid-active-pill text-[var(--text-primary)]'
-                                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                              }`}
-                            >
-                              {drv.mount_point}
-                            </button>
-                          ))}
-                        </div>
+                        <SegmentedGlassBar<string>
+                          layoutId="xray-drive-seg"
+                          size="xs"
+                          ariaLabel="Storage drive"
+                          value={String(safeIdx)}
+                          onChange={(next) => setSelectedDriveIdx(Number(next))}
+                          options={report.drives.slice(0, 6).map((drv, idx) => ({
+                            id: String(idx),
+                            label: drv.mount_point,
+                            testId: `xray-drive-${idx}`,
+                            title: drv.mount_point,
+                            accent: idx === safeIdx ? '#0D9488' : undefined,
+                          }))}
+                        />
                       )}
                     </div>
 

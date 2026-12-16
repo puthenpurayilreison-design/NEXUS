@@ -1,0 +1,72 @@
+/**
+ * Living Art scene registry — definitions for the PROJECT HOMING collection.
+ * Instances are created lazily by the engine on first selection and disposed
+ * on switch/unmount; nothing renders until it is chosen.
+ */
+import type { LaSceneDef } from '../laTypes';
+import { JellyfishScene } from './jellyfish';
+import { SunScene } from './sun';
+import { MoonScene } from './moon';
+import { PlanetsScene } from './planets';
+import { ButterfliesScene } from './butterflies';
+import { LifeformsScene } from './lifeforms';
+import { AuroraScene } from './aurora';
+import { NebulaScene } from './nebula';
+import { StardustScene } from './stardust';
+
+export const SCENE_DEFS: readonly LaSceneDef[] = [
+  {
+    id: 'jellyfish',
+    label: 'Jellyfish',
+    subtitle: 'Bioluminescent deep-sea dancer',
+    create: () => new JellyfishScene(),
+  },
+  {
+    id: 'sun',
+    label: 'Sun',
+    subtitle: 'Living plasma & flares',
+    create: () => new SunScene(),
+  },
+  {
+    id: 'moon',
+    label: 'Moon',
+    subtitle: 'Cratered lunar serenity',
+    create: () => new MoonScene(),
+  },
+  {
+    id: 'planets',
+    label: 'Planets',
+    subtitle: 'Miniature cosmic system',
+    create: () => new PlanetsScene(),
+  },
+  {
+    id: 'butterflies',
+    label: 'Butterflies',
+    subtitle: 'Auroral wing dancers',
+    create: () => new ButterfliesScene(),
+  },
+  {
+    id: 'lifeforms',
+    label: 'Lifeforms',
+    subtitle: 'Original alien bioluminescence',
+    create: () => new LifeformsScene(),
+  },
+  {
+    id: 'aurora',
+    label: 'Aurora',
+    subtitle: 'Polar light veils',
+    create: () => new AuroraScene(),
+  },
+  {
+    id: 'nebula',
+    label: 'Nebula',
+    subtitle: 'Stellar nursery',
+    create: () => new NebulaScene(),
+  },
+  {
+    id: 'stardust',
+    label: 'Stardust',
+    subtitle: 'Ambient companion field',
+    create: () => new StardustScene(),
+  },
+] as const;

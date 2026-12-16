@@ -1,0 +1,156 @@
+{
+  "passed": 30,
+  "total": 30,
+  "checks": [
+    {
+      "check": "backend_generate_url_independently_decoded",
+      "passed": true,
+      "detail": "status=verified payload=https://nexus.app/acceptance"
+    },
+    {
+      "check": "backend_generate_text_independently_decoded",
+      "passed": true,
+      "detail": "status=verified payload=NEXUS QR acceptance \u2014 Reison Vision"
+    },
+    {
+      "check": "backend_generate_wifi_independently_decoded",
+      "passed": true,
+      "detail": "status=verified payload=WIFI:T:WPA;S:AccNet;P:pw12345678;H:false"
+    },
+    {
+      "check": "backend_generate_email_independently_decoded",
+      "passed": true,
+      "detail": "status=verified payload=mailto:acc@nexus.app?subject=Acceptance"
+    },
+    {
+      "check": "backend_generate_contact_independently_decoded",
+      "passed": true,
+      "detail": "status=verified payload=BEGIN:VCARD\nVERSION:3.0\nFN:Reison\nTEL:+3"
+    },
+    {
+      "check": "backend_generate_phone_independently_decoded",
+      "passed": true,
+      "detail": "status=verified payload=tel:+39 340 000 0000"
+    },
+    {
+      "check": "backend_generate_geo_independently_decoded",
+      "passed": true,
+      "detail": "status=verified payload=geo:44.494237,11.346464"
+    },
+    {
+      "check": "backend_gradient_independently_decoded",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "backend_export_png_disk_verified",
+      "passed": true,
+      "detail": "['File re-read from disk and decoded successfully; payload matches.']"
+    },
+    {
+      "check": "backend_export_png_file_exists",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "backend_export_svg_structure_not_raster_tested",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "backend_export_pdf_embedded_png_verified",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_preset_classic_renders",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_preset_modern_renders",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_preset_branded_renders",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_preset_gradient_renders",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_type_switch_back_to_url_ok",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_advanced_panel_opens",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_scan_upload_decodes",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_scan_payload_shown",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_scan_clipboard_decodes",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_scan_multi_qr_listed",
+      "passed": true,
+      "detail": "2 QR codes detected in this image:\n1. https://a.example/one\n2. https://b.example/two"
+    },
+    {
+      "check": "ui_scan_dangerous_scheme_warned",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_history_saved_wifi",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_history_rename",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_history_search_filters",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_history_type_filter",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "ui_six_theme_combos_zero_overflow",
+      "passed": true,
+      "detail": "[]"
+    },
+    {
+      "check": "ui_zero_console_errors",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "persistence_history_survives_host_restart",
+      "passed": true,
+      "detail": "2 entries after restart"
+    }
+  ]
+}

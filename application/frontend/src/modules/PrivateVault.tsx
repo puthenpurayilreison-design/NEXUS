@@ -6,9 +6,12 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  Fingerprint,
   FolderPlus,
+  Hash,
   KeyRound,
   Lock,
+  Mail,
   Plus,
   RefreshCw,
   Search,
@@ -37,6 +40,7 @@ import {
   GlassModal,
   StatusBadge,
 } from '../components/GlassUI';
+import { fireButtonFx } from '../utils/buttonFx';
 
 interface Props {
   settings: AppSettings;
@@ -45,6 +49,15 @@ interface Props {
   onVaultStateChanged: () => void;
   notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
 }
+
+/** NEX-6: display names for the Vault authentication methods. */
+// NEX-6 corrected design: the vault ALWAYS unlocks with the master password.
+// These are the kinds of access credentials SAVED INSIDE the vault.
+const CREDENTIAL_TYPE_LABELS: Record<string, string> = {
+  email_password: 'Email + Password',
+  code_password: 'Code + Password',
+  access_key: 'Access Key',
+};
 
 export const PrivateVault: React.FC<Props> = ({
   settings,
@@ -83,6 +96,8 @@ export const PrivateVault: React.FC<Props> = ({
   // Item Editor Modal
   const [editorOpen, setEditorOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
+  // NEX-6 corrected: kind of access credential saved inside the vault
+  const [credType, setCredType] = useState<'' | 'email_password' | 'code_password' | 'access_key'>('');
   const [itemCategory, setItemCategory] = useState('Website Logins');
   const [itemFolder, setItemFolder] = useState('General');
   const [itemFavorite, setItemFavorite] = useState(false);
@@ -223,11 +238,11 @@ export const PrivateVault: React.FC<Props> = ({
   const handleInitialize = async (e: React.FormEvent) => {
     e.preventDefault();
     if (setupPass.length < 10) {
-      notify('Master password must be at least 10 characters.', 'error');
+      notify('The master password must be at least 10 characters.', 'error');
       return;
     }
     if (setupPass !== setupConfirm) {
-      notify('Master password confirmation does not match.', 'error');
+      notify('Password confirmation does not match.', 'error');
       return;
     }
     try {
@@ -293,6 +308,7 @@ export const PrivateVault: React.FC<Props> = ({
 
   const openNewItem = () => {
     setEditId(null);
+    setCredType('');
     setItemCategory(category === 'All' ? 'Website Logins' : category);
     setItemFolder(folder === 'All' ? 'General' : folder);
     setItemFavorite(false);
@@ -310,6 +326,13 @@ export const PrivateVault: React.FC<Props> = ({
 
   const openEditItem = (it: VaultItem) => {
     setEditId(it.id);
+    setCredType(
+      (it.data.credential_type ?? '') as
+        | ''
+        | 'email_password'
+        | 'code_password'
+        | 'access_key'
+    );
     setItemCategory(it.category);
     setItemFolder(it.folder);
     setItemFavorite(it.favorite);
@@ -345,6 +368,20 @@ export const PrivateVault: React.FC<Props> = ({
 
   const saveItem = async (e: React.FormEvent) => {
     e.preventDefault();
+    // NEX-6 corrected: per-type validation for saved access credentials
+    if (credType === 'email_password' &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      notify('Enter a valid email address for this saved access.', 'error');
+      return;
+    }
+    if (credType === 'code_password' && !username.trim()) {
+      notify('Enter the code / PIN that pairs with the password.', 'error');
+      return;
+    }
+    if (credType === 'access_key' && !password.trim()) {
+      notify('Enter the access key to store.', 'error');
+      return;
+    }
     try {
       await nexusRpc('vault_upsert_item', {
         id: editId,
@@ -363,6 +400,7 @@ export const PrivateVault: React.FC<Props> = ({
           url,
           notes,
           custom_fields: {},
+          credential_type: credType,
         },
       });
       setEditorOpen(false);
@@ -605,6 +643,7 @@ export const PrivateVault: React.FC<Props> = ({
         )}
       </GlassModal>
 
+
       {/* UNINITIALIZED SETUP SCREEN */}
       {!status.initialized && (
         <GlassCard className="max-w-xl mx-auto p-7 space-y-5" testId="vault-setup-card">
@@ -627,6 +666,12 @@ export const PrivateVault: React.FC<Props> = ({
             </span>
           </div>
 
+          <div className="rounded-xl liquid-glass-subtle p-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            Inside the Vault you can save three kinds of access credentials:{' '}
+            <strong>Email + Password</strong>, <strong>Code + Password</strong> and standalone{' '}
+            <strong>Access Keys</strong>. The Vault itself always opens with your Master Password.
+          </div>
+
           <form onSubmit={handleInitialize} className="space-y-3.5">
             <div>
               <label className="block text-xs font-medium mb-1">
@@ -635,6 +680,9 @@ export const PrivateVault: React.FC<Props> = ({
               <input
                 data-testid="vault-setup-pass"
                 type="password"
+                autoComplete="new-password"
+                spellCheck={false}
+                autoCapitalize="none"
                 required
                 minLength={10}
                 value={setupPass}
@@ -650,6 +698,9 @@ export const PrivateVault: React.FC<Props> = ({
               <input
                 data-testid="vault-setup-confirm"
                 type="password"
+                autoComplete="new-password"
+                spellCheck={false}
+                autoCapitalize="none"
                 required
                 minLength={10}
                 value={setupConfirm}
@@ -658,6 +709,7 @@ export const PrivateVault: React.FC<Props> = ({
                 className="liquid-input w-full rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
+
             <GlassButton
               type="submit"
               variant="primary"
@@ -689,17 +741,21 @@ export const PrivateVault: React.FC<Props> = ({
               <input
                 data-testid="vault-unlock-pass"
                 type="password"
+                autoComplete="current-password"
+                spellCheck={false}
                 required
                 value={unlockPass}
                 onChange={(e) => setUnlockPass(e.target.value)}
                 placeholder="Enter Master Password..."
                 className="liquid-input w-full rounded-xl px-4 py-2.5 text-sm"
               />
+
               <GlassButton
                 type="submit"
                 variant="primary"
                 size="lg"
                 className="w-full"
+                onClick={(e) => fireButtonFx(e, 'unlock')}
                 testId="vault-unlock-btn"
               >
                 Unlock Vault
@@ -710,8 +766,12 @@ export const PrivateVault: React.FC<Props> = ({
                   onClick={() => setRecoverMode(true)}
                   className="text-xs text-[var(--nexus-accent-ink)] hover:underline"
                 >
-                  Forgot Master Password? Recover with Emergency Recovery Key
+                  Lost your credentials? Recover with Emergency Recovery Key
                 </button>
+                <p className="text-[10px] text-[var(--text-muted)] mt-1.5 leading-snug px-2">
+                  Recovery restores access with a fresh master password chosen by you.
+                  Your encrypted data is never lost by recovery.
+                </p>
               </div>
             </form>
           ) : (
@@ -908,6 +968,17 @@ export const PrivateVault: React.FC<Props> = ({
                             <span className="font-semibold text-sm">{item.data.title}</span>
                             <StatusBadge label={item.category} tone="accent" />
                             <StatusBadge label={item.folder} tone="neutral" />
+                            {item.data.credential_type && CREDENTIAL_TYPE_LABELS[item.data.credential_type] && (
+                              <span
+                                data-testid="vault-item-type-badge"
+                                className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md accent-pill text-[var(--nexus-accent-ink)]"
+                              >
+                                {item.data.credential_type === 'email_password' && <Mail className="w-3 h-3" />}
+                                {item.data.credential_type === 'code_password' && <Hash className="w-3 h-3" />}
+                                {item.data.credential_type === 'access_key' && <Fingerprint className="w-3 h-3" />}
+                                {CREDENTIAL_TYPE_LABELS[item.data.credential_type]}
+                              </span>
+                            )}
                           </div>
                           {(item.data.username || item.data.email) && (
                             <div className="text-xs text-[var(--text-secondary)] mt-1">
@@ -1022,6 +1093,59 @@ export const PrivateVault: React.FC<Props> = ({
         maxWidth="max-w-2xl"
       >
         <form onSubmit={saveItem} className="space-y-3.5">
+          {/* NEX-6 corrected: what kind of access is being SAVED inside the vault */}
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+              Saved access type
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(
+                [
+                  ['', 'Generic', ShieldCheck, 'generic'],
+                  ['email_password', 'Email + Password', Mail, 'email'],
+                  ['code_password', 'Code + Password', Hash, 'code'],
+                  ['access_key', 'Access Key', Fingerprint, 'key'],
+                ] as const
+              ).map(([id, label, Icon, tid]) => {
+                const selected = credType === id;
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    data-testid={`vault-cred-type-${tid}`}
+                    onClick={() => setCredType(id)}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-semibold transition-all ${
+                      selected
+                        ? 'border-[var(--nexus-accent)] bg-[var(--nexus-accent-soft)]'
+                        : 'border-[var(--solid-card-border)] hover:border-[var(--nexus-accent)]/50'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {credType === 'email_password' && (
+              <p className="text-[10.5px] text-[var(--text-muted)]">
+                Saved as an Email + Password access: the email identifies the service login, the
+                password stays encrypted with the Vault key.
+              </p>
+            )}
+            {credType === 'code_password' && (
+              <p className="text-[10.5px] text-[var(--text-muted)]">
+                Saved as a Code + Password access: BOTH the code/PIN and the password are stored
+                together, exactly as the service requires them.
+              </p>
+            )}
+            {credType === 'access_key' && (
+              <p className="text-[10.5px] text-[var(--text-muted)]">
+                Saved as a standalone Access Key (API keys, tokens, license keys). Losing it means
+                losing that access — store a backup outside NEXUS too.
+              </p>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <label className="block text-xs mb-1">Title *</label>
@@ -1051,32 +1175,88 @@ export const PrivateVault: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs mb-1">Username</label>
-              <input
-                data-testid="vault-item-username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="liquid-input w-full rounded-xl px-3.5 py-2 text-sm"
-              />
+          {credType === '' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs mb-1">Username</label>
+                <input
+                  data-testid="vault-item-username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="liquid-input w-full rounded-xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs mb-1">Email Address</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="liquid-input w-full rounded-xl px-3.5 py-2 text-sm"
+                />
+              </div>
             </div>
+          )}
+
+          {credType === 'email_password' && (
             <div>
-              <label className="block text-xs mb-1">Email Address</label>
+              <label className="block text-xs mb-1">Email Address *</label>
               <input
+                data-testid="vault-item-email"
                 type="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="login@example.com"
+                autoComplete="email"
                 className="liquid-input w-full rounded-xl px-3.5 py-2 text-sm"
               />
             </div>
-          </div>
+          )}
+
+          {credType === 'code_password' && (
+            <div>
+              <label className="block text-xs mb-1">Code / PIN *</label>
+              <input
+                data-testid="vault-item-code"
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="The code required together with the password"
+                autoComplete="off"
+                className="liquid-input w-full rounded-xl px-3.5 py-2 text-sm tracking-widest"
+              />
+            </div>
+          )}
+
+          {credType === 'access_key' && (
+            <div>
+              <label className="block text-xs mb-1">Access Key *</label>
+              <input
+                data-testid="vault-item-key"
+                type="text"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Paste or generate the key..."
+                autoComplete="off"
+                className="liquid-input w-full rounded-xl px-3.5 py-2 text-sm font-mono tracking-wider"
+              />
+            </div>
+          )}
 
           {/* Password + Generator */}
           <div className="liquid-glass-subtle rounded-xl p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium">Password / Secret</label>
+              <label className="text-xs font-medium">
+              {credType === 'access_key'
+                ? 'Access Key'
+                : credType === 'email_password' || credType === 'code_password'
+                  ? 'Password'
+                  : 'Password / Secret'}
+            </label>
               <GlassButton
                 size="sm"
                 variant="secondary"

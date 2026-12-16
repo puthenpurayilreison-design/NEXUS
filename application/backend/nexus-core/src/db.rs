@@ -389,25 +389,7 @@ impl Database {
                 CREATE INDEX IF NOT EXISTS idx_tempmail_messages_mailbox_date
                     ON tempmail_messages(mailbox_id, received_at DESC);
 
-                CREATE TABLE IF NOT EXISTS tempmail_imap_config (
-                    id INTEGER PRIMARY KEY CHECK (id = 1),
-                    enabled INTEGER NOT NULL DEFAULT 0,
-                    imap_host TEXT NOT NULL DEFAULT '',
-                    imap_port INTEGER NOT NULL DEFAULT 993,
-                    security_mode TEXT NOT NULL DEFAULT 'tls',
-                    account_email TEXT NOT NULL DEFAULT '',
-                    custom_domain TEXT NOT NULL DEFAULT '',
-                    connection_status TEXT NOT NULL DEFAULT 'unconfigured',
-                    connection_detail TEXT NOT NULL DEFAULT '',
-                    supports_idle INTEGER NOT NULL DEFAULT 0,
-                    mx_status TEXT NOT NULL DEFAULT 'unchecked',
-                    mx_hosts_json TEXT NOT NULL DEFAULT '[]',
-                    catch_all_status TEXT NOT NULL DEFAULT 'unverified',
-                    catch_all_probe_address TEXT NOT NULL DEFAULT '',
-                    catch_all_verified_at TEXT,
-                    last_checked_at TEXT,
-                    updated_at TEXT NOT NULL
-                );
+                DROP TABLE IF EXISTS tempmail_imap_config;
 
                 UPDATE ai_messages
                 SET status = 'interrupted',
@@ -428,6 +410,76 @@ impl Database {
                 SET status = 'failed',
                     error_msg = COALESCE(error_msg, 'Download interrupted when application closed.')
                 WHERE status IN ('queued', 'downloading');
+
+                -- r31 NEXUS LIVE (Part B): additive tables only.
+                CREATE TABLE IF NOT EXISTS live_playlists (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    source_url TEXT,
+                    file_path TEXT,
+                    host TEXT,
+                    username TEXT,
+                    epg_url TEXT,
+                    refresh_interval_mins INTEGER NOT NULL DEFAULT 0,
+                    enabled INTEGER NOT NULL DEFAULT 1,
+                    channel_count INTEGER NOT NULL DEFAULT 0,
+                    last_refresh_at TEXT,
+                    last_refresh_report TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS live_channels (
+                    id TEXT PRIMARY KEY,
+                    playlist_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    tvg_id TEXT,
+                    tvg_name TEXT,
+                    logo_url TEXT,
+                    group_name TEXT,
+                    country TEXT,
+                    language TEXT,
+                    url_template TEXT NOT NULL,
+                    url_scheme TEXT,
+                    state TEXT NOT NULL DEFAULT 'untested',
+                    state_detail TEXT,
+                    last_checked_at TEXT,
+                    favorite INTEGER NOT NULL DEFAULT 0,
+                    play_count INTEGER NOT NULL DEFAULT 0,
+                    last_played_at TEXT,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(playlist_id, url_template)
+                );
+                CREATE TABLE IF NOT EXISTS live_hidden_groups (
+                    playlist_id TEXT NOT NULL,
+                    group_name TEXT NOT NULL,
+                    PRIMARY KEY (playlist_id, group_name)
+                );
+                CREATE TABLE IF NOT EXISTS live_epg_entries (
+                    id TEXT PRIMARY KEY,
+                    playlist_id TEXT NOT NULL,
+                    tvg_id TEXT NOT NULL,
+                    start_utc TEXT NOT NULL,
+                    stop_utc TEXT,
+                    title TEXT NOT NULL,
+                    description TEXT
+                );
+                CREATE TABLE IF NOT EXISTS live_play_history (
+                    id TEXT PRIMARY KEY,
+                    channel_id TEXT NOT NULL,
+                    playlist_id TEXT NOT NULL,
+                    played_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_live_channels_playlist
+                    ON live_channels(playlist_id, name);
+                CREATE INDEX IF NOT EXISTS idx_live_channels_group
+                    ON live_channels(playlist_id, group_name);
+                CREATE INDEX IF NOT EXISTS idx_live_channels_tvg
+                    ON live_channels(tvg_id);
+                CREATE INDEX IF NOT EXISTS idx_live_epg_lookup
+                    ON live_epg_entries(playlist_id, tvg_id, start_utc);
+                CREATE INDEX IF NOT EXISTS idx_live_play_history_time
+                    ON live_play_history(played_at DESC);
                 "#,
             )?;
             // Idempotent column migrations for existing pre-OmniBrain user databases
@@ -465,6 +517,40 @@ impl Database {
             );
             let _ = conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_cleaner_batches_op ON cleaner_batches(operation_id)",
+                [],
+            );
+            // NEX-6: Vault multi-method authentication (email+password / pin+password /
+            // access-key). Idempotent nullable columns; legacy rows keep 'password'.
+            let _ = conn.execute(
+                "ALTER TABLE vault_meta ADD COLUMN auth_method TEXT NOT NULL DEFAULT 'password'",
+                [],
+            );
+            let _ = conn.execute(
+                "ALTER TABLE vault_meta ADD COLUMN profile_email TEXT",
+                [],
+            );
+            let _ = conn.execute(
+                "ALTER TABLE vault_meta ADD COLUMN salt_pinpw_b64 TEXT",
+                [],
+            );
+            let _ = conn.execute(
+                "ALTER TABLE vault_meta ADD COLUMN wrapped_dek_pinpw_b64 TEXT",
+                [],
+            );
+            let _ = conn.execute(
+                "ALTER TABLE vault_meta ADD COLUMN nonce_pinpw_b64 TEXT",
+                [],
+            );
+            let _ = conn.execute(
+                "ALTER TABLE vault_meta ADD COLUMN salt_access_b64 TEXT",
+                [],
+            );
+            let _ = conn.execute(
+                "ALTER TABLE vault_meta ADD COLUMN wrapped_dek_access_b64 TEXT",
+                [],
+            );
+            let _ = conn.execute(
+                "ALTER TABLE vault_meta ADD COLUMN nonce_access_b64 TEXT",
                 [],
             );
             Ok(())

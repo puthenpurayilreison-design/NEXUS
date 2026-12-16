@@ -1,0 +1,75 @@
+{
+  "captured_at": "2026-12-11T21:52:53Z",
+  "startup_cold_load_ms": 1035.61,
+  "theme_switch_latencies": {
+    "nexus": {
+      "dark_to_light_ms": 104.8,
+      "light_to_dark_ms": 70.3
+    },
+    "glassmorphism": {
+      "dark_to_light_ms": 148,
+      "light_to_dark_ms": 158.4
+    },
+    "gold": {
+      "dark_to_light_ms": 26.7,
+      "light_to_dark_ms": 88.1
+    }
+  },
+  "module_nav_avg_ms": 59.43,
+  "module_nav_max_ms": 211.65,
+  "host_rss_kib": 22668,
+  "host_rss_mib": 22.14,
+  "chromium_js_heap": {
+    "usedJSHeapSizeMB": 18.41,
+    "totalJSHeapSizeMB": 20.69
+  },
+  "after_screenshot_count": 86,
+  "checks_passed": 9,
+  "results": [
+    {
+      "check": "Cold Startup & Initial Paint",
+      "status": "PASS",
+      "detail": "Loaded in 1035.61 ms"
+    },
+    {
+      "check": "Independent Theme & Appearance State Dimensions",
+      "status": "PASS",
+      "detail": "Verified changing theme preserves dark/light and changing dark/light preserves theme across Settings & Topbar"
+    },
+    {
+      "check": "Zero-Flash Startup Persistence",
+      "status": "PASS",
+      "detail": "Verified synchronous <head> boot snapshot applies exact theme_id, appearance & --bg-base prior to DOMContentLoaded"
+    },
+    {
+      "check": "Theme & Appearance Switch Latency",
+      "status": "PASS",
+      "detail": "{\"nexus\": {\"dark_to_light_ms\": 104.8, \"light_to_dark_ms\": 70.3}, \"glassmorphism\": {\"dark_to_light_ms\": 148, \"light_to_dark_ms\": 158.4}, \"gold\": {\"dark_to_light_ms\": 26.7, \"light_to_dark_ms\": 88.1}}"
+    },
+    {
+      "check": "7 Material Roles & Non-Glass Theme Isolation",
+      "status": "PASS",
+      "detail": "Verified optical blur hierarchy + solid telemetry/input fallback on Glassmorphism Dark/Light, and strict non-glass matte isolation on Gold Dark/Light"
+    },
+    {
+      "check": "Complete 6x12 Theme x Appearance x Module Matrix",
+      "status": "PASS",
+      "detail": "Captured 78 full-page module & modal screenshots across all 6 combinations with 0px horizontal overflow"
+    },
+    {
+      "check": "Responsive Viewports, Collapsed Sidebar & Multi-DPI Scaling",
+      "status": "PASS",
+      "detail": "Verified zero clipping/overflow at 1280x720@1x, 1440x900@1.25x, 1920x1080@1.5x, 1920x1080@2x and collapsed 76px sidebar"
+    },
+    {
+      "check": "Accessibility: Keyboard Focus-Visible & OS Reduced Motion",
+      "status": "PASS",
+      "detail": "Verified OS prefers-reduced-motion activates data-reduced-motion='true' and Tab focus outline (solid 3px)"
+    },
+    {
+      "check": "Zero Console & Page Runtime Errors",
+      "status": "PASS",
+      "detail": "0 errors across entire forensic matrix"
+    }
+  ]
+}

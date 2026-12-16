@@ -2,6 +2,7 @@ export type ModuleId =
   | 'home'
   | 'ai'
   | 'media'
+  | 'live'
   | 'downloads'
   | 'converter'
   | 'compressor'
@@ -9,6 +10,7 @@ export type ModuleId =
   | 'qr'
   | 'vault'
   | 'tempmail'
+  | 'tempnumber'
   | 'analyzer'
   | 'cleaner'
   | 'settings';
@@ -198,6 +200,7 @@ export interface AppSettings {
   animation_intensity: 'fluid' | 'subtle' | 'none';
   reduced_motion: boolean;
   sidebar_collapsed: boolean;
+  sidebar_altro_open: boolean;
 
   download_dir: string;
   max_simultaneous_downloads: number;
@@ -597,6 +600,13 @@ export interface MediaHistoryEntry {
   progress_pct?: number;
   speed_text?: string | null;
   eta_text?: string | null;
+  /** r34 progress engine — real backend measurements. */
+  downloaded_bytes?: number | null;
+  total_bytes?: number | null;
+  speed_bps?: number | null;
+  eta_secs?: number | null;
+  phase?: string | null;
+  detail?: string | null;
 }
 
 export interface SupportedFormatsMatrix {
@@ -634,8 +644,25 @@ export interface QrSafetyReport {
   warnings: string[];
 }
 
+export interface QrValidationReport {
+  status: 'verified' | 'warning' | 'failed';
+  decoded_ok: boolean;
+  payload_match: boolean;
+  contrast_ratio: number;
+  quiet_zone_units: number;
+  finder_intact: boolean;
+  logo_obstruction_pct: number | null;
+  width_px: number;
+  notes: string[];
+}
+
+export interface QrExportVerification {
+  status: 'verified' | 'warning' | 'failed' | 'not_raster_tested';
+  notes: string[];
+}
+
 export interface QrGenerateRequest {
-  qr_type: 'url' | 'text' | 'wifi' | 'email' | 'contact' | 'phone';
+  qr_type: 'url' | 'text' | 'wifi' | 'email' | 'contact' | 'phone' | 'geo';
   label?: string;
   payload_override?: string;
   url?: string;
@@ -653,12 +680,27 @@ export interface QrGenerateRequest {
   contact_email?: string;
   contact_url?: string;
   phone?: string;
+  geo_lat?: number;
+  geo_lng?: number;
+  fg_gradient_to?: string | null;
+  quiet_zone?: number | null;
+  logo_scale_pct?: number | null;
+  logo_padding_units?: number | null;
+  transparent_bg?: boolean | null;
   fg_color: string;
   bg_color: string;
   style: 'square' | 'rounded' | 'dots';
   size_px?: number;
   logo_data_url?: string | null;
   save_to_history: boolean;
+}
+
+export interface QrGenerateRequestAdvanced {
+  fg_gradient_to?: string | null;
+  quiet_zone?: number | null;
+  logo_scale_pct?: number | null;
+  logo_padding_units?: number | null;
+  transparent_bg?: boolean | null;
 }
 
 export interface QrGenerateResponse {
@@ -669,6 +711,7 @@ export interface QrGenerateResponse {
   verified_scannable: boolean;
   contrast_ratio: number;
   safety: QrSafetyReport;
+  validation: QrValidationReport;
 }
 
 export interface QrHistoryItem {
@@ -689,6 +732,7 @@ export interface QrScanResult {
   payload: string;
   qr_type: string;
   safety: QrSafetyReport;
+  all_payloads?: string[];
 }
 
 export interface VaultStatus {
@@ -699,6 +743,9 @@ export interface VaultStatus {
   idle_seconds: number | null;
   categories: string[];
   folders: string[];
+  /** NEX-6: 'password' | 'email_password' | 'pin_password' | 'access_key' */
+  auth_method: string;
+  profile_email: string | null;
 }
 
 export interface VaultSecretPayload {
@@ -709,6 +756,9 @@ export interface VaultSecretPayload {
   url: string;
   notes: string;
   custom_fields: Record<string, string>;
+  /** NEX-6 corrected: kind of access saved INSIDE the vault (unlock stays password-only).
+   *  '' generic · 'email_password' · 'code_password' · 'access_key' */
+  credential_type?: string;
 }
 
 export interface VaultItem {
@@ -1363,34 +1413,156 @@ export interface TempMailMessageDetail {
   security_report: TempMailSecurityReport;
 }
 
-export interface TempMailPrivateImapConfig {
-  enabled: boolean;
-  imap_host: string;
-  imap_port: number;
-  security_mode: 'tls' | 'starttls' | string;
-  account_email: string;
-  custom_domain: string;
-  has_saved_password: boolean;
-  secret_backend: string;
-  connection_status: 'unconfigured' | 'verified' | 'auth_failed' | 'connection_failed' | 'missing_password' | string;
-  connection_detail: string;
-  supports_idle: boolean;
-  mx_status: 'unchecked' | 'valid' | 'missing_or_unreachable' | string;
-  mx_hosts: string[];
-  catch_all_status: 'unverified' | 'unverified_ready' | 'verified' | string;
-  catch_all_probe_address: string;
-  catch_all_verified_at: string | null;
-  last_checked_at: string | null;
-}
-
 export interface TempMailStateSnapshot {
   active_mailbox: TempMailMailbox | null;
   mailboxes: TempMailMailbox[];
   messages: TempMailMessageSummary[];
   providers: TempMailProviderHealth[];
   domains: TempMailDomainOption[];
-  private_imap: TempMailPrivateImapConfig;
   secret_storage_backend: string;
 }
 
 
+
+// ── TEMP NUMBER (free public-SMS aggregator) ────────────────────────────────
+// All inboxes are PUBLIC and SHARED. No rentals, no purchases, no API keys.
+
+export interface TempNumberSourceStatus {
+  source_id: string;
+  display_name: string;
+  homepage: string;
+  terms_url: string;
+  access_mode: string;
+  notes: string;
+  enabled: boolean;
+  health: 'healthy' | 'degraded' | 'unreachable' | 'unknown';
+  last_check: string | null;
+  last_success: string | null;
+  last_error: string | null;
+  /** r17: real measured round-trip latency of the last successful operation. */
+  last_latency_ms?: number | null;
+  countries_cached: number;
+  numbers_cached: number;
+}
+
+export interface TempNumberCountry {
+  source_id: string;
+  code: string;
+  name: string;
+  dial_code: string;
+  flag: string;
+  numbers_count: number;
+  listing_path: string;
+  /** r17: active restriction kind on this source/country ("account_gate", …).
+   * While set, numbers_count honestly reads 0 — the country is not anonymously
+   * accessible on this source until the backend clears the restriction. */
+  restriction?: string | null;
+}
+
+/** r17: one active per-source country restriction (honest availability). */
+export interface TempNumberSourceRestriction {
+  source_id: string;
+  country_code: string;
+  kind: string;
+  message: string;
+  detected_at: string;
+  last_checked_at: string;
+}
+
+export interface TempNumberPublicNumber {
+  source_id: string;
+  e164: string;
+  country_code: string;
+  display: string;
+  ref_path: string;
+  last_activity: string | null;
+}
+
+export interface TempNumberOtpCandidate {
+  code: string;
+  confidence: string;
+  score: number;
+  source: string;
+  label: string;
+  context_snippet: string;
+}
+
+export interface TempNumberLink {
+  url: string;
+  destination_domain: string;
+  anchor_text: string;
+  is_verification: boolean;
+  scheme: string;
+  warning: string | null;
+}
+
+export interface TempNumberSms {
+  id: string;
+  source_id: string;
+  e164: string;
+  sender: string;
+  body: string;
+  received_rel: string | null;
+  received_at_approx: string | null;
+  fetched_at: string;
+  otp_candidates: TempNumberOtpCandidate[];
+  links: TempNumberLink[];
+}
+
+export interface TempNumberFavorite {
+  e164: string;
+  country_code: string;
+  country_name: string;
+  label: string;
+  added_at: string;
+}
+
+export interface TempNumberHistoryEntry {
+  e164: string;
+  country_code: string;
+  country_name: string;
+  last_viewed: string;
+  view_count: number;
+}
+
+export interface TempNumberStateSnapshot {
+  sources: TempNumberSourceStatus[];
+  favorites: TempNumberFavorite[];
+  history: TempNumberHistoryEntry[];
+  cached_messages: number;
+  polling_interval_secs: number;
+  public_inbox_notice: string;
+  /** r17: active per-source country restrictions (honest availability). */
+  restrictions?: TempNumberSourceRestriction[];
+}
+
+export interface TempNumberAutoSignal {
+  signal: string;
+  points: number;
+  detail: string;
+  verified: boolean;
+}
+
+export interface TempNumberAutoPickDecision {
+  picked: {
+    e164: string;
+    source_id: string;
+    country_code: string;
+    country_name: string;
+  };
+  score: number;
+  headline: string;
+  signals: TempNumberAutoSignal[];
+  considered: number;
+  disclaimer: string;
+  generated_at: string;
+}
+
+export interface TempNumberMessagesResponse {
+  e164: string;
+  source_used: string;
+  from_cache: boolean;
+  notice: string | null;
+  favorited: boolean;
+  messages: TempNumberSms[];
+}

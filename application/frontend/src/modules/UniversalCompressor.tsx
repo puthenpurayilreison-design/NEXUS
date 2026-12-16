@@ -31,6 +31,7 @@ import {
 import {
   GlassButton,
   GlassCard,
+  SegmentedGlassBar,
   StatusBadge,
 } from '../components/GlassUI';
 
@@ -70,7 +71,7 @@ const PRESET_OPTIONS: {
     id: 'smallest_size',
     title: 'Smallest Size',
     badge: 'Max Compression',
-    desc: 'Aggressive email/upload optimization (compact PDF & image downsampling, CRF 34 video, level-9 ZIP).',
+    desc: 'Intelligently aggressive: bounded candidate ladder (quality floors, no severe degradation) measures real outputs and keeps the smallest — CRF 34 video, level-9 ZIP.',
   },
 ];
 
@@ -278,28 +279,36 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
         </div>
 
         {onNavigate && (
-          <div className="flex items-center gap-1 p-1 rounded-2xl liquid-segmented-strip">
-            <button
-              type="button"
-              onClick={() => onNavigate('converter')}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all inline-flex items-center gap-1.5"
-            >
-              <RefreshCw className="w-3.5 h-3.5" /> Format Converter
-            </button>
-            <button
-              type="button"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold accent-pill inline-flex items-center gap-1.5"
-            >
-              <Minimize2 className="w-3.5 h-3.5" /> Universal Compressor
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('images-pdf')}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all inline-flex items-center gap-1.5"
-            >
-              <FileText className="w-3.5 h-3.5" /> PDF Studio
-            </button>
-          </div>
+          <SegmentedGlassBar<'converter' | 'compressor' | 'images-pdf'>
+            layoutId="compressor-nav-seg"
+            size="sm"
+            ariaLabel="File tools navigation"
+            value="compressor"
+            onChange={(next) => onNavigate(next)}
+            options={[
+              {
+                id: 'converter',
+                label: 'Format Converter',
+                icon: <RefreshCw className="w-3.5 h-3.5" />,
+                testId: 'compressor-nav-converter',
+                accent: '#0D9488',
+              },
+              {
+                id: 'compressor',
+                label: 'Universal Compressor',
+                icon: <Minimize2 className="w-3.5 h-3.5" />,
+                testId: 'compressor-nav-self',
+                accent: '#0EA5E9',
+              },
+              {
+                id: 'images-pdf',
+                label: 'PDF Studio',
+                icon: <FileText className="w-3.5 h-3.5" />,
+                testId: 'compressor-nav-pdf',
+                accent: '#7C3AED',
+              },
+            ]}
+          />
         )}
       </div>
 
@@ -309,51 +318,34 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
           <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             1. Compression Mode
           </div>
-          <div className="grid grid-cols-1 gap-2">
-            <button
-              type="button"
-              data-testid="compress-mode-files"
-              onClick={() => setMode('files')}
-              className={`p-3 rounded-xl border text-left transition-all ${
-                mode === 'files'
-                  ? 'border-[var(--accent-pill-border)] bg-[var(--accent-pill-bg)]'
-                  : 'border-[var(--glass-border)] glass-hover'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[var(--nexus-accent-ink)]" />
-                  Individual / Batch Files
-                </span>
-                {mode === 'files' && <StatusBadge label="Active" tone="accent" />}
-              </div>
-              <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                Optimize each PDF, JPG, PNG, WebP, MP4, MOV, WebM, or ZIP in its native format.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              data-testid="compress-mode-folder-zip"
-              onClick={() => setMode('zip_bundle')}
-              className={`p-3 rounded-xl border text-left transition-all ${
-                mode === 'zip_bundle'
-                  ? 'border-[var(--accent-pill-border)] bg-[var(--accent-pill-bg)]'
-                  : 'border-[var(--glass-border)] glass-hover'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold flex items-center gap-2">
-                  <FolderArchive className="w-4 h-4 text-[var(--status-warning-text)]" />
-                  Folder / Multi-File → ZIP
-                </span>
-                {mode === 'zip_bundle' && <StatusBadge label="Active" tone="accent" />}
-              </div>
-              <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                Pack an entire folder or file selection into a single ultra-compressed .ZIP archive.
-              </p>
-            </button>
-          </div>
+          <SegmentedGlassBar<'files' | 'zip_bundle'>
+            layoutId="compressor-mode-slider"
+            fullWidth
+            fusion
+            value={mode}
+            onChange={setMode}
+            options={[
+              {
+                id: 'files',
+                label: 'Files',
+                icon: <Sparkles className="w-3.5 h-3.5" />,
+                accent: '#1D4ED8',
+                testId: 'compress-mode-files',
+              },
+              {
+                id: 'zip_bundle',
+                label: 'Folder → ZIP',
+                icon: <FolderArchive className="w-3.5 h-3.5" />,
+                accent: '#7C3AED',
+                testId: 'compress-mode-folder-zip',
+              },
+            ]}
+          />
+          <p className="text-[11px] text-[var(--text-muted)] leading-snug" data-testid="compress-mode-desc">
+            {mode === 'files'
+              ? 'Optimize each PDF, JPG, PNG, WebP, MP4, MOV, WebM, or ZIP in its native format.'
+              : 'Pack an entire folder or file selection into a single ultra-compressed .ZIP archive.'}
+          </p>
         </GlassCard>
 
         <GlassCard className="lg:col-span-8 space-y-3">
@@ -383,7 +375,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
                   }`}
                 >
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1">
                       <span className="text-sm font-bold">{opt.title}</span>
                       <StatusBadge
                         label={opt.badge}

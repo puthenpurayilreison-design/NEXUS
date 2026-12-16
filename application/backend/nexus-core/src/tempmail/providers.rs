@@ -10,7 +10,7 @@ use crate::tempmail::mime::{
 };
 use crate::tempmail::models::{DomainOption, ProviderCapabilities, ProviderHealthSnapshot};
 use base64::Engine;
-use chrono::{Duration as ChronoDuration, Utc};
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use futures_util::StreamExt;
 use rand::rngs::OsRng;
 use rand::Rng;
@@ -188,6 +188,67 @@ impl CircuitTracker {
     }
 }
 
+/// r17 correction C — evidence-driven provider health for auto-selection.
+/// Priority criteria (product directive): 1. current mailbox-creation success,
+/// 2. actual inbox accessibility, 3. recent successful message retrieval,
+/// 4. freshness of the provider data, 5. recent positive delivery observations.
+/// Evidence decays over time: a provider is never preferred merely because it
+/// previously worked (staleness guard).
+#[derive(Debug, Clone, Default)]
+pub struct ProviderEvidence {
+    pub last_create_ok: Option<DateTime<Utc>>,
+    pub last_create_fail: Option<DateTime<Utc>>,
+    pub last_sync_ok: Option<DateTime<Utc>>,
+    pub last_sync_fail: Option<DateTime<Utc>>,
+    pub last_retrieval_ok: Option<DateTime<Utc>>,
+    pub last_delivery_observed: Option<DateTime<Utc>>,
+}
+
+impl ProviderEvidence {
+    const FRESH_MINS: i64 = 30;
+    const RECENT_HOURS: i64 = 6;
+    const STALE_HOURS: i64 = 24;
+
+    fn age_mins(t: Option<DateTime<Utc>>, now: DateTime<Utc>) -> Option<i64> {
+        t.map(|t| (now - t).num_minutes().max(0))
+    }
+
+    /// Additive health score from the five directive criteria, with decay
+    /// windows (fresh ≤30 min, recent ≤6 h, stale ≤24 h) and a penalty for
+    /// very recent failures. Only live evidence is honoured.
+    fn health_score(&self, now: DateTime<Utc>) -> i32 {
+        let mut score = 0i32;
+        match Self::age_mins(self.last_create_ok, now) {
+            Some(m) if m <= Self::FRESH_MINS => score += 3,
+            Some(m) if m <= Self::RECENT_HOURS * 60 => score += 2,
+            Some(m) if m <= Self::STALE_HOURS * 60 => score += 1,
+            _ => {}
+        }
+        match Self::age_mins(self.last_sync_ok, now) {
+            Some(m) if m <= Self::FRESH_MINS => score += 3,
+            Some(m) if m <= Self::RECENT_HOURS * 60 => score += 2,
+            Some(m) if m <= Self::STALE_HOURS * 60 => score += 1,
+            _ => {}
+        }
+        match Self::age_mins(self.last_retrieval_ok, now) {
+            Some(m) if m <= Self::FRESH_MINS => score += 2,
+            Some(m) if m <= Self::RECENT_HOURS * 60 => score += 1,
+            _ => {}
+        }
+        match Self::age_mins(self.last_delivery_observed, now) {
+            Some(m) if m <= Self::RECENT_HOURS * 60 => score += 1,
+            _ => {}
+        }
+        if matches!(Self::age_mins(self.last_create_fail, now), Some(m) if m <= Self::FRESH_MINS) {
+            score -= 2;
+        }
+        if matches!(Self::age_mins(self.last_sync_fail, now), Some(m) if m <= Self::FRESH_MINS) {
+            score -= 2;
+        }
+        score
+    }
+}
+
 #[derive(Clone)]
 pub struct ProviderEndpoints {
     pub mail_tm_api: String,
@@ -226,6 +287,7 @@ pub struct ProviderRegistry {
     pub endpoints: ProviderEndpoints,
     circuits: Arc<Mutex<HashMap<String, CircuitTracker>>>,
     dropmail_token_cache: Arc<Mutex<Option<(String, Instant)>>>,
+    evidence: Arc<Mutex<HashMap<String, ProviderEvidence>>>,
 }
 
 impl ProviderRegistry {
@@ -253,6 +315,52 @@ impl ProviderRegistry {
             endpoints,
             circuits: Arc::new(Mutex::new(map)),
             dropmail_token_cache: Arc::new(Mutex::new(None)),
+            evidence: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    fn with_evidence(&self, pid: &str, f: impl FnOnce(&mut ProviderEvidence)) {
+        let mut map = self.evidence.lock().unwrap();
+        f(map.entry(pid.to_string()).or_default());
+    }
+
+    /// Merge DB-derived history into the live evidence map. Never downgrades a
+    /// fresher in-session signal (per-field: only newer timestamps win).
+    pub fn seed_provider_evidence(&self, seed: HashMap<String, ProviderEvidence>) {
+        let mut map = self.evidence.lock().unwrap();
+        for (pid, ev) in seed {
+            let slot = map.entry(pid).or_default();
+            fn newer(slot: &mut Option<DateTime<Utc>>, t: Option<DateTime<Utc>>) {
+                if let Some(t) = t {
+                    if slot.map(|cur| t > cur).unwrap_or(true) {
+                        *slot = Some(t);
+                    }
+                }
+            }
+            newer(&mut slot.last_create_ok, ev.last_create_ok);
+            newer(&mut slot.last_create_fail, ev.last_create_fail);
+            newer(&mut slot.last_sync_ok, ev.last_sync_ok);
+            newer(&mut slot.last_sync_fail, ev.last_sync_fail);
+            newer(&mut slot.last_retrieval_ok, ev.last_retrieval_ok);
+            newer(&mut slot.last_delivery_observed, ev.last_delivery_observed);
+        }
+    }
+
+    /// Auto-selection tier (lower sorts first): 0 = healthy right now
+    /// (fresh creation + inbox access evidence), 1 = partial fresh evidence,
+    /// 2 = weak/recent evidence, 3 = unproven or stale (>24 h decay).
+    /// r17 correction C.
+    pub fn evidence_tier(&self, pid: &str) -> u8 {
+        let now = Utc::now();
+        let map = self.evidence.lock().unwrap();
+        match map.get(pid) {
+            Some(ev) => match ev.health_score(now) {
+                s if s >= 6 => 0,
+                s if s >= 3 => 1,
+                s if s >= 1 => 2,
+                _ => 3,
+            },
+            None => 3,
         }
     }
 
@@ -394,23 +502,6 @@ impl ProviderRegistry {
                 supports_official_extension: false,
                 extension_note: Some("Official extension path is the paid Plus/Ultra subscription; NEXUS does not auto-subscribe on your behalf.".into()),
             },
-            "private_imap" => ProviderCapabilities {
-                supports_custom_username: true,
-                supports_domain_selection: true,
-                supports_attachments: true,
-                supports_remote_delete_message: true,
-                supports_remote_delete_mailbox: false,
-                supports_realtime_push: true,
-                supports_session_recovery: true,
-                is_public_inbox: false,
-                retention_summary: "Your own custom domain & IMAP retention policy".into(),
-                attribution_label: None,
-                attribution_url: None,
-                retention_details: "Retention is exactly your IMAP host's policy: mail stays on your server until you delete it, under your full control. The custom domain is yours and is never on disposable blocklists (Radar-verified).".into(),
-                retention_source_url: None,
-                supports_official_extension: false,
-                extension_note: Some("Permanent by ownership — the only genuinely unlimited option.".into()),
-            },
             _ => ProviderCapabilities {
                 supports_custom_username: false,
                 supports_domain_selection: false,
@@ -441,7 +532,6 @@ impl ProviderRegistry {
             "temp_mail_io" => "Temp-Mail.io (Fresh Pool)",
             "tempmail_plus" => "TempMail.plus (Public)",
             "tempmail_lol" => "TempMail.lol (API Key)",
-            "private_imap" => "Private Domain IMAP",
             _ => "Unknown Provider",
         }
     }
@@ -456,7 +546,6 @@ impl ProviderRegistry {
             "maildrop" => "opt_in_public",
             "tempmail_plus" => "opt_in_public_2",
             "tempmail_lol" => "api_key_optional",
-            "private_imap" => "private_domain",
             _ => "secondary",
         }
     }
@@ -466,8 +555,6 @@ impl ProviderRegistry {
     /// documented lifetime. Sourced from each provider's own documentation.
     pub fn documented_retention_rank(provider_id: &str) -> u8 {
         match provider_id {
-            // Permanent by ownership — the only genuinely unlimited option.
-            "private_imap" => 6,
             // Official API: "session's expiresAt is bumped each time the session is
             // accessed … can stay alive forever — as long as it is periodically
             // checked"; the address is restorable via restoreKey; permanent domains
@@ -485,6 +572,33 @@ impl ProviderRegistry {
             "guerrilla" | "maildrop" => 1,
             _ => 0,
         }
+    }
+
+    /// r18: evidence-driven auto domain selection for the Best Choice path.
+    /// Ranks a provider's discovered domains by REAL local metadata only:
+    /// 1. Blocklist Radar-clean first (deliverability evidence, advisory),
+    /// 2. permanent domains (no documented expiry) before rotating ones,
+    /// 3. longer documented expiry before shorter.
+    /// Never invents anything: works exclusively on what the provider returned.
+    fn best_evidence_domain<'a>(&self, domains: &'a [DomainOption]) -> Option<&'a DomainOption> {
+        domains
+            .iter()
+            .min_by_key(|d| {
+                // Later expiry must rank BETTER: invert the timestamp so that
+                // min_by_key prefers the longest-lived domain. Permanent
+                // (no documented expiry) always ranks best with 0.
+                let expiry_rank = match &d.expires_at {
+                    None => 0u64,
+                    Some(ts) => {
+                        u64::MAX.saturating_sub(
+                            chrono::DateTime::parse_from_rfc3339(ts)
+                                .map(|dt| dt.timestamp().max(0) as u64)
+                                .unwrap_or(0),
+                        )
+                    }
+                };
+                (d.radar_listed as u8, expiry_rank)
+            })
     }
 
     async fn pace_provider(&self, provider_id: &str) {
@@ -762,8 +876,14 @@ impl ProviderRegistry {
         // Blocklist Radar deliverability pass: providers with unlisted domains are
         // promoted ahead of fully-listed providers (unknown/unprobed providers stay
         // in between); within the same radar group, longer documented retention wins.
+        // r17 correction C — dynamic evidence-first auto ranking:
+        // tier 0 = healthy right now (fresh creation + inbox access + retrieval),
+        // tier 3 = unproven or stale (>24 h decay). A provider is NOT preferred
+        // merely because it previously worked; within a tier, Blocklist Radar
+        // deliverability and documented retention remain the secondary ordering.
         candidates.sort_by_key(|pid| {
             (
+                self.evidence_tier(pid),
                 self.radar_deliverability_group(pid),
                 std::cmp::Reverse(Self::documented_retention_rank(pid)),
             )
@@ -849,12 +969,15 @@ impl ProviderRegistry {
         match res {
             Ok(mbx) => {
                 self.record_ok(provider_id, elapsed_ms);
+                // r17 correction C: creation success is top-priority auto-selection evidence.
+                self.with_evidence(provider_id, |ev| ev.last_create_ok = Some(Utc::now()));
                 Ok(mbx)
             }
             Err(e) => {
                 // Do not trip provider circuit breaker on user validation conflicts (e.g. username taken)
                 if !matches!(e, NexusError::Validation(_)) {
                     self.record_err(provider_id, &e.to_string(), None);
+                    self.with_evidence(provider_id, |ev| ev.last_create_fail = Some(Utc::now()));
                 }
                 Err(e)
             }
@@ -931,12 +1054,33 @@ impl ProviderRegistry {
         };
         let elapsed_ms = started.elapsed().as_millis() as u64;
         match res {
-            Ok(tuple) => {
+            Ok((listings, fulls, flag)) => {
                 self.record_ok(provider_id, elapsed_ms);
-                Ok(tuple)
+                // r17 correction C: inbox accessibility + retrieval + delivery evidence.
+                self.with_evidence(provider_id, |ev| {
+                    ev.last_sync_ok = Some(Utc::now());
+                    let now = Utc::now();
+                    if !listings.is_empty() || !fulls.is_empty() {
+                        ev.last_retrieval_ok = Some(now);
+                        let newest = listings
+                            .iter()
+                            .filter_map(|m| {
+                                DateTime::parse_from_rfc3339(&m.received_at)
+                                    .ok()
+                                    .map(|d| d.with_timezone(&Utc))
+                            })
+                            .max()
+                            .unwrap_or(now);
+                        if ev.last_delivery_observed.map(|cur| newest > cur).unwrap_or(true) {
+                            ev.last_delivery_observed = Some(newest);
+                        }
+                    }
+                });
+                Ok((listings, fulls, flag))
             }
             Err(e) => {
                 self.record_err(provider_id, &e.to_string(), None);
+                self.with_evidence(provider_id, |ev| ev.last_sync_fail = Some(Utc::now()));
                 Err(e)
             }
         }
@@ -1247,7 +1391,11 @@ impl ProviderRegistry {
                     ))
                 })?
         } else {
-            domains[0].domain.clone()
+            // r18 Best Choice: evidence-based domain pick (radar-clean first,
+            // then permanent before rotating), never a blind first entry.
+            self.best_evidence_domain(&domains)
+                .map(|d| d.domain.clone())
+                .ok_or_else(|| NexusError::Network("Provider returned no domains".into()))?
         };
 
         let local_part = match custom_username {
@@ -1981,7 +2129,9 @@ impl ProviderRegistry {
                     })?,
             )
         } else {
-            None
+            // r18 Best Choice: explicit evidence-based domain pick instead of
+            // letting the server choose blindly (radar-clean + longest-lived).
+            self.best_evidence_domain(&domains).map(|d| d.id.clone())
         };
 
         let mut input = json!({ "withAddress": true });
@@ -3695,4 +3845,67 @@ async fn read_bounded_response_bytes(resp: reqwest::Response) -> NexusResult<Vec
         out.extend_from_slice(&chunk);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod best_domain_tests {
+    use super::*;
+    use crate::tempmail::models::DomainOption;
+
+    fn dom(name: &str, radar: bool, expires: Option<&str>) -> DomainOption {
+        DomainOption {
+            id: format!("dom_{name}"),
+            domain: name.to_string(),
+            provider_id: "dropmail".into(),
+            provider_name: "DropMail".into(),
+            supports_custom_username: false,
+            is_private_domain: false,
+            is_public_inbox: false,
+            radar_listed: radar,
+            expires_at: expires.map(|s| s.to_string()),
+        }
+    }
+
+    fn picker() -> ProviderRegistry {
+        // Registry construction is not needed for the pure ranking helper;
+        // build via the standard constructor used across tests.
+        ProviderRegistry::new(reqwest::Client::new(), CredentialVault::new(
+            &std::env::temp_dir().join("nexus_r18_domtest"),
+        ).expect("vault"))
+    }
+
+    #[test]
+    fn test_best_evidence_domain_radar_and_permanence_ordering() {
+        let reg = picker();
+        // radar-listed permanent vs radar-clean short-lived: clean wins.
+        let domains = vec![
+            dom("listed.org", true, None),
+            dom("clean-short.org", false, Some("2027-03-10T00:00:00Z")),
+        ];
+        assert_eq!(reg.best_evidence_domain(&domains).unwrap().domain, "clean-short.org");
+
+        // both clean: permanent (no expiry) beats rotating long-lived.
+        let domains = vec![
+            dom("rotating-long.org", false, Some("2027-03-10T00:00:00Z")),
+            dom("permanent.org", false, None),
+        ];
+        assert_eq!(reg.best_evidence_domain(&domains).unwrap().domain, "permanent.org");
+
+        // both clean+rotating: longer expiry wins (earliest loses).
+        let domains = vec![
+            dom("soon.org", false, Some("2026-12-31T00:00:00Z")),
+            dom("later.org", false, Some("2027-12-31T00:00:00Z")),
+        ];
+        assert_eq!(reg.best_evidence_domain(&domains).unwrap().domain, "later.org");
+
+        // realistic Best Choice set incl. pickmail.org-style rotating domain:
+        // radar-clean rotating beats a radar-listed permanent domain.
+        let domains = vec![
+            dom("blocked.example", true, None),
+            dom("pickmail.org", false, Some("2027-03-10T00:00:00Z")),
+            dom("10mail.org", false, None),
+        ];
+        assert_eq!(reg.best_evidence_domain(&domains).unwrap().domain, "10mail.org");
+        assert_eq!(reg.best_evidence_domain(&domains).unwrap().domain != "blocked.example", true);
+    }
 }

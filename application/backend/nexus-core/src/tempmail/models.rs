@@ -171,34 +171,12 @@ pub struct MessageDetail {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PrivateImapConfigPublic {
-    pub enabled: bool,
-    pub imap_host: String,
-    pub imap_port: u16,
-    pub security_mode: String,
-    pub account_email: String,
-    pub custom_domain: String,
-    pub has_saved_password: bool,
-    pub secret_backend: String,
-    pub connection_status: String,
-    pub connection_detail: String,
-    pub supports_idle: bool,
-    pub mx_status: String,
-    pub mx_hosts: Vec<String>,
-    pub catch_all_status: String,
-    pub catch_all_probe_address: String,
-    pub catch_all_verified_at: Option<String>,
-    pub last_checked_at: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TempMailStateSnapshot {
     pub active_mailbox: Option<MailboxRecord>,
     pub mailboxes: Vec<MailboxRecord>,
     pub messages: Vec<InboxMessageSummary>,
     pub providers: Vec<ProviderHealthSnapshot>,
     pub domains: Vec<DomainOption>,
-    pub private_imap: PrivateImapConfigPublic,
     pub secret_storage_backend: String,
 }
 
@@ -247,20 +225,6 @@ pub struct DeleteMailboxResponse {
     pub remote_deleted: bool,
     pub remote_note: String,
     pub next_active_mailbox_id: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct SavePrivateImapRequest {
-    pub enabled: bool,
-    pub imap_host: String,
-    pub imap_port: u16,
-    pub security_mode: String,
-    pub account_email: String,
-    pub custom_domain: String,
-    #[serde(default)]
-    pub app_password: Option<String>,
-    #[serde(default)]
-    pub clear_saved_password: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

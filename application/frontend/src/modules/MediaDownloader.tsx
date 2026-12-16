@@ -9,6 +9,7 @@ import {
   Clock,
   Download,
   ExternalLink,
+  FolderOpen,
   Film,
   Globe,
   Grid,
@@ -34,7 +35,12 @@ import {
   MediaMetadata,
   ModuleId,
 } from '../types/nexus';
-import { formatBytes, nexusRpc, triggerBrowserDownload } from '../api/client';
+import {
+  formatBytes,
+  nexusRpc,
+  revealOutputFile,
+  saveOutputFile,
+} from '../api/client';
 import {
   AnimatedTabViewport,
   GlassButton,
@@ -47,8 +53,17 @@ import {
   detectMediaPlatform,
   hasUrlSlashAfterHost,
   SUPPLIED_PLATFORM_LOGOS,
+  SECONDARY_PLATFORMS,
+  detectSecondaryPlatform,
+  isDirectSignedMediaUrl,
+  type SecondaryPlatformId,
   SupportedPlatformLogoId,
 } from '../utils/platformDetect';
+import { fireButtonFx } from '../utils/buttonFx';
+import {
+  providerThemeFor,
+  providerThemeStyleVars,
+} from './mediaProviderTheme';
 
 interface Props {
   onNavigate: (m: ModuleId) => void;
@@ -89,6 +104,22 @@ interface PlatformStageTheme {
   buttonShadow: string;
 }
 
+// r34 progress engine: labels for the REAL backend execution phases.
+const PHASE_LABELS: Record<string, string> = {
+  downloading: 'Downloading',
+  merging: 'Merging streams',
+  extracting_audio: 'Extracting audio',
+  finalizing: 'Finalizing',
+  verifying: 'Verifying',
+};
+
+function fmtBytes(n: number): string {
+  if (n >= 1024 * 1024 * 1024) return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${n} B`;
+}
+
 const PLATFORM_STAGE_THEMES: Record<SupportedPlatformLogoId, PlatformStageTheme> = {
   youtube: {
     id: 'youtube',
@@ -98,7 +129,7 @@ const PLATFORM_STAGE_THEMES: Record<SupportedPlatformLogoId, PlatformStageTheme>
     tagline: 'Channels, Playlists, Shorts & Live Streams',
     placeholder: 'Paste YouTube video, Short, playlist, or channel URL...',
     capabilities: ['4K / 1080p Video', 'Playlists & Shorts', 'Audio Extraction'],
-    accentHex: '#EF4444',
+    accentHex: '#FF3B3B',
     checkColor: '#F87171',
     glowPrimary: 'rgba(220, 38, 38, 0.24)',
     glowSecondary: 'rgba(185, 28, 28, 0.16)',
@@ -197,7 +228,7 @@ const PLATFORM_STAGE_THEMES: Record<SupportedPlatformLogoId, PlatformStageTheme>
     tagline: 'Watch Videos, Reels, Live Streams & Pages',
     placeholder: 'Paste Facebook Watch, Reel, or public broadcast URL...',
     capabilities: ['HD / 4K Video Streams', 'Reels & Stories', 'Audio Extraction'],
-    accentHex: '#2563EB',
+    accentHex: '#3B82F6',
     checkColor: '#60A5FA',
     glowPrimary: 'rgba(37, 99, 235, 0.25)',
     glowSecondary: 'rgba(29, 78, 216, 0.18)',
@@ -338,6 +369,184 @@ const STAGE_SPRING = {
 };
 
 /**
+ * r27c "Superstar Entry" — one-shot brand-colored particle rise (bottom → top).
+ * Pure decoration: transform/opacity only, absolutely positioned inside an
+ * overflow-hidden field layer, zero layout impact, motion-off aware (gated at
+ * the mount site). Orbs with bright cores, ember streaks and depth bokeh all
+ * rise in the platform brand colours with soft horizontal drift.
+ */
+interface StageParticleSpec {
+  id: string;
+  leftPct: number;
+  size: number;
+  delay: number;
+  duration: number;
+  drift: number;
+  blurPx: number;
+  brightCore: boolean;
+}
+const STAGE_PARTICLE_ORBS = 30;
+const STAGE_PARTICLE_SPARKS = 14;
+const STAGE_PARTICLE_BOKEH = 6;
+const STAGE_PARTICLE_TRAVEL_PX = 500;
+
+const PlatformEntryParticles: React.FC<{ theme: PlatformStageTheme }> = ({
+  theme,
+}) => {
+  const orbs = useMemo<StageParticleSpec[]>(
+    () =>
+      Array.from({ length: STAGE_PARTICLE_ORBS }, (_, i) => ({
+        id: `orb-${i}`,
+        // Half spread wide, half clustered near the center spotlight column.
+        leftPct:
+          i % 2 === 0 ? 4 + Math.random() * 92 : 26 + Math.random() * 48,
+        size: 5 + Math.random() * 9,
+        delay: Math.random() * 0.22,
+        duration: 0.95 + Math.random() * 0.6,
+        drift: (Math.random() - 0.5) * 46,
+        blurPx: Math.random() < 0.22 ? 2 : 0,
+        brightCore: Math.random() < 0.55,
+      })),
+    []
+  );
+  const sparks = useMemo(
+    () =>
+      Array.from({ length: STAGE_PARTICLE_SPARKS }, (_, i) => ({
+        id: `spark-${i}`,
+        leftPct: 6 + Math.random() * 88,
+        height: 13 + Math.random() * 10,
+        delay: Math.random() * 0.2,
+        duration: 0.68 + Math.random() * 0.4,
+        drift: (Math.random() - 0.5) * 36,
+      })),
+    []
+  );
+  const bokeh = useMemo(
+    () =>
+      Array.from({ length: STAGE_PARTICLE_BOKEH }, (_, i) => ({
+        id: `bokeh-${i}`,
+        leftPct: 6 + Math.random() * 88,
+        size: 22 + Math.random() * 20,
+        delay: Math.random() * 0.2,
+        duration: 1.55 + Math.random() * 0.4,
+        drift: (Math.random() - 0.5) * 60,
+      })),
+    []
+  );
+
+  const orbBackground = (p: StageParticleSpec) =>
+    p.brightCore
+      ? `radial-gradient(circle, rgba(255,255,255,0.98) 0%, ${theme.accentHex} 38%, transparent 70%)`
+      : `radial-gradient(circle, ${theme.accentHex} 0%, ${theme.accentHex}77 48%, transparent 74%)`;
+
+  return (
+    <div
+      aria-hidden="true"
+      className="nexus-particle-field absolute inset-0 overflow-hidden pointer-events-none"
+    >
+      {/* Stage-light surge from the bottom edge (one-shot flare) */}
+      <motion.span
+        initial={{ opacity: 0, scaleY: 0.6 }}
+        animate={{ opacity: [0, 0.55, 0], scaleY: [0.6, 1, 0.9] }}
+        transition={{ duration: 0.9, ease: 'easeOut', times: [0, 0.28, 1] }}
+        className="absolute bottom-0 left-0 right-0 h-24 origin-bottom"
+        style={{
+          background: `radial-gradient(ellipse 70% 100% at 50% 100%, ${theme.accentHex}70, transparent 74%)`,
+        }}
+      />
+      {/* Depth bokeh — large, heavily blurred, slowest */}
+      {bokeh.map((p) => (
+        <motion.span
+          key={p.id}
+          initial={{ opacity: 0, y: 0, x: 0 }}
+          animate={{
+            opacity: [0, 0.26, 0],
+            y: -STAGE_PARTICLE_TRAVEL_PX,
+            x: p.drift,
+          }}
+          transition={{
+            duration: p.duration,
+            delay: p.delay,
+            times: [0, 0.45, 1],
+            ease: 'linear',
+            y: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
+            x: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
+          }}
+          className="absolute rounded-full"
+          style={{
+            left: `${p.leftPct}%`,
+            top: '104%',
+            width: p.size,
+            height: p.size,
+            filter: 'blur(11px)',
+            background: `radial-gradient(circle, ${theme.glowPrimary} 0%, transparent 72%)`,
+          }}
+        />
+      ))}
+      {/* Glowing orbs — the main confetti of light */}
+      {orbs.map((p) => (
+        <motion.span
+          key={p.id}
+          initial={{ opacity: 0, y: 0, x: 0 }}
+          animate={{
+            opacity: [0, 0.98, 0.9, 0],
+            y: -STAGE_PARTICLE_TRAVEL_PX,
+            x: p.drift,
+          }}
+          transition={{
+            duration: p.duration,
+            delay: p.delay,
+            times: [0, 0.2, 0.8, 1],
+            ease: 'linear',
+            y: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
+            x: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
+          }}
+          className="absolute rounded-full"
+          style={{
+            left: `${p.leftPct}%`,
+            top: '104%',
+            width: p.size,
+            height: p.size,
+            filter: p.blurPx ? `blur(${p.blurPx}px)` : undefined,
+            background: orbBackground(p),
+            boxShadow: `0 0 ${p.size * 2.4}px ${theme.accentHex}80, 0 0 ${p.size * 4}px ${theme.accentHex}33`,
+          }}
+        />
+      ))}
+      {/* Ember streaks — fast thin sparks shooting upward */}
+      {sparks.map((p) => (
+        <motion.span
+          key={p.id}
+          initial={{ opacity: 0, y: 0, x: 0 }}
+          animate={{
+            opacity: [0, 1, 0],
+            y: -STAGE_PARTICLE_TRAVEL_PX * 1.04,
+            x: p.drift,
+          }}
+          transition={{
+            duration: p.duration,
+            delay: p.delay,
+            times: [0, 0.35, 1],
+            ease: 'linear',
+            y: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
+            x: { duration: p.duration, delay: p.delay, ease: 'easeOut' },
+          }}
+          className="absolute rounded-full"
+          style={{
+            left: `${p.leftPct}%`,
+            top: '104%',
+            width: 2,
+            height: p.height,
+            filter: 'blur(0.4px)',
+            background: `linear-gradient(to top, transparent, ${theme.glowSecondary}, rgba(255,255,255,0.9))`,
+          }}
+        />
+      ))}
+    </div>
+  );
+};
+
+/**
  * Presence-aware Hero Scene for all 5 platforms (identical choreography,
  * zero layout shift, and strict singleton testIds during overlapping cross-fades).
  */
@@ -345,7 +554,8 @@ const PlatformHeroStage: React.FC<{
   platform: SupportedPlatformLogoId;
   theme: PlatformStageTheme;
   zeroMotion: boolean;
-}> = ({ platform, theme, zeroMotion }) => {
+  travelDirection?: number;
+}> = ({ platform, theme, zeroMotion, travelDirection = 0 }) => {
   const isPresent = useIsPresent();
 
   return (
@@ -353,26 +563,33 @@ const PlatformHeroStage: React.FC<{
       initial={
         zeroMotion
           ? false
-          : { opacity: 0, y: 14, scale: 0.94, filter: 'blur(6px)' }
+          : {
+              opacity: 0,
+              x: travelDirection * 18,
+              y: 14,
+              scale: 0.94,
+              filter: 'blur(6px)',
+            }
       }
       animate={{
         opacity: 1,
+        x: 0,
         y: 0,
         scale: 1,
         filter: 'blur(0px)',
         transition: zeroMotion
           ? { duration: 0 }
-          : { duration: 0.48, ease: [0.16, 1, 0.3, 1] },
+          : { duration: 0.5, ease: [0.16, 1, 0.3, 1] },
       }}
       exit={
         zeroMotion
           ? undefined
           : {
               opacity: 0,
-              y: -12,
-              scale: 0.94,
-              filter: 'blur(5px)',
-              transition: { duration: 0.32, ease: [0.4, 0, 0.2, 1] },
+              y: -8,
+              scale: 0.9,
+              filter: 'blur(7px)',
+              transition: { duration: 0.26, ease: [0.5, 0, 0.75, 0.4] },
             }
       }
       className={`absolute inset-0 flex flex-col items-center justify-center space-y-2.5 ${
@@ -415,7 +632,7 @@ const PlatformHeroStage: React.FC<{
           initial={zeroMotion ? false : { scale: 0.74, y: 8, opacity: 0 }}
           animate={{ scale: 1, y: 0, opacity: 1 }}
           transition={
-            zeroMotion ? { duration: 0 } : { ...STAGE_SPRING, delay: 0.03 }
+            zeroMotion ? { duration: 0 } : { ...STAGE_SPRING, delay: 0.02 }
           }
           className="relative w-[82px] h-[82px] rounded-[20px] border flex items-center justify-center overflow-hidden"
           style={{
@@ -452,7 +669,7 @@ const PlatformHeroStage: React.FC<{
         transition={
           zeroMotion
             ? { duration: 0 }
-            : { duration: 0.4, delay: 0.08, ease: STAGE_EASE }
+            : { duration: 0.42, delay: 0.1, ease: STAGE_EASE }
         }
         className="space-y-0.5 pt-0.5"
       >
@@ -477,12 +694,12 @@ const PlatformHeroStage: React.FC<{
               zeroMotion
                 ? { duration: 0 }
                 : {
-                    duration: 0.36,
-                    delay: 0.13 + idx * 0.048,
+                    duration: 0.38,
+                    delay: 0.17 + idx * 0.055,
                     ease: STAGE_EASE,
                   }
             }
-            className="px-3 py-[3px] rounded-full text-[11px] font-semibold border text-[var(--text-primary)]"
+            className="nexus-glass-chip px-3 py-[3px] rounded-full text-[11px] font-semibold border text-[var(--text-primary)]"
             style={
               platform === 'tiktok'
                 ? {
@@ -579,7 +796,7 @@ const NeutralHeroStage: React.FC<{
               backgroundColor: 'var(--media-stage-subbtn-bg)',
               borderColor: 'var(--media-stage-subbtn-border)',
             }}
-            className="px-3 py-[3px] rounded-full text-[11px] font-semibold border text-[var(--text-secondary)]"
+            className="nexus-glass-chip px-3 py-[3px] rounded-full text-[11px] font-semibold border text-[var(--text-secondary)]"
           >
             {cap}
           </span>
@@ -661,6 +878,9 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
   const [moreSourcesOpen, setMoreSourcesOpen] = useState(false);
   const [inspecting, setInspecting] = useState(false);
   const [meta, setMeta] = useState<MediaMetadata | null>(null);
+  // r31 Part E: brand-aware accent driven by the BACKEND-detected provider
+  // (never by URL string matching). Falls back to NEXUS blue for unknown hosts.
+  const providerTheme = useMemo(() => providerThemeFor(meta?.platform), [meta?.platform]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Output Mode & Format State
@@ -704,6 +924,13 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
     [url]
   );
 
+  // r20: secondary platforms (TamilMV / 4KHDHub) — hostname-validated detection.
+  // Revealed only when a typed/pasted URL actually matches; never a capability claim.
+  const detectedSecondary = useMemo<SecondaryPlatformId | null>(
+    () => detectSecondaryPlatform(url),
+    [url]
+  );
+
   // True only once `/` appears after a valid host (keeps bare domains like `youtube.com` calm & neutral)
   const hasSlashAfterHost = useMemo<boolean>(
     () => hasUrlSlashAfterHost(url),
@@ -719,6 +946,42 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
   const activeStageTheme = activeStagePlatform
     ? PLATFORM_STAGE_THEMES[activeStagePlatform]
     : null;
+
+  // r27 Nexus Special: travel direction of the platform strip (−1 left, 1 right,
+  // 0 for neutral↔brand transitions) drives the directional hero entry. Derived
+  // during render with a prev-ref so the mounting hero reads the correct value.
+  const prevStagePlatformRef = useRef<SupportedPlatformLogoId | null>(null);
+  let heroTravelDirection = 0;
+  if (prevStagePlatformRef.current !== activeStagePlatform) {
+    const prevPlatform = prevStagePlatformRef.current;
+    if (prevPlatform && activeStagePlatform) {
+      const fromIdx = PLATFORM_ORDER.indexOf(prevPlatform);
+      const toIdx = PLATFORM_ORDER.indexOf(activeStagePlatform);
+      if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
+        heroTravelDirection = toIdx > fromIdx ? 1 : -1;
+      }
+    }
+    prevStagePlatformRef.current = activeStagePlatform;
+  }
+
+  // r22: platform strip now rides the shared SegmentedGlassBar spring pill —
+  // same selection semantics as the former chips (URL kept/cleared identically).
+  const selectPlatform = (pk: SupportedPlatformLogoId) => {
+    setMoreSourcesOpen(false);
+    if (url.trim().length > 0 && detectedPlatform !== pk) {
+      setUrl('');
+      setMeta(null);
+      setErrorMsg(null);
+      setLastCompletedFile(null);
+      lastAutoInspectedRef.current = '';
+      setSelectedPlatformHint(pk);
+    } else {
+      setSelectedPlatformHint(
+        activeStagePlatform === pk && url.trim().length === 0 ? null : pk
+      );
+    }
+    urlInputRef.current?.focus();
+  };
 
   const metaPlatformLogo = useMemo<SupportedPlatformLogoId | null>(
     () => (meta ? detectMediaPlatform(meta.source_url) : null),
@@ -1137,6 +1400,7 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
         </div>
         <SegmentedGlassBar<'single' | 'batch' | 'history'>
           layoutId="media-mode-switcher"
+          fusion
           value={tab}
           onChange={setTab}
           options={[
@@ -1144,12 +1408,14 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
               id: 'single',
               label: 'Single / Playlist URL',
               icon: <Link2 className="w-3.5 h-3.5" />,
+              accent: '#1D4ED8', // NEXUS royal blue
               testId: 'media-tab-single',
             },
             {
               id: 'batch',
               label: 'Batch Multi-URL',
               icon: <Layers className="w-3.5 h-3.5" />,
+              accent: '#7C3AED', // violet
               testId: 'media-tab-batch',
             },
             {
@@ -1157,6 +1423,7 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
               label: 'History',
               icon: <History className="w-3.5 h-3.5" />,
               badge: history.length > 0 ? history.length : undefined,
+              accent: '#0D9488', // teal
               testId: 'media-tab-history',
             },
           ]}
@@ -1201,6 +1468,13 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                 }}
               />
 
+              {/* r27: drifting aurora colour field (pure decoration, motion-off aware) */}
+              <div aria-hidden="true" className="nexus-media-aurora">
+                <span />
+                <span />
+                <span />
+              </div>
+
               {/* Base neutral 1px card border ring */}
               <div
                 className="absolute inset-0 rounded-[22px]"
@@ -1221,18 +1495,22 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                     key={`stage-aura-${activeStageTheme.id}`}
                     initial={isZeroMotion ? false : { opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={isZeroMotion ? undefined : { opacity: 0 }}
+                    exit={
+                      isZeroMotion
+                        ? undefined
+                        : { opacity: 0, transition: { duration: 0.3, ease: 'easeOut' } }
+                    }
                     transition={{
-                      duration: isZeroMotion ? 0 : 0.52,
+                      duration: isZeroMotion ? 0 : 0.42,
                       ease: STAGE_EASE,
                     }}
                     className="absolute inset-0"
                   >
                     <motion.div
-                      initial={isZeroMotion ? false : { scale: 0.86, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
+                      initial={isZeroMotion ? false : { scale: 0.93, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 0.78 }}
                       transition={{
-                        duration: isZeroMotion ? 0 : 0.58,
+                        duration: isZeroMotion ? 0 : 0.62,
                         ease: [0.16, 1, 0.3, 1],
                       }}
                       className="absolute inset-0"
@@ -1257,119 +1535,112 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              {/* r28: contrast scrim — deepens the liquid glass beneath the brand
+                  aura and entry particles so their glow reads against a darker
+                  surface (theme-aware via --media-stage-scrim). Static layer. */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{ background: 'var(--media-stage-scrim)' }}
+              />
+
+              {/* r27 Nexus Special: one-shot box-wide recognition wave on every
+                  platform change — 1.5px brand ring wave + brand light flash.
+                  Transform/opacity only, self-unmounting, motion-off aware. */}
+              <AnimatePresence initial={false}>
+                {activeStageTheme && !isZeroMotion && (
+                  <motion.div
+                    key={`stage-wave-${activeStageTheme.id}`}
+                    initial={{ opacity: 1 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0, transition: { duration: 0.18 } }}
+                    className="pointer-events-none absolute inset-0"
+                  >
+                    <motion.span
+                      initial={{ opacity: 0.5, scale: 0.962 }}
+                      animate={{ opacity: 0, scale: 1.016 }}
+                      transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+                      className="absolute inset-[7px] rounded-[18px]"
+                      style={{ border: `1.5px solid ${activeStageTheme.accentHex}` }}
+                    />
+                    <motion.span
+                      initial={{ opacity: 0.26, scale: 0.985 }}
+                      animate={{ opacity: 0, scale: 1.05 }}
+                      transition={{ duration: 0.6, ease: 'easeOut' }}
+                      className="absolute inset-0 rounded-[22px]"
+                      style={{
+                        background: `radial-gradient(ellipse 64% 58% at 50% 46%, ${activeStageTheme.accentHex}38, transparent 72%)`,
+                      }}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* r27c Superstar Entry: one-shot brand particle rise (bottom → top) */}
+              <AnimatePresence initial={false}>
+                {activeStageTheme && !isZeroMotion && (
+                  <motion.div
+                    key={`stage-particles-${activeStageTheme.id}`}
+                    exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                    className="absolute inset-0"
+                  >
+                    <PlatformEntryParticles theme={activeStageTheme} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* r28: liquid glass sheen — slow diagonal highlight sweep across the
+                  darker stage glass (transform-only, motion-off aware) */}
+              <div aria-hidden="true" className="nexus-media-stage-sheen" />
             </div>
 
             {/* Row 1: 5-Platform Selector Capsule (+ More) & Brand-Harmonized Stream Engine Ready Pill */}
             <div className="relative z-20 min-h-[38px] flex flex-wrap items-center justify-between gap-2.5">
               <div className="relative inline-flex items-center">
-                <div
-                  role="tablist"
-                  aria-label="Supported stream platforms"
+                <SegmentedGlassBar<SupportedPlatformLogoId>
+                  layoutId="media-platform-strip"
+                  size="sm"
+                  fusion
+                  ariaLabel="Supported stream platforms"
+                  value={activeStagePlatform}
+                  onChange={selectPlatform}
                   style={{
                     backgroundColor: 'var(--media-stage-strip-bg)',
-                    borderColor: 'var(--media-stage-strip-border)',
+                    border: '1px solid var(--media-stage-strip-border)',
+                    borderRadius: '999px',
+                    backdropFilter: 'blur(18px) saturate(160%)',
+                    WebkitBackdropFilter: 'blur(18px) saturate(160%)',
                   }}
-                  className="inline-flex flex-wrap items-center gap-1 p-[3px] rounded-full border backdrop-blur-md"
-                >
-                  {PLATFORM_ORDER.map((pk) => {
-                    const pTheme = PLATFORM_STAGE_THEMES[pk];
-                    const isCurrent = activeStagePlatform === pk;
-                    return (
-                      <motion.button
-                        type="button"
-                        role="tab"
-                        aria-selected={isCurrent}
-                        key={pk}
-                        data-testid={`platform-chip-${pk}`}
-                        whileTap={isZeroMotion ? undefined : { scale: 0.97 }}
-                        onClick={() => {
-                          setMoreSourcesOpen(false);
-                          if (url.trim().length > 0 && detectedPlatform !== pk) {
-                            setUrl('');
-                            setMeta(null);
-                            setErrorMsg(null);
-                            setLastCompletedFile(null);
-                            lastAutoInspectedRef.current = '';
-                            setSelectedPlatformHint(pk);
-                          } else {
-                            setSelectedPlatformHint(
-                              isCurrent && url.trim().length === 0 ? null : pk
-                            );
-                          }
-                          urlInputRef.current?.focus();
-                        }}
-                        className={`relative h-[30px] inline-flex items-center gap-2 px-3.5 rounded-full text-[12px] transition-colors duration-300 cursor-pointer ${
-                          isCurrent
-                            ? 'font-bold text-white'
-                            : 'font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <AnimatePresence initial={false}>
-                          {isCurrent && (
-                            <motion.span
-                              key={`active-pill-${pk}`}
-                              layoutId="media-platform-pill"
-                              initial={isZeroMotion ? false : { opacity: 0, scale: 0.82 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              exit={
-                                isZeroMotion
-                                  ? undefined
-                                  : { opacity: 0, scale: 0.86, transition: { duration: 0.24 } }
-                              }
-                              transition={
-                                isZeroMotion
-                                  ? { duration: 0 }
-                                  : { type: 'spring', stiffness: 250, damping: 26, mass: 0.9 }
-                              }
-                              className="absolute inset-0 rounded-full pointer-events-none border"
-                              style={{
-                                background: pTheme.selectorPillBg,
-                                borderColor: pTheme.selectorPillBorder,
-                                boxShadow: pTheme.selectorPillShadow,
-                              }}
-                            />
-                          )}
-                        </AnimatePresence>
-                        <span className="relative z-10 inline-flex items-center gap-2">
-                          <SuppliedPlatformLogo
-                            platform={pk}
-                            size={16}
-                            variant={isCurrent ? 'selector-active' : 'inline'}
-                          />
-                          <span
-                            style={
-                              isCurrent && pk === 'x'
-                                ? { color: 'var(--text-primary)' }
-                                : isCurrent
-                                  ? {
-                                      color: '#FFFFFF',
-                                      textShadow: '0 1px 2px rgba(0, 0, 0, 0.26)',
-                                    }
-                                  : undefined
-                            }
-                          >
-                            {pTheme.shortName}
-                          </span>
-                        </span>
-                      </motion.button>
-                    );
-                  })}
-
-                  <button
-                    type="button"
-                    data-testid="platform-chip-more"
-                    onClick={() => setMoreSourcesOpen((prev) => !prev)}
-                    className={`h-[30px] inline-flex items-center gap-1 px-3 rounded-full text-[12px] font-medium transition-colors cursor-pointer ${
-                      moreSourcesOpen
-                        ? 'text-[var(--text-primary)] bg-[var(--mat-interactive-active-bg)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>More</span>
-                  </button>
-                </div>
-
+                  options={PLATFORM_ORDER.map((pk) => ({
+                    id: pk,
+                    label: PLATFORM_STAGE_THEMES[pk].shortName,
+                    icon: (
+                      <SuppliedPlatformLogo
+                        platform={pk}
+                        size={16}
+                        variant="inline"
+                      />
+                    ),
+                    testId: `platform-chip-${pk}`,
+                    accent: PLATFORM_STAGE_THEMES[pk].accentHex,
+                  }))}
+                  trailing={
+                    <button
+                      type="button"
+                      data-testid="platform-chip-more"
+                      onClick={() => setMoreSourcesOpen((prev) => !prev)}
+                      className={`h-[30px] inline-flex items-center gap-1 px-3 rounded-full text-[12px] font-medium transition-colors cursor-pointer ${
+                        moreSourcesOpen
+                          ? 'text-[var(--text-primary)] bg-[var(--mat-interactive-active-bg)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>More</span>
+                    </button>
+                  }
+                />
                 {/* Organized + More Supported Sources Popover */}
                 <AnimatePresence>
                   {moreSourcesOpen && (
@@ -1392,6 +1663,49 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                         >
                           <XIcon className="w-3.5 h-3.5" />
                         </button>
+                      </div>
+                      <div className="space-y-1.5">
+                        <span className="block text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                          Secondary platforms — recognized by URL
+                        </span>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {(Object.keys(SECONDARY_PLATFORMS) as SecondaryPlatformId[]).map((sid) => {
+                            const sp = SECONDARY_PLATFORMS[sid];
+                            return (
+                              <button
+                                key={sid}
+                                type="button"
+                                data-testid={`more-platform-${sid}`}
+                                onClick={() => {
+                                  setMoreSourcesOpen(false);
+                                  urlInputRef.current?.focus();
+                                  notify(
+                                    `Paste a ${sp.label} link to recognize it — extraction support depends on the source.`,
+                                    'info'
+                                  );
+                                }}
+                                className="flex items-center gap-2 p-2 rounded-xl liquid-glass-subtle text-left transition-colors hover:text-[var(--text-primary)] text-[var(--text-secondary)]"
+                              >
+                                <span
+                                  className="w-7 h-7 rounded-lg grid place-items-center text-[11px] font-extrabold shrink-0"
+                                  style={{
+                                    color: sp.accent,
+                                    background: `color-mix(in srgb, ${sp.accent} 14%, transparent)`,
+                                    border: `1px solid color-mix(in srgb, ${sp.accent} 38%, transparent)`,
+                                  }}
+                                >
+                                  {sp.monogram}
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block text-[12px] font-semibold text-[var(--text-primary)] truncate">
+                                    {sp.label}
+                                  </span>
+                                  <span className="block text-[10px] truncate">rotating domain</span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {EXTRA_STREAM_SOURCES.map((srcName) => (
@@ -1480,6 +1794,7 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                     platform={activeStagePlatform}
                     theme={activeStageTheme}
                     zeroMotion={isZeroMotion}
+                    travelDirection={heroTravelDirection}
                   />
                 ) : (
                   <NeutralHeroStage
@@ -1643,6 +1958,7 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
               {/* Inspect Media CTA with Smooth Cross-Fading Brand Gradient Fill */}
               <button
                 type="submit"
+                onClick={(e) => fireButtonFx(e, 'inspect')}
                 data-testid="media-inspect-btn"
                 disabled={inspecting || !hasSlashAfterHost}
                 style={{
@@ -1707,6 +2023,54 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
             </form>
 
             {/* Row 4: Footer Provenance & Live Auto-Matched Recognition Status */}
+            <AnimatePresence initial={false}>
+              {detectedSecondary && !detectedPlatform && (
+                <motion.div
+                  key={`secondary-${detectedSecondary}`}
+                  data-testid="media-secondary-card"
+                  initial={isZeroMotion ? false : { opacity: 0, y: 8, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={
+                    isZeroMotion
+                      ? undefined
+                      : { opacity: 0, y: 6, scale: 0.98, transition: { duration: 0.2 } }
+                  }
+                  transition={
+                    isZeroMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 380, damping: 30, mass: 0.8 }
+                  }
+                  className="flex items-center gap-3 p-3 rounded-2xl liquid-glass-subtle border border-[var(--glass-border)]"
+                  style={{ ['--sec-accent' as string]: SECONDARY_PLATFORMS[detectedSecondary].accent }}
+                >
+                  <span
+                    className="w-11 h-11 rounded-xl grid place-items-center text-[15px] font-extrabold tracking-tight"
+                    style={{
+                      color: SECONDARY_PLATFORMS[detectedSecondary].accent,
+                      background: `color-mix(in srgb, ${SECONDARY_PLATFORMS[detectedSecondary].accent} 14%, transparent)`,
+                      border: `1px solid color-mix(in srgb, ${SECONDARY_PLATFORMS[detectedSecondary].accent} 38%, transparent)`,
+                    }}
+                  >
+                    {SECONDARY_PLATFORMS[detectedSecondary].monogram}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-[var(--text-primary)]">
+                        {SECONDARY_PLATFORMS[detectedSecondary].label}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold glass-track text-[var(--text-secondary)]">
+                        secondary source
+                      </span>
+                    </span>
+                    <span className="block text-[11.5px] leading-snug text-[var(--text-secondary)] mt-0.5">
+                      {isDirectSignedMediaUrl(url.trim())
+                        ? 'Direct signed download link detected (filename embeds the source). Inspect loads it straight from the CDN — signed links can expire.'
+                        : SECONDARY_PLATFORMS[detectedSecondary].note}
+                    </span>
+                  </span>
+                </motion.div>
+              )}
+            </AnimatePresence>
             <div className="relative z-10 min-h-[20px] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--text-muted)]">
               <motion.span
                 key={`status-${detectedPlatform ?? 'idle'}`}
@@ -1717,7 +2081,9 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
               >
                 {detectedPlatform
                   ? `${PLATFORM_STAGE_THEMES[detectedPlatform].title} URL detected — click Inspect Media to load available video & audio streams.`
-                  : 'Zero-login public stream inspection for YouTube, TikTok, Instagram, Facebook & X — no accounts or cookies required.'}
+                  : detectedSecondary
+                    ? `${SECONDARY_PLATFORMS[detectedSecondary].label} recognized as a secondary source — Inspect attempts real extraction; availability depends on the source.`
+                    : 'Zero-login public stream inspection for YouTube, TikTok, Instagram, Facebook & X — no accounts or cookies required.'}
               </motion.span>
               <AnimatePresence initial={false}>
                 {detectedPlatform && (
@@ -1810,18 +2176,31 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                         </div>
                       </div>
                     </div>
-                    <GlassButton
-                      size="sm"
-                      variant="primary"
-                      onClick={() =>
-                        triggerBrowserDownload(
-                          lastCompletedFile.output_path!,
-                          lastCompletedFile.output_path!.split(/[\\/]/).pop()
-                        )
-                      }
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" /> Save / Open File
-                    </GlassButton>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <GlassButton
+                        size="sm"
+                        variant="ghost"
+                        onClick={async () => {
+                          const ok = await revealOutputFile(lastCompletedFile.output_path!);
+                          if (!ok) notify('Could not open the containing folder.', 'error');
+                        }}
+                      >
+                        <FolderOpen className="w-3.5 h-3.5" /> View in Folder
+                      </GlassButton>
+                      <GlassButton
+                        size="sm"
+                        variant="primary"
+                        onClick={async () => {
+                          const ok = await saveOutputFile(
+                            lastCompletedFile.output_path!,
+                            lastCompletedFile.output_path!.split(/[\\/]/).pop()
+                          );
+                          if (!ok) notify('File unavailable on disk — it may have been moved or deleted.', 'error');
+                        }}
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> Save / Open File
+                      </GlassButton>
+                    </div>
                   </div>
                 </GlassCard>
               </motion.div>
@@ -1881,7 +2260,7 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <StatusBadge
-                            label={meta.ytdlp_available ? 'Stream Ready' : 'Metadata Mode'}
+                            label={meta.ytdlp_available ? 'Formats detected' : 'Metadata Mode'}
                             tone={meta.ytdlp_available ? 'success' : 'accent'}
                           />
                           {videoFormats.length > 0 && (
@@ -1931,72 +2310,50 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                       )}
                     </div>
 
-                    {/* Right Quality & Audio Selector */}
-                    <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
+                    {/* Right Quality & Audio Selector — provider theme scope */}
+                    <div
+                      className="lg:col-span-7 flex flex-col justify-between space-y-4"
+                      style={providerThemeStyleVars(providerTheme) as React.CSSProperties}
+                    >
                       <div className="space-y-4">
                         <div>
                           <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
                             Download Mode
                           </label>
-                          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl liquid-segmented-strip">
-                            {[
+                          <SegmentedGlassBar<'video' | 'audio' | 'image'>
+                            layoutId="media-output-mode-seg"
+                            fullWidth
+                            ariaLabel="Download mode"
+                            value={outputMode}
+                            onChange={(next) => setOutputMode(next)}
+                            options={[
                               {
-                                id: 'video' as const,
+                                id: 'video',
                                 label: 'Video + Audio',
-                                icon: Film,
-                                available: videoFormats.length > 0,
+                                icon: <Film className="w-3.5 h-3.5" />,
+                                testId: 'media-mode-video',
+                                disabled: videoFormats.length === 0,
+                                accent: providerTheme.accent,
                               },
                               {
-                                id: 'audio' as const,
+                                id: 'audio',
                                 label: 'Audio Only',
-                                icon: Music,
-                                available: videoFormats.length > 0 || audioFormats.length > 0,
+                                icon: <Music className="w-3.5 h-3.5" />,
+                                testId: 'media-mode-audio',
+                                disabled:
+                                  videoFormats.length === 0 && audioFormats.length === 0,
+                                accent: providerTheme.accent,
                               },
                               {
-                                id: 'image' as const,
+                                id: 'image',
                                 label: 'Cover Image',
-                                icon: ImageIcon,
-                                available: imageFormats.length > 0,
+                                icon: <ImageIcon className="w-3.5 h-3.5" />,
+                                testId: 'media-mode-image',
+                                disabled: imageFormats.length === 0,
+                                accent: providerTheme.accent,
                               },
-                            ].map((m) => {
-                              const Icon = m.icon;
-                              const selected = outputMode === m.id;
-                              return (
-                                <button
-                                  key={m.id}
-                                  type="button"
-                                  data-testid={`media-mode-${m.id}`}
-                                  disabled={!m.available}
-                                  onClick={() => setOutputMode(m.id)}
-                                  className={`relative py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-35 disabled:pointer-events-none ${
-                                    selected
-                                      ? 'text-[var(--text-primary)]'
-                                      : 'text-[var(--text-secondary)] glass-hover hover:text-[var(--text-primary)]'
-                                  }`}
-                                >
-                                  {selected && (
-                                    <motion.span
-                                      layoutId="media-output-mode-pill"
-                                      transition={
-                                        isZeroMotion
-                                          ? { duration: 0 }
-                                          : { type: 'spring', stiffness: 460, damping: 34 }
-                                      }
-                                      className="liquid-active-pill absolute inset-0 rounded-xl pointer-events-none"
-                                    />
-                                  )}
-                                  <span className="relative z-10 inline-flex items-center gap-2">
-                                    <Icon
-                                      className={`w-3.5 h-3.5 ${
-                                        selected ? 'text-[var(--nexus-accent-ink)]' : ''
-                                      }`}
-                                    />
-                                    <span>{m.label}</span>
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
+                            ]}
+                          />
                         </div>
 
                         <AnimatedTabViewport activeKey={outputMode}>
@@ -2026,6 +2383,14 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                                         ? 'liquid-active-pill font-semibold'
                                         : 'liquid-glass-subtle glass-hover'
                                     }`}
+                                    style={
+                                      active
+                                        ? {
+                                            border: `1px solid ${providerTheme.accent}`,
+                                            background: providerTheme.accentSoft,
+                                          }
+                                        : undefined
+                                    }
                                   >
                                     <div className="min-w-0">
                                       <div className="text-xs font-bold truncate">
@@ -2047,8 +2412,8 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                                       style={
                                         active
                                           ? {
-                                              backgroundColor: 'var(--control-checked-bg)',
-                                              color: 'var(--control-checked-fg)',
+                                              backgroundColor: providerTheme.accent,
+                                              color: providerTheme.ctaText,
                                             }
                                           : undefined
                                       }
@@ -2200,32 +2565,29 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                                 >
                                   Deselect All
                                 </button>
-                                <div className="liquid-segmented-strip inline-flex p-0.5 rounded-lg">
-                                  <button
-                                    type="button"
-                                    onClick={() => setPlaylistView('list')}
-                                    className={`p-1 rounded-md transition ${
-                                      playlistView === 'list'
-                                        ? 'accent-pill'
-                                        : 'text-[var(--text-muted)]'
-                                    }`}
-                                    title="List view"
-                                  >
-                                    <List className="w-3.5 h-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setPlaylistView('grid')}
-                                    className={`p-1 rounded-md transition ${
-                                      playlistView === 'grid'
-                                        ? 'accent-pill'
-                                        : 'text-[var(--text-muted)]'
-                                    }`}
-                                    title="Grid view"
-                                  >
-                                    <Grid className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
+                                <SegmentedGlassBar<'list' | 'grid'>
+                                  layoutId="media-playlist-view-seg"
+                                  size="xs"
+                                  ariaLabel="Playlist view mode"
+                                  value={playlistView}
+                                  onChange={(next) => setPlaylistView(next)}
+                                  options={[
+                                    {
+                                      id: 'list',
+                                      label: '',
+                                      icon: <List className="w-3.5 h-3.5" />,
+                                      title: 'List view',
+                                      testId: 'media-playlist-view-list',
+                                    },
+                                    {
+                                      id: 'grid',
+                                      label: '',
+                                      icon: <Grid className="w-3.5 h-3.5" />,
+                                      title: 'Grid view',
+                                      testId: 'media-playlist-view-grid',
+                                    },
+                                  ]}
+                                />
                               </div>
                             </div>
 
@@ -2326,8 +2688,18 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                               outputMode !== 'image' &&
                               selectedCollection.length === 0)
                           }
-                          onClick={handleStartDownload}
-                          className="accent-glow-btn h-10 px-5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-45 disabled:pointer-events-none"
+                          onClick={(e) => {
+                            fireButtonFx(
+                              e,
+                              outputMode === 'audio' ? 'extract' : outputMode === 'image' ? 'image' : 'download'
+                            );
+                            handleStartDownload();
+                          }}
+                          className="md-provider-cta h-10 px-5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-45 disabled:pointer-events-none"
+                          style={{
+                            background: providerTheme.gradient ?? providerTheme.accent,
+                            color: providerTheme.ctaText,
+                          }}
                         >
                           {downloading ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -2376,6 +2748,12 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                       ? 100
                       : Math.max(0, Math.min(100, h.progress_pct ?? 0));
                   const isRunning = s === 'queued' || s === 'downloading';
+                  // r36: honest indeterminate state — before the backend has
+                  // measured ANY bytes there is no percentage to show. A static
+                  // fake floor (3%) was the "stuck bar" the engine replaced.
+                  const hasMeasuredProgress =
+                    pct > 0 ||
+                    (typeof h.downloaded_bytes === 'number' && h.downloaded_bytes > 0);
                   const pLogo = detectMediaPlatform(h.source_url);
 
                   return (
@@ -2422,6 +2800,22 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                             </div>
                             <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)] mt-0.5">
                               <span>{h.quality}</span>
+                              {isRunning && h.phase && PHASE_LABELS[h.phase] && (
+                                <span className="text-[var(--nexus-accent-ink)] font-medium">
+                                  • {PHASE_LABELS[h.phase]}
+                                  {h.detail ? ` · ${h.detail}` : ''}
+                                </span>
+                              )}
+                              {isRunning &&
+                                typeof h.downloaded_bytes === 'number' &&
+                                h.downloaded_bytes > 0 && (
+                                  <span className="font-mono">
+                                    • {fmtBytes(h.downloaded_bytes)}
+                                    {typeof h.total_bytes === 'number' && h.total_bytes > 0
+                                      ? ` / ${fmtBytes(h.total_bytes)}`
+                                      : ''}
+                                  </span>
+                                )}
                               {h.speed_text && (
                                 <span className="text-[var(--nexus-accent-ink)] font-mono">
                                   • {h.speed_text}
@@ -2438,36 +2832,62 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                         <div className="flex items-center gap-2 shrink-0">
                           {isRunning && (
                             <span className="text-xs font-mono font-semibold text-[var(--nexus-accent-ink)] tabular-nums">
-                              {pct.toFixed(0)}%
+                              {hasMeasuredProgress
+                                ? `${pct.toFixed(0)}%`
+                                : s === 'downloading'
+                                  ? 'Starting…'
+                                  : 'Queued…'}
                             </span>
                           )}
                           {s === 'completed' && h.output_path && (
-                            <GlassButton
-                              size="sm"
-                              variant="secondary"
-                              onClick={() =>
-                                triggerBrowserDownload(
-                                  h.output_path!,
-                                  h.output_path!.split(/[\\/]/).pop()
-                                )
-                              }
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" /> Save
-                            </GlassButton>
+                            <>
+                              <GlassButton
+                                size="sm"
+                                variant="ghost"
+                                onClick={async () => {
+                                  const ok = await revealOutputFile(h.output_path!);
+                                  if (!ok) notify('Could not open the containing folder.', 'error');
+                                }}
+                              >
+                                <FolderOpen className="w-3.5 h-3.5" /> View in Folder
+                              </GlassButton>
+                              <GlassButton
+                                size="sm"
+                                variant="secondary"
+                                onClick={async () => {
+                                  const ok = await saveOutputFile(
+                                    h.output_path!,
+                                    h.output_path!.split(/[\\/]/).pop()
+                                  );
+                                  if (!ok) notify('File unavailable on disk — it may have been moved or deleted.', 'error');
+                                }}
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" /> Save
+                              </GlassButton>
+                            </>
                           )}
                         </div>
                       </div>
 
                       {(isRunning || s === 'completed') && (
                         <div className="h-1.5 w-full rounded-full glass-track overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-300"
-                            style={{
-                              width: `${pct}%`,
-                              backgroundColor:
-                                s === 'completed' ? '#10b981' : 'var(--nexus-accent)',
-                            }}
-                          />
+                          {isRunning && !hasMeasuredProgress ? (
+                            // Indeterminate: pulsing short bar — honest "no data
+                            // yet", never a fabricated percentage ramp.
+                            <div
+                              className="h-full w-1/4 rounded-full animate-pulse"
+                              style={{ backgroundColor: 'var(--nexus-accent)' }}
+                            />
+                          ) : (
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor:
+                                  s === 'completed' ? '#10b981' : 'var(--nexus-accent)',
+                              }}
+                            />
+                          )}
                         </div>
                       )}
                     </div>
@@ -2561,18 +2981,31 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {h.status === 'completed' && h.output_path && (
-                        <GlassButton
-                          size="sm"
-                          variant="secondary"
-                          onClick={() =>
-                            triggerBrowserDownload(
-                              h.output_path!,
-                              h.output_path!.split(/[\\/]/).pop()
-                            )
-                          }
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" /> Save
-                        </GlassButton>
+                        <>
+                          <GlassButton
+                            size="sm"
+                            variant="ghost"
+                            onClick={async () => {
+                              const ok = await revealOutputFile(h.output_path!);
+                              if (!ok) notify('Could not open the containing folder.', 'error');
+                            }}
+                          >
+                            <FolderOpen className="w-3.5 h-3.5" /> View in Folder
+                          </GlassButton>
+                          <GlassButton
+                            size="sm"
+                            variant="secondary"
+                            onClick={async () => {
+                              const ok = await saveOutputFile(
+                                h.output_path!,
+                                h.output_path!.split(/[\\/]/).pop()
+                              );
+                              if (!ok) notify('File unavailable on disk — it may have been moved or deleted.', 'error');
+                            }}
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" /> Save
+                          </GlassButton>
+                        </>
                       )}
                       <StatusBadge
                         label={h.status}

@@ -47,6 +47,7 @@ import {
   SectionHeader,
   SegmentedGlassBar,
 } from '../components/GlassUI';
+import { NexusSlider } from '../components/NexusSlider';
 import {
   CompressionPreset,
   ImagesToPdfResult,
@@ -1021,28 +1022,33 @@ export const PdfStudio: React.FC<{
               </Badge>
 
               {onNavigate && (
-                <div className="liquid-segmented-strip inline-flex items-center p-1 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('converter')}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
-                  >
-                    Converter
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('compressor')}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
-                  >
-                    Compressor
-                  </button>
-                  <button
-                    type="button"
-                    className="liquid-active-pill px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--text-primary)]"
-                  >
-                    PDF Studio
-                  </button>
-                </div>
+                <SegmentedGlassBar<'converter' | 'compressor' | 'images-pdf'>
+                  layoutId="pdf-studio-nav-seg"
+                  size="sm"
+                  ariaLabel="File tools navigation"
+                  value="images-pdf"
+                  onChange={(next) => onNavigate(next)}
+                  options={[
+                    {
+                      id: 'converter',
+                      label: 'Converter',
+                      testId: 'pdf-nav-converter',
+                      accent: '#0D9488',
+                    },
+                    {
+                      id: 'compressor',
+                      label: 'Compressor',
+                      testId: 'pdf-nav-compressor',
+                      accent: '#0EA5E9',
+                    },
+                    {
+                      id: 'images-pdf',
+                      label: 'PDF Studio',
+                      testId: 'pdf-nav-self',
+                      accent: '#7C3AED',
+                    },
+                  ]}
+                />
               )}
             </div>
           }
@@ -1329,7 +1335,7 @@ export const PdfStudio: React.FC<{
                         {
                           id: 'smallest_size',
                           label: 'Smallest Size',
-                          sub: '96 DPI aggressive shrink for email & web portals',
+                          sub: 'Measured ladder to 1080px/q42-class images, streams pruned — text & links preserved',
                           est: '~60–85% smaller',
                         },
                       ] as const
@@ -2545,13 +2551,17 @@ export const PdfStudio: React.FC<{
                         <span className="text-[var(--text-secondary)]">Encoder Quality</span>
                         <span className="font-semibold text-sky-400">{p2iQuality}%</span>
                       </div>
-                      <input
-                        type="range"
+                      <NexusSlider
+                        variant="crystal"
                         min={60}
                         max={100}
+                        step={1}
                         value={p2iQuality}
-                        onChange={(e) => setP2iQuality(Number(e.target.value))}
-                        className="w-full accent-sky-500"
+                        onChange={setP2iQuality}
+                        ariaLabel="Encoder quality"
+                        formatValue={(v) => `${v}%`}
+                        testId="pdf-encoder-quality"
+                        className="w-full"
                       />
                     </div>
                   )}
@@ -2936,13 +2946,18 @@ export const PdfStudio: React.FC<{
                             <span className="text-[var(--text-secondary)]">Opacity</span>
                             <span className="text-sky-400 font-semibold">{wmOpacity}%</span>
                           </div>
-                          <input
-                            type="range"
+                          <NexusSlider
+                            variant="mechanical"
+                            size="sm"
                             min={5}
                             max={100}
+                            step={1}
                             value={wmOpacity}
-                            onChange={(e) => setWmOpacity(Number(e.target.value))}
-                            className="w-full accent-sky-500"
+                            onChange={setWmOpacity}
+                            ariaLabel="Watermark opacity"
+                            formatValue={(v) => `${v}%`}
+                            testId="pdf-wm-opacity"
+                            className="w-full"
                           />
                         </div>
                         <div>
@@ -2950,13 +2965,19 @@ export const PdfStudio: React.FC<{
                             <span className="text-[var(--text-secondary)]">Angle</span>
                             <span className="text-sky-400 font-semibold">{wmRotationDeg}°</span>
                           </div>
-                          <input
-                            type="range"
+                          <NexusSlider
+                            variant="mechanical"
+                            size="sm"
                             min={-90}
                             max={90}
+                            step={1}
                             value={wmRotationDeg}
-                            onChange={(e) => setWmRotationDeg(Number(e.target.value))}
-                            className="w-full accent-sky-500"
+                            onChange={setWmRotationDeg}
+                            ariaLabel="Watermark angle"
+                            formatValue={(v) => `${v}°`}
+                            centerMark
+                            testId="pdf-wm-angle"
+                            className="w-full"
                           />
                         </div>
                         <div>
@@ -2964,13 +2985,18 @@ export const PdfStudio: React.FC<{
                             <span className="text-[var(--text-secondary)]">Scale</span>
                             <span className="text-sky-400 font-semibold">{wmScalePct}%</span>
                           </div>
-                          <input
-                            type="range"
+                          <NexusSlider
+                            variant="mechanical"
+                            size="sm"
                             min={25}
                             max={200}
+                            step={5}
                             value={wmScalePct}
-                            onChange={(e) => setWmScalePct(Number(e.target.value))}
-                            className="w-full accent-sky-500"
+                            onChange={setWmScalePct}
+                            ariaLabel="Watermark scale"
+                            formatValue={(v) => `${v}%`}
+                            testId="pdf-wm-scale"
+                            className="w-full"
                           />
                         </div>
                       </div>

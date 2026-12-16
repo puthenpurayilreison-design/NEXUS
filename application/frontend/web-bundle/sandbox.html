@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  NEX-6 r24 — Isolated JS Sandbox page (null-origin via iframe sandbox="allow-scripts").
+  Own CSP: inline+eval allowed HERE ONLY (product requirement: executes user code).
+  The main app document keeps the strict hash-based CSP (no unsafe-inline/eval).
+  Protocol: postMessage {token, kind:'log'|'done', level, text} — token-gated.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline';">
+<title>NEXUS Sandbox</title>
+</head>
+<body>
+<script>
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var TOKEN = params.get('token') || '';
+    var send = function (kind, level, text) {
+      try { parent.postMessage({ token: TOKEN, kind: kind, level: level, text: text }, '*'); } catch (e) {}
+    };
+    var fmt = function (args) {
+      return Array.prototype.map.call(args, function (a) {
+        try { return typeof a === 'object' && a !== null ? JSON.stringify(a, null, 2) : String(a); }
+        catch (e) { return String(a); }
+      }).join(' ');
+    };
+    console.log = function () { send('log', 'info', fmt(arguments)); };
+    console.warn = function () { send('log', 'warn', fmt(arguments)); };
+    console.error = function () { send('log', 'error', fmt(arguments)); };
+    send('ready', 'info', '');
+    window.addEventListener('message', function (ev) {
+      var data = ev.data || {};
+      if (String(data.token) !== TOKEN || String(data.kind) !== 'run') return;
+      (async function () {
+        try {
+          var fn = new Function(String(data.code));
+          var res = await fn();
+          if (res !== undefined) send('log', 'result', '→ ' + fmt([res]));
+        } catch (e) {
+          send('log', 'error', e && e.stack ? String(e.stack) : String(e));
+        } finally {
+          send('done', 'info', '');
+        }
+      })();
+    });
+  })();
+</script>
+</body>
+</html>

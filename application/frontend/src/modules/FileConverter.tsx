@@ -33,9 +33,11 @@ import {
 import {
   GlassButton,
   GlassCard,
+  SegmentedGlassBar,
   GlassModal,
   StatusBadge,
 } from '../components/GlassUI';
+import { MediaTransport } from '../components/MediaTransport';
 
 interface StagedItem {
   uid: string;
@@ -282,28 +284,36 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {onNavigate && (
-            <div className="flex items-center gap-1 p-1 rounded-2xl liquid-segmented-strip">
-              <button
-                type="button"
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold accent-pill inline-flex items-center gap-1.5"
-              >
-                <RefreshCw className="w-3.5 h-3.5" /> Format Converter
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('compressor')}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all inline-flex items-center gap-1.5"
-              >
-                <Minimize2 className="w-3.5 h-3.5" /> Universal Compressor
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('images-pdf')}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all inline-flex items-center gap-1.5"
-              >
-                <FileText className="w-3.5 h-3.5" /> PDF Studio
-              </button>
-            </div>
+            <SegmentedGlassBar<'converter' | 'compressor' | 'images-pdf'>
+              layoutId="converter-nav-seg"
+              size="sm"
+              ariaLabel="File tools navigation"
+              value="converter"
+              onChange={(next) => onNavigate(next)}
+              options={[
+                {
+                  id: 'converter',
+                  label: 'Format Converter',
+                  icon: <RefreshCw className="w-3.5 h-3.5" />,
+                  testId: 'converter-nav-self',
+                  accent: '#0D9488',
+                },
+                {
+                  id: 'compressor',
+                  label: 'Universal Compressor',
+                  icon: <Minimize2 className="w-3.5 h-3.5" />,
+                  testId: 'converter-nav-compressor',
+                  accent: '#0EA5E9',
+                },
+                {
+                  id: 'images-pdf',
+                  label: 'PDF Studio',
+                  icon: <FileText className="w-3.5 h-3.5" />,
+                  testId: 'converter-nav-pdf',
+                  accent: '#7C3AED',
+                },
+              ]}
+            />
           )}
           <StatusBadge
             label={matrix?.ffmpeg_available ? 'FFmpeg Engine Ready' : 'Native Rust Codecs Only'}
@@ -340,6 +350,37 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
           );
         })}
       </div>
+
+      {/* r21: Conversion quality — real sliding segmented control (always visible) */}
+      <GlassCard className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            Conversion Quality
+          </span>
+          <span className="text-[11px] text-[var(--text-muted)]" data-testid="converter-quality-desc">
+            {qualityPreset === 'lossless'
+              ? 'Maximum fidelity — no perceptible loss, larger files.'
+              : qualityPreset === 'high'
+                ? 'High quality — near-source results with moderate savings.'
+                : qualityPreset === 'balanced'
+                  ? 'Balanced — the recommended everyday trade-off.'
+                  : 'Compact — smallest files, visible quality reduction on media.'}
+          </span>
+        </div>
+        <SegmentedGlassBar<'lossless' | 'high' | 'balanced' | 'compact'>
+          layoutId="converter-quality-slider"
+          fullWidth
+          fusion
+          value={qualityPreset as 'lossless' | 'high' | 'balanced' | 'compact'}
+          onChange={(next) => setQualityPreset(next)}
+          options={[
+            { id: 'lossless', label: 'Lossless', accent: '#1D4ED8', testId: 'converter-quality-lossless' },
+            { id: 'high', label: 'High', accent: '#0EA5E9', testId: 'converter-quality-high' },
+            { id: 'balanced', label: 'Balanced', accent: '#0D9488', testId: 'converter-quality-balanced' },
+            { id: 'compact', label: 'Compact', accent: '#7C3AED', testId: 'converter-quality-compact' },
+          ]}
+        />
+      </GlassCard>
 
       {/* Dropzone & Staging */}
       <GlassCard className="space-y-4">
@@ -405,16 +446,9 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
                 Staged Batch ({staged.length})
               </span>
               <div className="flex flex-wrap items-center gap-3">
-                <select
-                  value={qualityPreset}
-                  onChange={(e) => setQualityPreset(e.target.value)}
-                  className="liquid-input rounded-lg px-2.5 py-1.5 text-xs"
-                >
-                  <option value="lossless">Quality: Lossless / Max</option>
-                  <option value="high">Quality: High</option>
-                  <option value="balanced">Quality: Balanced</option>
-                  <option value="compact">Quality: Compact (Compressed)</option>
-                </select>
+                <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                  Quality: <strong className="text-[var(--text-primary)] capitalize">{qualityPreset}</strong>
+                </span>
                 <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                   <input
                     type="checkbox"
@@ -600,10 +634,10 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
               />
             )}
             {['mp4', 'webm', 'mov'].includes(previewJob.target_format) && (
-              <video
-                controls
+              <MediaTransport
+                kind="video"
                 src={getFileUrl(previewJob.output_path, true)}
-                className="w-full max-h-96 rounded-xl bg-black"
+                testIdPrefix="converter-preview"
               />
             )}
             {['mp3', 'wav', 'flac', 'ogg', 'm4a', 'aac'].includes(
@@ -611,10 +645,10 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
             ) && (
               <div className="py-4 flex flex-col items-center gap-3">
                 <Play className="w-8 h-8 text-[var(--nexus-accent-ink)]" />
-                <audio
-                  controls
+                <MediaTransport
+                  kind="audio"
                   src={getFileUrl(previewJob.output_path, true)}
-                  className="w-full"
+                  testIdPrefix="converter-preview"
                 />
               </div>
             )}

@@ -1,0 +1,7 @@
+# NEX-6 — NEXUS WEB static edition (Netlify)
+# The app uses hash routing (#/module), so deep links resolve client-side.
+# This SPA fallback additionally protects direct path loads and legacy
+# entry points. /api/* intentionally falls through: the health probe
+# detects a static edition when no JSON engine answers.
+
+/*    /index.html    200

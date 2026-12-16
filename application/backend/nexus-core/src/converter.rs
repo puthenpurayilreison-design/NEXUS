@@ -66,6 +66,16 @@ pub struct ConverterManager {
     settings: Arc<SettingsManager>,
     logger: StructuredLogger,
     cancel_tokens: Arc<Mutex<HashMap<String, watch::Sender<bool>>>>,
+    /// r34: bounded worker pool — at most `slots` conversions run at once
+    /// (external ffmpeg processes + CPU encoders must not oversubscribe).
+    job_slots: Arc<tokio::sync::Semaphore>,
+}
+
+pub(crate) fn bounded_worker_count(max: usize) -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2)
+        .clamp(1, max)
 }
 
 impl ConverterManager {
@@ -75,6 +85,7 @@ impl ConverterManager {
             settings,
             logger,
             cancel_tokens: Arc::new(Mutex::new(HashMap::new())),
+            job_slots: Arc::new(tokio::sync::Semaphore::new(bounded_worker_count(4))),
         }
     }
 
@@ -317,6 +328,13 @@ impl ConverterManager {
         }
         let mgr = self.clone();
         tokio::spawn(async move {
+            // r34: wait for a free worker slot — bounded concurrency, FIFO-ish.
+            let _permit = mgr
+                .job_slots
+                .clone()
+                .acquire_owned()
+                .await
+                .map_err(|e| mgr.logger.warn("converter", &format!("job slots closed: {}", e)));
             mgr.update_progress(&job.id, "converting", 5.0);
             let result = mgr.execute_job(&job, rx).await;
             if let Ok(mut map) = mgr.cancel_tokens.lock() {

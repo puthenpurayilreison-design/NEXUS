@@ -364,7 +364,9 @@ body,
 /* Role 4: Elevated Shell Surface (Sidebar, Topbar, Primary Command Bars) */
 .liquid-glass {
   background: var(--mat-elevated-bg);
+  -webkit-backdrop-filter: var(--mat-elevated-blur);
   backdrop-filter: var(--mat-elevated-blur);
+  -webkit-backdrop-filter: var(--mat-elevated-blur);
   -webkit-backdrop-filter: var(--mat-elevated-blur);
   border: 1px solid var(--mat-elevated-border);
   box-shadow: var(--mat-elevated-shadow);
@@ -386,7 +388,9 @@ body,
 /* Role 2: Subtle Surface (Secondary Groupings, Passive Strips, Notification Cards) */
 .liquid-glass-subtle {
   background: var(--mat-subtle-bg);
+  -webkit-backdrop-filter: var(--mat-subtle-blur);
   backdrop-filter: var(--mat-subtle-blur);
+  -webkit-backdrop-filter: var(--mat-subtle-blur);
   -webkit-backdrop-filter: var(--mat-subtle-blur);
   border: 1px solid var(--mat-subtle-border);
   box-shadow: var(--mat-subtle-shadow);
@@ -395,7 +399,9 @@ body,
 /* Role 3: Standard Workspace Card Surface (Translucent in Glassmorphism, Solid in NEXUS & Gold) */
 .nexus-card-standard {
   background-color: var(--mat-standard-bg);
+  -webkit-backdrop-filter: var(--mat-standard-blur);
   backdrop-filter: var(--mat-standard-blur);
+  -webkit-backdrop-filter: var(--mat-standard-blur);
   -webkit-backdrop-filter: var(--mat-standard-blur);
   border: 1px solid var(--mat-standard-border);
   box-shadow: var(--mat-standard-shadow);
@@ -436,7 +442,9 @@ body,
 /* Role 5: Floating Surface (Modals, Spotlight, ConfirmDialogs, Popovers, Toasts) */
 .nexus-floating-surface {
   background-color: var(--mat-floating-bg);
+  -webkit-backdrop-filter: var(--mat-floating-blur);
   backdrop-filter: var(--mat-floating-blur);
+  -webkit-backdrop-filter: var(--mat-floating-blur);
   -webkit-backdrop-filter: var(--mat-floating-blur);
   border: 1px solid var(--mat-floating-border);
   border-radius: var(--nexus-radius-lg);
@@ -467,7 +475,9 @@ body,
 /* True Apple Liquid Glass Floating Composer (AI Studio) */
 .liquid-glass-composer {
   background-color: var(--mat-floating-bg);
+  -webkit-backdrop-filter: var(--mat-floating-blur);
   backdrop-filter: var(--mat-floating-blur);
+  -webkit-backdrop-filter: var(--mat-floating-blur);
   -webkit-backdrop-filter: var(--mat-floating-blur);
   border: 1px solid var(--mat-floating-border);
   border-radius: var(--nexus-radius-xl);
@@ -504,27 +514,35 @@ body,
 }
 
 [data-nexus-theme="gold"] .liquid-glass-composer {
+  -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background-image: none;
 }
 
 .nexus-modal-backdrop {
   background: var(--backdrop-scrim);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   transition: opacity var(--nexus-duration-overlay) var(--nexus-ease-standard);
 }
 
 [data-nexus-theme="gold"] .nexus-modal-backdrop {
+  -webkit-backdrop-filter: none;
   backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 /* Role 6: Interactive Segmented Rails & Active Pills */
 .liquid-segmented-strip {
   background: var(--mat-interactive-bg);
+  -webkit-backdrop-filter: var(--mat-interactive-blur);
   backdrop-filter: var(--mat-interactive-blur);
+  -webkit-backdrop-filter: var(--mat-interactive-blur);
   -webkit-backdrop-filter: var(--mat-interactive-blur);
   border: 1px solid var(--mat-interactive-border);
   border-radius: var(--nexus-radius-md);
@@ -540,6 +558,65 @@ body,
   border: 1px solid var(--mat-active-pill-border);
   border-radius: var(--nexus-radius-sm);
   box-shadow: var(--mat-active-pill-shadow);
+  /* r21: smooth accent cross-fade when the active option changes; r22 opacity for null-value reveal */
+  transition: background-color 0.35s ease, box-shadow 0.35s ease, opacity 0.25s ease;
+}
+
+[data-user-motion-off="true"] .liquid-active-pill {
+  transition: none;
+}
+
+.seg-accent-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: background-color 0.35s ease;
+}
+
+[data-user-motion-off="true"] .seg-accent-overlay {
+  transition: none;
+}
+
+/* r22: liquid glass specular sheen — follows the pointer/velocity while the
+   pill slides. Scoped to segmented strips only (sidebar pill untouched). */
+.liquid-segmented-strip .liquid-active-pill {
+  overflow: hidden;
+}
+/* r31 Part E: ONE selection indicator. When a segmented option carries an
+   explicit brand accent, the accent ring (box-shadow) is the single marker:
+   suppress the theme border underneath to kill the doubled outline seen in
+   the Media Downloader screenshot. */
+.liquid-active-pill.seg-accent-active {
+  border-color: transparent;
+}
+.seg-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    120px circle at var(--seg-sheen-x, 50%) 50%,
+    rgba(255, 255, 255, 0.28),
+    rgba(255, 255, 255, 0.05) 46%,
+    transparent 72%
+  );
+  transition: opacity 0.45s ease;
+}
+.seg-fusion-live .seg-sheen {
+  opacity: 1;
+  transition: opacity 0.1s ease;
+}
+/* While the fusion engine drives colors per frame, CSS transitions must not lag. */
+.seg-fusion-live {
+  transition: none !important;
+}
+.seg-fusion-live .seg-accent-overlay {
+  transition: none !important;
+}
+[data-user-motion-off="true"] .seg-sheen {
+  display: none;
 }
 
 .glass-hover:hover {
@@ -556,7 +633,9 @@ body,
 .solid-surface-card,
 .solid-telemetry-card {
   background: var(--solid-card-bg);
+  -webkit-backdrop-filter: none;
   backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border: 1px solid var(--solid-card-border);
   box-shadow: var(--solid-shadow);
@@ -572,7 +651,9 @@ body,
     rgba(255, 255, 255, 0.008) 40%,
     rgba(255, 255, 255, 0) 100%
   );
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
   backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
   -webkit-backdrop-filter: blur(16px) saturate(165%);
   border-color: rgba(176, 210, 255, 0.22);
   box-shadow:
@@ -590,7 +671,9 @@ body,
     rgba(255, 255, 255, 0.08) 42%,
     rgba(255, 255, 255, 0) 100%
   );
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
   backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
   -webkit-backdrop-filter: blur(16px) saturate(160%);
   border-color: rgba(15, 23, 42, 0.11);
   box-shadow:
@@ -599,21 +682,28 @@ body,
 }
 
 /* GPU Multi-Pass Blur Guard: Never execute redundant nested backdrop-filter inside an already-blurred glass parent */
+/* GPU Multi-Pass Blur Guard: Never execute redundant nested backdrop-filter inside an already-blurred glass parent */
 :is(.nexus-card-standard, .liquid-glass-elevated, .nexus-floating-surface, .liquid-glass-composer)
   :is(.solid-telemetry-card, .solid-surface, .solid-surface-card, .liquid-glass-subtle) {
+  -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
 [data-nexus-theme="gold"] :is(.solid-surface, .solid-surface-card, .solid-telemetry-card, .liquid-glass, .liquid-glass-subtle, .nexus-card-standard, .nexus-floating-surface, .liquid-segmented-strip) {
+  -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
 /* Role 4 Explicit Elevated Shell Surface (Sidebar, Top Command Bar) */
 .liquid-glass-elevated {
   background-color: var(--mat-elevated-bg);
+  -webkit-backdrop-filter: var(--mat-elevated-blur);
   backdrop-filter: var(--mat-elevated-blur);
+  -webkit-backdrop-filter: var(--mat-elevated-blur);
   -webkit-backdrop-filter: var(--mat-elevated-blur);
   border-color: var(--mat-elevated-border);
   box-shadow: var(--mat-elevated-shadow);
@@ -636,7 +726,9 @@ body,
 }
 
 [data-nexus-theme="gold"] .liquid-glass-elevated {
+  -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background-image: none;
 }
@@ -664,7 +756,9 @@ body,
 
 .solid-surface-subtle {
   background: var(--solid-card-subtle);
+  -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border: 1px solid var(--solid-card-border);
 }
@@ -728,7 +822,9 @@ body,
 .liquid-input,
 .glass-input {
   background-color: var(--glass-input);
+  -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border: 1px solid var(--solid-card-border);
   color: var(--text-primary);
@@ -992,52 +1088,68 @@ input[type="radio"]:focus-visible,
 /* Precision Architectural Media Stage Tokens (Dark, Light & Glassmorphism Overrides) */
 :root,
 [data-theme="dark"] {
-  --media-stage-surface: #0C0E14;
-  --media-stage-grid: rgba(255, 255, 255, 0.036);
-  --media-stage-strip-bg: rgba(18, 20, 28, 0.94);
-  --media-stage-strip-border: rgba(255, 255, 255, 0.09);
-  --media-stage-input-bg: #090B10;
-  --media-stage-subbtn-bg: rgba(255, 255, 255, 0.045);
-  --media-stage-subbtn-border: rgba(255, 255, 255, 0.13);
+  --media-stage-surface: #070911;
+  --media-stage-grid: rgba(255, 255, 255, 0.05);
+  --media-stage-strip-bg: rgba(15, 19, 33, 0.44);
+  --media-stage-strip-border: rgba(190, 216, 255, 0.18);
+  --media-stage-input-bg: rgba(8, 12, 24, 0.72);
+  --media-stage-subbtn-bg: rgba(148, 178, 255, 0.08);
+  --media-stage-subbtn-border: rgba(180, 205, 255, 0.22);
+  --media-stage-scrim:
+    radial-gradient(120% 88% at 50% 24%, transparent 36%, rgba(3, 7, 20, 0.4) 74%, rgba(2, 5, 14, 0.52) 100%),
+    linear-gradient(180deg, rgba(3, 7, 20, 0.16) 0%, rgba(3, 7, 20, 0.28) 100%);
 }
 
 [data-theme="light"] {
-  --media-stage-surface: #F8FAFC;
+  --media-stage-surface: #EFF3F9;
   --media-stage-grid: rgba(15, 23, 42, 0.046);
-  --media-stage-strip-bg: rgba(241, 245, 249, 0.96);
+  --media-stage-strip-bg: rgba(248, 250, 253, 0.58);
   --media-stage-strip-border: rgba(15, 23, 42, 0.10);
-  --media-stage-input-bg: #FFFFFF;
-  --media-stage-subbtn-bg: rgba(15, 23, 42, 0.045);
-  --media-stage-subbtn-border: rgba(15, 23, 42, 0.14);
+  --media-stage-input-bg: rgba(255, 255, 255, 0.86);
+  --media-stage-subbtn-bg: rgba(37, 99, 235, 0.06);
+  --media-stage-subbtn-border: rgba(15, 23, 42, 0.13);
+  --media-stage-scrim:
+    radial-gradient(120% 88% at 50% 24%, transparent 42%, rgba(15, 23, 42, 0.08) 76%, rgba(15, 23, 42, 0.14) 100%),
+    linear-gradient(180deg, rgba(15, 23, 42, 0.03) 0%, rgba(15, 23, 42, 0.06) 100%);
 }
 
 [data-glass-theme="true"][data-theme="dark"] {
-  --media-stage-surface: rgba(11, 23, 50, 0.56);
-  --media-stage-grid: rgba(186, 218, 255, 0.055);
-  --media-stage-strip-bg: rgba(8, 18, 40, 0.66);
-  --media-stage-strip-border: rgba(176, 212, 255, 0.22);
+  --media-stage-surface: rgba(6, 13, 32, 0.7);
+  --media-stage-grid: rgba(186, 218, 255, 0.07);
+  --media-stage-strip-bg: rgba(9, 20, 44, 0.38);
+  --media-stage-strip-border: rgba(176, 212, 255, 0.28);
   --media-stage-input-bg: rgba(6, 14, 32, 0.84);
   --media-stage-subbtn-bg: rgba(37, 99, 235, 0.15);
   --media-stage-subbtn-border: rgba(176, 212, 255, 0.24);
+  --media-stage-scrim:
+    radial-gradient(120% 88% at 50% 24%, transparent 36%, rgba(3, 7, 20, 0.4) 74%, rgba(2, 5, 14, 0.52) 100%),
+    linear-gradient(180deg, rgba(3, 7, 20, 0.16) 0%, rgba(3, 7, 20, 0.28) 100%);
 }
 
 [data-glass-theme="true"][data-theme="light"] {
-  --media-stage-surface: rgba(255, 255, 255, 0.74);
+  --media-stage-surface: rgba(238, 243, 251, 0.78);
   --media-stage-grid: rgba(15, 23, 42, 0.046);
-  --media-stage-strip-bg: rgba(232, 241, 252, 0.84);
-  --media-stage-strip-border: rgba(37, 99, 235, 0.16);
+  --media-stage-strip-bg: rgba(255, 255, 255, 0.5);
+  --media-stage-strip-border: rgba(37, 99, 235, 0.20);
   --media-stage-input-bg: rgba(255, 255, 255, 0.94);
   --media-stage-subbtn-bg: rgba(37, 99, 235, 0.08);
   --media-stage-subbtn-border: rgba(37, 99, 235, 0.18);
+  --media-stage-scrim:
+    radial-gradient(120% 88% at 50% 24%, transparent 42%, rgba(15, 23, 42, 0.08) 76%, rgba(15, 23, 42, 0.14) 100%),
+    linear-gradient(180deg, rgba(15, 23, 42, 0.03) 0%, rgba(15, 23, 42, 0.06) 100%);
 }
 
 .nexus-media-glass-stage {
+  -webkit-backdrop-filter: none;
   backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 [data-glass-theme="true"] .nexus-media-glass-stage {
+  -webkit-backdrop-filter: blur(20px) saturate(172%);
   backdrop-filter: blur(20px) saturate(172%);
+  -webkit-backdrop-filter: blur(20px) saturate(172%);
   -webkit-backdrop-filter: blur(20px) saturate(172%);
 }
 
@@ -1087,3 +1199,1051 @@ input[type="radio"]:focus-visible,
 }
 
 
+
+/* ============================================================
+   NEX-6 — Mobile / iOS / cross-platform foundation
+   Platform-required adaptations (documented, not workarounds):
+   - 100dvh: iOS address-bar collapse + Dynamic Island viewports
+   - env(safe-area-inset-*): notch / Dynamic Island / home indicator
+   - 16px inputs on touch widths: iOS Safari/Chrome zoom on focus
+     when input font-size < 16px (platform behavior, not a bug)
+   - tap-highlight suppression: native-feel touch feedback
+   - overscroll guards: modal positioning on iOS rubber-band
+   ============================================================ */
+:root {
+  --nexus-tabbar-h: 62px;
+}
+
+.nexus-mobile-tabbar {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  -webkit-backdrop-filter: var(--mat-elevated-blur);
+  backdrop-filter: var(--mat-elevated-blur);
+}
+
+.nexus-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media (max-width: 1023px) {
+  /* iOS zooms on focus when input font-size < 16px — keep 16px on touch */
+  input, textarea, select {
+    font-size: 16px;
+  }
+  /* faster momentum scrolling inside overflow containers (legacy WebKit) */
+  .nexus-scroll-y {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Firefox: fewer backdrop-filter layers on very wide blurs keeps scrolling
+/* Firefox: fewer backdrop-filter layers on very wide blurs keeps scrolling
+   smooth (dGPU-less compositing); features detected, purely additive. */
+@supports not (-moz-appearance: none) {
+  /* no-op: Chromium/Safari keep the exact current visuals */
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   NEX-6 r24 — Glass slidable tab bar (mobile) + platform-adaptive hooks
+   - horizontally slidable (touch swipe / trackpad), snap-aligned
+   - glassmorphism: deep blur + saturation twin prefixes (WebKit/Safari/iOS)
+   - animated sliding active indicator (GPU transform only)
+   - iOS: native momentum + tap highlight suppression; PC: hover affordances
+   ═══════════════════════════════════════════════════════════════════════════ */
+.nexus-tabbar-scroller {
+  height: var(--nexus-tabbar-h);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+
+.nexus-tabbar-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.nexus-tabbar-track {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 8px;
+  min-width: 100%;
+  width: max-content;
+}
+
+.nexus-tabbar-indicator {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  border-radius: 16px;
+  background: var(--accent-pill-bg);
+  border: 1px solid var(--accent-pill-border);
+  box-shadow:
+    0 0 20px rgba(59, 130, 246, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+.nexus-tab-item {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  min-width: 68px;
+  padding: 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  scroll-snap-align: center;
+  border-radius: 16px;
+  background: transparent;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms ease,
+    background-color 180ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nexus-tab-item:active {
+  transform: scale(0.94);
+}
+
+.nexus-tab-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.045em;
+  white-space: nowrap;
+  padding: 0 2px;
+}
+
+/* PC (fine pointer, no touch): hover affordance on tabs */
+html.nexus-fine-pointer .nexus-tab-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* iOS/iPadOS: no long-press callout on tab icons */
+html[data-platform='ios'] .nexus-tab-item {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* prefers-reduced-motion: indicator snaps without glide */
+@media (prefers-reduced-motion: reduce) {
+  .nexus-tabbar-indicator,
+  .nexus-tab-item {
+    transition-duration: 1ms;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   r26 — PC shell parity (flagship = desktop sidebar at EVERY window size)
+   La tab bar mobile resta l'edizione TOUCH (NEX-6). Su dispositivi a puntatore
+   fine (PC Windows/macOS/Linux) NEXUS mostra SEMPRE la shell flagship con
+   sidebar — identica all'app Windows — a qualunque larghezza di finestra.
+   Gate di dispositivo: html.nexus-touch (touch && (coarse || !fine-pointer))
+   da platform.ts; le regole di larghezza restano valide solo per il touch.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html:not(.nexus-touch) .nexus-mobile-tabbar { display: none !important; }
+html:not(.nexus-touch) .nexus-sidebar-desktop { display: flex !important; flex-direction: column; }
+.nexus-tabbar-pad { padding-bottom: calc(var(--nexus-tabbar-h) + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 1024px) { .nexus-tabbar-pad { padding-bottom: 0; } }
+html:not(.nexus-touch) .nexus-tabbar-pad { padding-bottom: 0 !important; }
+
+/* ==========================================================================
+   r27 LIQUID GLASS OVERDRIVE — segmented strips + MediaDownloader stage
+   Visual-only: real translucency, layered pill glass, specular sheen,
+   frost grain, drifting aurora colour field. Reduced-motion honored.
+   ========================================================================== */
+
+/* --- Segmented strip: frosted capsule with lit top edge ------------------- */
+.liquid-segmented-strip {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.045),
+    0 14px 34px -16px rgba(2, 6, 23, 0.62);
+}
+[data-theme="light"] .liquid-segmented-strip {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.78),
+    0 10px 26px -14px rgba(15, 23, 42, 0.35);
+}
+
+/* --- Active pill: layered liquid glass + accent halo ----------------------- */
+.liquid-active-pill {
+  filter:
+    drop-shadow(0 10px 24px rgba(var(--nexus-accent-rgb), 0.40))
+    drop-shadow(0 2px 8px rgba(2, 6, 23, 0.35));
+}
+.liquid-segmented-strip .liquid-active-pill {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.30),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.09),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.10),
+    0 6px 20px -6px rgba(var(--nexus-accent-rgb), 0.42);
+}
+[data-user-motion-off="true"] .liquid-active-pill {
+  filter: none;
+}
+
+/* --- Specular sheen: wider & brighter -------------------------------------- */
+.seg-sheen {
+  background: radial-gradient(
+    170px circle at var(--seg-sheen-x, 50%) 50%,
+    rgba(255, 255, 255, 0.42),
+    rgba(255, 255, 255, 0.10) 46%,
+    transparent 74%
+  );
+}
+
+/* --- Media stage: frost grain overlay --------------------------------------- */
+.nexus-media-glass-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+[data-theme="light"] .nexus-media-glass-stage::after {
+  opacity: 0.032;
+}
+
+/* --- Aurora colour field behind stage content -------------------------------- */
+.nexus-media-aurora {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.nexus-media-aurora > span {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(46px);
+  will-change: transform, opacity;
+  transform: translateZ(0);
+  opacity: 0.42;
+}
+.nexus-media-aurora > span:nth-child(1) {
+  width: 46%;
+  height: 60%;
+  left: -8%;
+  top: -18%;
+  background: radial-gradient(closest-side, rgba(37, 99, 235, 0.55), transparent 72%);
+  animation:
+    nexus-aurora-a 26s ease-in-out infinite alternate,
+    nexus-aurora-glow 13s ease-in-out infinite alternate;
+}
+.nexus-media-aurora > span:nth-child(2) {
+  width: 42%;
+  height: 64%;
+  right: -10%;
+  top: 6%;
+  background: radial-gradient(closest-side, rgba(124, 58, 237, 0.42), transparent 72%);
+  animation:
+    nexus-aurora-b 31s ease-in-out infinite alternate,
+    nexus-aurora-glow 17s ease-in-out infinite alternate;
+}
+.nexus-media-aurora > span:nth-child(3) {
+  width: 52%;
+  height: 56%;
+  left: 24%;
+  bottom: -26%;
+  background: radial-gradient(closest-side, rgba(14, 165, 233, 0.34), transparent 74%);
+  animation:
+    nexus-aurora-c 38s ease-in-out infinite alternate,
+    nexus-aurora-glow 21s ease-in-out infinite alternate;
+}
+@keyframes nexus-aurora-a {
+  from { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  to { transform: translate3d(9%, 12%, 0) rotate(14deg) scale(1.14); }
+}
+@keyframes nexus-aurora-b {
+  from { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.06); }
+  to { transform: translate3d(-11%, -8%, 0) rotate(-12deg) scale(0.94); }
+}
+@keyframes nexus-aurora-c {
+  from { transform: translate3d(0, 0, 0) scale(0.96); }
+  to { transform: translate3d(6%, -10%, 0) scale(1.12); }
+}
+/* r28: slow luminous breathing on top of the drift (opacity-only) */
+@keyframes nexus-aurora-glow {
+  from { opacity: 0.3; }
+  to   { opacity: 0.52; }
+}
+[data-user-motion-off="true"] .nexus-media-aurora > span {
+  animation: none;
+  opacity: 0.42;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nexus-media-aurora > span {
+    animation: none;
+  }
+}
+
+/* r28: liquid glass sheen — slow diagonal highlight sweeping the stage glass.
+   Long dwell between sweeps (≈2s sweep every 11s), transform-only, GPU. */
+.nexus-media-stage-sheen {
+  position: absolute;
+  inset: -12% -32%;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 41%,
+    rgba(255, 255, 255, 0.065) 50%,
+    rgba(255, 255, 255, 0.03) 55%,
+    transparent 62%
+  );
+  transform: translate3d(-48%, 0, 0);
+  animation: nexusStageSheen 11s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+@keyframes nexusStageSheen {
+  0%   { transform: translate3d(-48%, 0, 0); }
+  22%  { transform: translate3d(48%, 0, 0); }
+  100% { transform: translate3d(48%, 0, 0); }
+}
+[data-user-motion-off="true"] .nexus-media-stage-sheen {
+  animation: none;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nexus-media-stage-sheen {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* --- Capability chips: glass lozenges ---------------------------------------- */
+.nexus-glass-chip {
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+    0 6px 18px -10px rgba(2, 6, 23, 0.55);
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s ease;
+}
+.nexus-glass-chip:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    0 10px 24px -10px rgba(2, 6, 23, 0.65);
+}
+[data-user-motion-off="true"] .nexus-glass-chip {
+  transition: none;
+}
+
+/* r27d smoothness: particle layers promoted to the compositor; paint contained
+   inside the field so per-frame work stays transform/opacity-only. */
+.nexus-particle-field {
+  contain: paint;
+}
+.nexus-particle-field span {
+  will-change: transform, opacity;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* ============================================================
+   Button FX (r27e) — per-button signature click choreography.
+   Layer is pointer-events:none, fixed, self-removed in JS after
+   ~1.5s. Every child animates transform/opacity only (GPU).
+   ============================================================ */
+.bfx-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2147483000;
+  contain: layout style;
+}
+
+.bfx-layer > * {
+  position: absolute;
+  left: var(--bfx-x);
+  top: var(--bfx-y);
+  will-change: transform, opacity;
+}
+
+/* Brand palette per button kind (blue / gold / inspect-red). */
+.bfx-layer--copy     { --bfx-c1: #ffd479; --bfx-c2: #5aa2ff; --bfx-ring-c: rgba(255, 196, 92, 0.85); }
+.bfx-layer--unlock   { --bfx-c1: #ffcf6e; --bfx-c2: #6f9bff; --bfx-ring-c: rgba(255, 196, 92, 0.90); }
+.bfx-layer--inspect  { --bfx-c1: #ff6b6b; --bfx-c2: #ffffff; --bfx-ring-c: rgba(255, 92, 110, 0.85); }
+.bfx-layer--download { --bfx-c1: #6f9bff; --bfx-c2: #ffd479; --bfx-ring-c: rgba(111, 155, 255, 0.85); }
+.bfx-layer--extract  { --bfx-c1: #ffd479; --bfx-c2: #fff2c9; --bfx-ring-c: rgba(255, 196, 92, 0.85); }
+.bfx-layer--image    { --bfx-c1: #9db9ff; --bfx-c2: #ffffff; --bfx-ring-c: rgba(157, 185, 255, 0.85); }
+.bfx-layer--send     { --bfx-c1: #6f9bff; --bfx-c2: #bcd0ff; --bfx-ring-c: rgba(111, 155, 255, 0.85); }
+
+/* Shockwave rings (double, staggered). */
+.bfx-ring {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--bfx-ring-c);
+  animation: bfxRing 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.bfx-ring--late {
+  animation-duration: 780ms;
+  animation-delay: 110ms;
+  opacity: 0.55;
+}
+@keyframes bfxRing {
+  from { transform: translate(-50%, -50%) scale(0.3); opacity: 0.9; }
+  to   { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+}
+
+/* White-core orbs — same visual DNA as PlatformEntryParticles (r27c). */
+.bfx-orb {
+  width: var(--sz);
+  height: var(--sz);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 32%, #ffffff 0 30%, var(--bfx-c1) 62%, var(--bfx-c2) 100%);
+  box-shadow: 0 0 6px 1px var(--bfx-c1), 0 0 16px 5px var(--bfx-ring-c);
+  animation: bfxOrb var(--d) cubic-bezier(0.22, 1, 0.36, 1) var(--delay) both;
+}
+@keyframes bfxOrb {
+  from { transform: translate(-50%, -50%) scale(0.4) rotate(0deg); opacity: 0; }
+  30%  { opacity: 1; }
+  to   { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.25) rotate(var(--rot)); opacity: 0; }
+}
+
+/* COPY: twin glass chips peel off the button. */
+.bfx-chip {
+  width: 38px;
+  height: 15px;
+  border-radius: 6px;
+  background: linear-gradient(100deg, rgba(255, 212, 121, 0.92), rgba(111, 155, 255, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28), 0 0 12px 2px rgba(255, 196, 92, 0.35);
+  animation: bfxChip var(--d) cubic-bezier(0.22, 1, 0.36, 1) var(--delay) both;
+}
+@keyframes bfxChip {
+  from { transform: translate(-50%, -50%) scale(0.6) rotate(0deg); opacity: 0; }
+  25%  { opacity: 1; }
+  to   { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.9) rotate(var(--rot)); opacity: 0; }
+}
+
+/* COPY + INSPECT: sheen / scan beam sweeping across the host button rect. */
+.bfx-sweep,
+.bfx-scan {
+  overflow: hidden;
+  border-radius: var(--bfx-rect-r, 14px);
+  animation: bfxSweepFade 520ms ease-out both;
+}
+.bfx-sweep::after {
+  content: '';
+  display: block;
+  width: 46%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  animation: bfxSweepRun 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.bfx-scan::after {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 100%;
+  background: linear-gradient(180deg, transparent, rgba(255, 120, 130, 0.95) 18%, rgba(255, 255, 255, 0.9) 50%, rgba(255, 120, 130, 0.95) 82%, transparent);
+  box-shadow: 0 0 12px 3px rgba(255, 92, 110, 0.55);
+  animation: bfxScanRun 460ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes bfxSweepRun  { from { transform: translateX(-110%); } to { transform: translateX(320%); } }
+@keyframes bfxScanRun   { from { transform: translateX(-8px); } to { transform: translateX(var(--bfx-scan-w, 200px)); } }
+@keyframes bfxSweepFade { from { opacity: 0; } 18% { opacity: 1; } to { opacity: 0; } }
+
+/* UNLOCK: gold lock pins firing upward in sequence. */
+.bfx-pin {
+  width: 4px;
+  height: 13px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #fff3cf, #ffcf6e);
+  box-shadow: 0 0 8px 2px rgba(255, 196, 92, 0.55);
+  animation: bfxPin var(--d) cubic-bezier(0.22, 1, 0.36, 1) var(--delay) both;
+}
+@keyframes bfxPin {
+  from { transform: translate(-50%, -50%) translateY(8px) scaleY(0.5); opacity: 0; }
+  35%  { opacity: 1; }
+  to   { transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scaleY(1); opacity: 0; }
+}
+
+/* UNLOCK: shackle arc snapping open + star pop. */
+.bfx-arc {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  border-top-color: #ffcf6e;
+  border-right-color: rgba(111, 155, 255, 0.75);
+  box-shadow: 0 0 14px 2px rgba(255, 196, 92, 0.3);
+  animation: bfxArc var(--d) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes bfxArc {
+  from { transform: translate(-50%, -50%) rotate(0deg) scale(0.5); opacity: 0.95; }
+  to   { transform: translate(-50%, -50%) rotate(120deg) scale(1.4); opacity: 0; }
+}
+.bfx-star {
+  font-size: 20px;
+  line-height: 1;
+  color: #fff3cf;
+  text-shadow: 0 0 10px rgba(255, 207, 110, 0.9), 0 0 22px rgba(255, 196, 92, 0.5);
+  animation: bfxStar var(--d) cubic-bezier(0.22, 1, 0.36, 1) var(--delay) both;
+}
+@keyframes bfxStar {
+  from { transform: translate(-50%, -50%) scale(0) rotate(-30deg); opacity: 0; }
+  40%  { transform: translate(-50%, -50%) scale(1.3) rotate(0deg); opacity: 1; }
+  to   { transform: translate(-50%, -50%) scale(0.85) rotate(12deg); opacity: 0; }
+}
+
+/* INSPECT: target-lock corner brackets snapping inward. */
+.bfx-bracket {
+  width: 14px;
+  height: 14px;
+  border-top: 2.5px solid #ff8585;
+  border-left: 2.5px solid #ff8585;
+  border-radius: 2px;
+  box-shadow: 0 0 10px 1px rgba(255, 92, 110, 0.45);
+  animation: bfxBracket var(--d) cubic-bezier(0.22, 1, 0.36, 1) var(--delay) both;
+}
+@keyframes bfxBracket {
+  from { transform: translate(-50%, -50%) rotate(var(--rot)) scale(2.4); opacity: 0; }
+  40%  { transform: translate(-50%, -50%) rotate(var(--rot)) scale(1); opacity: 1; }
+  to   { transform: translate(-50%, -50%) rotate(var(--rot)) scale(0.9); opacity: 0; }
+}
+
+/* DOWNLOAD: gravity streaks falling from the click point. */
+.bfx-drop {
+  width: 2.5px;
+  height: 11px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), var(--bfx-c1));
+  box-shadow: 0 0 8px 1px rgba(111, 155, 255, 0.55);
+  animation: bfxDrop var(--d) cubic-bezier(0.16, 0.84, 0.44, 1) var(--delay) both;
+}
+@keyframes bfxDrop {
+  from { transform: translate(-50%, -50%) scaleY(0.6); opacity: 0; }
+  30%  { opacity: 1; }
+  to   { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scaleY(1.15); opacity: 0; }
+}
+
+/* EXTRACT: music notes popping up with a swing. */
+.bfx-note {
+  font-size: 15px;
+  line-height: 1;
+  color: #ffe7a9;
+  text-shadow: 0 0 8px rgba(255, 207, 110, 0.85), 0 0 18px rgba(255, 196, 92, 0.45);
+  animation: bfxNote var(--d) cubic-bezier(0.22, 1, 0.36, 1) var(--delay) both;
+}
+@keyframes bfxNote {
+  from { transform: translate(-50%, -50%) scale(0.4) rotate(0deg); opacity: 0; }
+  30%  { transform: translate(-50%, -50%) scale(1.15) rotate(calc(var(--rot) * 0.4)); opacity: 1; }
+  to   { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.9) rotate(var(--rot)); opacity: 0; }
+}
+
+/* IMAGE: mini glass photo frames popping outward. */
+.bfx-photo {
+  width: 20px;
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, rgba(157, 185, 255, 0.9) 0%, rgba(255, 255, 255, 0.85) 45%, rgba(255, 212, 121, 0.9) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 10px 2px rgba(157, 185, 255, 0.4);
+  animation: bfxPhoto var(--d) cubic-bezier(0.22, 1, 0.36, 1) var(--delay) both;
+}
+@keyframes bfxPhoto {
+  from { transform: translate(-50%, -50%) scale(0.4) rotate(0deg); opacity: 0; }
+  30%  { opacity: 1; }
+  to   { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.95) rotate(var(--rot)); opacity: 0; }
+}
+
+/* SEND: paper plane launching up-right + speed lines. */
+.bfx-plane {
+  width: 18px;
+  height: 18px;
+  color: #eaf1ff;
+  filter: drop-shadow(0 0 6px rgba(111, 155, 255, 0.85)) drop-shadow(0 0 14px rgba(111, 155, 255, 0.4));
+  animation: bfxPlane var(--d) cubic-bezier(0.5, 0, 0.75, 0.4) both;
+}
+@keyframes bfxPlane {
+  from { transform: translate(-50%, -50%) scale(0.7) rotate(0deg); opacity: 0; }
+  25%  { transform: translate(calc(-50% + 14px), calc(-50% - 10px)) scale(1) rotate(0deg); opacity: 1; }
+  to   { transform: translate(calc(-50% + 116px), calc(-50% - 84px)) scale(0.9) rotate(-14deg); opacity: 0; }
+}
+.bfx-trail {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, rgba(234, 241, 255, 0.9), transparent);
+  box-shadow: 0 0 6px 1px rgba(111, 155, 255, 0.4);
+  animation: bfxTrail var(--d) ease-out var(--delay) both;
+}
+@keyframes bfxTrail {
+  from { transform: translate(-50%, -50%) rotate(var(--rot)) scaleX(0.4); opacity: 0; }
+  30%  { opacity: 0.9; }
+  to   { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scaleX(1.1); opacity: 0; }
+}
+
+/* Accessibility belt-and-suspenders: no FX under reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .bfx-layer { display: none; }
+}
+
+/* ============================================================
+   NexusSlider (r28) — shared continuous-slider architecture.
+   Six visual identities on one measured-geometry engine.
+   All animation is transform/opacity/width only; the energy
+   shimmer is paused at idle (no permanent loops). Gold theme
+   stays matte: the crystal thumb blur is stripped to none.
+   ============================================================ */
+.nxsl {
+  --nxsl-thumb: 18px;
+  --nxsl-rail-h: 5px;
+  position: relative;
+  touch-action: pan-y;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.nxsl--sm { --nxsl-thumb: 14px; --nxsl-rail-h: 4px; }
+.nxsl:focus-visible .nxsl-track::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--nexus-accent) 55%, transparent);
+  pointer-events: none;
+}
+.nxsl--disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+
+.nxsl-track {
+  position: relative;
+  height: var(--nxsl-thumb);
+  cursor: pointer;
+  border-radius: 999px;
+}
+.nxsl--disabled .nxsl-track { cursor: not-allowed; }
+
+.nxsl-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - var(--nxsl-rail-h) / 2);
+  height: var(--nxsl-rail-h);
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.03)),
+    var(--glass-border-strong, rgba(148, 163, 204, 0.28));
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.nxsl-fill {
+  position: absolute;
+  left: 0;
+  top: calc(50% - var(--nxsl-rail-h) / 2);
+  height: var(--nxsl-rail-h);
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--nexus-accent) 78%, #ffffff 6%),
+    var(--nexus-accent));
+  box-shadow: 0 0 8px -1px color-mix(in srgb, var(--nexus-accent) 65%, transparent);
+  overflow: hidden;
+}
+.nxsl--dragging .nxsl-fill,
+.nxsl--dragging .nxsl-thumb {
+  transition: none;
+}
+.nxsl:not(.nxsl--dragging) .nxsl-fill,
+.nxsl:not(.nxsl--dragging) .nxsl-thumb {
+  transition: width 340ms cubic-bezier(0.22, 1, 0.36, 1), transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nxsl-thumb {
+  position: absolute;
+  left: 0;
+  top: calc(50% - var(--nxsl-thumb) / 2);
+  width: var(--nxsl-thumb);
+  height: var(--nxsl-thumb);
+  border-radius: 50%;
+  will-change: transform;
+}
+.nxsl-thumb-core {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.95) 0%, rgba(232, 238, 255, 0.92) 34%, color-mix(in srgb, var(--nexus-accent) 30%, #dfe7ff) 68%, color-mix(in srgb, var(--nexus-accent) 55%, #8fa7e6) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 1px 3px rgba(2, 8, 24, 0.45),
+    0 0 0 1px color-mix(in srgb, var(--nexus-accent) 35%, transparent),
+    0 0 12px -2px color-mix(in srgb, var(--nexus-accent) 70%, transparent);
+}
+.nxsl--dragging .nxsl-thumb-core { transform: scale(0.92); }
+.nxsl:not(.nxsl--dragging) .nxsl-thumb-core { transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ---- MECHANICAL: engineering restraint, fine center marks ---- */
+.nxsl--mechanical .nxsl-thumb-core {
+  background: radial-gradient(circle at 34% 30%, #f4f7ff 0%, #c9d4ee 52%, #93a3c8 100%);
+}
+.nxsl-mark {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - var(--nxsl-rail-h) / 2 - 3px);
+  width: 1.5px;
+  height: calc(var(--nxsl-rail-h) + 6px);
+  background: color-mix(in srgb, var(--text-muted) 70%, transparent);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+/* ---- PRECISION: rendered tick rail ---- */
+.nxsl-ticks { position: absolute; inset: 0; pointer-events: none; }
+.nxsl-tick {
+  position: absolute;
+  top: calc(50% - var(--nxsl-rail-h) / 2 - 3.5px);
+  width: 2px;
+  height: calc(var(--nxsl-rail-h) + 7px);
+  margin-left: -1px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text-muted) 55%, transparent);
+}
+.nxsl-tick--passed {
+  background: color-mix(in srgb, var(--nexus-accent) 80%, #ffffff 8%);
+}
+
+/* ---- ENERGY: flowing gradient + interaction-gated shimmer ---- */
+.nxsl--energy .nxsl-fill {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--nexus-accent) 55%, #37d4cf 30%),
+    var(--nexus-accent) 55%,
+    color-mix(in srgb, var(--nexus-accent) 60%, #ffd479 45%));
+  box-shadow:
+    0 0 10px -1px color-mix(in srgb, var(--nexus-accent) 70%, transparent),
+    0 0 18px -6px rgba(55, 212, 207, 0.55);
+}
+.nxsl-shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.38) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation-play-state: paused;
+}
+.nxsl--energy:hover .nxsl-shimmer,
+.nxsl--dragging .nxsl-shimmer {
+  animation: nxslShimmer 900ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-play-state: running;
+}
+@keyframes nxslShimmer {
+  from { transform: translateX(-120%); }
+  to   { transform: translateX(120%); }
+}
+
+/* ---- CRYSTAL: translucent optical thumb (the only blur variant) ---- */
+.nxsl--crystal .nxsl-thumb-core {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.85) 0%, rgba(219, 231, 255, 0.42) 46%, rgba(147, 178, 255, 0.5) 100%);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.65),
+    inset 0 -2px 4px color-mix(in srgb, var(--nexus-accent) 26%, transparent),
+    0 1px 4px rgba(2, 8, 24, 0.4),
+    0 0 10px -2px color-mix(in srgb, var(--nexus-accent) 55%, transparent);
+}
+.nxsl--crystal .nxsl-thumb-core::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  top: 12%;
+  width: 40%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.9), transparent 70%);
+}
+
+/* ---- CINEMATIC: buffered underlay + playhead thumb ---- */
+.nxsl-buffered {
+  position: absolute;
+  left: 0;
+  top: calc(50% - var(--nxsl-rail-h) / 2);
+  height: var(--nxsl-rail-h);
+  width: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nexus-accent) 22%, rgba(255, 255, 255, 0.14));
+}
+.nxsl--cinematic .nxsl-thumb-core {
+  border-radius: 4px;
+  width: 7px;
+  height: calc(var(--nxsl-thumb) - 6px);
+  left: calc((var(--nxsl-thumb) - 7px) / 2);
+  top: 3px;
+  position: absolute;
+  background: linear-gradient(180deg, #f8faff, #d9e4ff);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 4px rgba(2, 8, 24, 0.5), 0 0 10px -2px color-mix(in srgb, var(--nexus-accent) 70%, transparent);
+}
+
+/* ---- WAVEFORM: bar-scale volume UI ---- */
+.nxsl-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 var(--nxsl-thumb);
+}
+.nxsl-bar {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--glass-border-strong, rgba(148, 163, 204, 0.30));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.nxsl-bar--on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--nexus-accent) 55%, #ffffff 10%), var(--nexus-accent));
+  box-shadow: 0 0 6px -1px color-mix(in srgb, var(--nexus-accent) 65%, transparent);
+}
+
+/* ---- GOLD THEME: matte — no optical blur anywhere ---- */
+[data-nexus-theme="gold"] .nxsl--crystal .nxsl-thumb-core {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: linear-gradient(160deg, rgba(255, 249, 235, 0.92) 0%, rgba(238, 214, 154, 0.75) 52%, rgba(196, 154, 66, 0.85) 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    0 1px 3px rgba(26, 16, 2, 0.4),
+    0 0 10px -2px color-mix(in srgb, var(--nexus-accent) 55%, transparent);
+}
+
+/* ---- REDUCED MOTION ---- */
+.nxsl--reduced .nxsl-fill,
+.nxsl--reduced .nxsl-thumb,
+.nxsl--reduced .nxsl-thumb-core {
+  transition: none !important;
+}
+.nxsl--reduced .nxsl-shimmer { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .nxsl .nxsl-fill,
+  .nxsl .nxsl-thumb,
+  .nxsl .nxsl-thumb-core { transition: none !important; }
+  .nxsl .nxsl-shimmer { animation: none !important; }
+}
+
+/* r31 Part E: provider CTA — solid/gradient background set inline by tokens;
+   hover uses brightness only (reduced-motion safe, no layout shift). */
+.md-provider-cta:hover:not(:disabled) {
+  filter: brightness(1.09);
+}
+.md-provider-cta:active:not(:disabled) {
+  filter: brightness(0.95);
+}
+.md-provider-cta:focus-visible {
+  outline: 2px solid var(--mdp-focus-ring, var(--nexus-accent));
+  outline-offset: 2px;
+}
+
+/* ================= PROJECT HOMING — LIVING ART COMPACT (r42) ================= */
+/* Borderless circular signature beside the Home widgets (two-sided layout).
+   Matte surfaces only — no backdrop-filter anywhere (NEXUS design contract). */
+
+/* ---- two-sided Home composition: artwork on one side, widgets on the other */
+.home-duo {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+.home-duo-art { flex: 0 0 auto; display: flex; justify-content: center; }
+.home-duo-widgets {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.home-duo-solo { justify-content: center; }
+
+/* Settings → Placement swaps the ENTIRE composition (artwork + widgets) */
+.la-side-left { flex-direction: row; }
+.la-side-right { flex-direction: row-reverse; }
+
+/* narrow windows: stacked fallback — artwork centered above the widgets */
+@media (max-width: 1023px) {
+  .home-duo { flex-direction: column; gap: 1rem; }
+  .home-duo-art { width: 100%; }
+  .home-duo-widgets { width: 100%; }
+}
+
+/* ---- compact artwork: circular, transparent, feathered into the page ---- */
+.la-compact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.la-artwork {
+  position: relative;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  -webkit-mask-image: radial-gradient(circle at center, #000 58%, rgba(0, 0, 0, 0.85) 74%, transparent 98%);
+  mask-image: radial-gradient(circle at center, #000 58%, rgba(0, 0, 0, 0.85) 74%, transparent 98%);
+  transition: width 450ms cubic-bezier(0.33, 1, 0.68, 1), height 450ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.la-art-sm { width: 172px; height: 172px; }
+.la-art-md { width: 236px; height: 236px; }
+.la-art-lg { width: 300px; height: 300px; }
+
+@media (max-width: 1279px) {
+  .la-art-lg { width: 256px; height: 256px; }
+}
+@media (max-width: 639px) {
+  .la-art-sm { width: 140px; height: 140px; }
+  .la-art-md { width: 176px; height: 176px; }
+  .la-art-lg { width: 210px; height: 210px; }
+}
+
+.la-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.la-fade {
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* r41 NVT — WebGL tier canvas sits between the 2D canvas and the fade overlay;
+   it fades in only when the 3D engine is actually rendering. */
+.la-gl-canvas {
+  opacity: 0;
+  transition: opacity 600ms ease;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+/* indeterminate NVT-3D loading shimmer (no fake percentage, no layout shift) */
+.nvt-gl-loading {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 14%;
+  height: 2px;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--nexus-accent), transparent);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: nvt-gl-load 1.4s linear infinite;
+}
+[data-nvt-renderer='nvt3d'] .nvt-gl-loading { display: none; }
+[data-la-scene='jellyfish'] .nvt-gl-loading,
+[data-la-scene='sun'] .nvt-gl-loading,
+[data-la-scene='moon'] .nvt-gl-loading,
+[data-la-scene='planets'] .nvt-gl-loading { opacity: 0.7; }
+[data-nvt-renderer='nvt3d'][data-la-scene] .nvt-gl-loading { opacity: 0; animation: none; }
+@keyframes nvt-gl-load {
+  0% { background-position: -40% 0; }
+  100% { background-position: 140% 0; }
+}
+
+/* truthful runtime badge — rendered ONLY when the loop is not animating */
+.la-state-badge {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  color: rgba(214, 232, 255, 0.85);
+  background: rgba(8, 16, 36, 0.62);
+  border: 1px solid rgba(140, 180, 255, 0.2);
+  pointer-events: none;
+}
+
+[data-theme="light"] .la-state-badge {
+  color: #35507e;
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(90, 130, 200, 0.3);
+}
+
+/* caption under the artwork — subtle scene name + liveness dot */
+.la-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  user-select: none;
+}
+.la-caption-auto { letter-spacing: 0.1em; opacity: 0.75; }
+.la-caption-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--nexus-accent);
+  box-shadow: 0 0 8px var(--nexus-accent);
+  animation: la-pulse 2.8s ease-in-out infinite;
+}
+.la-caption-dot[data-state='paused-disabled'],
+.la-caption-dot[data-state='paused-motion'],
+.la-caption-dot[data-state='paused-hidden'],
+.la-caption-dot[data-state='paused-offscreen'],
+.la-caption-dot[data-state='failed'] {
+  background: var(--text-muted);
+  box-shadow: none;
+  animation: none;
+}
+.la-caption-dot[data-state='degraded'] {
+  background: #e0a83c;
+  box-shadow: 0 0 8px rgba(224, 168, 60, 0.7);
+  animation: none;
+}
+@keyframes la-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.82); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .la-artwork, .la-gl-canvas, .la-caption-dot { transition: none; animation: none; }
+}

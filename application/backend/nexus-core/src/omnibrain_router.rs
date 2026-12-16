@@ -995,6 +995,7 @@ pub async fn call_openai_compatible_provider(
     provider: &OmniSecondaryProvider,
     messages: &[Value],
     temperature: f32,
+    max_tokens: Option<i32>,
 ) -> Result<(String, u64, u64), String> {
     let base = provider.base_url.trim().trim_end_matches('/');
     let url = if base.ends_with("/chat/completions") {
@@ -1010,12 +1011,18 @@ pub async fn call_openai_compatible_provider(
         .build()
         .map_err(|e| format!("HTTP client error: {}", e))?;
 
-    let payload = json!({
+    let mut payload = json!({
         "model": provider.default_model,
         "messages": messages,
         "temperature": temperature,
         "stream": false
     });
+    // r26 (PRIORITY 1): hard output cap mirrors the NEXUS policy budget
+    // (OpenAI-compatible equivalent of Ollama's num_predict) when the dynamic
+    // policy is enabled; legacy A/B baseline passes None (no cap).
+    if let Some(mt) = max_tokens {
+        payload["max_tokens"] = json!(mt);
+    }
 
     for attempt in 0..2u32 {
         let mut req = client.post(&url).json(&payload);

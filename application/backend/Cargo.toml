@@ -3,6 +3,7 @@ resolver = "2"
 members = [
   "nexus-core",
   "nexus-host",
+  "nexus-desktop",
 ]
 default-members = [
   "nexus-core",
@@ -10,7 +11,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.0.41"
 edition = "2021"
 authors = ["NEXUS Engineering Team"]
 license = "MIT"
@@ -29,6 +30,13 @@ debug = 0
 opt-level = 1
 codegen-units = 16
 
+# r31: test-infra tuning for 2GB CI sandboxes — deps built unoptimized in the
+# test profile cuts compile RAM/time massively; nexus-core tests still run the
+# same code (its own opt-level stays 0).
+[profile.test.package."*"]
+opt-level = 0
+
+
 [profile.test.package.nexus-core]
 opt-level = 0
 codegen-units = 16
@@ -44,7 +52,7 @@ panic = "unwind"
 # Huge Win32/COM binding crates contain pure FFI/vtable wrappers; opt-level=0 avoids 1.2GB LLVM spikes on 2GB builders
 [profile.release.package.windows]
 opt-level = 0
-codegen-units = 4
+codegen-units = 1
 
 [profile.release.package.tiny-skia]
 opt-level = 1

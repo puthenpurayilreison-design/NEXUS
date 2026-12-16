@@ -19,6 +19,53 @@ export class NexusRpcError extends Error {
   }
 }
 
+/**
+ * NEX-6 cross-platform backend resolution.
+ * - 'tauri':  native Windows desktop app (full capability set).
+ * - 'rpc':    browser served by a running NEXUS engine (Axum host) — full
+ *             backend capabilities over HTTP.
+ * - 'static': Netlify/CDN static edition — NO engine attached. Capabilities
+ *             are honestly limited; nexusRpc fails fast with
+ *             BACKEND_UNAVAILABLE instead of retrying into a void.
+ */
+export type NexusBackendMode = 'tauri' | 'rpc' | 'static';
+
+let resolvedBackendMode: NexusBackendMode | null = null;
+let backendModePromise: Promise<NexusBackendMode> | null = null;
+
+export function getBackendMode(): Promise<NexusBackendMode> {
+  if (isTauriDesktop()) {
+    resolvedBackendMode = 'tauri';
+    return Promise.resolve('tauri');
+  }
+  if (backendModePromise) return backendModePromise;
+  backendModePromise = (async () => {
+    try {
+      const resp = await fetch('./api/health', { method: 'GET' });
+      const ct = resp.headers.get('content-type') || '';
+      const text = await resp.clone().text().catch(() => '');
+      if (
+        resp.ok &&
+        ct.includes('json') &&
+        text.trimStart().startsWith('{')
+      ) {
+        resolvedBackendMode = 'rpc';
+        return 'rpc' as NexusBackendMode;
+      }
+    } catch {
+      // no engine reachable
+    }
+    resolvedBackendMode = 'static';
+    return 'static' as NexusBackendMode;
+  })();
+  return backendModePromise;
+}
+
+/** True when running as the CDN static edition (no NEXUS engine attached). */
+export function isStaticEdition(): boolean {
+  return resolvedBackendMode === 'static';
+}
+
 export async function nexusRpc<T = unknown>(
   cmd: string,
   args: Record<string, unknown> = {}
@@ -33,6 +80,16 @@ export async function nexusRpc<T = unknown>(
       }
       throw new NexusRpcError('TAURI_ERROR', String(err));
     }
+  }
+
+  // NEX-6: static edition short-circuit — one honest failure instead of
+  // three futile retries against a CDN that has no NEXUS engine.
+  const mode = await getBackendMode();
+  if (mode === 'static') {
+    throw new NexusRpcError(
+      'BACKEND_UNAVAILABLE',
+      'This capability requires the NEXUS engine. Open NEXUS Desktop for the full experience, or connect this web edition to a running NEXUS backend.'
+    );
   }
 
   const body = JSON.stringify({ cmd, args });
@@ -82,6 +139,40 @@ export async function nexusRpc<T = unknown>(
   throw new NexusRpcError('CONNECTION_OFFLINE', fallbackMsg);
 }
 
+/**
+ * NEX-6 ③ — WebKit/Safari-safe clipboard write.
+ * navigator.clipboard requires a SECURE CONTEXT and, on iOS WebKit, can reject
+ * even inside click handlers; document.execCommand('copy') is the legacy
+ * fallback that still works on most engines. Returns true on success.
+ */
+export async function copyTextToClipboard(text: string): Promise<boolean> {
+  const value = String(text ?? '');
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // fall through to legacy path
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.setAttribute('readonly', 'true');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    ta.style.top = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export function getFileUrl(path: string, inline = false): string {
   return `./api/file?path=${encodeURIComponent(path)}${inline ? '&inline=1' : ''}`;
 }
@@ -97,6 +188,50 @@ export function triggerBrowserDownload(path: string, filename?: string): void {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+}
+
+/**
+ * r29: verified Save — HEAD-checks the file endpoint BEFORE anchoring the
+ * browser download so a missing/invalid backend file can never be stored as a
+ * text placeholder (the old "Video.txt" bug). Returns false when the file is
+ * unavailable so callers can surface a proper error notification instead.
+ */
+export async function saveOutputFile(path: string, filename?: string): Promise<boolean> {
+  if (isTauriDesktop()) {
+    try {
+      await nexusRpc('open_in_file_explorer', { path });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    const head = await fetch(getFileUrl(path, true), { method: 'HEAD' });
+    if (!head.ok) return false;
+    const link = document.createElement('a');
+    link.href = getFileUrl(path, false);
+    if (filename) link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * r29: "View in Folder" — asks the local NEXUS host to reveal the file in the
+ * OS file manager (Explorer /select on Windows, Finder -R on macOS, xdg-open
+ * on Linux). Works wherever the NEXUS backend runs, i.e. every desktop app.
+ */
+export async function revealOutputFile(path: string): Promise<boolean> {
+  try {
+    const res = await nexusRpc<{ opened: boolean }>('open_in_file_explorer', { path });
+    return Boolean(res?.opened);
+  } catch {
+    return false;
+  }
 }
 
 /**

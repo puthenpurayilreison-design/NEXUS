@@ -7,14 +7,17 @@ build/
 *.pdb
 *.part
 *.log
+*.old
+*.broken-*
 
 # Keep web-bundle and installers tracked/persisted for turnkey distribution
 !application/frontend/web-bundle/
-!installers/windows/*.exe
-!installers/portable/*.exe
-!installers/portable/*.zip
+!installers/*.exe
+!installers/*.zip
+!installers/*.txt
+!installers/SHA256SUMS*.txt
 
-# Never commit local user databases, vault secrets, or test runtime temp data
+# Never commit local user databases, vault secrets, or runtime temp data
 *.db
 *.db-shm
 *.db-wal
@@ -22,3 +25,9 @@ build/
 .nexus-live-data/
 .env
 .env.local
+*.pem
+*.key
+
+# OS/editor noise
+.DS_Store
+Thumbs.db

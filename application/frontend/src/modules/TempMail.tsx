@@ -21,7 +21,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Server,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -41,7 +40,6 @@ import {
   TempMailMailbox,
   TempMailMessageDetail,
   TempMailMessageSummary,
-  TempMailPrivateImapConfig,
   TempMailProviderHealth,
   TempMailStateSnapshot,
 } from '../types/nexus';
@@ -62,11 +60,11 @@ import {
   SegmentedGlassBar,
   SegmentedOption,
   StatusBadge,
-  TelemetryCard,
   isMotionDisabled,
 } from '../components/GlassUI';
+import { fireButtonFx } from '../utils/buttonFx';
 
-type TempMailTabId = 'inbox' | 'history' | 'private_imap' | 'providers';
+type TempMailTabId = 'inbox' | 'history' | 'providers';
 type InboxFilterId = 'all' | 'unread' | 'otp' | 'attachments';
 type ReaderViewMode = 'html' | 'text' | 'headers';
 
@@ -134,7 +132,6 @@ export const TempMail: React.FC<Props> = ({
   const [messages, setMessages] = useState<TempMailMessageSummary[]>([]);
   const [providers, setProviders] = useState<TempMailProviderHealth[]>([]);
   const [domains, setDomains] = useState<TempMailDomainOption[]>([]);
-  const [privateImap, setPrivateImap] = useState<TempMailPrivateImapConfig | null>(null);
   const [secretBackendLabel, setSecretBackendLabel] = useState<string>('OS Credential Vault');
 
   // Mailbox generator controls
@@ -169,19 +166,14 @@ export const TempMail: React.FC<Props> = ({
   const [deleteTargetMailbox, setDeleteTargetMailbox] = useState<TempMailMailbox | null>(null);
   const [deletingMailboxBusy, setDeletingMailboxBusy] = useState<boolean>(false);
 
+  // r18: multi-select bulk removal in Session History (local removal only;
+  // remote purge stays a deliberate per-mailbox action through its own modal).
+  const [historySelection, setHistorySelection] = useState<Set<string>>(new Set());
+  const [bulkDeletingHistory, setBulkDeletingHistory] = useState<boolean>(false);
+
   //Attachment download busy tracking
   const [downloadingAttId, setDownloadingAttId] = useState<string | null>(null);
 
-  // Private IMAP form state
-  const [imapEnabled, setImapEnabled] = useState<boolean>(false);
-  const [imapHost, setImapHost] = useState<string>('');
-  const [imapPort, setImapPort] = useState<number>(993);
-  const [imapSecurity, setImapSecurity] = useState<'tls' | 'starttls'>('tls');
-  const [imapAccountEmail, setImapAccountEmail] = useState<string>('');
-  const [imapCustomDomain, setImapCustomDomain] = useState<string>('');
-  const [imapPasswordDraft, setImapPasswordDraft] = useState<string>('');
-  const [savingImap, setSavingImap] = useState<boolean>(false);
-  const [verifyingCatchAll, setVerifyingCatchAll] = useState<boolean>(false);
   const [refreshingProviders, setRefreshingProviders] = useState<boolean>(false);
   const [lolApiKey, setLolApiKey] = useState<string>('');
   const [savingLolKey, setSavingLolKey] = useState<boolean>(false);
@@ -218,15 +210,6 @@ export const TempMail: React.FC<Props> = ({
     [notify, onCopySensitive]
   );
 
-  const hydrateImapForm = useCallback((cfg: TempMailPrivateImapConfig) => {
-    setImapEnabled(cfg.enabled);
-    setImapHost(cfg.imap_host);
-    setImapPort(cfg.imap_port || 993);
-    setImapSecurity(cfg.security_mode === 'starttls' ? 'starttls' : 'tls');
-    setImapAccountEmail(cfg.account_email);
-    setImapCustomDomain(cfg.custom_domain);
-  }, []);
-
   const loadInitialState = useCallback(
     async (refreshCatalog = false) => {
       setBootError(null);
@@ -239,16 +222,14 @@ export const TempMail: React.FC<Props> = ({
         setMessages(snap.messages);
         setProviders(snap.providers);
         setDomains(snap.domains);
-        setPrivateImap(snap.private_imap);
         setSecretBackendLabel(snap.secret_storage_backend);
-        hydrateImapForm(snap.private_imap);
       } catch (err: unknown) {
         setBootError(err instanceof Error ? err.message : 'Failed to initialize Temp Mail');
       } finally {
         setBootLoading(false);
       }
     },
-    [hydrateImapForm]
+    []
   );
 
   useEffect(() => {
@@ -516,6 +497,17 @@ export const TempMail: React.FC<Props> = ({
     return { known: true, listed: hit.radar_listed, expiresAt: hit.expires_at };
   }, [activeMailbox, domains]);
 
+  // Privacy-preserving heads-up: a GitHub security/account email landed in this mailbox
+  const hasGitHubSecurityEmail = useMemo(
+    () =>
+      messages.some((m) => {
+        const from = (m.from_address || '').toLowerCase();
+        const subject = (m.subject || '').toLowerCase();
+        return from.includes('github.com') || subject.includes('github');
+      }),
+    [messages],
+  );
+
   const handleCloseMessage = useCallback(() => {
     setSelectedMessageId(null);
     setMessageDetail(null);
@@ -527,7 +519,7 @@ export const TempMail: React.FC<Props> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       // Modal layers take precedence; the detail view closes only when none is open
-      if (inspectedLink || deleteTargetMailbox || deleteTargetMessage) return;
+      if (inspectedLink || deleteTargetMailbox) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -542,7 +534,7 @@ export const TempMail: React.FC<Props> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedMessageId, messageDetail, inspectedLink, deleteTargetMailbox, deleteTargetMessage, handleCloseMessage]);
+  }, [selectedMessageId, messageDetail, inspectedLink, deleteTargetMailbox, handleCloseMessage]);
 
   // Check whether custom username is supported for the current generator selection
   const customUsernameCapability = useMemo(() => {
@@ -720,6 +712,48 @@ export const TempMail: React.FC<Props> = ({
     [deleteTargetMailbox, deletingMailboxBusy, selectedMessageId, activeMailbox?.id, loadInitialState, notify]
   );
 
+  const toggleHistorySelect = useCallback((id: string) => {
+    setHistorySelection((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleHistorySelectAll = useCallback(() => {
+    setHistorySelection((prev) => {
+      if (prev.size === mailboxes.length && mailboxes.length > 0) return new Set();
+      return new Set(mailboxes.map((mb) => mb.id));
+    });
+  }, [mailboxes]);
+
+  const executeBulkDeleteHistory = useCallback(async () => {
+    if (historySelection.size === 0 || bulkDeletingHistory) return;
+    setBulkDeletingHistory(true);
+    let removed = 0;
+    let failed = 0;
+    // Sequential (never parallel): honors provider pacing and keeps
+    // local SQLite writes serialized.
+    for (const id of historySelection) {
+      try {
+        await nexusRpc('tempmail_delete_mailbox', { mailbox_id: id, delete_remote: false });
+        removed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    setHistorySelection(new Set());
+    await loadInitialState(false);
+    notify(
+      failed === 0
+        ? `Removed ${removed} mailbox session(s) from local history.`
+        : `Removed ${removed}, failed ${failed} (see log).`,
+      failed === 0 ? 'success' : 'error'
+    );
+    setBulkDeletingHistory(false);
+  }, [historySelection, bulkDeletingHistory, loadInitialState, notify]);
+
   const handleDownloadAttachment = useCallback(
     async (att: TempMailAttachmentMeta) => {
       if (!messageDetail || downloadingAttId) return;
@@ -752,79 +786,6 @@ export const TempMail: React.FC<Props> = ({
     },
     [messageDetail, downloadingAttId, notify]
   );
-
-  const handleSavePrivateImap = useCallback(
-    async (e: React.FormEvent, clearSavedPw = false) => {
-      e.preventDefault();
-      if (savingImap) return;
-      setSavingImap(true);
-      try {
-        const updated = await nexusRpc<TempMailPrivateImapConfig>('tempmail_save_private_imap', {
-          enabled: imapEnabled,
-          imap_host: imapHost.trim(),
-          imap_port: Number(imapPort) || (imapSecurity === 'starttls' ? 143 : 993),
-          security_mode: imapSecurity,
-          account_email: imapAccountEmail.trim(),
-          custom_domain: imapCustomDomain.trim(),
-          app_password: imapPasswordDraft ? imapPasswordDraft : null,
-          clear_saved_password: clearSavedPw,
-        });
-        setPrivateImap(updated);
-        hydrateImapForm(updated);
-        setImapPasswordDraft(''); // Immediately clear password input state in React!
-        await loadInitialState(false);
-
-        if (updated.connection_status === 'verified') {
-          notify('IMAP TLS & authentication verified. Password sealed in OS Credential Vault.', 'success');
-        } else if (clearSavedPw) {
-          notify('Saved IMAP password cleared from OS Credential Vault.', 'info');
-        } else {
-          notify(updated.connection_detail || 'Configuration saved.', 'info');
-        }
-      } catch (err: unknown) {
-        notify(
-          err instanceof Error ? err.message : 'Failed to verify Private IMAP settings',
-          'error'
-        );
-      } finally {
-        setSavingImap(false);
-      }
-    },
-    [
-      savingImap,
-      imapEnabled,
-      imapHost,
-      imapPort,
-      imapSecurity,
-      imapAccountEmail,
-      imapCustomDomain,
-      imapPasswordDraft,
-      hydrateImapForm,
-      loadInitialState,
-      notify,
-    ]
-  );
-
-  const handleVerifyCatchAllProbe = useCallback(async () => {
-    if (verifyingCatchAll) return;
-    setVerifyingCatchAll(true);
-    try {
-      const res = await nexusRpc<{
-        verified: boolean;
-        message: string;
-        config: TempMailPrivateImapConfig;
-      }>('tempmail_verify_private_catchall');
-      setPrivateImap(res.config);
-      notify(res.message, res.verified ? 'success' : 'info');
-    } catch (err: unknown) {
-      notify(
-        err instanceof Error ? err.message : 'Catch-all verification check failed',
-        'error'
-      );
-    } finally {
-      setVerifyingCatchAll(false);
-    }
-  }, [verifyingCatchAll, notify]);
 
   const handleRefreshProviders = useCallback(async () => {
     if (refreshingProviders) return;
@@ -1012,23 +973,13 @@ ${htmlPayload}
         testId: 'tempmail-tab-history',
       },
       {
-        id: 'private_imap',
-        label: 'Private Mailbox',
-        icon: <Server className="w-3.5 h-3.5" />,
-        badge:
-          privateImap?.enabled && privateImap.connection_status === 'verified'
-            ? 'IMAP'
-            : undefined,
-        testId: 'tempmail-tab-private-imap',
-      },
-      {
         id: 'providers',
         label: 'Providers',
         icon: <Globe className="w-3.5 h-3.5" />,
         testId: 'tempmail-tab-providers',
       },
     ],
-    [activeMailbox?.unread_count, mailboxes.length, privateImap]
+    [activeMailbox?.unread_count, mailboxes.length]
   );
 
   if (bootLoading) {
@@ -1052,7 +1003,7 @@ ${htmlPayload}
       <div className="space-y-6" data-testid="tempmail-error-view">
         <SectionHeader
           title="Temp Mail"
-          subtitle="Disposable Multi-Provider Inboxes & Private Custom-Domain Catch-All IMAP"
+          subtitle="Disposable Multi-Provider Inboxes with Contextual OTP Detection"
           icon={<Mail className="w-6 h-6" />}
         />
         <GlassCard className="p-7 space-y-4">
@@ -1072,7 +1023,7 @@ ${htmlPayload}
     <div className="space-y-5" data-testid="tempmail-module-root">
       <SectionHeader
         title="Temp Mail"
-        subtitle="Disposable Multi-Provider Inboxes • Contextual OTP Detection • Private Custom-Domain Catch-All IMAP"
+        subtitle="Disposable Multi-Provider Inboxes • Contextual OTP Detection • Sealed Local Secrets"
         icon={<Mail className="w-6 h-6" />}
         actions={
           <SegmentedGlassBar
@@ -1176,7 +1127,7 @@ ${htmlPayload}
                         {!activeDomainRadar.listed && activeDomainRadar.known && (
                           <span data-testid="tempmail-active-domain-radar-clean">
                             <Badge tone="green">
-                              <Shield className="w-3 h-3" /> Radar: Clean Domain
+                              <Shield className="w-3 h-3" /> Radar: Not Listed
                             </Badge>
                           </span>
                         )}
@@ -1189,9 +1140,79 @@ ${htmlPayload}
                         >
                           Blocklist Radar: <strong>@{activeMailbox.domain}</strong> appears on public
                           disposable-domain blocklists. Sites that subscribe to those lists
-                          (GitHub, Discord, many SaaS platforms) may reject signups. For guaranteed
-                          acceptance use <strong>Private Mailbox (IMAP)</strong> with your own
-                          domain, or provision from a Radar-Clean provider pool.
+                          (GitHub, Discord, many SaaS platforms) may reject signups. Provision
+                          from a Radar-unlisted provider pool instead — fresh rotating pools
+                          appear ahead of blocklists, so availability changes over time.
+                        </p>
+                      )}
+
+                      {/* Mailbox Lifetime & Recovery — sourced from provider documentation */}
+                      {activeMailbox.capabilities.retention_details && (
+                        <div
+                          data-testid="tempmail-longevity-panel"
+                          className="rounded-xl border border-[var(--border-subtle)] p-3 space-y-2"
+                        >
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                            <HeartPulse className="w-3.5 h-3.5 text-[var(--nexus-accent)]" />
+                            Mailbox Lifetime &amp; Recovery
+                          </div>
+                          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                            {activeMailbox.capabilities.retention_details}
+                          </p>
+                          {activeMailbox.capabilities.extension_note && (
+                            <p
+                              data-testid={
+                                activeMailbox.capabilities.supports_official_extension
+                                  ? 'tempmail-extension-note'
+                                  : 'tempmail-extension-noop-note'
+                              }
+                              className="flex items-start gap-1.5 text-[11px] leading-relaxed"
+                            >
+                              <Timer className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--nexus-accent)]" />
+                              <span
+                                className={
+                                  activeMailbox.capabilities.supports_official_extension
+                                    ? 'text-[var(--status-success-text)]'
+                                    : 'text-[var(--text-muted)]'
+                                }
+                              >
+                                {activeMailbox.capabilities.extension_note}
+                              </span>
+                            </p>
+                          )}
+                          {activeDomainRadar.expiresAt && (
+                            <span
+                              data-testid="tempmail-domain-expiry-chip"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold accent-pill w-fit"
+                            >
+                              <Clock className="w-3 h-3" />
+                              Domain registry expiry:{' '}
+                              {new Date(activeDomainRadar.expiresAt).toLocaleDateString()}
+                            </span>
+                          )}
+                          {activeMailbox.capabilities.retention_source_url && (
+                            <a
+                              data-testid="tempmail-retention-source-link"
+                              href={activeMailbox.capabilities.retention_source_url}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--nexus-accent)] hover:underline w-fit"
+                            >
+                              <ExternalLink className="w-3 h-3" /> Source: provider documentation
+                            </a>
+                          )}
+                        </div>
+                      )}
+
+                      {hasGitHubSecurityEmail && (
+                        <p
+                          data-testid="tempmail-github-email-warning"
+                          className="text-[11px] text-[var(--status-warning-text)] leading-relaxed"
+                        >
+                          <strong>Account-linked mailbox:</strong> a GitHub security or account
+                          email was received here. If this mailbox expires unrecovered, GitHub will
+                          no longer be able to reach you at this address — copy any recovery
+                          codes now and keep your own backup of the account recovery settings.
                         </p>
                       )}
 
@@ -1224,9 +1245,10 @@ ${htmlPayload}
                       <GlassButton
                         variant="primary"
                         size="md"
-                        onClick={() =>
-                          markCopied('hero-addr', activeMailbox.address, 'Email address')
-                        }
+                        onClick={(e) => {
+                          fireButtonFx(e, 'copy');
+                          markCopied('hero-addr', activeMailbox.address, 'Email address');
+                        }}
                         testId="tempmail-copy-address-btn"
                       >
                         {copiedKey === 'hero-addr' ? (
@@ -1349,15 +1371,8 @@ ${htmlPayload}
                         className="liquid-input w-full rounded-xl px-3 py-2 text-xs"
                       >
                         <option value="auto">
-                          Auto (Radar-Clean First + Provider Failover)
+                          Auto (Deliverability-First + Provider Failover)
                         </option>
-                        {privateImap?.enabled &&
-                          privateImap.connection_status === 'verified' &&
-                          privateImap.custom_domain && (
-                            <option value="private_imap">
-                              Private Domain IMAP (@{privateImap.custom_domain})
-                            </option>
-                          )}
                         {providers.map((p) => {
                           if (p.capabilities.is_public_inbox && !allowPublicMaildrop) {
                             return null;
@@ -1395,7 +1410,7 @@ ${htmlPayload}
                           <option key={d.id} value={d.domain}>
                             @{d.domain} — {d.provider_name}
                             {d.supports_custom_username ? ' (Custom User ✓)' : ''}
-                            {d.radar_listed ? ' (Radar ⚠ Listed)' : ' (Radar ✓ Clean)'}
+                            {d.radar_listed ? ' (Radar ⚠ Listed)' : ' (Radar ✓ Unlisted)'}
                           </option>
                         ))}
                       </select>
@@ -1652,14 +1667,32 @@ ${htmlPayload}
                       <RefreshCw className="w-4 h-4 animate-spin text-[var(--nexus-accent)]" />
                       <span>Sanitizing MIME & analyzing verification tokens…</span>
                     </div>
-                  ) : !messageDetail ? (
-                    <EmptyStatePanel
-                      icon={<Mail className="w-7 h-7" />}
-                      title="Select an Email to Inspect"
-                      description="Emails are parsed locally in Rust with scripts, forms, event handlers, external images, and 1×1 tracking pixels stripped by default."
-                    />
                   ) : (
-                    <div className="space-y-4" data-testid="tempmail-message-detail">
+                    <AnimatePresence mode="wait" initial={false}>
+                      {!messageDetail ? (
+                        <motion.div
+                          key="reader-empty"
+                          initial={isMotionDisabled() ? false : { opacity: 0 }}
+                          animate={isMotionDisabled() ? undefined : { opacity: 1 }}
+                          exit={isMotionDisabled() ? undefined : { opacity: 0 }}
+                          transition={{ duration: 0.18, ease: 'easeOut' }}
+                        >
+                          <EmptyStatePanel
+                            icon={<Mail className="w-7 h-7" />}
+                            title="Select an Email to Inspect"
+                            description="Emails are parsed locally in Rust with scripts, forms, event handlers, external images, and 1×1 tracking pixels stripped by default."
+                          />
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key={messageDetail.summary.id}
+                          data-testid="tempmail-message-detail"
+                          className="space-y-4"
+                          initial={isMotionDisabled() ? false : { opacity: 0, y: 10, scale: 0.995 }}
+                          animate={isMotionDisabled() ? undefined : { opacity: 1, y: 0, scale: 1 }}
+                          exit={isMotionDisabled() ? undefined : { opacity: 0, y: -6, scale: 0.995 }}
+                          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        >
                       {/* Header Metadata & Reader Toolbar */}
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
                         <div className="space-y-1 min-w-0">
@@ -1686,6 +1719,15 @@ ${htmlPayload}
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
+                          <GlassButton
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleCloseMessage}
+                            testId="tempmail-close-detail-btn"
+                            title="Close message (Esc)"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </GlassButton>
                           <GlassButton
                             variant="ghost"
                             size="sm"
@@ -2002,7 +2044,9 @@ ${htmlPayload}
                           </div>
                         </div>
                       )}
-                    </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   )}
                 </GlassCard>
               </div>
@@ -2023,14 +2067,38 @@ ${htmlPayload}
                     Switch back to earlier addresses to check late-arriving emails. Session tokens and restore keys remain sealed in {secretBackendLabel}.
                   </p>
                 </div>
-                <GlassButton
-                  variant="primary"
-                  size="sm"
-                  loading={creatingMailbox}
-                  onClick={() => handleCreateMailbox(true)}
-                >
-                  <Plus className="w-3.5 h-3.5" /> New Mailbox
-                </GlassButton>
+                <div className="flex flex-wrap items-center gap-2">
+                  <GlassButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={toggleHistorySelectAll}
+                    testId="tempmail-history-select-all"
+                    disabled={mailboxes.length === 0}
+                  >
+                    {historySelection.size === mailboxes.length && mailboxes.length > 0
+                      ? 'Clear selection'
+                      : 'Select all'}
+                  </GlassButton>
+                  <GlassButton
+                    variant="danger"
+                    size="sm"
+                    loading={bulkDeletingHistory}
+                    disabled={historySelection.size === 0}
+                    onClick={() => void executeBulkDeleteHistory()}
+                    testId="tempmail-history-delete-selected"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete selected
+                    {historySelection.size > 0 ? ` (${historySelection.size})` : ''}
+                  </GlassButton>
+                  <GlassButton
+                    variant="primary"
+                    size="sm"
+                    loading={creatingMailbox}
+                    onClick={() => handleCreateMailbox(true)}
+                  >
+                    <Plus className="w-3.5 h-3.5" /> New Mailbox
+                  </GlassButton>
+                </div>
               </div>
 
               {mailboxes.length === 0 ? (
@@ -2051,7 +2119,16 @@ ${htmlPayload}
                           : 'glass-track border-[var(--solid-card-border)]'
                       }`}
                     >
-                      <div className="min-w-0 space-y-1">
+                      <label className="flex items-start gap-3 min-w-0 flex-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="mt-1 w-4 h-4 accent-[var(--nexus-accent)] shrink-0"
+                          checked={historySelection.has(mbx.id)}
+                          onChange={() => toggleHistorySelect(mbx.id)}
+                          data-testid={`tempmail-history-select-${mbx.id}`}
+                          aria-label={`Select ${mbx.address} for removal`}
+                        />
+                        <div className="min-w-0 space-y-1 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <code className="text-sm font-bold font-mono break-all">
                             {mbx.address}
@@ -2079,7 +2156,8 @@ ${htmlPayload}
                           <span>•</span>
                           <span>{mbx.retention_label}</span>
                         </div>
-                      </div>
+                        </div>
+                      </label>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <GlassButton
@@ -2113,359 +2191,6 @@ ${htmlPayload}
                 </div>
               )}
             </GlassCard>
-          </div>
-        )}
-
-        {/* ===================================================================
-            TAB 3: PRIVATE MAILBOX (CUSTOM DOMAIN CATCH-ALL IMAP)
-           =================================================================== */}
-        {activeTab === 'private_imap' && privateImap && (
-          <div className="space-y-4" data-testid="tempmail-private-imap-view">
-            {/* Three Truthful Diagnostic Telemetry Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-              <TelemetryCard className="p-4 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    1. IMAP TLS & Auth
-                  </span>
-                  <StatusBadge
-                    label={
-                      privateImap.connection_status === 'verified'
-                        ? 'Verified'
-                        : privateImap.connection_status === 'auth_failed'
-                          ? 'Auth Failed'
-                          : privateImap.connection_status === 'connection_failed'
-                            ? 'Failed'
-                            : 'Unconfigured'
-                    }
-                    tone={
-                      privateImap.connection_status === 'verified'
-                        ? 'success'
-                        : privateImap.connection_status === 'unconfigured'
-                          ? 'neutral'
-                          : 'danger'
-                    }
-                  />
-                </div>
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                  {privateImap.connection_detail}
-                </p>
-              </TelemetryCard>
-
-              <TelemetryCard className="p-4 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    2. Domain DNS MX
-                  </span>
-                  <StatusBadge
-                    label={
-                      privateImap.mx_status === 'valid'
-                        ? 'MX Active'
-                        : privateImap.mx_status === 'unchecked'
-                          ? 'Unchecked'
-                          : 'No MX Found'
-                    }
-                    tone={
-                      privateImap.mx_status === 'valid'
-                        ? 'success'
-                        : privateImap.mx_status === 'unchecked'
-                          ? 'neutral'
-                          : 'warning'
-                    }
-                  />
-                </div>
-                <p className="text-xs text-[var(--text-secondary)] truncate">
-                  {privateImap.mx_hosts.length > 0
-                    ? privateImap.mx_hosts.join(', ')
-                    : 'Save your custom domain to inspect live MX routing records.'}
-                </p>
-              </TelemetryCard>
-
-              <TelemetryCard className="p-4 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    3. Catch-All Routing
-                  </span>
-                  <StatusBadge
-                    label={
-                      privateImap.catch_all_status === 'verified'
-                        ? 'Empirically Verified'
-                        : privateImap.catch_all_status === 'unverified_ready'
-                          ? 'Unverified (Ready)'
-                          : 'Unverified'
-                    }
-                    tone={
-                      privateImap.catch_all_status === 'verified'
-                        ? 'success'
-                        : privateImap.catch_all_status === 'unverified_ready'
-                          ? 'warning'
-                          : 'neutral'
-                    }
-                  />
-                </div>
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                  {privateImap.catch_all_status === 'verified'
-                    ? 'Wildcard alias delivery confirmed in IMAP INBOX.'
-                    : 'IMAP login alone does not prove catch-all routing — run delivery probe below.'}
-                </p>
-              </TelemetryCard>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <GlassCard className="lg:col-span-7 p-5 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-bold">
-                      Private Custom-Domain Catch-All IMAP Configuration
-                    </h3>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      Generate unlimited <code className="font-mono">random@yourdomain.com</code> aliases backed by your own mail server (Fastmail, Migadu, Proton Bridge, Purelymail, Zoho, or self-hosted Dovecot/Stalwart).
-                    </p>
-                  </div>
-                </div>
-
-                <form onSubmit={(e) => handleSavePrivateImap(e, false)} className="space-y-3.5">
-                  <label className="inline-flex items-center gap-2.5 text-xs font-semibold cursor-pointer select-none">
-                    <input
-                      data-testid="tempmail-imap-enabled-checkbox"
-                      type="checkbox"
-                      checked={imapEnabled}
-                      onChange={(e) => setImapEnabled(e.target.checked)}
-                      className="rounded accent-[var(--nexus-accent)]"
-                    />
-                    <span>Enable Private Domain Alias Generation</span>
-                  </label>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium mb-1">IMAP Server Host</label>
-                      <input
-                        data-testid="tempmail-imap-host-input"
-                        type="text"
-                        required={imapEnabled}
-                        value={imapHost}
-                        onChange={(e) => setImapHost(e.target.value)}
-                        placeholder="imap.migadu.com"
-                        className="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium mb-1">Port</label>
-                      <input
-                        data-testid="tempmail-imap-port-input"
-                        type="number"
-                        min={1}
-                        max={65535}
-                        value={imapPort}
-                        onChange={(e) => setImapPort(Number(e.target.value))}
-                        className="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium mb-1">Transport Security</label>
-                      <select
-                        data-testid="tempmail-imap-security-select"
-                        value={imapSecurity}
-                        onChange={(e) => {
-                          const mode = e.target.value === 'starttls' ? 'starttls' : 'tls';
-                          setImapSecurity(mode);
-                          if (mode === 'starttls' && imapPort === 993) setImapPort(143);
-                          if (mode === 'tls' && imapPort === 143) setImapPort(993);
-                        }}
-                        className="liquid-input w-full rounded-xl px-3 py-2 text-xs"
-                      >
-                        <option value="tls">Implicit TLS / SSL (Port 993 — Recommended)</option>
-                        <option value="starttls">Explicit STARTTLS Upgrade (Port 143)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium mb-1">
-                        Custom Catch-All Domain
-                      </label>
-                      <input
-                        data-testid="tempmail-imap-domain-input"
-                        type="text"
-                        required={imapEnabled}
-                        value={imapCustomDomain}
-                        onChange={(e) => setImapCustomDomain(e.target.value)}
-                        placeholder="yourdomain.com"
-                        className="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium mb-1">
-                        Catch-All Account Login / Email
-                      </label>
-                      <input
-                        data-testid="tempmail-imap-email-input"
-                        type="text"
-                        required={imapEnabled}
-                        value={imapAccountEmail}
-                        onChange={(e) => setImapAccountEmail(e.target.value)}
-                        placeholder="catchall@yourdomain.com"
-                        className="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium mb-1">
-                        App Password{' '}
-                        {privateImap.has_saved_password && (
-                          <span className="text-[var(--status-success-text)] font-semibold">(Saved in Vault)</span>
-                        )}
-                      </label>
-                      <input
-                        data-testid="tempmail-imap-password-input"
-                        type="password"
-                        autoComplete="off"
-                        value={imapPasswordDraft}
-                        onChange={(e) => setImapPasswordDraft(e.target.value)}
-                        placeholder={
-                          privateImap.has_saved_password
-                            ? '•••••••••••• (Leave blank to keep saved)'
-                            : 'Enter dedicated IMAP App Password…'
-                        }
-                        className="liquid-input w-full rounded-xl px-3 py-2 text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl p-3 glass-track border border-[var(--solid-card-border)] flex items-start gap-2.5 text-[11.5px] text-[var(--text-muted)]">
-                    <Shield className="w-4 h-4 text-[var(--nexus-accent)] shrink-0 mt-0.5" />
-                    <span>
-                      Protected by <strong>{privateImap.secret_backend}</strong>. Your App Password is never stored in SQLite plaintext, never logged, and never returned to the UI. X.509 server certificates are strictly verified via WebPKI roots.
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    {privateImap.has_saved_password ? (
-                      <GlassButton
-                        type="button"
-                        variant="danger"
-                        size="sm"
-                        onClick={(e) => handleSavePrivateImap(e, true)}
-                      >
-                        Clear Saved Password
-                      </GlassButton>
-                    ) : (
-                      <span />
-                    )}
-
-                    <GlassButton
-                      type="submit"
-                      variant="primary"
-                      size="md"
-                      loading={savingImap}
-                      testId="tempmail-imap-save-btn"
-                    >
-                      <ShieldCheck className="w-4 h-4" /> Save & Verify IMAP Connection
-                    </GlassButton>
-                  </div>
-                </form>
-              </GlassCard>
-
-              {/* Right Column: Catch-All Delivery Probe & Alias Generator */}
-              <GlassCard className="lg:col-span-5 p-5 space-y-4">
-                <h3 className="text-base font-bold">Catch-All Delivery Verification & Aliases</h3>
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                  Authenticating to IMAP proves your mailbox credentials work, <strong>not</strong> that your DNS/mail host forwards arbitrary{' '}
-                  <code className="font-mono">*@{privateImap.custom_domain || 'yourdomain.com'}</code> aliases into this inbox.
-                </p>
-
-                {privateImap.catch_all_probe_address ? (
-                  <div className="p-3.5 rounded-2xl glass-track border border-[var(--solid-card-border)] space-y-2.5">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                      Unique Catch-All Probe Address
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <code
-                        data-testid="tempmail-probe-address"
-                        className="text-xs font-bold font-mono break-all select-all"
-                      >
-                        {privateImap.catch_all_probe_address}
-                      </code>
-                      <GlassButton
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          markCopied(
-                            'probe-addr',
-                            privateImap.catch_all_probe_address,
-                            'Probe address'
-                          )
-                        }
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                      </GlassButton>
-                    </div>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      Send a quick test email from any external account to the probe address above, then click Verify below.
-                    </p>
-                    <GlassButton
-                      variant="secondary"
-                      size="sm"
-                      className="w-full"
-                      loading={verifyingCatchAll}
-                      disabled={privateImap.connection_status !== 'verified'}
-                      onClick={handleVerifyCatchAllProbe}
-                      testId="tempmail-verify-catchall-btn"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" /> Verify Catch-All Delivery in INBOX
-                    </GlassButton>
-                  </div>
-                ) : (
-                  <div className="p-3.5 rounded-2xl glass-track border border-[var(--solid-card-border)] text-xs text-[var(--text-muted)]">
-                    Save your IMAP host and custom domain first to generate a catch-all verification probe address.
-                  </div>
-                )}
-
-                <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
-                  <div className="text-xs font-semibold">Instant Custom-Domain Alias</div>
-                  <GlassButton
-                    variant="primary"
-                    size="md"
-                    className="w-full"
-                    disabled={
-                      !privateImap.enabled || privateImap.connection_status !== 'verified'
-                    }
-                    loading={creatingMailbox}
-                    onClick={async () => {
-                      setSelectedProvider('private_imap');
-                      try {
-                        const res = await nexusRpc<{ mailbox: TempMailMailbox }>(
-                          'tempmail_create_mailbox',
-                          {
-                            provider_id: 'private_imap',
-                            domain: privateImap.custom_domain,
-                            custom_username: null,
-                            allow_public_inbox: false,
-                          }
-                        );
-                        setActiveMailbox(res.mailbox);
-                        await loadInitialState(false);
-                        setActiveTab('inbox');
-                        notify(`Created private alias ${res.mailbox.address}`, 'success');
-                      } catch (err: unknown) {
-                        notify(
-                          err instanceof Error ? err.message : 'Failed to create alias',
-                          'error'
-                        );
-                      }
-                    }}
-                    testId="tempmail-generate-private-alias-btn"
-                  >
-                    <Plus className="w-4 h-4" /> Generate Random @{privateImap.custom_domain || 'domain'} Alias
-                  </GlassButton>
-                </div>
-              </GlassCard>
-            </div>
           </div>
         )}
 
@@ -2598,10 +2323,8 @@ ${htmlPayload}
                 <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                 <strong>The honest truth about “works everywhere”:</strong> every public temporary-email
                 domain eventually lands on these lists — no provider can guarantee universal acceptance.
-                For signups that must never be rejected, configure your own domain in{' '}
-                <strong>Private Mailbox (IMAP)</strong> (a domain costs a few dollars a year and is
-                never listed), or use a legitimate alias-forwarding service. NEXUS never spoofs
-                identity or circumvents platform security controls.
+                Radar-unlisted pools buy you time, not guarantees. NEXUS never spoofs identity or
+                circumvents platform security controls.
               </p>
               </div>
 

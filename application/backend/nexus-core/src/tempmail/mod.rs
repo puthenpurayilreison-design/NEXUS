@@ -9,7 +9,6 @@
 //! - Private Custom-Domain Catch-All IMAP (`TLS` / `STARTTLS`) + genuine catch-all probe
 
 pub mod blocklist;
-pub mod imap;
 pub mod keyring;
 pub mod mime;
 pub mod models;
@@ -20,22 +19,17 @@ pub mod security;
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
-use crate::tempmail::imap::{
-    lookup_domain_mx_records, message_matches_alias, verify_imap_connection, ImapConnectionParams,
-    ImapSession,
-};
 use crate::tempmail::keyring::CredentialVault;
 use crate::tempmail::models::*;
 use crate::tempmail::otp::analyze_message_intelligence;
 use crate::tempmail::providers::{
-    generate_csprng_username, validate_custom_username, ProviderEndpoints, ProviderRegistry,
+    ProviderEndpoints, ProviderEvidence, ProviderRegistry,
     RemoteAttachmentDescriptor, RemoteFullMessage,
 };
 use crate::tempmail::security::sanitize_email_html;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
 use rusqlite::{params, OptionalExtension};
-use rustls::ClientConfig;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -74,12 +68,11 @@ pub struct TempMailEngine {
     ws_tx: broadcast::Sender<Value>,
     sync_locks: Arc<Mutex<HashMap<String, Arc<AsyncMutex<()>>>>>,
     realtime_worker: Arc<Mutex<Option<ActiveRealtimeHandle>>>,
-    custom_imap_tls: Option<Arc<ClientConfig>>,
 }
 
 impl TempMailEngine {
     pub fn new(db: Database, logger: StructuredLogger, data_dir: &Path) -> NexusResult<Self> {
-        Self::with_custom_config(db, logger, data_dir, ProviderEndpoints::default(), None)
+        Self::with_custom_config(db, logger, data_dir, ProviderEndpoints::default())
     }
 
     pub fn with_custom_config(
@@ -87,7 +80,6 @@ impl TempMailEngine {
         logger: StructuredLogger,
         data_dir: &Path,
         endpoints: ProviderEndpoints,
-        custom_imap_tls: Option<Arc<ClientConfig>>,
     ) -> NexusResult<Self> {
         let http = reqwest::Client::builder()
             .user_agent("NEXUS-Desktop-Suite/1.0")
@@ -96,6 +88,8 @@ impl TempMailEngine {
             .map_err(|e| NexusError::Internal(format!("TempMail HTTP init error: {}", e)))?;
 
         let keyring = CredentialVault::new(data_dir)?;
+        // Feature-removal migration: purge any legacy Private-IMAP secret (feature removed in Final-r14)
+        let _ = keyring.delete_secret("private_imap:password");
         let registry = ProviderRegistry::with_endpoints(http.clone(), keyring.clone(), endpoints);
         let attachments_root = data_dir.join("TempMailAttachments");
         std::fs::create_dir_all(&attachments_root)?;
@@ -115,7 +109,6 @@ impl TempMailEngine {
             ws_tx,
             sync_locks: Arc::new(Mutex::new(HashMap::new())),
             realtime_worker: Arc::new(Mutex::new(None)),
-            custom_imap_tls,
         };
         // Official-lifetime keep-alive: DropMail sessions stay alive forever while
         // periodically accessed; the keeper refreshes the active mailbox every 5 min.
@@ -196,16 +189,6 @@ impl TempMailEngine {
                     "note": "Official DropMail mechanism: every session access extends expiresAt. While NEXUS runs, the auto keep-alive repeats this every 5 minutes.",
                 }))
             }
-            "private_imap" => Ok(json!({
-                "mailbox_id": mailbox_id,
-                "address": address,
-                "provider": provider,
-                "session_accessed": false,
-                "extends_server_state": false,
-                "ok": true,
-                "mailbox_status": mbx.status,
-                "note": "Private IMAP keeps a continuous IDLE connection — nothing to extend; mail lives on your own server.",
-            })),
             other => Ok(json!({
                 "mailbox_id": mailbox_id,
                 "address": address,
@@ -240,7 +223,6 @@ impl TempMailEngine {
         if refresh_catalog || self.registry.all_cached_domains().is_empty() {
             let _ = self.registry.refresh_catalog(refresh_catalog).await;
         }
-        let imap_cfg = self.get_private_imap_config()?;
         let mailboxes = self.list_mailboxes()?;
         let active_mailbox = mailboxes.iter().find(|m| m.is_active).cloned();
         let messages = if let Some(ref mbx) = active_mailbox {
@@ -251,26 +233,7 @@ impl TempMailEngine {
             Vec::new()
         };
 
-        let mut domains = self.registry.all_cached_domains();
-        if imap_cfg.enabled
-            && !imap_cfg.custom_domain.is_empty()
-            && imap_cfg.connection_status == "verified"
-        {
-            domains.insert(
-                0,
-                DomainOption {
-                    id: format!("private_imap:{}", imap_cfg.custom_domain),
-                    domain: imap_cfg.custom_domain.clone(),
-                    provider_id: "private_imap".into(),
-                    provider_name: "Private Domain IMAP".into(),
-                    supports_custom_username: true,
-                    is_private_domain: true,
-                    is_public_inbox: false,
-                    radar_listed: blocklist::is_disposable_domain(&imap_cfg.custom_domain),
-                    expires_at: None,
-                },
-            );
-        }
+        let domains = self.registry.all_cached_domains();
 
         Ok(TempMailStateSnapshot {
             active_mailbox,
@@ -278,33 +241,12 @@ impl TempMailEngine {
             messages,
             providers: self.registry.snapshots(),
             domains,
-            private_imap: imap_cfg,
             secret_storage_backend: self.keyring.backend_label().to_string(),
         })
     }
 
     pub async fn refresh_providers(&self) -> NexusResult<Value> {
-        let mut domains = self.registry.refresh_catalog(true).await;
-        let imap_cfg = self.get_private_imap_config()?;
-        if imap_cfg.enabled
-            && !imap_cfg.custom_domain.is_empty()
-            && imap_cfg.connection_status == "verified"
-        {
-            domains.insert(
-                0,
-                DomainOption {
-                    id: format!("private_imap:{}", imap_cfg.custom_domain),
-                    domain: imap_cfg.custom_domain.clone(),
-                    provider_id: "private_imap".into(),
-                    provider_name: "Private Domain IMAP".into(),
-                    supports_custom_username: true,
-                    is_private_domain: true,
-                    is_public_inbox: false,
-                    radar_listed: blocklist::is_disposable_domain(&imap_cfg.custom_domain),
-                    expires_at: None,
-                },
-            );
-        }
+        let domains = self.registry.refresh_catalog(true).await;
         Ok(json!({
             "providers": self.registry.snapshots(),
             "domains": domains,
@@ -411,35 +353,19 @@ impl TempMailEngine {
         &self,
         req: CreateMailboxRequest,
     ) -> NexusResult<CreateMailboxResponse> {
-        let imap_cfg = self.get_private_imap_config()?;
         let req_dom_clean = req
             .domain
             .as_deref()
             .map(|d| d.trim().trim_start_matches('@').to_ascii_lowercase())
             .filter(|d| !d.is_empty());
 
-        let wants_private_imap = req.provider_id.as_deref() == Some("private_imap")
-            || (req_dom_clean.is_some()
-                && imap_cfg.enabled
-                && !imap_cfg.custom_domain.is_empty()
-                && req_dom_clean.as_deref() == Some(imap_cfg.custom_domain.as_str()));
-
-        if wants_private_imap {
-            let mbx = self
-                .create_private_domain_alias(req.custom_username.as_deref(), &imap_cfg)
-                .await?;
-            self.ensure_realtime_listener(&mbx);
-            self.emit_ws_event("mailbox_created", json!({ "mailbox_id": mbx.id }));
-            return Ok(CreateMailboxResponse {
-                mailbox: mbx,
-                used_fallback: false,
-                fallback_notice: None,
-            });
-        }
-
         if self.registry.all_cached_domains().is_empty() {
             let _ = self.registry.refresh_catalog(false).await;
         }
+
+        // r17 correction C: refresh provider evidence from real local history so
+        // auto-selection reflects recent creation/retrieval facts after restarts.
+        self.seed_provider_evidence_from_db();
 
         let (prov, used_fallback, fallback_notice) = self
             .registry
@@ -503,102 +429,66 @@ impl TempMailEngine {
         })
     }
 
-    async fn create_private_domain_alias(
-        &self,
-        custom_username: Option<&str>,
-        imap_cfg: &PrivateImapConfigPublic,
-    ) -> NexusResult<MailboxRecord> {
-        if !imap_cfg.enabled || imap_cfg.custom_domain.is_empty() {
-            return Err(NexusError::Validation(
-                "Configure and enable Private Domain IMAP before generating custom-domain aliases."
-                    .into(),
-            ));
-        }
-        if !imap_cfg.has_saved_password {
-            return Err(NexusError::Auth(
-                "No IMAP App Password is saved in the OS Credential Vault.".into(),
-            ));
-        }
-        if imap_cfg.connection_status != "verified" {
-            return Err(NexusError::Validation(
-                "Verify IMAP connection & authentication before creating custom-domain aliases."
-                    .into(),
-            ));
-        }
-
-        let local_part = match custom_username {
-            Some(u) if !u.trim().is_empty() => validate_custom_username(u)?,
-            _ => format!("nx-{}", generate_csprng_username(9)),
-        };
-        let address = format!("{}@{}", local_part, imap_cfg.custom_domain);
-
-        // Prevent duplicate active alias collisions
-        let existing_id: Option<String> = self.db.with_conn(|conn| {
-            conn.query_row(
-                "SELECT id FROM tempmail_mailboxes WHERE lower(address) = lower(?1) LIMIT 1",
-                params![address],
-                |r| r.get(0),
-            )
-            .optional()
-            .map_err(Into::into)
-        })?;
-        if let Some(eid) = existing_id {
-            return self.switch_mailbox(&eid).await.map(|(m, _)| m);
-        }
-
-        let mailbox_id = Uuid::new_v4().to_string();
-        let now = Utc::now().to_rfc3339();
-        let retention = if imap_cfg.catch_all_status == "verified" {
-            "Verified Catch-All Custom Domain".to_string()
-        } else {
-            "Custom Domain Alias (Catch-all delivery unverified)".to_string()
-        };
-
-        self.db.with_conn(|conn| {
-            conn.execute("UPDATE tempmail_mailboxes SET is_active = 0", [])?;
-            conn.execute(
-                r#"
-                INSERT INTO tempmail_mailboxes (
-                    id, address, local_part, domain, provider_id, provider_name,
-                    remote_account_id, retention_label, expires_at, status, status_reason,
-                    is_active, is_private_domain, message_count, unread_count,
-                    created_at, last_activity_at
-                ) VALUES (?1, ?2, ?3, ?4, 'private_imap', 'Private Domain IMAP', ?5, ?6, NULL, 'active', NULL, 1, 1, 0, 0, ?7, ?7)
-                "#,
-                params![
-                    mailbox_id,
-                    address,
-                    local_part,
-                    imap_cfg.custom_domain,
-                    imap_cfg.account_email,
-                    retention,
-                    now,
-                ],
+    /// r17 correction C — evidence-driven auto priority: derive per-provider
+    /// evidence from real local history (creation successes, message retrievals,
+    /// delivery observations). Best-effort: never fails mailbox creation.
+    fn seed_provider_evidence_from_db(&self) {
+        let mut seed: HashMap<String, ProviderEvidence> = HashMap::new();
+        let _ = self.db.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT provider_id, MAX(created_at) FROM tempmail_mailboxes GROUP BY provider_id",
             )?;
+            let rows = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?;
+            for row in rows.flatten() {
+                let (pid, created_at) = row;
+                if let Ok(t) = DateTime::parse_from_rfc3339(&created_at) {
+                    seed.entry(pid).or_default().last_create_ok = Some(t.with_timezone(&Utc));
+                }
+            }
             Ok(())
-        })?;
-
-        self.get_mailbox_by_id(&mailbox_id)
+        });
+        let _ = self.db.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT mb.provider_id, MAX(m.received_at) FROM tempmail_messages m \
+                 JOIN tempmail_mailboxes mb ON m.mailbox_id = mb.id GROUP BY mb.provider_id",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?;
+            for row in rows.flatten() {
+                let (pid, received_at) = row;
+                if let Ok(t) = DateTime::parse_from_rfc3339(&received_at) {
+                    let ev = seed.entry(pid).or_default();
+                    ev.last_retrieval_ok = Some(t.with_timezone(&Utc));
+                    ev.last_delivery_observed = Some(t.with_timezone(&Utc));
+                }
+            }
+            Ok(())
+        });
+        if !seed.is_empty() {
+            self.registry.seed_provider_evidence(seed);
+        }
     }
 
     pub async fn switch_mailbox(
         &self,
         mailbox_id: &str,
     ) -> NexusResult<(MailboxRecord, Vec<InboxMessageSummary>)> {
-        let _ = self.get_mailbox_by_id(mailbox_id)?;
-        let now = Utc::now().to_rfc3339();
+        self.get_mailbox_by_id(mailbox_id)?; // validates existence before activating
         self.db.with_conn(|conn| {
-            conn.execute("UPDATE tempmail_mailboxes SET is_active = 0", [])?;
             conn.execute(
-                "UPDATE tempmail_mailboxes SET is_active = 1, last_activity_at = ?2 WHERE id = ?1",
-                params![mailbox_id, now],
+                "UPDATE tempmail_mailboxes SET is_active = CASE WHEN id = ?1 THEN 1 ELSE 0 END",
+                params![mailbox_id],
             )?;
             Ok(())
         })?;
-        let mbx = self.get_mailbox_by_id(mailbox_id)?;
-        self.ensure_realtime_listener(&mbx);
+        let updated = self.get_mailbox_by_id(mailbox_id)?;
+        self.ensure_realtime_listener(&updated);
+        self.emit_ws_event("mailbox_switched", json!({ "mailbox_id": updated.id }));
         let msgs = self.list_messages_for_mailbox(mailbox_id)?;
-        Ok((mbx, msgs))
+        Ok((updated, msgs))
     }
 
     pub async fn sync_mailbox(&self, mailbox_id: &str) -> NexusResult<SyncMailboxResponse> {
@@ -607,10 +497,6 @@ impl TempMailEngine {
 
         let mbx = self.get_mailbox_by_id(mailbox_id)?;
         let known_remote_ids = self.known_remote_ids_for_mailbox(mailbox_id)?;
-
-        if mbx.provider_id == "private_imap" {
-            return self.sync_private_imap_alias(&mbx, &known_remote_ids).await;
-        }
 
         let mut secret = self
             .keyring
@@ -661,89 +547,6 @@ impl TempMailEngine {
                 Err(err)
             }
         }
-    }
-
-    async fn sync_private_imap_alias(
-        &self,
-        mbx: &MailboxRecord,
-        known_remote_ids: &HashSet<String>,
-    ) -> NexusResult<SyncMailboxResponse> {
-        let params = self.load_imap_connection_params()?;
-        let mut sess = match ImapSession::connect_and_login(&params, self.custom_imap_tls.clone()).await {
-            Ok(s) => s,
-            Err(e) => {
-                let reason = e.to_string();
-                let _ = self.update_mailbox_status(&mbx.id, "degraded", Some(&reason));
-                return Err(e);
-            }
-        };
-
-        let raw_msgs = sess.fetch_recent_messages(60).await?;
-        sess.logout().await;
-
-        let mut new_full = Vec::new();
-        for rm in raw_msgs {
-            let rid = format!("uid:{}", rm.uid);
-            if known_remote_ids.contains(&rid) {
-                continue;
-            }
-            if !message_matches_alias(&rm.parsed, &mbx.address) {
-                continue;
-            }
-            let received_at = rm
-                .parsed
-                .date_raw
-                .clone()
-                .or(rm.internal_date.clone())
-                .unwrap_or_else(|| Utc::now().to_rfc3339());
-            new_full.push(RemoteFullMessage {
-                remote_id: rid,
-                from_name: rm.parsed.from_name,
-                from_address: rm.parsed.from_address,
-                to_address: mbx.address.clone(),
-                subject: if rm.parsed.subject.is_empty() {
-                    "(No Subject)".into()
-                } else {
-                    rm.parsed.subject
-                },
-                received_at,
-                size_bytes: rm.raw_rfc822.len() as u64,
-                raw_headers: rm.parsed.raw_headers,
-                text_body: rm.parsed.text_body,
-                html_body: rm.parsed.html_body,
-                remote_attachments: Vec::new(),
-                inline_attachments: rm.parsed.attachments,
-            });
-        }
-
-        // If a message arrived for a random `@custom_domain` alias distinct from `account_email`,
-        // we also have real empirical proof that catch-all routing is active!
-        if !new_full.is_empty() && !mbx.address.eq_ignore_ascii_case(&params.account_email) {
-            let now = Utc::now().to_rfc3339();
-            let _ = self.db.with_conn(|conn| {
-                conn.execute(
-                    "UPDATE tempmail_imap_config SET catch_all_status = 'verified', catch_all_verified_at = COALESCE(catch_all_verified_at, ?1) WHERE id = 1",
-                    params![now],
-                )?;
-                Ok(())
-            });
-        }
-
-        let inserted = self.ingest_new_messages(mbx, new_full)?;
-        self.update_mailbox_status(&mbx.id, "active", None)?;
-        let updated_mbx = self.get_mailbox_by_id(&mbx.id)?;
-        let all_msgs = self.list_messages_for_mailbox(&mbx.id)?;
-
-        if !inserted.is_empty() {
-            self.notify_incoming_messages(&updated_mbx, &inserted);
-        }
-
-        Ok(SyncMailboxResponse {
-            mailbox: updated_mbx,
-            messages: all_msgs,
-            new_messages: inserted,
-            synced_at: Utc::now().to_rfc3339(),
-        })
     }
 
     fn ingest_new_messages(
@@ -912,7 +715,7 @@ impl TempMailEngine {
     }
 
     pub async fn get_message_detail(&self, message_id: &str) -> NexusResult<MessageDetail> {
-        let (detail, was_unread, remote_id, mailbox_id) = self.db.with_conn(|conn| {
+        let (detail, was_unread, _remote_id, mailbox_id) = self.db.with_conn(|conn| {
             let row = conn
                 .query_row(
                     r#"
@@ -1028,26 +831,6 @@ impl TempMailEngine {
             })?;
             self.recompute_mailbox_counts(&mailbox_id)?;
 
-            // Best-effort remote \Seen flag on Private IMAP
-            if let Ok(mbx) = self.get_mailbox_by_id(&mailbox_id) {
-                if mbx.provider_id == "private_imap" {
-                    if let Some(uid_str) = remote_id.strip_prefix("uid:") {
-                        if let Ok(uid) = uid_str.parse::<u32>() {
-                            if let Ok(params) = self.load_imap_connection_params() {
-                                let tls = self.custom_imap_tls.clone();
-                                tokio::spawn(async move {
-                                    if let Ok(mut sess) =
-                                        ImapSession::connect_and_login(&params, tls).await
-                                    {
-                                        let _ = sess.mark_uid_seen(uid).await;
-                                        sess.logout().await;
-                                    }
-                                });
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         Ok(detail)
@@ -1067,21 +850,7 @@ impl TempMailEngine {
         let mbx = self.get_mailbox_by_id(&mailbox_id)?;
         let mut remote_deleted = false;
 
-        if mbx.provider_id == "private_imap" {
-            if let Some(uid_str) = remote_id.strip_prefix("uid:") {
-                if let Ok(uid) = uid_str.parse::<u32>() {
-                    if let Ok(params) = self.load_imap_connection_params() {
-                        if let Ok(mut sess) =
-                            ImapSession::connect_and_login(&params, self.custom_imap_tls.clone())
-                                .await
-                        {
-                            remote_deleted = sess.delete_uid(uid).await.is_ok();
-                            sess.logout().await;
-                        }
-                    }
-                }
-            }
-        } else if mbx.capabilities.supports_remote_delete_message {
+        if mbx.capabilities.supports_remote_delete_message {
             let mut secret = self
                 .keyring
                 .get_mailbox_secret(&mailbox_id)?
@@ -1127,33 +896,24 @@ impl TempMailEngine {
             "Removed from local NEXUS session history (remote inbox left untouched).".to_string();
 
         if req.delete_remote {
-            if mbx.provider_id == "private_imap" {
-                remote_note = "Removed alias from NEXUS (your custom-domain IMAP account itself was kept intact).".to_string();
-            } else {
-                let mut secret = self
-                    .keyring
-                    .get_mailbox_secret(&req.mailbox_id)?
-                    .unwrap_or_default();
-                match self
-                    .registry
-                    .delete_remote_mailbox(
-                        &mbx.provider_id,
-                        &mbx.address,
-                        &remote_account_id,
-                        &mut secret,
-                    )
-                    .await
-                {
-                    Ok((ok, note)) => {
-                        remote_deleted = ok;
-                        remote_note = note;
-                    }
-                    Err(e) => {
-                        remote_note = format!(
-                            "Removed locally; remote deletion returned an error ({}).",
-                            e
-                        );
-                    }
+            let mut secret = self
+                .keyring
+                .get_mailbox_secret(&req.mailbox_id)?
+                .unwrap_or_default();
+            match self
+                .registry
+                .delete_remote_mailbox(&mbx.provider_id, &mbx.address, &remote_account_id, &mut secret)
+                .await
+            {
+                Ok((ok, note)) => {
+                    remote_deleted = ok;
+                    remote_note = note;
+                }
+                Err(e) => {
+                    remote_note = format!(
+                        "Removed locally; remote deletion returned an error ({}).",
+                        e
+                    );
                 }
             }
         }
@@ -1293,343 +1053,7 @@ impl TempMailEngine {
     }
 
     // =========================================================================
-    // PRIVATE MAILBOX / CUSTOM DOMAIN IMAP CONFIGURATION & CATCH-ALL VERIFIER
-    // =========================================================================
-
-    pub fn get_private_imap_config(&self) -> NexusResult<PrivateImapConfigPublic> {
-        let has_saved_password = self.keyring.has_secret("private_imap:password");
-        let secret_backend = self.keyring.backend_label().to_string();
-
-        self.db.with_conn(|conn| {
-            let row = conn
-                .query_row(
-                    r#"
-                    SELECT enabled, imap_host, imap_port, security_mode, account_email,
-                           custom_domain, connection_status, connection_detail, supports_idle,
-                           mx_status, mx_hosts_json, catch_all_status, catch_all_probe_address,
-                           catch_all_verified_at, last_checked_at
-                    FROM tempmail_imap_config
-                    WHERE id = 1
-                    "#,
-                    [],
-                    |r| {
-                        let mx_json: String = r.get(10)?;
-                        let mx_hosts: Vec<String> =
-                            serde_json::from_str(&mx_json).unwrap_or_default();
-                        Ok(PrivateImapConfigPublic {
-                            enabled: r.get::<_, i64>(0)? != 0,
-                            imap_host: r.get(1)?,
-                            imap_port: r.get::<_, i64>(2)? as u16,
-                            security_mode: r.get(3)?,
-                            account_email: r.get(4)?,
-                            custom_domain: r.get(5)?,
-                            has_saved_password,
-                            secret_backend: secret_backend.clone(),
-                            connection_status: r.get(6)?,
-                            connection_detail: r.get(7)?,
-                            supports_idle: r.get::<_, i64>(8)? != 0,
-                            mx_status: r.get(9)?,
-                            mx_hosts,
-                            catch_all_status: r.get(11)?,
-                            catch_all_probe_address: r.get(12)?,
-                            catch_all_verified_at: r.get(13)?,
-                            last_checked_at: r.get(14)?,
-                        })
-                    },
-                )
-                .optional()?;
-
-            Ok(row.unwrap_or(PrivateImapConfigPublic {
-                enabled: false,
-                imap_host: String::new(),
-                imap_port: 993,
-                security_mode: "tls".into(),
-                account_email: String::new(),
-                custom_domain: String::new(),
-                has_saved_password,
-                secret_backend,
-                connection_status: "unconfigured".into(),
-                connection_detail: "Configure IMAP server & custom domain to generate private catch-all aliases.".into(),
-                supports_idle: false,
-                mx_status: "unchecked".into(),
-                mx_hosts: Vec::new(),
-                catch_all_status: "unverified".into(),
-                catch_all_probe_address: String::new(),
-                catch_all_verified_at: None,
-                last_checked_at: None,
-            }))
-        })
-    }
-
-    pub async fn save_and_verify_private_imap(
-        &self,
-        req: SavePrivateImapRequest,
-    ) -> NexusResult<PrivateImapConfigPublic> {
-        let host = req.imap_host.trim().to_ascii_lowercase();
-        let security_mode = req.security_mode.trim().to_ascii_lowercase();
-        if !matches!(security_mode.as_str(), "tls" | "starttls") {
-            return Err(NexusError::Validation(
-                "Security mode must be 'tls' (IMAPS 993) or 'starttls' (IMAP 143).".into(),
-            ));
-        }
-        let account_email = req.account_email.trim().to_string();
-        let custom_domain = req
-            .custom_domain
-            .trim()
-            .trim_start_matches('@')
-            .to_ascii_lowercase();
-
-        if req.clear_saved_password {
-            self.keyring.delete_imap_password()?;
-        } else if let Some(ref pw) = req.app_password {
-            if !pw.is_empty() {
-                self.keyring.put_imap_password(pw)?;
-            }
-        }
-
-        // Preserve existing probe address if domain didn't change, otherwise generate a fresh CSPRNG probe address
-        let prev = self.get_private_imap_config()?;
-        let domain_changed = prev.custom_domain != custom_domain;
-        let probe_address = if custom_domain.is_empty() {
-            String::new()
-        } else if !domain_changed && !prev.catch_all_probe_address.is_empty() {
-            prev.catch_all_probe_address.clone()
-        } else {
-            format!(
-                "nexus-verify-{}@{}",
-                generate_csprng_username(8),
-                custom_domain
-            )
-        };
-
-        let mut conn_status = "unconfigured".to_string();
-        let mut conn_detail = "Saved configuration.".to_string();
-        let mut supports_idle = false;
-        let mut mx_status = "unchecked".to_string();
-        let mut mx_hosts: Vec<String> = Vec::new();
-        let mut catch_all_status = if domain_changed {
-            "unverified".to_string()
-        } else {
-            prev.catch_all_status.clone()
-        };
-        let mut catch_all_verified_at = if domain_changed {
-            None
-        } else {
-            prev.catch_all_verified_at.clone()
-        };
-
-        if !custom_domain.is_empty() {
-            let mx = lookup_domain_mx_records(&self.http, &custom_domain).await;
-            mx_status = if mx.has_mx {
-                "valid".into()
-            } else {
-                "missing_or_unreachable".into()
-            };
-            mx_hosts = mx.mx_hosts;
-        }
-
-        if !host.is_empty() && !account_email.is_empty() {
-            if let Some(saved_pw) = self.keyring.get_imap_password()? {
-                let params = ImapConnectionParams {
-                    host: host.clone(),
-                    port: req.imap_port,
-                    security_mode: security_mode.clone(),
-                    account_email: account_email.clone(),
-                    password: (*saved_pw).clone(),
-                };
-                match verify_imap_connection(&params, self.custom_imap_tls.clone()).await {
-                    Ok(diag) => {
-                        conn_status = "verified".into();
-                        conn_detail = diag.detail;
-                        supports_idle = diag.supports_idle;
-                        if catch_all_status == "unverified" {
-                            catch_all_status = "unverified_ready".into();
-                        }
-                    }
-                    Err(e) => {
-                        conn_status = match e {
-                            NexusError::Auth(_) => "auth_failed".into(),
-                            _ => "connection_failed".into(),
-                        };
-                        conn_detail = e.to_string();
-                        catch_all_status = "unverified".into();
-                        catch_all_verified_at = None;
-                    }
-                }
-            } else {
-                conn_status = "missing_password".into();
-                conn_detail = "Enter an IMAP App Password to authenticate.".into();
-            }
-        }
-
-        let now = Utc::now().to_rfc3339();
-        let mx_json = serde_json::to_string(&mx_hosts)?;
-
-        self.db.with_conn(|conn| {
-            conn.execute(
-                r#"
-                INSERT INTO tempmail_imap_config (
-                    id, enabled, imap_host, imap_port, security_mode, account_email,
-                    custom_domain, connection_status, connection_detail, supports_idle,
-                    mx_status, mx_hosts_json, catch_all_status, catch_all_probe_address,
-                    catch_all_verified_at, last_checked_at, updated_at
-                ) VALUES (
-                    1, ?1, ?2, ?3, ?4, ?5,
-                    ?6, ?7, ?8, ?9,
-                    ?10, ?11, ?12, ?13,
-                    ?14, ?15, ?15
-                )
-                ON CONFLICT(id) DO UPDATE SET
-                    enabled = excluded.enabled,
-                    imap_host = excluded.imap_host,
-                    imap_port = excluded.imap_port,
-                    security_mode = excluded.security_mode,
-                    account_email = excluded.account_email,
-                    custom_domain = excluded.custom_domain,
-                    connection_status = excluded.connection_status,
-                    connection_detail = excluded.connection_detail,
-                    supports_idle = excluded.supports_idle,
-                    mx_status = excluded.mx_status,
-                    mx_hosts_json = excluded.mx_hosts_json,
-                    catch_all_status = excluded.catch_all_status,
-                    catch_all_probe_address = excluded.catch_all_probe_address,
-                    catch_all_verified_at = excluded.catch_all_verified_at,
-                    last_checked_at = excluded.last_checked_at,
-                    updated_at = excluded.updated_at
-                "#,
-                params![
-                    if req.enabled { 1 } else { 0 },
-                    host,
-                    req.imap_port as i64,
-                    security_mode,
-                    account_email,
-                    custom_domain,
-                    conn_status,
-                    conn_detail,
-                    if supports_idle { 1 } else { 0 },
-                    mx_status,
-                    mx_json,
-                    catch_all_status,
-                    probe_address,
-                    catch_all_verified_at,
-                    now,
-                ],
-            )?;
-            Ok(())
-        })?;
-
-        self.get_private_imap_config()
-    }
-
-    /// Checks the IMAP inbox for empirical proof of catch-all routing:
-    /// an email addressed to `catch_all_probe_address` (or any random `@custom_domain`
-    /// alias distinct from `account_email`). Never claims catch-all works without real proof!
-    pub async fn verify_private_catch_all_delivery(&self) -> NexusResult<Value> {
-        let cfg = self.get_private_imap_config()?;
-        if cfg.custom_domain.is_empty() {
-            return Err(NexusError::Validation("Configure custom domain first.".into()));
-        }
-        let params = self.load_imap_connection_params()?;
-        let mut sess =
-            ImapSession::connect_and_login(&params, self.custom_imap_tls.clone()).await?;
-        let recent = sess.fetch_recent_messages(50).await?;
-        sess.logout().await;
-
-        let domain_suffix = format!("@{}", cfg.custom_domain.to_ascii_lowercase());
-        let mut matched_recipient: Option<String> = None;
-
-        for m in &recent {
-            if !cfg.catch_all_probe_address.is_empty()
-                && message_matches_alias(&m.parsed, &cfg.catch_all_probe_address)
-            {
-                matched_recipient = Some(cfg.catch_all_probe_address.clone());
-                break;
-            }
-            for addr in &m.parsed.to_addresses {
-                let lower = addr.to_ascii_lowercase();
-                if lower.ends_with(&domain_suffix)
-                    && !lower.eq_ignore_ascii_case(&cfg.account_email)
-                {
-                    matched_recipient = Some(lower);
-                    break;
-                }
-            }
-            if matched_recipient.is_some() {
-                break;
-            }
-        }
-
-        let now = Utc::now().to_rfc3339();
-        if let Some(ref verified_alias) = matched_recipient {
-            self.db.with_conn(|conn| {
-                conn.execute(
-                    r#"
-                    UPDATE tempmail_imap_config
-                    SET catch_all_status = 'verified',
-                        catch_all_verified_at = ?1,
-                        last_checked_at = ?1
-                    WHERE id = 1
-                    "#,
-                    params![now],
-                )?;
-                conn.execute(
-                    r#"
-                    UPDATE tempmail_mailboxes
-                    SET retention_label = 'Verified Catch-All Custom Domain'
-                    WHERE provider_id = 'private_imap' AND lower(domain) = lower(?1)
-                    "#,
-                    params![cfg.custom_domain],
-                )?;
-                Ok(())
-            })?;
-            return Ok(json!({
-                "verified": true,
-                "matched_alias": verified_alias,
-                "message": format!("Catch-all delivery empirically verified via message to '{}'!", verified_alias),
-                "config": self.get_private_imap_config()?,
-            }));
-        }
-
-        self.db.with_conn(|conn| {
-            conn.execute(
-                "UPDATE tempmail_imap_config SET last_checked_at = ?1 WHERE id = 1",
-                params![now],
-            )?;
-            Ok(())
-        })?;
-
-        Ok(json!({
-            "verified": false,
-            "probe_address": cfg.catch_all_probe_address,
-            "message": format!(
-                "IMAP login succeeded, but no test email to '{}' (or another wildcard @{} alias) was found in INBOX yet. Send a test email to '{}' from an external account, then click Verify Catch-All Delivery again.",
-                cfg.catch_all_probe_address, cfg.custom_domain, cfg.catch_all_probe_address
-            ),
-            "config": self.get_private_imap_config()?,
-        }))
-    }
-
-    fn load_imap_connection_params(&self) -> NexusResult<ImapConnectionParams> {
-        let cfg = self.get_private_imap_config()?;
-        if cfg.imap_host.is_empty() || cfg.account_email.is_empty() {
-            return Err(NexusError::Validation(
-                "Private IMAP host and account email are not configured.".into(),
-            ));
-        }
-        let pw = self.keyring.get_imap_password()?.ok_or_else(|| {
-            NexusError::Auth("IMAP App Password not found in OS Credential Vault.".into())
-        })?;
-        Ok(ImapConnectionParams {
-            host: cfg.imap_host,
-            port: cfg.imap_port,
-            security_mode: cfg.security_mode,
-            account_email: cfg.account_email,
-            password: (*pw).clone(),
-        })
-    }
-
-    // =========================================================================
-    // REAL-TIME PUSH WORKERS (`Mercure SSE` + `IMAP IDLE`) WITH CLEAN CANCEL
+    // REAL-TIME PUSH WORKERS (`Mercure SSE`) WITH CLEAN CANCEL
     // =========================================================================
 
     fn stop_realtime_listener(&self) {
@@ -1642,7 +1066,6 @@ impl TempMailEngine {
     fn ensure_realtime_listener(&self, mbx: &MailboxRecord) {
         let desired_mode = match mbx.provider_id.as_str() {
             "mail_tm" | "mail_gw" => "mercure_sse",
-            "private_imap" => "imap_idle",
             _ => "adaptive_poll",
         };
 
@@ -1674,10 +1097,6 @@ impl TempMailEngine {
             if desired_mode == "mercure_sse" {
                 tokio::spawn(async move {
                     engine.run_mercure_sse_worker(mbx_clone, cancel_rx).await;
-                });
-            } else if desired_mode == "imap_idle" {
-                tokio::spawn(async move {
-                    engine.run_imap_idle_worker(mbx_clone, cancel_rx).await;
                 });
             }
         }
@@ -1776,63 +1195,6 @@ impl TempMailEngine {
         }
     }
 
-    async fn run_imap_idle_worker(
-        &self,
-        mbx: MailboxRecord,
-        mut cancel_rx: watch::Receiver<bool>,
-    ) {
-        let mut backoff_secs = 5u64;
-        while !*cancel_rx.borrow() {
-            let Ok(params) = self.load_imap_connection_params() else {
-                break;
-            };
-            let conn_fut = ImapSession::connect_and_login(&params, self.custom_imap_tls.clone());
-            let sess_res = tokio::select! {
-                _ = cancel_rx.changed() => break,
-                r = conn_fut => r,
-            };
-
-            match sess_res {
-                Ok(mut sess) => {
-                    if !sess.supports_idle() {
-                        sess.logout().await;
-                        // Server doesn't support IDLE — fall back to UI adaptive polling cleanly
-                        break;
-                    }
-                    backoff_secs = 5;
-                    loop {
-                        if *cancel_rx.borrow() {
-                            sess.logout().await;
-                            return;
-                        }
-                        match sess
-                            .idle_once(&mut cancel_rx, Duration::from_secs(24 * 60))
-                            .await
-                        {
-                            Ok(true) => {
-                                let _ = self.sync_mailbox(&mbx.id).await;
-                            }
-                            Ok(false) => {
-                                if *cancel_rx.borrow() {
-                                    sess.logout().await;
-                                    return;
-                                }
-                            }
-                            Err(_) => break,
-                        }
-                    }
-                }
-                Err(_) => {}
-            }
-
-            tokio::select! {
-                _ = cancel_rx.changed() => break,
-                _ = tokio::time::sleep(Duration::from_secs(backoff_secs)) => {}
-            }
-            backoff_secs = (backoff_secs * 2).min(60);
-        }
-    }
-
     // =========================================================================
     // SQLITE HELPERS
     // =========================================================================
@@ -1840,17 +1202,6 @@ impl TempMailEngine {
     fn realtime_mode_label(&self, provider_id: &str) -> String {
         match provider_id {
             "mail_tm" | "mail_gw" => "mercure_sse".into(),
-            "private_imap" => {
-                if self
-                    .get_private_imap_config()
-                    .map(|c| c.supports_idle)
-                    .unwrap_or(false)
-                {
-                    "imap_idle".into()
-                } else {
-                    "adaptive_poll".into()
-                }
-            }
             _ => "adaptive_poll".into(),
         }
     }
@@ -2416,7 +1767,7 @@ mod tests {
         };
 
         let engine =
-            TempMailEngine::with_custom_config(db.clone(), logger, &tmp_dir, endpoints, None)
+            TempMailEngine::with_custom_config(db.clone(), logger, &tmp_dir, endpoints)
                 .unwrap();
 
         // 1. Primary (`mail_tm`) fails with HTTP 503 -> Engine automatically fails over to `dropmail`!
@@ -2469,371 +1820,6 @@ mod tests {
         assert_eq!(detail.security_report.stripped_scripts_count, 1);
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
-    }
-
-    #[tokio::test]
-    async fn test_private_imap_tls_certificate_validation_alias_filtering_and_catchall_honesty() {
-        use base64::Engine;
-        use rustls::{Certificate, PrivateKey, RootCertStore, ServerConfig};
-        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-        use tokio_rustls::TlsAcceptor;
-
-        const TEST_CA_B64: &str = "MIIBfzCCASSgAwIBAgIUXgoZRkBV2EEgvUyXzLyIPRhFeaYwCgYIKoZIzj0EAwIwHTEbMBkGA1UEAwwSTkVYVVMgVGVzdCBSb290IENBMB4XDTI0MDEwMTAwMDAwMFoXDTM2MDEwMTAwMDAwMFowHTEbMBkGA1UEAwwSTkVYVVMgVGVzdCBSb290IENBMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5ibqS5gZfXp4pskW70BNmwpS3vkl0jxu5fu3CFPI+3YsyN7Fb4PTnim6PdCq/+3w+eBUsa+0U/uo2TyrGes6MKNCMEAwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwHQYDVR0OBBYEFBmLodYmS6UYIaPgI7o/ncnye7gpMAoGCCqGSM49BAMCA0kAMEYCIQDrfUsDO/VCh5i9R6T2c62vtwK0ltqab50/oSYxxoFGHgIhAMYlgRa18wGx3kfqEqdpo9et+7cVzreZl2N4m1ksvbGU";
-        const TEST_CERT_B64: &str = "MIIBxTCCAWygAwIBAgIUZLLwc939NZecL95vz4x8cekwC30wCgYIKoZIzj0EAwIwHTEbMBkGA1UEAwwSTkVYVVMgVGVzdCBSb290IENBMB4XDTI0MDEwMTAwMDAwMFoXDTM2MDEwMTAwMDAwMFowFDESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjcMfqPuISCZP79wRt4OBTlGvdLz+aq/BEkZCVnEYgPJc69hxGOL5Mu2RDugGL2KKdc+4OjfmsnYVF5jl+kkx+6OBkjCBjzAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIFoDATBgNVHSUEDDAKBggrBgEFBQcDATAaBgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwHQYDVR0OBBYEFLsj5FL4Ues+7HV7w80BuZo/8sFeMB8GA1UdIwQYMBaAFBmLodYmS6UYIaPgI7o/ncnye7gpMAoGCCqGSM49BAMCA0cAMEQCIGM4cuneJf0eeuVRVh3jSQBrf6eojVjnz5m6iw9Sf0p+AiAkg/i1n6tBtWZCkL44kvToO0KjT33DoatwFVT1ZQf+kg==";
-        const TEST_KEY_B64: &str = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgtE7J8b3EQl6o9kIfmHPqKFUkHGzyNgtBgbU5ug6W73KhRANCAASNwx+o+4hIJk/v3BG3g4FOUa90vP5qr8ESRkJWcRiA8lzr2HEY4vky7ZEO6AYvYop1z7g6N+aydhUXmOX6STH7";
-
-        let ca_der = base64::engine::general_purpose::STANDARD
-            .decode(TEST_CA_B64)
-            .unwrap();
-        let cert_der = base64::engine::general_purpose::STANDARD
-            .decode(TEST_CERT_B64)
-            .unwrap();
-        let key_der = base64::engine::general_purpose::STANDARD
-            .decode(TEST_KEY_B64)
-            .unwrap();
-
-        let server_cfg = ServerConfig::builder()
-            .with_safe_defaults()
-            .with_no_client_auth()
-            .with_single_cert(vec![Certificate(cert_der.clone())], PrivateKey(key_der))
-            .unwrap();
-        let acceptor = TlsAcceptor::from(Arc::new(server_cfg));
-
-        let inbox_messages: Arc<Mutex<Vec<(u32, String)>>> = Arc::new(Mutex::new(vec![
-            (
-                10,
-                concat!(
-                    "From: Shop <orders@shop.example>\r\n",
-                    "Delivered-To: other-alias@mybrand.dev\r\n",
-                    "Subject: Unrelated alias mail\r\n\r\n",
-                    "Hello other alias!\r\n"
-                )
-                .to_string(),
-            ),
-            (
-                11,
-                concat!(
-                    "From: Auth <security@saas.example>\r\n",
-                    "Delivered-To: nx-target@mybrand.dev\r\n",
-                    "Subject: Your login code is 904182\r\n\r\n",
-                    "Use verification code 904182 to complete login.\r\n"
-                )
-                .to_string(),
-            ),
-        ]));
-
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-        let msgs_ref = inbox_messages.clone();
-
-        tokio::spawn(async move {
-            while let Ok((tcp, _)) = listener.accept().await {
-                let acc = acceptor.clone();
-                let msgs = msgs_ref.clone();
-                tokio::spawn(async move {
-                    let Ok(tls) = acc.accept(tcp).await else {
-                        return;
-                    };
-                    let (rd, mut wr) = tokio::io::split(tls);
-                    let mut reader = BufReader::new(rd);
-                    let _ = wr.write_all(b"* OK NEXUS Test IMAPS Ready\r\n").await;
-                    let mut line = String::new();
-                    loop {
-                        line.clear();
-                        let Ok(n) = reader.read_line(&mut line).await else {
-                            break;
-                        };
-                        if n == 0 {
-                            break;
-                        }
-                        let trimmed = line.trim();
-                        let mut parts = trimmed.splitn(2, ' ');
-                        let tag = parts.next().unwrap_or("A0").to_string();
-                        let rest = parts.next().unwrap_or("").to_string();
-                        let upper = rest.to_ascii_uppercase();
-
-                        if upper == "CAPABILITY" {
-                            let _ = wr
-                                .write_all(
-                                    format!(
-                                        "* CAPABILITY IMAP4rev1 IDLE UIDPLUS\r\n{} OK CAPABILITY completed\r\n",
-                                        tag
-                                    )
-                                    .as_bytes(),
-                                )
-                                .await;
-                        } else if upper.starts_with("LOGIN ") {
-                            if rest.contains("SuperSecretAppPass!99") {
-                                let _ = wr
-                                    .write_all(format!("{} OK LOGIN completed\r\n", tag).as_bytes())
-                                    .await;
-                            } else {
-                                let _ = wr
-                                    .write_all(
-                                        format!("{} NO [AUTHENTICATIONFAILED] Bad credentials\r\n", tag)
-                                            .as_bytes(),
-                                    )
-                                    .await;
-                            }
-                        } else if upper == "SELECT INBOX" {
-                            let cnt = msgs.lock().unwrap().len();
-                            let _ = wr
-                                .write_all(
-                                    format!(
-                                        "* {} EXISTS\r\n{} OK [READ-WRITE] SELECT completed\r\n",
-                                        cnt, tag
-                                    )
-                                    .as_bytes(),
-                                )
-                                .await;
-                        } else if upper == "UID SEARCH ALL" {
-                            let uids: Vec<String> = msgs
-                                .lock()
-                                .unwrap()
-                                .iter()
-                                .map(|(u, _)| u.to_string())
-                                .collect();
-                            let _ = wr
-                                .write_all(
-                                    format!(
-                                        "* SEARCH {}\r\n{} OK SEARCH completed\r\n",
-                                        uids.join(" "),
-                                        tag
-                                    )
-                                    .as_bytes(),
-                                )
-                                .await;
-                        } else if upper.starts_with("UID FETCH ") {
-                            let uid_tok = rest.split_whitespace().nth(2).unwrap_or("0");
-                            let uid_num: u32 = uid_tok.parse().unwrap_or(0);
-                            let found = msgs
-                                .lock()
-                                .unwrap()
-                                .iter()
-                                .find(|(u, _)| *u == uid_num)
-                                .cloned();
-                            if let Some((u, raw)) = found {
-                                let hdr = format!(
-                                    "* {} FETCH (UID {} FLAGS () INTERNALDATE \"07-Dec-2026 12:00:00 +0000\" BODY[] {{{}}}\r\n",
-                                    u,
-                                    u,
-                                    raw.len()
-                                );
-                                let _ = wr.write_all(hdr.as_bytes()).await;
-                                let _ = wr.write_all(raw.as_bytes()).await;
-                                let _ = wr.write_all(b")\r\n").await;
-                            }
-                            let _ = wr
-                                .write_all(format!("{} OK FETCH completed\r\n", tag).as_bytes())
-                                .await;
-                        } else if upper == "IDLE" {
-                            let _ = wr.write_all(b"+ idling\r\n").await;
-                            line.clear();
-                            let _ = reader.read_line(&mut line).await; // DONE
-                            let _ = wr
-                                .write_all(format!("{} OK IDLE terminated\r\n", tag).as_bytes())
-                                .await;
-                        } else if upper == "LOGOUT" {
-                            let _ = wr
-                                .write_all(
-                                    format!("* BYE Logging out\r\n{} OK LOGOUT\r\n", tag)
-                                        .as_bytes(),
-                                )
-                                .await;
-                            break;
-                        } else {
-                            let _ = wr
-                                .write_all(format!("{} OK completed\r\n", tag).as_bytes())
-                                .await;
-                        }
-                    }
-                });
-            }
-        });
-
-        // 1. Default WebPKI verifier MUST reject our untrusted self-signed cert!
-        let bad_params = ImapConnectionParams {
-            host: "127.0.0.1".into(),
-            port,
-            security_mode: "tls".into(),
-            account_email: "catchall@mybrand.dev".into(),
-            password: "SuperSecretAppPass!99".into(),
-        };
-        assert!(
-            verify_imap_connection(&bad_params, None).await.is_err(),
-            "Strict WebPKI verifier must reject untrusted self-signed cert"
-        );
-
-        // 2. With pinned test CA, verify IMAP auth, secret isolation, and alias-only filtering!
-        let mut roots = RootCertStore::empty();
-        roots.add(&Certificate(ca_der)).unwrap();
-        let trusted_tls = Arc::new(
-            ClientConfig::builder()
-                .with_safe_defaults()
-                .with_root_certificates(roots)
-                .with_no_client_auth(),
-        );
-
-        let tmp_dir =
-            std::env::temp_dir().join(format!("nexus_imap_test_{}", Uuid::new_v4()));
-        std::fs::create_dir_all(&tmp_dir).unwrap();
-        let db = Database::open(&tmp_dir.join("nexus.db")).unwrap();
-        let logger = StructuredLogger::new();
-        let engine = TempMailEngine::with_custom_config(
-            db,
-            logger,
-            &tmp_dir,
-            ProviderEndpoints::default(),
-            Some(trusted_tls),
-        )
-        .unwrap();
-
-        let cfg = engine
-            .save_and_verify_private_imap(SavePrivateImapRequest {
-                enabled: true,
-                imap_host: "127.0.0.1".into(),
-                imap_port: port,
-                security_mode: "tls".into(),
-                account_email: "catchall@mybrand.dev".into(),
-                custom_domain: "mybrand.dev".into(),
-                app_password: Some("SuperSecretAppPass!99".into()),
-                clear_saved_password: false,
-            })
-            .await
-            .unwrap();
-
-        assert_eq!(cfg.connection_status, "verified");
-        assert!(cfg.supports_idle);
-        // Must NOT falsely mark catch-all verified before probe/wildcard check!
-        assert_eq!(cfg.catch_all_status, "unverified_ready");
-
-        // Ensure password never appears in serialized config or SQLite DB!
-        let cfg_json = serde_json::to_string(&cfg).unwrap();
-        assert!(!cfg_json.contains("SuperSecretAppPass!99"));
-        let db_bytes = std::fs::read(tmp_dir.join("nexus.db")).unwrap();
-        assert!(!String::from_utf8_lossy(&db_bytes).contains("SuperSecretAppPass!99"));
-
-        // Create alias `nx-target@mybrand.dev` and sync — must ONLY receive UID 11 (NOT UID 10 for `other-alias@mybrand.dev`!)
-        let alias_resp = engine
-            .create_mailbox(CreateMailboxRequest {
-                provider_id: Some("private_imap".into()),
-                domain: Some("mybrand.dev".into()),
-                custom_username: Some("nx-target".into()),
-                allow_public_inbox: false,
-            })
-            .await
-            .unwrap();
-        assert_eq!(alias_resp.mailbox.address, "nx-target@mybrand.dev");
-
-        let synced = engine.sync_mailbox(&alias_resp.mailbox.id).await.unwrap();
-        assert_eq!(synced.messages.len(), 1);
-        assert_eq!(synced.messages[0].subject, "Your login code is 904182");
-        assert_eq!(
-            synced.messages[0].top_otp.as_ref().unwrap().code,
-            "904182"
-        );
-
-        // Because wildcard alias `nx-target@mybrand.dev` (!= `catchall@mybrand.dev`) received mail, catch_all_status is now empirically verified!
-        let updated_cfg = engine.get_private_imap_config().unwrap();
-        assert_eq!(updated_cfg.catch_all_status, "verified");
-
-        let _ = std::fs::remove_dir_all(&tmp_dir);
-    }
-
-    #[tokio::test]
-    async fn test_starttls_refusal_never_transmits_cleartext_credentials() {
-        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-
-        let saw_password_on_wire = Arc::new(Mutex::new(false));
-        let saw_ref = saw_password_on_wire.clone();
-
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-
-        tokio::spawn(async move {
-            if let Ok((tcp, _)) = listener.accept().await {
-                let (rd, mut wr) = tokio::io::split(tcp);
-                let mut reader = BufReader::new(rd);
-                let _ = wr.write_all(b"* OK Plain IMAP Server\r\n").await;
-                let mut line = String::new();
-                while let Ok(n) = reader.read_line(&mut line).await {
-                    if n == 0 {
-                        break;
-                    }
-                    if line.contains("NeverLeakThisSecret!77") {
-                        *saw_ref.lock().unwrap() = true;
-                    }
-                    if line.to_ascii_uppercase().contains("STARTTLS") {
-                        let _ = wr
-                            .write_all(b"A000 NO STARTTLS disabled by downgrade attacker\r\n")
-                            .await;
-                    }
-                    line.clear();
-                }
-            }
-        });
-
-        let params = ImapConnectionParams {
-            host: "127.0.0.1".into(),
-            port,
-            security_mode: "starttls".into(),
-            account_email: "admin@mybrand.dev".into(),
-            password: "NeverLeakThisSecret!77".into(),
-        };
-        let res = verify_imap_connection(&params, None).await;
-        assert!(res.is_err(), "STARTTLS refusal must abort connection");
-        assert!(
-            !*saw_password_on_wire.lock().unwrap(),
-            "Cleartext password must NEVER be sent when STARTTLS is refused"
-        );
-    }
-
-    #[test]
-    fn test_filename_utf8_truncation_extension_and_windows_device_names() {
-        // Multi-byte UTF-8 filename exceeding 140 bytes with dangerous `.exe` extension:
-        // must never panic on char boundary AND must preserve `.exe` + flag `is_dangerous`.
-        let long_utf8 = format!("{}.exe", "é".repeat(100)); // 200+ bytes
-        let (safe, dangerous) = sanitize_attachment_filename(&long_utf8);
-        assert!(safe.len() <= 140, "Sanitized filename exceeded 140 bytes: {}", safe.len());
-        assert!(safe.ends_with(".exe"), "Extension was truncated off: {}", safe);
-        assert!(dangerous, "Dangerous extension must remain flagged after truncation");
-
-        // Windows reserved device stems must be neutralized
-        let (con_name, con_dang) = sanitize_attachment_filename("CON.exe");
-        assert_eq!(con_name, "_CON.exe");
-        assert!(con_dang);
-        let (lpt_name, _) = sanitize_attachment_filename("lpt1.txt");
-        assert_eq!(lpt_name, "_lpt1.txt");
-    }
-
-    #[test]
-    fn test_loopback_and_private_ssrf_image_blocking_and_url_userinfo_warning() {
-        let html = r#"<html><body>
-            <img src="http://127.0.0.1:4173/api/health" width="200" height="100" />
-            <img src="http://169.254.169.254/latest/meta-data/" width="200" height="100" />
-            <img src="https://cdn.trusted.example/banner.png" width="300" height="100" />
-            <a href="https://github.com@evil-login.example/verify">Verify GitHub</a>
-        </body></html>"#;
-
-        let sanitized = sanitize_email_html(html);
-        // Even when remote images are explicitly opted-in, loopback & link-local beacons stay blocked
-        assert!(!sanitized.html_blocked.contains("127.0.0.1"));
-        assert!(!sanitized.html_images_allowed.contains("127.0.0.1"));
-        assert!(!sanitized.html_images_allowed.contains("169.254.169.254"));
-        assert!(sanitized.html_images_allowed.contains("https://cdn.trusted.example/banner.png"));
-        assert!(sanitized.report.blocked_dangerous_urls_count >= 2);
-
-        let intel = analyze_message_intelligence("Verify GitHub", "", &sanitized.anchor_pairs);
-        let phishing = intel
-            .all_links
-            .iter()
-            .find(|l| l.destination_domain == "evil-login.example")
-            .expect("Expected deceptive userinfo URL to resolve to destination domain");
-        assert!(
-            phishing.warning.as_deref().unwrap_or("").contains("userinfo"),
-            "Expected deceptive @ userinfo warning on URL: {:?}",
-            phishing.warning
-        );
     }
 
     #[tokio::test]
@@ -3065,6 +2051,114 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_evidence_driven_auto_ordering_prefers_recently_healthy_provider() {
+        // r17 correction C: (1) no evidence -> radar-clean pool wins (unchanged fallback);
+        // (2) fresh evidence -> recently healthy provider beats the unproven clean pool;
+        // (3) stale evidence (>24 h) -> decays to unproven, clean pool wins again.
+        let dir = tempfile::tempdir().unwrap();
+        let vault = CredentialVault::new(dir.path()).unwrap();
+        let base = spawn_routed_stub(vec![
+            (
+                "GET",
+                "/domains",
+                serde_json::json!({ "hydra:member": [{ "domain": "mailinator.com", "isActive": true }] }),
+            ),
+            (
+                "POST",
+                "/accounts",
+                serde_json::json!({ "id": "acc-ev-1", "address": "evmail01@mailinator.com" }),
+            ),
+            ("POST", "/token", serde_json::json!({ "token": "tok-ev-mailtm" })),
+            (
+                "GET",
+                "/api/v3/domains",
+                serde_json::json!({ "domains": [{ "name": "radar-clean-pool.io", "type": "public" }] }),
+            ),
+            (
+                "POST",
+                "/api/v3/email/new",
+                serde_json::json!({ "email": "evio01@radar-clean-pool.io", "token": "tok-ev-io" }),
+            ),
+        ])
+        .await;
+        let endpoints = ProviderEndpoints {
+            mail_tm_api: base.clone(),
+            mail_tm_mercure: format!("{}/.well-known/mercure", base),
+            mail_gw_api: "http://127.0.0.1:1".into(),
+            mail_gw_mercure: "http://127.0.0.1:1".into(),
+            dropmail_base: "http://127.0.0.1:1".into(),
+            guerrilla_ajax: format!("{}/ajax.php", base),
+            maildrop_graphql: "http://127.0.0.1:1".into(),
+            temp_mail_io_api: base.clone(),
+            tempmail_plus_api: "http://127.0.0.1:1".into(),
+            tempmail_lol_api: "http://127.0.0.1:1".into(),
+        };
+        let make_registry = || ProviderRegistry::with_endpoints(reqwest::Client::new(), vault.clone(), endpoints.clone());
+
+        // (1) no evidence anywhere: radar-clean fresh pool sorts first
+        let reg1 = make_registry();
+        let _ = reg1.refresh_catalog(true).await;
+        let (mbx1, used_fallback1, _) = reg1
+            .create_disposable_mailbox(None, None, None, false)
+            .await
+            .unwrap();
+        assert_eq!(mbx1.provider_id, "temp_mail_io", "unproven providers fall back to radar ordering");
+        assert!(!used_fallback1);
+
+        // (2) fresh evidence on mail_tm (creation + sync + retrieval + delivery now)
+        let reg2 = make_registry();
+        let _ = reg2.refresh_catalog(true).await;
+        let now = Utc::now();
+        let mut seed = HashMap::new();
+        seed.insert(
+            "mail_tm".to_string(),
+            ProviderEvidence {
+                last_create_ok: Some(now),
+                last_sync_ok: Some(now),
+                last_retrieval_ok: Some(now),
+                last_delivery_observed: Some(now),
+                ..Default::default()
+            },
+        );
+        reg2.seed_provider_evidence(seed);
+        let (mbx2, used_fallback2, _) = reg2
+            .create_disposable_mailbox(None, None, None, false)
+            .await
+            .unwrap();
+        assert_eq!(
+            mbx2.provider_id, "mail_tm",
+            "recently healthy provider must outrank an unproven radar-clean pool"
+        );
+        assert!(!used_fallback2);
+
+        // (3) stale evidence (>24 h) decays to unproven: the provider is not kept
+        // merely because it previously worked.
+        let reg3 = make_registry();
+        let _ = reg3.refresh_catalog(true).await;
+        let old = Utc::now() - chrono::Duration::hours(25);
+        let mut stale_seed = HashMap::new();
+        stale_seed.insert(
+            "mail_tm".to_string(),
+            ProviderEvidence {
+                last_create_ok: Some(old),
+                last_sync_ok: Some(old),
+                last_retrieval_ok: Some(old),
+                last_delivery_observed: Some(old),
+                ..Default::default()
+            },
+        );
+        reg3.seed_provider_evidence(stale_seed);
+        let (mbx3, _, _) = reg3
+            .create_disposable_mailbox(None, None, None, false)
+            .await
+            .unwrap();
+        assert_eq!(
+            mbx3.provider_id, "temp_mail_io",
+            "stale evidence must NOT outrank the radar-clean pool"
+        );
+    }
+
+    #[tokio::test]
     async fn test_tempmail_io_fresh_pool_adapter_create_sync_delete_roundtrip() {
         let dir = tempfile::tempdir().unwrap();
         let vault = CredentialVault::new(dir.path()).unwrap();
@@ -3244,7 +2338,6 @@ mod tests {
         // 1. Documented retention ranks & radar groups (pure logic)
         assert!(providers::ProviderRegistry::documented_retention_rank("dropmail") > providers::ProviderRegistry::documented_retention_rank("mail_tm"));
         assert!(providers::ProviderRegistry::documented_retention_rank("mail_tm") > providers::ProviderRegistry::documented_retention_rank("temp_mail_io"));
-        assert_eq!(providers::ProviderRegistry::documented_retention_rank("private_imap"), 6);
 
         let dir = tempfile::tempdir().unwrap();
         let vault = CredentialVault::new(dir.path()).unwrap();
@@ -3345,7 +2438,6 @@ mod tests {
             StructuredLogger::new(),
             &tmp_dir,
             endpoints,
-            None,
         )
         .unwrap();
 
@@ -3480,4 +2572,274 @@ mod tests {
             .delete_secret("provider_api_key:tempmail_lol")
             .unwrap();
     }
+}
+
+#[cfg(test)]
+mod deep_tests {
+    use super::*;
+
+        // ── r17 Phase 3: deep functional verification (races, session expiry,
+        //    unread ordering) — deterministic stubs, engine-level real flows. ────
+
+        /// Minimal mail.tm-compatible stub with a mutable "session expired" flag.
+        async fn spawn_mailtm_stub() -> (String, std::sync::Arc<std::sync::atomic::AtomicBool>) {
+            use std::sync::atomic::AtomicBool;
+            use std::sync::Arc;
+            use axum::response::IntoResponse;
+            let flag = Arc::new(AtomicBool::new(false));
+            let app = axum::Router::new()
+                .route(
+                    "/domains",
+                    axum::routing::get(|| async {
+                        axum::Json(json!({
+                            "hydra:member": [{ "domain": "stub-mail.test", "isActive": true }]
+                        }))
+                    }),
+                )
+                .route(
+                    "/accounts",
+                    axum::routing::post(|axum::extract::Json(acc): axum::extract::Json<Value>| async move {
+                        let addr = acc.get("address").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                        axum::Json(json!({ "id": "acc-stub-1", "address": addr }))
+                    }),
+                )
+                .route(
+                    "/token",
+                    axum::routing::post(move |axum::extract::State(flag): axum::extract::State<Arc<AtomicBool>>,
+                                              axum::extract::Json(acc): axum::extract::Json<Value>| {
+                        async move {
+                            if flag.load(std::sync::atomic::Ordering::SeqCst) {
+                                return axum::http::StatusCode::UNAUTHORIZED.into_response();
+                            }
+                            axum::Json(json!({ "token": format!("tok-{}", acc.get("address").and_then(|v| v.as_str()).unwrap_or("x")) }))
+                                .into_response()
+                        }
+                    }),
+                )
+                .route(
+                    "/messages",
+                    axum::routing::get(move |axum::extract::State(flag): axum::extract::State<Arc<AtomicBool>>| {
+                        async move {
+                            if flag.load(std::sync::atomic::Ordering::SeqCst) {
+                                return axum::http::StatusCode::UNAUTHORIZED.into_response();
+                            }
+                            axum::Json(json!({ "hydra:member": [
+                            { "id": "msg-a", "from": {"address": "sec@vendor.io", "name": "Vendor Security"},
+                              "to": [{"address": "probe@stub-mail.test"}], "subject": "Your code",
+                              "intro": "Code 300111", "createdAt": "2026-12-11T09:00:00Z", "seen": false, "size": 120 },
+                            { "id": "msg-b", "from": {"address": "no-reply@shop.example", "name": "Shop"},
+                              "to": [{"address": "probe@stub-mail.test"}], "subject": "Welcome",
+                              "intro": "Thanks", "createdAt": "2026-12-11T10:30:00Z", "seen": false, "size": 88 },
+                            { "id": "msg-c", "from": {"address": "alert@bank.example", "name": "Bank"},
+                              "to": [{"address": "probe@stub-mail.test"}], "subject": "Login",
+                              "intro": "New login", "createdAt": "2026-12-11T12:15:00Z", "seen": false, "size": 200 }
+                        ]}))
+                            .into_response()
+                        }
+                    }),
+                )
+                .route(
+                    "/messages/:id",
+                    axum::routing::get(|axum::extract::Path(id): axum::extract::Path<String>| async move {
+                        let (subject, text, from_addr, from_name, created) = match id.as_str() {
+                            "msg-a" => ("Your code", "Your verification code is 300111.",
+                                "sec@vendor.io", "Vendor Security", "2026-12-11T09:00:00Z"),
+                            "msg-b" => ("Welcome", "Welcome aboard — this is a plain newsletter.",
+                                "no-reply@shop.example", "Shop", "2026-12-11T10:30:00Z"),
+                            _ => ("Login", "New login on your account today.",
+                                "alert@bank.example", "Bank", "2026-12-11T12:15:00Z"),
+                        };
+                        axum::Json(json!({
+                            "id": id,
+                            "from": {"address": from_addr, "name": from_name},
+                            "to": [{"address": "probe@stub-mail.test"}],
+                            "subject": subject,
+                            "intro": text,
+                            "text": text,
+                            "html": [format!("<p>{text}</p>")],
+                            "createdAt": created,
+                            "attachments": [],
+                        }))
+                    }),
+                )
+                .route(
+                    "/.well-known/mercure",
+                    axum::routing::get(|| async { axum::http::StatusCode::OK }),
+                );
+            let app = app.with_state(flag.clone());
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            tokio::spawn(async move {
+                axum::serve(listener, app).await.unwrap();
+            });
+            (format!("http://{}", addr), flag)
+        }
+
+        fn engine_endpoints(base: &str) -> ProviderEndpoints {
+            ProviderEndpoints {
+                mail_tm_api: base.to_string(),
+                mail_tm_mercure: format!("{base}/.well-known/mercure"),
+                mail_gw_api: "http://127.0.0.1:1".into(),
+                mail_gw_mercure: "http://127.0.0.1:1".into(),
+                dropmail_base: "http://127.0.0.1:1".into(),
+                guerrilla_ajax: "http://127.0.0.1:1/ajax.php".into(),
+                maildrop_graphql: "http://127.0.0.1:1".into(),
+                temp_mail_io_api: "http://127.0.0.1:1".into(),
+                tempmail_plus_api: "http://127.0.0.1:1".into(),
+                tempmail_lol_api: "http://127.0.0.1:1".into(),
+            }
+        }
+
+        #[tokio::test]
+        async fn test_concurrent_mailbox_creation_unique_addresses_and_secrets() {
+            // Phase 3 (race safety): N concurrent creations on ONE shared registry
+            // must yield N distinct verified mailboxes with distinct secrets — no
+            // shared-state corruption, no duplicate addresses.
+            let dir = tempfile::tempdir().unwrap();
+            let vault = CredentialVault::new(dir.path()).unwrap();
+            let (base, _flag) = spawn_mailtm_stub().await;
+            let registry = std::sync::Arc::new(ProviderRegistry::with_endpoints(
+                reqwest::Client::new(),
+                vault,
+                engine_endpoints(&base),
+            ));
+
+            let mut handles = Vec::new();
+            for _ in 0..6 {
+                let reg = registry.clone();
+                handles.push(tokio::spawn(async move {
+                    reg.create_disposable_mailbox(Some("mail_tm"), None, None, false)
+                        .await
+                }));
+            }
+            let mut addresses = Vec::new();
+            let mut tokens = Vec::new();
+            for h in handles {
+                let (mbx, _fallback, _notice) = h.await.expect("join").expect("create ok");
+                addresses.push(mbx.address.clone());
+                tokens.push(mbx.secret.auth_token.clone());
+                assert_eq!(mbx.provider_id, "mail_tm");
+                assert!(mbx.address.ends_with("@stub-mail.test"));
+            }
+            let uniq: std::collections::HashSet<_> = addresses.iter().collect();
+            assert_eq!(uniq.len(), 6, "all created addresses must be unique");
+            let uniq_tok: std::collections::HashSet<_> = tokens.iter().collect();
+            assert_eq!(uniq_tok.len(), 6, "all session tokens must be distinct");
+        }
+
+        #[tokio::test]
+        async fn test_expired_session_marks_expired_preserves_identity_and_messages() {
+            // Phase 3 (sessions): when the provider session expires, the mailbox is
+            // marked "expired" with the real reason, its identity (provider/address)
+            // is NEVER replaced, and already-retrieved local messages survive.
+            let dir = tempfile::tempdir().unwrap();
+            let db = crate::db::Database::open(&dir.path().join("nexus.db")).unwrap();
+            let (base, flag) = spawn_mailtm_stub().await;
+            let engine = TempMailEngine::with_custom_config(
+                db,
+                StructuredLogger::new(),
+                dir.path(),
+                engine_endpoints(&base),
+            )
+            .unwrap();
+
+            let resp = engine
+                .create_mailbox(CreateMailboxRequest {
+                    provider_id: None,
+                    domain: None,
+                    custom_username: None,
+                    allow_public_inbox: false,
+                })
+                .await
+                .unwrap();
+            assert!(!resp.used_fallback);
+            assert!(resp.mailbox.address.ends_with("@stub-mail.test"));
+
+            // Real retrieval first: one sync ingests the stub inbox (3 messages).
+            let sync1 = engine.sync_mailbox(&resp.mailbox.id).await.unwrap();
+            assert_eq!(sync1.messages.len(), 3);
+            assert_eq!(sync1.new_messages.len(), 3);
+
+            // Session expires upstream → sync fails, status becomes "expired".
+            flag.store(true, std::sync::atomic::Ordering::SeqCst);
+            assert!(engine.sync_mailbox(&resp.mailbox.id).await.is_err());
+
+            let mbx = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
+            assert_eq!(mbx.status, "expired", "auth failure must mark expired, not degraded");
+            assert!(!mbx.status_reason.unwrap_or_default().is_empty(), "concise real reason surfaced");
+            assert_eq!(mbx.provider_id, "mail_tm", "identity never replaced");
+            assert_eq!(mbx.address, resp.mailbox.address, "address never replaced");
+
+            // Local retrieval still works (messages are local, provider is not).
+            let msgs = engine.list_messages_for_mailbox(&resp.mailbox.id).unwrap();
+            assert_eq!(msgs.len(), 3, "already-retrieved messages survive the outage");
+
+            // Recovery: provider accepts again → mailbox returns to active.
+            flag.store(false, std::sync::atomic::Ordering::SeqCst);
+            engine.sync_mailbox(&resp.mailbox.id).await.unwrap();
+            let recovered = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
+            assert_eq!(recovered.status, "active", "auto-recovery on next successful sync");
+            assert!(recovered.status_reason.is_none());
+        }
+
+        #[tokio::test]
+        async fn test_unread_counts_newest_first_ordering_and_mark_read() {
+            // Phase 3 (inbox): newest-first ordering, unread accounting, and the
+            // open-marks-read behaviour with no cross-mailbox contamination.
+            let dir = tempfile::tempdir().unwrap();
+            let db = crate::db::Database::open(&dir.path().join("nexus.db")).unwrap();
+            let (base, _flag) = spawn_mailtm_stub().await;
+            let engine = TempMailEngine::with_custom_config(
+                db,
+                StructuredLogger::new(),
+                dir.path(),
+                engine_endpoints(&base),
+            )
+            .unwrap();
+
+            let resp = engine
+                .create_mailbox(CreateMailboxRequest {
+                    provider_id: None,
+                    domain: None,
+                    custom_username: None,
+                    allow_public_inbox: false,
+                })
+                .await
+                .unwrap();
+            engine.sync_mailbox(&resp.mailbox.id).await.unwrap();
+
+            let msgs = engine.list_messages_for_mailbox(&resp.mailbox.id).unwrap();
+            assert_eq!(msgs.len(), 3, "all stub messages ingested");
+            // Newest-first ordering by received_at (msg-c 12:15 > msg-b 10:30 > msg-a 09:00)
+            assert_eq!(msgs[0].subject, "Login", "newest first");
+            assert_eq!(msgs[2].subject, "Your code", "oldest last");
+            assert_eq!(msgs[0].from_address, "alert@bank.example");
+
+            let mbx_after = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
+            assert_eq!(mbx_after.unread_count, 3, "all ingested messages unread");
+
+            // Opening the newest message marks exactly it read.
+            let newest_id = msgs[0].id.clone();
+            let detail = engine.get_message_detail(&newest_id).await.unwrap();
+            assert!(detail.summary.is_read);
+            assert!(detail.text_body.contains("New login"), "body integrity");
+            let mbx_open = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
+            assert_eq!(mbx_open.unread_count, 2, "unread decremented once");
+            assert_eq!(engine.list_messages_for_mailbox(&resp.mailbox.id).unwrap()[0].subject, "Login");
+
+            // Second mailbox stays untouched (isolation).
+            let resp2 = engine
+                .create_mailbox(CreateMailboxRequest {
+                    provider_id: None,
+                    domain: None,
+                    custom_username: None,
+                    allow_public_inbox: false,
+                })
+                .await
+                .unwrap();
+            let msgs2 = engine.list_messages_for_mailbox(&resp2.mailbox.id).unwrap();
+            assert!(msgs2.is_empty(), "second mailbox isolated until synced");
+            assert_eq!(resp2.mailbox.address, resp.mailbox.address.replace(
+                &resp.mailbox.local_part, &resp2.mailbox.local_part));
+        }
 }

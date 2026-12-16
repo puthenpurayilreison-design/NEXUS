@@ -14,6 +14,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { GlassButton, GlassModal, StatusBadge } from './GlassUI';
+import { copyTextToClipboard } from '../api/client';
 
 interface CodeActionProps {
   onSaveSnippet: (code: string, language: string) => Promise<void>;
@@ -218,6 +219,7 @@ const CodeBlockView: React.FC<
   const [jsLogs, setJsLogs] = useState<{ level: string; text: string }[]>([]);
   const [jsRunning, setJsRunning] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const codeSentRef = useRef(false);
   const copyCodeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -233,7 +235,8 @@ const CodeBlockView: React.FC<
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(code);
+      const ok = await copyTextToClipboard(code);
+      if (!ok) throw new Error('clipboard unavailable');
       setCopied(true);
       onNotify('Copied code block to clipboard.', 'info');
       if (copyCodeTimerRef.current !== null) {
@@ -278,9 +281,16 @@ const CodeBlockView: React.FC<
         );
       } else if (data.kind === 'done') {
         setJsRunning(false);
+      } else if (data.kind === 'ready' && !codeSentRef.current) {
+        codeSentRef.current = true;
+        iframeRef.current?.contentWindow?.postMessage(
+          { token: runToken, kind: 'run', code },
+          '*'
+        );
       }
     };
 
+    codeSentRef.current = false;
     window.addEventListener('message', onMessage);
     const timeoutId = window.setTimeout(() => {
       setJsRunning(false);
@@ -293,32 +303,13 @@ const CodeBlockView: React.FC<
       ]);
     }, 3000);
 
-    const escapedCode = JSON.stringify(code);
-    const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval';"></head><body><script>
-      const TOKEN = ${JSON.stringify(runToken)};
-      const send = (kind, level, text) => parent.postMessage({ token: TOKEN, kind, level, text }, '*');
-      const fmt = (args) => args.map(a => {
-        try { return typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a); }
-        catch { return String(a); }
-      }).join(' ');
-      console.log = (...a) => send('log', 'info', fmt(a));
-      console.warn = (...a) => send('log', 'warn', fmt(a));
-      console.error = (...a) => send('log', 'error', fmt(a));
-      (async () => {
-        try {
-          const fn = new Function(${escapedCode});
-          const res = await fn();
-          if (res !== undefined) send('log', 'result', '→ ' + fmt([res]));
-        } catch (e) {
-          send('log', 'error', e && e.stack ? String(e.stack) : String(e));
-        } finally {
-          send('done', 'info', '');
-        }
-      })();
-    </script></body></html>`;
-
-    if (iframeRef.current) {
-      iframeRef.current.srcdoc = srcDoc;
+    // r24: sandbox moved to a dedicated /sandbox.html page (null-origin iframe,
+    // own permissive CSP) — the parent document keeps its strict hash CSP and
+    // srcdoc frames would inherit it, blocking the runner's inline script.
+    const sandboxSrc = `/sandbox.html?token=${encodeURIComponent(runToken)}`;
+    if (iframeRef.current && iframeRef.current.getAttribute('data-src-for') !== runToken) {
+      iframeRef.current.setAttribute('data-src-for', runToken);
+      iframeRef.current.src = sandboxSrc;
     }
 
     return () => {
@@ -1026,7 +1017,8 @@ const GroundedDataTableView: React.FC<{
       ...rows.map((r) => headers.map((_, i) => esc(r[i] || '')).join(',')),
     ].join('\n');
     try {
-      await navigator.clipboard.writeText(csv);
+      const ok = await copyTextToClipboard(csv);
+      if (!ok) throw new Error('clipboard unavailable');
       setCopiedCsv(true);
       if (copyCsvTimerRef.current !== null) {
         window.clearTimeout(copyCsvTimerRef.current);

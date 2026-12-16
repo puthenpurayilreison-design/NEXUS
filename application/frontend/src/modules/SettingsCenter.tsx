@@ -8,9 +8,14 @@ import {
   Save,
   Shield,
   Sliders,
+  Sparkles,
   Sun,
   Terminal,
 } from 'lucide-react';
+import { useLaSettings } from '../livingArt/laSettings';
+import { SCENE_DEFS } from '../livingArt/scenes';
+import type { LaSceneChoice } from '../livingArt/laTypes';
+import { SegmentedGlassBar } from '../components/GlassUI';
 import { AppInfo, AppSettings, LogEntry } from '../types/nexus';
 import { nexusRpc } from '../api/client';
 import {
@@ -43,6 +48,155 @@ interface Props {
   notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
   onOpenAbout?: () => void;
 }
+
+/* ===================== Living Art configuration (r42) =====================
+   The ONLY configuration surface for the compact Living Art signature — the
+   Home page renders no Living Art controls. Every change applies live via the
+   laSettings store (localStorage, cross-tab sync) without restarting the app. */
+
+const LA_SCENE_OPTIONS: { id: LaSceneChoice; label: string; hint: string }[] = [
+  { id: 'auto', label: 'Auto Rotation', hint: 'Seeded rotation through every scene' },
+  ...SCENE_DEFS.map((d) => ({ id: d.id as LaSceneChoice, label: d.label, hint: d.subtitle })),
+];
+
+const segBtnCls = (active: boolean): string =>
+  `rounded-xl px-3 py-2 text-xs font-semibold transition-all border text-left ${
+    active
+      ? 'border-[var(--nexus-accent)] ring-2 ring-[rgba(var(--nexus-accent-rgb),0.26)] bg-[var(--mat-standard-hover-bg)] text-[var(--text-primary)]'
+      : 'border-[var(--mat-standard-border)] bg-[var(--mat-subtle-bg)] text-[var(--text-secondary)] hover:border-[var(--mat-standard-hover-border)]'
+  }`;
+
+const LivingArtSettingsCard: React.FC = () => {
+  const [la, setLa] = useLaSettings();
+
+  return (
+    <GlassCard className="space-y-4" testId="settings-living-art-card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <Sparkles className="w-4 h-4 text-[var(--nexus-accent-ink)]" />
+          <div>
+            <h3 className="text-sm font-semibold">Living Art — Compact Signature</h3>
+            <p className="text-xs text-[var(--text-muted)]">
+              The animated artwork beside the Home widgets. Configuration lives only here — changes apply live, no restart.
+            </p>
+          </div>
+        </div>
+        <StatusBadge label={la.enabled ? 'Active' : 'Disabled'} tone={la.enabled ? 'accent' : 'neutral'} />
+      </div>
+
+      <label className="flex items-center gap-2.5 text-xs cursor-pointer select-none text-[var(--text-primary)]">
+        <input
+          data-testid="settings-la-enabled"
+          type="checkbox"
+          checked={la.enabled}
+          onChange={(e) => setLa({ enabled: e.target.checked })}
+        />
+        <span>Show Living Art on Home</span>
+      </label>
+
+      <div className={`space-y-4 ${la.enabled ? '' : 'opacity-50 pointer-events-none'}`}>
+        <label className="flex items-center gap-2.5 text-xs cursor-pointer select-none text-[var(--text-primary)]">
+          <input
+            data-testid="settings-la-evolution"
+            type="checkbox"
+            checked={la.autoEvolve}
+            onChange={(e) => setLa({ autoEvolve: e.target.checked })}
+          />
+          <span>Automatic evolution (moods &amp; scene rotation)</span>
+        </label>
+
+        <div>
+          <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">Scene</label>
+          <div role="radiogroup" aria-label="Living Art scene" className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            {LA_SCENE_OPTIONS.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={la.scene === o.id}
+                data-testid={`settings-la-scene-${o.id}`}
+                title={o.hint}
+                onClick={() => setLa({ scene: o.id })}
+                className={segBtnCls(la.scene === o.id)}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">Placement</label>
+            <SegmentedGlassBar<'left' | 'right'>
+              options={[
+                { id: 'left', label: 'Left', testId: 'settings-la-side-left' },
+                { id: 'right', label: 'Right', testId: 'settings-la-side-right' },
+              ]}
+              value={la.side}
+              onChange={(side) => setLa({ side })}
+              size="sm"
+              ariaLabel="Living Art placement (widgets take the opposite side)"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">Compact size</label>
+            <SegmentedGlassBar<'small' | 'medium' | 'large'>
+              options={[
+                { id: 'small', label: 'Small', testId: 'settings-la-size-small' },
+                { id: 'medium', label: 'Medium', testId: 'settings-la-size-medium' },
+                { id: 'large', label: 'Large', testId: 'settings-la-size-large' },
+              ]}
+              value={la.size}
+              onChange={(size) => setLa({ size })}
+              size="sm"
+              ariaLabel="Living Art compact footprint"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">Animation intensity</label>
+            <SegmentedGlassBar<'low' | 'balanced' | 'high'>
+              options={[
+                { id: 'low', label: 'Low', testId: 'settings-la-intensity-low' },
+                { id: 'balanced', label: 'Balanced', testId: 'settings-la-intensity-balanced' },
+                { id: 'high', label: 'High', testId: 'settings-la-intensity-high' },
+              ]}
+              value={la.intensity}
+              onChange={(intensity) => setLa({ intensity })}
+              size="sm"
+              ariaLabel="Living Art animation intensity"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-2">Quality / performance</label>
+            <SegmentedGlassBar<'auto' | 'high' | 'medium' | 'low'>
+              options={[
+                { id: 'auto', label: 'Auto', testId: 'settings-la-quality-auto' },
+                { id: 'high', label: 'High', testId: 'settings-la-quality-high' },
+                { id: 'medium', label: 'Medium', testId: 'settings-la-quality-medium' },
+                { id: 'low', label: 'Low', testId: 'settings-la-quality-low' },
+              ]}
+              value={la.quality}
+              onChange={(quality) => setLa({ quality })}
+              size="sm"
+              ariaLabel="Living Art quality tier"
+            />
+          </div>
+        </div>
+
+        <label className="flex items-center gap-2.5 text-xs cursor-pointer select-none text-[var(--text-primary)]">
+          <input
+            data-testid="settings-la-reduced-motion"
+            type="checkbox"
+            checked={la.reducedMotion}
+            onChange={(e) => setLa({ reducedMotion: e.target.checked })}
+          />
+          <span>Reduced motion for Living Art (accessibility — shows a static poster)</span>
+        </label>
+      </div>
+    </GlassCard>
+  );
+};
 
 export const SettingsCenter: React.FC<Props> = ({
   settings,
@@ -504,6 +658,11 @@ export const SettingsCenter: React.FC<Props> = ({
         </div>
       </GlassCard>
 
+      {/* 1-bis. Living Art — compact signature (r42): configuration lives ONLY
+          here; the Home composition updates live. Stored in localStorage via
+          useLaSettings — no AppSettings schema involvement. */}
+      <LivingArtSettingsCard />
+
       {/* 2. Downloads & Converter Settings */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <GlassCard className="space-y-3.5">
@@ -759,7 +918,7 @@ export const SettingsCenter: React.FC<Props> = ({
             <div>
               <div className="font-medium">Update Channel: {draft.update_channel.toUpperCase()}</div>
               <div className="text-[var(--text-muted)]">
-                NEXUS v{appInfo?.version ?? '1.0.0'} is up to date (local offline build — zero background telemetry)
+                NEXUS v{appInfo?.version ?? '1.0.41'} is up to date (local offline build — zero background telemetry)
               </div>
             </div>
             <StatusBadge label="v1.0.0 Current" tone="success" />
@@ -775,7 +934,7 @@ export const SettingsCenter: React.FC<Props> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold">NEXUS — Ultimate PC Toolbox</h3>
-                <StatusBadge label={`v${appInfo?.version ?? '1.0.0'}`} tone="accent" />
+                <StatusBadge label={`v${appInfo?.version ?? '1.0.41'}`} tone="accent" />
                 {appInfo?.portable_mode && <StatusBadge label="Portable Mode" tone="warning" />}
               </div>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">

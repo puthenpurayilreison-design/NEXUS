@@ -1,0 +1,62 @@
+{
+  "method": {
+    "host": "release nexus-host, headless, isolated temp data dir",
+    "browser": "playwright chromium headless 1440x900 dsf=1",
+    "rpc_samples": 100,
+    "ws_samples": 20,
+    "nav": "14 modules x 3 rounds, click\u2192theme-paint settle",
+    "cold_start": "goto networkidle + sidebar selector, 5 fresh contexts, median"
+  },
+  "environment": {
+    "sandbox": "linux x86_64 (containerized), 2 vCPU class",
+    "binary": "target/release/nexus-host (r17, latency+SSRF build)"
+  },
+  "rpc_latency": {
+    "settings_get": {
+      "p50_ms": 0.248,
+      "p95_ms": 0.951,
+      "max_ms": 3.711
+    },
+    "tempnumber_get_state": {
+      "p50_ms": 0.393,
+      "p95_ms": 1.712,
+      "max_ms": 6.133
+    },
+    "tempmail_get_state": {
+      "p50_ms": 0.565,
+      "p95_ms": 1.514,
+      "max_ms": 709.771
+    },
+    "downloads_list": {
+      "p50_ms": 0.173,
+      "p95_ms": 0.317,
+      "max_ms": 0.732
+    }
+  },
+  "ws_channel": {
+    "connected": true,
+    "first_frame": "{\"type\":\"keepalive\"}",
+    "wait_for_first_frame_ms": 0.3,
+    "note": "push-only channel (keepalive 20s tick); RPC is the request/response path"
+  },
+  "startup_cold_load_ms_median": 1010.54,
+  "module_nav_avg_ms": 121.9,
+  "module_nav_max_ms": 233.04,
+  "module_nav_warm_avg_ms": 124.01,
+  "method_note": "nav metric = click dispatch time (elapsed minus fixed 180ms settle), identical semantics to the Phase-1 baseline; round 1 includes React.lazy chunk loads",
+  "rss_kb": {
+    "initial": 14908,
+    "after_load": 23956
+  },
+  "baseline_phase1": {
+    "startup_cold_load_ms": 1035.61,
+    "module_nav_avg_ms": 59.43,
+    "module_nav_max_ms": 211.65
+  },
+  "delta_vs_phase1": {
+    "startup_ms": -25.07,
+    "nav_avg_ms": 62.47,
+    "nav_max_ms": 21.39,
+    "nav_warm_avg_ms": 64.58
+  }
+}

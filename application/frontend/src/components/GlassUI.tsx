@@ -391,12 +391,34 @@ export const TelemetryCard: React.FC<
 /**
  * Apple-inspired Segmented Liquid Glass Control Bar with smooth sliding indicator pill
  */
+// Hard cap on elastic overshoot past the strip edges (px). Keeps the pill
+// visually anchored near the strip no matter how far the pointer travels.
+const SEG_MAX_ELASTIC_OVERSHOOT_PX = 24;
+
+/** Parse a #RGB / #RRGGBB hex accent into linear RGB bytes (fusion engine). */
+const parseHexColor = (c: string): [number, number, number] | null => {
+  const m = /^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.exec(c.trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h.split('').map((ch) => ch + ch).join('');
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
 export interface SegmentedOption<T extends string> {
   id: T;
   label: string;
   icon?: React.ReactNode;
   badge?: string | number;
   testId?: string;
+  /** Disabled options are skipped by pointer hit-testing, drag preview,
+   * wheel/keyboard stepping and rendered inert with reduced contrast. */
+  disabled?: boolean;
+  /** Native tooltip — required context for icon-only options. */
+  title?: string;
+  /** Optional contextual accent (NEXUS palette color). The active pill
+   * cross-fades to a theme-coherent mix of this color when selected. */
+  accent?: string;
 }
 
 export function SegmentedGlassBar<T extends string>({
@@ -407,24 +429,391 @@ export function SegmentedGlassBar<T extends string>({
   size = 'md',
   className = '',
   fullWidth = false,
+  fusion = false,
+  trailing = null,
+  ariaLabel,
+  style,
 }: {
   options: SegmentedOption<T>[];
-  value: T;
+  value: T | null;
   onChange: (next: T) => void;
   layoutId?: string;
   size?: 'xs' | 'sm' | 'md';
   className?: string;
   fullWidth?: boolean;
+  /** Dynamic color fusion: while the pill slides, its tint continuously blends
+   * between the accents of the options bracketing the pill (needs ≥2 accents). */
+  fusion?: boolean;
+  /** Optional non-select element (e.g. a disclosure button) rendered after the options. */
+  trailing?: React.ReactNode;
+  ariaLabel?: string;
+  style?: React.CSSProperties;
 }) {
   const autoId = useId();
   const groupLayoutId = layoutId || `seg-pill-${autoId}`;
   const reduced = isMotionDisabled();
   const [hoveredId, setHoveredId] = useState<T | null>(null);
-  const [pendingVal, setPendingVal] = useState<T>(value);
+  const [pendingVal, setPendingVal] = useState<T | null>(value);
   const switchTimerRef = useRef<number | null>(null);
 
+  // ---- v2 drag-to-switch spring system (refs only — zero re-render per frame) ----
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Map<T, HTMLButtonElement>>(new Map());
+  const pillRef = useRef<HTMLSpanElement | null>(null);
+  const optionsRef = useRef(options);
+  const valueRef = useRef<T | null>(value);
+  const onChangeRef = useRef(onChange);
+  const springRef = useRef({
+    left: 0,
+    width: 0,
+    vLeft: 0,
+    vWidth: 0,
+    tLeft: 0,
+    tWidth: 0,
+    top: 0,
+    height: 0,
+    vTop: 0,
+    vHeight: 0,
+    tTop: 0,
+    tHeight: 0,
+    baseLeft: 0,
+    baseWidth: 0,
+    running: false,
+    raf: 0,
+    lastT: 0,
+    dragging: false,
+    dragStartX: 0,
+    dragX: 0,
+    dragPointerRel: null as number | null,
+    dragMoved: false,
+    suppressClick: false,
+    pendingTarget: null as T | null,
+    placed: false,
+  });
+
+  optionsRef.current = options;
+  valueRef.current = value;
+  onChangeRef.current = onChange;
+
+  // Fusion engine inputs: parsed accents of the options (only when ≥2 exist).
+  const fusionColors = useMemo(() => {
+    if (!fusion) return null;
+    const map = new Map<T, [number, number, number]>();
+    for (const o of options) {
+      const c = o.accent ? parseHexColor(o.accent) : null;
+      if (c) map.set(o.id, c);
+    }
+    return map.size >= 2 ? map : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fusion, options]);
+  const fusionColorsRef = useRef(fusionColors);
+  fusionColorsRef.current = fusionColors;
+
+  const geomFor = (
+    id: T,
+  ): { left: number; width: number; top: number; height: number } | null => {
+    const el = btnRefs.current.get(id);
+    const c = containerRef.current;
+    if (!el || !c) return null;
+    // Layout units (offset*) — immune to whileTap transforms and wraps.
+    return {
+      left: el.offsetLeft,
+      width: el.offsetWidth,
+      top: el.offsetTop,
+      height: el.offsetHeight,
+    };
+  };
+
+  const applyPill = (s: typeof springRef.current) => {
+    const pill = pillRef.current;
+    if (!pill) return;
+    pill.style.transform = `translate3d(${s.left}px, 0, 0)`;
+    pill.style.width = `${s.width}px`;
+    pill.style.top = `${s.top}px`;
+    pill.style.height = `${s.height}px`;
+  };
+
+  // ---- r22 dynamic color fusion ----
+  // While the pill is in motion, its tint continuously blends between the
+  // accents of the same-row options bracketing the pill center (wrap-aware:
+  // options on other rows never participate). The specular sheen follows the
+  // pointer while dragging, or leans into the direction of motion.
+  const applyFusedAccent = (s: typeof springRef.current) => {
+    const pill = pillRef.current;
+    const map = fusionColorsRef.current;
+    if (!pill || !map) return;
+    const opts = optionsRef.current;
+    const cx = s.left + s.width / 2;
+    const cy = s.top + s.height / 2;
+    let leftId: T | null = null;
+    let rightId: T | null = null;
+    let leftCx = -Infinity;
+    let rightCx = Infinity;
+    for (const o of opts) {
+      const g = geomFor(o.id);
+      if (!g) continue;
+      if (Math.abs(g.top + g.height / 2 - cy) > g.height * 0.75) continue;
+      const ocx = g.left + g.width / 2;
+      if (ocx <= cx && ocx > leftCx) { leftCx = ocx; leftId = o.id; }
+      if (ocx > cx && ocx < rightCx) { rightCx = ocx; rightId = o.id; }
+    }
+    const a = leftId !== null ? map.get(leftId) : null;
+    const b = rightId !== null ? map.get(rightId) : null;
+    let mixed: [number, number, number] | null = null;
+    if (a && b) {
+      const span = Math.max(1, rightCx - leftCx);
+      const t = Math.min(1, Math.max(0, (cx - leftCx) / span));
+      mixed = [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+      ];
+    } else if (a || b) {
+      mixed = (a ?? b) as [number, number, number];
+    }
+    if (!mixed) return;
+    pill.classList.add('seg-fusion-live');
+    const rgb = `${Math.round(mixed[0])}, ${Math.round(mixed[1])}, ${Math.round(mixed[2])}`;
+    const overlay = pill.firstElementChild as HTMLElement | null;
+    if (overlay) overlay.style.backgroundColor = `rgba(${rgb}, 0.3)`;
+    pill.style.boxShadow = `0 0 0 1px rgba(${rgb}, 0.38), 0 8px 26px -10px rgba(${rgb}, 0.5)`;
+    let sheenPct = 50;
+    if (s.dragging && s.dragPointerRel !== null) {
+      sheenPct = ((s.dragPointerRel - s.left) / Math.max(1, s.width)) * 100;
+    } else if (s.vLeft > 60) sheenPct = 18;
+    else if (s.vLeft < -60) sheenPct = 82;
+    sheenPct = Math.min(92, Math.max(8, sheenPct));
+    pill.style.setProperty('--seg-sheen-x', `${sheenPct}%`);
+  };
+
+  // On settle: remove the live-fusion class and write the exact final accent.
+  const syncSettledAccent = () => {
+    const pill = pillRef.current;
+    if (!pill || !fusionColorsRef.current) return;
+    pill.classList.remove('seg-fusion-live');
+    pill.style.setProperty('--seg-sheen-x', '50%');
+    const active = optionsRef.current.find((o) => o.id === valueRef.current);
+    const c = active?.accent ? parseHexColor(active.accent) : null;
+    const overlay = pill.firstElementChild as HTMLElement | null;
+    if (!c) {
+      if (overlay) overlay.style.backgroundColor = 'transparent';
+      pill.style.boxShadow = '';
+      return;
+    }
+    const rgb = `${c[0]}, ${c[1]}, ${c[2]}`;
+    if (overlay) overlay.style.backgroundColor = `rgba(${rgb}, 0.3)`;
+    pill.style.boxShadow = `0 0 0 1px rgba(${rgb}, 0.38)`;
+  };
+
+  // ---- r22 wrap-aware 2D hit testing ----
+  // Rows share X ranges when the strip wraps, so the option under the pointer
+  // is resolved from each button's full rect (x AND y); fallback = nearest 2D.
+  const hitOptionFor = (clientX: number, clientY: number): T | null => {
+    const opts = optionsRef.current;
+    let best: T | null = null;
+    let bestD = Infinity;
+    for (const o of opts) {
+      if (o.disabled) continue;
+      const el = btnRefs.current.get(o.id);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (
+        clientX >= r.left - 2 &&
+        clientX <= r.right + 2 &&
+        clientY >= r.top - 2 &&
+        clientY <= r.bottom + 2
+      ) {
+        return o.id;
+      }
+      const dx = Math.max(r.left - clientX, clientX - r.right, 0);
+      const dy = Math.max(r.top - clientY, clientY - r.bottom, 0);
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = o.id;
+      }
+    }
+    return best;
+  };
+
+  const stopLoop = (s: typeof springRef.current) => {
+    s.running = false;
+    if (s.raf) {
+      window.cancelAnimationFrame(s.raf);
+      s.raf = 0;
+    }
+  };
+
+  const startLoop = (s: typeof springRef.current) => {
+    if (s.running || reduced) return;
+    s.running = true;
+    s.lastT = 0;
+    s.raf = window.requestAnimationFrame(stepLoop);
+  };
+
+  // Rubber-band: resisting offset past the strip boundaries (px → damped),
+  // hard-capped so far drags cannot fling the pill beyond a calculated,
+  // bounded distance (user-facing limit, not unbounded physics).
+  const rubberBand = (over: number, dimension: number): number =>
+    Math.min(
+      SEG_MAX_ELASTIC_OVERSHOOT_PX,
+      (dimension * over) / (dimension + 0.55 * over),
+    );
+
+  const stepLoop = (now: number) => {
+    const s = springRef.current;
+    if (!s.running) return;
+    if (!s.lastT) s.lastT = now;
+    const dt = Math.min(0.032, Math.max(0.001, (now - s.lastT) / 1000));
+    s.lastT = now;
+
+    // While dragging, the target follows the pointer with edge resistance.
+    if (s.dragging) {
+      const c = containerRef.current;
+      const cw = c ? c.getBoundingClientRect().width : s.tLeft + s.tWidth;
+      let desired = s.baseLeft + s.dragX;
+      const minLeft = 0;
+      const maxLeft = Math.max(0, cw - s.baseWidth);
+      if (desired < minLeft) desired = minLeft - rubberBand(minLeft - desired, cw);
+      if (desired > maxLeft) desired = maxLeft + rubberBand(desired - maxLeft, cw);
+      s.tLeft = desired;
+      s.tWidth = s.baseWidth;
+      // Horizontal drag: vertical target stays pinned to the active row.
+      s.tTop = s.top;
+      s.tHeight = s.height;
+    }
+
+    // Damped harmonic oscillator — frame-rate independent, settles cleanly.
+    // While dragging, a stiffer setup keeps the pill close to the pointer.
+    const STIFFNESS = s.dragging ? 460 : 270;
+    const DAMPING = s.dragging ? 32 : 26;
+    const forceLeft = (s.tLeft - s.left) * STIFFNESS - s.vLeft * DAMPING;
+    s.vLeft += forceLeft * dt;
+    s.left += s.vLeft * dt;
+    const forceWidth = (s.tWidth - s.width) * STIFFNESS - s.vWidth * DAMPING;
+    s.vWidth += forceWidth * dt;
+    s.width += s.vWidth * dt;
+    const forceTop = (s.tTop - s.top) * STIFFNESS - s.vTop * DAMPING;
+    s.vTop += forceTop * dt;
+    s.top += s.vTop * dt;
+    const forceHeight = (s.tHeight - s.height) * STIFFNESS - s.vHeight * DAMPING;
+    s.vHeight += forceHeight * dt;
+    s.height += s.vHeight * dt;
+
+    // Subtle directional stretch while the pill is in fast motion (≤7%).
+    const speed = Math.min(0.11, Math.abs(s.vLeft) * 0.00042);
+    applyPill(s);
+    const pill = pillRef.current;
+    if (pill) {
+      pill.style.width = `${s.width * (1 + speed)}px`;
+    }
+    applyFusedAccent(s);
+
+    const settled =
+      !s.dragging &&
+      Math.abs(s.tLeft - s.left) < 0.4 &&
+      Math.abs(s.tWidth - s.width) < 0.4 &&
+      Math.abs(s.tTop - s.top) < 0.4 &&
+      Math.abs(s.tHeight - s.height) < 0.4 &&
+      Math.abs(s.vLeft) < 4 &&
+      Math.abs(s.vWidth) < 4 &&
+      Math.abs(s.vTop) < 4 &&
+      Math.abs(s.vHeight) < 4;
+    if (settled) {
+      // At rest the pill must sit exactly inside the strip: clamp any residual
+      // elastic offset back to true geometry before stopping the loop.
+      const c2 = containerRef.current;
+      if (c2 && !s.dragging) {
+        const cw2 = c2.getBoundingClientRect().width;
+        s.tLeft = Math.max(0, Math.min(s.tLeft, Math.max(0, cw2 - s.tWidth)));
+      }
+      s.left = s.tLeft;
+      s.width = s.tWidth;
+      s.top = s.tTop;
+      s.height = s.tHeight;
+      s.vLeft = 0;
+      s.vWidth = 0;
+      s.vTop = 0;
+      s.vHeight = 0;
+      applyPill(s);
+      syncSettledAccent();
+      stopLoop(s);
+      return;
+    }
+    s.raf = window.requestAnimationFrame(stepLoop);
+  };
+
+  const snapTo = (id: T, opts?: { instant?: boolean; impulse?: number }) => {
+    const s = springRef.current;
+    const g = geomFor(id);
+    if (!g) return;
+    s.tLeft = g.left;
+    s.tWidth = g.width;
+    s.tTop = g.top;
+    s.tHeight = g.height;
+    if (opts?.instant || reduced || !s.placed) {
+      s.left = g.left;
+      s.width = g.width;
+      s.top = g.top;
+      s.height = g.height;
+      s.vLeft = 0;
+      s.vWidth = 0;
+      s.vTop = 0;
+      s.vHeight = 0;
+      s.placed = true;
+      stopLoop(s);
+      applyPill(s);
+      syncSettledAccent();
+      return;
+    }
+    if (opts?.impulse) s.vLeft += opts.impulse;
+    startLoop(s);
+  };
+
+  useLayoutEffect(() => {
+    const s = springRef.current;
+    snapTo(value as T, { instant: true });
+    // Observe strip resizes: realign instantly, no spring chase.
+    const ro = new ResizeObserver(() => {
+      const g = valueRef.current === null ? null : geomFor(valueRef.current);
+      if (g) {
+        s.tLeft = g.left;
+        s.tWidth = g.width;
+        s.tTop = g.top;
+        s.tHeight = g.height;
+        s.left = g.left;
+        s.width = g.width;
+        s.top = g.top;
+        s.height = g.height;
+        s.vLeft = 0;
+        s.vWidth = 0;
+        s.vTop = 0;
+        s.vHeight = 0;
+        applyPill(s);
+      }
+    });
+    if (containerRef.current) ro.observe(containerRef.current);
+    return () => {
+      ro.disconnect();
+      stopLoop(s);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Controlled value changes → spring to the new option (queued if mid-drag).
   useEffect(() => {
+    const s = springRef.current;
     setPendingVal(value);
+    if (pillRef.current) {
+      pillRef.current.style.opacity = geomFor(value as T) ? '1' : '0';
+    }
+    if (s.dragging) {
+      s.pendingTarget = value;
+      return;
+    }
+    if (value === null) return;
+    snapTo(value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   useEffect(() => {
@@ -435,25 +824,211 @@ export function SegmentedGlassBar<T extends string>({
     };
   }, []);
 
-  const handleSelect = (nextId: T, el: HTMLButtonElement, isPointerClick: boolean) => {
-    if (isPointerClick) {
-      el.blur();
-    }
-    if (reduced || nextId === value) {
-      setPendingVal(nextId);
-      onChange(nextId);
+  const commitSelect = (nextId: T, isPointerClick: boolean, el?: HTMLButtonElement) => {
+    if (isPointerClick) el?.blur();
+    // r22: no early-return for the already-selected option — modules may rely
+    // on re-click semantics (e.g. media platform chips deselect when tapped
+    // again with an empty URL). The 48ms switch timer still dedupes the
+    // endDrag + click double-fire into a single onChange.
+    setPendingVal(nextId);
+    if (reduced) {
+      onChangeRef.current(nextId);
       return;
     }
-    // Slight tactile lead-in so the liquid active pill visibly glides first
-    setPendingVal(nextId);
+    // Tactile lead-in: the pill visibly glides first, then state commits.
+    const g = geomFor(nextId);
+    const s = springRef.current;
+    if (g) {
+      s.tLeft = g.left;
+      s.tWidth = g.width;
+      s.tTop = g.top;
+      s.tHeight = g.height;
+      s.vLeft += (g.left - s.left) * 4.5;
+      startLoop(s);
+    }
     if (switchTimerRef.current !== null) {
       window.clearTimeout(switchTimerRef.current);
     }
     switchTimerRef.current = window.setTimeout(() => {
       switchTimerRef.current = null;
-      onChange(nextId);
+      onChangeRef.current(nextId);
     }, 48);
   };
+
+  // ---- pointer drag-to-switch ----
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = springRef.current;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const btn = (e.target as HTMLElement).closest('button');
+    if (btn === null) return;
+    // r22: only option buttons start the drag/preview machinery — trailing
+    // elements (e.g. a disclosure button) keep plain native click behavior.
+    let isOption = false;
+    for (const el of btnRefs.current.values()) {
+      if (el === btn) { isOption = true; break; }
+    }
+    if (!isOption) return;
+    s.dragging = true;
+    s.dragMoved = false;
+    s.dragStartX = e.clientX;
+    s.dragX = 0;
+    const dr = containerRef.current?.getBoundingClientRect();
+    s.dragPointerRel = dr ? e.clientX - dr.left : null;
+    pendingPreviewRef.current = valueRef.current;
+    const g = valueRef.current === null ? null : geomFor(valueRef.current);
+    if (g) {
+      s.baseLeft = s.left;
+      s.baseWidth = s.width;
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = springRef.current;
+    if (!s.dragging) return;
+    s.dragX = e.clientX - s.dragStartX;
+    if (Math.abs(s.dragX) > 4) {
+      if (!s.dragMoved) {
+        // A real drag is underway — capture the pointer now so moves keep
+        // arriving outside the strip. Until then, button clicks stay native.
+        s.dragMoved = true;
+        try {
+          containerRef.current?.setPointerCapture(e.pointerId);
+        } catch {
+          /* capture optional */
+        }
+      }
+      // Live preview of the option the pointer is over (visual only) —
+      // wrap-aware 2D hit testing (rows share X ranges when wrapped).
+      const dr2 = containerRef.current?.getBoundingClientRect();
+      s.dragPointerRel = dr2 ? e.clientX - dr2.left : null;
+      const overId = hitOptionFor(e.clientX, e.clientY);
+      if (overId && overId !== pendingPreviewRef.current) {
+        pendingPreviewRef.current = overId;
+        setPendingVal(overId);
+      }
+      startLoop(s);
+    }
+  };
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = springRef.current;
+    if (!s.dragging) return;
+    s.dragging = false;
+    try {
+      containerRef.current?.releasePointerCapture(e.pointerId);
+    } catch {
+      /* already released */
+    }
+    s.dragX = 0;
+
+    // The POINTER decides the target option — never the lagging pill.
+    // Wrap-aware 2D hit testing: rows can share X ranges, so containment is
+    // resolved per-button rect (x AND y); fallback = nearest 2D center.
+    pendingPreviewRef.current = null;
+    const opts = optionsRef.current;
+    let best = opts.find((o) => !o.disabled) ?? opts[0];
+    const hitId = hitOptionFor(e.clientX, e.clientY);
+    if (hitId) {
+      best = opts.find((o) => o.id === hitId) ?? best;
+    } else {
+      const cx = s.left + s.width / 2;
+      const cy = s.top + s.height / 2;
+      let bestDist = Infinity;
+      for (const o of opts) {
+        if (o.disabled) continue;
+        const g = geomFor(o.id);
+        if (!g) continue;
+        const dx = g.left + g.width / 2 - cx;
+        const dy = g.top + g.height / 2 - cy;
+        const d = dx * dx + dy * dy;
+        if (d < bestDist) {
+          bestDist = d;
+          best = o;
+        }
+      }
+    }
+    if (best.id !== valueRef.current) {
+      commitSelect(best.id, false);
+      const g = geomFor(best.id);
+      if (g) {
+        s.tLeft = g.left;
+        s.tWidth = g.width;
+        s.tTop = g.top;
+        s.tHeight = g.height;
+        s.vLeft += (g.left - s.left) * 2.5;
+        startLoop(s);
+      }
+    } else {
+      snapTo(best.id, { impulse: (s.tLeft - s.left) * 2.5 });
+    }
+    if (s.dragMoved) s.suppressClick = true;
+    window.setTimeout(() => {
+      s.suppressClick = false;
+    }, 80);
+  };
+
+  const onContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const s = springRef.current;
+    if (s.suppressClick) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  // Horizontal wheel / shift+wheel steps through options (throttled).
+  const wheelAccRef = useRef(0);
+  const pendingPreviewRef = useRef<T | null>(null);
+  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    if (!horizontal && !e.shiftKey) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now - wheelAccRef.current < 130) return;
+    const dir = (horizontal ? e.deltaX : e.deltaY) > 0 ? 1 : -1;
+    const opts = optionsRef.current;
+    const idx = opts.findIndex((o) => o.id === valueRef.current);
+    // Step to the next enabled option in the given direction (skip disabled).
+    let next = idx + dir;
+    while (next >= 0 && next < opts.length && opts[next].disabled) next += dir;
+    next = Math.max(0, Math.min(opts.length - 1, next));
+    wheelAccRef.current = now;
+    if (next !== idx && !opts[next].disabled) {
+      const el = btnRefs.current.get(opts[next].id);
+      commitSelect(opts[next].id, false, el ?? undefined);
+    }
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const opts = optionsRef.current;
+    const idx = opts.findIndex((o) => o.id === valueRef.current);
+    let next = -1;
+    if (e.key === 'ArrowRight') next = Math.min(opts.length - 1, idx + 1);
+    else if (e.key === 'ArrowLeft') next = Math.max(0, idx - 1);
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = opts.length - 1;
+    if (next >= 0 && next !== idx) {
+      // Land on the nearest enabled option in the requested direction.
+      const stepDir = next > idx ? 1 : -1;
+      while (next >= 0 && next < opts.length && opts[next].disabled) next += stepDir;
+      if (next < 0 || next >= opts.length) return;
+      e.preventDefault();
+      const el = btnRefs.current.get(opts[next].id);
+      commitSelect(opts[next].id, false, el ?? undefined);
+      el?.focus();
+    }
+  };
+
+  // Dynamic accent cross-fade: the overlay inside the pill (plain color) is
+  // transitioned by CSS when the active option — and thus its accent — changes.
+  const activeOption = options.find((o) => o.id === value);
+  const accentStyle = activeOption?.accent
+    ? {
+        boxShadow: `0 0 0 1px color-mix(in srgb, ${activeOption.accent} 38%, transparent)`,
+      }
+    : undefined;
+  const accentOverlay = activeOption?.accent
+    ? `color-mix(in srgb, ${activeOption.accent} 30%, transparent)`
+    : 'transparent';
 
   const padClass =
     size === 'xs'
@@ -464,51 +1039,85 @@ export function SegmentedGlassBar<T extends string>({
 
   return (
     <div
+      ref={containerRef}
       role="tablist"
       data-surface="liquid-glass-segmented"
       onMouseLeave={() => setHoveredId(null)}
-      className={`liquid-segmented-strip inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl ${
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      aria-label={ariaLabel}
+      style={{ touchAction: 'pan-y', ...style }}
+      onClickCapture={onContainerClick}
+      onWheel={onWheel}
+      onKeyDown={onKeyDown}
+      className={`liquid-segmented-strip relative inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl select-none ${
         fullWidth ? 'w-full' : ''
       } ${className}`}
     >
+      {/* Spring indicator — transform/width driven by the RAF loop, never by React state */}
+      <span
+        ref={pillRef}
+        aria-hidden="true"
+        className={`liquid-active-pill absolute left-0 rounded-xl pointer-events-none will-change-transform ${
+          activeOption?.accent && !fusionColors ? 'seg-accent-active' : ''
+        }`}
+        style={{
+          transform: 'translate3d(0,0,0)',
+          width: 0,
+          top: 0,
+          height: 0,
+          opacity: value === null ? 0 : 1,
+          ...(fusionColors && !reduced ? {} : (accentStyle ?? {})),
+        }}
+      >
+        <span
+          className="seg-accent-overlay"
+          style={
+            fusionColors && !reduced
+              ? { backgroundColor: 'transparent' }
+              : { backgroundColor: accentOverlay }
+          }
+        />
+        <span className="seg-sheen" aria-hidden="true" />
+      </span>
       {options.map((opt) => {
         const active = opt.id === pendingVal;
         const isHovered = hoveredId === opt.id;
         return (
           <motion.button
             key={opt.id}
+            ref={(el) => {
+              if (el) btnRefs.current.set(opt.id, el);
+              else btnRefs.current.delete(opt.id);
+            }}
             type="button"
             role="tab"
             aria-selected={opt.id === value}
+            aria-disabled={opt.disabled || undefined}
+            disabled={opt.disabled}
+            title={opt.title}
             data-testid={opt.testId}
-            whileTap={reduced ? undefined : { scale: 0.965 }}
+            whileTap={reduced || opt.disabled ? undefined : { scale: 0.94 }}
             transition={APPLE_SPRING_SNAPPY}
             onMouseEnter={() => setHoveredId(opt.id)}
-            onClick={(e) => handleSelect(opt.id, e.currentTarget, e.detail > 0)}
-            className={`relative inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition-colors select-none ${padClass} ${
+            onClick={(e) => commitSelect(opt.id, e.detail > 0, e.currentTarget)}
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition-colors select-none ${padClass} ${
               fullWidth ? 'flex-1' : ''
             } ${
-              active
-                ? 'text-[var(--text-primary)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              opt.disabled
+                ? 'opacity-35 cursor-not-allowed text-[var(--text-muted)]'
+                : active
+                  ? 'text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             {isHovered && !active && !reduced && (
               <motion.span
                 layoutId={`${groupLayoutId}-hover`}
                 transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.65 }}
-                className="absolute inset-0 rounded-xl bg-[var(--mat-interactive-hover-bg)] pointer-events-none"
-              />
-            )}
-            {active && (
-              <motion.span
-                layoutId={groupLayoutId}
-                transition={
-                  reduced
-                    ? { duration: 0 }
-                    : { type: 'spring', stiffness: 410, damping: 32, mass: 0.75 }
-                }
-                className="liquid-active-pill absolute inset-0 rounded-xl pointer-events-none"
+                className="absolute inset-0 rounded-xl bg-[var(--mat-interactive-hover-bg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-none"
               />
             )}
             <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
@@ -523,6 +1132,7 @@ export function SegmentedGlassBar<T extends string>({
           </motion.button>
         );
       })}
+      {trailing}
     </div>
   );
 }

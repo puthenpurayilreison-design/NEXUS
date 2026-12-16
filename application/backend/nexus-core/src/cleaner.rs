@@ -489,6 +489,14 @@ impl CleanerManager {
 
         let (trash_available, trash_backend_label, trash_dir_opt) =
             resolve_platform_trash_info(&self.nexus_data_dir);
+
+        // Recover staging leftovers from cancelled/crashed recycle batches (>24h old)
+        // so they stop resurfacing in every scan; recent containers are in-flight and stay.
+        let _stale_purged = purge_stale_recycle_batches(
+            &std::env::temp_dir().join("NEXUS_Recycle_Batches"),
+            std::time::Duration::from_secs(24 * 3600),
+        );
+
         let open_paths = snapshot_open_process_files();
 
         let mut roots_to_walk: Vec<(PathBuf, RootContext)> = Vec::new();
@@ -509,6 +517,9 @@ impl CleanerManager {
                 }
             }
             let canon = strip_win_verbatim_prefix(&pb.canonicalize().unwrap_or(pb));
+            if is_internal_trash_or_staging_dir(&canon) {
+                continue;
+            }
             if is_critical_os_root(&canon) {
                 if let Ok(mut p) = self.progress.lock() {
                     if p.scan_generation == scan_gen {
@@ -704,6 +715,10 @@ impl CleanerManager {
                     }
 
                     if lmeta.is_dir() {
+                        if is_internal_trash_or_staging_dir(&path) {
+                            files_skipped += 1;
+                            continue;
+                        }
                         if depth < 18 {
                             stack.push((path, depth + 1));
                         } else {
@@ -930,38 +945,59 @@ impl CleanerManager {
                 {
                     break;
                 }
+                // r34: bounded parallel edge-hashing, order-preserving — the
+                // grouping below behaves exactly like the sequential version.
+                let cancel = &self.cancel_flag;
+                let hashed: Vec<Option<([u8; 32], PathBuf, u64)>> = parallel_map_bounded(
+                    paths,
+                    cancel,
+                    dup_hash_workers(),
+                    |item| hash_file_edges(&item.0, sz).ok().map(|qh| (qh, item.0.clone(), item.1)),
+                );
                 let mut quick_map: HashMap<[u8; 32], Vec<(PathBuf, u64)>> = HashMap::new();
-                for (p, mt) in paths {
-                    if let Ok(qh) = hash_file_edges(&p, sz) {
-                        quick_map.entry(qh).or_default().push((p, mt));
-                    }
+                for r in hashed.into_iter().flatten() {
+                    quick_map.entry(r.0).or_default().push((r.1, r.2));
                 }
                 for (_, qlist) in quick_map.into_iter().filter(|(_, v)| v.len() >= 2) {
                     if self.cancel_flag.load(AtomicOrdering::Relaxed) {
                         break;
                     }
+                    // r34: bounded parallel full SHA-256, order-preserving.
+                    // Progress is updated once per group with REAL counters
+                    // (same totals as the sequential loop, coarser cadence).
+                    let cancel = &self.cancel_flag;
+                    let rep_path = qlist
+                        .first()
+                        .map(|(p, _)| p.clone())
+                        .unwrap_or_default();
+                    let hashed: Vec<Option<(String, PathBuf, u64)>> = parallel_map_bounded(
+                        qlist,
+                        cancel,
+                        dup_hash_workers(),
+                        |item| {
+                            hash_file_full_sha256(&item.0, cancel)
+                                .ok()
+                                .map(|fh| (fh, item.0.clone(), item.1))
+                        },
+                    );
+                    files_hashed += hashed.iter().filter(|r| r.is_some()).count();
+                    update_live_progress(
+                        "verifying_duplicates_sha256",
+                        &rep_path,
+                        files_discovered,
+                        files_scanned,
+                        files_skipped,
+                        files_inaccessible,
+                        files_hashed,
+                        duplicate_groups.len(),
+                        dirs_scanned,
+                        symlinks_skipped,
+                        protected_honored,
+                        total_logical_walked,
+                    );
                     let mut full_map: HashMap<String, Vec<(PathBuf, u64)>> = HashMap::new();
-                    for (p, mt) in qlist {
-                        if let Ok(fh) = hash_file_full_sha256(&p, &self.cancel_flag) {
-                            files_hashed += 1;
-                            if (files_hashed & 7) == 0 {
-                                update_live_progress(
-                                    "verifying_duplicates_sha256",
-                                    &p,
-                                    files_discovered,
-                                    files_scanned,
-                                    files_skipped,
-                                    files_inaccessible,
-                                    files_hashed,
-                                    duplicate_groups.len(),
-                                    dirs_scanned,
-                                    symlinks_skipped,
-                                    protected_honored,
-                                    total_logical_walked,
-                                );
-                            }
-                            full_map.entry(fh).or_default().push((p, mt));
-                        }
+                    for r in hashed.into_iter().flatten() {
+                        full_map.entry(r.0).or_default().push((r.1, r.2));
                     }
                     for (sha_hex, mut flist) in full_map.into_iter().filter(|(_, v)| v.len() >= 2)
                     {
@@ -3478,6 +3514,65 @@ enum MoveToDirOutcome {
     Error(String),
 }
 
+/// System trash & NEXUS recycle-staging internals must NEVER be re-scanned as
+/// cleanup findings. On Windows `resolve_platform_trash_info` cannot know the
+/// per-drive `$Recycle.Bin` path, so without this guard a custom-root scan
+/// re-lists every trashed file inside it — the user then trashes them again
+/// (no-op inside the bin) and they "resurrect" after every scan. Staging
+/// leftovers (cancel / crash mid-batch) would loop the same way via
+/// `NEXUS_Recycle_Batches` / `.nexus_recycle_batches`.
+fn is_internal_trash_or_staging_dir(path: &Path) -> bool {
+    let Some(name) = path.file_name() else {
+        return false;
+    };
+    let low = name.to_string_lossy().to_ascii_lowercase();
+    matches!(
+        low.as_str(),
+        "$recycle.bin"
+            | "system volume information"
+            | "nexus_recycle_batches"
+            | ".nexus_recycle_batches"
+            | ".trash"
+            | "lost+found"
+    ) || low.starts_with(".trash-")
+}
+
+/// Removes recycle-batch staging containers older than `max_age` (cancel /
+/// crash leftovers that would otherwise be re-found by scans forever).
+/// Returns the number of containers purged. Recent containers are never
+/// touched (they may be mid-operation).
+fn purge_stale_recycle_batches(base: &Path, max_age: std::time::Duration) -> usize {
+    purge_stale_recycle_batches_at(base, max_age, std::time::SystemTime::now())
+}
+
+fn purge_stale_recycle_batches_at(
+    base: &Path,
+    max_age: std::time::Duration,
+    now: std::time::SystemTime,
+) -> usize {
+    let Ok(entries) = fs::read_dir(base) else {
+        return 0;
+    };
+    let mut purged = 0usize;
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_dir() {
+            continue;
+        }
+        let stale = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|m| now.duration_since(m).ok())
+            .map(|age| age >= max_age)
+            .unwrap_or(false);
+        if stale && fs::remove_dir_all(&p).is_ok() {
+            purged += 1;
+        }
+    }
+    purged
+}
+
 fn move_item_to_directory_trash_fast(
     canon_source: &Path,
     files_dir: &Path,
@@ -3896,6 +3991,8 @@ fn windows_execute_recycle_bin_fast(
                 } else {
                     vol_root.join(".nexus_recycle_batches")
                 };
+                // Purge stale leftovers on this volume before creating a new container
+                let _ = purge_stale_recycle_batches(&stage_base, std::time::Duration::from_secs(24 * 3600));
                 let stage_container =
                     stage_base.join(format!("NEXUS_Cleanup_{}_{}", stamp, short_id));
 
@@ -4062,11 +4159,36 @@ fn windows_execute_recycle_bin_fast(
                     // Safety rollback if Recycle Bin rejected container: restore staged files to original paths and use chunked fallback
                     let mut fallback_items: Vec<ValidatedTrashCandidate> =
                         Vec::with_capacity(staged_ok.len());
+                    let mut rollback_failures: usize = 0;
                     for (vc, staged_path) in staged_ok {
-                        let _ = fs::rename(&staged_path, &vc.canon_path);
-                        fallback_items.push(vc);
+                        if fs::rename(&staged_path, &vc.canon_path).is_ok() {
+                            fallback_items.push(vc);
+                        } else {
+                            // Restore failed: keep the staged copy alive (never delete it)
+                            // and report the item as failed — silent data loss is not acceptable.
+                            rollback_failures += 1;
+                            *failed_count += 1;
+                            logger.warn(
+                                "cleaner.recycle.rollback",
+                                &format!(
+                                    "Rollback rename failed for '{}' — staged copy preserved at '{}'.",
+                                    vc.item_name,
+                                    staged_path.display()
+                                ),
+                            );
+                        }
                     }
-                    let _ = fs::remove_dir_all(&stage_container);
+                    if rollback_failures == 0 {
+                        let _ = fs::remove_dir_all(&stage_container);
+                    } else {
+                        logger.warn(
+                            "cleaner.recycle.rollback",
+                            &format!(
+                                "Stage container '{}' kept for manual recovery ({rollback_failures} item(s) could not be restored).",
+                                stage_container.display()
+                            ),
+                        );
+                    }
                     for chunk in fallback_items.chunks(256) {
                         if cancel_flag.load(AtomicOrdering::Relaxed) {
                             break;
@@ -4382,6 +4504,80 @@ fn is_file_open_or_locked(path: &Path, open_paths: &HashSet<PathBuf>) -> bool {
         }
     }
     false
+}
+
+/// r34: max worker threads for duplicate hashing — bounded so a huge
+/// duplicate set never oversubscribes the machine (I/O + SHA-256 bound).
+fn dup_hash_workers() -> usize {
+    crate::converter::bounded_worker_count(4)
+}
+
+/// r34: bounded parallel map that PRESERVES INPUT ORDER and always returns
+/// exactly `items.len()` aligned results (None = failure or cancelled).
+/// Chunks the input across at most `max_workers` scoped threads.
+fn parallel_map_bounded<I, T, F>(items: Vec<I>, cancel: &AtomicBool, max_workers: usize, f: F) -> Vec<Option<T>>
+where
+    I: Send + Sync,
+    T: Send,
+    F: Fn(&I) -> Option<T> + Sync,
+{
+    let n = items.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    // r34: for small batches a scoped-thread pool costs more (spawn overhead)
+    // than it saves — take the sequential path, same aligned semantics.
+    if n < 8 || max_workers <= 1 {
+        let mut out = Vec::with_capacity(n);
+        for item in &items {
+            if cancel.load(AtomicOrdering::Relaxed) {
+                out.push(None);
+                continue;
+            }
+            out.push(f(item));
+        }
+        return out;
+    }
+    let workers = max_workers.max(1).min(n);
+    let chunk = n.div_ceil(workers);
+    let n_chunks = n.div_ceil(chunk);
+    let mut slots: Vec<Option<Vec<Option<T>>>> = (0..n_chunks).map(|_| None).collect();
+
+    std::thread::scope(|scope| {
+        let fref = &f;
+        let mut handles = Vec::with_capacity(n_chunks);
+        for (ci, start) in (0..n).step_by(chunk).enumerate() {
+            let end = (start + chunk).min(n);
+            let slice = &items[start..end];
+            handles.push((ci, scope.spawn(move || {
+                let mut out: Vec<Option<T>> = Vec::with_capacity(slice.len());
+                for item in slice {
+                    if cancel.load(AtomicOrdering::Relaxed) {
+                        out.push(None);
+                        continue;
+                    }
+                    out.push(fref(item));
+                }
+                (ci, out)
+            })));
+        }
+        for (_ci, handle) in handles {
+            if let Ok((c, out)) = handle.join() {
+                slots[c] = Some(out);
+            }
+        }
+    });
+
+    let mut flat = Vec::with_capacity(n);
+    for slot in slots {
+        if let Some(part) = slot {
+            flat.extend(part);
+        }
+    }
+    while flat.len() < n {
+        flat.push(None);
+    }
+    flat
 }
 
 fn hash_file_edges(path: &Path, total_len: u64) -> NexusResult<[u8; 32]> {
@@ -5218,6 +5414,106 @@ mod tests {
             elapsed.as_secs() < 4,
             "5,000-item cache cleanup should complete in < 4s, took {:?}",
             elapsed
+        );
+    }
+
+    /// Trash & staging internals must never resurface as scan findings:
+    /// `$Recycle.Bin` / `System Volume Information` / `.Trash-*` / staging
+    /// containers are skipped by directory name on every volume, and custom
+    /// roots pointing INTO them are rejected — otherwise trashed files
+    /// "resurrect" after every scan and get re-trashed in an endless loop.
+    #[test]
+    fn test_scan_never_resurrects_trash_or_recycle_staging_internals() {
+        let (tmp, mgr, trash_dir) = make_test_cleaner();
+        std::env::set_var("NEXUS_TRASH_DIR", &trash_dir);
+
+        let scan_root = tmp.path().join("resurrect_box");
+        let real_cache = scan_root.join(".npm/_cacache/content-v2");
+        fs::create_dir_all(&real_cache).unwrap();
+        let real_file = real_cache.join("real_cache_entry.bin");
+        fs::write(&real_file, vec![0x5Bu8; 65_536]).unwrap();
+
+        // Simulated system recycle bin + staging internals inside the custom root
+        let recycle = scan_root.join("$Recycle.Bin").join("S-1-5-18");
+        fs::create_dir_all(&recycle).unwrap();
+        fs::write(recycle.join("$R7A2QK1_resurrected.tmp"), vec![0x11u8; 4096]).unwrap();
+        let staging = scan_root.join(".nexus_recycle_batches").join("NEXUS_Cleanup_x_1");
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(staging.join("staged_leftover.tmp"), vec![0x22u8; 4096]).unwrap();
+        let win_staging = scan_root.join("NEXUS_Recycle_Batches").join("NEXUS_Cleanup_y_2");
+        fs::create_dir_all(&win_staging).unwrap();
+        fs::write(win_staging.join("staged_leftover_2.tmp"), vec![0x33u8; 4096]).unwrap();
+        let svi = scan_root.join("System Volume Information");
+        fs::create_dir_all(&svi).unwrap();
+        fs::write(svi.join("tracking.log"), vec![0x44u8; 4096]).unwrap();
+        let uid_trash = scan_root.join(".Trash-1000").join("files");
+        fs::create_dir_all(&uid_trash).unwrap();
+        fs::write(uid_trash.join("trashed.log"), vec![0x55u8; 4096]).unwrap();
+
+        let report = mgr
+            .run_scan_blocking(CleanerScanRequest {
+                custom_roots: vec![scan_root.to_string_lossy().to_string()],
+                include_system_temp_and_caches: false,
+                include_downloads_review: false,
+                include_duplicates: false,
+                min_large_file_mb: Some(100),
+            })
+            .unwrap();
+
+        assert_eq!(report.candidates.len(), 1, "only the real cache file may be found");
+        assert_eq!(report.candidates[0].path, real_file);
+        assert_eq!(report.safe_green_reclaimable_bytes, 65_536);
+
+        // A custom root pointing straight into the recycle bin is rejected, never walked
+        let bin_report = mgr.run_scan_blocking(CleanerScanRequest {
+            custom_roots: vec![scan_root.join("$Recycle.Bin").to_string_lossy().to_string()],
+            include_system_temp_and_caches: false,
+            include_downloads_review: false,
+            include_duplicates: false,
+            min_large_file_mb: Some(100),
+        });
+        assert!(
+            bin_report.is_err() || bin_report.unwrap().candidates.is_empty(),
+            "recycle bin root must never produce findings"
+        );
+
+        // Stale staging recovery: containers older than 24h are purged, recent stay.
+        // Deterministic via injected `now` (25h in the future → every container is stale).
+        let stale_base = tmp.path().join("stale_batches");
+        let stale_one = stale_base.join("NEXUS_Cleanup_old_1");
+        let fresh_one = stale_base.join("NEXUS_Cleanup_new_1");
+        fs::create_dir_all(&stale_one).unwrap();
+        fs::create_dir_all(&fresh_one).unwrap();
+        fs::write(stale_one.join("a.tmp"), b"x").unwrap();
+        fs::write(fresh_one.join("b.tmp"), b"y").unwrap();
+
+        // With the real clock, freshly created containers are never purged
+        assert_eq!(
+            purge_stale_recycle_batches(&stale_base, std::time::Duration::from_secs(24 * 3600)),
+            0
+        );
+        assert!(stale_one.exists() && fresh_one.exists());
+
+        // Simulated 25h later: both leftovers are purged (cancel/crash recovery)
+        let future_now =
+            std::time::SystemTime::now() + std::time::Duration::from_secs(25 * 3600);
+        assert_eq!(
+            purge_stale_recycle_batches_at(
+                &stale_base,
+                std::time::Duration::from_secs(24 * 3600),
+                future_now
+            ),
+            2
+        );
+        assert!(!stale_one.exists() && !fresh_one.exists());
+
+        // A missing base is a clean no-op
+        assert_eq!(
+            purge_stale_recycle_batches(
+                &tmp.path().join("does_not_exist_batches"),
+                std::time::Duration::from_secs(60)
+            ),
+            0
         );
     }
 }

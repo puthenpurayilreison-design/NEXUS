@@ -1,0 +1,14 @@
+# NEX-6 — NEXUS WEB production build for Netlify
+# Deploy from the frontend/ directory (Netlify UI: base = "application/frontend")
+# or `cd frontend && netlify deploy --prod --dir web-bundle`.
+
+[build]
+  base = "application/frontend/"
+  command = "npm run build"
+  publish = "application/frontend/web-bundle"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# SPA fallback + static-edition API detection live in public/_redirects and
+# public/_headers (copied verbatim into web-bundle by the build).

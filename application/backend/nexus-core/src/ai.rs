@@ -6,6 +6,7 @@ use crate::omnibrain_router::{
     load_recent_model_perf, record_routing_telemetry, select_optimal_route,
     select_pruned_message_indices, OmniSecondaryProvider, REDACTED_SECRET_MASK,
 };
+use crate::omnibrain_policy::{compute_policy, num_predict_for, policy_enabled, PolicyInput};
 use crate::omnibrain_tools::{
     run_base64_tool, run_binary_ascii_tool, run_calculator_on_prompt, run_code_tools_on_prompt,
     run_datetime_tool, run_dimensional_physics_tool, run_document_and_file_tools,
@@ -2319,6 +2320,27 @@ impl AiManager {
 
         let task_profile = classify_task(&effective_prompt, &effective_attachments);
 
+        // OMNIBRAIN r25 — Dynamic Response Intelligence policy (REISON VISION):
+        // length/effort/risk selection, explicit-style override, social fast path.
+        // Deterministic + measured; social fast path skips tools & memory reads.
+        let mut response_policy = compute_policy(PolicyInput {
+            prompt: &effective_prompt,
+            task_profile: &task_profile,
+            config_detail_level: &detail_level,
+            has_documents: effective_attachments.iter().any(|a| a.kind != "image"),
+            has_images: effective_attachments.iter().any(|a| a.kind == "image"),
+        });
+        // r26 — A/B baseline toggle (PRIORITY 5): NEXUS_OMNIBRAIN_POLICY_OFF=1
+        // reverts to the exact pre-r25 pipeline (no directive, tools & memory
+        // always run, no generation cap). Telemetry keeps reporting the computed
+        // policy, while social_fast_path=false below reflects LEGACY behavior —
+        // which automatically restores legacy tool gating, memory reads and
+        // context pruning, because they all key off this flag.
+        let omnibrain_policy_on = policy_enabled();
+        if !omnibrain_policy_on {
+            response_policy.social_fast_path = false;
+        }
+
         // Probe live status only when needed for Auto routing (or inspect specific model in Manual mode)
         let status_snapshot =
             self.status_and_models(None)
@@ -2728,6 +2750,14 @@ impl AiManager {
                         "model": route.primary_model,
                         "escalation_model": route.escalation_model,
                         "reason": route.reason,
+                        "policy": {
+                            "length_mode": response_policy.length_mode.as_str(),
+                            "effort": response_policy.effort.as_str(),
+                            "risk": response_policy.risk.as_str(),
+                            "social_fast_path": response_policy.social_fast_path,
+                            "detected_language": response_policy.detected_language,
+                            "soft_output_budget_tokens": response_policy.soft_output_budget_tokens,
+                        },
                     })
                     .to_string()
                         + "\n",
@@ -2735,7 +2765,9 @@ impl AiManager {
                 .await;
 
             // 3. Execute applicable Unified Tools in parallel BEFORE calling the LLM!
-            let tool_outputs = if action == "continue" {
+            let tool_outputs = if action == "continue" || response_policy.social_fast_path {
+                // Social fast path (§5.1/§10): greetings & acknowledgements get no
+                // deterministic-tool execution, no workspace search, no web fetch.
                 Vec::new()
             } else {
                 manager
@@ -2980,13 +3012,18 @@ impl AiManager {
             if let Some(custom_sys) = &base_sys_prompt {
                 sys_sections.push(custom_sys.clone());
             }
-            if detail_level == "concise" {
-                sys_sections.push("Respond concisely and directly while preserving exact verified numbers, units, code, and facts.".into());
+            // r25: dynamic policy directive (length/effort/risk/language) —
+            // replaces the old static "concise" config line; explicit in-message
+            // style instructions override the config default (§1.7).
+            // r26: skipped entirely when NEXUS_OMNIBRAIN_POLICY_OFF=1 (legacy
+            // A/B baseline) so the baseline prompt matches pre-r25 exactly.
+            if omnibrain_policy_on {
+                sys_sections.push(response_policy.directive.clone());
             }
             if let Some(protocol) = epistemic_protocol_for_category(&route.task_category) {
                 sys_sections.push(protocol.to_string());
             }
-            if cfg_raw.memory_enabled {
+            if cfg_raw.memory_enabled && !response_policy.social_fast_path {
                 if let Ok(memories) = list_memories(&manager.db, true) {
                     if !memories.is_empty() {
                         let mem_lines = memories
@@ -2999,21 +3036,11 @@ impl AiManager {
                     }
                 }
             }
-            if !tool_outputs.is_empty() {
-                let grounded = tool_outputs
-                    .iter()
-                    .map(|t| {
-                        format!(
-                            "### Tool `{}` (Verified={})\n{}",
-                            t.tool, t.verified, t.markdown_block
-                        )
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n\n");
-                sys_sections.push(format!(
-                    "[OMNIBRAIN_VERIFIED_TOOLS]\nTreat the deterministic tool outputs below as exact verified ground truth. Never contradict verified arithmetic, byte decodes, QR payloads, or pixel diff counts:\n\n{}",
-                    grounded
-                ));
+            // r26-forensic (FINDING 005): only verified tool outputs are grounded
+            // as exact truth; failed / unverified outputs are labeled NOT verified
+            // so the model can neither treat them as data nor fabricate to fill them.
+            if let Some(tools_section) = build_tool_grounded_section(&tool_outputs) {
+                sys_sections.push(tools_section);
             }
             let combined_sys = if sys_sections.is_empty() {
                 None
@@ -3025,7 +3052,9 @@ impl AiManager {
                 .saturating_mul(3)
                 .clamp(6_000, 96_000);
             // Compact context aggressively when conversation has > 12 messages to keep TTFT fast!
-            let prune_budget = if updated_conv.messages.len() > 12 {
+            let prune_budget = if response_policy.social_fast_path {
+                max_char_budget.min(2_500)
+            } else if updated_conv.messages.len() > 12 {
                 max_char_budget.min(7_500)
             } else {
                 max_char_budget
@@ -3108,15 +3137,24 @@ impl AiManager {
                             .await;
                     }
 
+                    // r26 (PRIORITY 1): the selected response length/effort is
+                    // now reflected in the ACTUAL inference configuration — a
+                    // hard generation cap derived from the soft policy budget
+                    // with generous headroom (skipped in legacy A/B baseline).
+                    let mut options_obj = json!({
+                        "temperature": temperature,
+                        "num_ctx": effective_num_ctx,
+                    });
+                    if omnibrain_policy_on {
+                        options_obj["num_predict"] =
+                            json!(num_predict_for(response_policy.soft_output_budget_tokens));
+                    }
                     let mut body = json!({
                         "model": cand_model,
                         "messages": ollama_messages,
                         "stream": true,
                         "keep_alive": keep_alive,
-                        "options": {
-                            "temperature": temperature,
-                            "num_ctx": effective_num_ctx,
-                        }
+                        "options": options_obj
                     });
                     let model_has_think = status_snapshot
                         .models
@@ -3448,7 +3486,14 @@ impl AiManager {
                         })
                         .collect();
 
-                    match call_openai_compatible_provider(&sec, &oai_msgs, temperature as f32).await
+                    // r26 (PRIORITY 1): fallback provider receives the same
+                    // policy-derived output cap as the primary Ollama path.
+                    let sec_max_tokens = if omnibrain_policy_on {
+                        Some(num_predict_for(response_policy.soft_output_budget_tokens))
+                    } else {
+                        None
+                    };
+                    match call_openai_compatible_provider(&sec, &oai_msgs, temperature as f32, sec_max_tokens).await
                     {
                         Ok((reply_txt, p_tok, c_tok)) => {
                             ttft_ms = Some(turn_started.elapsed().as_secs_f64() * 1000.0);
@@ -3890,6 +3935,52 @@ fn derive_conversation_title(content: &str, attachments: &[AiAttachment]) -> Str
     "New Conversation".to_string()
 }
 
+/// r26-forensic fix (FINDING 005 — tool results sanity framing): splits tool
+/// outputs by trust level. Only `ok && verified` outputs are presented as exact
+/// ground truth; failed or unverified outputs are placed in a separate explicit
+/// section so the model can neither treat them as data nor invent content to
+/// fill the gap (a failed tool means NO data, never a fabrication prompt).
+fn build_tool_grounded_section(tool_outputs: &[OmniToolOutput]) -> Option<String> {
+    if tool_outputs.is_empty() {
+        return None;
+    }
+    let mut verified_blocks: Vec<String> = Vec::new();
+    let mut unverified_blocks: Vec<String> = Vec::new();
+    for t in tool_outputs {
+        if t.ok && t.verified {
+            verified_blocks.push(format!("### Tool `{}`\n{}", t.tool, t.markdown_block));
+        } else {
+            let state = if t.ok {
+                "ran, result NOT verified"
+            } else {
+                "FAILED — no usable output"
+            };
+            unverified_blocks.push(format!(
+                "### Tool `{}`\n{}\n> Status: {} — do not treat as data; never fabricate content for it.",
+                t.tool, t.markdown_block, state
+            ));
+        }
+    }
+    let mut sections: Vec<String> = Vec::new();
+    if !verified_blocks.is_empty() {
+        sections.push(format!(
+            "[OMNIBRAIN_VERIFIED_TOOLS]\nTreat the deterministic tool outputs below as exact verified ground truth. Never contradict verified arithmetic, byte decodes, QR payloads, or pixel diff counts:\n\n{}",
+            verified_blocks.join("\n\n")
+        ));
+    }
+    if !unverified_blocks.is_empty() {
+        sections.push(format!(
+            "[OMNIBRAIN_UNVERIFIED_TOOL_RESULTS]\nThe tool results below are NOT verified (failed or without byte-level confirmation). They are status information only: never present them as verified data and never invent content to replace them.\n\n{}",
+            unverified_blocks.join("\n\n")
+        ));
+    }
+    if sections.is_empty() {
+        None
+    } else {
+        Some(sections.join("\n\n"))
+    }
+}
+
 fn build_ollama_messages_pruned(
     messages: &[AiChatMessage],
     exclude_assistant_id: &str,
@@ -4110,6 +4201,55 @@ mod tests {
     };
     use std::sync::Arc;
     use tempfile::tempdir;
+
+    #[test]
+    fn r26_forensic_tool_grounded_section_splits_verified_from_failed() {
+        // FINDING 005 regression: failed/unverified tool outputs must never sit
+        // under the "exact verified ground truth" header.
+        let ok = OmniToolOutput {
+            tool: "calculator".into(),
+            title: "Precision AST Calculator".into(),
+            ok: true,
+            verified: true,
+            duration_ms: 0.5,
+            summary: "sum".into(),
+            markdown_block: "### Calculator\n`2+2` = **4**".into(),
+            structured: serde_json::json!({"result": "4"}),
+        };
+        let failed = OmniToolOutput {
+            tool: "web_research".into(),
+            title: "Grounded Web Specification Fetcher".into(),
+            ok: false,
+            verified: false,
+            duration_ms: 12.0,
+            summary: "Source returned HTTP 404".into(),
+            markdown_block: "### Web Research Status\n- **Status**: HTTP `404` *(unavailable — refusing to fabricate content)*".into(),
+            structured: serde_json::json!({"ok": false}),
+        };
+        let mut unverified = ok.clone();
+        unverified.tool = "code_syntax_checker".into();
+        unverified.verified = false;
+
+        assert!(build_tool_grounded_section(&[]).is_none());
+
+        let all_verified = build_tool_grounded_section(std::slice::from_ref(&ok)).unwrap();
+        assert!(all_verified.contains("[OMNIBRAIN_VERIFIED_TOOLS]"));
+        assert!(!all_verified.contains("[OMNIBRAIN_UNVERIFIED_TOOL_RESULTS]"));
+
+        let mixed = build_tool_grounded_section(&[ok, unverified, failed]).unwrap();
+        let truth_pos = mixed.find("[OMNIBRAIN_VERIFIED_TOOLS]").unwrap();
+        let unv_pos = mixed.find("[OMNIBRAIN_UNVERIFIED_TOOL_RESULTS]").unwrap();
+        assert!(truth_pos < unv_pos);
+        // The ground-truth section must mention only the verified tool.
+        let truth_section = &mixed[truth_pos..unv_pos];
+        assert!(truth_section.contains("calculator"));
+        assert!(!truth_section.contains("web_research"));
+        assert!(!truth_section.contains("code_syntax_checker"));
+        // Failed/unverified markers must be present in the NOT-verified section.
+        assert!(mixed.contains("FAILED — no usable output"));
+        assert!(mixed.contains("ran, result NOT verified"));
+        assert!(mixed.contains("do not treat as data"));
+    }
 
     #[test]
     fn qwen_3_5_filter_accepts_all_qwen35_variants_and_rejects_others() {
