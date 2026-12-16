@@ -130,6 +130,9 @@ fn main() {
                         Some(e) => {
                             let body = &after_tag[..e];
                             if !body.trim().is_empty() {
+                                // Browsers hash the script after turning CRLF into LF, so a
+                                // Windows checkout must not change the value.
+                                let body = body.replace("\r\n", "\n").replace('\r', "\n");
                                 let digest = Sha256::digest(body.as_bytes());
                                 hashes.push(format!("'sha256-{}'", b64_encode_std(&digest)));
                             }

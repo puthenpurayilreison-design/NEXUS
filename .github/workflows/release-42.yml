@@ -231,7 +231,7 @@ jobs:
 
   build-linux:
     needs: [engine-tests-linux, wine-shutdown]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # decides the oldest glibc the program starts on
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -247,6 +247,14 @@ jobs:
         working-directory: application/backend
         shell: bash
         run: cargo build --release -p nexus-host
+      - name: the program must start on Ubuntu 24.04 (glibc 2.39)
+        working-directory: application/backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          NEED=$(objdump -T target/release/nexus-host | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)
+          echo "::notice title=nexus-host needs::$NEED"
+          test "$(printf '%s\nGLIBC_2.39\n' "$NEED" | sort -V | tail -1)" = GLIBC_2.39
       - name: package NEXUS-Linux-1.0.0.42.zip
         shell: bash
         run: |
@@ -255,6 +263,7 @@ jobs:
           mkdir -p "$STAGE/NEXUS-Linux"
           cp application/backend/target/release/nexus-host "$STAGE/NEXUS-Linux/nexus-host"
           unzip -o -j installers/NEXUS-Linux-1.0.0.41.zip 'NEXUS-Linux/README-FIRST-RUN.txt' -d "$STAGE/NEXUS-Linux"
+          sed -i 's/v1\.0\.0\.41/v1.0.0.42/' "$STAGE/NEXUS-Linux/README-FIRST-RUN.txt"
           (cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/installers/NEXUS-Linux-1.0.0.42.zip" NEXUS-Linux)
           unzip -l installers/NEXUS-Linux-1.0.0.42.zip
           sha256sum installers/NEXUS-Linux-1.0.0.42.zip
@@ -273,6 +282,8 @@ jobs:
     env:
       RUSTFLAGS: -C target-feature=+crt-static
     steps:
+      - name: keep LF line endings
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -283,6 +294,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          test "$(tr -cd '\r' < web-bundle/index.html | wc -c)" -eq 0 || { echo "::error::index.html has CRLF"; exit 1; }
       - name: release host build (Windows msvc)
         working-directory: application/backend
         shell: bash
@@ -300,6 +312,7 @@ jobs:
           "$SEVENZIP" x -y -opack42 installers/NEXUS-Portable-1.0.0.41.zip
           cp -f application/backend/target/release/nexus-host.exe pack42/NEXUS-Portable/NEXUS.exe
           : > pack42/NEXUS-Portable/portable.marker
+          sed -b -i 's/v1\.0\.0\.41/v1.0.0.42/' pack42/NEXUS-Portable/README-FIRST-RUN.txt
           rm -f installers/NEXUS-Portable-1.0.0.42.zip
           (cd pack42 && "$SEVENZIP" a -tzip -y "$GITHUB_WORKSPACE/installers/NEXUS-Portable-1.0.0.42.zip" NEXUS-Portable)
           "$SEVENZIP" l installers/NEXUS-Portable-1.0.0.42.zip
@@ -426,8 +439,8 @@ jobs:
           git config user.email "arena-ci@users.noreply.github.com"
           git add installers/NEXUS-Portable-1.0.0.42.zip installers/NEXUS-Setup-1.0.0.42.exe installers/NEXUS-Linux-1.0.0.42.zip installers/SHA256SUMS-1.0.0.42.txt documentation/screenshots/current
           git commit -m "[skip ci] release 1.0.0.42: installers + SHA256SUMS + official screenshots"
-          git pull --rebase origin arena/787370c4-nexus
-          git push origin arena/787370c4-nexus
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "$GITHUB_REF_NAME"
 
   wine-final:
     needs: [build-windows]

@@ -149,8 +149,9 @@ NEXUS/
 
 ## Problemi noti e cose non testate
 
-- **Validazione GUI su Windows reale: non eseguita** per 1.0.0.42: gli exe sono costruiti su runner GitHub Actions Windows (MSVC nativa, `RUSTFLAGS=-C target-feature=+crt-static`), le proprietà PE `FileVersion`/`ProductVersion` = `1.0.0.42` sono verificate dal job `wine-final`, i test motore girano su runner Linux (`263 passed; 0 failed; 1 ignored` + nexus-host `6 passed`) e i browser test su runner Linux/Chromium. I test motore Windows nel run di release danno `260 passed; 2 failed` (2 soli falliti di timing, soglie invariate: batch1499 in12.2s e cleanup5000 in48.0s su runner condiviso; i2 falliti da `%TEMP%` corto `RUNNER~1` sono spariti con `TEMP` lungo) — report-only, non bloccante.
-- **Browser E2E (moduli tutti tranne PC Analyzer, come da work order) — run finale**: `files35/0 · pdf26/0 · qr31/0 · media_api48/0 · vault39/0 · clean22/0` PASS; `media_real40/1` (un solo flake: chiusura menu con Escape) e `dl_real` crash noto sul passo Stop→`Try again` (gara, superato in altri run) — entrambi documentati per1.0.0.43.
+- **Finestra su un PC Windows vero: non provata** per la 1.0.0.42. Gli exe sono compilati su Windows da GitHub Actions e controllati su Wine; i test del motore girano anche su Windows.
+- **System Cleaner lento su Windows con migliaia di file** (5.000 file in circa 48 secondi sul computer di prova): due test del motore superano il limite di tempo e restano rossi. Dettagli nel [`CHANGELOG.md`](CHANGELOG.md).
+- **Linux**: serve glibc 2.39, cioè Ubuntu 24.04 o più recente.
 - **Soak 30 min "pulito": non testato** (l'ambiente di build aveva carico esterno 7–10; il run disponibile ha 0 frame errors e 9 switch-fail attribuiti all'ambiente — dettagli in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md) §5-c).
 - **nexus-desktop (Tauri)**: non compilabile qui per mancanza delle dev-lib GTK; i binari distribuiti usano nexus-host (server locale + WebView).
 - **Media Downloader su YouTube**: il bot-gate di YouTube blocca alcuni download anche con yt-dlp aggiornato (verificato identico su 1.0.0.40 e 1.0.0.41) — limitazione esterna.

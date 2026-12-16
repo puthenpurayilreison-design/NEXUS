@@ -22,3 +22,8 @@ export function watch(page, sink) {
   page.on('requestfailed', (r) => { if (!/favicon/.test(r.url())) sink.push(`[reqfail] ${r.url().slice(0, 140)} ${r.failure()?.errorText}`); });
   page.on('response', (r) => { if (r.status() >= 400) sink.push(`[http ${r.status()}] ${r.url().slice(0, 140)}`); });
 }
+// Pictures are only for looking at: a slow machine must not fail the test because of one.
+export function softShots(page) {
+  const shoot = page.screenshot.bind(page);
+  page.screenshot = (o) => shoot(o).catch((e) => console.log(`     (no picture: ${String(e).split('\n')[0]})`));
+}
