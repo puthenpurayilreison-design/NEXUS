@@ -12,8 +12,12 @@ console.log('# empty');
 ok(await t('platform-stage-idle').isVisible(), 'neutral stage'); ok((await t('media-hero-title').innerText()) === 'Paste any link...', 'neutral title'); ok(await t('media-inspect-btn').isDisabled(), 'nothing to read yet');
 await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(1200); let box0 = await t('media-url-input').boundingBox(), boxPrev = -1; for (let k = 0; k < 25 && Math.abs(box0.y - boxPrev) > 0.4; k++) { boxPrev = box0.y; await p.waitForTimeout(250); box0 = await t('media-url-input').boundingBox(); } const btn0 = await t('media-inspect-btn').boundingBox(); console.log('    baseline stable at y=' + box0.y);
 for (const [u, pl, title] of [['https://www.youtube.com/watch?v=a', 'youtube', 'YouTube'], ['https://x.com/nasa/status/1', 'x', 'X (Twitter)'], ['https://www.facebook.com/watch/?v=9', 'facebook', 'Facebook'], ['https://www.tiktok.com/@c/video/1', 'tiktok', 'TikTok'], ['https://www.instagram.com/reel/C/', 'instagram', 'Instagram'], ['https://youtube.com.example.org/watch', null, 'youtube.com.example.org']]) {
-  await t('media-url-input').fill(u); await p.waitForTimeout(650); const i = await t('media-url-input').boundingBox(), c = await t('media-inspect-btn').boundingBox();
-  ok((await t('media-hero-title').last().innerText()) === title && (pl ? await t(`platform-stage-${pl}`).isVisible() : await t('platform-stage-idle').isVisible()) && Math.abs(i.width - box0.width) < 1 && Math.abs(c.width - btn0.width) < 1 && Math.abs(i.y - box0.y) < 1, `recognises ${title}, nothing moves`, [await t('media-hero-title').allInnerTexts(), i.width - box0.width, i.y - box0.y]);
+  await t('media-url-input').fill(u); await p.waitForTimeout(300);
+  let i = await t('media-url-input').boundingBox(), ip = -1;
+  for (let k = 0; k < 16 && Math.abs(i.y - ip) > 0.4; k++) { ip = i.y; await p.waitForTimeout(250); i = await t('media-url-input').boundingBox(); }
+  const c = await t('media-inspect-btn').boundingBox();
+  const diag = [await t('media-hero-title').allInnerTexts(), i.width - box0.width, i.y - box0.y, await p.evaluate(() => [window.scrollY, document.querySelector('[data-testid="media-url-input"]')?.getBoundingClientRect().top, document.body.scrollHeight])];
+  ok((await t('media-hero-title').last().innerText()) === title && (pl ? await t(`platform-stage-${pl}`).isVisible() : await t('platform-stage-idle').isVisible()) && Math.abs(i.width - box0.width) < 1 && Math.abs(c.width - btn0.width) < 1 && Math.abs(i.y - box0.y) < 1, `recognises ${title}, nothing moves`, diag);
 }
 await t('media-clear-url-btn').click(); ok((await t('media-url-input').inputValue()) === '', 'clear');
 console.log('# read a page, options, Enter takes it');
