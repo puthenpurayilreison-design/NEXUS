@@ -123,7 +123,13 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
   );
 
   useHandoff('media', (h) => {
-    if (h.url) take(h.url);
+    if (h.url && h.intent === 'fill') {
+      // Sent by a web page: shown, and read only after a click.
+      setTab('single');
+      clear();
+      setUrl(h.url);
+      inputRef.current?.focus();
+    } else if (h.url) take(h.url);
     else if (h.intent?.startsWith('show:')) {
       setMark(h.intent.slice(5));
       setTab('history');

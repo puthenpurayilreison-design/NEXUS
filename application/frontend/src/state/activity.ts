@@ -43,6 +43,7 @@ const KEEP_MS = 5200;
 let snap: Snapshot = { items: [], recent: [], ready: false };
 const readers = new Set<() => void>();
 const onSettled = new Set<(s: SettledItem) => void>();
+const onLink = new Set<(url: string) => void>();
 let timer: number | null = null;
 let asking = false;
 let again = false;
@@ -65,7 +66,7 @@ async function ask(): Promise<void> {
   asking = true;
   try {
     const watch = snap.items.map((i) => i.id).filter((id) => !id.startsWith('cleaner-'));
-    const r = await nexusRpc<{ items: ActivityItem[]; settled: Omit<SettledItem, 'at'>[] }>(
+    const r = await nexusRpc<{ items: ActivityItem[]; settled: Omit<SettledItem, 'at'>[]; link?: string | null }>(
       'activity',
       { watch }
     );
@@ -87,6 +88,7 @@ async function ask(): Promise<void> {
       !snap.items.length;
     if (!same) publish({ items: r.items, recent, ready: true });
     ended.forEach((s) => onSettled.forEach((f) => f(s)));
+    if (r.link) onLink.forEach((f) => f(r.link!));
   } catch {
     // The engine is starting or gone; the next question will tell.
   } finally {
@@ -131,6 +133,12 @@ export function pokeActivity(): void {
 export function subscribeSettled(fn: (s: SettledItem) => void): () => void {
   onSettled.add(fn);
   return () => onSettled.delete(fn);
+}
+
+/** A link sent with the bookmark button of the browser. */
+export function subscribeLink(fn: (url: string) => void): () => void {
+  onLink.add(fn);
+  return () => onLink.delete(fn);
 }
 
 export async function cancelActivity(item: ActivityItem): Promise<void> {

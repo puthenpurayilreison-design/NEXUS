@@ -868,19 +868,20 @@ impl DownloadManager {
 
     pub fn resume(&self, id: &str) -> NexusResult<DownloadItem> {
         self.start_background_scheduler();
-        self.db.with_conn(|conn| {
-            conn.execute(
-                "UPDATE downloads SET status = 'queued', error_msg = NULL, scheduled_at = NULL WHERE id = ?1 AND status IN ('paused', 'failed', 'scheduled')",
+        // 'cancelled' was missing: a stopped download only started again when a
+        // slot happened to be free at that moment.
+        let queued = self.db.with_conn(|conn| {
+            Ok(conn.execute(
+                "UPDATE downloads SET status = 'queued', error_msg = NULL, scheduled_at = NULL WHERE id = ?1 AND status IN ('paused', 'failed', 'scheduled', 'cancelled')",
                 params![id],
-            )?;
-            Ok(())
+            )?)
         })?;
         let max_slots = self
             .settings
             .get()
             .map(|s| s.max_simultaneous_downloads)
             .unwrap_or(3);
-        if self.active_count.load(Ordering::SeqCst) < max_slots {
+        if queued > 0 && self.active_count.load(Ordering::SeqCst) < max_slots {
             self.spawn_worker(id.to_string());
         }
         self.get_item(id)?

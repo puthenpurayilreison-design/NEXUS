@@ -228,6 +228,66 @@ async fn handle_browser_capture(
     }
 }
 
+#[derive(Debug, Deserialize)]
+struct CaptureQuery {
+    #[serde(default)]
+    url: String,
+}
+
+/// `/capture?url=<address>`: the bookmark button. A request sent by the page
+/// itself, as before, is stopped by the rules of that page or of the browser;
+/// opening an address is not. The link only waits in NEXUS for the person.
+async fn handle_capture(
+    State(engine): State<NexusEngine>,
+    headers: HeaderMap,
+    Query(q): Query<CaptureQuery>,
+) -> Response {
+    // A picture, a frame or a script of another page is not a person clicking.
+    let dest = headers.get("sec-fetch-dest").and_then(|v| v.to_str().ok()).unwrap_or("document");
+    if dest != "document" {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let (status, title, text, go_on) = match engine.offer_link(&q.url) {
+        Ok(link) => {
+            let enc: String = url_component(&link);
+            (
+                StatusCode::OK,
+                "The link is in NEXUS",
+                "Choose there what to save. You can close this page.",
+                format!("<a href=\"/?capture={enc}\">NEXUS is not open? Go on here</a>"),
+            )
+        }
+        Err(_) => (
+            StatusCode::BAD_REQUEST,
+            "This page has no link to send",
+            "Open the page with the video or the file, then press the button again.",
+            String::new(),
+        ),
+    };
+    let page = format!(
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{title}</title>\
+<style>html{{color-scheme:dark light}}body{{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:10px;font:16px/1.5 system-ui,sans-serif;text-align:center;background:#070b18;color:#eef3ff}}h1{{margin:0;font-size:26px;letter-spacing:-.02em}}p{{margin:0;color:#a9b6d3}}a{{margin-top:14px;color:#7cc0ff}}@media(prefers-color-scheme:light){{body{{background:#f2f6fd;color:#0d1a33}}p{{color:#4a5a7a}}a{{color:#1d4fb8}}}}</style>\
+<h1>{title}</h1><p>{text}</p>{go_on}</html>"
+    );
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+        .header("x-content-type-options", "nosniff")
+        .body(Body::from(page))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+fn url_component(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
 /// Keeps a file name readable: only what a file system refuses is replaced.
 /// "Foto estate (2).jpg" used to come back as "Foto_estate__2_.jpg".
 fn upload_file_name(raw: &str) -> String {
@@ -951,6 +1011,7 @@ async fn main() {
         .route("/api/upload", post(handle_binary_upload))
         .route("/api/ws", get(handle_ws_presence))
         .route("/api/browser-capture", post(handle_browser_capture))
+        .route("/capture", get(handle_capture))
         .route("/api/file", get(handle_file_download))
         .route("/api/live/hls", get(handle_live_hls))
         .route("/api/live/logo", get(handle_live_logo))

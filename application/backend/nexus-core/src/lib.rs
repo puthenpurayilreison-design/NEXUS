@@ -214,9 +214,31 @@ pub struct NexusEngine {
     pub ai: AiManager,
     pub tempmail: TempMailEngine,
     pub tempnumber: TempNumberManager,
+    /// A link the browser handed over, until a window shows it.
+    offered_link: Arc<std::sync::Mutex<Option<(String, std::time::Instant)>>>,
 }
 
 impl NexusEngine {
+    /// Keeps a link for the next window that asks. Nothing is opened, read or
+    /// downloaded: any web site can send one, so the person decides.
+    pub fn offer_link(&self, raw: &str) -> NexusResult<String> {
+        let url = url::Url::parse(raw.trim())
+            .map_err(|_| NexusError::Validation("That is not a web address.".into()))?;
+        if !matches!(url.scheme(), "http" | "https") || url.as_str().len() > 4096 {
+            return Err(NexusError::Validation("That is not a web address.".into()));
+        }
+        let text = url.to_string();
+        if let Ok(mut slot) = self.offered_link.lock() {
+            *slot = Some((text.clone(), std::time::Instant::now()));
+        }
+        Ok(text)
+    }
+
+    fn take_offered_link(&self) -> Option<String> {
+        let (link, at) = self.offered_link.lock().ok()?.take()?;
+        (at.elapsed() < std::time::Duration::from_secs(60)).then_some(link)
+    }
+
     pub fn resolve_default_data_dir() -> (PathBuf, bool) {
         if let Ok(env_dir) = std::env::var("NEXUS_DATA_DIR") {
             if !env_dir.trim().is_empty() {
@@ -466,6 +488,7 @@ impl NexusEngine {
             ai,
             tempmail,
             tempnumber,
+            offered_link: Arc::default(),
         })
     }
 
@@ -864,6 +887,7 @@ impl NexusEngine {
                 Ok(json!({
                     "items": self.activity()?,
                     "settled": self.settled(&watch)?,
+                    "link": self.take_offered_link(),
                 }))
             }
 

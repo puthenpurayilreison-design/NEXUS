@@ -67,7 +67,7 @@ import { HomeDashboard } from './modules/HomeDashboard';
 import { AboutModal } from './components/AboutModal';
 import { LiveIsland } from './components/LiveIsland';
 import { Spotlight } from './components/Spotlight';
-import { subscribeSettled } from './state/activity';
+import { subscribeLink, subscribeSettled } from './state/activity';
 import { detectMediaPlatform } from './utils/platformDetect';
 import { handOff } from './utils/handoff';
 import {
@@ -612,20 +612,27 @@ export const App: React.FC = () => {
     applyThemeToDocument(settings, osReducedMotion);
   }, [settings, osReducedMotion]);
 
-  // `/?capture=<address>` comes from the bookmark button. The page only opens
-  // with the link filled in: any web site can open this address, so nothing may
-  // start without a click.
+  // A link from the browser: through the engine (`/capture`) when this window is
+  // already open, or in the address when it was opened for it. The page only
+  // gets the link filled in. Any web site can send one, so nothing is read or
+  // downloaded before a click.
   useEffect(() => {
+    const show = (link: string) => {
+      if (!/^https?:\/\//i.test(link)) return;
+      const isFile = /\.(zip|7z|rar|exe|msi|iso|pdf|docx?|xlsx?|pptx?|apk|dmg|gz|tar)(\?|#|$)/i.test(link);
+      const module = isFile && !detectMediaPlatform(link) ? 'downloads' : 'media';
+      handOff({ module, url: link, intent: 'fill' });
+      navigateRef.current(module);
+    };
     const q = new URLSearchParams(window.location.search);
     const link = q.get('capture')?.trim();
-    if (!link || !/^https?:\/\//i.test(link)) return;
-    q.delete('capture');
-    const rest = q.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
-    const isFile = /\.(zip|7z|rar|exe|msi|iso|pdf|docx?|xlsx?|pptx?|apk|dmg|gz|tar)(\?|#|$)/i.test(link);
-    const module = isFile && !detectMediaPlatform(link) ? 'downloads' : 'media';
-    handOff({ module, url: link });
-    navigateRef.current(module);
+    if (link) {
+      q.delete('capture');
+      const rest = q.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+      show(link);
+    }
+    return subscribeLink(show);
   }, []);
 
   // Global Ctrl+K / Cmd+K search shortcut
