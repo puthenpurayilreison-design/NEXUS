@@ -11,7 +11,7 @@ import { phaseLabel } from '../../state/activity';
 import { isMotionDisabled } from '../../utils/motion';
 import { again, entryActions, type Notify } from './actions';
 import { Cover } from './Cover';
-import { amount, entryKind, explain, isActive, measured, type Fix } from './model';
+import { amount, entryKind, explain, isActive, measured, siteOf, type Fix } from './model';
 import { removeMedia, stopAllMedia, stopMedia, type MediaSnapshot } from './mediaStore';
 
 /** Finished since NEXUS was opened: older ones live in the library. */
@@ -20,7 +20,7 @@ const SHOWN_FINISHED = 6;
 
 function subtitle(e: MediaHistoryEntry): string {
   if (e.status === 'queued') return 'Waiting for its turn';
-  if (e.status === 'completed') return e.file_missing ? 'The file was moved or deleted' : [e.quality, e.platform].filter(Boolean).join(', ');
+  if (e.status === 'completed') return e.file_missing ? 'The file was moved or deleted' : [e.quality, siteOf(e.platform, e.source_url)].filter(Boolean).join(', ');
   if (e.status === 'cancelled') return 'Stopped';
   const parts = [phaseLabel(e.phase), amount(e)];
   if (e.speed_bps) parts.push(formatSpeed(e.speed_bps));

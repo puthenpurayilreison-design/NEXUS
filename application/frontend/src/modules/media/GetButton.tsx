@@ -133,7 +133,7 @@ export const GetButton: React.FC<{
         </AnimatePresence>
       </button>
 
-      <AnimatePresence initial={false}>
+      <AnimatePresence initial={false} mode="popLayout">
         {step !== 'idle' && (
           <motion.div
             key={step}

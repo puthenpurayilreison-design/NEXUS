@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Copy, Download, ExternalLink, FolderOpen, ListX, RotateCcw, Trash2 } from 'lucide-react';
 import type { MediaHistoryEntry } from '../../types/nexus';
 import { copyTextToClipboard, formatBytes, openExternalUrl, openOutputFile, revealOutputFile, saveOutputFile } from '../../api/client';
-import { GlassButton, GlassModal } from '../../components/GlassUI';
+import { ConfirmDialog } from '../../components/GlassUI';
 import type { MenuAction } from '../../components/ActionMenu';
 import { removeMedia, retryMedia } from './mediaStore';
 
@@ -37,31 +37,24 @@ export function entryActions(e: MediaHistoryEntry, notify: Notify, askDelete: (e
 }
 
 export const DeleteDialog: React.FC<{ entry: MediaHistoryEntry | null; onClose: () => void; notify: Notify }> = ({ entry, onClose, notify }) => {
+  // The text stays while the dialog fades out.
   const [shown, setShown] = useState<MediaHistoryEntry | null>(entry);
   if (entry && entry !== shown) setShown(entry);
   return (
-    <GlassModal open={entry !== null} title="Delete this file?" onClose={onClose} maxWidth="max-w-md">
-      <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-        “{shown?.title}”{shown?.size_bytes ? ` (${formatBytes(shown.size_bytes)})` : ''} goes to the recycle bin and leaves the library.
-      </p>
-      <div className="flex justify-end gap-2">
-        <GlassButton variant="secondary" onClick={onClose}>
-          Keep it
-        </GlassButton>
-        <GlassButton
-          variant="danger"
-          testId="media-delete-confirm"
-          onClick={() => {
-            if (!shown) return;
-            onClose();
-            removeMedia(shown.id, true)
-              .then((gone) => notify(gone ? 'The file is in the recycle bin.' : 'Removed from the list. The file was already gone.', 'success'))
-              .catch((x: unknown) => notify(said(x, 'The file could not be deleted.'), 'error'));
-          }}
-        >
-          Delete the file
-        </GlassButton>
-      </div>
-    </GlassModal>
+    <ConfirmDialog
+      open={entry !== null}
+      title="Delete this file?"
+      message={`“${shown?.title ?? ''}”${shown?.size_bytes ? ` (${formatBytes(shown.size_bytes)})` : ''} goes to the recycle bin and leaves the library.`}
+      confirmLabel="Delete the file"
+      cancelLabel="Keep it"
+      confirmTestId="media-delete-confirm"
+      onCancel={onClose}
+      onConfirm={() => {
+        if (!shown) return;
+        removeMedia(shown.id, true)
+          .then((gone) => notify(gone ? 'The file is in the recycle bin.' : 'Removed from the list. The file was already gone.', 'success'))
+          .catch((x: unknown) => notify(said(x, 'The file could not be deleted.'), 'error'));
+      }}
+    />
   );
 };

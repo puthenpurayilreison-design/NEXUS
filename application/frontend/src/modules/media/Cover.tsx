@@ -17,8 +17,10 @@ export const Cover: React.FC<{
   alt?: string;
   className?: string;
   eager?: boolean;
+  /** A plain video file without a picture: its own frame is the cover. */
+  film?: string | null;
   onRatio?: (r: number) => void;
-}> = ({ path, url, kind, alt = '', className = '', eager, onRatio }) => {
+}> = ({ path, url, kind, alt = '', className = '', eager, film, onRatio }) => {
   const remote = url && /^https?:/i.test(url) ? url : null;
   const tries = [
     path ? getFileUrl(path, true) : null,
@@ -30,6 +32,8 @@ export const Cover: React.FC<{
   useEffect(() => setAt(0), [first]);
   const Icon = ICON[kind];
   const src = tries[at];
+  const [noFilm, setNoFilm] = useState(false);
+  useEffect(() => setNoFilm(false), [film]);
   return (
     <span className={`md-cover ${className}`} data-kind={kind}>
       {src ? (
@@ -46,6 +50,21 @@ export const Cover: React.FC<{
             if (w && h) onRatio?.(w / h);
           }}
           onError={() => setAt((n) => n + 1)}
+        />
+      ) : film && !noFilm ? (
+        <video
+          src={`${film}#t=1.5`}
+          muted
+          playsInline
+          preload="metadata"
+          tabIndex={-1}
+          aria-hidden="true"
+          onLoadedMetadata={(e) => {
+            const { videoWidth: w, videoHeight: h } = e.currentTarget;
+            if (w && h) onRatio?.(w / h);
+            else setNoFilm(true);
+          }}
+          onError={() => setNoFilm(true)}
         />
       ) : (
         <Icon className="md-cover-icon" strokeWidth={1.6} />

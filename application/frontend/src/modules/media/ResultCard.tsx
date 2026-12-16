@@ -21,6 +21,7 @@ import {
   pickVideo,
   pictureFacts,
   readChoice,
+  siteOf,
   sizeText,
   type AudioFormat,
   type Choice,
@@ -199,6 +200,9 @@ export const ResultCard = React.forwardRef<
   }, [mode, groups, pictures]);
 
   const platform = detectMediaPlatform(meta.source_url);
+  const site = siteOf(meta.platform, meta.source_url);
+  const author = meta.author && meta.author.replace(/^www\./, '') !== site ? meta.author : null;
+  const film = groups.video.find((f) => f.direct_url && !f.requires_ytdlp)?.direct_url ?? null;
   const theme = platform ? PLATFORM_STAGE_THEMES[platform] : null;
   const light = document.documentElement.dataset.theme === 'light';
   const noun = pictures ? ['picture', 'pictures'] : mode === 'audio' ? ['track', 'tracks'] : ['video', 'videos'];
@@ -241,7 +245,7 @@ export const ResultCard = React.forwardRef<
 
       <div className="md-result-grid" data-shape={shape}>
         <div className="md-art">
-          <Cover url={meta.thumbnail_url} kind={mainKind} eager onRatio={setRatio} alt="" className="md-art-img" />
+          <Cover url={meta.thumbnail_url} film={film} kind={mainKind} eager onRatio={setRatio} alt="" className="md-art-img" />
           {meta.duration_secs ? <span className="md-art-time">{formatClock(meta.duration_secs)}</span> : null}
         </div>
 
@@ -249,16 +253,16 @@ export const ResultCard = React.forwardRef<
           <header>
             <div className="md-result-site">
               {platform ? <SuppliedPlatformLogo platform={platform} size={18} /> : null}
-              <span>{meta.platform}</span>
+              <span>{site}</span>
               <button type="button" className="nx-icon-btn" aria-label="Open the page in the browser" title="Open the page" onClick={() => openExternalUrl(meta.source_url)}>
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
             </div>
             <h3 className="md-result-title">{meta.title}</h3>
-            {(meta.author || collection) && (
+            {(author || collection) && (
               <p className="md-result-by">
-                {meta.author}
-                {meta.author && collection ? ', ' : ''}
+                {author}
+                {author && collection ? ', ' : ''}
                 {collection
                   ? `${meta.collection_total ?? meta.collection_items.length} ${pictures ? 'pictures' : 'items'}`
                   : ''}

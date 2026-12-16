@@ -1179,7 +1179,7 @@ export const App: React.FC = () => {
             {/* Active Module Breadcrumb Pill with Cross-Slide Transition */}
             <div
               data-testid="topbar-module-breadcrumb"
-              className="hidden lg:inline-flex items-center px-3 py-1.5 rounded-xl solid-surface-subtle shrink-0 overflow-hidden"
+              className="hidden xl:inline-flex items-center px-3 py-1.5 rounded-xl solid-surface-subtle shrink-0 overflow-hidden"
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div

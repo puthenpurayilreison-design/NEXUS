@@ -114,6 +114,10 @@ export const hostOf = (url: string): string => {
   }
 };
 
+/** The engine's name for "no known site" means nothing to a person. */
+export const siteOf = (platform: string, url: string): string =>
+  platform && platform !== 'Direct / Web Media' ? platform : hostOf(url) || 'Web';
+
 /* ---- entries ------------------------------------------------------------------- */
 
 export const isActive = (e: MediaHistoryEntry): boolean => e.status === 'queued' || e.status === 'downloading';
@@ -209,6 +213,14 @@ export interface Explained {
   raw: string | null;
 }
 
+// The first rule that matches wins: reasons somebody gave come before guesses.
+const NOTHING: Explained = {
+  title: 'Nothing to save on this page',
+  text: 'NEXUS found no public video, audio or picture. If the link points to a file, save it as a file.',
+  fix: 'as-file',
+  raw: null,
+};
+
 const RULES: [RegExp, string, string, Fix][] = [
   [/drm/, 'This media is copy-protected', 'The site uses DRM, and NEXUS does not remove it.', null],
   [/no space|not enough space|disk (is )?full|os error (28|112)\b/, 'The disk is full', 'Free some space, then try again.', 'retry'],
@@ -222,7 +234,7 @@ const RULES: [RegExp, string, string, Fix][] = [
   [/video engine is missing|media engine is not installed|yt-dlp.*(path|install)|until the media engine/, 'The video engine is missing', 'Video sites need it. It comes from the official yt-dlp page and is checked before use.', 'install-engine'],
   [/ffmpeg/, 'FFmpeg is missing', 'It joins video and audio and converts audio.', 'install-ffmpeg'],
   [/removed|deleted|no longer available|unavailable|does not exist|http (error )?(404|410)|not found/, 'It is not there any more', 'It was removed, or the link is incomplete.', 'retry'],
-  [/unsupported url|no media|no video|nothing to download|no matching media|could not find/, 'Nothing to save on this page', 'NEXUS found no public video, audio or picture. If the link points to a file, save it as a file.', 'as-file'],
+  [/unsupported url|no media|no video|nothing to download|no matching media|could not find/, NOTHING.title, NOTHING.text, NOTHING.fix],
   [/too many requests|http (error )?429|rate[- ]?limit/, 'Too many requests', 'The site is limiting this connection. Try again later.', 'retry'],
   [/did not answer within|stalled|timed? ?out/, 'The site is not answering', 'It may be busy. Try again in a moment.', 'retry'],
   [/http (error )?(401|403)|forbidden|unable to extract|nsig|signature|player response|sabr|po token/, 'The site refused the download', 'Sites change often. An up-to-date engine usually solves it.', 'update-engine'],
@@ -235,6 +247,13 @@ export function explain(message: string): Explained {
     .replace(/^(Network|Validation|Internal|Conversion|File system|Database|Authentication) error: /, '')
     .replace(/^(Media restriction|Resource not found): /, '')
     .trim();
+  // NEXUS looked at the page itself and found nothing. What the engine said is
+  // worth more only when it names a real obstacle.
+  const page = /^No media was found on this page\.\s*(?:The engine says: (.+))?/i.exec(raw);
+  if (page) {
+    const why = page[1] ? explain(page[1]) : null;
+    return why?.raw && why.fix !== 'as-file' && !/any more/.test(why.title) ? why : { ...NOTHING, raw: page[1] ?? null };
+  }
   const low = raw.toLowerCase();
   for (const [test, title, text, fix] of RULES) {
     if (test.test(low)) return { title, text, fix, raw };

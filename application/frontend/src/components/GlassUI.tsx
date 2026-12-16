@@ -1927,7 +1927,9 @@ export const ConfirmDialog: React.FC<{
   title: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   danger?: boolean;
+  confirmTestId?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }> = ({
@@ -1935,7 +1937,9 @@ export const ConfirmDialog: React.FC<{
   title,
   message,
   confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
   danger = true,
+  confirmTestId,
   onConfirm,
   onCancel,
 }) => (
@@ -1943,10 +1947,11 @@ export const ConfirmDialog: React.FC<{
     <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{message}</p>
     <div className="flex items-center justify-end gap-2.5 pt-2">
       <GlassButton variant="ghost" onClick={onCancel}>
-        Cancel
+        {cancelLabel}
       </GlassButton>
       <GlassButton
         variant={danger ? 'danger' : 'primary'}
+        testId={confirmTestId}
         onClick={() => {
           onConfirm();
           onCancel();

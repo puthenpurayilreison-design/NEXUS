@@ -4,12 +4,12 @@ import { Film, Image as ImageIcon, LibraryBig, Music, Play, Search } from 'lucid
 import type { MediaHistoryEntry } from '../../types/nexus';
 import { formatBytes, formatClock } from '../../api/client';
 import { ActionMenu } from '../../components/ActionMenu';
-import { GlassButton, GlassModal, SegmentedGlassBar } from '../../components/GlassUI';
+import { ConfirmDialog, GlassButton, SegmentedGlassBar } from '../../components/GlassUI';
 import { detectMediaPlatform } from '../../utils/platformDetect';
 import { isMotionDisabled } from '../../utils/motion';
 import { again, entryActions, type Notify } from './actions';
 import { Cover } from './Cover';
-import { entryKind, explain, groupByTime, isActive, type Fix, type Mode } from './model';
+import { entryKind, explain, groupByTime, isActive, siteOf, type Fix, type Mode } from './model';
 import { clearMedia, type MediaSnapshot } from './mediaStore';
 import { JobRow } from './QueuePanel';
 import { SuppliedPlatformLogo } from './StageScene';
@@ -108,7 +108,7 @@ export const Library: React.FC<{
     const list = done.filter(
       (e) =>
         (filter === 'all' || entryKind(e) === filter) &&
-        (!q || [e.title, e.author, e.platform].some((t) => t?.toLowerCase().includes(q)))
+        (!q || [e.title, e.author, siteOf(e.platform, e.source_url)].some((t) => t?.toLowerCase().includes(q)))
     );
     if (sort === 'size') return [...list].sort((a, b) => (b.size_bytes ?? 0) - (a.size_bytes ?? 0));
     if (sort === 'name') return [...list].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
@@ -205,27 +205,19 @@ export const Library: React.FC<{
       )}
       {done.length > 0 && !shown.length && <p className="md-list-note">Nothing matches “{find || filter}”.</p>}
 
-      <GlassModal open={clearing} title="Clear the list?" onClose={() => setClearing(false)} maxWidth="max-w-md">
-        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-          The library forgets these {store.history.filter((e) => !isActive(e)).length} entries. The files stay where they are.
-        </p>
-        <div className="flex justify-end gap-2">
-          <GlassButton variant="secondary" onClick={() => setClearing(false)}>
-            Keep it
-          </GlassButton>
-          <GlassButton
-            variant="danger"
-            onClick={() => {
-              setClearing(false);
-              clearMedia()
-                .then((n) => notify(n === 1 ? '1 entry removed. The file is untouched.' : `${n} entries removed. The files are untouched.`, 'success'))
-                .catch((x: unknown) => notify(explain(x instanceof Error ? x.message : '').text, 'error'));
-            }}
-          >
-            Clear the list
-          </GlassButton>
-        </div>
-      </GlassModal>
+      <ConfirmDialog
+        open={clearing}
+        title="Clear the list?"
+        message={`The library forgets these ${store.history.filter((e) => !isActive(e)).length} entries. The files stay where they are.`}
+        confirmLabel="Clear the list"
+        cancelLabel="Keep it"
+        onCancel={() => setClearing(false)}
+        onConfirm={() => {
+          clearMedia()
+            .then((n) => notify(n === 1 ? '1 entry removed. The file is untouched.' : `${n} entries removed. The files are untouched.`, 'success'))
+            .catch((x: unknown) => notify(explain(x instanceof Error ? x.message : '').text, 'error'));
+        }}
+      />
     </div>
   );
 };
