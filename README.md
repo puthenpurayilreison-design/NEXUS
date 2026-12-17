@@ -69,11 +69,11 @@ I dettagli sono in [SECURITY_ARCHITECTURE.md](documentation/SECURITY_ARCHITECTUR
 
 ```bash
 ./nexus setup     # una volta sola
-./nexus run       # costruisce e apre l'app su http://127.0.0.1:4173
+./nexus demo      # apre l'app con dati finti, senza Rust
 ./nexus check     # controlla che tutto funzioni
 ```
 
-Serve Linux con Node.js 22 e Rust. **[ARENA.md](ARENA.md)** dice quale file aprire per ogni cosa, come provarla e come mandarla.
+Serve Linux con Node.js 22. Rust serve solo per il motore vero (`./nexus run`): se manca, compila e prova tutto GitHub. **[ARENA.md](ARENA.md)** dice quale file aprire per ogni cosa, come provarla e come mandarla.
 
 ```
 application/      il programma: frontend/ (React, TypeScript) e backend/ (Rust)

@@ -1,92 +1,135 @@
 #!/bin/bash
 # NEXUS: every job of the project in one command. Linux. Explained in ARENA.md.
+# Nothing here needs Rust, Windows, Wine or a browser: what is missing, GitHub does.
 #
-#   ./nexus setup            once, after cloning: installs what is needed
-#   ./nexus new 1.0.0.46     starts a new version from the newest branch
+#   ./nexus doctor           what this computer has, and what GitHub does instead
+#   ./nexus setup            once, after cloning (1 minute)
+#   ./nexus new 1.0.0.46     starts a new version
 #   ./nexus find crediti     tells which file to open for something
-#   ./nexus run              builds and opens the app on http://127.0.0.1:4173
-#   ./nexus dev              the same, and the page updates while you edit
-#   ./nexus look media       pictures of a page in .run/shots (made-up data)
-#   ./nexus check            types, build, and all 15 pages open without errors (~1 min)
-#   ./nexus test [suite]     browser tests, all or one (without a name: the long list)
-#   ./nexus test ui          looks for mistakes of the interface: edges, cut or unreadable text
-#   ./nexus test engine      tests of the Rust engine
-#   ./nexus bump 1.0.0.46    changes the version everywhere
-#   ./nexus ship "message"   check + commit + push; GitHub then builds the exe
-#   ./nexus stop             stops what run/dev started
+#   ./nexus demo             the app with made-up data, for the live preview
+#   ./nexus check            types and build, and the pages if there is a browser
+#   ./nexus ship "message"   check + commit + push
+#   ./nexus wait             waits for GitHub and prints the result, with the pictures
+#   ./nexus release "msg"    like ship, and GitHub makes the exe too (25 minutes)
+#
+#   With Rust and a browser also: run, dev, look <page>, test [suite], stop.
+#   Rare: bump 1.0.0.46 (only the number), demo-record.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 FRONT="$ROOT/application/frontend"; BACK="$ROOT/application/backend"; RUN="$ROOT/.run"
-BIN="${CARGO_TARGET_DIR:-$BACK/target}/debug/nexus-host"
 export LANG=C.UTF-8 LC_ALL=C.UTF-8 NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
-PORT="${PORT:-4173}"; URL="http://127.0.0.1:$PORT"
+PORT="${PORT:-4173}"; export PORT; URL="http://127.0.0.1:$PORT"
+BIN="${NEXUS_ENGINE:-${CARGO_TARGET_DIR:-$BACK/target}/debug/nexus-host}"
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 die() { echo "!! $*" >&2; exit 1; }
+g() { git -C "$ROOT" "$@"; }
 
-page()   { say "Page (TypeScript + Vite)"; (cd "$FRONT" && npx tsc -b && npx vite build | tail -1); }
-engine() { say "Engine (Rust)"; (cd "$BACK" && cargo build -q -p nexus-host); }
+rust() { [ -n "${NEXUS_ENGINE:-}" ] || command -v cargo >/dev/null; }
+browser() {
+  local c
+  for c in google-chrome chromium chromium-browser; do command -v "$c" 2>/dev/null && return 0; done
+  c="$(cd "$FRONT" 2>/dev/null && node -e "console.log(require('playwright').chromium.executablePath())" 2>/dev/null || true)"
+  [ -n "$c" ] && [ -x "$c" ] && echo "$c"
+}
+no_rust() { die "$1 needs Rust, and it is not here. Do not look for it: use ./nexus demo to see the pages, ./nexus ship and ./nexus wait for the rest."; }
+no_browser() { die "$1 needs a browser, and it is not here. Do not look for it: ./nexus ship, then ./nexus wait brings the pictures."; }
+
+page() {
+  [ -d "$FRONT/node_modules" ] || die "first: ./nexus setup"
+  say "Page (TypeScript + Vite)"; (cd "$FRONT" && npx tsc -b && npx vite build | tail -1)
+}
+engine() { [ -n "${NEXUS_ENGINE:-}" ] && return 0; say "Engine (Rust)"; (cd "$BACK" && cargo build -q -p nexus-host); }
 stop() {
+  local f
   for f in "$RUN"/host.pid "$RUN"/vite.pid; do
     [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null || true
     rm -f "$f"
   done
 }
+answering() { for _ in $(seq 1 60); do curl -s "$URL/api/health" >/dev/null && return 0; sleep 0.25; done; tail -20 "$RUN/host.log"; die "it did not start"; }
 host() {
   stop; mkdir -p "$RUN/data"
-  curl -s "$URL/api/health" >/dev/null && die "port $PORT is already in use"
+  curl -s "$URL/api/health" >/dev/null && die "port $PORT is already in use: ./nexus stop, or PORT=4175 ./nexus ..."
   NEXUS_PORT=$PORT NEXUS_HEADLESS=1 NEXUS_DATA_DIR="$RUN/data" NEXUS_WEB_DIR="$FRONT/web-bundle" NEXUS_SKIP_AUTO_YTDLP=1 \
     setsid nohup "$BIN" > "$RUN/host.log" 2>&1 < /dev/null &
-  echo $! > "$RUN/host.pid"
-  for _ in $(seq 1 60); do curl -s "$URL/api/health" >/dev/null && return 0; sleep 0.25; done
-  tail -20 "$RUN/host.log"; die "the app did not start"
+  echo $! > "$RUN/host.pid"; answering
+}
+demo() { # demo <address to listen on>
+  stop; mkdir -p "$RUN"
+  curl -s "$URL/api/health" >/dev/null && die "port $PORT is already in use: ./nexus stop, or PORT=4175 ./nexus demo"
+  HOST="$1" setsid nohup node "$ROOT/scripts/demo.mjs" > "$RUN/host.log" 2>&1 < /dev/null &
+  echo $! > "$RUN/host.pid"; answering
 }
 tests_copy() {
   QA="$(bash "$ROOT/scripts/ci/qa_copy.sh")"
-  if [ ! -x /usr/bin/google-chrome ]; then
-    local c; c="$(cd "$FRONT" && node -e "console.log(require('playwright').chromium.executablePath())")"
-    sed -i "s#/usr/bin/google-chrome#$c#g" "$QA"/*.mjs
-  fi
+  [ -x /usr/bin/google-chrome ] || sed -i "s#/usr/bin/google-chrome#$(browser)#g" "$QA"/*.mjs
+}
+send() { # send <message>
+  local B; B="$(g branch --show-current)"
+  [ -n "$B" ] && [ "$B" != main ] || die "never on main: ./nexus new 1.0.0.46"
+  "$ROOT/nexus" check
+  g add -A
+  g diff --cached --quiet && die "nothing has changed"
+  g commit -q -m "$1"
+  if g ls-remote --exit-code --heads origin "$B" >/dev/null; then g pull -q --rebase origin "$B"; fi
+  g push -q -u origin "$B"
 }
 
 # In a function, so that bash has read it all before git changes this file.
 main() {
 case "${1:-help}" in
+  doctor)
+    say "This computer"
+    command -v node >/dev/null && echo "ok      Node $(node -v)" || echo "MISSING Node 22: without it nothing works"
+    [ -d "$FRONT/node_modules" ] && echo "ok      packages of the page" || echo "to do   ./nexus setup"
+    rust && echo "ok      Rust: run, dev, test work here" || echo "no      Rust: normal. See the pages with ./nexus demo"
+    [ -n "$(browser || true)" ] && echo "ok      browser: look and test work here" || echo "no      browser: normal. The pictures come from ./nexus ship + ./nexus wait"
+    echo "GitHub  always does: tests, pictures, exe. Never install Rust, Wine, NSIS or a browser by hand." ;;
+  setup)
+    (cd "$FRONT" && npm ci --no-audit --no-fund)
+    if [ -z "$(browser || true)" ]; then (cd "$FRONT" && timeout 90 npx playwright install chromium >/dev/null 2>&1) || true; fi
+    "$ROOT/nexus" doctor ;;
   new)
     [[ "${2:-}" =~ ^1\.0\.0\.[0-9]+$ ]] || die "./nexus new 1.0.0.46"
-    [ -z "$(git -C "$ROOT" status --porcelain)" ] || die "there are changes not saved yet: ./nexus ship \"...\" or git stash"
-    FROM="$(git -C "$ROOT" ls-remote --heads origin | sed 's#.*refs/heads/##' | grep -E '^(claude|arena)-1\.0\.0\.[0-9]+$' | sort -t. -k4 -n | tail -1)"
-    [ -n "$FROM" ] || die "no branch of a version on GitHub"
-    git -C "$ROOT" fetch -q origin "$FROM"
-    git -C "$ROOT" switch -q -c "${3:-arena}-$2" FETCH_HEAD
-    say "New branch ${3:-arena}-$2, from $FROM"
+    [ -z "$(g status --porcelain)" ] || die "there are changes not sent yet: ./nexus ship \"...\" or git stash"
+    g fetch -q origin main; NOW="$(g branch --show-current)"
+    # A session branch that already starts from main stays as it is (Arena gives one to each session).
+    if [ -n "$NOW" ] && [ "$NOW" != main ] && [ "$(g rev-parse HEAD)" = "$(g rev-parse FETCH_HEAD)" ]; then say "Working on $NOW, which starts from main"
+    else g switch -q -c "${3:-arena}-$2" FETCH_HEAD; say "New branch ${3:-arena}-$2, from main"; fi
     exec "$ROOT/nexus" bump "$2" ;;
   find)
     [ $# -ge 2 ] || die "./nexus find <word>, in Italian or as it is written in the app"
     say "From the guide"; grep -iF -- "$2" "$ROOT/ARENA.md" | grep '^|' || echo "(nothing)"
     say "In the code"; (cd "$ROOT" && grep -rniF --include=*.ts --include=*.tsx --include=*.css --include=*.rs -- "$2" application/frontend/src application/backend/nexus-core/src application/backend/nexus-host/src | cut -c1-170 | head -25) || echo "(nothing)" ;;
-  setup)
-    command -v cargo >/dev/null || die "Rust is missing: https://rustup.rs"
-    (cd "$FRONT" && npm ci)
-    [ -x /usr/bin/google-chrome ] || (cd "$FRONT" && npx playwright install chromium)
-    say "Ready. Now: ./nexus run" ;;
-  run)  page; engine; host; say "NEXUS is open on $URL   (stop: ./nexus stop)" ;;
+  demo) page; demo 0.0.0.0; say "Demo open on port $PORT, with made-up data   (stop: ./nexus stop)" ;;
+  demo-record)
+    rust || no_rust "demo-record"; [ -n "$(browser || true)" ] || no_browser "demo-record"
+    page; engine; rm -rf "$RUN/data"; export HOME="$RUN/home"; mkdir -p "$HOME"; host; tests_copy
+    (cd "$QA" && BASE="$URL" DEMO_DATA="$RUN/data" node demo_record.mjs) && cp "$QA/demo_answers.json" "$ROOT/qa/"; stop ;;
+  run)  rust || no_rust run; page; engine; host; say "NEXUS is open on $URL   (stop: ./nexus stop)" ;;
   dev)
-    engine; host
+    if rust; then engine; host; else demo 127.0.0.1; fi
     cd "$FRONT"; setsid nohup node node_modules/vite/bin/vite.js > "$RUN/vite.log" 2>&1 < /dev/null &
     echo $! > "$RUN/vite.pid"; sleep 2
     say "Open http://127.0.0.1:5173 : it updates when you save a file   (stop: ./nexus stop)" ;;
   stop) stop; say "Stopped" ;;
   look)
     [ $# -ge 2 ] || die "./nexus look <page> [theme-mode] [WxH], for example: ./nexus look media glassmorphism-dark 1440x900"
-    page; engine; host; tests_copy; mkdir -p "$RUN/shots" "$QA/s43"
+    [ -n "$(browser || true)" ] || no_browser look
+    page; NO_BADGE=1 demo 127.0.0.1; tests_copy; mkdir -p "$RUN/shots" "$QA/s43"
     (cd "$QA" && BASE="$URL" node look.mjs "${3:-glassmorphism-dark}" "${4:-1440x900}" "${3:-glassmorphism-dark}" full "$2")
     cp "$QA"/s43/*"$2"*.png "$RUN/shots/"; stop; say "Pictures:"; ls "$RUN"/shots/*"$2"* ;;
   check)
-    page; engine; host; tests_copy; say "All the pages"
+    page
+    if [ -z "$(browser || true)" ]; then say "Types and build are fine. GitHub opens the pages after ./nexus ship"; exit 0; fi
+    if rust; then engine; host; else demo 127.0.0.1; fi
+    tests_copy; say "All the pages"
     (cd "$QA" && BASE="$URL" node smoke.mjs) && OK=0 || OK=1
     stop; [ $OK = 0 ] || die "a page has problems"; say "Everything fine" ;;
   test)
+    rust || no_rust "test"
     if [ "${2:-}" = engine ]; then (cd "$BACK" && cargo test -p nexus-core -p nexus-host); exit; fi
+    [ -n "$(browser || true)" ] || no_browser "test"
     if [ "${2:-}" = ui ]; then
       page; engine; host; tests_copy
       (cd "$QA" && BASE="$URL" node ui.mjs "${@:3}"; python3 ui_contrast.py); stop; exit
@@ -103,19 +146,31 @@ case "${1:-help}" in
     sed -i "s/1\.0\.0\.$OLD/1.0.0.$NEW/g" "$ROOT/scripts/nexus_setup.nsi" "$ROOT/.github/workflows/release.yml" "$ROOT/README.md" "$ROOT/installers/README.md"
     grep -q "^## 1\.0\.0\.$NEW" "$ROOT/CHANGELOG.md" || sed -i "0,/^## 1\.0\.0\.$OLD.*/s//## 1.0.0.$NEW (attuale)\n\n### Novità\n\n- \n\n## 1.0.0.$OLD/" "$ROOT/CHANGELOG.md"
     for f in "$ROOT"/installers/*"1.0.0.$OLD"*; do  # the packages of before become history
-      [ -e "$f" ] && git -C "$ROOT" mv "$f" installers/old/
+      [ -e "$f" ] && g mv "$f" installers/old/
     done
     sed -i 's#  installers/NEXUS#  installers/old/NEXUS#' "$ROOT/installers/old/SHA256SUMS-1.0.0.$OLD.txt" 2>/dev/null || true
     say "1.0.0.$OLD -> 1.0.0.$NEW. Now write what is new in CHANGELOG.md" ;;
   ship)
     [ -n "${2:-}" ] || die './nexus ship "what changed"'
-    B="$(git -C "$ROOT" branch --show-current)"
-    [ "$B" != main ] || die "never on main: git switch -c arena-1.0.0.XX"
-    "$0" check
-    git -C "$ROOT" add -A; git -C "$ROOT" commit -m "$2"
-    git -C "$ROOT" pull --rebase origin "$B" 2>/dev/null || true
-    git -C "$ROOT" push -u origin "$B"
-    say "Sent. In about 17 minutes the exe is in installers/ on the branch $B (git pull)" ;;
+    send "$2"; say "Sent. Now: ./nexus wait" ;;
+  release)
+    [ -n "${2:-}" ] || die './nexus release "what is in this version"'
+    grep -qE '^- $' "$ROOT/CHANGELOG.md" && die "first write what is new in CHANGELOG.md"
+    send "[release] $2"; say "Sent. GitHub makes the exe in about 25 minutes: ./nexus wait" ;;
+  wait)
+    # The result is written by GitHub on the branch ci-reports: no log page and no login are needed.
+    SHA="$(g rev-parse HEAD)"; DIR="$(g branch --show-current | tr / -)"; END=$((SECONDS + ${2:-480}))
+    say "Waiting for the result of ${SHA:0:7}"
+    while :; do
+      if g fetch -q --depth 1 origin ci-reports 2>/dev/null && [ "$(g show "FETCH_HEAD:$DIR/sha" 2>/dev/null)" = "$SHA" ]; then
+        STATE="$(g show "FETCH_HEAD:$DIR/state")"
+        if [ "$STATE" != running ]; then break; fi
+      fi
+      [ $SECONDS -lt $END ] || { say "Not finished yet. Do something else, then again: ./nexus wait"; exit 3; }
+      sleep 10
+    done
+    rm -rf "$RUN/report"; mkdir -p "$RUN/report"; g archive FETCH_HEAD "$DIR" | tar -x -C "$RUN/report" --strip-components=1
+    cat "$RUN/report/report.md"; say "Pictures and logs: .run/report/"; [ "$STATE" = green ] ;;
   *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
 }

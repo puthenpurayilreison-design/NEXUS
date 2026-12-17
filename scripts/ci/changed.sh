@@ -1,0 +1,21 @@
+#!/bin/bash
+# changed.sh <files.txt>: from the changed files to  PAGES (pictures),  SUITES (tests),  RUST (yes|no).
+set -euo pipefail
+PAGES=(); SUITES=(); RUST=no; SHARED=no
+add() { PAGES+=($1); SUITES+=($2); }
+while read -r f; do
+  case "$f" in
+    application/backend/*) RUST=yes; case "$f" in
+      */media*) add media "media_api media_real";; */downloader*) add downloads dl_real;; */converter*|*/compressor*) add converter files_real;;
+      */pdf*) add images-pdf pdf_real;; */qr*) add qr qr_real;; */vault*) add vault vault_real;; */cleaner*) add cleaner clean_real;; */analyzer*) add analyzer "";; *) add "home settings" pages;; esac;;
+    application/frontend/web-bundle/*|application/frontend/public/*) ;;
+    application/frontend/src/*) case "${f,,}" in
+      *media*) add media media_real;; *downloadmanager*|*dl*) add downloads dl_real;; *converter*|*modules/files/*|*styles/files*) add converter files_real;; *compressor*) add compressor files_real;;
+      *pdf*) add images-pdf pdf_real;; *qr*) add qr qr_real;; *vault*) add vault vault_real;; *cleaner*) add cleaner clean_real;; *analyzer*) add analyzer "";; *home*|*livingart*) add home "";;
+      *settings*) add settings pages;; *tempmail*) add tempmail pages;; *tempnumber*) add tempnumber pages;; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*) add ai pages;;
+      *credits*|*aboutmodal*) add home credits;; *) SHARED=yes;; esac;;
+  esac
+done < "$1"
+if [ "$SHARED" = yes ]; then add "home settings media vault" pages; fi
+uniq_list() { printf '%s\n' "$@" | tr ' ' '\n' | sed '/^$/d' | awk '!s[$0]++' | paste -sd, -; }
+echo "PAGES=$(uniq_list "${PAGES[@]:-}")"; echo "SUITES=$(uniq_list "${SUITES[@]:-}" | tr , ' ')"; echo "RUST=$RUST"; echo "SHARED=$SHARED"

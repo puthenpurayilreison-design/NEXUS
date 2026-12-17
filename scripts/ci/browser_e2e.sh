@@ -5,7 +5,7 @@
 set -uo pipefail
 REPO="$(cd "$1" && pwd)"
 QA="$(bash "$REPO/scripts/ci/qa_copy.sh")"
-ONLY="${2:-}"  # one suite, or all of them
+ONLY="${2:-}"  # one suite, some ("media_real pages"), or all of them
 cd "$QA" || exit 90
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
 export HOME="${HOME:-/home/runner}"
@@ -74,7 +74,7 @@ really_start() {
 
 run_suite() { # run_suite <name> <timeout-seconds> [retries]
   local name="$1" t="$2" retry="${3:-0}" log="/tmp/suite-$1.log" code bad attempt=1
-  if [ -n "$ONLY" ] && [ "$ONLY" != "$name" ]; then return; fi
+  if [ -n "$ONLY" ] && [[ " $ONLY " != *" $name "* ]]; then return; fi
   if [ -n "$NEXT" ]; then really_start; fi
   echo "=== suite: $name (timeout ${t}s) ==="
   while : ; do
@@ -136,7 +136,7 @@ start_host 4180 "$QA/h2/d"
 run_suite vault_real 900
 
 # 8. system cleaner (own host on 4186, made-up home)
-if [ -z "$ONLY" ] || [ "$ONLY" = clean_real ]; then
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" clean_real "* ]]; then
 pkill -x nexus-host 2>/dev/null || true; sleep 1
 python3 mkhome.py "$QA/h3/home" || true
 bash mkauto.sh || true

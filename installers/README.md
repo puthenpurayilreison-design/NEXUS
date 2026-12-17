@@ -11,4 +11,4 @@ Versione attuale: **1.0.0.45**. Gli stessi file sono nella pagina Releases.
 
 Controllo, dalla cartella principale: `sha256sum -c installers/SHA256SUMS-1.0.0.45.txt`
 
-Li costruisce GitHub a ogni push su un branch diverso da `main`. Le versioni di prima sono in [`old/`](old).
+Li costruisce GitHub con `./nexus release "..."`. Le versioni di prima sono in [`old/`](old).

@@ -1,23 +1,33 @@
 name: release
 
-# Runs on every push to a branch that is not main (not when the message has [skip ci]).
-# Tests the engine and the pages, builds the packages and commits them to the same
-# branch. The version is the one line V below: change it with  ./nexus bump X.
+# Runs only when the message of the last commit has [release]:  ./nexus release "..."
+# Tests everything, builds the packages and commits them to the same branch, then writes the
+# result on ci-reports (./nexus wait). The quick control of every push is check.yml.
+# The version is the one line V below: change it with  ./nexus bump X.
 
 env:
   V: 1.0.0.45
 
 on:
   push:
-    branches-ignore:
-      - main
+    branches-ignore: [main, ci-reports]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  started:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p /tmp/report && echo "Still running." > /tmp/report/report.md && bash scripts/ci/report.sh /tmp/report running
+
   engine-tests-linux:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,6 +77,7 @@ jobs:
           if-no-files-found: warn
 
   engine-tests-windows:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: windows-latest
     env:
       TEMP: 'C:\Users\runneradmin\AppData\Local\Temp\nexus-ci-longpath-tests'
@@ -118,6 +129,7 @@ jobs:
           if-no-files-found: warn
 
   wine-shutdown:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -163,6 +175,7 @@ jobs:
           if-no-files-found: warn
 
   browser-e2e:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -333,6 +346,7 @@ jobs:
             installers/NEXUS-Setup-${{ env.V }}.exe
 
   official-shots:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -513,3 +527,33 @@ jobs:
           else
             gh release create "v$V" $FILES --target "$(git rev-parse HEAD)" --title "NEXUS $V" --notes-file /tmp/notes.md
           fi
+
+  # The result, also when something failed, where ./nexus wait reads it.
+  report:
+    needs: [started, engine-tests-linux, engine-tests-windows, wine-shutdown, browser-e2e, build-linux, build-windows, official-shots, collect, wine-final, publish]
+    if: always() && needs.started.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: write the result
+        run: |
+          mkdir -p /tmp/report; STATE=green
+          {
+            echo "# Release $V, result for ${GITHUB_SHA:0:7}"; echo
+            echo "$RESULTS" | jq -r 'to_entries[] | select(.key != "started") | "- " + (if .value.result == "success" then "OK: " elif .value.result == "skipped" then "not done: " else "FAILED: " end) + .key'
+          } > /tmp/report/report.md
+          if grep -qE "FAILED|not done" /tmp/report/report.md; then
+            STATE=red
+            # The run is still open, so the logs are asked job by job.
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" -q '.jobs[] | select(.conclusion == "failure") | "\(.id) \(.name)"' | while read -r id name; do
+              gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" 2>/dev/null | cut -c30- | tail -400 > "/tmp/report/$name.txt" || true
+            done
+            { echo; echo "## What failed"; echo '```'
+              grep -hE "^!!|^FAIL|FAILED |: (FAIL|CRASH)|^error|panicked at|##\[error\]" /tmp/report/*.txt | cut -c1-400 | awk '!s[$0]++' | head -60; echo '```'; } >> /tmp/report/report.md
+          else
+            { echo; echo "The exe is in installers/ (git pull) and on the Releases page."; } >> /tmp/report/report.md
+          fi
+          cat /tmp/report/report.md; bash scripts/ci/report.sh /tmp/report "$STATE"

@@ -1,0 +1,147 @@
+name: check
+
+# The quick control, on every push (a few minutes). It looks only at what has changed and writes
+# the result on the branch ci-reports, where  ./nexus wait  reads it. The exe is in release.yml.
+
+on:
+  push:
+    branches-ignore: [main, ci-reports]
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    if: "!contains(github.event.head_commit.message, '[release]') && !contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BEFORE: ${{ github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: say that it has started
+        run: |
+          mkdir -p /tmp/report; echo "Still running." > /tmp/report/report.md
+          bash scripts/ci/report.sh /tmp/report running
+      - name: what has changed
+        id: what
+        run: |
+          # Compared with main, so that the second push does not forget the first.
+          git fetch -q --depth 1 origin main
+          git diff --name-only FETCH_HEAD HEAD > /tmp/files.txt
+          bash scripts/ci/changed.sh /tmp/files.txt | tee -a "$GITHUB_OUTPUT"
+          echo "DOCS=$(grep -qE '^(application|qa|scripts|nexus|\.github)' /tmp/files.txt && echo no || echo yes)" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.what.outputs.DOCS == 'no'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: application/frontend/package-lock.json
+      - name: types, build, every page, pictures
+        id: pages
+        if: steps.what.outputs.DOCS == 'no'
+        continue-on-error: true
+        env:
+          PAGES: ${{ steps.what.outputs.PAGES }}
+        run: |
+          set -o pipefail
+          {
+            (cd application/frontend && npm ci --no-audit --no-fund) &&
+            (cd application/frontend && npx tsc -b && npx vite build) &&
+            (NO_BADGE=1 setsid nohup node scripts/demo.mjs > /tmp/demo.log 2>&1 < /dev/null &) &&
+            sleep 2 && cd "$(bash scripts/ci/qa_copy.sh)" && node smoke.mjs
+          } 2>&1 | tee /tmp/report/pages.txt
+          if [ -n "$PAGES" ]; then
+            node ui.mjs 1440x900,390x844 glassmorphism-dark,nexus-light "$PAGES" > /tmp/report/ui.txt 2>&1 || true
+            mkdir -p /tmp/report/pictures
+            command -v convert >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends imagemagick; } >/dev/null
+            for f in ui/*-0.png; do convert "$f" -resize '1200x>' -quality 72 "/tmp/report/pictures/$(basename "${f%-0.png}").jpg" || true; done
+          fi
+      # The engine is compiled only when Rust has changed; otherwise the one of before is used.
+      - name: the engine of before
+        id: engine
+        if: steps.what.outputs.SUITES != '' || steps.what.outputs.RUST == 'yes'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/engine
+          key: engine-${{ hashFiles('application/backend/**/*.rs', 'application/backend/**/Cargo.*', 'application/frontend/index.html') }}
+      - name: libraries of the engine
+        if: (steps.what.outputs.SUITES != '' && steps.engine.outputs.cache-hit != 'true') || steps.what.outputs.RUST == 'yes'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            application/backend/target
+          key: rust-${{ hashFiles('application/backend/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-${{ hashFiles('application/backend/Cargo.lock') }}-
+      - name: compile the engine
+        id: compile
+        if: steps.engine.outputs.cache-hit != 'true' && (steps.what.outputs.SUITES != '' || steps.what.outputs.RUST == 'yes')
+        continue-on-error: true
+        working-directory: application/backend
+        run: |
+          set -o pipefail
+          cargo build -p nexus-host 2>&1 | tee /tmp/report/compile.txt
+          mkdir -p /tmp/engine && cp target/debug/nexus-host /tmp/engine/
+      - name: tests of the engine
+        id: rust
+        if: steps.what.outputs.RUST == 'yes' && steps.compile.outcome != 'failure'
+        continue-on-error: true
+        working-directory: application/backend
+        run: |
+          set -o pipefail
+          cargo test -p nexus-core -p nexus-host 2>&1 | tee /tmp/report/engine.txt
+      - name: tests of the changed pages
+        id: suites
+        if: steps.what.outputs.SUITES != '' && steps.compile.outcome != 'failure'
+        continue-on-error: true
+        env:
+          SUITES: ${{ steps.what.outputs.SUITES }}
+        run: |
+          set -o pipefail
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -yq --no-install-recommends poppler-utils imagemagick ffmpeg >/dev/null
+          pkill -f scripts/demo.mjs || true
+          export CARGO_TARGET_DIR=/tmp/target; mkdir -p /tmp/target/debug; cp /tmp/engine/nexus-host /tmp/target/debug/
+          bash scripts/ci/browser_e2e.sh "$PWD" "$SUITES" 2>&1 | tee /tmp/report/suites.txt
+      - name: write the result
+        if: always()
+        env:
+          PAGES_OK: ${{ steps.pages.outcome }}
+          COMPILE_OK: ${{ steps.compile.outcome }}
+          RUST_OK: ${{ steps.rust.outcome }}
+          SUITES_OK: ${{ steps.suites.outcome }}
+          SUITES: ${{ steps.what.outputs.SUITES }}
+          DOCS: ${{ steps.what.outputs.DOCS }}
+          JOB: ${{ job.status }}
+        run: |
+          STATE=green
+          line() { case "$2" in success) echo "- OK: $1";; failure) echo "- FAILED: $1"; STATE=red;; *) ;; esac; }
+          R=/tmp/report/report.md; cp -r /tmp/suite-*.log /tmp/report/ 2>/dev/null || true
+          {
+            echo "# Result for ${GITHUB_SHA:0:7}"; echo
+            [ "$DOCS" = yes ] && echo "- Only documents have changed: nothing to test."
+            line "types, build, all 15 pages (pages.txt)" "$PAGES_OK"
+            line "the engine compiles (compile.txt)" "$COMPILE_OK"
+            line "tests of the engine (engine.txt)" "$RUST_OK"
+            line "tests of the changed pages: $SUITES (suites.txt)" "$SUITES_OK"
+            [ "$JOB" = success ] || { echo "- FAILED: the control itself ($JOB)"; STATE=red; }
+            if [ $STATE = red ]; then
+              echo; echo "## What failed"; echo '```'
+              { grep -hE "^FAIL |PAGE |error TS[0-9]+|^\[?vite|Error:" /tmp/report/pages.txt
+                grep -hE -A6 "^error(\[|:)" /tmp/report/compile.txt
+                grep -hE "^test .* FAILED|panicked at" -A3 /tmp/report/engine.txt
+                grep -hE "^!!|FAILED |: (FAIL|CRASH)" /tmp/report/suites.txt; } 2>/dev/null | cut -c1-400 | head -60
+              echo '```'
+            fi
+            if [ -s /tmp/report/ui.txt ]; then echo; echo "## Look at these (not errors by themselves)"; echo '```'; head -20 /tmp/report/ui.txt | cut -c1-200; echo '```'; fi
+            if ls /tmp/report/pictures/*.jpg >/dev/null 2>&1; then echo; echo "## Pictures, in pictures/"; ls /tmp/report/pictures | paste -sd' '; fi
+          } > "$R"
+          cat "$R"; for f in /tmp/report/*.txt; do [ -f "$f" ] && tail -c 60000 "$f" > "$f.s" && mv "$f.s" "$f"; done
+          bash scripts/ci/report.sh /tmp/report "$STATE"
+          [ $STATE = green ]
