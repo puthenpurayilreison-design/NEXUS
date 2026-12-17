@@ -69,8 +69,9 @@ send() { # send <message>
   [ -n "$B" ] && [ "$B" != main ] || die "never on main: ./nexus new 1.0.0.46"
   "$ROOT/nexus" check
   g add -A
-  g diff --cached --quiet && die "nothing has changed"
-  g commit -q -m "$1"
+  # Everything is in commits already: they still have to be sent, with this message on top.
+  if g diff --cached --quiet && [ "$(g rev-parse HEAD)" = "$(g ls-remote origin "refs/heads/$B" | cut -f1)" ]; then die "nothing has changed"; fi
+  g commit -q --allow-empty -m "$1"
   if g ls-remote --exit-code --heads origin "$B" >/dev/null; then g pull -q --rebase origin "$B"; fi
   g push -q -u origin "$B"
 }
