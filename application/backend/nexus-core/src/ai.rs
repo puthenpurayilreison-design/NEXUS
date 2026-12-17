@@ -6,13 +6,16 @@ use crate::omnibrain_router::{
     load_recent_model_perf, record_routing_telemetry, select_optimal_route,
     select_pruned_message_indices, OmniSecondaryProvider, REDACTED_SECRET_MASK,
 };
-use crate::omnibrain_policy::{compute_policy, num_predict_for, policy_enabled, PolicyInput};
+use crate::omnibrain_policy::{
+    compute_policy, goes_in_circles, num_predict_for, numbered_tasks, policy_enabled,
+    repeats_endlessly, think_budget_for, PolicyInput,
+};
 use crate::omnibrain_tools::{
-    run_base64_tool, run_binary_ascii_tool, run_calculator_on_prompt, run_code_tools_on_prompt,
-    run_datetime_tool, run_dimensional_physics_tool, run_document_and_file_tools,
+    run_base64_tool, run_binary_ascii_tool, run_calculators, run_code_tools_on_prompt,
+    run_datetime_tool, run_day_after_tool, run_dimensional_physics_tool, run_document_and_file_tools,
     run_hardware_sensor_tool, run_hex_converter_tool, run_json_validator_tool,
     run_statistics_analyzer_tool, run_text_comparison_tool, run_unit_converter_tool,
-    run_vision_inspector_tool, run_web_research_tool, run_workspace_search_tool, OmniToolOutput,
+    run_vision_inspector_tool, run_web_research_tool, run_word_tool, run_workspace_search_tool, OmniToolOutput,
 };
 use crate::omnibrain_verifier::{
     run_contradiction_and_claim_auditor, verify_and_reconcile_response,
@@ -2185,11 +2188,12 @@ impl AiManager {
             if let Some(o) = run_dimensional_physics_tool(&prompt_owned) {
                 list.push(o);
             }
-            if list.is_empty() {
-                if let Some(o) = run_calculator_on_prompt(&prompt_owned) {
-                    list.push(o);
-                }
+            // In a list of questions one tool must not stand in for the others.
+            if list.is_empty() || numbered_tasks(&prompt_owned) > 0 {
+                list.extend(run_calculators(&prompt_owned));
             }
+            list.extend(run_word_tool(&prompt_owned));
+            list.extend(run_day_after_tool(&prompt_owned));
             list.extend(run_code_tools_on_prompt(&prompt_owned));
             if let Some(o) = run_text_comparison_tool(&prompt_owned) {
                 list.push(o);
@@ -2340,6 +2344,15 @@ impl AiManager {
         if !omnibrain_policy_on {
             response_policy.social_fast_path = false;
         }
+
+        // A list of questions needs room for every answer.
+        let tasks = numbered_tasks(&effective_prompt);
+        if tasks > 0 {
+            response_policy.soft_output_budget_tokens =
+                response_policy.soft_output_budget_tokens.max((tasks as u32 * 170).min(4000));
+        }
+        let answer_room = num_predict_for(response_policy.soft_output_budget_tokens);
+        let think_room = think_budget_for(response_policy.effort, tasks);
 
         // Probe live status only when needed for Auto routing (or inspect specific model in Manual mode)
         let status_snapshot =
@@ -2701,6 +2714,18 @@ impl AiManager {
             thinking_enabled && model_caps.supports_thinking
         } else {
             route.use_thinking
+        };
+        // The question, the thinking and the answer share one window. Too small,
+        // and Ollama silently drops the beginning: the question itself. The window
+        // grows when NEXUS picks it; when the person did, the thinking gives way.
+        let fixed = response_policy.est_prompt_tokens + answer_room as u32 + 1200;
+        let needed = fixed + if effective_thinking { think_room } else { 0 };
+        let (effective_num_ctx, think_room) = if needed <= effective_num_ctx {
+            (effective_num_ctx, think_room)
+        } else if omnibrain_policy_on && req.num_ctx.is_none() {
+            (needed.div_ceil(2048) * 2048, think_room)
+        } else {
+            (effective_num_ctx, effective_num_ctx.saturating_sub(fixed).clamp(500, think_room))
         };
 
         let task = tokio::spawn(async move {
@@ -3099,11 +3124,14 @@ impl AiManager {
             let mut escalated_from: Option<String> = None;
             let mut stream_succeeded = false;
             let mut last_error_str = String::new();
+            let mut cut_short: Option<&str> = None;
 
             // 7A. Attempt Ollama Primary (+ 1 transient backoff retry + 1 bounded model escalation!)
             if active_provider == "ollama" && !active_model.is_empty() {
-                let mut ollama_attempts: Vec<(String, bool)> =
-                    vec![(active_model.clone(), effective_thinking)];
+                // Model, whether it may think, and whether this is the second go of
+                // a model whose thinking never reached an answer.
+                let mut ollama_attempts: std::collections::VecDeque<(String, bool, bool)> =
+                    [(active_model.clone(), effective_thinking, false)].into();
                 if let Some(ref esc_m) = route.escalation_model {
                     if esc_m != &active_model {
                         let esc_think = status_snapshot
@@ -3112,12 +3140,14 @@ impl AiManager {
                             .find(|m| &m.name == esc_m)
                             .map(|m| m.capabilities.supports_thinking && thinking_enabled)
                             .unwrap_or(false);
-                        ollama_attempts.push((esc_m.clone(), esc_think));
+                        ollama_attempts.push_back((esc_m.clone(), esc_think, false));
                     }
                 }
 
-                for (idx, (cand_model, cand_think)) in ollama_attempts.into_iter().enumerate() {
-                    if idx > 0 {
+                let mut idx = 0usize;
+                while let Some((cand_model, cand_think, direct)) = ollama_attempts.pop_front() {
+                    idx += 1;
+                    if idx > 1 && !direct {
                         escalated_from = Some(active_model.clone());
                         active_model = cand_model.clone();
                         let _ = tx
@@ -3147,11 +3177,19 @@ impl AiManager {
                     });
                     if omnibrain_policy_on {
                         options_obj["num_predict"] =
-                            json!(num_predict_for(response_policy.soft_output_budget_tokens));
+                            json!(answer_room + if cand_think { think_room as i32 } else { 0 });
                     }
+                    if direct {
+                        options_obj["repeat_penalty"] = json!(1.15);
+                    }
+                    let messages = if direct {
+                        with_own_notes(&ollama_messages, &full_thinking)
+                    } else {
+                        ollama_messages.clone()
+                    };
                     let mut body = json!({
                         "model": cand_model,
-                        "messages": ollama_messages,
+                        "messages": messages,
                         "stream": true,
                         "keep_alive": keep_alive,
                         "options": options_obj
@@ -3212,6 +3250,8 @@ impl AiManager {
                         let mut raw_buf: Vec<u8> = Vec::with_capacity(4096);
                         let mut splitter = ThinkTagStreamSplitter::default();
                         let mut saw_done = false;
+                        let mut pieces = 0u32;
+                        let mut stuck: Option<&str> = None;
                         let mut stream_aborted_by_client = false;
                         let mut last_db_flush = Instant::now();
 
@@ -3250,6 +3290,7 @@ impl AiManager {
                                         msg_obj.get("thinking").and_then(|v| v.as_str())
                                     {
                                         if !think_piece.is_empty() {
+                                            pieces += 1;
                                             full_thinking.push_str(think_piece);
                                             if tx
                                                 .send(
@@ -3270,6 +3311,7 @@ impl AiManager {
                                         msg_obj.get("content").and_then(|v| v.as_str())
                                     {
                                         if !content_piece.is_empty() {
+                                            pieces += 1;
                                             let (inline_think, ans_delta) =
                                                 splitter.push(content_piece);
                                             if !inline_think.is_empty() {
@@ -3309,6 +3351,23 @@ impl AiManager {
                                                 }
                                             }
                                         }
+                                    }
+                                }
+
+                                // Thinking that runs in circles, or past its room, will not
+                                // reach an answer by going on: stop and ask for the answer.
+                                if omnibrain_policy_on && pieces % 48 == 0 && pieces > 0 {
+                                    if full_content.trim().is_empty() {
+                                        if goes_in_circles(&full_thinking) {
+                                            stuck = Some("repeating itself");
+                                        } else if pieces > think_room {
+                                            stuck = Some("thinking for too long");
+                                        }
+                                    } else if repeats_endlessly(&full_content) {
+                                        stuck = Some("repeating its answer");
+                                    }
+                                    if stuck.is_some() {
+                                        break;
                                     }
                                 }
 
@@ -3357,12 +3416,15 @@ impl AiManager {
                                         total_duration_ms: total_duration,
                                         load_duration_ms: load_duration.map(|ns| ns / 1_000_000),
                                     });
+                                    if obj.get("done_reason").and_then(|v| v.as_str()) == Some("length") {
+                                        stuck = Some("out of room");
+                                    }
                                     saw_done = true;
                                     break;
                                 }
                             }
 
-                            if stream_aborted_by_client || saw_done {
+                            if stream_aborted_by_client || saw_done || stuck.is_some() {
                                 break;
                             }
                         }
@@ -3402,7 +3464,15 @@ impl AiManager {
                                 .await;
                         }
 
-                        if saw_done {
+                        if saw_done || stuck.is_some() {
+                            if full_content.trim().is_empty() && !direct {
+                                // All thinking, no answer. The same model answers now,
+                                // from its own notes and without thinking again.
+                                full_content.clear();
+                                ollama_attempts.push_front((cand_model, false, true));
+                                continue;
+                            }
+                            cut_short = stuck;
                             stream_succeeded = true;
                             break;
                         }
@@ -3489,7 +3559,7 @@ impl AiManager {
                     // r26 (PRIORITY 1): fallback provider receives the same
                     // policy-derived output cap as the primary Ollama path.
                     let sec_max_tokens = if omnibrain_policy_on {
-                        Some(num_predict_for(response_policy.soft_output_budget_tokens))
+                        Some(answer_room)
                     } else {
                         None
                     };
@@ -3567,6 +3637,15 @@ impl AiManager {
             }
 
             // 8. Post-Generation Self-Verification & Bounded Deterministic Reconciliation
+            let final_state: (&str, Option<&str>) = if full_content.trim().is_empty() {
+                ("error", Some("The model stopped without writing an answer. Ask again, split the question, or pick another model."))
+            } else {
+                match cut_short {
+                    Some("repeating its answer") => ("interrupted", Some("The model started repeating itself, so it was stopped.")),
+                    Some(_) => ("interrupted", Some("The answer reached its length limit. Press “Go on from here” for the rest.")),
+                    None => ("completed", None),
+                }
+            };
             let (verified_content, ver_report) = if cfg_raw.verification_enabled {
                 verify_and_reconcile_response(&full_content, &tool_outputs)
             } else {
@@ -3606,8 +3685,8 @@ impl AiManager {
                 &conv_id,
                 &full_content,
                 &full_thinking,
-                "completed",
-                None,
+                final_state.0,
+                final_state.1,
                 final_stats.as_ref(),
                 Some(&active_model),
                 Some(&meta_obj),
@@ -3964,7 +4043,7 @@ fn build_tool_grounded_section(tool_outputs: &[OmniToolOutput]) -> Option<String
     let mut sections: Vec<String> = Vec::new();
     if !verified_blocks.is_empty() {
         sections.push(format!(
-            "[OMNIBRAIN_VERIFIED_TOOLS]\nTreat the deterministic tool outputs below as exact verified ground truth. Never contradict verified arithmetic, byte decodes, QR payloads, or pixel diff counts:\n\n{}",
+            "[OMNIBRAIN_VERIFIED_TOOLS]\nExact results worked out by NEXUS for this message. Use each one for the part of the message it belongs to, and leave out any that is not about what was asked. Never contradict verified arithmetic, byte decodes, QR payloads, or pixel diff counts:\n\n{}",
             verified_blocks.join("\n\n")
         ));
     }
@@ -3979,6 +4058,28 @@ fn build_tool_grounded_section(tool_outputs: &[OmniToolOutput]) -> Option<String
     } else {
         Some(sections.join("\n\n"))
     }
+}
+
+/// The same conversation, with what the model had already worked out, for a
+/// second go without thinking. The end is left out: that is where it got stuck.
+fn with_own_notes(messages: &[Value], thinking: &str) -> Vec<Value> {
+    let total = thinking.chars().count();
+    let notes: String = thinking.chars().take(total.saturating_sub(1800).min(9000)).collect();
+    let mut order = String::from(
+        "Write the final answer to the user's last message now, complete, every point in order. No reasoning out loud. If you are unsure of a fact, say that you do not know it.",
+    );
+    if !notes.trim().is_empty() {
+        order = format!("[YOUR_WORKING_NOTES]\nThese are your own notes so far. Use what is settled in them; they may contain mistakes and stop early.\n{notes}\n[/YOUR_WORKING_NOTES]\n\n{order}");
+    }
+    let mut out = messages.to_vec();
+    match out.first_mut().filter(|m| m["role"] == "system") {
+        Some(sys) => {
+            let old = sys["content"].as_str().unwrap_or_default().to_string();
+            sys["content"] = json!(format!("{old}\n\n{order}"));
+        }
+        None => out.insert(0, json!({"role": "system", "content": order})),
+    }
+    out
 }
 
 fn build_ollama_messages_pruned(
@@ -4479,5 +4580,92 @@ mod tests {
         assert_eq!(detail.messages[1].content, "Hello from **Qwen 3.5**!");
         assert_eq!(detail.messages[1].thinking, "Evaluating request... ");
         assert_eq!(detail.messages[1].status, "completed");
+    }
+
+    /// The exam that a 9B model never finished: it thought in circles at question
+    /// nine, used up its room and left no answer, under a "checked" mark.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_model_stuck_in_its_thinking_still_answers() {
+        use axum::{routing::{get, post}, Json, Router};
+        use std::sync::{Arc, Mutex};
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("exam.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), dir.path().to_path_buf()));
+        let logger = StructuredLogger::new();
+        let ai = AiManager::new(db, settings, logger, dir.path().to_path_buf());
+        let seen: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let log = seen.clone();
+        let app = Router::new()
+            .route("/api/version", get(|| async { Json(json!({"version": "0.35.1"})) }))
+            .route("/api/ps", get(|| async { Json(json!({"models": []})) }))
+            .route("/api/tags", get(|| async { Json(json!({"models": [{"name": "qwen3.5:9b", "digest": "sha256:1", "size": 6_200_000_000u64, "modified_at": "2026-12-07T12:00:00Z", "details": {"family": "qwen35", "parameter_size": "9B", "quantization_level": "Q4_K_M"}}]})) }))
+            .route("/api/show", post(|| async { Json(json!({"capabilities": ["completion", "thinking"], "model_info": {"qwen35.context_length": 131072}})) }))
+            .route("/api/chat", post(move |Json(body): Json<Value>| {
+                let log = log.clone();
+                async move {
+                    let thinks = body["think"] == true;
+                    let cut = body["messages"].to_string().contains("CUT-ME");
+                    log.lock().unwrap().push(body);
+                    let mut lines: Vec<String> = Vec::new();
+                    if thinks {
+                        lines.push(json!({"message": {"thinking": "Question one gives -1534952971 and question five has four letters. "}, "done": false}).to_string());
+                        for _ in 0..4000 {
+                            lines.push(json!({"message": {"thinking": "Wait, the 2019 Nobel Prize in Physics was James Peebles (2019). "}, "done": false}).to_string());
+                        }
+                    } else {
+                        lines.push(json!({"message": {"content": "1. -1534952971\n5. 4, orebberelotorra"}, "done": false}).to_string());
+                    }
+                    lines.push(json!({"message": {"content": ""}, "done": true, "done_reason": if cut { "length" } else { "stop" }, "eval_count": 9, "eval_duration": 1_000_000u64}).to_string());
+                    axum::response::Response::builder().header("content-type", "application/x-ndjson").body(axum::body::Body::from(lines.join("\n") + "\n")).unwrap()
+                }
+            }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        ai.save_config(&AiRuntimeConfig { endpoint_url: format!("http://{addr}"), ..AiRuntimeConfig::default() }).unwrap();
+
+        let ask = |text: &str| AiStreamChatRequest {
+            stream_id: None,
+            conversation_id: None,
+            action: "send".into(),
+            content: text.into(),
+            attachments: Vec::new(),
+            target_message_id: None,
+            model: Some("qwen3.5:9b".into()),
+            temperature: None,
+            num_ctx: None,
+            keep_alive: None,
+            thinking_enabled: Some(true),
+            system_prompt: None,
+            routing_mode: Some("manual".into()),
+            detail_level: Some("standard".into()),
+        };
+        let exam = "Rispondi a tutte le domande.\n1. Calcola esattamente: 48273 × 9164 − 7^11\n2. Un prezzo aumenta del 25%.\n3. Chi mente?\n4. Trova gli errori:\ndef ultimi(valori, n, visti=[]):\n    return sum(visti) / n\n5. Nella parola \"arrotolerebbero\": quante \"r\" ci sono? Poi scrivila al contrario.\n6. Trasforma in JSON: Luca ha 27 anni";
+        let mut thinking = 0;
+        let mut rx = ai.start_chat_stream(ask(exam)).await.unwrap();
+        while let Some(l) = rx.recv().await {
+            thinking += usize::from(l.contains("\"type\":\"thinking\""));
+        }
+        assert!(thinking < 400, "the loop went on for {thinking} pieces");
+        let detail = |i: usize| ai.get_conversation(&ai.list_conversations().unwrap()[i].id).unwrap().messages[1].clone();
+        let m = detail(0);
+        assert_eq!(m.status, "completed");
+        assert!(m.content.contains("orebberelotorra"));
+        let meta = serde_json::to_value(&m).unwrap()["metadata"].clone();
+        assert_eq!(meta["verification"]["status"], "verified");
+        let tools = meta["tools"].to_string();
+        assert!(tools.contains("calculator") && tools.contains("word_inspector") && !tools.contains("json_validator"), "{tools}");
+        {
+            let sent = seen.lock().unwrap();
+            assert_eq!((sent.len(), &sent[1]["think"]), (2, &json!(false)));
+            assert!(sent[0]["options"]["num_predict"].as_i64() > sent[1]["options"]["num_predict"].as_i64());
+            assert!(sent[1]["messages"][0]["content"].as_str().unwrap().contains("Question one gives -1534952971"));
+        }
+
+        // An answer cut by its length limit says so and can be continued.
+        let mut rx = ai.start_chat_stream(AiStreamChatRequest { thinking_enabled: Some(false), ..ask("CUT-ME: spiegami tutta la storia di Ravenna") }).await.unwrap();
+        while rx.recv().await.is_some() {}
+        let all: Vec<_> = (0..2).map(detail).collect();
+        assert!(all.iter().any(|m| m.status == "interrupted" && m.error_msg.as_deref().is_some_and(|e| e.contains("length limit"))));
     }
 }

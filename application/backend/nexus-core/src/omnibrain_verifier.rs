@@ -240,7 +240,13 @@ pub fn verify_and_reconcile_response(
     draft_content: &str,
     tool_outputs: &[OmniToolOutput],
 ) -> (String, OmniVerificationReport) {
+    // Nothing was answered, so there is nothing that could have been checked.
+    if draft_content.trim().is_empty() {
+        return (draft_content.to_string(), OmniVerificationReport::default());
+    }
     let mut report = OmniVerificationReport::default();
+    // Tools that look at the question only, not at the answer.
+    let mut answer_checked = 0usize;
     let mut reconciled = draft_content.to_string();
     let mut missing_verified_blocks: Vec<String> = Vec::new();
 
@@ -258,6 +264,18 @@ pub fn verify_and_reconcile_response(
                 .and_then(|v| v.as_str())
                 .map(|r| reconciled.replace(',', "").contains(&r.replace(',', "")))
                 .unwrap_or(true),
+            "word_inspector" => {
+                let low = reconciled.to_lowercase();
+                let count = t.structured.get("count").and_then(|v| v.as_u64());
+                let reversed = t.structured.get("reversed").and_then(|v| v.as_str());
+                count.is_none_or(|n| low.contains(&n.to_string())) && reversed.is_none_or(|w| low.replace('-', "").contains(&w.to_lowercase()))
+            }
+            "day_calculator" => {
+                let low = reconciled.to_lowercase();
+                let part = |k: &str| t.structured.get(k).and_then(|v| v.as_str()).unwrap_or_default().to_lowercase();
+                let day = t.structured.get("day").and_then(|v| v.as_u64()).unwrap_or(0).to_string();
+                low.contains(&part("result")) || (low.contains(&day) && (low.contains(&part("month_it")) || low.contains(&part("month_en"))) && (low.contains(&part("weekday_it")) || low.contains(&part("weekday_en"))))
+            }
             "binary_ascii_decoder" => t
                 .structured
                 .get("decoded")
@@ -534,8 +552,13 @@ pub fn verify_and_reconcile_response(
                     true
                 }
             }
-            _ => true,
+            _ => {
+                report.evidence.push(format!("{}: {}", t.tool, t.summary));
+                report.checks_run -= 1;
+                continue;
+            }
         };
+        answer_checked += 1;
 
         report.evidence.push(format!("{}: {}", t.tool, t.summary));
         if represented {
@@ -616,7 +639,7 @@ pub fn verify_and_reconcile_response(
         report.status = "self_corrected".into();
     } else if !report.confirmed_errors.is_empty() {
         report.status = "advisory".into();
-    } else if tool_outputs.iter().any(|t| t.ok && t.verified) || report.checks_run > 1 {
+    } else if answer_checked > 0 || report.checks_run > 1 {
         report.status = "verified".into();
     } else {
         report.status = "model_only".into();

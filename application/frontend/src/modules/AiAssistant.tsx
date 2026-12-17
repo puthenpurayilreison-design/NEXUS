@@ -73,7 +73,7 @@ const Proof: React.FC<{ metadata?: OmniMessageMetadata | null; live?: LiveOmniEx
   const lines = [...tools.map((t) => `${t.title}: ${t.summary}`), ...(v?.evidence ?? []), ...(v?.confirmed_errors ?? []).map((e) => `Corrected: ${e}`)];
   if (status === 'model_only' && lines.length === 0 && !provider.startsWith('openai_compatible:')) return null;
   const good = status === 'verified' || status === 'self_corrected';
-  const label = status === 'verified' ? 'Checked by calculation' : status === 'self_corrected' ? 'Checked and corrected' : status === 'advisory' ? 'Read with care' : tools.length ? 'Worked out on this computer' : `Answered by ${provider.replace(/^openai_compatible:/, '')}`;
+  const label = status === 'verified' ? 'Checked by calculation' : status === 'self_corrected' ? 'Checked and corrected' : status === 'advisory' ? 'Read with care' : tools.length ? 'Tools used' : `Answered by ${provider.replace(/^openai_compatible:/, '')}`;
   return (
     <div className="ai-fold" data-testid="ai-omnibrain-bar" data-open={open} data-tone={good ? 'good' : status === 'advisory' ? 'warn' : undefined}>
       <button type="button" data-testid="ai-verification-badge" aria-expanded={lines.length ? open : undefined} disabled={!lines.length} onClick={() => setOpen((o) => !o)}>
@@ -582,14 +582,14 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                         </div>
                       )}
                       {m.error_msg && <p className="ai-bad"><CircleAlert size={16} /> {m.error_msg}</p>}
-                      <Proof metadata={m.metadata} live={busy ? ai.liveExecution : null} />
+                      {(busy || m.content.trim()) && <Proof metadata={m.metadata} live={busy ? ai.liveExecution : null} />}
                       {!busy && (
                         <footer>
                           {tool('Copy', copiedMsgId === m.id ? <Check size={15} /> : <Copy size={15} />, () => copyMsg(m), 'ai-msg-copy-btn')}
                           {!ai.generating && tool('Answer again', <RotateCcw size={15} />, () => void nexusAiStore.regenerateMessage(m.id).catch(fail), 'ai-msg-regenerate-btn')}
                           {!ai.generating && tool('Delete', <Trash2 size={15} />, () => void nexusAiStore.deleteMessage(m.conversation_id, m.id), 'ai-msg-delete-btn')}
                           {!ai.generating && (m.status === 'cancelled' || m.status === 'interrupted') && m.content.trim() && <button type="button" className="rw-btn" data-testid="ai-msg-continue-btn" onClick={() => void nexusAiStore.continueMessage(m.id).catch(fail)}>Go on from here</button>}
-                          <small data-testid="ai-msg-model-label" title={m.stats?.tokens_per_sec ? `${m.stats.tokens_per_sec} tokens per second` : undefined}>{m.status === 'cancelled' ? 'Stopped. ' : m.status === 'interrupted' ? 'Interrupted. ' : ''}{m.metadata?.model_used || m.model}</small>
+                          <small data-testid="ai-msg-model-label" title={m.stats?.tokens_per_sec ? `${m.stats.tokens_per_sec} tokens per second` : undefined}>{m.status === 'cancelled' ? 'Stopped. ' : m.status === 'interrupted' ? 'Not finished. ' : ''}{m.metadata?.model_used || m.model}</small>
                         </footer>
                       )}
                     </article>

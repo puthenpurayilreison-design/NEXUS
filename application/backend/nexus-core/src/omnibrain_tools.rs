@@ -251,6 +251,9 @@ pub fn tool_registry_definitions() -> Vec<OmniToolDefinition> {
 
 pub fn run_calculator_on_prompt(prompt: &str) -> Option<OmniToolOutput> {
     let t0 = Instant::now();
+    // The signs people write and paste, not only those of a keyboard.
+    let plain = prompt.replace(['×', '·', '⋅'], "*").replace('÷', "/").replace(['−', '–'], "-");
+    let prompt = plain.as_str();
 
     // Check modular exponentiation pattern first: `a^b mod m` or `pow(a, b, m)`
     static MOD_EXP_RE: OnceLock<Regex> = OnceLock::new();
@@ -1069,25 +1072,174 @@ fn extract_json_candidate(prompt: &str) -> Option<String> {
             return Some(s.to_string());
         }
     }
-    let first_obj = prompt.find('{');
-    let first_arr = prompt.find('[');
-    let start = match (first_obj, first_arr) {
-        (Some(a), Some(b)) => a.min(b),
-        (Some(a), None) => a,
-        (None, Some(b)) => b,
-        (None, None) => return None,
-    };
-    let close_ch = if prompt.as_bytes()[start] == b'{' {
-        '}'
-    } else {
-        ']'
-    };
-    let end = prompt.rfind(close_ch)?;
-    if end > start {
-        Some(prompt[start..=end].to_string())
-    } else {
-        None
+    // Not every bracket is JSON. `visti=[]` in a piece of Python next to the word
+    // "JSON" was taken for it, and its "error" was given to the model as a fact.
+    let low = prompt.to_lowercase();
+    let asked = ["valid", "check", "fix", "repair", "format", "pretty", "parse", "wrong", "error", "controlla", "corregg", "sistema", "errore", "sbagliat", "indenta"]
+        .iter()
+        .any(|w| low.contains(w));
+    let bytes = prompt.as_bytes();
+    let mut from = 0;
+    while let Some(at) = prompt[from..].find(['{', '[']).map(|i| i + from) {
+        from = at + 1;
+        // Part of code: a call, an index, a default value.
+        let before = prompt[..at].trim_end().chars().last();
+        if before.is_some_and(|c| c.is_alphanumeric() || matches!(c, '=' | '(' | '_' | ']' | ')')) && bytes[at.saturating_sub(1)] != b' ' && bytes[at.saturating_sub(1)] != b'\n' {
+            continue;
+        }
+        let Some(end) = matching_bracket(prompt, at) else { continue };
+        let piece = &prompt[at..=end];
+        let object = bytes[at] == b'{' && piece.contains('"') && piece.contains(':');
+        let list = bytes[at] == b'[' && asked && piece.len() > 4;
+        if (object || list) && (asked || serde_json::from_str::<Value>(piece).is_ok()) {
+            return Some(piece.to_string());
+        }
+        from = end + 1;
     }
+    None
+}
+
+/// The bracket that closes the one at `open`, strings left out of the count.
+fn matching_bracket(text: &str, open: usize) -> Option<usize> {
+    let (mut depth, mut quoted, mut escaped) = (0i32, false, false);
+    for (i, c) in text[open..].char_indices() {
+        if quoted {
+            match c {
+                _ if escaped => escaped = false,
+                '\\' => escaped = true,
+                '"' => quoted = false,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' => quoted = true,
+            '{' | '[' => depth += 1,
+            '}' | ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(open + i);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+// ============================================================================
+// LETTERS OF A WORD: models read pieces of words, not letters
+// ============================================================================
+
+/// Counts the letters of a quoted word and writes it backwards, when asked.
+pub fn run_word_tool(prompt: &str) -> Vec<OmniToolOutput> {
+    static WORD_RE: OnceLock<Regex> = OnceLock::new();
+    static LETTER_RE: OnceLock<Regex> = OnceLock::new();
+    let t0 = Instant::now();
+    let word_re = WORD_RE.get_or_init(|| Regex::new(r#"(?i)\b(?:word|parola|termine)\b[^"“”«»'’\n]{0,24}["“«'‘]([\p{L}]{2,60})["”»'’]"#).expect("word re"));
+    let letter_re = LETTER_RE.get_or_init(|| Regex::new(r#"(?i)(?:quant[ei]|how many)\s+(?:volte\s+|letter[ae]?\s+|times\s+)?["“«'‘]?(\p{L})["”»'’]?(?:['’]?s)?(?:\s|\?|$)"#).expect("letter re"));
+    prompt
+        .lines()
+        .filter_map(|line| {
+            let word = word_re.captures(line)?[1].to_string();
+            let low = line.to_lowercase();
+            let letter = letter_re.captures(line).map(|c| c[1].to_lowercase());
+            let backwards = ["contrario", "rovescio", "backward", "revers"].iter().any(|w| low.contains(w));
+            let length = ["quante lettere", "how many letters", "lunga", "how long"].iter().any(|w| low.contains(w));
+            if letter.is_none() && !backwards && !length {
+                return None;
+            }
+            let reversed: String = word.chars().rev().collect();
+            let count = letter.as_ref().map(|l| word.to_lowercase().chars().filter(|c| c.to_string() == *l).count());
+            let mut facts = vec![format!("{} letters", word.chars().count())];
+            if let (Some(l), Some(n)) = (&letter, count) {
+                facts.insert(0, format!("`{l}` occurs {n} time{}", if n == 1 { "" } else { "s" }));
+            }
+            if backwards {
+                facts.push(format!("backwards: {reversed}"));
+            }
+            Some(OmniToolOutput {
+                tool: "word_inspector".into(),
+                title: "Letters of a word".into(),
+                ok: true,
+                verified: true,
+                duration_ms: t0.elapsed().as_secs_f64() * 1000.0,
+                summary: format!("{word}: {}", facts.join(", ")),
+                markdown_block: format!("### Letters of `{word}`\n- {}", facts.join("\n- ")),
+                structured: json!({"word": word, "letter": letter, "count": count, "reversed": backwards.then_some(reversed)}),
+            })
+        })
+        .take(4)
+        .collect()
+}
+
+/// "17 dicembre 2026 ... 100 giorni dopo", in Italian and English.
+pub fn run_day_after_tool(prompt: &str) -> Vec<OmniToolOutput> {
+    const MONTHS: [(&str, &str); 12] = [("gennaio", "january"), ("febbraio", "february"), ("marzo", "march"), ("aprile", "april"), ("maggio", "may"), ("giugno", "june"), ("luglio", "july"), ("agosto", "august"), ("settembre", "september"), ("ottobre", "october"), ("novembre", "november"), ("dicembre", "december")];
+    const DAYS_IT: [&str; 7] = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
+    static DATE_RE: OnceLock<Regex> = OnceLock::new();
+    static SHIFT_RE: OnceLock<Regex> = OnceLock::new();
+    let t0 = Instant::now();
+    let date_re = DATE_RE.get_or_init(|| Regex::new(r"(?i)\b(\d{1,2})°?\s+(\p{L}+)\s+(\d{4})\b|\b(\p{L}+)\s+(\d{1,2}),?\s+(\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b").expect("date re"));
+    let shift_re = SHIFT_RE.get_or_init(|| Regex::new(r"(?i)\b(\d{1,5})\s+(giorn[oi]|settiman[ae]|days?|weeks?)\s+(dopo|prima|after|later|before|from)").expect("shift re"));
+    prompt
+        .lines()
+        .filter_map(|line| {
+            let month = |w: &str| MONTHS.iter().position(|(i, e)| w.eq_ignore_ascii_case(i) || w.eq_ignore_ascii_case(e)).map(|m| m as u32 + 1);
+            let start = date_re.captures_iter(line).find_map(|c| {
+                let g = |i: usize| c.get(i).map(|m| m.as_str());
+                let (y, m, d) = match (g(1), g(4), g(7)) {
+                    (Some(d), ..) => (g(3)?.parse().ok()?, month(g(2)?)?, d.parse().ok()?),
+                    (_, Some(m), _) => (g(6)?.parse().ok()?, month(m)?, g(5)?.parse().ok()?),
+                    (.., Some(y)) => (y.parse().ok()?, g(8)?.parse().ok()?, g(9)?.parse().ok()?),
+                    _ => return None,
+                };
+                NaiveDate::from_ymd_opt(y, m, d)
+            })?;
+            let c = shift_re.captures(line)?;
+            let n: i64 = c[1].parse().ok()?;
+            let unit = if c[2].to_lowercase().starts_with(['s', 'w']) { 7 } else { 1 };
+            let way = if matches!(c[3].to_lowercase().as_str(), "prima" | "before") { -1 } else { 1 };
+            let end = start.checked_add_signed(chrono::Duration::days(n * unit * way))?;
+            let name = |d: NaiveDate| DAYS_IT[d.weekday().num_days_from_monday() as usize];
+            let (it, en) = MONTHS[end.month0() as usize];
+            Some(OmniToolOutput {
+                tool: "day_calculator".into(),
+                title: "Calendar".into(),
+                ok: true,
+                verified: true,
+                duration_ms: t0.elapsed().as_secs_f64() * 1000.0,
+                summary: format!("{start} {} {} days = {end}, {}", if way < 0 { "-" } else { "+" }, n * unit, end.format("%A")),
+                markdown_block: format!("### Calendar\n- **Start**: {start} ({}, {})\n- **Shift**: {} days\n- **Exact result**: **{end}**, {} / {} ({} {it} {})", start.format("%A"), name(start), n * unit * way, end.format("%A"), name(end), end.day(), end.year()),
+                structured: json!({"result": end.to_string(), "day": end.day(), "month_it": it, "month_en": en.to_string(), "weekday_it": name(end), "weekday_en": end.format("%A").to_string()}),
+            })
+        })
+        .take(4)
+        .collect()
+}
+
+/// One calculation for each numbered task, so that a list of questions gets the
+/// same exact answers a single question gets.
+pub fn run_calculators(prompt: &str) -> Vec<OmniToolOutput> {
+    if crate::omnibrain_policy::numbered_tasks(prompt) == 0 {
+        return run_calculator_on_prompt(prompt).into_iter().collect();
+    }
+    let asks = ["calcola", "calculate", "compute", "quanto fa", "quanto è", "what is", "evaluate", "risolvi", "solve"];
+    let mut seen = std::collections::HashSet::new();
+    prompt
+        .lines()
+        .filter(|l| {
+            let low = l.to_lowercase();
+            asks.iter().any(|a| low.contains(a))
+        })
+        .filter_map(|l| {
+            let text = l.trim_start();
+            let text = text.trim_start_matches(|c: char| c.is_ascii_digit()).trim_start_matches(['.', ')']);
+            run_calculator_on_prompt(text)
+        })
+        .filter(|o| seen.insert(o.summary.clone()))
+        .take(6)
+        .collect()
 }
 
 // ============================================================================
@@ -4000,6 +4152,27 @@ fn check_holdover(usable_wh: f64, load_w: f64, samples: &[f64]) -> (f64, f64) {
         )
         .unwrap();
         assert_eq!(clean_audit.structured["confirmed_error_count"], 0);
+    }
+
+    #[test]
+    fn brackets_in_code_are_not_json() {
+        let exam = "6. Questa funzione deve restituire la media degli ultimi n valori:\ndef ultimi(valori, n, visti=[]):\n    visti.append(valori[i])\nTrova tutti gli errori. Cosa restituisce ultimi([1,2,3,4], 2)?\n8. Trasforma in JSON valido, con le chiavi nome, eta: \"Ieri ho visto Luca\"";
+        assert!(run_json_validator_tool(exam).is_none());
+        assert_eq!(run_json_validator_tool("Is this JSON? {\"a\": [1, 2]}").unwrap().structured["valid"], true);
+        assert_eq!(run_json_validator_tool("Controlla questo JSON: {\"a\": 1,}").unwrap().structured["valid"], false);
+    }
+
+    #[test]
+    fn letters_days_and_sums_of_a_list_of_questions() {
+        let w = run_word_tool("5. Nella parola \"arrotolerebbero\": quante \"r\" ci sono? Poi scrivila al contrario.");
+        assert_eq!((w[0].structured["count"].as_u64(), w[0].structured["reversed"].as_str()), (Some(4), Some("orebberelotorra")));
+        assert_eq!(run_word_tool("How many r's are in the word \"strawberry\"?")[0].structured["count"], 3);
+        assert!(run_word_tool("Che significa la parola \"casa\"?").is_empty());
+        let d = run_day_after_tool("13. Il 17 dicembre 2026 è giovedì. Che data è 100 giorni dopo, e che giorno della settimana?");
+        assert_eq!((d[0].structured["result"].as_str(), d[0].structured["weekday_it"].as_str()), (Some("2027-03-27"), Some("sabato")));
+        assert!(run_day_after_tool("Il 17 dicembre 2026 è giovedì.").is_empty());
+        let c = run_calculators("Rispondi:\n1. Calcola esattamente: 48273 × 9164 − 7^11\n2. Un prezzo di 240 € aumenta del 25%.\n3. Quanto fa 12 ÷ 4?");
+        assert_eq!(c.iter().map(|o| o.structured["result"].as_str().unwrap().to_string()).collect::<Vec<_>>(), ["-1534952971", "3"]);
     }
 
     #[test]
