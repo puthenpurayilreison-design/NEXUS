@@ -18,11 +18,13 @@ export interface MenuAction {
  * The "more" button of a row. The list opens in front of everything, so it is
  * never cut by a scrolling box, and works with the arrow keys.
  */
-export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; className?: string; testId?: string }> = ({
+export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; className?: string; testId?: string; icon?: React.ReactNode; off?: boolean }> = ({
   label,
   actions,
   className = '',
   testId,
+  icon,
+  off,
 }) => {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -100,14 +102,15 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
-        title="More"
+        title={icon ? label : "More"}
+        disabled={off}
         data-testid={testId}
         onClick={(e) => {
           e.stopPropagation();
           setOpen((o) => !o);
         }}
       >
-        <Ellipsis className="w-4 h-4" />
+        {icon ?? <Ellipsis className="w-4 h-4" />}
       </button>
       {createPortal(
         <AnimatePresence>

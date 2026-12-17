@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Globe, Link2, LoaderCircle, MessageCircle, RefreshCw, Search, Smartphone, Star, Trash2, X,
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Globe, Link2, LoaderCircle, MessageCircle, RefreshCw, Search, Star, Trash2, Wand2, X,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -18,7 +18,7 @@ import { CountryFlag } from '../components/CountryFlag';
 import { nexusRpc, openExternalUrl } from '../api/client';
 import { GlassButton, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
 import { ActionMenu } from '../components/ActionMenu';
-import { PageHead } from '../components/PageHead';
+import { Win } from '../components/Win';
 import { Group, Pick, SwitchRow } from '../components/Rows';
 
 type TempNumberTabId = 'numbers' | 'explorer' | 'providers';
@@ -446,32 +446,43 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
   const reasons = picked ? picked.signals.filter((x) => x.points > 0 && WHY[x.signal]).map((x) => WHY[x.signal]).slice(0, 3) : [];
   const names = useMemo(() => new Map(snapshot?.sources.map((s) => [s.source_id, s.display_name]) ?? []), [snapshot]);
 
-  const header = (
-    <PageHead icon={<Smartphone className="w-5 h-5" />} title="Temp Number" note="Free public numbers that receive messages">
-      {!bootLoading && !bootError && (
-        <>
-          <SegmentedGlassBar<TempNumberTabId>
-            layoutId="tempnumber-tabs"
-            size="sm"
-            ariaLabel="What to show"
-            value={activeTab}
-            onChange={setActiveTab}
-            options={[
-              { id: 'numbers', label: 'Messages', testId: 'tempnumber-tab-numbers' },
-              { id: 'explorer', label: 'Find a number', testId: 'tempnumber-tab-explorer' },
-              { id: 'providers', label: 'Sources', testId: 'tempnumber-tab-providers' },
-            ]}
-          />
-          <GlassButton variant="primary" loading={autoLoading} onClick={() => void runAutoPick()} testId="tempnumber-auto-pick-button">Pick one for me</GlassButton>
-        </>
+  const shell = (children: React.ReactNode) => (
+    <Win
+      left={!bootLoading && !bootError && (
+        <SegmentedGlassBar<TempNumberTabId>
+          layoutId="tempnumber-tabs"
+          size="sm"
+          ariaLabel="What to show"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { id: 'numbers', label: 'Messages', testId: 'tempnumber-tab-numbers' },
+            { id: 'explorer', label: 'Find a number', testId: 'tempnumber-tab-explorer' },
+            { id: 'providers', label: 'Sources', testId: 'tempnumber-tab-providers' },
+          ]}
+        />
       )}
-    </PageHead>
+      middle={<h2>Temp Number</h2>}
+      right={!bootLoading && !bootError && (
+        <button type="button" className="nx-win-do" data-testid="tempnumber-auto-pick-button" disabled={autoLoading} onClick={() => void runAutoPick()}>
+          {autoLoading ? <LoaderCircle size={16} className="animate-spin" /> : <Wand2 size={16} />} <span>Pick one for me</span>
+        </button>
+      )}
+      notices={
+        <p className="nx-win-note" data-testid="tempnumber-privacy-notice">
+          <CircleAlert size={15} />
+          <span><b>Everyone can read these messages.</b> Never use these numbers for a bank, an account you care about or anything you may need to get back into.</span>
+        </p>
+      }
+    >
+      {children}
+    </Win>
   );
 
   if (bootLoading || bootError) {
     return (
       <div className="fw" data-testid={bootError ? 'tempnumber-error-view' : 'tempnumber-loading-view'}>
-        {header}
+        {shell(null)}
         <section className="nx-card tm-start">
           {bootError ? (
             <>
@@ -504,14 +515,10 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
 
   return (
     <div className="fw" data-testid="tempnumber-module-root">
-      {header}
-      <div className="md-notice" data-testid="tempnumber-privacy-notice">
-        <CircleAlert className="w-4 h-4" />
-        <span><b>Everyone can read these messages.</b> Never use these numbers for a bank, an account you care about or anything you may need to get back into.</span>
-      </div>
-
+      {shell(
+        <>
       {activeTab === 'numbers' && !open && favourites.length === 0 && recent.length === 0 && (
-        <section className="nx-card tm-start" data-testid="tempnumber-numbers-view">
+        <section className="tm-start" data-testid="tempnumber-numbers-view">
           <i className="tm-art"><MessageCircle size={38} /></i>
           <h3>Receive a message without giving your number</h3>
           <p>Choose a country, or let NEXUS pick a number where messages really arrive. Not every site accepts them.</p>
@@ -523,7 +530,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
       )}
 
       {activeTab === 'numbers' && (open || favourites.length > 0 || recent.length > 0) && (
-        <section className="nx-card vt-work tn-work" data-picked={Boolean(open)} data-testid="tempnumber-numbers-view">
+        <section className="vt-work tn-work" data-picked={Boolean(open)} data-testid="tempnumber-numbers-view">
           <div className="vt-list tn-list">
             {favourites.length > 0 && (
               <>
@@ -607,7 +614,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
       )}
 
       {activeTab === 'explorer' && (
-        <section className="nx-card vt-work tn-work" data-picked={Boolean(selectedCountry)} data-testid="tempnumber-explorer-view">
+        <section className="vt-work tn-work" data-picked={Boolean(selectedCountry)} data-testid="tempnumber-explorer-view">
           <div className="vt-list tn-list">
             <div className="tn-from">
               <Pick testId="tempnumber-source-select" aria-label="Source" value={explorerSource} onChange={(e) => setExplorerSource(e.target.value)}>
@@ -699,6 +706,8 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
             })}
           </Group>
         </div>
+      )}
+        </>
       )}
     </div>
   );

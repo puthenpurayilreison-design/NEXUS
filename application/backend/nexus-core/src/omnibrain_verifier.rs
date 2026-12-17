@@ -639,8 +639,11 @@ pub fn verify_and_reconcile_response(
         report.status = "self_corrected".into();
     } else if !report.confirmed_errors.is_empty() {
         report.status = "advisory".into();
-    } else if answer_checked > 0 || report.checks_run > 1 {
+    } else if answer_checked > 0 {
         report.status = "verified".into();
+    } else if report.checks_run > 1 {
+        // Code was read for common mistakes. That says nothing about the rest.
+        report.status = "code_read".into();
     } else {
         report.status = "model_only".into();
     }

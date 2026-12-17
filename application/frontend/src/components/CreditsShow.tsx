@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CreditsDots } from './CreditsDots';
+import type { Call } from './CreditsFace';
 import { useFrameLoop } from './motionKit';
 
 /**
@@ -24,6 +25,7 @@ precision highp float;
 layout(location = 0) in vec4 a;   // four numbers between 0 and 1, the light's own
 layout(location = 1) in vec2 word; // its place in the name, in pixels
 uniform vec2 size; uniform float dpr, now, t, from, to, gold; uniform vec2 hand;
+uniform vec4 call; uniform float burst; // an icon the hand is near: where, how large, how much; and a press
 out vec3 tint; out float power;
 const float TAU = 6.2831853;
 
@@ -66,6 +68,14 @@ void main() {
     float u = a.x * TAU * 13.0; float f = since * exp(-2.7 * since) * 2.7182 * 2.7; float r = (0.2 + a.y * a.y) * min(size.x, 1300.0) * 0.42;
     p.xy += vec2(cos(u), sin(u) * 0.82) * f * r * (1.0 - k); p.z += f * (a.w - 0.35) * 420.0 * (1.0 - k);
   }
+  // A part of the lights, unseen in the sky, gathers around the icon under the hand.
+  float own2 = to > 3.5 && a.z > 0.16 && a.z < 0.22 ? call.w * k : 0.0;
+  if (own2 > 0.0) {
+    float u = a.x * TAU + now * (1.5 + a.y * 1.1) * side; float hit = burst * exp(-3.4 * burst) * 9.2;
+    float r = call.z * (1.62 + (a.y - 0.5) * 0.2) + hit * (14.0 + 80.0 * a.w); float flat2 = mix(0.4, 1.0, min(1.0, hit)); float tip = side * 0.62;
+    vec2 q = vec2(cos(u) * r, sin(u) * r * flat2); q = mat2(cos(tip), sin(tip), -sin(tip), cos(tip)) * q;
+    p = mix(p, vec3(call.xy + q, 0.0), own2);
+  }
   float depth = 900.0 / (900.0 - clamp(p.z, -700.0, 560.0));
   vec2 c = size * 0.5; p.xy = c + (p.xy - c) * mix(1.0, depth, to < 1.5 ? way : 1.0) + hand * (depth - 0.72) * 26.0;
   float flow = p.x / size.x;
@@ -83,6 +93,7 @@ void main() {
     power *= mix(0.7, 0.13 + head * 0.95, k); s *= mix(1.15, 0.9 + head * 1.2, k); tint = mix(tint, vec3(1.0), head * 0.55 * k);
     power += exp(-since * 5.0) * step(0.0, since) * 0.6;
   } else { float keep = step(a.z, 0.16); power *= mix(0.34, keep * (0.22 + 0.5 * a.w) * (0.55 + 0.45 * sin(now * (0.6 + a.y) + a.x * 90.0)), k); s *= mix(1.0, 0.9 + a.w * 0.7, k); }
+  if (own2 > 0.0) { power = max(power, own2 * (0.2 + 0.6 * pow(fract(a.x * 2.0 + now * 0.35 * side), 4.0))); s = mix(s, 1.2 + a.w * 1.1, own2); tint = mix(tint, side < 0.0 ? cold : warm , own2 * (1.0 - gold)); }
   s += way * 0.9; s *= clamp(depth, 0.5, 2.6);
   gl_Position = vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 0.0, 1.0);
   gl_PointSize = s * 3.0 * dpr;
@@ -140,7 +151,7 @@ function writeName(w: number, h: number): { picture: HTMLCanvasElement; places: 
 }
 
 interface Stage {
-  draw(v: { w: number; h: number; d: number; now: number; t: number; from: number; to: number; solid: number; sweep: number; hx: number; hy: number; gold: number }): void;
+  draw(v: { w: number; h: number; d: number; now: number; t: number; from: number; to: number; solid: number; sweep: number; hx: number; hy: number; gold: number; call: [number, number, number, number]; burst: number }): void;
   end(): void;
 }
 
@@ -231,7 +242,8 @@ function open(canvas: HTMLCanvasElement): Stage | null {
       g.bindVertexArray(cloud);
       g.uniform2f(u(lights, 'size'), v.w, v.h);
       g.uniform2f(u(lights, 'hand'), v.hx, v.hy);
-      for (const [k, x] of [['dpr', v.d], ['now', v.now], ['t', v.t], ['from', v.from], ['to', v.to], ['gold', v.gold]] as const) g.uniform1f(u(lights, k), x);
+      g.uniform4f(u(lights, 'call'), ...v.call);
+      for (const [k, x] of [['burst', v.burst], ['dpr', v.d], ['now', v.now], ['t', v.t], ['from', v.from], ['to', v.to], ['gold', v.gold]] as const) g.uniform1f(u(lights, k), x);
       g.drawArrays(g.POINTS, 0, N);
     },
     end() {
@@ -242,13 +254,13 @@ function open(canvas: HTMLCanvasElement): Stage | null {
 
 const PLACE: Record<Act, number> = { name: 1, pair: 2, cast: 4 };
 
-export const CreditsShow: React.FC<{ act: Act; gold: boolean }> = ({ act, gold }) => {
+export const CreditsShow: React.FC<{ act: Act; gold: boolean; call: React.MutableRefObject<Call> }> = ({ act, gold, call }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
   const [simple, setSimple] = useState(false);
   const want = useRef(act);
   want.current = act;
-  const s = useRef({ act: null as Act | null, from: 0, begin: 0, born: 0, last: 0, solid: 0, hx: 0, hy: 0, wx: 0, wy: 0 });
+  const s = useRef({ act: null as Act | null, from: 0, begin: 0, born: 0, last: 0, solid: 0, hx: 0, hy: 0, wx: 0, wy: 0, cx: 0, cy: 0, cr: 0, cp: 0 });
 
   useEffect(() => {
     const el = canvas.current;
@@ -291,15 +303,19 @@ export const CreditsShow: React.FC<{ act: Act; gold: boolean }> = ({ act, gold }
       q.solid += ((q.act === 'name' && t > 1.75 ? 1 : 0) - q.solid) * (1 - Math.exp(-(q.act === 'name' ? 4 : 9) * dt));
       q.hx += (q.wx - q.hx) * (1 - Math.exp(-3 * dt));
       q.hy += (q.wy - q.hy) * (1 - Math.exp(-3 * dt));
+      const c = call.current;
+      const glide = 1 - Math.exp(-(q.cp < 0.05 ? 60 : 13) * dt);
+      if (c.power > 0) { q.cx += (c.x - q.cx) * glide; q.cy += (c.y - q.cy) * glide; q.cr += (c.r - q.cr) * glide; }
+      q.cp += (c.power - q.cp) * (1 - Math.exp(-7 * dt));
       el.parentElement?.style.setProperty('--hx', q.hx.toFixed(3));
       el.parentElement?.style.setProperty('--hy', q.hy.toFixed(3));
       stage.current.draw({
         w: el.clientWidth, h: el.clientHeight, d: Math.min(1.5, window.devicePixelRatio || 1), now: (ms - q.born) / 1000 + 20, t,
-        from: joined ? 2 : q.from, to: joined ? 3 : PLACE[q.act], solid: q.solid, sweep: -0.1 + (t - 2.1) * 0.75, hx: q.hx, hy: q.hy, gold: gold ? 1 : 0,
+        from: joined ? 2 : q.from, to: joined ? 3 : PLACE[q.act], solid: q.solid, sweep: -0.1 + (t - 2.1) * 0.75, hx: q.hx, hy: q.hy, gold: gold ? 1 : 0, call: [q.cx, q.cy, q.cr, q.cp], burst: Math.min(9, (ms - c.burst) / 1000),
       });
     },
     // The sky at the end hardly moves.
-    { fps: () => (s.current.act === 'cast' && performance.now() - s.current.begin > 3500 ? 30 : 60), enabled: !simple }
+    { fps: () => (s.current.act === 'cast' && call.current.power === 0 && s.current.cp < 0.02 && performance.now() - s.current.begin > 3500 ? 30 : 60), enabled: !simple }
   );
   return simple ? <CreditsDots act={act} gold={gold} /> : <canvas ref={canvas} className="cr-sky" aria-hidden="true" />;
 };

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight, AtSign, Check, ChevronLeft, CircleAlert, Copy, Download, FileText, Globe, Image as ImageIcon, Inbox, KeyRound, Link2,
-  ListChecks, LoaderCircle, Mail, Paperclip, Plus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Trash2, WifiOff, X,
+  ListChecks, LoaderCircle, Paperclip, Plus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Trash2, WifiOff, X,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -24,7 +24,7 @@ import {
 } from '../api/client';
 import { GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
 import { ActionMenu } from '../components/ActionMenu';
-import { PageHead } from '../components/PageHead';
+import { Win, tint } from '../components/Win';
 import { Group, Pick, Row, SwitchRow } from '../components/Rows';
 
 type TempMailTabId = 'inbox' | 'providers';
@@ -940,46 +940,71 @@ ${htmlPayload}
     </AnimatePresence>
   );
 
-  const header = (
-    <PageHead icon={<Mail className="w-5 h-5" />} title="Temp Mail" note="Addresses to use once, away from your real one">
-      {!bootLoading && !bootError && (
+  const shell = (children: React.ReactNode, notices?: React.ReactNode) => (
+    <Win
+      left={!bootLoading && !bootError && (
+        <SegmentedGlassBar<TempMailTabId>
+          layoutId="tempmail-top-tabs"
+          size="sm"
+          ariaLabel="What to show"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { id: 'inbox', label: 'Mail', badge: box?.unread_count || undefined, testId: 'tempmail-tab-inbox' },
+            { id: 'providers', label: 'Services', testId: 'tempmail-tab-providers' },
+          ]}
+        />
+      )}
+      middle={
         <>
-          <SegmentedGlassBar<TempMailTabId>
-            layoutId="tempmail-top-tabs"
-            size="sm"
-            ariaLabel="What to show"
-            value={activeTab}
-            onChange={setActiveTab}
-            options={[
-              { id: 'inbox', label: 'Mail', badge: box?.unread_count || undefined, testId: 'tempmail-tab-inbox' },
-              { id: 'providers', label: 'Services', testId: 'tempmail-tab-providers' },
-            ]}
-          />
-          {mailboxes.length > 0 && (
-            <>
-              <GlassButton variant="primary" loading={creatingMailbox} onClick={() => handleCreateMailbox(true)} testId="tempmail-new-random-btn">
-                <Plus className="w-4 h-4" /> New address
-              </GlassButton>
-              <ActionMenu
-                label="More for Temp Mail"
-                testId="tempmail-more"
-                actions={[
-                  { id: 'own', label: 'Choose the address', icon: SlidersHorizontal, run: () => setGeneratorOpen(true) },
-                  ...(box ? [{ id: 'drop', label: 'Remove this address', icon: Trash2, danger: true, apart: true, run: () => setDeleteTargetMailbox(box) }] : []),
-                  { id: 'tidy', label: 'Remove several addresses', icon: ListChecks, run: () => { setHistorySelection(new Set()); setTidyOpen(true); } },
-                ]}
-              />
-            </>
+          <h2 className={activeTab === 'inbox' && box ? 'sr-only' : undefined}>Temp Mail</h2>
+          {activeTab === 'inbox' && box && (
+            <div className="tm-url" data-testid="tempmail-hero-card" data-state={box.status}>
+              <i title={box.status === 'active' ? 'This address works' : 'This address does not answer'} />
+              <div>
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.code key={box.id} data-testid="tempmail-active-address" initial={still ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={still ? undefined : { opacity: 0, y: -14 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}>
+                    {box.address}
+                  </motion.code>
+                </AnimatePresence>
+                <small>{box.status === 'active' ? (box.realtime_mode === 'adaptive_poll' ? 'Checks for new mail by itself' : 'New mail appears at once') : box.status === 'expired' ? 'This address has ended' : 'The service does not answer, NEXUS keeps trying'}</small>
+              </div>
+              <button type="button" className="nx-icon-btn tm-sync" aria-label="Check now" title={lastSyncedAt ? `Checked ${formatRelativeTime(new Date(lastSyncedAt).toISOString()).toLowerCase()}` : 'Check now'} data-testid="tempmail-sync-btn" disabled={syncing} data-busy={syncing || undefined} onClick={() => { lastActivityTsRef.current = Date.now(); void syncActiveMailbox(box.id, false); }}>
+                <RefreshCw size={16} />
+              </button>
+              <button type="button" className="tm-url-copy" data-testid="tempmail-copy-address-btn" onClick={() => markCopied('hero-addr', box.address, 'Address')}>
+                {copyIcon('hero-addr', 15)} {copiedKey === 'hero-addr' ? 'Copied' : 'Copy'}
+              </button>
+            </div>
           )}
         </>
+      }
+      right={!bootLoading && !bootError && mailboxes.length > 0 && (
+        <>
+          <button type="button" className="nx-win-do" data-testid="tempmail-new-random-btn" disabled={creatingMailbox} onClick={() => handleCreateMailbox(true)}>
+            {creatingMailbox ? <LoaderCircle size={16} className="animate-spin" /> : <Plus size={16} />} <span>New address</span>
+          </button>
+          <ActionMenu
+            label="More for Temp Mail"
+            testId="tempmail-more"
+            actions={[
+              { id: 'own', label: 'Choose the address', icon: SlidersHorizontal, run: () => setGeneratorOpen(true) },
+              ...(box ? [{ id: 'drop', label: 'Remove this address', icon: Trash2, danger: true, apart: true, run: () => setDeleteTargetMailbox(box) }] : []),
+              { id: 'tidy', label: 'Remove several addresses', icon: ListChecks, run: () => { setHistorySelection(new Set()); setTidyOpen(true); } },
+            ]}
+          />
+        </>
       )}
-    </PageHead>
+      notices={notices}
+    >
+      {children}
+    </Win>
   );
 
   if (bootLoading || bootError) {
     return (
       <div className="fw" data-testid={bootError ? 'tempmail-error-view' : 'tempmail-loading-view'}>
-        {header}
+        {shell(null)}
         <section className="nx-card tm-start">
           {bootError ? (
             <>
@@ -998,10 +1023,42 @@ ${htmlPayload}
 
   return (
     <div className="fw" data-testid="tempmail-module-root">
-      {header}
-
-      {activeTab === 'inbox' && !box && (
-        <section className="nx-card tm-start" data-testid="tempmail-hero-card">
+      {shell(
+        activeTab === 'providers' ? (
+        <div className="tm-services" data-testid="tempmail-providers-view">
+          <Group
+            title="Services"
+            end={<button type="button" className="rw-btn" disabled={refreshingProviders} data-testid="tempmail-refresh-providers-btn" onClick={() => void handleRefreshProviders()}><RefreshCw size={14} className={refreshingProviders ? 'animate-spin' : ''} /> Check</button>}
+            note="When one does not answer, NEXUS takes the next. No throwaway address is accepted everywhere: sites keep lists of them, and the lists grow."
+          >
+            {providers.map((p) => (
+              <div key={p.provider_id} data-testid={`tempmail-provider-card-${p.provider_id}`} className="rw-row">
+                <i className="tm-dot" data-state={p.circuit_state === 'open' ? 'wait' : p.healthy ? 'good' : 'idle'} />
+                <div className="rw-text">
+                  <strong>{p.display_name}</strong>
+                  <small>
+                    {p.capabilities.retention_summary}
+                    {p.capabilities.is_public_inbox ? ' Anyone can read it.' : ''}
+                    {p.radar_status === 'listed' ? ' Often refused by sites.' : p.radar_status === 'partial' ? ' Sometimes refused by sites.' : ''}
+                  </small>
+                  {p.last_error && <small data-tone="warn">{p.last_error}</small>}
+                </div>
+                <span className="tm-ping">{p.circuit_state === 'open' ? `again in ${p.cooldown_remaining_secs} s` : p.latency_ms !== null ? `${p.latency_ms} ms` : 'not used yet'}</span>
+              </div>
+            ))}
+          </Group>
+          <Group title="TempMail.lol" note="Optional. With a key from a free account, NEXUS can also use this service. The key is kept in the password store of the system.">
+            <Row title="Key" stack>
+              <form className="rw-path" data-testid="tempmail-lol-key-section" onSubmit={(e) => { e.preventDefault(); if (lolApiKey.trim()) void handleSaveLolKey(false); }}>
+                <input type="password" autoComplete="off" data-testid="tempmail-lol-key-input" aria-label="TempMail.lol key" value={lolApiKey} onChange={(e) => setLolApiKey(e.target.value)} />
+                <button type="submit" className="rw-btn" disabled={savingLolKey || !lolApiKey.trim()} data-testid="tempmail-lol-key-save-btn">Save</button>
+                <button type="button" className="rw-btn" disabled={savingLolKey} onClick={() => void handleSaveLolKey(true)}>Remove</button>
+              </form>
+            </Row>
+          </Group>
+        </div>
+        ) : !box ? (
+        <section className="tm-start" data-testid="tempmail-hero-card">
           <i className="tm-art"><AtSign size={38} /></i>
           <h3>Sign up without your real address</h3>
           <p>NEXUS gets you a working address. The mail that arrives shows up here, and codes are ready to copy.</p>
@@ -1010,47 +1067,8 @@ ${htmlPayload}
             <GlassButton size="lg" onClick={() => setGeneratorOpen(true)} testId="tempmail-customize-toggle-btn">Choose it yourself</GlassButton>
           </div>
         </section>
-      )}
-
-      {activeTab === 'inbox' && box && (
-        <>
-          <section className="nx-card tm-hero" data-testid="tempmail-hero-card">
-            <div className="tm-address">
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.code key={box.id} data-testid="tempmail-active-address" initial={still ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={still ? undefined : { opacity: 0, y: -18 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}>
-                  {box.address}
-                </motion.code>
-              </AnimatePresence>
-              <p data-state={box.status}>
-                <i />
-                {box.status === 'active' ? (box.realtime_mode === 'adaptive_poll' ? 'Checks for new mail by itself' : 'New mail appears at once') : box.status === 'expired' ? 'This address has ended' : 'The service does not answer, NEXUS keeps trying'}
-                <span>{box.provider_name}, {box.retention_label}</span>
-              </p>
-            </div>
-            <div className="tm-do">
-              <GlassButton variant="primary" size="lg" onClick={() => markCopied('hero-addr', box.address, 'Address')} testId="tempmail-copy-address-btn">
-                {copyIcon('hero-addr', 17)} {copiedKey === 'hero-addr' ? 'Copied' : 'Copy'}
-              </GlassButton>
-              <button type="button" className="nx-icon-btn tm-sync" aria-label="Check now" title={lastSyncedAt ? `Checked ${formatRelativeTime(new Date(lastSyncedAt).toISOString()).toLowerCase()}` : 'Check now'} data-testid="tempmail-sync-btn" disabled={syncing} data-busy={syncing || undefined} onClick={() => { lastActivityTsRef.current = Date.now(); void syncActiveMailbox(box.id, false); }}>
-                <RefreshCw size={18} />
-              </button>
-            </div>
-          </section>
-
-          {box.status !== 'active' && box.status_reason && (
-            <div className="md-notice" data-testid="tempmail-degraded-reason"><WifiOff className="w-4 h-4" /><span>{box.status_reason}</span></div>
-          )}
-          {activeDomainRadar.listed && (
-            <div className="md-notice" data-testid="tempmail-radar-listed-warning"><CircleAlert className="w-4 h-4" /><span>@{box.domain} is on public lists of throwaway addresses, so some sites do not accept it.</span></div>
-          )}
-          {box.capabilities.is_public_inbox && (
-            <div className="md-notice"><CircleAlert className="w-4 h-4" /><span>Anyone who knows this address can read its mail.</span></div>
-          )}
-          {hasGitHubSecurityEmail && (
-            <div className="md-notice" data-testid="tempmail-github-email-warning"><CircleAlert className="w-4 h-4" /><span>You use this address for a GitHub account. When it ends, GitHub can no longer reach you: save your recovery codes or change the address there.</span></div>
-          )}
-
-          <section className="nx-card vt-work tm-work" data-picked={Boolean(selectedMessageId)}>
+        ) : (
+          <section className="vt-work tm-work" data-picked={Boolean(selectedMessageId)}>
             <nav aria-label="Addresses">
               <h4>Addresses</h4>
               {mailboxes.map((m) => (
@@ -1099,7 +1117,7 @@ ${htmlPayload}
                     {visibleMessages.map((m) => (
                       <motion.li key={m.id} layout={!still} initial={still ? false : { opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={still ? undefined : { opacity: 0, x: -30 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 40 }}>
                         <button type="button" aria-pressed={selectedMessageId === m.id} data-unread={!m.is_read || undefined} data-testid={`tempmail-msg-row-${m.id}`} onClick={() => void handleSelectMessage(m.id)}>
-                          <span className="vt-avatar">{(m.from_name || m.from_address || '?').trim().charAt(0).toUpperCase()}</span>
+                          <span className="vt-avatar" data-tint={tint(m.from_name || m.from_address || '?')}>{(m.from_name || m.from_address || '?').trim().charAt(0).toUpperCase()}</span>
                           <span>
                             <strong>{m.from_name || m.from_address || 'Unknown sender'}<time>{formatRelativeTime(m.received_at)}</time></strong>
                             <small className="tm-subject">{m.subject || 'No subject'}{m.has_attachments && <Paperclip size={12} />}</small>
@@ -1130,6 +1148,7 @@ ${htmlPayload}
                   <motion.article key={mail.summary.id} className="vt-detail tm-mail" data-testid="tempmail-message-detail" initial={still ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={still ? undefined : { opacity: 0, transition: { duration: 0.07 } }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 40 }}>
                     <header>
                       <button type="button" className="nx-icon-btn vt-back" aria-label="Back to the list" onClick={handleCloseMessage}><ChevronLeft size={20} /></button>
+                      <span className="vt-avatar" data-tint={tint(mail.summary.from_name || mail.summary.from_address || '?')} aria-hidden="true">{(mail.summary.from_name || mail.summary.from_address || '?').trim().charAt(0).toUpperCase()}</span>
                       <div>
                         <h3>{mail.summary.subject || 'No subject'}</h3>
                         <p>{mail.summary.from_name ? `${mail.summary.from_name}, ${mail.summary.from_address}` : mail.summary.from_address || 'Unknown sender'}</p>
@@ -1216,42 +1235,24 @@ ${htmlPayload}
               </AnimatePresence>
             </div>
           </section>
-        </>
-      )}
+        ),
+        activeTab === 'inbox' && box && (
+          <>
+          {box.status !== 'active' && box.status_reason && (
+            <div className="md-notice" data-testid="tempmail-degraded-reason"><WifiOff className="w-4 h-4" /><span>{box.status_reason}</span></div>
+          )}
+          {activeDomainRadar.listed && (
+            <div className="md-notice" data-testid="tempmail-radar-listed-warning"><CircleAlert className="w-4 h-4" /><span>@{box.domain} is on public lists of throwaway addresses, so some sites do not accept it.</span></div>
+          )}
+          {box.capabilities.is_public_inbox && (
+            <div className="md-notice"><CircleAlert className="w-4 h-4" /><span>Anyone who knows this address can read its mail.</span></div>
+          )}
+          {hasGitHubSecurityEmail && (
+            <div className="md-notice" data-testid="tempmail-github-email-warning"><CircleAlert className="w-4 h-4" /><span>You use this address for a GitHub account. When it ends, GitHub can no longer reach you: save your recovery codes or change the address there.</span></div>
+          )}
 
-      {activeTab === 'providers' && (
-        <div className="tm-services" data-testid="tempmail-providers-view">
-          <Group
-            title="Services"
-            end={<button type="button" className="rw-btn" disabled={refreshingProviders} data-testid="tempmail-refresh-providers-btn" onClick={() => void handleRefreshProviders()}><RefreshCw size={14} className={refreshingProviders ? 'animate-spin' : ''} /> Check</button>}
-            note="When one does not answer, NEXUS takes the next. No throwaway address is accepted everywhere: sites keep lists of them, and the lists grow."
-          >
-            {providers.map((p) => (
-              <div key={p.provider_id} data-testid={`tempmail-provider-card-${p.provider_id}`} className="rw-row">
-                <i className="tm-dot" data-state={p.circuit_state === 'open' ? 'wait' : p.healthy ? 'good' : 'idle'} />
-                <div className="rw-text">
-                  <strong>{p.display_name}</strong>
-                  <small>
-                    {p.capabilities.retention_summary}
-                    {p.capabilities.is_public_inbox ? ' Anyone can read it.' : ''}
-                    {p.radar_status === 'listed' ? ' Often refused by sites.' : p.radar_status === 'partial' ? ' Sometimes refused by sites.' : ''}
-                  </small>
-                  {p.last_error && <small data-tone="warn">{p.last_error}</small>}
-                </div>
-                <span className="tm-ping">{p.circuit_state === 'open' ? `again in ${p.cooldown_remaining_secs} s` : p.latency_ms !== null ? `${p.latency_ms} ms` : 'not used yet'}</span>
-              </div>
-            ))}
-          </Group>
-          <Group title="TempMail.lol" note="Optional. With a key from a free account, NEXUS can also use this service. The key is kept in the password store of the system.">
-            <Row title="Key" stack>
-              <form className="rw-path" data-testid="tempmail-lol-key-section" onSubmit={(e) => { e.preventDefault(); if (lolApiKey.trim()) void handleSaveLolKey(false); }}>
-                <input type="password" autoComplete="off" data-testid="tempmail-lol-key-input" aria-label="TempMail.lol key" value={lolApiKey} onChange={(e) => setLolApiKey(e.target.value)} />
-                <button type="submit" className="rw-btn" disabled={savingLolKey || !lolApiKey.trim()} data-testid="tempmail-lol-key-save-btn">Save</button>
-                <button type="button" className="rw-btn" disabled={savingLolKey} onClick={() => void handleSaveLolKey(true)}>Remove</button>
-              </form>
-            </Row>
-          </Group>
-        </div>
+          </>
+        )
       )}
 
       <GlassModal open={generatorOpen} onClose={() => setGeneratorOpen(false)} title="Choose the address" maxWidth="max-w-md">

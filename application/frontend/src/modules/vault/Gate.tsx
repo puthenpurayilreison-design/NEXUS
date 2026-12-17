@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, LoaderCircle } from 'lucide-react';
 import type { VaultInitResponse, VaultStatus } from '../../types/nexus';
 import { nexusRpc } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
@@ -81,8 +82,8 @@ export const Gate: React.FC<{
       : `${status.item_count === 0 ? 'It is still empty' : status.item_count === 1 ? 'One entry is inside' : `${status.item_count} entries are inside`}.`;
 
   return (
-    <section className="nx-card vt-gate" data-testid={fresh ? 'vault-setup-card' : 'vault-locked-card'}>
-      <Dial typed={page === 'recover' ? key.length : pw.length} state={state} />
+    <section className="nx-card vt-gate" data-making={making} data-state={state} data-testid={fresh ? 'vault-setup-card' : 'vault-locked-card'}>
+      <Dial typed={page === 'recover' ? key.length : pw.length} state={state} busy={busy} />
       <AnimatePresence mode="wait" initial={false}>
         <motion.form
           key={page}
@@ -100,7 +101,7 @@ export const Gate: React.FC<{
               <input ref={first} type="text" required value={key} onChange={write(setKey)} placeholder="NEXUS-XXXX-XXXX" spellCheck={false} autoComplete="off" data-testid="vault-recovery-input" />
             </label>
           )}
-          <label className="pd-field">
+          <label className={making ? 'pd-field' : 'vt-pill'}>
             {making && <span>{fresh ? 'Password' : 'New password'}</span>}
             <input
               ref={page === 'recover' ? undefined : first}
@@ -115,6 +116,11 @@ export const Gate: React.FC<{
               data-testid={fresh ? 'vault-setup-pass' : page === 'recover' ? 'vault-recover-pass' : 'vault-unlock-pass'}
             />
             {making && <StrengthBar {...strength} />}
+            {!making && (
+              <button type="submit" aria-label="Open" title="Open" disabled={busy || !pw} data-testid="vault-unlock-btn">
+                {busy ? <LoaderCircle size={18} className="animate-spin" /> : <ArrowRight size={18} />}
+              </button>
+            )}
           </label>
           {making && (
             <label className="pd-field">
@@ -125,9 +131,9 @@ export const Gate: React.FC<{
           <p className="vt-wrong" role="alert">
             {wrong ?? (fresh ? 'NEXUS cannot look this password up for you. In the next step you get a key for the day you forget it.' : '')}
           </p>
-          <GlassButton type="submit" variant="primary" size="lg" className="w-full" loading={busy} testId={fresh ? 'vault-init-submit-btn' : page === 'recover' ? 'vault-recover-btn' : 'vault-unlock-btn'}>
-            {fresh ? 'Make the vault' : page === 'recover' ? 'Open and save the new password' : 'Open'}
-          </GlassButton>
+          {making && <GlassButton type="submit" variant="primary" size="lg" className="w-full" loading={busy} testId={fresh ? 'vault-init-submit-btn' : 'vault-recover-btn'}>
+            {fresh ? 'Make the vault' : 'Open and save the new password'}
+          </GlassButton>}
           {!fresh && (
             <button
               type="button"

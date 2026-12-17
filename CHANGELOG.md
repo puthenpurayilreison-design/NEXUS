@@ -4,7 +4,13 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.47 (attuale)
+## 1.0.0.48 (attuale)
+
+### Novità
+
+- 
+
+## 1.0.0.47
 
 ### Novità
 

@@ -140,7 +140,9 @@ case "${1:-help}" in
     [[ "${2:-}" =~ ^1\.0\.0\.([0-9]+)$ ]] || die "./nexus bump 1.0.0.46"
     NEW="${BASH_REMATCH[1]}"; OLD="$(grep -m1 '^version' "$BACK/Cargo.toml" | grep -oE '[0-9]+' | tail -1)"
     [ "$NEW" != "$OLD" ] || die "it is already 1.0.0.$OLD"
-    sed -i "s/^version = \"1\.0\.$OLD\"/version = \"1.0.$NEW\"/" "$BACK/Cargo.toml" "$BACK/Cargo.lock"
+    sed -i "s/^version = \"1\.0\.$OLD\"/version = \"1.0.$NEW\"/" "$BACK/Cargo.toml"
+    # Only the packages of NEXUS: other people's can have the same number by chance.
+    sed -i "/^name = \"nexus-/,/^version/s/^version = \"1\.0\.$OLD\"/version = \"1.0.$NEW\"/" "$BACK/Cargo.lock"
     sed -i "0,/\"version\": \"1\.0\.$OLD\"/s//\"version\": \"1.0.$NEW\"/" "$FRONT/package.json"
     sed -i "1,12s/\"version\": \"1\.0\.$OLD\"/\"version\": \"1.0.$NEW\"/" "$FRONT/package-lock.json"
     sed -i "s/1\.0\.0\.$OLD/1.0.0.$NEW/g" "$ROOT/scripts/nexus_setup.nsi" "$ROOT/.github/workflows/release.yml" "$ROOT/README.md" "$ROOT/installers/README.md"

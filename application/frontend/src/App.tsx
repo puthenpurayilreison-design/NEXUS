@@ -12,11 +12,11 @@ import {
   Bell,
   Bot,
   Check,
-  ChevronLeft,
   Cpu,
   Globe,
   Home,
   Info,
+  PanelLeft,
   Layers,
   LayoutGrid,
   Lock,
@@ -55,7 +55,6 @@ import {
 } from './theme/themeRegistry';
 import {
   APPLE_SPRING_SIDEBAR,
-  APPLE_SPRING_SNAPPY,
   GlassModal,
   ModuleErrorBoundary,
   NexusLogoMark,
@@ -285,9 +284,6 @@ export const App: React.FC = () => {
   const [pendingModule, setPendingModule] = useState<ModuleId>(
     initialRoute.moduleId || 'home'
   );
-  const [navPulse, setNavPulse] = useState<{ id: ModuleId; seq: number } | null>(
-    null
-  );
   const [bellPulseSeq, setBellPulseSeq] = useState(0);
   const navDelayTimerRef = useRef<number | null>(null);
   /** 1 when the next page stands below in the sidebar, -1 when above. */
@@ -296,6 +292,8 @@ export const App: React.FC = () => {
   const navigateRef = useRef<(id: ModuleId) => void>(() => undefined);
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const [titleAway, setTitleAway] = useState(false);
+  /** Something of the page is under the bar above. */
+  const [under, setUnder] = useState(false);
   const [pdfInitialTab, setPdfInitialTab] = useState<PdfStudioTabId>(
     initialRoute.pdfTab || 'images-to-pdf'
   );
@@ -934,7 +932,6 @@ export const App: React.FC = () => {
         ensureAltroRevealed(nextId);
       }
       preloadModuleChunk(nextId);
-      setNavPulse({ id: nextId, seq: Date.now() });
       if (disableMotion) {
         if (navDelayTimerRef.current !== null) {
           window.clearTimeout(navDelayTimerRef.current);
@@ -1038,173 +1035,54 @@ export const App: React.FC = () => {
     >
       {activeThemeId === 'glassmorphism' && <GlassLights page={navIndex(pendingModule)} />}
       <Tips />
-      {/* Persistent Floating Apple Liquid Glass Sidebar (Role 4 Elevated) */}
       <motion.aside
         data-testid="nexus-sidebar"
         data-surface="liquid-glass-nav"
         data-material-role="elevated"
+        data-railed={railed}
         initial={false}
-        animate={{ width: railed ? 76 : 254 }}
+        animate={{ width: railed ? 72 : 244 }}
         transition={disableMotion ? { duration: 0 } : APPLE_SPRING_SIDEBAR}
-        className="nexus-sidebar-desktop liquid-glass-elevated border-r border-[var(--glass-border)] h-full hidden lg:flex lg:flex-col justify-between z-20 shrink-0 overflow-hidden"
+        className="nexus-sidebar-desktop nx-side liquid-glass-elevated z-20 shrink-0"
       >
-        <div className="flex-1 min-h-0 flex flex-col">
-          {/* Brand Header with Full-Bleed Liquid Glass Squircle Icon + Top-Right About Info Button */}
-          <div
-            className={`${
-              railed
-                ? 'py-2.5 px-2 flex flex-col items-center justify-center gap-1.5'
-                : 'h-16 px-3.5 flex items-center justify-between gap-2'
-            } border-b border-[var(--glass-border)] shrink-0 transition-all duration-200`}
-          >
-            <motion.button
-              type="button"
-              onClick={(e) => {
-                if (e.detail > 0) e.currentTarget.blur();
-                navigateToModule('home');
-              }}
-              whileHover={disableMotion ? undefined : { scale: 1.02 }}
-              whileTap={disableMotion ? undefined : { scale: 0.96 }}
-              transition={APPLE_SPRING_SNAPPY}
-              title={railed ? 'Home' : undefined}
-              className={`flex items-center ${
-                railed ? 'justify-center' : 'gap-3'
-              } min-w-0 text-left group`}
-            >
-              <motion.div
-                animate={disableMotion ? undefined : { scale: railed ? 0.94 : 1 }}
-                transition={APPLE_SPRING_SNAPPY}
-                className="shrink-0 inline-flex items-center justify-center"
-              >
-                <NexusLogoMark size={railed ? 34 : 36} />
-              </motion.div>
-              <AnimatePresence initial={false}>
-                {!railed && (
-                  <motion.div
-                    key="brand-wordmark"
-                    initial={disableMotion ? false : { opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={disableMotion ? { opacity: 0 } : { opacity: 0, x: -8 }}
-                    transition={{ duration: disableMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-                    className="min-w-0 overflow-hidden"
-                  >
-                    <div className="text-[15px] font-black tracking-[0.2em] leading-tight whitespace-nowrap transition-colors group-hover:text-[var(--nexus-accent-ink)]">
-                      NEXUS
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.button>
-
-            <motion.button
-              type="button"
-              data-testid="nexus-about-btn"
-              aria-label="About NEXUS"
-              title="About NEXUS"
-              whileHover={disableMotion ? undefined : { scale: 1.06 }}
-              whileTap={disableMotion ? undefined : { scale: 0.92 }}
-              transition={APPLE_SPRING_SNAPPY}
-              onClick={(e) => {
-                if (e.detail > 0) e.currentTarget.blur();
-                setAboutOpen(true);
-              }}
-              className={`${
-                railed ? 'h-6 w-8 rounded-lg' : 'h-7 w-7 rounded-xl'
-              } liquid-glass-subtle glass-hover flex items-center justify-center shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--nexus-accent)] transition-colors`}
-            >
-              <Info className="w-3.5 h-3.5" />
-            </motion.button>
-          </div>
-
-          <SidebarNav
-            homeItem={NAV_ITEMS.find((it) => it.group === 'Home')}
-            items={NAV_ITEMS}
-            groups={NAV_GROUPS}
-            pendingModule={pendingModule}
-            sidebarCollapsed={railed}
-            disableMotion={disableMotion}
-            vaultInitialized={Boolean(vaultStatus?.initialized)}
-            vaultUnlocked={vaultUnlocked}
-            aiGenerating={aiSnap.generating}
-            navPulse={navPulse}
-            onPreload={preloadModuleChunk}
-            onNavigate={navigateToModule}
-            altroOpen={settings.sidebar_altro_open}
-            onToggleAltro={toggleAltro}
-          />
-        </div>
-
-        {/* Collapse Footer with Spring Chevron Rotation */}
-        <div className={`p-3 border-t border-[var(--glass-border)]${tight ? ' hidden' : ''}`}>
-          <motion.button
-            type="button"
-            data-testid="sidebar-collapse-btn"
-            aria-label={railed ? 'Expand the menu' : 'Collapse the menu'}
-            whileHover={disableMotion ? undefined : { scale: 1.015 }}
-            whileTap={disableMotion ? undefined : { scale: 0.97 }}
-            transition={APPLE_SPRING_SNAPPY}
-            onClick={toggleSidebar}
-            className="group w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl liquid-segmented-strip text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] glass-hover transition-colors whitespace-nowrap overflow-hidden"
-          >
-            <motion.span
-              animate={
-                disableMotion ? undefined : { rotate: railed ? 180 : 0 }
-              }
-              transition={APPLE_SPRING_SNAPPY}
-              className="inline-flex items-center justify-center shrink-0"
-            >
-              <ChevronLeft className="w-4 h-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
-            </motion.span>
-            <AnimatePresence initial={false}>
-              {!railed && (
-                <motion.span
-                  key="collapse-label"
-                  initial={disableMotion ? false : { opacity: 0, width: 0 }}
-                  animate={{ opacity: 1, width: 'auto' }}
-                  exit={disableMotion ? { opacity: 0 } : { opacity: 0, width: 0 }}
-                  transition={{ duration: disableMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
-                  className="overflow-hidden"
-                >
-                  Collapse
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </motion.button>
-        </div>
+        <header>
+          <button type="button" className="nx-brand" aria-label="NEXUS, Home" title={railed ? 'Home' : undefined} onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); navigateToModule('home'); }}>
+            <NexusLogoMark size={34} />
+            <span>NEXUS</span>
+          </button>
+          {!tight && (
+            <button type="button" className="nx-icon-btn" data-testid="sidebar-collapse-btn" aria-label={railed ? 'Expand the menu' : 'Collapse the menu'} title={railed ? 'Expand the menu' : 'Collapse the menu'} onClick={toggleSidebar}>
+              <PanelLeft size={17} />
+            </button>
+          )}
+        </header>
+        <SidebarNav
+          items={NAV_ITEMS}
+          groups={NAV_GROUPS}
+          pendingModule={pendingModule}
+          railed={railed}
+          vaultInitialized={Boolean(vaultStatus?.initialized)}
+          vaultUnlocked={vaultUnlocked}
+          aiGenerating={aiSnap.generating}
+          onPreload={preloadModuleChunk}
+          onNavigate={navigateToModule}
+          moreOpen={settings.sidebar_altro_open}
+          onToggleMore={toggleAltro}
+        />
+        <footer>
+          <button type="button" className="nx-side-about" data-testid="nexus-about-btn" aria-label="About NEXUS" title={railed ? 'About NEXUS' : undefined} onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setAboutOpen(true); }}>
+            <Info size={16} /> <span>About NEXUS</span>
+          </button>
+        </footer>
       </motion.aside>
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col h-full min-w-0 relative z-10 nexus-tabbar-pad">
-        {/* Top Translucent Liquid Glass Command Header (Role 4 Elevated) */}
-        <header
-          data-surface="liquid-glass-topbar"
-          data-material-role="elevated"
-          className="h-16 px-4 sm:px-6 border-b border-[var(--glass-border)] liquid-glass-elevated flex items-center justify-between gap-4 shrink-0 relative z-30"
-        >
+        <header data-surface="liquid-glass-topbar" className="nx-bar" data-over={under || undefined}>
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <motion.button
-              type="button"
-              data-testid="global-search-trigger"
-              data-surface="liquid-glass-segmented"
-              whileHover={disableMotion ? undefined : { y: -1, scale: 1.006 }}
-              whileTap={disableMotion ? undefined : { scale: 0.985 }}
-              transition={APPLE_SPRING_SNAPPY}
-              onClick={(e) => {
-                if (e.detail > 0) e.currentTarget.blur();
-                setSearchOpen(true);
-              }}
-              className="liquid-segmented-strip liquid-glass-interactive rounded-xl px-3.5 h-9 w-full sm:w-[340px] sm:shrink flex items-center justify-between text-[13px] text-[var(--text-secondary)]"
-            >
-              <span className="flex items-center gap-2 truncate">
-                <Search className="w-3.5 h-3.5 text-[var(--nexus-accent-ink)] shrink-0" />
-                <span className="truncate">
-                  Search or paste a link
-                </span>
-              </span>
-              <kbd className="nx-kbd px-1.5 py-0.5 rounded glass-track text-[11px] font-mono shrink-0 ml-2">
-                Ctrl+K
-              </kbd>
-            </motion.button>
+            <button type="button" data-testid="global-search-trigger" className="nx-search" onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setSearchOpen(true); }}>
+              <Search size={15} /><span>Search or paste a link</span><kbd>Ctrl K</kbd>
+            </button>
             {/* The name of the page comes up here when its title has scrolled away. */}
             <button
               type="button"
@@ -1238,25 +1116,21 @@ export const App: React.FC = () => {
               </button>
             )}
 
-            {/* Independent Quick Theme Selector Popover */}
+            <div className="nx-bar-group">
             <div ref={themeMenuRef} className="relative">
               <motion.button
                 type="button"
                 data-testid="topbar-theme-picker-btn"
                 aria-haspopup="menu"
                 aria-expanded={themeMenuOpen}
-                whileHover={disableMotion ? undefined : { y: -1, scale: 1.03 }}
-                whileTap={disableMotion ? undefined : { scale: 0.95 }}
-                transition={APPLE_SPRING_SNAPPY}
                 onClick={(e) => {
                   if (e.detail > 0) e.currentTarget.blur();
                   setThemeMenuOpen((o) => !o);
                 }}
                 title="Theme"
-                className="h-9 px-3 rounded-xl liquid-segmented-strip liquid-glass-interactive inline-flex items-center justify-center gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                aria-label={`Theme: ${activeThemeDef.shortLabel}`}
               >
-                <Palette className="w-3.5 h-3.5 text-[var(--nexus-accent-ink)] shrink-0" />
-                <span className="hidden sm:inline">{activeThemeDef.shortLabel}</span>
+                <Palette className="w-4 h-4" />
               </motion.button>
 
               <AnimatePresence>
@@ -1329,14 +1203,11 @@ export const App: React.FC = () => {
                   ? 'Switch to Light appearance'
                   : 'Switch to Dark appearance'
               }
-              whileHover={disableMotion ? undefined : { y: -1, scale: 1.05 }}
-              whileTap={disableMotion ? undefined : { scale: 0.92 }}
-              transition={APPLE_SPRING_SNAPPY}
               onClick={(e) => {
                 if (e.detail > 0) e.currentTarget.blur();
                 quickToggleTheme();
               }}
-              className="h-9 w-9 inline-flex items-center justify-center rounded-xl liquid-segmented-strip liquid-glass-interactive text-[var(--text-secondary)] hover:text-[var(--nexus-accent-ink)] overflow-hidden"
+             
               title={settings.theme === 'dark' ? 'Light' : 'Dark'}
             >
               <AnimatePresence mode="wait" initial={false}>
@@ -1364,9 +1235,6 @@ export const App: React.FC = () => {
               type="button"
               data-testid="notification-center-btn"
               aria-label="Open Notification Center"
-              whileHover={disableMotion ? undefined : { y: -1, scale: 1.05 }}
-              whileTap={disableMotion ? undefined : { scale: 0.92 }}
-              transition={APPLE_SPRING_SNAPPY}
               onClick={(e) => {
                 if (e.detail > 0) e.currentTarget.blur();
                 setBellPulseSeq((s) => s + 1);
@@ -1378,7 +1246,7 @@ export const App: React.FC = () => {
                     loadNotifications();
                   });
               }}
-              className="relative h-9 w-9 inline-flex items-center justify-center rounded-xl liquid-segmented-strip liquid-glass-interactive text-[var(--text-secondary)] hover:text-[var(--nexus-accent-ink)]"
+             
               title="Notifications"
             >
               <motion.span
@@ -1399,13 +1267,15 @@ export const App: React.FC = () => {
                 </span>
               )}
             </motion.button>
+            </div>
           </div>
         </header>
 
         {/* Scrollable Workspace Viewport */}
         <main
           ref={mainScrollRef}
-          onScroll={(e) => e.target === e.currentTarget && setTitleAway(e.currentTarget.scrollTop > 72)}
+          data-tool={activeModule}
+          onScroll={(e) => { if (e.target !== e.currentTarget) return; setTitleAway(e.currentTarget.scrollTop > 72); setUnder(e.currentTarget.scrollTop > 4); }}
           className="nx-main flex-1 overflow-y-auto p-4 sm:p-6 select-text"
         >
           <div className="max-w-[1360px] mx-auto">

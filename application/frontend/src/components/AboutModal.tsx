@@ -6,13 +6,9 @@ import { nexusRpc } from '../api/client';
 import type { AppInfo } from '../types/nexus';
 import { isMotionDisabled, NexusLogoMark } from './GlassUI';
 import { CreditsShow, type Act } from './CreditsShow';
+import { Face, noCall, useDock } from './CreditsFace';
 // Names, roles, sentences and logos are in content/credits.ts
 import { PEOPLE, ROLES, TEXT, type Who } from '../content/credits';
-
-const Face: React.FC<{ who: Who; large?: boolean }> = ({ who, large }) => {
-  const p = PEOPLE[who];
-  return <span className="cr-face" data-who={who} data-large={large || undefined}><img src={p.logo} alt="" draggable={false} /></span>;
-};
 
 const ACTS: Act[] = ['name', 'pair', 'cast'];
 const LASTS: Partial<Record<Act, number>> = { name: 4600, pair: 6800 };
@@ -27,6 +23,8 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  const call = useRef(noCall());
+  useDock(box, call, open && act !== 'name', `${act}${round}`);
   const gold = typeof document !== 'undefined' && document.documentElement.dataset.nexusTheme === 'gold';
 
   useEffect(() => {
@@ -81,7 +79,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
           transition={{ duration: still ? 0 : 0.5 }}
         >
           {!gold && <div className="cr-light" aria-hidden="true"><i /><i /><i /></div>}
-          {!still && <CreditsShow act={act} gold={gold} />}
+          {!still && <CreditsShow act={act} gold={gold} call={call} />}
 
           <AnimatePresence mode="wait" initial={false}>
             {act === 'name' && (
@@ -116,7 +114,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
                         {r.who.map((w, k) => (
                           <React.Fragment key={w}>
                             {r.together && k > 0 && <em aria-hidden="true">×</em>}
-                            <motion.b data-me={lit === w || undefined} onPointerEnter={() => setLit(w)} initial={still ? false : { opacity: 0, y: 22, scale: 0.6 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 19, delay: 0.32 + i * 0.13 + k * 0.07 }}><Face who={w} />{PEOPLE[w].name}</motion.b>
+                            <motion.b data-me={lit === w || undefined} onPointerEnter={() => setLit(w)} initial={still ? false : { opacity: 0, y: 70 - i * 34, x: k * -30, scale: 0.2, rotate: (k % 2 ? 1 : -1) * 26 }} animate={{ opacity: 1, y: 0, x: 0, scale: 1, rotate: 0 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 17, delay: 0.3 + i * 0.12 + k * 0.08, opacity: { duration: 0.2, delay: 0.3 + i * 0.12 + k * 0.08 } }}><Face who={w} />{PEOPLE[w].name}</motion.b>
                           </React.Fragment>
                         ))}
                       </div>

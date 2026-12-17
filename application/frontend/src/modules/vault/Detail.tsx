@@ -4,6 +4,7 @@ import type { VaultItem } from '../../types/nexus';
 import { openExternalUrl } from '../../api/client';
 import { ActionMenu } from '../../components/ActionMenu';
 import { GlassButton } from '../../components/GlassUI';
+import { tint } from '../../components/Win';
 import { linkOf, siteOf, strengthOf, type Health } from './model';
 
 export const Avatar: React.FC<{ item: VaultItem; large?: boolean }> = ({ item, large }) => {
@@ -11,7 +12,7 @@ export const Avatar: React.FC<{ item: VaultItem; large?: boolean }> = ({ item, l
   const note = !item.data.password && !item.data.username && !item.data.email && item.data.notes;
   const size = large ? 'w-6 h-6' : 'w-[18px] h-[18px]';
   return (
-    <span className="vt-avatar" data-large={large} aria-hidden="true">
+    <span className="vt-avatar" data-large={large} data-tint={tint(item.data.title)} aria-hidden="true">
       {type === 'code_password' ? <Hash className={size} /> : type === 'access_key' ? <Fingerprint className={size} /> : note ? <StickyNote className={size} /> : ([...item.data.title.trim()][0] ?? '?').toUpperCase()}
     </span>
   );

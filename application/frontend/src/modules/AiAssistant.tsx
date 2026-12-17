@@ -4,7 +4,7 @@ import { Showcase } from '../components/Showcase';
 import { BinaryScene, CalcScene, CodeScene, WavesScene } from '../components/showcaseScenes';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowUp, Bot, Check, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, LoaderCircle, Paperclip, PanelLeft, PenLine, Pencil, Pin, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, X, Zap,
+  ArrowUp, Bot, Check, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, LoaderCircle, PanelLeft, PenLine, Pencil, Pin, Plus, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, X, Zap,
 } from 'lucide-react';
 import {
   AiAttachment,
@@ -24,7 +24,6 @@ import {
 } from '../api/aiService';
 import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
 import { ActionMenu } from '../components/ActionMenu';
-import { PageHead } from '../components/PageHead';
 import { ProgressRing } from '../components/motionKit';
 import { Group, Pick, Row, SwitchRow } from '../components/Rows';
 import { NexusSlider } from '../components/NexusSlider';
@@ -50,18 +49,30 @@ const STARTERS = [
 ];
 
 /** The thoughts of the model stay closed until somebody asks for them. */
-const Thoughts: React.FC<{ text: string; busy: boolean }> = ({ text, busy }) => {
+const Thoughts: React.FC<{ text: string; busy: boolean; ms?: number }> = ({ text, busy, ms = 0 }) => {
   const [open, setOpen] = useState(false);
   if (!text.trim()) return null;
+  const secs = Math.round(ms / 1000);
+  const label = busy ? 'Thinking' : secs < 2 ? 'How it got there' : secs < 90 ? `Thought for ${secs} seconds` : `Thought for ${Math.round(secs / 60)} minutes`;
   return (
     <div className="ai-fold" data-testid="ai-thinking-panel" data-open={open}>
       <button type="button" data-testid="ai-thinking-toggle-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span data-busy={busy || undefined}>{busy ? 'Thinking' : 'How it got there'}</span> <ChevronDown size={15} />
+        {busy && <AiOrb busy size={20} />}<span data-busy={busy || undefined}>{label}</span> <ChevronDown size={15} />
       </button>
       <div><div>{open && <p data-testid="ai-thinking-content">{text}</p>}</div></div>
     </div>
   );
 };
+
+/** Under which heading a conversation stands in the list. */
+const dayOf = (iso: string, pinned: boolean): string => {
+  if (pinned) return 'Kept on top';
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const days = (start.getTime() - new Date(iso).getTime()) / 86_400_000;
+  return days <= 0 ? 'Today' : days <= 1 ? 'Yesterday' : days <= 7 ? 'Last 7 days' : days <= 30 ? 'Last 30 days' : 'Earlier';
+};
+
+const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Still awake?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 
 /** Says what was really checked. An answer nothing checked gets no mark. */
 const Proof: React.FC<{ metadata?: OmniMessageMetadata | null; live?: LiveOmniExecution | null }> = ({ metadata, live }) => {
@@ -71,9 +82,9 @@ const Proof: React.FC<{ metadata?: OmniMessageMetadata | null; live?: LiveOmniEx
   const status = v?.status || 'model_only';
   const provider = metadata?.provider_used || live?.providerUsed || '';
   const lines = [...tools.map((t) => `${t.title}: ${t.summary}`), ...(v?.evidence ?? []), ...(v?.confirmed_errors ?? []).map((e) => `Corrected: ${e}`)];
-  if (status === 'model_only' && lines.length === 0 && !provider.startsWith('openai_compatible:')) return null;
+  if ((status === 'model_only' || status === 'code_read') && lines.length === 0 && !provider.startsWith('openai_compatible:')) return null;
   const good = status === 'verified' || status === 'self_corrected';
-  const label = status === 'verified' ? 'Checked by calculation' : status === 'self_corrected' ? 'Checked and corrected' : status === 'advisory' ? 'Read with care' : tools.length ? 'Tools used' : `Answered by ${provider.replace(/^openai_compatible:/, '')}`;
+  const label = status === 'verified' ? 'Checked by calculation' : status === 'self_corrected' ? 'Checked and corrected' : status === 'advisory' ? 'Read with care' : status === 'code_read' ? 'Code read for mistakes, not run' : tools.length ? 'Tools used' : `Answered by ${provider.replace(/^openai_compatible:/, '')}`;
   return (
     <div className="ai-fold" data-testid="ai-omnibrain-bar" data-open={open} data-tone={good ? 'good' : status === 'advisory' ? 'warn' : undefined}>
       <button type="button" data-testid="ai-verification-badge" aria-expanded={lines.length ? open : undefined} disabled={!lines.length} onClick={() => setOpen((o) => !o)}>
@@ -429,57 +440,22 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   return (
     <div
       data-testid="ai-module"
-      className="fw"
+      className="fw ai-page"
       onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragActive(false); }}
       onDrop={(e) => { e.preventDefault(); setDragActive(false); if (e.dataTransfer.files?.length) void handleAttachFiles(e.dataTransfer.files); }}
     >
-      <PageHead icon={<Bot className="w-5 h-5" />} title="NEXUS AI" note={<span className="ai-state" data-testid="ai-connection-badge" data-on={ready}><i />{state}</span>}>
-        <Pick
-          testId="ai-model-select"
-          className="ai-model"
-          aria-label="Model"
-          disabled={noModel}
-          value={noModel ? '' : isAutoRouting || !ai.status?.models.length ? 'auto' : selectedModel?.name ?? ''}
-          onChange={(e) => { if (e.target.value) nexusAiStore.selectModel(e.target.value).catch(fail); }}
-        >
-          {noModel ? <option value="">No model</option> : (
-            <>
-              <option value="auto">Best for each question</option>
-              {(ai.status?.models ?? []).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
-            </>
-          )}
-        </Pick>
-        <ActionMenu
-          label="More for NEXUS AI"
-          testId="ai-more"
-          actions={[
-            { id: 'settings', label: 'Settings', icon: SlidersHorizontal, run: () => setConfigOpen(true) },
-            { id: 'get', label: 'Get a model', icon: HardDriveDownload, run: () => setPullModalOpen(true) },
-            { id: 'look', label: 'Look for Ollama again', icon: RotateCcw, run: () => void nexusAiStore.refreshStatus() },
-            ...(selectedModel && !ai.generating ? [selectedModel.loaded
-              ? { id: 'free', label: 'Free the memory', icon: PowerOff, apart: true, run: () => void nexusAiStore.unloadSelectedModel().then(() => notify('The model left the memory.', 'success')).catch(fail) }
-              : { id: 'load', label: 'Prepare the model', icon: Zap, apart: true, run: () => void nexusAiStore.loadSelectedModel().then(() => notify('The model is ready.', 'success')).catch(fail) }] : []),
-            ...(messages.length ? [{ id: 'save', label: 'Save this conversation', icon: Download, run: handleExportMarkdown }] : []),
-          ]}
-        />
-      </PageHead>
-
-      {pull && (
-        <div className="nx-card ai-pull" data-testid="ai-pull-progress-banner">
-          <ProgressRing size={42} stroke={4} value={pull.totalBytes > 0 && pull.percent != null ? pull.percent : null} label={`Download of ${pull.model}`} />
-          <div className="dl-text"><strong>{pull.model}</strong><small data-tone={pull.error ? 'bad' : undefined}>{pull.error ?? (pull.totalBytes > 0 ? `${formatBytes(pull.completedBytes)} of ${formatBytes(pull.totalBytes)}` : pull.status)}</small></div>
-          {pull.active && <button type="button" className="rw-btn" data-testid="ai-pull-cancel-btn" onClick={() => nexusAiStore.cancelModelPull()}>Stop</button>}
-        </div>
-      )}
-
       <section className="nx-card ai-work" data-list={listOpen} data-over={dragActive || undefined}>
         <aside className="ai-list" data-testid="ai-history-panel" {...(listOpen ? {} : { inert: '' })}>
           <div>
             <label className="nx-field"><Search size={16} /><input data-testid="ai-conv-search-input" value={convSearch} onChange={(e) => setConvSearch(e.target.value)} placeholder="Search" aria-label="Search the conversations" /></label>
             <ul data-testid="ai-conv-list">
               <AnimatePresence initial={false}>
-                {filteredConversations.map((c) => (
+                {filteredConversations.flatMap((c, i) => {
+                  const day = dayOf(c.updated_at, c.pinned);
+                  const before = filteredConversations[i - 1];
+                  const head = !before || dayOf(before.updated_at, before.pinned) !== day;
+                  return [head && <motion.li key={day} className="ai-day" layout={still ? false : 'position'} exit={{ opacity: 0, transition: { duration: 0 } }}>{day}</motion.li>, (
                   <motion.li key={c.id} layout={still ? false : 'position'} exit={still ? undefined : { opacity: 0, x: -24, transition: { duration: 0.14 } }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 480, damping: 42 }} data-testid="ai-conv-item" data-on={ai.activeConversationId === c.id || undefined}>
                     {renamingConvId === c.id ? (
                       <form onSubmit={(e) => { e.preventDefault(); if (renameDraft.trim()) nexusAiStore.renameConversation(c.id, renameDraft).then(() => setRenamingConvId(null)).catch(fail); }}>
@@ -489,7 +465,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                       <>
                         <button type="button" onClick={() => { nexusAiStore.selectConversation(c.id); if (window.innerWidth < 900) setListOpen(false); }}>
                           <strong>{ai.generating && ai.generatingConversationId === c.id ? <LoaderCircle size={13} className="animate-spin" /> : c.pinned ? <Pin size={13} /> : null}{c.title}</strong>
-                          <small>{c.preview ? c.preview.replace(/^[#*`>\s-]+/, '') : 'Empty'}</small>
+                          <small>{c.preview ? c.preview.replace(/[#*`>|]+/g, ' ').trim() : 'Empty'}</small>
                         </button>
                         <ActionMenu
                           label={`More for ${c.title}`}
@@ -502,7 +478,8 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                       </>
                     )}
                   </motion.li>
-                ))}
+                  )];
+                })}
               </AnimatePresence>
               {filteredConversations.length === 0 && <li className="vt-none">{convSearch.trim() ? 'Nothing matches.' : 'Your conversations appear here.'}</li>}
             </ul>
@@ -512,16 +489,54 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
         <div className="ai-main">
           <header>
             <button type="button" className="nx-icon-btn" aria-expanded={listOpen} aria-label="Conversations" title="Conversations" data-testid={listOpen ? 'ai-collapse-history-btn' : 'ai-expand-history-btn'} onClick={() => setListOpen((v) => !v)}><PanelLeft size={18} /></button>
-            <h3>{conv && messages.length ? conv.title : 'New conversation'}</h3>
+            <div className="ai-title">
+              <h2>{conv && messages.length ? conv.title : 'NEXUS AI'}</h2>
+              <div>
+                <span className="ai-state" data-testid="ai-connection-badge" data-on={ready} title={state}><i /><b>{ready ? 'On this computer' : state}</b></span>
+                {!noModel && (
+                  <Pick
+                    testId="ai-model-select"
+                    className="ai-model"
+                    aria-label="Model"
+                    value={isAutoRouting || !ai.status?.models.length ? 'auto' : selectedModel?.name ?? ''}
+                    onChange={(e) => { if (e.target.value) nexusAiStore.selectModel(e.target.value).catch(fail); }}
+                  >
+                    <option value="auto">Best for each question</option>
+                    {(ai.status?.models ?? []).map((m) => <option key={m.name} value={m.name}>{MODELS.find((x) => x.id === m.name)?.name ?? m.name}</option>)}
+                  </Pick>
+                )}
+              </div>
+            </div>
             <button type="button" className="nx-icon-btn" aria-label="New conversation" title="New conversation" data-testid="ai-new-chat-btn" onClick={() => { void nexusAiStore.startNewConversation(); composerRef.current?.focus(); }}><PenLine size={18} /></button>
+            <ActionMenu
+              label="More for NEXUS AI"
+              testId="ai-more"
+              actions={[
+                { id: 'settings', label: 'Settings', icon: SlidersHorizontal, run: () => setConfigOpen(true) },
+                { id: 'get', label: 'Get a model', icon: HardDriveDownload, run: () => setPullModalOpen(true) },
+                { id: 'look', label: 'Look for Ollama again', icon: RotateCcw, run: () => void nexusAiStore.refreshStatus() },
+                ...(selectedModel && !ai.generating ? [selectedModel.loaded
+                  ? { id: 'free', label: 'Free the memory', icon: PowerOff, apart: true, run: () => void nexusAiStore.unloadSelectedModel().then(() => notify('The model left the memory.', 'success')).catch(fail) }
+                  : { id: 'load', label: 'Prepare the model', icon: Zap, apart: true, run: () => void nexusAiStore.loadSelectedModel().then(() => notify('The model is ready.', 'success')).catch(fail) }] : []),
+                ...(messages.length ? [{ id: 'save', label: 'Save this conversation', icon: Download, run: handleExportMarkdown }] : []),
+              ]}
+            />
           </header>
+
+          {pull && (
+            <div className="ai-pull" data-testid="ai-pull-progress-banner">
+              <ProgressRing size={42} stroke={4} value={pull.totalBytes > 0 && pull.percent != null ? pull.percent : null} label={`Download of ${pull.model}`} />
+              <div className="dl-text"><strong>{pull.model}</strong><small data-tone={pull.error ? 'bad' : undefined}>{pull.error ?? (pull.totalBytes > 0 ? `${formatBytes(pull.completedBytes)} of ${formatBytes(pull.totalBytes)}` : pull.status)}</small></div>
+              {pull.active && <button type="button" className="rw-btn" data-testid="ai-pull-cancel-btn" onClick={() => nexusAiStore.cancelModelPull()}>Stop</button>}
+            </div>
+          )}
 
           <div ref={viewportRef} onScroll={handleViewportScroll} data-testid="ai-messages-viewport" className="ai-view">
             <div className="ai-flow">
               {messages.length === 0 ? (
                 <div className="ai-hello">
-                  <AiOrb busy={false} />
-                  <h3>{ready || hasEnabledFallback ? 'What do you want to know?' : 'An assistant that stays on this computer'}</h3>
+                  <AiOrb busy={false} size={104} />
+                  <h3>{ready || hasEnabledFallback ? hello() : 'An assistant that stays on this computer'}</h3>
                   {ai.status && !ready && !hasEnabledFallback ? (
                     <div className="ai-setup" data-testid="ai-diagnostic-banner">
                       <p>{ai.status.state === 'no_qwen35_models' ? 'Ollama works. It only needs a model, which is downloaded once.' : ai.status.state === 'ollama_not_installed' ? 'It needs Ollama, a free program. Install it, then come back here.' : 'Start Ollama, then try again.'} Exact calculations work already.</p>
@@ -534,7 +549,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                         )}
                       </div>
                     </div>
-                  ) : <p>Nothing you write leaves this computer{hasEnabledFallback ? ', unless the online service you added has to answer' : ''}.</p>}
+                  ) : <p>What do you want to know? Nothing you write leaves this computer{hasEnabledFallback ? ', unless the online service you added has to answer' : ''}.</p>}
                   <Showcase label="Something to begin with" testId="ai-starters" items={STARTERS.map((x) => ({ id: x.title, title: x.title, text: x.prompt, scene: x.scene, run: () => { nexusAiStore.setComposerText(x.prompt); composerRef.current?.focus(); } }))} />
                 </div>
               ) : (
@@ -574,7 +589,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                   }
                   return (
                     <article key={m.id} data-testid="ai-msg-assistant" className="ai-theirs" data-busy={busy || undefined}>
-                      <Thoughts text={m.thinking} busy={busy && !m.content.trim()} />
+                      <Thoughts text={m.thinking} busy={busy && !m.content.trim()} ms={m.metadata?.ttft_ms} />
                       {busy && !m.content && !m.thinking && <span role="status" aria-label="Working on the answer"><AiOrb busy size={34} /></span>}
                       {m.content && (
                         <div data-testid="ai-msg-content">
@@ -625,8 +640,17 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
             <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" multiple data-testid="ai-image-input" className="hidden" onChange={(e) => { if (e.target.files?.length) void handleAttachFiles(e.target.files); e.target.value = ''; }} />
             <input ref={fileInputRef} type="file" multiple data-testid="ai-file-input" className="hidden" onChange={(e) => { if (e.target.files?.length) void handleAttachFiles(e.target.files); e.target.value = ''; }} />
             <div>
-              <button type="button" className="nx-icon-btn" data-testid="ai-attach-file-btn" disabled={ai.uploadingAttachment} aria-label="Add a file" title="Add a file" onClick={() => fileInputRef.current?.click()}>{ai.uploadingAttachment ? <LoaderCircle size={18} className="animate-spin" /> : <Paperclip size={18} />}</button>
-              <button type="button" className="nx-icon-btn" data-testid="ai-attach-image-btn" disabled={!supportsVision || ai.uploadingAttachment} aria-label="Add a picture" title={supportsVision ? 'Add a picture' : 'This model cannot see pictures'} onClick={() => imageInputRef.current?.click()}><ImagePlus size={18} /></button>
+              <ActionMenu
+                label="Add something"
+                testId="ai-attach-btn"
+                className="ai-plus"
+                off={ai.uploadingAttachment}
+                icon={ai.uploadingAttachment ? <LoaderCircle size={18} className="animate-spin" /> : <Plus size={20} />}
+                actions={[
+                  { id: 'file', label: 'File', icon: FileText, run: () => fileInputRef.current?.click() },
+                  ...(supportsVision ? [{ id: 'picture', label: 'Picture', icon: ImagePlus, run: () => imageInputRef.current?.click() }] : []),
+                ]}
+              />
               <textarea ref={composerRef} data-testid="ai-composer-input" rows={1} value={ai.composerText} aria-label="Your message" placeholder={selectedModel || hasEnabledFallback ? 'Ask something' : 'Write a calculation'} onChange={(e) => nexusAiStore.setComposerText(e.target.value)} onPaste={handleComposerPaste} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }} />
               {ai.generating
                 ? <button type="button" className="ai-send" data-testid="ai-stop-btn" aria-label="Stop" title="Stop" onClick={() => nexusAiStore.stopGeneration()}><Square size={14} fill="currentColor" /></button>

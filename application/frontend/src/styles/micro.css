@@ -7,7 +7,6 @@
 }
 
 /* ---- the page slides under the top bar ---- */
-.nx-main { margin-top: -64px; padding-top: calc(64px + 1.5rem) !important; scroll-padding-top: 80px; }
 .nx-main::-webkit-scrollbar-track { margin-top: 64px; }
 
 /* ---- label of an icon (Tips.tsx) ---- */
@@ -71,7 +70,6 @@
 html[data-user-motion-off='true'] :is(svg, .vt-avatar, .fw-thumb, .tm-big, .nx-toast path) { transition: none !important; animation: none !important; }
 
 /* ---- names in the side menu ---- */
-.nx-nav-title { padding: 10px 14px 3px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 
 /* ---- the title of the page, in the top bar, once it has scrolled away ---- */
 .nx-bar-title { display: none; align-items: center; gap: 8px; min-width: 0; margin-inline: 10px auto; padding: 6px 10px; border-radius: 10px; font-size: 15px; font-weight: 640; letter-spacing: -0.01em; color: var(--text-primary); opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity 180ms, transform 380ms var(--nexus-ease-spring); }

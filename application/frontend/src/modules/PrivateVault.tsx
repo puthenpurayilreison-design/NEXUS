@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArchiveRestore, CircleAlert, Download, FileUp, FolderPlus, KeyRound, LifeBuoy, Lock, LockKeyhole, LockKeyholeOpen, Plus, Search, ShieldAlert, Star, type LucideIcon } from 'lucide-react';
+import { ArchiveRestore, CircleAlert, Download, FileUp, FolderPlus, KeyRound, LifeBuoy, Lock, LockKeyhole, Plus, Search, ShieldAlert, Star, type LucideIcon } from 'lucide-react';
 import type { AppSettings, VaultItem, VaultStatus } from '../types/nexus';
 import { nexusRpc } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
+import { Win } from '../components/Win';
 import { ConfirmDialog, GlassButton } from '../components/GlassUI';
 import { isMotionDisabled } from '../utils/motion';
 import { said } from './files/JobList';
@@ -23,6 +24,9 @@ interface Props {
 
 /** 'all', 'starred', 'check', or "c:" and "f:" with a category or a folder. */
 type Group = string;
+
+/** The heading an entry stands under in a long list. */
+const letterOf = (i: VaultItem) => { const c = (i.data.title.trim()[0] ?? '#').normalize('NFD')[0].toUpperCase(); return /\p{L}/u.test(c) ? c : '#'; };
 
 export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, onCopySensitive, onVaultStateChanged, notify }) => {
   const [status, setStatus] = useState<VaultStatus | null>(initialStatus);
@@ -190,8 +194,8 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
   }
 
   const chip = (g: { id: Group; label: string; n: number; icon?: LucideIcon; tone?: string }) => (
-    <button key={g.id} type="button" aria-pressed={!find && group === g.id} data-tone={g.tone} onClick={() => (setFind(''), setGroup(g.id))}>
-      {g.icon && <g.icon className="w-[17px] h-[17px]" />}
+    <button key={g.id} type="button" aria-pressed={!find && group === g.id} data-tone={g.tone} data-group={g.icon ? g.id : undefined} onClick={() => (setFind(''), setGroup(g.id))}>
+      {g.icon && <i><g.icon className="w-[16px] h-[16px]" /></i>}
       <span>{g.label}</span>
       <em>{g.n}</em>
     </button>
@@ -212,40 +216,27 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
         />
       ) : (
         <motion.div className="vt-open" data-testid="vault-unlocked-workspace" initial={still ? false : { opacity: 0, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: still ? 0 : 0.22 }}>
-          <div className="md-head">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="nexus-module-header-badge">
-                <LockKeyholeOpen className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-2xl font-bold tracking-tight">Private Vault</h2>
-                <p className="text-sm text-[var(--text-muted)]">
-                  Locks itself after {status.auto_lock_minutes} {status.auto_lock_minutes === 1 ? 'minute' : 'minutes'} without use
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <GlassButton variant="primary" onClick={() => setEditing({ item: null })} testId="vault-new-item-btn">
-                <Plus className="w-4 h-4" /> New entry
-              </GlassButton>
-              <GlassButton onClick={() => void lock()} testId="vault-lock-btn">
-                <Lock className="w-4 h-4" /> Lock
-              </GlassButton>
-              <ActionMenu
-                label="More for the vault"
-                testId="vault-more"
-                actions={[
-                  { id: 'import', label: 'Import passwords', icon: FileUp, run: () => setSheet('import') },
-                  { id: 'copy', label: 'Save a copy', icon: Download, run: () => setSheet('copy') },
-                  { id: 'restore', label: 'Restore a copy', icon: ArchiveRestore, run: () => setSheet('restore') },
-                  { id: 'category', label: 'New category', icon: FolderPlus, run: () => setSheet('category') },
-                  { id: 'password', label: 'Change the password', icon: KeyRound, apart: true, run: () => setSheet('password') },
-                  { id: 'key', label: 'New recovery key', icon: LifeBuoy, run: () => setSheet('key') },
-                ]}
-              />
-            </div>
-          </div>
-
+          <Win
+            left={<div><h2>Private Vault</h2><p>Locks itself after {status.auto_lock_minutes} {status.auto_lock_minutes === 1 ? 'minute' : 'minutes'} without use</p></div>}
+            right={
+              <>
+                <button type="button" className="nx-win-do" data-testid="vault-new-item-btn" onClick={() => setEditing({ item: null })}><Plus size={16} /> <span>New entry</span></button>
+                <button type="button" className="nx-win-do" data-quiet="true" data-testid="vault-lock-btn" onClick={() => void lock()}><Lock size={15} /> <span>Lock</span></button>
+                <ActionMenu
+                  label="More for the vault"
+                  testId="vault-more"
+                  actions={[
+                    { id: 'import', label: 'Import passwords', icon: FileUp, run: () => setSheet('import') },
+                    { id: 'copy', label: 'Save a copy', icon: Download, run: () => setSheet('copy') },
+                    { id: 'restore', label: 'Restore a copy', icon: ArchiveRestore, run: () => setSheet('restore') },
+                    { id: 'category', label: 'New category', icon: FolderPlus, run: () => setSheet('category') },
+                    { id: 'password', label: 'Change the password', icon: KeyRound, apart: true, run: () => setSheet('password') },
+                    { id: 'key', label: 'New recovery key', icon: LifeBuoy, run: () => setSheet('key') },
+                  ]}
+                />
+              </>
+            }
+          >
           {(status.damaged_count ?? 0) > 0 && (
             <div className="md-notice">
               <CircleAlert className="w-4 h-4" />
@@ -259,7 +250,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
           )}
 
           {items.length === 0 ? (
-            <div className="nx-card md-empty">
+            <div className="md-empty">
               <KeyRound className="w-9 h-9" strokeWidth={1.5} />
               <h3>Your vault is open and empty</h3>
               <p>Write your first entry, or bring the passwords your browser has saved.</p>
@@ -273,9 +264,9 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
               </div>
             </div>
           ) : (
-            <div className="nx-card vt-work" data-picked={chosen !== null}>
+            <div className="vt-work" data-picked={chosen !== null}>
               <nav aria-label="Groups">
-                {groups.main.map(chip)}
+                <div className="vt-cards">{groups.main.map(chip)}</div>
                 {groups.cats.length > 0 && <h4>Categories</h4>}
                 {groups.cats.map(chip)}
                 {groups.folders.length > 0 && <h4>Folders</h4>}
@@ -287,8 +278,9 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
                   <input type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search everything" aria-label="Search in the vault" data-testid="vault-search" />
                 </label>
                 <ul>
-                  {visible.map((i) => (
+                  {visible.map((i, n) => (
                     <li key={i.id}>
+                      {visible.length > 7 && letterOf(i) !== (n ? letterOf(visible[n - 1]) : '') && <h5>{letterOf(i)}</h5>}
                       <button type="button" data-entry={i.id} data-testid="vault-item" aria-pressed={pick === i.id} onClick={() => setPick(i.id)}>
                         <Avatar item={i} />
                         <span>
@@ -328,6 +320,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
               </div>
             </div>
           )}
+          </Win>
 
           <Editor
             open={editing !== null}

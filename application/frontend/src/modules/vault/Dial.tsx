@@ -8,7 +8,7 @@ const TICKS = Array.from({ length: 60 }, (_, i) => i);
  * The lock of the vault. Every character typed turns the dial once, left and
  * right in turn like on a real safe; the shackle opens when the password fits.
  */
-export const Dial: React.FC<{ typed: number; state: 'closed' | 'wrong' | 'open' }> = ({ typed, state }) => {
+export const Dial: React.FC<{ typed: number; state: 'closed' | 'wrong' | 'open'; busy?: boolean }> = ({ typed, state, busy }) => {
   const still = isMotionDisabled();
   const [turn, setTurn] = useState(0);
   const before = useRef(typed);
@@ -23,12 +23,20 @@ export const Dial: React.FC<{ typed: number; state: 'closed' | 'wrong' | 'open' 
     <motion.div
       className="vt-dial"
       data-state={state}
+      data-busy={busy || undefined}
       animate={!still && state === 'wrong' ? { x: [0, -9, 8, -6, 4, 0] } : { x: 0 }}
       transition={{ duration: 0.42 }}
       aria-hidden="true"
     >
       <svg viewBox="0 0 200 200">
+        <defs>
+          <linearGradient id="vt-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="vt-m1" /><stop offset="0.5" className="vt-m2" /><stop offset="1" className="vt-m1" /></linearGradient>
+          <radialGradient id="vt-face" cx="0.5" cy="0.28" r="0.8"><stop offset="0" className="vt-f1" /><stop offset="1" className="vt-f2" /></radialGradient>
+          <linearGradient id="vt-lock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="vt-l1" /><stop offset="1" className="vt-l2" /></linearGradient>
+        </defs>
         <circle cx="100" cy="100" r="96" className="vt-dial-rim" />
+        {/* A light for every character, up to a full turn; it runs round while the vault opens. */}
+        <circle cx="100" cy="100" r="96" pathLength={100} className="vt-dial-light" style={{ strokeDasharray: state === 'open' ? '100 0' : busy ? '26 74' : `${Math.min(100, typed * 5)} 100` }} />
         <motion.g animate={{ rotate: state === 'open' ? turn + 180 : turn }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 170, damping: 19 }} style={{ originX: '100px', originY: '100px' }}>
           <circle cx="100" cy="100" r="84" className="vt-dial-disc" />
           {TICKS.map((i) => (
