@@ -1,0 +1,40 @@
+== pip deps for fixtures ==
+== 1. mkfiles.mjs (9 base files) ==
+ansi.txt brano.mp3 cartella.zip chrome.pdf consub.mkv dispari.mkv duelingue.mkv grande.bin h264.mkv link.tar long.txt piccola.tif semi.csv telefono.jpg text.svg trasparente.png utf16.txt
+== 2. missing cv files ==
+<stdin>:21: SyntaxWarning: "\;" is an invalid escape sequence. Such sequences will not work in the future. Did you mean "\\;"? A raw string is also an option.
+foto12.jpg + codice.png written
+== 3. relazione.pdf (7 pages, exact A4) + allegato.pdf (3 pages with Anna Conti) ==
+relazione.pdf (7 pp) + allegato.pdf (3 pp) written
+pdfs normalized to exact A4; allegato metadata Author=Anna Conti
+== 4. fake media site (127.0.0.1:8899) + slow.py root (127.0.0.1:8898) ==
+chunk-stream0-00001.m4s
+chunk-stream0-00002.m4s
+chunk-stream1-00001.m4s
+chunk-stream1-00002.m4s
+chunk-stream2-00001.m4s
+chunk-stream2-00002.m4s
+chunk-stream2-00003.m4s
+chunk-stream2-00004.m4s
+init-stream0.m4s
+init-stream1.m4s
+init-stream2.m4s
+manifest.mpd
+== fixtures complete ==
+allegato.pdf ansi.txt brano.mp3 cartella.zip chrome.pdf codice.png consub.mkv dispari.mkv duelingue.mkv foto12.jpg grande.bin h264.mkv link.tar long.txt piccola.tif relazione.pdf semi.csv telefono.jpg text.svg trasparente.png utf16.txt 
+Il mio video è qui.mp4 canzone.mp3 chunk-stream0-00001.m4s chunk-stream0-00002.m4s chunk-stream1-00001.m4s chunk-stream1-00002.m4s chunk-stream2-00001.m4s chunk-stream2-00002.m4s chunk-stream2-00003.m4s chunk-stream2-00004.m4s clip360.mp4 clip720.mp4 cover.jpg dash init-stream0.m4s init-stream1.m4s init-stream2.m4s list.html man.mpd og.html page.html player.html scope1080.mp4 song.html 
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-pages): HEALTH OK
+=== suite: credits (timeout 200s) ===
+  ok   plays to the end by itself
+  ok   four rows
+  ok   a point goes to its part
+  ok   arrow key
+    frames in a second 15
+  ok   Escape closes
+  ok   the page is still there
+  ok   without motion: the whole list at once
+
+7 ok, 0 failed
+=== E2E SUMMARY ===
+credits: PASS (7 ok, 0 failed)
+E2E_FAIL_TOTAL=0
