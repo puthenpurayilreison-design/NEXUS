@@ -375,7 +375,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           useThemeNativeAccentByDefault: false,
 
           ctaGradient:
-            'linear-gradient(135deg, #1D4ED8 0%, #1E40AF 52%, #0369A1 100%)',
+            'linear-gradient(180deg, #196FE6 0%, #0A5BD3 100%)',
           ctaBorder: 'rgba(255, 255, 255, 0.26)',
           ctaShadow:
             'inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 8px 22px -6px rgba(var(--nexus-accent-rgb), 0.42)',
@@ -511,7 +511,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           useThemeNativeAccentByDefault: false,
 
           ctaGradient:
-            'linear-gradient(135deg, #1E40AF 0%, #1D4ED8 52%, #0369A1 100%)',
+            'linear-gradient(180deg, #196FE6 0%, #0A5BD3 100%)',
           ctaBorder: 'rgba(15, 23, 42, 0.12)',
           ctaShadow:
             'inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 8px 20px -6px rgba(37, 99, 235, 0.34)',
@@ -659,7 +659,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           useThemeNativeAccentByDefault: false,
 
           ctaGradient:
-            'linear-gradient(135deg, #1D4ED8 0%, #1E40AF 52%, #0369A1 100%)',
+            'linear-gradient(180deg, #196FE6 0%, #0A5BD3 100%)',
           ctaBorder: 'rgba(255, 255, 255, 0.30)',
           ctaShadow:
             'inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 10px 24px -6px rgba(var(--nexus-accent-rgb), 0.44)',
@@ -795,7 +795,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           useThemeNativeAccentByDefault: false,
 
           ctaGradient:
-            'linear-gradient(135deg, #1E40AF 0%, #1D4ED8 54%, #0369A1 100%)',
+            'linear-gradient(180deg, #196FE6 0%, #0A5BD3 100%)',
           ctaBorder: 'rgba(255, 255, 255, 0.42)',
           ctaShadow:
             'inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 8px 20px -6px rgba(37, 99, 235, 0.34)',

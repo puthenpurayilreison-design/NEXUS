@@ -55,6 +55,7 @@ printpdf = { version = "0.7", features = ["embedded_images"] }
 lopdf = "0.34"
 
 # Documents & Archives
+bytes = "1"
 zip = { version = "2.2", default-features = false, features = ["deflate"] }
 tar = "0.4"
 sevenz-rust = "0.6"

@@ -15,6 +15,7 @@ import {
   Mail,
   MapPin,
   Pencil,
+  Plus,
   Phone,
   QrCode,
   Search,
@@ -28,6 +29,8 @@ import {
 import type { QrGenerateRequest, QrGenerateResponse, QrHistoryItem, QrSafetyReport, QrScanResult } from '../types/nexus';
 import { copyTextToClipboard, fileToDataUrl, nexusRpc, openExternalUrl, saveOutputFile } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
+import { Win } from '../components/Win';
+import { Morph } from './qr/Morph';
 import { ConfirmDialog, GlassButton, SegmentedGlassBar } from '../components/GlassUI';
 import { NexusSlider } from '../components/NexusSlider';
 import { isMotionDisabled } from '../utils/motion';
@@ -340,42 +343,40 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
   const Hint = KINDS.find((k) => k.id === kind)!;
 
   return (
-    <div className="pd" data-testid="qr-studio-module">
-      <div className="md-head">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="nexus-module-header-badge">
-            <QrCode className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight">QR Studio</h2>
-            <p className="text-sm text-[var(--text-muted)]">Codes that are checked before you save them</p>
-          </div>
-        </div>
-        <SegmentedGlassBar<Tab>
-          layoutId="qr-studio-tabs"
-          size="sm"
-          ariaLabel="What to do"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { id: 'create', label: 'Make', testId: 'qr-tab-create' },
-            { id: 'scan', label: 'Read', testId: 'qr-tab-scan' },
-            { id: 'history', label: 'Your list', badge: list.length || undefined, testId: 'qr-tab-history' },
-          ]}
-        />
-      </div>
-
+    <div className="fw" data-testid="qr-studio-module">
+      <Win
+        left={
+          <SegmentedGlassBar<Tab>
+            layoutId="qr-studio-tabs"
+            size="sm"
+            ariaLabel="What to do"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { id: 'create', label: 'Make', testId: 'qr-tab-create' },
+              { id: 'scan', label: 'Read', testId: 'qr-tab-scan' },
+              { id: 'history', label: 'Your list', badge: list.length || undefined, testId: 'qr-tab-history' },
+            ]}
+          />
+        }
+        middle={<h2>QR Studio</h2>}
+        right={tab === 'create' ? (
+          <button type="button" className="nx-win-do" data-quiet="true" disabled={!made} onClick={() => void keep()} data-testid="qr-save-history-btn"><ListPlus size={16} /> <span>Add to your list</span></button>
+        ) : (
+          <button type="button" className="nx-win-do" onClick={() => setTab('create')}><Plus size={16} /> <span>New code</span></button>
+        )}
+      >
       {tab === 'create' && (
-        <div className="pd-work qr-work">
-          <section className="nx-card qr-form">
-            <div className="qr-kinds" role="radiogroup" aria-label="What is inside">
+        <div className="qr-panes">
+            <nav className="qr-kinds" role="radiogroup" aria-label="What is inside">
               {KINDS.map((k) => (
-                <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} data-testid={`qr-type-${k.id}`} onClick={() => setKind(k.id)}>
-                  <k.icon className="w-[18px] h-[18px]" />
-                  {k.label}
+                <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} data-kind={k.id} data-testid={`qr-type-${k.id}`} onClick={() => setKind(k.id)}>
+                  <i className="nx-tile"><k.icon /></i>
+                  <span>{k.label}</span>
                 </button>
               ))}
-            </div>
+            </nav>
+          <section className="qr-form">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={kind}
@@ -442,6 +443,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
               </motion.div>
             </AnimatePresence>
 
+            <h4>Look</h4>
             <div className="qr-looks" role="radiogroup" aria-label="Look">
               {LOOKS.map((l) => (
                 <button key={l.id} type="button" role="radio" aria-checked={look.id === l.id} data-testid={`qr-preset-${l.id}`} onClick={() => setLook(l)}>
@@ -516,21 +518,13 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
             </div>
           </section>
 
-          <aside className="nx-card pd-side qr-result">
+          <aside className="pd-side qr-result">
             <div className="qr-code" data-clear={clear}>
               <AnimatePresence mode="popLayout" initial={false}>
                 {made ? (
-                  <motion.img
-                    key="code"
-                    data-testid="qr-preview-img"
-                    src={made.png_data_url}
-                    alt="Your code"
-                    draggable={false}
-                    initial={still ? false : { opacity: 0, scale: 0.94 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={still ? undefined : { opacity: 0, transition: { duration: 0.12 } }}
-                    transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-                  />
+                  <motion.div key="code" initial={still ? false : { opacity: 0, scale: 0.8, rotateX: 40 }} animate={{ opacity: 1, scale: 1, rotateX: 0 }} exit={still ? undefined : { opacity: 0, scale: 0.9, transition: { duration: 0.14 } }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 22 }}>
+                    <Morph src={made.png_data_url} checked={status === 'verified'} />
+                  </motion.div>
                 ) : (
                   <motion.p key="hint" data-tone={wrong ? 'bad' : undefined} initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                     <Hint.icon className="w-8 h-8" strokeWidth={1.5} />
@@ -578,17 +572,14 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
               <GlassButton size="sm" variant="ghost" disabled={!made} onClick={() => void copyPicture()}>
                 <Copy className="w-4 h-4" /> Copy the picture
               </GlassButton>
-              <GlassButton size="sm" variant="ghost" disabled={!made} onClick={() => void keep()} testId="qr-save-history-btn">
-                <ListPlus className="w-4 h-4" /> Add to your list
-              </GlassButton>
             </div>
           </aside>
         </div>
       )}
 
       {tab === 'scan' && (
-        <div className="pd-work">
-          <section className="nx-card qr-read" data-over={over}>
+        <div className="qr-panes" data-two="true">
+          <section className="qr-read" data-over={over}>
             {camera ? (
               <div className="qr-camera">
                 <video ref={video} muted playsInline />
@@ -640,7 +631,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
               }}
             />
           </section>
-          <aside className="nx-card pd-side qr-found" aria-live="polite">
+          <aside className="pd-side qr-found" aria-live="polite">
             {!scan || !reading ? (
               <p className="qr-nothing" data-tone={scanWrong ? 'bad' : undefined}>
                 {scanWrong ?? 'What the code says appears here.'}
@@ -709,7 +700,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
       )}
 
       {tab === 'history' && (
-        <section className="fw-jobs">
+        <section className="qr-list">
           <div className="md-library-bar">
             <label className="nx-field md-find">
               <Search className="w-4 h-4" />
@@ -726,7 +717,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
             </select>
           </div>
           {list.length === 0 ? (
-            <div className="nx-card md-empty">
+            <div className="md-empty">
               <QrCode className="w-9 h-9" strokeWidth={1.5} />
               <h3>{find || only ? 'Nothing found' : 'No codes yet'}</h3>
               <p>{find || only ? 'Try another word or show every kind.' : 'Codes you save appear here.'}</p>
@@ -737,7 +728,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
               )}
             </div>
           ) : (
-            <ul className="nx-card dl-list">
+            <ul className="dl-list">
               {list.map((h) => {
                 const Icon = iconOf(h.qr_type);
                 const link = /^https?:/i.test(h.payload);
@@ -801,6 +792,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
           )}
         </section>
       )}
+      </Win>
 
       <ConfirmDialog
         open={doubt !== null}

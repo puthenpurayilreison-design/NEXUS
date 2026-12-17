@@ -25,7 +25,7 @@
 .vt-pill { position: relative; display: block; }
 .vt-gate .vt-pill input { width: 100%; min-height: 46px; padding: 0 54px; border-radius: 99px; text-align: center; font-size: 16px; }
 .vt-pill button { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--control-checked-fg); background: var(--control-checked-bg); transition: opacity 180ms, scale 260ms var(--nx-bounce); }
-[data-nexus-theme='glassmorphism'] .vt-pill button { color: #fff; background: linear-gradient(180deg, #1c74ee, #0a5bd3); }
+.vt-pill button { color: var(--cta-text); background: var(--cta-gradient); }
 .vt-pill button:disabled:not(:has(.animate-spin)) { opacity: 0; scale: 0.5; }
 .vt-pill button:active { scale: 0.88; }
 .vt-pill button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }

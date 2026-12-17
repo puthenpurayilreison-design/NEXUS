@@ -1213,7 +1213,7 @@ export const GlassButton: React.FC<
       disabled={disabled || loading}
       onClick={handleClick}
       whileHover={
-        reduced || disabled || loading ? undefined : { y: -1.5, scale: 1.012 }
+        reduced || disabled || loading ? undefined : { scale: 1.02 }
       }
       whileTap={
         reduced || disabled || loading ? undefined : { scale: 0.962, y: 0.5 }
@@ -1224,7 +1224,9 @@ export const GlassButton: React.FC<
           : undefined
       }
       transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-      className={`relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:opacity-45 disabled:pointer-events-none ${sizeStyles} ${variantStyles} ${className}`}
+      data-variant={variant}
+      data-size={size}
+      className={`nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:opacity-45 disabled:pointer-events-none ${sizeStyles} ${variantStyles} ${className}`}
       {...(rest as Record<string, unknown>)}
     >
       {!reduced && pulseKey > 0 && (

@@ -21,6 +21,13 @@ pub struct Meter<'a> {
 }
 
 impl Meter<'_> {
+    /// So much was done elsewhere.
+    pub fn add(&mut self, n: u64) {
+        self.done += n;
+        if self.total > 0 {
+            (self.report)((self.done as f64 / self.total as f64 * 100.0).min(99.9));
+        }
+    }
     pub fn copy(&mut self, from: &mut dyn Read, to: &mut dyn Write) -> NexusResult<u64> {
         let mut buf = vec![0u8; 256 * 1024];
         let mut n_all = 0;

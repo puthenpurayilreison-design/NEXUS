@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -141,6 +141,38 @@ pub struct CompressorManager {
     job_slots: Arc<tokio::sync::Semaphore>,
     cancels: Arc<Mutex<HashMap<String, watch::Sender<bool>>>>,
     naming: Arc<Mutex<()>>,
+}
+
+/// Files up to this size are packed beside each other, in memory.
+const PACK_ASIDE_MAX: u64 = 48 * 1024 * 1024;
+/// So much may lie ready before it is written.
+const PACK_READY_MAX: u64 = 192 * 1024 * 1024;
+
+#[derive(Clone, Copy, PartialEq)]
+enum EntryKind {
+    Folder,
+    /// Put in unchanged.
+    AsIs,
+    /// Packed by one of the workers.
+    Aside,
+    /// Too large for the memory: packed while it is written.
+    Here,
+}
+
+struct Entry {
+    name: String,
+    full: PathBuf,
+    size: u64,
+    kind: EntryKind,
+}
+
+/// One file as a little archive of its own, whose packed bytes can be moved over.
+fn pack_one(e: &Entry, level: i64) -> NexusResult<Vec<u8>> {
+    let say = |x: zip::result::ZipError| NexusError::Conversion(x.to_string());
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::with_capacity((e.size / 2) as usize + 256)));
+    w.start_file(&e.name, archives::zip_options(&e.full).compression_level(Some(level))).map_err(say)?;
+    w.write_all(&std::fs::read(&e.full)?)?;
+    Ok(w.finish().map_err(say)?.into_inner())
 }
 
 impl CompressorManager {
@@ -664,147 +696,18 @@ impl CompressorManager {
             }
         }
 
-        let ids: Vec<lopdf::ObjectId> = doc.objects.keys().copied().collect();
-        for id in ids {
-            let Some(Object::Stream(ref mut stream)) = doc.objects.get_mut(&id) else {
-                continue;
-            };
-
-            let is_image = stream
-                .dict
-                .get(b"Subtype")
-                .and_then(|o| o.as_name())
-                .map(|n| n == b"Image")
-                .unwrap_or(false);
-
-            if is_image {
-                let has_mask =
-                    stream.dict.get(b"SMask").is_ok() || stream.dict.get(b"ImageMask").is_ok();
-                // Printing colours (CMYK), spot colours and pictures with their
-                // own value map come out wrong when they are written again.
-                let plain = match stream.dict.get(b"ColorSpace") {
-                    Ok(Object::Name(n)) => matches!(n.as_slice(), b"DeviceRGB" | b"DeviceGray" | b"RGB" | b"G"),
-                    Ok(Object::Array(a)) => a
-                        .first()
-                        .and_then(|f| f.as_name().ok())
-                        .is_some_and(|n| matches!(n, b"ICCBased" | b"CalRGB" | b"CalGray")),
-                    // Written down elsewhere: the number of channels decides below.
-                    Ok(Object::Reference(_)) => true,
-                    _ => false,
-                };
-                if has_mask || !plain || stream.dict.get(b"Decode").is_ok() {
-                    continue;
-                }
-
-                let orig_len = stream.content.len();
-                if orig_len < 2048 {
-                    continue;
-                }
-
-                let filter_name = stream
-                    .dict
-                    .get(b"Filter")
-                    .and_then(|o| o.as_name())
-                    .ok()
-                    .map(|b| b.to_vec());
-
-                let mut decoded_img: Option<DynamicImage> = None;
-
-                let jpeg = filter_name.as_deref() == Some(b"DCTDecode");
-                if jpeg {
-                    if matches!(pictures::jpeg_parts(&stream.content), Some(1 | 3)) {
-                        decoded_img = image::load_from_memory(&stream.content).ok();
-                    }
-                } else {
-                    let w = stream
-                        .dict
-                        .get(b"Width")
-                        .and_then(|o| o.as_i64())
-                        .unwrap_or(0) as u32;
-                    let h = stream
-                        .dict
-                        .get(b"Height")
-                        .and_then(|o| o.as_i64())
-                        .unwrap_or(0) as u32;
-                    let bpc = stream
-                        .dict
-                        .get(b"BitsPerComponent")
-                        .and_then(|o| o.as_i64())
-                        .unwrap_or(8);
-                    let cs = stream
-                        .dict
-                        .get(b"ColorSpace")
-                        .and_then(|o| o.as_name())
-                        .unwrap_or(b"");
-
-                    if w > 0 && h > 0 && bpc == 8 {
-                        let raw_res = if filter_name.is_none() {
-                            Ok(stream.content.clone())
-                        } else {
-                            stream.decompressed_content()
-                        };
-                        if let Ok(raw) = raw_res {
-                            if cs == b"DeviceRGB" && raw.len() == (w as usize) * (h as usize) * 3 {
-                                if let Some(rgb) = RgbImage::from_raw(w, h, raw) {
-                                    decoded_img = Some(DynamicImage::ImageRgb8(rgb));
-                                }
-                            } else if cs == b"DeviceGray"
-                                && raw.len() == (w as usize) * (h as usize)
-                            {
-                                if let Some(gray) = image::GrayImage::from_raw(w, h, raw) {
-                                    decoded_img = Some(DynamicImage::ImageLuma8(gray));
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if let Some(mut img) = decoded_img {
-                    let (w, h) = img.dimensions();
-                    if w > max_dim || h > max_dim {
-                        img = img.resize(max_dim, max_dim, FilterType::Lanczos3);
-                    }
-                    let (nw, nh) = img.dimensions();
-                    // A grey scan stays grey: three equal channels only add size.
-                    let grey = matches!(img, DynamicImage::ImageLuma8(_));
-                    let (raw, kind) = if grey {
-                        (img.to_luma8().into_raw(), image::ExtendedColorType::L8)
-                    } else {
-                        (pictures::on_white(&img).into_raw(), image::ExtendedColorType::Rgb8)
-                    };
-                    let mut jpg_buf = Vec::new();
-                    if JpegEncoder::new_with_quality(&mut jpg_buf, jpeg_q)
-                        .write_image(&raw, nw, nh, kind)
-                        .is_ok()
-                        && jpg_buf.len() + 32 < orig_len
-                    {
-                        stream.dict.set("Width", Object::Integer(nw as i64));
-                        stream.dict.set("Height", Object::Integer(nh as i64));
-                        // The colour space stays: same channels, same meaning.
-                        stream.dict.set("BitsPerComponent", Object::Integer(8));
-                        stream
-                            .dict
-                            .set("Filter", Object::Name(b"DCTDecode".to_vec()));
-                        stream.dict.remove(b"DecodeParms");
-                        stream.allows_compression = false;
-                        stream.set_content(jpg_buf);
-                    }
-                }
-            } else if stream.dict.get(b"Filter").is_err() && stream.content.len() > 64 {
-                let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
-                if enc.write_all(&stream.content).is_ok() {
-                    if let Ok(compressed) = enc.finish() {
-                        if compressed.len() + 12 < stream.content.len() {
-                            stream
-                                .dict
-                                .set("Filter", Object::Name(b"FlateDecode".to_vec()));
-                            stream.allows_compression = false;
-                            stream.set_content(compressed);
-                        }
-                    }
-                }
+        // Every picture stands for itself, so every core takes one after the other.
+        let streams: Vec<&mut lopdf::Stream> = doc.objects.values_mut().filter_map(|o| if let Object::Stream(s) = o { Some(s) } else { None }).collect();
+        let workers = bounded_worker_count(8).min(streams.len().max(1));
+        let queue = Mutex::new(streams.into_iter());
+        std::thread::scope(|scope| {
+            for _ in 0..workers {
+                scope.spawn(|| loop {
+                    let Some(stream) = queue.lock().ok().and_then(|mut q| q.next()) else { return };
+                    Self::shrink_stream(stream, max_dim, jpeg_q);
+                });
             }
-        }
+        });
 
         doc.prune_objects();
         doc.delete_zero_length_streams();
@@ -820,6 +723,145 @@ impl CompressorManager {
             }
         }
         Ok(())
+    }
+
+    /// One stream of a PDF: a picture is made smaller, anything else is packed.
+    fn shrink_stream(stream: &mut lopdf::Stream, max_dim: u32, jpeg_q: u8) {
+
+        let is_image = stream
+            .dict
+            .get(b"Subtype")
+            .and_then(|o| o.as_name())
+            .map(|n| n == b"Image")
+            .unwrap_or(false);
+
+        if is_image {
+            let has_mask =
+                stream.dict.get(b"SMask").is_ok() || stream.dict.get(b"ImageMask").is_ok();
+            // Printing colours (CMYK), spot colours and pictures with their
+            // own value map come out wrong when they are written again.
+            let plain = match stream.dict.get(b"ColorSpace") {
+                Ok(Object::Name(n)) => matches!(n.as_slice(), b"DeviceRGB" | b"DeviceGray" | b"RGB" | b"G"),
+                Ok(Object::Array(a)) => a
+                    .first()
+                    .and_then(|f| f.as_name().ok())
+                    .is_some_and(|n| matches!(n, b"ICCBased" | b"CalRGB" | b"CalGray")),
+                // Written down elsewhere: the number of channels decides below.
+                Ok(Object::Reference(_)) => true,
+                _ => false,
+            };
+            if has_mask || !plain || stream.dict.get(b"Decode").is_ok() {
+                return;
+            }
+
+            let orig_len = stream.content.len();
+            if orig_len < 2048 {
+                return;
+            }
+
+            let filter_name = stream
+                .dict
+                .get(b"Filter")
+                .and_then(|o| o.as_name())
+                .ok()
+                .map(|b| b.to_vec());
+
+            let mut decoded_img: Option<DynamicImage> = None;
+
+            let jpeg = filter_name.as_deref() == Some(b"DCTDecode");
+            if jpeg {
+                if matches!(pictures::jpeg_parts(&stream.content), Some(1 | 3)) {
+                    decoded_img = image::load_from_memory(&stream.content).ok();
+                }
+            } else {
+                let w = stream
+                    .dict
+                    .get(b"Width")
+                    .and_then(|o| o.as_i64())
+                    .unwrap_or(0) as u32;
+                let h = stream
+                    .dict
+                    .get(b"Height")
+                    .and_then(|o| o.as_i64())
+                    .unwrap_or(0) as u32;
+                let bpc = stream
+                    .dict
+                    .get(b"BitsPerComponent")
+                    .and_then(|o| o.as_i64())
+                    .unwrap_or(8);
+                let cs = stream
+                    .dict
+                    .get(b"ColorSpace")
+                    .and_then(|o| o.as_name())
+                    .unwrap_or(b"");
+
+                if w > 0 && h > 0 && bpc == 8 {
+                    let raw_res = if filter_name.is_none() {
+                        Ok(stream.content.clone())
+                    } else {
+                        stream.decompressed_content()
+                    };
+                    if let Ok(raw) = raw_res {
+                        if cs == b"DeviceRGB" && raw.len() == (w as usize) * (h as usize) * 3 {
+                            if let Some(rgb) = RgbImage::from_raw(w, h, raw) {
+                                decoded_img = Some(DynamicImage::ImageRgb8(rgb));
+                            }
+                        } else if cs == b"DeviceGray"
+                            && raw.len() == (w as usize) * (h as usize)
+                        {
+                            if let Some(gray) = image::GrayImage::from_raw(w, h, raw) {
+                                decoded_img = Some(DynamicImage::ImageLuma8(gray));
+                            }
+                        }
+                    }
+                }
+            }
+
+            if let Some(mut img) = decoded_img {
+                let (w, h) = img.dimensions();
+                if w > max_dim || h > max_dim {
+                    img = img.resize(max_dim, max_dim, FilterType::Lanczos3);
+                }
+                let (nw, nh) = img.dimensions();
+                // A grey scan stays grey: three equal channels only add size.
+                let grey = matches!(img, DynamicImage::ImageLuma8(_));
+                let (raw, kind) = if grey {
+                    (img.to_luma8().into_raw(), image::ExtendedColorType::L8)
+                } else {
+                    (pictures::on_white(&img).into_raw(), image::ExtendedColorType::Rgb8)
+                };
+                let mut jpg_buf = Vec::new();
+                if JpegEncoder::new_with_quality(&mut jpg_buf, jpeg_q)
+                    .write_image(&raw, nw, nh, kind)
+                    .is_ok()
+                    && jpg_buf.len() + 32 < orig_len
+                {
+                    stream.dict.set("Width", Object::Integer(nw as i64));
+                    stream.dict.set("Height", Object::Integer(nh as i64));
+                    // The colour space stays: same channels, same meaning.
+                    stream.dict.set("BitsPerComponent", Object::Integer(8));
+                    stream
+                        .dict
+                        .set("Filter", Object::Name(b"DCTDecode".to_vec()));
+                    stream.dict.remove(b"DecodeParms");
+                    stream.allows_compression = false;
+                    stream.set_content(jpg_buf);
+                }
+            }
+        } else if stream.dict.get(b"Filter").is_err() && stream.content.len() > 64 {
+            let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
+            if enc.write_all(&stream.content).is_ok() {
+                if let Ok(compressed) = enc.finish() {
+                    if compressed.len() + 12 < stream.content.len() {
+                        stream
+                            .dict
+                            .set("Filter", Object::Name(b"FlateDecode".to_vec()));
+                        stream.allows_compression = false;
+                        stream.set_content(compressed);
+                    }
+                }
+            }
+        }
     }
 
     /// One picture. Moving ones used to come back as their first frame, and scans
@@ -1126,18 +1168,17 @@ impl CompressorManager {
             .map(|m| m.len())
             .sum();
         let mut meter = Meter { total, done: 0, report, cancelled };
-        let mut writer = zip::ZipWriter::new(BufWriter::new(File::create(dst)?));
+        let mut writer = zip::ZipWriter::new(BufWriter::with_capacity(1 << 20, File::create(dst)?));
         let mut used = std::collections::HashSet::new();
+        let mut list: Vec<Entry> = Vec::new();
         for item in items {
             let rel = sanitize_zip_rel_path(&item.relative_path);
             if rel.is_empty() || (preset != "high_quality" && is_os_junk_entry(&rel)) {
                 continue;
             }
-            let full = Path::new(&item.staged_path);
+            let full = PathBuf::from(&item.staged_path);
             if full.is_dir() {
-                writer
-                    .add_directory(format!("{rel}/"), archives::zip_options(full))
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
+                list.push(Entry { name: format!("{rel}/"), full, size: 0, kind: EntryKind::Folder });
                 continue;
             }
             // Two files of the same name from different folders.
@@ -1151,16 +1192,90 @@ impl CompressorManager {
                 };
                 n += 1;
             }
+            let size = std::fs::metadata(&full).map(|m| m.len()).unwrap_or(0);
             // Pictures, films and archives do not shrink twice: trying takes
             // minutes and makes them a little larger.
-            let options = if is_packed_already(&name) {
-                archives::zip_options(full).compression_method(zip::CompressionMethod::Stored)
+            let kind = if is_packed_already(&name) {
+                EntryKind::AsIs
+            } else if size <= PACK_ASIDE_MAX {
+                EntryKind::Aside
             } else {
-                archives::zip_options(full).compression_level(Some(level))
+                EntryKind::Here
             };
-            writer.start_file(&name, options).map_err(|e| NexusError::Conversion(e.to_string()))?;
-            meter.copy(&mut BufReader::new(File::open(full)?), &mut writer)?;
+            list.push(Entry { name, full, size, kind });
         }
+
+        // Every core packs files of its own; they are put into the archive in order.
+        // A bound on what lies ready keeps the memory small with any folder.
+        let ready: Mutex<HashMap<usize, NexusResult<Vec<u8>>>> = Mutex::new(HashMap::new());
+        let news = std::sync::Condvar::new();
+        let (next, held, stop) = (AtomicUsize::new(0), AtomicU64::new(0), AtomicBool::new(false));
+        let wanted = AtomicUsize::new(usize::MAX);
+        let aside: Vec<usize> = list.iter().enumerate().filter(|(_, e)| e.kind == EntryKind::Aside).map(|(i, _)| i).collect();
+        let workers = bounded_worker_count(8).min(aside.len());
+        std::thread::scope(|scope| -> NexusResult<()> {
+            struct Stop<'a>(&'a AtomicBool);
+            impl Drop for Stop<'_> {
+                fn drop(&mut self) {
+                    self.0.store(true, Ordering::SeqCst);
+                }
+            }
+            // Whatever happens below, the workers hear of it.
+            let _stop = Stop(&stop);
+            for _ in 0..workers {
+                scope.spawn(|| {
+                    while !stop.load(Ordering::Relaxed) {
+                        let turn = next.fetch_add(1, Ordering::SeqCst);
+                        let Some(&i) = aside.get(turn) else { return };
+                        // The one that is waited for is never held back.
+                        while held.load(Ordering::Relaxed) > PACK_READY_MAX && !stop.load(Ordering::Relaxed) && wanted.load(Ordering::Relaxed) != i {
+                            std::thread::sleep(std::time::Duration::from_millis(4));
+                        }
+                        let one = pack_one(&list[i], level);
+                        held.fetch_add(one.as_ref().map(|v| v.len() as u64).unwrap_or(0), Ordering::Relaxed);
+                        if let Ok(mut r) = ready.lock() {
+                            r.insert(i, one);
+                        }
+                        news.notify_all();
+                    }
+                });
+            }
+            for (i, e) in list.iter().enumerate() {
+                if cancelled() {
+                    return Err(NexusError::Cancelled);
+                }
+                let options = archives::zip_options(&e.full);
+                match e.kind {
+                    EntryKind::Folder => writer.add_directory(&e.name, options).map_err(|x| NexusError::Conversion(x.to_string()))?,
+                    EntryKind::AsIs | EntryKind::Here => {
+                        let options = if e.kind == EntryKind::AsIs { options.compression_method(zip::CompressionMethod::Stored) } else { options.compression_level(Some(level)) };
+                        writer.start_file(&e.name, options).map_err(|x| NexusError::Conversion(x.to_string()))?;
+                        meter.copy(&mut File::open(&e.full)?, &mut writer)?;
+                    }
+                    EntryKind::Aside => {
+                        wanted.store(i, Ordering::Relaxed);
+                        let one = {
+                            let mut r = ready.lock().map_err(|_| NexusError::Internal("pack".into()))?;
+                            loop {
+                                if let Some(x) = r.remove(&i) {
+                                    break x?;
+                                }
+                                if cancelled() {
+                                    return Err(NexusError::Cancelled);
+                                }
+                                r = news.wait_timeout(r, std::time::Duration::from_millis(60)).map_err(|_| NexusError::Internal("pack".into()))?.0;
+                            }
+                        };
+                        held.fetch_sub(one.len() as u64, Ordering::Relaxed);
+                        let mut small = zip::ZipArchive::new(std::io::Cursor::new(one)).map_err(|x| NexusError::Conversion(x.to_string()))?;
+                        let file = small.by_index_raw(0).map_err(|x| NexusError::Conversion(x.to_string()))?;
+                        writer.raw_copy_file(file).map_err(|x| NexusError::Conversion(x.to_string()))?;
+                        meter.add(e.size);
+                    }
+                }
+            }
+            Ok(())
+        })?;
         writer
             .finish()
             .map_err(|e| NexusError::Conversion(e.to_string()))?
@@ -1651,6 +1766,75 @@ mod tests {
             .unwrap();
         std::fs::write(&p, &re).unwrap();
         p
+    }
+
+    /// The archive is the same whoever packed the files: every byte, in order, with
+    /// folders, doubles, already packed files and one too large to lie in memory.
+    #[test]
+    fn many_files_are_packed_by_all_cores_into_one_sound_archive() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut items = Vec::new();
+        let mut want: Vec<(String, Vec<u8>)> = Vec::new();
+        for i in 0..300usize {
+            let data: Vec<u8> = (0..(i * 997) % 60_000).map(|k| b"nexus vision "[(k * (i + 3) / 7) % 13]).collect();
+            let p = dir.path().join(format!("f{i}"));
+            std::fs::write(&p, &data).unwrap();
+            let name = if i % 50 == 49 { "a/same.txt".to_string() } else { format!("a/{}/{i}.{}", i % 7, if i % 9 == 0 { "jpg" } else { "txt" }) };
+            items.push(ZipBundleItem { staged_path: p.to_string_lossy().into_owned(), relative_path: name.clone() });
+            want.push((name, data));
+        }
+        let out = dir.path().join("out.zip");
+        let mut last = 0.0;
+        CompressorManager::pack_items(&items, &out, "balanced", &mut |p| { assert!(p >= last); last = p; }, &|| false).unwrap();
+        assert!(last > 99.0);
+        let mut z = zip::ZipArchive::new(File::open(&out).unwrap()).unwrap();
+        assert_eq!(z.len(), 300);
+        for (i, (name, data)) in want.iter().enumerate() {
+            let mut f = z.by_index(i).unwrap();
+            assert!(f.name() == name || f.name().starts_with("a/same"), "{}", f.name());
+            let mut got = Vec::new();
+            f.read_to_end(&mut got).unwrap();
+            assert_eq!(&got, data);
+        }
+        let stopped = CompressorManager::pack_items(&items, &out, "balanced", &mut |_| {}, &|| true);
+        assert!(matches!(stopped, Err(NexusError::Cancelled)));
+    }
+
+    /// How long it takes. `taskset -c 0 cargo test -- --ignored --nocapture speed_of` is one core.
+    #[test]
+    #[ignore]
+    fn speed_of_folders_and_pdfs() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut x = 7u64;
+        let mut items = Vec::new();
+        for i in 0..240 {
+            let text: String = (0..45_000).map(|_| { x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); ["uno ", "nexus ", "vision ", "ravenna ", "{\"id\":", "42,", "\n", "fine "][(x >> 40) as usize % 8] }).collect();
+            let p = dir.path().join(format!("{i}.json"));
+            std::fs::write(&p, text).unwrap();
+            items.push(ZipBundleItem { staged_path: p.to_string_lossy().into_owned(), relative_path: format!("{i}.json") });
+        }
+        let t = Instant::now();
+        CompressorManager::pack_items(&items, &dir.path().join("o.zip"), "balanced", &mut |_| {}, &|| false).unwrap();
+        println!("ZIP of 240 files: {:.2} s on {} cores", t.elapsed().as_secs_f64(), bounded_worker_count(8));
+        let mut doc = Document::with_version("1.5");
+        let pages = doc.new_object_id();
+        let mut kids = Vec::new();
+        for n in 0..14u32 {
+            let img = RgbImage::from_fn(3000, 2200, |a, b| image::Rgb([((a * (n + 2)) % 251) as u8, ((b + a / 3) % 255) as u8, ((a ^ b) % 200) as u8]));
+            let mut jpg = Vec::new();
+            JpegEncoder::new_with_quality(&mut jpg, 95).write_image(&img, 3000, 2200, image::ExtendedColorType::Rgb8).unwrap();
+            let im = doc.add_object(Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 3000, "Height" => 2200, "ColorSpace" => "DeviceRGB", "BitsPerComponent" => 8, "Filter" => "DCTDecode" }, jpg));
+            let c = doc.add_object(Stream::new(dictionary! {}, b"q 600 0 0 440 0 0 cm /I Do Q".to_vec()));
+            kids.push(Object::Reference(doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![0.into(), 0.into(), 600.into(), 440.into()], "Contents" => c, "Resources" => dictionary! { "XObject" => dictionary! { "I" => im } } })));
+        }
+        doc.objects.insert(pages, Object::Dictionary(dictionary! { "Type" => "Pages", "Count" => 14, "Kids" => kids }));
+        let cat = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+        doc.trailer.set("Root", cat);
+        let src = dir.path().join("s.pdf");
+        doc.save(&src).unwrap();
+        let t = Instant::now();
+        CompressorManager::compress_pdf_blocking(&src, &dir.path().join("o.pdf"), "balanced").unwrap();
+        println!("PDF of 14 photographs: {:.2} s", t.elapsed().as_secs_f64());
     }
 
     /// r20: proves the three presets produce MEASURABLY different outputs with
