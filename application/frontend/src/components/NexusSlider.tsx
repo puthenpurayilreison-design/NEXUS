@@ -257,7 +257,7 @@ export const NexusSlider: React.FC<NexusSliderProps> = ({
     } catch {
       /* already released */
     }
-    const v = valueFromClientX(e.clientX);
+    const v = valueFromClientX(e.type === 'pointercancel' ? d.clientX : e.clientX);
     paint(v);
     commit(v);
     setDragging(false);

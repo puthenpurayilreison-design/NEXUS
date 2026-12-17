@@ -45,7 +45,8 @@ export const CompareView: React.FC<{ before: string; after: string; beforeNote: 
       });
     }
   };
-  const up = () => {
+  const up = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.type === 'pointerup') move(e); // a quick release must not lose the last step
     drag.current = null;
   };
   const picture = { transform: `scale(${scale})`, transformOrigin: `${pan.x}% ${pan.y}%` };

@@ -4,7 +4,7 @@ const S='http://127.0.0.1:8899', T='http://127.0.0.1:8898';
 const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 let pass=0, fail=0;
 const ok=(c,m,x)=>{ if(c){pass++;console.log('  ok  '+m)} else {fail++;console.log('  FAIL '+m+(x!==undefined?' -> '+JSON.stringify(x).slice(0,500):''))} };
-const wait=async(id,ms=60000)=>{ const t=Date.now(); const seen=[]; for(;;){ const h=(await rpc('media_history')).find(e=>e.id===id); if(!h) return {gone:true,seen}; const k=h.status+':'+(h.phase||'')+(h.total_bytes?':'+Math.round(h.progress_pct):''); if(seen.at(-1)!==k) seen.push(k); if(!['queued','downloading'].includes(h.status)) return {...h,seen}; if(Date.now()-t>ms) return {...h,timeout:true,seen}; await sleep(60);} };
+const wait=async(id,ms=60000)=>{ const t=Date.now(); const seen=[]; for(;;){ const h=(await rpc('media_history')).find(e=>e.id===id); if(!h) return {gone:true,seen}; const k=h.status+':'+(h.phase||'')+(h.total_bytes?':'+Math.round(h.progress_pct):''); if(seen.at(-1)!==k) seen.push(k); if(!['queued','downloading'].includes(h.status)) return {...h,seen}; if(Date.now()-t>ms) return {...h,timeout:true,seen}; await sleep(8);} };
 const dl=async(a)=>(await rpc('media_download',{extract_audio:false,...a}));
 const st=await rpc('settings_get'); await rpc('settings_save',{...st,media_dir:'/home/claude/qa/mdata/Nexus-Videos',max_simultaneous_downloads:2,speed_limit_kbps:0});
 console.log('engine',JSON.stringify(await rpc('media_engine_status'))); await sleep(1500); const es=await rpc('media_engine_status'); ok(es.ytdlp_version&&es.ffmpeg_version,'engine versions are read',es);
