@@ -1,3 +1,5 @@
+//! Settings: the saved choices of the user, with their limits checked.
+
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use chrono::Utc;

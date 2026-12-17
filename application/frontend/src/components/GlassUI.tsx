@@ -1,3 +1,4 @@
+/** The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. */
 import React, {
   useEffect,
   useId,

@@ -1,3 +1,4 @@
+/** PDF Studio, To pictures: chosen pages become PNG, JPG or WEBP at the chosen sharpness. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import type { PdfImagesExportResult, RenderedPdfPageInput } from '../../types/nexus';

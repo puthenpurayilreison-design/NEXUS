@@ -1,3 +1,6 @@
+//! PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark
+//! and removal of hidden details.
+
 use crate::compressor::CompressorManager;
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};

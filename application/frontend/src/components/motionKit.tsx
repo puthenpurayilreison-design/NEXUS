@@ -1,3 +1,4 @@
+/** Small shared helpers for motion: sizes that follow content, visibility, springs. */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { easeOutCubic, isCalm, isMotionDisabled } from '../utils/motion';
 

@@ -1,3 +1,4 @@
+/** PDF Studio page: the tabs (join and cut, from pictures, smaller, to pictures, watermark). Each tab is in modules/pdf/. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FileImage, Images, Layers, ListX, Minimize2, Scissors, Stamp } from 'lucide-react';
 import type { ImagesToPdfResult, ModuleId, PdfStudioHistoryItem, PdfStudioTabId } from '../types/nexus';

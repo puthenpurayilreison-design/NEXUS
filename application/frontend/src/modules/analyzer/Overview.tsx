@@ -1,3 +1,4 @@
+/** PC Analyzer, Overview: the computer drawn, the loads and the programs behind them. */
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';

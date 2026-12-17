@@ -1,3 +1,4 @@
+/** Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {

@@ -1,3 +1,5 @@
+//! Temp Mail: the shapes of mailboxes, messages and codes shared by the other files.
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1,3 +1,6 @@
+//! NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading
+//! and more). The model receives their results instead of guessing.
+
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};

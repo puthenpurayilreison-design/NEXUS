@@ -1,3 +1,6 @@
+//! QR Studio: makes QR codes, reads each back to check it, reads codes from pictures,
+//! and keeps the list.
+
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};

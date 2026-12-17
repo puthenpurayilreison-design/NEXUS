@@ -6,6 +6,7 @@
 #   ./nexus setup            once, after cloning (1 minute)
 #   ./nexus new 1.0.0.46     starts a new version
 #   ./nexus find crediti     tells which file to open for something
+#   ./nexus map              rewrites documentation/CODE_MAP.md (check does it too)
 #   ./nexus demo             the app with made-up data, for the live preview
 #   ./nexus check            types and build, and the pages if there is a browser
 #   ./nexus ship "message"   check + commit + push
@@ -37,6 +38,7 @@ no_browser() { die "$1 needs a browser, and it is not here. Do not look for it: 
 page() {
   [ -d "$FRONT/node_modules" ] || die "first: ./nexus setup"
   say "Page (TypeScript + Vite)"; (cd "$FRONT" && npx tsc -b && npx vite build | tail -1)
+  node "$ROOT/scripts/codemap.mjs" >/dev/null || true   # the map follows the code
 }
 engine() { [ -n "${NEXUS_ENGINE:-}" ] && return 0; say "Engine (Rust)"; (cd "$BACK" && cargo build -q -p nexus-host); }
 stop() {
@@ -101,6 +103,7 @@ case "${1:-help}" in
   find)
     [ $# -ge 2 ] || die "./nexus find <word>, in Italian or as it is written in the app"
     say "From the guide"; grep -iF -- "$2" "$ROOT/ARENA.md" | grep '^|' || echo "(nothing)"
+    say "From the map of the code"; grep -iF -- "$2" "$ROOT/documentation/CODE_MAP.md" | grep '^|' | cut -c1-200 | head -15 || echo "(nothing)"
     say "In the code"; (cd "$ROOT" && grep -rniF --include=*.ts --include=*.tsx --include=*.css --include=*.rs -- "$2" application/frontend/src application/backend/nexus-core/src application/backend/nexus-host/src | cut -c1-170 | head -25) || echo "(nothing)" ;;
   demo) page; demo 0.0.0.0; say "Demo open on port $PORT, with made-up data   (stop: ./nexus stop)" ;;
   demo-record)
@@ -114,6 +117,7 @@ case "${1:-help}" in
     echo $! > "$RUN/vite.pid"; sleep 2
     say "Open http://127.0.0.1:5173 : it updates when you save a file   (stop: ./nexus stop)" ;;
   stop) stop; say "Stopped" ;;
+  map) node "$ROOT/scripts/codemap.mjs" ;;
   look)
     [ $# -ge 2 ] || die "./nexus look <page> [theme-mode] [WxH], for example: ./nexus look media glassmorphism-dark 1440x900"
     [ -n "$(browser || true)" ] || no_browser look

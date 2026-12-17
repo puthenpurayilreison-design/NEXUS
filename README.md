@@ -9,6 +9,7 @@
   <a href="https://github.com/puthenpurayilreison-design/NEXUS/releases/latest"><b>Scarica per Windows e Linux</b></a>
   &nbsp;|&nbsp; <a href="CHANGELOG.md">Novità</a>
   &nbsp;|&nbsp; <a href="ARENA.md">Lavorare al progetto</a>
+  &nbsp;|&nbsp; <a href="documentation/CODE_MAP.md">Mappa del codice</a>
   &nbsp;|&nbsp; <a href="https://github.com/puthenpurayilreison-design/NEXUS/issues/new/choose">Segnala un errore</a>
 </p>
 
@@ -75,7 +76,7 @@ I dettagli sono in [SECURITY_ARCHITECTURE.md](documentation/SECURITY_ARCHITECTUR
 ./nexus check     # controlla che tutto funzioni
 ```
 
-Serve Linux con Node.js 22. Rust serve solo per il motore vero (`./nexus run`): se manca, compila e prova tutto GitHub. **[ARENA.md](ARENA.md)** dice quale file aprire per ogni cosa, come provarla e come mandarla.
+Serve Linux con Node.js 22. Rust serve solo per il motore vero (`./nexus run`): se manca, compila e prova tutto GitHub. **[ARENA.md](ARENA.md)** dice quale file aprire per ogni cosa, come provarla e come mandarla. **[AGENTS.md](AGENTS.md)** è il punto di partenza per qualsiasi AI, e **[CODE_MAP.md](documentation/CODE_MAP.md)** descrive ogni file e ogni comando del motore.
 
 ```
 application/      il programma: frontend/ (React, TypeScript) e backend/ (Rust)

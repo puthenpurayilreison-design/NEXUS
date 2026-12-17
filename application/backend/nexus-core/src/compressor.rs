@@ -1,3 +1,5 @@
+//! Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core.
+
 use crate::archives::{self, Meter};
 use crate::converter::bounded_worker_count;
 use crate::converter::ConverterManager;

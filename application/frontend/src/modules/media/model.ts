@@ -1,3 +1,4 @@
+/** Media Downloader helpers: names of formats and qualities, the last choice, and errors of sites in plain words. */
 import type { MediaFormatOption, MediaHistoryEntry, MediaMetadata } from '../../types/nexus';
 import { formatBytes } from '../../api/client';
 import { fileKind } from '../../components/QuickLook';

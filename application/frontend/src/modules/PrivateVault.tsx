@@ -1,3 +1,4 @@
+/** Private Vault page: the closed gate, then groups, list and detail of the entries. Parts in modules/vault/. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArchiveRestore, CircleAlert, Download, FileUp, FolderPlus, KeyRound, LifeBuoy, Lock, LockKeyhole, Plus, Search, ShieldAlert, Star, type LucideIcon } from 'lucide-react';

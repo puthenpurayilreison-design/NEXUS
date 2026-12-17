@@ -1,3 +1,4 @@
+/** NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AiOrb } from '../components/AiOrb';
 import { Showcase } from '../components/Showcase';

@@ -1,3 +1,4 @@
+/** QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {

@@ -1,3 +1,6 @@
+//! NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts,
+//! and checks how much memory the computer has free.
+
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 

@@ -1,3 +1,4 @@
+/** QR Studio: the code on screen, changing square by square while you write. */
 import React, { useEffect, useRef, useState } from 'react';
 import { isMotionDisabled } from '../../utils/motion';
 

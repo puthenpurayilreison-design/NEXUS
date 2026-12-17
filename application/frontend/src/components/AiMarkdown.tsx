@@ -1,3 +1,4 @@
+/** The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,

@@ -1,3 +1,4 @@
+/** Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {

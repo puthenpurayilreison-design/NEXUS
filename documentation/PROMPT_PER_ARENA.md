@@ -7,7 +7,7 @@ Da copiare e incollare. Una richiesta per volta: con sette compiti in un solo me
 ```
 Repository NEXUS. Il progetto è cambiato: ora main è alla versione più nuova.
 Butta il workspace vecchio e riparti da main: git fetch origin, poi git switch -c arena-lavoro origin/main.
-Leggi AGENTS.md, poi ARENA.md fino al punto 3 e il punto 5. Lancia ./nexus setup.
+Leggi AGENTS.md, poi documentation/CODE_MAP.md (punti 1-5), ARENA.md fino al punto 3 e il punto 5. Lancia ./nexus setup.
 Non cambiare niente. Dimmi in 3 righe: versione che vedi, se ./nexus check è verde, pronto o no.
 ```
 

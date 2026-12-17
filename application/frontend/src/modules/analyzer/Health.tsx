@@ -1,3 +1,4 @@
+/** PC Analyzer, Health: checks of the computer with what to do about each. */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, CircleAlert, CircleCheck, Lightbulb, RefreshCw, TriangleAlert } from 'lucide-react';
 import type { ModuleId, SystemDiagnosticFinding, SystemDiagnosticsReport } from '../../types/nexus';

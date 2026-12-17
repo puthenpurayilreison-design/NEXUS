@@ -1,3 +1,4 @@
+/** Media Downloader, Several links: many links pasted at once, each read and saved. */
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CircleAlert, ClipboardPaste, Film, Link2, Music, X } from 'lucide-react';

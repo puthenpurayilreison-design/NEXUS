@@ -33,6 +33,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 ### Progetto
 
 - ARENA.md rinnovata: i file nuovi, i pezzi pronti da usare, gli errori già visti. Nuovo test `island`.
+- **Mappa del codice** per qualsiasi AI: `AGENTS.md` dice cosa leggere, `documentation/CODE_MAP.md` descrive ogni file e ogni comando del motore e si rifà da sola a ogni `./nexus check`. Ogni file del motore dice in prima riga cos'è.
 - `./nexus bump` cambia solo i pacchetti di NEXUS, non le librerie che per caso hanno lo stesso numero.
 
 ## 1.0.0.47

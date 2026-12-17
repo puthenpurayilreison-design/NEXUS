@@ -1,3 +1,6 @@
+//! System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the
+//! Recycle Bin and can bring them back.
+
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
 use std::fs::{self, File, Metadata, OpenOptions};

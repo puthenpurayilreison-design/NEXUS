@@ -1,3 +1,4 @@
+/** NEXUS AI on the page side: conversations, models, the answer that arrives word by word from /api/ai/chat/stream. */
 import { useSyncExternalStore } from 'react';
 import {
   AiAttachment,

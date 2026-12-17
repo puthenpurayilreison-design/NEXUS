@@ -1,3 +1,4 @@
+/** File Converter page: choose files, choose what each becomes, convert. Shared parts are in modules/files/. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, RefreshCw, Sparkles } from 'lucide-react';

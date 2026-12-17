@@ -1,3 +1,4 @@
+/** Start of the page: reads the theme before the first paint and mounts App. */
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';

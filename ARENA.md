@@ -1,6 +1,8 @@
 # ARENA: parti da qui
 
-Aggiornata alla **1.0.0.48**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5. Se fai così, una modifica piccola prende **10 minuti**, non ore.
+Aggiornata alla **1.0.0.48**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
+
+Per capire il progetto intero c'è **[documentation/CODE_MAP.md](documentation/CODE_MAP.md)**, in inglese: come parlano pagina e motore, il percorso di ogni azione dal clic al disco, e l'elenco di **tutti i file** e di **tutti i comandi del motore**, rifatto dal codice a ogni `./nexus check`. Se fai così, una modifica piccola prende **10 minuti**, non ore.
 
 ## 1. Il tuo computer non ha tutto, ed è normale
 

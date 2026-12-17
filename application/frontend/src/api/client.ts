@@ -1,3 +1,4 @@
+/** nexusRpc(): how the page asks the engine, over /api/rpc. Also links to files and small formatters of sizes and times. */
 import { invoke } from '@tauri-apps/api/core';
 
 declare global {

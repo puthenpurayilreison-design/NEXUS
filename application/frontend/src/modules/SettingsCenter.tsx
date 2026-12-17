@@ -1,3 +1,4 @@
+/** Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, RefreshCw, Sun } from 'lucide-react';

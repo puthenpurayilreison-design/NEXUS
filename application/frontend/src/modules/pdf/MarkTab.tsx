@@ -1,3 +1,4 @@
+/** PDF Studio, Watermark: text on the pages, exactly as shown, and removal of hidden details. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ImagePlus } from 'lucide-react';
 import type { PdfWatermarkCleanResult } from '../../types/nexus';

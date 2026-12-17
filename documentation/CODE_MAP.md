@@ -1,0 +1,696 @@
+# NEXUS: map of the code
+
+For any AI or person who opens this project for the first time. Sections 1–5 are written by hand; sections 6 and 7 are made from the code by `scripts/codemap.mjs` every time `./nexus check` runs, so the paths are always the ones that exist.
+
+## 1. What NEXUS is, in one minute
+
+A desktop toolbox for Windows (and Linux): media downloader, download manager, file converter, compressor, PDF studio, QR studio, encrypted password vault, system cleaner, PC analyzer, a local AI chat (Ollama), IPTV player, temporary mail and numbers. Everything runs on the user's computer.
+
+It is two programs talking to each other:
+
+```
+ the page (React + TypeScript)                         the engine (Rust)
+ application/frontend/src/                             application/backend/nexus-core/src/
+   modules/MediaDownloader.tsx                           lib.rs  -> dispatch("media_download")
+   nexusRpc('media_download', {...})  --- HTTP --->      media_jobs.rs, media_runner.rs ...
+                                       /api/rpc          db.rs (SQLite), files on disk
+                                           ^
+                     application/backend/nexus-host/src/main.rs
+                     serves the page on 127.0.0.1 and opens it in a WebView2 window
+                     (win32_webview.rs). This is the NEXUS.exe that is released.
+```
+
+- The page never touches files or the network by itself: it asks the engine with `nexusRpc('command', args)`.
+- The built page is committed in `application/frontend/web-bundle/` and embedded in the exe. Never edit it by hand: `./nexus check` rebuilds it.
+- User data: `%LOCALAPPDATA%\NEXUS\` (installed) or `data\` beside the exe (portable). `NEXUS_DATA_DIR` changes it for tests.
+- Version number: `application/backend/Cargo.toml` and `application/frontend/package.json`; `./nexus bump 1.0.0.X` changes every place at once.
+
+## 2. Read in this order
+
+| Time you have | Read |
+|---|---|
+| 5 minutes | this section 1, then `AGENTS.md` |
+| 30 minutes | `ARENA.md` (Italian): commands, which file for which change, the look, tests, rules |
+| to change a page | the row of that page in `ARENA.md` section 4, then the files in section 6 below with the same name |
+| to change the engine | section 7 below: find the command the page uses, then `"command" =>` in `nexus-core/src/lib.rs` |
+| to understand a decision | the comment at the top of the file, then `CHANGELOG.md` for that version. Not `archive/` |
+
+Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node_modules/`, `target/`: they are big and say nothing about how the code works now.
+
+## 3. One action from the click to the disk
+
+| Action | Path |
+|---|---|
+| Download a video | `modules/MediaDownloader.tsx` (link, platform, options) → `media_inspect` → `media.rs` reads the page with yt-dlp and remembers it for 10 minutes → `media_download` → `media_jobs.rs` (queue) → `media_runner.rs` (runs yt-dlp and FFmpeg; `media_engine.rs` installs and updates them) → progress comes back through `state/activity.ts` → `island/sources.ts` shows it in the Dynamic Island |
+| Download a file | `modules/DownloadManager.tsx` → `downloads_enqueue` → `downloader.rs` → `many.rs` when the server accepts several connections → `.part` file, then the final name and its SHA-256 |
+| Convert or compress | `modules/FileConverter.tsx` / `UniversalCompressor.tsx` + `modules/files/` → `converter_batch_enqueue` / `compressor_batch_enqueue` → `converter.rs`, `compressor.rs`, `pictures.rs`, `documents.rs`, `archives.rs`; video through `ffmpeg.rs` (graphics card first, processor if it refuses) |
+| Ask NEXUS AI | `modules/AiAssistant.tsx` → `api/aiService.ts` → POST `/api/ai/chat/stream` (`nexus-host/src/main.rs`) → `ai.rs` talks to Ollama; `omnibrain_router.rs` decides which exact tools to run, `omnibrain_tools.rs` runs them, `omnibrain_policy.rs` limits the thinking, `omnibrain_verifier.rs` checks the answer against the tools |
+| Save a password | `modules/vault/Editor.tsx` → `vault_upsert_item` → `vault.rs` (Argon2id key, XChaCha20-Poly1305 per entry) → `db.rs`. Nothing readable is stored |
+| Clean the disk | `modules/SystemCleaner.tsx` → `cleaner_scan` → `cleaner_execute_trash` → `cleaner.rs`, always to the Recycle Bin, with undo |
+| A message at the top | anything → `island.alert({ kind, title })` from `island/index.ts` → `engine.ts` (queue, priority) → `IslandView.tsx` |
+
+## 4. Rules the code depends on
+
+1. The page asks, the engine does. No file or network access from the page.
+2. Never invent numbers: percentages, speeds, qualities and formats shown are the ones the engine measured or the source offers.
+3. Motion follows only the NEXUS setting: `isMotionDisabled()` in TypeScript, `html[data-user-motion-off='true']` in CSS. Nothing moves forever at rest (test `quiet`).
+4. Gold theme: no blur anywhere. Glass effects only for `[data-nexus-theme='glassmorphism']`.
+5. Use the ready pieces for the look (`ARENA.md` section 5): `Win`, `GlassButton`, `GlassModal`, `SegmentedGlassBar`, `ActionMenu`, `.nx-tile`, `island`. Colours from the CSS variables, not written by hand.
+6. Deleted files go to the Recycle Bin; nothing is deleted for good as a fallback.
+7. No DRM, paywalls or private content. No secrets in the repository: it is public.
+8. New text of the app in plain, short English.
+
+## 5. How to check a change
+
+| Command | What it does | Needs |
+|---|---|---|
+| `./nexus check` | types, build of the page, this map | Node |
+| `./nexus demo` | the app with made-up data on port 4173 | Node |
+| `./nexus test <name>` | one browser test against the real engine (names in `ARENA.md` section 6) | Rust and Chrome |
+| `cd application/backend && cargo test -p nexus-core --lib` | the engine tests (about 280) | Rust |
+| `./nexus ship "msg"` then `./nexus wait` | GitHub compiles, tests, takes pictures and sends the result back | git |
+| `./nexus release "msg"` then `./nexus wait` | the exe, the installers and the Releases page | git |
+
+`./nexus find <word>` searches the guide and the code at once.
+
+## 6. Every file
+
+Written by `scripts/codemap.mjs` from the code itself: the sentence is the first comment of the file. Lines are a hint of how long it is to read.
+
+### Page: start, shell, routing
+
+`application/frontend/src/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `App.tsx` | 1757 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `index.css` | 2181 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
+| `main.tsx` | 33 | Start of the page: reads the theme before the first paint and mounts App. |
+| `platform.ts` | 67 | NEX-6 — Platform auto-recognition (site / iOS / PC). |
+
+### Page: talking to the engine
+
+`application/frontend/src/api/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `aiService.ts` | 1208 | NEXUS AI on the page side: conversations, models, the answer that arrives word by word from /api/ai/chat/stream. |
+| `client.ts` | 407 | nexusRpc(): how the page asks the engine, over /api/rpc. |
+
+### Page: the tools (one file per page, parts in a folder of the same name)
+
+`application/frontend/src/modules/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `AiAssistant.tsx` | 783 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
+| `analyzer/Board.tsx` | 166 | Drives that belong to the computer, the fullest first only where there are too many. |
+| `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
+| `analyzer/coreLog.ts` | 17 | The last two minutes of every core, kept while the app is open. |
+| `analyzer/Details.tsx` | 180 | PC Analyzer, Details: everything the system says about each part. |
+| `analyzer/Dial.tsx` | 23 | One share of a whole as a ring, with its number inside. |
+| `analyzer/gpuTest.ts` | 112 | How many pixels the graphics card works out in a second. |
+| `analyzer/Health.tsx` | 110 | PC Analyzer, Health: checks of the computer with what to do about each. |
+| `analyzer/MemoryMap.tsx` | 101 | Squarified treemap: tiles as close to squares as their sizes allow. |
+| `analyzer/Overview.tsx` | 293 | PC Analyzer, Overview: the computer drawn, the loads and the programs behind them. |
+| `analyzer/Speed.tsx` | 202 | The value as a bar from zero, with a mark for every other run. |
+| `analyzer/Startup.tsx` | 135 | PC Analyzer, Startup: the programs that start with the computer, switch them off or on. |
+| `cleaner/BinTab.tsx` | 118 | What was removed, what still lies in the bin, and the way back. |
+| `cleaner/CleanTab.tsx` | 325 | One kind of file: a tick for all, and the single files behind the arrow. |
+| `cleaner/kinds.ts` | 71 | Files that share their data on the disk count once. |
+| `cleaner/Ring.tsx` | 57 | What was found, as one ring. |
+| `cleaner/TwinsTab.tsx` | 104 | The same file in several places. |
+| `cleaner/useCleaner.ts` | 135 | Takes what was moved out of a list, so the page needs no new scan. |
+| `cleaner/XrayTab.tsx` | 262 | Fills a rectangle with pieces as square as they can be, the largest first. |
+| `DownloadManager.tsx` | 547 | Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. |
+| `FileConverter.tsx` | 353 | File Converter page: choose files, choose what each becomes, convert. |
+| `files/bench.ts` | 243 | A file as it comes from a drop or a dialog, with its place in the folder. |
+| `files/CompareView.tsx` | 109 | The original and the smaller picture in one frame. |
+| `files/DropCard.tsx` | 94 | The empty bench: what goes in, and the buttons for who does not drag. |
+| `files/FileNav.tsx` | 27 | The three file tools are one step apart from each other. |
+| `files/FileThumb.tsx` | 33 | A small picture of a file: the picture itself, or a sheet with its format. |
+| `files/FormatPicker.tsx` | 141 | The button that says what a file becomes, and the sheet it opens. |
+| `files/formats.ts` | 103 | What a format is good for, in a few words. |
+| `files/HeldRow.tsx` | 52 | A chosen file before the work starts. |
+| `files/JobList.tsx` | 234 | A finished or running job, the same for every tool. |
+| `files/Scenes.tsx` | 157 | A step every `ms`, as long as somebody can see it. |
+| `home/ActivityPanel.tsx` | 104 | Everything that is running, from every page, with a way to stop it. |
+| `home/IntakeBar.tsx` | 244 | What NEXUS can do with these files, the most likely first. |
+| `home/Launchpad.tsx` | 121 | All pages as a dock. |
+| `home/LayoutEditor.tsx` | 97 | Names as Home shows them; the stored titles come from older versions. |
+| `home/model.ts` | 190 | The sentence at the top of Home. |
+| `home/NexusCore.tsx` | 130 | The heart of Home: the living artwork with this computer's four loads around it. |
+| `home/PerformancePanel.tsx` | 316 | Tiles, chart and detail of one resource. |
+| `home/RecentShelf.tsx` | 132 | The last finished files, with a picture where there is one. |
+| `home/VaultPanel.tsx` | 64 | Is the vault open, and for how long still. |
+| `HomeDashboard.tsx` | 230 | Home: how this computer is doing, what NEXUS is working on, and the shortest way into every tool. |
+| `media/actions.tsx` | 61 | Everything that can be done with one entry, in the order of use. |
+| `media/BatchPanel.tsx` | 278 | Media Downloader, Several links: many links pasted at once, each read and saved. |
+| `media/Cover.tsx` | 75 | A picture that never leaves a broken frame. |
+| `media/EngineDialog.tsx` | 123 | The programs behind the downloader: what they are for and how old they are. |
+| `media/GetButton.tsx` | 166 | One answer for one or many files asked for together. |
+| `media/Library.tsx` | 224 | The last things saved, in one row, under an empty link field. |
+| `media/LinkStage.tsx` | 438 | Media Downloader: the link field, Paste, and the stage that recognises the platform. |
+| `media/mediaStore.ts` | 181 | What the Media Downloader knows. |
+| `media/model.ts` | 264 | Media Downloader helpers: names of formats and qualities, the last choice, and errors of sites in plain words. |
+| `media/PlatformShow.tsx` | 240 | One world per platform, drawn behind the link. |
+| `media/PlaylistPicker.tsx` | 132 | Every item of a playlist, or every picture of a page. |
+| `media/QueuePanel.tsx` | 199 | Finished since NEXUS was opened: older ones live in the library. |
+| `media/ResultCard.tsx` | 434 | Media Downloader: what was found at a link, with the choice of format and quality. |
+| `media/stage3d.ts` | 318 | The worlds behind a link, in three dimensions. |
+| `media/StageScene.tsx` | 354 | The signature scenes of the link stage (, ), moved here unchanged in their choreography. |
+| `media/stageThemes.ts` | 188 | The look of the link stage per platform. |
+| `MediaDownloader.tsx` | 396 | Media Downloader page: the link, the world of its platform, the options, the queue and the library. |
+| `mediaProviderTheme.ts` | 118 | Part E — Brand-aware provider design tokens for the Media Downloader. |
+| `NexusLive.tsx` | 1599 | NEXUS LIVE — Part B (frontend). |
+| `PcAnalyzer.tsx` | 156 | PC Analyzer page: overview, details, startup programs, health and speed test. |
+| `pdf/doc.ts` | 68 | The pages of one file as small pictures, drawn one after the other on demand. |
+| `pdf/ExportTab.tsx` | 267 | PDF Studio, To pictures: chosen pages become PNG, JPG or WEBP at the chosen sharpness. |
+| `pdf/mark.ts` | 44 | Where a watermark goes. |
+| `pdf/MarkTab.tsx` | 396 | PDF Studio, Watermark: text on the pages, exactly as shown, and removal of hidden details. |
+| `pdf/PageGrid.tsx` | 147 | A page as a small sheet of paper. |
+| `pdf/PagesTab.tsx` | 286 | PDF Studio, Join and cut: several PDFs into one, or one cut into parts, page by page. |
+| `pdf/PicturesTab.tsx` | 304 | Where the picture lands on its page, by the same rule the engine uses. |
+| `pdf/ResultBar.tsx` | 52 | What has just been made, with the one thing people do next. |
+| `pdf/SmallerTab.tsx` | 218 | PDF Studio, Make smaller: a lighter PDF at the chosen strength. |
+| `pdf/StackScene.tsx` | 40 | Four pages that change places: what this tab is for. |
+| `pdf/StampScene.tsx` | 35 | A sheet that gets its stamp. |
+| `pdf/types.ts` | 17 | What every tab of PDF Studio gets. |
+| `PdfStudio.tsx` | 188 | PDF Studio page: the tabs (join and cut, from pictures, smaller, to pictures, watermark). |
+| `PrivateVault.tsx` | 362 | Private Vault page: the closed gate, then groups, list and detail of the entries. |
+| `qr/Morph.tsx` | 89 | QR Studio: the code on screen, changing square by square while you write. |
+| `qr/read.ts` | 106 | What a scanned code says, in lines a person can read. |
+| `qr/shape.ts` | 49 | The same outlines the engine draws, for the small pictures of the looks. |
+| `QrStudio.tsx` | 836 | QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. |
+| `SettingsCenter.tsx` | 379 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
+| `SystemCleaner.tsx` | 223 | System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. |
+| `TempMail.tsx` | 1338 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
+| `TempNumber.tsx` | 716 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
+| `UniversalCompressor.tsx` | 344 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
+| `vault/Detail.tsx` | 160 | Digits and signs in their own colour, so O and 0 cannot be mixed up. |
+| `vault/Dial.tsx` | 72 | The lock of the vault. |
+| `vault/Editor.tsx` | 247 | Makes a new entry or changes one. |
+| `vault/Gate.tsx` | 157 | The vault while it is closed: make one, open it, or get back in. |
+| `vault/model.ts` | 149 | What is written on the entry, without the parts nobody types. |
+| `vault/Sheets.tsx` | 291 | The key for the day the password is forgotten. |
+
+### Page: shared pieces
+
+`application/frontend/src/components/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `AboutModal.tsx` | 146 | Names, roles, sentences and logos are in content/credits.ts |
+| `ActionMenu.tsx` | 157 | The "more" button of a row. |
+| `AiMarkdown.tsx` | 1206 | The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. |
+| `AiOrb.tsx` | 22 | The face of NEXUS AI: the owner's own glass sphere with the N (`public/ai/sphere.webp`; change that file to change it everywhere). |
+| `CountryFlag.tsx` | 91 | Bundled country-flag assets (user-provided, ). |
+| `CreditsDots.tsx` | 73 | For computers without WebGL: the film of CreditsShow with fewer points. |
+| `CreditsFace.tsx` | 110 | The icons of the credits answer the hand: they grow when it comes near, like a Dock, lean towards it, give way when pressed and turn over when let go. |
+| `CreditsShow.tsx` | 322 | The film behind the credits: 26 000 lights, placed by the graphics chip. |
+| `GlassLights.tsx` | 28 | The soft lights behind the glass theme. |
+| `GlassUI.tsx` | 2091 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
+| `LiveChart.tsx` | 599 | Live chart of one or more measurements over time. |
+| `MediaTransport.tsx` | 313 | MediaTransport () — custom video/audio playback controls wired to the real HTMLMediaElement state (no simulated playback, no fake buffering). |
+| `motionKit.tsx` | 201 | Small shared helpers for motion: sizes that follow content, visibility, springs. |
+| `NexusSlider.tsx` | 381 | NexusSlider () — the shared continuous-slider architecture. |
+| `NotificationPanel.tsx` | 88 | Comes in from the side of the bell and leaves the page usable behind it. |
+| `PageHead.tsx` | 16 | Name of the page on the left, what you can do with it on the right. |
+| `PdfPages.tsx` | 94 | One page, drawn when it comes near the visible part of the list. |
+| `QuickLook.tsx` | 109 | Look at a finished file without leaving the page. |
+| `Rows.tsx` | 125 | Rows in one rounded box, with a title above and a remark below. |
+| `Showcase.tsx` | 70 | What a tool can do, shown instead of told: one small scene for each thing. |
+| `showcaseScenes.tsx` | 278 | The small scenes of Showcase. |
+| `SidebarNav.tsx` | 137 | The pages of the app. |
+| `Spotlight.tsx` | 222 | Ctrl+K. Everything is reachable without the mouse: arrows move, Enter opens. |
+| `Tips.tsx` | 90 | One small label for every element with a `title`. |
+| `Win.tsx` | 18 | A page that is one window, like Mail or Passwords on a Mac: a bar with the controls, then the panes. |
+
+### Page: Dynamic Island
+
+`application/frontend/src/island/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `engine.ts` | 333 | The engine of the island: what is shown, for how long, and what waits. |
+| `Face.tsx` | 131 | A picture only once it is complete; until then, or if it never comes, the icon. |
+| `index.ts` | 8 | The one island of the app. |
+| `IslandView.tsx` | 258 | The island. The engine says what to show; here the springs take the black body from one size to the next. |
+| `kinds.ts` | 59 | How each kind of message looks and how much it matters. |
+| `Shape.tsx` | 34 | The black body. |
+| `sources.ts` | 92 | What NEXUS itself tells the island: work that goes on, its end, the AI, the clipboard. |
+| `spring.ts` | 79 | Springs as iOS describes them: `response` is how long one swing takes, `damping` 1 stops without going past, less goes past and comes back. |
+| `TestBar.tsx` | 77 | Made-up messages, to see the island at work. |
+
+### Page: state shared by several pages
+
+`application/frontend/src/state/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `activity.ts` | 175 | One thing NEXUS is working on, whatever module started it. |
+| `activityLook.ts` | 17 | Second line of a row: what is happening, how fast, how long still. |
+| `graphics.ts` | 71 | Which graphics card the app talks about. |
+
+### Page: themes
+
+`application/frontend/src/theme/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `themeRegistry.ts` | 1455 | The three themes (NEXUS, Glassmorphism, Gold), light and dark: every colour and surface as CSS variables. |
+
+### Page: styles
+
+`application/frontend/src/styles/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `ai.css` | 160 | NEXUS AI: one window, from the bar above to the bottom edge. |
+| `analyzer.css` | 258 | the drawing of the computer |
+| `cleaner.css` | 190 | System Cleaner |
+| `files.css` | 163 | Converter and Compressor: one bench for both |
+| `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
+| `glass.css` | 105 | Glassmorphism. |
+| `home.css` | 276 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
+| `island.css` | 86 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
+| `media.css` | 432 | Media Downloader. |
+| `micro.css` | 125 | Small answers of the interface, the same on every page and in every theme. |
+| `pages.css` | 514 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
+| `pdf.css` | 142 | PDF Studio: pages on the left, one column of choices on the right |
+| `shared.css` | 158 | shared parts: live chart, rings, activity pill, search, dialogs |
+| `shell.css` | 179 | The frame: the bar on the left, the bar above, the colour of each page. |
+| `showcase.css` | 160 | Small scenes that show what a tool can do (components/Showcase.tsx). |
+| `tools.css` | 141 | Kinds, the form, the code: three panes of one window. |
+| `vault.css` | 200 | Private Vault |
+
+### Page: texts and data
+
+`application/frontend/src/content/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `credits.ts` | 36 | CREDITS: everything you can read or see there is in this file. |
+
+### Page: types of what the engine sends
+
+`application/frontend/src/types/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `nexus.ts` | 1625 | Types of everything the engine sends to the page. |
+
+### Page: small helpers
+
+`application/frontend/src/utils/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `buttonFx.ts` | 252 | Button FX — per-button signature click animations (). |
+| `handoff.ts` | 43 | Passes files or a link from one page to another inside the window, so a file dropped on Home is already loaded when the Converter opens. |
+| `hardware.ts` | 86 | Names the way people say them: "Intel(R) Core(TM) i7-12700K CPU @ 3.60GHz" is an Intel Core i7-12700K. |
+| `motion.ts` | 48 | The one answer to "may this move?". |
+| `pdfRenderer.ts` | 195 | Has: RenderedPageThumbnail, HighDpiRenderedPage, loadPdfDocument, renderPdfPageThumbnail, renderPdfPageHighDpi, parsePageRangeSpec |
+| `platformDetect.ts` | 304 | Returns `true` only when `rawInput` contains a valid HTTP(S)/domain host explicitly followed by `/` (e.g. |
+| `pointerLight.ts` | 57 | Where the pointer is, for two things: - the edge of the glass under it lights up (`--gx`, `--gy`, see glass.css); - windows and theme changes start from the last press (`lastPress`). |
+| `reveal.ts` | 45 | Changes the look of the whole window: the new one opens as a circle from the place that was clicked. |
+
+### Page: living scenes of the Home
+
+`application/frontend/src/livingArt/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `laEngine.ts` | 927 | Living Art engine (/core, NVT integration). |
+| `laSettings.ts` | 115 | Living Art preferences — persisted in localStorage (no backend schema change). |
+| `laTypes.ts` | 126 | NEXUS PROJECT HOMING — Living Art type contracts. |
+| `laUtils.ts` | 408 | Living Art shared procedural utilities — seeded RNG, value noise, glow sprites, starfields and theme-aware backdrop painting. |
+| `LivingArtStage.tsx` | 184 | Living Art — compact living signature (). |
+| `nvt/nvt3d/common.ts` | 185 | NVT-3D shared helpers () — starfields, sprite textures, disposal and camera-rig math used by every 3D scene. |
+| `nvt/nvt3d/glsl.ts` | 81 | NVT-3D shared GLSL chunks () — compact, WebGL1-compatible GLSL used by the procedural scene shaders. |
+| `nvt/nvt3d/jellyfish3d.ts` | 472 | NVT-3D reference scene — Jellyfish (). |
+| `nvt/nvt3d/moon3d.ts` | 351 | NVT-3D scene — Moon (). |
+| `nvt/nvt3d/nvt3dEngine.ts` | 209 | NVT-3D engine owner () — the single WebGL2 renderer for the Home stage. |
+| `nvt/nvt3d/planets3d.ts` | 380 | NVT-3D scene — Planets (). |
+| `nvt/nvt3d/sun3d.ts` | 341 | NVT-3D scene — Sun (). |
+| `nvt/nvtChoreo.ts` | 455 | NVT choreography engine () — the phase-based visual choreography state machine (§23.1). |
+| `nvt/nvtMoods.ts` | 145 | NVT mood system () — a small, expressive library of coordinated visual languages. |
+| `nvt/nvtMotion.ts` | 86 | NVT motion mathematics () — shared, bounded, frame-rate-independent primitives used by both the 2D and 3D scene adapters. |
+| `nvt/nvtPhaseGraphs.ts` | 746 | NVT phase graphs () — the authored per-scene choreography data (§24). |
+| `nvt/nvtTypes.ts` | 215 | NVT — NEXUS VISUAL TECHNOLOGY () — core type contracts. |
+| `scenes/aurora.ts` | 117 | Living Art — Aurora (hyperdetail edition). |
+| `scenes/butterflies.ts` | 305 | Living Art — Butterflies (hyperdetail edition). |
+| `scenes/index.ts` | 73 | Living Art scene registry — definitions for the PROJECT HOMING collection. |
+| `scenes/jellyfish.ts` | 436 | Living Art — Jellyfish (hyperdetail edition). |
+| `scenes/lifeforms.ts` | 338 | Living Art — Lifeforms (hyperdetail edition). |
+| `scenes/moon.ts` | 183 | Living Art — Moon (hyperdetail edition). |
+| `scenes/nebula.ts` | 266 | Living Art — Nebula (hyperdetail edition). |
+| `scenes/planets.ts` | 393 | Living Art — Planets (hyperdetail edition). |
+| `scenes/stardust.ts` | 117 | Living Art — Stardust ambient companion field (hyperdetail edition). |
+| `scenes/sun.ts` | 310 | Living Art — Sun (hyperdetail edition). |
+| `scenes/textureKit.ts` | 573 | Living Art texture kit — procedurally generated, horizontally-wrapping textures for celestial bodies and clouds. |
+
+### Engine (Rust): all the work
+
+`application/backend/nexus-core/src/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `activity.rs` | 239 | everything NEXUS is working on right now, in one list. |
+| `ai.rs` | 4675 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
+| `analyzer.rs` | 3520 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
+| `archives.rs` | 392 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
+| `cleaner.rs` | 5857 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
+| `clipboard.rs` | 194 | passwords on the clipboard. |
+| `compressor.rs` | 2407 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
+| `converter.rs` | 1045 | File converter. |
+| `db.rs` | 651 | The SQLite database: opening it, its tables, and the log of notifications. |
+| `documents.rs` | 573 | text, tables, Word files and simple PDF pages for the converter. |
+| `downloader.rs` | 1676 | Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256 of each file. |
+| `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
+| `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
+| `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
+| `lib.rs` | 2431 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `live.rs` | 2703 | NEXUS LIVE — Part B. |
+| `logging.rs` | 107 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
+| `many.rs` | 358 | One file over several connections. |
+| `media_engine.rs` | 614 | the tools behind the Media Downloader, managed in one place. |
+| `media_jobs.rs` | 981 | job control and format facts for the Media Downloader. |
+| `media_runner.rs` | 1902 | lifecycle of a media download: queue, run, cancel, retry, library. |
+| `media.rs` | 3201 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
+| `omnibrain_policy.rs` | 1884 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
+| `omnibrain_router.rs` | 1089 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
+| `omnibrain_tools.rs` | 4216 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
+| `omnibrain_verifier.rs` | 757 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
+| `pdf_studio.rs` | 2648 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
+| `pictures.rs` | 503 | opening a picture the way it is meant to be seen. |
+| `qr.rs` | 1689 | QR Studio: makes QR codes, reads each back to check it, reads codes from pictures, and keeps the list. |
+| `readings.rs` | 487 | what the machine says about itself: memory modules, programs and, on Windows, processor layout, network traffic, graphics cards and firmware. |
+| `settings.rs` | 630 | Settings: the saved choices of the user, with their limits checked. |
+| `tempmail/blocklist.rs` | 224 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
+| `tempmail/imap.rs` | 811 | Native Async IMAP4rev1 + Implicit TLS / Explicit STARTTLS + RFC 2177 IDLE Engine. |
+| `tempmail/keyring.rs` | 375 | OS-Backed Secret & Session Credential Vault for TEMP MAIL. |
+| `tempmail/mime.rs` | 636 | Untrusted RFC 5322 / 2045 / 2047 MIME Parser for TEMP MAIL. |
+| `tempmail/mod.rs` | 2846 | TEMP MAIL Core Engine (`REISON VISION`). |
+| `tempmail/models.rs` | 245 | Temp Mail: the shapes of mailboxes, messages and codes shared by the other files. |
+| `tempmail/otp.rs` | 777 | Smart Contextual OTP & Confirmation Link Detection Engine. |
+| `tempmail/providers.rs` | 3912 | Multi-Provider Temporary Email Abstraction, Circuit Breakers, Rate Limiters, and Verified 2026 Provider Adapters (`Mail.tm`, `DropMail.me`, `Guerrilla Mail`, `Mail.gw`, and Opt-In `Maildrop.cc`). |
+| `tempmail/security.rs` | 553 | Defense-in-Depth HTML5 AST Email Sanitizer & Remote Tracker Blocker. |
+| `tempnumber/mod.rs` | 1923 | TEMP NUMBER — free public-SMS aggregator manager. |
+| `tempnumber/models.rs` | 168 | TEMP NUMBER — free public-SMS aggregator DTOs. |
+| `tempnumber/sources.rs` | 651 | TEMP NUMBER — free public SMS sources (adapters). |
+| `tempnumber/tests.rs` | 1029 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
+| `vault.rs` | 2761 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
+
+### Program (Rust): local server and Windows window
+
+`application/backend/nexus-host/src/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `main.rs` | 1476 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
+| `win32_webview.rs` | 1674 | Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11. |
+
+### Tests in a real browser
+
+`qa/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `analyzer.mjs` | 27 | PC Analyzer and the graphics tile of Home with a laptop that has two cards (made-up readings). |
+| `art.py` | 52 | round covers for songs |
+| `audit.mjs` | 39 | Helper of the tests |
+| `clean_look.mjs` | 10 | Helper of the tests |
+| `clean_real.mjs` | 30 | own files need a second yes |
+| `credits.mjs` | 9 | Helper of the tests |
+| `cv_old.mjs` | 8 | Helper of the tests |
+| `cv_probe.mjs` | 7 | Has: conv, sh, px |
+| `demo_data.mjs` | 27 | Made-up answers for mail, numbers, TV and chat. |
+| `demo_record.mjs` | 27 | Writes demo_answers.json: what a fresh NEXUS answers to every page. |
+| `dl_real.mjs` | 31 | browser button |
+| `explain_test.mjs` | 17 | Helper of the tests |
+| `fakepc.mjs` | 47 | Answers the analyzer's questions the way a Windows gaming PC would. |
+| `files_look.mjs` | 23 | node files_look.mjs <theme-mode> <w>x<h> <outprefix> |
+| `files_real.mjs` | 73 | The converter and the compressor, used like a person would, against the real engine. |
+| `gl.mjs` | 18 | Helper of the tests |
+| `island.mjs` | 37 | The island: first its engine alone with a clock of our own, then the real page. |
+| `jelly.mjs` | 2 | Helper of the tests |
+| `lib.mjs` | 30 | Pictures are only for looking at: a slow machine must not fail the test because of one. |
+| `living.mjs` | 61 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
+| `look.mjs` | 16 | Pages with made-up data. |
+| `media_anim.mjs` | 10 | What the stage does, frame by frame, when the address of a platform is typed. |
+| `media_api.mjs` | 65 | engine job through the throttled server |
+| `media_real.mjs` | 49 | Helper of the tests |
+| `mkauto.sh` | 9 | Helper of the tests |
+| `mkfiles.mjs` | 25 | Helper of the tests |
+| `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
+| `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
+| `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
+| `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
+| `ov.mjs` | 6 | Helper of the tests |
+| `overlays.mjs` | 26 | Pictures of everything that opens over a page: menus, panels, windows. |
+| `pages.mjs` | 31 | The five new pages with made-up data: does every part answer? |
+| `pc_dbg.mjs` | 7 | Helper of the tests |
+| `pc_look.mjs` | 12 | Helper of the tests |
+| `pc_real.mjs` | 33 | The analyzer against the real engine (host 4186, made-up home). |
+| `pdf_look.mjs` | 13 | Helper of the tests |
+| `pdf_real.mjs` | 39 | PDF Studio used like a person would, against the real engine. |
+| `qr_look.mjs` | 15 | Helper of the tests |
+| `qr_real.mjs` | 51 | Every kind of code, made and saved in the window, then read by OpenCV and by NEXUS. |
+| `quiet.mjs` | 28 | How much the app costs while nobody touches it: drawings per second, endless animations, blurred area, and the processor time of the browser's drawing process. |
+| `rest_look.mjs` | 6 | Helper of the tests |
+| `rpc.py` | 20 | Helper of the tests |
+| `scenes.mjs` | 12 | Helper of the tests |
+| `seed.mjs` | 5 | Helper of the tests |
+| `sheet.py` | 8 | Helper of the tests |
+| `shot.mjs` | 16 | node shot.mjs <module> <theme-mode> <w>x<h> <out> [js-file/-] [wait] |
+| `slow.py` | 43 | tiny range-capable server with a speed limit: /slow/<kbps>/<file> |
+| `smoke.mjs` | 39 | Opens every page: no errors, nothing outside the edges, not empty. |
+| `speed.mjs` | 8 | How long from a click to a page that can be used, and which questions to the engine are slow. |
+| `start.sh` | 10 | start.sh <port> <datadir> [webdir] -> prints pid |
+| `start3.sh` | 4 | Helper of the tests |
+| `ui_contrast.py` | 26 | Text that is hard to read, measured on the pictures of ui.mjs (WCAG: 4.5, or 3 for big text). |
+| `ui.mjs` | 85 | Looks for mistakes of the interface on every page, theme and size, with made-up data. |
+| `vault_look.mjs` | 10 | Helper of the tests |
+| `vault_real.mjs` | 67 | The whole life of a vault, by hand: make, fill, check, lock, recover, copy, restore, import. |
+
+### Scripts
+
+`scripts/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `ci/browser_e2e.sh` | 163 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 22 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
+| `ci/official_shots.mjs` | 96 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
+| `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
+| `ci/report.sh` | 23 | report.sh <folder> <running/green/red>: puts the folder on the branch ci-reports, where ./nexus wait reads it with git alone. |
+| `ci/shots_proxy.mjs` | 102 | Proxy di sanitizzazione per screenshot ufficiali: ascolta :4177, inoltra a nexus-host reale su :4178 e riscrive i dati di sistema REALI (hostname, OS, kernel, CPU, RAM, storage, uptime, path) con valo |
+| `ci/wine_shutdown.sh` | 157 | wine_shutdown.sh <wine-qa-dir> <path-to-nexus-exe> Runs the README 1.0.0.42 point-1 protocol (window close / restart / tray / folder dialog) under Wine + Xvfb and prints a PASS/FAIL line per check. |
+| `codemap.mjs` | 112 | Writes documentation/CODE_MAP.md: every source file with its size and what it is, and every command of the engine with the files of the page that call it. |
+| `demo.mjs` | 67 | ./nexus demo: the real pages with made-up answers. |
+| `nexus_setup.nsi` | 90 |  |
+
+### GitHub: checks, exe, release
+
+`.github/workflows/`
+
+| File | Lines | What it is |
+|---|---:|---|
+| `check.yml` | 154 | The quick control, on every push (a few minutes). |
+| `release.yml` | 568 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
+| `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
+
+## 7. Every command of the engine
+
+The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 180 commands.
+
+Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs`: `/api/ai/chat/stream` and `/api/ai/pull/stream` (answers of NEXUS AI word by word), `/api/upload`, `/api/file`, `/api/ws` (live events), `/capture` and `/api/browser-capture` (the browser button), `/api/live/hls` and `/api/live/logo` (NEXUS LIVE).
+
+| Command | Called from (page) |
+|---|---|
+| `activity` | `state/activity.ts` |
+| `ai_status` | `api/aiService.ts` |
+| `ai_get_config` | `api/aiService.ts` |
+| `ai_save_config` | `api/aiService.ts` |
+| `ai_inspect_model` | `modules/AiAssistant.tsx` |
+| `ai_load_model` | `api/aiService.ts` |
+| `ai_unload_model` | `api/aiService.ts` |
+| `ai_cancel_stream` | `api/aiService.ts` |
+| `ai_tools_list` | not called by name: built at run time, or for tests and other programs |
+| `ai_tool_execute` | `modules/AiAssistant.tsx` |
+| `ai_memory_list` | `api/aiService.ts` |
+| `ai_memory_upsert` | `api/aiService.ts` |
+| `ai_memory_delete` | `api/aiService.ts` |
+| `ai_memory_clear` | `api/aiService.ts` |
+| `ai_telemetry_summary` | `api/aiService.ts` |
+| `ai_list_conversations` | `api/aiService.ts` |
+| `ai_get_conversation` | `api/aiService.ts` |
+| `ai_create_conversation` | not called by name: built at run time, or for tests and other programs |
+| `ai_rename_conversation` | `api/aiService.ts` |
+| `ai_delete_conversation` | `api/aiService.ts` |
+| `ai_delete_message` | `api/aiService.ts` |
+| `ai_prepare_attachment` | `api/aiService.ts` |
+| `ai_save_code_snippet` | `api/aiService.ts` |
+| `ai_chat_sync` | `api/aiService.ts` |
+| `analyzer_snapshot` | `modules/PcAnalyzer.tsx` |
+| `analyzer_startup_apps` | `modules/analyzer/Startup.tsx` |
+| `analyzer_open_task_manager` | `modules/analyzer/Startup.tsx` |
+| `analyzer_toggle_startup` | `modules/analyzer/Startup.tsx` |
+| `analyzer_benchmark_phase` | `modules/analyzer/Speed.tsx` |
+| `analyzer_run_benchmark` | `modules/analyzer/Speed.tsx` |
+| `analyzer_list_benchmarks` | `modules/analyzer/Speed.tsx` |
+| `analyzer_delete_benchmark` | `modules/analyzer/Speed.tsx` |
+| `analyzer_diagnostics` | `modules/analyzer/Health.tsx` |
+| `analyzer_export_dna_report` | `modules/PcAnalyzer.tsx` |
+| `app_info` | `modules/SettingsCenter.tsx`, `components/AboutModal.tsx` |
+| `cleaner_scan` | `modules/cleaner/useCleaner.ts` |
+| `cleaner_scan_progress` | `modules/cleaner/useCleaner.ts` |
+| `cleaner_cancel_scan` | `modules/cleaner/useCleaner.ts` |
+| `cleaner_latest_report` | not called by name: built at run time, or for tests and other programs |
+| `cleaner_calculate_selection` | not called by name: built at run time, or for tests and other programs |
+| `cleaner_execute_trash` | `modules/cleaner/useCleaner.ts` |
+| `cleaner_execute_progress` | `modules/cleaner/useCleaner.ts` |
+| `cleaner_cancel_execute` | `modules/cleaner/useCleaner.ts` |
+| `cleaner_history` | not called by name: built at run time, or for tests and other programs |
+| `cleaner_restore` | `modules/cleaner/BinTab.tsx` |
+| `cleaner_batches` | `modules/cleaner/useCleaner.ts` |
+| `cleaner_places` | `modules/cleaner/XrayTab.tsx` |
+| `cleaner_show` | `modules/cleaner/CleanTab.tsx`, `modules/cleaner/TwinsTab.tsx`, `modules/cleaner/XrayTab.tsx` |
+| `cleaner_restore_batch` | `modules/cleaner/useCleaner.ts` |
+| `cleaner_bin` | `modules/cleaner/useCleaner.ts` |
+| `cleaner_empty_bin` | `modules/cleaner/useCleaner.ts` |
+| `clipboard_copy_secret` | `App.tsx` |
+| `clipboard_clear_secret` | `App.tsx` |
+| `compressor_list` | `modules/UniversalCompressor.tsx` |
+| `compressor_batch_enqueue` | `modules/UniversalCompressor.tsx` |
+| `compressor_cancel` | `state/activity.ts` |
+| `compressor_retry` | not called by name: built at run time, or for tests and other programs |
+| `compressor_zip_bundle` | `modules/UniversalCompressor.tsx` |
+| `compressor_delete` | not called by name: built at run time, or for tests and other programs |
+| `compressor_clear_history` | not called by name: built at run time, or for tests and other programs |
+| `converter_formats` | `modules/FileConverter.tsx` |
+| `converter_list` | `modules/FileConverter.tsx` |
+| `converter_enqueue` | not called by name: built at run time, or for tests and other programs |
+| `converter_batch_enqueue` | `modules/FileConverter.tsx` |
+| `converter_retry` | not called by name: built at run time, or for tests and other programs |
+| `converter_cancel` | `state/activity.ts` |
+| `converter_delete` | not called by name: built at run time, or for tests and other programs |
+| `converter_clear_history` | not called by name: built at run time, or for tests and other programs |
+| `converter_stage_base64_file` | `api/client.ts` |
+| `dashboard_overview` | `App.tsx` |
+| `downloads_overview` | `modules/DownloadManager.tsx` |
+| `downloads_enqueue` | `modules/DownloadManager.tsx` |
+| `downloads_pause` | `modules/DownloadManager.tsx` |
+| `downloads_resume` | `modules/DownloadManager.tsx` |
+| `downloads_cancel` | `modules/DownloadManager.tsx`, `state/activity.ts` |
+| `downloads_delete` | `modules/DownloadManager.tsx` |
+| `downloads_clear_completed` | `modules/DownloadManager.tsx` |
+| `file_preview_text` | `components/QuickLook.tsx` |
+| `global_search` | `components/Spotlight.tsx` |
+| `live_playlists_list` | `modules/NexusLive.tsx` |
+| `live_playlist_import_m3u` | `modules/NexusLive.tsx` |
+| `live_playlist_import_xtream` | `modules/NexusLive.tsx` |
+| `live_playlist_update` | `modules/NexusLive.tsx` |
+| `live_playlist_set_enabled` | `modules/NexusLive.tsx` |
+| `live_playlist_refresh` | `modules/NexusLive.tsx` |
+| `live_playlist_remove` | `modules/NexusLive.tsx` |
+| `live_refresh_due` | `modules/NexusLive.tsx` |
+| `live_channels` | `modules/NexusLive.tsx` |
+| `live_channel_favorite` | `modules/NexusLive.tsx` |
+| `live_channel_played` | `modules/NexusLive.tsx` |
+| `live_channel_resolve` | `modules/NexusLive.tsx` |
+| `live_channel_check` | `modules/NexusLive.tsx` |
+| `live_channel_diag` | `modules/NexusLive.tsx` |
+| `live_playlist_health_report` | `modules/NexusLive.tsx` |
+| `live_groups` | `modules/NexusLive.tsx` |
+| `live_facets` | `modules/NexusLive.tsx` |
+| `live_group_set_hidden` | `modules/NexusLive.tsx` |
+| `live_epg_import` | `modules/NexusLive.tsx` |
+| `live_epg_now` | `modules/NexusLive.tsx` |
+| `live_reset_all` | not called by name: built at run time, or for tests and other programs |
+| `logs_recent` | `modules/SettingsCenter.tsx` |
+| `media_inspect` | `modules/MediaDownloader.tsx` |
+| `media_download` | `modules/media/ResultCard.tsx` |
+| `media_batch_download` | `modules/media/BatchPanel.tsx` |
+| `media_engine_status` | `modules/media/mediaStore.ts` |
+| `media_install_engine` | `modules/media/mediaStore.ts` |
+| `media_activity` | `modules/media/mediaStore.ts` |
+| `media_history` | `modules/media/mediaStore.ts` |
+| `media_cancel` | `modules/media/mediaStore.ts`, `state/activity.ts` |
+| `media_retry` | `modules/media/mediaStore.ts` |
+| `media_remove` | `modules/media/mediaStore.ts` |
+| `media_clear_history` | `modules/media/mediaStore.ts` |
+| `notifications_list` | `App.tsx` |
+| `notifications_mark_read` | `App.tsx` |
+| `notifications_clear` | `App.tsx` |
+| `open_in_file_explorer` | `api/client.ts` |
+| `open_file` | `api/client.ts` |
+| `open_media_folder` | not called by name: built at run time, or for tests and other programs |
+| `open_external_url` | not called by name: built at run time, or for tests and other programs |
+| `pdf_images_merge` | `modules/pdf/PicturesTab.tsx` |
+| `pdf_images_history` | `modules/PdfStudio.tsx` |
+| `pdf_inspect` | `modules/pdf/doc.ts` |
+| `pdf_compress_direct` | `modules/pdf/SmallerTab.tsx` |
+| `pdf_merge_split` | `modules/pdf/PagesTab.tsx` |
+| `pdf_bundle_images` | `modules/pdf/ExportTab.tsx` |
+| `pdf_watermark_clean` | `modules/pdf/MarkTab.tsx` |
+| `pdf_studio_history` | `modules/PdfStudio.tsx` |
+| `pdf_studio_clear_history` | `modules/PdfStudio.tsx` |
+| `qr_generate` | `modules/QrStudio.tsx` |
+| `qr_export` | `modules/QrStudio.tsx` |
+| `qr_scan_base64` | `modules/QrStudio.tsx` |
+| `qr_evaluate_safety` | `modules/QrStudio.tsx` |
+| `qr_history` | `modules/QrStudio.tsx` |
+| `qr_toggle_favorite` | `modules/QrStudio.tsx` |
+| `qr_rename_history` | `modules/QrStudio.tsx` |
+| `qr_delete_history` | `modules/QrStudio.tsx` |
+| `settings_get` | `App.tsx`, `modules/SettingsCenter.tsx` |
+| `settings_save` | `App.tsx`, `modules/DownloadManager.tsx`, `modules/HomeDashboard.tsx`, `modules/SettingsCenter.tsx` |
+| `settings_reset` | `modules/SettingsCenter.tsx` |
+| `tempmail_get_state` | `modules/TempMail.tsx` |
+| `tempmail_refresh_providers` | `modules/TempMail.tsx` |
+| `tempmail_set_provider_api_key` | `modules/TempMail.tsx` |
+| `tempmail_refresh_blocklist` | `modules/TempMail.tsx` |
+| `tempmail_create_mailbox` | `modules/TempMail.tsx` |
+| `tempmail_switch_mailbox` | `App.tsx`, `modules/TempMail.tsx` |
+| `tempmail_sync_mailbox` | `modules/TempMail.tsx` |
+| `tempmail_keepalive_mailbox` | not called by name: built at run time, or for tests and other programs |
+| `tempmail_get_message` | `modules/TempMail.tsx` |
+| `tempmail_delete_message` | `modules/TempMail.tsx` |
+| `tempmail_delete_mailbox` | `modules/TempMail.tsx` |
+| `tempmail_download_attachment` | `modules/TempMail.tsx` |
+| `tempnumber_get_state` | `modules/TempNumber.tsx` |
+| `tempnumber_auto_pick` | `modules/TempNumber.tsx` |
+| `tempnumber_countries` | `modules/TempNumber.tsx` |
+| `tempnumber_numbers` | `modules/TempNumber.tsx` |
+| `tempnumber_messages` | `modules/TempNumber.tsx` |
+| `tempnumber_toggle_favorite` | `modules/TempNumber.tsx` |
+| `tempnumber_clear_history` | `modules/TempNumber.tsx` |
+| `tempnumber_search_messages` | `modules/TempNumber.tsx` |
+| `tempnumber_delete_cached_messages` | `modules/TempNumber.tsx` |
+| `tempnumber_set_source_enabled` | `modules/TempNumber.tsx` |
+| `vault_status` | `App.tsx`, `modules/PrivateVault.tsx` |
+| `vault_initialize` | `modules/vault/Gate.tsx` |
+| `vault_unlock` | `modules/vault/Gate.tsx` |
+| `vault_initialize_method` | not called by name: built at run time, or for tests and other programs |
+| `vault_unlock_credentials` | not called by name: built at run time, or for tests and other programs |
+| `vault_change_auth_method` | not called by name: built at run time, or for tests and other programs |
+| `vault_lock` | `modules/HomeDashboard.tsx`, `modules/PrivateVault.tsx` |
+| `vault_change_password` | `modules/vault/Sheets.tsx` |
+| `vault_recover` | `modules/vault/Gate.tsx` |
+| `vault_add_category` | `modules/vault/Sheets.tsx` |
+| `vault_list_items` | `modules/PrivateVault.tsx` |
+| `vault_upsert_item` | `modules/PrivateVault.tsx`, `modules/vault/Editor.tsx` |
+| `vault_delete_item` | `modules/PrivateVault.tsx` |
+| `vault_generate_password` | `modules/vault/Editor.tsx` |
+| `vault_export_backup` | `modules/vault/Sheets.tsx` |
+| `vault_restore_backup` | `modules/vault/Sheets.tsx` |
+| `vault_touch` | `modules/PrivateVault.tsx` |
+| `vault_new_recovery_key` | `modules/vault/Sheets.tsx` |
+| `vault_import_items` | `modules/vault/Sheets.tsx` |
+
+---
+
+306 files, 122,322 lines. Made from the code of version 1.0.0.48.

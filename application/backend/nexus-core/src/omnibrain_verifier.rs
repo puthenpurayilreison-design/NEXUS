@@ -1,3 +1,6 @@
+//! NEXUS AI: compares the answer with what the tools computed, and marks it checked,
+//! corrected or written by the model alone.
+
 use std::sync::OnceLock;
 
 use regex::Regex;

@@ -1,3 +1,6 @@
+//! The NEXUS program: starts the engine, serves the page and its addresses on
+//! 127.0.0.1, and on Windows opens the window (`win32_webview.rs`).
+
 #![deny(warnings)]
 #![cfg_attr(
     all(target_os = "windows", not(debug_assertions)),

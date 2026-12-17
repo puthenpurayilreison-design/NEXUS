@@ -1,3 +1,4 @@
+/* Base of the styles: Tailwind, the theme variables and the shared surfaces. Each page has its own file in styles/. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

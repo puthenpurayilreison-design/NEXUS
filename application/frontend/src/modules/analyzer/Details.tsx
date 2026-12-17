@@ -1,3 +1,4 @@
+/** PC Analyzer, Details: everything the system says about each part. */
 import React, { useMemo, useState } from 'react';
 import { Check, CircuitBoard, Copy, Cpu, Globe, HardDrive, MemoryStick, Monitor, SquareActivity } from 'lucide-react';
 import type { FullSystemSnapshot } from '../../types/nexus';

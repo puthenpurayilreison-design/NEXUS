@@ -1,3 +1,4 @@
+/** PDF Studio, Make smaller: a lighter PDF at the chosen strength. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';

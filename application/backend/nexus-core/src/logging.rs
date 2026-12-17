@@ -1,3 +1,5 @@
+//! Logs of the engine, with passwords, keys and recovery keys removed before writing.
+
 use chrono::Utc;
 use regex::Regex;
 use serde::{Deserialize, Serialize};

@@ -1,3 +1,4 @@
+/** The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. The list of pages is NAV_ITEMS. */
 import React, {
   Suspense,
   useCallback,

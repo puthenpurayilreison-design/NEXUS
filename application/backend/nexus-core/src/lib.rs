@@ -1,3 +1,6 @@
+//! The engine as one object (`NexusEngine`): it starts every part and answers every
+//! command of the page in `dispatch`. Search `"command" =>` to find one.
+
 #![deny(warnings)]
 
 pub mod activity;

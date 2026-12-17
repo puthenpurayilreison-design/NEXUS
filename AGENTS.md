@@ -1,12 +1,28 @@
-# NEXUS
+# NEXUS: start here
 
-Read [ARENA.md](ARENA.md) up to section 3 (in Italian), then use section 4 as an index. Nothing else is needed.
+For every AI and every person new to the project. NEXUS is a Windows/Linux desktop toolbox: a React + TypeScript page (`application/frontend/src/`) and a Rust engine (`application/backend/nexus-core/src/`) that the page asks with `nexusRpc('command', args)`. About 300 source files.
 
-- Rust, Wine, NSIS and a browser are probably missing here. That is expected: **do not look for them**. GitHub compiles, tests and makes the exe.
-- GitHub Actions logs and artifacts cannot be opened from here. `./nexus wait` brings the result, the errors and the pictures with git alone.
-- The loop: `./nexus setup`, `./nexus new 1.0.0.49`, edit, `./nexus ship "message"`, `./nexus wait`. The exe only at the end: `./nexus release "message"`.
-- The look has rules (ARENA.md, section 5): use the ready pieces, do not invent new ones.
-- Live preview: `./nexus demo` (port 4173, made-up data).
-- Do only what was asked. One push with all the fixes. Two attempts for each problem, then stop and report.
-- Never push to `main`, never use `--force`. The repository is public: no secrets, no personal data.
-- Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`.
+## Read in this order
+
+1. **[documentation/CODE_MAP.md](documentation/CODE_MAP.md)**, sections 1–5 (10 minutes): how the two halves talk, one action from the click to the disk, the rules, how to check a change. Sections 6–7 list **every file with what it is** and **every engine command with the files that call it**. It is rebuilt from the code by `./nexus check`, so its paths exist.
+2. **[ARENA.md](ARENA.md)** (Italian), up to section 3, then section 4 as the index "to change X open Y", and section 5 before touching the look.
+3. The comment at the top of each file says what the file is. Rust files start with `//!`.
+
+To find something: `./nexus find <word>` searches the guide, the map and the code at once.
+
+## How to work
+
+- The loop: `./nexus setup`, `./nexus new 1.0.0.49`, edit, `./nexus check`, `./nexus ship "message"`, `./nexus wait`. The exe only at the end: `./nexus release "message"`.
+- Live preview with made-up data: `./nexus demo` (port 4173).
+- Rust, Wine, NSIS and a browser are probably missing here. That is expected: **do not look for them**. GitHub compiles, tests, takes pictures and makes the exe; `./nexus wait` brings the result back with git alone. GitHub Actions logs cannot be opened from here.
+- With Rust and Chrome: `./nexus test <suite>` and `cd application/backend && cargo test -p nexus-core --lib`.
+
+## Rules
+
+- Do only what was asked. One push with all the fixes. Two attempts for each problem, then stop and report what you tried and the exact error.
+- Never push to `main`, never use `--force`: the owner (Reison) merges.
+- The repository is public: no secrets, no personal data, no real IPTV links.
+- The look has rules (ARENA.md section 5): use the ready pieces (`Win`, `GlassButton`, `GlassModal`, `SegmentedGlassBar`, `ActionMenu`, `island`), colours from CSS variables, Gold theme without blur, motion only through `isMotionDisabled()`.
+- Never invent numbers (progress, speed, quality). Deleted files go to the Recycle Bin.
+- Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node_modules/`, `target/`.
+- Say only what you really tested. The Windows window is tested in Wine here, not on a real PC.

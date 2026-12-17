@@ -1,3 +1,4 @@
+/** Types of everything the engine sends to the page. Keep them in step with the Rust structs. */
 export type ModuleId =
   | 'home'
   | 'ai'

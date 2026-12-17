@@ -1,3 +1,4 @@
+/** System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. Parts in modules/cleaner/. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import type { CleanerScanReport, StorageLargeFileEntry } from '../types/nexus';

@@ -1,3 +1,6 @@
+//! Media Downloader, reading side: what a link contains (formats, playlists, subtitles),
+//! through yt-dlp, kept ten minutes so the download does not read it again.
+
 use crate::converter::ConverterManager;
 use crate::db::Database;
 use crate::downloader::DownloadManager;

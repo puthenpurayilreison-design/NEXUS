@@ -1,3 +1,4 @@
+/** PDF Studio, Join and cut: several PDFs into one, or one cut into parts, page by page. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpDown, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
 import type { PdfMergeSplitResult } from '../../types/nexus';

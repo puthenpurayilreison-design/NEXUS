@@ -1,3 +1,4 @@
+/** PC Analyzer, Startup: the programs that start with the computer, switch them off or on. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Lock, RefreshCw, SquareArrowOutUpRight } from 'lucide-react';
 import type { StartupAppEntry } from '../../types/nexus';

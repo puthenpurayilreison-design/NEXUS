@@ -1,3 +1,4 @@
+/** Media Downloader: what was found at a link, with the choice of format and quality. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ExternalLink, Film, Image as ImageIcon, Info, Music } from 'lucide-react';

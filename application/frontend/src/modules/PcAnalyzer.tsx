@@ -1,3 +1,4 @@
+/** PC Analyzer page: overview, details, startup programs, health and speed test. Parts in modules/analyzer/. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Cpu, FileCode2, FileJson } from 'lucide-react';
 import type { DnaReportExportResult, FullSystemSnapshot, ModuleId } from '../types/nexus';

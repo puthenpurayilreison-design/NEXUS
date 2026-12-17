@@ -1,3 +1,4 @@
+/** Compressor page: pictures, videos and PDFs made smaller, folders packed. Shared parts are in modules/files/. */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Files, Minimize2, Package, SplitSquareHorizontal } from 'lucide-react';

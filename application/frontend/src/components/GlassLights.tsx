@@ -1,3 +1,4 @@
+/** The soft lights behind the glass theme. */
 import React from 'react';
 
 /** Places of the three lights, in % of the window. Each page has its own. */

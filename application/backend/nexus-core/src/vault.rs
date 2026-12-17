@@ -1,3 +1,6 @@
+//! Private Vault: key from the password with Argon2id, each entry sealed with
+//! XChaCha20-Poly1305, recovery key, automatic lock, copies and import.
+
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;

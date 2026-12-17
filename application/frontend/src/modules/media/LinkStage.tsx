@@ -1,3 +1,4 @@
+/** Media Downloader: the link field, Paste, and the stage that recognises the platform. */
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ClipboardPaste, CornerDownLeft, Loader2, Plus, X } from 'lucide-react';

@@ -1,3 +1,6 @@
+//! Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256
+//! of each file. A file over several connections is in `many.rs`.
+
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;

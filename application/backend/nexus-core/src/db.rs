@@ -1,3 +1,5 @@
+//! The SQLite database: opening it, its tables, and the log of notifications.
+
 use crate::error::NexusResult;
 use chrono::Utc;
 use rusqlite::{params, Connection};

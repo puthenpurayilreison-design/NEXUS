@@ -1,3 +1,5 @@
+//! The one error type of the engine, and how it is sent to the page.
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 

@@ -1,3 +1,4 @@
+/** The three themes (NEXUS, Glassmorphism, Gold), light and dark: every colour and surface as CSS variables. */
 import { AppSettings, AppearanceMode, ThemeId } from '../types/nexus';
 
 export const REGISTERED_THEME_IDS: readonly ThemeId[] = [

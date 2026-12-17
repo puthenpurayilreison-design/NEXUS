@@ -1,3 +1,4 @@
+/** Media Downloader page: the link, the world of its platform, the options, the queue and the library. Parts in modules/media/. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Showcase } from '../components/Showcase';
 import { ManyLinksScene, OnlySoundScene, PlaylistScene, SharpScene } from '../components/showcaseScenes';

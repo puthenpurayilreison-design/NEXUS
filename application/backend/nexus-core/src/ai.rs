@@ -1,3 +1,6 @@
+//! NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the
+//! thinking its own room and stops it when it goes in circles.
+
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;

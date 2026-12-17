@@ -1,3 +1,6 @@
+//! PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs
+//! that start with the computer, and the speed test.
+
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use chrono::{DateTime, Local, TimeZone, Utc};
