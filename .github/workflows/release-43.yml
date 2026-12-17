@@ -467,7 +467,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          V=$(strings -el /tmp/NEXUS-final.exe | grep -E '^1\.0\.0\.42$' | head -1 || true)
+          V=$(strings -el /tmp/NEXUS-final.exe | grep -E '^1\.0\.0\.43$' | head -1 || true)
           P=$(strings -el /tmp/NEXUS-final.exe | grep -E '^ProductVersion$' -A1 | tail -1 || true)
           echo "FileVersion-like string: '$V'"
           if [ "$V" != "1.0.0.43" ]; then

@@ -32,15 +32,15 @@ Questo documento descrive **ogni cartella e ogni exe/zip rilasciato**: cos'è, v
 
 | File | Versione | Data (UTC) | Dimensione | SHA-256 (vedi `installers/SHA256SUMS-1.0.0.43.txt`) |
 |---|---|---|---|---|
-| `installers/NEXUS-Linux-1.0.0.43.zip` | 1.0.0.43 | 16 dic 2026 | 14.017.074 B | `91dda564…cfe771` |
-| `installers/NEXUS-Portable-1.0.0.43.zip` | 1.0.0.43 | 16 dic 2026 | 12.352.448 B | `41f7d364…3cd03d` |
-| `installers/NEXUS-Setup-1.0.0.43.exe` | 1.0.0.43 (NSIS) | 16 dic 2026 | 9.706.259 B | `4254f747…906ac0` |
-| `NEXUS.exe` (dentro lo zip Portable) | 1.0.0.43 (PE32+ x86-64) | 16 dic 2026 | 33.293.824 B | dentro lo zip |
-| `nexus-host` (dentro lo zip Linux) | 1.0.0.43 (ELF x86-64, glibc 2.39 o più recente) | 16 dic 2026 | 41.182.960 B | dentro lo zip |
+| `installers/NEXUS-Linux-1.0.0.43.zip` | 1.0.0.43 | 17 dic 2026 | 14.018.346 B | `818ea135…34d657` |
+| `installers/NEXUS-Portable-1.0.0.43.zip` | 1.0.0.43 | 17 dic 2026 | 12.352.123 B | `34064200…ea071e` |
+| `installers/NEXUS-Setup-1.0.0.43.exe` | 1.0.0.43 (NSIS) | 17 dic 2026 | 9.702.459 B | `57035edc…7e40ea` |
+| `NEXUS.exe` (dentro lo zip Portable) | 1.0.0.43 (PE32+ x86-64) | 17 dic 2026 | 33.256.960 B | dentro lo zip |
+| `nexus-host` (dentro lo zip Linux) | 1.0.0.43 (ELF x86-64, glibc 2.39 o più recente) | 17 dic 2026 | 41.161.304 B | dentro lo zip |
 
 \* gli hash completi sono in `installers/SHA256SUMS-1.0.0.43.txt` (verificato con `sha256sum -c`, **OK ×3**).
 
-**Provenienza**: GitHub Actions `.github/workflows/release-43.yml`, branch `claude-1.0.0.43-final`, run `49918525824`, sorgente `12a0a33`, pacchetti nel commit `e6358c6`. Test del motore: Linux tutti passati, Windows 260 passati e 2 falliti per limite di tempo (System Cleaner). Test del browser: sulla macchina di GitHub 5 gruppi su 8 passati, gli altri 3 falliti per i tempi; gli stessi 3 passano quando sono rifatti su un altro computer Linux.
+**Provenienza**: GitHub Actions `.github/workflows/release-43.yml`, branch `claude-1.0.0.43`, run `49934629268`, sorgente `ed98f58`, pacchetti nel commit `ad9ed21`. Test del motore: Linux tutti passati, Windows 260 passati e 2 falliti per limite di tempo (System Cleaner). Test del browser: 9 gruppi su 10 passati; nel decimo un controllo aspettava troppo poco ed è stato corretto dopo. Il controllo della versione dell'exe cercava ancora 1.0.0.42: corretto, l'exe riporta 1.0.0.43.
 
 ### VECCHI (storico, presenti in `installers/`)
 
@@ -57,4 +57,4 @@ Questo documento descrive **ogni cartella e ogni exe/zip rilasciato**: cos'è, v
 
 ---
 
-*Aggiornato alla 1.0.0.43 (16 dic 2026, run di release 49918525824). Versioni ricavate da nomi file, proprietà exe e report; dove indicato, verificate con `file`/`sha256sum`.*
+*Aggiornato alla 1.0.0.43 (17 dic 2026, run di release 49934629268). Versioni ricavate da nomi file, proprietà exe e report; dove indicato, verificate con `file`/`sha256sum`.*
