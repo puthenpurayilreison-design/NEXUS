@@ -1,6 +1,6 @@
-import{G as y,a as M,g,b as N,d as X}from"./common-CKbSdgYl.js";const V=170;function T(e,F="high"){const h=F==="low"?.5:F==="medium"?.75:1,c=new e.Scene,d=new e.PerspectiveCamera(46,2.4,.1,80);d.position.set(0,.35,5.4);const S=new e.Vector3(-.7,.42,.58).normalize(),p={uLightDir:{value:S},uCamPos:{value:new e.Vector3(0,.35,5.4)}},m={uTime:{value:0},uStorm:{value:1},uGlow:{value:1},uMoonShadow:{value:new e.Vector3(999,999,999)},uMoonShadowR:{value:.14},...p},k=new e.ShaderMaterial({vertexShader:M,fragmentShader:`
-      ${g(h)}
-      ${y}
+import{G as M,a as S,g as y,b as X,d as Y,m as q}from"./common-rlDQXjyF.js";const J=170;function Q(e,k="high"){const f=k==="low"?.5:k==="medium"?.75:1,r=new e.Scene,v=new e.PerspectiveCamera(46,2.4,.1,80);v.position.set(0,.35,5.4);const b=new e.Vector3(-.7,.42,.58).normalize(),d={uLightDir:{value:b},uCamPos:{value:new e.Vector3(0,.35,5.4)}},p={uTime:{value:0},uStorm:{value:1},uGlow:{value:1},uMoonShadow:{value:new e.Vector3(999,999,999)},uMoonShadowR:{value:.14},...d},N=new e.ShaderMaterial({vertexShader:S,fragmentShader:`
+      ${y(f)}
+      ${M}
       uniform float uStorm;
       uniform float uGlow;
       uniform vec3 uMoonShadow;
@@ -41,7 +41,7 @@ import{G as y,a as M,g,b as N,d as X}from"./common-CKbSdgYl.js";const V=170;func
         col *= 0.74 + 0.26 * pow(ndv, 0.6);
         gl_FragColor = vec4(col * uGlow, 1.0);
       }
-    `,uniforms:m}),u=new e.Mesh(new e.SphereGeometry(1,72,48),k);u.position.set(-1.35,-.12,0),c.add(u);const b={uTime:{value:0},uOpacity:{value:1},uGlow:{value:1},uPlanetX:{value:-1.35}},I=new e.ShaderMaterial({transparent:!0,depthWrite:!1,side:e.DoubleSide,uniforms:b,vertexShader:`
+    `,uniforms:p}),c=new e.Mesh(new e.SphereGeometry(1,72,48),N);c.position.set(-1.35,-.12,0),r.add(c);const P={uTime:{value:0},uOpacity:{value:1},uGlow:{value:1},uPlanetX:{value:-1.35}},O=new e.ShaderMaterial({transparent:!0,depthWrite:!1,side:e.DoubleSide,uniforms:P,vertexShader:`
       varying vec2 vUv;
       varying vec3 vWorldPos;
       void main() {
@@ -51,7 +51,7 @@ import{G as y,a as M,g,b as N,d as X}from"./common-CKbSdgYl.js";const V=170;func
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,fragmentShader:`
-      ${g(h)}
+      ${y(f)}
       varying vec2 vUv;
       varying vec3 vWorldPos;
       uniform float uTime;
@@ -71,9 +71,9 @@ import{G as y,a as M,g,b as N,d as X}from"./common-CKbSdgYl.js";const V=170;func
         vec3 col = mix(vec3(0.86, 0.76, 0.6), vec3(0.62, 0.5, 0.38), fine);
         gl_FragColor = vec4(col * uGlow * shadowA, a * uOpacity);
       }
-    `}),C=new e.RingGeometry(1.45,2.25,128,1);{const t=C.getAttribute("position"),r=C.getAttribute("uv"),n=1.45,a=2.25;for(let i=0;i<r.count;i++){const o=t.getX(i),l=t.getY(i),_=Math.hypot(o,l);r.setXY(i,(_-n)/(a-n),.5)}r.needsUpdate=!0}const f=new e.Mesh(C,I);f.position.copy(u.position),f.rotation.x=Math.PI/2-.24,f.rotation.y=.14,c.add(f);const P={uTime:{value:0},uGlow:{value:1},uCity:{value:1},...p},O=new e.ShaderMaterial({vertexShader:M,fragmentShader:`
-      ${g(h)}
-      ${y}
+    `}),A=new e.RingGeometry(1.45,2.25,128,1);{const t=A.getAttribute("position"),a=A.getAttribute("uv"),i=1.45,l=2.25;for(let n=0;n<a.count;n++){const o=t.getX(n),s=t.getY(n),F=Math.hypot(o,s);a.setXY(n,(F-i)/(l-i),.5)}a.needsUpdate=!0}const h=new e.Mesh(A,O);h.position.copy(c.position),h.rotation.x=Math.PI/2-.24,h.rotation.y=.14,r.add(h);const x={uTime:{value:0},uGlow:{value:1},uCity:{value:1},...d},V=new e.ShaderMaterial({vertexShader:S,fragmentShader:`
+      ${y(f)}
+      ${M}
       uniform float uGlow;
       uniform float uCity;
       void main() {
@@ -92,9 +92,9 @@ import{G as y,a as M,g,b as N,d as X}from"./common-CKbSdgYl.js";const V=170;func
         col *= 0.8 + 0.2 * pow(clamp(dot(n, v), 0.0, 1.0), 0.5);
         gl_FragColor = vec4(col * uGlow, 1.0);
       }
-    `,uniforms:P}),v=new e.Mesh(new e.SphereGeometry(.42,48,32),O);v.position.set(1.75,.7,-.5),c.add(v);const A=new e.ShaderMaterial({transparent:!0,depthWrite:!1,uniforms:{uTime:{value:0},uAmount:{value:.5},...p},vertexShader:M,fragmentShader:`
-      ${g(h)}
-      ${y}
+    `,uniforms:x}),u=new e.Mesh(new e.SphereGeometry(.42,48,32),V);u.position.set(1.75,.7,-.5),r.add(u);const D=new e.ShaderMaterial({transparent:!0,depthWrite:!1,uniforms:{uTime:{value:0},uAmount:{value:.5},...d},vertexShader:S,fragmentShader:`
+      ${y(f)}
+      ${M}
       uniform float uAmount;
       void main() {
         vec3 n = normalize(vNormal);
@@ -103,9 +103,9 @@ import{G as y,a as M,g,b as N,d as X}from"./common-CKbSdgYl.js";const V=170;func
         float a = smoothstep(0.48, 0.75, cl) * uAmount;
         gl_FragColor = vec4(0.95, 0.97, 1.0, a);
       }
-    `}),x=new e.Mesh(new e.SphereGeometry(.44,40,28),A);x.position.copy(v.position),c.add(x);const D={uTime:{value:0},uGlow:{value:1},...p},j=new e.ShaderMaterial({vertexShader:M,fragmentShader:`
-      ${g(h)}
-      ${y}
+    `}),G=new e.Mesh(new e.SphereGeometry(.44,40,28),D);G.position.copy(u.position),r.add(G);const L={uTime:{value:0},uGlow:{value:1},...d},j=new e.ShaderMaterial({vertexShader:S,fragmentShader:`
+      ${y(f)}
+      ${M}
       uniform float uGlow;
       void main() {
         vec3 n = normalize(vNormal);
@@ -121,9 +121,9 @@ import{G as y,a as M,g,b as N,d as X}from"./common-CKbSdgYl.js";const V=170;func
         col += vec3(0.9, 0.95, 1.0) * spec * 1.4;
         gl_FragColor = vec4(col * uGlow, 1.0);
       }
-    `,uniforms:D}),G=new e.Mesh(new e.SphereGeometry(.3,44,30),j);G.position.set(1.5,-.85,.9),c.add(G);const w=[],W=[{R:.11,orbR:1.9,speed:.22,incl:.16,center:u.position,orbitTilt:.24},{R:.1,orbR:1.15,speed:.34,incl:.22,center:v.position,orbitTilt:-.1},{R:.08,orbR:1.55,speed:.15,incl:.12,center:v.position,orbitTilt:.3}];for(const t of W){const r=new e.ShaderMaterial({uniforms:{uTime:{value:0},uLightDir:p.uLightDir,uCamPos:p.uCamPos,uGlow:{value:1}},vertexShader:M,fragmentShader:`
-        ${g(h)}
-        ${y}
+    `,uniforms:L}),z=new e.Mesh(new e.SphereGeometry(.3,44,30),j);z.position.set(1.5,-.85,.9),r.add(z);const w=[],W=[{R:.11,orbR:1.9,speed:.22,incl:.16,center:c.position,orbitTilt:.24},{R:.1,orbR:1.15,speed:.34,incl:.22,center:u.position,orbitTilt:-.1},{R:.08,orbR:1.55,speed:.15,incl:.12,center:u.position,orbitTilt:.3}];for(const t of W){const a=new e.ShaderMaterial({uniforms:{uTime:{value:0},uLightDir:d.uLightDir,uCamPos:d.uCamPos,uGlow:{value:1}},vertexShader:S,fragmentShader:`
+        ${y(f)}
+        ${M}
         uniform float uGlow;
         void main() {
           vec3 n = normalize(vNormal);
@@ -134,4 +134,4 @@ import{G as y,a as M,g,b as N,d as X}from"./common-CKbSdgYl.js";const V=170;func
           col *= 0.75 + 0.25 * relief;
           gl_FragColor = vec4(col * uGlow, 1.0);
         }
-      `}),n=new e.Mesh(new e.SphereGeometry(t.R,28,20),r);c.add(n),w.push({mesh:n,mat:r,r:t.orbR,speed:t.speed,incl:t.incl,center:t.center.clone(),a:t.orbR*7%(Math.PI*2),orbitTilt:t.orbitTilt}),w[w.length-1].center=t.center}const z=N(e,V,7,789985);c.add(z.points);const L=[],$=[];for(const t of W){const r=[];for(let o=0;o<=64;o++){const l=o/64*Math.PI*2;r.push(new e.Vector3(Math.cos(l)*t.orbR,Math.sin(l)*t.orbR*t.incl,Math.sin(l)*t.orbR*.4))}const n=new e.BufferGeometry().setFromPoints(r),a=new e.LineBasicMaterial({color:7246024,transparent:!0,opacity:.16});L.push(a);const i=new e.Line(n,a);i.position.copy(t.center),$.push({line:i,center:t.center}),c.add(i)}let s=0,U=!1;return{id:"planets",scene:c,camera:d,update(t,r,n){s=r;const a=n.speedMul;m.uTime.value=s,m.uStorm.value=n.phaseId==="storm-evolution"?1.35:.85,m.uGlow.value=n.mood.glow,b.uTime.value=s,b.uGlow.value=n.mood.glow,f.rotation.z=s*.02*a,P.uTime.value=s,P.uGlow.value=n.mood.glow,P.uCity.value=n.mood.glow>.6?1:.5,v.rotation.y=s*.06*a,x.rotation.y=s*.085*a,A.uniforms.uAmount.value=.5,A.uniforms.uTime.value=s,D.uTime.value=s,D.uGlow.value=n.mood.glow*(n.phaseId==="ice-glint"?1.35:1),G.rotation.y=s*.09*a;for(let i=0;i<w.length;i++){const o=w[i];o.a+=o.speed*a*t*2.2;const l=Math.cos(o.a)*o.r,_=Math.sin(o.a)*o.r*o.incl,B=Math.sin(o.a)*o.r*.4;o.mesh.position.set(o.center.x+l,o.center.y+_,o.center.z+B),o.mat.uniforms.uTime.value=s,o.mesh.rotation.y=s*.2}if(U=n.fusion==="moon-transit",U){const i=w[0],o=n.fusionT,l=Math.sin(o*Math.PI);i.mesh.position.set(u.position.x-S.x*1.1,u.position.y-S.y*1.1+Math.sin(l*Math.PI)*.2-.1,u.position.z-S.z*1.1),m.uMoonShadow.value.copy(i.mesh.position),m.uMoonShadowR.value=.13*(.6+o*.6)}else m.uMoonShadowR.value=1e-4;z.setDensity(n.mood.id==="deep-cosmos"?1:.6),z.points.material.uniforms.uTime.value=s;for(const i of L)i.opacity=.1+.08*Math.sin(s*.7)},resize(t,r){d.aspect=Math.max(.4,t/Math.max(1,r));const n=Math.min(1,Math.max(0,(1.9-d.aspect)/.9)),a=(i,o,l)=>i.position.set(o[0]+(l[0]-o[0])*n,o[1]+(l[1]-o[1])*n,o[2]+(l[2]-o[2])*n);a(u,[-1.35,-.12,0],[-.42,-.1,0]),a(v,[1.75,.7,-.5],[1.28,1.42,-.5]),a(G,[1.5,-.85,.9],[.95,-1.42,.7]),d.position.z=5.4+.9*n,p.uCamPos.value.copy(d.position),f.position.copy(u.position),x.position.copy(v.position),b.uPlanetX.value=u.position.x;for(const i of $)i.line.position.copy(i.center);d.updateProjectionMatrix()},click(t,r,n,a){m.uStorm.value=1.6},dispose(){X(c),z.dispose();for(const t of L)t.dispose();c.clear()}}}export{T as buildPlanets3d};
+      `}),i=new e.Mesh(new e.SphereGeometry(t.R,28,20),a);r.add(i),w.push({mesh:i,mat:a,r:t.orbR,speed:t.speed,incl:t.incl,center:t.center.clone(),a:t.orbR*7%(Math.PI*2),orbitTilt:t.orbitTilt}),w[w.length-1].center=t.center}const C=X(e,J,7,789985);r.add(C.points);const _=[],$=[];for(const t of W){const a=[];for(let o=0;o<=64;o++){const s=o/64*Math.PI*2;a.push(new e.Vector3(Math.cos(s)*t.orbR,Math.sin(s)*t.orbR*t.incl,Math.sin(s)*t.orbR*.4))}const i=new e.BufferGeometry().setFromPoints(a),l=new e.LineBasicMaterial({color:7246024,transparent:!0,opacity:.16});_.push(l);const n=new e.Line(i,l);n.position.copy(t.center),$.push({line:n,center:t.center}),r.add(n)}let m=0;const g=q(),U=new e.Vector3;let I=!1;return{id:"planets",scene:r,camera:v,update(t,a,i){m=a;const l=i.speedMul;p.uTime.value=m,p.uStorm.value=g.to("storm",i.phaseId==="storm-evolution"?1.35:.85,t)+g.kickNow(t)*.6,p.uGlow.value=i.mood.glow,P.uTime.value=m,P.uGlow.value=i.mood.glow,h.rotation.z=i.flow*.02,x.uTime.value=m,x.uGlow.value=i.mood.glow,x.uCity.value=g.to("city",i.mood.glow>.6?1:.5,t),u.rotation.y=i.flow*.06,G.rotation.y=i.flow*.085,D.uniforms.uAmount.value=.5,D.uniforms.uTime.value=m,L.uTime.value=m,L.uGlow.value=i.mood.glow*g.to("ice",i.phaseId==="ice-glint"?1.35:1,t),z.rotation.y=i.flow*.09;for(let n=0;n<w.length;n++){const o=w[n];o.a+=o.speed*l*t*2.2;const s=Math.cos(o.a)*o.r,F=Math.sin(o.a)*o.r*o.incl,B=Math.sin(o.a)*o.r*.4;o.mesh.position.set(o.center.x+s,o.center.y+F,o.center.z+B),o.mat.uniforms.uTime.value=m,o.mesh.rotation.y=m*.2}if(I=i.fusion==="moon-transit",I){const n=w[0],o=i.fusionT,s=Math.sin(o*Math.PI);U.copy(n.mesh.position),n.mesh.position.set(c.position.x-b.x*1.1,c.position.y-b.y*1.1+Math.sin(s*Math.PI)*.2-.1,c.position.z-b.z*1.1),n.mesh.position.lerpVectors(U,n.mesh.position,o*o*(3-2*o)),p.uMoonShadow.value.copy(n.mesh.position),p.uMoonShadowR.value=1e-4+.156*o}else p.uMoonShadowR.value=1e-4;C.setDensity(g.to("stars",i.mood.id==="deep-cosmos"?1:.6,t)),C.points.material.uniforms.uTime.value=m;for(const n of _)n.opacity=.1+.08*Math.sin(m*.7)},resize(t,a){v.aspect=Math.max(.4,t/Math.max(1,a));const i=Math.min(1,Math.max(0,(1.9-v.aspect)/.9)),l=(n,o,s)=>n.position.set(o[0]+(s[0]-o[0])*i,o[1]+(s[1]-o[1])*i,o[2]+(s[2]-o[2])*i);l(c,[-1.35,-.12,0],[-.42,-.1,0]),l(u,[1.75,.7,-.5],[1.28,1.42,-.5]),l(z,[1.5,-.85,.9],[.95,-1.42,.7]),v.position.z=5.4+.9*i,d.uCamPos.value.copy(v.position),h.position.copy(c.position),G.position.copy(u.position),P.uPlanetX.value=c.position.x;for(const n of $)n.line.position.copy(n.center);v.updateProjectionMatrix()},click(t,a,i,l){g.kick()},dispose(){Y(r),C.dispose();for(const t of _)t.dispose();r.clear()}}}export{Q as buildPlanets3d};

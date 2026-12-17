@@ -74,12 +74,14 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
         isGlobalMotionOff: () => globalMotionOff(settingsRef.current),
         fadeCanvas: fade,
         glCanvas: glCanvasRef.current,
+        onShown: () => canvas.parentElement?.setAttribute('data-shown', 'true'),
       });
       engineRef.current = engine;
       setFailed(false);
     } catch (err) {
       // genuine construction failure (no Canvas2D, etc.) — surface honestly
       setFailed(true);
+      canvas.parentElement?.setAttribute('data-shown', 'true');
       (window as unknown as Record<string, unknown>).__NEXUS_LA_DEBUG = {
         scene: 'none',
         running: false,
@@ -158,7 +160,6 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
       >
         <canvas ref={canvasRef} className="la-canvas" data-testid="living-art-canvas" aria-hidden="true" />
         <canvas ref={glCanvasRef} className="la-canvas la-gl-canvas" data-testid="nvt-gl-canvas" aria-hidden="true" />
-        <div className="nvt-gl-loading" data-testid="nvt-gl-loading" aria-hidden="true" />
         <canvas ref={fadeRef} className="la-canvas la-fade" aria-hidden="true" />
 
         {showBadge && (

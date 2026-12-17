@@ -1426,8 +1426,7 @@ export function applyThemeToDocument(
   settings: Pick<
     AppSettings,
     'theme_id' | 'theme' | 'accent_color' | 'animation_intensity' | 'reduced_motion'
-  >,
-  osPrefersReducedMotion = false
+  >
 ): ResolvedThemeVariableMap {
   const resolved = resolveThemeVariables(settings);
   if (typeof document !== 'undefined') {
@@ -1441,8 +1440,7 @@ export function applyThemeToDocument(
     const userMotionOff =
       Boolean(settings.reduced_motion) ||
       settings.animation_intensity === 'none';
-    const disableMotion = userMotionOff || osPrefersReducedMotion;
-    root.setAttribute('data-reduced-motion', disableMotion ? 'true' : 'false');
+    root.setAttribute('data-reduced-motion', userMotionOff ? 'true' : 'false');
     root.setAttribute('data-user-motion-off', userMotionOff ? 'true' : 'false');
 
     for (const [prop, val] of Object.entries(resolved.cssVars)) {

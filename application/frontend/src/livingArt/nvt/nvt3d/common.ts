@@ -20,6 +20,34 @@ export interface Nvt3dScene {
 
 export type THREE = typeof import('three');
 
+/**
+ * Values that follow their target softly. A phase that starts changes what the
+ * scene aims at, never what is on the screen at that instant; `kick` is the
+ * answer to a click: up quickly, then away.
+ */
+export function makeEase() {
+  const now = new Map<string, number>();
+  let kicked = 0;
+  let kickShown = 0;
+  return {
+    to(key: string, target: number, dt: number, rate = 1.1): number {
+      const was = now.get(key);
+      const v = was === undefined ? target : was + (target - was) * (1 - Math.exp(-rate * dt));
+      now.set(key, v);
+      return v;
+    },
+    kick(): void {
+      kicked = 1;
+    },
+    /** 0..1, call once per frame */
+    kickNow(dt: number): number {
+      kicked *= Math.exp(-1.6 * dt);
+      kickShown += (kicked - kickShown) * (1 - Math.exp(-7 * dt));
+      return kickShown;
+    },
+  };
+}
+
 /** Bounded starfield Points builder (twinkle via per-point phase attribute). */
 export function buildStarfield(
   THREE: THREE,

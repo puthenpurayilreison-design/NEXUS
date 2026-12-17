@@ -25,7 +25,7 @@
  * rAF-coalesced drag (direct DOM writes — zero React re-render per frame),
  * full keyboard model (arrows ±step, Shift ×10, PageUp/Down ×10 steps,
  * Home/End) and correct slider ARIA. Honors the app-wide zero-motion flag
- * (isMotionDisabled) and prefers-reduced-motion. No loops, observers or
+ * (isMotionDisabled). No loops, observers or
  * listeners survive unmount.
  */
 import React, {

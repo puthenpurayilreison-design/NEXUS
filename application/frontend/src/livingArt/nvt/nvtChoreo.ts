@@ -80,6 +80,7 @@ export class NvtChoreographer {
   /** pending forced next-phase (debug/QA path) */
   private forced: { phaseId: string; style?: NvtTransitionStyle } | null = null;
   private fusionActive: NvtFusionId | null = null;
+  private fusionLeft = 0;
 
   constructor(sceneId: LaSceneId, opts: Partial<NvtChoreoOptions> & { seed?: number }, graphs: Record<LaSceneId, NvtSceneGraph> = NVT_PHASE_GRAPHS) {
     this.graphs = graphs;
@@ -167,6 +168,7 @@ export class NvtChoreographer {
     const to = graph.phases[edge.to];
     if (!to) return;
     const duration = Math.max(0.4, edge.duration[0] + (edge.duration[1] - edge.duration[0]) * this.rnd());
+    this.fusionLeft = this.fusionT();
     const fusionEdge = !!to.fusion && !!edge.fusionGate;
     this.transition = {
       style: edge.style,
@@ -313,6 +315,11 @@ export class NvtChoreographer {
     this.forced = { phaseId, style };
   }
 
+  /** Debug/QA: end the current phase now, the natural way. */
+  nextPhase(): void {
+    this.phaseElapsed = this.phaseDuration;
+  }
+
   /** Cancel any running transition, snapping mood to the current phase. */
   cancelTransition(): void {
     if (!this.transition) return;
@@ -348,9 +355,9 @@ export class NvtChoreographer {
       const p = Math.min(1, this.transition.elapsed / this.transition.duration);
       const leaving = this.phase.fusion === this.fusionActive;
       const entering = this.transition.to.fusion === this.fusionActive;
-      if (leaving && !entering) return 1 - p;
-      if (entering) return p;
-      return 1;
+      if (leaving && !entering) return this.fusionLeft * (1 - p); // from where it was, not from full
+      if (entering) return Math.max(this.fusionLeft * (1 - p), 0);
+      return 0;
     }
     const total = Math.max(0.001, this.phaseDuration);
     const inT = Math.min(1, this.phaseElapsed / (total * 0.3));

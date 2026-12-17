@@ -4,7 +4,21 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.45 (attuale)
+## 1.0.0.46 (attuale)
+
+### Corretto
+
+- **Le scene vive della Home partono sempre.** Seguivano l'impostazione "Effetti di animazione" di Windows: se era spenta restavano una foto ferma, mentre il resto dell'app si muoveva. Ora, come tutto NEXUS, seguono solo l'interruttore nelle impostazioni di NEXUS.
+- **Niente più scatti.** La scena non si svuota e non si rimescola quando cambi la misura della finestra; quando cambia momento, velocità e luci cambiano piano; la qualità automatica non va più su e giù.
+- Tolta la linea colorata che restava accesa sotto la Luna. La prima immagine che compare è già quella giusta, non una Luna piatta e poi un'altra.
+- I clic rispondono con una luce che sale e scende, al posto di un lampo o di niente.
+
+### Migliorato
+
+- Farfalle, creature, aurora e nebulosa hanno la notte dietro anche nei temi chiari, dove prima sbiadivano.
+- La Luna piatta (per i PC senza 3D) è grande come quella in 3D.
+
+## 1.0.0.45
 
 ### Migliorato
 

@@ -33,7 +33,7 @@ export class SunScene implements LaScene {
   private cy = 0;
   private R = 90;
   private flare = 0;
-  private rnd = mulberry32(0x51e0);
+  private flareAim = 0;
 
   init(s: LaFrameState): void {
     this.t = 0;
@@ -51,7 +51,7 @@ export class SunScene implements LaScene {
     this.cx = w * 0.5;
     this.cy = h * 0.48;
     this.R = Math.max(30, Math.min(w, h) * 0.23);
-    const rnd = this.rnd;
+    const rnd = mulberry32(0x51e0); // same picture at every size
     this.proms.length = 0;
     const promBudget = Math.round(particleBudget(9, s.tier, s.intensity) / 1.1);
     for (let i = 0; i < Math.max(4, promBudget); i++) {
@@ -78,7 +78,7 @@ export class SunScene implements LaScene {
   }
 
   click(x: number, y: number, _s: LaFrameState): void {
-    this.flare = 1;
+    this.flareAim = 1;
     this.rings.push({ x, y, r: 6, life: 1.0, max: 1.0 });
     if (this.rings.length > 6) this.rings.splice(0, this.rings.length - 6);
     for (let i = 0; i < 14; i++) {
@@ -103,7 +103,8 @@ export class SunScene implements LaScene {
     const R = this.R;
     const cx = this.cx + Math.sin(t * 0.05) * w * 0.01;
     const cy = this.cy + Math.sin(t * 0.041 + 1.3) * h * 0.012;
-    this.flare = Math.max(0, this.flare - dt * 0.7);
+    this.flareAim = Math.max(0, this.flareAim - dt * 0.7);
+    this.flare += (this.flareAim - this.flare) * (1 - Math.exp(-5 * dt)); // swells, never pops
 
     paintBackdrop(g, w, h, theme, 0.5, 0.14);
     drawStars(g, this.stars, w, h, t, theme.appearance === 'dark' ? 0.75 : 0.4, theme.accentHex);

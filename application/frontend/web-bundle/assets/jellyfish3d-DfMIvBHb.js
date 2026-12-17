@@ -1,4 +1,4 @@
-import{a3 as ee}from"./index-CPHLNUyM.js";import{b as J,g as Q,d as te}from"./common-CKbSdgYl.js";import"./motion-ui-CI6GJQG6.js";const oe=12,ae=22,ie=4,ne=220,F=26;function Y(e,b,d,u,s,l,U){const w=b*d*2,a=new Float32Array(w*3),S=new Float32Array(w),G=new Float32Array(w),C=new Float32Array(w),P=[];let c=0;for(let m=0;m<b;m++){const g=m/b*Math.PI*2-Math.PI/2,N=Math.sin(g)*s,f=Math.cos(g)*l;for(let v=0;v<d;v++){const r=v/(d-1);for(const p of[-1,1])a[c*3]=N,a[c*3+1]=U-r*u,a[c*3+2]=f,S[c]=r,G[c]=m,C[c]=p,c++}for(let v=0;v<d-1;v++){const r=m*d*2+v*2;P.push(r,r+1,r+2,r+1,r+3,r+2)}}const n=new e.BufferGeometry;return n.setAttribute("position",new e.BufferAttribute(a,3)),n.setAttribute("aT",new e.BufferAttribute(S,1)),n.setAttribute("aRib",new e.BufferAttribute(G,1)),n.setAttribute("aSide",new e.BufferAttribute(C,1)),n.setIndex(P),n}const le=`
+import{a3 as oe}from"./index-P1v4l3DL.js";import{b as Q,g as H,d as ae,m as ie}from"./common-rlDQXjyF.js";import"./motion-ui-CI6GJQG6.js";const ne=12,re=22,le=4,ue=220,_=26;function Z(e,b,f,u,s,r,F){const w=b*f*2,a=new Float32Array(w*3),S=new Float32Array(w),T=new Float32Array(w),G=new Float32Array(w),P=[];let c=0;for(let m=0;m<b;m++){const g=m/b*Math.PI*2-Math.PI/2,U=Math.sin(g)*s,d=Math.cos(g)*r;for(let v=0;v<f;v++){const n=v/(f-1);for(const p of[-1,1])a[c*3]=U,a[c*3+1]=F-n*u,a[c*3+2]=d,S[c]=n,T[c]=m,G[c]=p,c++}for(let v=0;v<f-1;v++){const n=m*f*2+v*2;P.push(n,n+1,n+2,n+1,n+3,n+2)}}const i=new e.BufferGeometry;return i.setAttribute("position",new e.BufferAttribute(a,3)),i.setAttribute("aT",new e.BufferAttribute(S,1)),i.setAttribute("aRib",new e.BufferAttribute(T,1)),i.setAttribute("aSide",new e.BufferAttribute(G,1)),i.setIndex(P),i}const se=`
   attribute float aT;
   attribute float aRib;
   attribute float aSide;
@@ -30,7 +30,7 @@ import{a3 as ee}from"./index-CPHLNUyM.js";import{b as J,g as Q,d as te}from"./co
     mv.x += aSide * uWidth * taper * frill;
     gl_Position = projectionMatrix * mv;
   }
-`,re=`
+`,ve=`
   varying float vT;
   varying float vRib;
   varying float vSide;
@@ -47,7 +47,7 @@ import{a3 as ee}from"./index-CPHLNUyM.js";import{b as J,g as Q,d as te}from"./co
     float a = fade * glow * (0.55 + bead * 0.45) * (0.25 + body * 0.75);
     gl_FragColor = vec4(col, a);
   }
-`,K=`
+`,R=`
   uniform float uTime;
   uniform float uBreath;
   uniform float uSpeed;
@@ -70,8 +70,8 @@ import{a3 as ee}from"./index-CPHLNUyM.js";import{b as J,g as Q,d as te}from"./co
     vView = -mv.xyz;
     gl_Position = projectionMatrix * mv;
   }
-`,ue=e=>`
-  ${Q(e)}
+`,ce=e=>`
+  ${H(e)}
   varying vec3 vNormal;
   varying vec3 vPos;
   varying vec3 vView;
@@ -100,7 +100,7 @@ import{a3 as ee}from"./index-CPHLNUyM.js";import{b as J,g as Q,d as te}from"./co
     float alpha = 0.16 + fres * 0.5 + wrap * 0.16 + canal * packet * uCanal * 0.16 * uGlow;
     gl_FragColor = vec4(col, clamp(alpha, 0.05, 0.92));
   }
-`;function de(e,b="high"){const d=b==="low"?.5:b==="medium"?.75:1,u=new e.Scene,s=new e.PerspectiveCamera(42,2.4,.1,40);s.position.set(0,0,3.6);const l={uTime:{value:0},uBreath:{value:0},uSpeed:{value:1},uGlow:{value:1},uCanal:{value:.8},uPulse:{value:0},uTint:{value:new e.Color("#59c8ff")},uMoodA:{value:new e.Color("#0a1428")}},U=new e.SphereGeometry(1.05,56,36,0,Math.PI*2,0,Math.PI*.62),w=new e.ShaderMaterial({vertexShader:K,fragmentShader:ue(d),uniforms:l,transparent:!0,depthWrite:!1,side:e.DoubleSide}),a=new e.Group;a.scale.setScalar(.76),a.position.y=.2,a.rotation.x=.3,u.add(a);const S=new e.Mesh(U,w);S.position.y=.35,a.add(S);const G=new e.ShaderMaterial({vertexShader:K,fragmentShader:`
+`;function pe(e,b="high"){const f=b==="low"?.5:b==="medium"?.75:1,u=new e.Scene,s=new e.PerspectiveCamera(42,2.4,.1,40);s.position.set(0,0,3.6);const r={uTime:{value:0},uBreath:{value:0},uSpeed:{value:1},uGlow:{value:1},uCanal:{value:.8},uPulse:{value:0},uTint:{value:new e.Color("#59c8ff")},uMoodA:{value:new e.Color("#0a1428")}},F=new e.SphereGeometry(1.05,56,36,0,Math.PI*2,0,Math.PI*.62),w=new e.ShaderMaterial({vertexShader:R,fragmentShader:ce(f),uniforms:r,transparent:!0,depthWrite:!1,side:e.DoubleSide}),a=new e.Group;a.scale.setScalar(.76),a.position.y=.2,a.rotation.x=.3,u.add(a);const S=new e.Mesh(F,w);S.position.y=.35,a.add(S);const T=new e.ShaderMaterial({vertexShader:R,fragmentShader:`
       varying vec3 vNormal;
       varying vec3 vPos;
       varying vec3 vView;
@@ -114,7 +114,7 @@ import{a3 as ee}from"./index-CPHLNUyM.js";import{b as J,g as Q,d as te}from"./co
         vec3 col = uTint * (0.5 + core * 0.7) * (1.0 + uPulse * 0.7) * uGlow;
         gl_FragColor = vec4(col, 0.14 + core * 0.22 * uGlow);
       }
-    `,uniforms:l,transparent:!0,depthWrite:!1,blending:e.AdditiveBlending,side:e.FrontSide}),C=new e.SphereGeometry(.82,40,26,0,Math.PI*2,0,Math.PI*.58),P=new e.Mesh(C,G);P.position.y=.42,a.add(P);const c=Y(e,oe,ae,1.75,.74,.5,-.3),n={uTime:{value:0},uSpeed:{value:1},uContraction:{value:0},uWidth:{value:.017},uRuffle:{value:0},uGlow:{value:1},uPulse:{value:0},uTint:{value:new e.Color("#6fd4ff")}},m=new e.ShaderMaterial({vertexShader:le,fragmentShader:re,uniforms:n,transparent:!0,depthWrite:!1,blending:e.AdditiveBlending,side:e.DoubleSide}),g=new e.Mesh(c,m);g.position.y=.3,g.frustumCulled=!1,a.add(g);const N=Y(e,ie,22,1.3,.17,.12,-.05),f={uTime:{value:0},uSpeed:{value:1},uContraction:{value:0},uWidth:{value:.062},uRuffle:{value:.42},uGlow:{value:1},uPulse:{value:0},uTint:{value:new e.Color("#a8e9ff")}},v=m.clone();v.uniforms=f;const r=new e.Mesh(N,v);r.position.y=.32,r.frustumCulled=!1,a.add(r);const p=J(e,ne,3.6,5366513);p.points.position.z=.4,u.add(p.points);const V=new e.BufferGeometry,B=new Float32Array(F*3),O=new Float32Array(F);for(let t=0;t<F;t++)B[t*3]=Math.sin(t*7.3)*.5*1.8,B[t*3+1]=-2.2+t/F*4.6,B[t*3+2]=.6+Math.cos(t*3.1)*.7,O[t]=t*1.37;V.setAttribute("position",new e.BufferAttribute(B,3)),V.setAttribute("aPhase",new e.BufferAttribute(O,1));const q=new e.ShaderMaterial({transparent:!0,depthWrite:!1,uniforms:{uTime:{value:0},uOpacity:{value:.8},uPixelRatio:{value:1}},vertexShader:`
+    `,uniforms:r,transparent:!0,depthWrite:!1,blending:e.AdditiveBlending,side:e.FrontSide}),G=new e.SphereGeometry(.82,40,26,0,Math.PI*2,0,Math.PI*.58),P=new e.Mesh(G,T);P.position.y=.42,a.add(P);const c=Z(e,ne,re,1.75,.74,.5,-.3),i={uTime:{value:0},uSpeed:{value:1},uContraction:{value:0},uWidth:{value:.017},uRuffle:{value:0},uGlow:{value:1},uPulse:{value:0},uTint:{value:new e.Color("#6fd4ff")}},m=new e.ShaderMaterial({vertexShader:se,fragmentShader:ve,uniforms:i,transparent:!0,depthWrite:!1,blending:e.AdditiveBlending,side:e.DoubleSide}),g=new e.Mesh(c,m);g.position.y=.3,g.frustumCulled=!1,a.add(g);const U=Z(e,le,22,1.3,.17,.12,-.05),d={uTime:{value:0},uSpeed:{value:1},uContraction:{value:0},uWidth:{value:.062},uRuffle:{value:.42},uGlow:{value:1},uPulse:{value:0},uTint:{value:new e.Color("#a8e9ff")}},v=m.clone();v.uniforms=d;const n=new e.Mesh(U,v);n.position.y=.32,n.frustumCulled=!1,a.add(n);const p=Q(e,ue,3.6,5366513);p.points.position.z=.4,u.add(p.points);const N=new e.BufferGeometry,C=new Float32Array(_*3),D=new Float32Array(_);for(let t=0;t<_;t++)C[t*3]=Math.sin(t*7.3)*.5*1.8,C[t*3+1]=-2.2+t/_*4.6,C[t*3+2]=.6+Math.cos(t*3.1)*.7,D[t]=t*1.37;N.setAttribute("position",new e.BufferAttribute(C,3)),N.setAttribute("aPhase",new e.BufferAttribute(D,1));const q=new e.ShaderMaterial({transparent:!0,depthWrite:!1,uniforms:{uTime:{value:0},uOpacity:{value:.8},uPixelRatio:{value:1}},vertexShader:`
       attribute float aPhase;
       varying float vA;
       uniform float uTime;
@@ -137,14 +137,14 @@ import{a3 as ee}from"./index-CPHLNUyM.js";import{b as J,g as Q,d as te}from"./co
         float a = (ring * 0.8 + smoothstep(1.0, 0.2, d) * 0.12) * vA * uOpacity;
         gl_FragColor = vec4(0.78, 0.9, 1.0, a);
       }
-    `}),L=new e.Points(V,q);L.frustumCulled=!1,u.add(L);const I={uTime:{value:0},uAmount:{value:0}},Z=new e.ShaderMaterial({transparent:!0,depthWrite:!1,blending:e.AdditiveBlending,side:e.DoubleSide,uniforms:I,vertexShader:`
+    `}),L=new e.Points(N,q);L.frustumCulled=!1,u.add(L);const V={uTime:{value:0},uAmount:{value:0}},E=new e.ShaderMaterial({transparent:!0,depthWrite:!1,blending:e.AdditiveBlending,side:e.DoubleSide,uniforms:V,vertexShader:`
       varying vec2 vUv;
       void main() {
         vUv = uv;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,fragmentShader:`
-      ${Q(d)}
+      ${H(f)}
       varying vec2 vUv;
       uniform float uTime;
       uniform float uAmount;
@@ -156,4 +156,4 @@ import{a3 as ee}from"./index-CPHLNUyM.js";import{b as J,g as Q,d as te}from"./co
         vec3 col = mix(vec3(0.15, 0.85, 0.6), vec3(0.4, 0.5, 1.0), vUv.x);
         gl_FragColor = vec4(col, body * edge * horiz * 0.34 * uAmount);
       }
-    `}),x=new e.Mesh(new e.PlaneGeometry(6.4,2.6,1,1),Z);x.position.set(0,-.1,-1.9),x.rotation.z=-.14,x.visible=!1,u.add(x);const A=J(e,90,4.4,10123229);u.add(A.points);let i=0,W=0,j=0;const y={r:0,g:0,b:0};return{id:"jellyfish",scene:u,camera:s,update(t,h,o){i=h;const T=o.speedMul,R=Math.sin(i/3.4*Math.PI*2)*.5+.5,z=.5+.5*Math.sin(i*2.4),M=o.mood.glow*(.9+.35*(o.intensity==="quiet"?.3:z*.7)),_=R;l.uTime.value=i,l.uBreath.value=_,l.uSpeed.value=T,l.uGlow.value=M,l.uCanal.value=o.phaseId==="pulse-awakening"?1.25:.8,l.uPulse.value=z,y.r=Math.round(o.mood.tintB[0]),y.g=Math.round(o.mood.tintB[1]),y.b=Math.round(o.mood.tintB[2]),l.uMoodA.value.setRGB(y.r/255,y.g/255,y.b/255),n.uTime.value=i,n.uSpeed.value=T,n.uContraction.value=_,n.uGlow.value=M,n.uPulse.value=z,f.uTime.value=i,f.uSpeed.value=T,f.uContraction.value=_,f.uGlow.value=M,f.uPulse.value=z;const k=.14,X=u;X.position.x=Math.sin(i*.16)*k+Math.sin(i*.043)*k*.6,X.position.y=Math.sin(i*.11+1.2)*k*.7,a.position.y=.2+_*.05,a.rotation.z=Math.sin(i*.23)*.09,a.rotation.y=i*.09,p.setDensity(Math.min(1,o.envMul*.72)),p.points.geometry.getAttribute("aPhase");const H=p.points.material;H.uniforms.uTime.value=i,q.uniforms.uTime.value=i,A.points.visible=o.mood.id==="deep-cosmos"||o.mood.id==="aurora-reverie";const E=A.points.material;E.uniforms.uTime.value=i,A.setDensity(.6*Math.min(1.4,o.envMul));const $=o.fusion==="aurora-ribbon"&&ee["aurora-ribbon"].scenes.includes("jellyfish");x.visible=$&&o.fusionT>.01,I.uTime.value=i,I.uAmount.value=$?o.fusionT:0;const D=o.fusion==="biolum-bloom"?o.fusionT:0;l.uGlow.value=M*(1+D*.8),n.uGlow.value=M*(1+D*.6),f.uGlow.value=M*(1+D*.6),s.position.x+=(W*.3-s.position.x)*Math.min(1,t*2.4),s.position.y+=(j*.18+.05-s.position.y)*Math.min(1,t*2.4),s.lookAt(0,.1,0)},resize(t,h){s.aspect=Math.max(.4,t/Math.max(1,h)),s.updateProjectionMatrix()},pointer(t,h){W=t,j=h},click(t,h,o,T){W=t/Math.max(1,o)*2-1,j=-(h/Math.max(1,T)*2-1),l.uBreath.value=1},dispose(){te(u),p.dispose(),A.dispose(),u.clear()}}}export{de as buildJellyfish3d};
+    `}),x=new e.Mesh(new e.PlaneGeometry(6.4,2.6,1,1),E);x.position.set(0,-.1,-1.9),x.rotation.z=-.14,x.visible=!1,u.add(x);const A=Q(e,90,4.4,10123229);u.add(A.points);let l=0;const I=ie();let W=0,j=0;const y={r:0,g:0,b:0};return{id:"jellyfish",scene:u,camera:s,update(t,h,o){l=h;const ee=Math.sin(l/3.4*Math.PI*2)*.5+.5,B=.5+.5*Math.sin(l*2.4),M=o.mood.glow*(.9+.35*(.3+(B*.7-.3)*I.to("lively",o.intensity==="quiet"?0:1,t))),z=ee;r.uTime.value=o.flow,r.uBreath.value=z,r.uGlow.value=M,r.uCanal.value=I.to("canal",o.phaseId==="pulse-awakening"?1.25:.8,t),r.uPulse.value=B,y.r=Math.round(o.mood.tintB[0]),y.g=Math.round(o.mood.tintB[1]),y.b=Math.round(o.mood.tintB[2]),r.uMoodA.value.setRGB(y.r/255,y.g/255,y.b/255),i.uTime.value=o.flow,i.uContraction.value=z,i.uGlow.value=M,i.uPulse.value=B,d.uTime.value=o.flow,d.uContraction.value=z,d.uGlow.value=M,d.uPulse.value=B;const k=.14,$=u;$.position.x=Math.sin(l*.16)*k+Math.sin(l*.043)*k*.6,$.position.y=Math.sin(l*.11+1.2)*k*.7,a.position.y=.2+z*.05,a.rotation.z=Math.sin(l*.23)*.09,a.rotation.y=l*.09,p.setDensity(Math.min(1,o.envMul*.72)),p.points.geometry.getAttribute("aPhase");const te=p.points.material;te.uniforms.uTime.value=l,q.uniforms.uTime.value=l;const J=A.points.material;J.uniforms.uTime.value=l;const Y=I.to("stars",o.mood.id==="deep-cosmos"||o.mood.id==="aurora-reverie"?1:0,t);J.uniforms.uOpacity.value=Y,A.points.visible=Y>.01,A.setDensity(.6*Math.min(1.4,o.envMul));const K=o.fusion==="aurora-ribbon"&&oe["aurora-ribbon"].scenes.includes("jellyfish");x.visible=K&&o.fusionT>.01,V.uTime.value=l,V.uAmount.value=K?o.fusionT:0;const O=o.fusion==="biolum-bloom"?o.fusionT:0;r.uGlow.value=M*(1+O*.8),i.uGlow.value=M*(1+O*.6),d.uGlow.value=M*(1+O*.6),s.position.x+=(W*.3-s.position.x)*Math.min(1,t*2.4),s.position.y+=(j*.18+.05-s.position.y)*Math.min(1,t*2.4),s.lookAt(0,.1,0)},resize(t,h){s.aspect=Math.max(.4,t/Math.max(1,h)),s.updateProjectionMatrix()},pointer(t,h){W=t,j=h},click(t,h,o,X){W=t/Math.max(1,o)*2-1,j=-(h/Math.max(1,X)*2-1),r.uBreath.value=1},dispose(){ae(u),p.dispose(),A.dispose(),u.clear()}}}export{pe as buildJellyfish3d};

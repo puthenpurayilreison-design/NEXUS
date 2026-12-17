@@ -22,23 +22,13 @@
 import type { LaFrameState, LaRuntimeState, LaScene, LaSceneId, LaSettings, LaThemeSnapshot, LaTier } from './laTypes';
 import { SCENE_DEFS } from './scenes';
 import { mulberry32 } from './laUtils';
+import { isMotionDisabled } from '../utils/motion';
 import { LA_SCENE_IDS } from './laTypes';
 import { NvtChoreographer } from './nvt/nvtChoreo';
-import { paintTransition } from './nvt/nvtTransitions';
-import type { NvtPhaseContext, NvtRendererKind, NvtTransitionStyle } from './nvt/nvtTypes';
+import type { NvtPhaseContext, NvtRendererKind } from './nvt/nvtTypes';
 import { createNvt3dEngine, is3dNative, webgl2Available, type Nvt3dHost } from './nvt/nvt3d/nvt3dEngine';
 
 const DEBUG_KEY = '__NEXUS_LA_DEBUG';
-
-/** Stable small hash for seeded scene-pair style selection. */
-function hashScene(id: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
 
 interface EngineOpts {
   key: 'main' | 'ambient';
@@ -48,6 +38,8 @@ interface EngineOpts {
   fadeCanvas?: HTMLCanvasElement | null;
   /** r41: optional WebGL2 canvas sibling for the NVT-3D tier */
   glCanvas?: HTMLCanvasElement | null;
+  /** the first real picture is on the canvas */
+  onShown?: () => void;
 }
 
 function readTheme(): LaThemeSnapshot {
@@ -57,9 +49,8 @@ function readTheme(): LaThemeSnapshot {
   const themeId =
     themeAttr === 'nexus' || themeAttr === 'gold' || themeAttr === 'glassmorphism' ? themeAttr : 'glassmorphism';
   const accent = getComputedStyle(root).getPropertyValue('--nexus-accent').trim() || '#38BDF8';
-  const motionReduced =
-    root.getAttribute('data-reduced-motion') === 'true' ||
-    (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // One rule for the whole app: only the NEXUS switch stops motion, never Windows' own.
+  const motionReduced = isMotionDisabled();
   return { appearance, themeId, accentHex: accent, motionReduced };
 }
 
@@ -69,6 +60,12 @@ const tierDpr = (tier: LaTier): number =>
     : tier === 'medium'
       ? Math.min(1.5, window.devicePixelRatio || 1)
       : 1;
+
+/** How long a 3D scene may keep the picture waiting before the flat one steps in. */
+const WAIT_3D_MS = 2500;
+/** Detail the automatic quality settled on; kept while the app is open, so that
+ *  coming back to Home does not start the search again. */
+let autoTier: LaTier = 'high';
 
 /* ------------------------------------------------------- ambient telemetry */
 
@@ -85,6 +82,7 @@ export class LivingArtEngine {
   private fadeCanvas: HTMLCanvasElement | null;
   private fadeG: CanvasRenderingContext2D | null;
   private theme: LaThemeSnapshot;
+  private night: LaThemeSnapshot;
   private tier: LaTier;
   private scene: LaScene | null = null;
   private sceneId: LaSceneId;
@@ -97,7 +95,13 @@ export class LivingArtEngine {
   private fpsEma = 30;
   private frameEmaMs = 33;
   private badTimeAccum = 0;
-  private goodTimeAccum = 0;
+  private liveSeconds = 0;
+  private resizeTimer = 0;
+  /** The speed, dust and glow of the phase, followed softly: a new phase never shows as a step. */
+  private soft: { speed: number; env: number; glow: number } | null = null;
+  private flow = 0;
+  private init3dAt = 0;
+  private init3dFailed = false;
   private debugAccumMs = 0;
   private ro: ResizeObserver | null = null;
   private io: IntersectionObserver | null = null;
@@ -130,11 +134,8 @@ export class LivingArtEngine {
   private rotateRnd: () => number = mulberry32(1);
   private rotateOrder: LaSceneId[] = [];
   private rendererKind: NvtRendererKind = 'nvt2d';
-  private choreoTransitionPaint = false;
-  /** scene-switch crossfade: snapshot of the outgoing scene, faded out explicitly */
+  /** the picture as it was, fading out over the new one */
   private switchFade: { t: number; duration: number } | null = null;
-  /** scene-switch choreo overlay (§23.4 non-abrupt family, seeded per pair) */
-  private switchOverlay: { style: NvtTransitionStyle; elapsed: number; duration: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement, opts: EngineOpts) {
     this.canvas = canvas;
@@ -145,8 +146,9 @@ export class LivingArtEngine {
     this.fadeCanvas = opts.fadeCanvas ?? null;
     this.fadeG = this.fadeCanvas ? this.fadeCanvas.getContext('2d') : null;
     this.theme = readTheme();
+    this.night = { ...this.theme, appearance: 'dark' };
     // ambient canvas never escalates past medium — it is a companion, not the star
-    this.tier = opts.key === 'ambient' ? 'medium' : 'high';
+    this.tier = opts.key === 'ambient' ? 'medium' : autoTier;
     this.sceneId = this.resolveScene();
 
     if (opts.key === 'main') {
@@ -174,13 +176,13 @@ export class LivingArtEngine {
         fusionT: 0,
         transitioning: false,
         fromPhaseId: null,
+        flow: 0,
       };
       this.maybeInit3d(this.sceneId);
     }
 
     this.attachObservers();
     this.resizeCanvas();
-    this.ensureScene();
     this.applySettings();
     if (opts.key === 'main') this.attachDebugApi();
   }
@@ -205,9 +207,10 @@ export class LivingArtEngine {
     if (this.opts.key !== 'main' || this.nvt3dInitStarted) return;
     if (!is3dNative(sceneId)) return;
     if (!webgl2Available()) return;
-    this.nvt3dInitStarted = true;
     const glCanvas = this.opts.glCanvas ?? null;
     if (!glCanvas) return;
+    this.nvt3dInitStarted = true;
+    this.init3dAt = performance.now();
     void createNvt3dEngine(glCanvas, this.tier)
       .then((host) => {
         if (this.disposed) {
@@ -215,38 +218,56 @@ export class LivingArtEngine {
           return;
         }
         this.nvt3d = host;
+        this.init3dFailed = !host;
         if (host && host.status === 'ready') {
-          host.resize(this.cssW, this.cssH, tierDpr(this.tier));
+          host.resize(this.cssW, this.cssH, this.dpr);
           // r42 race fix: evaluate the CURRENT scene, not the one captured when
           // init started — a scene switch mid-init must not strand a 3D-native
           // scene on the 2D tier forever.
           if (is3dNative(this.sceneId)) {
-            host.setScene(this.sceneId);
-            this.rendererKind = 'nvt3d';
-            glCanvas.style.opacity = '1';
+            if (!this.switchFade) this.holdPicture(0.6);
+            this.pickRenderer();
           }
         }
+        this.drawIfStill();
       })
       .catch(() => {
+        this.init3dFailed = true;
         this.nvt3d = null;
         this.rendererKind = 'nvt2d';
+        this.drawIfStill();
       });
   }
 
-  private fallbackReason: 'no-webgl' | 'context-lost' | 'non-native-scene' = 'no-webgl';
-
-  private activate2dTier(reason: 'no-webgl' | 'context-lost' | 'non-native-scene'): void {
-    this.fallbackReason = reason;
-    if (this.rendererKind === 'nvt2d') return;
-    this.rendererKind = 'nvt2d';
-    if (this.opts.glCanvas) this.opts.glCanvas.style.opacity = '0';
-    if (this.choreo) this.choreo.setOptions({ tier: this.tier });
+  /** The 3D picture is on its way: show nothing yet rather than a different moon first. */
+  private waiting3d(): boolean {
+    return (
+      this.opts.key === 'main' && this.nvt3dInitStarted && !this.nvt3d && !this.init3dFailed &&
+      is3dNative(this.sceneId) && performance.now() - this.init3dAt < WAIT_3D_MS
+    );
   }
+
+  /** 3D when the scene has it and it works, otherwise flat. */
+  private pickRenderer(): void {
+    const id = this.sceneId;
+    const host = this.nvt3d;
+    if (is3dNative(id) && host && host.status === 'ready') {
+      host.setScene(id);
+      this.rendererKind = 'nvt3d';
+    } else {
+      if (is3dNative(id)) this.maybeInit3d(id);
+      this.rendererKind = 'nvt2d';
+      this.fallbackReason = host?.status === 'lost' ? 'context-lost' : 'no-webgl';
+    }
+    if (this.opts.glCanvas) this.opts.glCanvas.style.opacity = this.rendererKind === 'nvt3d' ? '1' : '0';
+  }
+
+  private fallbackReason: 'no-webgl' | 'context-lost' = 'no-webgl';
 
   /* ------------------------------------------------------------ observers */
 
   private attachObservers(): void {
-    this.ro = new ResizeObserver(() => this.resizeCanvas());
+    this.ro = new ResizeObserver(() => this.sizeChanged());
     this.ro.observe(this.canvas);
 
     this.io = new IntersectionObserver(
@@ -271,24 +292,26 @@ export class LivingArtEngine {
     this.mo = new MutationObserver(() => {
       const prev = this.theme;
       this.theme = readTheme();
+      this.night = { ...this.theme, appearance: 'dark' };
       if (
-        prev.appearance !== this.theme.appearance ||
         prev.themeId !== this.theme.themeId ||
         prev.accentHex !== this.theme.accentHex ||
         prev.motionReduced !== this.theme.motionReduced
       ) {
+        if (this.rendererKind === 'nvt2d') this.holdPicture(0.35);
         this.applySettings();
       }
     });
     this.mo.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-nexus-theme', 'data-glass-theme', 'data-reduced-motion'],
+      attributeFilter: ['data-theme', 'data-nexus-theme', 'data-glass-theme', 'data-user-motion-off'],
     });
   }
 
   private onVisChange = () => this.updateRunning();
 
   private onPointerMove = (e: PointerEvent) => {
+    if (!this.running) return; // a still picture does not answer
     const rect = this.canvas.getBoundingClientRect();
     this.pointer.x = e.clientX - rect.left;
     this.pointer.y = e.clientY - rect.top;
@@ -308,7 +331,7 @@ export class LivingArtEngine {
   };
 
   private onClick = (e: MouseEvent) => {
-    if (this.disposed) return;
+    if (this.disposed || !this.running) return;
     const rect = this.canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -325,25 +348,66 @@ export class LivingArtEngine {
 
   /* --------------------------------------------------------------- sizing */
 
+  /**
+   * While the window or a widget is being dragged the picture is only stretched
+   * by the browser. It is drawn again once, when the size stands still: redoing
+   * it at every step emptied the canvas and shuffled what was in it.
+   */
+  private sizeChanged(): void {
+    if (this.disposed) return;
+    window.clearTimeout(this.resizeTimer);
+    this.resizeTimer = window.setTimeout(() => this.resizeCanvas(), 140);
+  }
+
   private resizeCanvas(): void {
     if (this.disposed) return;
-    const rect = this.canvas.getBoundingClientRect();
-    const cssW = Math.max(80, Math.round(rect.width));
-    const cssH = Math.max(60, Math.round(rect.height));
-    this.dpr = tierDpr(this.tier);
+    // Layout size: a page that is zooming in or a widget being lifted does not count.
+    const cssW = this.canvas.clientWidth;
+    const cssH = this.canvas.clientHeight;
+    if (cssW < 8 || cssH < 8) return; // hidden: keep what there is
+    const dpr = tierDpr(this.tier);
+    if (cssW === this.cssW && cssH === this.cssH && dpr === this.dpr && this.canvas.width === Math.round(cssW * dpr)) return;
+    this.holdPicture(0.3);
+    this.dpr = dpr;
     this.cssW = cssW;
     this.cssH = cssH;
-    this.canvas.width = Math.round(cssW * this.dpr);
-    this.canvas.height = Math.round(cssH * this.dpr);
-    this.g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.nvt3d?.resize(cssW, cssH, this.dpr);
+    this.canvas.width = Math.round(cssW * dpr);
+    this.canvas.height = Math.round(cssH * dpr);
+    this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.nvt3d?.resize(cssW, cssH, dpr);
     if (this.scene) this.scene.resize(this.buildState(0));
-    if (this.fadeG && this.fadeCanvas) {
-      this.fadeCanvas.width = this.canvas.width;
-      this.fadeCanvas.height = this.canvas.height;
-    }
+    this.paint(0); // a resized canvas is empty: fill it before the screen is refreshed
     if (this.opts.key === 'main') this.publishDebug(); // zero-lag telemetry on resize (r41)
-    if (!this.running) this.renderPoster();
+  }
+
+  /** Keep what is on the screen now and let it fade out over what comes next. */
+  private holdPicture(seconds: number): void {
+    const g = this.fadeG;
+    const c = this.fadeCanvas;
+    if (!g || !c || this.opts.key !== 'main' || !this.running || !this.shown) return;
+    const from = this.rendererKind === 'nvt3d' && this.opts.glCanvas ? this.opts.glCanvas : this.canvas;
+    if (from.width < 2) return;
+    try {
+      const left = this.switchFade ? this.fadeLeft() : 0;
+      if (left <= 0) {
+        c.width = from.width;
+        c.height = from.height;
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = 1 - left; // a fade that is still running goes on from where it is
+      g.drawImage(from, 0, 0, c.width, c.height);
+      g.globalAlpha = 1;
+      this.switchFade = { t: 0, duration: seconds };
+      c.style.opacity = '1';
+    } catch {
+      /* cosmetic */
+    }
+  }
+
+  private fadeLeft(): number {
+    if (!this.switchFade) return 0;
+    const p = Math.min(1, this.switchFade.t / this.switchFade.duration);
+    return 1 - p * p * (3 - 2 * p);
   }
 
   /* ------------------------------------------------------------- settings */
@@ -352,13 +416,8 @@ export class LivingArtEngine {
     const la = this.opts.getSettings();
     const motionOff =
       this.opts.isGlobalMotionOff() || this.theme.motionReduced || la.reducedMotion || !la.enabled;
-    const desired: LaTier =
-      la.quality === 'auto' ? this.tier : la.quality;
-    if (desired !== this.tier) {
-      this.tier = desired;
-      this.resizeCanvas();
-      this.nvt3d?.setTier(desired); // rebuild 3D detail for the new tier (§27)
-    }
+    const desired: LaTier = la.quality === 'auto' ? (this.opts.key === 'main' ? autoTier : this.tier) : la.quality;
+    this.setTier(desired);
     if (this.choreo) {
       this.choreo.setOptions({
         autoEvolve: la.autoEvolve !== false,
@@ -368,16 +427,24 @@ export class LivingArtEngine {
         intensityEnv: this.intensityEnv(),
       });
     }
+    if (!is3dNative(this.sceneId) || this.rendererKind !== 'nvt3d') this.pickRenderer();
     if (motionOff) {
-      // reduced motion uses a deliberate alternate state: the 2D static poster
-      this.activate2dTier(this.rendererKind === 'nvt3d' ? 'non-native-scene' : 'no-webgl');
       this.stopLoop();
-      this.ensureScene();
-      this.renderPoster();
+      this.drawIfStill();
       return;
     }
-    this.ensureScene();
     this.updateRunning();
+  }
+
+  private setTier(next: LaTier): void {
+    if (next === this.tier) return;
+    this.holdPicture(0.5);
+    this.tier = next;
+    this.nvt3d?.setTier(next); // rebuild 3D detail for the new tier (§27)
+    this.choreo?.setOptions({ tier: next });
+    this.resizeCanvas();
+    if (this.scene) this.scene.resize(this.buildState(0));
+    if (this.running) this.paint(0);
   }
 
   /** Explicit scene switch with a graceful crossfade of the previous frame. */
@@ -388,45 +455,16 @@ export class LivingArtEngine {
     }
     // interruptible choreography: cancel any running phase transition first
     this.choreo?.cancelTransition();
-    this.choreoTransitionPaint = false;
-    if (this.fadeG && this.fadeCanvas && this.canvas.width > 2) {
-      try {
-        this.fadeG.setTransform(1, 0, 0, 1, 0, 0);
-        this.fadeG.clearRect(0, 0, this.fadeCanvas.width, this.fadeCanvas.height);
-        this.fadeG.drawImage(this.canvas, 0, 0);
-        this.switchFade = { t: 0, duration: 0.9 };
-      } catch {
-        /* fade snapshot is cosmetic */
-      }
-    }
-    // non-abrupt scene switch: a seeded transition style rides on top of the
-    // snapshot crossfade (§23.4) — deterministic per (from,to,seed)
-    {
-      const from = this.sceneId;
-      const seed = (this.choreo?.getSeed() ?? 1) ^ hashScene(from) ^ (hashScene(id) << 7);
-      const styles: NvtTransitionStyle[] = ['dissolve', 'veil', 'ripple', 'starfield-reveal', 'portal', 'eclipse-wipe', 'bloom-rise', 'aurora-sweep'];
-      const reduced = this.theme.motionReduced;
-      const style: NvtTransitionStyle = reduced ? 'dissolve' : styles[Math.abs(seed) % styles.length];
-      this.switchOverlay = { style, elapsed: 0, duration: reduced ? 0.55 : 1.15 };
-    }
+    this.holdPicture(0.9);
     this.sceneId = id;
     this.activeSceneOverride = id;
     this.scene?.dispose();
     this.scene = null;
     this.time = 0;
-    // renderer tier decision for the incoming scene
-    if (is3dNative(id) && this.nvt3d && this.nvt3d.status === 'ready' && this.nvt3d.activeScene !== null) {
-      this.nvt3d.setScene(id);
-      this.rendererKind = 'nvt3d';
-      if (this.opts.glCanvas) this.opts.glCanvas.style.opacity = '1';
-    } else if (is3dNative(id) && this.nvt3d === null && !this.nvt3dInitStarted) {
-      this.maybeInit3d(id);
-      this.rendererKind = 'nvt2d';
-    } else {
-      this.activate2dTier(is3dNative(id) ? 'non-native-scene' : 'no-webgl');
-    }
+    this.flow = 0;
+    this.soft = null;
+    this.pickRenderer();
     if (this.choreo) this.choreo.setScene(id);
-    this.ensureScene();
     this.applySettings();
   }
 
@@ -471,14 +509,12 @@ export class LivingArtEngine {
     this.setScene(next);
   }
 
+  /** The flat scene is made only when it is really drawn. */
   private ensureScene(): void {
-    const target = this.resolveScene();
-    if (this.scene && this.sceneId === target) return;
+    if (this.scene && this.scene.id === this.sceneId) return;
     this.scene?.dispose();
-    const def = SCENE_DEFS.find((d) => d.id === target) ?? SCENE_DEFS[0];
-    this.sceneId = def.id;
+    const def = SCENE_DEFS.find((d) => d.id === this.sceneId) ?? SCENE_DEFS[0];
     this.scene = def.create();
-    this.time = 0;
     this.scene.init(this.buildState(0));
     this.scene.resize(this.buildState(0));
   }
@@ -537,8 +573,10 @@ export class LivingArtEngine {
       dt,
       time: this.time,
       tier: this.tier,
-      intensity: intensityK + this.interactionBoost * 0.12,
-      theme: this.theme,
+      intensity: intensityK,
+      // Every scene has the same night behind it, like the 3D ones: on a pale
+      // background the lights wash out.
+      theme: this.night,
       pointer: this.pointer,
     } as LaFrameState;
     (state as { phase?: NvtPhaseContext | null }).phase = this.phaseCtx;
@@ -561,111 +599,13 @@ export class LivingArtEngine {
     this.maybeRotate(dt);
 
     try {
-    /* ---------------- NVT choreography (main engine only) ---------------- */
-    if (this.opts.key === 'main' && this.choreo && this.phaseCtx) {
-      this.choreo.advance(dt);
-      this.choreo.buildContext(this.phaseCtx);
-      const overlay = this.choreo.overlayTransition();
-      if (overlay && this.fadeG && this.fadeCanvas) {
-        this.choreoTransitionPaint = true;
-        this.fadeG.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-        this.fadeG.clearRect(0, 0, this.cssW, this.cssH);
-        paintTransition(
-          {
-            g: this.fadeG,
-            w: this.cssW,
-            h: this.cssH,
-            progress: overlay.progress,
-            accent: this.theme.accentHex,
-            dark: this.theme.appearance === 'dark',
-            tier: this.tier,
-            seed: this.choreo.getSeed(),
-          },
-          overlay.style
-        );
-        if (this.fadeCanvas.style.opacity !== '1') this.fadeCanvas.style.opacity = '1';
-      } else if (this.choreoTransitionPaint && !overlay) {
-        this.choreoTransitionPaint = false;
-      }
-    }
-
-    /* -------- scene-switch crossfade + overlay (explicit, no drift) ------- */
-    {
-      let fadeAlpha = -1; // -1 = not managed this frame
-      if (this.switchFade && this.fadeCanvas) {
-        this.switchFade.t += dt;
-        const p = Math.min(1, this.switchFade.t / this.switchFade.duration);
-        fadeAlpha = 1 - p * p;
-        if (p >= 1) this.switchFade = null;
-      }
-      const ov = this.switchOverlay;
-      if (ov && this.fadeG && this.fadeCanvas) {
-        ov.elapsed += dt;
-        const pr = Math.min(1, ov.elapsed / ov.duration);
-        this.fadeG.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-        this.fadeG.clearRect(0, 0, this.cssW, this.cssH);
-        paintTransition(
-          {
-            g: this.fadeG,
-            w: this.cssW,
-            h: this.cssH,
-            progress: pr,
-            accent: this.theme.accentHex,
-            dark: this.theme.appearance === 'dark',
-            tier: this.tier,
-            seed: (this.choreo?.getSeed() ?? 1) + Math.round(pr * 1000),
-          },
-          ov.style
-        );
-        fadeAlpha = Math.max(fadeAlpha, 1);
-        if (pr >= 1) this.switchOverlay = null;
-      }
-      if (this.fadeCanvas) {
-        if (fadeAlpha < 0 && !this.choreoTransitionPaint) {
-          if (this.fadeG && this.fadeCanvas.width > 2) {
-            this.fadeG.setTransform(1, 0, 0, 1, 0, 0);
-            this.fadeG.clearRect(0, 0, this.fadeCanvas.width, this.fadeCanvas.height);
-          }
-          if (this.fadeCanvas.style.opacity !== '0') this.fadeCanvas.style.opacity = '0';
-        } else if (fadeAlpha >= 0) {
-          const a = String(Math.round(fadeAlpha * 100) / 100);
-          if (this.fadeCanvas.style.opacity !== a) this.fadeCanvas.style.opacity = a;
-        }
-      }
-    }
-
-    /* ----------------------------- render -------------------------------- */
-    // runtime context loss → immediate clean fallback to the 2D tier (§11)
-    if (this.rendererKind === 'nvt3d' && this.nvt3d && this.nvt3d.status !== 'ready') {
-      this.activate2dTier('context-lost');
-    }
-    const use3d =
-      this.opts.key === 'main' &&
-      this.rendererKind === 'nvt3d' &&
-      this.nvt3d !== null &&
-      this.nvt3d.status === 'ready' &&
-      is3dNative(this.sceneId) &&
-      this.phaseCtx !== null;
-    if (use3d && this.nvt3d && this.phaseCtx) {
-      this.nvt3d.render(dt, this.time, this.phaseCtx);
-    } else if (this.scene) {
-      this.ensureScene();
-      // choreography speed envelope scales scene-local motion only
-      const sceneDt = Math.min(dt, 1 / 20) * (this.phaseCtx && this.opts.key === 'main' ? this.phaseCtx.speedMul : 1);
-      this.scene.frame(this.buildState(sceneDt));
-      // NVT mood tint post-pass (2D tier): a soft-light wash cooperates with the
-      // active mood — safe here because the main canvas is opaque (alpha:false)
-      const ph = this.opts.key === 'main' ? this.phaseCtx : null;
-      if (ph && ph.mood.tintStrength > 0.02) {
-        const [r, g2, b] = ph.mood.tintB;
-        const a = Math.min(0.26, ph.mood.tintStrength * 0.3 * ph.mood.glow);
-        this.g.save();
-        this.g.globalAlpha = a;
-        this.g.globalCompositeOperation = 'soft-light';
-        this.g.fillStyle = 'rgb(' + Math.round(r) + ',' + Math.round(g2) + ',' + Math.round(b) + ')';
-        this.g.fillRect(0, 0, this.cssW, this.cssH);
-        this.g.restore();
-      }
+    if (this.opts.key === 'main' && this.choreo) this.choreo.advance(dt);
+    this.paint(dt);
+    if (this.switchFade && this.fadeCanvas) {
+      if (!this.waiting3d()) this.switchFade.t += dt;
+      const left = this.fadeLeft();
+      this.fadeCanvas.style.opacity = left.toFixed(3);
+      if (left <= 0) this.switchFade = null;
     }
     this.frameErrorCount = 0;
     this.lastFrameError = '';
@@ -713,36 +653,77 @@ export class LivingArtEngine {
     if (this.rotateAccum >= this.rotateAfter) this.rotateScene();
   }
 
+  /**
+   * Automatic quality only goes down, and only after several seconds that are
+   * really too slow. Going up and down again was visible as a jump each time.
+   */
   private govern(dt: number): void {
     const la = this.opts.getSettings();
-    if (la.quality !== 'auto' || this.opts.key === 'ambient') return;
-    if (this.frameEmaMs > 26) {
-      this.badTimeAccum += this.frameEmaMs;
-      this.goodTimeAccum = 0;
-      if (this.badTimeAccum > 2400 && this.tier !== 'low') {
-        this.tier = this.tier === 'high' ? 'medium' : 'low';
-        this.badTimeAccum = 0;
-        this.resizeCanvas();
-        this.nvt3d?.setTier(this.tier);
-      }
-    } else if (this.frameEmaMs < 13.5) {
-      this.goodTimeAccum += dt * 1000;
-      this.badTimeAccum = Math.max(0, this.badTimeAccum - 8);
-      if (this.goodTimeAccum > 30000 && this.tier !== 'high') {
-        this.tier = this.tier === 'low' ? 'medium' : 'high';
-        this.goodTimeAccum = 0;
-        this.resizeCanvas();
-        this.nvt3d?.setTier(this.tier);
-      }
-    } else {
-      this.badTimeAccum = Math.max(0, this.badTimeAccum - 4);
-    }
-    if (this.choreo) this.choreo.setOptions({ tier: this.tier });
+    if (la.quality !== 'auto' || this.opts.key === 'ambient' || this.tier === 'low') return;
+    this.liveSeconds += dt;
+    if (this.liveSeconds < 4) return; // the app itself is still starting
+    if (this.frameEmaMs > 30) this.badTimeAccum += dt;
+    else this.badTimeAccum = Math.max(0, this.badTimeAccum - dt * 2);
+    if (this.badTimeAccum < 4) return;
+    this.badTimeAccum = 0;
+    this.liveSeconds = 0;
+    autoTier = this.tier === 'high' ? 'medium' : 'low';
+    this.setTier(autoTier);
   }
 
-  private renderPoster(): void {
-    if (this.disposed || !this.scene) return;
-    this.scene.frame(this.buildState(0));
+  /** Draws the present moment; dt 0 redraws it without moving it. */
+  private paint(dt: number): void {
+    if (this.disposed || this.cssW === 0) return;
+    const main = this.opts.key === 'main';
+    const ph = main ? this.phaseCtx : null;
+    if (ph && this.choreo) {
+      this.choreo.buildContext(ph);
+      const k = this.soft ? 1 - Math.exp(-1.1 * dt) : 1;
+      this.soft ??= { speed: ph.speedMul, env: ph.envMul, glow: ph.glowMul };
+      this.soft.speed += (ph.speedMul - this.soft.speed) * k;
+      this.soft.env += (ph.envMul - this.soft.env) * k;
+      this.soft.glow += (ph.glowMul - this.soft.glow) * k;
+      ph.speedMul = this.soft.speed;
+      ph.envMul = this.soft.env;
+      ph.glowMul = this.soft.glow;
+      this.flow += dt * ph.speedMul;
+      ph.flow = this.flow;
+    }
+    // runtime context loss → immediate clean fallback to the 2D tier (§11)
+    if (this.rendererKind === 'nvt3d' && this.nvt3d?.status !== 'ready') this.pickRenderer();
+    if (this.waiting3d()) return;
+    if (this.rendererKind === 'nvt3d' && this.nvt3d && ph) {
+      this.nvt3d.render(dt, this.time, ph);
+    } else {
+      this.ensureScene();
+      // choreography speed envelope scales scene-local motion only
+      this.scene?.frame(this.buildState(dt * (ph ? ph.speedMul : 1)));
+      // NVT mood tint post-pass (2D tier): a soft-light wash cooperates with the
+      // active mood — safe here because the main canvas is opaque (alpha:false)
+      if (ph && ph.mood.tintStrength > 0.02) {
+        const [r, g2, b] = ph.mood.tintB;
+        this.g.save();
+        this.g.globalAlpha = Math.min(0.26, ph.mood.tintStrength * 0.3 * ph.mood.glow);
+        this.g.globalCompositeOperation = 'soft-light';
+        this.g.fillStyle = 'rgb(' + Math.round(r) + ',' + Math.round(g2) + ',' + Math.round(b) + ')';
+        this.g.fillRect(0, 0, this.cssW, this.cssH);
+        this.g.restore();
+      }
+    }
+    if (!this.shown) {
+      this.shown = true;
+      this.opts.onShown?.();
+    }
+  }
+
+  private shown = false;
+
+  /** Switched off or out of sight: one picture, not moving, with nothing over it. */
+  private drawIfStill(): void {
+    if (this.disposed || this.running) return;
+    this.switchFade = null;
+    if (this.fadeCanvas) this.fadeCanvas.style.opacity = '0';
+    this.paint(0);
     this.publishDebug();
   }
 
@@ -776,6 +757,7 @@ export class LivingArtEngine {
         return { ...rt, framesAdvancing: d?.framesAdvancing, renderer: d?.renderer, scene: d?.scene };
       },
       rotateNow: () => this.rotateScene(),
+      nextPhase: () => this.choreo?.nextPhase(),
     };
   }
 
@@ -803,11 +785,8 @@ export class LivingArtEngine {
     // While the 3D host is initializing this is 'idle-init' ("Starting…"),
     // NOT degraded and NOT running.
     if (this.rendererKind === 'nvt2d' && is3dNative(this.sceneId)) {
-      const glSt = this.nvt3d?.status ?? (this.nvt3dInitStarted ? 'loading' : 'unavailable');
-      if (glSt === 'loading') {
-        return { state: 'idle-init', reason: '3D renderer initializing' };
-      }
-      if (this.fallbackReason !== 'non-native-scene') {
+      if (this.waiting3d()) return { state: 'idle-init', reason: '3D renderer initializing' };
+      if (this.init3dFailed || this.nvt3d || !this.nvt3dInitStarted) {
         return {
           state: 'degraded',
           reason:
@@ -889,12 +868,12 @@ export class LivingArtEngine {
         : null,
       fusion: snap?.fusion ?? null,
       fusionT: this.phaseCtx ? Math.round(this.phaseCtx.fusionT * 1000) / 1000 : 0,
-      transition: this.switchOverlay
-        ? { style: this.switchOverlay.style, progress: Math.round(Math.min(1, this.switchOverlay.elapsed / this.switchOverlay.duration) * 1000) / 1000, kind: 'scene-switch' }
+      transition: this.switchFade
+        ? { style: 'dissolve', progress: Math.round((1 - this.fadeLeft()) * 1000) / 1000, kind: 'picture' }
         : overlay
           ? { style: overlay.style, progress: Math.round(overlay.progress * 1000) / 1000, kind: 'phase' }
           : null,
-      glStatus: this.nvt3d ? this.nvt3d.status : this.nvt3dInitStarted ? 'loading' : 'unavailable',
+      glStatus: this.nvt3d ? this.nvt3d.status : this.nvt3dInitStarted && !this.init3dFailed ? 'loading' : 'unavailable',
       glFallback: this.rendererKind === 'nvt2d' ? this.fallbackReason : null,
       revision: 4,
     };
@@ -904,6 +883,7 @@ export class LivingArtEngine {
 
   dispose(): void {
     this.disposed = true;
+    window.clearTimeout(this.resizeTimer);
     this.stopLoop();
     this.ro?.disconnect();
     this.io?.disconnect();

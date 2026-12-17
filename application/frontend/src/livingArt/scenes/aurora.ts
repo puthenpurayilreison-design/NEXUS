@@ -18,6 +18,7 @@ export class AuroraScene implements LaScene {
   private stars: ReturnType<typeof makeStars> = [];
   private t = 0;
   private energy = 0;
+  private energyAim = 0;
 
   init(s: LaFrameState): void {
     this.t = 0;
@@ -34,14 +35,15 @@ export class AuroraScene implements LaScene {
   }
 
   click(_x: number, _y: number, _s: LaFrameState): void {
-    this.energy = 1;
+    this.energyAim = 1;
   }
 
   frame(s: LaFrameState): void {
     const { g, w, h, dt, theme, tier } = s;
     this.t += dt;
     const t = this.t;
-    this.energy = Math.max(0, this.energy - dt * 0.55);
+    this.energyAim = Math.max(0, this.energyAim - dt * 0.55);
+    this.energy += (this.energyAim - this.energy) * (1 - Math.exp(-5 * dt)); // swells, never pops
     const boost = 1 + this.energy * 0.9;
     const alphaK = theme.appearance === 'dark' ? 1 : 0.85;
 

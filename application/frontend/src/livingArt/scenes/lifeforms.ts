@@ -33,7 +33,6 @@ export class LifeformsScene implements LaScene {
   private segDist = 10;
   private maxR = 12;
   private bloom = { x: 0, y: 0, R: 40 };
-  private rnd = mulberry32(0x11fe2a);
 
   init(s: LaFrameState): void {
     this.t = 0;
@@ -46,7 +45,7 @@ export class LifeformsScene implements LaScene {
 
   private rebuild(s: LaFrameState): void {
     const { w, h } = s;
-    const rnd = this.rnd;
+    const rnd = mulberry32(0x11fe2a); // same picture at every size
     this.segDist = clamp(Math.min(w, h) * 0.026, 8, 14);
     this.maxR = clamp(Math.min(w, h) * 0.032, 9, 16);
     if (!this.serpent) {

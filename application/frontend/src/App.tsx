@@ -334,12 +334,6 @@ export const App: React.FC = () => {
   }, []);
 
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-  const [osReducedMotion, setOsReducedMotion] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return false;
-    }
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
@@ -544,17 +538,6 @@ export const App: React.FC = () => {
     refreshOverview();
   }, [refreshOverview, loadNotifications]);
 
-  // Subscribe to OS prefers-reduced-motion media query
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = (ev: MediaQueryListEvent) => setOsReducedMotion(ev.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
   // Dismiss quick theme popover on outside click or Escape
   useEffect(() => {
     if (!themeMenuOpen) return;
@@ -622,8 +605,8 @@ export const App: React.FC = () => {
 
   // Synchronously apply universal theme tokens, appearance mode & motion state before paint
   useLayoutEffect(() => {
-    applyThemeToDocument(settings, osReducedMotion);
-  }, [settings, osReducedMotion]);
+    applyThemeToDocument(settings);
+  }, [settings]);
 
   // A link from the browser: through the engine (`/capture`) when this window is
   // already open, or in the address when it was opened for it. The page only

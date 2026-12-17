@@ -8,7 +8,7 @@
 import type { NvtPhaseContext } from '../nvtTypes';
 import type { LaTier } from '../../laTypes';
 import { GLSL_BODY_FRAG_HEAD, GLSL_BODY_VERT, glslNoise } from './glsl';
-import { buildStarfield, disposeObjectTree, softDiscTexture, type Nvt3dScene, type THREE } from './common';
+import { buildStarfield, disposeObjectTree, softDiscTexture, type Nvt3dScene, type THREE, makeEase } from './common';
 
 const STARS = 120;
 
@@ -271,28 +271,28 @@ export function buildSun3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene {
   scene.add(starfield.points);
 
   let time = 0;
+  const ease = makeEase();
   const tmpCol = { r: 0, g: 0, b: 0 };
 
   return {
     id: 'sun',
     scene,
     camera,
-    update(_dt: number, t: number, phase: NvtPhaseContext) {
+    update(dt: number, t: number, phase: NvtPhaseContext) {
       time = t;
-      const glow = phase.mood.glow;
-      const speed = phase.speedMul;
-      coreUniforms.uTime.value = time;
-      coreUniforms.uFlow.value = speed;
-      coreUniforms.uGranule.value = phase.phaseId === 'active-surface' ? 1.35 : 1;
-      coreUniforms.uSpot.value = 0.5 + 0.5 * (phase.phaseId === 'quiet-photosphere' ? 0.5 : 1);
+      const glow = phase.mood.glow + ease.kickNow(dt) * 0.6;
+      coreUniforms.uTime.value = phase.flow;
+      coreUniforms.uGranule.value = ease.to('gran', phase.phaseId === 'active-surface' ? 1.35 : 1, dt);
+      coreUniforms.uSpot.value = 0.5 + 0.5 * ease.to('spot', phase.phaseId === 'quiet-photosphere' ? 0.5 : 1, dt);
       coreUniforms.uGlow.value = glow;
 
+      const flare = ease.to('flare', phase.phaseId === 'flare-event' ? 1.5 : 1, dt);
       for (const m of coronaMats) {
         m.uniforms.uTime.value = time;
-        m.uniforms.uAmount.value = (phase.phaseId === 'flare-event' ? 1.5 : 1) * glow;
+        m.uniforms.uAmount.value = flare * glow;
       }
       promUniforms.uTime.value = time;
-      promUniforms.uAmount.value = glow * (phase.phaseId === 'prominence' ? 1.4 : 0.9);
+      promUniforms.uAmount.value = glow * ease.to('prom', phase.phaseId === 'prominence' ? 1.4 : 0.9, dt);
       // QA surface: toggle layers to isolate artifacts (browser console only)
       const w = window as unknown as Record<string, unknown>;
       w.__NVT_SUN_LAYERS = { corona: coronaGroup, prominences: prominences.map((p) => p.mesh), sun: scene };
@@ -306,7 +306,7 @@ export function buildSun3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene {
         p.mesh.visible = grow > 0.05;
       }
       loopUniforms.uTime.value = time;
-      loopUniforms.uAmount.value = glow * (phase.phaseId === 'magnetic-activity' ? 1.3 : 0.75);
+      loopUniforms.uAmount.value = glow * ease.to('loops', phase.phaseId === 'magnetic-activity' ? 1.3 : 0.75, dt);
 
       // fusion: orbital dust
       const wantDust = phase.fusion === 'orbital-dust';
@@ -314,10 +314,10 @@ export function buildSun3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene {
       dustUniforms.uTime.value = time;
       dustUniforms.uAmount.value = wantDust ? phase.fusionT : 0;
 
-      starfield.setDensity(phase.phaseId === 'orbital-transition' ? 1 : 0.5);
+      starfield.setDensity(ease.to('stars', phase.phaseId === 'orbital-transition' ? 1 : 0.5, dt));
       (starfield.points.material as import('three').ShaderMaterial).uniforms.uTime.value = time;
 
-      core.rotation.y = time * 0.02 * speed;
+      core.rotation.y = phase.flow * 0.02;
       tmpCol.r = Math.round(phase.mood.tintB[0]);
       tmpCol.g = Math.round(phase.mood.tintB[1]);
       tmpCol.b = Math.round(phase.mood.tintB[2]);
@@ -328,7 +328,7 @@ export function buildSun3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene {
     },
     click(_x: number, _y: number, _w: number, _h: number) {
       // bounded flare feedback: brief corona surge (decays in update)
-      coreUniforms.uGlow.value = 1.9;
+      ease.kick();
     },
     dispose() {
       disposeObjectTree(scene);

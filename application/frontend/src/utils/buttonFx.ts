@@ -6,7 +6,7 @@
  * (transform + opacity), zero React state, zero re-render, self-cleaning.
  *
  * Honors the app-wide zero-motion flag (`data-user-motion-off` on <html>, the
- * same flag isMotionDisabled() reads) and `prefers-reduced-motion`.
+ * same flag isMotionDisabled() reads).
  * The FX layer is pointer-events:none and removed ~1.5s after spawn, so it
  * can never intercept input or leak DOM.
  */
@@ -34,13 +34,6 @@ const lastFireAt = new WeakMap<Element, number>();
 function motionAllowed(): boolean {
   if (typeof document === 'undefined') return false;
   if (document.documentElement.getAttribute('data-user-motion-off') === 'true') return false;
-  if (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ) {
-    return false;
-  }
   return true;
 }
 

@@ -107,7 +107,7 @@ Percorsi da `application/frontend/src/`.
 | **Crediti: nomi, ruoli, frasi, loghi** | `content/credits.ts`, un file solo. Le immagini sono in `application/frontend/public/credits/` |
 | Crediti: movimento | `components/AboutModal.tsx`, `components/CreditsShow.tsx` |
 | Stile di una pagina | `styles/<pagina>.css`; Settings, AI, LIVE, Temp e Crediti in `styles/pages.css` |
-| Scene tonde della Home | `livingArt/` |
+| Scene tonde della Home | `livingArt/` (si prova con `./nexus test living`) |
 
 ### Motore, finestra, pacchetti
 

@@ -165,6 +165,9 @@ export interface NvtPhaseContext {
   envMul: number;
   /** combined speed multiplier */
   speedMul: number;
+  /** seconds of scene time already passed at that speed: use it for anything
+   *  that turns, never `time * speedMul`, which jumps when the speed changes */
+  flow: number;
   /** active fusion (null when none) */
   fusion: NvtFusionId | null;
   /** fusion blend 0..1 (enters with the phase, exits before it ends) */

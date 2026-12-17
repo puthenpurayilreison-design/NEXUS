@@ -9,7 +9,7 @@
 import type { NvtPhaseContext } from '../nvtTypes';
 import type { LaTier } from '../../laTypes';
 import { GLSL_BODY_FRAG_HEAD, GLSL_BODY_VERT, glslNoise } from './glsl';
-import { buildStarfield, disposeObjectTree, type Nvt3dScene, type THREE } from './common';
+import { buildStarfield, disposeObjectTree, type Nvt3dScene, type THREE, makeEase } from './common';
 
 const STARS = 170;
 
@@ -283,6 +283,8 @@ export function buildPlanets3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene 
   }
 
   let time = 0;
+  const ease = makeEase();
+  const orbitPos = new THREE.Vector3();
   let transitActive = false;
 
   return {
@@ -293,22 +295,22 @@ export function buildPlanets3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene 
       time = t;
       const speed = phase.speedMul;
       gasUniforms.uTime.value = time;
-      gasUniforms.uStorm.value = phase.phaseId === 'storm-evolution' ? 1.35 : 0.85;
+      gasUniforms.uStorm.value = ease.to('storm', phase.phaseId === 'storm-evolution' ? 1.35 : 0.85, dt) + ease.kickNow(dt) * 0.6;
       gasUniforms.uGlow.value = phase.mood.glow;
       ringUniforms.uTime.value = time;
       ringUniforms.uGlow.value = phase.mood.glow;
-      ring.rotation.z = time * 0.02 * speed;
+      ring.rotation.z = phase.flow * 0.02;
 
       rockUniforms.uTime.value = time;
       rockUniforms.uGlow.value = phase.mood.glow;
-      rockUniforms.uCity.value = phase.mood.glow > 0.6 ? 1 : 0.5;
-      rock.rotation.y = time * 0.06 * speed;
-      clouds.rotation.y = time * 0.085 * speed;
+      rockUniforms.uCity.value = ease.to('city', phase.mood.glow > 0.6 ? 1 : 0.5, dt);
+      rock.rotation.y = phase.flow * 0.06;
+      clouds.rotation.y = phase.flow * 0.085;
       (cloudMat.uniforms.uAmount.value) = 0.5;
       cloudMat.uniforms.uTime.value = time;
       iceUniforms.uTime.value = time;
-      iceUniforms.uGlow.value = phase.mood.glow * (phase.phaseId === 'ice-glint' ? 1.35 : 1);
-      ice.rotation.y = time * 0.09 * speed;
+      iceUniforms.uGlow.value = phase.mood.glow * ease.to('ice', phase.phaseId === 'ice-glint' ? 1.35 : 1, dt);
+      ice.rotation.y = phase.flow * 0.09;
 
       // moon orbits (real 3D, inclined)
       for (let i = 0; i < moons.length; i++) {
@@ -329,18 +331,20 @@ export function buildPlanets3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene 
         const blend = phase.fusionT;
         // place the moon along the light axis between light and gas giant
         const t01 = Math.sin(blend * Math.PI);
+        orbitPos.copy(mo.mesh.position);
         mo.mesh.position.set(
           gas.position.x - lightDir.x * 1.1,
           gas.position.y - lightDir.y * 1.1 + Math.sin(t01 * Math.PI) * 0.2 - 0.1,
           gas.position.z - lightDir.z * 1.1
         );
+        mo.mesh.position.lerpVectors(orbitPos, mo.mesh.position, blend * blend * (3 - 2 * blend));
         (gasUniforms.uMoonShadow.value as import('three').Vector3).copy(mo.mesh.position);
-        gasUniforms.uMoonShadowR.value = 0.13 * (0.6 + blend * 0.6);
+        gasUniforms.uMoonShadowR.value = 0.0001 + 0.156 * blend;
       } else {
         gasUniforms.uMoonShadowR.value = 0.0001;
       }
 
-      starfield.setDensity(phase.mood.id === 'deep-cosmos' ? 1 : 0.6);
+      starfield.setDensity(ease.to('stars', phase.mood.id === 'deep-cosmos' ? 1 : 0.6, dt));
       (starfield.points.material as import('three').ShaderMaterial).uniforms.uTime.value = time;
       for (const m of traceMats) m.opacity = 0.1 + 0.08 * Math.sin(time * 0.7);
     },
@@ -363,7 +367,7 @@ export function buildPlanets3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene 
       camera.updateProjectionMatrix();
     },
     click(_x: number, _y: number, _w: number, _h: number) {
-      gasUniforms.uStorm.value = 1.6;
+      ease.kick();
     },
     dispose() {
       disposeObjectTree(scene);

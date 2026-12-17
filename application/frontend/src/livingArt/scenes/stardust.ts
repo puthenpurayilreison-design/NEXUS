@@ -16,7 +16,6 @@ export class StardustScene implements LaScene {
   private motes: Mote[] = [];
   private streaks: Streak[] = [];
   private t = 0;
-  private rnd = mulberry32(0x57ad05);
 
   init(s: LaFrameState): void {
     this.t = 0;
@@ -29,7 +28,7 @@ export class StardustScene implements LaScene {
 
   private rebuild(s: LaFrameState): void {
     const { w, h } = s;
-    const rnd = this.rnd;
+    const rnd = mulberry32(0x57ad05); // same picture at every size
     this.motes.length = 0;
     const budget = particleBudget(26, 'medium', s.intensity);
     for (let i = 0; i < budget; i++) {

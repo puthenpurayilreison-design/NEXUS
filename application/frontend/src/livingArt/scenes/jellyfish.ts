@@ -41,9 +41,9 @@ export class JellyfishScene implements LaScene {
   private cy = 0;
   private R = 90;
   private startle = 0;
+  private swim = 0;
   private dark = true;
   private accent = { r: 56, g: 189, b: 248 };
-  private rnd = mulberry32(0x4a3319);
 
   init(s: LaFrameState): void {
     this.t = 0;
@@ -61,7 +61,7 @@ export class JellyfishScene implements LaScene {
     this.R = Math.max(34, Math.min(w, h) * 0.165);
     this.accent = hexToRgb(s.theme.accentHex);
     this.dark = s.theme.appearance === 'dark';
-    const rnd = this.rnd;
+    const rnd = mulberry32(0x4a3319); // same picture at every size
     this.chains.length = 0;
     for (let i = 0; i < TENTACLES; i++) {
       const u = i / (TENTACLES - 1);
@@ -126,7 +126,7 @@ export class JellyfishScene implements LaScene {
     // slow independent drift — organic, never snaps
     const jx = this.cx + Math.sin(t * 0.10) * w * 0.045;
     const jy = this.cy + Math.sin(t * 0.073) * h * 0.035 + Math.sin(t * 0.31) * 3;
-    const pulse = Math.sin(t * (2.6 + this.startle * 2.2));
+    const pulse = Math.sin((this.swim += dt * (2.6 + this.startle * 2.2)));
     const sq = pulse * pulse;
     const bw = R * (0.98 + 0.10 * pulse);
     const bh = R * (1.04 - 0.13 * pulse);

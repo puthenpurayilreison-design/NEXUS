@@ -7,7 +7,7 @@
 import type { NvtPhaseContext } from '../nvtTypes';
 import type { LaTier } from '../../laTypes';
 import { GLSL_BODY_FRAG_HEAD, glslNoise } from './glsl';
-import { buildStarfield, disposeObjectTree, type Nvt3dScene, type THREE } from './common';
+import { buildStarfield, disposeObjectTree, type Nvt3dScene, type THREE, makeEase } from './common';
 
 /** Procedural lunar albedo + height fields (original, wrap-safe by construction). */
 function buildMoonMaps(THREE: THREE, size: number): { albedo: import('three').CanvasTexture; normal: import('three').CanvasTexture } {
@@ -294,37 +294,38 @@ export function buildMoon3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene {
   scene.add(starfield.points);
 
   let time = 0;
-  let baseLight = new THREE.Vector3(0.55, 0.3, 0.78).normalize();
+  const ease = makeEase();
+  const baseLight = new THREE.Vector3(0.55, 0.3, 0.78).normalize();
 
   return {
     id: 'moon',
     scene,
     camera,
-    update(_dt: number, t: number, phase: NvtPhaseContext) {
+    update(dt: number, t: number, phase: NvtPhaseContext) {
       time = t;
       moonUniforms.uTime.value = time;
       (window as unknown as Record<string, unknown>).__NVT_MOON_U = moonUniforms;
       // slow rotation scroll of the surface
-      moon.rotation.y = time * 0.032 * phase.speedMul;
+      moon.rotation.y = phase.flow * 0.032;
       // terminator drift — light angle slowly breathes
-      const drift = 0.1 * Math.sin(time * 0.05) * (phase.phaseId === 'terminator-drift' ? 1.6 : 0.7);
+      const drift = 0.1 * Math.sin(time * 0.05) * ease.to('drift', phase.phaseId === 'terminator-drift' ? 1.6 : 0.7, dt, 0.5);
       const light = baseLight.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), drift);
       (moonUniforms.uLightDir.value as import('three').Vector3).copy(light);
-      moonUniforms.uEarthshine.value = phase.phaseId === 'earthshine' ? 1.0 : 0.3;
+      moonUniforms.uEarthshine.value = ease.to('earth', phase.phaseId === 'earthshine' ? 1.0 : 0.3, dt) + ease.kickNow(dt) * 0.9;
       moonUniforms.uGlow.value = phase.mood.glow;
       tmpMoodSet(moonUniforms.uMoodTint.value as import('three').Color, phase.mood.tintB);
 
       atmoMat.uniforms.uAmount.value = 0.42 * phase.mood.glow;
       dustMat.uniforms.uTime.value = time;
       dustMat.uniforms.uAmount.value = Math.min(1.4, phase.envMul);
-      const density = phase.phaseId === 'dust-passage' ? 1.0 : 0.5;
+      const density = ease.to('dust', phase.phaseId === 'dust-passage' ? 1.0 : 0.5, dt);
       dustGeo.setDrawRange(0, Math.floor(DUST * Math.min(1, density * Math.min(1.2, phase.envMul))));
 
       // fusion: eclipse — umbra sweeps the face during the ramp
       const wantEclipse = phase.fusion === 'eclipse';
       moonUniforms.uEclipse.value = wantEclipse ? Math.min(1, phase.fusionT) : 0;
-      atmoMat.uniforms.uAmount.value = (wantEclipse ? 0.9 : 0.42) * phase.mood.glow;
-      starfield.setDensity(phase.phaseId === 'starfield-deepen' ? 1 : 0.45);
+      atmoMat.uniforms.uAmount.value = ease.to('air', wantEclipse ? 0.9 : 0.42, dt) * phase.mood.glow;
+      starfield.setDensity(ease.to('stars', phase.phaseId === 'starfield-deepen' ? 1 : 0.45, dt));
       (starfield.points.material as import('three').ShaderMaterial).uniforms.uTime.value = time;
     },
     resize(w: number, h: number) {
@@ -332,7 +333,7 @@ export function buildMoon3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene {
       camera.updateProjectionMatrix();
     },
     click(_x: number, _y: number, _w: number, _h: number) {
-      moonUniforms.uEarthshine.value = 0.8;
+      ease.kick();
     },
     dispose() {
       maps.albedo.dispose();

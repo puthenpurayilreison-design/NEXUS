@@ -36,7 +36,6 @@ export class PlanetsScene implements LaScene {
   private gas = { x: 0, y: 0, R: 60 };
   private rock = { x: 0, y: 0, R: 40 };
   private ice = { x: 0, y: 0, R: 34 };
-  private rnd = mulberry32(0x915a7);
 
   init(s: LaFrameState): void {
     this.t = 0;
@@ -71,7 +70,7 @@ export class PlanetsScene implements LaScene {
     this.gas = { x: w * 0.34, y: h * 0.52, R: m * 0.21 };
     this.rock = { x: w * 0.72, y: h * 0.28, R: m * 0.115 };
     this.ice = { x: w * 0.80, y: h * 0.74, R: m * 0.092 };
-    const rnd = this.rnd;
+    const rnd = mulberry32(0x915a7); // same picture at every size
     this.moons.length = 0;
     const specs: { body: 0 | 1; R: number; orbR: number; ryK: number; sp: number }[] = [
       { body: 0, R: this.gas.R * 0.12, orbR: this.gas.R * 1.9, ryK: 0.32, sp: 0.35 },

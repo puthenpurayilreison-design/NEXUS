@@ -12,7 +12,7 @@ import type { NvtPhaseContext } from '../nvtTypes';
 import type { LaTier } from '../../laTypes';
 import { NVT_FUSIONS } from '../nvtPhaseGraphs';
 import { glslNoise } from './glsl';
-import { buildStarfield, disposeObjectTree, type Nvt3dScene, type THREE } from './common';
+import { buildStarfield, disposeObjectTree, type Nvt3dScene, type THREE, makeEase } from './common';
 
 const TENTACLES = 12;
 const TENT_SEGS = 22;
@@ -371,6 +371,7 @@ export function buildJellyfish3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScen
   scene.add(starfield.points);
 
   let time = 0;
+  const ease = makeEase();
   let pointerX = 0;
   let pointerY = 0;
   const tmpColor = { r: 0, g: 0, b: 0 };
@@ -381,31 +382,27 @@ export function buildJellyfish3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScen
     camera,
     update(dt: number, t: number, phase: NvtPhaseContext) {
       time = t;
-      const speed = phase.speedMul;
       const breathPeriod = 3.4;
       const breath = Math.sin((time / breathPeriod) * Math.PI * 2) * 0.5 + 0.5;
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.4);
-      const glow = phase.mood.glow * (0.9 + 0.35 * (phase.intensity === 'quiet' ? 0.3 : pulse * 0.7));
+      const glow = phase.mood.glow * (0.9 + 0.35 * (0.3 + (pulse * 0.7 - 0.3) * ease.to('lively', phase.intensity === 'quiet' ? 0 : 1, dt)));
       const contraction = breath;
 
-      bellUniforms.uTime.value = time;
+      bellUniforms.uTime.value = phase.flow;
       bellUniforms.uBreath.value = contraction;
-      bellUniforms.uSpeed.value = speed;
       bellUniforms.uGlow.value = glow;
-      bellUniforms.uCanal.value = phase.phaseId === 'pulse-awakening' ? 1.25 : 0.8;
+      bellUniforms.uCanal.value = ease.to('canal', phase.phaseId === 'pulse-awakening' ? 1.25 : 0.8, dt);
       bellUniforms.uPulse.value = pulse;
       tmpColor.r = Math.round(phase.mood.tintB[0]);
       tmpColor.g = Math.round(phase.mood.tintB[1]);
       tmpColor.b = Math.round(phase.mood.tintB[2]);
       (bellUniforms.uMoodA.value as import('three').Color).setRGB(tmpColor.r / 255, tmpColor.g / 255, tmpColor.b / 255);
 
-      tentUniforms.uTime.value = time;
-      tentUniforms.uSpeed.value = speed;
+      tentUniforms.uTime.value = phase.flow;
       tentUniforms.uContraction.value = contraction;
       tentUniforms.uGlow.value = glow;
       tentUniforms.uPulse.value = pulse;
-      armUniforms.uTime.value = time;
-      armUniforms.uSpeed.value = speed;
+      armUniforms.uTime.value = phase.flow;
       armUniforms.uContraction.value = contraction;
       armUniforms.uGlow.value = glow;
       armUniforms.uPulse.value = pulse;
@@ -426,9 +423,11 @@ export function buildJellyfish3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScen
       const snowMat = snow.points.material as import('three').ShaderMaterial;
       snowMat.uniforms.uTime.value = time;
       bubMat.uniforms.uTime.value = time;
-      starfield.points.visible = phase.mood.id === 'deep-cosmos' || phase.mood.id === 'aurora-reverie';
       const stMat = starfield.points.material as import('three').ShaderMaterial;
       stMat.uniforms.uTime.value = time;
+      const starry = ease.to('stars', phase.mood.id === 'deep-cosmos' || phase.mood.id === 'aurora-reverie' ? 1 : 0, dt);
+      stMat.uniforms.uOpacity.value = starry;
+      starfield.points.visible = starry > 0.01;
       starfield.setDensity(0.6 * Math.min(1.4, phase.envMul));
 
       // fusion: aurora ribbon

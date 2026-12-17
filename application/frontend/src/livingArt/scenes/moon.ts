@@ -24,7 +24,6 @@ export class MoonScene implements LaScene {
   private cx = 0;
   private cy = 0;
   private R = 110;
-  private rnd = mulberry32(0x707a);
 
   init(s: LaFrameState): void {
     this.t = 0;
@@ -39,9 +38,9 @@ export class MoonScene implements LaScene {
   private rebuild(s: LaFrameState): void {
     const { w, h } = s;
     this.cx = w * 0.5;
-    this.cy = h * 0.46;
-    this.R = Math.max(36, Math.min(w, h) * 0.30);
-    const rnd = this.rnd;
+    this.cy = h * 0.5;
+    this.R = Math.max(36, Math.min(w, h) * 0.41); // as large as the 3D one
+    const rnd = mulberry32(0x707a); // same picture at every size
     this.dust.length = 0;
     const budget = particleBudget(40, s.tier, s.intensity);
     for (let i = 0; i < budget; i++) {

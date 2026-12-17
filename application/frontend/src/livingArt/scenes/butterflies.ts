@@ -73,7 +73,7 @@ export class ButterfliesScene implements LaScene {
 
   private rebuild(s: LaFrameState): void {
     const { w, h } = s;
-    const rnd = this.rnd;
+    const rnd = mulberry32(0xb7ff7); // same picture at every size
     if (this.flies.length === 0) {
       for (let i = 0; i < FLIES; i++) {
         this.flies.push({

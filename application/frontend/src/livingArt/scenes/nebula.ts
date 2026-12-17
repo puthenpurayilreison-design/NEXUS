@@ -26,6 +26,7 @@ export class NebulaScene implements LaScene {
   private shooters: Shooter[] = [];
   private t = 0;
   private flash = 0;
+  private flashAim = 0;
   private px = 0;
   private py = 0;
   private rnd = mulberry32(0x3bba5);
@@ -75,7 +76,7 @@ export class NebulaScene implements LaScene {
     const { w, h } = s;
     this.px = w * 0.38;
     this.py = h * 0.46;
-    const rnd = this.rnd;
+    const rnd = mulberry32(0x3bba5); // same picture at every size
     this.stars = makeStars(particleBudget(120, s.tier, s.intensity), 0xf00d7, 7);
     const nbBudget = Math.max(6, Math.round(particleBudget(14, s.tier, s.intensity)));
     if (this.newborns.length === 0) {
@@ -105,7 +106,7 @@ export class NebulaScene implements LaScene {
   private lastH = 0;
 
   click(x: number, y: number, _s: LaFrameState): void {
-    this.flash = 1;
+    this.flashAim = 1;
     for (let i = 0; i < 12; i++) {
       const ang = (i / 12) * TAU + Math.random() * 0.5;
       const sp = 60 + Math.random() * 90;
@@ -117,7 +118,8 @@ export class NebulaScene implements LaScene {
     const { g, w, h, dt, theme } = s;
     this.t += dt;
     const t = this.t;
-    this.flash = Math.max(0, this.flash - dt * 1.1);
+    this.flashAim = Math.max(0, this.flashAim - dt * 1.1);
+    this.flash += (this.flashAim - this.flash) * (1 - Math.exp(-5 * dt)); // swells, never pops
     const alphaK = theme.appearance === 'dark' ? 1 : 0.85;
     const md = Math.min(w, h);
 
@@ -135,7 +137,7 @@ export class NebulaScene implements LaScene {
       g.save();
       g.translate(px, py);
       g.rotate(p.rot);
-      g.globalAlpha = p.alpha * alphaK * (1 + this.flash * 1.2);
+      g.globalAlpha = p.alpha * alphaK * (1 + this.flash * 0.7);
       g.drawImage(p.tex.canvas, -size / 2, -size / 2, size, size);
       g.restore();
     }
