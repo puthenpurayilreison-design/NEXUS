@@ -592,30 +592,30 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
               'inset 0 1px 2px rgba(2, 6, 23, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.04)',
           },
           standard: {
-            bg: 'rgba(13, 26, 56, 0.58)',
-            hoverBg: 'rgba(18, 35, 72, 0.68)',
-            border: 'rgba(176, 210, 255, 0.23)',
+            bg: 'rgba(20, 38, 82, 0.40)',
+            hoverBg: 'rgba(30, 52, 104, 0.50)',
+            border: 'rgba(190, 216, 255, 0.13)',
             hoverBorder: 'rgba(var(--nexus-accent-rgb), 0.52)',
-            blur: 'blur(18px) saturate(168%)',
+            blur: 'blur(30px) saturate(190%)',
             shadow:
               '0 18px 40px -14px rgba(2, 6, 23, 0.66), 0 2px 8px rgba(2, 6, 23, 0.28), inset 0 1px 0 0 rgba(232, 244, 255, 0.21)',
             hoverShadow:
               '0 22px 46px -12px rgba(2, 6, 23, 0.76), 0 4px 12px rgba(2, 6, 23, 0.34), inset 0 1px 0 0 rgba(255, 248, 232, 0.26)',
           },
           elevated: {
-            bg: 'rgba(10, 21, 46, 0.74)',
-            border: 'rgba(182, 214, 255, 0.24)',
-            blur: 'blur(22px) saturate(175%)',
+            bg: 'rgba(10, 22, 52, 0.52)',
+            border: 'rgba(190, 216, 255, 0.13)',
+            blur: 'blur(34px) saturate(195%)',
             shadow:
               '0 22px 48px -14px rgba(2, 6, 23, 0.76), inset 0 1px 0 0 rgba(232, 244, 255, 0.18)',
           },
           floating: {
-            bg: 'rgba(12, 25, 54, 0.92)',
-            border: 'rgba(198, 224, 255, 0.30)',
-            blur: 'blur(24px) saturate(178%)',
+            bg: 'rgba(16, 30, 66, 0.72)',
+            border: 'rgba(200, 224, 255, 0.16)',
+            blur: 'blur(44px) saturate(200%)',
             shadow:
               '0 28px 60px -14px rgba(2, 6, 23, 0.86), 0 4px 14px rgba(2, 6, 23, 0.38), inset 0 1px 0 0 rgba(236, 246, 255, 0.24)',
-            backdropScrim: 'rgba(3, 8, 22, 0.64)',
+            backdropScrim: 'rgba(3, 8, 22, 0.46)',
           },
           interactive: {
             bg: 'rgba(7, 15, 34, 0.62)',
@@ -633,7 +633,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             bg: '#091326',
             elevatedBg: '#0F1E3A',
             subtleBg: '#070F1F',
-            inputBg: '#071022',
+            inputBg: 'rgba(3, 9, 26, 0.46)',
             codeBg: '#060D1C',
             codeHeaderBg: '#0D1B36',
             border: 'rgba(182, 214, 255, 0.20)',
@@ -728,30 +728,30 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             shadow: 'inset 0 1px 2px rgba(15, 23, 42, 0.05)',
           },
           standard: {
-            bg: 'rgba(255, 255, 255, 0.74)',
-            hoverBg: 'rgba(255, 255, 255, 0.86)',
+            bg: 'rgba(255, 255, 255, 0.54)',
+            hoverBg: 'rgba(255, 255, 255, 0.70)',
             border: 'rgba(15, 23, 42, 0.10)',
             hoverBorder: 'rgba(37, 99, 235, 0.38)',
-            blur: 'blur(15px) saturate(155%)',
+            blur: 'blur(30px) saturate(185%)',
             shadow:
               '0 14px 32px -12px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.04), inset 0 1px 0 0 rgba(255, 255, 255, 0.94)',
             hoverShadow:
               '0 18px 38px -10px rgba(15, 23, 42, 0.13), 0 2px 6px rgba(15, 23, 42, 0.05), inset 0 1px 0 0 rgba(255, 255, 255, 0.98)',
           },
           elevated: {
-            bg: 'rgba(248, 251, 255, 0.84)',
+            bg: 'rgba(248, 251, 255, 0.58)',
             border: 'rgba(15, 23, 42, 0.11)',
-            blur: 'blur(18px) saturate(165%)',
+            blur: 'blur(34px) saturate(190%)',
             shadow:
               '0 16px 36px -12px rgba(15, 23, 42, 0.10), inset 0 1px 0 0 rgba(255, 255, 255, 0.95)',
           },
           floating: {
-            bg: 'rgba(255, 255, 255, 0.95)',
+            bg: 'rgba(255, 255, 255, 0.76)',
             border: 'rgba(15, 23, 42, 0.14)',
-            blur: 'blur(22px) saturate(170%)',
+            blur: 'blur(44px) saturate(200%)',
             shadow:
               '0 26px 56px -14px rgba(15, 23, 42, 0.18), 0 3px 10px rgba(15, 23, 42, 0.06), inset 0 1px 0 0 #FFFFFF',
-            backdropScrim: 'rgba(15, 23, 42, 0.34)',
+            backdropScrim: 'rgba(15, 23, 42, 0.22)',
           },
           interactive: {
             bg: 'rgba(220, 232, 247, 0.76)',
@@ -760,7 +760,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             border: 'rgba(15, 23, 42, 0.10)',
             blur: 'blur(12px) saturate(145%)',
             activePillBg:
-              'linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 247, 255, 0.88) 100%)',
+              'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, color-mix(in srgb, var(--nexus-accent) 12%, #ffffff) 100%)',
             activePillBorder: 'rgba(37, 99, 235, 0.30)',
             activePillShadow:
               'inset 0 1px 0 0 #FFFFFF, 0 4px 12px -4px rgba(15, 23, 42, 0.12)',
@@ -769,7 +769,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             bg: '#F8FBFF',
             elevatedBg: '#FFFFFF',
             subtleBg: '#EDF3FB',
-            inputBg: '#FFFFFF',
+            inputBg: 'rgba(255, 255, 255, 0.66)',
             codeBg: '#F4F8FD',
             codeHeaderBg: '#E7EFFA',
             border: 'rgba(15, 23, 42, 0.12)',

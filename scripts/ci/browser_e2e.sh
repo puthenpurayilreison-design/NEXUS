@@ -1,20 +1,14 @@
 #!/bin/bash
-# browser_e2e.sh <repo-root>
-# Runs the qa-1.0.0.42 browser suites (all modules except PC Analyzer, which
-# changed shared parts and is intentionally skipped for 1.0.0.42) against a
-# freshly built debug host. Prints one summary line per suite and exits
-# non-zero if any suite reports failures or crashes.
+# browser_e2e.sh <repo-root> [suite]     (simpler: ./nexus test [suite])
+# Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug
+# host. One line per suite at the end; exits non-zero if one fails.
 set -uo pipefail
 REPO="$(cd "$1" && pwd)"
-QA="$REPO/qa-1.0.0.42"
+QA="$(bash "$REPO/scripts/ci/qa_copy.sh")"
+ONLY="${2:-}"  # one suite, or all of them
 cd "$QA" || exit 90
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
 export HOME="${HOME:-/home/runner}"
-
-# --- Claude's fixed paths -> this machine (README section 0) ---
-sed -i "s#/home/claude/nexus#$REPO#g; s#/home/claude/qa#$QA#g; s#/home/claude/target#$REPO/application/backend/target#g" \
-  ./*.mjs ./*.sh ./wine/*.sh 2>/dev/null || true
-sed -i "s#createRequire('/opt/npm-tools/node_modules/')#createRequire('$REPO/application/frontend/node_modules/')#" lib.mjs
 
 # --- chrome: prefer the system Google Chrome, fall back to playwright's chromium ---
 if [ ! -x /usr/bin/google-chrome ] && [ ! -x /usr/bin/google-chrome-stable ]; then
@@ -43,13 +37,19 @@ python3 slow.py "$QA" > /tmp/slow.log 2>&1 &
 python3 -m http.server 8899 --bind 127.0.0.1 --directory "$QA/site" > /tmp/site.log 2>&1 &
 sleep 1
 
-BIN="$REPO/application/backend/target/debug/nexus-host"
+BIN="${CARGO_TARGET_DIR:-$REPO/application/backend/target}/debug/nexus-host"
 [ -x "$BIN" ] || { echo "missing debug host at $BIN"; exit 92; }
 
+NEXT=""
 SUMMARY="/tmp/e2e-summary.txt"; : > "$SUMMARY"
 FAIL_TOTAL=0
 
 start_host() { # start_host <port> <datadir>
+  NEXT="$1 $2"  # the host starts with the first suite that really runs
+}
+
+really_start() {
+  set -- $NEXT; NEXT=""
   pkill -f "nexus-host" 2>/dev/null || true
   # wait until the old port is really free, otherwise the new host binds a random one
   for _ in $(seq 1 20); do
@@ -72,6 +72,8 @@ start_host() { # start_host <port> <datadir>
 
 run_suite() { # run_suite <name> <timeout-seconds> [retries]
   local name="$1" t="$2" retry="${3:-0}" log="/tmp/suite-$1.log" code bad attempt=1
+  if [ -n "$ONLY" ] && [ "$ONLY" != "$name" ]; then return; fi
+  if [ -n "$NEXT" ]; then really_start; fi
   echo "=== suite: $name (timeout ${t}s) ==="
   while : ; do
     timeout "$t" node "$name.mjs" > "$log" 2>&1
@@ -122,23 +124,26 @@ run_suite media_api 900 1
 start_host 4173 "$QA/d-dl"
 run_suite dl_real 900
 
-# the pages redone in 1.0.0.43, and the credits
+# settings, mail, numbers, live, ai; then the credits
 start_host 4173 "$QA/d-pages"
-run_suite pages43 400 1
-run_suite credits43 200 1
+run_suite pages 400 1
+run_suite credits 200 1
 
 # 7. private vault (own host on 4180, fresh data)
 start_host 4180 "$QA/h2/d"
 run_suite vault_real 900
 
 # 8. system cleaner (own host on 4186, made-up home)
+if [ -z "$ONLY" ] || [ "$ONLY" = clean_real ]; then
 pkill -f "nexus-host" 2>/dev/null || true; sleep 1
 python3 mkhome.py "$QA/h3/home" || true
 bash mkauto.sh || true
 bash start3.sh > /tmp/start3.log 2>&1
 export BASE="http://127.0.0.1:4186"
 sleep 2
+NEXT=""
 run_suite clean_real 900
+fi
 
 pkill -f "nexus-host" 2>/dev/null || true
 pkill -f "slow.py" 2>/dev/null || true

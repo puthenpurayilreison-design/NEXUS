@@ -4,7 +4,20 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.43 (attuale)
+## 1.0.0.44 (attuale)
+
+### Novità
+
+- **Glassmorphism** rifatto, scuro e chiaro: vetro più trasparente e più sfocato, luci colorate dietro che si spostano a ogni cambio di pagina, bordo che brilla sotto il puntatore. Le pagine scorrono sotto la barra in alto.
+- **Micro-interazioni** uguali in tutta l'app: le icone rispondono ognuna a modo suo, le finestre escono dal pulsante premuto, i messaggi arrivano da destra e si buttano via trascinandoli, le icone hanno un'etichetta curata al posto di quella del browser.
+- **Crediti**: logo di Claude e nuovi nomi dei ruoli.
+- **Per chi ci lavora**: una guida sola (`ARENA.md`) e un comando solo (`./nexus`). Il materiale vecchio è in `archive/`.
+
+### Difetti noti
+
+- Gli stessi della 1.0.0.43.
+
+## 1.0.0.43
 
 ### Novità
 

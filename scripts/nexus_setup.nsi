@@ -1,4 +1,4 @@
-; NEXUS Setup 1.0.0.43
+; NEXUS Setup 1.0.0.44
 ; NOTE (r30): the original ad-hoc .nsi used for <=.29 lived in /var/tmp and was
 ; lost across sandbox cycles ("scripts in /var/tmp are lost" lesson). This file
 ; is the PERSISTENT, reconstructed installer script. Faithful to the .29
@@ -9,7 +9,7 @@
 ;   NSISDIR=/path/to/nsis makensis nexus_setup.nsi
 
 !define APP_NAME "NEXUS"
-!define APP_VERSION "1.0.0.43"
+!define APP_VERSION "1.0.0.44"
 !define APP_PUBLISHER "NEXUS Engineering"
 !define APP_DESC "NEXUS - Ultimate PC Toolbox Final-r37"
 
@@ -24,7 +24,7 @@ InstallDirRegKey HKLM "Software\NEXUS" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
-VIProductVersion 1.0.0.43
+VIProductVersion 1.0.0.44
 VIAddVersionKey "ProductName" "${APP_NAME} - Ultimate PC Toolbox"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
 VIAddVersionKey "FileDescription" "${APP_DESC}"
@@ -34,8 +34,8 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 NEXUS Engineering (MIT)"
 
 !include "MUI2.nsh"
 
-!define MUI_ICON "..\pack43\NEXUS-Portable\icon.ico"
-!define MUI_UNICON "..\pack43\NEXUS-Portable\icon.ico"
+!define MUI_ICON "..\pack\NEXUS-Portable\icon.ico"
+!define MUI_UNICON "..\pack\NEXUS-Portable\icon.ico"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -48,10 +48,10 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 NEXUS Engineering (MIT)"
 
 Section "NEXUS" SecNexus
   SetOutPath "$INSTDIR"
-  File "..\pack43\NEXUS-Portable\NEXUS.exe"
-  File "..\pack43\NEXUS-Portable\icon.ico"
-  File "..\pack43\NEXUS-Portable\README-FIRST-RUN.txt"
-  File "..\pack43\NEXUS-Portable\LICENSE.txt"
+  File "..\pack\NEXUS-Portable\NEXUS.exe"
+  File "..\pack\NEXUS-Portable\icon.ico"
+  File "..\pack\NEXUS-Portable\README-FIRST-RUN.txt"
+  File "..\pack\NEXUS-Portable\LICENSE.txt"
 
   ; Start Menu shortcut
   CreateDirectory "$SMPROGRAMS\NEXUS"

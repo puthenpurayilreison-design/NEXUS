@@ -1,0 +1,92 @@
+/* ==========================================================================
+   Glassmorphism. Colours and blur: src/theme/themeRegistry.ts, "glassmorphism".
+   Here: the lights behind the glass, its edge, and how it answers the pointer.
+   ========================================================================== */
+
+/* ---- lights behind the glass (GlassLights.tsx) ---- */
+.gl-lights {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.gl-lights i {
+  position: absolute;
+  left: -32vmax;
+  top: -32vmax;
+  width: 64vmax;
+  height: 64vmax;
+  border-radius: 50%;
+  transition: transform 1.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.gl-lights i:nth-child(1) { background: radial-gradient(circle, var(--gl-a), transparent 64%); }
+.gl-lights i:nth-child(2) { background: radial-gradient(circle, var(--gl-b), transparent 64%); }
+.gl-lights i:nth-child(3) { background: radial-gradient(circle, var(--gl-c), transparent 64%); }
+html[data-user-motion-off='true'] .gl-lights i { transition: none; }
+
+[data-nexus-theme='glassmorphism'][data-theme='dark'] {
+  --gl-a: rgba(86, 92, 255, 0.42);
+  --gl-b: rgba(0, 148, 255, 0.4);
+  --gl-c: rgba(20, 190, 190, 0.24);
+  --gl-edge-hi: rgba(255, 255, 255, 0.5);
+  --gl-edge-lo: rgba(255, 255, 255, 0.05);
+  --gl-edge-end: rgba(255, 255, 255, 0.2);
+  --gl-spot: rgba(214, 232, 255, 0.95);
+  --gl-sheen: rgba(170, 205, 255, 0.09);
+}
+[data-nexus-theme='glassmorphism'][data-theme='light'] {
+  --gl-a: rgba(120, 130, 255, 0.36);
+  --gl-b: rgba(64, 178, 255, 0.4);
+  --gl-c: rgba(80, 214, 206, 0.28);
+  --gl-edge-hi: #ffffff;
+  --gl-edge-lo: rgba(255, 255, 255, 0.3);
+  --gl-edge-end: rgba(255, 255, 255, 0.85);
+  --gl-spot: color-mix(in srgb, var(--nexus-accent) 70%, #ffffff);
+  --gl-sheen: rgba(255, 255, 255, 0.5);
+  --media-stage-scrim: none;
+}
+
+/* ---- the edge: bright where the light comes from, and under the pointer ---- */
+:where(.nexus-card-standard, .nexus-floating-surface) { position: relative; }
+[data-nexus-theme='glassmorphism'] :is(.nx-card, .nexus-card-standard, .nexus-floating-surface, .md-stage)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(150deg, var(--gl-edge-hi), var(--gl-edge-lo) 26%, transparent 62%, var(--gl-edge-end));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+[data-nexus-theme='glassmorphism'] :is(.nx-card, .nexus-card-standard, .nexus-floating-surface, .md-stage)[data-lit]::after {
+  background:
+    radial-gradient(220px circle at var(--gx) var(--gy), var(--gl-spot), transparent 70%),
+    linear-gradient(150deg, var(--gl-edge-hi), var(--gl-edge-lo) 26%, transparent 62%, var(--gl-edge-end));
+}
+[data-nexus-theme='glassmorphism'] :is(.nx-card, .nexus-card-standard, .nexus-floating-surface, .md-stage)[data-lit] {
+  background-image: radial-gradient(420px circle at var(--gx) var(--gy), var(--gl-sheen), transparent 72%);
+}
+html[data-user-motion-off='true'] [data-lit]::after { background: linear-gradient(150deg, var(--gl-edge-hi), var(--gl-edge-lo) 26%, transparent 62%, var(--gl-edge-end)); }
+
+/* The stage of Media Downloader uses ::after for its grain: here it is the edge instead. */
+[data-nexus-theme='glassmorphism'] .md-stage::after { opacity: 1; background-size: auto; }
+
+/* Headers that stay on top inside a glass card: glass, not a solid strip. */
+[data-nexus-theme='glassmorphism'] :is(.tn-chat > header, .vt-list .nx-field) {
+  background: color-mix(in srgb, var(--solid-card-elevated) 62%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+}
+
+/* Without support for the blur the glass would be unreadable: make it solid. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-nexus-theme='glassmorphism'] {
+    --mat-standard-bg: var(--solid-card-bg);
+    --mat-elevated-bg: var(--solid-card-bg);
+    --mat-floating-bg: var(--solid-card-elevated);
+  }
+}

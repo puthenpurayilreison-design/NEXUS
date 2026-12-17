@@ -1,13 +1,10 @@
 import { flushSync } from 'react-dom';
 import { isMotionDisabled } from './motion';
+import { lastPress } from './pointerLight';
 
 type Doc = Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } };
 
 let running = 0;
-let last = { x: 0, y: 0, at: -1e9 };
-if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', (e) => { last = { x: e.clientX, y: e.clientY, at: performance.now() }; }, true);
-}
 
 /**
  * Changes the look of the whole window: the new one opens as a circle from the
@@ -20,9 +17,9 @@ export function revealLook(change: () => void): void {
     change();
     return;
   }
-  const near = performance.now() - last.at < 900;
-  const x = near ? last.x : window.innerWidth / 2;
-  const y = near ? last.y : 0;
+  const press = lastPress();
+  const x = press ? press.x : window.innerWidth / 2;
+  const y = press ? press.y : 0;
   const root = document.documentElement;
   root.setAttribute('data-look-change', 'true');
   const me = ++running;

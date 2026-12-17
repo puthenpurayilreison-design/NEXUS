@@ -166,11 +166,13 @@ fn main() {
         let res_path = out_dir.join(if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") { "nexus_res.o" } else { "nexus.res" });
         let ico_escaped = ico_path.to_string_lossy().replace('\\', "/");
 
+        // Cargo says 1.0.44, Windows shows 1.0.0.44.
+        let build = env::var("CARGO_PKG_VERSION_PATCH").unwrap();
         let rc_content = format!(
             r#"1 ICON "{ico}"
 1 VERSIONINFO
-FILEVERSION 1,0,0,43
-PRODUCTVERSION 1,0,0,43
+FILEVERSION {comma}
+PRODUCTVERSION {comma}
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -178,12 +180,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "NEXUS Engineering"
       VALUE "FileDescription", "NEXUS - Ultimate PC Toolbox"
-      VALUE "FileVersion", "1.0.0.43"
+      VALUE "FileVersion", "{dots}"
       VALUE "InternalName", "NEXUS.exe"
       VALUE "LegalCopyright", "Copyright (c) 2026 NEXUS Engineering (MIT)"
       VALUE "OriginalFilename", "NEXUS.exe"
       VALUE "ProductName", "NEXUS - Ultimate PC Toolbox"
-      VALUE "ProductVersion", "1.0.0.43"
+      VALUE "ProductVersion", "{dots}"
     END
   END
   BLOCK "VarFileInfo"
@@ -192,7 +194,9 @@ BEGIN
   END
 END
 "#,
-            ico = ico_escaped
+            ico = ico_escaped,
+            comma = format!("1,0,0,{build}"),
+            dots = format!("1.0.0.{build}")
         );
         fs::write(&rc_path, rc_content).unwrap();
 

@@ -4,11 +4,13 @@
   <img src="application/frontend/web-bundle/icon.png" alt="NEXUS logo" width="96"/>
 </p>
 
-**Versione:** 1.0.0.43 · **Piattaforma:** Windows 11 / Windows 10 x64 (binario msvc) + Linux x64 (binario GNU) · **Licenza:** MIT
+**Versione:** 1.0.0.44 · **Piattaforma:** Windows 11 / Windows 10 x64 (binario msvc) + Linux x64 (binario GNU) · **Licenza:** MIT
 
 **NEXUS** è una suite desktop "all-in-one" con interfaccia **Liquid Glass** in stile Apple: pannelli traslucidi con profondità smerigliata, bordi speculari, tema chiaro/scuro indipendente dal tema visivo, palette di accenti personalizzabili e modalità **motion ridotto** per l'accessibilità. Tutti i dati restano sul tuo PC: nessun account, nessuna telemetria di fondo.
 
-> ⚠️ Nota onesta: il progetto è sviluppato su Windows come piattaforma primaria; per la **1.0.0.43** gli exe sono **costruiti** su runner GitHub Actions Windows (MSVC nativa, `-C target-feature=+crt-static`) ma la validazione GUI su Windows reale **non è stata eseguita**. Gli screenshot in questo repo provengono dall'app reale 1.0.0.43 servita dal suo backend (dati di sistema **finti** e coerenti, nessuna informazione personale; PC Analyzer fotografato con dati finti `qa-1.0.0.42/fakepc.mjs`).
+> ⚠️ Nota onesta: il progetto è sviluppato su Windows come piattaforma primaria; per la **1.0.0.44** gli exe sono **costruiti** su runner GitHub Actions Windows (MSVC nativa, `-C target-feature=+crt-static`) ma la validazione GUI su Windows reale **non è stata eseguita**. Gli screenshot in questo repo provengono dall'app reale 1.0.0.44 servita dal suo backend (dati di sistema **finti** e coerenti, nessuna informazione personale; PC Analyzer fotografato con dati finti `qa/fakepc.mjs`).
+
+> 🤖 **Vuoi modificare NEXUS (Arena o chiunque altro)?** Parti da [`ARENA.md`](ARENA.md).
 
 ---
 
@@ -57,7 +59,7 @@ Altri screenshot: [`documentation/screenshots/current/`](documentation/screensho
 
 ### Installer o Portable?
 
-| | **NEXUS-Setup-1.0.0.43.exe** | **NEXUS-Portable-1.0.0.43.zip** |
+| | **NEXUS-Setup-1.0.0.44.exe** | **NEXUS-Portable-1.0.0.44.zip** |
 |---|---|---|
 | Installazione | Guidata (Program Files, scorciatoie, disinstallatore) | Nessuna: estrai ed esegui `Launch-NEXUS-Portable.bat` |
 | Registro | Chiavi HKLM + voce "App e funzionalità" | Nessuna chiave |
@@ -70,7 +72,7 @@ Altri screenshot: [`documentation/screenshots/current/`](documentation/screensho
 - Disco: ~200 MB + spazio per i dati (download, conversioni, Vault)
 
 ### Avviso SmartScreen
-L'installer e l'exe **non sono firmati con un certificato code-signing**: alla prima esecuzione Windows SmartScreen può mostrare *"Windows ha protetto il PC"*. Se hai compilato/scaricato tu il binario, scegli **"Informazioni aggiuntive" → "Esegui comunque"**. Questo avviso è normale per software open source non firmato: verifica sempre gli **SHA-256** pubblicati in [`installers/SHA256SUMS-1.0.0.43.txt`](installers/SHA256SUMS-1.0.0.43.txt).
+L'installer e l'exe **non sono firmati con un certificato code-signing**: alla prima esecuzione Windows SmartScreen può mostrare *"Windows ha protetto il PC"*. Se hai compilato/scaricato tu il binario, scegli **"Informazioni aggiuntive" → "Esegui comunque"**. Questo avviso è normale per software open source non firmato: verifica sempre gli **SHA-256** pubblicati in [`installers/SHA256SUMS-1.0.0.44.txt`](installers/SHA256SUMS-1.0.0.44.txt).
 
 ---
 
@@ -97,28 +99,15 @@ Tutto il resto (PDF, immagini, documenti, archivi, QR, Vault, Download Manager, 
 
 ## Compilare dal sorgente
 
-Prerequisiti: **Node.js ≥ 20**, **Rust stable ≥ 1.85**, (per il binario Windows da Linux: clang-cl/llvm-19 + cargo-xwin, vedi sotto).
+Servono **Node.js 22** e **Rust stable**, su Linux:
 
 ```bash
-# Frontend (bundle Vite → frontend/web-bundle, poi incorporato nell'exe dal build.rs)
-cd application/frontend
-npm ci
-npm run build
-
-# Backend — controllo e test (180+1 test)
-cd ../backend
-cargo check        # nota: nexus-desktop (Tauri) richiede dev-lib GTK; i binari distribuiti sono nexus-core + nexus-host
-cargo test
-cargo build --release            # binario Linux: target/release/nexus-host
-
-# Windows x64 da Linux (come in CI locale): cargo-xwin + clang-cl 19
-# ricetta completa: documentation/R42_REPORT.md §6
-cargo xwin build --release -p nexus-host --target x86_64-pc-windows-msvc
-
-# Installer Windows (NSIS 3): dalla cartella scripts/, con NSISDIR del toolchain
-# vedi l'intestazione di scripts/nexus_setup.nsi
-makensis nexus_setup.nsi
+./nexus setup     # una volta sola
+./nexus run       # costruisce e apre l'app su http://127.0.0.1:4173
+./nexus check     # controlla che tutto funzioni
 ```
+
+Gli altri comandi sono in [`ARENA.md`](ARENA.md). Gli exe per Windows li costruisce GitHub a ogni push su un branch diverso da `main`.
 
 Il binario (`nexus-host`) serve il bundle frontend incorporato su `http://127.0.0.1:<porta>`; modalità portable con `NEXUS_PORTABLE=1`.
 
@@ -128,19 +117,15 @@ Il binario (`nexus-host`) serve il bundle frontend incorporato su `http://127.0.
 
 ```
 NEXUS/
-├── application/
-│   ├── assets/                # asset condivisi (nexusLogo.ts)
-│   ├── backend/               # Rust: nexus-core (logica), nexus-host (server+exe), nexus-desktop (Tauri, sperimentale)
-│   ├── configuration/         # configurazioni applicative
-│   └── frontend/              # React 18 + TypeScript + Vite; src/livingArt (scene+engine NVT); web-bundle/ (output build)
-├── documentation/             # README tecnico, R42_REPORT (attuale), guide, archivio report, screenshots/current
-├── installers/                # 1.0.0.43 (attuale), versioni vecchie e SHA256SUMS
-├── pack30/                    # vecchio script NSIS 1.0.0.30 (storico)
-├── uploads/, screenshots/, r4*_shots/, NEXUS-iPhone-Screenshots/   # materiale storico
-├── scripts/                   # e2e/probe Playwright (.mjs), benchmark, nexus_setup.nsi
-├── tests/                     # suite storiche Python/.mjs e risultati
-├── verification/              # evidenze e2e (screenshot/report JSON)
-└── LICENSES/                  # licenza MIT + note terze parti
+├── ARENA.md          # guida per chi lavora al progetto
+├── nexus             # tutti i comandi
+├── application/      # il programma: frontend/ (pagina) e backend/ (motore)
+├── qa/               # test
+├── scripts/          # installer e script di GitHub
+├── installers/       # pacchetti pronti
+├── documentation/    # guide e screenshot
+├── archive/          # materiale vecchio
+└── LICENSES/
 ```
 
 **Tecnologie**: React 18, TypeScript, Vite, Tailwind CSS, Framer Motion, Three.js (Living Art 3D), hls.js, pdfjs-dist, lucide-react · Rust (tokio, axum, tower-http), SQLite (WAL), Argon2id, XChaCha20-Poly1305 · NSIS 3 · Playwright (E2E).
@@ -149,7 +134,7 @@ NEXUS/
 
 ## Problemi noti e cose non testate
 
-- **Finestra su un PC Windows vero: non provata** per la 1.0.0.43. Gli exe sono compilati su Windows da GitHub Actions e controllati su Wine; i test del motore girano anche su Windows.
+- **Finestra su un PC Windows vero: non provata** per la 1.0.0.44. Gli exe sono compilati su Windows da GitHub Actions e controllati su Wine; i test del motore girano anche su Windows.
 - **System Cleaner lento su Windows con migliaia di file** (5.000 file in circa 48 secondi sul computer di prova): due test del motore superano il limite di tempo e restano rossi. Dettagli nel [`CHANGELOG.md`](CHANGELOG.md).
 - **Linux**: serve glibc 2.39, cioè Ubuntu 24.04 o più recente.
 - **Soak 30 min "pulito": non testato** (l'ambiente di build aveva carico esterno 7–10; il run disponibile ha 0 frame errors e 9 switch-fail attribuiti all'ambiente — dettagli in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md) §5-c).

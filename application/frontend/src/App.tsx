@@ -66,6 +66,9 @@ import { AboutModal } from './components/AboutModal';
 import { LiveIsland } from './components/LiveIsland';
 import { NotificationPanel } from './components/NotificationPanel';
 import { revealLook } from './utils/reveal';
+import { GlassLights } from './components/GlassLights';
+import { Tips } from './components/Tips';
+import { startPointerLight } from './utils/pointerLight';
 import { Spotlight } from './components/Spotlight';
 import { subscribeLink, subscribeSettled } from './state/activity';
 import { detectMediaPlatform } from './utils/platformDetect';
@@ -410,6 +413,8 @@ export const App: React.FC = () => {
       window.removeEventListener('keydown', onEsc);
     };
   }, []);
+
+  useEffect(() => startPointerLight(), []);
 
   // Global Spotlight Search
   const [searchOpen, setSearchOpen] = useState(false);
@@ -1038,6 +1043,8 @@ export const App: React.FC = () => {
       className="nexus-ambient-bg h-screen w-screen overflow-hidden flex select-none"
       style={{ height: '100dvh' }}
     >
+      {activeThemeId === 'glassmorphism' && <GlassLights page={navIndex(pendingModule)} />}
+      <Tips />
       {/* Persistent Floating Apple Liquid Glass Sidebar (Role 4 Elevated) */}
       <motion.aside
         data-testid="nexus-sidebar"
@@ -1429,7 +1436,7 @@ export const App: React.FC = () => {
         {/* Scrollable Workspace Viewport */}
         <main
           ref={mainScrollRef}
-          className="flex-1 overflow-y-auto p-4 sm:p-6 select-text"
+          className="nx-main flex-1 overflow-y-auto p-4 sm:p-6 select-text"
         >
           <div className="max-w-[1360px] mx-auto">
             <ModuleErrorBoundary moduleKey={activeModule}>
@@ -1854,16 +1861,22 @@ export const App: React.FC = () => {
               key={t.id}
               data-testid="nexus-toast"
               data-material-role="floating"
-              initial={disableMotion ? false : { opacity: 0, y: 10, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={disableMotion ? undefined : { opacity: 0, y: 6, scale: 0.98 }}
-              transition={{
-                duration: disableMotion ? 0 : 0.16,
-                ease: [0.22, 1, 0.36, 1],
+              layout={!disableMotion}
+              initial={disableMotion ? false : { opacity: 0, x: 60, scale: 0.9 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={disableMotion ? undefined : { opacity: 0, x: 120, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }}
+              transition={disableMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 30 }}
+              drag={disableMotion ? false : 'x'}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={{ left: 0.04, right: 0.9 }}
+              onDragEnd={(_, d) => {
+                if (d.offset.x > 90 || d.velocity.x > 500) setToasts((prev) => prev.filter((item) => item.id !== t.id));
               }}
               role={t.tone === 'error' ? 'alert' : 'status'}
-              className="nexus-floating-surface rounded-xl px-4 py-3 text-[13px] flex items-start justify-between gap-2 pointer-events-none"
+              className="nx-toast nexus-floating-surface"
+              data-tone={t.tone}
             >
+              <i aria-hidden="true">{t.tone === 'success' ? <Check size={16} /> : t.tone === 'error' ? <X size={16} /> : <Info size={16} />}</i>
               <div className="space-y-0.5 min-w-0 break-words">
                 <div className="font-semibold">{t.title}</div>
                 <div className="text-[var(--text-secondary)]">{t.message}</div>

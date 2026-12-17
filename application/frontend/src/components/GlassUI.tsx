@@ -12,6 +12,7 @@ import { AlertTriangle, Check, ChevronDown, Copy, RefreshCw, X } from 'lucide-re
 import { NEXUS_MARK_DATA_URI } from '../assets/nexusLogo';
 import { formatBytes as clientFormatBytes } from '../api/client';
 import { isMotionDisabled } from '../utils/motion';
+import { lastPress } from '../utils/pointerLight';
 import { LiveChart } from './LiveChart';
 
 export { clientFormatBytes as formatBytes };
@@ -1829,12 +1830,18 @@ export const GlassModal: React.FC<{
   onCloseRef.current = onClose;
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const still = isMotionDisabled();
+  // The window comes out of the button that was pressed.
+  const from = useRef({ x: 0, y: 12 });
 
   // A clock takes the window away, not the end of an animation. Waiting for
   // the animation left, about once in thirty times, an invisible layer behind
   // that swallowed every click.
   const [here, setHere] = useState(open);
-  if (open && !here) setHere(true);
+  if (open && !here) {
+    const p = lastPress();
+    from.current = p ? { x: (p.x - window.innerWidth / 2) * 0.32, y: (p.y - window.innerHeight / 2) * 0.32 } : { x: 0, y: 12 };
+    setHere(true);
+  }
   useEffect(() => {
     if (open || !here) return undefined;
     const t = window.setTimeout(() => setHere(false), still ? 0 : 230);
@@ -1908,9 +1915,9 @@ export const GlassModal: React.FC<{
         data-testid={shown.testId}
         data-surface="liquid-glass-modal"
         data-material-role="floating"
-        initial={still ? false : { opacity: 0, scale: 0.945, y: 12 }}
-        animate={open ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
-        transition={{ duration: still ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+        initial={still ? false : { opacity: 0, scale: 0.8, ...from.current }}
+        animate={open ? { opacity: 1, scale: 1, x: 0, y: 0 } : { opacity: 0, scale: 0.9, x: from.current.x * 0.4, y: from.current.y * 0.4 }}
+        transition={still ? { duration: 0 } : open ? { type: 'spring', stiffness: 400, damping: 34, opacity: { duration: 0.16 } } : { duration: 0.2, ease: [0.4, 0, 1, 1] }}
         className={`nx-modal nexus-floating-surface rounded-2xl w-full ${shown.maxWidth} outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
