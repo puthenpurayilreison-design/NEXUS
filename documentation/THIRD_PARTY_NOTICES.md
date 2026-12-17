@@ -8,6 +8,7 @@ NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the fol
 - **Lucide React** (`0.468.x`) — ISC License, Lucide Contributors
 - **Tailwind CSS, PostCSS & Autoprefixer** — MIT License, Tailwind Labs, Inc.
 - **Tauri JS API (`@tauri-apps/api`)** (`2.x`) — Apache-2.0 OR MIT License, Tauri Programme within The Commons Conservancy
+- **Inter** (`@fontsource-variable/inter`) — SIL Open Font License 1.1, The Inter Project Authors
 - **Vite & TypeScript** — MIT / Apache-2.0 Licenses
 
 ## Rust Crates (`application/backend/Cargo.toml`)

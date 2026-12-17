@@ -14,7 +14,7 @@ function wordPoints(word: string, w: number, h: number): Float32Array {
   c.width = Math.round(w); c.height = Math.round(h);
   const x = c.getContext('2d', { willReadFrequently: true })!;
   const size = Math.min(w * 0.19, h * 0.3);
-  x.font = `800 ${size}px Inter, 'Segoe UI', system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `800 ${size}px 'Inter Variable', 'Segoe UI', system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
   (x as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${size * 0.12}px`;
   x.fillText(word, w / 2 + size * 0.06, h * 0.46);
   const d = x.getImageData(0, 0, c.width, c.height).data; const hits: number[] = [];

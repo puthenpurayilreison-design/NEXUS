@@ -10,6 +10,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 - **Menu e barra in alto** più puliti: nomi scritti normali e più grandi, gruppi con nomi semplici. La ricerca non si sposta più da una pagina all'altra. Quando scorri, il nome della pagina sale nella barra: toccalo per tornare su.
 - **Glassmorphism scuro** meno elettrico, con testi e accenti più leggibili. I menu che si aprono dalla barra ora sfocano davvero quello che hanno dietro.
+- **Carattere Inter dentro l'app**: prima su Windows compariva quello di sistema, e le pagine avevano misure diverse da quelle disegnate.
 - **Pulsanti non ancora attivi**: grigi e leggibili, al posto del colore sbiadito.
 - Le righe che scorrono di lato sfumano dove c'è altro.
 

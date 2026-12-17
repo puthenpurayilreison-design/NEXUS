@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import { applyPlatformAttributes } from './platform';
+import './styles/font.css';
 import './index.css';
 import './styles/shared.css';
 import './styles/home.css';
