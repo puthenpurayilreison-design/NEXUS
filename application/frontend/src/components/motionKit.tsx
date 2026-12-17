@@ -47,22 +47,41 @@ export function useFrameLoop(
     const el = target.current;
     if (!el || !enabled) return undefined;
     let raf = 0;
+    let nap = 0;
     let last = 0;
     let onScreen = true;
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
+    const gap = () => {
       const wanted = typeof fpsRef.current === 'function' ? fpsRef.current() : fpsRef.current;
-      if (now - last < 1000 / (isCalm() ? wanted / 2 : wanted) - 2) return;
+      return 1000 / (isCalm() ? wanted / 2 : wanted);
+    };
+    const tick = (now: number) => {
+      const due = gap();
+      if (now - last < due - 2) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       last = now;
       frameRef.current(now);
+      // A slow picture sleeps until it is due. Asking at every refresh of the
+      // screen kept the whole window busy for nothing.
+      if (due > 30) {
+        raf = 0;
+        nap = window.setTimeout(() => {
+          nap = 0;
+          raf = requestAnimationFrame(tick);
+        }, due - 12);
+      } else raf = requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      window.clearTimeout(nap);
+      cancelAnimationFrame(raf);
+      nap = 0;
+      raf = 0;
     };
     const sync = () => {
       const run = onScreen && !document.hidden && !isMotionDisabled();
-      if (run && !raf) raf = requestAnimationFrame(tick);
-      else if (!run && raf) {
-        cancelAnimationFrame(raf);
-        raf = 0;
-      }
+      if (run && !raf && !nap) raf = requestAnimationFrame(tick);
+      else if (!run) stop();
     };
     const io = new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
@@ -80,7 +99,7 @@ export function useFrameLoop(
       io.disconnect();
       mo.disconnect();
       document.removeEventListener('visibilitychange', sync);
-      if (raf) cancelAnimationFrame(raf);
+      stop();
     };
   }, [target, enabled]);
 }
