@@ -285,7 +285,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
     id: 'nexus',
     label: 'NEXUS Signature',
     shortLabel: 'NEXUS',
-    materialBadge: 'Hybrid Precision',
+    materialBadge: 'Clean and precise',
     description:
       'Selective translucent shell paired with opaque high-contrast data surfaces and royal-blue identity.',
     appearances: {
@@ -568,7 +568,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
     id: 'glassmorphism',
     label: 'Glassmorphism',
     shortLabel: 'Glassmorphism',
-    materialBadge: '7-Layer Optical Glass',
+    materialBadge: 'Frosted glass and light',
     description:
       'Disciplined translucent glass hierarchy with calibrated frost, fine specular edge hairlines, soft depth, and crisp solid telemetry fallbacks.',
     appearances: {
@@ -592,11 +592,11 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
               'inset 0 1px 2px rgba(2, 6, 23, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.04)',
           },
           standard: {
-            bg: 'rgba(20, 38, 82, 0.40)',
-            hoverBg: 'rgba(30, 52, 104, 0.50)',
+            bg: 'rgba(17, 31, 66, 0.46)',
+            hoverBg: 'rgba(26, 45, 90, 0.54)',
             border: 'rgba(190, 216, 255, 0.13)',
             hoverBorder: 'rgba(var(--nexus-accent-rgb), 0.52)',
-            blur: 'blur(30px) saturate(190%)',
+            blur: 'blur(30px) saturate(150%)',
             shadow:
               '0 18px 40px -14px rgba(2, 6, 23, 0.66), 0 2px 8px rgba(2, 6, 23, 0.28), inset 0 1px 0 0 rgba(232, 244, 255, 0.21)',
             hoverShadow:
@@ -605,14 +605,14 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           elevated: {
             bg: 'rgba(10, 22, 52, 0.52)',
             border: 'rgba(190, 216, 255, 0.13)',
-            blur: 'blur(34px) saturate(195%)',
+            blur: 'blur(34px) saturate(155%)',
             shadow:
               '0 22px 48px -14px rgba(2, 6, 23, 0.76), inset 0 1px 0 0 rgba(232, 244, 255, 0.18)',
           },
           floating: {
             bg: 'rgba(16, 30, 66, 0.72)',
             border: 'rgba(200, 224, 255, 0.16)',
-            blur: 'blur(44px) saturate(200%)',
+            blur: 'blur(44px) saturate(160%)',
             shadow:
               '0 28px 60px -14px rgba(2, 6, 23, 0.86), 0 4px 14px rgba(2, 6, 23, 0.38), inset 0 1px 0 0 rgba(236, 246, 255, 0.24)',
             backdropScrim: 'rgba(3, 8, 22, 0.46)',
@@ -647,8 +647,8 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         semantic: {
           textPrimary: '#F8FAFC',
           textSecondary: '#D8E3F2',
-          textMuted: '#9FB2CC',
-          textSubtle: '#6E84A3',
+          textMuted: '#B7C6DD',
+          textSubtle: '#92A5C2',
           textOnPrimary: '#FFFFFF',
           textCode: '#E6EFFB',
 
@@ -746,12 +746,12 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
               '0 16px 36px -12px rgba(15, 23, 42, 0.10), inset 0 1px 0 0 rgba(255, 255, 255, 0.95)',
           },
           floating: {
-            bg: 'rgba(255, 255, 255, 0.76)',
+            bg: 'rgba(255, 255, 255, 0.84)',
             border: 'rgba(15, 23, 42, 0.14)',
             blur: 'blur(44px) saturate(200%)',
             shadow:
               '0 26px 56px -14px rgba(15, 23, 42, 0.18), 0 3px 10px rgba(15, 23, 42, 0.06), inset 0 1px 0 0 #FFFFFF',
-            backdropScrim: 'rgba(15, 23, 42, 0.22)',
+            backdropScrim: 'rgba(30, 52, 92, 0.16)',
           },
           interactive: {
             bg: 'rgba(220, 232, 247, 0.76)',
@@ -852,7 +852,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
     id: 'gold',
     label: 'Gold Sovereign',
     shortLabel: 'Gold',
-    materialBadge: 'Satin Architectural',
+    materialBadge: 'Warm and matte',
     description:
       'Non-glass architectural matte surfaces with brushed champagne-aurum accents in Dark and warm parchment-bronze precision in Light.',
     appearances: {

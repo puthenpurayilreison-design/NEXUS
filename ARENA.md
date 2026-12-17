@@ -18,24 +18,24 @@ NEXUS è un programma per Windows fatto di due pezzi:
 | la foto di una pagina, con dati finti | `./nexus look media glassmorphism-dark` (finisce in `.run/shots/`) |
 | sapere se ho rotto qualcosa | `./nexus check` |
 | provare a fondo una parte | `./nexus test pages` (gli altri nomi sono al punto 5) |
-| cambiare versione | `./nexus bump 1.0.0.45` |
+| cambiare versione | `./nexus bump 1.0.0.46` |
 | mandare e far costruire l'exe | `./nexus ship "cosa ho cambiato"` |
 
 ## 3. Il giro di lavoro
 
 ```bash
 git fetch origin
-git switch claude-1.0.0.44                 # l'ultimo branch buono
+git switch claude-1.0.0.45                 # l'ultimo branch buono
 git pull
-git switch -c arena-1.0.0.45               # un branch nuovo: mai su main
+git switch -c arena-1.0.0.46               # un branch nuovo: mai su main
 ./nexus setup
-./nexus bump 1.0.0.45
+./nexus bump 1.0.0.46
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus look media                         # guarda la foto prima di dire che è fatto
 ./nexus ship "Media: pulsante più grande"
 ```
 
-Dopo il push GitHub prova tutto, costruisce i pacchetti e li mette **nello stesso branch** (circa 17 minuti). Poi `git pull`: gli exe sono in `installers/`. Lo stato si vede nella scheda Actions.
+Dopo il push GitHub prova tutto, costruisce i pacchetti e li mette **nello stesso branch** (circa 17 minuti). Poi `git pull`: gli exe sono in `installers/`. Se tutti i test sono verdi, GitHub li pubblica anche nella pagina Releases. Lo stato si vede nella scheda Actions.
 
 Un push senza costruire l'exe (solo documenti): scrivi `[skip ci]` nel messaggio.
 
@@ -72,7 +72,7 @@ Percorsi da `application/frontend/src/`.
 | Pulsanti, finestre, selettori, cambio pagina | `components/GlassUI.tsx` |
 | Righe, interruttori, numeri delle impostazioni | `components/Rows.tsx` |
 | Menu a sinistra | `components/SidebarNav.tsx` |
-| Barra in alto, messaggi, quale pagina si apre | `App.tsx` |
+| Nomi e ordine delle pagine (lista `NAV_ITEMS`), barra in alto, messaggi | `App.tsx` |
 | Animazione di ogni piattaforma (YouTube, TikTok…) | `modules/media/PlatformShow.tsx` |
 | Volo del logo quando incolli un link | `modules/media/StageScene.tsx` |
 | Crediti: nomi e ruoli (lista `CAST`), film | `components/AboutModal.tsx`, `components/CreditsShow.tsx` |
@@ -105,6 +105,7 @@ Percorsi da `application/frontend/src/`.
 | `pages` | Settings, Temp Mail, Temp Number, LIVE, AI, con dati finti |
 | `credits` | Crediti |
 | `vault_real` | Private Vault |
+| `ui` | errori dell'interfaccia in tutti i temi e grandezze: bordi, testi tagliati, sovrapposti o poco leggibili. `./nexus test ui 1440x900 gold-dark media` ne prova una parte |
 | `clean_real` | System Cleaner, con una cartella finta |
 | `engine` | il motore Rust |
 
@@ -129,7 +130,7 @@ Se un test cerca un testo che hai cambiato apposta, correggi il test.
 | `application/` | il programma |
 | `qa/` | i test |
 | `scripts/` | installer e script di GitHub |
-| `installers/` | i pacchetti pronti |
+| `installers/` | i pacchetti della versione attuale, gli altri in `old/` |
 | `documentation/` | architettura, sicurezza, screenshot |
 | `archive/` | roba vecchia: non serve per lavorare |
 | `.run/` | creata dai comandi (dati, foto, log), non va su GitHub |
@@ -142,4 +143,3 @@ Se un test cerca un testo che hai cambiato apposta, correggi il test.
 | l'app non parte | guarda `.run/host.log` |
 | pagina vecchia dopo una modifica | `./nexus run` ricostruisce; con `dev` usa la porta 5173 |
 | push rifiutato | `git pull --rebase`, poi di nuovo `./nexus ship` |
-| `engine-tests-windows` rosso su GitHub | 2 test di System Cleaner troppo lenti su Windows: si sa già, non ferma gli exe |

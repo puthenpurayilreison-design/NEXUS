@@ -399,7 +399,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
             if (read) onRead();
           }}
           className="md-read"
-          style={read ? undefined : { ...look, boxShadow: hasLink && reading === null ? look.boxShadow : 'none' }}
+          style={read || (!hasLink && reading === null) ? undefined : { ...look, boxShadow: hasLink && reading === null ? look.boxShadow : 'none' }}
           data-quiet={read}
         >
           {reading !== null ? <Loader2 className="w-4 h-4 animate-spin" /> : !read && <CornerDownLeft className="w-4 h-4" />}

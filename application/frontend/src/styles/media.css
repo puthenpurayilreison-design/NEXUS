@@ -4,7 +4,7 @@
 .md { container: md / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .md-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .md-head { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; }
-.md-link { font-weight: 600; color: var(--nexus-accent-ink); text-underline-offset: 3px; border-radius: 5px; }
+.md-link { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 24px; font-weight: 600; color: var(--nexus-accent-ink); text-underline-offset: 3px; border-radius: 5px; }
 .md-link:hover { text-decoration: underline; }
 .md-link:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 .md-raw { display: block; margin-top: 8px; padding: 9px 12px; border-radius: 10px; background: var(--surface-code); color: var(--text-secondary); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; user-select: text; }
@@ -77,7 +77,8 @@
 .md-read { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: 168px; height: 54px; flex-shrink: 0; border-radius: 16px; border: 1px solid transparent; font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; transition: box-shadow 480ms cubic-bezier(0.22, 1, 0.36, 1), filter 160ms, opacity 200ms, transform 160ms var(--nexus-ease-spring); }
 .md-read:hover:not(:disabled) { filter: brightness(1.07); }
 .md-read:active:not(:disabled) { transform: scale(0.985); }
-.md-read:disabled { opacity: 0.55; cursor: not-allowed; }
+.md-read:disabled { opacity: 0.72; cursor: not-allowed; }
+.md-read:disabled:not([style]) { opacity: 1; color: var(--text-muted); background: var(--mat-interactive-hover-bg); }
 .md-read:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 3px; }
 .md-read[data-quiet='true'] { background: var(--media-stage-subbtn-bg); border-color: var(--media-stage-subbtn-border); color: var(--text-primary); }
 .md-stage-foot { position: relative; z-index: 10; min-height: 20px; margin-top: 12px; font-size: 13px; color: var(--text-muted); }

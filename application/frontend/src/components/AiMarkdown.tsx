@@ -326,7 +326,7 @@ const CodeBlockView: React.FC<
       <div key={idx} className="leading-relaxed flex">
         <span
           aria-hidden="true"
-          className="select-none w-7 pr-2.5 text-right text-[10px] font-mono text-[var(--text-subtle)] shrink-0 opacity-75"
+          className="select-none w-7 pr-2.5 text-right text-[11px] font-mono text-[var(--text-muted)] shrink-0"
         >
           {idx + 1}
         </span>
@@ -368,7 +368,7 @@ const CodeBlockView: React.FC<
               {displayLang}
             </span>
           </button>
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--solid-card-subtle)] text-[var(--text-muted)] tabular-nums">
+          <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--solid-card-subtle)] text-[var(--text-muted)] tabular-nums whitespace-nowrap">
             {lineCount} {lineCount === 1 ? 'line' : 'lines'}
           </span>
           {incomplete && <StatusBadge label="Streaming…" tone="accent" pulse />}
@@ -774,7 +774,7 @@ function renderMarkdownProse(content: string, blockKey: string): React.ReactNode
                     {renderInlineMarkdown(rawTitle, `${blockKey}_vtitle_${i}`)}
                   </span>
                 </div>
-                <span className="px-2 py-0.5 rounded-md tone-success-badge text-[10px] font-mono font-semibold shrink-0">
+                <span className="px-2 py-0.5 rounded-md tone-success-badge text-[11px] font-mono font-semibold shrink-0">
                   VERIFIED
                 </span>
               </div>

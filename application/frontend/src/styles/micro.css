@@ -69,3 +69,58 @@
 :is(input, textarea) { caret-color: var(--nexus-accent); }
 
 html[data-user-motion-off='true'] :is(svg, .vt-avatar, .fw-thumb, .tm-big, .nx-toast path) { transition: none !important; animation: none !important; }
+
+/* ---- names in the side menu ---- */
+.nx-nav-title { padding: 10px 14px 3px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+
+/* ---- the title of the page, in the top bar, once it has scrolled away ---- */
+.nx-bar-title { display: none; align-items: center; gap: 8px; min-width: 0; margin-inline: 10px auto; padding: 6px 10px; border-radius: 10px; font-size: 15px; font-weight: 640; letter-spacing: -0.01em; color: var(--text-primary); opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity 180ms, transform 380ms var(--nexus-ease-spring); }
+.nx-bar-title span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nx-bar-title svg { color: var(--nexus-accent-ink); }
+.nx-bar-title[data-on] { opacity: 1; transform: none; pointer-events: auto; }
+.nx-bar-title:focus-visible { outline: 2px solid var(--focus-ring-color); }
+html[data-user-motion-off='true'] .nx-bar-title { transition: none; }
+@media (min-width: 1100px) { .nx-bar-title { display: inline-flex; } }
+
+/* ---- rows that scroll sideways fade where there is more ---- */
+@property --fl { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fr { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes nx-more { 0% { --fl: 0px; --fr: 28px; } 12% { --fl: 28px; } 88% { --fr: 28px; } 100% { --fl: 28px; --fr: 0px; } }
+@supports (animation-timeline: scroll()) {
+  :is(.pd-tabs, .lv-lists, .tm-filters, .qr-kinds, .st-nav) {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+    animation: nx-more linear both !important;
+    animation-timeline: scroll(self inline) !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .md-head .liquid-segmented-strip button { padding-inline: 10px; }
+}
+
+@media (max-width: 480px) {
+  .md-head [aria-label='View'].liquid-segmented-strip { flex-wrap: nowrap; }
+  .md-head [aria-label='View'].liquid-segmented-strip button { padding-inline: 7px; font-size: 12px; }
+}
+
+/* ---- small text buttons: easy to hit ---- */
+:is(.ai-fold > button, .nexus-sidebar-scroll button) { min-height: 28px; }
+
+/* ---- top bar: its blur is on a layer of its own, so that a menu opened from it
+   can blur the page too (a blur inside a blurred element sees nothing) ---- */
+header[data-surface='liquid-glass-topbar'] { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+header[data-surface='liquid-glass-topbar']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--mat-elevated-bg);
+  -webkit-backdrop-filter: var(--mat-elevated-blur);
+  backdrop-filter: var(--mat-elevated-blur);
+}
+[data-nexus-theme='gold'] header[data-surface='liquid-glass-topbar']::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+@media (max-width: 480px) {
+  .dl-form-two { grid-template-columns: minmax(0, 1fr) !important; }
+}

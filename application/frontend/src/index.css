@@ -988,6 +988,15 @@ input[type="radio"]:focus-visible,
   transform: scale(0.985);
 }
 
+/* Not possible yet: quiet and readable, not a faded colour. */
+.accent-glow-btn:disabled {
+  opacity: 1 !important;
+  background: var(--mat-interactive-hover-bg);
+  color: var(--text-muted);
+  border-color: transparent;
+  box-shadow: none;
+}
+
 .liquid-cta-tinted {
   background: var(--tinted-cta-bg);
   color: var(--tinted-cta-text);
@@ -1097,9 +1106,7 @@ input[type="radio"]:focus-visible,
   --media-stage-input-bg: rgba(255, 255, 255, 0.86);
   --media-stage-subbtn-bg: rgba(37, 99, 235, 0.06);
   --media-stage-subbtn-border: rgba(15, 23, 42, 0.13);
-  --media-stage-scrim:
-    radial-gradient(120% 88% at 50% 24%, transparent 42%, rgba(15, 23, 42, 0.08) 76%, rgba(15, 23, 42, 0.14) 100%),
-    linear-gradient(180deg, rgba(15, 23, 42, 0.03) 0%, rgba(15, 23, 42, 0.06) 100%);
+  --media-stage-scrim: none;
 }
 
 [data-glass-theme="true"][data-theme="dark"] {
@@ -1123,9 +1130,7 @@ input[type="radio"]:focus-visible,
   --media-stage-input-bg: rgba(255, 255, 255, 0.94);
   --media-stage-subbtn-bg: rgba(37, 99, 235, 0.08);
   --media-stage-subbtn-border: rgba(37, 99, 235, 0.18);
-  --media-stage-scrim:
-    radial-gradient(120% 88% at 50% 24%, transparent 42%, rgba(15, 23, 42, 0.08) 76%, rgba(15, 23, 42, 0.14) 100%),
-    linear-gradient(180deg, rgba(15, 23, 42, 0.03) 0%, rgba(15, 23, 42, 0.06) 100%);
+  --media-stage-scrim: none;
 }
 
 .nexus-media-glass-stage {
@@ -1257,6 +1262,7 @@ input[type="radio"]:focus-visible,
   position: relative;
   display: flex;
   align-items: stretch;
+  height: 100%;
   gap: 2px;
   padding: 0 8px;
   min-width: 100%;
@@ -1265,8 +1271,8 @@ input[type="radio"]:focus-visible,
 
 .nexus-tabbar-indicator {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
+  top: 5px;
+  bottom: 5px;
   left: 0;
   border-radius: 16px;
   background: var(--accent-pill-bg);
@@ -1308,9 +1314,8 @@ input[type="radio"]:focus-visible,
 }
 
 .nexus-tab-label {
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.045em;
+  font-size: 11px;
+  font-weight: 560;
   white-space: nowrap;
   padding: 0 2px;
 }
@@ -2175,7 +2180,7 @@ html:not(.nexus-touch) .nexus-tabbar-pad { padding-bottom: 0 !important; }
   z-index: 4;
   padding: 3px 10px;
   border-radius: 999px;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
   white-space: nowrap;
@@ -2196,14 +2201,11 @@ html:not(.nexus-touch) .nexus-tabbar-pad { padding-bottom: 0 !important; }
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 560;
   color: var(--text-muted);
   user-select: none;
 }
-.la-caption-auto { letter-spacing: 0.1em; opacity: 0.75; }
 .la-caption-dot {
   width: 6px;
   height: 6px;

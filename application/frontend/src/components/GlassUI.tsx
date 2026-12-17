@@ -1143,7 +1143,7 @@ export function SegmentedGlassBar<T extends string>({
               {opt.icon}
               <span className="whitespace-nowrap">{opt.label}</span>
               {opt.badge !== undefined && (
-                <span className="ml-0.5 px-1.5 py-0.5 text-[10px] rounded-full glass-track tabular-nums">
+                <span className="ml-0.5 px-1.5 py-0.5 text-[11px] rounded-full glass-track tabular-nums">
                   {opt.badge}
                 </span>
               )}
@@ -1407,7 +1407,7 @@ export const RadialGaugeRing: React.FC<{
           {label ?? (value !== null ? `${Math.round(clampedPct)}%` : 'N/A')}
         </span>
         {sublabel && (
-          <span className="text-[9px] text-[var(--text-muted)] mt-0.5 uppercase tracking-wider">
+          <span className="text-[11px] text-[var(--text-muted)] mt-0.5 uppercase tracking-wider">
             {sublabel}
           </span>
         )}

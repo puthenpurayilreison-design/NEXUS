@@ -50,12 +50,14 @@ start_host() { # start_host <port> <datadir>
 
 really_start() {
   set -- $NEXT; NEXT=""
-  pkill -f "nexus-host" 2>/dev/null || true
+  pkill -x nexus-host 2>/dev/null || true
   # wait until the old port is really free, otherwise the new host binds a random one
   for _ in $(seq 1 20); do
     curl -s --noproxy '*' "http://127.0.0.1:$1/api/health" >/dev/null 2>&1 || break
     sleep 0.5
   done
+  case "$2" in "$QA"/*) rm -rf "$2" ;; esac  # always from zero, also the second time
+  rm -rf "$QA/mdata/Nexus-Videos"
   BIN="$BIN" bash start.sh "$1" "$2" "$REPO/application/frontend/web-bundle" >/dev/null 2>&1
   export BASE="http://127.0.0.1:$1"
   if curl -s --noproxy '*' "$BASE/api/health" >/dev/null 2>&1; then
@@ -135,7 +137,7 @@ run_suite vault_real 900
 
 # 8. system cleaner (own host on 4186, made-up home)
 if [ -z "$ONLY" ] || [ "$ONLY" = clean_real ]; then
-pkill -f "nexus-host" 2>/dev/null || true; sleep 1
+pkill -x nexus-host 2>/dev/null || true; sleep 1
 python3 mkhome.py "$QA/h3/home" || true
 bash mkauto.sh || true
 bash start3.sh > /tmp/start3.log 2>&1
@@ -145,7 +147,7 @@ NEXT=""
 run_suite clean_real 900
 fi
 
-pkill -f "nexus-host" 2>/dev/null || true
+pkill -x nexus-host 2>/dev/null || true
 pkill -f "slow.py" 2>/dev/null || true
 pkill -f "http.server 8899" 2>/dev/null || true
 

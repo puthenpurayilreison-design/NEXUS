@@ -5,7 +5,7 @@ name: release
 # branch. The version is the one line V below: change it with  ./nexus bump X.
 
 env:
-  V: 1.0.0.44
+  V: 1.0.0.45
 
 on:
   push:
@@ -490,3 +490,26 @@ jobs:
           name: wine-final
           path: ${{ runner.temp }}/wine-final-*.txt
           if-no-files-found: warn
+
+  # The public page of the version (Releases). Only when every job before is green.
+  publish:
+    needs: [engine-tests-linux, engine-tests-windows, wine-shutdown, browser-e2e, collect, wine-final]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: put the packages on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c "installers/SHA256SUMS-$V.txt"
+          awk -v v="## $V" 'index($0,v)==1{on=1;next} /^## /{on=0} on' CHANGELOG.md > /tmp/notes.md
+          FILES="installers/NEXUS-Setup-$V.exe installers/NEXUS-Portable-$V.zip installers/NEXUS-Linux-$V.zip installers/SHA256SUMS-$V.txt"
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" $FILES --clobber
+            gh release edit "v$V" --notes-file /tmp/notes.md
+          else
+            gh release create "v$V" $FILES --target "$(git rev-parse HEAD)" --title "NEXUS $V" --notes-file /tmp/notes.md
+          fi

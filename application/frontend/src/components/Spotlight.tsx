@@ -121,7 +121,7 @@ export const Spotlight: React.FC<{
         const Icon = p.icon;
         out.push({
           key: `page-${p.id}`,
-          title: p.label.charAt(0) + p.label.slice(1).toLowerCase().replace(/\b(ai|pc|pdf|qr)\b/g, (m) => m.toUpperCase()).replace('nexus', 'NEXUS'),
+          title: p.label,
           subtitle: hits.find((h) => h.kind === 'Navigation' && h.module === p.id)?.subtitle ?? p.subtitle,
           group: 'Pages',
           icon: <Icon className="w-4 h-4" />,

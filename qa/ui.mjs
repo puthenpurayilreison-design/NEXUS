@@ -1,0 +1,84 @@
+// Looks for mistakes of the interface on every page, theme and size, with made-up data.
+//   node ui.mjs [sizes] [themes] [pages]     then: python3 ui_contrast.py
+// Finds: things outside the edge, cut text, texts one over the other, buttons without a
+// name, buttons too small, letters too small. ui_contrast.py reads the pictures and finds
+// text that is hard to read.
+import fs from 'fs';
+import { launch, setTheme, rpc, MODULES, BASE } from './lib.mjs';
+import { mock, act } from './look.mjs';
+const sizes = (process.argv[2] || '1440x900,1024x700,390x844').split(',').map((x) => x.split('x').map(Number));
+const themes = (process.argv[3] || 'nexus-dark,nexus-light,glassmorphism-dark,glassmorphism-light,gold-dark,gold-light').split(',');
+const pages = process.argv[4] ? process.argv[4].split(',') : MODULES;
+fs.rmSync('ui', { recursive: true, force: true }); fs.mkdirSync('ui');
+const look = () => {
+  const out = []; const texts = [];
+  const name = (el) => `${el.tagName.toLowerCase()}.${String(el.className.baseVal ?? el.className).split(' ').slice(0, 3).join('.')}`;
+  const W = document.documentElement.clientWidth; const H = window.innerHeight;
+  const seen = (el) => { for (let p = el; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity < 0.05) return false; } return true; };
+  const main = document.querySelector('main');
+  if (main.scrollWidth > main.clientWidth + 1) out.push(`EDGE main is ${main.scrollWidth - main.clientWidth}px too wide`);
+  const scrolls = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return p; return null; };
+  for (const el of document.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [role="switch"], [role="tab"]')) {
+    const r = el.getBoundingClientRect(); if (r.width < 1 || !seen(el) || el.closest('[aria-hidden="true"], [inert]')) continue;
+    const label = el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText?.trim() || el.placeholder || el.labels?.[0]?.innerText || el.getAttribute('aria-labelledby') || el.querySelector('img[alt]')?.alt;
+    if (!label) out.push(`NAME ${name(el)} at ${Math.round(r.x)},${Math.round(r.y)}`);
+    const t = el.labels?.[0]?.getBoundingClientRect(); const h = Math.max(r.height, t?.height ?? 0); const w = Math.max(r.width, t?.width ?? 0);
+    if ((h < 24 || w < 24) && !/range|checkbox|radio|file|hidden/.test(el.type)) out.push(`SMALL ${name(el)} "${(label || '').slice(0, 30)}" ${Math.round(w)}x${Math.round(h)}`);
+  }
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const s = n.textContent.trim(); const el = n.parentElement; if (!s || !el || /SCRIPT|STYLE|NOSCRIPT/.test(el.tagName) || !seen(el) || el.closest('.sr-only')) continue;
+    const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    const c = getComputedStyle(el); const px = parseFloat(c.fontSize);
+    if (px < 11) out.push(`TINY ${px}px "${s.slice(0, 40)}" ${name(el)}`);
+    const box = scrolls(n.parentElement.firstElementChild ?? n.parentElement) ?? el;
+    const inside = el.scrollWidth > el.clientWidth + 2 && /hidden|clip/.test(c.overflowX) && c.textOverflow !== 'ellipsis' && c.display !== 'inline';
+    if (inside) out.push(`CUT "${s.slice(0, 40)}" ${name(el)}`);
+    if (el.scrollHeight > el.clientHeight + 4 && /hidden|clip/.test(c.overflowY) && c.webkitLineClamp === 'none' && el.clientHeight > 0 && el.children.length === 0) out.push(`CUT-V "${s.slice(0, 40)}" ${name(el)}`);
+    if (r.right > W + 1 && !box.closest?.('[class*="scroll"]') && !scrolls(el)) out.push(`EDGE "${s.slice(0, 40)}" ${name(el)} right ${Math.round(r.right)}`);
+    const off = el.closest('[disabled], [aria-disabled="true"], :disabled');
+    let clip = { l: 0, t: 0, r: W, b: H };
+    for (let p = el; p && p !== document.body; p = p.parentElement) { const q = getComputedStyle(p); if (/(auto|scroll|hidden|clip)/.test(q.overflow)) { const b = p.getBoundingClientRect(); clip = { l: Math.max(clip.l, b.left), t: Math.max(clip.t, b.top), r: Math.min(clip.r, b.right), b: Math.min(clip.b, b.bottom) }; } }
+    for (const q of g.getClientRects()) {
+      const b = { x: q.x, y: q.y, w: q.width, h: q.height };
+      if (q.width < 3 || q.left < clip.l - 1 || q.right > clip.r + 1 || q.top < clip.t - 1 || q.bottom > clip.b + 1) continue;
+      const top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
+      const covered = top && !el.contains(top) && !top.contains(el) && getComputedStyle(el).pointerEvents !== 'none';
+      texts.push({ s: s.slice(0, 40), ...b, px, bold: +c.fontWeight >= 700, off: !!off, el: name(el), covered: covered ? name(top) : null });
+    }
+  }
+  const live = texts.filter((t) => !t.covered);
+  for (let i = 0; i < live.length; i += 1) for (let j = i + 1; j < live.length; j += 1) {
+    const a = live[i]; const b = live[j]; const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x); const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    if (ox > 3 && oy > Math.min(a.h, b.h) * 0.35) out.push(`OVER "${a.s}" / "${b.s}" ${a.el}`);
+  }
+  return { out: [...new Set(out)], texts: live };
+};
+const b = await launch(); const found = {}; const all = [];
+await rpc('settings_reset');
+for (const tm of themes) {
+  const [t, m] = tm.split('-'); await setTheme(t, m, { motion_enabled: false, reduced_motion: true });
+  for (const [w, h] of sizes) {
+    const p = await (await b.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce', hasTouch: w < 600, isMobile: w < 600 })).newPage();
+    p.on('pageerror', (e) => { (found[`ERROR ${e.message.slice(0, 120)}`] ??= new Set()).add(tm); });
+    p.on('console', (x) => { if (x.type() === 'error' && !/accounts.google|ERR_|Failed to load|WebGL|GL /.test(x.text())) (found[`LOG ${x.text().slice(0, 160)}`] ??= new Set()).add(tm); });
+    await mock(p);
+    for (const g of pages) {
+      await p.goto(`${BASE}/?${g}#${g}`); await p.waitForTimeout(g === 'analyzer' ? 2500 : 900);
+      if (act[g]) { await act[g](p).catch(() => {}); await p.waitForTimeout(400); }
+      const tall = await p.evaluate(() => { const x = document.querySelector('main'); return x.scrollHeight - x.clientHeight; });
+      for (let k = 0; k <= (tall > 60 ? 1 : 0); k += 1) {
+        if (k) { await p.evaluate(() => document.querySelector('main').scrollTo(0, 1e6)); await p.waitForTimeout(250); }
+        const r = await p.evaluate(look); const f = `ui/${g}-${w}-${tm}-${k}.png`;
+        await p.screenshot({ path: f }); all.push({ f, g, w, tm, texts: r.texts });
+        for (const x of r.out) (found[`${g} ${x}`] ??= new Set()).add(`${w}/${tm}`);
+      }
+    }
+    await p.context().close();
+  }
+}
+await rpc('settings_reset'); await b.close();
+fs.writeFileSync('ui/texts.json', JSON.stringify(all));
+const total = themes.length * sizes.length;
+for (const [k, v] of Object.entries(found).sort()) console.log(`${k}   [${v.size === total ? 'always' : v.size > 4 ? `${v.size} times, e.g. ${[...v][0]}` : [...v].join(' ')}]`);
+console.log(`\n${Object.keys(found).length} things to look at, ${all.length} pictures`);

@@ -198,8 +198,8 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
             <SegmentedGlassBar<AppSettings['animation_intensity']>
               ariaLabel="Animations"
               size="sm"
-              value={settings.animation_intensity}
-              onChange={(animation_intensity) => change({ animation_intensity })}
+              value={settings.reduced_motion ? 'none' : settings.animation_intensity}
+              onChange={(v) => change(v === 'none' ? { animation_intensity: v } : { animation_intensity: v, reduced_motion: false })}
               options={[
                 { id: 'fluid', label: 'Full', testId: 'settings-motion-fluid' },
                 { id: 'subtle', label: 'Less', testId: 'settings-motion-subtle' },
@@ -207,7 +207,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
               ]}
             />
           </Row>
-          <SwitchRow title="Reduce motion" note="Turns off everything that moves, whatever is chosen above." on={settings.reduced_motion} onChange={(reduced_motion) => change({ reduced_motion })} testId="settings-reduced-motion" />
+          <SwitchRow title="Reduce motion" note="Turns off everything that moves." on={settings.reduced_motion} onChange={(reduced_motion) => change({ reduced_motion })} testId="settings-reduced-motion" />
         </Group>
       </>
     ),

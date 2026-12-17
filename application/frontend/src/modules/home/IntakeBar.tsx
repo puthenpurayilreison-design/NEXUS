@@ -166,7 +166,7 @@ export const IntakeBar: React.FC<{ onNavigate: (m: ModuleId) => void }> = ({ onN
               autoComplete="off"
               data-testid="home-intake-input"
               aria-label="Paste a link"
-              placeholder={over ? 'Let go to choose what to do' : 'Paste a link, or drop files anywhere on this page'}
+              placeholder={over ? 'Let go to choose what to do' : 'Paste a link or drop files'}
               value={text}
               onChange={(e) => setText(e.target.value)}
             />

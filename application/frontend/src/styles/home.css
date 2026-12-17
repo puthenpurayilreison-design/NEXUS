@@ -209,7 +209,7 @@
 .home-file-look img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .home-file-play { position: absolute; display: grid; place-items: center; width: 38px; height: 38px; padding-left: 2px; border-radius: 50%; background: rgba(8, 14, 28, 0.62); color: #fff; opacity: 0; transform: scale(0.8); transition: opacity 160ms, transform 220ms var(--nexus-ease-spring); }
 .home-file-look:hover .home-file-play, .home-file-look:focus-visible .home-file-play { opacity: 1; transform: scale(1); }
-.home-file-ext { position: absolute; left: 8px; bottom: 8px; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; background: rgba(8, 14, 28, 0.68); color: #fff; }
+.home-file-ext { position: absolute; left: 8px; bottom: 8px; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; background: rgba(8, 14, 28, 0.68); color: #fff; }
 .home-file-text { min-width: 0; }
 .home-file-folder { opacity: 0; }
 .home-file:hover .home-file-folder, .home-file-folder:focus-visible { opacity: 1; }

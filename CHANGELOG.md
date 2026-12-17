@@ -1,10 +1,34 @@
 # CHANGELOG — NEXUS
 
-Tutte le novità notevoli per versione. Le voci provengono dai report di rilascio conservati in [`documentation/archive/`](documentation/archive/) (uno per round R); il round R42 (1.0.0.41) è documentato in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md) e le versioni successive qui sotto.
+Tutte le novità notevoli per versione. Le voci provengono dai report di rilascio conservati in [`documentation/archive/`](documentation/archive/) (uno per round R); il round R42 (1.0.0.41) è documentato in [`documentation/archive/R42_REPORT.md`](documentation/archive/R42_REPORT.md) e le versioni successive qui sotto.
 
 ---
 
-## 1.0.0.44 (attuale)
+## 1.0.0.45 (attuale)
+
+### Migliorato
+
+- **Menu e barra in alto** più puliti: nomi scritti normali e più grandi, gruppi con nomi semplici. La ricerca non si sposta più da una pagina all'altra. Quando scorri, il nome della pagina sale nella barra: toccalo per tornare su.
+- **Glassmorphism scuro** meno elettrico, con testi e accenti più leggibili. I menu che si aprono dalla barra ora sfocano davvero quello che hanno dietro.
+- **Pulsanti non ancora attivi**: grigi e leggibili, al posto del colore sbiadito.
+- Le righe che scorrono di lato sfumano dove c'è altro.
+
+### Corretto
+
+- Media Downloader non ha più il velo grigio nei temi chiari.
+- Schermi stretti: le anteprime dei temi non si coprono più, le schede di PC Analyzer stanno su una riga, la finestra "New download" non schiaccia più i campi, il segno sotto la pagina attiva copre anche il nome.
+- L'etichetta di un pulsante non resta più sopra il pannello che ha aperto.
+- "Animations" e "Reduce motion" non dicono più due cose diverse.
+- Tolte le scritte sotto gli 11 pixel e quella tecnica sopra l'immagine della Home.
+
+### Progetto
+
+- README nuovo, pagina **Releases** con i pacchetti, moduli per segnalare errori e idee, licenza e sicurezza dove GitHub le cerca.
+- `installers/` contiene solo la versione attuale: le altre sono in `installers/old/`. `CONTENUTO.md` è diventato `installers/README.md`.
+- `./nexus test ui` cerca da solo gli errori dell'interfaccia: bordi, testi tagliati, sovrapposti o poco leggibili.
+- Due test di System Cleaner non misurano più il tempo su Windows: spostavano i file in una cartella finta, mentre su Windows NEXUS usa il Cestino. Controllano ancora che ogni file venga spostato. La velocità con il Cestino vero non è misurata.
+
+## 1.0.0.44
 
 ### Novità
 

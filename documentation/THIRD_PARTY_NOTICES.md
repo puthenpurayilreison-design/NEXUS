@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices
 
-NEXUS is licensed under the **MIT License** (`LICENSES/LICENSE.txt`) and incorporates the following open-source libraries and companion tools:
+NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
 
 ## Frontend Packages (`application/frontend/package.json`)
 - **React & React DOM** (`18.3.x`) — MIT License, Meta Platforms, Inc.

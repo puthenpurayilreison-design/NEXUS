@@ -137,7 +137,7 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
   }, []);
 
   const meta = SCENE_DEFS.find((d) => d.id === ui.sceneId) ?? SCENE_DEFS[0];
-  const showBadge = failed || (ui.state !== 'running' && ui.state !== 'degraded');
+  const showBadge = failed;
   const badgeLabel = failed ? STATE_LABEL.failed : STATE_LABEL[ui.state] ?? ui.state;
   const sizeClass = la.size === 'small' ? 'la-art-sm' : la.size === 'large' ? 'la-art-lg' : 'la-art-md';
 
@@ -176,7 +176,6 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
       <div className="la-caption" data-testid="la-caption">
         <span className="la-caption-dot" data-state={failed ? 'failed' : ui.state} aria-hidden="true" />
         <span className="la-caption-scene">{meta.label}</span>
-        {la.scene === 'auto' && <span className="la-caption-auto">· auto</span>}
       </div>
     </section>
   );

@@ -35,7 +35,7 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
-    "licenseFile": "../../../LICENSES/LICENSE.txt",
+    "licenseFile": "../../../LICENSE",
     "category": "Utility",
     "shortDescription": "NEXUS — All-in-One Windows Desktop Toolbox",
     "longDescription": "NEXUS combines a Universal Media Downloader, Advanced Download Manager, Universal File Converter, QR Studio, Argon2id/XChaCha20-Poly1305 Private Vault, and PC Hardware Analyzer in an Apple-inspired Liquid Glass interface.",

@@ -18,6 +18,7 @@ export const Tips: React.FC = () => {
     let el: HTMLElement | null = null;
     let text = '';
     let timer = 0;
+    let pressed: Element | null = null; // no label again over what was just pressed
     const leave = () => {
       window.clearTimeout(timer);
       if (el && text && !el.hasAttribute('title')) el.setAttribute('title', text);
@@ -32,7 +33,8 @@ export const Tips: React.FC = () => {
       const next = (e.target as Element | null)?.closest?.<HTMLElement>('[title]') ?? null;
       if (el && (next === null ? el.contains(e.target as Node) : next === el)) return;
       if (el) leave();
-      if (!next || next.tagName === 'IFRAME') return;
+      if (next !== pressed) pressed = null;
+      if (!next || next === pressed || next.tagName === 'IFRAME') return;
       text = next.title.trim();
       if (!text) return;
       el = next;
@@ -46,14 +48,18 @@ export const Tips: React.FC = () => {
       timer = window.setTimeout(show, performance.now() - warm.current < 500 ? 60 : 480);
     };
     window.addEventListener('pointerover', over);
-    window.addEventListener('pointerdown', leave, true);
+    const press = (e: Event) => {
+      leave();
+      pressed = (e.target as Element | null)?.closest?.('[title]') ?? null;
+    };
+    window.addEventListener('pointerdown', press, true);
     window.addEventListener('scroll', leave, true);
     window.addEventListener('keydown', leave, true);
     document.documentElement.addEventListener('pointerleave', leave);
     return () => {
       leave();
       window.removeEventListener('pointerover', over);
-      window.removeEventListener('pointerdown', leave, true);
+      window.removeEventListener('pointerdown', press, true);
       window.removeEventListener('scroll', leave, true);
       window.removeEventListener('keydown', leave, true);
       document.documentElement.removeEventListener('pointerleave', leave);

@@ -26,9 +26,9 @@
 html[data-user-motion-off='true'] .gl-lights i { transition: none; }
 
 [data-nexus-theme='glassmorphism'][data-theme='dark'] {
-  --gl-a: rgba(86, 92, 255, 0.42);
-  --gl-b: rgba(0, 148, 255, 0.4);
-  --gl-c: rgba(20, 190, 190, 0.24);
+  --gl-a: rgba(92, 96, 240, 0.34);
+  --gl-b: rgba(24, 132, 228, 0.3);
+  --gl-c: rgba(30, 176, 186, 0.2);
   --gl-edge-hi: rgba(255, 255, 255, 0.5);
   --gl-edge-lo: rgba(255, 255, 255, 0.05);
   --gl-edge-end: rgba(255, 255, 255, 0.2);
@@ -44,8 +44,10 @@ html[data-user-motion-off='true'] .gl-lights i { transition: none; }
   --gl-edge-end: rgba(255, 255, 255, 0.85);
   --gl-spot: color-mix(in srgb, var(--nexus-accent) 70%, #ffffff);
   --gl-sheen: rgba(255, 255, 255, 0.5);
-  --media-stage-scrim: none;
 }
+
+/* Accent text sits on tinted glass here: a lighter step keeps it readable. */
+[data-nexus-theme='glassmorphism'][data-theme='dark'] { --nexus-accent-ink: color-mix(in srgb, var(--nexus-accent) 58%, #ffffff) !important; }
 
 /* ---- the edge: bright where the light comes from, and under the pointer ---- */
 :where(.nexus-card-standard, .nexus-floating-surface) { position: relative; }

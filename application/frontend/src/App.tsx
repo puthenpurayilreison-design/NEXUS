@@ -152,23 +152,23 @@ interface UiToast {
 // r37: HOME is rendered as the very first navigation item (top of the
 // sidebar, below the brand header) via SidebarNav's homeItem prop).
 const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
-  { id: 'home', label: 'HOME', subtitle: 'Overview', group: 'Home', icon: Home },
+  { id: 'home', label: 'Home', subtitle: 'Overview', group: 'Home', icon: Home },
   { id: 'ai', label: 'NEXUS AI', subtitle: 'Runs on this computer', group: 'Core & Intelligence', icon: Bot },
-  { id: 'analyzer', label: 'PC ANALYZER', subtitle: 'Hardware and performance', group: 'Core & Intelligence', icon: Cpu },
-  { id: 'media', label: 'MEDIA DOWNLOADER', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
-  { id: 'converter', label: 'FILE CONVERTER', subtitle: 'Change the format', group: 'File & Document Studio', icon: RefreshCw },
-  { id: 'compressor', label: 'COMPRESSOR', subtitle: 'Smaller files', group: 'File & Document Studio', icon: Minimize2 },
-  { id: 'images-pdf', label: 'PDF STUDIO', subtitle: 'Everything for PDFs', group: 'File & Document Studio', icon: Layers },
-  { id: 'vault', label: 'PRIVATE VAULT', subtitle: 'Passwords and notes', group: 'System & Security', icon: Lock },
-  { id: 'cleaner', label: 'SYSTEM CLEANER', subtitle: 'Free up space', group: 'System & Security', icon: Sparkles },
-  { id: 'settings', label: 'SETTINGS', subtitle: 'Preferences', group: 'System & Security', icon: Settings },
+  { id: 'analyzer', label: 'PC Analyzer', subtitle: 'Hardware and performance', group: 'Core & Intelligence', icon: Cpu },
+  { id: 'media', label: 'Media Downloader', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
+  { id: 'converter', label: 'File Converter', subtitle: 'Change the format', group: 'File & Document Studio', icon: RefreshCw },
+  { id: 'compressor', label: 'Compressor', subtitle: 'Smaller files', group: 'File & Document Studio', icon: Minimize2 },
+  { id: 'images-pdf', label: 'PDF Studio', subtitle: 'Everything for PDFs', group: 'File & Document Studio', icon: Layers },
+  { id: 'vault', label: 'Private Vault', subtitle: 'Passwords and notes', group: 'System & Security', icon: Lock },
+  { id: 'cleaner', label: 'System Cleaner', subtitle: 'Free up space', group: 'System & Security', icon: Sparkles },
+  { id: 'settings', label: 'Settings', subtitle: 'Preferences', group: 'System & Security', icon: Settings },
   // r37: NEXUS LIVE moved from the main sidebar into the collapsible OTHER
   // section (user requirement) — same module id/route, first OTHER entry.
   { id: 'live', label: 'NEXUS LIVE', subtitle: 'Your TV playlists', group: 'Altro', icon: Tv },
-  { id: 'tempmail', label: 'TEMP MAIL', subtitle: 'Throwaway addresses', group: 'Altro', icon: Mail },
-  { id: 'tempnumber', label: 'TEMP NUMBER', subtitle: 'Public SMS numbers', group: 'Altro', icon: Smartphone },
-  { id: 'qr', label: 'QR STUDIO', subtitle: 'Create and read codes', group: 'Altro', icon: QrCode },
-  { id: 'downloads', label: 'DOWNLOAD MANAGER', subtitle: 'Files from any link', group: 'Altro', icon: ArrowDownToLine },
+  { id: 'tempmail', label: 'Temp Mail', subtitle: 'Throwaway addresses', group: 'Altro', icon: Mail },
+  { id: 'tempnumber', label: 'Temp Number', subtitle: 'Public SMS numbers', group: 'Altro', icon: Smartphone },
+  { id: 'qr', label: 'QR Studio', subtitle: 'Create and read codes', group: 'Altro', icon: QrCode },
+  { id: 'downloads', label: 'Download Manager', subtitle: 'Files from any link', group: 'Altro', icon: ArrowDownToLine },
 ];
 
 const NAV_GROUPS: NavGroupKey[] = [
@@ -178,6 +178,9 @@ const NAV_GROUPS: NavGroupKey[] = [
   'System & Security',
   'Altro',
 ];
+
+/** Names that fit under an icon on a phone. */
+const SHORT_LABEL: Partial<Record<ModuleId, string>> = { media: 'Media', downloads: 'Downloads', vault: 'Vault', cleaner: 'Cleaner', converter: 'Converter' };
 
 const navIndex = (id: ModuleId) => NAV_ITEMS.findIndex((n) => n.id === id);
 
@@ -291,6 +294,7 @@ export const App: React.FC = () => {
   /** For effects that run before the function below exists. */
   const navigateRef = useRef<(id: ModuleId) => void>(() => undefined);
   const mainScrollRef = useRef<HTMLElement | null>(null);
+  const [titleAway, setTitleAway] = useState(false);
   const [pdfInitialTab, setPdfInitialTab] = useState<PdfStudioTabId>(
     initialRoute.pdfTab || 'images-to-pdf'
   );
@@ -999,12 +1003,9 @@ export const App: React.FC = () => {
   const activeThemeDef = THEME_REGISTRY[activeThemeId];
   const vaultStatus = overview?.vault ?? null;
   const vaultUnlocked = Boolean(vaultStatus?.unlocked);
-  const vaultStateLabel = !vaultStatus?.initialized ? 'Passwords and notes' : vaultUnlocked ? 'Open' : 'Locked';
   const currentNav = NAV_ITEMS.find((n) => n.id === pendingModule) || NAV_ITEMS[0];
   const ActiveNavIcon =
     currentNav.id === 'vault' && vaultUnlocked ? Unlock : currentNav.icon;
-  const currentNavSubtitle =
-    currentNav.id === 'vault' ? vaultStateLabel : currentNav.subtitle;
 
   // ═══ NEX-6 r24: glass slidable tab bar — sliding indicator + auto-center ═══
   const tabbarBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -1073,7 +1074,7 @@ export const App: React.FC = () => {
               whileHover={disableMotion ? undefined : { scale: 1.02 }}
               whileTap={disableMotion ? undefined : { scale: 0.96 }}
               transition={APPLE_SPRING_SNAPPY}
-              title={railed ? 'NEXUS — Command Center' : undefined}
+              title={railed ? 'Home' : undefined}
               className={`flex items-center ${
                 railed ? 'justify-center' : 'gap-3'
               } min-w-0 text-left group`}
@@ -1097,9 +1098,6 @@ export const App: React.FC = () => {
                   >
                     <div className="text-[15px] font-black tracking-[0.2em] leading-tight whitespace-nowrap transition-colors group-hover:text-[var(--nexus-accent-ink)]">
                       NEXUS
-                    </div>
-                    <div className="text-[10px] tracking-widest uppercase text-[var(--text-muted)] whitespace-nowrap">
-                      Desktop Utility Suite
                     </div>
                   </motion.div>
                 )}
@@ -1135,7 +1133,6 @@ export const App: React.FC = () => {
             disableMotion={disableMotion}
             vaultInitialized={Boolean(vaultStatus?.initialized)}
             vaultUnlocked={vaultUnlocked}
-            vaultStateLabel={vaultStateLabel}
             aiGenerating={aiSnap.generating}
             navPulse={navPulse}
             onPreload={preloadModuleChunk}
@@ -1150,7 +1147,7 @@ export const App: React.FC = () => {
           <motion.button
             type="button"
             data-testid="sidebar-collapse-btn"
-            aria-label={railed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            aria-label={railed ? 'Expand the menu' : 'Collapse the menu'}
             whileHover={disableMotion ? undefined : { scale: 1.015 }}
             whileTap={disableMotion ? undefined : { scale: 0.97 }}
             transition={APPLE_SPRING_SNAPPY}
@@ -1176,7 +1173,7 @@ export const App: React.FC = () => {
                   transition={{ duration: disableMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
                   className="overflow-hidden"
                 >
-                  Collapse Sidebar
+                  Collapse
                 </motion.span>
               )}
             </AnimatePresence>
@@ -1193,34 +1190,6 @@ export const App: React.FC = () => {
           className="h-16 px-4 sm:px-6 border-b border-[var(--glass-border)] liquid-glass-elevated flex items-center justify-between gap-4 shrink-0 relative z-30"
         >
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            {/* Active Module Breadcrumb Pill with Cross-Slide Transition */}
-            <div
-              data-testid="topbar-module-breadcrumb"
-              className="hidden xl:inline-flex items-center px-3 py-1.5 rounded-xl solid-surface-subtle shrink-0 overflow-hidden"
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={currentNav.id}
-                  initial={disableMotion ? false : { opacity: 0, y: 7 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={disableMotion ? undefined : { opacity: 0, y: -7 }}
-                  transition={{
-                    duration: disableMotion ? 0 : 0.2,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  className="inline-flex items-center gap-2"
-                >
-                  <ActiveNavIcon className="w-3.5 h-3.5 text-[var(--nexus-accent-ink)] shrink-0" />
-                  <span className="text-xs font-bold tracking-wide text-[var(--text-primary)]">
-                    {currentNav.label}
-                  </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">
-                    • {currentNavSubtitle}
-                  </span>
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
             <motion.button
               type="button"
               data-testid="global-search-trigger"
@@ -1232,7 +1201,7 @@ export const App: React.FC = () => {
                 if (e.detail > 0) e.currentTarget.blur();
                 setSearchOpen(true);
               }}
-              className="liquid-segmented-strip liquid-glass-interactive rounded-xl px-3.5 py-2 w-full max-w-md flex items-center justify-between text-xs text-[var(--text-secondary)]"
+              className="liquid-segmented-strip liquid-glass-interactive rounded-xl px-3.5 h-9 w-full sm:w-[340px] sm:shrink flex items-center justify-between text-[13px] text-[var(--text-secondary)]"
             >
               <span className="flex items-center gap-2 truncate">
                 <Search className="w-3.5 h-3.5 text-[var(--nexus-accent-ink)] shrink-0" />
@@ -1240,10 +1209,24 @@ export const App: React.FC = () => {
                   Search or paste a link
                 </span>
               </span>
-              <kbd className="nx-kbd px-1.5 py-0.5 rounded glass-track text-[10px] font-mono shrink-0 ml-2">
+              <kbd className="nx-kbd px-1.5 py-0.5 rounded glass-track text-[11px] font-mono shrink-0 ml-2">
                 Ctrl+K
               </kbd>
             </motion.button>
+            {/* The name of the page comes up here when its title has scrolled away. */}
+            <button
+              type="button"
+              data-testid="topbar-module-breadcrumb"
+              className="nx-bar-title"
+              data-on={titleAway || undefined}
+              tabIndex={titleAway ? 0 : -1}
+              aria-hidden={!titleAway}
+              title={titleAway ? 'Back to the top' : undefined}
+              onClick={() => mainScrollRef.current?.scrollTo({ top: 0, behavior: disableMotion ? 'auto' : 'smooth' })}
+            >
+              <ActiveNavIcon className="w-4 h-4 shrink-0" />
+              <span>{currentNav.label}</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -1277,7 +1260,7 @@ export const App: React.FC = () => {
                   if (e.detail > 0) e.currentTarget.blur();
                   setThemeMenuOpen((o) => !o);
                 }}
-                title="Select Theme (Independent of Dark/Light Mode)"
+                title="Theme"
                 className="h-9 px-3 rounded-xl liquid-segmented-strip liquid-glass-interactive inline-flex items-center justify-center gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <Palette className="w-3.5 h-3.5 text-[var(--nexus-accent-ink)] shrink-0" />
@@ -1301,12 +1284,6 @@ export const App: React.FC = () => {
                     style={{ transformOrigin: 'top right' }}
                     className="absolute right-0 mt-2 w-64 rounded-2xl nexus-floating-surface p-2 z-50 space-y-1"
                   >
-                    <div className="px-2.5 py-1.5 flex items-center justify-between border-b border-[var(--border-subtle)]">
-                      <span className="nexus-eyebrow">Theme System</span>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                        {settings.theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
-                      </span>
-                    </div>
                     {REGISTERED_THEME_IDS.map((tid) => {
                       const def = THEME_REGISTRY[tid];
                       const selected = tid === activeThemeId;
@@ -1335,8 +1312,8 @@ export const App: React.FC = () => {
                               }}
                             />
                             <div className="min-w-0">
-                              <div className="text-xs font-semibold truncate">{def.label}</div>
-                              <div className="text-[10px] text-[var(--text-muted)] truncate">
+                              <div className="text-[13.5px] font-semibold truncate">{def.shortLabel}</div>
+                              <div className="text-xs text-[var(--text-muted)] truncate">
                                 {def.materialBadge}
                               </div>
                             </div>
@@ -1368,7 +1345,7 @@ export const App: React.FC = () => {
                 quickToggleTheme();
               }}
               className="h-9 w-9 inline-flex items-center justify-center rounded-xl liquid-segmented-strip liquid-glass-interactive text-[var(--text-secondary)] hover:text-[var(--nexus-accent-ink)] overflow-hidden"
-              title="Switch Dark / Light Appearance"
+              title={settings.theme === 'dark' ? 'Light' : 'Dark'}
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
@@ -1410,7 +1387,7 @@ export const App: React.FC = () => {
                   });
               }}
               className="relative h-9 w-9 inline-flex items-center justify-center rounded-xl liquid-segmented-strip liquid-glass-interactive text-[var(--text-secondary)] hover:text-[var(--nexus-accent-ink)]"
-              title="Notification Center"
+              title="Notifications"
             >
               <motion.span
                 key={bellPulseSeq}
@@ -1425,7 +1402,7 @@ export const App: React.FC = () => {
                 <Bell className="w-4 h-4" />
               </motion.span>
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--control-checked-bg)] text-[10px] leading-none font-extrabold text-[var(--control-checked-fg)] flex items-center justify-center tabular-nums shadow-sm">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--control-checked-bg)] text-[11px] leading-none font-extrabold text-[var(--control-checked-fg)] flex items-center justify-center tabular-nums shadow-sm">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -1436,6 +1413,7 @@ export const App: React.FC = () => {
         {/* Scrollable Workspace Viewport */}
         <main
           ref={mainScrollRef}
+          onScroll={(e) => e.target === e.currentTarget && setTitleAway(e.currentTarget.scrollTop > 72)}
           className="nx-main flex-1 overflow-y-auto p-4 sm:p-6 select-text"
         >
           <div className="max-w-[1360px] mx-auto">
@@ -1642,13 +1620,7 @@ export const App: React.FC = () => {
                     <Icon className="w-5 h-5" />
                   </span>
                   <span className="nexus-tab-label">
-                    {item.label === 'MEDIA DOWNLOADER'
-                      ? 'MEDIA'
-                      : item.label === 'DOWNLOAD MANAGER'
-                        ? 'DOWNLOADS'
-                        : item.label === 'PRIVATE VAULT'
-                          ? 'VAULT'
-                          : item.label}
+                    {SHORT_LABEL[item.id] ?? item.label}
                   </span>
                 </button>
               );
@@ -1667,7 +1639,7 @@ export const App: React.FC = () => {
               <span className="p-1.5">
                 <LayoutGrid className="w-5 h-5" />
               </span>
-              <span className="nexus-tab-label">MORE</span>
+              <span className="nexus-tab-label">More</span>
             </button>
           </div>
         </div>
@@ -1676,8 +1648,7 @@ export const App: React.FC = () => {
       {/* NEX-6: mobile all-modules sheet */}
       <GlassModal
         open={mobileMoreOpen}
-        title="All NEXUS Modules"
-        subtitle="Tap to navigate — desktop edition keeps the full sidebar"
+        title="All pages"
         onClose={() => setMobileMoreOpen(false)}
         maxWidth="max-w-md"
       >
@@ -1706,18 +1677,8 @@ export const App: React.FC = () => {
                     <span className={`p-2 rounded-xl ${active ? 'accent-pill' : 'liquid-glass-subtle'}`}>
                       <Icon className="w-5 h-5" />
                     </span>
-                    <span className="text-[10px] font-semibold text-center leading-tight">
-                      {item.label === 'MEDIA DOWNLOADER'
-                        ? 'Media'
-                        : item.label === 'DOWNLOAD MANAGER'
-                          ? 'Downloads'
-                          : item.label === 'PRIVATE VAULT'
-                            ? 'Vault'
-                            : item.label === 'CLEANER & X-RAY'
-                              ? 'Cleaner'
-                              : item.label === 'FILE CONVERTER'
-                                ? 'Converter'
-                                : item.label}
+                    <span className="text-[11px] font-semibold text-center leading-tight">
+                      {SHORT_LABEL[item.id] ?? item.label}
                     </span>
                   </button>
                 );
@@ -1765,7 +1726,7 @@ export const App: React.FC = () => {
                 className="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between glass-hover text-[var(--text-primary)] disabled:opacity-40 disabled:pointer-events-none"
               >
                 <span>Cut</span>
-                <span className="text-[10px] text-[var(--text-muted)]">Ctrl+X</span>
+                <span className="text-[11px] text-[var(--text-muted)]">Ctrl+X</span>
               </button>
             )}
 
@@ -1789,7 +1750,7 @@ export const App: React.FC = () => {
               className="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between glass-hover text-[var(--text-primary)] disabled:opacity-40 disabled:pointer-events-none"
             >
               <span>Copy</span>
-              <span className="text-[10px] text-[var(--text-muted)]">Ctrl+C</span>
+              <span className="text-[11px] text-[var(--text-muted)]">Ctrl+C</span>
             </button>
 
             {editCtxMenu.isInput && editCtxMenu.target && (
@@ -1828,7 +1789,7 @@ export const App: React.FC = () => {
                   className="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between glass-hover text-[var(--text-primary)]"
                 >
                   <span>Paste</span>
-                  <span className="text-[10px] text-[var(--text-muted)]">Ctrl+V</span>
+                  <span className="text-[11px] text-[var(--text-muted)]">Ctrl+V</span>
                 </button>
                 <div className="my-0.5 h-px bg-[var(--border-subtle)]" />
                 <button
@@ -1845,7 +1806,7 @@ export const App: React.FC = () => {
                   className="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between glass-hover text-[var(--text-primary)]"
                 >
                   <span>Select All</span>
-                  <span className="text-[10px] text-[var(--text-muted)]">Ctrl+A</span>
+                  <span className="text-[11px] text-[var(--text-muted)]">Ctrl+A</span>
                 </button>
               </>
             )}
