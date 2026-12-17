@@ -1,0 +1,35 @@
+Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+D:\a\_temp/nexus-core-tests.txt:error: test failed, to rerun pass `-p nexus-core --lib`
+failures:
+
+---- downloader::tests::several_connections_are_faster_and_the_file_is_the_same stdout ----
+at most 100 connections: 2.7 s, alone 10.5 s, used 9
+at most 3 connections: 7.8 s, alone 10.5 s, used 3
+
+thread 'downloader::tests::several_connections_are_faster_and_the_file_is_the_same' (7248) panicked at nexus-core\src\downloader.rs:1480:13:
+7.8132078
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+failures:
+    downloader::tests::several_connections_are_faster_and_the_file_is_the_same
+
+test result: FAILED. 277 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 86.77s
+
+error: test failed, to rerun pass `-p nexus-core --lib`
+at most 3 connections: 7.8 s, alone 10.5 s, used 3
+
+thread 'downloader::tests::several_connections_are_faster_and_the_file_is_the_same' (7248) panicked at nexus-core\src\downloader.rs:1480:13:
+7.8132078
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    downloader::tests::several_connections_are_faster_and_the_file_is_the_same
+test downloader::tests::several_connections_are_faster_and_the_file_is_the_same ... FAILED
+test result: FAILED. 277 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 86.77s
+error: test failed, to rerun pass `-p nexus-core --lib`
+
+test result: FAILED. 277 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 86.77s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Process completed with exit code 101.
