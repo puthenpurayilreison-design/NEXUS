@@ -611,7 +611,7 @@ export class LivingArtEngine {
     this.lastFrameError = '';
     this.interactionBoost *= Math.pow(0.55, dt * 4);
 
-    this.debugAccumMs += dt * 1000;
+    this.debugAccumMs += dtRaw * 1000; // real time: a slow computer still says how it is doing
     if (this.debugAccumMs >= 500) {
       this.debugAccumMs = 0;
       // ambient companion feeds its stats into the shared telemetry sink so the
@@ -712,6 +712,7 @@ export class LivingArtEngine {
     }
     if (!this.shown) {
       this.shown = true;
+      this.publishDebug();
       this.opts.onShown?.();
     }
   }

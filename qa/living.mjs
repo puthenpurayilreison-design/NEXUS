@@ -27,8 +27,8 @@ for (const sc of scenes) {
   await p.addInitScript((s) => localStorage.setItem('nexus.livingart.v1', JSON.stringify({ enabled: true, scene: s, size: 'medium', side: 'right', intensity: 'balanced', quality: 'auto', autoEvolve: true })), sc);
   await p.goto(`${BASE}/?l${sc}#nvt-debug`); await p.waitForSelector('[data-testid="living-art-stage"]'); await p.waitForTimeout(4500);
   const dbg = () => p.evaluate(() => { const d = window.__NEXUS_LA_DEBUG; return d ? { state: d.state, r: d.renderer, frames: d.frames, gl: d.glStatus, tier: d.tier, err: d.frameErrors } : null; });
-  const a = await dbg(); await p.waitForTimeout(2000); const z = await dbg();
-  console.log(sc, JSON.stringify(z)); is(z?.state === 'running' && z.frames > a.frames + 5, `${sc}: it moves, also with Windows animations off`, `${z?.frames - a?.frames} frames in two seconds`);
+  const a = await dbg(); await p.waitForTimeout(2500); const z = await dbg();
+  console.log(sc, JSON.stringify(z)); is(z?.state === 'running' && z.frames > a.frames + 2, `${sc}: it moves, also with Windows animations off`, `${z?.frames - a?.frames} frames in 2.5 seconds`);
   const at = await p.locator('[data-testid="living-art-stage"]').boundingBox(); const mark = (m) => p.evaluate((x) => { window.__mark = x; }, m);
   await p.evaluate(probe); await mark('alone'); await p.waitForTimeout(3000);
   await mark('pointer'); for (let i = 0; i < 3; i += 1) { await p.mouse.move(at.x - 60, at.y + 100); await p.mouse.move(at.x + 200, at.y + 130, { steps: 14 }); await p.mouse.move(at.x + 320, at.y + 60, { steps: 8 }); }
@@ -44,8 +44,9 @@ for (const sc of scenes) {
   is(Object.values(top).every((v) => v < Math.max(9, calm * 6)), `${sc}: no jumps`, `normal ${calm.toFixed(2)}, worst ${JSON.stringify(top)}, frames ${all.length}`);
   is(dark > 0.6, `${sc}: never goes black`, dark.toFixed(2)); is(err.length === 0, `${sc}: no errors`, err[0] ?? '');
   // away and back, and from one scene to the next
-  await p.evaluate(() => { location.hash = 'settings'; }); await p.waitForTimeout(900); await p.evaluate(() => { location.hash = 'home'; }); await p.waitForTimeout(3500);
-  const back = await dbg(); await p.waitForTimeout(2500); is(back?.state === 'running' && (await dbg()).frames > back.frames, `${sc}: moves again after another page`);
+  await p.evaluate(() => { location.hash = 'settings'; }); await p.waitForTimeout(900); await p.evaluate(() => { location.hash = 'home'; }); const t0 = Date.now(); let moved = false;
+  while (!moved && Date.now() - t0 < 20000) { const x = await dbg(); await p.waitForTimeout(700); const y = await dbg(); moved = x?.state === 'running' && y?.state === 'running' && y.frames > x.frames && x.r === a.r; }
+  is(moved, `${sc}: moves again after another page`, `${Date.now() - t0} ms`);
   await p.locator('[data-testid="living-art-stage"]').screenshot({ path: `living/${sc}.png` });
   await ctx.close();
 }

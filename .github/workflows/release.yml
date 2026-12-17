@@ -534,6 +534,7 @@ jobs:
     needs: [started, engine-tests-linux, engine-tests-windows, wine-shutdown, browser-e2e, build-linux, build-windows, official-shots, collect, wine-final, publish]
     if: always() && needs.started.result == 'success'
     runs-on: ubuntu-latest
+    permissions: { contents: write, actions: read, checks: read }
     env:
       GH_TOKEN: ${{ github.token }}
       RESULTS: ${{ toJSON(needs) }}
@@ -551,10 +552,15 @@ jobs:
             STATE=red
             # The run is still open, so the logs are asked job by job.
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" -q '.jobs[] | select(.conclusion == "failure") | "\(.id) \(.name)"' | while read -r id name; do
-              gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" 2>/dev/null | cut -c30- | tail -400 > "/tmp/report/$name.txt" || true
+              # The log is sometimes not there yet: ask again, then take what the job itself has noted.
+              for wait in 5 15 30; do
+                gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" 2>/tmp/why.txt | cut -c30- | tail -400 > "/tmp/report/$name.txt" || true
+                [ -s "/tmp/report/$name.txt" ] && break; cat /tmp/why.txt; sleep "$wait"
+              done
+              [ -s "/tmp/report/$name.txt" ] || gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" -q '.[].message' > "/tmp/report/$name.txt" || true
             done
             { echo; echo "## What failed"; echo '```'
-              grep -hE "^!!|^FAIL|FAILED |: (FAIL|CRASH)|^error|panicked at|##\[error\]" /tmp/report/*.txt | cut -c1-400 | awk '!s[$0]++' | head -60; echo '```'; } >> /tmp/report/report.md
+              grep -hE "^!!|^ *FAIL|FAILED |: (FAIL|CRASH)|^error|panicked at|##\[error\]" /tmp/report/*.txt | cut -c1-400 | awk '!s[$0]++' | head -60; echo '```'; } >> /tmp/report/report.md
           else
             { echo; echo "The exe is in installers/ (git pull) and on the Releases page."; } >> /tmp/report/report.md
           fi

@@ -159,8 +159,10 @@ case "${1:-help}" in
     send "[release] $2"; say "Sent. GitHub makes the exe in about 25 minutes: ./nexus wait" ;;
   wait)
     # The result is written by GitHub on the branch ci-reports: no log page and no login are needed.
-    SHA="$(g rev-parse HEAD)"; DIR="$(g branch --show-current | tr / -)"; END=$((SECONDS + ${2:-480}))
-    [ "$(g ls-remote --heads origin "$(g branch --show-current)" | cut -f1)" = "$SHA" ] || die "this commit is not on GitHub, so there is nothing to wait for. First: ./nexus ship \"...\""
+    SHA="$(g log -1 --invert-grep --fixed-strings --grep='[skip ci] release' --format=%H)"; DIR="$(g branch --show-current | tr / -)"; END=$((SECONDS + ${2:-480}))
+    # On GitHub: it is the last commit there, or GitHub has already started on it (after a release it adds one of its own).
+    known() { [ "$(g ls-remote --heads origin "$(g branch --show-current)" | cut -f1)" = "$SHA" ] || { g fetch -q --depth 1 origin ci-reports && [ "$(g show "FETCH_HEAD:$DIR/sha")" = "$SHA" ]; } 2>/dev/null; }
+    known || die "this commit is not on GitHub, so there is nothing to wait for. First: ./nexus ship \"...\""
     [ -z "$(g status --porcelain)" ] || echo "(careful: there are changes here that you have not sent)"
     say "Waiting for the result of ${SHA:0:7}"; STATE=none
     while :; do
