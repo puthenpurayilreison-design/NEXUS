@@ -209,7 +209,7 @@ export const IslandView: React.FC = () => {
       className="is-root"
       data-on={on || undefined}
       data-mode={mode}
-      data-testid="live-island"
+      data-testid="island-root"
       onPointerEnter={() => { setHand(true); if (mode === 'small') press(1.045); }}
     >
       <span className="sr-only" role={view.mode === 'alert' && m.tone === 'bad' ? 'alert' : 'status'}>{view.mode === 'alert' ? `${m.title}. ${m.text ?? ''}` : ''}</span>
@@ -222,7 +222,7 @@ export const IslandView: React.FC = () => {
           ref={hit}
           type="button"
           className="nx-island"
-          data-testid="live-island-button"
+          data-testid="live-island"
           aria-expanded={open}
           aria-label={view.mode === 'alert' ? `${m.title}. Put it away` : `Going on: ${m.title}`}
           tabIndex={mode === 'off' ? -1 : 0}

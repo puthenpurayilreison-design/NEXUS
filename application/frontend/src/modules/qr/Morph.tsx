@@ -30,7 +30,7 @@ export const Morph: React.FC<{ src: string; checked: boolean }> = ({ src, checke
     let raf = 0;
     let here = true;
     void Promise.all([from ? picture(from) : null, picture(src)]).then(([a, b]) => {
-      const c = el.getContext('2d');
+      const c = el.getContext('2d', { willReadFrequently: true });
       if (!here || !c || !b) return;
       const side = Math.round(el.clientWidth * Math.min(2, window.devicePixelRatio || 1));
       el.width = side;

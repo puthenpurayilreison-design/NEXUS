@@ -90,6 +90,16 @@ enum Pending {
 enum JobError {
     Cancelled,
     Failed(String),
+    /// What was known about the link did not work any more: read it again.
+    AskAgain,
+}
+
+/// A file that goes away with this value.
+struct Gone(PathBuf);
+impl Drop for Gone {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
 }
 
 impl From<NexusError> for JobError {
@@ -997,7 +1007,10 @@ impl MediaDownloaderManager {
 
         let cover = self.spawn_cover_from_web(id, &plan);
         let out = match &plan.source {
-            JobSource::Engine { .. } => self.run_engine(id, &plan, signal).await,
+            JobSource::Engine { .. } => match self.run_engine(id, &plan, signal.clone(), true).await {
+                Err(JobError::AskAgain) => self.run_engine(id, &plan, signal, false).await,
+                other => other,
+            },
             JobSource::Direct { .. } => self.run_direct(id, &plan, signal).await,
         };
         if let Some(h) = cover {
@@ -1065,6 +1078,7 @@ impl MediaDownloaderManager {
                 });
                 self.finish_live(id);
             }
+            Err(JobError::AskAgain) => unreachable!("asked again above"),
             Err(JobError::Failed(msg)) => {
                 let clean = redact_url_for_log(&msg);
                 let _ = self.db.with_conn(|c| {
@@ -1095,6 +1109,7 @@ impl MediaDownloaderManager {
         id: &str,
         plan: &JobPlan,
         mut cancel: CancelSignal,
+        quick: bool,
     ) -> Result<PathBuf, JobError> {
         let JobSource::Engine { limit, audio, expected_bytes } = &plan.source else {
             return Err(JobError::Failed("Wrong job kind.".into()));
@@ -1162,7 +1177,19 @@ impl MediaDownloaderManager {
                 cmd.args(jobs::video_args(*limit, ffmpeg.is_some()));
             }
         }
-        cmd.arg("--").arg(&plan.source_url);
+        // The site has just been read to show the options: go on from there.
+        let mut note = None;
+        if let Some(json) = quick.then(|| crate::media::known(&plan.source_url)).flatten() {
+            let at = std::env::temp_dir().join(format!("nexus-{id}.info.json"));
+            if std::fs::write(&at, json).is_ok() {
+                cmd.arg("--load-info-json").arg(&at);
+                note = Some(Gone(at));
+            }
+        }
+        let from_note = note.is_some();
+        if !from_note {
+            cmd.arg("--").arg(&plan.source_url);
+        }
         jobs::own_process_group(&mut cmd);
         cmd.stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())
@@ -1205,6 +1232,12 @@ impl MediaDownloaderManager {
         let cosmetic_only = !status.success()
             && wanted_ext.is_some()
             && log.to_lowercase().contains("postprocessing");
+        if !status.success() && !cosmetic_only && from_note {
+            // What was known is no longer true (a link that has run out, mostly).
+            crate::media::forget(&plan.source_url);
+            remove_staging(&staging);
+            return Err(JobError::AskAgain);
+        }
         if !status.success() && !cosmetic_only {
             let mut msg = jobs::short_extractor_error(&log);
             if msg == "The source did not explain why." {

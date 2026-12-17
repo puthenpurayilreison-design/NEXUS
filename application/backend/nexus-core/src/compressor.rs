@@ -1160,7 +1160,12 @@ impl CompressorManager {
         report: &mut dyn FnMut(f64),
         cancelled: &dyn Fn() -> bool,
     ) -> NexusResult<()> {
-        let level: i64 = if preset == "high_quality" { 6 } else { 9 };
+        // On code and text the last steps save half a percent and cost half as much time again.
+        let level: i64 = match preset {
+            "high_quality" => 6,
+            "smallest_size" => 9,
+            _ => 7,
+        };
         let total = items
             .iter()
             .filter_map(|i| std::fs::metadata(&i.staged_path).ok())

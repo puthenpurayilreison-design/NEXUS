@@ -133,6 +133,7 @@ run_suite credits 200 1
 run_suite living 700 1
 run_suite analyzer 200 1
 run_suite quiet 300 1
+run_suite island 200 1
 
 # 7. private vault (own host on 4180, fresh data)
 start_host 4180 "$QA/h2/d"
@@ -141,6 +142,7 @@ run_suite vault_real 900
 # 8. system cleaner (own host on 4186, made-up home)
 if [ -z "$ONLY" ] || [[ " $ONLY " == *" clean_real "* ]]; then
 pkill -x nexus-host 2>/dev/null || true; sleep 1
+rm -rf "$QA/h3/d"   # a log from an earlier run would be counted too
 python3 mkhome.py "$QA/h3/home" || true
 bash mkauto.sh || true
 bash start3.sh > /tmp/start3.log 2>&1

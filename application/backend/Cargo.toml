@@ -49,6 +49,97 @@ codegen-units = 16
 strip = true
 panic = "unwind"
 
+# What packs, resizes, encrypts and reads pictures is built for speed, the rest for size.
+# Measured on a 12 megapixel photograph: resizing 1554 -> 244 ms, PNG 477 -> 116 ms.
+[profile.release.package."image@0.24.9"]
+opt-level = 3
+[profile.release.package."image@0.25.8"]
+opt-level = 3
+[profile.release.package."png@0.17.16"]
+opt-level = 3
+[profile.release.package."png@0.18.1"]
+opt-level = 3
+[profile.release.package.fdeflate]
+opt-level = 3
+[profile.release.package."miniz_oxide@0.8.9"]
+opt-level = 3
+[profile.release.package."miniz_oxide@0.9.1"]
+opt-level = 3
+[profile.release.package.zlib-rs]
+opt-level = 3
+[profile.release.package.zune-jpeg]
+opt-level = 3
+[profile.release.package.zune-core]
+opt-level = 3
+[profile.release.package.image-webp]
+opt-level = 3
+[profile.release.package.gif]
+opt-level = 3
+[profile.release.package.color_quant]
+opt-level = 3
+[profile.release.package.weezl]
+opt-level = 3
+[profile.release.package."tiff@0.9.1"]
+opt-level = 3
+[profile.release.package."tiff@0.10.3"]
+opt-level = 3
+[profile.release.package."sha2@0.10.9"]
+opt-level = 3
+[profile.release.package."sha2@0.11.3"]
+opt-level = 3
+[profile.release.package.cipher]
+opt-level = 3
+[profile.release.package.chacha20]
+opt-level = 3
+[profile.release.package.chacha20poly1305]
+opt-level = 3
+[profile.release.package.poly1305]
+opt-level = 3
+[profile.release.package.blake2]
+opt-level = 3
+[profile.release.package.argon2]
+opt-level = 3
+[profile.release.package."lopdf@0.31.0"]
+opt-level = 3
+[profile.release.package."lopdf@0.34.0"]
+opt-level = 3
+[profile.release.package.flate2]
+opt-level = 3
+[profile.release.package.crc32fast]
+opt-level = 3
+[profile.release.package.simd-adler32]
+opt-level = 3
+[profile.release.package.rxing]
+opt-level = 3
+[profile.release.package.rqrr]
+opt-level = 3
+[profile.release.package.zip]
+opt-level = 3
+[profile.release.package.lzma-rust]
+opt-level = 3
+[profile.release.package.sevenz-rust]
+opt-level = 3
+[profile.release.package.libsqlite3-sys]
+opt-level = 3
+[profile.release.package.rusqlite]
+opt-level = 3
+[profile.release.package.serde_json]
+opt-level = 3
+[profile.release.package.regex]
+opt-level = 3
+[profile.release.package.regex-automata]
+opt-level = 3
+[profile.release.package.aho-corasick]
+opt-level = 3
+[profile.release.package.memchr]
+opt-level = 3
+[profile.release.package.fax]
+opt-level = 3
+[profile.release.package.jpeg-decoder]
+opt-level = 3
+[profile.release.package.moxcms]
+opt-level = 3
+
 # Huge Win32/COM binding crates contain pure FFI/vtable wrappers; opt-level=0 avoids 1.2GB LLVM spikes on 2GB builders
 [profile.release.package.windows]
 opt-level = 0
@@ -63,8 +154,8 @@ opt-level = 1
 codegen-units = 1
 
 [profile.release.package.nexus-core]
-opt-level = 1
-codegen-units = 4
+opt-level = 2
+codegen-units = 16
 
 [profile.release.package.nexus-host]
 opt-level = 1

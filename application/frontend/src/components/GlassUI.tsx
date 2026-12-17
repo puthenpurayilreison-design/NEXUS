@@ -830,7 +830,7 @@ export function SegmentedGlassBar<T extends string>({
     if (isPointerClick) el?.blur();
     // r22: no early-return for the already-selected option — modules may rely
     // on re-click semantics (e.g. media platform chips deselect when tapped
-    // again with an empty URL). The 48ms switch timer still dedupes the
+    // again with an empty URL). The short wait still dedupes the
     // endDrag + click double-fire into a single onChange.
     setPendingVal(nextId);
     if (reduced) {
@@ -850,11 +850,21 @@ export function SegmentedGlassBar<T extends string>({
     }
     if (switchTimerRef.current !== null) {
       window.clearTimeout(switchTimerRef.current);
-    }
-    switchTimerRef.current = window.setTimeout(() => {
       switchTimerRef.current = null;
+    }
+    // The choice counts from the next painted frame: the pill has moved, and what
+    // it changes on the page has settled before a hand can reach another button.
+    let mine = 0;
+    const commit = () => {
+      if (switchTimerRef.current !== mine) return; // a newer choice took its place
+      window.clearTimeout(switchTimerRef.current);
+      switchTimerRef.current = null;
+      window.removeEventListener('keydown', commit, true);
       onChangeRef.current(nextId);
-    }, 48);
+    };
+    mine = switchTimerRef.current = window.setTimeout(commit, 48);
+    requestAnimationFrame(() => requestAnimationFrame(commit)); // the timer is for a hidden window
+    window.addEventListener('keydown', commit, true);
   };
 
   // ---- pointer drag-to-switch ----

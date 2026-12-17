@@ -262,7 +262,7 @@ pub fn verify_and_reconcile_response(
                 .structured
                 .get("result")
                 .and_then(|v| v.as_str())
-                .map(|r| reconciled.replace(',', "").contains(&r.replace(',', "")))
+                .map(|r| says_number(&reconciled, r))
                 .unwrap_or(true),
             "word_inspector" => {
                 let low = reconciled.to_lowercase();
@@ -649,4 +649,105 @@ pub fn verify_and_reconcile_response(
     }
 
     (reconciled, report)
+}
+
+/// `1,234.5`, `1.234,5`, `1 234.5` and `1'234.5` are one number. A separator counts
+/// as "thousands" only in front of exactly three digits. Gives every plain reading.
+fn readings(token: &str) -> Vec<String> {
+    let token = token.trim_end_matches(['.', ',', '\'', '’', ' ', '\u{a0}', '\u{202f}']);
+    let plain = |thousands: &[char], decimal: char| -> Option<String> {
+        let (whole, part) = match token.rsplit_once(decimal) {
+            Some((w, p)) if !w.contains(decimal) && p.chars().all(|c| c.is_ascii_digit()) => (w, p),
+            Some(_) => return None,
+            None => (token, ""),
+        };
+        let groups: Vec<&str> = whole.split(thousands).collect();
+        let fits = groups.len() == 1 || ((1..=3).contains(&groups[0].len()) && groups[1..].iter().all(|g| g.len() == 3));
+        if !fits || !groups.iter().all(|g| !g.is_empty() && g.chars().all(|c| c.is_ascii_digit())) {
+            return None;
+        }
+        let part = part.trim_end_matches('0');
+        Some(if part.is_empty() { groups.concat() } else { format!("{}.{part}", groups.concat()) })
+    };
+    let spaces = ['\'', '’', ' ', '\u{a0}', '\u{202f}'];
+    let mut out: Vec<String> = [
+        plain(&[spaces.as_slice(), &[',']].concat(), '.'),
+        plain(&[spaces.as_slice(), &['.']].concat(), ','),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    out.dedup();
+    out
+}
+
+/// Does the answer state this number, in any of the usual ways to write it?
+fn says_number(answer: &str, wanted: &str) -> bool {
+    let wanted = wanted.trim().replace('−', "-").replace(',', "");
+    let (minus, digits) = match wanted.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, wanted.as_str()),
+    };
+    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        return answer.replace(',', "").contains(&wanted);
+    }
+    let digits = if digits.contains('.') { digits.trim_end_matches('0').trim_end_matches('.') } else { digits };
+    let text: Vec<char> = answer.chars().collect();
+    let digit = |i: usize| text.get(i).is_some_and(|c| c.is_ascii_digit());
+    let mut i = 0;
+    while i < text.len() {
+        if !digit(i) {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        let mut ends = vec![];
+        while digit(i) || (text.get(i).is_some_and(|c| ".,'’ \u{a0}\u{202f}".contains(*c)) && digit(i + 1)) {
+            if !digit(i) {
+                ends.push(i);
+            }
+            i += 1;
+        }
+        ends.push(i);
+        let signed = start > 0 && "-−–".contains(text[start - 1]) && (start < 2 || !text[start - 2].is_alphanumeric());
+        if signed != minus {
+            continue;
+        }
+        // "1. 225" is a list number and then the number: each start and end is tried.
+        let starts = std::iter::once(start).chain((start..i).filter(|&k| text[k].is_whitespace()).map(|k| k + 1));
+        for from in starts {
+            for &to in ends.iter().filter(|&&e| e > from && (e == i || text[e].is_whitespace())) {
+                let token: String = text[from..to].iter().collect();
+                if readings(&token).iter().any(|r| r == digits) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod number_tests {
+    use super::says_number;
+
+    #[test]
+    fn a_number_is_known_however_it_is_written() {
+        for said in ["−1534952971", "**-1.534.952.971**", "fa –1 534 952 971.", "-1,534,952,971"] {
+            assert!(says_number(said, "-1534952971"), "{said}");
+        }
+        for said in ["sono 225 €", "225,00 €", "1. 225", "225.", "= 225.00"] {
+            assert!(says_number(said, "225"), "{said}");
+        }
+        assert!(says_number("circa 34,28 ore", "34.28"));
+        assert!(says_number("dal 10 al 225", "225"));
+    }
+
+    #[test]
+    fn another_number_is_not_taken_for_it() {
+        for said in ["1225", "22,5", "2.25", "-225", "225,4", "2250", "niente"] {
+            assert!(!says_number(said, "225"), "{said}");
+        }
+        assert!(!says_number("1534952971", "-1534952971"));
+    }
 }

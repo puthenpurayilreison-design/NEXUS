@@ -392,6 +392,10 @@ async fn inspect_with_ytdlp(
         }
     }
 
+    if !is_dedicated_playlist && val.get("is_live").and_then(|v| v.as_bool()) != Some(true) && val.get("formats").and_then(|f| f.as_array()).is_some_and(|f| !f.is_empty()) {
+        remember(source_url.as_str(), &val);
+    }
+
     let platform_name = if platform == "Direct / Web Media" {
         site_name(source_url.host_str().unwrap_or("Web"))
     } else {
@@ -600,6 +604,34 @@ async fn inspect_with_ytdlp(
         collection_total,
         is_live,
     })
+}
+
+/// What the extractor said about the last few links. A download that starts right
+/// after the options were shown does not have to ask the site again, which takes
+/// several seconds on the large ones.
+static KNOWN: std::sync::Mutex<Vec<(String, std::time::Instant, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());
+/// Addresses of files are signed for a limited time.
+const KNOWN_FOR: Duration = Duration::from_secs(10 * 60);
+
+fn remember(url: &str, val: &serde_json::Value) {
+    let (Ok(mut k), Ok(json)) = (KNOWN.lock(), serde_json::to_vec(val)) else { return };
+    k.retain(|(u, at, _)| u != url && at.elapsed() < KNOWN_FOR);
+    if k.len() >= 12 {
+        k.remove(0);
+    }
+    k.push((url.to_string(), std::time::Instant::now(), json));
+}
+
+/// For the engine, if it is fresh enough.
+pub(crate) fn known(url: &str) -> Option<Vec<u8>> {
+    let k = KNOWN.lock().ok()?;
+    k.iter().find(|(u, at, _)| u == url && at.elapsed() < KNOWN_FOR).map(|(_, _, j)| j.clone())
+}
+
+pub(crate) fn forget(url: &str) {
+    if let Ok(mut k) = KNOWN.lock() {
+        k.retain(|(u, _, _)| u != url);
+    }
 }
 
 /// Asks the extractor for everything it knows about an address.

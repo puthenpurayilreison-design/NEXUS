@@ -81,7 +81,7 @@ const Proof: React.FC<{ metadata?: OmniMessageMetadata | null; live?: LiveOmniEx
   const v = metadata?.verification || live?.verification || null;
   const status = v?.status || 'model_only';
   const provider = metadata?.provider_used || live?.providerUsed || '';
-  const lines = [...tools.map((t) => `${t.title}: ${t.summary}`), ...(v?.evidence ?? []), ...(v?.confirmed_errors ?? []).map((e) => `Corrected: ${e}`)];
+  const lines = [...tools.map((t) => `${t.title}: ${t.summary}`), ...(v?.evidence ?? []).filter((e) => !tools.some((t) => e.endsWith(t.summary))), ...(v?.confirmed_errors ?? []).map((e) => `Corrected: ${e}`)];
   if ((status === 'model_only' || status === 'code_read') && lines.length === 0 && !provider.startsWith('openai_compatible:')) return null;
   const good = status === 'verified' || status === 'self_corrected';
   const label = status === 'verified' ? 'Checked by calculation' : status === 'self_corrected' ? 'Checked and corrected' : status === 'advisory' ? 'Read with care' : status === 'code_read' ? 'Code read for mistakes, not run' : tools.length ? 'Tools used' : `Answered by ${provider.replace(/^openai_compatible:/, '')}`;
@@ -535,7 +535,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
             <div className="ai-flow">
               {messages.length === 0 ? (
                 <div className="ai-hello">
-                  <AiOrb busy={false} size={104} />
+                  <AiOrb busy={false} size={136} />
                   <h3>{ready || hasEnabledFallback ? hello() : 'An assistant that stays on this computer'}</h3>
                   {ai.status && !ready && !hasEnabledFallback ? (
                     <div className="ai-setup" data-testid="ai-diagnostic-banner">
