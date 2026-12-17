@@ -1,0 +1,51 @@
+# Settings
+  ok   section art
+  ok   section downloads
+  ok   section files
+  ok   section vault
+  ok   section app
+  ok   section about
+  ok   section look
+  ok   theme is saved
+  ok   theme is shown
+  ok   the reveal ends
+  ok   two fast changes: the last one wins
+  ok   a number out of range stops at the limit
+  ok   speed limit switch
+  ok   folder is saved
+  ok   Escape gives the folder back
+  ok   reset
+  ok   the question closes
+# Notifications
+  ok   panel opens
+  ok   Escape closes it
+  ok   the bell closes it
+# Temp Mail
+  ok   copies the address
+  ok   the mail tells its height
+  ok   copies the code
+  ok   a link is shown before it opens
+  ok   Escape closes only the window on top
+  ok   text view
+  ok   Escape closes the mail
+  ok   search
+  ok   choose the address
+  ok   remove several
+  ok   services
+# Temp Number
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('[data-testid="tempnumber-favorite-row-+15550100123"]')
+
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/pages.mjs:25:118 {
+  log: [
+    `  - waiting for locator('[data-testid="tempnumber-favorite-row-+15550100123"]')`
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.24.0
