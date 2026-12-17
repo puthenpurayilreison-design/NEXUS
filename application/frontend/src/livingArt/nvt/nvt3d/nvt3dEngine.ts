@@ -73,7 +73,7 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
       canvas,
       antialias: tier !== 'low',
       alpha: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'low-power', // a small ornament must not wake the big card of a laptop
       failIfMajorPerformanceCaveat: false,
       preserveDrawingBuffer: true, // reliable QA readbacks/screenshots (§16)
     });

@@ -4,7 +4,29 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.46 (attuale)
+## 1.0.0.47 (attuale)
+
+### Novità
+
+- **Due schede grafiche, ognuna con i suoi numeri.** Sui portatili NEXUS mostrava il carico della grafica Intel con il nome e la temperatura della NVIDIA. Ora legge ogni scheda per conto suo, come Gestione attività: carico, tipo di lavoro (3D, calcolo, video), memoria, temperatura e programmi che la usano. Parte dalla scheda dedicata; nella Home e in PC Analyzer scegli quale vedere.
+- **PC Analyzer con più disegni**: core veloci ed economici separati, mappa dei core negli ultimi due minuti, la memoria come mappa di chi la occupa, anelli per i motori grafici e per i dischi.
+- **Presentazioni animate** in Media Downloader, NEXUS AI, PDF Studio, Compressor e Converter: una piccola scena per ogni cosa che sanno fare. Partono una volta, ripartono col puntatore e portano alla funzione.
+- **Crediti rifatti**: 26.000 luci disegnate dalla scheda grafica scrivono il nome, che diventa solido, e seguono Arena e Claude fino alla fine. Punta un nome per vedere tutto quello che ha fatto.
+- **Video convertiti dalla scheda grafica** quando c'è (NVIDIA, Intel o AMD), nelle qualità Balanced e High. NEXUS la prova prima di usarla, e se rifiuta un film lo converte il processore.
+
+### Corretto
+
+- **La Home non si sposta più sotto il puntatore.** Passando sugli anelli cambiava la scritta sotto, e con lei la larghezza di tutta la pagina: il puntatore finiva fuori dall'anello e tutto ricominciava.
+- **Velocità del processore**: partiva da un orologio interno più alto di quella dichiarata, e mostrava valori che il processore non può avere.
+- Le letture chieste due volte di seguito non danno più valori a caso.
+
+### Più leggero
+
+- A pagina ferma l'app disegna molto meno: via la sfocatura dietro le schede, che su uno sfondo già morbido non si vedeva, i grafici si ridisegnano solo quando si muovono di almeno mezzo pixel, e le decorazioni si fermano da sole o quando guardi un'altra finestra.
+- La scena viva non segue più i 144 o 165 Hz dello schermo e non sveglia la scheda grafica grande. Nemmeno `nvidia-smi` parte più ogni pochi secondi.
+- Le pagine si aprono senza l'attesa voluta di un decimo di secondo.
+
+## 1.0.0.46
 
 ### Corretto
 

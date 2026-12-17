@@ -40,6 +40,10 @@ pub struct CpuTelemetry {
     pub instruction_sets: Vec<String>,
     pub global_usage_pct: f32,
     pub per_core_usage_pct: Vec<f32>,
+    /// For every logical processor, whether its core is an economical one.
+    /// Empty where all cores are the same.
+    #[serde(default)]
+    pub efficient: Vec<bool>,
     pub temperature_celsius: Option<f32>,
 }
 
@@ -55,6 +59,21 @@ pub struct GpuAdapterDetail {
     pub usage_pct: Option<f32>,
     pub temperature_celsius: Option<f32>,
     pub bus_info: Option<String>,
+    /// Part of the processor, not a card of its own.
+    #[serde(default)]
+    pub integrated: bool,
+    /// Computer memory it may borrow, and how much of it is in use.
+    #[serde(default)]
+    pub shared_total_mb: Option<u64>,
+    #[serde(default)]
+    pub shared_used_mb: Option<u64>,
+    #[serde(default)]
+    pub engines: Vec<crate::gpu_counter::EngineLoad>,
+    /// Programs that use it now, the busiest first.
+    #[serde(default)]
+    pub programs: Vec<crate::gpu_counter::EngineLoad>,
+    #[serde(skip)]
+    pub processes: Vec<(u32, f32)>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -199,6 +218,9 @@ pub struct TelemetryPoint {
     pub cpu_pct: f32,
     pub ram_pct: f32,
     pub gpu_pct: Option<f32>,
+    /// Every card, in the order of `gpu.adapters`.
+    #[serde(default)]
+    pub gpus: Vec<Option<f32>>,
     pub rx_bps: u64,
     pub tx_bps: u64,
 }
@@ -1117,11 +1139,12 @@ mod win32_ffi {
 
     /// The busiest programs. Processor time is what each one used since the
     /// last look; the old reading answered 0 % for all of them.
-    pub fn read_top_processes(prev: &mut (Option<Instant>, HashMap<u32, u64>), cores: usize) -> (Vec<ProcessSummary>, usize) {
+    pub fn read_top_processes(prev: &mut (Option<Instant>, HashMap<u32, u64>), cores: usize) -> (Vec<ProcessSummary>, usize, HashMap<u32, String>) {
         let all = readings::processes();
         let room = prev.0.map_or(0.0, |t| t.elapsed().as_secs_f64() * 10_000_000.0 * cores.max(1) as f64);
         let now: HashMap<u32, u64> = all.iter().map(|(pid, _, time, _)| (*pid, *time)).collect();
         let count = all.len();
+        let names = all.iter().map(|(pid, name, ..)| (*pid, name.clone())).collect();
         let list = all
             .into_iter()
             .map(|(pid, name, time, memory_bytes)| ProcessSummary {
@@ -1133,7 +1156,7 @@ mod win32_ffi {
             })
             .collect();
         *prev = (Some(Instant::now()), now);
-        (readings::by_program(list), count)
+        (readings::by_program(list), count, names)
     }
 
     fn split_hive(full_key: &str) -> Option<(usize, &str)> {
@@ -1345,6 +1368,7 @@ struct AnalyzerState {
     cpu_model: String,
     cpu_vendor: String,
     cpu_mhz: u64,
+    cpu_efficient: Vec<bool>,
     cpu_stepping: Option<String>,
     cpu_flags: Vec<String>,
     logical_cores: usize,
@@ -1370,6 +1394,7 @@ struct AnalyzerState {
 pub struct PcAnalyzer {
     state: Arc<Mutex<AnalyzerState>>,
     gpu_probe_running: Arc<std::sync::atomic::AtomicBool>,
+    ask_maker_for_heat: Arc<std::sync::atomic::AtomicBool>,
     phase: Arc<std::sync::atomic::AtomicU8>,
     db: Option<Database>,
     data_dir: PathBuf,
@@ -1393,6 +1418,108 @@ impl Drop for TempBenchFileGuard {
     }
 }
 
+/// Puts every reading on the card it belongs to. Two entries of Windows with
+/// the same name are one card only where the computer has one of that name.
+fn join_readings(gpu: &mut GpuTelemetry, readings: Vec<crate::gpu_counter::CardReading>) {
+    let same = |a: &str, b: &str| {
+        let plain = |s: &str| s.to_lowercase().replace("nvidia ", "").replace("(r)", "").replace("(tm)", "").split_whitespace().collect::<Vec<_>>().join(" ");
+        plain(a) == plain(b)
+    };
+    if gpu.adapters.is_empty() {
+        gpu.detected = true;
+        gpu.note.clear();
+        gpu.adapters = readings
+            .iter()
+            .enumerate()
+            .map(|(index, r)| GpuAdapterDetail {
+                index,
+                model: r.name.clone(),
+                vendor: match r.vendor_id {
+                    0x10DE => "NVIDIA",
+                    0x1002 | 0x1022 => "AMD",
+                    0x8086 => "Intel",
+                    _ => "",
+                }
+                .into(),
+                driver_version: None,
+                driver_date: None,
+                vram_total_mb: Some(r.own_memory_mb).filter(|mb| *mb > 0),
+                vram_used_mb: None,
+                usage_pct: None,
+                temperature_celsius: None,
+                bus_info: None,
+                integrated: crate::gpu_counter::is_integrated("", &r.name),
+                shared_total_mb: None,
+                shared_used_mb: None,
+                engines: Vec::new(),
+                programs: Vec::new(),
+                processes: Vec::new(),
+            })
+            .collect();
+        gpu.adapters.sort_by_key(|a| (a.integrated, std::cmp::Reverse(a.vram_total_mb.unwrap_or(0))));
+    }
+    let mut taken = vec![false; gpu.adapters.len()];
+    for r in readings {
+        let free = (0..taken.len()).find(|i| !taken[*i] && same(&gpu.adapters[*i].model, &r.name));
+        // A driver can call itself differently in the two places: then the maker decides.
+        let maker = match r.vendor_id {
+            0x10DE => "nvidia",
+            0x1002 | 0x1022 => "amd",
+            0x8086 => "intel",
+            _ => "?",
+        };
+        let by_maker = || (0..taken.len()).find(|i| !taken[*i] && format!("{} {}", gpu.adapters[*i].vendor, gpu.adapters[*i].model).to_lowercase().contains(maker));
+        let named = free.or_else(|| (0..taken.len()).find(|i| same(&gpu.adapters[*i].model, &r.name)));
+        let Some(i) = named.or_else(by_maker) else { continue };
+        let a = &mut gpu.adapters[i];
+        // The same card listed a second time: keep the entry that is at work.
+        if taken[i] && r.usage_pct.unwrap_or(0.0) <= a.usage_pct.unwrap_or(0.0) {
+            continue;
+        }
+        taken[i] = true;
+        a.usage_pct = r.usage_pct;
+        a.temperature_celsius = r.temperature_celsius;
+        a.shared_total_mb = Some(r.shared_memory_mb).filter(|mb| *mb > 0);
+        a.shared_used_mb = r.shared_used_mb;
+        // The registry stops at 4 GB for some drivers.
+        a.vram_total_mb = a.vram_total_mb.max(Some(r.own_memory_mb).filter(|mb| *mb > 0));
+        a.vram_used_mb = r.own_used_mb;
+        a.engines = r.engines;
+        a.processes = r.processes;
+    }
+    for (a, known) in gpu.adapters.iter_mut().zip(taken) {
+        if !known {
+            // Nothing is known now, and an old number would look like a new one.
+            a.usage_pct = None;
+        }
+    }
+    if let Some(a) = gpu.adapters.first() {
+        gpu.model = Some(a.model.clone());
+        gpu.vendor = Some(a.vendor.clone());
+        gpu.driver_version = a.driver_version.clone();
+        gpu.driver_date = a.driver_date.clone();
+        gpu.usage_pct = a.usage_pct;
+        gpu.temperature_celsius = a.temperature_celsius;
+        gpu.vram_total_mb = a.vram_total_mb;
+        gpu.vram_used_mb = a.vram_used_mb;
+    }
+}
+
+/// The programs behind the load of a card, by name.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn programs_of(processes: &[(u32, f32)], names: &std::collections::HashMap<u32, String>) -> Vec<crate::gpu_counter::EngineLoad> {
+    let mut sum: std::collections::HashMap<String, f32> = Default::default();
+    for (pid, pct) in processes {
+        if let Some(name) = names.get(pid) {
+            *sum.entry(name.trim_end_matches(".exe").to_string()).or_default() += pct;
+        }
+    }
+    let mut list: Vec<_> = sum.into_iter().map(|(kind, pct)| crate::gpu_counter::EngineLoad { kind, pct: (pct.min(100.0) * 10.0).round() / 10.0 }).collect();
+    list.sort_by(|a, b| b.pct.total_cmp(&a.pct));
+    list.truncate(5);
+    list
+}
+
 impl PcAnalyzer {
     pub fn with_storage(db: Database, data_dir: PathBuf) -> Self {
         let mut me = Self::new();
@@ -1414,6 +1541,10 @@ impl PcAnalyzer {
         let cpu_mhz = win32_ffi::query_reg_value(cpu_key, "~MHz")
             .and_then(|s| s.parse::<u64>().ok())
             .unwrap_or(0);
+        let cpu_mhz = crate::gpu_counter::base_clock_mhz(cores).unwrap_or(cpu_mhz);
+        let kinds = crate::gpu_counter::core_kinds();
+        let fastest = kinds.iter().map(|k| k.1).max().unwrap_or(0);
+        let cpu_efficient = if kinds.len() == cores && kinds.iter().any(|k| k.1 != fastest) { kinds.iter().map(|k| k.1 != fastest).collect() } else { Vec::new() };
         let cpu_stepping = win32_ffi::query_reg_value(cpu_key, "Identifier");
 
         let ver_key = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion";
@@ -1465,6 +1596,7 @@ impl PcAnalyzer {
                 cpu_model,
                 cpu_vendor,
                 cpu_mhz,
+                cpu_efficient,
                 cpu_stepping,
                 cpu_flags: detect_cpu_instruction_sets(),
                 logical_cores: cores,
@@ -1472,6 +1604,7 @@ impl PcAnalyzer {
                 os_specs,
             })),
             gpu_probe_running: Default::default(),
+            ask_maker_for_heat: Default::default(),
             phase: Default::default(),
             db: None,
             data_dir: std::env::temp_dir(),
@@ -1500,6 +1633,7 @@ impl PcAnalyzer {
                 motherboard: probe_linux_motherboard(),
             })),
             gpu_probe_running: Default::default(),
+            ask_maker_for_heat: Default::default(),
             phase: Default::default(),
             db: None,
             data_dir: std::env::temp_dir(),
@@ -1514,7 +1648,15 @@ impl PcAnalyzer {
             .cached_gpu
             .clone();
         let fresh = cached.as_ref().is_some_and(|(ts, g)| {
-            let ttl = if g.usage_pct.is_none() {
+            // On Windows the counters give the moving numbers, so what is asked
+            // here (names, drivers, sizes) does not change. Elsewhere the load
+            // itself comes from here.
+            // On Windows the counters bring the moving numbers; names, drivers and
+            // sizes stay. Only a driver that keeps its temperature to itself is
+            // asked again, through the maker's tool. Elsewhere the load comes from here.
+            let ttl = if cfg!(target_os = "windows") {
+                if self.ask_maker_for_heat.load(std::sync::atomic::Ordering::Relaxed) { 20 } else { 900 }
+            } else if g.usage_pct.is_none() {
                 300
             } else if overview_mode {
                 15
@@ -1544,12 +1686,17 @@ impl PcAnalyzer {
                 probed
             }
         };
-        if let Some(load) = crate::gpu_counter::sample() {
-            gpu.usage_pct = Some(load.usage_pct);
-            gpu.vram_used_mb = load.vram_used_mb.or(gpu.vram_used_mb);
-            if let Some(first) = gpu.adapters.first_mut() {
-                first.usage_pct = gpu.usage_pct;
-                first.vram_used_mb = gpu.vram_used_mb;
+        let told_heat: Vec<Option<f32>> = gpu.adapters.iter().map(|a| a.temperature_celsius).collect();
+        let readings = crate::gpu_counter::sample();
+        if !readings.is_empty() {
+            join_readings(&mut gpu, readings);
+            let silent = gpu.adapters.iter().any(|a| a.vendor == "NVIDIA" && a.temperature_celsius.is_none());
+            let was = self.ask_maker_for_heat.swap(silent, std::sync::atomic::Ordering::Relaxed);
+            if silent && was {
+                // The last answer of the tool, at most some seconds old.
+                for (a, told) in gpu.adapters.iter_mut().zip(told_heat) {
+                    a.temperature_celsius = a.temperature_celsius.or(told);
+                }
             }
         }
         Ok(gpu)
@@ -1606,12 +1753,23 @@ impl PcAnalyzer {
     }
 
     pub fn snapshot(&self) -> NexusResult<FullSystemSnapshot> {
-        self.snapshot_inner(true)
+        // Home, the history and this page all ask. Whoever comes right after
+        // somebody else gets the same loads instead of a difference over a few
+        // milliseconds, which is only noise.
+        let wait = self.state.lock().ok().and_then(|g| g.last_overview.as_ref().map(|(at, _)| MIN_SAMPLE_GAP.saturating_sub(at.elapsed())));
+        if let Some(wait) = wait.filter(|w| !w.is_zero()) {
+            std::thread::sleep(wait);
+        }
+        let snap = self.snapshot_inner(true)?;
+        if let Ok(mut guard) = self.state.lock() {
+            guard.last_overview = Some((Instant::now(), snap.clone()));
+        }
+        Ok(snap)
     }
 
     #[cfg(target_os = "windows")]
     fn snapshot_inner(&self, include_processes: bool) -> NexusResult<FullSystemSnapshot> {
-        let gpu = self.resolve_gpu_cached(!include_processes)?;
+        let mut gpu = self.resolve_gpu_cached(!include_processes)?;
         let mut guard = self
             .state
             .lock()
@@ -1678,6 +1836,7 @@ impl PcAnalyzer {
             l3_cache_kb: guard.cpu_layout.1[2],
             stepping_info: guard.cpu_stepping.clone(),
             instruction_sets: guard.cpu_flags.clone(),
+            efficient: guard.cpu_efficient.clone(),
             global_usage_pct: global_cpu,
             per_core_usage_pct,
             temperature_celsius: None,
@@ -1692,7 +1851,12 @@ impl PcAnalyzer {
         let battery = win32_ffi::read_battery_fast().unwrap_or_else(Self::probe_battery);
         let (procs, proc_count) = if include_processes {
             let cores = guard.logical_cores;
-            win32_ffi::read_top_processes(&mut guard.prev_programs, cores)
+            let (list, count, names) = win32_ffi::read_top_processes(&mut guard.prev_programs, cores);
+            for a in &mut gpu.adapters {
+                a.programs = programs_of(&a.processes, &names);
+            }
+            guard.os_specs.process_count = count;
+            (list, count)
         } else {
             (Vec::new(), guard.os_specs.process_count)
         };
@@ -1710,6 +1874,7 @@ impl PcAnalyzer {
             cpu_pct: global_cpu,
             ram_pct,
             gpu_pct: gpu.usage_pct,
+            gpus: gpu.adapters.iter().map(|a| a.usage_pct).collect(),
             rx_bps: total_rx_bps,
             tx_bps: total_tx_bps,
         };
@@ -1806,6 +1971,7 @@ impl PcAnalyzer {
             instruction_sets: guard.static_cpu.instruction_sets.clone(),
             global_usage_pct: global_cpu,
             per_core_usage_pct: per_core,
+            efficient: Vec::new(),
             temperature_celsius: cpu_temp,
         };
 
@@ -2012,6 +2178,7 @@ impl PcAnalyzer {
             cpu_pct: global_cpu,
             ram_pct,
             gpu_pct: gpu.usage_pct,
+            gpus: gpu.adapters.iter().map(|a| a.usage_pct).collect(),
             rx_bps: total_rx_bps,
             tx_bps: total_tx_bps,
         };
@@ -2063,6 +2230,12 @@ impl PcAnalyzer {
                     usage_pct: c[1].parse().ok(),
                     temperature_celsius: c[2].parse().ok(),
                     bus_info: None,
+                    integrated: false,
+                    shared_total_mb: None,
+                    shared_used_mb: None,
+                    engines: Vec::new(),
+                    programs: Vec::new(),
+                    processes: Vec::new(),
                 })
             })
             .collect()
@@ -2097,6 +2270,12 @@ impl PcAnalyzer {
                     usage_pct: None,
                     temperature_celsius: None,
                     bus_info: None,
+                    integrated: false,
+                    shared_total_mb: None,
+                    shared_used_mb: None,
+                    engines: Vec::new(),
+                    programs: Vec::new(),
+                    processes: Vec::new(),
                 })
             })
             .collect()
@@ -2136,6 +2315,12 @@ impl PcAnalyzer {
                 usage_pct: read("gpu_busy_percent").and_then(|s| s.parse().ok()),
                 temperature_celsius: None,
                 bus_info: None,
+                integrated: false,
+                shared_total_mb: None,
+                shared_used_mb: None,
+                engines: Vec::new(),
+                programs: Vec::new(),
+                processes: Vec::new(),
             });
         }
         cards
@@ -2157,7 +2342,11 @@ impl PcAnalyzer {
                 None => cards.push(other),
             }
         }
-        cards.sort_by_key(|c| std::cmp::Reverse(c.vram_total_mb.unwrap_or(0)));
+        for c in &mut cards {
+            c.integrated = crate::gpu_counter::is_integrated(&c.vendor, &c.model);
+        }
+        // The card first, the graphics of the processor after it.
+        cards.sort_by_key(|c| (c.integrated, std::cmp::Reverse(c.vram_total_mb.unwrap_or(0))));
         for (i, c) in cards.iter_mut().enumerate() {
             c.index = i;
         }
@@ -3250,6 +3439,44 @@ mod tests {
         for unsure in ["rundll32.exe shell32.dll,Run", "nexus --start", "%NOT_SET_ANYWHERE%/x.exe", ""] {
             assert!(!leads_nowhere(unsure), "{unsure}");
         }
+    }
+
+    #[test]
+    fn a_laptop_with_two_cards() {
+        use crate::gpu_counter::CardReading;
+        let card = |model: &str, vendor: &str, integrated: bool, mb: Option<u64>| GpuAdapterDetail {
+            index: 0,
+            model: model.into(),
+            vendor: vendor.into(),
+            driver_version: None,
+            driver_date: None,
+            vram_total_mb: mb,
+            vram_used_mb: None,
+            usage_pct: None,
+            temperature_celsius: Some(40.0),
+            bus_info: None,
+            integrated,
+            shared_total_mb: None,
+            shared_used_mb: None,
+            engines: Vec::new(),
+            programs: Vec::new(),
+            processes: Vec::new(),
+        };
+        let mut gpu = GpuTelemetry::nothing("");
+        gpu.adapters = vec![card("NVIDIA GeForce RTX 5050 Laptop GPU", "NVIDIA", false, Some(8151)), card("Intel(R) UHD Graphics", "Intel Corporation", true, Some(128))];
+        let read = |name: &str, luid: u64, pct: f32, heat: Option<f32>| CardReading { luids: vec![luid], name: name.into(), usage_pct: Some(pct), temperature_celsius: heat, own_used_mb: Some(10), ..Default::default() };
+        // Windows lists the Intel first, and the NVIDIA twice.
+        join_readings(&mut gpu, vec![read("Intel(R) UHD Graphics", 1, 79.0, None), read("NVIDIA GeForce RTX 5050 Laptop GPU", 2, 0.0, Some(55.0)), read("NVIDIA GeForce RTX 5050 Laptop GPU", 3, 0.0, None)]);
+        assert_eq!((gpu.usage_pct, gpu.temperature_celsius), (Some(0.0), Some(55.0)), "the RTX keeps its own numbers");
+        assert_eq!(gpu.adapters[1].usage_pct, Some(79.0));
+        assert_eq!(gpu.adapters[1].temperature_celsius, None, "no heat of another card");
+        // Without names from the registry the cards of Windows are used.
+        let mut bare = GpuTelemetry::nothing("Looking");
+        join_readings(&mut bare, vec![read("Intel(R) UHD Graphics", 1, 79.0, None), read("NVIDIA GeForce RTX 5050 Laptop GPU", 2, 3.0, None)]);
+        assert_eq!((bare.model.as_deref(), bare.usage_pct, bare.adapters.len()), (Some("NVIDIA GeForce RTX 5050 Laptop GPU"), Some(3.0), 2));
+        let names = std::collections::HashMap::from([(1, "dwm.exe".to_string()), (2, "game.exe".to_string()), (3, "game.exe".to_string())]);
+        let list = programs_of(&[(1, 5.0), (2, 20.0), (3, 2.5), (9, 1.0)], &names);
+        assert_eq!(list.iter().map(|p| (p.kind.as_str(), p.pct)).collect::<Vec<_>>(), [("game", 22.5), ("dwm", 5.0)]);
     }
 
     #[test]

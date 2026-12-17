@@ -5,6 +5,8 @@ import { nexusRpc } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
 import { GlassButton, SegmentedGlassBar } from '../components/GlassUI';
 import type { PartId } from './analyzer/Board';
+import { useCard } from '../state/graphics';
+import { noteCores } from './analyzer/coreLog';
 import { Details } from './analyzer/Details';
 import { Health } from './analyzer/Health';
 import { Overview } from './analyzer/Overview';
@@ -30,6 +32,7 @@ function useReadings(first: FullSystemSnapshot | null) {
       try {
         const s = await nexusRpc<FullSystemSnapshot>('analyzer_snapshot');
         if (gone) return;
+        noteCores(Date.now(), s.cpu.per_core_usage_pct);
         setSnap(s);
         setWrong(null);
       } catch (e: unknown) {
@@ -59,7 +62,8 @@ export const PcAnalyzer: React.FC<{
 }> = ({ fallbackSummary, notify, onNavigate }) => {
   const [tab, setTab] = useState<Tab>('overview');
   const [part, setPart] = useState<PartId>('cpu');
-  const { snap, wrong, retry } = useReadings(fallbackSummary);
+  const { snap: raw, wrong, retry } = useReadings(fallbackSummary);
+  const { s: snap, card, choose } = useCard(raw);
   const saving = useRef(false);
 
   const save = async (format: 'html' | 'json') => {
@@ -132,7 +136,7 @@ export const PcAnalyzer: React.FC<{
         tab === 'details' ? (
           <Details s={snap} notify={notify} />
         ) : (
-          <Overview s={snap} part={part} onPart={setPart} onNavigate={onNavigate} onDetails={() => setTab('details')} />
+          <Overview s={snap} part={part} onPart={setPart} card={card} onCard={choose} onNavigate={onNavigate} onDetails={() => setTab('details')} />
         )
       ) : wrong ? (
         <div className="nx-card md-empty">

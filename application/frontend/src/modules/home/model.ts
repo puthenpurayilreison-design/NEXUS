@@ -2,6 +2,7 @@ import type { DashboardOverview, DriveInfo, FullSystemSnapshot, ModuleId } from 
 import { formatBytes } from '../../api/client';
 import type { ActivityItem } from '../../state/activity';
 import { phaseLabel } from '../../state/activity';
+import { shortCard } from '../../utils/hardware';
 
 export type MetricId = 'cpu' | 'gpu' | 'ram' | 'disk';
 
@@ -50,12 +51,10 @@ export function metricsOf(s: FullSystemSnapshot): Metric[] {
       color: 'var(--viz-gpu)',
       note:
         s.gpu.usage_pct === null
-          ? s.gpu.note.startsWith('Detecting')
+          ? /^(Detecting|Looking)/.test(s.gpu.note)
             ? 'Looking for it'
             : 'No load sensor here'
-          : s.gpu.temperature_celsius !== null
-            ? `${Math.round(s.gpu.temperature_celsius)} °C`
-            : s.gpu.vendor || 'Live load',
+          : [shortCard(s.gpu.model), s.gpu.temperature_celsius !== null ? `${Math.round(s.gpu.temperature_celsius)} °C` : ''].filter(Boolean).join(', ') || 'Live load',
     },
     {
       id: 'ram',

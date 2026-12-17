@@ -11,7 +11,7 @@ while read -r f; do
     application/frontend/web-bundle/*|application/frontend/public/*) ;;
     application/frontend/src/*) case "${f,,}" in
       *media*) add media media_real;; *downloadmanager*|*dl*) add downloads dl_real;; *converter*|*modules/files/*|*styles/files*) add converter files_real;; *compressor*) add compressor files_real;;
-      *pdf*) add images-pdf pdf_real;; *qr*) add qr qr_real;; *vault*) add vault vault_real;; *cleaner*) add cleaner clean_real;; *analyzer*) add analyzer "";; *livingart*) add home living;; *home*) add home "";;
+      *pdf*) add images-pdf pdf_real;; *qr*) add qr qr_real;; *vault*) add vault vault_real;; *cleaner*) add cleaner clean_real;; *analyzer*|*graphics*) add analyzer analyzer;; *livingart*) add home living;; *showcase*|*livechart*|*motionkit*) add "images-pdf compressor media home" "pages quiet";; *home*) add home "";;
       *settings*) add settings pages;; *tempmail*) add tempmail pages;; *tempnumber*) add tempnumber pages;; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*) add ai pages;;
       *credits*|*aboutmodal*) add home credits;; *) SHARED=yes;; esac;;
   esac

@@ -25,6 +25,15 @@ export function tidyMaker(raw: string | null | undefined): string {
   return known.find(([r]) => r.test(s))?.[1] ?? s.replace(/[,\s]+(computer\s+)?(inc|co|corp|corporation|ltd|llc|gmbh|limited)\b\.?/gi, '').replace(/[,.\s]+$/, '');
 }
 
+/** What people call a card: "NVIDIA GeForce RTX 5050 Laptop GPU" is an RTX 5050. */
+export function shortCard(raw: string | null | undefined): string {
+  return tidyModel(raw)
+    .replace(/^(NVIDIA|AMD|Intel)\s+/i, '')
+    .replace(/^(GeForce|Radeon(?=\s+(RX|Pro)))\s+/i, '')
+    .replace(/\s+(Laptop|Mobile)?\s*GPU\b/i, '')
+    .trim();
+}
+
 const PROGRAMS: Record<string, string> = {
   svchost: 'Windows services',
   system: 'Windows',

@@ -7,7 +7,7 @@ import { useFrameLoop } from '../../components/motionKit';
    quietly. Everything is drawn: no picture is loaded and nothing here says
    anything about the link. */
 export const LANDING = 0.44;
-export type ShowId = SupportedPlatformLogoId | 'site';
+export type ShowId = SupportedPlatformLogoId | 'site' | 'idle';
 
 interface View { c: CanvasRenderingContext2D; w: number; h: number; x: number; y: number; light: boolean; gold: boolean }
 type Scene = (v: View, t: number, busy: number) => void;
@@ -138,7 +138,24 @@ const site: Scene = ({ c, w, h, x, y, light }, t, busy) => {
   for (let i = 0; i < 6; i++) { const q = ((t * 0.3 + busy * 0.9 + i / 6) % 1); const a = i * 1.1 + turn * 0.4; const ex = x + Math.cos(a) * R * 1.5, ey = Y0 + Math.sin(a) * R * 0.5; const n = 18; c.globalAlpha = Math.sin(q * Math.PI) * 0.75 * out(t / 0.8); c.beginPath(); for (let k = 0; k <= n; k++) { const u = clamp(q * 1.4 - 0.4 + (k / n) * 0.4); const px = x + (ex - x) * u, py = y + (ey - y) * u - Math.sin(u * Math.PI) * 60; if (k) c.lineTo(px, py); else c.moveTo(px, py); } c.stroke(); }
 };
 
-const SCENES: Record<ShowId, Scene> = { youtube, tiktok, instagram, facebook, x: xcom, site };
+/* Nothing typed yet: the light of every site runs down into the field. */
+const IDLE = ['#ff2d35', '#25c9c4', '#d62976', '#2f7df6', '#8d99b3'];
+const idle: Scene = ({ c, w, h, x, light }, t) => {
+  const rest = 1 - 0.72 * clamp((t - 11) / 4); const top = h * 0.4, floor = h * 0.745;
+  c.lineCap = 'round';
+  for (let k = 0; k < 5; k++) for (let n = 0; n < 9; n++) {
+    const i = k * 9 + n; const x0 = x + (k - 2) * 46; const spread = (at(i) - 0.5) * 2; const x1 = x + (k - 2) * w * 0.17 + spread * w * 0.15;
+    const p = (u: number): [number, number] => { const v = 1 - u; const my = top + (floor - top) * 0.62; return [v * v * v * x0 + 3 * v * v * u * x0 + 3 * v * u * u * x1 + u * u * u * x1, v * v * v * top + 3 * v * v * u * my + 3 * v * u * u * (my - 26) + u * u * u * floor]; };
+    const grow = out((t - k * 0.09 - n * 0.03) / 1.3); if (grow <= 0) continue;
+    c.strokeStyle = IDLE[k]; c.lineWidth = 1; c.globalAlpha = (light ? 0.15 : 0.2) * (0.4 + 0.6 * at(i + 70)); // They come out below the words, not through them.
+    c.beginPath(); c.moveTo(...p(0.46 * grow)); for (let s = 1; s <= 12; s++) c.lineTo(...p((0.46 + (s / 12) * 0.54) * grow)); c.stroke();
+    // A bright piece travels along every thread, each in its own time.
+    const q = (t * (0.2 + at(i + 20) * 0.16) + at(i + 40)) % 1; if (q > grow) continue; const tail = 0.1 + at(i + 9) * 0.07;
+    for (let s = 0; s < 7; s++) { const a = Math.max(0, q - tail * (1 - s / 7)), b = Math.max(0, q - tail * (1 - (s + 1) / 7)); if (b <= 0.46) continue; c.globalAlpha = clamp((b - 0.46) / 0.16) * Math.sin(q * Math.PI) * ((s + 1) / 7) ** 2 * (light ? 0.72 : 0.9) * rest; c.lineWidth = 1 + (s / 6) * 1.7; c.beginPath(); c.moveTo(...p(a)); c.lineTo(...p(b)); c.stroke(); }
+  }
+};
+
+const SCENES: Record<ShowId, Scene> = { idle, youtube, tiktok, instagram, facebook, x: xcom, site };
 
 export const PlatformShow: React.FC<{ id: ShowId; reading: boolean; light: boolean; gold: boolean; quiet: boolean; delay?: number }> = ({ id, reading, light, gold, quiet, delay = LANDING }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -156,7 +173,8 @@ export const PlatformShow: React.FC<{ id: ShowId; reading: boolean; light: boole
       const t = (now - start.current) / 1000; if (t <= 0) return;
       c.save(); SCENES[id]({ c, w, h, x: w / 2, y: h * 0.31, light, gold }, t, b.sum); c.restore();
     },
-    { fps: 60, enabled: !quiet }
+    // After the landing the world only breathes; half the drawings are enough for that.
+    { fps: () => (id === 'idle' ? (performance.now() - start.current < 16000 ? 30 : 0.5) : reading || performance.now() - start.current < 6000 ? 60 : 30), enabled: !quiet }
   );
   return <canvas ref={canvas} className="md-show" data-quiet={quiet || undefined} aria-hidden="true" />;
 };

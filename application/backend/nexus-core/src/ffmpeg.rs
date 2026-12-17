@@ -195,6 +195,71 @@ pub async fn run(
     }
 }
 
+/// A graphics card that really encodes H.264 here. FFmpeg lists every encoder it
+/// was built with, whether or not there is a card for it, so each is tried on a
+/// few made-up pictures, once.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CardEncoder {
+    Nvidia,
+    Intel,
+    Amd,
+}
+
+impl CardEncoder {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Nvidia => "h264_nvenc",
+            Self::Intel => "h264_qsv",
+            Self::Amd => "h264_amf",
+        }
+    }
+
+    /// The same quality step as `-crf` of the processor's encoder.
+    fn settings(self, crf: &str) -> Vec<String> {
+        let list: Vec<&str> = match self {
+            Self::Nvidia => vec!["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", crf, "-b:v", "0", "-spatial-aq", "1", "-pix_fmt", "yuv420p"],
+            Self::Intel => vec!["-c:v", "h264_qsv", "-preset", "medium", "-global_quality", crf, "-pix_fmt", "nv12"],
+            Self::Amd => vec!["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", crf, "-qp_p", crf, "-pix_fmt", "yuv420p"],
+        };
+        list.into_iter().map(String::from).collect()
+    }
+}
+
+pub async fn card_encoder() -> Option<CardEncoder> {
+    static FOUND: tokio::sync::OnceCell<Option<CardEncoder>> = tokio::sync::OnceCell::const_new();
+    *FOUND
+        .get_or_init(|| async {
+            let bin = ConverterManager::find_binary("ffmpeg")?;
+            for card in [CardEncoder::Nvidia, CardEncoder::Intel, CardEncoder::Amd] {
+                let mut args: Vec<String> = ["-hide_banner", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=0.4"].map(String::from).to_vec();
+                args.extend(card.settings("23"));
+                args.extend(["-f", "null", "-"].map(String::from));
+                let mut cmd = crate::tokio_cmd_no_window(&bin);
+                cmd.args(&args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
+                let tried = tokio::time::timeout(std::time::Duration::from_secs(12), cmd.status()).await;
+                if matches!(tried, Ok(Ok(s)) if s.success()) {
+                    return Some(card);
+                }
+            }
+            None
+        })
+        .await
+}
+
+/// The same work with the card as the encoder. `None` when there is nothing to
+/// encode as H.264.
+pub fn on_card(args: &[String], card: CardEncoder) -> Option<Vec<String>> {
+    let from = args.windows(2).position(|w| w[0] == "-c:v" && w[1] == "libx264")?;
+    let crf = args[from..].windows(2).find(|w| w[0] == "-crf")?[1].clone();
+    // `-c:v libx264 -preset x -crf y -pix_fmt z`
+    let to = from + 2 + args[from + 2..].chunks(2).take_while(|c| matches!(c[0].as_str(), "-preset" | "-crf" | "-pix_fmt")).count() * 2;
+    let mut out = args[..from].to_vec();
+    out.extend(card.settings(&crf));
+    out.extend_from_slice(&args[to..]);
+    debug_assert!(out.iter().any(|a| a == card.name()));
+    Some(out)
+}
+
 /// The last useful line, in words where the usual cases are concerned.
 pub fn reason(stderr: &str) -> String {
     let low = stderr.to_lowercase();
@@ -231,6 +296,17 @@ pub fn reason(stderr: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_card_takes_over_only_the_encoder() {
+        let words = |t: &str| t.split(' ').map(String::from).collect::<Vec<_>>();
+        let cpu = words("-i a.mkv -map 0:V:0 -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -vf scale=2 -c:a copy out.mp4");
+        let nv = on_card(&cpu, CardEncoder::Nvidia).unwrap().join(" ");
+        assert!(nv.starts_with("-i a.mkv -map 0:V:0 -c:v h264_nvenc ") && nv.contains("-cq 19 ") && nv.ends_with(" -vf scale=2 -c:a copy out.mp4"), "{nv}");
+        assert!(!nv.contains("-crf") && !nv.contains("libx264"));
+        assert_eq!(on_card(&words("-i a.webm -c:v libvpx-vp9 -crf 33 out.webm"), CardEncoder::Intel), None);
+        assert_eq!(on_card(&words("-i a.mkv -c:v copy out.mp4"), CardEncoder::Intel), None);
+    }
 
     #[test]
     fn a_cover_is_not_a_film() {

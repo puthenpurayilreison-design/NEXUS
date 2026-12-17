@@ -15,7 +15,7 @@ const Face: React.FC<{ who: Who; large?: boolean }> = ({ who, large }) => {
 };
 
 const ACTS: Act[] = ['name', 'pair', 'cast'];
-const LASTS: Partial<Record<Act, number>> = { name: 4200, pair: 6400 };
+const LASTS: Partial<Record<Act, number>> = { name: 4600, pair: 6800 };
 const SPRING = { type: 'spring' as const, stiffness: 210, damping: 24 };
 
 export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
@@ -23,6 +23,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
   const [act, setAct] = useState<Act>('name');
   const [round, setRound] = useState(0);
   const [version, setVersion] = useState('');
+  const [lit, setLit] = useState<Who | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -86,7 +87,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
             {act === 'name' && (
               <motion.section key={`n${round}`} className="cr-act cr-name" exit={{ opacity: 0, transition: { duration: 0.22 } }}>
                 <h2>{TEXT.title}</h2>
-                <motion.p {...rise(1.7)}>{TEXT.madeBy}</motion.p>
+                <motion.p initial={{ opacity: 0, letterSpacing: '0.34em', filter: 'blur(8px)' }} animate={{ opacity: 1, letterSpacing: '-0.012em', filter: 'blur(0px)' }} transition={{ duration: 1.25, delay: 1.95, ease: [0.16, 1, 0.3, 1] }}>{TEXT.madeBy}</motion.p>
               </motion.section>
             )}
             {act === 'pair' && (
@@ -95,6 +96,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
                   <motion.div initial={{ x: -190, opacity: 0, rotate: -14, scale: 0.7 }} animate={{ x: [-190, -70, -70, 14, 0], opacity: 1, rotate: [-14, -4, -4, 3, 0], scale: [0.7, 1, 1, 1.07, 1] }} transition={{ duration: 2.1, times: [0, 0.34, 0.6, 0.76, 1], ease: ['easeOut', 'linear', 'easeIn', 'easeOut'], opacity: { duration: 0.5 } }}><Face who="arena" large /></motion.div>
                   <motion.span className="cr-x" aria-hidden="true" initial={{ scale: 0, rotate: -180, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 15, delay: 1.58 }}>×</motion.span>
                   <motion.div initial={{ x: 190, opacity: 0, rotate: 14, scale: 0.7 }} animate={{ x: [190, 70, 70, -14, 0], opacity: 1, rotate: [14, 4, 4, -3, 0], scale: [0.7, 1, 1, 1.07, 1] }} transition={{ duration: 2.1, times: [0, 0.34, 0.6, 0.76, 1], ease: ['easeOut', 'linear', 'easeIn', 'easeOut'], opacity: { duration: 0.5 } }}><Face who="claude" large /></motion.div>
+                  <motion.i aria-hidden="true" className="cr-flash" initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: [0.2, 1, 1.5], opacity: [0, 1, 0] }} transition={{ duration: 0.85, delay: 1.46, times: [0, 0.12, 1], ease: 'easeOut' }} />
                   <motion.i aria-hidden="true" className="cr-wave" initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: [0.2, 0.4, 4.4], opacity: [0, 0.9, 0] }} transition={{ duration: 1.1, delay: 1.5, times: [0, 0.08, 1], ease: [0.16, 1, 0.3, 1] }} />
                 </div>
                 <h2 aria-label={TEXT.pair.replace('×', 'and')}>
@@ -106,7 +108,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
             {act === 'cast' && (
               <motion.section key={`c${round}`} className="cr-act cr-cast" data-testid="about-credits-section" exit={{ opacity: 0, transition: { duration: 0.2 } }}>
                 <motion.div {...rise(0)} className="cr-brand"><NexusLogoMark size={64} interactive={false} /><h2>{TEXT.title}</h2></motion.div>
-                <ul>
+                <ul data-lit={lit ? true : undefined} onPointerLeave={() => setLit(null)}>
                   {ROLES.map((r, i) => (
                     <motion.li key={r.role} data-testid={`credit-row-${i + 1}`} {...rise(0.14 + i * 0.13)}>
                       <span>{r.role}</span>
@@ -114,7 +116,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
                         {r.who.map((w, k) => (
                           <React.Fragment key={w}>
                             {r.together && k > 0 && <em aria-hidden="true">×</em>}
-                            <motion.b initial={still ? false : { opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 19, delay: 0.32 + i * 0.13 + k * 0.07 }}><Face who={w} />{PEOPLE[w].name}</motion.b>
+                            <motion.b data-me={lit === w || undefined} onPointerEnter={() => setLit(w)} initial={still ? false : { opacity: 0, y: 22, scale: 0.6 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 19, delay: 0.32 + i * 0.13 + k * 0.07 }}><Face who={w} />{PEOPLE[w].name}</motion.b>
                           </React.Fragment>
                         ))}
                       </div>

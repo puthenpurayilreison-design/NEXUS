@@ -587,7 +587,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           subtle: {
             bg: 'rgba(7, 16, 36, 0.56)',
             border: 'rgba(154, 194, 250, 0.16)',
-            blur: 'blur(10px) saturate(145%)',
+            blur: 'none',
             shadow:
               'inset 0 1px 2px rgba(2, 6, 23, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.04)',
           },
@@ -596,7 +596,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             hoverBg: 'rgba(26, 45, 90, 0.54)',
             border: 'rgba(190, 216, 255, 0.13)',
             hoverBorder: 'rgba(var(--nexus-accent-rgb), 0.52)',
-            blur: 'blur(30px) saturate(150%)',
+            blur: 'none',
             shadow:
               '0 18px 40px -14px rgba(2, 6, 23, 0.66), 0 2px 8px rgba(2, 6, 23, 0.28), inset 0 1px 0 0 rgba(232, 244, 255, 0.21)',
             hoverShadow:
@@ -622,7 +622,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             hoverBg: 'rgba(186, 214, 255, 0.15)',
             activeBg: 'rgba(186, 214, 255, 0.23)',
             border: 'rgba(165, 198, 245, 0.18)',
-            blur: 'blur(14px) saturate(155%)',
+            blur: 'none',
             activePillBg:
               'linear-gradient(135deg, rgba(37, 99, 235, 0.46) 0%, rgba(var(--nexus-accent-rgb), 0.28) 74%, rgba(217, 169, 91, 0.18) 100%)',
             activePillBorder: 'rgba(var(--nexus-accent-rgb), 0.56)',
@@ -724,7 +724,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           subtle: {
             bg: 'rgba(225, 236, 249, 0.64)',
             border: 'rgba(15, 23, 42, 0.09)',
-            blur: 'blur(8px) saturate(135%)',
+            blur: 'none',
             shadow: 'inset 0 1px 2px rgba(15, 23, 42, 0.05)',
           },
           standard: {
@@ -732,7 +732,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             hoverBg: 'rgba(255, 255, 255, 0.70)',
             border: 'rgba(15, 23, 42, 0.10)',
             hoverBorder: 'rgba(37, 99, 235, 0.38)',
-            blur: 'blur(30px) saturate(185%)',
+            blur: 'none',
             shadow:
               '0 14px 32px -12px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.04), inset 0 1px 0 0 rgba(255, 255, 255, 0.94)',
             hoverShadow:
@@ -758,7 +758,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             hoverBg: 'rgba(15, 23, 42, 0.07)',
             activeBg: 'rgba(15, 23, 42, 0.12)',
             border: 'rgba(15, 23, 42, 0.10)',
-            blur: 'blur(12px) saturate(145%)',
+            blur: 'none',
             activePillBg:
               'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, color-mix(in srgb, var(--nexus-accent) 12%, #ffffff) 100%)',
             activePillBorder: 'rgba(37, 99, 235, 0.30)',
@@ -1335,6 +1335,7 @@ export function resolveThemeVariables(
     // Charts & Scrollbars
     '--viz-cpu': viz.cpu,
     '--viz-gpu': viz.gpu,
+    '--viz-gpu2': themeId === 'gold' ? (appearance === 'dark' ? '#d0588f' : '#b03a72') : appearance === 'dark' ? '#8b5cf6' : '#7c4ddb',
     '--viz-ram': viz.ram,
     '--viz-disk': viz.disk,
     '--viz-down': viz.down,

@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AiOrb } from '../components/AiOrb';
+import { Showcase } from '../components/Showcase';
+import { BinaryScene, CalcScene, CodeScene, WavesScene } from '../components/showcaseScenes';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUp, Bot, Check, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, LoaderCircle, Paperclip, PanelLeft, PenLine, Pencil, Pin, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, X, Zap,
@@ -40,10 +43,10 @@ const MODELS = [
 ];
 
 const STARTERS = [
-  { title: 'An exact calculation', prompt: 'Compute (987654321 * 123456789) - 111111111 and 7^256 mod 13 with exact integer precision.' },
-  { title: 'Explain something hard', prompt: 'Explain how the two-slit experiment works, step by step, for somebody in high school.' },
-  { title: 'Read code for mistakes', prompt: 'Review this code for mistakes and explain each one:\n\n' },
-  { title: 'From binary to text', prompt: 'Decode binary 01001110 01000101 01011000 01010101 01010011 to ASCII text and explain each byte.' },
+  { title: 'An exact calculation', scene: <CalcScene />, prompt: 'Compute (987654321 * 123456789) - 111111111 and 7^256 mod 13 with exact integer precision.' },
+  { title: 'Explain something hard', scene: <WavesScene />, prompt: 'Explain how the two-slit experiment works, step by step, for somebody in high school.' },
+  { title: 'Read code for mistakes', scene: <CodeScene />, prompt: 'Review this code for mistakes and explain each one:\n\n' },
+  { title: 'From binary to text', scene: <BinaryScene />, prompt: 'Decode binary 01001110 01000101 01011000 01010101 01010011 to ASCII text and explain each byte.' },
 ];
 
 /** The thoughts of the model stay closed until somebody asks for them. */
@@ -517,7 +520,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
             <div className="ai-flow">
               {messages.length === 0 ? (
                 <div className="ai-hello">
-                  <i className="tm-art"><Bot size={38} /></i>
+                  <AiOrb busy={false} />
                   <h3>{ready || hasEnabledFallback ? 'What do you want to know?' : 'An assistant that stays on this computer'}</h3>
                   {ai.status && !ready && !hasEnabledFallback ? (
                     <div className="ai-setup" data-testid="ai-diagnostic-banner">
@@ -532,9 +535,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                       </div>
                     </div>
                   ) : <p>Nothing you write leaves this computer{hasEnabledFallback ? ', unless the online service you added has to answer' : ''}.</p>}
-                  <div className="ai-starters">
-                    {STARTERS.map((x) => <button key={x.title} type="button" onClick={() => { nexusAiStore.setComposerText(x.prompt); composerRef.current?.focus(); }}><strong>{x.title}</strong><small>{x.prompt}</small></button>)}
-                  </div>
+                  <Showcase label="Something to begin with" testId="ai-starters" items={STARTERS.map((x) => ({ id: x.title, title: x.title, text: x.prompt, scene: x.scene, run: () => { nexusAiStore.setComposerText(x.prompt); composerRef.current?.focus(); } }))} />
                 </div>
               ) : (
                 messages.map((m: AiChatMessage) => {
@@ -574,7 +575,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                   return (
                     <article key={m.id} data-testid="ai-msg-assistant" className="ai-theirs" data-busy={busy || undefined}>
                       <Thoughts text={m.thinking} busy={busy && !m.content.trim()} />
-                      {busy && !m.content && !m.thinking && <span className="ai-dots" role="status" aria-label="Working on the answer"><i /><i /><i /></span>}
+                      {busy && !m.content && !m.thinking && <span role="status" aria-label="Working on the answer"><AiOrb busy size={34} /></span>}
                       {m.content && (
                         <div data-testid="ai-msg-content">
                           <AiMarkdown content={m.content} onNotify={notify} onSaveSnippet={async (code, l) => { await nexusAiStore.saveCodeBlockToFile(code, l); }} />

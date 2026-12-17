@@ -8,6 +8,8 @@ import { pokeActivity } from '../state/activity';
 import { useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
 import { Bench, filesIn, filesOf, usePageDrop, useBench, type Incoming } from './files/bench';
+import { Showcase } from '../components/Showcase';
+import { ToDocumentScene, ToPictureScene, ToSoundScene, ToVideoScene } from '../components/showcaseScenes';
 import { AddMore, DropCard } from './files/DropCard';
 import { FileNav } from './files/FileNav';
 import { FormatPicker } from './files/FormatPicker';
@@ -62,6 +64,9 @@ function asJob(j: ConversionJob, m: SupportedFormatsMatrix | null): FileJob {
 }
 
 const onlyPath = (t: string): boolean => /^"?([a-zA-Z]:[\\/]|\\\\|\/)[^\n]+\.[^./\\\s"]{1,10}"?$/.test(t.trim());
+
+/** Opens the dialog of the bench above. */
+const ask = () => document.querySelector<HTMLInputElement>('[data-testid="converter-dropzone-input"]')?.click();
 
 export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify }) => {
   const held = useBench(bench);
@@ -203,6 +208,7 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
       )}
 
       {held.length === 0 ? (
+        <>
         <DropCard
           scene={<FlipScene waiting={over} />}
           title="Drop files anywhere on this page"
@@ -240,6 +246,17 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
             </button>
           )}
         </DropCard>
+        <Showcase
+          label="What can be converted"
+          testId="converter-showcase"
+          items={[
+            { id: 'video', title: 'Video', text: 'MP4, MKV, WEBM, MOV and AVI.', scene: <ToVideoScene />, run: ask },
+            { id: 'audio', title: 'Sound', text: 'MP3, M4A, WAV, FLAC and OGG. From films, too.', scene: <ToSoundScene />, run: ask },
+            { id: 'image', title: 'Pictures', text: 'PNG, JPG, WEBP, AVIF, TIFF and more.', scene: <ToPictureScene />, run: ask },
+            { id: 'document', title: 'Documents', text: 'PDF, Word, text and tables.', scene: <ToDocumentScene />, run: ask },
+          ]}
+        />
+        </>
       ) : (
         <section className="nx-card fw-bench" data-over={over !== null} data-testid="converter-dropzone">
           <div className="fw-bench-head">

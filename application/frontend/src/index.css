@@ -184,6 +184,7 @@
   /* Chart & Scrollbars */
   --viz-cpu: #338ced;
   --viz-gpu: #e76624;
+  --viz-gpu2: #8b5cf6;
   --viz-ram: #00a888;
   --viz-disk: #d28e05;
   --viz-down: #338ced;
@@ -648,9 +649,8 @@ body,
     rgba(255, 255, 255, 0.008) 40%,
     rgba(255, 255, 255, 0) 100%
   );
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
-  backdrop-filter: blur(16px) saturate(165%);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   border-color: rgba(176, 210, 255, 0.22);
   box-shadow:
     0 16px 36px -14px rgba(2, 6, 23, 0.66),
@@ -667,9 +667,6 @@ body,
     rgba(255, 255, 255, 0.08) 42%,
     rgba(255, 255, 255, 0) 100%
   );
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
   border-color: rgba(15, 23, 42, 0.11);
   box-shadow:
     0 14px 30px -12px rgba(15, 23, 42, 0.09),
@@ -1139,11 +1136,6 @@ input[type="radio"]:focus-visible,
   -webkit-backdrop-filter: none;
 }
 
-[data-glass-theme="true"] .nexus-media-glass-stage {
-  -webkit-backdrop-filter: blur(30px) saturate(190%);
-  backdrop-filter: blur(30px) saturate(190%);
-  -webkit-backdrop-filter: blur(30px) saturate(190%);
-}
 
 [data-glass-theme="true"][data-theme="dark"] .nexus-media-glass-stage {
   background-image: linear-gradient(
@@ -1425,7 +1417,6 @@ html:not(.nexus-touch) .nexus-tabbar-pad { padding-bottom: 0 !important; }
   position: absolute;
   display: block;
   border-radius: 50%;
-  filter: blur(46px);
   will-change: transform, opacity;
   transform: translateZ(0);
   opacity: 0.42;
@@ -1435,30 +1426,30 @@ html:not(.nexus-touch) .nexus-tabbar-pad { padding-bottom: 0 !important; }
   height: 60%;
   left: -8%;
   top: -18%;
-  background: radial-gradient(closest-side, rgba(37, 99, 235, 0.55), transparent 72%);
+  background: radial-gradient(closest-side, rgba(37, 99, 235, 0.5), rgba(37, 99, 235, 0.16) 52%, transparent);
   animation:
-    nexus-aurora-a 26s ease-in-out infinite alternate,
-    nexus-aurora-glow 13s ease-in-out infinite alternate;
+    nexus-aurora-a 26s ease-in-out 1 both,
+    nexus-aurora-glow 13s ease-in-out 1 both;
 }
 .nexus-media-aurora > span:nth-child(2) {
   width: 42%;
   height: 64%;
   right: -10%;
   top: 6%;
-  background: radial-gradient(closest-side, rgba(124, 58, 237, 0.42), transparent 72%);
+  background: radial-gradient(closest-side, rgba(124, 58, 237, 0.38), rgba(124, 58, 237, 0.12) 52%, transparent);
   animation:
-    nexus-aurora-b 31s ease-in-out infinite alternate,
-    nexus-aurora-glow 17s ease-in-out infinite alternate;
+    nexus-aurora-b 31s ease-in-out 1 both,
+    nexus-aurora-glow 17s ease-in-out 1 both;
 }
 .nexus-media-aurora > span:nth-child(3) {
   width: 52%;
   height: 56%;
   left: 24%;
   bottom: -26%;
-  background: radial-gradient(closest-side, rgba(14, 165, 233, 0.34), transparent 74%);
+  background: radial-gradient(closest-side, rgba(14, 165, 233, 0.3), rgba(14, 165, 233, 0.1) 52%, transparent);
   animation:
-    nexus-aurora-c 38s ease-in-out infinite alternate,
-    nexus-aurora-glow 21s ease-in-out infinite alternate;
+    nexus-aurora-c 38s ease-in-out 1 both,
+    nexus-aurora-glow 21s ease-in-out 1 both;
 }
 @keyframes nexus-aurora-a {
   from { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
@@ -1498,7 +1489,7 @@ html[data-user-motion-off='true'] .nexus-media-aurora > span {
     transparent 62%
   );
   transform: translate3d(-48%, 0, 0);
-  animation: nexusStageSheen 11s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: nexusStageSheen 11s cubic-bezier(0.4, 0, 0.2, 1) 2;
   will-change: transform;
 }
 @keyframes nexusStageSheen {
@@ -1516,8 +1507,6 @@ html[data-user-motion-off='true'] .nexus-media-stage-sheen {
 
 /* --- Capability chips: glass lozenges ---------------------------------------- */
 .nexus-glass-chip {
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
-  backdrop-filter: blur(12px) saturate(150%);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
     0 6px 18px -10px rgba(2, 6, 23, 0.55);
@@ -2171,7 +2160,6 @@ html[data-user-motion-off='true'] .nxsl .nxsl-shimmer { animation: none !importa
   border-radius: 999px;
   background: var(--nexus-accent);
   box-shadow: 0 0 8px var(--nexus-accent);
-  animation: la-pulse 2.8s ease-in-out infinite;
 }
 .la-caption-dot[data-state='paused-disabled'],
 .la-caption-dot[data-state='paused-motion'],
@@ -2186,10 +2174,6 @@ html[data-user-motion-off='true'] .nxsl .nxsl-shimmer { animation: none !importa
   background: #e0a83c;
   box-shadow: 0 0 8px rgba(224, 168, 60, 0.7);
   animation: none;
-}
-@keyframes la-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.55; transform: scale(0.82); }
 }
 
 html[data-user-motion-off='true'] .la-artwork, html[data-user-motion-off='true'] .la-gl-canvas, html[data-user-motion-off='true'] .la-caption-dot { transition: none; animation: none; }

@@ -265,6 +265,8 @@ export interface CpuTelemetry {
   instruction_sets?: string[];
   global_usage_pct: number;
   per_core_usage_pct: number[];
+  /** For every logical processor: is its core an economical one? Empty when all are alike. */
+  efficient?: boolean[];
   temperature_celsius: number | null;
 }
 
@@ -279,6 +281,13 @@ export interface GpuAdapterDetail {
   usage_pct: number | null;
   temperature_celsius: number | null;
   bus_info: string | null;
+  integrated?: boolean;
+  shared_total_mb?: number | null;
+  shared_used_mb?: number | null;
+  /** Kinds of work: 3D, Compute, Copy, Video decode... */
+  engines?: { kind: string; pct: number }[];
+  /** Programs that use it now. */
+  programs?: { kind: string; pct: number }[];
 }
 
 export interface GpuTelemetry {
@@ -398,6 +407,8 @@ export interface TelemetryPoint {
   cpu_pct: number;
   ram_pct: number;
   gpu_pct: number | null;
+  /** Every card, in the order of `gpu.adapters`. */
+  gpus?: (number | null)[];
   rx_bps: number;
   tx_bps: number;
 }

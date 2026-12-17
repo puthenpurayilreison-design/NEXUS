@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Showcase } from '../components/Showcase';
+import { ManyLinksScene, OnlySoundScene, PlaylistScene, SharpScene } from '../components/showcaseScenes';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CircleAlert, Globe, Layers, LibraryBig, Link2 } from 'lucide-react';
 import type { MediaHistoryEntry, MediaMetadata, ModuleId } from '../types/nexus';
@@ -346,6 +348,19 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
             {meta && <ResultCard key={meta.source_url} ref={card} meta={meta} store={store} onOpen={open} onFix={fix} onTracked={setTracked} notify={notify} />}
 
             <QueuePanel store={store} except={tracked} onOpen={open} onDelete={setToDelete} onFix={fix} onNavigate={onNavigate} onLibrary={() => setTab('history')} notify={notify} />
+
+            {!meta && since === null && !problem && !url.trim() && (
+              <Showcase
+                label="What you can save"
+                testId="media-showcase"
+                items={[
+                  { id: 'film', title: 'Films', text: 'In the best quality the page really offers.', scene: <SharpScene />, run: () => inputRef.current?.focus() },
+                  { id: 'sound', title: 'Only the sound', text: 'MP3, M4A or WAV, without the picture.', scene: <OnlySoundScene />, run: () => inputRef.current?.focus() },
+                  { id: 'list', title: 'Whole playlists', text: 'Tick what you want, leave the rest.', scene: <PlaylistScene />, run: () => inputRef.current?.focus() },
+                  { id: 'many', title: 'Several links', text: 'Paste them together and walk away.', scene: <ManyLinksScene />, run: () => setTab('batch') },
+                ]}
+              />
+            )}
 
             {!meta && since === null && recent.length > 0 && (
               <RecentRow entries={recent} onOpen={open} onDelete={setToDelete} onAll={() => setTab('history')} notify={notify} />

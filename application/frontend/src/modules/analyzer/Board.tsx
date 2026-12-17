@@ -1,6 +1,8 @@
 import React from 'react';
 import type { FullSystemSnapshot } from '../../types/nexus';
 import { AnimatedNumber } from '../../components/motionKit';
+import { cardsOf } from '../../state/graphics';
+import { shortCard } from '../../utils/hardware';
 
 export type PartId = 'cpu' | 'gpu' | 'ram' | 'disk';
 export const PART_IDS: PartId[] = ['cpu', 'ram', 'gpu', 'disk'];
@@ -32,45 +34,87 @@ const Head: React.FC<{ label: string; value: number | null; none?: string }> = (
   </span>
 );
 
+const Cells: React.FC<{ cores: { v: number; i: number }[]; columns: number }> = ({ cores, columns }) => (
+  <span className="pc-cells" style={{ ['--n' as string]: columns }} role="img" aria-label={`Load of ${cores.length} threads`}>
+    {cores.map(({ v, i }) => (
+      <i key={i} title={`Thread ${i + 1}: ${Math.round(v)}%`} style={{ ['--v' as string]: Math.min(1, v / 100) }} />
+    ))}
+  </span>
+);
+
+/** A card has fans; the graphics inside the processor is a chip. */
+const Card: React.FC<{ integrated?: boolean }> = ({ integrated }) => (
+  <span className={integrated ? 'pc-card pc-chip' : 'pc-card'} aria-hidden="true">
+    <b />
+    {integrated ? (
+      <em />
+    ) : (
+      <>
+        <i />
+        <i />
+      </>
+    )}
+  </span>
+);
+
 /**
  * The computer as a drawing: every core is a cell, every memory stick a stick,
  * every drive a drive. What you see lit is a reading, nothing is decoration.
  */
-export const Board: React.FC<{ s: FullSystemSnapshot; part: PartId; onPart: (p: PartId) => void }> = ({ s, part, onPart }) => {
+export const Board: React.FC<{ s: FullSystemSnapshot; part: PartId; onPart: (p: PartId) => void; card: number; onCard: (i: number) => void }> = ({ s, part, onPart, card, onCard }) => {
+  const cards = cardsOf(s).slice(0, 3);
+  const slow = s.cpu.efficient ?? [];
   const cores = s.cpu.per_core_usage_pct;
   const places = Number(/of (\d+)/.exec(s.memory.slots_populated ?? '')?.[1] ?? 0);
   const sticks = Math.max(1, s.memory.modules?.length ?? 0);
   const empty = Math.max(0, Math.min(8, places) - sticks);
   const drives = mainDrives(s).slice(0, 4);
   const disk = storageLoad(s);
-  const tab = (id: PartId, load: number | null) => ({
+  // Two cards are two parts: the arrow keys go through both.
+  const stops: { id: PartId; card?: number }[] = PART_IDS.flatMap((id) => (id === 'gpu' && cards.length > 1 ? cards.map((_, i) => ({ id, card: i })) : [{ id }]));
+  const here = (t: { id: PartId; card?: number }) => part === t.id && (t.card === undefined || t.card === card);
+  const go = (t: { id: PartId; card?: number }) => {
+    if (t.card !== undefined) onCard(t.card);
+    onPart(t.id);
+  };
+  const tab = (id: PartId, load: number | null, nth?: number) => ({
     type: 'button' as const,
     role: 'tab',
-    id: `pc-tab-${id}`,
-    'aria-selected': part === id,
+    id: `pc-tab-${id}${nth ? nth : ''}`,
+    'aria-selected': here({ id, card: nth }),
     'aria-controls': 'pc-part',
-    tabIndex: part === id ? 0 : -1,
-    'data-testid': `analyzer-${id === 'disk' ? 'storage' : id}-panel`,
-    style: { '--c': `var(--viz-${id})`, '--l': (load ?? 0) / 100 } as React.CSSProperties,
-    onClick: () => onPart(id),
+    tabIndex: here({ id, card: nth }) ? 0 : -1,
+    'data-testid': `analyzer-${id === 'disk' ? 'storage' : id}${nth ? `-${nth}` : ''}-panel`,
+    style: { '--c': `var(--viz-${id}${nth !== undefined && cards[nth]?.integrated ? '2' : ''})`, '--l': (load ?? 0) / 100 } as React.CSSProperties,
+    onClick: () => go({ id, card: nth }),
   });
   const onKey = (e: React.KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!step) return;
     e.preventDefault();
-    const next = PART_IDS[(PART_IDS.indexOf(part) + step + PART_IDS.length) % PART_IDS.length];
-    onPart(next);
-    document.getElementById(`pc-tab-${next}`)?.focus();
+    const next = stops[(stops.findIndex(here) + step + stops.length) % stops.length];
+    go(next);
+    document.getElementById(`pc-tab-${next.id}${next.card || ''}`)?.focus();
   };
   return (
     <div className="pc-board" role="tablist" aria-label="Parts of this computer" data-part={part} onKeyDown={onKey}>
       <button {...tab('cpu', s.cpu.global_usage_pct)} className="pc-part pc-cpu">
         <Head label="Processor" value={s.cpu.global_usage_pct} />
-        <span className="pc-cells" style={{ ['--n' as string]: cellColumns(cores.length) }} role="img" aria-label={`Load of ${cores.length} cores`}>
-          {cores.map((v, i) => (
-            <i key={i} title={`Core ${i + 1}: ${Math.round(v)}%`} style={{ ['--v' as string]: Math.min(1, v / 100) }} />
-          ))}
-        </span>
+        {slow.some(Boolean) ? (
+          <span className="pc-kinds">
+            {[false, true].map((kind) => {
+              const mine = cores.map((v, i) => ({ v, i })).filter(({ i }) => Boolean(slow[i]) === kind);
+              return (
+                <span key={String(kind)} data-slow={kind} style={{ flexGrow: Math.ceil(mine.length / 4) * (kind ? 0.72 : 1) }}>
+                  <small>{kind ? 'Economical cores' : 'Fast cores'}</small>
+                  <Cells cores={mine} columns={Math.min(4, mine.length)} />
+                </span>
+              );
+            })}
+          </span>
+        ) : (
+          <Cells cores={cores.map((v, i) => ({ v, i }))} columns={cellColumns(cores.length)} />
+        )}
       </button>
 
       <button {...tab('ram', s.memory.usage_pct)} className="pc-part pc-ram">
@@ -87,14 +131,21 @@ export const Board: React.FC<{ s: FullSystemSnapshot; part: PartId; onPart: (p: 
         </span>
       </button>
 
-      <button {...tab('gpu', s.gpu.usage_pct)} className="pc-part pc-gpu">
-        <Head label="Graphics" value={s.gpu.usage_pct} none={s.gpu.model ? 'load not reported' : 'none reported'} />
-        <span className="pc-card" aria-hidden="true">
-          <b />
-          <i />
-          <i />
-        </span>
-      </button>
+      {cards.length > 1 ? (
+        <div className="pc-gpus" role="presentation">
+          {cards.map((c, i) => (
+            <button key={c.model} {...tab('gpu', c.usage_pct, i)} className="pc-part pc-gpu" data-integrated={c.integrated} title={c.model}>
+              <Head label={shortCard(c.model)} value={c.usage_pct} none="no reading" />
+              <Card integrated={c.integrated} />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button {...tab('gpu', s.gpu.usage_pct)} className="pc-part pc-gpu">
+          <Head label={s.gpu.model ? shortCard(s.gpu.model) : 'Graphics'} value={s.gpu.usage_pct} none={s.gpu.model ? 'load not reported' : 'none reported'} />
+          <Card integrated={cards[0]?.integrated} />
+        </button>
+      )}
 
       <button {...tab('disk', disk)} className="pc-part pc-disk">
         <Head label="Storage" value={disk} none="no drive" />

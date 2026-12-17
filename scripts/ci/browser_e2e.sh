@@ -131,6 +131,8 @@ start_host 4173 "$QA/d-pages"
 run_suite pages 400 1
 run_suite credits 200 1
 run_suite living 700 1
+run_suite analyzer 200 1
+run_suite quiet 300 1
 
 # 7. private vault (own host on 4180, fresh data)
 start_host 4180 "$QA/h2/d"

@@ -13,6 +13,7 @@ import './styles/tools.css';
 import './styles/vault.css';
 import './styles/cleaner.css';
 import './styles/analyzer.css';
+import './styles/showcase.css';
 import './styles/pages.css';
 import './styles/micro.css';
 import './styles/glass.css';

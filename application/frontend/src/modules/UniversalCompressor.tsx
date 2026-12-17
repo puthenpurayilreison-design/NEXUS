@@ -10,6 +10,8 @@ import { useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
 import { Bench, extOf, filesIn, usePageDrop, useBench, type Incoming } from './files/bench';
 import { CompareView } from './files/CompareView';
+import { Showcase } from '../components/Showcase';
+import { FilmSmallerScene, FolderScene, PhotoSmallerScene, SmallerScene } from '../components/showcaseScenes';
 import { AddMore, DropCard } from './files/DropCard';
 import { FileNav } from './files/FileNav';
 import type { Kind } from './files/formats';
@@ -62,6 +64,9 @@ const VISIBLE = new Set(['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif']);
 const SHOWN = 60;
 
 const bench = new Bench();
+
+/** Opens the dialog of the bench above. */
+const ask = (testId: string) => document.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)?.click();
 
 export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => {
   const held = useBench(bench);
@@ -194,6 +199,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
       </div>
 
       {held.length === 0 ? (
+        <>
         <DropCard
           scene={<PressScene waiting={over} />}
           title="Drop files or a folder anywhere on this page"
@@ -203,6 +209,17 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
           onFiles={add}
           testId="compressor-dropzone"
         />
+        <Showcase
+          label="What gets smaller"
+          testId="compressor-showcase"
+          items={[
+            { id: 'photo', title: 'Photos', text: 'The same picture to the eye, far fewer bytes.', scene: <PhotoSmallerScene />, run: () => ask('compressor-dropzone-input') },
+            { id: 'film', title: 'Films', text: 'Encoded again, ready to send.', scene: <FilmSmallerScene />, run: () => ask('compressor-dropzone-input') },
+            { id: 'pdf', title: 'PDFs', text: 'The pictures inside shrink, the text stays text.', scene: <SmallerScene id="cmp" />, run: () => ask('compressor-dropzone-input') },
+            { id: 'folder', title: 'Whole folders', text: 'Everything in one ZIP.', scene: <FolderScene />, run: () => ask('compressor-dropzone-folder') },
+          ]}
+        />
+        </>
       ) : (
         <section className="nx-card fw-bench" data-over={over !== null} data-testid="compressor-dropzone">
           <div className="fw-bench-head">

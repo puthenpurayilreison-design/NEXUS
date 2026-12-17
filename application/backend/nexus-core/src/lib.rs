@@ -1692,7 +1692,12 @@ impl NexusEngine {
             }
 
             // PC Analyzer
-            "analyzer_snapshot" => Ok(serde_json::to_value(self.analyzer.snapshot()?)?),
+            "analyzer_snapshot" => {
+                // Asking drivers and waiting for a fair difference takes time: not on this thread.
+                let a = self.analyzer.clone();
+                let snap = tokio::task::spawn_blocking(move || a.snapshot()).await.map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(serde_json::to_value(snap)?)
+            }
             "analyzer_startup_apps" => Ok(serde_json::to_value(PcAnalyzer::list_startup_apps()?)?),
             // Programs for everyone can be switched off there only.
             "analyzer_open_task_manager" => {

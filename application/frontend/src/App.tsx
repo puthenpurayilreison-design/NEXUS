@@ -73,6 +73,7 @@ import { Spotlight } from './components/Spotlight';
 import { subscribeLink, subscribeSettled } from './state/activity';
 import { detectMediaPlatform } from './utils/platformDetect';
 import { handOff } from './utils/handoff';
+import { watchCalm } from './utils/motion';
 import {
   NavGroupKey,
   SidebarNav,
@@ -319,11 +320,17 @@ export const App: React.FC = () => {
     window.addEventListener('hashchange', onHashChange);
     // Warm lazy module chunks shortly after initial paint so the very first click
     // on every tool plays its tactile beat + stagger cascade with zero chunk-fetch lag.
-    const warmTimer = window.setTimeout(() => {
-      (Object.keys(MODULE_LOADERS) as ModuleId[]).forEach((id) =>
-        preloadModuleChunk(id)
-      );
-    }, 180);
+    // One after the other and only in quiet moments: all at once they competed with
+    // the first page for the processor.
+    const waiting = Object.keys(MODULE_LOADERS) as ModuleId[];
+    let warmTimer = 0;
+    const warm = () => {
+      const id = waiting.shift();
+      if (!id) return;
+      preloadModuleChunk(id);
+      warmTimer = window.setTimeout(() => window.requestIdleCallback(warm, { timeout: 1500 }), 60);
+    };
+    warmTimer = window.setTimeout(warm, 900);
     return () => {
       window.removeEventListener('hashchange', onHashChange);
       window.clearTimeout(warmTimer);
@@ -537,6 +544,8 @@ export const App: React.FC = () => {
     loadNotifications();
     refreshOverview();
   }, [refreshOverview, loadNotifications]);
+
+  useEffect(() => watchCalm(), []);
 
   // Dismiss quick theme popover on outside click or Escape
   useEffect(() => {
@@ -949,7 +958,7 @@ export const App: React.FC = () => {
         navDelayTimerRef.current = null;
         setActiveModule(nextId);
         mainScrollRef.current?.scrollTo({ top: 0 });
-      }, 90);
+      }, 0);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [activeModule, disableMotion, ensureAltroRevealed]

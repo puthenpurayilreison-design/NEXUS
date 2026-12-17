@@ -204,6 +204,7 @@ export const LiveChart: React.FC<{
     alphas: new Map<string, number>(),
     born: 0,
     last: 0,
+    stir: 0,
     colors: new Map<string, { css: string; rgb: string }>(),
     grid: '',
     axis: '',
@@ -289,6 +290,7 @@ export const LiveChart: React.FC<{
       }
       l.top = still || !l.top ? target : lerp(l.top, target, 1 - Math.exp(-dt / 160));
       if (Math.abs(l.top - target) < target * 0.002) l.top = target;
+      else l.stir = now;
       const top = Math.max(l.top, 1e-6);
 
       const axisText = formatAxis ?? format;
@@ -437,7 +439,18 @@ export const LiveChart: React.FC<{
 
   const paintRef = useRef(paint);
   paintRef.current = paint;
-  useFrameLoop(wrapRef, paint, { fps: 30 });
+  // The line moves some pixels a second. Drawing it more often than that shows
+  // nothing new; a change of scale, of focus or the first run need every frame.
+  const pace = useCallback(() => {
+    const l = live.current;
+    const now = performance.now();
+    const busy = now - l.born < 1000 || l.release !== null || now - l.stir < 700;
+    return busy ? 60 : clamp(((l.w || 600) / span) * 1000 * 2, 4, 20);
+  }, [span]);
+  useFrameLoop(wrapRef, paint, { fps: pace });
+  useEffect(() => {
+    live.current.stir = performance.now();
+  }, [emphasis, hover, prepared.length, span]);
 
   // Outside the loop: after new data, a theme change or a resize.
   useEffect(() => {

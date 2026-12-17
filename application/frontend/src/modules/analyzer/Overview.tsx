@@ -1,12 +1,17 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';
 import type { FullSystemSnapshot, ModuleId, ProcessSummary } from '../../types/nexus';
 import { formatBytes } from '../../api/client';
 import { LiveChart, type LiveSeries } from '../../components/LiveChart';
 import { isMotionDisabled } from '../../utils/motion';
-import { gigahertz, longFor, programName, tidyMaker, tidyModel } from '../../utils/hardware';
+import { gigahertz, longFor, programName, shortCard, tidyMaker, tidyModel } from '../../utils/hardware';
+import { cardsOf } from '../../state/graphics';
+import { SegmentedGlassBar } from '../../components/GlassUI';
 import { Board, storageLoad, type PartId } from './Board';
+import { CoreHeat } from './CoreHeat';
+import { Dial } from './Dial';
+import { MemoryMap } from './MemoryMap';
 
 const pct = (v: number) => `${v < 9.95 ? v.toFixed(1) : Math.round(v)}%`;
 
@@ -22,13 +27,13 @@ const Facts: React.FC<{ items: [string, React.ReactNode, string?][] }> = ({ item
 );
 
 /** The programs behind the number. The bar compares them with each other. */
-const Programs: React.FC<{ list: ProcessSummary[]; by: 'cpu' | 'ram' }> = ({ list, by }) => {
-  const of = (p: ProcessSummary) => (by === 'cpu' ? p.cpu_pct : p.memory_bytes);
+const Programs: React.FC<{ list: ProcessSummary[]; by: 'cpu' | 'gpu' }> = ({ list, by }) => {
+  const of = (p: ProcessSummary) => p.cpu_pct;
   const top = [...list].sort((a, b) => of(b) - of(a)).filter((p) => of(p) > 0).slice(0, 5);
-  if (!top.length) return <p className="pc-quiet">{by === 'cpu' ? 'No program asks for much right now.' : 'No program reported its memory.'}</p>;
+  if (!top.length) return <p className="pc-quiet">No program asks for much right now.</p>;
   return (
     <div className="pc-programs" data-testid="analyzer-programs">
-      <h4>{by === 'cpu' ? 'Busiest programs' : 'Programs with the most memory'}</h4>
+      <h4>{by === 'cpu' ? 'Busiest programs' : 'Programs that use it'}</h4>
       <ul>
         {top.map((p) => (
           <li key={p.name}>
@@ -39,7 +44,7 @@ const Programs: React.FC<{ list: ProcessSummary[]; by: 'cpu' | 'ram' }> = ({ lis
             <i aria-hidden="true">
               <b style={{ transform: `scaleX(${of(p) / Math.max(of(top[0]), 0.001)})` }} />
             </i>
-            <em>{by === 'cpu' ? pct(p.cpu_pct) : formatBytes(p.memory_bytes)}</em>
+            <em>{pct(p.cpu_pct)}</em>
           </li>
         ))}
       </ul>
@@ -47,7 +52,7 @@ const Programs: React.FC<{ list: ProcessSummary[]; by: 'cpu' | 'ram' }> = ({ lis
   );
 };
 
-const Part: React.FC<{ part: PartId; s: FullSystemSnapshot; onNavigate: (m: ModuleId) => void }> = ({ part, s, onNavigate }) => {
+const Part: React.FC<{ part: PartId; s: FullSystemSnapshot; card: number; onNavigate: (m: ModuleId) => void }> = ({ part, s, card, onNavigate }) => {
   if (part === 'cpu') {
     const c = s.cpu;
     return (
@@ -58,6 +63,7 @@ const Part: React.FC<{ part: PartId; s: FullSystemSnapshot; onNavigate: (m: Modu
             ['Load', pct(c.global_usage_pct), 'analyzer-cpu-utilization'],
             ...(c.frequency_mhz ? ([['Speed', gigahertz(c.frequency_mhz)]] as [string, string][]) : []),
             ...(c.temperature_celsius !== null ? ([['Temperature', `${Math.round(c.temperature_celsius)} °C`]] as [string, string][]) : []),
+            ...(c.base_frequency_mhz && Math.abs(c.base_frequency_mhz - c.frequency_mhz) > 60 ? ([['Base speed', gigahertz(c.base_frequency_mhz)]] as [string, string][]) : []),
             ['Cores', c.physical_cores && c.physical_cores !== c.logical_cores ? `${c.physical_cores} (${c.logical_cores} threads)` : String(c.logical_cores)],
           ]}
         />
@@ -93,6 +99,8 @@ const Part: React.FC<{ part: PartId; s: FullSystemSnapshot; onNavigate: (m: Modu
         </>
       );
     }
+    const a = cardsOf(s)[card];
+    const shared = a?.integrated ? a.shared_used_mb ?? null : null;
     const mb = (v: number) => formatBytes(v * 1048576, v >= 10240 ? 0 : 1);
     return (
       <>
@@ -100,17 +108,18 @@ const Part: React.FC<{ part: PartId; s: FullSystemSnapshot; onNavigate: (m: Modu
         <Facts
           items={[
             ['Load', g.usage_pct === null ? 'not reported' : pct(g.usage_pct), 'analyzer-gpu-utilization'],
-            ...(g.vram_total_mb ? ([['Own memory', g.vram_used_mb !== null ? `${mb(g.vram_used_mb)} of ${mb(g.vram_total_mb)}` : mb(g.vram_total_mb)]] as [string, string][]) : []),
+            ...(shared !== null && a?.shared_total_mb ? ([['Borrowed memory', `${mb(shared)} of ${mb(a.shared_total_mb)}`]] as [string, string][]) : []),
+            ...(g.vram_total_mb && !a?.integrated ? ([['Own memory', g.vram_used_mb !== null ? `${mb(g.vram_used_mb)} of ${mb(g.vram_total_mb)}` : mb(g.vram_total_mb)]] as [string, string][]) : []),
             ...(g.temperature_celsius !== null ? ([['Temperature', `${Math.round(g.temperature_celsius)} °C`]] as [string, string][]) : []),
             ...(g.driver_version ? ([['Driver', g.driver_version]] as [string, string][]) : []),
           ]}
         />
-        {g.vram_total_mb && g.vram_used_mb !== null ? (
-          <i className="pc-meter" aria-hidden="true">
-            <b style={{ transform: `scaleX(${Math.min(1, g.vram_used_mb / g.vram_total_mb)})` }} />
-          </i>
-        ) : null}
-        {(g.adapters?.length ?? 0) > 1 && <p className="pc-quiet">Also inside: {g.adapters?.slice(1).map((a) => tidyModel(a.model)).join(', ')}</p>}
+        {(a?.engines?.length ?? 0) > 0 && (
+          <ul className="pc-dials" data-testid="analyzer-engines" aria-label="Kinds of work">
+            {a?.engines?.map((e) => <Dial key={e.kind} value={e.pct} label={e.kind} />)}
+            {!a?.integrated && g.vram_total_mb && g.vram_used_mb !== null ? <Dial value={(g.vram_used_mb / g.vram_total_mb) * 100} label="Own memory" /> : null}
+          </ul>
+        )}
       </>
     );
   }
@@ -124,6 +133,11 @@ const Part: React.FC<{ part: PartId; s: FullSystemSnapshot; onNavigate: (m: Modu
           ['Free', formatBytes(s.drives.reduce((n, d) => n + d.available_bytes, 0))],
         ]}
       />
+      <ul className="pc-dials" aria-label="How full every drive is">
+        {s.drives.slice(0, 5).map((d) => (
+          <Dial key={d.mount_point} value={d.usage_pct} label={d.mount_point.replace(/\\$/, '')} note={formatBytes(d.total_bytes, 0)} size={96} full={d.usage_pct >= 90} />
+        ))}
+      </ul>
       <ul className="pc-volumes">
         {s.drives.map((d) => (
           <li key={d.mount_point}>
@@ -152,43 +166,78 @@ export const Overview: React.FC<{
   s: FullSystemSnapshot;
   part: PartId;
   onPart: (p: PartId) => void;
+  card: number;
+  onCard: (i: number) => void;
   onNavigate: (m: ModuleId) => void;
   onDetails: () => void;
-}> = ({ s, part, onPart, onNavigate, onDetails }) => {
+}> = ({ s, part, onPart, card, onCard, onNavigate, onDetails }) => {
+  const [view, setView] = useState<'line' | 'cores'>('line');
+  const cards = cardsOf(s);
   const still = isMotionDisabled();
   const stamps = useMemo(() => s.history.map((h) => h.timestamp_ms), [s.history]);
   const series = useMemo<LiveSeries[]>(() => {
     const h = s.history;
     if (part === 'cpu') return [{ id: 'cpu', label: 'Processor', color: 'var(--viz-cpu)', values: h.map((p) => p.cpu_pct), fill: true }];
     if (part === 'ram') return [{ id: 'ram', label: 'Memory', color: 'var(--viz-ram)', values: h.map((p) => p.ram_pct), fill: true }];
-    return [{ id: 'gpu', label: 'Graphics', color: 'var(--viz-gpu)', values: h.map((p) => p.gpu_pct), fill: true }];
-  }, [s.history, part]);
-  const drawn = part === 'cpu' || part === 'ram' || (part === 'gpu' && s.history.some((h) => h.gpu_pct !== null));
+    // Both cards in one picture, the chosen one in front: which of them does the work?
+    const names = cardsOf(s);
+    if (names.length < 2) return [{ id: 'gpu', label: 'Graphics', color: 'var(--viz-gpu)', values: h.map((p) => p.gpu_pct), fill: true }];
+    return names.slice(0, 3).map((c, i) => ({ id: `gpu${i}`, label: shortCard(c.model), color: `var(--viz-gpu${c.integrated ? '2' : ''})`, values: h.map((p) => p.gpus?.[i] ?? null), fill: i === card }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.history, part, card]);
+  const drawn = part === 'cpu' || part === 'ram' || (part === 'gpu' && s.history.some((h) => h.gpu_pct !== null || h.gpus?.some((v) => v !== null)));
   const b = s.motherboard;
   const named = (x?: string | null) => (x && !/system (manufacturer|product)|to be filled|default string/i.test(x) ? x : '');
   const machine = [tidyMaker(named(b?.system_vendor)), named(b?.system_product)].filter(Boolean).join(' ');
-  // Graphics has no list of programs below its line, so the line gets the room.
-  const tall = part === 'gpu' ? 300 : 184;
+  const tall = part === 'gpu' ? 190 : 184;
+  const tint = part === 'gpu' && cards[card]?.integrated ? 'gpu2' : part;
 
   return (
     <div className="pc-overview" data-testid="analyzer-essential-overview">
       <div className="pc-main">
         <section className="nx-card pc-drawing">
-          <Board s={s} part={part} onPart={onPart} />
+          <Board s={s} part={part} onPart={onPart} card={card} onCard={onCard} />
         </section>
-        <section className="nx-card pc-detail" id="pc-part" role="tabpanel" aria-labelledby={`pc-tab-${part}`}>
+        <section className="nx-card pc-detail" id="pc-part" role="tabpanel" aria-labelledby={`pc-tab-${part}${part === 'gpu' && card ? card : ''}`}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={part}
+              key={`${part}${part === 'gpu' ? card : ''}`}
               className="pc-detail-in"
-              style={{ ['--c' as string]: `var(--viz-${part})` }}
+              style={{ ['--c' as string]: `var(--viz-${tint})` }}
               initial={still ? false : { opacity: 0, x: 10 }}
               animate={{ opacity: 1, x: 0 }}
               exit={still ? { opacity: 0 } : { opacity: 0, x: -8 }}
               transition={{ duration: still ? 0 : 0.17, ease: [0.22, 1, 0.36, 1] }}
             >
-              <Part part={part} s={s} onNavigate={onNavigate} />
-              {drawn && (
+              <Part part={part} s={s} card={card} onNavigate={onNavigate} />
+              {part === 'cpu' && (
+                <div className="pc-view">
+                  <SegmentedGlassBar<'line' | 'cores'>
+                    size="sm"
+                    layoutId="analyzer-cpu-view"
+                    ariaLabel="How the load is drawn"
+                    value={view}
+                    onChange={setView}
+                    options={[
+                      { id: 'line', label: 'All together', testId: 'analyzer-view-line' },
+                      { id: 'cores', label: 'Core by core', testId: 'analyzer-view-cores' },
+                    ]}
+                  />
+                </div>
+              )}
+              {part === 'gpu' && cards.length > 1 && (
+                <ul className="home-facts pc-legend">
+                  {series.map((x) => (
+                    <li key={x.id}>
+                      <i style={{ background: x.color }} />
+                      {x.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {part === 'cpu' && view === 'cores' ? (
+                <CoreHeat s={s} />
+              ) : drawn && (
                 <LiveChart
                   timestamps={stamps}
                   series={series}
@@ -197,11 +246,15 @@ export const Overview: React.FC<{
                   format={pct}
                   formatAxis={(v) => `${Math.round(v)}%`}
                   height={tall}
-                  label={`${series[0].label} over the last two minutes`}
+                  label={`${series.map((x) => x.label).join(' and ')} over the last two minutes`}
                   testId="analyzer-live-chart"
                 />
               )}
-              {(part === 'cpu' || part === 'ram') && <Programs list={s.top_processes} by={part} />}
+              {part === 'cpu' && <Programs list={s.top_processes} by="cpu" />}
+              {part === 'ram' && <MemoryMap s={s} />}
+              {part === 'gpu' && (cards[card]?.programs?.length ?? 0) > 0 && (
+                <Programs list={(cards[card].programs ?? []).map((p, i) => ({ pid: i, name: p.kind, cpu_pct: p.pct, memory_bytes: 0 }))} by="gpu" />
+              )}
             </motion.div>
           </AnimatePresence>
         </section>

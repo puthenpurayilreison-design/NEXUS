@@ -619,14 +619,31 @@ impl ConverterManager {
             let src = Path::new(&job.source_path);
             let probe = ffmpeg::probe(src).await.unwrap_or_default();
             let (args, note) = media_args(job, &probe, work)?;
-            let mut last = 0.0;
-            ffmpeg::run(&args, probe.duration, &mut rx, |p| {
-                if p - last >= 0.4 {
-                    last = p;
-                    self.set_progress(&job.id, p);
+            let mut tries = vec![args];
+            // A card encodes several times faster and leaves the processor free. The
+            // two ends of the scale stay with the processor: it makes the most of
+            // every byte. If the card refuses a film, the processor does it.
+            if matches!(job.quality_preset.as_str(), "high" | "balanced" | "") && tries[0].iter().any(|a| a == "libx264") {
+                if let Some(quick) = ffmpeg::card_encoder().await.and_then(|card| ffmpeg::on_card(&tries[0], card)) {
+                    tries.insert(0, quick);
                 }
-            })
-            .await?;
+            }
+            let count = tries.len();
+            for (i, args) in tries.iter().enumerate() {
+                let mut last = 0.0;
+                let done = ffmpeg::run(args, probe.duration, &mut rx, |p| {
+                    if (p - last).abs() >= 0.4 {
+                        last = p;
+                        self.set_progress(&job.id, p);
+                    }
+                })
+                .await;
+                match done {
+                    Err(e) if i + 1 == count || matches!(e, NexusError::Cancelled) => return Err(e),
+                    Err(_) => continue,
+                    Ok(()) => break,
+                }
+            }
             return Ok(note);
         }
         let (me, job, work) = (self.clone(), job.clone(), work.to_path_buf());

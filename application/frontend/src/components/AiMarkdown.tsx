@@ -355,7 +355,7 @@ const CodeBlockView: React.FC<
             type="button"
             data-testid="ai-code-collapse-btn"
             onClick={() => setCollapsed((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-left hover:text-[var(--text-primary)] transition"
+            className="inline-flex min-h-7 items-center gap-1.5 text-left hover:text-[var(--text-primary)] transition"
             title={collapsed ? 'Expand code block' : 'Collapse code block'}
           >
             {collapsed ? (

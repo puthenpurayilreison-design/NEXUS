@@ -77,6 +77,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
   const theme = platform ? PLATFORM_STAGE_THEMES[platform] : null;
   const light = document.documentElement.dataset.theme === 'light';
   const look = buttonLook(theme, light);
+  const world = platform ?? (hasLink ? 'site' : 'idle');
 
   useEffect(() => {
     if (!more) return undefined;
@@ -199,9 +200,9 @@ export const LinkStage: React.FC<LinkStageProps> = ({
           )}
         </AnimatePresence>
         <AnimatePresence initial={false}>
-          {(platform || hasLink) && !still && (
-            <motion.div key={`show-${platform ?? 'site'}`} className="absolute inset-0" exit={{ opacity: 0, transition: { duration: 0.22 } }}>
-              <PlatformShow id={platform ?? 'site'} reading={reading !== null} light={light} gold={document.documentElement.dataset.nexusTheme === 'gold'} quiet={compact} delay={platform ? undefined : 0} />
+          {!still && (
+            <motion.div key={`show-${world}`} className="absolute inset-0" exit={{ opacity: 0, transition: { duration: 0.22 } }}>
+              <PlatformShow id={world} reading={reading !== null} light={light} gold={document.documentElement.dataset.nexusTheme === 'gold'} quiet={compact} delay={platform ? undefined : world === 'idle' ? 0.5 : 0} />
             </motion.div>
           )}
         </AnimatePresence>

@@ -22,7 +22,7 @@
 import type { LaFrameState, LaRuntimeState, LaScene, LaSceneId, LaSettings, LaThemeSnapshot, LaTier } from './laTypes';
 import { SCENE_DEFS } from './scenes';
 import { mulberry32 } from './laUtils';
-import { isMotionDisabled } from '../utils/motion';
+import { isCalm, isMotionDisabled } from '../utils/motion';
 import { LA_SCENE_IDS } from './laTypes';
 import { NvtChoreographer } from './nvt/nvtChoreo';
 import type { NvtPhaseContext, NvtRendererKind } from './nvt/nvtTypes';
@@ -585,6 +585,16 @@ export class LivingArtEngine {
 
   private loopStep = (ms: number): void => {
     if (this.disposed) return;
+    // Fast screens ask 120, 144 or 165 times a second. Every second or third time
+    // is as smooth to the eye, as long as the steps are even.
+    if (this.lastAsk > 0) this.askMs += (Math.min(50, ms - this.lastAsk) - this.askMs) * 0.05;
+    this.lastAsk = ms;
+    const every = Math.max(1, Math.ceil(1000 / this.askMs / 62)) * (isCalm() ? 2 : 1);
+    this.turn += 1;
+    if (this.turn % every !== 0) {
+      this.raf = requestAnimationFrame(this.loopStep);
+      return;
+    }
     const dtRaw = this.lastMs === 0 ? 1 / 60 : (ms - this.lastMs) / 1000;
     this.lastMs = ms;
     const dt = Math.min(Math.max(dtRaw, 1 / 240), 1 / 20);
@@ -662,7 +672,7 @@ export class LivingArtEngine {
     if (la.quality !== 'auto' || this.opts.key === 'ambient' || this.tier === 'low') return;
     this.liveSeconds += dt;
     if (this.liveSeconds < 4) return; // the app itself is still starting
-    if (this.frameEmaMs > 30) this.badTimeAccum += dt;
+    if (this.frameEmaMs > (isCalm() ? 60 : 30)) this.badTimeAccum += dt;
     else this.badTimeAccum = Math.max(0, this.badTimeAccum - dt * 2);
     if (this.badTimeAccum < 4) return;
     this.badTimeAccum = 0;
@@ -718,6 +728,9 @@ export class LivingArtEngine {
   }
 
   private shown = false;
+  private askMs = 1000 / 60;
+  private lastAsk = 0;
+  private turn = 0;
 
   /** Switched off or out of sight: one picture, not moving, with nothing over it. */
   private drawIfStill(): void {

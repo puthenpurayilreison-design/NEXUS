@@ -6,7 +6,8 @@ import { formatBytes, formatSpeed } from '../../api/client';
 import { SegmentedGlassBar } from '../../components/GlassUI';
 import { LiveChart, LiveSeries } from '../../components/LiveChart';
 import { AnimatedNumber } from '../../components/motionKit';
-import { tidyModel } from '../../utils/hardware';
+import { cardsOf } from '../../state/graphics';
+import { shortCard, tidyModel } from '../../utils/hardware';
 import { isMotionDisabled } from '../../utils/motion';
 import type { Metric, MetricId } from './model';
 import { driveName } from './model';
@@ -52,7 +53,7 @@ const CoreBars: React.FC<{ values: number[] }> = ({ values }) => (
   </div>
 );
 
-const Detail: React.FC<{ id: MetricId; s: FullSystemSnapshot; onNavigate: (m: ModuleId) => void }> = ({ id, s, onNavigate }) => {
+const Detail: React.FC<{ id: MetricId; s: FullSystemSnapshot; card: number; onCard: (i: number) => void; onNavigate: (m: ModuleId) => void }> = ({ id, s, card, onCard, onNavigate }) => {
   const more = (label: string, module: ModuleId, testId?: string) => (
     <button type="button" className="home-more" data-testid={testId} onClick={() => onNavigate(module)}>
       {label}
@@ -98,6 +99,28 @@ const Detail: React.FC<{ id: MetricId; s: FullSystemSnapshot; onNavigate: (m: Mo
   }
   if (id === 'gpu') {
     const g = s.gpu;
+    const cards = cardsOf(s);
+    if (cards.length > 1) {
+      return (
+        <>
+          <div className="home-detail-head">
+            <span className="home-detail-name">{cards.length} graphics cards</span>
+            {more('PC Analyzer', 'analyzer')}
+          </div>
+          <div className="home-cards" role="radiogroup" aria-label="Card shown on Home" data-testid="home-cards">
+            {cards.slice(0, 3).map((c, i) => (
+              <button key={c.model} type="button" role="radio" aria-checked={i === card} title={c.model} onClick={() => onCard(i)}>
+                <span className="home-drive-name">{shortCard(c.model)}</span>
+                <span className="home-drive-bar" aria-hidden="true">
+                  <i style={{ transform: `scaleX(${Math.min(1, (c.usage_pct ?? 0) / 100)})`, background: `var(--viz-gpu${c.integrated ? '2' : ''})` }} />
+                </span>
+                <span className="home-drive-text">{c.usage_pct === null ? 'no reading' : `${Math.round(c.usage_pct)}%`}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      );
+    }
     return (
       <>
         <div className="home-detail-head">
@@ -156,9 +179,11 @@ export const PerformancePanel: React.FC<{
   focus: MetricId | null;
   pointed: MetricId | null;
   onFocus: (id: MetricId) => void;
+  card: number;
+  onCard: (i: number) => void;
   onPoint: (id: MetricId | null) => void;
   onNavigate: (m: ModuleId) => void;
-}> = ({ system, metrics, focus, pointed, onFocus, onPoint, onNavigate }) => {
+}> = ({ system, metrics, focus, pointed, onFocus, card, onCard, onPoint, onNavigate }) => {
   const [mode, setMode] = useState<Mode>('system');
   const [span, setSpan] = useState<Span>('2');
   const still = isMotionDisabled();
@@ -280,7 +305,7 @@ export const PerformancePanel: React.FC<{
               exit={still ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={{ duration: still ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
             >
-              <Detail id={focus} s={system} onNavigate={onNavigate} />
+              <Detail id={focus} s={system} card={card} onCard={onCard} onNavigate={onNavigate} />
             </motion.div>
           )}
         </AnimatePresence>

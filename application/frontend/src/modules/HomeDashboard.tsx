@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import { useCard } from '../state/graphics';
+import { noteCores } from './analyzer/coreLog';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { AppSettings, DashboardOverview, DashboardWidgetConfig, ModuleId } from '../types/nexus';
 import { nexusRpc } from '../api/client';
@@ -44,10 +46,15 @@ export const HomeDashboard: React.FC<Props> = ({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<DashboardWidgetConfig[]>(settings.dashboard_widgets);
 
-  const metrics = useMemo(() => (overview ? metricsOf(overview.system) : []), [overview]);
+  const { s: system, card, choose } = useCard(overview?.system);
+  // PC Analyzer draws the last two minutes of every core: Home sees them, too.
+  useEffect(() => {
+    if (system) noteCores(Date.now(), system.cpu.per_core_usage_pct);
+  }, [system]);
+  const metrics = useMemo(() => (system ? metricsOf(system) : []), [system]);
   const insight = useMemo(() => (overview ? insightOf(overview, items) : null), [overview, items]);
 
-  if (!overview || !insight) {
+  if (!overview || !insight || !system) {
     return (
       <div className="home" data-testid="home-loading">
         <header className="home-top">
@@ -65,7 +72,7 @@ export const HomeDashboard: React.FC<Props> = ({
     );
   }
 
-  const { system, downloads, vault, recent_files } = overview;
+  const { downloads, vault, recent_files } = overview;
 
   const pick = (id: MetricId) => setFocus((cur) => (cur === id ? null : id));
   const shown = [...settings.dashboard_widgets].filter((w) => w.visible).sort((a, b) => a.order - b.order);
@@ -81,6 +88,8 @@ export const HomeDashboard: React.FC<Props> = ({
             focus={focus}
             pointed={pointed}
             onFocus={pick}
+            card={card}
+            onCard={choose}
             onPoint={setPointed}
             onNavigate={onNavigate}
           />

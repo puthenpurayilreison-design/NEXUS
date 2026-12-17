@@ -5,6 +5,8 @@ import { formatBytes, nexusRpc } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
 import { GlassButton, SegmentedGlassBar } from '../components/GlassUI';
 import { QuickLook, type QuickLookItem } from '../components/QuickLook';
+import { Showcase } from '../components/Showcase';
+import { JoinScene, MarkScene, PicturesInScene, PicturesOutScene, SmallerScene } from '../components/showcaseScenes';
 import { useHandoff } from '../utils/handoff';
 import { filesIn, usePageDrop } from './files/bench';
 import { FileNav } from './files/FileNav';
@@ -25,6 +27,14 @@ const TABS: { id: PdfStudioTabId; label: string; icon: React.ReactNode; view: Re
   { id: 'compress', label: 'Make smaller', icon: <Minimize2 className="w-3.5 h-3.5" />, view: SmallerTab },
   { id: 'pdf-to-images', label: 'To pictures', icon: <Images className="w-3.5 h-3.5" />, view: ExportTab },
   { id: 'watermark-clean', label: 'Watermark', icon: <Stamp className="w-3.5 h-3.5" />, view: MarkTab },
+];
+
+const SHOWS: { id: PdfStudioTabId; title: string; text: string; scene: React.ReactNode }[] = [
+  { id: 'merge-split', title: 'Join and cut', text: 'Several files become one, or one becomes several.', scene: <JoinScene /> },
+  { id: 'images-to-pdf', title: 'From pictures', text: 'Every photo gets a page of its own.', scene: <PicturesInScene /> },
+  { id: 'compress', title: 'Make smaller', text: 'Light enough to send, still good to read.', scene: <SmallerScene /> },
+  { id: 'pdf-to-images', title: 'To pictures', text: 'Pages as PNG or JPG.', scene: <PicturesOutScene /> },
+  { id: 'watermark-clean', title: 'Watermark', text: 'Your words or logo across every page.', scene: <MarkScene /> },
 ];
 
 const SHOWN = 8;
@@ -126,6 +136,8 @@ export const PdfStudio: React.FC<Props> = ({ onNavigate, notify, initialTab = 'm
           />
         </div>
       ))}
+
+      <Showcase label="What PDF Studio can do" testId="pdf-showcase" items={SHOWS.map((x) => ({ ...x, testId: `pdf-show-${x.id}`, run: () => show(x.id) }))} />
 
       {recent.length > 0 && (
         <section className="fw-jobs" data-testid="pdf-recent">

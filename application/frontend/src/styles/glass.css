@@ -92,3 +92,13 @@ html[data-user-motion-off='true'] [data-lit]::after { background: linear-gradien
     --mat-floating-bg: var(--solid-card-elevated);
   }
 }
+
+/* ---- what glass costs ------------------------------------------------------------
+   Cards and the sidebar lie on a still, soft gradient: blurring it changes nothing
+   that can be seen, but the graphics chip did it again for every frame of every chart.
+   A blur stays where something passes behind it: the top bar, menus and windows. */
+[data-nexus-theme='glassmorphism'] .nexus-sidebar-desktop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Nobody is looking (another window is in front, or no hand for a while): what only
+   decorates stands still until the next touch. */
+html[data-calm='true'] :is(.nexus-media-aurora > span, .nexus-media-stage-sheen, .md-dock) { animation-play-state: paused; }

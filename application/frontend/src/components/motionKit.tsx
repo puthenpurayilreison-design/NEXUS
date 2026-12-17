@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { easeOutCubic, isMotionDisabled } from '../utils/motion';
+import { easeOutCubic, isCalm, isMotionDisabled } from '../utils/motion';
 
 /** Content box of an element, updated only when it really changes. */
 export function useElementSize<T extends HTMLElement>(): [
@@ -36,9 +36,11 @@ export function useElementSize<T extends HTMLElement>(): [
 export function useFrameLoop(
   target: React.RefObject<Element>,
   frame: (now: number) => void,
-  options: { fps?: number; enabled?: boolean } = {}
+  options: { fps?: number | (() => number); enabled?: boolean } = {}
 ): void {
   const { fps = 30, enabled = true } = options;
+  const fpsRef = useRef(fps);
+  fpsRef.current = fps;
   const frameRef = useRef(frame);
   frameRef.current = frame;
   useEffect(() => {
@@ -47,10 +49,10 @@ export function useFrameLoop(
     let raf = 0;
     let last = 0;
     let onScreen = true;
-    const minGap = 1000 / fps - 2;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      if (now - last < minGap) return;
+      const wanted = typeof fpsRef.current === 'function' ? fpsRef.current() : fpsRef.current;
+      if (now - last < 1000 / (isCalm() ? wanted / 2 : wanted) - 2) return;
       last = now;
       frameRef.current(now);
     };
@@ -80,7 +82,7 @@ export function useFrameLoop(
       document.removeEventListener('visibilitychange', sync);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [target, fps, enabled]);
+  }, [target, enabled]);
 }
 
 /**
