@@ -56,7 +56,12 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
       const t = e.target as Node;
       if (!list.current?.contains(t) && !button.current?.contains(t)) close(false);
     };
-    const gone = () => close(false);
+    // A scroll somewhere else does not matter: close only if the button itself moved away.
+    const start = button.current?.getBoundingClientRect();
+    const gone = () => {
+      const now = button.current?.getBoundingClientRect();
+      if (!now || !start || Math.abs(now.top - start.top) + Math.abs(now.left - start.left) > 8) close(false);
+    };
     window.addEventListener('pointerdown', away, true);
     window.addEventListener('resize', gone);
     window.addEventListener('scroll', gone, true);

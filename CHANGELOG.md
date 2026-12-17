@@ -18,6 +18,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 - Media Downloader non ha più il velo grigio nei temi chiari.
 - Schermi stretti: le anteprime dei temi non si coprono più, le schede di PC Analyzer stanno su una riga, la finestra "New download" non schiaccia più i campi, il segno sotto la pagina attiva copre anche il nome.
 - L'etichetta di un pulsante non resta più sopra il pannello che ha aperto.
+- I menu con i tre puntini non si chiudono più da soli quando scorre un'altra parte della pagina.
 - "Animations" e "Reduce motion" non dicono più due cose diverse.
 - Tolte le scritte sotto gli 11 pixel e quella tecnica sopra l'immagine della Home.
 

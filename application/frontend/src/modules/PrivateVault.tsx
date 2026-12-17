@@ -305,7 +305,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
               <div className="vt-side">
                 <AnimatePresence mode="wait" initial={false}>
                   {chosen ? (
-                    <motion.div key={chosen.id} initial={still ? false : { opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={still ? undefined : { opacity: 0 }} transition={{ duration: still ? 0 : 0.14 }}>
+                    <motion.div key={chosen.id} initial={still ? false : { opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={still ? undefined : { opacity: 0, pointerEvents: 'none' }} transition={{ duration: still ? 0 : 0.14 }}>
                       <Detail
                         item={chosen}
                         health={health}

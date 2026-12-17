@@ -259,7 +259,7 @@ jobs:
           STAGE="$(mktemp -d)"
           mkdir -p "$STAGE/NEXUS-Linux"
           cp application/backend/target/release/nexus-host "$STAGE/NEXUS-Linux/nexus-host"
-          unzip -o -j installers/NEXUS-Linux-1.0.0.41.zip 'NEXUS-Linux/README-FIRST-RUN.txt' -d "$STAGE/NEXUS-Linux"
+          unzip -o -j installers/old/NEXUS-Linux-1.0.0.41.zip 'NEXUS-Linux/README-FIRST-RUN.txt' -d "$STAGE/NEXUS-Linux"
           sed -i 's/v1\.0\.0\.41/v${{ env.V }}/' "$STAGE/NEXUS-Linux/README-FIRST-RUN.txt"
           (cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/installers/NEXUS-Linux-${{ env.V }}.zip" NEXUS-Linux)
           unzip -l installers/NEXUS-Linux-${{ env.V }}.zip
@@ -306,7 +306,7 @@ jobs:
           set -euo pipefail
           SEVENZIP="/c/Program Files/7-Zip/7z.exe"
           mkdir -p pack
-          "$SEVENZIP" x -y -opack installers/NEXUS-Portable-1.0.0.41.zip
+          "$SEVENZIP" x -y -opack installers/old/NEXUS-Portable-1.0.0.41.zip
           cp -f application/backend/target/release/nexus-host.exe pack/NEXUS-Portable/NEXUS.exe
           : > pack/NEXUS-Portable/portable.marker
           sed -b -i 's/v1\.0\.0\.41/v${{ env.V }}/' pack/NEXUS-Portable/README-FIRST-RUN.txt
