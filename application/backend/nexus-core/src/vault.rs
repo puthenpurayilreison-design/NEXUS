@@ -2755,4 +2755,3 @@ mod tests {
         assert_eq!(vault.list_items(None, None, None, false).unwrap().len(), 2);
     }
 }
-// prova

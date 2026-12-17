@@ -118,6 +118,7 @@ Percorsi da `application/frontend/src/`.
 | Installer | `scripts/nexus_setup.nsi` |
 | Controllo veloce a ogni push | `.github/workflows/check.yml` |
 | Exe e pagina Releases | `.github/workflows/release.yml` |
+| Motore già compilato, per fare prima | `.github/workflows/warm.yml` |
 | Dati finti della demo e delle foto | `qa/demo_data.mjs`, `qa/fakepc.mjs`, `qa/demo_answers.json` |
 
 **Comando nuovo del motore**: aggiungi `"nome" => { … }` in `dispatch`, poi nella pagina `await nexusRpc<Tipo>('nome', { … })` da `api/client.ts`.
