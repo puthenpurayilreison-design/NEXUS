@@ -52,26 +52,29 @@ jobs:
           set -o pipefail
           {
             (cd application/frontend && npm ci --no-audit --no-fund) &&
-            (cd application/frontend && npx tsc -b && npx vite build) &&
-            (NO_BADGE=1 setsid nohup node scripts/demo.mjs > /tmp/demo.log 2>&1 < /dev/null &) &&
-            sleep 2 && cd "$(bash scripts/ci/qa_copy.sh)" && node smoke.mjs
+            (cd application/frontend && npx tsc -b && npx vite build)
           } 2>&1 | tee /tmp/report/pages.txt
+          NO_BADGE=1 setsid nohup node scripts/demo.mjs > /tmp/demo.log 2>&1 < /dev/null &
+          sleep 2; cd "$(bash scripts/ci/qa_copy.sh)"
+          OK=0; node smoke.mjs 2>&1 | tee -a /tmp/report/pages.txt || OK=1
           if [ -n "$PAGES" ]; then
+            command -v convert >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends imagemagick; } >/dev/null
             node ui.mjs 1440x900,390x844 glassmorphism-dark,nexus-light "$PAGES" > /tmp/report/ui.txt 2>&1 || true
             mkdir -p /tmp/report/pictures
-            command -v convert >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends imagemagick; } >/dev/null
             for f in ui/*-0.png; do convert "$f" -resize '1200x>' -quality 72 "/tmp/report/pictures/$(basename "${f%-0.png}").jpg" || true; done
           fi
+          exit $OK
+      # A broken page is said at once: the long tests start only when the pages are fine.
       # The engine is compiled only when Rust has changed; otherwise the one of before is used.
       - name: the engine of before
         id: engine
-        if: steps.what.outputs.SUITES != '' || steps.what.outputs.RUST == 'yes'
+        if: steps.pages.outcome != 'failure' && (steps.what.outputs.SUITES != '' || steps.what.outputs.RUST == 'yes')
         uses: actions/cache@v4
         with:
           path: /tmp/engine
           key: engine-${{ hashFiles('application/backend/**/*.rs', 'application/backend/**/Cargo.*', 'application/frontend/index.html') }}
       - name: libraries of the engine
-        if: (steps.what.outputs.SUITES != '' && steps.engine.outputs.cache-hit != 'true') || steps.what.outputs.RUST == 'yes'
+        if: steps.pages.outcome != 'failure' && ((steps.what.outputs.SUITES != '' && steps.engine.outputs.cache-hit != 'true') || steps.what.outputs.RUST == 'yes')
         uses: actions/cache@v4
         with:
           path: |
@@ -81,7 +84,7 @@ jobs:
           restore-keys: rust-${{ hashFiles('application/backend/Cargo.lock') }}-
       - name: compile the engine
         id: compile
-        if: steps.engine.outputs.cache-hit != 'true' && (steps.what.outputs.SUITES != '' || steps.what.outputs.RUST == 'yes')
+        if: steps.pages.outcome != 'failure' && (steps.engine.outputs.cache-hit != 'true' && (steps.what.outputs.SUITES != '' || steps.what.outputs.RUST == 'yes'))
         continue-on-error: true
         working-directory: application/backend
         run: |
@@ -90,7 +93,7 @@ jobs:
           mkdir -p /tmp/engine && cp target/debug/nexus-host /tmp/engine/
       - name: tests of the engine
         id: rust
-        if: steps.what.outputs.RUST == 'yes' && steps.compile.outcome != 'failure'
+        if: steps.pages.outcome != 'failure' && (steps.what.outputs.RUST == 'yes' && steps.compile.outcome != 'failure')
         continue-on-error: true
         working-directory: application/backend
         run: |
@@ -98,7 +101,7 @@ jobs:
           cargo test -p nexus-core -p nexus-host 2>&1 | tee /tmp/report/engine.txt
       - name: tests of the changed pages
         id: suites
-        if: steps.what.outputs.SUITES != '' && steps.compile.outcome != 'failure'
+        if: steps.pages.outcome != 'failure' && (steps.what.outputs.SUITES != '' && steps.compile.outcome != 'failure')
         continue-on-error: true
         env:
           SUITES: ${{ steps.what.outputs.SUITES }}
@@ -131,12 +134,13 @@ jobs:
             line "tests of the engine (engine.txt)" "$RUST_OK"
             line "tests of the changed pages: $SUITES (suites.txt)" "$SUITES_OK"
             [ "$JOB" = success ] || { echo "- FAILED: the control itself ($JOB)"; STATE=red; }
+            [ "$PAGES_OK" = failure ] && echo "- The long tests were not done: first the pages."
             if [ $STATE = red ]; then
               echo; echo "## What failed"; echo '```'
               { grep -hE "^FAIL |PAGE |error TS[0-9]+|^\[?vite|Error:" /tmp/report/pages.txt
                 grep -hE -A6 "^error(\[|:)" /tmp/report/compile.txt
                 grep -hE "^test .* FAILED|panicked at" -A3 /tmp/report/engine.txt
-                grep -hE "^!!|FAILED |: (FAIL|CRASH)" /tmp/report/suites.txt; } 2>/dev/null | cut -c1-400 | head -60
+                grep -hE "^!!|^ *FAIL|FAILED |: (FAIL|CRASH)|TimeoutError" /tmp/report/suites.txt; } 2>/dev/null | cut -c1-400 | head -60
               echo '```'
             fi
             if [ -s /tmp/report/ui.txt ]; then echo; echo "## Look at these (not errors by themselves)"; echo '```'; head -20 /tmp/report/ui.txt | cut -c1-200; echo '```'; fi
