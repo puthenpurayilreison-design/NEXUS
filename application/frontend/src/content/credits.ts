@@ -23,7 +23,7 @@ export const ROLES: { role: string; who: Who[]; together?: boolean }[] = [
   { role: 'Idea and direction', who: ['reison'] },
   { role: 'Design and code', who: ['arena', 'claude'], together: true },
   { role: 'Assistants', who: ['reison', 'chatgpt', 'gemini'] },
-  { role: 'General Help', who: ['arena', 'chatgpt', 'grok', 'gemini'] },
+  { role: 'Help', who: ['arena', 'chatgpt', 'grok', 'gemini'] },
 ];
 
 export const TEXT = {

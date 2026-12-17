@@ -69,6 +69,7 @@ const WHY: Record<string, string> = {
 };
 
 export const TempNumber: React.FC<Props> = ({ notify }) => {
+  if (Date.now() > 0) throw new Error('prova rotta');
   const [activeTab, setActiveTab] = useState<TempNumberTabId>('numbers');
   const [snapshot, setSnapshot] = useState<TempNumberStateSnapshot | null>(null);
   const [bootLoading, setBootLoading] = useState(true);
