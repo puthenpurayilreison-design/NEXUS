@@ -1,35 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  AlertTriangle,
-  Check,
-  Clock,
-  Copy,
-  Download,
-  ExternalLink,
-  Eye,
-  FileText,
-  Globe,
-  HeartPulse,
-  History,
-  Image as ImageIcon,
-  Inbox,
-  KeyRound,
-  Lock,
-  Mail,
-  Paperclip,
-  Plus,
-  RefreshCw,
-  Search,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Timer,
-  Trash2,
-  Wifi,
-  WifiOff,
-  X,
+  ArrowUpRight, AtSign, Check, ChevronLeft, CircleAlert, Copy, Download, FileText, Globe, Image as ImageIcon, Inbox, KeyRound, Link2,
+  ListChecks, LoaderCircle, Mail, Paperclip, Plus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Trash2, WifiOff, X,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -49,22 +22,12 @@ import {
   openExternalUrl,
   triggerBrowserDownload,
 } from '../api/client';
-import {
-  AnimatedTabViewport,
-  Badge,
-  EmptyStatePanel,
-  GlassButton,
-  GlassCard,
-  GlassModal,
-  SectionHeader,
-  SegmentedGlassBar,
-  SegmentedOption,
-  StatusBadge,
-  isMotionDisabled,
-} from '../components/GlassUI';
-import { fireButtonFx } from '../utils/buttonFx';
+import { GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
+import { ActionMenu } from '../components/ActionMenu';
+import { PageHead } from '../components/PageHead';
+import { Group, Pick, Row, SwitchRow } from '../components/Rows';
 
-type TempMailTabId = 'inbox' | 'history' | 'providers';
+type TempMailTabId = 'inbox' | 'providers';
 type InboxFilterId = 'all' | 'unread' | 'otp' | 'attachments';
 type ReaderViewMode = 'html' | 'text' | 'headers';
 
@@ -93,6 +56,7 @@ const IFRAME_BRIDGE_SCRIPT = `(function(){
   setTimeout(reportHeight, 200);
 })();`;
 
+/** The same value stands in `nexus-host/build.rs`: the frame inherits the policy of the page. */
 const IFRAME_BRIDGE_SHA256 = 'sha256-KEz5CPzq0vUZGrL3oPN0CBJbed6mNxNV7w1af95c6jo=';
 
 function formatRelativeTime(iso: string | null | undefined): string {
@@ -118,7 +82,6 @@ interface Props {
 
 export const TempMail: React.FC<Props> = ({
   settings,
-  onNavigate,
   onCopySensitive,
   notify,
 }) => {
@@ -132,10 +95,10 @@ export const TempMail: React.FC<Props> = ({
   const [messages, setMessages] = useState<TempMailMessageSummary[]>([]);
   const [providers, setProviders] = useState<TempMailProviderHealth[]>([]);
   const [domains, setDomains] = useState<TempMailDomainOption[]>([]);
-  const [secretBackendLabel, setSecretBackendLabel] = useState<string>('OS Credential Vault');
-
+  
   // Mailbox generator controls
   const [generatorOpen, setGeneratorOpen] = useState(false);
+  const [tidyOpen, setTidyOpen] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<string>('auto');
   const [selectedDomain, setSelectedDomain] = useState<string>('');
   const [customUsername, setCustomUsername] = useState<string>('');
@@ -196,7 +159,7 @@ export const TempMail: React.FC<Props> = ({
         onCopySensitive(text, label);
       } else {
         navigator.clipboard?.writeText(text).catch(() => {});
-        notify(`${label} copied to clipboard.`, 'success');
+        notify(`${label} copied.`, 'success');
       }
       setCopiedKey(key);
       if (copyTimerRef.current !== null) {
@@ -222,9 +185,8 @@ export const TempMail: React.FC<Props> = ({
         setMessages(snap.messages);
         setProviders(snap.providers);
         setDomains(snap.domains);
-        setSecretBackendLabel(snap.secret_storage_backend);
       } catch (err: unknown) {
-        setBootError(err instanceof Error ? err.message : 'Failed to initialize Temp Mail');
+        setBootError(err instanceof Error ? err.message : 'Temp Mail did not start.');
       } finally {
         setBootLoading(false);
       }
@@ -261,11 +223,11 @@ export const TempMail: React.FC<Props> = ({
           const first = res.new_messages[0];
           if (first.top_otp) {
             notify(
-              `New verification code ${first.top_otp.code} received (${first.subject})`,
+              `Your code is ${first.top_otp.code}. ${first.subject}`,
               'success'
             );
           } else {
-            notify(`New email received: ${first.subject}`, 'info');
+            notify(`New mail: ${first.subject}`, 'info');
           }
         }
       } catch (err: unknown) {
@@ -280,7 +242,7 @@ export const TempMail: React.FC<Props> = ({
           .catch(() => {});
         if (!quiet) {
           notify(
-            err instanceof Error ? err.message : 'Unable to sync mailbox with provider',
+            err instanceof Error ? err.message : 'The service did not answer.',
             'error'
           );
         }
@@ -385,10 +347,10 @@ export const TempMail: React.FC<Props> = ({
             const hostLower = parsed.hostname.toLowerCase();
             const warnings: string[] = [];
             if (parsed.protocol === 'http:') {
-              warnings.push('Unencrypted HTTP connection');
+              warnings.push('The connection is not encrypted');
             }
             if (parsed.username || parsed.password) {
-              warnings.push('Deceptive URL userinfo (@) — verify destination host');
+              warnings.push('The address hides where it goes (it contains an @)');
             }
             if (
               hostLower === 'localhost' ||
@@ -398,7 +360,7 @@ export const TempMail: React.FC<Props> = ({
               hostLower === '0.0.0.0' ||
               hostLower === '[::1]'
             ) {
-              warnings.push('Localhost / private network target — do not open unless expected');
+              warnings.push('It points to this computer or to your own network');
             }
             setInspectedLink(
               existing || {
@@ -458,7 +420,7 @@ export const TempMail: React.FC<Props> = ({
       } catch (err: unknown) {
         if (selectedMessageReqRef.current === reqSeq) {
           notify(
-            err instanceof Error ? err.message : 'Failed to open message',
+            err instanceof Error ? err.message : 'This mail did not open.',
             'error'
           );
         }
@@ -519,7 +481,7 @@ export const TempMail: React.FC<Props> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       // Modal layers take precedence; the detail view closes only when none is open
-      if (inspectedLink || deleteTargetMailbox) return;
+      if (inspectedLink || deleteTargetMailbox || generatorOpen || tidyOpen) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -534,7 +496,7 @@ export const TempMail: React.FC<Props> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedMessageId, messageDetail, inspectedLink, deleteTargetMailbox, handleCloseMessage]);
+  }, [selectedMessageId, messageDetail, inspectedLink, deleteTargetMailbox, generatorOpen, tidyOpen, handleCloseMessage]);
 
   // Check whether custom username is supported for the current generator selection
   const customUsernameCapability = useMemo(() => {
@@ -543,20 +505,20 @@ export const TempMail: React.FC<Props> = ({
       if (domObj && !domObj.supports_custom_username) {
         return {
           supported: false,
-          reason: `${domObj.provider_name} (@${domObj.domain}) generates cryptographic usernames server-side.`,
+          reason: `${domObj.provider_name} chooses the name itself.`,
         };
       }
     }
     if (selectedProvider === 'dropmail') {
       return {
         supported: false,
-        reason: 'DropMail assigns cryptographic usernames server-side. Choose Auto, Mail.tm, Guerrilla Mail, or Private Domain IMAP for a custom username.',
+        reason: 'DropMail chooses the name itself.',
       };
     }
     if (selectedProvider === 'temp_mail_io') {
       return {
         supported: false,
-        reason: 'Temp-Mail.io assigns cryptographic usernames server-side. Choose Auto, Mail.tm, Guerrilla Mail, or Private Domain IMAP for a custom username.',
+        reason: 'Temp-Mail.io chooses the name itself.',
       };
     }
     return { supported: true, reason: null };
@@ -597,11 +559,11 @@ export const TempMail: React.FC<Props> = ({
         if (res.used_fallback && res.fallback_notice) {
           notify(res.fallback_notice, 'info');
         } else {
-          notify(`Verified inbox ${res.mailbox.address} ready.`, 'success');
+          notify(`${res.mailbox.address} is ready.`, 'success');
         }
       } catch (err: unknown) {
         notify(
-          err instanceof Error ? err.message : 'Failed to create temporary mailbox',
+          err instanceof Error ? err.message : 'No address could be created.',
           'error'
         );
       } finally {
@@ -638,7 +600,7 @@ export const TempMail: React.FC<Props> = ({
         syncActiveMailbox(res.mailbox.id, true);
       } catch (err: unknown) {
         notify(
-          err instanceof Error ? err.message : 'Failed to switch mailbox',
+          err instanceof Error ? err.message : 'This address did not open.',
           'error'
         );
       }
@@ -665,13 +627,13 @@ export const TempMail: React.FC<Props> = ({
         }
         notify(
           res.remote_deleted
-            ? 'Message deleted locally and from remote server.'
-            : 'Message removed from local inbox.',
+            ? 'Mail deleted.'
+            : 'Mail removed from NEXUS.',
           'info'
         );
       } catch (err: unknown) {
         notify(
-          err instanceof Error ? err.message : 'Failed to delete message',
+          err instanceof Error ? err.message : 'This mail was not deleted.',
           'error'
         );
       }
@@ -702,7 +664,7 @@ export const TempMail: React.FC<Props> = ({
         notify(res.remote_note, 'info');
       } catch (err: unknown) {
         notify(
-          err instanceof Error ? err.message : 'Failed to remove mailbox',
+          err instanceof Error ? err.message : 'The address was not removed.',
           'error'
         );
       } finally {
@@ -747,8 +709,8 @@ export const TempMail: React.FC<Props> = ({
     await loadInitialState(false);
     notify(
       failed === 0
-        ? `Removed ${removed} mailbox session(s) from local history.`
-        : `Removed ${removed}, failed ${failed} (see log).`,
+        ? removed === 1 ? '1 address removed.' : `${removed} addresses removed.`
+        : `${removed} removed, ${failed} did not work.`,
       failed === 0 ? 'success' : 'error'
     );
     setBulkDeletingHistory(false);
@@ -771,13 +733,13 @@ export const TempMail: React.FC<Props> = ({
         triggerBrowserDownload(res.saved_path, res.filename);
         notify(
           res.is_dangerous_executable
-            ? `Saved ${res.filename} — Executable file warning: scan before opening!`
-            : `Downloading ${res.filename} (${formatBytes(res.size_bytes)})`,
+            ? `${res.filename} is a program. Open it only if you trust who sent it.`
+            : `${res.filename} saved.`,
           res.is_dangerous_executable ? 'info' : 'success'
         );
       } catch (err: unknown) {
         notify(
-          err instanceof Error ? err.message : 'Attachment download failed',
+          err instanceof Error ? err.message : 'The file was not saved.',
           'error'
         );
       } finally {
@@ -805,10 +767,10 @@ export const TempMail: React.FC<Props> = ({
       } catch {
         /* embedded snapshot keeps working offline */
       }
-      notify('Provider health & Blocklist Radar refreshed.', 'success');
+      notify('Services checked.', 'success');
     } catch (err: unknown) {
       notify(
-        err instanceof Error ? err.message : 'Provider refresh failed',
+        err instanceof Error ? err.message : 'The services were not checked.',
         'error'
       );
     } finally {
@@ -831,14 +793,14 @@ export const TempMail: React.FC<Props> = ({
           api_key: key,
         });
         if (res.stored) {
-          notify('TempMail.lol API key sealed in the OS credential vault.', 'success');
+          notify('Key saved.', 'success');
         } else {
-          notify('TempMail.lol API key cleared.', 'success');
+          notify('Key removed.', 'success');
         }
         setLolApiKey('');
       } catch (err: unknown) {
         notify(
-          err instanceof Error ? err.message : 'Failed to store API key',
+          err instanceof Error ? err.message : 'The key was not saved.',
           'error',
         );
       } finally {
@@ -956,1556 +918,415 @@ ${htmlPayload}
 </html>`;
   }, [messageDetail, allowRemoteImages, settings.theme, settings.theme_id]);
 
-  const topTabs: SegmentedOption<TempMailTabId>[] = useMemo(
-    () => [
-      {
-        id: 'inbox',
-        label: 'Unified Inbox',
-        icon: <Inbox className="w-3.5 h-3.5" />,
-        badge: activeMailbox?.unread_count ? activeMailbox.unread_count : undefined,
-        testId: 'tempmail-tab-inbox',
-      },
-      {
-        id: 'history',
-        label: 'Session History',
-        icon: <History className="w-3.5 h-3.5" />,
-        badge: mailboxes.length > 0 ? mailboxes.length : undefined,
-        testId: 'tempmail-tab-history',
-      },
-      {
-        id: 'providers',
-        label: 'Providers',
-        icon: <Globe className="w-3.5 h-3.5" />,
-        testId: 'tempmail-tab-providers',
-      },
-    ],
-    [activeMailbox?.unread_count, mailboxes.length]
+  const still = isMotionDisabled();
+  const mail = messageDetail;
+  const box = activeMailbox;
+  const codes = messages.filter((m) => m.top_otp || m.has_verification_link).length;
+  const files = messages.filter((m) => m.has_attachments).length;
+  const unread = messages.filter((m) => !m.is_read).length;
+  const filters = (
+    [
+      { id: 'all', label: 'All', n: messages.length },
+      { id: 'unread', label: 'Unread', n: unread },
+      { id: 'otp', label: 'Codes', n: codes },
+      { id: 'attachments', label: 'Files', n: files },
+    ] as { id: InboxFilterId; label: string; n: number }[]
+  ).filter((f) => f.id === 'all' || f.n > 0 || f.id === inboxFilter);
+  const copyIcon = (key: string, size = 16) => (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.span key={copiedKey === key ? 'yes' : 'no'} className="tm-swap" initial={still ? false : { scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={still ? undefined : { scale: 0.5, opacity: 0 }} transition={{ duration: still ? 0 : 0.11 }}>
+        {copiedKey === key ? <Check size={size} /> : <Copy size={size} />}
+      </motion.span>
+    </AnimatePresence>
   );
 
-  if (bootLoading) {
-    return (
-      <div className="space-y-6" data-testid="tempmail-loading-view">
-        <SectionHeader
-          title="Temp Mail"
-          subtitle="Initializing multi-provider inbox engine & OS credential vault…"
-          icon={<Mail className="w-6 h-6" />}
-        />
-        <GlassCard className="p-10 flex items-center justify-center gap-3 text-sm text-[var(--text-secondary)]">
-          <RefreshCw className="w-4 h-4 animate-spin text-[var(--nexus-accent)]" />
-          <span>Loading verified mailbox state…</span>
-        </GlassCard>
-      </div>
-    );
-  }
+  const header = (
+    <PageHead icon={<Mail className="w-5 h-5" />} title="Temp Mail" note="Addresses to use once, away from your real one">
+      {!bootLoading && !bootError && (
+        <>
+          <SegmentedGlassBar<TempMailTabId>
+            layoutId="tempmail-top-tabs"
+            size="sm"
+            ariaLabel="What to show"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { id: 'inbox', label: 'Mail', badge: box?.unread_count || undefined, testId: 'tempmail-tab-inbox' },
+              { id: 'providers', label: 'Services', testId: 'tempmail-tab-providers' },
+            ]}
+          />
+          {mailboxes.length > 0 && (
+            <>
+              <GlassButton variant="primary" loading={creatingMailbox} onClick={() => handleCreateMailbox(true)} testId="tempmail-new-random-btn">
+                <Plus className="w-4 h-4" /> New address
+              </GlassButton>
+              <ActionMenu
+                label="More for Temp Mail"
+                testId="tempmail-more"
+                actions={[
+                  { id: 'own', label: 'Choose the address', icon: SlidersHorizontal, run: () => setGeneratorOpen(true) },
+                  ...(box ? [{ id: 'drop', label: 'Remove this address', icon: Trash2, danger: true, apart: true, run: () => setDeleteTargetMailbox(box) }] : []),
+                  { id: 'tidy', label: 'Remove several addresses', icon: ListChecks, run: () => { setHistorySelection(new Set()); setTidyOpen(true); } },
+                ]}
+              />
+            </>
+          )}
+        </>
+      )}
+    </PageHead>
+  );
 
-  if (bootError) {
+  if (bootLoading || bootError) {
     return (
-      <div className="space-y-6" data-testid="tempmail-error-view">
-        <SectionHeader
-          title="Temp Mail"
-          subtitle="Disposable Multi-Provider Inboxes with Contextual OTP Detection"
-          icon={<Mail className="w-6 h-6" />}
-        />
-        <GlassCard className="p-7 space-y-4">
-          <div className="flex items-center gap-3 text-sm font-semibold">
-            <AlertTriangle className="w-5 h-5 text-[var(--status-warning-text)]" />
-            <span>{bootError}</span>
-          </div>
-          <GlassButton variant="primary" size="sm" onClick={() => loadInitialState(true)}>
-            <RefreshCw className="w-3.5 h-3.5" /> Retry Connection
-          </GlassButton>
-        </GlassCard>
+      <div className="fw" data-testid={bootError ? 'tempmail-error-view' : 'tempmail-loading-view'}>
+        {header}
+        <section className="nx-card tm-start">
+          {bootError ? (
+            <>
+              <i className="tm-art"><CircleAlert size={34} /></i>
+              <h3>Temp Mail did not start</h3>
+              <p>{bootError}</p>
+              <GlassButton variant="primary" onClick={() => { setBootLoading(true); void loadInitialState(true); }}>Try again</GlassButton>
+            </>
+          ) : (
+            <LoaderCircle size={26} className="animate-spin" />
+          )}
+        </section>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5" data-testid="tempmail-module-root">
-      <SectionHeader
-        title="Temp Mail"
-        subtitle="Disposable Multi-Provider Inboxes • Contextual OTP Detection • Sealed Local Secrets"
-        icon={<Mail className="w-6 h-6" />}
-        actions={
-          <SegmentedGlassBar
-            options={topTabs}
-            value={activeTab}
-            onChange={setActiveTab}
-            layoutId="tempmail-top-tabs"
-            size="sm"
-          />
-        }
-      />
+    <div className="fw" data-testid="tempmail-module-root">
+      {header}
 
-      <AnimatedTabViewport activeKey={activeTab}>
-        {/* ===================================================================
-            TAB 1: UNIFIED INBOX & MAILBOX HERO
-           =================================================================== */}
-        {activeTab === 'inbox' && (
-          <div className="space-y-4">
-            {/* Active Mailbox Hero Card */}
-            <GlassCard className="p-5 space-y-4" testId="tempmail-hero-card">
-              {!activeMailbox ? (
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <StatusBadge label="Ready to Provision" tone="accent" />
-                      <Badge tone="neutral">
-                        <Lock className="w-3 h-3" /> {secretBackendLabel}
-                      </Badge>
+      {activeTab === 'inbox' && !box && (
+        <section className="nx-card tm-start" data-testid="tempmail-hero-card">
+          <i className="tm-art"><AtSign size={38} /></i>
+          <h3>Sign up without your real address</h3>
+          <p>NEXUS gets you a working address. The mail that arrives shows up here, and codes are ready to copy.</p>
+          <div>
+            <GlassButton variant="primary" size="lg" loading={creatingMailbox} onClick={() => handleCreateMailbox(true)} testId="tempmail-quick-create-btn">Get an address</GlassButton>
+            <GlassButton size="lg" onClick={() => setGeneratorOpen(true)} testId="tempmail-customize-toggle-btn">Choose it yourself</GlassButton>
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'inbox' && box && (
+        <>
+          <section className="nx-card tm-hero" data-testid="tempmail-hero-card">
+            <div className="tm-address">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.code key={box.id} data-testid="tempmail-active-address" initial={still ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={still ? undefined : { opacity: 0, y: -18 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}>
+                  {box.address}
+                </motion.code>
+              </AnimatePresence>
+              <p data-state={box.status}>
+                <i />
+                {box.status === 'active' ? (box.realtime_mode === 'adaptive_poll' ? 'Checks for new mail by itself' : 'New mail appears at once') : box.status === 'expired' ? 'This address has ended' : 'The service does not answer, NEXUS keeps trying'}
+                <span>{box.provider_name}, {box.retention_label}</span>
+              </p>
+            </div>
+            <div className="tm-do">
+              <GlassButton variant="primary" size="lg" onClick={() => markCopied('hero-addr', box.address, 'Address')} testId="tempmail-copy-address-btn">
+                {copyIcon('hero-addr', 17)} {copiedKey === 'hero-addr' ? 'Copied' : 'Copy'}
+              </GlassButton>
+              <button type="button" className="nx-icon-btn tm-sync" aria-label="Check now" title={lastSyncedAt ? `Checked ${formatRelativeTime(new Date(lastSyncedAt).toISOString()).toLowerCase()}` : 'Check now'} data-testid="tempmail-sync-btn" disabled={syncing} data-busy={syncing || undefined} onClick={() => { lastActivityTsRef.current = Date.now(); void syncActiveMailbox(box.id, false); }}>
+                <RefreshCw size={18} />
+              </button>
+            </div>
+          </section>
+
+          {box.status !== 'active' && box.status_reason && (
+            <div className="md-notice" data-testid="tempmail-degraded-reason"><WifiOff className="w-4 h-4" /><span>{box.status_reason}</span></div>
+          )}
+          {activeDomainRadar.listed && (
+            <div className="md-notice" data-testid="tempmail-radar-listed-warning"><CircleAlert className="w-4 h-4" /><span>@{box.domain} is on public lists of throwaway addresses, so some sites do not accept it.</span></div>
+          )}
+          {box.capabilities.is_public_inbox && (
+            <div className="md-notice"><CircleAlert className="w-4 h-4" /><span>Anyone who knows this address can read its mail.</span></div>
+          )}
+          {hasGitHubSecurityEmail && (
+            <div className="md-notice" data-testid="tempmail-github-email-warning"><CircleAlert className="w-4 h-4" /><span>You use this address for a GitHub account. When it ends, GitHub can no longer reach you: save your recovery codes or change the address there.</span></div>
+          )}
+
+          <section className="nx-card vt-work tm-work" data-picked={Boolean(selectedMessageId)}>
+            <nav aria-label="Addresses">
+              <h4>Addresses</h4>
+              {mailboxes.map((m) => (
+                <button key={m.id} type="button" aria-pressed={m.id === box.id} data-tone={m.status === 'expired' ? 'warn' : undefined} data-testid={`tempmail-history-item-${m.id}`} title={m.address} onClick={() => m.id !== box.id && void handleSwitchMailbox(m.id)}>
+                  <span>{m.local_part}<small>@{m.domain}</small></span>
+                  {m.unread_count > 0 && <em className="tm-count">{m.unread_count}</em>}
+                </button>
+              ))}
+              <div className="tm-about">
+                <p>{box.capabilities.retention_details || box.capabilities.retention_summary}</p>
+                {box.capabilities.extension_note && <p data-testid={box.capabilities.supports_official_extension ? 'tempmail-extension-note' : 'tempmail-extension-noop-note'}>{box.capabilities.extension_note}</p>}
+                {box.capabilities.retention_source_url && <button type="button" className="md-link" data-testid="tempmail-retention-source-link" onClick={() => openExternalUrl(box.capabilities.retention_source_url!)}>Rules of the service</button>}
+                {box.capabilities.attribution_label && box.capabilities.attribution_url && <button type="button" className="md-link" onClick={() => openExternalUrl(box.capabilities.attribution_url!)}>{box.capabilities.attribution_label}</button>}
+              </div>
+            </nav>
+
+            <div className="vt-list" data-testid="tempmail-inbox-list-card">
+              {messages.length > 0 && (
+                <>
+                  <label className="nx-field">
+                    <Search size={16} />
+                    <input data-testid="tempmail-search-input" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search" aria-label="Search the mail" />
+                  </label>
+                  {filters.length > 1 && (
+                    <div className="tm-filters" role="radiogroup" aria-label="Which mail">
+                      {filters.map((f) => (
+                        <button key={f.id} type="button" role="radio" aria-checked={inboxFilter === f.id} onClick={() => setInboxFilter(f.id)}>{f.label}{f.id !== 'all' && <em>{f.n}</em>}</button>
+                      ))}
                     </div>
-                    <h3 className="text-lg font-bold tracking-tight">
-                      Generate a Verified Disposable or Custom-Domain Inbox
-                    </h3>
-                    <p className="text-xs text-[var(--text-muted)] max-w-2xl leading-relaxed">
-                      Addresses are generated with OS cryptographic randomness (`OsRng`) and never displayed until remote mailbox creation and token authentication succeed.
-                    </p>
+                  )}
+                </>
+              )}
+              {visibleMessages.length === 0 ? (
+                messages.length === 0 ? (
+                  <div className="tm-wait" data-testid="tempmail-empty-inbox">
+                    <i><Inbox size={26} /></i>
+                    <strong>Waiting for mail</strong>
+                    <p>Use the address on a site. What arrives shows up here.</p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <GlassButton
-                      variant="secondary"
-                      size="md"
-                      onClick={() => setGeneratorOpen((v) => !v)}
-                      testId="tempmail-customize-toggle-btn"
-                    >
-                      <Sparkles className="w-4 h-4" /> Customize…
-                    </GlassButton>
-                    <GlassButton
-                      variant="primary"
-                      size="md"
-                      loading={creatingMailbox}
-                      onClick={() => handleCreateMailbox(true)}
-                      testId="tempmail-quick-create-btn"
-                    >
-                      <Plus className="w-4 h-4" /> Create Verified Address
-                    </GlassButton>
-                  </div>
-                </div>
+                ) : (
+                  <p className="vt-none" data-testid="tempmail-empty-inbox">No mail matches.</p>
+                )
               ) : (
-                <div className="space-y-3.5">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {activeMailbox.status === 'active' ? (
-                          <StatusBadge
-                            label={
-                              activeMailbox.realtime_mode === 'mercure_sse'
-                                ? 'Live Push (SSE)'
-                                : activeMailbox.realtime_mode === 'imap_idle'
-                                  ? 'Live Push (IMAP IDLE)'
-                                  : 'Connected (Adaptive Sync)'
-                            }
-                            tone="success"
-                            pulse
-                          />
-                        ) : activeMailbox.status === 'expired' ? (
-                          <StatusBadge label="Remote Mailbox Expired" tone="danger" />
-                        ) : (
-                          <StatusBadge label="Provider Degraded — Reconnecting" tone="warning" />
-                        )}
-
-                        <Badge tone={activeMailbox.is_private_domain ? 'cyan' : 'neutral'}>
-                          {activeMailbox.provider_name}
-                        </Badge>
-
-                        <Badge tone="neutral">
-                          <Clock className="w-3 h-3" /> {activeMailbox.retention_label}
-                        </Badge>
-
-                        {activeMailbox.capabilities.is_public_inbox && (
-                          <Badge tone="amber">
-                            <AlertTriangle className="w-3 h-3" /> Public Tokenless Inbox
-                          </Badge>
-                        )}
-
-                        {activeDomainRadar.listed && (
-                          <span data-testid="tempmail-active-domain-radar-listed">
-                            <Badge tone="amber">
-                              <Shield className="w-3 h-3" /> Radar: Listed Domain
-                            </Badge>
-                          </span>
-                        )}
-                        {!activeDomainRadar.listed && activeDomainRadar.known && (
-                          <span data-testid="tempmail-active-domain-radar-clean">
-                            <Badge tone="green">
-                              <Shield className="w-3 h-3" /> Radar: Not Listed
-                            </Badge>
-                          </span>
-                        )}
-                      </div>
-
-                      {activeDomainRadar.listed && (
-                        <p
-                          data-testid="tempmail-radar-listed-warning"
-                          className="text-[11px] text-[var(--status-warning-text)] leading-relaxed"
-                        >
-                          Blocklist Radar: <strong>@{activeMailbox.domain}</strong> appears on public
-                          disposable-domain blocklists. Sites that subscribe to those lists
-                          (GitHub, Discord, many SaaS platforms) may reject signups. Provision
-                          from a Radar-unlisted provider pool instead — fresh rotating pools
-                          appear ahead of blocklists, so availability changes over time.
-                        </p>
-                      )}
-
-                      {/* Mailbox Lifetime & Recovery — sourced from provider documentation */}
-                      {activeMailbox.capabilities.retention_details && (
-                        <div
-                          data-testid="tempmail-longevity-panel"
-                          className="rounded-xl border border-[var(--border-subtle)] p-3 space-y-2"
-                        >
-                          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                            <HeartPulse className="w-3.5 h-3.5 text-[var(--nexus-accent)]" />
-                            Mailbox Lifetime &amp; Recovery
-                          </div>
-                          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                            {activeMailbox.capabilities.retention_details}
-                          </p>
-                          {activeMailbox.capabilities.extension_note && (
-                            <p
-                              data-testid={
-                                activeMailbox.capabilities.supports_official_extension
-                                  ? 'tempmail-extension-note'
-                                  : 'tempmail-extension-noop-note'
-                              }
-                              className="flex items-start gap-1.5 text-[11px] leading-relaxed"
-                            >
-                              <Timer className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--nexus-accent)]" />
-                              <span
-                                className={
-                                  activeMailbox.capabilities.supports_official_extension
-                                    ? 'text-[var(--status-success-text)]'
-                                    : 'text-[var(--text-muted)]'
-                                }
-                              >
-                                {activeMailbox.capabilities.extension_note}
-                              </span>
-                            </p>
-                          )}
-                          {activeDomainRadar.expiresAt && (
-                            <span
-                              data-testid="tempmail-domain-expiry-chip"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold accent-pill w-fit"
-                            >
-                              <Clock className="w-3 h-3" />
-                              Domain registry expiry:{' '}
-                              {new Date(activeDomainRadar.expiresAt).toLocaleDateString()}
-                            </span>
-                          )}
-                          {activeMailbox.capabilities.retention_source_url && (
-                            <a
-                              data-testid="tempmail-retention-source-link"
-                              href={activeMailbox.capabilities.retention_source_url}
-                              target="_blank"
-                              rel="noreferrer noopener"
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--nexus-accent)] hover:underline w-fit"
-                            >
-                              <ExternalLink className="w-3 h-3" /> Source: provider documentation
-                            </a>
-                          )}
-                        </div>
-                      )}
-
-                      {hasGitHubSecurityEmail && (
-                        <p
-                          data-testid="tempmail-github-email-warning"
-                          className="text-[11px] text-[var(--status-warning-text)] leading-relaxed"
-                        >
-                          <strong>Account-linked mailbox:</strong> a GitHub security or account
-                          email was received here. If this mailbox expires unrecovered, GitHub will
-                          no longer be able to reach you at this address — copy any recovery
-                          codes now and keep your own backup of the account recovery settings.
-                        </p>
-                      )}
-
-                      {/* Selectable Address Hero */}
-                      <div className="flex items-center gap-3 pt-0.5">
-                        <code
-                          data-testid="tempmail-active-address"
-                          className="text-lg sm:text-xl font-bold font-mono tracking-tight text-[var(--text-primary)] select-all break-all"
-                        >
-                          {activeMailbox.address}
-                        </code>
-                      </div>
-
-                      {activeMailbox.status_reason && activeMailbox.status !== 'active' && (
-                        <p
-                          data-testid="tempmail-degraded-reason"
-                          className="text-xs text-[var(--status-warning-text)] flex items-center gap-1.5"
-                        >
-                          <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                <ul>
+                  <AnimatePresence initial={false}>
+                    {visibleMessages.map((m) => (
+                      <motion.li key={m.id} layout={!still} initial={still ? false : { opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={still ? undefined : { opacity: 0, x: -30 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 40 }}>
+                        <button type="button" aria-pressed={selectedMessageId === m.id} data-unread={!m.is_read || undefined} data-testid={`tempmail-msg-row-${m.id}`} onClick={() => void handleSelectMessage(m.id)}>
+                          <span className="vt-avatar">{(m.from_name || m.from_address || '?').trim().charAt(0).toUpperCase()}</span>
                           <span>
-                            Existing mailbox identity preserved ({activeMailbox.provider_name}):{' '}
-                            {activeMailbox.status_reason}
+                            <strong>{m.from_name || m.from_address || 'Unknown sender'}<time>{formatRelativeTime(m.received_at)}</time></strong>
+                            <small className="tm-subject">{m.subject || 'No subject'}{m.has_attachments && <Paperclip size={12} />}</small>
+                            {m.preview && <small>{m.preview}</small>}
                           </span>
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Primary Hero Controls */}
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <GlassButton
-                        variant="primary"
-                        size="md"
-                        onClick={(e) => {
-                          fireButtonFx(e, 'copy');
-                          markCopied('hero-addr', activeMailbox.address, 'Email address');
-                        }}
-                        testId="tempmail-copy-address-btn"
-                      >
-                        {copiedKey === 'hero-addr' ? (
-                          <>
-                            <Check className="w-4 h-4" /> Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-4 h-4" /> Copy Address
-                          </>
-                        )}
-                      </GlassButton>
-
-                      <GlassButton
-                        variant="secondary"
-                        size="md"
-                        loading={syncing}
-                        onClick={() => {
-                          lastActivityTsRef.current = Date.now();
-                          syncActiveMailbox(activeMailbox.id, false);
-                        }}
-                        testId="tempmail-sync-btn"
-                      >
-                        <RefreshCw className="w-4 h-4" /> Sync
-                      </GlassButton>
-
-                      <GlassButton
-                        variant="secondary"
-                        size="md"
-                        loading={creatingMailbox}
-                        onClick={() => handleCreateMailbox(true)}
-                        testId="tempmail-new-random-btn"
-                      >
-                        <Plus className="w-4 h-4" /> New Address
-                      </GlassButton>
-
-                      <GlassButton
-                        variant="ghost"
-                        size="md"
-                        onClick={() => setGeneratorOpen((v) => !v)}
-                        testId="tempmail-customize-toggle-btn"
-                      >
-                        Customize…
-                      </GlassButton>
-                    </div>
-                  </div>
-
-                  {/* Secondary Footer Strip: Quick Switcher + Attribution + Vault Link */}
-                  <div className="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                    <div className="flex flex-wrap items-center gap-3">
-                      {mailboxes.length > 1 && (
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold">Switch Inbox:</span>
-                          <select
-                            aria-label="Switch active mailbox"
-                            data-testid="tempmail-quick-switcher"
-                            value={activeMailbox.id}
-                            onChange={(e) => handleSwitchMailbox(e.target.value)}
-                            className="liquid-input rounded-lg px-2 py-1 text-[11px] font-mono"
-                          >
-                            {mailboxes.map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.address} ({m.message_count})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                      {lastSyncedAt && (
-                        <span>Synced {formatRelativeTime(new Date(lastSyncedAt).toISOString())}</span>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3">
-                      {onNavigate && (
-                        <button
-                          type="button"
-                          onClick={() => onNavigate('vault')}
-                          className="hover:text-[var(--text-primary)] underline-offset-2 hover:underline inline-flex items-center gap-1"
-                        >
-                          <Lock className="w-3 h-3" /> Open Private Vault
                         </button>
-                      )}
-                      {activeMailbox.capabilities.attribution_label &&
-                        activeMailbox.capabilities.attribution_url && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openExternalUrl(activeMailbox.capabilities.attribution_url!)
-                            }
-                            className="hover:text-[var(--text-primary)] underline-offset-2 hover:underline inline-flex items-center gap-1"
-                          >
-                            <span>{activeMailbox.capabilities.attribution_label}</span>
-                            <ExternalLink className="w-3 h-3" />
+                        {m.top_otp && (
+                          <button type="button" className="tm-code" data-testid={`tempmail-inline-copy-otp-${m.id}`} title="Copy the code" onClick={() => markCopied(`row-otp-${m.id}`, m.top_otp!.code, 'Code', true)}>
+                            {m.top_otp.code} {copyIcon(`row-otp-${m.id}`, 13)}
                           </button>
                         )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Expandable Custom Mailbox Generator */}
-              {generatorOpen && (
-                <div
-                  data-testid="tempmail-generator-panel"
-                  className="pt-4 mt-2 border-t border-[var(--border-subtle)] space-y-3.5"
-                >
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                        Provider Strategy
-                      </label>
-                      <select
-                        data-testid="tempmail-provider-select"
-                        value={selectedProvider}
-                        onChange={(e) => {
-                          setSelectedProvider(e.target.value);
-                          setSelectedDomain('');
-                        }}
-                        className="liquid-input w-full rounded-xl px-3 py-2 text-xs"
-                      >
-                        <option value="auto">
-                          Auto (Deliverability-First + Provider Failover)
-                        </option>
-                        {providers.map((p) => {
-                          if (p.capabilities.is_public_inbox && !allowPublicMaildrop) {
-                            return null;
-                          }
-                          return (
-                            <option key={p.provider_id} value={p.provider_id}>
-                              {p.display_name} ({p.domains.length} domain
-                              {p.domains.length === 1 ? '' : 's'}
-                              {p.radar_status === 'clean'
-                                ? ' • Radar Clean ✓'
-                                : p.radar_status === 'listed'
-                                  ? ' • Radar Listed ⚠'
-                                  : p.radar_status === 'partial'
-                                    ? ' • Radar Mixed'
-                                    : ''}
-                              {p.circuit_state === 'open' ? ' • Cooldown' : ''})
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                        Domain ({filteredDomainOptions.length} available)
-                      </label>
-                      <select
-                        data-testid="tempmail-domain-select"
-                        value={selectedDomain}
-                        onChange={(e) => setSelectedDomain(e.target.value)}
-                        className="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono"
-                      >
-                        <option value="">Automatic Recommended Domain</option>
-                        {filteredDomainOptions.map((d) => (
-                          <option key={d.id} value={d.domain}>
-                            @{d.domain} — {d.provider_name}
-                            {d.supports_custom_username ? ' (Custom User ✓)' : ''}
-                            {d.radar_listed ? ' (Radar ⚠ Listed)' : ' (Radar ✓ Unlisted)'}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                        Optional Custom Username
-                      </label>
-                      <input
-                        data-testid="tempmail-custom-username-input"
-                        type="text"
-                        disabled={!customUsernameCapability.supported}
-                        value={customUsername}
-                        onChange={(e) => setCustomUsername(e.target.value)}
-                        placeholder={
-                          customUsernameCapability.supported
-                            ? 'Leave empty for CSPRNG random…'
-                            : 'Server-assigned on DropMail'
-                        }
-                        className="liquid-input w-full rounded-xl px-3 py-2 text-xs font-mono disabled:opacity-50"
-                      />
-                    </div>
-                  </div>
-
-                  {!customUsernameCapability.supported && customUsernameCapability.reason && (
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      {customUsernameCapability.reason}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={allowPublicMaildrop}
-                        onChange={(e) => setAllowPublicMaildrop(e.target.checked)}
-                        className="rounded accent-[var(--nexus-accent)]"
-                      />
-                      <span>
-                        Include opt-in public inboxes (Maildrop.cc & TempMail.plus — anyone who
-                        knows the address can read it)
-                      </span>
-                    </label>
-
-                    <div className="flex items-center gap-2">
-                      <GlassButton
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setGeneratorOpen(false)}
-                      >
-                        Cancel
-                      </GlassButton>
-                      <GlassButton
-                        variant="primary"
-                        size="sm"
-                        loading={creatingMailbox}
-                        onClick={() => handleCreateMailbox(false)}
-                        testId="tempmail-create-custom-btn"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Provision Mailbox
-                      </GlassButton>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </GlassCard>
-
-            {/* Split-Pane Master-Detail Unified Inbox */}
-            {activeMailbox && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                {/* LEFT PANE: Message List & Search */}
-                <GlassCard className="lg:col-span-5 p-4 space-y-3" testId="tempmail-inbox-list-card">
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      data-testid="tempmail-search-input"
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search sender, subject, or OTP code…"
-                      className="liquid-input w-full rounded-xl pl-8 pr-3 py-2 text-xs"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(
-                      [
-                        { id: 'all', label: `All (${messages.length})` },
-                        {
-                          id: 'unread',
-                          label: `Unread (${messages.filter((m) => !m.is_read).length})`,
-                        },
-                        {
-                          id: 'otp',
-                          label: `Codes & Links (${
-                            messages.filter((m) => m.top_otp || m.has_verification_link).length
-                          })`,
-                        },
-                        {
-                          id: 'attachments',
-                          label: `Files (${messages.filter((m) => m.has_attachments).length})`,
-                        },
-                      ] as { id: InboxFilterId; label: string }[]
-                    ).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setInboxFilter(f.id)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                          inboxFilter === f.id
-                            ? 'accent-pill'
-                            : 'glass-track text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {f.label}
-                      </button>
+                      </motion.li>
                     ))}
-                  </div>
-
-                  {visibleMessages.length === 0 ? (
-                    <div className="py-10 text-center space-y-2" data-testid="tempmail-empty-inbox">
-                      <div className="w-11 h-11 rounded-2xl glass-track flex items-center justify-center mx-auto text-[var(--text-muted)]">
-                        <Inbox className="w-5 h-5" />
-                      </div>
-                      <p className="text-xs font-semibold text-[var(--text-secondary)]">
-                        {messages.length === 0
-                          ? 'Awaiting incoming emails…'
-                          : 'No messages match your current filter'}
-                      </p>
-                      <p className="text-[11px] text-[var(--text-muted)] max-w-xs mx-auto leading-relaxed">
-                        {messages.length === 0
-                          ? `Use ${activeMailbox.address} on a signup form. Verification codes and links will appear automatically.`
-                          : 'Clear search or switch filter tabs to view all messages.'}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5 max-h-[560px] overflow-y-auto pr-0.5">
-                      {visibleMessages.map((msg) => {
-                        const isSelected = selectedMessageId === msg.id;
-                        const senderDisplay =
-                          msg.from_name || msg.from_address || 'Unknown Sender';
-                        return (
-                          <div
-                            key={msg.id}
-                            role="button"
-                            tabIndex={0}
-                            data-testid={`tempmail-msg-row-${msg.id}`}
-                            onClick={() => handleSelectMessage(msg.id)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                handleSelectMessage(msg.id);
-                              }
-                            }}
-                            className={`w-full text-left rounded-xl p-3 transition-colors cursor-pointer border ${
-                              isSelected
-                                ? 'liquid-active-pill border-[var(--nexus-accent)]'
-                                : 'glass-track border-[var(--solid-card-border)] hover:border-[var(--nexus-accent)]'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
-                                {!msg.is_read && (
-                                  <span
-                                    aria-label="Unread"
-                                    className="w-2 h-2 rounded-full bg-[var(--nexus-accent)] shrink-0"
-                                  />
-                                )}
-                                <span
-                                  className={`text-xs truncate ${
-                                    msg.is_read ? 'font-medium' : 'font-bold'
-                                  }`}
-                                >
-                                  {senderDisplay}
-                                </span>
-                              </div>
-                              <span className="text-[10.5px] text-[var(--text-muted)] shrink-0 tabular-nums">
-                                {formatRelativeTime(msg.received_at)}
-                              </span>
-                            </div>
-
-                            <div
-                              className={`text-xs mt-1 truncate ${
-                                msg.is_read
-                                  ? 'text-[var(--text-secondary)]'
-                                  : 'font-semibold text-[var(--text-primary)]'
-                              }`}
-                            >
-                              {msg.subject || '(No Subject)'}
-                            </div>
-
-                            {msg.preview && (
-                              <p className="text-[11px] text-[var(--text-muted)] mt-0.5 line-clamp-1">
-                                {msg.preview}
-                              </p>
-                            )}
-
-                            {/* Inline Smart Badges: 1-Click OTP Copy + Link + Attachments */}
-                            {(msg.top_otp ||
-                              msg.has_verification_link ||
-                              msg.has_attachments) && (
-                              <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                                {msg.top_otp && (
-                                  <button
-                                    type="button"
-                                    data-testid={`tempmail-inline-copy-otp-${msg.id}`}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      markCopied(
-                                        `row-otp-${msg.id}`,
-                                        msg.top_otp!.code,
-                                        `OTP ${msg.top_otp!.code}`,
-                                        true
-                                      );
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold font-mono accent-pill"
-                                    title="Click to copy verification code"
-                                  >
-                                    <KeyRound className="w-3 h-3" />
-                                    <span>{msg.top_otp.code}</span>
-                                    {copiedKey === `row-otp-${msg.id}` ? (
-                                      <Check className="w-3 h-3" />
-                                    ) : (
-                                      <Copy className="w-2.5 h-2.5 opacity-80" />
-                                    )}
-                                  </button>
-                                )}
-
-                                {msg.has_verification_link && (
-                                  <Badge tone="green">
-                                    <ExternalLink className="w-2.5 h-2.5" /> Verify Link
-                                  </Badge>
-                                )}
-
-                                {msg.has_attachments && (
-                                  <Badge tone="neutral">
-                                    <Paperclip className="w-2.5 h-2.5" /> {msg.attachment_count}
-                                  </Badge>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </GlassCard>
-
-                {/* RIGHT PANE: Isolated Secure Message Reader */}
-                <GlassCard className="lg:col-span-7 p-5 min-h-[420px]" testId="tempmail-reader-card">
-                  {loadingDetail ? (
-                    <div className="py-20 flex items-center justify-center gap-2.5 text-xs text-[var(--text-muted)]">
-                      <RefreshCw className="w-4 h-4 animate-spin text-[var(--nexus-accent)]" />
-                      <span>Sanitizing MIME & analyzing verification tokens…</span>
-                    </div>
-                  ) : (
-                    <AnimatePresence mode="wait" initial={false}>
-                      {!messageDetail ? (
-                        <motion.div
-                          key="reader-empty"
-                          initial={isMotionDisabled() ? false : { opacity: 0 }}
-                          animate={isMotionDisabled() ? undefined : { opacity: 1 }}
-                          exit={isMotionDisabled() ? undefined : { opacity: 0 }}
-                          transition={{ duration: 0.18, ease: 'easeOut' }}
-                        >
-                          <EmptyStatePanel
-                            icon={<Mail className="w-7 h-7" />}
-                            title="Select an Email to Inspect"
-                            description="Emails are parsed locally in Rust with scripts, forms, event handlers, external images, and 1×1 tracking pixels stripped by default."
-                          />
-                        </motion.div>
-                      ) : (
-                        <motion.div
-                          key={messageDetail.summary.id}
-                          data-testid="tempmail-message-detail"
-                          className="space-y-4"
-                          initial={isMotionDisabled() ? false : { opacity: 0, y: 10, scale: 0.995 }}
-                          animate={isMotionDisabled() ? undefined : { opacity: 1, y: 0, scale: 1 }}
-                          exit={isMotionDisabled() ? undefined : { opacity: 0, y: -6, scale: 0.995 }}
-                          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                        >
-                      {/* Header Metadata & Reader Toolbar */}
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
-                        <div className="space-y-1 min-w-0">
-                          <h3 className="text-base font-bold leading-snug break-words">
-                            {messageDetail.summary.subject || '(No Subject)'}
-                          </h3>
-                          <div className="text-xs text-[var(--text-secondary)] flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <span>
-                              <strong className="text-[var(--text-muted)]">From:</strong>{' '}
-                              {messageDetail.summary.from_name
-                                ? `${messageDetail.summary.from_name} <${messageDetail.summary.from_address}>`
-                                : messageDetail.summary.from_address || 'Unknown'}
-                            </span>
-                            <span>
-                              <strong className="text-[var(--text-muted)]">To:</strong>{' '}
-                              <code className="font-mono text-[11px]">
-                                {messageDetail.summary.to_address}
-                              </code>
-                            </span>
-                            <span className="text-[var(--text-muted)]">
-                              {new Date(messageDetail.summary.received_at).toLocaleString()}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <GlassButton
-                            variant="ghost"
-                            size="sm"
-                            onClick={handleCloseMessage}
-                            testId="tempmail-close-detail-btn"
-                            title="Close message (Esc)"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </GlassButton>
-                          <GlassButton
-                            variant="ghost"
-                            size="sm"
-                            onClick={() =>
-                              markCopied(
-                                'msg-body',
-                                messageDetail.text_body || '',
-                                'Message text'
-                              )
-                            }
-                            testId="tempmail-copy-body-btn"
-                          >
-                            {copiedKey === 'msg-body' ? (
-                              <Check className="w-3.5 h-3.5" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}{' '}
-                            Copy Text
-                          </GlassButton>
-                          <GlassButton
-                            variant="danger"
-                            size="sm"
-                            onClick={() => handleDeleteMessage(messageDetail.summary.id)}
-                            testId="tempmail-delete-msg-btn"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" /> Delete
-                          </GlassButton>
-                        </div>
-                      </div>
-
-                      {/* SMART OTP & CONFIRMATION LINK BANNER */}
-                      {(messageDetail.otp_candidates.length > 0 ||
-                        messageDetail.verification_links.length > 0) && (
-                        <div
-                          data-testid="tempmail-smart-otp-banner"
-                          className="rounded-2xl p-3.5 glass-track border border-[var(--solid-card-border)] space-y-3"
-                        >
-                          {messageDetail.otp_candidates.length === 1 ||
-                          messageDetail.otp_candidates[0]?.confidence !== 'ambiguous' ? (
-                            messageDetail.otp_candidates[0] && (
-                              <div className="flex flex-wrap items-center justify-between gap-3">
-                                <div className="flex items-center gap-3">
-                                  <div className="p-2.5 rounded-xl accent-pill">
-                                    <KeyRound className="w-5 h-5" />
-                                  </div>
-                                  <div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                                        {messageDetail.otp_candidates[0].label}
-                                      </span>
-                                      <Badge tone="green">
-                                        {messageDetail.otp_candidates[0].confidence === 'high'
-                                          ? 'High Confidence'
-                                          : 'Contextual Match'}
-                                      </Badge>
-                                    </div>
-                                    <code
-                                      data-testid="tempmail-detected-otp-code"
-                                      className="text-2xl font-extrabold font-mono tracking-widest text-[var(--text-primary)] select-all"
-                                    >
-                                      {messageDetail.otp_candidates[0].code}
-                                    </code>
-                                  </div>
-                                </div>
-
-                                <GlassButton
-                                  variant="primary"
-                                  size="md"
-                                  onClick={() =>
-                                    markCopied(
-                                      'banner-otp',
-                                      messageDetail.otp_candidates[0].code,
-                                      `Code ${messageDetail.otp_candidates[0].code}`,
-                                      true
-                                    )
-                                  }
-                                  testId="tempmail-copy-otp-btn"
-                                >
-                                  {copiedKey === 'banner-otp' ? (
-                                    <>
-                                      <Check className="w-4 h-4" /> COPIED
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="w-4 h-4" /> COPY CODE
-                                    </>
-                                  )}
-                                </GlassButton>
-                              </div>
-                            )
-                          ) : (
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2 text-xs font-semibold">
-                                <KeyRound className="w-4 h-4 text-[var(--nexus-accent)]" />
-                                <span>
-                                  Multiple Candidate Codes Detected — Verify Context Before Using:
-                                </span>
-                              </div>
-                              <div className="space-y-1.5">
-                                {messageDetail.otp_candidates.map((cand) => (
-                                  <div
-                                    key={cand.code}
-                                    className="flex items-center justify-between gap-2 p-2 rounded-xl border border-[var(--border-subtle)]"
-                                  >
-                                    <div className="min-w-0">
-                                      <code className="text-sm font-bold font-mono">
-                                        {cand.code}
-                                      </code>
-                                      <p className="text-[11px] text-[var(--text-muted)] truncate">
-                                        “{cand.context_snippet}”
-                                      </p>
-                                    </div>
-                                    <GlassButton
-                                      variant="secondary"
-                                      size="sm"
-                                      onClick={() =>
-                                        markCopied(
-                                          `cand-${cand.code}`,
-                                          cand.code,
-                                          `Code ${cand.code}`,
-                                          true
-                                        )
-                                      }
-                                    >
-                                      <Copy className="w-3.5 h-3.5" /> Copy
-                                    </GlassButton>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Extracted Confirmation / Activation Links */}
-                          {messageDetail.verification_links.length > 0 && (
-                            <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
-                              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                                Confirmation & Activation Links (Inspect Destination Before Opening)
-                              </div>
-                              {messageDetail.verification_links.map((lnk, idx) => (
-                                <div
-                                  key={lnk.url}
-                                  data-testid={`tempmail-verify-link-${idx}`}
-                                  className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-[var(--solid-card-border)]"
-                                >
-                                  <div className="min-w-0 space-y-0.5">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <span className="text-xs font-semibold truncate">
-                                        {lnk.anchor_text}
-                                      </span>
-                                      <Badge tone={lnk.is_unencrypted_http ? 'amber' : 'cyan'}>
-                                        {lnk.scheme}://{lnk.destination_domain}
-                                      </Badge>
-                                    </div>
-                                    <p className="text-[11px] font-mono text-[var(--text-muted)] truncate max-w-md">
-                                      {lnk.url}
-                                    </p>
-                                    {lnk.warning && (
-                                      <p className="text-[11px] text-[var(--status-warning-text)] flex items-center gap-1">
-                                        <AlertTriangle className="w-3 h-3" /> {lnk.warning}
-                                      </p>
-                                    )}
-                                  </div>
-                                  <GlassButton
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => setInspectedLink(lnk)}
-                                    testId={`tempmail-inspect-link-btn-${idx}`}
-                                  >
-                                    <Eye className="w-3.5 h-3.5" /> Inspect & Open
-                                  </GlassButton>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Security Shield Bar + View Mode Selector */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge tone="green">
-                            <ShieldCheck className="w-3 h-3" /> Isolated Sandbox
-                          </Badge>
-                          {messageDetail.security_report.blocked_trackers_count > 0 && (
-                            <Badge tone="amber">
-                              {messageDetail.security_report.blocked_trackers_count} Tracker Pixel(s) Neutralized
-                            </Badge>
-                          )}
-                          {(messageDetail.security_report.stripped_scripts_count > 0 ||
-                            messageDetail.security_report.stripped_event_handlers_count > 0) && (
-                            <Badge tone="red">
-                              Stripped{' '}
-                              {messageDetail.security_report.stripped_scripts_count +
-                                messageDetail.security_report.stripped_event_handlers_count}{' '}
-                              Active Script Vector(s)
-                            </Badge>
-                          )}
-                          {readerMode === 'html' &&
-                            messageDetail.security_report.blocked_remote_images_count >
-                              messageDetail.security_report.blocked_trackers_count && (
-                              <GlassButton
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setAllowRemoteImages((v) => !v)}
-                                testId="tempmail-toggle-images-btn"
-                              >
-                                <ImageIcon className="w-3.5 h-3.5" />
-                                {allowRemoteImages ? 'Block Remote Images' : 'Load Remote Images'}
-                              </GlassButton>
-                            )}
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          {(
-                            [
-                              { id: 'html', label: 'Sanitized HTML' },
-                              { id: 'text', label: 'Plain Text' },
-                              { id: 'headers', label: 'Headers' },
-                            ] as { id: ReaderViewMode; label: string }[]
-                          ).map((m) => (
-                            <button
-                              key={m.id}
-                              type="button"
-                              onClick={() => setReaderMode(m.id)}
-                              data-testid={`tempmail-reader-mode-${m.id}`}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                                readerMode === m.id
-                                  ? 'accent-pill'
-                                  : 'glass-track text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                              }`}
-                            >
-                              {m.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Reader Viewport */}
-                      {readerMode === 'html' && messageDetail.security_report.had_html ? (
-                        <div className="rounded-xl overflow-hidden border border-[var(--solid-card-border)]">
-                          <iframe
-                            key={`${messageDetail.summary.id}-${allowRemoteImages ? 'img' : 'noimg'}-${settings.theme}-${settings.theme_id}`}
-                            ref={iframeRef}
-                            title="Isolated Sanitized Email Content"
-                            data-testid="tempmail-sandboxed-iframe"
-                            sandbox="allow-scripts"
-                            referrerPolicy="no-referrer"
-                            srcDoc={sandboxedSrcDoc}
-                            style={{ height: `${iframeHeight}px` }}
-                            className="w-full block border-0"
-                          />
-                        </div>
-                      ) : readerMode === 'headers' ? (
-                        <pre
-                          data-testid="tempmail-raw-headers"
-                          className="p-3.5 rounded-xl glass-track border border-[var(--solid-card-border)] text-[11.5px] font-mono whitespace-pre-wrap break-all max-h-[420px] overflow-y-auto"
-                        >
-                          {messageDetail.raw_headers || 'No raw headers available.'}
-                        </pre>
-                      ) : (
-                        <div
-                          data-testid="tempmail-plain-text-body"
-                          className="p-4 rounded-xl glass-track border border-[var(--solid-card-border)] text-xs leading-relaxed whitespace-pre-wrap break-words max-h-[480px] overflow-y-auto"
-                        >
-                          {messageDetail.text_body || '(Empty plain-text body)'}
-                        </div>
-                      )}
-
-                      {/* Isolated Attachments Section */}
-                      {messageDetail.attachments.length > 0 && (
-                        <div
-                          data-testid="tempmail-attachments-section"
-                          className="pt-3 border-t border-[var(--border-subtle)] space-y-2"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold flex items-center gap-1.5">
-                              <Paperclip className="w-3.5 h-3.5 text-[var(--nexus-accent)]" />
-                              Attachments ({messageDetail.attachments.length}) — Isolated Non-Executing Download
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {messageDetail.attachments.map((att) => (
-                              <div
-                                key={att.id}
-                                className="p-2.5 rounded-xl glass-track border border-[var(--solid-card-border)] flex items-center justify-between gap-2"
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-semibold truncate flex items-center gap-1.5">
-                                    <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
-                                    <span className="truncate">{att.filename}</span>
-                                  </div>
-                                  <div className="text-[10.5px] text-[var(--text-muted)] flex items-center gap-2 mt-0.5">
-                                    <span>{formatBytes(att.size_bytes)}</span>
-                                    <span>•</span>
-                                    <span className="truncate">{att.mime_type}</span>
-                                  </div>
-                                  {att.is_dangerous_executable && (
-                                    <div className="text-[10.5px] text-[var(--status-danger-text)] font-semibold flex items-center gap-1 mt-0.5">
-                                      <ShieldAlert className="w-3 h-3 shrink-0" /> Executable file — do not run untrusted!
-                                    </div>
-                                  )}
-                                </div>
-                                <GlassButton
-                                  variant="secondary"
-                                  size="sm"
-                                  loading={downloadingAttId === att.id}
-                                  onClick={() => handleDownloadAttachment(att)}
-                                  testId={`tempmail-download-att-${att.id}`}
-                                >
-                                  <Download className="w-3.5 h-3.5" /> Save
-                                </GlassButton>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  )}
-                </GlassCard>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ===================================================================
-            TAB 2: SESSION HISTORY & RECOVERY
-           =================================================================== */}
-        {activeTab === 'history' && (
-          <div className="space-y-4" data-testid="tempmail-history-view">
-            <GlassCard className="p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-bold">Persisted Mailbox Session History</h3>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Switch back to earlier addresses to check late-arriving emails. Session tokens and restore keys remain sealed in {secretBackendLabel}.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <GlassButton
-                    variant="secondary"
-                    size="sm"
-                    onClick={toggleHistorySelectAll}
-                    testId="tempmail-history-select-all"
-                    disabled={mailboxes.length === 0}
-                  >
-                    {historySelection.size === mailboxes.length && mailboxes.length > 0
-                      ? 'Clear selection'
-                      : 'Select all'}
-                  </GlassButton>
-                  <GlassButton
-                    variant="danger"
-                    size="sm"
-                    loading={bulkDeletingHistory}
-                    disabled={historySelection.size === 0}
-                    onClick={() => void executeBulkDeleteHistory()}
-                    testId="tempmail-history-delete-selected"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Delete selected
-                    {historySelection.size > 0 ? ` (${historySelection.size})` : ''}
-                  </GlassButton>
-                  <GlassButton
-                    variant="primary"
-                    size="sm"
-                    loading={creatingMailbox}
-                    onClick={() => handleCreateMailbox(true)}
-                  >
-                    <Plus className="w-3.5 h-3.5" /> New Mailbox
-                  </GlassButton>
-                </div>
-              </div>
-
-              {mailboxes.length === 0 ? (
-                <EmptyStatePanel
-                  icon={<History className="w-7 h-7" />}
-                  title="No Mailboxes in Session History"
-                  description="Create a temporary or custom-domain mailbox in Unified Inbox to persist it across sessions."
-                />
-              ) : (
-                <div className="space-y-2.5">
-                  {mailboxes.map((mbx) => (
-                    <div
-                      key={mbx.id}
-                      data-testid={`tempmail-history-item-${mbx.id}`}
-                      className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                        mbx.is_active
-                          ? 'liquid-active-pill border-[var(--nexus-accent)]'
-                          : 'glass-track border-[var(--solid-card-border)]'
-                      }`}
-                    >
-                      <label className="flex items-start gap-3 min-w-0 flex-1 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          className="mt-1 w-4 h-4 accent-[var(--nexus-accent)] shrink-0"
-                          checked={historySelection.has(mbx.id)}
-                          onChange={() => toggleHistorySelect(mbx.id)}
-                          data-testid={`tempmail-history-select-${mbx.id}`}
-                          aria-label={`Select ${mbx.address} for removal`}
-                        />
-                        <div className="min-w-0 space-y-1 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <code className="text-sm font-bold font-mono break-all">
-                            {mbx.address}
-                          </code>
-                          {mbx.is_active && <Badge tone="cyan">Active</Badge>}
-                          <Badge
-                            tone={
-                              mbx.status === 'active'
-                                ? 'green'
-                                : mbx.status === 'expired'
-                                  ? 'red'
-                                  : 'amber'
-                            }
-                          >
-                            {mbx.status}
-                          </Badge>
-                          <Badge tone="neutral">{mbx.provider_name}</Badge>
-                        </div>
-                        <div className="text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span>
-                            {mbx.message_count} message(s) ({mbx.unread_count} unread)
-                          </span>
-                          <span>•</span>
-                          <span>Created {formatRelativeTime(mbx.created_at)}</span>
-                          <span>•</span>
-                          <span>{mbx.retention_label}</span>
-                        </div>
-                        </div>
-                      </label>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <GlassButton
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => markCopied(`hist-${mbx.id}`, mbx.address, 'Address')}
-                        >
-                          <Copy className="w-3.5 h-3.5" /> Copy
-                        </GlassButton>
-                        {!mbx.is_active && (
-                          <GlassButton
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => handleSwitchMailbox(mbx.id)}
-                            testId={`tempmail-switch-btn-${mbx.id}`}
-                          >
-                            Switch & Sync
-                          </GlassButton>
-                        )}
-                        <GlassButton
-                          variant="danger"
-                          size="sm"
-                          onClick={() => setDeleteTargetMailbox(mbx)}
-                          testId={`tempmail-remove-mbx-btn-${mbx.id}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Remove…
-                        </GlassButton>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                  </AnimatePresence>
+                </ul>
               )}
-            </GlassCard>
-          </div>
-        )}
+            </div>
 
-        {/* ===================================================================
-            TAB 4: PROVIDER HEALTH, CIRCUIT BREAKERS & COMPATIBILITY MATRIX
-           =================================================================== */}
-        {activeTab === 'providers' && (
-          <div className="space-y-4" data-testid="tempmail-providers-view">
-            <GlassCard className="p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-bold">
-                    Multi-Provider Health, Circuit Breakers & Capability Matrix
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Automatic new-mailbox creation routes through healthy private providers and fails over cleanly when a provider rate-limits or goes offline.
-                  </p>
-                </div>
-                <GlassButton
-                  variant="secondary"
-                  size="sm"
-                  loading={refreshingProviders}
-                  onClick={handleRefreshProviders}
-                  testId="tempmail-refresh-providers-btn"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> Probe Providers
-                </GlassButton>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {providers.map((p) => (
-                  <div
-                    key={p.provider_id}
-                    data-testid={`tempmail-provider-card-${p.provider_id}`}
-                    className="p-4 rounded-2xl glass-track border border-[var(--solid-card-border)] space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        {p.circuit_state === 'closed' ? (
-                          <Wifi className="w-4 h-4 text-[var(--status-success-text)]" />
-                        ) : (
-                          <WifiOff className="w-4 h-4 text-[var(--status-warning-text)]" />
-                        )}
-                        <span className="text-sm font-bold">{p.display_name}</span>
-                        {p.capabilities.is_public_inbox ? (
-                          <Badge tone="amber">Public Opt-In</Badge>
-                        ) : (
-                          <Badge tone="green">Private Auth</Badge>
-                        )}
+            <div className="vt-side" data-testid="tempmail-reader-card">
+              <AnimatePresence mode="wait" initial={false}>
+                {loadingDetail && !mail ? (
+                  <motion.p key="wait" className="vt-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.05 } }}><LoaderCircle size={22} className="animate-spin" /></motion.p>
+                ) : !mail ? (
+                  <motion.p key="none" className="vt-none" initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.05 } }}>
+                    {messages.length ? 'Choose a mail to read it. Pictures that could follow you stay blocked.' : 'Nothing to read yet.'}
+                  </motion.p>
+                ) : (
+                  <motion.article key={mail.summary.id} className="vt-detail tm-mail" data-testid="tempmail-message-detail" initial={still ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={still ? undefined : { opacity: 0, transition: { duration: 0.07 } }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 40 }}>
+                    <header>
+                      <button type="button" className="nx-icon-btn vt-back" aria-label="Back to the list" onClick={handleCloseMessage}><ChevronLeft size={20} /></button>
+                      <div>
+                        <h3>{mail.summary.subject || 'No subject'}</h3>
+                        <p>{mail.summary.from_name ? `${mail.summary.from_name}, ${mail.summary.from_address}` : mail.summary.from_address || 'Unknown sender'}</p>
+                        <p>{new Date(mail.summary.received_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
                       </div>
+                      <button type="button" className="nx-icon-btn" title="Copy the text" aria-label="Copy the text" data-testid="tempmail-copy-body-btn" onClick={() => markCopied('msg-body', mail.text_body || '', 'Text')}>{copyIcon('msg-body', 17)}</button>
+                      <button type="button" className="nx-icon-btn" title="Delete" aria-label="Delete" data-testid="tempmail-delete-msg-btn" onClick={() => void handleDeleteMessage(mail.summary.id)}><Trash2 size={17} /></button>
+                      <button type="button" className="nx-icon-btn tm-close" title="Close" aria-label="Close" data-testid="tempmail-close-detail-btn" onClick={handleCloseMessage}><X size={17} /></button>
+                    </header>
 
-                      <StatusBadge
-                        label={
-                          p.circuit_state === 'open'
-                            ? `Cooldown (${p.cooldown_remaining_secs}s)`
-                            : p.latency_ms !== null
-                              ? `${p.latency_ms} ms`
-                              : 'Standby'
-                        }
-                        tone={
-                          p.circuit_state === 'open'
-                            ? 'warning'
-                            : p.healthy
-                              ? 'success'
-                              : 'neutral'
-                        }
-                      />
-                    </div>
-
-                    <p className="text-xs text-[var(--text-muted)]">
-                      {p.capabilities.retention_summary}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge tone="neutral">{p.domains.length} Domain(s)</Badge>
-                      {p.radar_status === 'clean' && (
-                        <span data-testid="tempmail-radar-clean-badge">
-                          <Badge tone="green">Radar: Clean ✓</Badge>
-                        </span>
-                      )}
-                      {p.radar_status === 'partial' && (
-                        <span data-testid="tempmail-radar-partial-badge">
-                          <Badge tone="amber">Radar: Mixed</Badge>
-                        </span>
-                      )}
-                      {p.radar_status === 'listed' && (
-                        <span data-testid="tempmail-radar-listed-badge">
-                          <Badge tone="red">Radar: Listed ⚠</Badge>
-                        </span>
-                      )}
-                      {p.capabilities.supports_custom_username && (
-                        <Badge tone="cyan">Custom User ✓</Badge>
-                      )}
-                      {p.capabilities.supports_attachments && (
-                        <Badge tone="cyan">Attachments ✓</Badge>
-                      )}
-                      {p.capabilities.supports_realtime_push && (
-                        <Badge tone="green">Real-Time SSE ✓</Badge>
-                      )}
-                      {p.capabilities.supports_session_recovery && (
-                        <Badge tone="neutral">Session Recovery ✓</Badge>
-                      )}
-                    </div>
-
-                    {p.last_error && (
-                      <p className="text-[11px] text-[var(--status-warning-text)] truncate" title={p.last_error}>
-                        Last diagnostic: {p.last_error}
-                      </p>
+                    {(mail.otp_candidates.length > 0 || mail.verification_links.length > 0) && (
+                      <div className="tm-found" data-testid="tempmail-smart-otp-banner">
+                        {mail.otp_candidates.length > 1 && mail.otp_candidates[0].confidence === 'ambiguous' && <p>More than one number could be the code.</p>}
+                        {(mail.otp_candidates[0]?.confidence === 'ambiguous' ? mail.otp_candidates : mail.otp_candidates.slice(0, 1)).map((c, i) => (
+                          <button key={c.code} type="button" className="tm-big" data-testid={i === 0 ? 'tempmail-copy-otp-btn' : undefined} onClick={() => markCopied(`cand-${c.code}`, c.code, 'Code', true)}>
+                            <KeyRound size={20} />
+                            <span><code data-testid={i === 0 ? 'tempmail-detected-otp-code' : undefined}>{c.code}</code>{c.confidence === 'ambiguous' && <small>{c.context_snippet}</small>}</span>
+                            <b>{copyIcon(`cand-${c.code}`)} {copiedKey === `cand-${c.code}` ? 'Copied' : 'Copy'}</b>
+                          </button>
+                        ))}
+                        {mail.verification_links.map((l, i) => (
+                          <button key={l.url} type="button" className="tm-big" data-testid={`tempmail-inspect-link-btn-${i}`} onClick={() => setInspectedLink(l)}>
+                            <Link2 size={20} />
+                            <span><strong>{l.anchor_text}</strong><small data-tone={l.warning ? 'warn' : undefined}>{l.warning ?? l.destination_domain}</small></span>
+                            <b><ArrowUpRight size={16} /> Open</b>
+                          </button>
+                        ))}
+                      </div>
                     )}
-                  </div>
-                ))}
-              </div>
-            </GlassCard>
 
-            {/* Honest Website Compatibility Disclosure */}
-            <GlassCard className="p-5 space-y-2.5">
-              <div className="flex items-center gap-2 text-sm font-bold">
-                <Shield className="w-4 h-4 text-[var(--nexus-accent)]" />
-                <span>Blocklist Radar & Website Acceptance Guidance</span>
-              </div>
-              <div data-testid="tempmail-radar-guidance" className="space-y-2.5">
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                  Every provider domain is checked against the open-source disposable-domain
-                  blocklists (11,000+ domains, auto-refreshed weekly) that platforms like GitHub,
-                  Discord and many SaaS sites use to reject signups. <strong>Radar-Clean ✓</strong>{' '}
-                  means the domain is not on those lists; <strong>Radar-Listed ⚠</strong> means it
-                  is, and signup rejection is likely. Auto mode now prefers Radar-Clean pools
-                  first.
-                </p>
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                <strong>The honest truth about “works everywhere”:</strong> every public temporary-email
-                domain eventually lands on these lists — no provider can guarantee universal acceptance.
-                Radar-unlisted pools buy you time, not guarantees. NEXUS never spoofs identity or
-                circumvents platform security controls.
-              </p>
-              </div>
+                    <div className="tm-view">
+                      <SegmentedGlassBar<ReaderViewMode>
+                        size="sm"
+                        ariaLabel="How to show it"
+                        value={readerMode}
+                        onChange={setReaderMode}
+                        options={[
+                          { id: 'html', label: 'Mail', disabled: !mail.security_report.had_html, testId: 'tempmail-reader-mode-html' },
+                          { id: 'text', label: 'Text', testId: 'tempmail-reader-mode-text' },
+                          { id: 'headers', label: 'Details', testId: 'tempmail-reader-mode-headers' },
+                        ]}
+                      />
+                      {readerMode === 'html' && mail.security_report.blocked_remote_images_count > mail.security_report.blocked_trackers_count && (
+                        <button type="button" className="rw-btn" data-testid="tempmail-toggle-images-btn" onClick={() => setAllowRemoteImages((v) => !v)}><ImageIcon size={15} /> {allowRemoteImages ? 'Hide pictures' : 'Show pictures'}</button>
+                      )}
+                    </div>
+                    {readerMode === 'html' && mail.security_report.had_html ? (
+                      <iframe
+                        key={`${mail.summary.id}-${allowRemoteImages ? 'img' : 'noimg'}-${settings.theme}-${settings.theme_id}`}
+                        ref={iframeRef}
+                        title="The mail"
+                        data-testid="tempmail-sandboxed-iframe"
+                        sandbox="allow-scripts"
+                        referrerPolicy="no-referrer"
+                        srcDoc={sandboxedSrcDoc}
+                        style={{ height: `${iframeHeight}px` }}
+                        className="tm-frame"
+                      />
+                    ) : readerMode === 'headers' ? (
+                      <pre className="nx-look-text" data-testid="tempmail-raw-headers">{mail.raw_headers || 'No details.'}</pre>
+                    ) : (
+                      <div className="tm-text" data-testid="tempmail-plain-text-body">{mail.text_body || 'This mail has no text.'}</div>
+                    )}
 
-              <div className="pt-1 space-y-2" data-testid="tempmail-lol-key-section">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  <KeyRound className="w-3.5 h-3.5" /> TempMail.lol API Key (optional — free account)
+                    {mail.attachments.length > 0 && (
+                      <div className="tm-files" data-testid="tempmail-attachments-section">
+                        {mail.attachments.map((a) => (
+                          <button key={a.id} type="button" className="tm-big" data-testid={`tempmail-download-att-${a.id}`} disabled={downloadingAttId !== null} onClick={() => void handleDownloadAttachment(a)}>
+                            {a.is_dangerous_executable ? <ShieldAlert size={20} /> : <FileText size={20} />}
+                            <span><strong>{a.filename}</strong><small data-tone={a.is_dangerous_executable ? 'warn' : undefined}>{formatBytes(a.size_bytes)}{a.is_dangerous_executable ? ', a program: open it only if you trust the sender' : ''}</small></span>
+                            <b>{downloadingAttId === a.id ? <LoaderCircle size={16} className="animate-spin" /> : <Download size={16} />} Save</b>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <footer>
+                      {[
+                        mail.security_report.blocked_trackers_count > 0 && `${mail.security_report.blocked_trackers_count} hidden ${mail.security_report.blocked_trackers_count === 1 ? 'tracker' : 'trackers'} blocked`,
+                        mail.security_report.stripped_scripts_count + mail.security_report.stripped_event_handlers_count > 0 && 'scripts removed',
+                      ].filter(Boolean).join(', ') || 'No trackers or scripts found'}
+                    </footer>
+                  </motion.article>
+                )}
+              </AnimatePresence>
+            </div>
+          </section>
+        </>
+      )}
+
+      {activeTab === 'providers' && (
+        <div className="tm-services" data-testid="tempmail-providers-view">
+          <Group
+            title="Services"
+            end={<button type="button" className="rw-btn" disabled={refreshingProviders} data-testid="tempmail-refresh-providers-btn" onClick={() => void handleRefreshProviders()}><RefreshCw size={14} className={refreshingProviders ? 'animate-spin' : ''} /> Check</button>}
+            note="When one does not answer, NEXUS takes the next. No throwaway address is accepted everywhere: sites keep lists of them, and the lists grow."
+          >
+            {providers.map((p) => (
+              <div key={p.provider_id} data-testid={`tempmail-provider-card-${p.provider_id}`} className="rw-row">
+                <i className="tm-dot" data-state={p.circuit_state === 'open' ? 'wait' : p.healthy ? 'good' : 'idle'} />
+                <div className="rw-text">
+                  <strong>{p.display_name}</strong>
+                  <small>
+                    {p.capabilities.retention_summary}
+                    {p.capabilities.is_public_inbox ? ' Anyone can read it.' : ''}
+                    {p.radar_status === 'listed' ? ' Often refused by sites.' : p.radar_status === 'partial' ? ' Sometimes refused by sites.' : ''}
+                  </small>
+                  {p.last_error && <small data-tone="warn">{p.last_error}</small>}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    data-testid="tempmail-lol-key-input"
-                    type="password"
-                    value={lolApiKey}
-                    onChange={(e) => setLolApiKey(e.target.value)}
-                    placeholder="tempmail.2026…  — create free at tempmail.lol/account"
-                    className="liquid-input flex-1 min-w-[240px] rounded-xl px-3 py-2 text-xs font-mono"
-                  />
-                  <GlassButton
-                    variant="secondary"
-                    size="sm"
-                    loading={savingLolKey}
-                    onClick={() => void handleSaveLolKey(false)}
-                    testId="tempmail-lol-key-save-btn"
-                  >
-                    Save Key
-                  </GlassButton>
-                  <GlassButton
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setLolApiKey('');
-                      void handleSaveLolKey(true);
-                    }}
-                  >
-                    Clear
-                  </GlassButton>
-                </div>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  The key is sealed in the OS Credential Vault (never plaintext SQLite) and enables
-                  TempMail.lol inbox provisioning for sites that accept its rotating domains.
-                </p>
+                <span className="tm-ping">{p.circuit_state === 'open' ? `again in ${p.cooldown_remaining_secs} s` : p.latency_ms !== null ? `${p.latency_ms} ms` : 'not used yet'}</span>
               </div>
-            </GlassCard>
+            ))}
+          </Group>
+          <Group title="TempMail.lol" note="Optional. With a key from a free account, NEXUS can also use this service. The key is kept in the password store of the system.">
+            <Row title="Key" stack>
+              <form className="rw-path" data-testid="tempmail-lol-key-section" onSubmit={(e) => { e.preventDefault(); if (lolApiKey.trim()) void handleSaveLolKey(false); }}>
+                <input type="password" autoComplete="off" data-testid="tempmail-lol-key-input" aria-label="TempMail.lol key" value={lolApiKey} onChange={(e) => setLolApiKey(e.target.value)} />
+                <button type="submit" className="rw-btn" disabled={savingLolKey || !lolApiKey.trim()} data-testid="tempmail-lol-key-save-btn">Save</button>
+                <button type="button" className="rw-btn" disabled={savingLolKey} onClick={() => void handleSaveLolKey(true)}>Remove</button>
+              </form>
+            </Row>
+          </Group>
+        </div>
+      )}
+
+      <GlassModal open={generatorOpen} onClose={() => setGeneratorOpen(false)} title="Choose the address" maxWidth="max-w-md">
+        <div className="tm-sheet" data-testid="tempmail-generator-panel">
+          <div className="rw-box tm-inner">
+            <Row title="Name" note={customUsernameCapability.supported ? undefined : customUsernameCapability.reason} off={!customUsernameCapability.supported}>
+              <input className="rw-input" data-testid="tempmail-custom-username-input" aria-label="Name" spellCheck={false} disabled={!customUsernameCapability.supported} value={customUsername} onChange={(e) => setCustomUsername(e.target.value)} placeholder="any" />
+            </Row>
+            <Row title="Service">
+              <Pick testId="tempmail-provider-select" aria-label="Service" value={selectedProvider} onChange={(e) => { setSelectedProvider(e.target.value); setSelectedDomain(''); }}>
+                <option value="auto">The best one now</option>
+                {providers.filter((p) => !p.capabilities.is_public_inbox || allowPublicMaildrop).map((p) => <option key={p.provider_id} value={p.provider_id}>{p.display_name}{p.circuit_state === 'open' ? ', not answering' : ''}</option>)}
+              </Pick>
+            </Row>
+            <Row title="Ending">
+              <Pick testId="tempmail-domain-select" aria-label="Ending" value={selectedDomain} onChange={(e) => setSelectedDomain(e.target.value)}>
+                <option value="">Any</option>
+                {filteredDomainOptions.map((d) => <option key={d.id} value={d.domain}>@{d.domain}{d.radar_listed ? ', often refused' : ''}</option>)}
+              </Pick>
+            </Row>
+            <SwitchRow title="Also services without a password" note="Anyone who knows the address can read the mail." on={allowPublicMaildrop} onChange={setAllowPublicMaildrop} />
           </div>
-        )}
-      </AnimatedTabViewport>
+          <footer>
+            <GlassButton variant="ghost" onClick={() => setGeneratorOpen(false)}>Cancel</GlassButton>
+            <GlassButton variant="primary" loading={creatingMailbox} onClick={() => handleCreateMailbox(false)} testId="tempmail-create-custom-btn">Get this address</GlassButton>
+          </footer>
+        </div>
+      </GlassModal>
 
-      {/* =====================================================================
-          MODAL 1: EXTERNAL LINK DESTINATION INSPECTOR (ZERO AUTO-OPEN)
-         ===================================================================== */}
-      <GlassModal
-        open={inspectedLink !== null}
-        onClose={() => setInspectedLink(null)}
-        title="Inspect External Email Link"
-        maxWidth="max-w-lg"
-      >
+      <GlassModal open={tidyOpen} onClose={() => !bulkDeletingHistory && setTidyOpen(false)} title="Remove addresses" subtitle="They disappear from NEXUS with their mail. The services delete them later by themselves." maxWidth="max-w-md">
+        <div className="tm-sheet" data-testid="tempmail-history-view">
+          <ul className="rw-box tm-inner tm-tidy">
+            {mailboxes.map((m) => (
+              <li key={m.id}>
+                <label className="rw-row rw-tap">
+                  <input type="checkbox" data-testid={`tempmail-history-select-${m.id}`} checked={historySelection.has(m.id)} onChange={() => toggleHistorySelect(m.id)} />
+                  <span className="rw-text"><strong>{m.address}</strong><small>{m.message_count === 1 ? '1 mail' : `${m.message_count} mails`}, {formatRelativeTime(m.created_at)}</small></span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <footer>
+            <GlassButton variant="ghost" onClick={toggleHistorySelectAll} testId="tempmail-history-select-all">{historySelection.size === mailboxes.length ? 'Choose none' : 'Choose all'}</GlassButton>
+            <GlassButton variant="danger" loading={bulkDeletingHistory} disabled={historySelection.size === 0} testId="tempmail-history-delete-selected" onClick={() => void executeBulkDeleteHistory().then(() => setTidyOpen(false))}>
+              Remove{historySelection.size > 0 ? ` ${historySelection.size}` : ''}
+            </GlassButton>
+          </footer>
+        </div>
+      </GlassModal>
+
+      <GlassModal open={inspectedLink !== null} onClose={() => setInspectedLink(null)} title="Open this link?" maxWidth="max-w-md">
         {inspectedLink && (
-          <div className="space-y-4" data-testid="tempmail-link-inspector-modal">
-            <div className="p-3.5 rounded-xl glass-track border border-[var(--solid-card-border)] space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Destination Host
-              </div>
-              <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[var(--nexus-accent)] shrink-0" />
-                <code className="text-sm font-bold font-mono break-all">
-                  {inspectedLink.destination_domain}
-                </code>
-                <Badge tone={inspectedLink.is_unencrypted_http ? 'amber' : 'green'}>
-                  {inspectedLink.scheme.toUpperCase()}
-                </Badge>
-              </div>
-            </div>
-
-            {inspectedLink.warning && (
-              <div className="rounded-xl tone-warning-badge p-3 flex items-start gap-2 text-xs">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{inspectedLink.warning}</span>
-              </div>
-            )}
-
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                Full Target URL
-              </div>
-              <pre className="p-3 rounded-xl glass-track border border-[var(--solid-card-border)] text-[11px] font-mono whitespace-pre-wrap break-all max-h-36 overflow-y-auto select-all">
-                {inspectedLink.url}
-              </pre>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <GlassButton
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  markCopied('inspected-url', inspectedLink.url, 'Link URL');
-                }}
-              >
-                <Copy className="w-3.5 h-3.5" /> Copy URL
-              </GlassButton>
-              <GlassButton
-                variant="secondary"
-                size="sm"
-                onClick={() => setInspectedLink(null)}
-              >
-                Cancel
-              </GlassButton>
-              <GlassButton
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  const target = inspectedLink.url;
-                  setInspectedLink(null);
-                  openExternalUrl(target);
-                }}
-                testId="tempmail-confirm-open-link-btn"
-              >
-                <ExternalLink className="w-3.5 h-3.5" /> Open in Default Browser
-              </GlassButton>
-            </div>
+          <div className="tm-sheet" data-testid="tempmail-link-inspector-modal">
+            <p className="tm-host"><Globe size={20} /> {inspectedLink.destination_domain}</p>
+            {inspectedLink.warning && <div className="md-notice"><CircleAlert className="w-4 h-4" /><span>{inspectedLink.warning}</span></div>}
+            <code className="md-raw">{inspectedLink.url}</code>
+            <footer>
+              <GlassButton variant="ghost" onClick={() => markCopied('inspected-url', inspectedLink.url, 'Link')}>{copyIcon('inspected-url', 15)} Copy</GlassButton>
+              <GlassButton variant="primary" testId="tempmail-confirm-open-link-btn" onClick={() => { const to = inspectedLink.url; setInspectedLink(null); openExternalUrl(to); }}>Open in the browser</GlassButton>
+            </footer>
           </div>
         )}
       </GlassModal>
 
-      {/* =====================================================================
-          MODAL 2: MAILBOX REMOVAL (LOCAL HISTORY vs REMOTE ACCOUNT DELETION)
-         ===================================================================== */}
-      <GlassModal
-        open={deleteTargetMailbox !== null}
-        onClose={() => !deletingMailboxBusy && setDeleteTargetMailbox(null)}
-        title="Remove Mailbox"
-        maxWidth="max-w-md"
-      >
+      <GlassModal open={deleteTargetMailbox !== null} onClose={() => !deletingMailboxBusy && setDeleteTargetMailbox(null)} title="Remove this address?" subtitle={deleteTargetMailbox?.address} maxWidth="max-w-md">
         {deleteTargetMailbox && (
-          <div className="space-y-4" data-testid="tempmail-delete-mailbox-modal">
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Choose how to remove{' '}
-              <code className="font-mono font-bold">{deleteTargetMailbox.address}</code> (
-              {deleteTargetMailbox.provider_name}):
-            </p>
-
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                disabled={deletingMailboxBusy}
-                onClick={() => executeDeleteMailbox(false)}
-                data-testid="tempmail-delete-local-only-btn"
-                className="w-full text-left p-3.5 rounded-xl glass-track border border-[var(--solid-card-border)] hover:border-[var(--nexus-accent)] transition-colors space-y-1"
-              >
-                <div className="text-xs font-bold">Remove from Local History Only</div>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Clears cached messages and local credentials in NEXUS while leaving the remote address until natural provider expiry.
-                </p>
+          <div className="tm-sheet" data-testid="tempmail-delete-mailbox-modal">
+            <button type="button" className="tm-big" disabled={deletingMailboxBusy} data-testid="tempmail-delete-local-only-btn" onClick={() => void executeDeleteMailbox(false)}>
+              <Trash2 size={20} /><span><strong>Remove from NEXUS</strong><small>The service deletes the address later by itself.</small></span>
+            </button>
+            {deleteTargetMailbox.capabilities.supports_remote_delete_mailbox && (
+              <button type="button" className="tm-big" data-danger="true" disabled={deletingMailboxBusy} data-testid="tempmail-delete-remote-and-local-btn" onClick={() => void executeDeleteMailbox(true)}>
+                <ShieldAlert size={20} /><span><strong>Delete everywhere, now</strong><small>The address and its mail cannot come back.</small></span>
               </button>
-
-              {deleteTargetMailbox.capabilities.supports_remote_delete_mailbox && (
-                <button
-                  type="button"
-                  disabled={deletingMailboxBusy}
-                  onClick={() => executeDeleteMailbox(true)}
-                  data-testid="tempmail-delete-remote-and-local-btn"
-                  className="w-full text-left p-3.5 rounded-xl tone-danger-badge hover:opacity-95 transition-opacity space-y-1"
-                >
-                  <div className="text-xs font-bold flex items-center gap-1.5">
-                    <Trash2 className="w-3.5 h-3.5" /> Delete Remote Mailbox & Purge Locally
-                  </div>
-                  <p className="text-[11px] opacity-90 font-normal">
-                    Requests immediate permanent deletion on {deleteTargetMailbox.provider_name}, destroys sealed credentials, and wipes local messages.
-                  </p>
-                </button>
-              )}
-            </div>
-
-            <div className="flex justify-end">
-              <GlassButton
-                variant="ghost"
-                size="sm"
-                disabled={deletingMailboxBusy}
-                onClick={() => setDeleteTargetMailbox(null)}
-              >
-                Cancel
-              </GlassButton>
-            </div>
+            )}
           </div>
         )}
       </GlassModal>

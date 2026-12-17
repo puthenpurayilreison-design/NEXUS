@@ -285,7 +285,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
     id: 'nexus',
     label: 'NEXUS Signature',
     shortLabel: 'NEXUS',
-    materialBadge: 'Hybrid Precision',
+    materialBadge: 'Clean and precise',
     description:
       'Selective translucent shell paired with opaque high-contrast data surfaces and royal-blue identity.',
     appearances: {
@@ -568,7 +568,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
     id: 'glassmorphism',
     label: 'Glassmorphism',
     shortLabel: 'Glassmorphism',
-    materialBadge: '7-Layer Optical Glass',
+    materialBadge: 'Frosted glass and light',
     description:
       'Disciplined translucent glass hierarchy with calibrated frost, fine specular edge hairlines, soft depth, and crisp solid telemetry fallbacks.',
     appearances: {
@@ -592,30 +592,30 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
               'inset 0 1px 2px rgba(2, 6, 23, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.04)',
           },
           standard: {
-            bg: 'rgba(13, 26, 56, 0.58)',
-            hoverBg: 'rgba(18, 35, 72, 0.68)',
-            border: 'rgba(176, 210, 255, 0.23)',
+            bg: 'rgba(17, 31, 66, 0.46)',
+            hoverBg: 'rgba(26, 45, 90, 0.54)',
+            border: 'rgba(190, 216, 255, 0.13)',
             hoverBorder: 'rgba(var(--nexus-accent-rgb), 0.52)',
-            blur: 'blur(18px) saturate(168%)',
+            blur: 'blur(30px) saturate(150%)',
             shadow:
               '0 18px 40px -14px rgba(2, 6, 23, 0.66), 0 2px 8px rgba(2, 6, 23, 0.28), inset 0 1px 0 0 rgba(232, 244, 255, 0.21)',
             hoverShadow:
               '0 22px 46px -12px rgba(2, 6, 23, 0.76), 0 4px 12px rgba(2, 6, 23, 0.34), inset 0 1px 0 0 rgba(255, 248, 232, 0.26)',
           },
           elevated: {
-            bg: 'rgba(10, 21, 46, 0.74)',
-            border: 'rgba(182, 214, 255, 0.24)',
-            blur: 'blur(22px) saturate(175%)',
+            bg: 'rgba(10, 22, 52, 0.52)',
+            border: 'rgba(190, 216, 255, 0.13)',
+            blur: 'blur(34px) saturate(155%)',
             shadow:
               '0 22px 48px -14px rgba(2, 6, 23, 0.76), inset 0 1px 0 0 rgba(232, 244, 255, 0.18)',
           },
           floating: {
-            bg: 'rgba(12, 25, 54, 0.92)',
-            border: 'rgba(198, 224, 255, 0.30)',
-            blur: 'blur(24px) saturate(178%)',
+            bg: 'rgba(16, 30, 66, 0.72)',
+            border: 'rgba(200, 224, 255, 0.16)',
+            blur: 'blur(44px) saturate(160%)',
             shadow:
               '0 28px 60px -14px rgba(2, 6, 23, 0.86), 0 4px 14px rgba(2, 6, 23, 0.38), inset 0 1px 0 0 rgba(236, 246, 255, 0.24)',
-            backdropScrim: 'rgba(3, 8, 22, 0.64)',
+            backdropScrim: 'rgba(3, 8, 22, 0.46)',
           },
           interactive: {
             bg: 'rgba(7, 15, 34, 0.62)',
@@ -633,7 +633,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             bg: '#091326',
             elevatedBg: '#0F1E3A',
             subtleBg: '#070F1F',
-            inputBg: '#071022',
+            inputBg: 'rgba(3, 9, 26, 0.46)',
             codeBg: '#060D1C',
             codeHeaderBg: '#0D1B36',
             border: 'rgba(182, 214, 255, 0.20)',
@@ -647,8 +647,8 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         semantic: {
           textPrimary: '#F8FAFC',
           textSecondary: '#D8E3F2',
-          textMuted: '#9FB2CC',
-          textSubtle: '#6E84A3',
+          textMuted: '#B7C6DD',
+          textSubtle: '#92A5C2',
           textOnPrimary: '#FFFFFF',
           textCode: '#E6EFFB',
 
@@ -728,30 +728,30 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             shadow: 'inset 0 1px 2px rgba(15, 23, 42, 0.05)',
           },
           standard: {
-            bg: 'rgba(255, 255, 255, 0.74)',
-            hoverBg: 'rgba(255, 255, 255, 0.86)',
+            bg: 'rgba(255, 255, 255, 0.54)',
+            hoverBg: 'rgba(255, 255, 255, 0.70)',
             border: 'rgba(15, 23, 42, 0.10)',
             hoverBorder: 'rgba(37, 99, 235, 0.38)',
-            blur: 'blur(15px) saturate(155%)',
+            blur: 'blur(30px) saturate(185%)',
             shadow:
               '0 14px 32px -12px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.04), inset 0 1px 0 0 rgba(255, 255, 255, 0.94)',
             hoverShadow:
               '0 18px 38px -10px rgba(15, 23, 42, 0.13), 0 2px 6px rgba(15, 23, 42, 0.05), inset 0 1px 0 0 rgba(255, 255, 255, 0.98)',
           },
           elevated: {
-            bg: 'rgba(248, 251, 255, 0.84)',
+            bg: 'rgba(248, 251, 255, 0.58)',
             border: 'rgba(15, 23, 42, 0.11)',
-            blur: 'blur(18px) saturate(165%)',
+            blur: 'blur(34px) saturate(190%)',
             shadow:
               '0 16px 36px -12px rgba(15, 23, 42, 0.10), inset 0 1px 0 0 rgba(255, 255, 255, 0.95)',
           },
           floating: {
-            bg: 'rgba(255, 255, 255, 0.95)',
+            bg: 'rgba(255, 255, 255, 0.84)',
             border: 'rgba(15, 23, 42, 0.14)',
-            blur: 'blur(22px) saturate(170%)',
+            blur: 'blur(44px) saturate(200%)',
             shadow:
               '0 26px 56px -14px rgba(15, 23, 42, 0.18), 0 3px 10px rgba(15, 23, 42, 0.06), inset 0 1px 0 0 #FFFFFF',
-            backdropScrim: 'rgba(15, 23, 42, 0.34)',
+            backdropScrim: 'rgba(30, 52, 92, 0.16)',
           },
           interactive: {
             bg: 'rgba(220, 232, 247, 0.76)',
@@ -760,7 +760,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             border: 'rgba(15, 23, 42, 0.10)',
             blur: 'blur(12px) saturate(145%)',
             activePillBg:
-              'linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 247, 255, 0.88) 100%)',
+              'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, color-mix(in srgb, var(--nexus-accent) 12%, #ffffff) 100%)',
             activePillBorder: 'rgba(37, 99, 235, 0.30)',
             activePillShadow:
               'inset 0 1px 0 0 #FFFFFF, 0 4px 12px -4px rgba(15, 23, 42, 0.12)',
@@ -769,7 +769,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             bg: '#F8FBFF',
             elevatedBg: '#FFFFFF',
             subtleBg: '#EDF3FB',
-            inputBg: '#FFFFFF',
+            inputBg: 'rgba(255, 255, 255, 0.66)',
             codeBg: '#F4F8FD',
             codeHeaderBg: '#E7EFFA',
             border: 'rgba(15, 23, 42, 0.12)',
@@ -852,7 +852,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
     id: 'gold',
     label: 'Gold Sovereign',
     shortLabel: 'Gold',
-    materialBadge: 'Satin Architectural',
+    materialBadge: 'Warm and matte',
     description:
       'Non-glass architectural matte surfaces with brushed champagne-aurum accents in Dark and warm parchment-bronze precision in Light.',
     appearances: {
@@ -1131,6 +1131,29 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
   },
 };
 
+/**
+ * r43: colours of the live charts and rings. One hue per resource, the same one
+ * everywhere, checked for colour-blind separation and for contrast on the card
+ * surface of each theme. They do not follow the accent colour: an accent close
+ * to another resource made two lines look the same.
+ */
+interface VizPalette {
+  cpu: string;
+  gpu: string;
+  ram: string;
+  disk: string;
+  down: string;
+  up: string;
+}
+const VIZ_BLUE: Record<AppearanceMode, VizPalette> = {
+  dark: { cpu: '#338ced', gpu: '#e76624', ram: '#00a888', disk: '#d28e05', down: '#338ced', up: '#e24d8b' },
+  light: { cpu: '#1f74d8', gpu: '#d9571a', ram: '#008f73', disk: '#b87a00', down: '#1f74d8', up: '#c93a77' },
+};
+const VIZ_GOLD: Record<AppearanceMode, VizPalette> = {
+  dark: { cpu: '#c08c28', gpu: '#7e97e6', ram: '#2fa37a', disk: '#d9704a', down: '#c08c28', up: '#7e97e6' },
+  light: { cpu: '#9a6812', gpu: '#4f66c4', ram: '#0b7f5c', disk: '#c24a22', down: '#9a6812', up: '#4f66c4' },
+};
+
 export interface ResolvedThemeVariableMap {
   themeId: ThemeId;
   appearance: AppearanceMode;
@@ -1145,6 +1168,7 @@ export function resolveThemeVariables(
   const appearance = normalizeAppearance(settings.theme);
   const spec = THEME_REGISTRY[themeId].appearances[appearance];
   const { materials: m, semantic: s } = spec;
+  const viz = (themeId === 'gold' ? VIZ_GOLD : VIZ_BLUE)[appearance];
 
   const userHex =
     typeof settings.accent_color === 'string' &&
@@ -1309,6 +1333,12 @@ export function resolveThemeVariables(
     '--status-info-border': s.statusInfo.border,
 
     // Charts & Scrollbars
+    '--viz-cpu': viz.cpu,
+    '--viz-gpu': viz.gpu,
+    '--viz-ram': viz.ram,
+    '--viz-disk': viz.disk,
+    '--viz-down': viz.down,
+    '--viz-up': viz.up,
     '--chart-grid': s.chartGrid,
     '--chart-axis': s.chartAxis,
     '--scrollbar-thumb': s.scrollbarThumb,

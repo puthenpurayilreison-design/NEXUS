@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices
 
-NEXUS is licensed under the **MIT License** (`LICENSES/LICENSE.txt`) and incorporates the following open-source libraries and companion tools:
+NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
 
 ## Frontend Packages (`application/frontend/package.json`)
 - **React & React DOM** (`18.3.x`) — MIT License, Meta Platforms, Inc.
@@ -8,6 +8,7 @@ NEXUS is licensed under the **MIT License** (`LICENSES/LICENSE.txt`) and incorpo
 - **Lucide React** (`0.468.x`) — ISC License, Lucide Contributors
 - **Tailwind CSS, PostCSS & Autoprefixer** — MIT License, Tailwind Labs, Inc.
 - **Tauri JS API (`@tauri-apps/api`)** (`2.x`) — Apache-2.0 OR MIT License, Tauri Programme within The Commons Conservancy
+- **Inter** (`@fontsource-variable/inter`) — SIL Open Font License 1.1, The Inter Project Authors
 - **Vite & TypeScript** — MIT / Apache-2.0 Licenses
 
 ## Rust Crates (`application/backend/Cargo.toml`)
@@ -17,7 +18,7 @@ NEXUS is licensed under the **MIT License** (`LICENSES/LICENSE.txt`) and incorpo
 - **Rusqlite & Bundled SQLite (`rusqlite`, `libsqlite3-sys`)** — MIT License (SQLite is Public Domain)
 - **RustCrypto (`argon2`, `chacha20poly1305`, `sha2`, `zeroize`, `subtle`)** — MIT OR Apache-2.0 License
 - **Randomness (`rand`)** — MIT OR Apache-2.0 License
-- **QR Encoding & Decoding (`qrcode`, `rqrr`)** — MIT OR Apache-2.0 License
+- **QR Encoding & Decoding (`qrcode`, `rqrr`, `rxing`)** — MIT OR Apache-2.0 License (`rxing`, a port of ZXing: Apache-2.0)
 - **Image, SVG & PDF Processing (`image`, `resvg`, `tiny-skia`, `printpdf`)** — MIT / MPL-2.0 Licenses
 - **Archive Processing (`zip`, `tar`, `flate2`, `sevenz-rust`)** — MIT / Apache-2.0 Licenses
 - **HTML & XML Parsing (`scraper`, `quick-xml`)** — MIT / MPL-2.0 Licenses

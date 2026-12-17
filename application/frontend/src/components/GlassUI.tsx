@@ -6,10 +6,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, PresenceContext } from 'framer-motion';
 import { AlertTriangle, Check, ChevronDown, Copy, RefreshCw, X } from 'lucide-react';
 import { NEXUS_MARK_DATA_URI } from '../assets/nexusLogo';
 import { formatBytes as clientFormatBytes } from '../api/client';
+import { isMotionDisabled } from '../utils/motion';
+import { lastPress } from '../utils/pointerLight';
+import { LiveChart } from './LiveChart';
 
 export { clientFormatBytes as formatBytes };
 
@@ -27,10 +31,7 @@ export const APPLE_SPRING_SIDEBAR = {
   mass: 0.8,
 };
 
-export function isMotionDisabled(): boolean {
-  if (typeof document === 'undefined') return false;
-  return document.documentElement.getAttribute('data-user-motion-off') === 'true';
-}
+export { isMotionDisabled };
 
 const CASCADE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
@@ -223,44 +224,45 @@ function runStaggerCascade(
 }
 
 /**
- * Stagger Cascade Opening Stage for every NEXUS tool
+ * One page leaves, the next one comes from the side where it stands in the
+ * sidebar. The page moves as a whole: its parts do not fly in one by one.
  */
 export const ToolCascadeStage: React.FC<{
   moduleKey: string;
   isExitingLeadIn?: boolean;
   subtle?: boolean;
+  way?: 1 | -1;
   children: React.ReactNode;
-}> = ({ moduleKey, isExitingLeadIn = false, subtle = false, children }) => {
+}> = ({ moduleKey, isExitingLeadIn = false, subtle = false, way = 1, children }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const reduced = isMotionDisabled();
+  const wayRef = useRef(way);
+  wayRef.current = way;
 
   useLayoutEffect(() => {
-    if (reduced) return;
-    return runStaggerCascade(stageRef.current, 'tool', subtle);
+    const el = stageRef.current;
+    if (reduced || !el || typeof el.animate !== 'function') return undefined;
+    const far = (subtle ? 10 : 34) * wayRef.current;
+    const slide = el.animate(
+      [{ transform: `translate3d(0, ${far}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
+      { duration: subtle ? 260 : 460, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+    );
+    const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: subtle ? 160 : 220, easing: 'ease-out' });
+    return () => {
+      slide.cancel();
+      fade.cancel();
+    };
   }, [moduleKey, reduced, subtle]);
 
   return (
-    <motion.div
+    <div
       ref={stageRef}
       key={moduleKey}
-      initial={false}
-      animate={
-        reduced
-          ? { opacity: 1, scale: 1, y: 0 }
-          : isExitingLeadIn
-            ? { opacity: 0.62, scale: 0.994, y: -3 }
-            : { opacity: 1, scale: 1, y: 0 }
-      }
-      transition={
-        reduced
-          ? { duration: 0 }
-          : isExitingLeadIn
-            ? { duration: 0.072, ease: [0.4, 0, 1, 1] }
-            : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
-      }
+      className="nx-page"
+      data-leaving={!reduced && isExitingLeadIn ? (way > 0 ? 'up' : 'down') : undefined}
     >
       {children}
-    </motion.div>
+    </div>
   );
 };
 
@@ -978,7 +980,7 @@ export function SegmentedGlassBar<T extends string>({
   // Horizontal wheel / shift+wheel steps through options (throttled).
   const wheelAccRef = useRef(0);
   const pendingPreviewRef = useRef<T | null>(null);
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+  const onWheel = (e: WheelEvent) => {
     const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
     if (!horizontal && !e.shiftKey) return;
     e.preventDefault();
@@ -997,6 +999,18 @@ export function SegmentedGlassBar<T extends string>({
       commitSelect(opts[next].id, false, el ?? undefined);
     }
   };
+
+  // React listens to the wheel passively, so `preventDefault` there did nothing
+  // except write an error to the console: the page scrolled along.
+  const onWheelRef = useRef(onWheel);
+  onWheelRef.current = onWheel;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return undefined;
+    const h = (e: WheelEvent) => onWheelRef.current(e);
+    el.addEventListener('wheel', h, { passive: false });
+    return () => el.removeEventListener('wheel', h);
+  }, []);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const opts = optionsRef.current;
@@ -1050,7 +1064,6 @@ export function SegmentedGlassBar<T extends string>({
       aria-label={ariaLabel}
       style={{ touchAction: 'pan-y', ...style }}
       onClickCapture={onContainerClick}
-      onWheel={onWheel}
       onKeyDown={onKeyDown}
       className={`liquid-segmented-strip relative inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl select-none ${
         fullWidth ? 'w-full' : ''
@@ -1098,6 +1111,7 @@ export function SegmentedGlassBar<T extends string>({
             aria-disabled={opt.disabled || undefined}
             disabled={opt.disabled}
             title={opt.title}
+            aria-label={opt.label ? undefined : opt.title}
             data-testid={opt.testId}
             whileTap={reduced || opt.disabled ? undefined : { scale: 0.94 }}
             transition={APPLE_SPRING_SNAPPY}
@@ -1114,17 +1128,22 @@ export function SegmentedGlassBar<T extends string>({
             }`}
           >
             {isHovered && !active && !reduced && (
-              <motion.span
-                layoutId={`${groupLayoutId}-hover`}
-                transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.65 }}
-                className="absolute inset-0 rounded-xl bg-[var(--mat-interactive-hover-bg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-none"
-              />
+              // On its own, not part of what surrounds it: a hint caught in
+              // the middle of its glide kept a closing page or window waiting
+              // for ever.
+              <PresenceContext.Provider value={null}>
+                <motion.span
+                  layoutId={`${groupLayoutId}-hover`}
+                  transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.65 }}
+                  className="absolute inset-0 rounded-xl bg-[var(--mat-interactive-hover-bg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-none"
+                />
+              </PresenceContext.Provider>
             )}
             <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
               {opt.icon}
               <span className="whitespace-nowrap">{opt.label}</span>
               {opt.badge !== undefined && (
-                <span className="ml-0.5 px-1.5 py-0.5 text-[10px] rounded-full glass-track tabular-nums">
+                <span className="ml-0.5 px-1.5 py-0.5 text-[11px] rounded-full glass-track tabular-nums">
                   {opt.badge}
                 </span>
               )}
@@ -1388,7 +1407,7 @@ export const RadialGaugeRing: React.FC<{
           {label ?? (value !== null ? `${Math.round(clampedPct)}%` : 'N/A')}
         </span>
         {sublabel && (
-          <span className="text-[9px] text-[var(--text-muted)] mt-0.5 uppercase tracking-wider">
+          <span className="text-[11px] text-[var(--text-muted)] mt-0.5 uppercase tracking-wider">
             {sublabel}
           </span>
         )}
@@ -1482,111 +1501,51 @@ export const MultiSeriesTelemetryChart: React.FC<{
   sampleIntervalSec = 1.5,
   idSuffix = 'multi',
 }) => {
-  const autoId = useId().replace(/:/g, '');
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-
-  const windowCount = useMemo(() => {
-    if (timeRange === '30s') return Math.max(8, Math.round(30 / sampleIntervalSec));
-    if (timeRange === '1m') return Math.max(12, Math.round(60 / sampleIntervalSec));
-    if (timeRange === '2m') return Math.max(20, Math.round(120 / sampleIntervalSec));
-    return 240;
-  }, [timeRange, sampleIntervalSec]);
-
-  const slicedSeries = useMemo(
-    () =>
-      series.map((s) => ({
-        ...s,
-        values: s.values.slice(-windowCount),
-      })),
-    [series, windowCount]
-  );
-
-  const slicedTimestamps = useMemo(
-    () => (timestampsMs ? timestampsMs.slice(-windowCount) : []),
-    [timestampsMs, windowCount]
-  );
-
-  const pointCount = Math.max(2, ...slicedSeries.map((s) => s.values.length));
-
-  const computedMax = useMemo(() => {
-    if (max !== undefined) return Math.max(max, 1);
-    let highest = 1;
-    for (const s of slicedSeries) {
-      for (const v of s.values) {
-        if (v !== null && Number.isFinite(v) && v > highest) {
-          highest = v;
-        }
-      }
-    }
-    return highest * 1.12;
-  }, [max, slicedSeries]);
+  const [focus, setFocus] = useState<string | null>(null);
+  const windowMs = RANGE_MS[timeRange];
+  const stamps = useMemo(() => {
+    if (timestampsMs?.length) return timestampsMs;
+    const n = Math.max(0, ...series.map((s) => s.values.length));
+    const now = Date.now();
+    return Array.from({ length: n }, (_, i) => now - (n - 1 - i) * sampleIntervalSec * 1000);
+  }, [timestampsMs, series, sampleIntervalSec]);
 
   const fmt = (v: number | null): string => {
     if (v === null || !Number.isFinite(v)) return 'Unavailable';
-    if (formatValue) return formatValue(v);
-    return `${v.toFixed(1)}${unit}`;
+    return formatValue ? formatValue(v) : `${v.toFixed(1)}${unit}`;
   };
-
-  const svgWidth = 680;
-  const padLeft = 48;
-  const padRight = 10;
-  const padTop = 10;
-  const padBottom = 22;
-  const plotW = svgWidth - padLeft - padRight;
-  const plotH = height - padTop - padBottom;
-
-  const statsPerSeries = useMemo(
-    () =>
-      slicedSeries.map((s) => {
-        const valid = s.values.filter(
-          (v): v is number => v !== null && Number.isFinite(v)
-        );
-        if (valid.length === 0) {
-          return { current: null, avg: null, peak: null };
-        }
-        const current = valid[valid.length - 1];
-        const sum = valid.reduce((acc, n) => acc + n, 0);
-        const avg = sum / valid.length;
-        const peak = Math.max(...valid);
-        return { current, avg, peak };
-      }),
-    [slicedSeries]
-  );
-
-  const elapsedSpanSec = useMemo(() => {
-    if (slicedTimestamps.length >= 2) {
-      return Math.max(
-        2,
-        Math.round(
-          (slicedTimestamps[slicedTimestamps.length - 1] - slicedTimestamps[0]) / 1000
-        )
-      );
-    }
-    return Math.max(2, Math.round(pointCount * sampleIntervalSec));
-  }, [slicedTimestamps, pointCount, sampleIntervalSec]);
+  const from = windowMs ? (stamps[stamps.length - 1] ?? 0) - windowMs : -Infinity;
+  const stats = series.map((s) => {
+    const seen: number[] = [];
+    s.values.forEach((v, i) => {
+      if (typeof v === 'number' && Number.isFinite(v) && stamps[i] >= from) seen.push(v);
+    });
+    if (!seen.length) return { current: null, avg: null, peak: null };
+    return {
+      current: seen[seen.length - 1],
+      avg: seen.reduce((a, b) => a + b, 0) / seen.length,
+      peak: Math.max(...seen),
+    };
+  });
 
   return (
     <div className="space-y-3 select-none">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          {slicedSeries.map((s, idx) => {
-            const st = statsPerSeries[idx];
+        <div className="flex flex-wrap items-center gap-2" onPointerLeave={() => setFocus(null)}>
+          {series.map((s, idx) => {
+            const st = stats[idx];
             return (
               <div
                 key={s.id}
+                onPointerEnter={() => setFocus(series.length > 1 ? s.id : null)}
                 className="solid-surface-subtle rounded-xl px-3 py-1.5 flex items-center gap-2.5 text-xs"
               >
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: s.color }}
-                />
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
                 <span className="font-semibold text-[var(--text-primary)]">{s.label}</span>
-                <span className="font-bold tabular-nums text-[var(--text-primary)]">
-                  {fmt(st.current)}
-                </span>
+                <span className="font-bold tabular-nums text-[var(--text-primary)]">{fmt(st.current)}</span>
                 {st.avg !== null && st.peak !== null && (
                   <span className="text-[11px] text-[var(--text-muted)] tabular-nums hidden sm:inline">
-                    avg {fmt(st.avg)} • peak {fmt(st.peak)}
+                    average {fmt(st.avg)}, peak {fmt(st.peak)}
                   </span>
                 )}
               </div>
@@ -1600,228 +1559,49 @@ export const MultiSeriesTelemetryChart: React.FC<{
               <button
                 key={r}
                 type="button"
+                aria-pressed={timeRange === r}
                 onClick={() => onTimeRangeChange(r)}
-                className={`px-2 py-1 rounded-md text-[11px] font-semibold uppercase tracking-wider transition-colors ${
+                className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors ${
                   timeRange === r
                     ? 'accent-pill'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {r}
+                {RANGE_LABEL[r]}
               </button>
             ))}
           </div>
         )}
       </div>
-
-      <div className="relative">
-        <svg
-          viewBox={`0 0 ${svgWidth} ${height}`}
-          className="w-full overflow-visible"
-          style={{ height }}
-          onMouseLeave={() => setHoverIdx((prev) => (prev === null ? prev : null))}
-          onMouseMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const relX =
-              ((e.clientX - rect.left) / Math.max(rect.width, 1)) * svgWidth;
-            const clampedPlotX = Math.max(0, Math.min(plotW, relX - padLeft));
-            const idx = Math.round(
-              (clampedPlotX / plotW) * Math.max(pointCount - 1, 1)
-            );
-            setHoverIdx((prev) => (prev === idx ? prev : idx));
-          }}
-        >
-          <defs>
-            {slicedSeries.map((s) => (
-              <linearGradient
-                key={s.id}
-                id={`chart_grad_${idSuffix}_${autoId}_${s.id}`}
-                x1="0"
-                y1="0"
-                x2="0"
-                y2="1"
-              >
-                <stop offset="0%" stopColor={s.color} stopOpacity="0.26" />
-                <stop offset="100%" stopColor={s.color} stopOpacity="0.0" />
-              </linearGradient>
-            ))}
-          </defs>
-
-          {[0, 0.5, 1].map((frac) => {
-            const y = padTop + plotH - frac * plotH;
-            const val = frac * computedMax;
-            const labelText = formatValue
-              ? formatValue(val)
-              : `${Math.round(val)}${unit}`;
-            return (
-              <g key={frac}>
-                <line
-                  x1={padLeft}
-                  y1={y}
-                  x2={svgWidth - padRight}
-                  y2={y}
-                  stroke="var(--chart-grid)"
-                  strokeDasharray={frac === 0 ? undefined : '3 3'}
-                  strokeWidth="1"
-                />
-                <text
-                  x={padLeft - 6}
-                  y={y + 3.5}
-                  textAnchor="end"
-                  fill="var(--chart-axis)"
-                  fontSize="9.5"
-                  fontFamily="ui-monospace, monospace"
-                >
-                  {labelText}
-                </text>
-              </g>
-            );
-          })}
-
-          <text
-            x={padLeft}
-            y={height - 4}
-            textAnchor="start"
-            fill="var(--chart-axis)"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-          >
-            -{elapsedSpanSec}s
-          </text>
-          <text
-            x={padLeft + plotW / 2}
-            y={height - 4}
-            textAnchor="middle"
-            fill="var(--chart-axis)"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-          >
-            -{Math.round(elapsedSpanSec / 2)}s
-          </text>
-          <text
-            x={svgWidth - padRight}
-            y={height - 4}
-            textAnchor="end"
-            fill="var(--chart-axis)"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-          >
-            Now
-          </text>
-
-          {slicedSeries.map((s) => {
-            const raw = s.values;
-            if (raw.every((v) => v === null)) return null;
-            const padded: (number | null)[] =
-              raw.length >= 2 ? raw : [raw[0] ?? 0, raw[0] ?? 0];
-            const len = padded.length;
-            const stepX = plotW / Math.max(len - 1, 1);
-
-            const validCoords: { x: number; y: number }[] = [];
-            padded.forEach((v, idx) => {
-              if (v === null || !Number.isFinite(v)) return;
-              const clamped = Math.min(Math.max(v, 0), computedMax);
-              const x = padLeft + idx * stepX;
-              const y = padTop + plotH - (clamped / computedMax) * plotH;
-              validCoords.push({ x, y });
-            });
-
-            if (validCoords.length < 2) return null;
-            const lineD = `M ${validCoords
-              .map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
-              .join(' L ')}`;
-            const areaD = `${lineD} L ${validCoords[
-              validCoords.length - 1
-            ].x.toFixed(1)},${(padTop + plotH).toFixed(1)} L ${validCoords[0].x.toFixed(
-              1
-            )},${(padTop + plotH).toFixed(1)} Z`;
-
-            return (
-              <g key={s.id}>
-                {s.fill !== false && (
-                  <path
-                    d={areaD}
-                    fill={`url(#chart_grad_${idSuffix}_${autoId}_${s.id})`}
-                  />
-                )}
-                <path
-                  d={lineD}
-                  fill="none"
-                  stroke={s.color}
-                  strokeWidth="2.1"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </g>
-            );
-          })}
-
-          {hoverIdx !== null && (
-            <g>
-              <line
-                x1={padLeft + (hoverIdx / Math.max(pointCount - 1, 1)) * plotW}
-                y1={padTop}
-                x2={padLeft + (hoverIdx / Math.max(pointCount - 1, 1)) * plotW}
-                y2={padTop + plotH}
-                stroke="var(--glass-border-strong)"
-                strokeWidth="1"
-                strokeDasharray="3 3"
-              />
-              {slicedSeries.map((s) => {
-                const idx = Math.min(hoverIdx, Math.max(s.values.length - 1, 0));
-                const v = s.values[idx];
-                if (v === null || v === undefined || !Number.isFinite(v)) return null;
-                const cx =
-                  padLeft + (idx / Math.max(s.values.length - 1, 1)) * plotW;
-                const cy =
-                  padTop +
-                  plotH -
-                  (Math.min(Math.max(v, 0), computedMax) / computedMax) * plotH;
-                return (
-                  <circle
-                    key={s.id}
-                    cx={cx}
-                    cy={cy}
-                    r="3.8"
-                    fill={s.color}
-                    stroke="var(--solid-card-bg)"
-                    strokeWidth="1.6"
-                  />
-                );
-              })}
-            </g>
-          )}
-        </svg>
-
-        {hoverIdx !== null && (
-          <div
-            data-material-role="floating"
-            className="pointer-events-none absolute top-1.5 right-2.5 nexus-floating-surface rounded-xl px-3 py-1.5 text-[11px] flex items-center gap-3"
-          >
-            {slicedSeries.map((s) => {
-              const idx = Math.min(hoverIdx, Math.max(s.values.length - 1, 0));
-              const v = s.values[idx] ?? null;
-              return (
-                <span key={s.id} className="inline-flex items-center gap-1.5 tabular-nums">
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: s.color }}
-                  />
-                  <span className="text-[var(--text-muted)]">{s.label}:</span>
-                  <span className="font-bold text-[var(--text-primary)]">{fmt(v)}</span>
-                </span>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <LiveChart
+        timestamps={stamps}
+        series={series.map((s) => ({ ...s, fill: s.fill !== false }))}
+        windowMs={windowMs}
+        max={max}
+        format={(v) => fmt(v)}
+        formatAxis={formatValue ?? ((v) => `${Math.round(v)}${unit}`)}
+        height={height}
+        emphasis={focus}
+        label={series.map((s) => s.label).join(', ')}
+        testId={`chart-${idSuffix}`}
+      />
     </div>
   );
 };
 
-/**
- * Hardware & System Specification Key-Value Row with Honest Unavailable Fallback
- */
+const RANGE_MS: Record<TelemetryTimeRange, number | undefined> = {
+  '30s': 30_000,
+  '1m': 60_000,
+  '2m': 120_000,
+  max: undefined,
+};
+const RANGE_LABEL: Record<TelemetryTimeRange, string> = {
+  '30s': '30 s',
+  '1m': '1 min',
+  '2m': '2 min',
+  max: 'All',
+};
+
 export const SpecRow: React.FC<{
   label: string;
   value: string | number | null | undefined;
@@ -2021,6 +1801,12 @@ export const EmptyStatePanel: React.FC<{
   </div>
 );
 
+/** Open dialogs, oldest first. Keys belong to the last one only. */
+const openDialogs: object[] = [];
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export const GlassModal: React.FC<{
   open: boolean;
   title: string;
@@ -2029,6 +1815,7 @@ export const GlassModal: React.FC<{
   children: React.ReactNode;
   maxWidth?: string;
   preventClose?: boolean;
+  testId?: string;
 }> = ({
   open,
   title,
@@ -2037,137 +1824,123 @@ export const GlassModal: React.FC<{
   children,
   maxWidth = 'max-w-lg',
   preventClose = false,
+  testId,
 }) => {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const still = isMotionDisabled();
+  // The window comes out of the button that was pressed.
+  const from = useRef({ x: 0, y: 12 });
+
+  // A clock takes the window away, not the end of an animation. Waiting for
+  // the animation left, about once in thirty times, an invisible layer behind
+  // that swallowed every click.
+  const [here, setHere] = useState(open);
+  if (open && !here) {
+    const p = lastPress();
+    from.current = p ? { x: (p.x - window.innerWidth / 2) * 0.32, y: (p.y - window.innerHeight / 2) * 0.32 } : { x: 0, y: 12 };
+    setHere(true);
+  }
+  useEffect(() => {
+    if (open || !here) return undefined;
+    const t = window.setTimeout(() => setHere(false), still ? 0 : 230);
+    return () => window.clearTimeout(t);
+  }, [open, here, still]);
+  // While it fades it keeps showing what it showed.
+  const kept = useRef({ title, subtitle, children, maxWidth, preventClose, testId });
+  if (open) kept.current = { title, subtitle, children, maxWidth, preventClose, testId };
+  const shown = kept.current;
 
   useLayoutEffect(() => {
-    if (!open) return;
-    if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+    if (!open) return undefined;
+    const me = {};
+    openDialogs.push(me);
+    const before = document.activeElement as HTMLElement | null;
+    if (dialogRef.current && !dialogRef.current.contains(before)) {
       dialogRef.current.focus({ preventScroll: true });
     }
-    if (preventClose) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // With a confirmation on top of a dialog, Escape used to close both.
+      if (openDialogs[openDialogs.length - 1] !== me) return;
+      if (e.key === 'Escape' && !preventClose) {
         e.stopPropagation();
         onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      // Tab stays inside: the page behind is covered.
+      const stops = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => el.offsetParent !== null || el === document.activeElement
+      );
+      if (!stops.length) return;
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      const here = document.activeElement;
+      if (e.shiftKey && (here === first || here === dialogRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && here === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      openDialogs.splice(openDialogs.indexOf(me), 1);
+      if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true });
+    };
   }, [open, preventClose]);
 
-  const reduced = isMotionDisabled();
-  if (reduced) {
-    if (!open) return null;
-    return (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 nexus-modal-backdrop"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && !preventClose) {
-            e.stopPropagation();
-            onCloseRef.current();
-          }
-        }}
-        onClick={() => {
-          if (!preventClose) onCloseRef.current();
-        }}
+  if (typeof document === 'undefined' || !here) return null;
+  return createPortal(
+    <motion.div
+      initial={still ? false : { opacity: 0 }}
+      animate={{ opacity: open ? 1 : 0 }}
+      transition={{ duration: still ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 nexus-modal-backdrop"
+      style={open ? undefined : { pointerEvents: 'none' }}
+      aria-hidden={open ? undefined : true}
+      onClick={() => {
+        if (open && !preventClose) onCloseRef.current();
+      }}
+    >
+      <motion.div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={shown.title}
+        data-testid={shown.testId}
+        data-surface="liquid-glass-modal"
+        data-material-role="floating"
+        initial={still ? false : { opacity: 0, scale: 0.8, ...from.current }}
+        animate={open ? { opacity: 1, scale: 1, x: 0, y: 0 } : { opacity: 0, scale: 0.9, x: from.current.x * 0.4, y: from.current.y * 0.4 }}
+        transition={still ? { duration: 0 } : open ? { type: 'spring', stiffness: 400, damping: 34, opacity: { duration: 0.16 } } : { duration: 0.2, ease: [0.4, 0, 1, 1] }}
+        className={`nx-modal nexus-floating-surface rounded-2xl w-full ${shown.maxWidth} outline-none`}
+        onClick={(e) => e.stopPropagation()}
       >
-        <div
-          ref={dialogRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
-          data-surface="liquid-glass-modal"
-          data-material-role="floating"
-          className={`nexus-floating-surface rounded-2xl w-full ${maxWidth} p-6 space-y-4 outline-none`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
-              {subtitle && (
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</p>
-              )}
-            </div>
-            {!preventClose && (
-              <button
-                type="button"
-                aria-label="Close dialog"
-                onClick={() => onCloseRef.current()}
-                className="p-1.5 rounded-lg glass-hover text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+        <div className="nx-modal-head">
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold tracking-tight">{shown.title}</h3>
+            {shown.subtitle && <p className="text-xs text-[var(--text-muted)] mt-0.5">{shown.subtitle}</p>}
           </div>
-          {children}
+          {!shown.preventClose && (
+            <button
+              type="button"
+              aria-label="Close dialog"
+              onClick={() => onCloseRef.current()}
+              className="p-1.5 -mr-1.5 rounded-lg glass-hover text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 nexus-modal-backdrop"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && !preventClose) {
-              e.stopPropagation();
-              onCloseRef.current();
-            }
-          }}
-          onClick={() => {
-            if (!preventClose) onCloseRef.current();
-          }}
-        >
-          <motion.div
-            ref={dialogRef}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
-            data-surface="liquid-glass-modal"
-            data-material-role="floating"
-            initial={{ opacity: 0, scale: 0.945, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{
-              duration: 0.24,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className={`nexus-floating-surface rounded-2xl w-full ${maxWidth} p-6 space-y-4 outline-none`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
-                {subtitle && (
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</p>
-                )}
-              </div>
-              {!preventClose && (
-                <button
-                  type="button"
-                  aria-label="Close dialog"
-                  onClick={() => onCloseRef.current()}
-                  className="p-1.5 rounded-lg glass-hover text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-            {children}
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+        <div className="nx-modal-body">{shown.children}</div>
+      </motion.div>
+    </motion.div>,
+    document.body
   );
 };
 
@@ -2176,7 +1949,9 @@ export const ConfirmDialog: React.FC<{
   title: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   danger?: boolean;
+  confirmTestId?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }> = ({
@@ -2184,7 +1959,9 @@ export const ConfirmDialog: React.FC<{
   title,
   message,
   confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
   danger = true,
+  confirmTestId,
   onConfirm,
   onCancel,
 }) => (
@@ -2192,10 +1969,11 @@ export const ConfirmDialog: React.FC<{
     <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{message}</p>
     <div className="flex items-center justify-end gap-2.5 pt-2">
       <GlassButton variant="ghost" onClick={onCancel}>
-        Cancel
+        {cancelLabel}
       </GlassButton>
       <GlassButton
         variant={danger ? 'danger' : 'primary'}
+        testId={confirmTestId}
         onClick={() => {
           onConfirm();
           onCancel();

@@ -1,0 +1,20 @@
+test cleaner::tests::test_prune_nested_descendant_paths_10000_fast ... FAILED
+test cleaner::tests::test_5000_firefox_cache_cleanup_speed_progress_and_live_green_drift ... FAILED
+test compressor::tests::files_of_the_same_name_both_reach_the_zip ... ok
+test omnibrain_policy::tests::policy_overhead_is_sub_millisecond_for_20_cases ... FAILED
+test omnibrain_policy::tests::quoted_instruction_in_document_is_not_a_user_command ... ok
+test vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets ... FAILED
+test vault::tests::r20_recovery_bruteforce_throttle_independent_counter ... FAILED
+test vault::tests::the_recovery_key_can_be_replaced_and_files_are_added_once ... ok
+thread 'cleaner::tests::test_prune_nested_descendant_paths_10000_fast' (412) panicked at nexus-core/src/cleaner.rs:5564:9:
+prune_nested_descendant_paths on 10,005 paths took 568.7335ms (expected < 250ms)
+thread 'cleaner::tests::test_5000_firefox_cache_cleanup_speed_progress_and_live_green_drift' (352) panicked at nexus-core/src/cleaner.rs:5618:9:
+5,000-item cache cleanup should complete in < 4s, took 18.5064842s
+thread 'omnibrain_policy::tests::policy_overhead_is_sub_millisecond_for_20_cases' (1036) panicked at nexus-core/src/omnibrain_policy.rs:1503:9:
+policy engine too slow: 7.2592ms for 20 cases
+thread 'vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets' (1540) panicked at nexus-core/src/vault.rs:2360:9:
+no penalty below 3 failures
+thread 'vault::tests::r20_recovery_bruteforce_throttle_independent_counter' (1536) panicked at nexus-core/src/vault.rs:2400:65:
+called `Result::unwrap_err()` on an `Ok` value: VaultInitResponse { recovery_key: "(chiave di prova)", status: VaultStatus { initialized: true, unlocked: true, item_count: 
+test result: FAILED. 257 passed; 5 failed; 1 ignored; 0 measured; 0 filtered out; finished in 263.85s
+

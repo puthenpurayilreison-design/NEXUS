@@ -79,7 +79,25 @@ impl NexusError {
     pub fn to_payload(&self) -> ApiErrorPayload {
         ApiErrorPayload {
             code: self.code().to_string(),
-            message: self.to_string(),
+            message: self.said(),
+        }
+    }
+
+    /// The words for the window. "Validation error: " and the like belong in
+    /// the log; the kind of the error travels in `code`.
+    pub fn said(&self) -> String {
+        match self {
+            NexusError::InvalidCredentials => "The password or the recovery key is wrong.".into(),
+            NexusError::VaultLocked => "The vault is locked. Open it first.".into(),
+            NexusError::Validation(m)
+            | NexusError::Auth(m)
+            | NexusError::Network(m)
+            | NexusError::MediaRestricted(m)
+            | NexusError::Conversion(m) => m.clone(),
+            // Some name only the thing that is missing.
+            NexusError::NotFound(m) if m.ends_with('.') => m.clone(),
+            NexusError::NotFound(m) => format!("Not found: {m}"),
+            other => other.to_string(),
         }
     }
 }

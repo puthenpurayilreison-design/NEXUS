@@ -45,7 +45,6 @@ interface SidebarNavProps {
   disableMotion: boolean;
   vaultInitialized: boolean;
   vaultUnlocked: boolean;
-  vaultStateLabel: string;
   aiGenerating: boolean;
   navPulse: { id: ModuleId; seq: number } | null;
   onPreload: (id: ModuleId) => void;
@@ -54,6 +53,13 @@ interface SidebarNavProps {
   altroOpen: boolean;
   onToggleAltro: () => void;
 }
+
+const GROUP_TITLE: Partial<Record<NavGroupKey, string>> = {
+  'Core & Intelligence': 'Essentials',
+  'Media & Transfers': 'Media',
+  'File & Document Studio': 'Files',
+  'System & Security': 'System',
+};
 
 /** White/luminous perimeter edge appears ONLY when primary click is held > 0.5s (500ms). */
 const HOLD_EDGE_DELAY_MS = 500;
@@ -68,7 +74,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
     disableMotion,
     vaultInitialized,
     vaultUnlocked,
-    vaultStateLabel,
     aiGenerating,
     navPulse,
     onPreload,
@@ -229,14 +234,13 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
     // expandable ALTRO section (identical markup, hover system and a11y).
     const renderNavItem = (item: SidebarNavItemSpec) => {
                 const isVault = item.id === 'vault';
-                const isCleaner = item.id === 'cleaner';
                 const Icon = isVault && vaultUnlocked ? Unlock : item.icon;
                 const active = pendingModule === item.id;
                 const isHovered =
                   !isScrolling && !scrollLockedRef.current && hoveredId === item.id;
                 const isPulsing = navPulse?.id === item.id;
                 const isHeldEdge = heldEdgeId === item.id;
-                const itemSubtitle = isVault ? vaultStateLabel : item.subtitle;
+                
 
                 return (
                   <motion.button
@@ -302,13 +306,13 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
                       onNavigate(item.id);
                     }}
                     title={
-                      sidebarCollapsed ? `${item.label} — ${itemSubtitle}` : undefined
+                      sidebarCollapsed ? item.label : undefined
                     }
                     className={`group relative z-10 flex items-center ${
                       sidebarCollapsed
                         ? 'w-11 h-8 mx-auto justify-center px-0'
                         : 'w-full gap-2.5 pl-3.5 pr-2.5 py-1.5'
-                    } rounded-xl text-xs font-semibold tracking-wide transition-colors duration-150 ${
+                    } rounded-xl text-[13.5px] font-medium transition-colors duration-150 ${
                       active
                         ? 'text-[var(--text-primary)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -426,15 +430,10 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
                       )}
                     </AnimatePresence>
 
-                    {!sidebarCollapsed && isCleaner && (
-                      <span className="relative z-10 px-1.5 py-0.5 rounded-md text-[9.5px] font-semibold tracking-normal shrink-0 text-[var(--nexus-accent-ink)] bg-[var(--accent-pill-bg)]">
-                        X-Ray
-                      </span>
-                    )}
                     {!sidebarCollapsed && isVault && vaultInitialized && (
                       <span
                         data-testid="sidebar-vault-state-pill"
-                        className={`relative z-10 px-1.5 py-0.5 rounded-md text-[10px] font-semibold tracking-normal shrink-0 ${
+                        className={`relative z-10 px-1.5 py-0.5 rounded-md text-[11px] font-semibold tracking-normal shrink-0 ${
                           vaultUnlocked
                             ? 'tone-success-badge'
                             : 'text-[var(--text-muted)] bg-[var(--mat-interactive-hover-bg)]'
@@ -507,18 +506,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
           if (groupName === 'Altro') {
             return (
               <div key={groupName} className="space-y-0.5">
-                {sidebarCollapsed ? (
-                  <div className="mx-2 my-1 h-px bg-[var(--border-subtle)] transition-opacity duration-200" />
-                ) : (
-                  <motion.div
-                    initial={disableMotion ? false : { opacity: 0, x: -4 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: disableMotion ? 0 : 0.18 }}
-                    className="px-3 pt-0.5 pb-0.5 text-[9.5px] font-bold uppercase tracking-[0.11em] text-[var(--text-muted)] truncate"
-                  >
-                    OTHER
-                  </motion.div>
-                )}
+                <div className="mx-2 my-2 h-px bg-[var(--border-subtle)]" />
 
                 <button
                   type="button"
@@ -528,14 +516,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
                   onClick={onToggleAltro}
                   title={
                     sidebarCollapsed
-                      ? `Other — ${groupItems.map((i) => i.label).join(', ')}`
+                      ? `More tools: ${groupItems.map((i) => i.label).join(', ')}`
                       : undefined
                   }
                   className={`group relative z-10 flex items-center ${
                     sidebarCollapsed
                       ? 'w-11 h-8 mx-auto justify-center px-0'
                       : 'w-full gap-2.5 pl-3.5 pr-2.5 py-1.5'
-                  } rounded-xl text-xs font-semibold tracking-wide transition-colors duration-150 text-[var(--text-secondary)] hover:text-[var(--text-primary)]`}
+                  } rounded-xl text-[13.5px] font-medium transition-colors duration-150 text-[var(--text-secondary)] hover:text-[var(--text-primary)]`}
                 >
                   <motion.span
                     animate={
@@ -550,7 +538,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
                   </motion.span>
                   {!sidebarCollapsed && (
                     <span className="relative z-10 truncate flex-1 text-left">
-                      OTHER
+                      More tools
                     </span>
                   )}
                 </button>
@@ -593,9 +581,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = React.memo(
                   initial={disableMotion ? false : { opacity: 0, x: -4 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: disableMotion ? 0 : 0.18 }}
-                  className="px-3 pt-0.5 pb-0.5 text-[9.5px] font-bold uppercase tracking-[0.11em] text-[var(--text-muted)] truncate"
+                  className="nx-nav-title"
                 >
-                  {groupName}
+                  {GROUP_TITLE[groupName] ?? groupName}
                 </motion.div>
               )}
               {groupItems.map((item) => renderNavItem(item))}

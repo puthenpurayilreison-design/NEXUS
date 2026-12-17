@@ -1,25 +1,25 @@
+//! File converter. r43: rewritten around shared parts (`ffmpeg`, `pictures`,
+//! `documents`, `archives`). This file plans the work and keeps the list.
+
+use crate::archives;
 use crate::db::Database;
+use crate::documents;
 use crate::error::{NexusError, NexusResult};
+use crate::ffmpeg::{self, Kind, Probe};
 use crate::logging::StructuredLogger;
+use crate::pictures;
 use crate::settings::SettingsManager;
 use chrono::Utc;
-use image::codecs::jpeg::JpegEncoder;
 use image::DynamicImage;
-use printpdf::{BuiltinFont, Mm, PdfDocument};
-use quick_xml::events::Event;
-use quick_xml::Reader as XmlReader;
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufReader, BufWriter, Read, Write};
-use std::path::{Component, Path, PathBuf};
-use std::process::Stdio;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use tokio::io::{AsyncBufReadExt, BufReader as TokioBufReader};
 use tokio::sync::watch;
 use uuid::Uuid;
-use zip::write::SimpleFileOptions;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ConversionJob {
@@ -49,6 +49,7 @@ pub struct ConversionRequest {
     pub output_dir: Option<String>,
 }
 
+/// What can be opened, and what can be written.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SupportedFormatsMatrix {
     pub video: Vec<String>,
@@ -56,9 +57,29 @@ pub struct SupportedFormatsMatrix {
     pub image: Vec<String>,
     pub document: Vec<String>,
     pub archive: Vec<String>,
+    pub outputs: FormatOutputs,
     pub ffmpeg_available: bool,
     pub ffmpeg_version: Option<String>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FormatOutputs {
+    pub video: Vec<String>,
+    pub audio: Vec<String>,
+    pub image: Vec<String>,
+    pub document: Vec<String>,
+    pub archive: Vec<String>,
+}
+
+const VIDEO_IN: &[&str] = &["mp4", "m4v", "mkv", "mov", "avi", "webm", "wmv", "flv", "mpg", "mpeg", "ts", "m2ts", "mts", "3gp", "ogv"];
+const AUDIO_IN: &[&str] = &["mp3", "wav", "flac", "aac", "ogg", "oga", "opus", "m4a", "wma", "aiff", "aif"];
+const IMAGE_IN: &[&str] = &["jpg", "jpeg", "jfif", "png", "webp", "avif", "bmp", "gif", "ico", "tiff", "tif", "svg"];
+const DOCUMENT_IN: &[&str] = &["pdf", "docx", "txt", "md", "log", "csv", "tsv"];
+const ARCHIVE_IN: &[&str] = &["zip", "7z", "tar"];
+const VIDEO_OUT: &[&str] = &["mp4", "mkv", "mov", "webm", "avi"];
+const AUDIO_OUT: &[&str] = &["mp3", "m4a", "wav", "flac", "ogg", "aac"];
+const IMAGE_OUT: &[&str] = &["jpg", "png", "webp", "avif", "tiff", "bmp"];
+const DOCUMENT_OUT: &[&str] = &["pdf", "docx", "txt", "csv"];
 
 #[derive(Clone)]
 pub struct ConverterManager {
@@ -66,9 +87,12 @@ pub struct ConverterManager {
     settings: Arc<SettingsManager>,
     logger: StructuredLogger,
     cancel_tokens: Arc<Mutex<HashMap<String, watch::Sender<bool>>>>,
-    /// r34: bounded worker pool — at most `slots` conversions run at once
-    /// (external ffmpeg processes + CPU encoders must not oversubscribe).
+    /// At most `slots` conversions at once: FFmpeg and the encoders use every
+    /// core they get.
     job_slots: Arc<tokio::sync::Semaphore>,
+    /// Two files called "a" turned into the same format in one go used to get
+    /// the same name, and the second one replaced the first.
+    naming: Arc<Mutex<()>>,
 }
 
 pub(crate) fn bounded_worker_count(max: usize) -> usize {
@@ -76,6 +100,19 @@ pub(crate) fn bounded_worker_count(max: usize) -> usize {
         .map(|n| n.get())
         .unwrap_or(2)
         .clamp(1, max)
+}
+
+/// One name per format: ".jpeg" and ".tif" are not formats of their own.
+fn plain(ext: &str) -> String {
+    match ext.trim().trim_start_matches('.').to_lowercase().as_str() {
+        "jpeg" | "jfif" | "jpe" => "jpg".into(),
+        "tif" => "tiff".into(),
+        "md" | "log" => "txt".into(),
+        "tsv" => "csv".into(),
+        "oga" => "ogg".into(),
+        "aif" => "aiff".into(),
+        other => other.to_string(),
+    }
 }
 
 impl ConverterManager {
@@ -86,6 +123,7 @@ impl ConverterManager {
             logger,
             cancel_tokens: Arc::new(Mutex::new(HashMap::new())),
             job_slots: Arc::new(tokio::sync::Semaphore::new(bounded_worker_count(4))),
+            naming: Arc::default(),
         }
     }
 
@@ -95,27 +133,24 @@ impl ConverterManager {
 
     pub fn supported_formats() -> SupportedFormatsMatrix {
         let (ffmpeg_available, ffmpeg_version) = Self::detect_ffmpeg();
+        let v = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // Without FFmpeg films and music cannot be touched at all, and WebP and
+        // AVIF cannot be written. Offering them would end in an error.
+        let images: Vec<&str> =
+            IMAGE_OUT.iter().copied().filter(|f| ffmpeg_available || *f != "avif").collect();
         SupportedFormatsMatrix {
-            video: vec!["mp4", "mkv", "mov", "avi", "webm"]
-                .into_iter()
-                .map(String::from)
-                .collect(),
-            audio: vec!["mp3", "wav", "flac", "aac", "ogg", "m4a"]
-                .into_iter()
-                .map(String::from)
-                .collect(),
-            image: vec!["jpg", "jpeg", "png", "webp", "avif", "bmp", "tiff", "svg"]
-                .into_iter()
-                .map(String::from)
-                .collect(),
-            document: vec!["pdf", "txt", "csv", "docx"]
-                .into_iter()
-                .map(String::from)
-                .collect(),
-            archive: vec!["zip", "7z", "tar"]
-                .into_iter()
-                .map(String::from)
-                .collect(),
+            video: v(VIDEO_IN),
+            audio: v(AUDIO_IN),
+            image: v(IMAGE_IN),
+            document: v(DOCUMENT_IN),
+            archive: v(ARCHIVE_IN),
+            outputs: FormatOutputs {
+                video: if ffmpeg_available { v(VIDEO_OUT) } else { Vec::new() },
+                audio: if ffmpeg_available { v(AUDIO_OUT) } else { Vec::new() },
+                image: v(&images),
+                document: v(DOCUMENT_OUT),
+                archive: v(ARCHIVE_IN),
+            },
             ffmpeg_available,
             ffmpeg_version,
         }
@@ -189,225 +224,274 @@ impl ConverterManager {
     }
 
     pub fn format_category(fmt: &str) -> Option<&'static str> {
-        match fmt.to_lowercase().as_str() {
-            "mp4" | "mkv" | "mov" | "avi" | "webm" => Some("video"),
-            "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" => Some("audio"),
-            "jpg" | "jpeg" | "png" | "webp" | "avif" | "bmp" | "tiff" | "svg" => Some("image"),
-            "pdf" | "txt" | "csv" | "docx" => Some("document"),
-            "zip" | "7z" | "tar" => Some("archive"),
-            _ => None,
+        let f = fmt.to_lowercase();
+        let f = f.as_str();
+        [
+            ("video", VIDEO_IN),
+            ("audio", AUDIO_IN),
+            ("image", IMAGE_IN),
+            ("document", DOCUMENT_IN),
+            ("archive", ARCHIVE_IN),
+        ]
+        .into_iter()
+        .find(|(_, l)| l.contains(&f))
+        .map(|(c, _)| c)
+    }
+
+    /// A name nobody has: no file, and no other conversion on its way there.
+    fn free_output(&self, dir: &Path, stem: &str, ext: &str, source: &Path) -> NexusResult<PathBuf> {
+        let taken: Vec<String> = self.db.with_conn(|c| {
+            let mut st = c.prepare("SELECT output_path FROM conversions WHERE status IN ('queued', 'converting')")?;
+            let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+            Ok(rows.flatten().collect())
+        })?;
+        let mut n = 1;
+        loop {
+            let name = if n == 1 { format!("{stem}.{ext}") } else { format!("{stem} ({n}).{ext}") };
+            let p = dir.join(name);
+            if p != source && !p.exists() && !taken.iter().any(|t| Path::new(t) == p) {
+                return Ok(p);
+            }
+            n += 1;
         }
     }
 
-    pub fn enqueue(&self, req: ConversionRequest) -> NexusResult<ConversionJob> {
-        let src_path = PathBuf::from(req.source_path.trim());
-        if !src_path.is_file() {
-            return Err(NexusError::NotFound(format!(
-                "Source file does not exist: {}",
-                src_path.display()
-            )));
+    fn plan(&self, req: &ConversionRequest) -> NexusResult<ConversionJob> {
+        let src = PathBuf::from(req.source_path.trim().trim_matches('"'));
+        if !src.is_file() {
+            return Err(NexusError::NotFound(format!("There is no file at {}", src.display())));
         }
-
-        let source_format = src_path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_lowercase();
-        let target_format = req
-            .target_format
-            .trim()
-            .trim_start_matches('.')
-            .to_lowercase();
-
-        let src_cat = Self::format_category(&source_format);
-        let dst_cat = Self::format_category(&target_format).ok_or_else(|| {
-            NexusError::Validation(format!("Unsupported target format: .{}", target_format))
+        let source_format = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        let target_format = plain(&req.target_format);
+        let to = Self::format_category(&target_format).ok_or_else(|| {
+            NexusError::Validation(format!("NEXUS cannot write .{target_format} files."))
         })?;
-
-        // Allow cross-conversion video -> audio (extract audio) or loose file -> archive, plus same-category conversions
-        let valid_pair = match (src_cat, dst_cat) {
-            (Some(s), d) if s == d => true,
-            (Some("video"), "audio") => true,
+        let from = Self::format_category(&source_format);
+        let fits = match (from, to) {
             (_, "archive") => true,
+            (Some("video"), "audio") => true,
+            // A GIF is a short film without sound.
+            (Some("image"), "video") => source_format == "gif",
+            (Some(a), b) => a == b,
             _ => false,
         };
-        if !valid_pair {
+        if !fits {
             return Err(NexusError::Validation(format!(
-                "Cannot convert .{} directly into .{} format.",
-                source_format, target_format
+                "A .{source_format} file cannot become .{target_format}."
             )));
         }
-
-        let app_settings = self.settings.get()?;
-        let quality_preset = req
-            .quality_preset
-            .unwrap_or(app_settings.default_conversion_quality);
-        let preserve_metadata = req
-            .preserve_metadata
-            .unwrap_or(app_settings.preserve_metadata);
-
-        let out_dir = req
+        if plain(&source_format) == target_format && source_format != "m4v" {
+            return Err(NexusError::Validation(format!("This file is already .{target_format}.")));
+        }
+        let settings = self.settings.get()?;
+        let dir = req
             .output_dir
+            .clone()
             .filter(|s| !s.trim().is_empty())
             .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(&app_settings.conversion_output_dir));
-        std::fs::create_dir_all(&out_dir)?;
-
-        let stem = src_path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("converted");
-        let mut output_path = out_dir.join(format!("{}.{}", stem, target_format));
-        if output_path == src_path || output_path.exists() {
-            for idx in 1..1000 {
-                let candidate = out_dir.join(format!("{}_nexus_{}.{}", stem, idx, target_format));
-                if !candidate.exists() && candidate != src_path {
-                    output_path = candidate;
-                    break;
-                }
-            }
-        }
-
-        let source_name = src_path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("input")
-            .to_string();
-
-        let job = ConversionJob {
+            .unwrap_or_else(|| PathBuf::from(&settings.conversion_output_dir));
+        std::fs::create_dir_all(&dir)?;
+        let name = crate::given_name(&src);
+        let stem = Path::new(&name).file_stem().and_then(|s| s.to_str()).filter(|s| !s.trim().is_empty()).unwrap_or("converted");
+        let output = self.free_output(&dir, stem, &target_format, &src)?;
+        Ok(ConversionJob {
             id: Uuid::new_v4().to_string(),
-            source_path: src_path.to_string_lossy().into_owned(),
-            source_name,
+            source_name: name.clone(),
+            source_path: src.to_string_lossy().into_owned(),
             source_format,
             target_format,
-            category: dst_cat.to_string(),
-            quality_preset,
-            preserve_metadata,
-            output_path: output_path.to_string_lossy().into_owned(),
+            category: to.to_string(),
+            quality_preset: req
+                .quality_preset
+                .clone()
+                .unwrap_or_else(|| settings.default_conversion_quality.clone()),
+            preserve_metadata: req.preserve_metadata.unwrap_or(settings.preserve_metadata),
+            output_path: output.to_string_lossy().into_owned(),
             output_bytes: None,
-            status: "queued".to_string(),
+            status: "queued".into(),
             progress_pct: 0.0,
             error_msg: None,
             created_at: Utc::now().to_rfc3339(),
             completed_at: None,
-        };
+        })
+    }
 
-        self.db.with_conn(|conn| {
-            conn.execute(
-                r#"
-                INSERT INTO conversions (
-                    id, source_path, source_name, source_format, target_format,
-                    category, quality_preset, preserve_metadata, output_path,
-                    output_bytes, status, progress_pct, error_msg, created_at, completed_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, 'queued', 0.0, NULL, ?10, NULL)
-                "#,
+    fn insert(&self, j: &ConversionJob) -> NexusResult<()> {
+        self.db.with_conn(|c| {
+            c.execute(
+                "INSERT INTO conversions (id, source_path, source_name, source_format, target_format, \
+                 category, quality_preset, preserve_metadata, output_path, output_bytes, status, \
+                 progress_pct, error_msg, created_at, completed_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, ?10, 0.0, ?11, ?12, NULL)",
                 params![
-                    job.id,
-                    job.source_path,
-                    job.source_name,
-                    job.source_format,
-                    job.target_format,
-                    job.category,
-                    job.quality_preset,
-                    if job.preserve_metadata { 1 } else { 0 },
-                    job.output_path,
-                    job.created_at,
+                    j.id,
+                    j.source_path,
+                    j.source_name,
+                    j.source_format,
+                    j.target_format,
+                    j.category,
+                    j.quality_preset,
+                    j.preserve_metadata as i64,
+                    j.output_path,
+                    j.status,
+                    j.error_msg,
+                    j.created_at,
                 ],
             )?;
             Ok(())
-        })?;
+        })
+    }
 
+    pub fn enqueue(&self, req: ConversionRequest) -> NexusResult<ConversionJob> {
+        let job = {
+            let _one = self.naming.lock();
+            let job = self.plan(&req)?;
+            self.insert(&job)?;
+            job
+        };
         self.spawn_conversion(job.clone());
         Ok(job)
     }
 
+    /// Many files at once. One that cannot be converted is listed with the
+    /// reason; before, it stopped the rest of the list.
+    pub fn enqueue_all(&self, list: Vec<ConversionRequest>) -> NexusResult<Vec<ConversionJob>> {
+        let mut out = Vec::with_capacity(list.len());
+        for req in list {
+            match self.enqueue(req.clone()) {
+                Ok(j) => out.push(j),
+                Err(e) => {
+                    let p = PathBuf::from(req.source_path.trim());
+                    let j = ConversionJob {
+                        id: Uuid::new_v4().to_string(),
+                        source_name: crate::given_name(&p),
+                        source_path: p.to_string_lossy().into_owned(),
+                        source_format: p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase(),
+                        target_format: plain(&req.target_format),
+                        category: Self::format_category(&plain(&req.target_format)).unwrap_or("document").into(),
+                        quality_preset: req.quality_preset.unwrap_or_else(|| "balanced".into()),
+                        preserve_metadata: req.preserve_metadata.unwrap_or(true),
+                        output_path: String::new(),
+                        output_bytes: None,
+                        status: "failed".into(),
+                        progress_pct: 0.0,
+                        error_msg: Some(said(&e)),
+                        created_at: Utc::now().to_rfc3339(),
+                        completed_at: None,
+                    };
+                    self.insert(&j)?;
+                    out.push(j);
+                }
+            }
+        }
+        Ok(out)
+    }
+
     fn spawn_conversion(&self, job: ConversionJob) {
-        let (tx, rx) = watch::channel(false);
+        let (tx, mut rx) = watch::channel(false);
         if let Ok(mut map) = self.cancel_tokens.lock() {
             map.insert(job.id.clone(), tx);
         }
-        let mgr = self.clone();
+        let me = self.clone();
         tokio::spawn(async move {
-            // r34: wait for a free worker slot — bounded concurrency, FIFO-ish.
-            let _permit = mgr
-                .job_slots
-                .clone()
-                .acquire_owned()
-                .await
-                .map_err(|e| mgr.logger.warn("converter", &format!("job slots closed: {}", e)));
-            mgr.update_progress(&job.id, "converting", 5.0);
-            let result = mgr.execute_job(&job, rx).await;
-            if let Ok(mut map) = mgr.cancel_tokens.lock() {
+            let slot = tokio::select! {
+                s = me.job_slots.clone().acquire_owned() => s.ok(),
+                // Cancelled while it was still waiting.
+                _ = rx.wait_for(|c| *c) => None,
+            };
+            let stopped = *rx.borrow();
+            let result = if stopped || slot.is_none() {
+                Err(NexusError::Cancelled)
+            } else {
+                me.set_progress(&job.id, 0.0);
+                me.run(&job, rx).await
+            };
+            me.finish(&job, result);
+            if let Ok(mut map) = me.cancel_tokens.lock() {
                 map.remove(&job.id);
             }
-            match result {
-                Ok(()) => {
-                    let meta = std::fs::metadata(&job.output_path);
-                    match meta {
-                        Ok(m) if m.len() > 0 => {
-                            let now = Utc::now().to_rfc3339();
-                            let _ = mgr.db.with_conn(|conn| {
-                                conn.execute(
-                                    "UPDATE conversions SET status = 'completed', progress_pct = 100.0, output_bytes = ?1, completed_at = ?2 WHERE id = ?3",
-                                    params![m.len() as i64, now, job.id],
-                                )?;
-                                Ok(())
-                            });
-                            let _ = mgr.db.push_notification(
-                                "success",
-                                "File Converter",
-                                "Conversion Complete",
-                                &format!(
-                                    "{} converted to .{} ({} bytes).",
-                                    job.source_name,
-                                    job.target_format.to_uppercase(),
-                                    m.len()
-                                ),
-                            );
-                        }
-                        _ => {
-                            mgr.mark_failed(
-                                &job.id,
-                                "Conversion finished without producing a valid non-empty output file.",
-                            );
-                        }
-                    }
-                }
-                Err(NexusError::Cancelled) => {
-                    let _ = std::fs::remove_file(&job.output_path);
-                    let _ = mgr.db.with_conn(|conn| {
-                        conn.execute(
-                            "UPDATE conversions SET status = 'cancelled', progress_pct = 0.0 WHERE id = ?1",
-                            params![job.id],
-                        )?;
-                        Ok(())
-                    });
-                }
-                Err(e) => {
-                    let _ = std::fs::remove_file(&job.output_path);
-                    mgr.mark_failed(&job.id, &e.to_string());
+        });
+    }
+
+    /// Works on a hidden file next to the result, so a half-written one never
+    /// carries the final name, not even after a power cut.
+    async fn run(&self, job: &ConversionJob, rx: watch::Receiver<bool>) -> NexusResult<(PathBuf, Option<String>)> {
+        let target = PathBuf::from(&job.output_path);
+        let dir = target.parent().map(Path::to_path_buf).unwrap_or_default();
+        let work = dir.join(format!(".nexus-{}.{}", &job.id[..8], job.target_format));
+        let made = self.execute_job(job, &work, rx).await;
+        let done = made.and_then(|note| {
+            let size = std::fs::metadata(&work).map(|m| m.len()).unwrap_or(0);
+            if size == 0 {
+                return Err(NexusError::Conversion("Nothing was written.".into()));
+            }
+            let _one = self.naming.lock();
+            // Somebody may have put a file there in the meantime.
+            let end = if target.exists() {
+                let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("converted").to_string();
+                self.free_output(&dir, &stem, &job.target_format, Path::new(&job.source_path))?
+            } else {
+                target.clone()
+            };
+            std::fs::rename(&work, &end)?;
+            Ok((end, note))
+        });
+        if done.is_err() {
+            let _ = std::fs::remove_file(&work);
+        }
+        done
+    }
+
+    fn finish(&self, job: &ConversionJob, result: NexusResult<(PathBuf, Option<String>)>) {
+        let now = Utc::now().to_rfc3339();
+        match result {
+            Ok((path, note)) => {
+                let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                let _ = self.db.with_conn(|c| {
+                    c.execute(
+                        "UPDATE conversions SET status = 'completed', progress_pct = 100.0, output_path = ?1, output_bytes = ?2, completed_at = ?3, error_msg = ?4 WHERE id = ?5",
+                        params![path.to_string_lossy(), size as i64, now, note, job.id],
+                    )?;
+                    Ok(())
+                });
+                // A step of a media download reports there.
+                if job.quality_preset != "studio" {
+                    let _ = self.db.push_notification(
+                        "success",
+                        "File Converter",
+                        "Conversion finished",
+                        &format!("{} is now {}", job.source_name, path.file_name().and_then(|n| n.to_str()).unwrap_or("ready")),
+                    );
                 }
             }
-        });
+            Err(NexusError::Cancelled) => {
+                let _ = self.db.with_conn(|c| {
+                    c.execute(
+                        "UPDATE conversions SET status = 'cancelled', progress_pct = 0.0 WHERE id = ?1",
+                        params![job.id],
+                    )?;
+                    Ok(())
+                });
+            }
+            Err(e) => {
+                self.logger.error("converter", &format!("Conversion {} failed: {}", job.id, e));
+                let _ = self.db.with_conn(|c| {
+                    c.execute(
+                        "UPDATE conversions SET status = 'failed', error_msg = ?1 WHERE id = ?2",
+                        params![said(&e), job.id],
+                    )?;
+                    Ok(())
+                });
+            }
+        }
     }
 
-    fn update_progress(&self, id: &str, status: &str, pct: f64) {
-        let _ = self.db.with_conn(|conn| {
-            conn.execute(
-                "UPDATE conversions SET status = ?1, progress_pct = ?2 WHERE id = ?3",
-                params![status, pct.clamp(0.0, 99.5), id],
-            )?;
-            Ok(())
-        });
-    }
-
-    fn mark_failed(&self, id: &str, msg: &str) {
-        self.logger
-            .error("converter", &format!("Conversion {} failed: {}", id, msg));
-        let _ = self.db.with_conn(|conn| {
-            conn.execute(
-                "UPDATE conversions SET status = 'failed', error_msg = ?1 WHERE id = ?2",
-                params![msg, id],
+    /// Zero means "working, but nothing measures this step".
+    fn set_progress(&self, id: &str, pct: f64) {
+        let _ = self.db.with_conn(|c| {
+            c.execute(
+                "UPDATE conversions SET status = 'converting', progress_pct = ?1 WHERE id = ?2 AND status IN ('queued', 'converting')",
+                params![pct.clamp(0.0, 99.9), id],
             )?;
             Ok(())
         });
@@ -427,11 +511,32 @@ impl ConverterManager {
             Ok(())
         })?;
         self.get_job(id)?
-            .ok_or_else(|| NexusError::NotFound(format!("Conversion {}", id)))
+            .ok_or_else(|| NexusError::NotFound("This conversion is no longer in the list.".into()))
+    }
+
+    /// The same file into the same format once more.
+    pub fn retry(&self, id: &str) -> NexusResult<ConversionJob> {
+        let j = self
+            .get_job(id)?
+            .ok_or_else(|| NexusError::NotFound("This conversion is no longer in the list.".into()))?;
+        let dir = Path::new(&j.output_path).parent().map(|p| p.to_string_lossy().into_owned());
+        let new = self.enqueue(ConversionRequest {
+            source_path: j.source_path,
+            target_format: j.target_format,
+            quality_preset: Some(j.quality_preset),
+            preserve_metadata: Some(j.preserve_metadata),
+            output_dir: dir.filter(|d| !d.is_empty()),
+        })?;
+        if matches!(j.status.as_str(), "failed" | "cancelled") {
+            self.delete(id)?;
+        }
+        Ok(new)
     }
 
     pub fn delete(&self, id: &str) -> NexusResult<()> {
-        let _ = self.cancel(id);
+        if self.get_job(id)?.is_some() {
+            let _ = self.cancel(id);
+        }
         self.db.with_conn(|conn| {
             conn.execute("DELETE FROM conversions WHERE id = ?1", params![id])?;
             Ok(())
@@ -504,843 +609,66 @@ impl ConverterManager {
         })
     }
 
-    async fn execute_job(&self, job: &ConversionJob, rx: watch::Receiver<bool>) -> NexusResult<()> {
-        match job.category.as_str() {
-            "video" | "audio" => self.convert_media_ffmpeg(job, rx).await,
-            "image" => {
-                let j = job.clone();
-                let mgr = self.clone();
-                tokio::task::spawn_blocking(move || mgr.convert_image_blocking(&j, rx))
-                    .await
-                    .map_err(|e| NexusError::Internal(e.to_string()))?
-            }
-            "document" => {
-                let j = job.clone();
-                let mgr = self.clone();
-                tokio::task::spawn_blocking(move || mgr.convert_document_blocking(&j, rx))
-                    .await
-                    .map_err(|e| NexusError::Internal(e.to_string()))?
-            }
-            "archive" => {
-                let j = job.clone();
-                let mgr = self.clone();
-                tokio::task::spawn_blocking(move || mgr.convert_archive_blocking(&j, rx))
-                    .await
-                    .map_err(|e| NexusError::Internal(e.to_string()))?
-            }
-            other => Err(NexusError::Conversion(format!(
-                "Unsupported category: {}",
-                other
-            ))),
-        }
-    }
-
-    async fn probe_duration_secs(path: &str) -> Option<f64> {
-        let ffprobe = Self::find_binary("ffprobe")?;
-        let out = crate::tokio_cmd_no_window(ffprobe)
-            .args([
-                "-v",
-                "error",
-                "-show_entries",
-                "format=duration",
-                "-of",
-                "default=noprint_wrappers=1:nokey=1",
-                path,
-            ])
-            .output()
-            .await
-            .ok()?;
-        String::from_utf8_lossy(&out.stdout)
-            .trim()
-            .parse::<f64>()
-            .ok()
-            .filter(|d| *d > 0.0)
-    }
-
-    async fn convert_media_ffmpeg(
+    async fn execute_job(
         &self,
         job: &ConversionJob,
+        work: &Path,
         mut rx: watch::Receiver<bool>,
-    ) -> NexusResult<()> {
-        let ffmpeg = Self::find_binary("ffmpeg").ok_or_else(|| {
-            NexusError::Conversion(
-                "FFmpeg binary was not found on PATH or bundled bin directory.".into(),
-            )
-        })?;
-
-        let duration_secs = Self::probe_duration_secs(&job.source_path).await;
-        let mut args: Vec<String> = vec![
-            "-y".into(),
-            "-hide_banner".into(),
-            "-i".into(),
-            job.source_path.clone(),
-        ];
-
-        if job.preserve_metadata {
-            args.extend(["-map_metadata".into(), "0".into()]);
-        } else {
-            args.extend(["-map_metadata".into(), "-1".into()]);
+    ) -> NexusResult<Option<String>> {
+        if matches!(job.category.as_str(), "video" | "audio") {
+            let src = Path::new(&job.source_path);
+            let probe = ffmpeg::probe(src).await.unwrap_or_default();
+            let (args, note) = media_args(job, &probe, work)?;
+            let mut last = 0.0;
+            ffmpeg::run(&args, probe.duration, &mut rx, |p| {
+                if p - last >= 0.4 {
+                    last = p;
+                    self.set_progress(&job.id, p);
+                }
+            })
+            .await?;
+            return Ok(note);
         }
-
-        let crf = match job.quality_preset.as_str() {
-            "lossless" => "16",
-            "high" => "20",
-            "balanced" => "24",
-            _ => "29",
-        };
-        let audio_bitrate = match job.quality_preset.as_str() {
-            "lossless" | "high" => "256k",
-            "balanced" => "192k",
-            _ => "128k",
-        };
-
-        if job.category == "video" {
-            match job.target_format.as_str() {
-                "mp4" | "mov" | "mkv" => {
-                    args.extend([
-                        "-c:v".into(),
-                        "libx264".into(),
-                        "-preset".into(),
-                        "veryfast".into(),
-                        "-crf".into(),
-                        crf.into(),
-                        "-pix_fmt".into(),
-                        "yuv420p".into(),
-                        "-c:a".into(),
-                        "aac".into(),
-                        "-b:a".into(),
-                        audio_bitrate.into(),
-                    ]);
-                }
-                "webm" => {
-                    args.extend([
-                        "-c:v".into(),
-                        "libvpx-vp9".into(),
-                        "-crf".into(),
-                        crf.into(),
-                        "-b:v".into(),
-                        "0".into(),
-                        "-cpu-used".into(),
-                        "4".into(),
-                        "-c:a".into(),
-                        "libopus".into(),
-                        "-b:a".into(),
-                        audio_bitrate.into(),
-                    ]);
-                }
-                "avi" => {
-                    let qscale = match job.quality_preset.as_str() {
-                        "lossless" | "high" => "3",
-                        "balanced" => "5",
-                        _ => "8",
-                    };
-                    args.extend([
-                        "-c:v".into(),
-                        "mpeg4".into(),
-                        "-qscale:v".into(),
-                        qscale.into(),
-                        "-c:a".into(),
-                        "libmp3lame".into(),
-                        "-b:a".into(),
-                        audio_bitrate.into(),
-                    ]);
-                }
-                _ => {}
-            }
-        } else {
-            args.push("-vn".into());
-            match job.target_format.as_str() {
-                "mp3" => args.extend([
-                    "-c:a".into(),
-                    "libmp3lame".into(),
-                    "-b:a".into(),
-                    audio_bitrate.into(),
-                ]),
-                "wav" => args.extend(["-c:a".into(), "pcm_s16le".into()]),
-                "flac" => args.extend(["-c:a".into(), "flac".into()]),
-                "aac" | "m4a" => {
-                    args.extend([
-                        "-c:a".into(),
-                        "aac".into(),
-                        "-b:a".into(),
-                        audio_bitrate.into(),
-                    ]);
-                }
-                "ogg" => {
-                    let vorbis_q = match job.quality_preset.as_str() {
-                        "lossless" => "9",
-                        "high" => "7",
-                        "balanced" => "5",
-                        _ => "3",
-                    };
-                    args.extend([
-                        "-c:a".into(),
-                        "libvorbis".into(),
-                        "-q:a".into(),
-                        vorbis_q.into(),
-                    ]);
-                }
-                _ => {}
-            }
-        }
-
-        args.extend([
-            "-progress".into(),
-            "pipe:1".into(),
-            "-nostats".into(),
-            job.output_path.clone(),
-        ]);
-
-        let mut child = crate::tokio_cmd_no_window(ffmpeg)
-            .args(&args)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| NexusError::Conversion(format!("Failed to start FFmpeg: {}", e)))?;
-
-        let stdout = child.stdout.take().expect("piped stdout");
-        let mut reader = TokioBufReader::new(stdout).lines();
-
-        loop {
-            tokio::select! {
-                _ = rx.changed() => {
+        let (me, job, work) = (self.clone(), job.clone(), work.to_path_buf());
+        tokio::task::spawn_blocking(move || {
+            let src = Path::new(&job.source_path);
+            match job.category.as_str() {
+                "image" => convert_image(&job, &work).map(|_| {
+                    let pages = pictures::tiff_pages(src);
+                    (pages > 1).then(|| {
+                        format!("This file has {pages} pages and only the first one fits. PDF Studio keeps them all.")
+                    })
+                }),
+                "document" => {
+                    let from = plain(&job.source_format);
+                    let content = documents::read(src, &from)?;
                     if *rx.borrow() {
-                        let _ = child.kill().await;
                         return Err(NexusError::Cancelled);
                     }
+                    documents::write(&content, &job.source_name, &job.target_format, &work)
                 }
-                line_res = reader.next_line() => {
-                    match line_res {
-                        Ok(Some(line)) => {
-                            if let Some(us_str) = line.strip_prefix("out_time_us=") {
-                                if let (Ok(us), Some(dur)) = (us_str.trim().parse::<f64>(), duration_secs) {
-                                    let pct = ((us / 1_000_000.0) / dur * 100.0).clamp(5.0, 98.0);
-                                    self.update_progress(&job.id, "converting", pct);
-                                }
-                            }
+                "archive" => {
+                    let mut last = 0.0;
+                    let mut report = |p: f64| {
+                        if p - last >= 0.5 {
+                            last = p;
+                            me.set_progress(&job.id, p);
                         }
-                        Ok(None) => break,
-                        Err(_) => break,
-                    }
+                    };
+                    let mut meter = archives::Meter {
+                        total: 0,
+                        done: 0,
+                        report: &mut report,
+                        cancelled: &|| *rx.borrow(),
+                    };
+                    archives::convert(src, &job.source_format, &job.target_format, &work, &mut meter)
                 }
+                other => Err(NexusError::Conversion(format!("Unsupported kind: {other}"))),
             }
-        }
-
-        let output = child
-            .wait_with_output()
-            .await
-            .map_err(|e| NexusError::Conversion(format!("FFmpeg process error: {}", e)))?;
-        if !output.status.success() {
-            let err_tail = String::from_utf8_lossy(&output.stderr);
-            let short_err: String = err_tail
-                .lines()
-                .rev()
-                .take(4)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect::<Vec<_>>()
-                .join(" | ");
-            return Err(NexusError::Conversion(format!(
-                "FFmpeg exited with error: {}",
-                short_err
-            )));
-        }
-        Ok(())
-    }
-
-    fn decode_any_image(src: &Path, src_fmt: &str) -> NexusResult<DynamicImage> {
-        if src_fmt == "svg" {
-            let svg_bytes = std::fs::read(src)?;
-            let opt = resvg::usvg::Options::default();
-            let tree = resvg::usvg::Tree::from_data(&svg_bytes, &opt)
-                .map_err(|e| NexusError::Conversion(format!("Invalid SVG file: {}", e)))?;
-            let size = tree.size().to_int_size();
-            let w = size.width().clamp(64, 4096);
-            let h = size.height().clamp(64, 4096);
-            let mut pixmap = resvg::tiny_skia::Pixmap::new(w, h)
-                .ok_or_else(|| NexusError::Conversion("Failed to allocate SVG pixmap".into()))?;
-            let sx = w as f32 / tree.size().width();
-            let sy = h as f32 / tree.size().height();
-            resvg::render(
-                &tree,
-                resvg::tiny_skia::Transform::from_scale(sx, sy),
-                &mut pixmap.as_mut(),
-            );
-            let png_data = pixmap
-                .encode_png()
-                .map_err(|e| NexusError::Conversion(format!("SVG rasterization failed: {}", e)))?;
-            image::load_from_memory(&png_data)
-                .map_err(|e| NexusError::Conversion(format!("Image decode failed: {}", e)))
-        } else if src_fmt == "avif" {
-            let ffmpeg = Self::find_binary("ffmpeg").ok_or_else(|| {
-                NexusError::Conversion("FFmpeg is required for AVIF decoding.".into())
-            })?;
-            let tmp_png = std::env::temp_dir().join(format!("nexus_avif_{}.png", Uuid::new_v4()));
-            let status = crate::std_cmd_no_window(ffmpeg)
-                .args([
-                    "-y",
-                    "-hide_banner",
-                    "-i",
-                    &src.to_string_lossy(),
-                    &tmp_png.to_string_lossy(),
-                ])
-                .status()?;
-            if !status.success() {
-                let _ = std::fs::remove_file(&tmp_png);
-                return Err(NexusError::Conversion(
-                    "Failed to decode AVIF input.".into(),
-                ));
-            }
-            let img = image::open(&tmp_png)
-                .map_err(|e| NexusError::Conversion(format!("Image load error: {}", e)));
-            let _ = std::fs::remove_file(&tmp_png);
-            img
-        } else {
-            image::open(src)
-                .map_err(|e| NexusError::Conversion(format!("Failed to decode image: {}", e)))
-        }
-    }
-
-    fn convert_image_blocking(
-        &self,
-        job: &ConversionJob,
-        rx: watch::Receiver<bool>,
-    ) -> NexusResult<()> {
-        if *rx.borrow() {
-            return Err(NexusError::Cancelled);
-        }
-        let src = Path::new(&job.source_path);
-        let dst = Path::new(&job.output_path);
-
-        if job.source_format == "svg" && job.target_format == "svg" {
-            std::fs::copy(src, dst)?;
-            return Ok(());
-        }
-
-        let img = Self::decode_any_image(src, &job.source_format)?;
-        self.update_progress(&job.id, "converting", 55.0);
-
-        if *rx.borrow() {
-            return Err(NexusError::Cancelled);
-        }
-
-        let jpeg_q: u8 = match job.quality_preset.as_str() {
-            "lossless" => 100,
-            "high" => 92,
-            "balanced" => 82,
-            _ => 68,
-        };
-
-        match job.target_format.as_str() {
-            "png" => {
-                img.save_with_format(dst, image::ImageFormat::Png)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-            }
-            "bmp" => {
-                img.save_with_format(dst, image::ImageFormat::Bmp)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-            }
-            "tiff" => {
-                img.save_with_format(dst, image::ImageFormat::Tiff)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-            }
-            "jpg" | "jpeg" => {
-                let rgb = img.to_rgb8();
-                let out_file = File::create(dst)?;
-                let mut writer = BufWriter::new(out_file);
-                let mut enc = JpegEncoder::new_with_quality(&mut writer, jpeg_q);
-                enc.encode_image(&rgb)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                writer.flush()?;
-            }
-            "webp" => {
-                if let Some(ffmpeg) = Self::find_binary("ffmpeg") {
-                    let tmp_png =
-                        std::env::temp_dir().join(format!("nexus_webp_{}.png", Uuid::new_v4()));
-                    img.save_with_format(&tmp_png, image::ImageFormat::Png)
-                        .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                    let mut cmd = crate::std_cmd_no_window(ffmpeg);
-                    cmd.args(["-y", "-hide_banner", "-i", &tmp_png.to_string_lossy()]);
-                    if job.quality_preset == "lossless" {
-                        cmd.args(["-c:v", "libwebp", "-lossless", "1"]);
-                    } else {
-                        cmd.args(["-c:v", "libwebp", "-q:v", &jpeg_q.to_string()]);
-                    }
-                    cmd.arg(dst);
-                    let st = cmd.status()?;
-                    let _ = std::fs::remove_file(&tmp_png);
-                    if !st.success() {
-                        return Err(NexusError::Conversion("WebP encoding failed.".into()));
-                    }
-                } else {
-                    img.save_with_format(dst, image::ImageFormat::WebP)
-                        .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                }
-            }
-            "avif" => {
-                let ffmpeg = Self::find_binary("ffmpeg").ok_or_else(|| {
-                    NexusError::Conversion("FFmpeg is required for AVIF encoding.".into())
-                })?;
-                let tmp_png =
-                    std::env::temp_dir().join(format!("nexus_avif_out_{}.png", Uuid::new_v4()));
-                img.save_with_format(&tmp_png, image::ImageFormat::Png)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                let crf = match job.quality_preset.as_str() {
-                    "lossless" => "12",
-                    "high" => "22",
-                    "balanced" => "30",
-                    _ => "38",
-                };
-                let out = crate::std_cmd_no_window(ffmpeg)
-                    .args([
-                        "-y",
-                        "-hide_banner",
-                        "-i",
-                        &tmp_png.to_string_lossy(),
-                        "-c:v",
-                        "libaom-av1",
-                        "-still-picture",
-                        "1",
-                        "-crf",
-                        crf,
-                        "-cpu-used",
-                        "6",
-                        &dst.to_string_lossy(),
-                    ])
-                    .output()?;
-                let _ = std::fs::remove_file(&tmp_png);
-                if !out.status.success() {
-                    return Err(NexusError::Conversion(format!(
-                        "AVIF encoding failed: {}",
-                        String::from_utf8_lossy(&out.stderr)
-                    )));
-                }
-            }
-            "svg" => {
-                use base64::{engine::general_purpose::STANDARD as B64, Engine};
-                let mut png_buf = std::io::Cursor::new(Vec::new());
-                img.write_to(&mut png_buf, image::ImageFormat::Png)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                let b64 = B64.encode(png_buf.into_inner());
-                let svg_doc = format!(
-                    r#"<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-  <image width="{w}" height="{h}" href="data:image/png;base64,{b64}" />
-</svg>
-"#,
-                    w = img.width(),
-                    h = img.height(),
-                    b64 = b64
-                );
-                std::fs::write(dst, svg_doc)?;
-            }
-            other => {
-                return Err(NexusError::Conversion(format!(
-                    "Unsupported image target: {}",
-                    other
-                )))
-            }
-        }
-        Ok(())
-    }
-
-    fn extract_docx_text(path: &Path) -> NexusResult<String> {
-        let file = File::open(path)?;
-        let mut archive = zip::ZipArchive::new(file)
-            .map_err(|e| NexusError::Conversion(format!("Invalid DOCX archive: {}", e)))?;
-        let mut doc_xml = String::new();
-        archive
-            .by_name("word/document.xml")
-            .map_err(|_| NexusError::Conversion("Missing word/document.xml in DOCX.".into()))?
-            .read_to_string(&mut doc_xml)?;
-
-        let mut reader = XmlReader::from_str(&doc_xml);
-        reader.config_mut().trim_text(false);
-        let mut out = String::new();
-        let mut buf = Vec::new();
-
-        loop {
-            match reader.read_event_into(&mut buf) {
-                Ok(Event::Text(t)) => {
-                    if let Ok(unescaped) = t.unescape() {
-                        out.push_str(&unescaped);
-                    }
-                }
-                Ok(Event::Empty(e)) => {
-                    let name = e.name();
-                    if name.as_ref() == b"w:tab" {
-                        out.push('\t');
-                    } else if name.as_ref() == b"w:br" {
-                        out.push('\n');
-                    }
-                }
-                Ok(Event::End(e)) => {
-                    if e.name().as_ref() == b"w:p" {
-                        out.push('\n');
-                    }
-                }
-                Ok(Event::Eof) => break,
-                Err(e) => {
-                    return Err(NexusError::Conversion(format!(
-                        "DOCX XML parse error: {}",
-                        e
-                    )))
-                }
-                _ => {}
-            }
-            buf.clear();
-        }
-        Ok(out)
-    }
-
-    fn write_docx_from_text(text: &str, dst: &Path) -> NexusResult<()> {
-        let file = File::create(dst)?;
-        let mut zip = zip::ZipWriter::new(file);
-        let opts =
-            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-
-        zip.start_file("[Content_Types].xml", opts)
-            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-        zip.write_all(
-            br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-</Types>"#,
-        )?;
-
-        zip.start_file("_rels/.rels", opts)
-            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-        zip.write_all(
-            br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-</Relationships>"#,
-        )?;
-
-        let mut body_xml = String::from(
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
-        );
-
-        for line in text.lines() {
-            let escaped = line
-                .replace('&', "&amp;")
-                .replace('<', "&lt;")
-                .replace('>', "&gt;");
-            body_xml.push_str("<w:p><w:r><w:t xml:space=\"preserve\">");
-            body_xml.push_str(&escaped);
-            body_xml.push_str("</w:t></w:r></w:p>");
-        }
-        body_xml.push_str("</w:body></w:document>");
-
-        zip.start_file("word/document.xml", opts)
-            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-        zip.write_all(body_xml.as_bytes())?;
-        zip.finish()
-            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-        Ok(())
-    }
-
-    fn write_pdf_from_text(title: &str, text: &str, dst: &Path) -> NexusResult<()> {
-        let (doc, page1, layer1) = PdfDocument::new(title, Mm(210.0), Mm(297.0), "Layer 1");
-        let font = doc
-            .add_builtin_font(BuiltinFont::Helvetica)
-            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-
-        // Wrap long lines cleanly to ~88 characters per line
-        let mut wrapped_lines: Vec<String> = Vec::new();
-        for raw_line in text.lines() {
-            let clean: String = raw_line
-                .chars()
-                .map(|c| {
-                    if c.is_ascii() || ('\u{00A0}'..='\u{00FF}').contains(&c) {
-                        c
-                    } else {
-                        '?'
-                    }
-                })
-                .collect();
-            if clean.is_empty() {
-                wrapped_lines.push(String::new());
-            } else {
-                let chars: Vec<char> = clean.chars().collect();
-                for chunk in chars.chunks(88) {
-                    wrapped_lines.push(chunk.iter().collect());
-                }
-            }
-        }
-        if wrapped_lines.is_empty() {
-            wrapped_lines.push(String::from(" "));
-        }
-
-        let lines_per_page = 52usize;
-        for (page_idx, page_lines) in wrapped_lines.chunks(lines_per_page).enumerate() {
-            let (page_ref, layer_ref) = if page_idx == 0 {
-                (page1, layer1)
-            } else {
-                doc.add_page(Mm(210.0), Mm(297.0), "Layer 1")
-            };
-            let current_layer = doc.get_page(page_ref).get_layer(layer_ref);
-            let mut y_mm = 278.0f32;
-            for line in page_lines {
-                current_layer.use_text(line, 10.5, Mm(18.0), Mm(y_mm), &font);
-                y_mm -= 5.0;
-            }
-        }
-
-        let file = File::create(dst)?;
-        doc.save(&mut BufWriter::new(file))
-            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-        Ok(())
-    }
-
-    fn convert_document_blocking(
-        &self,
-        job: &ConversionJob,
-        rx: watch::Receiver<bool>,
-    ) -> NexusResult<()> {
-        if *rx.borrow() {
-            return Err(NexusError::Cancelled);
-        }
-        let src = Path::new(&job.source_path);
-        let dst = Path::new(&job.output_path);
-
-        let text_content = match job.source_format.as_str() {
-            "txt" => std::fs::read_to_string(src)?,
-            "csv" => {
-                let mut rdr = csv::ReaderBuilder::new()
-                    .flexible(true)
-                    .has_headers(false)
-                    .from_path(src)
-                    .map_err(|e| NexusError::Conversion(format!("CSV read error: {}", e)))?;
-                let mut lines = Vec::new();
-                for rec in rdr.records() {
-                    let row = rec.map_err(|e| NexusError::Conversion(e.to_string()))?;
-                    lines.push(row.iter().collect::<Vec<_>>().join("\t"));
-                }
-                lines.join("\n")
-            }
-            "docx" => Self::extract_docx_text(src)?,
-            "pdf" => {
-                let doc = lopdf::Document::load(src)
-                    .map_err(|e| NexusError::Conversion(format!("PDF parse error: {}", e)))?;
-                let page_nums: Vec<u32> = doc.get_pages().keys().copied().collect();
-                if page_nums.is_empty() {
-                    String::new()
-                } else {
-                    doc.extract_text(&page_nums).map_err(|e| {
-                        NexusError::Conversion(format!("PDF text extraction error: {}", e))
-                    })?
-                }
-            }
-            other => {
-                return Err(NexusError::Conversion(format!(
-                    "Unsupported document input: {}",
-                    other
-                )))
-            }
-        };
-
-        self.update_progress(&job.id, "converting", 60.0);
-
-        match job.target_format.as_str() {
-            "txt" => {
-                std::fs::write(dst, text_content.as_bytes())?;
-            }
-            "csv" => {
-                let mut wtr = csv::Writer::from_path(dst)
-                    .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                for line in text_content.lines() {
-                    if line.contains('\t') {
-                        let cols: Vec<&str> = line.split('\t').collect();
-                        wtr.write_record(&cols)
-                            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                    } else if line.contains(',') {
-                        let cols: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
-                        wtr.write_record(&cols)
-                            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                    } else {
-                        wtr.write_record([line])
-                            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                    }
-                }
-                wtr.flush()?;
-            }
-            "docx" => {
-                Self::write_docx_from_text(&text_content, dst)?;
-            }
-            "pdf" => {
-                Self::write_pdf_from_text(&job.source_name, &text_content, dst)?;
-            }
-            other => {
-                return Err(NexusError::Conversion(format!(
-                    "Unsupported document target: {}",
-                    other
-                )))
-            }
-        }
-        Ok(())
-    }
-
-    fn safe_join(staging: &Path, rel: &Path) -> NexusResult<PathBuf> {
-        let mut clean = PathBuf::from(staging);
-        for comp in rel.components() {
-            match comp {
-                Component::Normal(p) => clean.push(p),
-                Component::CurDir => {}
-                _ => {
-                    return Err(NexusError::Conversion(
-                        "Blocked unsafe path traversal inside archive.".into(),
-                    ))
-                }
-            }
-        }
-        Ok(clean)
-    }
-
-    fn collect_files_recursive(
-        base: &Path,
-        cur: &Path,
-        out: &mut Vec<(PathBuf, PathBuf)>,
-    ) -> NexusResult<()> {
-        for entry in std::fs::read_dir(cur)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.is_dir() {
-                Self::collect_files_recursive(base, &path, out)?;
-            } else if path.is_file() {
-                let rel = path
-                    .strip_prefix(base)
-                    .map_err(|e| NexusError::Internal(e.to_string()))?
-                    .to_path_buf();
-                out.push((path, rel));
-            }
-        }
-        Ok(())
-    }
-
-    fn convert_archive_blocking(
-        &self,
-        job: &ConversionJob,
-        rx: watch::Receiver<bool>,
-    ) -> NexusResult<()> {
-        if *rx.borrow() {
-            return Err(NexusError::Cancelled);
-        }
-        let src = Path::new(&job.source_path);
-        let dst = Path::new(&job.output_path);
-        let staging = std::env::temp_dir().join(format!("nexus_arc_{}", Uuid::new_v4()));
-        std::fs::create_dir_all(&staging)?;
-
-        let unpack_res = (|| -> NexusResult<()> {
-            match job.source_format.as_str() {
-                "zip" => {
-                    let f = File::open(src)?;
-                    let mut z = zip::ZipArchive::new(f)
-                        .map_err(|e| NexusError::Conversion(format!("Invalid ZIP: {}", e)))?;
-                    for i in 0..z.len() {
-                        let mut entry = z
-                            .by_index(i)
-                            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                        let rel = Path::new(entry.name());
-                        let out_p = Self::safe_join(&staging, rel)?;
-                        if entry.is_dir() {
-                            std::fs::create_dir_all(&out_p)?;
-                        } else {
-                            if let Some(p) = out_p.parent() {
-                                std::fs::create_dir_all(p)?;
-                            }
-                            let mut out_f = File::create(&out_p)?;
-                            std::io::copy(&mut entry, &mut out_f)?;
-                        }
-                    }
-                }
-                "tar" => {
-                    let f = File::open(src)?;
-                    let mut ar = tar::Archive::new(f);
-                    for entry_res in ar.entries()? {
-                        let mut entry = entry_res?;
-                        let rel = entry.path()?.into_owned();
-                        let out_p = Self::safe_join(&staging, &rel)?;
-                        if let Some(p) = out_p.parent() {
-                            std::fs::create_dir_all(p)?;
-                        }
-                        entry.unpack(&out_p)?;
-                    }
-                }
-                "7z" => {
-                    sevenz_rust::decompress_file(src, &staging).map_err(|e| {
-                        NexusError::Conversion(format!("Invalid 7z archive: {}", e))
-                    })?;
-                }
-                _ => {
-                    // Single non-archive file being packed into an archive!
-                    let fname = src
-                        .file_name()
-                        .ok_or_else(|| NexusError::Conversion("Invalid file name".into()))?;
-                    std::fs::copy(src, staging.join(fname))?;
-                }
-            }
-            Ok(())
-        })();
-
-        if let Err(e) = unpack_res {
-            let _ = std::fs::remove_dir_all(&staging);
-            return Err(e);
-        }
-
-        self.update_progress(&job.id, "converting", 55.0);
-
-        let pack_res = (|| -> NexusResult<()> {
-            let mut files = Vec::new();
-            Self::collect_files_recursive(&staging, &staging, &mut files)?;
-
-            match job.target_format.as_str() {
-                "zip" => {
-                    let f = File::create(dst)?;
-                    let mut zw = zip::ZipWriter::new(f);
-                    let opts = SimpleFileOptions::default()
-                        .compression_method(zip::CompressionMethod::Deflated);
-                    for (full, rel) in files {
-                        let rel_str = rel.to_string_lossy().replace('\\', "/");
-                        zw.start_file(rel_str, opts)
-                            .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                        let mut inf = BufReader::new(File::open(full)?);
-                        let mut buf = Vec::new();
-                        inf.read_to_end(&mut buf)?;
-                        zw.write_all(&buf)?;
-                    }
-                    zw.finish()
-                        .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                }
-                "tar" => {
-                    let f = File::create(dst)?;
-                    let mut builder = tar::Builder::new(f);
-                    for (full, rel) in files {
-                        builder.append_path_with_name(&full, &rel)?;
-                    }
-                    builder.finish()?;
-                }
-                "7z" => {
-                    sevenz_rust::compress_to_path(&staging, dst).map_err(|e| {
-                        NexusError::Conversion(format!("7z compression failed: {}", e))
-                    })?;
-                }
-                other => {
-                    return Err(NexusError::Conversion(format!(
-                        "Unsupported archive target: {}",
-                        other
-                    )))
-                }
-            }
-            Ok(())
-        })();
-
-        let _ = std::fs::remove_dir_all(&staging);
-        pack_res
+            .and_then(|note| if *rx.borrow() { Err(NexusError::Cancelled) } else { Ok(note) })
+        })
+        .await
+        .map_err(|e| NexusError::Internal(e.to_string()))?
     }
 
     pub fn read_text_preview(path: &Path, max_lines: usize) -> NexusResult<String> {
@@ -1350,6 +678,253 @@ impl ConverterManager {
         let decoded = String::from_utf8_lossy(&bounded_bytes);
         let lines: Vec<&str> = decoded.lines().take(max_lines).collect();
         Ok(lines.join("\n"))
+    }
+}
+
+/// The sentence itself, without the kind of error in front of it.
+fn said(e: &NexusError) -> String {
+    match e {
+        NexusError::Conversion(m)
+        | NexusError::Validation(m)
+        | NexusError::NotFound(m)
+        | NexusError::Io(m)
+        | NexusError::Internal(m) => m.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// Which streams go in and what happens to them.
+fn media_args(job: &ConversionJob, p: &Probe, out: &Path) -> NexusResult<(Vec<String>, Option<String>)> {
+    let to = job.target_format.as_str();
+    let q = job.quality_preset.as_str();
+    let mut a: Vec<String> = vec!["-i".into(), job.source_path.clone()];
+    let mut add = |list: &[&str]| a.extend(list.iter().map(|s| s.to_string()));
+    let known = !p.streams.is_empty();
+    let mut note = None;
+    let rate = match q {
+        "studio" => "320k",
+        "lossless" | "high" => "256k",
+        "compact" => "128k",
+        _ => "192k",
+    };
+    // The best quality is the original itself, wherever the new container takes it.
+    let keep = matches!(q, "lossless" | "high");
+
+    if job.category == "video" {
+        if known && p.first(Kind::Video).is_none() {
+            return Err(NexusError::Conversion("There is no picture in this file.".into()));
+        }
+        let vcodec = p.first(Kind::Video).map(|s| s.codec.as_str()).unwrap_or("");
+        let acodecs: Vec<&str> = p.all(Kind::Audio).map(|s| s.codec.as_str()).collect();
+        if known {
+            add(&["-map", "0:V:0"]);
+            // Every language, not only the first one. WebM and AVI players expect one.
+            add(&["-map", if matches!(to, "webm" | "avi") { "0:a:0?" } else { "0:a?" }]);
+            let words = ["subrip", "ass", "ssa", "webvtt", "mov_text", "text"];
+            let subs: Vec<_> = p.all(Kind::Subtitle).collect();
+            let usable: Vec<_> = subs
+                .iter()
+                .filter(|s| to == "mkv" || (matches!(to, "mp4" | "mov") && words.contains(&s.codec.as_str())))
+                .collect();
+            for s in &usable {
+                add(&["-map", &format!("0:{}", s.index)]);
+            }
+            if !usable.is_empty() {
+                let each_text = usable.iter().all(|s| words.contains(&s.codec.as_str()));
+                add(&["-c:s", match to {
+                    "mkv" if usable.iter().any(|s| s.codec == "mov_text") && each_text => "srt",
+                    "mkv" => "copy",
+                    _ => "mov_text",
+                }]);
+            }
+            if usable.len() < subs.len() {
+                note = Some(format!(
+                    "{} subtitle track{} left out: .{to} cannot hold this kind.",
+                    subs.len() - usable.len(),
+                    if subs.len() - usable.len() == 1 { " was" } else { "s were" }
+                ));
+            }
+        }
+        let copy_video = q == "lossless"
+            && match to {
+                "mkv" => known,
+                "mp4" => matches!(vcodec, "h264" | "hevc" | "av1" | "mpeg4"),
+                "mov" => matches!(vcodec, "h264" | "hevc" | "mpeg4" | "prores"),
+                "webm" => matches!(vcodec, "vp8" | "vp9" | "av1"),
+                "avi" => vcodec == "mpeg4",
+                _ => false,
+            };
+        if copy_video {
+            add(&["-c:v", "copy"]);
+            if vcodec == "hevc" && matches!(to, "mp4" | "mov") {
+                // The name Apple players look for.
+                add(&["-tag:v", "hvc1"]);
+            }
+        } else {
+            match to {
+                "webm" => {
+                    let crf = match q { "lossless" => "20", "high" => "28", "compact" => "40", _ => "33" };
+                    add(&["-c:v", "libvpx-vp9", "-crf", crf, "-b:v", "0", "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-pix_fmt", "yuv420p"]);
+                }
+                "avi" => {
+                    let qs = match q { "lossless" => "2", "high" => "3", "compact" => "8", _ => "5" };
+                    add(&["-c:v", "mpeg4", "-vtag", "xvid", "-qscale:v", qs, "-pix_fmt", "yuv420p"]);
+                }
+                _ => {
+                    let crf = match q { "lossless" => "16", "high" => "19", "compact" => "28", _ => "23" };
+                    add(&["-c:v", "libx264", "-preset", if q == "lossless" { "medium" } else { "fast" }, "-crf", crf, "-pix_fmt", "yuv420p"]);
+                }
+            }
+            if to != "webm" {
+                // These encoders refuse a picture with an odd number of pixels.
+                add(&["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]);
+            }
+        }
+        let fits = |c: &str| match to {
+            "mkv" => true,
+            "mp4" | "mov" => matches!(c, "aac" | "mp3" | "ac3" | "eac3" | "alac"),
+            "webm" => matches!(c, "opus" | "vorbis"),
+            "avi" => matches!(c, "mp3" | "ac3"),
+            _ => false,
+        };
+        if keep && !acodecs.is_empty() && acodecs.iter().all(|c| fits(c)) {
+            add(&["-c:a", "copy"]);
+        } else {
+            let enc = match to { "webm" => "libopus", "avi" => "libmp3lame", _ => "aac" };
+            add(&["-c:a", enc, "-b:a", rate]);
+        }
+    } else {
+        if known && p.first(Kind::Audio).is_none() {
+            return Err(NexusError::Conversion("There is no sound in this file.".into()));
+        }
+        let first = p.first(Kind::Audio);
+        let codec = first.map(|s| s.codec.as_str()).unwrap_or("");
+        let cover = p
+            .first(Kind::Cover)
+            .filter(|_| job.preserve_metadata && matches!(to, "mp3" | "m4a" | "flac"));
+        if known {
+            add(&["-map", "0:a:0"]);
+        }
+        match cover {
+            Some(c) => {
+                add(&["-map", &format!("0:{}", c.index), "-c:v"]);
+                add(&[if matches!(c.codec.as_str(), "mjpeg" | "png") { "copy" } else { "mjpeg" }, "-disposition:v:0", "attached_pic"]);
+            }
+            None => add(&["-vn"]),
+        }
+        let same = match to {
+            "mp3" => codec == "mp3",
+            "m4a" | "aac" => codec == "aac",
+            "ogg" => matches!(codec, "vorbis" | "opus"),
+            "flac" => codec == "flac",
+            _ => false,
+        };
+        if keep && same {
+            add(&["-c:a", "copy"]);
+        } else {
+            match to {
+                "mp3" => add(&["-c:a", "libmp3lame", "-b:a", if q == "lossless" { "320k" } else { rate }]),
+                "wav" => add(&["-c:a", if q == "lossless" && first.is_some_and(|s| s.deep_audio) { "pcm_s24le" } else { "pcm_s16le" }]),
+                "flac" => add(&["-c:a", "flac"]),
+                "ogg" => add(&["-c:a", "libvorbis", "-q:a", match q { "lossless" => "9", "high" => "7", "compact" => "3", _ => "5" }]),
+                _ => add(&["-c:a", "aac", "-b:a", rate]),
+            }
+        }
+        if to == "mp3" {
+            add(&["-id3v2_version", "3"]);
+        }
+    }
+    add(&["-map_metadata", if job.preserve_metadata { "0" } else { "-1" }]);
+    if !job.preserve_metadata {
+        add(&["-map_chapters", "-1"]);
+    }
+    if matches!(to, "mp4" | "mov" | "m4a") {
+        // The index goes to the front: the file plays before it is complete.
+        add(&["-movflags", "+faststart"]);
+    }
+    a.push(out.to_string_lossy().into_owned());
+    Ok((a, note))
+}
+
+fn run_tool(args: &[&str]) -> NexusResult<()> {
+    let bin = ConverterManager::find_binary("ffmpeg").ok_or_else(|| {
+        NexusError::Conversion("FFmpeg is needed for this and is not installed.".into())
+    })?;
+    let out = crate::std_cmd_no_window(bin)
+        .args(["-y", "-hide_banner", "-nostdin", "-loglevel", "error"])
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .output()?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(NexusError::Conversion(ffmpeg::reason(&String::from_utf8_lossy(&out.stderr))))
+    }
+}
+
+/// A picture file that goes away by itself.
+fn scratch_png() -> NexusResult<tempfile::TempPath> {
+    Ok(tempfile::Builder::new().prefix("nexus_").suffix(".png").tempfile()?.into_temp_path())
+}
+
+fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
+    let src = Path::new(&job.source_path);
+    let pic = pictures::open(src)?;
+    let exif = pic.exif.as_deref().filter(|_| job.preserve_metadata);
+    let q = job.quality_preset.as_str();
+    let eight = |i: &DynamicImage| -> DynamicImage {
+        if i.color().has_alpha() { DynamicImage::ImageRgba8(i.to_rgba8()) } else { DynamicImage::ImageRgb8(i.to_rgb8()) }
+    };
+    let save = |i: &DynamicImage, f: image::ImageFormat| {
+        i.save_with_format(dst, f).map_err(|e| NexusError::Conversion(e.to_string()))
+    };
+    match job.target_format.as_str() {
+        "png" => pictures::write_png(&pic.image, exif, q != "compact", dst),
+        "jpg" => {
+            let n = match q { "lossless" => 98, "high" => 92, "compact" => 70, _ => 85 };
+            pictures::write_jpeg(&pic.image, n, exif, dst)
+        }
+        "bmp" => save(&eight(&pic.image), image::ImageFormat::Bmp),
+        "tiff" => save(&pic.image, image::ImageFormat::Tiff),
+        "webp" => {
+            if q == "lossless" || ConverterManager::find_binary("ffmpeg").is_none() {
+                return save(&eight(&pic.image), image::ImageFormat::WebP);
+            }
+            let tmp = scratch_png()?;
+            pictures::write_png(&eight(&pic.image), None, false, &tmp)?;
+            let n = match q { "high" => "92", "compact" => "65", _ => "82" };
+            run_tool(&["-i", &tmp.to_string_lossy(), "-c:v", "libwebp", "-q:v", n, "-f", "webp", &dst.to_string_lossy()])
+        }
+        "avif" => {
+            let tmp = scratch_png()?;
+            pictures::write_png(&eight(&pic.image), None, false, &tmp)?;
+            let crf = match q { "lossless" => "12", "high" => "20", "compact" => "38", _ => "28" };
+            let (i, o) = (tmp.to_string_lossy().into_owned(), dst.to_string_lossy().into_owned());
+            // Without a pixel format FFmpeg stores RGB planes, which Windows
+            // Photos and older browsers show as noise.
+            let pix = if q == "lossless" { "yuv444p" } else { "yuv420p" };
+            let mut args: Vec<&str> = vec!["-i", &i];
+            let split = format!("[0:v]split[c][m];[c]format={pix}[c2];[m]alphaextract,format=gray[a]");
+            if pictures::has_transparency(&pic.image) {
+                args.extend(["-filter_complex", &split, "-map", "[c2]", "-map", "[a]"]);
+            } else {
+                args.extend(["-pix_fmt", pix]);
+            }
+            args.extend(["-c:v", "libaom-av1", "-still-picture", "1", "-crf", crf, "-cpu-used", "6", "-f", "avif", &o]);
+            run_tool(&args)
+        }
+        "svg" => {
+            use base64::{engine::general_purpose::STANDARD, Engine};
+            let mut png = std::io::Cursor::new(Vec::new());
+            pic.image.write_to(&mut png, image::ImageFormat::Png).map_err(|e| NexusError::Conversion(e.to_string()))?;
+            let (w, h) = (pic.image.width(), pic.image.height());
+            std::fs::write(dst, format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"><image width=\"{w}\" height=\"{h}\" href=\"data:image/png;base64,{}\"/></svg>\n",
+                STANDARD.encode(png.into_inner())
+            ))?;
+            Ok(())
+        }
+        other => Err(NexusError::Conversion(format!("NEXUS cannot write .{other} pictures."))),
     }
 }
 

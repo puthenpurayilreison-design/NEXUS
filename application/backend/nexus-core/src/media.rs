@@ -1,21 +1,20 @@
 use crate::converter::ConverterManager;
 use crate::db::Database;
-use crate::downloader::{DownloadManager, EnqueueDownloadRequest};
+use crate::downloader::DownloadManager;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
+use crate::media_engine::{Component, MediaEngine};
+use crate::media_jobs as jobs;
 use crate::settings::SettingsManager;
-use chrono::Utc;
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, USER_AGENT};
-use rusqlite::params;
 use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use url::Url;
-use uuid::Uuid;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct MediaFormatOption {
     pub id: String,
     pub label: String,
@@ -26,6 +25,21 @@ pub struct MediaFormatOption {
     pub is_audio_only: bool,
     pub is_image: bool,
     pub requires_ytdlp: bool,
+    /// r43: measured stream facts read from the extractor's format table. They
+    /// stay `None` whenever the source did not report them - never guessed.
+    #[serde(default)]
+    pub width: Option<u32>,
+    #[serde(default)]
+    pub height: Option<u32>,
+    #[serde(default)]
+    pub fps: Option<u32>,
+    #[serde(default)]
+    pub vcodec: Option<String>,
+    #[serde(default)]
+    pub hdr: bool,
+    /// True when `filesize_bytes` is an extractor estimate, not an exact size.
+    #[serde(default)]
+    pub size_is_estimate: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -43,7 +57,7 @@ pub struct MediaCollectionItem {
     pub requires_ytdlp: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct MediaMetadata {
     pub platform: String,
     pub source_url: String,
@@ -57,6 +71,12 @@ pub struct MediaMetadata {
     pub drm_protected: bool,
     pub restriction_notice: Option<String>,
     pub ytdlp_available: bool,
+    /// r43: real playlist length reported by the source. `collection_items` is
+    /// capped, so the UI can say "100 of 412" instead of hiding the rest.
+    #[serde(default)]
+    pub collection_total: Option<usize>,
+    #[serde(default)]
+    pub is_live: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -68,7 +88,7 @@ pub struct MediaDownloadRequest {
     pub selected_collection_indices: Option<Vec<usize>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct MediaHistoryEntry {
     pub id: String,
     pub platform: String,
@@ -104,28 +124,59 @@ pub struct MediaHistoryEntry {
     /// r34: extra measured detail, e.g. "fragment 12/348" for HLS/DASH.
     #[serde(default)]
     pub detail: Option<String>,
+    /// r43: size of the finished file on disk.
+    #[serde(default)]
+    pub size_bytes: Option<u64>,
+    #[serde(default)]
+    pub completed_at: Option<String>,
+    /// r43: the original request, kept so Retry repeats the same choice.
+    #[serde(default)]
+    pub format_id: Option<String>,
+    #[serde(default)]
+    pub audio_format: Option<String>,
+    /// r43: small local copy of the picture; platform addresses expire.
+    #[serde(default)]
+    pub cover_path: Option<String>,
+    /// r43: what was really saved, e.g. "1920 × 1080, H.264, 30 fps".
+    #[serde(default)]
+    pub stream_info: Option<String>,
+    #[serde(default)]
+    pub duration_secs: Option<u64>,
+    /// r43: finished, but the file was moved or deleted outside NEXUS.
+    #[serde(default)]
+    pub file_missing: bool,
 }
 
 #[derive(Debug, Clone, Default)]
-struct LiveMediaProgress {
-    progress_pct: f64,
-    speed_text: Option<String>,
-    eta_text: Option<String>,
-    download_id: Option<String>,
-    /// r34 progress engine — phase-aware, byte-exact job telemetry.
-    phase: String,
-    detail: Option<String>,
-    downloaded_bytes: u64,
-    total_bytes: Option<u64>,
-    speed_bps: Option<f64>,
-    eta_secs: Option<u64>,
-    /// r38: multi-file downloads (`bv*+ba/b`) emit PER-FILE counters — the
-    /// byte counter restarts when yt-dlp switches from the video stream to
-    /// the audio stream. These fields accumulate completed files so the
-    /// surfaced bytes/pct are cumulative and never go backwards.
-    file_offset_bytes: u64,
-    prev_downloaded: u64,
-    last_file_total: u64,
+pub(crate) struct LiveMediaProgress {
+    /// Share of the bytes, 0 to 100. Steps after the transfer have a phase but
+    /// no percentage, because nothing measures them.
+    pub progress_pct: f64,
+    pub download_id: Option<String>,
+    pub conversion_id: Option<String>,
+    pub phase: String,
+    pub detail: Option<String>,
+    pub downloaded_bytes: u64,
+    pub total_bytes: Option<u64>,
+    /// Picture plus sound, known before the transfer starts.
+    pub expected_total: Option<u64>,
+    pub speed_bps: Option<f64>,
+    pub eta_secs: Option<u64>,
+    /// Picture and sound arrive as two files and each restarts the counter.
+    /// These fields add the finished file up, so the total never goes back.
+    pub file_offset_bytes: u64,
+    pub prev_downloaded: u64,
+    pub last_file_total: u64,
+    pub current_format: Option<String>,
+}
+
+/// yt-dlp together with the arguments every call shares.
+#[derive(Debug, Clone)]
+pub struct YtdlpTool {
+    pub path: PathBuf,
+    pub args: Vec<String>,
+    /// FFmpeg is present, so separate picture and sound can be joined.
+    pub can_merge: bool,
 }
 
 pub trait PlatformAdapter: Send + Sync {
@@ -135,7 +186,7 @@ pub trait PlatformAdapter: Send + Sync {
         &'a self,
         url: &'a Url,
         client: &'a reqwest::Client,
-        ytdlp_bin: Option<&'a Path>,
+        ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>;
 }
 
@@ -156,12 +207,17 @@ async fn inspect_via_oembed(
     oembed_endpoint: &str,
     source_url: &Url,
     client: &reqwest::Client,
-    ytdlp_bin: Option<&Path>,
+    ytdlp_bin: Option<&YtdlpTool>,
 ) -> NexusResult<MediaMetadata> {
-    // First check if yt-dlp is installed for full permitted format enumeration
+    // The extractor knows every quality. When it cannot read the address its
+    // reason is kept: hiding it behind "install yt-dlp" sent people in circles.
+    let mut reason: Option<String> = None;
     if let Some(bin) = ytdlp_bin {
-        if let Ok(meta) = inspect_with_ytdlp(platform, source_url, bin).await {
-            return Ok(meta);
+        match inspect_with_ytdlp(platform, source_url, bin).await {
+            Ok(meta) => return Ok(meta),
+            Err(e @ NexusError::MediaRestricted(_)) => return Err(e),
+            Err(NexusError::Network(m)) => reason = Some(m),
+            Err(e) => reason = Some(e.to_string()),
         }
     }
 
@@ -185,11 +241,13 @@ async fn inspect_via_oembed(
         )));
     }
     if !resp.status().is_success() {
-        return Err(NexusError::Network(format!(
-            "{} oEmbed endpoint returned HTTP {}. Verify the URL is public and valid.",
-            platform,
-            resp.status()
-        )));
+        return Err(NexusError::Network(reason.unwrap_or_else(|| {
+            format!(
+                "{} answered HTTP {}. Check that the link is public and complete.",
+                platform,
+                resp.status().as_u16()
+            )
+        })));
     }
 
     let json: serde_json::Value = resp.json().await?;
@@ -213,18 +271,19 @@ async fn inspect_via_oembed(
     if let Some(ref thumb) = thumbnail_url {
         formats.push(MediaFormatOption {
             id: "thumbnail-hq".into(),
-            label: "Public Preview Image / Thumbnail (Permitted oEmbed)".into(),
-            quality: "High Resolution Image".into(),
+            label: "Cover image".into(),
+            quality: "Cover image".into(),
             container: "jpg".into(),
             direct_url: Some(thumb.clone()),
             filesize_bytes: None,
             is_audio_only: false,
             is_image: true,
             requires_ytdlp: false,
+            ..Default::default()
         });
         collection_items.push(MediaCollectionItem {
             index: 0,
-            title: format!("{} (Cover Image)", title),
+            title: format!("{} (cover)", title),
             media_url: thumb.clone(),
             media_type: "image".into(),
             thumbnail_url: Some(thumb.clone()),
@@ -245,18 +304,50 @@ async fn inspect_via_oembed(
         collection_items,
         is_playlist: false,
         drm_protected: false,
-        restriction_notice: Some(format!(
-            "Retrieved verified {} oEmbed metadata & cover image. Direct video stream extraction requires yt-dlp on PATH and public non-DRM media permissions.",
-            platform
-        )),
+        restriction_notice: Some(match reason {
+            Some(r) => format!("Only the cover image is available. {} says: {}", platform, r),
+            None => "Only the cover image is available until the media engine is installed.".to_string(),
+        }),
         ytdlp_available: ytdlp_bin.is_some(),
+        ..Default::default()
     })
+}
+
+/// Playlists are listed up to this many entries; the real length is reported
+/// next to them in `collection_total`.
+const MAX_COLLECTION_ITEMS: usize = 200;
+
+/// Name shown for a site NEXUS has no dedicated adapter for.
+fn site_name(host: &str) -> String {
+    let h = host.trim_end_matches('.').to_lowercase();
+    let h = h.strip_prefix("www.").or_else(|| h.strip_prefix("m.")).unwrap_or(&h);
+    const KNOWN: [(&str, &str); 14] = [
+        ("vimeo.com", "Vimeo"),
+        ("soundcloud.com", "SoundCloud"),
+        ("reddit.com", "Reddit"),
+        ("twitch.tv", "Twitch"),
+        ("dailymotion.com", "Dailymotion"),
+        ("dai.ly", "Dailymotion"),
+        ("bandcamp.com", "Bandcamp"),
+        ("bilibili.com", "Bilibili"),
+        ("pinterest.com", "Pinterest"),
+        ("mixcloud.com", "Mixcloud"),
+        ("streamable.com", "Streamable"),
+        ("ted.com", "TED"),
+        ("archive.org", "Internet Archive"),
+        ("tumblr.com", "Tumblr"),
+    ];
+    KNOWN
+        .iter()
+        .find(|(d, _)| host_matches_domain(h, d))
+        .map(|(_, n)| n.to_string())
+        .unwrap_or_else(|| h.to_string())
 }
 
 async fn inspect_with_ytdlp(
     platform: &str,
     source_url: &Url,
-    ytdlp_bin: &Path,
+    tool: &YtdlpTool,
 ) -> NexusResult<MediaMetadata> {
     let query_list_id: Option<String> = source_url
         .query_pairs()
@@ -282,247 +373,104 @@ async fn inspect_with_ytdlp(
         source_url.to_string()
     };
 
-    let playlist_flag = if is_dedicated_playlist {
-        "--flat-playlist"
-    } else {
-        "--no-playlist"
-    };
-
-    let mut cmd = crate::tokio_cmd_no_window(ytdlp_bin);
-    cmd.args([
-        "--no-warnings",
-        "--geo-bypass",
-        "--user-agent",
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "--dump-single-json",
-        playlist_flag,
-    ]);
-    if platform == "YouTube" {
-        cmd.args(["--extractor-args", "youtube:player_client=default,ios,web"]);
-    }
-    cmd.arg(&effective_target);
-
-    let out = tokio::time::timeout(Duration::from_secs(28), cmd.output())
-        .await
-        .map_err(|_| NexusError::Network("Stream inspection timed out after 28s.".into()))?
-        .map_err(|e| NexusError::Internal(format!("yt-dlp execution failed: {}", e)))?;
-
-    if !out.status.success() {
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        if stderr.to_lowercase().contains("drm") {
-            return Err(NexusError::MediaRestricted(
-                "This media is DRM-protected. NEXUS strictly respects DRM and never bypasses content protection.".into(),
-            ));
+    let mut val = ytdlp_json(tool, &effective_target, is_dedicated_playlist).await?;
+    // A post that embeds one video arrives as a list of one: open it, so its
+    // qualities are shown instead of a list with a single row.
+    if !is_dedicated_playlist {
+        if let Some([only]) = val.get("entries").and_then(|e| e.as_array()).map(|v| v.as_slice()) {
+            if only.get("formats").and_then(|f| f.as_array()).is_some_and(|f| !f.is_empty()) {
+                val = only.clone();
+            } else if let Some(u) = only
+                .get("webpage_url")
+                .or_else(|| only.get("url"))
+                .and_then(|v| v.as_str())
+                .filter(|u| u.starts_with("http") && *u != effective_target)
+                .map(String::from)
+            {
+                val = ytdlp_json(tool, &u, false).await?;
+            }
         }
-        return Err(NexusError::Network(stderr.trim().to_string()));
     }
 
-    let val: serde_json::Value = serde_json::from_slice(&out.stdout)?;
+    let platform_name = if platform == "Direct / Web Media" {
+        site_name(source_url.host_str().unwrap_or("Web"))
+    } else {
+        platform.to_string()
+    };
     let title = val
         .get("title")
         .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
         .unwrap_or("Media Item")
         .to_string();
     let author = val
         .get("uploader")
-        .or_else(|| val.get("channel"))
+        .filter(|v| !v.is_null())
+        .or_else(|| val.get("channel").filter(|v| !v.is_null()))
+        .or_else(|| val.get("creator"))
         .and_then(|v| v.as_str())
         .map(String::from);
     let duration_secs = val
         .get("duration")
         .and_then(|v| v.as_f64())
-        .map(|d| d as u64);
+        .filter(|d| *d > 0.0)
+        .map(|d| d.round() as u64);
     let thumbnail_url = val
         .get("thumbnail")
         .and_then(|v| v.as_str())
         .map(String::from);
 
-    // Parse real video quality tiers and estimated file sizes from yt-dlp's format table
-    let mut best_audio_bytes: u64 = 0;
-    let mut tier_sizes: std::collections::BTreeMap<u32, u64> = std::collections::BTreeMap::new();
+    let live_status = val.get("live_status").and_then(|v| v.as_str()).unwrap_or("");
+    let is_live = matches!(live_status, "is_live" | "is_upcoming" | "post_live")
+        || (live_status.is_empty() && val.get("is_live").and_then(|v| v.as_bool()) == Some(true));
 
-    if let Some(raw_fmts) = val.get("formats").and_then(|f| f.as_array()) {
-        for f in raw_fmts {
-            let vcodec = f.get("vcodec").and_then(|v| v.as_str()).unwrap_or("none");
-            let acodec = f.get("acodec").and_then(|v| v.as_str()).unwrap_or("none");
-            let fsize = f
-                .get("filesize")
-                .or_else(|| f.get("filesize_approx"))
-                .and_then(|v| v.as_u64())
-                .unwrap_or(0);
-
-            if vcodec == "none" && acodec != "none" {
-                if fsize > best_audio_bytes {
-                    best_audio_bytes = fsize;
-                }
-                continue;
-            }
-            if vcodec != "none" {
-                let w = f.get("width").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
-                let h = f.get("height").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
-                // Normalize both landscape (1920x1080) and vertical Shorts/Reels/TikTok (1080x1920)
-                let short_edge = if w > 0 && h > 0 { w.min(h) } else { h.max(w) };
-                let canonical_tier: Option<u32> = match short_edge {
-                    1800..=5000 => Some(2160),
-                    1200..=1799 => Some(1440),
-                    900..=1199 => Some(1080),
-                    600..=899 => Some(720),
-                    420..=599 => Some(480),
-                    300..=419 => Some(360),
-                    180..=299 => Some(240),
-                    _ => None,
-                };
-                if let Some(tier) = canonical_tier {
-                    let est = if acodec == "none" {
-                        fsize.saturating_add(best_audio_bytes)
-                    } else {
-                        fsize
-                    };
-                    let entry = tier_sizes.entry(tier).or_insert(0);
-                    if est > *entry {
-                        *entry = est;
-                    }
-                }
-            }
-        }
-    }
-
-    let mut formats: Vec<MediaFormatOption> = Vec::new();
-    let max_detected = tier_sizes.keys().next_back().copied();
-    let best_est = max_detected
-        .and_then(|t| tier_sizes.get(&t).copied())
-        .filter(|&s| s > 0);
-
-    formats.push(MediaFormatOption {
-        id: "best-mp4".into(),
-        label: match max_detected {
-            Some(t) if t >= 2160 => "Best Quality • 4K Ultra HD (MP4)".into(),
-            Some(t) if t >= 1440 => "Best Quality • 1440p QHD (MP4)".into(),
-            Some(t) => format!("Best Quality • {}p HD (MP4)", t),
-            None => "Best Available Video (MP4)".into(),
-        },
-        quality: max_detected
-            .map(|t| {
-                if t >= 2160 {
-                    "4K Ultra HD".into()
-                } else {
-                    format!("Best ({}p)", t)
-                }
-            })
-            .unwrap_or_else(|| "Best HD".into()),
-        container: "mp4".into(),
-        direct_url: None,
-        filesize_bytes: best_est,
-        is_audio_only: false,
-        is_image: false,
-        requires_ytdlp: true,
-    });
-
-    for (&tier, &est_bytes) in tier_sizes.iter().rev() {
-        let badge = match tier {
-            2160 => "2160p 4K Ultra HD",
-            1440 => "1440p Quad HD",
-            1080 => "1080p Full HD",
-            720 => "720p Standard HD",
-            480 => "480p Standard",
-            360 => "360p Data Saver",
-            _ => "240p Compact",
-        };
-        formats.push(MediaFormatOption {
-            id: format!("res-{}", tier),
-            label: format!("{} (MP4)", badge),
-            quality: format!("{}p", tier),
-            container: "mp4".into(),
-            direct_url: None,
-            filesize_bytes: if est_bytes > 0 { Some(est_bytes) } else { None },
-            is_audio_only: false,
-            is_image: false,
-            requires_ytdlp: true,
-        });
-    }
-
-    // Ensure at least 1080p / 720p / 480p options appear if platform omitted granular format metadata
-    if tier_sizes.is_empty() {
-        for (tier, label) in [
-            (1080u32, "1080p Full HD (MP4)"),
-            (720u32, "720p Standard HD (MP4)"),
-            (480u32, "480p Standard (MP4)"),
-        ] {
-            formats.push(MediaFormatOption {
-                id: format!("res-{}", tier),
-                label: label.into(),
-                quality: format!("{}p", tier),
-                container: "mp4".into(),
-                direct_url: None,
-                filesize_bytes: None,
-                is_audio_only: false,
-                is_image: false,
-                requires_ytdlp: true,
-            });
-        }
-    }
-
-    // Dedicated Audio-Only Options
-    let audio_est = if best_audio_bytes > 0 {
-        Some(best_audio_bytes)
+    let mut formats: Vec<MediaFormatOption> = if is_live {
+        Vec::new()
     } else {
-        None
+        let (tiers, audio) = jobs::quality_tiers(&val, tool.can_merge);
+        jobs::format_options(&tiers, &audio, duration_secs, tool.can_merge)
     };
-    formats.push(MediaFormatOption {
-        id: "audio-mp3".into(),
-        label: "MP3 Audio • High Quality (320 kbps)".into(),
-        quality: "MP3 320k".into(),
-        container: "mp3".into(),
-        direct_url: None,
-        filesize_bytes: audio_est,
-        is_audio_only: true,
-        is_image: false,
-        requires_ytdlp: true,
-    });
-    formats.push(MediaFormatOption {
-        id: "audio-m4a".into(),
-        label: "M4A Audio • Original Stream (AAC)".into(),
-        quality: "M4A AAC".into(),
-        container: "m4a".into(),
-        direct_url: None,
-        filesize_bytes: audio_est,
-        is_audio_only: true,
-        is_image: false,
-        requires_ytdlp: true,
-    });
-    formats.push(MediaFormatOption {
-        id: "audio-wav".into(),
-        label: "WAV Audio • Lossless Studio PCM".into(),
-        quality: "WAV Lossless".into(),
-        container: "wav".into(),
-        direct_url: None,
-        filesize_bytes: None,
-        is_audio_only: true,
-        is_image: false,
-        requires_ytdlp: true,
+    let live_notice = is_live.then(|| {
+        match live_status {
+            "is_upcoming" => "This broadcast has not started yet. It can be saved once it is over.",
+            "post_live" => "This broadcast has just ended and is still being processed by the platform. Try again in a few minutes.",
+            _ => "This is a live broadcast. It can be saved once it is over.",
+        }
+        .to_string()
     });
 
     if let Some(ref thumb) = thumbnail_url {
         formats.push(MediaFormatOption {
             id: "thumbnail-hq".into(),
-            label: "High-Res Cover Thumbnail (JPG)".into(),
-            quality: "Cover Image".into(),
+            label: "Cover image".into(),
+            quality: "Cover image".into(),
             container: "jpg".into(),
             direct_url: Some(thumb.clone()),
             filesize_bytes: None,
             is_audio_only: false,
             is_image: true,
             requires_ytdlp: false,
+            ..Default::default()
         });
     }
 
-    let is_playlist =
-        val.get("_type").and_then(|v| v.as_str()) == Some("playlist") || is_dedicated_playlist;
+    let is_playlist = matches!(
+        val.get("_type").and_then(|v| v.as_str()),
+        Some("playlist" | "multi_video")
+    ) || is_dedicated_playlist;
+    // The entries of a list are not opened one by one here, so nobody knows
+    // their qualities yet. A ceiling is a promise that can be kept for each.
+    if is_playlist && !is_live && formats.iter().all(|f| !f.id.starts_with("res-")) {
+        if let Some(at) = formats.iter().position(|f| f.id == "best-mp4") {
+            formats.splice(at + 1..at + 1, jobs::ceiling_options());
+        }
+    }
     let mut collection_items = Vec::new();
     let mut fallback_playlist_thumb: Option<String> = None;
 
     if let Some(entries) = val.get("entries").and_then(|e| e.as_array()) {
-        for (idx, ent) in entries.iter().take(100).enumerate() {
+        for ent in entries.iter().take(MAX_COLLECTION_ITEMS) {
             if ent.is_null() {
                 continue;
             }
@@ -552,13 +500,22 @@ async fn inspect_with_ytdlp(
                 continue;
             };
 
-            let entry_title = ent
-                .get("title")
-                .and_then(|v| v.as_str())
-                .filter(|t| !t.is_empty() && *t != "[Deleted video]" && *t != "[Private video]")
-                .map(String::from);
-            let Some(clean_title) = entry_title else {
+            let raw_title = ent.get("title").and_then(|v| v.as_str()).map(str::trim).unwrap_or("");
+            if matches!(raw_title, "[Deleted video]" | "[Private video]") {
                 continue;
+            }
+            // Some sites list tracks by address only: the last part of it is
+            // still the best name available before the download.
+            let clean_title = if raw_title.is_empty() {
+                item_url
+                    .split(['?', '#'])
+                    .next()
+                    .and_then(|u| u.trim_end_matches('/').rsplit('/').next())
+                    .map(|seg| jobs::percent_decode(seg).replace(['-', '_'], " "))
+                    .filter(|t| !t.trim().is_empty())
+                    .unwrap_or_else(|| format!("Item {}", collection_items.len() + 1))
+            } else {
+                raw_title.to_string()
             };
 
             let item_thumb = ent
@@ -607,9 +564,14 @@ async fn inspect_with_ytdlp(
                 author: ent_author,
                 requires_ytdlp: true,
             });
-            let _ = idx;
         }
     }
+    let collection_total = val
+        .get("playlist_count")
+        .and_then(|v| v.as_u64())
+        .map(|n| n as usize)
+        .filter(|n| *n >= collection_items.len())
+        .or_else(|| (!collection_items.is_empty()).then_some(collection_items.len()));
 
     let final_thumb = thumbnail_url
         .or_else(|| {
@@ -623,7 +585,7 @@ async fn inspect_with_ytdlp(
         .or(fallback_playlist_thumb);
 
     Ok(MediaMetadata {
-        platform: platform.to_string(),
+        platform: platform_name,
         source_url: source_url.to_string(),
         title,
         author,
@@ -633,9 +595,51 @@ async fn inspect_with_ytdlp(
         collection_items,
         is_playlist,
         drm_protected: false,
-        restriction_notice: None,
+        restriction_notice: live_notice,
         ytdlp_available: true,
+        collection_total,
+        is_live,
     })
+}
+
+/// Asks the extractor for everything it knows about an address.
+async fn ytdlp_json(
+    tool: &YtdlpTool,
+    target: &str,
+    playlist: bool,
+) -> NexusResult<serde_json::Value> {
+    let mut cmd = crate::tokio_cmd_no_window(&tool.path);
+    cmd.args(&tool.args).args([
+        "--dump-single-json",
+        "--flat-playlist",
+        "--socket-timeout",
+        "20",
+        "--playlist-items",
+    ]);
+    cmd.arg(format!("1:{MAX_COLLECTION_ITEMS}"));
+    cmd.arg(if playlist { "--yes-playlist" } else { "--no-playlist" });
+    cmd.arg("--").arg(target);
+
+    let limit = Duration::from_secs(if playlist { 75 } else { 45 });
+    let out = jobs::run_tool(cmd, limit).await.map_err(|e| match e {
+        jobs::ToolError::TimedOut => NexusError::Network(format!(
+            "The source did not answer within {} seconds.",
+            limit.as_secs()
+        )),
+        jobs::ToolError::Failed(m) => {
+            NexusError::Internal(format!("The media engine could not start: {m}"))
+        }
+    })?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        if stderr.to_lowercase().contains("drm") {
+            return Err(NexusError::MediaRestricted(
+                "This media is DRM-protected. NEXUS strictly respects DRM and never bypasses content protection.".into(),
+            ));
+        }
+        return Err(NexusError::Network(jobs::short_extractor_error(&stderr)));
+    }
+    Ok(serde_json::from_slice(&out.stdout)?)
 }
 
 fn urlencoding_encode(s: &str) -> String {
@@ -677,7 +681,7 @@ impl PlatformAdapter for YouTubeAdapter {
         &'a self,
         url: &'a Url,
         client: &'a reqwest::Client,
-        ytdlp_bin: Option<&'a Path>,
+        ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>
     {
         Box::pin(inspect_via_oembed(
@@ -756,14 +760,15 @@ async fn inspect_tiktok_public_api(
         let hd_size = data.get("hd_size").and_then(|v| v.as_u64());
         formats.push(MediaFormatOption {
             id: "tiktok-hd".into(),
-            label: "1080p HD No-Watermark (MP4)".into(),
-            quality: "1080p HD".into(),
+            label: "Highest quality the platform publishes".into(),
+            quality: "HD".into(),
             container: "mp4".into(),
             direct_url: Some(hd_url.to_string()),
             filesize_bytes: hd_size,
             is_audio_only: false,
             is_image: false,
             requires_ytdlp: false,
+            ..Default::default()
         });
     }
     if let Some(sd_url) = data
@@ -774,14 +779,15 @@ async fn inspect_tiktok_public_api(
         let sd_size = data.get("size").and_then(|v| v.as_u64());
         formats.push(MediaFormatOption {
             id: "tiktok-sd".into(),
-            label: "Standard HD Stream (MP4)".into(),
-            quality: "720p".into(),
+            label: "Smaller file".into(),
+            quality: "Standard".into(),
             container: "mp4".into(),
             direct_url: Some(sd_url.to_string()),
             filesize_bytes: sd_size,
             is_audio_only: false,
             is_image: false,
             requires_ytdlp: false,
+            ..Default::default()
         });
     }
     if let Some(music_url) = data
@@ -791,27 +797,29 @@ async fn inspect_tiktok_public_api(
     {
         formats.push(MediaFormatOption {
             id: "audio-mp3".into(),
-            label: "Original TikTok Audio Track (MP3)".into(),
-            quality: "MP3 Audio".into(),
+            label: "Original sound".into(),
+            quality: "MP3".into(),
             container: "mp3".into(),
             direct_url: Some(music_url.to_string()),
             filesize_bytes: None,
             is_audio_only: true,
             is_image: false,
             requires_ytdlp: false,
+            ..Default::default()
         });
     }
     if let Some(ref thumb) = thumbnail_url {
         formats.push(MediaFormatOption {
             id: "thumbnail-hq".into(),
-            label: "Cover Thumbnail (JPG)".into(),
-            quality: "Cover Image".into(),
+            label: "Cover image".into(),
+            quality: "Cover image".into(),
             container: "jpg".into(),
             direct_url: Some(thumb.clone()),
             filesize_bytes: None,
             is_audio_only: false,
             is_image: true,
             requires_ytdlp: false,
+            ..Default::default()
         });
     }
 
@@ -834,13 +842,14 @@ async fn inspect_tiktok_public_api(
         drm_protected: false,
         restriction_notice: None,
         ytdlp_available: true || ytdlp_available,
+        ..Default::default()
     })
 }
 
 async fn inspect_tiktok_platform(
     url: &Url,
     client: &reqwest::Client,
-    ytdlp_bin: Option<&Path>,
+    ytdlp_bin: Option<&YtdlpTool>,
 ) -> NexusResult<MediaMetadata> {
     // Primary: fast zero-login public HD stream resolver (~400ms, no anti-bot challenge, direct MP4 + MP3)
     if let Ok(meta) = inspect_tiktok_public_api(url, client, ytdlp_bin.is_some()).await {
@@ -975,29 +984,32 @@ async fn inspect_x_public_api(
                     mp4_vars.dedup_by(|a, b| a.1 == b.1);
 
                     for (i, (br, u)) in mp4_vars.iter().enumerate() {
-                        let q_label = if i == 0 {
-                            if *br >= 2_000_000 {
-                                "1080p HD"
-                            } else {
-                                "Best HD"
-                            }
-                        } else if *br >= 800_000 {
-                            "720p"
-                        } else if *br >= 400_000 {
-                            "480p"
-                        } else {
-                            "360p"
+                        // The stream address carries the real size. The old
+                        // labels were guessed from the bitrate ("1080p HD" for
+                        // anything above 2 Mbps, even a 720p file).
+                        let size = jobs::size_in_url(u);
+                        let quality = match size.and_then(|(w, h)| jobs::quality_class(w, h)) {
+                            Some(class) => jobs::class_name(class),
+                            None if *br > 0 => format!("{:.1} Mbps", *br as f64 / 1_000_000.0),
+                            None => "Original".to_string(),
                         };
                         formats.push(MediaFormatOption {
                             id: format!("x-vid-{}-{}", v_idx, i),
-                            label: format!("{} Video (MP4)", q_label),
-                            quality: q_label.into(),
+                            label: match size {
+                                Some((w, h)) => format!("{} × {}", w, h),
+                                None => "As published".into(),
+                            },
+                            quality,
                             container: "mp4".into(),
                             direct_url: Some(u.clone()),
-                            filesize_bytes: None,
-                            is_audio_only: false,
-                            is_image: false,
-                            requires_ytdlp: false,
+                            // Bitrate times length is a fair estimate here.
+                            filesize_bytes: duration_secs
+                                .filter(|d| *d > 0 && *br > 0)
+                                .map(|d| br * d / 8),
+                            size_is_estimate: true,
+                            width: size.map(|s| s.0),
+                            height: size.map(|s| s.1),
+                            ..Default::default()
                         });
                         added_variants = true;
                     }
@@ -1007,24 +1019,26 @@ async fn inspect_x_public_api(
                     if !added_variants {
                         let w = vid.get("width").and_then(|v| v.as_u64()).unwrap_or(0);
                         let h = vid.get("height").and_then(|v| v.as_u64()).unwrap_or(0);
-                        let short = w.min(h);
-                        let q = if short >= 1000 {
-                            "1080p HD"
-                        } else if short >= 700 {
-                            "720p HD"
-                        } else {
-                            "HD Source"
-                        };
+                        let q = jobs::quality_class(w as u32, h as u32)
+                            .map(jobs::class_name)
+                            .unwrap_or_else(|| "Original".into());
                         formats.push(MediaFormatOption {
                             id: format!("x-video-{}", v_idx),
-                            label: format!("{} Video (MP4)", q),
-                            quality: q.into(),
+                            label: if w > 0 && h > 0 {
+                                format!("{} × {}", w, h)
+                            } else {
+                                "As published".into()
+                            },
+                            quality: q,
+                            width: Some(w as u32).filter(|v| *v > 0),
+                            height: Some(h as u32).filter(|v| *v > 0),
                             container: "mp4".into(),
                             direct_url: Some(primary_url.to_string()),
                             filesize_bytes: None,
                             is_audio_only: false,
                             is_image: false,
                             requires_ytdlp: false,
+                            ..Default::default()
                         });
                     }
                     collection_items.push(MediaCollectionItem {
@@ -1050,14 +1064,15 @@ async fn inspect_x_public_api(
                     }
                     formats.push(MediaFormatOption {
                         id: format!("x-photo-{}", p_idx),
-                        label: format!("High-Res Post Image #{} (JPG)", p_idx + 1),
-                        quality: "Original HD".into(),
+                        label: format!("Image {} of the post", p_idx + 1),
+                        quality: "Original".into(),
                         container: "jpg".into(),
                         direct_url: Some(p_url.to_string()),
                         filesize_bytes: None,
                         is_audio_only: false,
                         is_image: true,
                         requires_ytdlp: false,
+                        ..Default::default()
                     });
                     collection_items.push(MediaCollectionItem {
                         index: collection_items.len(),
@@ -1078,14 +1093,15 @@ async fn inspect_x_public_api(
         if !formats.iter().any(|f| f.is_image) {
             formats.push(MediaFormatOption {
                 id: "thumbnail-hq".into(),
-                label: "Cover Thumbnail (JPG)".into(),
-                quality: "Cover Image".into(),
+                label: "Cover image".into(),
+                quality: "Cover image".into(),
                 container: "jpg".into(),
                 direct_url: Some(thumb.clone()),
                 filesize_bytes: None,
                 is_audio_only: false,
                 is_image: true,
                 requires_ytdlp: false,
+                ..Default::default()
             });
         }
     }
@@ -1109,13 +1125,14 @@ async fn inspect_x_public_api(
         drm_protected: false,
         restriction_notice: None,
         ytdlp_available: true || ytdlp_available,
+        ..Default::default()
     })
 }
 
 async fn inspect_x_platform(
     url: &Url,
     client: &reqwest::Client,
-    ytdlp_bin: Option<&Path>,
+    ytdlp_bin: Option<&YtdlpTool>,
 ) -> NexusResult<MediaMetadata> {
     if let Ok(meta) = inspect_x_public_api(url, client, ytdlp_bin.is_some()).await {
         return Ok(meta);
@@ -1152,7 +1169,7 @@ fn extract_instagram_shortcode(url: &Url) -> Option<String> {
 async fn inspect_instagram_platform(
     url: &Url,
     client: &reqwest::Client,
-    ytdlp_bin: Option<&Path>,
+    ytdlp_bin: Option<&YtdlpTool>,
 ) -> NexusResult<MediaMetadata> {
     // Normalize /reels/<shortcode> -> /reel/<shortcode>/ to avoid Instagram web redirect loops
     let normalized = if let Some(code) = extract_instagram_shortcode(url) {
@@ -1228,27 +1245,29 @@ async fn inspect_instagram_platform(
                         if let Some(ref v_u) = og_video {
                             formats.push(MediaFormatOption {
                                 id: "ig-hd-mp4".into(),
-                                label: "Instagram Reel / Post Video (MP4)".into(),
-                                quality: "1080p HD".into(),
+                                label: "As published by Instagram".into(),
+                                quality: "Original".into(),
                                 container: "mp4".into(),
                                 direct_url: Some(v_u.clone()),
                                 filesize_bytes: None,
                                 is_audio_only: false,
                                 is_image: false,
                                 requires_ytdlp: false,
+                                ..Default::default()
                             });
                         }
                         if let Some(ref i_u) = og_image {
                             formats.push(MediaFormatOption {
                                 id: "ig-cover-jpg".into(),
-                                label: "Instagram Cover / Photo (JPG)".into(),
-                                quality: "Original Image".into(),
+                                label: "Cover image".into(),
+                                quality: "Cover image".into(),
                                 container: "jpg".into(),
                                 direct_url: Some(i_u.clone()),
                                 filesize_bytes: None,
                                 is_audio_only: false,
                                 is_image: true,
                                 requires_ytdlp: false,
+                                ..Default::default()
                             });
                         }
                         if !formats.is_empty() {
@@ -1267,6 +1286,7 @@ async fn inspect_instagram_platform(
                                 drm_protected: false,
                                 restriction_notice: None,
                                 ytdlp_available: true,
+                                ..Default::default()
                             });
                         }
                     }
@@ -1295,7 +1315,7 @@ impl PlatformAdapter for TikTokAdapter {
         &'a self,
         url: &'a Url,
         client: &'a reqwest::Client,
-        ytdlp_bin: Option<&'a Path>,
+        ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>
     {
         Box::pin(inspect_tiktok_platform(url, client, ytdlp_bin))
@@ -1325,7 +1345,7 @@ impl PlatformAdapter for XAdapter {
         &'a self,
         url: &'a Url,
         client: &'a reqwest::Client,
-        ytdlp_bin: Option<&'a Path>,
+        ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>
     {
         Box::pin(inspect_x_platform(url, client, ytdlp_bin))
@@ -1351,7 +1371,7 @@ impl PlatformAdapter for InstagramAdapter {
         &'a self,
         url: &'a Url,
         client: &'a reqwest::Client,
-        ytdlp_bin: Option<&'a Path>,
+        ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>
     {
         Box::pin(inspect_instagram_platform(url, client, ytdlp_bin))
@@ -1378,7 +1398,7 @@ impl PlatformAdapter for FacebookAdapter {
         &'a self,
         url: &'a Url,
         client: &'a reqwest::Client,
-        ytdlp_bin: Option<&'a Path>,
+        ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>
     {
         Box::pin(inspect_opengraph_platform(
@@ -1480,7 +1500,7 @@ impl PlatformAdapter for TamilMvAdapter {
         &'a self,
         url: &'a Url,
         client: &'a reqwest::Client,
-        ytdlp_bin: Option<&'a Path>,
+        ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>
     {
         Box::pin(inspect_opengraph_platform("TamilMV", url, client, ytdlp_bin))
@@ -1504,7 +1524,7 @@ impl PlatformAdapter for FourKhdHubAdapter {
         &'a self,
         url: &'a Url,
         client: &'a reqwest::Client,
-        ytdlp_bin: Option<&'a Path>,
+        ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>
     {
         Box::pin(inspect_opengraph_platform("4KHDHub", url, client, ytdlp_bin))
@@ -1523,7 +1543,7 @@ impl PlatformAdapter for DirectMediaAdapter {
         &'a self,
         url: &'a Url,
         client: &'a reqwest::Client,
-        ytdlp_bin: Option<&'a Path>,
+        ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>
     {
         Box::pin(inspect_opengraph_platform(
@@ -1535,11 +1555,21 @@ impl PlatformAdapter for DirectMediaAdapter {
     }
 }
 
+/// True when the page itself links media files (`<video src>`, a NEXUS list).
+fn page_exposes_files(html: &str) -> bool {
+    let doc = Html::parse_document(html);
+    let sel = Selector::parse(
+        r#"video[src], video source[src], audio[src], audio source[src], script#nexus-playlist, meta[property="og:video"]"#,
+    )
+    .unwrap();
+    doc.select(&sel).next().is_some()
+}
+
 async fn inspect_opengraph_platform(
     platform: &str,
     url: &Url,
     client: &reqwest::Client,
-    ytdlp_bin: Option<&Path>,
+    ytdlp_bin: Option<&YtdlpTool>,
 ) -> NexusResult<MediaMetadata> {
     // r20: direct signed links sourced from secondary platforms report the
     // real owner instead of the generic Direct label.
@@ -1583,16 +1613,16 @@ async fn inspect_opengraph_platform(
         || resp.status() == reqwest::StatusCode::PAYMENT_REQUIRED
     {
         return Err(NexusError::MediaRestricted(format!(
-            "{} returned HTTP {} (authentication, paywall, or access control restriction).",
-            platform,
-            resp.status()
+            "{} answered HTTP {}: this address needs a sign-in or is not public.",
+            url.host_str().unwrap_or(platform),
+            resp.status().as_u16()
         )));
     }
     if !resp.status().is_success() {
         return Err(NexusError::Network(format!(
-            "HTTP {} while inspecting {}",
-            resp.status(),
-            url
+            "{} answered HTTP {}.",
+            url.host_str().unwrap_or("The server"),
+            resp.status().as_u16()
         )));
     }
 
@@ -1650,8 +1680,8 @@ async fn inspect_opengraph_platform(
             url.path_segments()
                 .and_then(|mut s| s.next_back())
                 .filter(|s| !s.is_empty())
-                .unwrap_or("media_stream")
-                .to_string()
+                .map(jobs::percent_decode)
+                .unwrap_or_else(|| "media_stream".to_string())
         });
         let ext = Path::new(&fname)
             .extension()
@@ -1665,27 +1695,29 @@ async fn inspect_opengraph_platform(
 
         let mut formats = vec![MediaFormatOption {
             id: "direct-original".into(),
-            label: format!("Original Stream (.{})", ext.to_uppercase()),
-            quality: "Original Source".into(),
+            label: "Exactly as published".into(),
+            quality: "Original".into(),
             container: ext.clone(),
             direct_url: Some(url.to_string()),
             filesize_bytes: content_len,
             is_audio_only: is_aud,
             is_image: is_img,
             requires_ytdlp: false,
+            ..Default::default()
         }];
 
         if !is_img && !is_aud {
             formats.push(MediaFormatOption {
                 id: "extract-mp3".into(),
-                label: "Extract Audio Track (.MP3 via FFmpeg)".into(),
-                quality: "192 kbps MP3".into(),
+                label: "Plays everywhere".into(),
+                quality: "MP3 320 kbps".into(),
                 container: "mp3".into(),
                 direct_url: Some(url.to_string()),
                 filesize_bytes: None,
                 is_audio_only: true,
                 is_image: false,
                 requires_ytdlp: false,
+                ..Default::default()
             });
         }
 
@@ -1717,12 +1749,36 @@ async fn inspect_opengraph_platform(
             drm_protected: false,
             restriction_notice: None,
             ytdlp_available: ytdlp_bin.is_some(),
+            ..Default::default()
         });
     }
 
     // Parse HTML OpenGraph, structured playlist manifests & embedded <video> / <img> elements
     let html_body = resp.text().await?;
-    if contains_drm_signature(&html_body) {
+    let page_has_drm = contains_drm_signature(&html_body);
+
+    // r43: the engine reads hundreds of sites NEXUS has no adapter for. They
+    // used to get only what the page header exposes, often a player address
+    // that was then saved as a broken ".mp4". The engine itself refuses
+    // protected streams, so the DRM rule below still holds.
+    let mut engine_reason: Option<String> = None;
+    let local_host = matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "::1"));
+    if platform == "Direct / Web Media" && !page_has_drm {
+        if let Some(tool) = ytdlp_bin {
+            if !(local_host && page_exposes_files(&html_body)) {
+                match inspect_with_ytdlp(platform, url, tool).await {
+                    Ok(meta) if !meta.formats.is_empty() || !meta.collection_items.is_empty() => {
+                        return Ok(meta)
+                    }
+                    Ok(_) => {}
+                    Err(e @ NexusError::MediaRestricted(_)) => return Err(e),
+                    Err(NexusError::Network(m)) => engine_reason = Some(m),
+                    Err(_) => {}
+                }
+            }
+        }
+    }
+    if page_has_drm {
         return Err(NexusError::MediaRestricted(
             "Page declares DRM content protection. NEXUS does not bypass DRM.".into(),
         ));
@@ -1738,6 +1794,7 @@ async fn inspect_opengraph_platform(
 
     let mut og_title: Option<String> = None;
     let mut og_video: Option<String> = None;
+    let mut og_video_is_player = false;
     let mut og_image: Option<String> = None;
     let mut og_author: Option<String> = None;
 
@@ -1763,6 +1820,10 @@ async fn inspect_opengraph_platform(
                     og_video = Some(resolved.to_string());
                 }
             }
+            "og:video:type" => {
+                let t = content.trim().to_lowercase();
+                og_video_is_player = t.starts_with("text/") || t.contains("flash");
+            }
             "og:image" | "twitter:image" if og_image.is_none() => {
                 if let Ok(resolved) = url.join(content.trim()) {
                     og_image = Some(resolved.to_string());
@@ -1773,6 +1834,11 @@ async fn inspect_opengraph_platform(
             }
             _ => {}
         }
+    }
+
+    // An embedded player page is not a video file.
+    if og_video_is_player {
+        og_video = None;
     }
 
     let page_title = og_title
@@ -1840,25 +1906,27 @@ async fn inspect_opengraph_platform(
                 if !collection.is_empty() {
                     formats.push(MediaFormatOption {
                         id: "playlist-hd".into(),
-                        label: "HD Stream (MP4)".into(),
-                        quality: "1080p HD".into(),
+                        label: "As published".into(),
+                        quality: "Original".into(),
                         container: "mp4".into(),
                         direct_url: Some(collection[0].media_url.clone()),
                         filesize_bytes: None,
                         is_audio_only: false,
                         is_image: false,
                         requires_ytdlp: false,
+                        ..Default::default()
                     });
                     formats.push(MediaFormatOption {
                         id: "extract-mp3".into(),
-                        label: "Extract MP3 Audio (320 kbps)".into(),
-                        quality: "MP3 Audio".into(),
+                        label: "Plays everywhere".into(),
+                        quality: "MP3 320 kbps".into(),
                         container: "mp3".into(),
                         direct_url: Some(collection[0].media_url.clone()),
                         filesize_bytes: None,
                         is_audio_only: true,
                         is_image: false,
                         requires_ytdlp: false,
+                        ..Default::default()
                     });
                 }
             }
@@ -1869,14 +1937,15 @@ async fn inspect_opengraph_platform(
         if let Some(ref v_url) = og_video {
             formats.push(MediaFormatOption {
                 id: "og-video".into(),
-                label: "Public OpenGraph Video Stream".into(),
-                quality: "HD Source".into(),
+                label: "As published by the page".into(),
+                quality: "Original".into(),
                 container: "mp4".into(),
                 direct_url: Some(v_url.clone()),
                 filesize_bytes: None,
                 is_audio_only: false,
                 is_image: false,
                 requires_ytdlp: false,
+                ..Default::default()
             });
             collection.push(MediaCollectionItem {
                 index: collection.len(),
@@ -1914,14 +1983,15 @@ async fn inspect_opengraph_platform(
                             .or_else(|| og_image.clone());
                         formats.push(MediaFormatOption {
                             id: format!("html5-video-{}", idx),
-                            label: format!("Embedded HTML5 Video #{}", idx + 1),
-                            quality: "Source".into(),
+                            label: format!("Video {} on this page", idx + 1),
+                            quality: "Original".into(),
                             container: "mp4".into(),
                             direct_url: Some(r_str.clone()),
                             filesize_bytes: None,
                             is_audio_only: false,
                             is_image: false,
                             requires_ytdlp: false,
+                            ..Default::default()
                         });
                         collection.push(MediaCollectionItem {
                             index: idx,
@@ -1941,14 +2011,15 @@ async fn inspect_opengraph_platform(
         if let Some(ref img_url) = og_image {
             formats.push(MediaFormatOption {
                 id: "og-image".into(),
-                label: "Cover / Featured Image".into(),
-                quality: "High Resolution".into(),
+                label: "Cover image".into(),
+                quality: "Cover image".into(),
                 container: "jpg".into(),
                 direct_url: Some(img_url.clone()),
                 filesize_bytes: None,
                 is_audio_only: false,
                 is_image: true,
                 requires_ytdlp: false,
+                ..Default::default()
             });
             // Only add og:image into collection_items when the page has no video streams
             if collection.is_empty() {
@@ -1998,10 +2069,10 @@ async fn inspect_opengraph_platform(
     }
 
     let notice = if formats.is_empty() && collection.is_empty() {
-        Some(format!(
-            "{} did not expose unauthenticated media streams on this page (sign-in or platform API access may be required).",
-            platform
-        ))
+        Some(match engine_reason {
+            Some(r) => format!("No media was found on this page. The engine says: {}", r),
+            None => "No media was found on this page. It may need a sign-in, or the link may point to the wrong place.".to_string(),
+        })
     } else {
         None
     };
@@ -2024,46 +2095,8 @@ async fn inspect_opengraph_platform(
         drm_protected: false,
         restriction_notice: notice,
         ytdlp_available: ytdlp_bin.is_some(),
+        ..Default::default()
     })
-}
-
-/// r29 fix: resolves the newest REAL media file inside `dir`, optionally only
-/// files modified at/after `after`. Used as the authoritative fallback when
-/// yt-dlp's `--print after_move:filepath` output cannot be validated — the old
-/// code recorded the output DIRECTORY as `output_path`, so "Save" served an
-/// error page that browsers stored as `Video.txt`.
-fn newest_media_file_in(dir: &Path, after: Option<std::time::SystemTime>) -> Option<PathBuf> {
-    const MEDIA_EXTS: [&str; 14] = [
-        "mp4", "mkv", "webm", "mov", "m4a", "mp3", "opus", "ogg", "wav", "flac", "aac", "jpg",
-        "jpeg", "png",
-    ];
-    let rd = std::fs::read_dir(dir).ok()?;
-    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
-    for entry in rd.flatten() {
-        let p = entry.path();
-        if !p.is_file() {
-            continue;
-        }
-        let ext_ok = p
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| MEDIA_EXTS.contains(&e.to_lowercase().as_str()))
-            .unwrap_or(false);
-        if !ext_ok {
-            continue;
-        }
-        let Ok(meta) = entry.metadata() else { continue };
-        let Ok(mtime) = meta.modified() else { continue };
-        if let Some(after) = after {
-            if mtime < after {
-                continue;
-            }
-        }
-        if best.as_ref().map(|(t, _)| mtime > *t).unwrap_or(true) {
-            best = Some((mtime, p));
-        }
-    }
-    best.map(|(_, p)| p)
 }
 
 /// r31: strips credentials from a URL for safe logging/diagnostics. Removes
@@ -2112,7 +2145,7 @@ pub(crate) fn redact_url_for_log(url: &str) -> String {
 
 /// r31: true only for regular, non-empty files (a zero-byte file is never a
 /// valid download result).
-fn file_nonempty(p: &Path) -> bool {
+pub(crate) fn file_nonempty(p: &Path) -> bool {
     match std::fs::metadata(p) {
         Ok(m) => m.is_file() && m.len() > 0,
         Err(_) => false,
@@ -2122,7 +2155,7 @@ fn file_nonempty(p: &Path) -> bool {
 /// r31: collects candidate media files inside a per-job staging directory,
 /// newest first. Regular files only; excludes .part/.tmp/.txt/.log and
 /// thumbnail artifacts so partial downloads can never be committed.
-fn candidate_media_files(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn candidate_media_files(dir: &Path) -> Vec<PathBuf> {
     const MEDIA_EXTS: [&str; 14] = [
         "mp4", "mkv", "webm", "mov", "m4a", "mp3", "opus", "ogg", "wav", "flac", "aac", "jpg",
         "jpeg", "png",
@@ -2163,7 +2196,7 @@ fn candidate_media_files(dir: &Path) -> Vec<PathBuf> {
 
 /// r31: describes what a failed job left behind, so the error message is
 /// actionable instead of "no file found".
-fn classify_staging_artifacts(dir: &Path) -> String {
+pub(crate) fn classify_staging_artifacts(dir: &Path) -> String {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return String::new();
     };
@@ -2209,7 +2242,7 @@ fn classify_staging_artifacts(dir: &Path) -> String {
 /// NEVER on a filesystem/drive root: when the output dir itself is the media
 /// folder (e.g. `C:\Nexus-Videos`), its parent `C:\` must not receive a
 /// `.staging` folder — staging then goes inside the output dir instead.
-fn staging_dir_for(out_dir: &Path, hist_id: &str) -> PathBuf {
+pub(crate) fn staging_dir_for(out_dir: &Path, hist_id: &str) -> PathBuf {
     match out_dir.parent() {
         Some(parent)
             if parent != out_dir
@@ -2223,7 +2256,7 @@ fn staging_dir_for(out_dir: &Path, hist_id: &str) -> PathBuf {
 
 /// r31: unique collision-safe destination inside `dir` preserving the
 /// extension ("Name (2).ext", "Name (3).ext", ...).
-fn unique_destination(dir: &Path, file: &Path) -> PathBuf {
+pub(crate) fn unique_destination(dir: &Path, file: &Path) -> PathBuf {
     let stem = file
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -2264,14 +2297,15 @@ fn unique_destination(dir: &Path, file: &Path) -> PathBuf {
 /// r31: media integrity probe via ffprobe when available. Ok(Some(info)) =
 /// probe passed; Ok(None) = ffprobe unavailable (skipped); Err(msg) = file is
 /// not readable media.
-fn probe_media_file(
+pub(crate) fn probe_media_file(
     path: &Path,
 ) -> Result<Option<String>, String> {
-    use std::process::Command;
     let Some(ffprobe) = ConverterManager::find_binary("ffprobe") else {
         return Ok(None);
     };
-    let out = Command::new(&ffprobe)
+    // A plain Command flashed a black console window at the end of every
+    // download on Windows.
+    let out = crate::std_cmd_no_window(&ffprobe)
         .arg("-v").arg("error")
         .arg("-show_entries").arg("format=format_name,duration,size")
         .arg("-of").arg("json")
@@ -2293,7 +2327,7 @@ fn probe_media_file(
 }
 
 /// r34: one yt-dlp progress sample with raw measured counters.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct YtdlpProgressSample {
     pub downloaded_bytes: u64,
     pub total_bytes: Option<u64>,
@@ -2301,20 +2335,8 @@ pub struct YtdlpProgressSample {
     pub eta_secs: Option<u64>,
     pub fragment_index: Option<u64>,
     pub fragment_count: Option<u64>,
-}
-
-impl YtdlpProgressSample {
-    /// Download-phase share of the weighted overall progress (0..=85).
-    /// Merging/extraction/verification occupy the remaining 15 honestly:
-    /// while those phases run the percentage HOLDS (no fabricated ramp).
-    pub fn weighted_pct(&self) -> f64 {
-        match self.total_bytes {
-            Some(t) if t > 0 => {
-                ((self.downloaded_bytes.min(t) as f64 / t as f64) * 85.0).clamp(0.0, 85.0)
-            }
-            _ => 0.0,
-        }
-    }
+    /// r43: which stream the counters belong to.
+    pub format_id: Option<String>,
 }
 
 /// r36: split raw child-output bytes into complete lines on ANY newline
@@ -2322,7 +2344,7 @@ impl YtdlpProgressSample {
 /// in `acc` for the next chunk. yt-dlp emits progress as `\n` with --newline,
 /// but some frozen/piped builds still emit bare `\r` updates — waiting for an
 /// LF that never came was exactly the "stuck bar, then burst" failure mode.
-fn push_stream_lines(acc: &mut Vec<u8>, chunk: &[u8]) -> Vec<String> {
+pub(crate) fn push_stream_lines(acc: &mut Vec<u8>, chunk: &[u8]) -> Vec<String> {
     acc.extend_from_slice(chunk);
     let mut out: Vec<String> = Vec::new();
     let mut start = 0usize;
@@ -2338,45 +2360,53 @@ fn push_stream_lines(acc: &mut Vec<u8>, chunk: &[u8]) -> Vec<String> {
     out
 }
 
-/// r38: apply one measured sample to the live entry. Byte counts are
-/// aggregated across the files of a single job (video stream + audio stream),
-/// so the bar keeps advancing through the whole download; `progress_pct`
-/// remains guarded by max() (monotonic). Everything is measured — no ramps.
-fn apply_progress_sample(entry: &mut LiveMediaProgress, smp: &YtdlpProgressSample) {
-    // Detect a stream switch: the per-file counter went backwards.
-    if smp.downloaded_bytes < entry.prev_downloaded && entry.prev_downloaded > 0 {
-        entry.file_offset_bytes += entry.last_file_total;
+/// Applies one measured sample. Bytes add up across the files of a job (picture,
+/// then sound); the percentage is the plain share of the bytes and never moves
+/// back. Everything here is measured, nothing is ramped.
+pub(crate) fn apply_progress_sample(entry: &mut LiveMediaProgress, smp: &YtdlpProgressSample) {
+    let switched = match (&entry.current_format, &smp.format_id) {
+        (Some(a), Some(b)) => a != b,
+        // Older engines do not name the stream: a counter that restarts means
+        // that the next file began.
+        _ => smp.downloaded_bytes < entry.prev_downloaded,
+    };
+    if switched && entry.prev_downloaded > 0 {
+        entry.file_offset_bytes += entry.last_file_total.max(entry.prev_downloaded);
     }
-
+    if smp.format_id.is_some() {
+        entry.current_format = smp.format_id.clone();
+    }
     entry.prev_downloaded = smp.downloaded_bytes;
     entry.last_file_total = smp.total_bytes.unwrap_or(0);
 
-    let cum_downloaded = entry.file_offset_bytes.saturating_add(smp.downloaded_bytes);
-    let cum_total = smp
-        .total_bytes
-        .map(|t| entry.file_offset_bytes.saturating_add(t));
-
-    if let Some(t) = cum_total {
-        if t > 0 {
-            let w = ((cum_downloaded.min(t) as f64 / t as f64) * 85.0).clamp(0.0, 85.0);
-            if w > 0.0 {
-                entry.progress_pct = entry.progress_pct.max(w);
-            }
-        }
+    let done = entry.file_offset_bytes.saturating_add(smp.downloaded_bytes);
+    let measured = smp.total_bytes.map(|t| entry.file_offset_bytes.saturating_add(t));
+    let total = match (measured, entry.expected_total) {
+        // The estimate already includes the sound that has not started yet.
+        (Some(m), Some(e)) => Some(m.max(e)),
+        (m, e) => m.or(e),
     }
-    entry.downloaded_bytes = cum_downloaded;
-    entry.total_bytes = cum_total;
+    .filter(|t| *t > 0)
+    .map(|t| t.max(done));
+    if let Some(t) = total {
+        let pct = (done as f64 / t as f64 * 100.0).clamp(0.0, 99.9);
+        entry.progress_pct = entry.progress_pct.max(pct);
+    }
+    entry.downloaded_bytes = done;
+    entry.total_bytes = total;
     entry.speed_bps = smp.speed_bps;
-    entry.eta_secs = smp.eta_secs;
-    entry.speed_text = smp.speed_bps.map(format_speed_text);
-    entry.eta_text = smp.eta_secs.map(|e| format!("{}s", e));
+    // The engine counts the current file only; the rest of the job matters too.
+    entry.eta_secs = match (total, smp.speed_bps) {
+        (Some(t), Some(v)) if v > 0.0 => Some(((t - done) as f64 / v).ceil() as u64),
+        _ => smp.eta_secs,
+    };
     entry.detail = match (smp.fragment_index, smp.fragment_count) {
         (Some(fi), Some(fc)) if fc > 1 => Some(format!("fragment {}/{}", fi, fc)),
         _ => None,
     };
 }
 
-fn parse_ytdlp_progress_line(line: &str) -> Option<YtdlpProgressSample> {
+pub(crate) fn parse_ytdlp_progress_line(line: &str) -> Option<YtdlpProgressSample> {
     let idx = line.find("NEXUS_PROG:")?;
     let payload = &line[idx + "NEXUS_PROG:".len()..];
     let mut parts = payload.split('|');
@@ -2395,6 +2425,11 @@ fn parse_ytdlp_progress_line(line: &str) -> Option<YtdlpProgressSample> {
     let eta_secs = parse_u64(parts.next());
     let fragment_index = parse_u64(parts.next());
     let fragment_count = parse_u64(parts.next());
+    let format_id = parts
+        .next()
+        .map(str::trim)
+        .filter(|f| !f.is_empty() && *f != "NA")
+        .map(String::from);
     Some(YtdlpProgressSample {
         downloaded_bytes: downloaded,
         total_bytes: total,
@@ -2402,11 +2437,12 @@ fn parse_ytdlp_progress_line(line: &str) -> Option<YtdlpProgressSample> {
         eta_secs,
         fragment_index,
         fragment_count,
+        format_id,
     })
 }
 
 /// r34: human-readable speed text derived from the measured B/s rate.
-fn format_speed_text(speed_bps: f64) -> String {
+pub(crate) fn format_speed_text(speed_bps: f64) -> String {
     let mbps = speed_bps / (1024.0 * 1024.0);
     if mbps >= 1.0 {
         format!("{:.1} MB/s", mbps)
@@ -2426,33 +2462,29 @@ pub fn windows_explorer_dir_arg(dir: &str) -> String {
 
 #[derive(Clone)]
 pub struct MediaDownloaderManager {
-    db: Database,
-    settings: Arc<SettingsManager>,
-    downloader: DownloadManager,
-    converter: ConverterManager,
-    logger: StructuredLogger,
+    pub(crate) db: Database,
+    pub(crate) settings: Arc<SettingsManager>,
+    pub(crate) downloader: DownloadManager,
+    pub(crate) converter: ConverterManager,
+    pub(crate) logger: StructuredLogger,
     client: reqwest::Client,
     adapters: Arc<Vec<Box<dyn PlatformAdapter>>>,
-    active_jobs: Arc<std::sync::atomic::AtomicUsize>,
-    ytdlp_semaphore: Arc<tokio::sync::Semaphore>,
-    live_progress: Arc<std::sync::Mutex<std::collections::HashMap<String, LiveMediaProgress>>>,
+    engine: MediaEngine,
+    pub(crate) gate: jobs::JobGate,
+    pub(crate) cancels: jobs::CancelHub,
+    pub(crate) live_progress: LiveProgressMap,
+    /// Changes whenever a row does, so the interface knows when to read again.
+    pub(crate) revision: Arc<std::sync::atomic::AtomicU64>,
+    pub(crate) covers_dir: Option<PathBuf>,
     /// r33: URL -> (fetched_at, metadata) memo so repeat inspections are instant.
-    inspect_cache:
-        Arc<std::sync::Mutex<std::collections::HashMap<String, (std::time::Instant, MediaMetadata)>>>,
+    inspect_cache: InspectCache,
 }
 
-struct ActiveMediaJobGuard(Arc<std::sync::atomic::AtomicUsize>);
-impl ActiveMediaJobGuard {
-    fn new(counter: Arc<std::sync::atomic::AtomicUsize>) -> Self {
-        counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Self(counter)
-    }
-}
-impl Drop for ActiveMediaJobGuard {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
-    }
-}
+pub(crate) type LiveProgressMap =
+    Arc<std::sync::Mutex<std::collections::HashMap<String, LiveMediaProgress>>>;
+type InspectCache = Arc<
+    std::sync::Mutex<std::collections::HashMap<String, (std::time::Instant, MediaMetadata)>>,
+>;
 
 impl MediaDownloaderManager {
     pub fn new(
@@ -2488,19 +2520,32 @@ impl MediaDownloaderManager {
             settings,
             downloader,
             converter,
+            engine: MediaEngine::new(logger.clone()),
             logger,
             client,
             adapters: Arc::new(adapters),
-            active_jobs: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-            // r33: 3 parallel yt-dlp jobs (matches default max_simultaneous_downloads)
-            ytdlp_semaphore: Arc::new(tokio::sync::Semaphore::new(3)),
-            live_progress: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
-            inspect_cache: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
+            gate: jobs::JobGate::default(),
+            cancels: jobs::CancelHub::default(),
+            live_progress: Default::default(),
+            revision: Default::default(),
+            covers_dir: None,
+            inspect_cache: Default::default(),
         }
     }
 
+    /// Folder for the small cover copies shown in the library.
+    pub fn with_covers_dir(mut self, dir: PathBuf) -> Self {
+        self.covers_dir = Some(dir);
+        self
+    }
+
+    pub(crate) fn http(&self) -> &reqwest::Client {
+        &self.client
+    }
+
+    /// Jobs that are running or waiting for their turn.
     pub fn active_count(&self) -> usize {
-        self.active_jobs.load(std::sync::atomic::Ordering::SeqCst)
+        self.live_progress.lock().map(|m| m.len()).unwrap_or(0)
     }
 
     pub fn detect_platform(&self, raw_url: &str) -> NexusResult<String> {
@@ -2522,81 +2567,45 @@ impl MediaDownloaderManager {
     }
 
     pub fn engine_status(&self) -> serde_json::Value {
-        let ytdlp = ConverterManager::find_binary("yt-dlp");
-        let (ffmpeg_ok, ffmpeg_ver) = ConverterManager::detect_ffmpeg();
-        serde_json::json!({
-            "ytdlp_available": ytdlp.is_some(),
-            "ytdlp_path": ytdlp.map(|p| p.to_string_lossy().into_owned()),
-            "ffmpeg_available": ffmpeg_ok,
-            "ffmpeg_version": ffmpeg_ver,
-        })
+        self.engine.status()
+    }
+
+    /// Starts the version checks, so the first real request does not wait.
+    pub fn warm_up(&self) {
+        let _ = self.engine.status();
     }
 
     pub async fn ensure_ytdlp_engine(&self) -> NexusResult<PathBuf> {
-        if let Some(existing) = ConverterManager::find_binary("yt-dlp") {
-            return Ok(existing);
+        self.engine.install(Component::Ytdlp, false).await
+    }
+
+    /// Installs or updates one component of the engine on request.
+    pub async fn install_component(&self, name: &str, force: bool) -> NexusResult<PathBuf> {
+        let c = Component::parse(name)
+            .ok_or_else(|| NexusError::Validation("Unknown engine component.".into()))?;
+        let path = self.engine.install(c, force).await?;
+        // What was read with the old engine may look different with the new one.
+        if let Ok(mut cache) = self.inspect_cache.lock() {
+            cache.clear();
         }
+        Ok(path)
+    }
 
-        let (data_dir, _) = crate::NexusEngine::resolve_default_data_dir();
-        let bin_dir = data_dir.join("bin");
-        std::fs::create_dir_all(&bin_dir)?;
+    /// The installed extractor with its shared arguments, if there is one.
+    pub(crate) async fn tool(&self) -> Option<YtdlpTool> {
+        let path = ConverterManager::find_binary("yt-dlp")?;
+        let args = self.engine.common_args(&path).await;
+        Some(YtdlpTool {
+            path,
+            args,
+            can_merge: ConverterManager::find_binary("ffmpeg").is_some(),
+        })
+    }
 
-        #[cfg(target_os = "windows")]
-        let (dl_url, fname) = (
-            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe",
-            "yt-dlp.exe",
-        );
-        #[cfg(target_os = "macos")]
-        let (dl_url, fname) = (
-            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos",
-            "yt-dlp",
-        );
-        #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
-        let (dl_url, fname) = (
-            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux",
-            "yt-dlp",
-        );
-
-        let dest = bin_dir.join(fname);
-        let tmp_dest = bin_dir.join(format!("{}.tmp", fname));
-
-        self.logger.info(
-            "media",
-            "Provisioning official yt-dlp media extractor into local NEXUS bin directory...",
-        );
-
-        let dl_client = reqwest::Client::builder()
-            .user_agent("NEXUS-Desktop-Toolbox/1.0")
-            .connect_timeout(Duration::from_secs(12))
-            .timeout(Duration::from_secs(90))
-            .build()
-            .map_err(|e| NexusError::Network(e.to_string()))?;
-
-        let resp = dl_client.get(dl_url).send().await?;
-        if !resp.status().is_success() {
-            return Err(NexusError::Network(format!(
-                "Failed to download yt-dlp engine (HTTP {})",
-                resp.status()
-            )));
+    pub(crate) fn forget_inspection(&self, url: &str) {
+        if let Ok(mut cache) = self.inspect_cache.lock() {
+            cache.remove(url.trim());
         }
-        let bytes = resp.bytes().await?;
-        if bytes.len() < 100_000 {
-            return Err(NexusError::Network(
-                "Downloaded yt-dlp binary appeared incomplete.".into(),
-            ));
-        }
-        tokio::fs::write(&tmp_dest, &bytes).await?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mut perms = std::fs::metadata(&tmp_dest)?.permissions();
-            perms.set_mode(0o755);
-            std::fs::set_permissions(&tmp_dest, perms)?;
-        }
-        tokio::fs::rename(&tmp_dest, &dest).await?;
-        self.logger
-            .info("media", "Official yt-dlp media engine installed locally.");
-        Ok(dest)
     }
 
     pub async fn inspect_url(&self, raw_url: &str) -> NexusResult<MediaMetadata> {
@@ -2618,7 +2627,7 @@ impl MediaDownloaderManager {
             }
         }
 
-        let mut ytdlp_bin = ConverterManager::find_binary("yt-dlp");
+        let mut ytdlp_bin = self.tool().await;
         let host = parsed.host_str().unwrap_or("").to_lowercase();
         let is_local = host == "127.0.0.1" || host == "localhost";
 
@@ -2631,18 +2640,15 @@ impl MediaDownloaderManager {
                             let _ = bg.ensure_ytdlp_engine().await;
                         });
                     } else if matches!(adapter.name(), "YouTube" | "Facebook") {
-                        if let Ok(Ok(installed)) = tokio::time::timeout(
-                            Duration::from_secs(22),
-                            self.ensure_ytdlp_engine(),
-                        )
-                        .await
-                        {
-                            ytdlp_bin = Some(installed);
-                        }
+                        // Nothing useful can be read without the engine, so the
+                        // person waits for it once; the interface shows the
+                        // transfer while it happens.
+                        self.ensure_ytdlp_engine().await?;
+                        ytdlp_bin = self.tool().await;
                     }
                 }
                 let meta = adapter
-                    .inspect(&parsed, &self.client, ytdlp_bin.as_deref())
+                    .inspect(&parsed, &self.client, ytdlp_bin.as_ref())
                     .await?;
                 if let Ok(mut cache) = self.inspect_cache.lock() {
                     if cache.len() >= 64 {
@@ -2654,1154 +2660,6 @@ impl MediaDownloaderManager {
             }
         }
         Err(NexusError::Validation("No matching media adapter.".into()))
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn spawn_ytdlp_job(
-        &self,
-        ytdlp: PathBuf,
-        hist_id: String,
-        source_url: String,
-        platform_name: String,
-        title_name: String,
-        out_dir: PathBuf,
-        fmt_id: String,
-        fmt_container: String,
-        fmt_is_audio_only: bool,
-        want_audio: bool,
-        req_audio_fmt: Option<String>,
-        use_semaphore: bool,
-    ) {
-        let db = self.db.clone();
-        let logger = self.logger.clone();
-        let active_counter = self.active_jobs.clone();
-        let sem = self.ytdlp_semaphore.clone();
-        let prog_map = self.live_progress.clone();
-
-        if let Ok(mut map) = prog_map.lock() {
-            map.insert(
-                hist_id.clone(),
-                LiveMediaProgress {
-                    // r36: ZERO fabricated floors. pct stays 0 until real byte
-                    // counters arrive; the UI renders an honest indeterminate
-                    // state instead of a made-up early percentage.
-                    progress_pct: 0.0,
-                    speed_text: None,
-                    eta_text: None,
-                    download_id: None,
-                    file_offset_bytes: 0,
-                    prev_downloaded: 0,
-                    last_file_total: 0,
-                    phase: "downloading".into(),
-                    detail: None,
-                    downloaded_bytes: 0,
-                    total_bytes: None,
-                    speed_bps: None,
-                    eta_secs: None,
-                },
-            );
-        }
-
-        tokio::spawn(async move {
-            use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader as TokioBufReader};
-
-            let job_started = std::time::SystemTime::now();
-            let _guard = ActiveMediaJobGuard::new(active_counter);
-            let _permit = if use_semaphore {
-                sem.acquire_owned().await.ok()
-            } else {
-                None
-            };
-
-            let _ = db.with_conn(|conn| {
-                conn.execute(
-                    "UPDATE media_history SET status = 'downloading' WHERE id = ?1",
-                    rusqlite::params![hist_id],
-                )?;
-                Ok(())
-            });
-            // r36: the old fabricated floor (max(3.0)) is gone — the bar now
-            // moves ONLY when yt-dlp reports real bytes (see stdout sampler).
-
-            // r31: every job downloads into its OWN staging directory, then the
-            // verified file is committed atomically to the final folder. This
-            // proves file-ownership (invariant: never associate a pre-existing
-            // or concurrent file with this job) and enables precise diagnostics.
-            let staging_dir = staging_dir_for(&out_dir, &hist_id);
-            let _ = std::fs::create_dir_all(&staging_dir);
-            let template = staging_dir.join("%(title).80s.%(ext)s");
-            let ffmpeg_bin = ConverterManager::find_binary("ffmpeg");
-
-            let mut cmd = crate::tokio_cmd_no_window(ytdlp);
-            // r36: yt-dlp is a Python program — on Windows a piped stdout is
-            // block-buffered unless the child is told otherwise. Without this,
-            // progress lines arrive in one late burst (bar stuck, then rapid
-            // 100%). PYTHONUNBUFFERED forces line delivery as they are written
-            // (no-op for frozen/compiled builds, decisive for pip/exe wheels).
-            cmd.env("PYTHONUNBUFFERED", "1")
-                .env("PYTHONIOENCODING", "utf-8")
-                .arg("--no-warnings")
-                .arg("--geo-bypass")
-                .arg("--newline")
-                // r33: parallel fragment fetching (HLS/DASH) + bounded retries
-                .args([
-                    "--concurrent-fragments", "8",
-                    "--retries", "3",
-                    "--fragment-retries", "3",
-                ])
-                // r38 ROOT-CAUSE FIX: `--print` implies `--quiet`, and quiet mode
-                // suppresses ALL screen output — including the progress template
-                // (empirically verified: with --print alone, ZERO NEXUS_PROG
-                // lines reach stdout OR stderr; the bar sat at "Starting…"
-                // forever). `--progress` forces progress output even in quiet
-                // mode; verified to deliver samples on stdout (16/16 lines on
-                // a 5MB probe), which the stdout sampler below parses.
-                .arg("--progress")
-                .arg("--progress-template")
-                // r34: raw counters (bytes/speed/eta/fragments) instead of the
-                // human-formatted strings — the percentage is computed from real
-                // byte counts, never from yt-dlp's rounded display value.
-                .arg("download:NEXUS_PROG:%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(progress.fragment_index)s|%(progress.fragment_count)s")
-                .arg("--user-agent")
-                .arg("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-                .arg("--no-playlist")
-                .arg("--print")
-                .arg("after_move:filepath")
-                .arg("-o")
-                .arg(&template)
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::piped());
-
-            if platform_name == "YouTube" {
-                cmd.args(["--extractor-args", "youtube:player_client=default,ios,web"]);
-            }
-
-            if let Some(ref ff) = ffmpeg_bin {
-                if let Some(ff_dir) = ff.parent() {
-                    cmd.arg("--ffmpeg-location").arg(ff_dir);
-                }
-            }
-
-            if want_audio {
-                let af = if fmt_is_audio_only {
-                    fmt_container.as_str()
-                } else {
-                    req_audio_fmt.as_deref().unwrap_or("mp3")
-                };
-                if ffmpeg_bin.is_some() {
-                    cmd.args([
-                        "-f",
-                        "ba/b",
-                        "-x",
-                        "--audio-format",
-                        af,
-                        "--audio-quality",
-                        "0",
-                    ]);
-                } else {
-                    cmd.args(["-f", "ba[ext=m4a]/ba/b"]);
-                }
-            } else if let Some(res_num) = fmt_id.strip_prefix("res-") {
-                let sort_spec = format!("res:{},ext:mp4:m4a", res_num);
-                if ffmpeg_bin.is_some() {
-                    cmd.args([
-                        "-S",
-                        &sort_spec,
-                        "-f",
-                        "bv*+ba/b",
-                        "--merge-output-format",
-                        "mp4",
-                    ]);
-                } else {
-                    cmd.args(["-S", &sort_spec, "-f", "b[ext=mp4]/b"]);
-                }
-            } else if ffmpeg_bin.is_some() {
-                cmd.args([
-                    "-S",
-                    "ext:mp4:m4a",
-                    "-f",
-                    "bv*+ba/b",
-                    "--merge-output-format",
-                    "mp4",
-                ]);
-            } else {
-                cmd.args(["-f", "b[ext=mp4]/b"]);
-            }
-
-            cmd.arg(&source_url);
-
-            let mut child = match cmd.spawn() {
-                Ok(c) => c,
-                Err(e) => {
-                    let err_str = e.to_string();
-                    let _ = db.with_conn(|conn| {
-                        conn.execute(
-                            "UPDATE media_history SET status = 'failed', error_msg = ?1 WHERE id = ?2",
-                            rusqlite::params![err_str, hist_id],
-                        )?;
-                        Ok(())
-                    });
-                    if let Ok(mut map) = prog_map.lock() {
-                        map.remove(&hist_id);
-                    }
-                    return;
-                }
-            };
-
-            let stdout = child.stdout.take();
-            let stderr = child.stderr.take();
-
-            let prog_clone = prog_map.clone();
-            let hist_for_out = hist_id.clone();
-            let stdout_task = tokio::spawn(async move {
-                let mut non_prog_lines: Vec<String> = Vec::new();
-                if let Some(out) = stdout {
-                    // r36: byte-stream reader splitting on \n AND \r so every
-                    // progress update is sampled the moment it is written.
-                    let mut reader = TokioBufReader::new(out);
-                    let mut acc: Vec<u8> = Vec::new();
-                    let mut chunk = [0u8; 8192];
-                    let process_line = |line: &str, non_prog: &mut Vec<String>| {
-                        if let Some(smp) = parse_ytdlp_progress_line(line) {
-                            if let Ok(mut map) = prog_clone.lock() {
-                                if let Some(entry) = map.get_mut(&hist_for_out) {
-                                    apply_progress_sample(entry, &smp);
-                                }
-                            }
-                        } else {
-                            let t = line.trim();
-                            // r34: yt-dlp prints the final after_move filepath on
-                            // stdout once every merge/move step is done.
-                            if !t.is_empty() && Path::new(t).is_file() {
-                                if let Ok(mut map) = prog_clone.lock() {
-                                    if let Some(entry) = map.get_mut(&hist_for_out) {
-                                        entry.phase = "finalizing".into();
-                                        entry.progress_pct = entry.progress_pct.max(92.0);
-                                    }
-                                }
-                            }
-                            if !t.is_empty() {
-                                non_prog.push(t.to_string());
-                            }
-                        }
-                    };
-                    loop {
-                        let n = match reader.read(&mut chunk).await {
-                            Ok(0) | Err(_) => break,
-                            Ok(n) => n,
-                        };
-                        for line in push_stream_lines(&mut acc, &chunk[..n]) {
-                            process_line(&line, &mut non_prog_lines);
-                        }
-                    }
-                    // EOF: flush a trailing partial line (no newline at exit).
-                    if !acc.is_empty() {
-                        let tail = String::from_utf8_lossy(&acc).into_owned();
-                        acc.clear();
-                        process_line(&tail, &mut non_prog_lines);
-                    }
-                }
-                non_prog_lines
-            });
-
-            let prog_err = prog_map.clone();
-            let hist_err = hist_id.clone();
-            let stderr_task = tokio::spawn(async move {
-                let mut err_lines: Vec<String> = Vec::new();
-                if let Some(err) = stderr {
-                    let mut lines = TokioBufReader::new(err).lines();
-                    while let Ok(Some(line)) = lines.next_line().await {
-                        let t = line.trim().to_string();
-                        if !t.is_empty() {
-                            // r34: phases come from yt-dlp's own log markers —
-                            // real execution stages, never invented.
-                            let phase_update = if t.contains("[Merger]") {
-                                Some(("merging", 85.0))
-                            } else if t.contains("[ExtractAudio]") {
-                                Some(("extracting_audio", 85.0))
-                            } else if t.contains("[Metadata]") || t.contains("[Fixup") {
-                                Some(("finalizing", 92.0))
-                            } else {
-                                None
-                            };
-                            if let Some((ph, min_pct)) = phase_update {
-                                if let Ok(mut map) = prog_err.lock() {
-                                    if let Some(entry) = map.get_mut(&hist_err) {
-                                        entry.phase = ph.into();
-                                        entry.detail = None;
-                                        entry.progress_pct = entry.progress_pct.max(min_pct);
-                                    }
-                                }
-                            }
-                            err_lines.push(t);
-                        }
-                    }
-                }
-                err_lines.join("\n")
-            });
-
-            let wait_res = child.wait().await;
-            let stdout_lines = stdout_task.await.unwrap_or_default();
-            let stderr_str = stderr_task.await.unwrap_or_default();
-
-            match wait_res {
-                Ok(status) if status.success() => {
-                    // r34: verification phase — the real probe work below decides
-                    // completion; 100% is only reported by completed status.
-                    if let Ok(mut map) = prog_map.lock() {
-                        if let Some(entry) = map.get_mut(&hist_id) {
-                            entry.phase = "verifying".into();
-                            entry.detail = None;
-                            entry.progress_pct = entry.progress_pct.max(94.0);
-                        }
-                    }
-                    // r31: resolve the job's file inside the per-job staging dir.
-                    // 1) the printed after_move path (must be a non-empty file
-                    //    INSIDE the staging dir), 2) scan of the staging dir.
-                    // Every candidate must pass size>0 and, when ffprobe is
-                    // available, a media integrity probe before commit.
-                    let staging_canon = std::fs::canonicalize(&staging_dir).unwrap_or_else(|_| staging_dir.clone());
-                    let printed = stdout_lines
-                        .iter()
-                        .rev()
-                        .map(|l| l.trim())
-                        .find(|l| {
-                            !l.is_empty()
-                                && Path::new(l).is_file()
-                                && std::fs::canonicalize(l)
-                                    .map(|c| c.starts_with(&staging_canon))
-                                    .unwrap_or(false)
-                        })
-                        .map(PathBuf::from);
-                    let mut scanned = candidate_media_files(&staging_dir);
-                    if let Some(p) = &printed {
-                        scanned.insert(0, p.clone());
-                    }
-                    let _ = job_started; // ownership guaranteed by exclusive staging dir
-                    let mut committed: Option<PathBuf> = None;
-                    let mut probe_errors: Vec<String> = Vec::new();
-                    for cand in scanned.iter().take(5) {
-                        if !file_nonempty(cand) {
-                            probe_errors.push(format!("{}: zero bytes", cand.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
-                            continue;
-                        }
-                        match probe_media_file(cand) {
-                            Ok(_) => { committed = Some(cand.clone()); break; }
-                            Err(e) => probe_errors.push(format!("{}: {}", cand.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), e)),
-                        }
-                    }
-                    match committed {
-                        Some(cand) => {
-                            // Atomic commit into the final media folder with a
-                            // collision-safe unique name.
-                            let dest = unique_destination(&out_dir, &cand);
-                            let commit_res = std::fs::rename(&cand, &dest)
-                                .or_else(|_| {
-                                    std::fs::copy(&cand, &dest).map(|_| {
-                                        let _ = std::fs::remove_file(&cand);
-                                    })
-                                });
-                            match commit_res {
-                                Ok(_) => {
-                                    let _ = db.with_conn(|conn| {
-                                        conn.execute(
-                                            "UPDATE media_history SET status = 'completed', output_path = ?1 WHERE id = ?2",
-                                            rusqlite::params![dest.to_string_lossy(), hist_id],
-                                        )?;
-                                        Ok(())
-                                    });
-                                    logger.info(
-                                        "media",
-                                        &format!(
-                                            "Completed {} download: '{}' ({} bytes, verified+committed)",
-                                            platform_name,
-                                            title_name,
-                                            std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0)
-                                        ),
-                                    );
-                                }
-                                Err(e) => {
-                                    let _ = db.with_conn(|conn| {
-                                        conn.execute(
-                                            "UPDATE media_history SET status = 'failed', error_msg = ?1 WHERE id = ?2",
-                                            rusqlite::params![format!("Downloaded file verified but could not be committed to the library: {}", e), hist_id],
-                                        )?;
-                                        Ok(())
-                                    });
-                                    logger.error("media", &format!("Commit failed for job {}: {}", hist_id, e));
-                                }
-                            }
-                        }
-                        None => {
-                            let artifacts = classify_staging_artifacts(&staging_dir);
-                            let mut msg = String::from("Extractor exited successfully but no verifiable media file was produced.");
-                            if !artifacts.is_empty() {
-                                msg.push_str(&format!(" Found: {}.", artifacts));
-                            }
-                            if !stderr_str.is_empty() {
-                                let tail: Vec<&str> = stderr_str.lines().rev().take(3).collect();
-                                let mut t: Vec<String> = tail.into_iter().rev().map(|s| redact_url_for_log(s)).collect();
-                                t.truncate(3);
-                                msg.push_str(&format!(" Extractor stderr: {}", t.join(" | ")));
-                            }
-                            if !probe_errors.is_empty() {
-                                msg.push_str(&format!(" Candidates rejected: {}.", probe_errors.join("; ")));
-                            }
-                            let _ = db.with_conn(|conn| {
-                                conn.execute(
-                                    "UPDATE media_history SET status = 'failed', error_msg = ?1 WHERE id = ?2",
-                                    rusqlite::params![msg, hist_id],
-                                )?;
-                                Ok(())
-                            });
-                            logger.error("media", &format!("Job {} failed: {}", hist_id, redact_url_for_log(&msg)));
-                        }
-                    }
-                }
-                Ok(status) => {
-                    // r31: rich, redacted diagnostics on real extractor failures.
-                    let exit_code = status.code().unwrap_or(-1);
-                    let artifacts = classify_staging_artifacts(&staging_dir);
-                    let mut msg = if stderr_str.is_empty() {
-                        format!("Stream extractor exited with error code {}.", exit_code)
-                    } else {
-                        let tail: Vec<String> = stderr_str
-                            .lines()
-                            .rev()
-                            .take(3)
-                            .map(redact_url_for_log)
-                            .collect();
-                        format!(
-                            "Stream extractor exited with error code {}. Extractor stderr: {}",
-                            exit_code,
-                            tail.into_iter().rev().collect::<Vec<_>>().join(" | ")
-                        )
-                    };
-                    if !artifacts.is_empty() {
-                        msg.push_str(&format!(" Found: {}.", artifacts));
-                    }
-                    logger.error(
-                        "media",
-                        &format!(
-                            "Job {} extractor exit {} for '{}'",
-                            hist_id, exit_code, redact_url_for_log(&source_url)
-                        ),
-                    );
-                    let _ = db.with_conn(|conn| {
-                        conn.execute(
-                            "UPDATE media_history SET status = 'failed', error_msg = ?1 WHERE id = ?2",
-                            rusqlite::params![msg, hist_id],
-                        )?;
-                        Ok(())
-                    });
-                }
-                Err(e) => {
-                    let err_str = e.to_string();
-                    let _ = db.with_conn(|conn| {
-                        conn.execute(
-                            "UPDATE media_history SET status = 'failed', error_msg = ?1 WHERE id = ?2",
-                            rusqlite::params![err_str, hist_id],
-                        )?;
-                        Ok(())
-                    });
-                }
-            }
-
-            if let Ok(mut map) = prog_map.lock() {
-                map.remove(&hist_id);
-            }
-            // r31: best-effort cleanup of the per-job staging directory.
-            let _ = std::fs::remove_dir_all(&staging_dir);
-                    // r34: drop the per-media-root `.staging` parent when it is now
-                    // empty, so the final media folder stays clean (fails silently
-                    // while other jobs are still using it).
-                    if let Some(root) = staging_dir.parent() {
-                        let _ = std::fs::remove_dir(root);
-                    }
-        });
-    }
-
-    fn attach_direct_download_monitor(
-        &self,
-        hist_id: String,
-        dl_id: String,
-        do_extract: bool,
-        target_audio: String,
-        audio_dir: String,
-    ) {
-        if let Ok(mut map) = self.live_progress.lock() {
-            map.insert(
-                hist_id.clone(),
-                LiveMediaProgress {
-                    progress_pct: 0.0,
-                    speed_text: None,
-                    eta_text: None,
-                    download_id: Some(dl_id.clone()),
-                    file_offset_bytes: 0,
-                    prev_downloaded: 0,
-                    last_file_total: 0,
-                    phase: "downloading".into(),
-                    detail: None,
-                    downloaded_bytes: 0,
-                    total_bytes: None,
-                    speed_bps: None,
-                    eta_secs: None,
-                },
-            );
-        }
-
-        let db = self.db.clone();
-        let dl_mgr = self.downloader.clone();
-        let conv_mgr = self.converter.clone();
-        let prog_map = self.live_progress.clone();
-
-        tokio::spawn(async move {
-            let mut marked_downloading = false;
-            for _ in 0..400 {
-                tokio::time::sleep(Duration::from_millis(250)).await;
-                if let Ok(Some(cur)) = dl_mgr.get_item(&dl_id) {
-                    if cur.status == "downloading" && !marked_downloading {
-                        marked_downloading = true;
-                        let _ = db.with_conn(|conn| {
-                            conn.execute(
-                                "UPDATE media_history SET status = 'downloading' WHERE id = ?1 AND status = 'queued'",
-                                rusqlite::params![hist_id],
-                            )?;
-                            Ok(())
-                        });
-                    }
-                    if cur.status == "completed" {
-                        if do_extract {
-                            if let Ok(conv_job) =
-                                conv_mgr.enqueue(crate::converter::ConversionRequest {
-                                    source_path: cur.final_path.clone(),
-                                    target_format: target_audio,
-                                    quality_preset: Some("high".into()),
-                                    preserve_metadata: Some(true),
-                                    output_dir: Some(audio_dir),
-                                })
-                            {
-                                for _ in 0..240 {
-                                    tokio::time::sleep(Duration::from_millis(250)).await;
-                                    if let Ok(jobs) = conv_mgr.list_jobs() {
-                                        if let Some(j) =
-                                            jobs.into_iter().find(|j| j.id == conv_job.id)
-                                        {
-                                            if j.status == "completed" {
-                                                // r29 fix: same file-existence guarantee
-                                                // as the direct path branch.
-                                                let cand = PathBuf::from(&j.output_path);
-                                                let resolved = if cand.is_file() {
-                                                    Some(cand)
-                                                } else {
-                                                    newest_media_file_in(
-                                                        cand.parent().unwrap_or_else(|| Path::new(".")),
-                                                        None,
-                                                    )
-                                                };
-                                                match resolved {
-                                                    Some(p) => {
-                                                        let _ = db.with_conn(|conn| {
-                                                            conn.execute(
-                                                                "UPDATE media_history SET status = 'completed', output_path = ?1 WHERE id = ?2",
-                                                                rusqlite::params![p.to_string_lossy(), hist_id],
-                                                            )?;
-                                                            Ok(())
-                                                        });
-                                                    }
-                                                    None => {
-                                                        let _ = db.with_conn(|conn| {
-                                                            conn.execute(
-                                                                "UPDATE media_history SET status = 'failed', error_msg = ?1 WHERE id = ?2",
-                                                                rusqlite::params![
-                                                                    "Audio extraction completed but the output file was not found on disk.",
-                                                                    hist_id
-                                                                ],
-                                                            )?;
-                                                            Ok(())
-                                                        });
-                                                    }
-                                                }
-                                                break;
-                                            } else if j.status == "failed"
-                                                || j.status == "cancelled"
-                                            {
-                                                let _ = db.with_conn(|conn| {
-                                                    conn.execute(
-                                                        "UPDATE media_history SET status = 'failed', error_msg = ?1 WHERE id = ?2",
-                                                        rusqlite::params![j.error_msg, hist_id],
-                                                    )?;
-                                                    Ok(())
-                                                });
-                                                break;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            // r29 fix: verify the recorded file actually exists; if
-                            // not, resolve the newest media file in its folder so
-                            // "completed" always points at a REAL file.
-                            let cand = PathBuf::from(&cur.final_path);
-                            let resolved = if cand.is_file() {
-                                Some(cand)
-                            } else {
-                                newest_media_file_in(
-                                    cand.parent().unwrap_or_else(|| Path::new(".")),
-                                    None,
-                                )
-                            };
-                            match resolved {
-                                Some(p) => {
-                                    let _ = db.with_conn(|conn| {
-                                        conn.execute(
-                                            "UPDATE media_history SET status = 'completed', output_path = ?1 WHERE id = ?2",
-                                            rusqlite::params![p.to_string_lossy(), hist_id],
-                                        )?;
-                                        Ok(())
-                                    });
-                                }
-                                None => {
-                                    let _ = db.with_conn(|conn| {
-                                        conn.execute(
-                                            "UPDATE media_history SET status = 'failed', error_msg = ?1 WHERE id = ?2",
-                                            rusqlite::params![
-                                                "Download reported completed but the output file was not found on disk.",
-                                                hist_id
-                                            ],
-                                        )?;
-                                        Ok(())
-                                    });
-                                }
-                            }
-                        }
-                        break;
-                    } else if cur.status == "failed" || cur.status == "cancelled" {
-                        let _ = db.with_conn(|conn| {
-                            conn.execute(
-                                "UPDATE media_history SET status = ?1, error_msg = ?2 WHERE id = ?3",
-                                rusqlite::params![cur.status, cur.error_msg, hist_id],
-                            )?;
-                            Ok(())
-                        });
-                        break;
-                    }
-                }
-            }
-            if let Ok(mut map) = prog_map.lock() {
-                map.remove(&hist_id);
-            }
-        });
-    }
-
-    pub async fn start_download(
-        &self,
-        req: MediaDownloadRequest,
-    ) -> NexusResult<Vec<MediaHistoryEntry>> {
-        let meta = self.inspect_url(&req.source_url).await?;
-        if meta.drm_protected {
-            return Err(NexusError::MediaRestricted(
-                "DRM-protected content cannot be downloaded.".into(),
-            ));
-        }
-
-        let app_settings = self.settings.get()?;
-        // r33: media downloads land in the dedicated media folder (Windows default
-        // C:\Nexus-Videos) so "View in Folder" opens exactly that directory.
-        let mut base_media_dir = app_settings.effective_media_dir();
-        if let Err(e) = std::fs::create_dir_all(&base_media_dir) {
-            self.logger.warn(
-                "media",
-                &format!(
-                    "Media directory {} unavailable ({}); falling back to Downloads/Media",
-                    base_media_dir.display(),
-                    e
-                ),
-            );
-            base_media_dir = PathBuf::from(&app_settings.download_dir).join("Media");
-            std::fs::create_dir_all(&base_media_dir)?;
-        }
-
-        let mut results = Vec::new();
-
-        let chosen_fmt_opt = req
-            .format_id
-            .as_ref()
-            .and_then(|fid| meta.formats.iter().find(|f| &f.id == fid))
-            .or_else(|| meta.formats.first());
-
-        // Playlist / Multi-Item Selective Picker Mode
-        if let Some(indices) = &req.selected_collection_indices {
-            if !indices.is_empty() {
-                let any_requires_ytdlp = indices.iter().any(|&idx| {
-                    meta.collection_items
-                        .iter()
-                        .find(|c| c.index == idx)
-                        .map(|c| c.requires_ytdlp)
-                        .unwrap_or(false)
-                });
-                let ytdlp_bin = if any_requires_ytdlp {
-                    Some(match ConverterManager::find_binary("yt-dlp") {
-                        Some(b) => b,
-                        None => self.ensure_ytdlp_engine().await?,
-                    })
-                } else {
-                    None
-                };
-
-                let fmt_id = chosen_fmt_opt
-                    .map(|f| f.id.clone())
-                    .unwrap_or_else(|| "res-1080".into());
-                let fmt_container = chosen_fmt_opt
-                    .map(|f| f.container.clone())
-                    .unwrap_or_else(|| "mp4".into());
-                let fmt_is_audio_only = chosen_fmt_opt.map(|f| f.is_audio_only).unwrap_or(false);
-                let want_audio = req.extract_audio || fmt_is_audio_only;
-                let quality_label = if want_audio {
-                    format!(
-                        "{} Audio",
-                        req.audio_format.as_deref().unwrap_or("mp3").to_uppercase()
-                    )
-                } else {
-                    chosen_fmt_opt
-                        .map(|f| f.quality.clone())
-                        .unwrap_or_else(|| "1080p HD".into())
-                };
-
-                for &idx in indices {
-                    let Some(item) = meta.collection_items.iter().find(|c| c.index == idx) else {
-                        continue;
-                    };
-
-                    if item.requires_ytdlp {
-                        let out_dir = base_media_dir.clone();
-                        std::fs::create_dir_all(&out_dir)?;
-
-                        let entry = self.record_history(
-                            &meta.platform,
-                            &item.media_url,
-                            &item.title,
-                            item.author.as_deref().or(meta.author.as_deref()),
-                            item.thumbnail_url
-                                .as_deref()
-                                .or(meta.thumbnail_url.as_deref()),
-                            &quality_label,
-                            want_audio,
-                            None,
-                            "queued",
-                            None,
-                        )?;
-
-                        self.spawn_ytdlp_job(
-                            ytdlp_bin.clone().unwrap(),
-                            entry.id.clone(),
-                            item.media_url.clone(),
-                            meta.platform.clone(),
-                            item.title.clone(),
-                            out_dir,
-                            fmt_id.clone(),
-                            fmt_container.clone(),
-                            fmt_is_audio_only,
-                            want_audio,
-                            req.audio_format.clone(),
-                            true,
-                        );
-                        results.push(entry);
-                    } else {
-                        // r33: files land directly in the media folder; the old
-                        // Video/Audio/Images name survives only as a record label.
-                        let is_img = item.media_type == "image";
-                        let sub = if is_img {
-                            "Images"
-                        } else if want_audio || item.media_type == "audio" {
-                            "Audio"
-                        } else {
-                            "Video"
-                        };
-                        let out_dir = base_media_dir.clone();
-                        std::fs::create_dir_all(&out_dir)?;
-
-                        let safe_stem: String = item
-                            .title
-                            .chars()
-                            .map(|c| {
-                                if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' {
-                                    c
-                                } else {
-                                    '_'
-                                }
-                            })
-                            .take(64)
-                            .collect();
-                        let ext = Url::parse(&item.media_url)
-                            .ok()
-                            .and_then(|u| {
-                                Path::new(u.path())
-                                    .extension()
-                                    .and_then(|e| e.to_str())
-                                    .map(|s| s.to_lowercase())
-                            })
-                            .filter(|e| !e.is_empty())
-                            .unwrap_or_else(|| if is_img { "jpg".into() } else { "mp4".into() });
-                        let fname = format!("{}.{}", safe_stem.trim().replace(' ', "_"), ext);
-
-                        let dl = self.downloader.enqueue(EnqueueDownloadRequest {
-                            url: item.media_url.clone(),
-                            filename: Some(fname),
-                            category: Some(sub.into()),
-                            destination_dir: Some(out_dir.to_string_lossy().into_owned()),
-                            scheduled_at: None,
-                        })?;
-
-                        let entry = self.record_history(
-                            &meta.platform,
-                            &item.media_url,
-                            &item.title,
-                            item.author.as_deref().or(meta.author.as_deref()),
-                            item.thumbnail_url.as_deref(),
-                            if is_img {
-                                "Original HD"
-                            } else {
-                                &quality_label
-                            },
-                            want_audio && !is_img,
-                            Some(&dl.final_path),
-                            "queued",
-                            None,
-                        )?;
-
-                        let do_extract = want_audio && !is_img && ext != "mp3";
-                        self.attach_direct_download_monitor(
-                            entry.id.clone(),
-                            dl.id,
-                            do_extract,
-                            req.audio_format.clone().unwrap_or_else(|| "mp3".into()),
-                            out_dir.to_string_lossy().into_owned(),
-                        );
-                        results.push(entry);
-                    }
-                }
-                return Ok(results);
-            }
-        }
-
-        // Single format selection
-        let chosen_fmt = chosen_fmt_opt.ok_or_else(|| {
-            NexusError::MediaRestricted(meta.restriction_notice.clone().unwrap_or_else(|| {
-                "No permitted downloadable media streams were found at this URL.".into()
-            }))
-        })?;
-
-        if chosen_fmt.requires_ytdlp {
-            let ytdlp = match ConverterManager::find_binary("yt-dlp") {
-                Some(b) => b,
-                None => self.ensure_ytdlp_engine().await?,
-            };
-            let out_dir = base_media_dir.clone();
-            std::fs::create_dir_all(&out_dir)?;
-            let want_audio = req.extract_audio || chosen_fmt.is_audio_only;
-
-            let mut entry = self.record_history(
-                &meta.platform,
-                &req.source_url,
-                &meta.title,
-                meta.author.as_deref(),
-                meta.thumbnail_url.as_deref(),
-                &chosen_fmt.quality,
-                want_audio,
-                None,
-                "downloading",
-                None,
-            )?;
-            entry.progress_pct = 3.0;
-
-            self.spawn_ytdlp_job(
-                ytdlp,
-                entry.id.clone(),
-                req.source_url.clone(),
-                meta.platform.clone(),
-                meta.title.clone(),
-                out_dir,
-                chosen_fmt.id.clone(),
-                chosen_fmt.container.clone(),
-                chosen_fmt.is_audio_only,
-                want_audio,
-                req.audio_format.clone(),
-                false,
-            );
-
-            results.push(entry);
-            return Ok(results);
-        }
-
-        let direct_url = chosen_fmt.direct_url.as_ref().ok_or_else(|| {
-            NexusError::MediaRestricted("Direct stream URL is unavailable for this format.".into())
-        })?;
-
-        // r33: land directly in the media folder; keep the semantic label.
-        let sub = if chosen_fmt.is_image {
-            "Images"
-        } else if req.extract_audio || chosen_fmt.is_audio_only {
-            "Audio"
-        } else {
-            "Video"
-        };
-        let out_dir = base_media_dir.clone();
-        std::fs::create_dir_all(&out_dir)?;
-
-        let safe_stem: String = meta
-            .title
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .take(64)
-            .collect();
-        let needs_ffmpeg_extract =
-            (req.extract_audio && !chosen_fmt.is_image && !chosen_fmt.is_audio_only)
-                || chosen_fmt.id == "extract-mp3";
-
-        let dl_ext = if needs_ffmpeg_extract {
-            Url::parse(direct_url)
-                .ok()
-                .and_then(|u| {
-                    Path::new(u.path())
-                        .extension()
-                        .and_then(|e| e.to_str())
-                        .map(|s| s.to_lowercase())
-                })
-                .filter(|e| !e.is_empty())
-                .unwrap_or_else(|| chosen_fmt.container.clone())
-        } else {
-            chosen_fmt.container.clone()
-        };
-
-        let filename = format!("{}.{}", safe_stem.trim().replace(' ', "_"), dl_ext);
-
-        let dl = self.downloader.enqueue(EnqueueDownloadRequest {
-            url: direct_url.clone(),
-            filename: Some(filename),
-            category: Some(sub.into()),
-            destination_dir: Some(out_dir.to_string_lossy().into_owned()),
-            scheduled_at: None,
-        })?;
-
-        let entry = self.record_history(
-            &meta.platform,
-            &req.source_url,
-            &meta.title,
-            meta.author.as_deref(),
-            meta.thumbnail_url.as_deref(),
-            &chosen_fmt.quality,
-            req.extract_audio || chosen_fmt.is_audio_only,
-            Some(&dl.final_path),
-            "queued",
-            None,
-        )?;
-
-        self.attach_direct_download_monitor(
-            entry.id.clone(),
-            dl.id,
-            needs_ffmpeg_extract,
-            req.audio_format.clone().unwrap_or_else(|| "mp3".into()),
-            out_dir.to_string_lossy().into_owned(),
-        );
-
-        self.logger.info(
-            "media",
-            &format!(
-                "Queued media download '{}' from {}",
-                meta.title, meta.platform
-            ),
-        );
-        results.push(entry);
-        Ok(results)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn record_history(
-        &self,
-        platform: &str,
-        source_url: &str,
-        title: &str,
-        author: Option<&str>,
-        thumbnail_url: Option<&str>,
-        quality: &str,
-        audio_only: bool,
-        output_path: Option<&str>,
-        status: &str,
-        error_msg: Option<&str>,
-    ) -> NexusResult<MediaHistoryEntry> {
-        let progress_pct = if status == "completed" { 100.0 } else { 0.0 };
-        let entry = MediaHistoryEntry {
-            id: Uuid::new_v4().to_string(),
-            platform: platform.to_string(),
-            source_url: source_url.to_string(),
-            title: title.to_string(),
-            author: author.map(String::from),
-            thumbnail_url: thumbnail_url.map(String::from),
-            quality: quality.to_string(),
-            audio_only,
-            output_path: output_path.map(String::from),
-            status: status.to_string(),
-            error_msg: error_msg.map(String::from),
-            created_at: Utc::now().to_rfc3339(),
-            progress_pct,
-            speed_text: None,
-            eta_text: None,
-            downloaded_bytes: None,
-            total_bytes: None,
-            speed_bps: None,
-            eta_secs: None,
-            phase: None,
-            detail: None,
-        };
-
-        self.db.with_conn(|conn| {
-            conn.execute(
-                r#"
-                INSERT INTO media_history (
-                    id, platform, source_url, title, author, thumbnail_url,
-                    quality, audio_only, output_path, status, error_msg, created_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
-                "#,
-                params![
-                    entry.id,
-                    entry.platform,
-                    entry.source_url,
-                    entry.title,
-                    entry.author,
-                    entry.thumbnail_url,
-                    entry.quality,
-                    if entry.audio_only { 1 } else { 0 },
-                    entry.output_path,
-                    entry.status,
-                    entry.error_msg,
-                    entry.created_at,
-                ],
-            )?;
-            Ok(())
-        })?;
-        Ok(entry)
-    }
-
-    pub fn list_history(&self) -> NexusResult<Vec<MediaHistoryEntry>> {
-        let mut list = self.db.with_conn(|conn| {
-            let mut stmt = conn.prepare(
-                r#"
-                SELECT id, platform, source_url, title, author, thumbnail_url,
-                       quality, audio_only, output_path, status, error_msg, created_at
-                FROM media_history ORDER BY created_at DESC LIMIT 100
-                "#,
-            )?;
-            let rows = stmt.query_map([], |r| {
-                let status: String = r.get(9)?;
-                let base_pct = if status == "completed" { 100.0 } else { 0.0 };
-                Ok(MediaHistoryEntry {
-                    id: r.get(0)?,
-                    platform: r.get(1)?,
-                    source_url: r.get(2)?,
-                    title: r.get(3)?,
-                    author: r.get(4)?,
-                    thumbnail_url: r.get(5)?,
-                    quality: r.get(6)?,
-                    audio_only: r.get::<_, i64>(7)? != 0,
-                    output_path: r.get(8)?,
-                    status,
-                    error_msg: r.get(10)?,
-                    created_at: r.get(11)?,
-                    progress_pct: base_pct,
-                    speed_text: None,
-                    eta_text: None,
-                    downloaded_bytes: None,
-                    total_bytes: None,
-                    speed_bps: None,
-                    eta_secs: None,
-                    phase: None,
-                    detail: None,
-                })
-            })?;
-            let mut out = Vec::new();
-            for r in rows {
-                out.push(r?);
-            }
-            Ok(out)
-        })?;
-
-        // Enrich active queued/downloading items with live progress & speed telemetry
-        let snapshot_map = self
-            .live_progress
-            .lock()
-            .ok()
-            .map(|m| m.clone())
-            .unwrap_or_default();
-
-        for item in &mut list {
-            if item.status == "completed" {
-                item.progress_pct = 100.0;
-                continue;
-            }
-            if let Some(live) = snapshot_map.get(&item.id) {
-                if let Some(ref dl_id) = live.download_id {
-                    if let Ok(Some(dl_item)) = self.downloader.get_item(dl_id) {
-                        // r34: byte-exact telemetry for direct downloads as well.
-                        if dl_item.downloaded_bytes > 0 {
-                            item.downloaded_bytes = Some(dl_item.downloaded_bytes);
-                        }
-                        item.total_bytes = dl_item.total_bytes.filter(|&t| t > 0);
-                        item.phase = Some("downloading".into());
-                        if let Some(tot) = dl_item.total_bytes.filter(|&t| t > 0) {
-                            item.progress_pct = ((dl_item.downloaded_bytes as f64 / tot as f64)
-                                * 100.0)
-                                .clamp(0.0, 99.5);
-                        }
-                        // r36: when the total size is unknown the pct HOLDS —
-                        // bytes/speed telemetry is still surfaced and the UI
-                        // renders the honest indeterminate state (no 50% guess).
-                        if dl_item.speed_bps > 0 {
-                            let mbps = dl_item.speed_bps as f64 / (1024.0 * 1024.0);
-                            item.speed_text = Some(if mbps >= 1.0 {
-                                format!("{:.1} MB/s", mbps)
-                            } else {
-                                format!("{:.0} KB/s", dl_item.speed_bps as f64 / 1024.0)
-                            });
-                        }
-                        if let Some(eta) = dl_item.eta_secs.filter(|&e| e > 0) {
-                            item.eta_text = Some(format!("{}s", eta));
-                        }
-                    }
-                } else {
-                    item.progress_pct = live.progress_pct;
-                    item.speed_text = live.speed_text.clone();
-                    item.eta_text = live.eta_text.clone();
-                    // r34: byte-exact counters + real phase surfaced to the UI.
-                    if live.downloaded_bytes > 0 {
-                        item.downloaded_bytes = Some(live.downloaded_bytes);
-                    }
-                    item.total_bytes = live.total_bytes;
-                    item.speed_bps = live.speed_bps;
-                    item.eta_secs = live.eta_secs;
-                    item.detail = live.detail.clone();
-                    if !live.phase.is_empty() {
-                        item.phase = Some(live.phase.clone());
-                    }
-                }
-            }
-        }
-
-        Ok(list)
-    }
-
-    pub fn clear_history(&self) -> NexusResult<usize> {
-        self.db.with_conn(|conn| {
-            let n = conn.execute("DELETE FROM media_history", [])?;
-            Ok(n)
-        })
     }
 }
 
@@ -3992,55 +2850,6 @@ mod tests {
 }
 
 #[cfg(test)]
-mod r30_output_path_tests {
-    use super::*;
-    use tempfile::tempdir;
-
-    // r30 regression tests: the "Video.txt" bug — output_path must always be a
-    // REAL media file, never a directory, with an honest 'failed' fallback.
-    #[test]
-    fn newest_media_file_prefers_latest_media_and_skips_temp() {
-        let dir = tempdir().expect("tempdir");
-        let p = dir.path();
-        std::fs::write(p.join("old.mp4"), b"a").unwrap();
-        std::fs::write(p.join("video.txt"), b"junk").unwrap();
-        std::fs::write(p.join("file.part"), b"partial").unwrap();
-        std::fs::write(p.join("file.ytdl"), b"meta").unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(1100));
-        std::fs::write(p.join("newest.webm"), b"c").unwrap();
-        let got = newest_media_file_in(p, None).expect("must resolve a file");
-        assert_eq!(got.file_name().unwrap(), "newest.webm");
-    }
-
-    #[test]
-    fn newest_media_file_respects_after_cutoff() {
-        let dir = tempdir().expect("tempdir");
-        let p = dir.path();
-        std::fs::write(p.join("before.mkv"), b"x").unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(1100));
-        let cut = std::time::SystemTime::now();
-        std::thread::sleep(std::time::Duration::from_millis(1100));
-        std::fs::write(p.join("after.mp3"), b"y").unwrap();
-        let got = newest_media_file_in(p, Some(cut)).expect("post-cutoff file");
-        assert_eq!(got.file_name().unwrap(), "after.mp3");
-    }
-
-    #[test]
-    fn newest_media_file_returns_none_without_media() {
-        let dir = tempdir().expect("tempdir");
-        std::fs::write(dir.path().join("notes.txt"), b"z").unwrap();
-        assert!(newest_media_file_in(dir.path(), None).is_none());
-    }
-
-    #[test]
-    fn newest_media_file_rejects_directories() {
-        let dir = tempdir().expect("tempdir");
-        std::fs::create_dir(dir.path().join("nested.mp4")).unwrap();
-        assert!(newest_media_file_in(dir.path(), None).is_none());
-    }
-}
-
-#[cfg(test)]
 mod r31_media_pipeline_tests {
     use super::*;
 
@@ -4085,17 +2894,23 @@ mod r31_media_pipeline_tests {
         assert_eq!(s.eta_secs, Some(2));
         assert_eq!(s.fragment_index, Some(3));
         assert_eq!(s.fragment_count, Some(12));
-        assert!((s.weighted_pct() - 42.5).abs() < 0.001);
+        assert_eq!(s.format_id, None, "older engines do not name the stream");
+        let named = parse_ytdlp_progress_line("NEXUS_PROG:1|2|NA|NA|NA|NA|NA|137").unwrap();
+        assert_eq!(named.format_id.as_deref(), Some("137"));
     }
 
-    /// r34: total unknown (estimate=NA) => indeterminate: weighted pct is 0 so
-    /// the stored percentage HOLDS instead of inventing values.
+    /// r34: total unknown (estimate=NA) => indeterminate: the percentage HOLDS
+    /// instead of inventing values.
     #[test]
     fn parse_progress_line_unknown_total_is_indeterminate() {
         let line = "download:NEXUS_PROG:4096|NA|NA|12000.0|NA|NA|NA";
         let s = parse_ytdlp_progress_line(line).expect("parse");
         assert_eq!(s.total_bytes, None);
-        assert_eq!(s.weighted_pct(), 0.0);
+        let mut e = LiveMediaProgress::default();
+        apply_progress_sample(&mut e, &s);
+        assert_eq!(e.progress_pct, 0.0);
+        assert_eq!(e.total_bytes, None);
+        assert_eq!(e.downloaded_bytes, 4096);
     }
 
     /// r34: quoted Windows explorer dir arg is safe for paths with spaces and
@@ -4276,8 +3091,9 @@ mod r36_stream_tests {
         // produce real progress, not a stuck floor.
         let s = parse_ytdlp_progress_line("download:NEXUS_PROG:2500000|NA|10000000|NA|NA|NA|NA")
             .expect("parses");
-        let w = s.weighted_pct();
-        assert!((w - (2_500_000.0 / 10_000_000.0) * 85.0).abs() < 0.01, "w={w}");
+        let mut e = LiveMediaProgress::default();
+        apply_progress_sample(&mut e, &s);
+        assert!((e.progress_pct - 25.0).abs() < 0.01, "pct={}", e.progress_pct);
     }
 }
 
@@ -4285,74 +3101,65 @@ mod r36_stream_tests {
 mod r38_multi_file_tests {
     use super::*;
 
-    fn entry() -> LiveMediaProgress {
-        LiveMediaProgress {
-            progress_pct: 0.0,
-            speed_text: None,
-            eta_text: None,
-            download_id: None,
-            phase: "downloading".into(),
-            detail: None,
-            downloaded_bytes: 0,
-            total_bytes: None,
-            speed_bps: None,
-            eta_secs: None,
-            file_offset_bytes: 0,
-            prev_downloaded: 0,
-            last_file_total: 0,
-        }
-    }
-
-    fn sample(downloaded: u64, total: u64) -> YtdlpProgressSample {
+    fn sample(format: Option<&str>, downloaded: u64, total: u64) -> YtdlpProgressSample {
         YtdlpProgressSample {
             downloaded_bytes: downloaded,
             total_bytes: Some(total),
             speed_bps: Some(1_000_000.0),
             eta_secs: Some(3),
-            fragment_index: None,
-            fragment_count: None,
+            format_id: format.map(String::from),
+            ..Default::default()
         }
     }
 
     #[test]
-    fn cumulative_bytes_across_video_then_audio_streams() {
-        let mut e = entry();
-        // video stream: 100MB total
-        apply_progress_sample(&mut e, &sample(10_000_000, 100_000_000));
+    fn picture_then_sound_add_up_and_never_go_back() {
+        let mut e = LiveMediaProgress::default();
+        apply_progress_sample(&mut e, &sample(None, 10_000_000, 100_000_000));
         assert_eq!(e.downloaded_bytes, 10_000_000);
-        apply_progress_sample(&mut e, &sample(100_000_000, 100_000_000));
-        assert_eq!(e.downloaded_bytes, 100_000_000);
-        let video_peak_pct = e.progress_pct;
-        assert!((video_peak_pct - 85.0).abs() < 0.01);
-        // audio stream starts: counter restarts at small numbers
-        apply_progress_sample(&mut e, &sample(50_000, 5_000_000));
-        assert_eq!(e.downloaded_bytes, 100_000_000 + 50_000, "cumulative");
+        apply_progress_sample(&mut e, &sample(None, 100_000_000, 100_000_000));
+        let peak = e.progress_pct;
+        // The sound starts and the engine counts from zero again.
+        apply_progress_sample(&mut e, &sample(None, 50_000, 5_000_000));
+        assert_eq!(e.downloaded_bytes, 100_050_000, "cumulative");
         assert_eq!(e.total_bytes, Some(105_000_000));
-        // pct must NOT go backwards across the stream switch
-        assert!(e.progress_pct >= video_peak_pct - 0.0001);
-        apply_progress_sample(&mut e, &sample(5_000_000, 5_000_000));
+        assert!(e.progress_pct >= peak);
+        apply_progress_sample(&mut e, &sample(None, 5_000_000, 5_000_000));
         assert_eq!(e.downloaded_bytes, 105_000_000);
-        assert!((e.progress_pct - 85.0).abs() < 0.01);
+        assert!(e.progress_pct < 100.0, "only a verified file is complete");
     }
 
     #[test]
-    fn single_file_download_unchanged_semantics() {
-        let mut e = entry();
-        apply_progress_sample(&mut e, &sample(524288, 1048576));
+    fn a_known_total_keeps_the_bar_truthful_from_the_start() {
+        // 100 MB of picture and 25 MB of sound: at the end of the picture the
+        // job is at 80 percent, not at 100.
+        let mut e = LiveMediaProgress { expected_total: Some(125_000_000), ..Default::default() };
+        apply_progress_sample(&mut e, &sample(Some("137"), 50_000_000, 100_000_000));
+        assert!((e.progress_pct - 40.0).abs() < 0.01);
+        apply_progress_sample(&mut e, &sample(Some("137"), 100_000_000, 100_000_000));
+        assert!((e.progress_pct - 80.0).abs() < 0.01);
+        assert_eq!(e.eta_secs, Some(25), "what is left of the whole job");
+        apply_progress_sample(&mut e, &sample(Some("140"), 12_500_000, 25_000_000));
+        assert_eq!(e.downloaded_bytes, 112_500_000);
+        assert!((e.progress_pct - 90.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_small_step_back_inside_one_stream_is_not_a_new_file() {
+        let mut e = LiveMediaProgress::default();
+        apply_progress_sample(&mut e, &sample(Some("137"), 5_000_000, 10_000_000));
+        apply_progress_sample(&mut e, &sample(Some("137"), 4_900_000, 10_000_000));
+        assert_eq!(e.downloaded_bytes, 4_900_000);
+        assert_eq!(e.total_bytes, Some(10_000_000));
+        assert!((e.progress_pct - 50.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn single_file_download_is_the_plain_share_of_its_bytes() {
+        let mut e = LiveMediaProgress::default();
+        apply_progress_sample(&mut e, &sample(None, 524288, 1048576));
         assert_eq!(e.downloaded_bytes, 524288);
         assert_eq!(e.total_bytes, Some(1048576));
-        assert!((e.progress_pct - 42.5).abs() < 0.01, "pct={}", e.progress_pct);
-    }
-
-    #[test]
-    fn estimate_only_totals_still_progress() {
-        let mut e = entry();
-        let mut s = sample(2_500_000, 0);
-        s.total_bytes = None; // total unknown, estimate-only flow comes through parse
-        // simulate parse path estimate resolution:
-        let parsed = parse_ytdlp_progress_line("download:NEXUS_PROG:2500000|NA|10000000|NA|NA|NA|NA").unwrap();
-        apply_progress_sample(&mut e, &parsed);
-        assert!((e.progress_pct - (2_500_000.0 / 10_000_000.0) * 85.0).abs() < 0.01);
-        let _ = s;
+        assert!((e.progress_pct - 50.0).abs() < 0.01, "pct={}", e.progress_pct);
     }
 }

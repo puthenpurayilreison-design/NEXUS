@@ -1,776 +1,325 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  CheckCircle2,
-  Download,
-  FileArchive,
-  FileImage,
-  FileText,
-  FileVideo,
-  FolderArchive,
-  Gauge,
-  Loader2,
-  Minimize2,
-  RefreshCw,
-  Sparkles,
-  Trash2,
-  UploadCloud,
-  Zap,
-} from 'lucide-react';
-import {
-  CompressionJob,
-  CompressionPreset,
-  ModuleId,
-} from '../types/nexus';
-import {
-  formatBytes,
-  nexusRpc,
-  stageWorkspaceFile,
-  triggerBrowserDownload,
-} from '../api/client';
-import {
-  GlassButton,
-  GlassCard,
-  SegmentedGlassBar,
-  StatusBadge,
-} from '../components/GlassUI';
-
-interface StagedCompressEntry {
-  uid: string;
-  name: string;
-  relativePath: string;
-  stagedPath: string;
-  sizeBytes: number;
-  ext: string;
-}
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Files, Minimize2, Package, SplitSquareHorizontal } from 'lucide-react';
+import type { CompressionJob, CompressionPreset, ModuleId } from '../types/nexus';
+import { formatBytes, getFileUrl, nexusRpc } from '../api/client';
+import { GlassButton, GlassModal, SegmentedGlassBar } from '../components/GlassUI';
+import { AnimatedNumber } from '../components/motionKit';
+import { pokeActivity } from '../state/activity';
+import { useHandoff } from '../utils/handoff';
+import { isMotionDisabled } from '../utils/motion';
+import { Bench, extOf, filesIn, usePageDrop, useBench, type Incoming } from './files/bench';
+import { CompareView } from './files/CompareView';
+import { AddMore, DropCard } from './files/DropCard';
+import { FileNav } from './files/FileNav';
+import type { Kind } from './files/formats';
+import { HeldRow } from './files/HeldRow';
+import { JobList, said, useJobs, type FileJob, type Notify } from './files/JobList';
+import { fileKind } from '../components/QuickLook';
+import { PressScene } from './files/Scenes';
 
 interface Props {
-  onNavigate?: (mod: ModuleId) => void;
-  notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
+  onNavigate: (mod: ModuleId) => void;
+  notify: Notify;
 }
 
-const PRESET_OPTIONS: {
-  id: CompressionPreset;
-  title: string;
-  badge: string;
-  desc: string;
-}[] = [
-  {
-    id: 'high_quality',
-    title: 'High Quality',
-    badge: 'Visually Lossless',
-    desc: 'Preserves crisp detail & resolution (lossless PNG deflate, q84 JPEG/PDF, CRF 23 video).',
+type Way = 'files' | 'zip_bundle';
+
+const STRENGTH: Record<CompressionPreset, { label: string; text: string; zip: string }> = {
+  high_quality: {
+    label: 'Best quality',
+    text: 'Looks the same. Photos and films keep their size.',
+    zip: 'Quick, and everything stays in, even hidden system files.',
   },
-  {
-    id: 'balanced',
-    title: 'Balanced',
-    badge: 'Recommended',
-    desc: 'Smart 50–75% size reduction with imperceptible visual difference (palette PNG, q68 JPEG/WebP, CRF 28).',
+  balanced: {
+    label: 'Balanced',
+    text: 'Hard to tell apart. Photos at most 2560 pixels wide or high, films at most 1920.',
+    zip: 'Packed as tightly as ZIP can. Hidden system files stay out.',
   },
-  {
-    id: 'smallest_size',
-    title: 'Smallest Size',
-    badge: 'Max Compression',
-    desc: 'Intelligently aggressive: bounded candidate ladder (quality floors, no severe degradation) measures real outputs and keeps the smallest — CRF 34 video, level-9 ZIP.',
+  smallest_size: {
+    label: 'Smallest',
+    text: 'For mail and chat. Less detail, photos at most 1600 pixels, films at most 1280.',
+    zip: 'Packed as tightly as ZIP can. Hidden system files stay out.',
   },
+};
+
+const KINDS: [Kind, string[]][] = [
+  ['document', ['pdf']],
+  ['image', ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tiff', 'tif']],
+  ['video', ['mp4', 'mov', 'webm', 'mkv', 'avi', 'm4v', 'wmv', 'flv', 'mpg', 'mpeg', '3gp', 'ts']],
+  ['archive', ['zip', 'tar']],
 ];
+/** Only these get smaller on their own. Everything fits into a ZIP. */
+const kindFor = (ext: string): Kind => KINDS.find(([, l]) => l.includes(ext))?.[0] ?? 'other';
+/** The symbol in the list tells what it is, not what can be done with it. */
+const lookOf = (name: string): Kind => {
+  const k = kindFor(extOf(name));
+  if (k !== 'other') return k;
+  const f = fileKind(name);
+  return f === 'pdf' ? 'document' : f;
+};
+const VISIBLE = new Set(['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif']);
+const SHOWN = 60;
 
-function categoryIcon(cat: string) {
-  switch (cat) {
-    case 'pdf':
-      return <FileText className="w-4 h-4 text-rose-400" />;
-    case 'image':
-      return <FileImage className="w-4 h-4 text-sky-400" />;
-    case 'video':
-      return <FileVideo className="w-4 h-4 text-violet-400" />;
-    default:
-      return <FileArchive className="w-4 h-4 text-amber-400" />;
-  }
-}
-
-function presetLabel(p: string): string {
-  if (p === 'high_quality') return 'High Quality';
-  if (p === 'smallest_size') return 'Smallest Size';
-  return 'Balanced';
-}
+const bench = new Bench();
 
 export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => {
-  const [mode, setMode] = useState<'files' | 'zip_bundle'>('files');
+  const held = useBench(bench);
+  const { jobs, refresh } = useJobs<CompressionJob>('compressor_list');
+  const [way, setWay] = useState<Way>('files');
   const [preset, setPreset] = useState<CompressionPreset>('balanced');
-  const [staged, setStaged] = useState<StagedCompressEntry[]>([]);
-  const [bundleName, setBundleName] = useState('NEXUS-Compressed-Archive');
-  const [stagingBusy, setStagingBusy] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [dragActive, setDragActive] = useState(false);
-  const [jobs, setJobs] = useState<CompressionJob[]>([]);
+  const [name, setName] = useState('');
+  const [over, setOver] = useState<string[] | null>(null);
+  const [sending, setSending] = useState(false);
+  const [compare, setCompare] = useState<CompressionJob | null>(null);
+  const lastCompare = useRef<CompressionJob | null>(null);
+  if (compare) lastCompare.current = compare;
+  const still = isMotionDisabled();
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const add = useCallback((list: Incoming[], folder: string | null) => {
+    if (!list.length) return;
+    if (folder) {
+      setWay('zip_bundle');
+      setName((n) => n || folder);
+    } else if (list.every((i) => kindFor(extOf(i.file.name)) === 'other')) {
+      setWay('zip_bundle');
+    }
+    bench.add(list);
+  }, []);
+  useHandoff('compressor', (h) => {
+    if (!h.files?.length) return;
+    add(h.files.map((file) => ({ file, rel: file.name })), null);
+    if (h.intent === 'zip') setWay('zip_bundle');
+  });
+  usePageDrop((dt) => void filesIn(dt).then(({ list, folder }) => add(list, folder)), setOver);
 
-  const refreshJobs = async () => {
+  const zip = way === 'zip_bundle';
+  const alone = held.filter((h) => kindFor(h.ext) === 'other');
+  const ready = held.filter((h) => h.path && !h.error && (zip || kindFor(h.ext) !== 'other'));
+  const reading = held.filter((h) => !h.path && !h.error).length;
+  const total = held.reduce((a, h) => a + h.size, 0);
+
+  const start = async () => {
+    if (!ready.length || reading || sending) return;
+    setSending(true);
     try {
-      const list = await nexusRpc<CompressionJob[]>('compressor_list');
-      setJobs(list);
-    } catch {
-      // ignore poll glitch
+      if (zip) {
+        await nexusRpc('compressor_zip_bundle', {
+          archive_name: name.trim() || (held.length === 1 ? held[0].name.replace(/\.[^.]+$/, '') : 'Archive'),
+          preset,
+          items: ready.map((h) => ({ staged_path: h.path, relative_path: h.rel })),
+        });
+        bench.clear();
+      } else {
+        const made = await nexusRpc<CompressionJob[]>('compressor_batch_enqueue', {
+          jobs: ready.map((h) => ({ source_path: h.path, display_name: h.name, preset })),
+        });
+        const bad = made.filter((j) => j.status === 'failed');
+        if (bad.length) notify(bad[0].error_msg ?? `${bad[0].source_name} cannot be made smaller.`, 'error');
+        // What only fits into a ZIP stays here, ready for that.
+        for (const h of ready) bench.remove(h.id);
+        if (alone.length) setWay('zip_bundle');
+      }
+      setName('');
+    } catch (e: unknown) {
+      notify(said(e, 'It could not be started.'), 'error');
+    } finally {
+      setSending(false);
+      pokeActivity();
+      await refresh();
     }
   };
 
-  useEffect(() => {
-    refreshJobs();
-  }, []);
+  const done = useMemo(() => (jobs ?? []).filter((j) => j.status === 'completed' && j.compressed_bytes !== null), [jobs]);
+  const before = done.reduce((a, j) => a + j.original_bytes, 0);
+  const after = done.reduce((a, j) => a + Math.min(j.original_bytes, j.compressed_bytes ?? 0), 0);
 
-  const hasActiveJobs = useMemo(
-    () => jobs.some((j) => j.status === 'compressing'),
-    [jobs]
+  const list = useMemo(
+    () =>
+      (jobs ?? []).map((j): FileJob => {
+        const out = j.output_path.split(/[\\/]/).pop() ?? '';
+        const ext = extOf(out) || extOf(j.source_name);
+        const kind = j.category === 'pdf' ? 'document' : (['image', 'video', 'archive'].includes(j.category) ? (j.category as Kind) : 'other');
+        const state = ({ queued: 'waiting', compressing: 'running', completed: 'done', failed: 'failed', cancelled: 'stopped' } as const)[j.status];
+        const saved = j.saved_bytes ?? 0;
+        const now = j.compressed_bytes ?? j.original_bytes;
+        const both = j.source_path && VISIBLE.has(extOf(j.source_path)) && VISIBLE.has(ext);
+        return {
+          id: j.id,
+          title: state === 'done' ? out : j.source_name,
+          state,
+          detail: {
+            waiting: `${formatBytes(j.original_bytes)}, waiting for its turn`,
+            running: j.progress_pct > 0 ? `${formatBytes(j.original_bytes)}, ${Math.floor(j.progress_pct)} %` : `${formatBytes(j.original_bytes)}, working on it`,
+            done: saved > 0 ? `${formatBytes(now)} now, ${formatBytes(j.original_bytes)} before` : `${formatBytes(now)}, it was already as small as it gets`,
+            failed: '',
+            stopped: 'Stopped',
+          }[state],
+          note: j.error_msg,
+          pct: j.progress_pct > 0 ? j.progress_pct : null,
+          path: j.output_path,
+          size: j.compressed_bytes,
+          kind,
+          ext,
+          picture: kind === 'image' && state === 'done' ? getFileUrl(j.output_path, true) : null,
+          more: both ? [{ id: 'compare', label: 'Compare with the original', icon: SplitSquareHorizontal, run: () => setCompare(j) }] : [],
+          side:
+            saved > 0 ? (
+              <span className="fw-saved" title={`${formatBytes(saved)} saved`}>
+                <b>{Math.round(j.reduction_pct ?? 0)}% smaller</b>
+                <i>
+                  <motion.span initial={still ? false : { scaleX: 1 }} animate={{ scaleX: Math.max(0.02, now / j.original_bytes) }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 130, damping: 22, delay: 0.12 }} />
+                </i>
+              </span>
+            ) : undefined,
+        };
+      }),
+    [jobs, still]
   );
 
-  useEffect(() => {
-    const intervalMs = hasActiveJobs ? 650 : 3000;
-    let inFlight = false;
-    const poll = () => {
-      if (document.hidden || inFlight) return;
-      inFlight = true;
-      Promise.resolve(refreshJobs()).finally(() => {
-        inFlight = false;
-      });
-    };
-    const timer = window.setInterval(poll, intervalMs);
-    const onVis = () => {
-      if (!document.hidden) poll();
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, [hasActiveJobs]);
-
-  const completedStats = useMemo(() => {
-    const done = jobs.filter(
-      (j) => j.status === 'completed' && j.compressed_bytes !== null
-    );
-    const totalOrig = done.reduce((acc, j) => acc + j.original_bytes, 0);
-    const totalComp = done.reduce((acc, j) => acc + (j.compressed_bytes || 0), 0);
-    const totalSaved = Math.max(0, totalOrig - totalComp);
-    const pct = totalOrig > 0 ? (totalSaved / totalOrig) * 100 : 0;
-    return { count: done.length, totalOrig, totalComp, totalSaved, pct };
-  }, [jobs]);
-
-  const handleStageFiles = async (
-    fileList: FileList | File[] | null,
-    forceZipMode = false
-  ) => {
-    if (!fileList || fileList.length === 0) return;
-    const files = Array.from(fileList);
-    if (forceZipMode) {
-      setMode('zip_bundle');
-      // Derive folder name if webkitRelativePath is available
-      const firstRel = (files[0] as File & { webkitRelativePath?: string })
-        .webkitRelativePath;
-      if (firstRel && firstRel.includes('/')) {
-        setBundleName(firstRel.split('/')[0]);
-      }
-    }
-
-    setStagingBusy(true);
-    try {
-      const added: StagedCompressEntry[] = [];
-      for (const f of files) {
-        const res = await stageWorkspaceFile(f);
-        const ext = f.name.includes('.')
-          ? f.name.split('.').pop()!.toLowerCase()
-          : '';
-        const rel =
-          (f as File & { webkitRelativePath?: string }).webkitRelativePath ||
-          f.name;
-        added.push({
-          uid: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          name: f.name,
-          relativePath: rel,
-          stagedPath: res.staged_path,
-          sizeBytes: res.size_bytes,
-          ext,
-        });
-      }
-      setStaged((prev) => [...prev, ...added]);
-      notify(`Staged ${added.length} file(s) for compression.`, 'info');
-    } catch (e: unknown) {
-      notify(e instanceof Error ? e.message : 'Failed to stage files', 'error');
-    } finally {
-      setStagingBusy(false);
-    }
-  };
-
-  const handleRunCompression = async () => {
-    if (staged.length === 0) {
-      notify('Drop or select at least one file to compress.', 'error');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      if (mode === 'zip_bundle') {
-        await nexusRpc<CompressionJob>('compressor_zip_bundle', {
-          archive_name: bundleName.trim() || 'Compressed-Bundle',
-          preset,
-          items: staged.map((s) => ({
-            staged_path: s.stagedPath,
-            relative_path: s.relativePath,
-          })),
-        });
-        notify(
-          `Compressing ${staged.length} file(s) into "${bundleName.trim() || 'Compressed-Bundle'}.zip"…`,
-          'success'
-        );
-      } else {
-        await nexusRpc<CompressionJob[]>('compressor_batch_enqueue', {
-          jobs: staged.map((s) => ({
-            source_path: s.stagedPath,
-            display_name: s.name,
-            preset,
-          })),
-        });
-        notify(
-          `Started ${presetLabel(preset)} compression for ${staged.length} file(s).`,
-          'success'
-        );
-      }
-      setStaged([]);
-      await refreshJobs();
-    } catch (e: unknown) {
-      notify(e instanceof Error ? e.message : 'Compression failed', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const clearHistory = async () => {
-    await nexusRpc('compressor_clear_history');
-    await refreshJobs();
-    notify('Cleared compression history.', 'info');
-  };
-
-  const deleteJob = async (id: string) => {
-    await nexusRpc('compressor_delete', { id });
-    await refreshJobs();
-  };
-
-  const totalStagedBytes = staged.reduce((acc, s) => acc + s.sizeBytes, 0);
-
+  const c = lastCompare.current;
   return (
-    <div className="space-y-5" data-testid="universal-compressor-module">
-      {/* Header + Studio Tool Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="fw" data-testid="universal-compressor-module">
+      <div className="md-head">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="nexus-module-header-badge">
             <Minimize2 className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-2xl font-bold tracking-tight">
-                Universal Compressor
-              </h2>
-              <StatusBadge label="Everything Compression" tone="accent" />
-            </div>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-              Compress PDFs, JPG/PNG/WebP images, MP4/MOV/WebM videos, and ZIP folders with instant before/after comparison
-            </p>
+          <div className="min-w-0">
+            <h2 className="text-2xl font-bold tracking-tight">Compressor</h2>
+            <p className="text-sm text-[var(--text-muted)]">Smaller photos, films, PDFs and folders</p>
           </div>
         </div>
-
-        {onNavigate && (
-          <SegmentedGlassBar<'converter' | 'compressor' | 'images-pdf'>
-            layoutId="compressor-nav-seg"
-            size="sm"
-            ariaLabel="File tools navigation"
-            value="compressor"
-            onChange={(next) => onNavigate(next)}
-            options={[
-              {
-                id: 'converter',
-                label: 'Format Converter',
-                icon: <RefreshCw className="w-3.5 h-3.5" />,
-                testId: 'compressor-nav-converter',
-                accent: '#0D9488',
-              },
-              {
-                id: 'compressor',
-                label: 'Universal Compressor',
-                icon: <Minimize2 className="w-3.5 h-3.5" />,
-                testId: 'compressor-nav-self',
-                accent: '#0EA5E9',
-              },
-              {
-                id: 'images-pdf',
-                label: 'PDF Studio',
-                icon: <FileText className="w-3.5 h-3.5" />,
-                testId: 'compressor-nav-pdf',
-                accent: '#7C3AED',
-              },
-            ]}
-          />
-        )}
+        <FileNav value="compressor" onNavigate={onNavigate} />
       </div>
 
-      {/* Mode Selector + Preset Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <GlassCard className="lg:col-span-4 space-y-3">
-          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            1. Compression Mode
+      {held.length === 0 ? (
+        <DropCard
+          scene={<PressScene waiting={over} />}
+          title="Drop files or a folder anywhere on this page"
+          text="Photos, films and PDFs get smaller one by one. A folder becomes one ZIP. Nothing leaves this computer, and your originals stay untouched."
+          over={over !== null}
+          folders
+          onFiles={add}
+          testId="compressor-dropzone"
+        />
+      ) : (
+        <section className="nx-card fw-bench" data-over={over !== null} data-testid="compressor-dropzone">
+          <div className="fw-bench-head">
+            <h3>
+              {held.length === 1 ? '1 file' : `${held.length} files`}
+              {total > 0 && <small>{formatBytes(total)}</small>}
+            </h3>
+            <div className="fw-way">
+              <SegmentedGlassBar<Way>
+                layoutId="compressor-mode"
+                size="sm"
+                ariaLabel="What to make"
+                value={way}
+                onChange={setWay}
+                options={[
+                  { id: 'files', label: 'Each file', icon: <Files className="w-3.5 h-3.5" />, testId: 'compress-mode-files' },
+                  { id: 'zip_bundle', label: 'One ZIP', icon: <Package className="w-3.5 h-3.5" />, testId: 'compress-mode-folder-zip' },
+                ]}
+              />
+            </div>
+            <AddMore onFiles={add} testId="compressor-file-input" />
+            <GlassButton size="sm" variant="ghost" onClick={() => bench.clear()}>
+              Remove all
+            </GlassButton>
           </div>
-          <SegmentedGlassBar<'files' | 'zip_bundle'>
-            layoutId="compressor-mode-slider"
-            fullWidth
-            fusion
-            value={mode}
-            onChange={setMode}
-            options={[
-              {
-                id: 'files',
-                label: 'Files',
-                icon: <Sparkles className="w-3.5 h-3.5" />,
-                accent: '#1D4ED8',
-                testId: 'compress-mode-files',
-              },
-              {
-                id: 'zip_bundle',
-                label: 'Folder → ZIP',
-                icon: <FolderArchive className="w-3.5 h-3.5" />,
-                accent: '#7C3AED',
-                testId: 'compress-mode-folder-zip',
-              },
-            ]}
-          />
-          <p className="text-[11px] text-[var(--text-muted)] leading-snug" data-testid="compress-mode-desc">
-            {mode === 'files'
-              ? 'Optimize each PDF, JPG, PNG, WebP, MP4, MOV, WebM, or ZIP in its native format.'
-              : 'Pack an entire folder or file selection into a single ultra-compressed .ZIP archive.'}
-          </p>
-        </GlassCard>
-
-        <GlassCard className="lg:col-span-8 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              2. Select Compression Preset
-            </span>
-            <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1">
-              <Gauge className="w-3.5 h-3.5 text-[var(--nexus-accent-ink)]" />
-              Active: <strong className="text-[var(--text-primary)]">{presetLabel(preset)}</strong>
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {PRESET_OPTIONS.map((opt) => {
-              const selected = preset === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  data-testid={`preset-${opt.id}`}
-                  onClick={() => setPreset(opt.id)}
-                  className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-2 ${
-                    selected
-                      ? 'border-[var(--accent-pill-border)] bg-[var(--accent-pill-bg)] shadow-md'
-                      : 'border-[var(--glass-border)] glass-hover'
-                  }`}
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1">
-                      <span className="text-sm font-bold">{opt.title}</span>
-                      <StatusBadge
-                        label={opt.badge}
-                        tone={selected ? 'accent' : 'neutral'}
-                      />
-                    </div>
-                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-                      {opt.desc}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </GlassCard>
-      </div>
-
-      {/* Dropzone + Staged Queue */}
-      <GlassCard className="space-y-4">
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragActive(true);
-          }}
-          onDragLeave={() => setDragActive(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragActive(false);
-            handleStageFiles(e.dataTransfer.files);
-          }}
-          onClick={() => fileInputRef.current?.click()}
-          data-testid="compressor-dropzone"
-          className={`rounded-2xl border border-dashed px-6 py-5 text-center cursor-pointer transition-all ${
-            dragActive
-              ? 'border-[var(--accent-pill-border)] bg-[var(--accent-pill-bg)]'
-              : 'liquid-glass-subtle border-[var(--glass-border-strong)] hover:border-[var(--accent-pill-border)]'
-          }`}
-        >
-          <input
-            ref={fileInputRef}
-            data-testid="compressor-file-input"
-            type="file"
-            multiple
-            accept={
-              mode === 'files'
-                ? '.pdf,.jpg,.jpeg,.png,.webp,.bmp,.gif,.tiff,.mp4,.mov,.webm,.mkv,.avi,.zip,.tar'
-                : undefined
-            }
-            onChange={(e) => {
-              handleStageFiles(e.target.files);
-              e.target.value = '';
-            }}
-            className="hidden"
-          />
-          <input
-            ref={folderInputRef}
-            type="file"
-            multiple
-            // @ts-expect-error webkitdirectory is standard across Chromium/Edge/Firefox
-            webkitdirectory=""
-            onChange={(e) => {
-              handleStageFiles(e.target.files, true);
-              e.target.value = '';
-            }}
-            className="hidden"
-          />
-
-          <div className="w-12 h-12 rounded-2xl mx-auto mb-3 flex items-center justify-center accent-pill">
-            {stagingBusy ? (
-              <Loader2 className="w-6 h-6 animate-spin" />
-            ) : (
-              <UploadCloud className="w-6 h-6" />
+          <ul className="fw-rows">
+            <AnimatePresence initial={false} mode="popLayout">
+              {held.slice(0, SHOWN).map((h) => (
+                <HeldRow key={h.id} item={h} kind={lookOf(h.name)} note={!zip && kindFor(h.ext) === 'other' ? 'only fits into a ZIP' : undefined} onRemove={() => bench.remove(h.id)} />
+              ))}
+            </AnimatePresence>
+          </ul>
+          {held.length > SHOWN && <p className="fw-rest">and {held.length - SHOWN} more</p>}
+          {!zip && alone.length > 0 && (
+            <p className="fw-hint">
+              {alone.length === held.length ? (held.length === 1 ? 'This file cannot get smaller on its own.' : 'These files cannot get smaller on their own.') : `${alone.length === 1 ? '1 file' : `${alone.length} files`} cannot get smaller on ${alone.length === 1 ? 'its' : 'their'} own.`}{' '}
+              <button type="button" className="md-link" onClick={() => setWay('zip_bundle')}>
+                {held.length === 1 ? 'Put it into a ZIP' : 'Put everything into one ZIP'}
+              </button>
+            </p>
+          )}
+          <div className="fw-options">
+            <div>
+              <SegmentedGlassBar<CompressionPreset>
+                layoutId="compressor-preset"
+                size="sm"
+                fullWidth
+                ariaLabel="Strength"
+                value={preset}
+                onChange={setPreset}
+                options={(Object.keys(STRENGTH) as CompressionPreset[]).map((id) => ({ id, label: STRENGTH[id].label, testId: `preset-${id}` }))}
+              />
+              <p data-testid="compress-mode-desc">{zip ? STRENGTH[preset].zip : STRENGTH[preset].text}</p>
+            </div>
+            {zip && (
+              <label className="fw-name">
+                <span>Name</span>
+                <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Archive" data-testid="compressor-zip-name" />
+                <em>.zip</em>
+              </label>
             )}
           </div>
-          <div className="text-sm font-bold">
-            {stagingBusy
-              ? 'Staging files in local workspace…'
-              : mode === 'zip_bundle'
-              ? 'Drop files here or select an entire folder to pack & compress into .ZIP'
-              : 'Drop PDFs, Images (JPG, PNG, WebP), Videos (MP4, MOV, WebM), or ZIPs here'}
-          </div>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
-            100% local offline processing — files never leave your computer
-          </p>
-
-          <div
-            className="flex flex-wrap items-center justify-center gap-2.5 mt-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <GlassButton
-              size="sm"
-              variant="primary"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <UploadCloud className="w-3.5 h-3.5" /> Select Files
-            </GlassButton>
-            <GlassButton
-              size="sm"
-              variant="secondary"
-              onClick={() => folderInputRef.current?.click()}
-            >
-              <FolderArchive className="w-3.5 h-3.5" /> Select Folder → ZIP
+          <div className="fw-go">
+            <GlassButton variant="primary" size="lg" testId="compressor-start-btn" disabled={!ready.length || reading > 0} loading={sending} onClick={() => void start()}>
+              {reading > 0 ? `Reading ${held.length - reading + 1} of ${held.length}` : zip ? 'Make the ZIP' : ready.length > 1 ? `Make ${ready.length} files smaller` : 'Make it smaller'}
             </GlassButton>
           </div>
-        </div>
-
-        {/* Staged Files Ready to Compress */}
-        {staged.length > 0 && (
-          <div className="space-y-3 pt-2 border-t border-[var(--glass-border)]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs font-semibold">
-                Ready to Compress: <span className="text-[var(--nexus-accent-ink)]">{staged.length}</span> file(s) • Total{' '}
-                <span className="font-mono">{formatBytes(totalStagedBytes)}</span>
-              </div>
-
-              {mode === 'zip_bundle' && (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-[var(--text-muted)]">Output ZIP Name:</span>
-                  <input
-                    type="text"
-                    value={bundleName}
-                    onChange={(e) => setBundleName(e.target.value)}
-                    placeholder="Archive-Name"
-                    className="liquid-input rounded-lg px-2.5 py-1 text-xs w-52"
-                  />
-                </div>
-              )}
-
-              <div className="flex items-center gap-2">
-                <GlassButton
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setStaged([])}
-                >
-                  Clear Staged
-                </GlassButton>
-                <GlassButton
-                  size="sm"
-                  variant="primary"
-                  onClick={handleRunCompression}
-                  disabled={submitting}
-                  testId="compressor-start-btn"
-                >
-                  {submitting ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Zap className="w-3.5 h-3.5" />
-                  )}
-                  {mode === 'zip_bundle'
-                    ? `Compress into .ZIP (${presetLabel(preset)})`
-                    : `Compress ${staged.length} File${staged.length > 1 ? 's' : ''} (${presetLabel(preset)})`}
-                </GlassButton>
-              </div>
-            </div>
-
-            <div className="max-h-48 overflow-y-auto divide-y divide-[var(--glass-border)] rounded-xl liquid-glass-subtle px-3">
-              {staged.map((item) => (
-                <div
-                  key={item.uid}
-                  className="py-2 flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="min-w-0 flex items-center gap-2">
-                    <span className="uppercase px-1.5 py-0.5 rounded glass-track font-mono text-[10px]">
-                      {item.ext || 'FILE'}
-                    </span>
-                    <span className="font-medium truncate">{item.relativePath}</span>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-mono text-[var(--text-muted)]">
-                      {formatBytes(item.sizeBytes)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setStaged((prev) => prev.filter((x) => x.uid !== item.uid))
-                      }
-                      className="text-[var(--text-muted)] hover:text-rose-400"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </GlassCard>
-
-      {/* Aggregate Savings Banner */}
-      {completedStats.count > 0 && (
-        <GlassCard className="grid grid-cols-2 sm:grid-cols-4 gap-4 items-center">
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-              Files Compressed
-            </div>
-            <div className="text-xl font-extrabold mt-0.5 tabular-nums">
-              {completedStats.count}
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-              Original Total
-            </div>
-            <div className="text-lg font-bold mt-0.5 tabular-nums font-mono">
-              {formatBytes(completedStats.totalOrig)}
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-              Compressed Total
-            </div>
-            <div className="text-lg font-bold mt-0.5 tabular-nums font-mono text-[var(--nexus-accent-ink)]">
-              {formatBytes(completedStats.totalComp)}
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-              Total Space Saved
-            </div>
-            <div className="text-lg font-extrabold mt-0.5 tabular-nums text-[var(--status-success-text)]">
-              {formatBytes(completedStats.totalSaved)} ({completedStats.pct.toFixed(1)}%)
-            </div>
-          </div>
-        </GlassCard>
+        </section>
       )}
 
-      {/* Before / After Results & Instant Download List */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold tracking-wide">
-            Before / After Compression Results
-          </h3>
-          {jobs.length > 0 && (
-            <GlassButton size="sm" variant="ghost" onClick={clearHistory}>
-              <Trash2 className="w-3.5 h-3.5" /> Clear Finished
-            </GlassButton>
-          )}
-        </div>
-
-        {jobs.length === 0 ? (
-          <div className="liquid-glass-subtle rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2 rounded-xl accent-pill shrink-0">
-                <Gauge className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-[var(--text-primary)]">
-                  Compression Ledger Idle
-                </div>
-                <p className="text-xs text-[var(--text-muted)] truncate">
-                  Stage files or a folder above to inspect byte-exact before/after ratios and download optimized outputs.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-[var(--text-muted)]">
-              <span className="px-2 py-0.5 rounded-md solid-surface-subtle">PDF</span>
-              <span className="px-2 py-0.5 rounded-md solid-surface-subtle">JPG / PNG / WEBP</span>
-              <span className="px-2 py-0.5 rounded-md solid-surface-subtle">MP4 / WEBM</span>
-              <span className="px-2 py-0.5 rounded-md solid-surface-subtle">ZIP</span>
-            </div>
+      {before > after && (
+        <section className="nx-card fw-won" data-testid="compressor-savings" aria-label="Space saved">
+          <div>
+            <strong>
+              <AnimatedNumber value={before - after} format={(v) => formatBytes(v)} />
+            </strong>
+            <span>saved in {done.length === 1 ? '1 file' : `${done.length} files`}</span>
           </div>
-        ) : (
-          <div className="space-y-2.5">
-            {jobs.map((job) => {
-              const compBytes = job.compressed_bytes ?? job.original_bytes;
-              const ratioPct =
-                job.original_bytes > 0
-                  ? Math.min(100, Math.max(4, (compBytes / job.original_bytes) * 100))
-                  : 100;
-              const savedPct = job.reduction_pct ?? 0;
-              const outFilename =
-                job.output_path.split(/[\\/]/).pop() || job.source_name;
+          <dl>
+            {[
+              { label: 'Before', value: before, share: 1 },
+              { label: 'Now', value: after, share: after / before },
+            ].map((b) => (
+              <div key={b.label} data-bar={b.label}>
+                <dt>{b.label}</dt>
+                <dd>
+                  <motion.i initial={still ? false : { scaleX: b.label === 'Now' ? 1 : 0 }} animate={{ scaleX: Math.max(0.01, b.share) }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 90, damping: 20, delay: b.label === 'Now' ? 0.15 : 0 }} />
+                </dd>
+                <dd>{formatBytes(b.value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
 
-              return (
-                <GlassCard
-                  key={job.id}
-                  testId="compression-job-card"
-                  className="space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl liquid-glass-subtle flex items-center justify-center shrink-0">
-                        {job.status === 'compressing' ? (
-                          <Loader2 className="w-4 h-4 text-[var(--nexus-accent-ink)] animate-spin" />
-                        ) : (
-                          categoryIcon(job.category)
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-bold truncate">
-                            {job.source_name}
-                          </span>
-                          <StatusBadge
-                            label={job.category.toUpperCase()}
-                            tone="neutral"
-                          />
-                          <StatusBadge
-                            label={presetLabel(job.preset)}
-                            tone="accent"
-                          />
-                        </div>
+      <JobList
+        jobs={list}
+        tool="compressor"
+        title={list.some((j) => j.state === 'running' || j.state === 'waiting') ? 'Working on it' : 'Finished'}
+        againLabel="Do it again"
+        refresh={refresh}
+        notify={notify}
+        testId="compressor-jobs-list"
+        rowTestId="compression-job-card"
+      />
 
-                        {job.status === 'completed' && (
-                          <div className="flex flex-wrap items-center gap-2 text-xs mt-1 font-mono">
-                            <span className="text-[var(--text-muted)]">
-                              Before: <strong>{formatBytes(job.original_bytes)}</strong>
-                            </span>
-                            <ArrowRight className="w-3.5 h-3.5 text-[var(--nexus-accent-ink)]" />
-                            <span className="text-[var(--text-primary)]">
-                              After:{' '}
-                              <strong className="text-emerald-400">
-                                {formatBytes(compBytes)}
-                              </strong>
-                            </span>
-                            {savedPct > 0 ? (
-                              <span className="px-2 py-0.5 rounded-full tone-success-badge text-[11px] font-sans font-semibold">
-                                -{savedPct.toFixed(1)}% ({formatBytes(job.saved_bytes ?? 0)} saved)
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full glass-track text-[11px] font-sans">
-                                Already Optimal Size
-                              </span>
-                            )}
-                            {job.duration_ms !== null && (
-                              <span className="text-[11px] text-[var(--text-muted)] font-sans">
-                                • {job.duration_ms} ms
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        {job.status === 'compressing' && (
-                          <div className="text-xs text-[var(--nexus-accent-ink)] mt-1">
-                            Optimizing streams ({presetLabel(job.preset)})… Original size:{' '}
-                            {formatBytes(job.original_bytes)}
-                          </div>
-                        )}
-
-                        {job.status === 'failed' && (
-                          <div className="text-xs text-rose-400 mt-1">
-                            {job.error_msg || 'Compression failed'}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {job.status === 'completed' && (
-                        <GlassButton
-                          size="sm"
-                          variant="primary"
-                          testId="compression-download-btn"
-                          onClick={() =>
-                            triggerBrowserDownload(job.output_path, outFilename)
-                          }
-                        >
-                          <Download className="w-3.5 h-3.5" /> Download
-                        </GlassButton>
-                      )}
-                      {job.status === 'completed' && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => deleteJob(job.id)}
-                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-400"
-                        title="Remove entry"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Visual Before vs. After Size Bar */}
-                  {job.status === 'completed' && (
-                    <div className="space-y-1">
-                      <div className="h-2 w-full rounded-full glass-track overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{
-                            width: `${ratioPct}%`,
-                            background:
-                              'linear-gradient(90deg, #10B981 0%, var(--nexus-accent) 100%)',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </GlassCard>
-              );
-            })}
-          </div>
+      <GlassModal open={compare !== null} title="Can you see a difference?" subtitle={c?.source_name} onClose={() => setCompare(null)} maxWidth="max-w-4xl" testId="compare-dialog">
+        {c?.source_path && (
+          <CompareView
+            key={c.id}
+            before={getFileUrl(c.source_path, true)}
+            after={getFileUrl(c.output_path, true)}
+            beforeNote={`Original, ${formatBytes(c.original_bytes)}`}
+            afterNote={`Smaller, ${formatBytes(c.compressed_bytes)}`}
+          />
         )}
-      </div>
+      </GlassModal>
     </div>
   );
 };

@@ -37,6 +37,9 @@ pub struct VaultStatus {
     pub initialized: bool,
     pub unlocked: bool,
     pub item_count: usize,
+    /// Entries that could not be opened the last time the list was read.
+    #[serde(default)]
+    pub damaged_count: usize,
     pub auto_lock_minutes: u64,
     pub idle_seconds: Option<u64>,
     pub categories: Vec<String>,
@@ -49,7 +52,7 @@ pub struct VaultStatus {
     pub profile_email: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct VaultSecretPayload {
     pub title: String,
     pub username: String,
@@ -212,6 +215,7 @@ pub struct VaultManager {
     session: Arc<Mutex<Option<UnlockedSession>>>,
     auto_lock_minutes: Arc<Mutex<u64>>,
     argon2_m_cost: u32,
+    damaged: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl VaultManager {
@@ -222,6 +226,7 @@ impl VaultManager {
             session: Arc::new(Mutex::new(None)),
             auto_lock_minutes: Arc::new(Mutex::new(auto_lock_minutes.max(1))),
             argon2_m_cost: ARGON2_M_COST_KIB,
+            damaged: Arc::default(),
         }
     }
 
@@ -233,6 +238,7 @@ impl VaultManager {
             session: Arc::new(Mutex::new(None)),
             auto_lock_minutes: Arc::new(Mutex::new(auto_lock_minutes.max(1))),
             argon2_m_cost: 19_456, // 19 MiB OWASP minimum for fast test execution
+            damaged: Arc::default(),
         }
     }
 
@@ -640,6 +646,7 @@ impl VaultManager {
             initialized,
             unlocked,
             item_count,
+            damaged_count: self.damaged.load(std::sync::atomic::Ordering::Relaxed),
             auto_lock_minutes,
             idle_seconds,
             categories,
@@ -889,10 +896,9 @@ impl VaultManager {
             method,
             VaultAuthMethod::Password | VaultAuthMethod::EmailPassword
         ) {
-            return Err(NexusError::Validation(format!(
-                "This Vault is protected with the '{}' method: submit its dedicated credentials (vault_unlock_credentials).",
-                method.as_str()
-            )));
+            return Err(NexusError::Validation(
+                "This vault was made with a PIN or an access key. Open it with its recovery key and choose a password.".into(),
+            ));
         }
 
         let salt = B64
@@ -913,7 +919,7 @@ impl VaultManager {
                 &format!("Unlock throttled: too many failed attempts (retry in {}s).", retry_after),
             );
             return Err(NexusError::Auth(format!(
-                "Vault temporarily locked: too many failed attempts. Try again in {}s.",
+                "Too many wrong attempts. Try again in {} seconds.",
                 retry_after
             )));
         }
@@ -946,6 +952,41 @@ impl VaultManager {
         }
         self.logger.info("vault", "Private Vault unlocked.");
         self.status()
+    }
+
+    /// Somebody is reading or writing in the vault: the wait until it locks
+    /// itself starts again. Only commands used to count, so a long note could
+    /// vanish while it was being written.
+    pub fn touch(&self) -> NexusResult<VaultStatus> {
+        let _ = self.with_active_dek(|_| Ok(()));
+        self.status()
+    }
+
+    /// Replaces the recovery key. Until now a lost key could only be replaced
+    /// by using it.
+    pub fn new_recovery_key(&self, master_password: &str) -> NexusResult<VaultInitResponse> {
+        self.unlock(master_password)?;
+        let key = Self::generate_recovery_key();
+        self.with_active_dek(|dek| {
+            let (m, t, p) = self.db.with_conn(|conn| {
+                Ok(conn.query_row("SELECT argon2_m_cost, argon2_t_cost, argon2_p_cost FROM vault_meta WHERE id = 1", [], |r| {
+                    Ok((r.get::<_, i64>(0)? as u32, r.get::<_, i64>(1)? as u32, r.get::<_, i64>(2)? as u32))
+                })?)
+            })?;
+            let mut salt = [0u8; 16];
+            OsRng.fill_bytes(&mut salt);
+            let kek = Self::derive_kek(Self::normalize_recovery_key(&key).as_bytes(), &salt, m, t, p)?;
+            let (wrapped, nonce) = Self::encrypt_aead(&kek, dek, b"nexus-vault-dek-recovery-v1")?;
+            self.db.with_conn(|conn| {
+                conn.execute(
+                    "UPDATE vault_meta SET salt_recovery_b64 = ?1, wrapped_dek_recovery_b64 = ?2, nonce_recovery_b64 = ?3, updated_at = ?4 WHERE id = 1",
+                    params![B64.encode(salt), B64.encode(wrapped), B64.encode(nonce), Utc::now().to_rfc3339()],
+                )?;
+                Ok(())
+            })
+        })?;
+        self.logger.info("vault", "The recovery key was replaced.");
+        Ok(VaultInitResponse { recovery_key: key, status: self.status()?, access_key: None })
     }
 
     pub fn lock(&self) -> NexusResult<VaultStatus> {
@@ -1543,7 +1584,7 @@ impl VaultManager {
                 &format!("Recovery throttled: too many failed attempts (retry in {}s).", rec_retry_after),
             );
             return Err(NexusError::Auth(format!(
-                "Vault recovery temporarily locked: too many failed attempts. Try again in {}s.",
+                "Too many wrong attempts. Try again in {} seconds.",
                 rec_retry_after
             )));
         }
@@ -1694,11 +1735,16 @@ impl VaultManager {
     }
 
     pub fn upsert_item(&self, input: VaultItemInput) -> NexusResult<VaultItem> {
+        self.write_item(input, None)
+    }
+
+    /// `dates` are the ones of a copy that is being restored.
+    fn write_item(&self, input: VaultItemInput, dates: Option<(String, String)>) -> NexusResult<VaultItem> {
         if input.data.title.trim().is_empty() {
-            return Err(NexusError::Validation("Item title is required.".into()));
+            return Err(NexusError::Validation("Give the entry a name.".into()));
         }
         if input.category.trim().is_empty() {
-            return Err(NexusError::Validation("Category is required.".into()));
+            return Err(NexusError::Validation("Choose a category.".into()));
         }
         // NEX-6 corrected design: only the three saved-credential kinds (or
         // generic "") are accepted. The vault unlock itself stays password-only.
@@ -1712,7 +1758,10 @@ impl VaultManager {
         }
 
         self.with_active_dek(|dek| {
-            let now = Utc::now().to_rfc3339();
+            let (made, now) = match dates {
+                Some((made, changed)) => (Some(made), changed),
+                None => (None, Utc::now().to_rfc3339()),
+            };
             let id = input
                 .id
                 .clone()
@@ -1737,7 +1786,7 @@ impl VaultManager {
                         |r| r.get(0),
                     )
                     .optional()?;
-                let created = existing.unwrap_or_else(|| now.clone());
+                let created = existing.or(made).unwrap_or_else(|| now.clone());
                 conn.execute(
                     r#"
                     INSERT INTO vault_items (
@@ -1818,6 +1867,8 @@ impl VaultManager {
 
             let q = search.map(|s| s.trim().to_lowercase()).unwrap_or_default();
             let mut items = Vec::with_capacity(raw_rows.len());
+            let all = !favorites_only && [category, folder].iter().all(|f| f.is_none_or(|v| v.is_empty() || v == "All"));
+            let mut damaged = 0;
 
             for (id, cat, fld, fav, tags_json, ct_b64, nonce_b64, created_at, updated_at) in
                 raw_rows
@@ -1836,17 +1887,19 @@ impl VaultManager {
                     }
                 }
 
-                let ct = B64
-                    .decode(ct_b64)
-                    .map_err(|_| NexusError::Crypto("Corrupted item ciphertext".into()))?;
-                let nonce = B64
-                    .decode(nonce_b64)
-                    .map_err(|_| NexusError::Crypto("Corrupted item nonce".into()))?;
+                // One damaged entry used to keep every other one locked away.
                 let aad = format!("nexus-vault-item-v1:{}:{}", id, cat);
-
-                let pt = Self::decrypt_aead(dek, &ct, &nonce, aad.as_bytes())
-                    .map_err(|_| NexusError::Crypto(format!("Integrity check failed for item {}", id)))?;
-                let data: VaultSecretPayload = serde_json::from_slice(&pt)?;
+                let opened = B64
+                    .decode(ct_b64)
+                    .ok()
+                    .zip(B64.decode(nonce_b64).ok())
+                    .and_then(|(ct, nonce)| Self::decrypt_aead(dek, &ct, &nonce, aad.as_bytes()).ok())
+                    .and_then(|pt| serde_json::from_slice::<VaultSecretPayload>(&pt).ok());
+                let Some(data) = opened else {
+                    self.logger.warn("vault", &format!("The entry {id} is damaged and was left out."));
+                    damaged += 1;
+                    continue;
+                };
                 let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
 
                 if !q.is_empty() {
@@ -1877,7 +1930,9 @@ impl VaultManager {
                     updated_at,
                 });
             }
-
+            if all {
+                self.damaged.store(damaged, std::sync::atomic::Ordering::Relaxed);
+            }
             Ok(items)
         })
     }
@@ -1981,7 +2036,7 @@ impl VaultManager {
     ) -> NexusResult<String> {
         if backup_password.chars().count() < 10 {
             return Err(NexusError::Validation(
-                "Backup encryption passphrase must be at least 10 characters.".into(),
+                "The password of the copy needs at least 10 characters.".into(),
             ));
         }
         let items = self.list_items(None, None, None, false)?;
@@ -2037,20 +2092,20 @@ impl VaultManager {
         &self,
         backup_password: &str,
         backup_path: &std::path::Path,
-    ) -> NexusResult<usize> {
+    ) -> NexusResult<(usize, usize)> {
         let meta = std::fs::metadata(backup_path)?;
         if meta.len() > 64 * 1024 * 1024 {
             return Err(NexusError::Validation(
-                "Backup file exceeds maximum supported size (64 MiB).".into(),
+                "This file is too large to be a copy of a vault.".into(),
             ));
         }
         let raw_bytes = std::fs::read(backup_path)?;
         let envelope: EncryptedBackupEnvelope = serde_json::from_slice(&raw_bytes)
-            .map_err(|_| NexusError::Validation("Invalid .nxvault backup file format.".into()))?;
+            .map_err(|_| NexusError::Validation("This file is not a copy of a NEXUS vault.".into()))?;
 
         if envelope.magic != "NEXUS-VAULT-BACKUP-V1" {
             return Err(NexusError::Validation(
-                "Unsupported vault backup header.".into(),
+                "This file is not a copy of a NEXUS vault.".into(),
             ));
         }
         if !(8_192..=262_144).contains(&envelope.argon2_m_cost)
@@ -2058,7 +2113,7 @@ impl VaultManager {
             || !(1..=16).contains(&envelope.argon2_p_cost)
         {
             return Err(NexusError::Validation(
-                "Backup KDF parameters are out of safe bounds.".into(),
+                "This copy has unusual settings and was not opened.".into(),
             ));
         }
 
@@ -2086,23 +2141,59 @@ impl VaultManager {
             let _ = self.add_custom_category(cat);
         }
 
-        let mut restored = 0usize;
+        // An old copy must not undo a password changed since then.
+        let mine: HashMap<String, String> = self.db.with_conn(|conn| {
+            let mut stmt = conn.prepare("SELECT id, updated_at FROM vault_items")?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })?;
+        let (mut restored, mut kept) = (0usize, 0usize);
         for item in bundle.items {
-            self.upsert_item(VaultItemInput {
-                id: Some(item.id),
-                category: item.category,
-                folder: item.folder,
-                favorite: item.favorite,
-                tags: item.tags,
-                data: item.data,
-            })?;
+            if mine.get(&item.id).is_some_and(|at| *at >= item.updated_at) {
+                kept += 1;
+                continue;
+            }
+            let dates = (item.created_at, item.updated_at);
+            self.write_item(
+                VaultItemInput {
+                    id: Some(item.id),
+                    category: item.category,
+                    folder: item.folder,
+                    favorite: item.favorite,
+                    tags: item.tags,
+                    data: item.data,
+                },
+                Some(dates),
+            )?;
             restored += 1;
         }
-        self.logger.info(
-            "vault",
-            &format!("Restored {} vault items from backup.", restored),
-        );
-        Ok(restored)
+        self.logger.info("vault", &format!("Restored {restored} entries from a copy, {kept} were already up to date."));
+        Ok((restored, kept))
+    }
+
+    /// Adds many entries at once, for example the passwords of a browser. What
+    /// is already there is not added a second time.
+    pub fn import_items(&self, inputs: Vec<VaultItemInput>) -> NexusResult<(usize, usize)> {
+        let key = |d: &VaultSecretPayload| {
+            let site = d.url.trim_start_matches("https://").trim_start_matches("http://").trim_start_matches("www.");
+            let site = site.split('/').next().unwrap_or("").to_lowercase();
+            let site = if site.is_empty() { d.title.trim().to_lowercase() } else { site };
+            (site, d.username.trim().to_lowercase(), d.email.trim().to_lowercase(), Zeroizing::new(d.password.clone()).to_string())
+        };
+        let mut known: std::collections::HashSet<_> =
+            self.list_items(None, None, None, false)?.iter().map(|i| key(&i.data)).collect();
+        let (mut added, mut same) = (0usize, 0usize);
+        for mut input in inputs {
+            if !known.insert(key(&input.data)) {
+                same += 1;
+                continue;
+            }
+            input.id = None;
+            self.upsert_item(input)?;
+            added += 1;
+        }
+        self.logger.info("vault", &format!("Added {added} entries from a file, {same} were already there."));
+        Ok((added, same))
     }
 }
 
@@ -2226,7 +2317,8 @@ mod tests {
             Ok(())
         })
         .unwrap();
-        assert!(vault.list_items(None, None, None, false).is_err());
+        assert!(vault.list_items(None, None, None, false).unwrap().is_empty(), "a changed entry is never shown");
+        assert_eq!(vault.status().unwrap().damaged_count, 1);
 
         // Restore into clean DB
         let db2 = Database::open(&dir.path().join("vault_restored.db")).unwrap();
@@ -2235,7 +2327,7 @@ mod tests {
         let count = vault2
             .restore_encrypted_backup("BackupPassphrase#2026", &backup_file)
             .unwrap();
-        assert_eq!(count, 1);
+        assert_eq!(count, (1, 0));
         assert_eq!(
             vault2.list_items(None, None, None, false).unwrap()[0]
                 .data
@@ -2274,7 +2366,7 @@ mod tests {
         }
         let err = mgr.unlock("correct-horse-battery").unwrap_err();
         let msg = err.to_string();
-        assert!(msg.contains("temporarily locked"), "got: {}", msg);
+        assert!(msg.contains("Too many wrong attempts"), "got: {}", msg);
         assert!(msg.contains("Try again in"), "got: {}", msg);
 
         // Penalty persists across a fresh manager on the SAME database
@@ -2282,7 +2374,7 @@ mod tests {
         let db2 = Database::open(&_dir.path().join("vault.db")).unwrap();
         let mgr2 = VaultManager::new_for_test(db2, StructuredLogger::new(), 5);
         let err2 = mgr2.unlock("correct-horse-battery").unwrap_err();
-        assert!(err2.to_string().contains("temporarily locked"));
+        assert!(err2.to_string().contains("Too many wrong attempts"));
 
         // Wait out the (2s) penalty → correct password now succeeds.
         std::thread::sleep(std::time::Duration::from_millis(2100));
@@ -2306,7 +2398,7 @@ mod tests {
             assert!(mgr.recover_with_key("NEXUS-WRONG-WRNG-WRNG-WRNG", "another-pass-123").is_err());
         }
         let err = mgr.recover_with_key(&rk, "another-pass-123").unwrap_err();
-        assert!(err.to_string().contains("recovery temporarily locked"));
+        assert!(err.to_string().contains("Too many wrong attempts"));
 
         // …but PASSWORD unlock is unaffected (independent counters).
         assert!(mgr.unlock("correct-horse-battery").is_ok());
@@ -2591,4 +2683,75 @@ mod tests {
         assert_eq!(mail.data.email, "user@example.com");
     }
 
+
+    fn entry(title: &str, url: &str, user: &str, password: &str) -> VaultItemInput {
+        let mut data = VaultSecretPayload::default();
+        (data.title, data.url, data.username, data.password) = (title.into(), url.into(), user.into(), password.into());
+        VaultItemInput {
+            id: None,
+            category: "Website Logins".into(),
+            folder: "General".into(),
+            favorite: false,
+            tags: vec![],
+            data,
+        }
+    }
+
+    #[test]
+    fn an_old_copy_does_not_undo_newer_changes() {
+        let (dir, vault) = test_vault(5);
+        vault.initialize("correct-horse-battery").unwrap();
+        let a = vault.upsert_item(entry("Posta", "https://mail.example", "anna", "vecchia-1")).unwrap();
+        let b = vault.upsert_item(entry("Banca", "https://bank.example", "anna", "banca-1")).unwrap();
+        let file = dir.path().join("c.nxvault");
+        vault.export_encrypted_backup("password della copia", &file).unwrap();
+        let mut changed = entry("Posta", "https://mail.example", "anna", "nuova-2");
+        changed.id = Some(a.id.clone());
+        vault.upsert_item(changed).unwrap();
+        vault.delete_item(&b.id).unwrap();
+        assert_eq!(vault.restore_encrypted_backup("password della copia", &file).unwrap(), (1, 1));
+        let all = vault.list_items(None, None, None, false).unwrap();
+        let get = |id: &str| all.iter().find(|i| i.id == id).unwrap();
+        assert_eq!(get(&a.id).data.password, "nuova-2");
+        assert_eq!(get(&b.id).data.password, "banca-1");
+        assert_eq!((&get(&b.id).created_at, &get(&b.id).updated_at), (&b.created_at, &b.updated_at));
+    }
+
+    #[test]
+    fn one_damaged_entry_does_not_hide_the_others() {
+        let (_dir, vault) = test_vault(5);
+        vault.initialize("correct-horse-battery").unwrap();
+        let a = vault.upsert_item(entry("Posta", "", "anna", "uno")).unwrap();
+        vault.upsert_item(entry("Banca", "", "anna", "due")).unwrap();
+        vault
+            .db
+            .with_conn(|c| {
+                c.execute("UPDATE vault_items SET ciphertext_b64 = 'AAAA' WHERE id = ?1", params![a.id])?;
+                Ok(())
+            })
+            .unwrap();
+        let left = vault.list_items(None, None, None, false).unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].data.title, "Banca");
+        assert_eq!(vault.status().unwrap().damaged_count, 1);
+        vault.delete_item(&a.id).unwrap();
+        vault.list_items(None, None, None, false).unwrap();
+        assert_eq!(vault.status().unwrap().damaged_count, 0);
+    }
+
+    #[test]
+    fn the_recovery_key_can_be_replaced_and_files_are_added_once() {
+        let (_dir, vault) = test_vault(5);
+        let first = vault.initialize("correct-horse-battery").unwrap().recovery_key;
+        assert!(vault.new_recovery_key("wrong-password").is_err());
+        let second = vault.new_recovery_key("correct-horse-battery").unwrap().recovery_key;
+        assert_ne!(first, second);
+        let list = || vec![entry("Sito", "https://www.sito.example/login", "anna", "x1"), entry("sito.example", "https://sito.example", "Anna", "x1"), entry("Altro", "", "anna", "x1")];
+        assert_eq!(vault.import_items(list()).unwrap(), (2, 1));
+        assert_eq!(vault.import_items(list()).unwrap(), (0, 3));
+        vault.lock().unwrap();
+        assert!(vault.recover_with_key(&first, "nuova-password-1").is_err());
+        assert!(vault.recover_with_key(&second, "nuova-password-1").is_ok());
+        assert_eq!(vault.list_items(None, None, None, false).unwrap().len(), 2);
+    }
 }

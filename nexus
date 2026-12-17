@@ -1,0 +1,122 @@
+#!/bin/bash
+# NEXUS: every job of the project in one command. Linux. Explained in ARENA.md.
+#
+#   ./nexus setup            once, after cloning: installs what is needed
+#   ./nexus new 1.0.0.46     starts a new version from the newest branch
+#   ./nexus find crediti     tells which file to open for something
+#   ./nexus run              builds and opens the app on http://127.0.0.1:4173
+#   ./nexus dev              the same, and the page updates while you edit
+#   ./nexus look media       pictures of a page in .run/shots (made-up data)
+#   ./nexus check            types, build, and all 15 pages open without errors (~1 min)
+#   ./nexus test [suite]     browser tests, all or one (without a name: the long list)
+#   ./nexus test ui          looks for mistakes of the interface: edges, cut or unreadable text
+#   ./nexus test engine      tests of the Rust engine
+#   ./nexus bump 1.0.0.46    changes the version everywhere
+#   ./nexus ship "message"   check + commit + push; GitHub then builds the exe
+#   ./nexus stop             stops what run/dev started
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+FRONT="$ROOT/application/frontend"; BACK="$ROOT/application/backend"; RUN="$ROOT/.run"
+BIN="${CARGO_TARGET_DIR:-$BACK/target}/debug/nexus-host"
+export LANG=C.UTF-8 LC_ALL=C.UTF-8 NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
+PORT="${PORT:-4173}"; URL="http://127.0.0.1:$PORT"
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+die() { echo "!! $*" >&2; exit 1; }
+
+page()   { say "Page (TypeScript + Vite)"; (cd "$FRONT" && npx tsc -b && npx vite build | tail -1); }
+engine() { say "Engine (Rust)"; (cd "$BACK" && cargo build -q -p nexus-host); }
+stop() {
+  for f in "$RUN"/host.pid "$RUN"/vite.pid; do
+    [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null || true
+    rm -f "$f"
+  done
+}
+host() {
+  stop; mkdir -p "$RUN/data"
+  curl -s "$URL/api/health" >/dev/null && die "port $PORT is already in use"
+  NEXUS_PORT=$PORT NEXUS_HEADLESS=1 NEXUS_DATA_DIR="$RUN/data" NEXUS_WEB_DIR="$FRONT/web-bundle" NEXUS_SKIP_AUTO_YTDLP=1 \
+    setsid nohup "$BIN" > "$RUN/host.log" 2>&1 < /dev/null &
+  echo $! > "$RUN/host.pid"
+  for _ in $(seq 1 60); do curl -s "$URL/api/health" >/dev/null && return 0; sleep 0.25; done
+  tail -20 "$RUN/host.log"; die "the app did not start"
+}
+tests_copy() {
+  QA="$(bash "$ROOT/scripts/ci/qa_copy.sh")"
+  if [ ! -x /usr/bin/google-chrome ]; then
+    local c; c="$(cd "$FRONT" && node -e "console.log(require('playwright').chromium.executablePath())")"
+    sed -i "s#/usr/bin/google-chrome#$c#g" "$QA"/*.mjs
+  fi
+}
+
+# In a function, so that bash has read it all before git changes this file.
+main() {
+case "${1:-help}" in
+  new)
+    [[ "${2:-}" =~ ^1\.0\.0\.[0-9]+$ ]] || die "./nexus new 1.0.0.46"
+    [ -z "$(git -C "$ROOT" status --porcelain)" ] || die "there are changes not saved yet: ./nexus ship \"...\" or git stash"
+    FROM="$(git -C "$ROOT" ls-remote --heads origin | sed 's#.*refs/heads/##' | grep -E '^(claude|arena)-1\.0\.0\.[0-9]+$' | sort -t. -k4 -n | tail -1)"
+    [ -n "$FROM" ] || die "no branch of a version on GitHub"
+    git -C "$ROOT" fetch -q origin "$FROM"
+    git -C "$ROOT" switch -q -c "${3:-arena}-$2" FETCH_HEAD
+    say "New branch ${3:-arena}-$2, from $FROM"
+    exec "$ROOT/nexus" bump "$2" ;;
+  find)
+    [ $# -ge 2 ] || die "./nexus find <word>, in Italian or as it is written in the app"
+    say "From the guide"; grep -iF -- "$2" "$ROOT/ARENA.md" | grep '^|' || echo "(nothing)"
+    say "In the code"; (cd "$ROOT" && grep -rniF --include=*.ts --include=*.tsx --include=*.css --include=*.rs -- "$2" application/frontend/src application/backend/nexus-core/src application/backend/nexus-host/src | cut -c1-170 | head -25) || echo "(nothing)" ;;
+  setup)
+    command -v cargo >/dev/null || die "Rust is missing: https://rustup.rs"
+    (cd "$FRONT" && npm ci)
+    [ -x /usr/bin/google-chrome ] || (cd "$FRONT" && npx playwright install chromium)
+    say "Ready. Now: ./nexus run" ;;
+  run)  page; engine; host; say "NEXUS is open on $URL   (stop: ./nexus stop)" ;;
+  dev)
+    engine; host
+    cd "$FRONT"; setsid nohup node node_modules/vite/bin/vite.js > "$RUN/vite.log" 2>&1 < /dev/null &
+    echo $! > "$RUN/vite.pid"; sleep 2
+    say "Open http://127.0.0.1:5173 : it updates when you save a file   (stop: ./nexus stop)" ;;
+  stop) stop; say "Stopped" ;;
+  look)
+    [ $# -ge 2 ] || die "./nexus look <page> [theme-mode] [WxH], for example: ./nexus look media glassmorphism-dark 1440x900"
+    page; engine; host; tests_copy; mkdir -p "$RUN/shots" "$QA/s43"
+    (cd "$QA" && BASE="$URL" node look.mjs "${3:-glassmorphism-dark}" "${4:-1440x900}" "${3:-glassmorphism-dark}" full "$2")
+    cp "$QA"/s43/*"$2"*.png "$RUN/shots/"; stop; say "Pictures:"; ls "$RUN"/shots/*"$2"* ;;
+  check)
+    page; engine; host; tests_copy; say "All the pages"
+    (cd "$QA" && BASE="$URL" node smoke.mjs) && OK=0 || OK=1
+    stop; [ $OK = 0 ] || die "a page has problems"; say "Everything fine" ;;
+  test)
+    if [ "${2:-}" = engine ]; then (cd "$BACK" && cargo test -p nexus-core -p nexus-host); exit; fi
+    if [ "${2:-}" = ui ]; then
+      page; engine; host; tests_copy
+      (cd "$QA" && BASE="$URL" node ui.mjs "${@:3}"; python3 ui_contrast.py); stop; exit
+    fi
+    if [ -n "${2:-}" ] && [ ! -f "$ROOT/qa/$2.mjs" ]; then die "no such suite. They are: files_real pdf_real qr_real media_real media_api dl_real pages credits vault_real clean_real ui engine"; fi
+    stop; page; engine; bash "$ROOT/scripts/ci/browser_e2e.sh" "$ROOT" "${2:-}" ;;
+  bump)
+    [[ "${2:-}" =~ ^1\.0\.0\.([0-9]+)$ ]] || die "./nexus bump 1.0.0.46"
+    NEW="${BASH_REMATCH[1]}"; OLD="$(grep -m1 '^version' "$BACK/Cargo.toml" | grep -oE '[0-9]+' | tail -1)"
+    [ "$NEW" != "$OLD" ] || die "it is already 1.0.0.$OLD"
+    sed -i "s/^version = \"1\.0\.$OLD\"/version = \"1.0.$NEW\"/" "$BACK/Cargo.toml" "$BACK/Cargo.lock"
+    sed -i "0,/\"version\": \"1\.0\.$OLD\"/s//\"version\": \"1.0.$NEW\"/" "$FRONT/package.json"
+    sed -i "1,12s/\"version\": \"1\.0\.$OLD\"/\"version\": \"1.0.$NEW\"/" "$FRONT/package-lock.json"
+    sed -i "s/1\.0\.0\.$OLD/1.0.0.$NEW/g" "$ROOT/scripts/nexus_setup.nsi" "$ROOT/.github/workflows/release.yml" "$ROOT/README.md" "$ROOT/installers/README.md"
+    grep -q "^## 1\.0\.0\.$NEW" "$ROOT/CHANGELOG.md" || sed -i "0,/^## 1\.0\.0\.$OLD.*/s//## 1.0.0.$NEW (attuale)\n\n### Novità\n\n- \n\n## 1.0.0.$OLD/" "$ROOT/CHANGELOG.md"
+    for f in "$ROOT"/installers/*"1.0.0.$OLD"*; do  # the packages of before become history
+      [ -e "$f" ] && git -C "$ROOT" mv "$f" installers/old/
+    done
+    sed -i 's#  installers/NEXUS#  installers/old/NEXUS#' "$ROOT/installers/old/SHA256SUMS-1.0.0.$OLD.txt" 2>/dev/null || true
+    say "1.0.0.$OLD -> 1.0.0.$NEW. Now write what is new in CHANGELOG.md" ;;
+  ship)
+    [ -n "${2:-}" ] || die './nexus ship "what changed"'
+    B="$(git -C "$ROOT" branch --show-current)"
+    [ "$B" != main ] || die "never on main: git switch -c arena-1.0.0.XX"
+    "$0" check
+    git -C "$ROOT" add -A; git -C "$ROOT" commit -m "$2"
+    git -C "$ROOT" pull --rebase origin "$B" 2>/dev/null || true
+    git -C "$ROOT" push -u origin "$B"
+    say "Sent. In about 17 minutes the exe is in installers/ on the branch $B (git pull)" ;;
+  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac
+}
+main "$@"; exit

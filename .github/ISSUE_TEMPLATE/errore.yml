@@ -1,0 +1,31 @@
+name: Qualcosa non va
+description: Un errore, una scritta tagliata, un pulsante che non risponde
+labels: [bug]
+body:
+  - type: textarea
+    id: cosa
+    attributes:
+      label: Cosa è successo?
+      description: Cosa hai fatto, cosa ti aspettavi e cosa è successo invece. Una foto aiuta. Non mettere password, email o dati personali.
+    validations:
+      required: true
+  - type: dropdown
+    id: pagina
+    attributes:
+      label: In quale pagina?
+      options: [Home, NEXUS AI, PC Analyzer, Media Downloader, Download Manager, File Converter, Compressor, PDF Studio, QR Studio, Private Vault, System Cleaner, Settings, NEXUS LIVE, Temp Mail, Temp Number, Installazione o avvio]
+    validations:
+      required: true
+  - type: input
+    id: versione
+    attributes:
+      label: Versione
+      description: Si trova in Settings, About
+      placeholder: 1.0.0.45
+    validations:
+      required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema
+      options: [Windows 11, Windows 10, Linux]

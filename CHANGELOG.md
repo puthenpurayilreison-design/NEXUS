@@ -1,10 +1,107 @@
 # CHANGELOG — NEXUS
 
-Tutte le novità notevoli per versione. Le voci provengono dai report di rilascio conservati in [`documentation/archive/`](documentation/archive/) (uno per round R); l'attuale 1.0.0.41 è documentata in [`documentation/R42_REPORT.md`](documentation/R42_REPORT.md).
+Tutte le novità notevoli per versione. Le voci provengono dai report di rilascio conservati in [`documentation/archive/`](documentation/archive/) (uno per round R); il round R42 (1.0.0.41) è documentato in [`documentation/archive/R42_REPORT.md`](documentation/archive/R42_REPORT.md) e le versioni successive qui sotto.
 
 ---
 
-## 1.0.0.41 (attuale — round R42)
+## 1.0.0.45 (attuale)
+
+### Migliorato
+
+- **Menu e barra in alto** più puliti: nomi scritti normali e più grandi, gruppi con nomi semplici. La ricerca non si sposta più da una pagina all'altra. Quando scorri, il nome della pagina sale nella barra: toccalo per tornare su.
+- **Glassmorphism scuro** meno elettrico, con testi e accenti più leggibili. I menu che si aprono dalla barra ora sfocano davvero quello che hanno dietro.
+- **Carattere Inter dentro l'app**: prima su Windows compariva quello di sistema, e le pagine avevano misure diverse da quelle disegnate.
+- **Pulsanti non ancora attivi**: grigi e leggibili, al posto del colore sbiadito.
+- Le righe che scorrono di lato sfumano dove c'è altro.
+
+### Corretto
+
+- Media Downloader non ha più il velo grigio nei temi chiari.
+- Schermi stretti: le anteprime dei temi non si coprono più, le schede di PC Analyzer stanno su una riga, la finestra "New download" non schiaccia più i campi, il segno sotto la pagina attiva copre anche il nome.
+- L'etichetta di un pulsante non resta più sopra il pannello che ha aperto.
+- I menu con i tre puntini non si chiudono più da soli quando scorre un'altra parte della pagina.
+- "Animations" e "Reduce motion" non dicono più due cose diverse.
+- Tolte le scritte sotto gli 11 pixel e quella tecnica sopra l'immagine della Home.
+
+### Progetto
+
+- README nuovo, pagina **Releases** con i pacchetti, moduli per segnalare errori e idee, licenza e sicurezza dove GitHub le cerca.
+- `installers/` contiene solo la versione attuale: le altre sono in `installers/old/`. `CONTENUTO.md` è diventato `installers/README.md`.
+- Nomi, ruoli, frasi e loghi dei crediti in un file solo, `content/credits.ts`. Nuovi comandi `./nexus new` e `./nexus find`.
+- `./nexus test ui` cerca da solo gli errori dell'interfaccia: bordi, testi tagliati, sovrapposti o poco leggibili.
+- Due test di System Cleaner non misurano più il tempo su Windows: spostavano i file in una cartella finta, mentre su Windows NEXUS usa il Cestino. Controllano ancora che ogni file venga spostato. La velocità con il Cestino vero non è misurata.
+
+## 1.0.0.44
+
+### Novità
+
+- **Glassmorphism** rifatto, scuro e chiaro: vetro più trasparente e più sfocato, luci colorate dietro che si spostano a ogni cambio di pagina, bordo che brilla sotto il puntatore. Le pagine scorrono sotto la barra in alto.
+- **Micro-interazioni** uguali in tutta l'app: le icone rispondono ognuna a modo suo, le finestre escono dal pulsante premuto, i messaggi arrivano da destra e si buttano via trascinandoli, le icone hanno un'etichetta curata al posto di quella del browser.
+- **Crediti**: logo di Claude e nuovi nomi dei ruoli.
+- **Per chi ci lavora**: una guida sola (`ARENA.md`) e un comando solo (`./nexus`). Il materiale vecchio è in `archive/`.
+
+### Difetti noti
+
+- Gli stessi della 1.0.0.43.
+
+## 1.0.0.43
+
+### Novità
+
+- **Media Downloader**: una scena diversa per ogni piattaforma. Il logo parte dal campo, vola al centro e accende il suo mondo: il corridoio di video di YouTube, il ritmo di TikTok, l'obiettivo e le storie di Instagram, la rete di persone di Facebook, la velocità di X, un globo per tutti gli altri siti. Mentre il link viene letto la scena accelera.
+- **Crediti** nuovi: un piccolo film in tre parti, con Arena × Claude. Si può saltare, rivedere o leggere subito per intero.
+- **Impostazioni** rifatte: sezioni a sinistra, ogni modifica si salva da sola, niente più pulsante "Save". Dove il sistema lo permette le cartelle si scelgono da una finestra.
+- **Temp Mail** rifatta: indirizzi, elenco e lettura uno accanto all'altro, codici pronti da copiare.
+- **Temp Number** rifatta: i messaggi sono fumetti, con il codice sotto.
+- **NEXUS LIVE** rifatta: il riquadro nero non c'è più, il lettore si apre con il canale. La guida TV ora vale per tutte le playlist, non solo per la prima.
+- **NEXUS AI** rifatta: conversazione più pulita, e un segno solo sulle risposte davvero controllate.
+- **Passaggio tra le pagine** nella direzione del menu, **cambio di tema** che si apre a cerchio dal pulsante, **notifiche** in un pannello laterale.
+
+### Corretto
+
+- Temp Mail: in una mail aperta i link non rispondevano e l'altezza era sbagliata, perché la protezione della pagina bloccava lo script del riquadro.
+- Temp Mail non esce più dai bordi a 1024 px.
+- Le Impostazioni non dicono più "is up to date" senza aver controllato: NEXUS non cerca aggiornamenti da solo, e lo dice.
+
+### Difetti noti
+
+- **Nessuno ha ancora provato la finestra su un PC Windows vero.**
+- **System Cleaner lento su Windows con migliaia di file**: 5.000 file in circa 45 secondi. Due test restano rossi per questo.
+- Temp Mail, Temp Number, NEXUS LIVE e le conversazioni di NEXUS AI sono state provate con dati di esempio, non con i servizi veri.
+
+## 1.0.0.42
+
+### Novità
+
+- **Home** nuova, con grafici dal vivo, attività in corso e ricerca che riconosce i link.
+- **Media Downloader** rifatto: coda, annulla, riprova, libreria, più link insieme, formati e qualità realmente offerti dalla fonte, aggiornamento del motore, percentuali solo se misurate.
+- **Download Manager** rifatto; i file cancellati vanno nel cestino.
+- **Converter e Compressor**: un file rotto non ferma più gli altri, foto diritte, tutte le lingue e i sottotitoli conservati, progresso reale con annulla e riprova, confronto prima/dopo.
+- **PDF Studio**: pagine da trascinare, anteprime fedeli, link e campi dei moduli conservati, lettore interno.
+- **QR Studio**: lo stesso disegno per PNG, SVG e PDF, ogni codice viene riletto prima di salvarlo, codici Wi-Fi, contatti e telefono corretti, la password Wi-Fi non finisce più nel PDF.
+- **Private Vault**: importazione dai browser, nuova chiave di recupero, un backup vecchio non sovrascrive più password più recenti, una voce danneggiata non nasconde le altre.
+- **System Cleaner**: ripristino dal cestino di Windows, niente cancellazioni definitive al posto del cestino, file temporanei solo dopo 24 ore, svuotamento del cestino su conferma.
+- **PC Analyzer**: disegno del computer, dettagli, programmi all'avvio, prova di velocità che misura davvero disco e memoria, controllo dello stato in parole semplici, report senza indirizzi di rete.
+- **Letture di Windows**: processore per programma (prima sempre 0 %), traffico di rete (prima contato più volte), contatori a 64 bit, tipo di disco, moduli di memoria, schede grafiche realmente presenti.
+- **Finestra Windows**: ricorda posizione e misura, icona accanto all'orologio se attivata nelle impostazioni. Provata solo su Wine.
+- **Finestre di dialogo**: dopo la chiusura non resta più uno strato invisibile che blocca i clic.
+- **Rete**: NEXUS risponde solo a questo computer. `NEXUS_BIND` e `NEXUS_ALLOWED_HOSTS` lo aprono di proposito.
+
+### Pacchetti
+
+- `NEXUS.exe` parte anche senza Visual C++ Redistributable.
+- Corretto il lampo scuro all'avvio con un tema chiaro: su Windows i fine riga cambiavano l'impronta dello script iniziale e il browser lo bloccava.
+- Il programma Linux richiede glibc 2.39 (Ubuntu 24.04 o più recente), come la 1.0.0.41.
+- Setup, Portable, Linux, checksum e screenshot sono prodotti da GitHub Actions (`.github/workflows/release-42.yml`). Gli screenshot del PC Analyzer usano dati di esempio.
+
+### Difetti noti
+
+- **Nessuno ha ancora provato la finestra su un PC Windows vero.** Lì sono stati eseguiti solo i test automatici del motore.
+- **System Cleaner lento su Windows con migliaia di file**: 5.000 file in circa 48 secondi sul computer di prova di GitHub. Il risultato è giusto, ma due test superano il limite di tempo e restano rossi; il limite non è stato alzato.
+- Settings, NEXUS AI, NEXUS LIVE, Temp Mail e Temp Number non sono stati rifatti.
+- Settings scrive "is up to date" senza controllare nulla, Temp Mail esce dai bordi a 1024 px, in NEXUS LIVE l'area vuota è una grande superficie nera.
+
+## 1.0.0.41 (round R42)
 
 **Living Art Compact Icon Redesign & Animation Engine Repair.**
 

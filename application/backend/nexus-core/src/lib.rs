@@ -1,22 +1,33 @@
 #![deny(warnings)]
 
+pub mod activity;
 pub mod ai;
 pub mod analyzer;
+mod archives;
 pub mod cleaner;
+pub mod clipboard;
 pub mod compressor;
 pub mod converter;
 pub mod db;
+mod documents;
 pub mod downloader;
 pub mod error;
+mod ffmpeg;
+pub mod gpu_counter;
 pub mod live;
 pub mod logging;
 pub mod media;
+pub mod media_engine;
+pub mod media_jobs;
+pub mod media_runner;
 pub mod omnibrain_policy;
 pub mod omnibrain_router;
 pub mod omnibrain_tools;
 pub mod omnibrain_verifier;
 pub mod pdf_studio;
+mod pictures;
 pub mod qr;
+pub mod readings;
 pub mod settings;
 pub mod tempmail;
 pub mod tempnumber;
@@ -54,6 +65,33 @@ use tempmail::{
 use tempnumber::TempNumberManager;
 use vault::{PasswordGenOptions, VaultItemInput, VaultManager};
 
+/// The name somebody gave a file. Copies in the Staging folder carry a prefix
+/// that keeps equal names apart. It used to reach the results, so a converted
+/// photo was called "187f3c…_0001_Foto al mare.png".
+pub(crate) fn given_name(path: &Path) -> String {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let staged = path.parent().and_then(|p| p.file_name()).is_some_and(|d| d == "Staging");
+    let hex = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
+    let mut parts = name.splitn(3, '_');
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(a), Some(b), Some(rest)) if staged && hex(a, 16) && hex(b, 4) && !rest.is_empty() => rest.into(),
+        (Some(a), Some(b), _) if staged && hex(a, 8) && !b.is_empty() => name[9..].into(),
+        _ => name.into(),
+    }
+}
+
+/// "Name.ext", then "Name (2).ext": a result never replaces an older one.
+pub(crate) fn free_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
+    let mut n = 1;
+    loop {
+        let p = dir.join(if n == 1 { format!("{stem}.{ext}") } else { format!("{stem} ({n}).{ext}") });
+        if !p.exists() {
+            return p;
+        }
+        n += 1;
+    }
+}
+
 /// Create a `std::process::Command` configured with `CREATE_NO_WINDOW` on Windows
 /// so background probes/transcodes never flash black console windows.
 pub fn std_cmd_no_window<S: AsRef<OsStr>>(program: S) -> std::process::Command {
@@ -80,6 +118,26 @@ pub fn tokio_cmd_no_window<S: AsRef<OsStr>>(program: S) -> tokio::process::Comma
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd
+}
+
+/// File types whose default program only shows or plays them.
+fn opens_without_running_code(p: &Path) -> bool {
+    const FINE: [&str; 36] = [
+        "mp4", "mkv", "webm", "mov", "avi", "m4v", "mp3", "m4a", "wav", "flac", "ogg", "opus",
+        "aac", "jpg", "jpeg", "png", "webp", "gif", "bmp", "tiff", "avif", "svg", "pdf", "txt",
+        "csv", "md", "docx", "xlsx", "pptx", "odt", "ods", "zip", "7z", "tar", "gz", "srt",
+    ];
+    p.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| FINE.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+fn required_id(args: &Value) -> NexusResult<&str> {
+    args.get("id")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| NexusError::Validation("Missing id.".into()))
 }
 
 fn sync_os_autostart(enabled: bool, start_minimized: bool, portable_mode: bool) {
@@ -152,6 +210,9 @@ pub struct RecentFileEntry {
     pub size_bytes: Option<u64>,
     pub completed_at: String,
     pub exists: bool,
+    /// r43: small picture for the shelf, when the library has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -185,9 +246,31 @@ pub struct NexusEngine {
     pub ai: AiManager,
     pub tempmail: TempMailEngine,
     pub tempnumber: TempNumberManager,
+    /// A link the browser handed over, until a window shows it.
+    offered_link: Arc<std::sync::Mutex<Option<(String, std::time::Instant)>>>,
 }
 
 impl NexusEngine {
+    /// Keeps a link for the next window that asks. Nothing is opened, read or
+    /// downloaded: any web site can send one, so the person decides.
+    pub fn offer_link(&self, raw: &str) -> NexusResult<String> {
+        let url = url::Url::parse(raw.trim())
+            .map_err(|_| NexusError::Validation("That is not a web address.".into()))?;
+        if !matches!(url.scheme(), "http" | "https") || url.as_str().len() > 4096 {
+            return Err(NexusError::Validation("That is not a web address.".into()));
+        }
+        let text = url.to_string();
+        if let Ok(mut slot) = self.offered_link.lock() {
+            *slot = Some((text.clone(), std::time::Instant::now()));
+        }
+        Ok(text)
+    }
+
+    fn take_offered_link(&self) -> Option<String> {
+        let (link, at) = self.offered_link.lock().ok()?.take()?;
+        (at.elapsed() < std::time::Duration::from_secs(60)).then_some(link)
+    }
+
     pub fn resolve_default_data_dir() -> (PathBuf, bool) {
         if let Ok(env_dir) = std::env::var("NEXUS_DATA_DIR") {
             if !env_dir.trim().is_empty() {
@@ -281,6 +364,20 @@ impl NexusEngine {
         }
     }
 
+    /// Moves a finished file to the recycle bin, only inside the folders NEXUS
+    /// works in, whatever the database row says. `false`: it was already gone.
+    async fn recycle(&self, path: &str) -> NexusResult<bool> {
+        if !Path::new(path).is_file() {
+            return Ok(false);
+        }
+        let safe = self.validate_permitted_path(Path::new(path))?;
+        let (data_dir, logger) = (self.data_dir.clone(), self.logger.clone());
+        tokio::task::spawn_blocking(move || cleaner::recycle_file(&safe, &data_dir, &logger))
+            .await
+            .map_err(|e| NexusError::Internal(e.to_string()))??;
+        Ok(true)
+    }
+
     pub fn validate_permitted_path(&self, raw_path: &Path) -> NexusResult<PathBuf> {
         let canon = std::fs::canonicalize(raw_path).map_err(|_| {
             NexusError::NotFound(format!("Path does not exist: {}", raw_path.display()))
@@ -361,7 +458,12 @@ impl NexusEngine {
             downloader.clone(),
             converter.clone(),
             logger.clone(),
-        );
+        )
+        .with_covers_dir(data_dir.join("Covers"));
+        media.purge_old_partials();
+        if !cfg!(test) && tokio::runtime::Handle::try_current().is_ok() {
+            media.warm_up();
+        }
         let qr = QrStudioManager::new(db.clone());
         let analyzer = PcAnalyzer::with_storage(db.clone(), data_dir.to_path_buf());
         let cleaner = CleanerManager::new(db.clone(), logger.clone(), data_dir.to_path_buf());
@@ -418,7 +520,13 @@ impl NexusEngine {
             ai,
             tempmail,
             tempnumber,
+            offered_link: Arc::default(),
         })
+    }
+
+    /// Stops helper programs before the process ends.
+    pub async fn shutdown(&self) {
+        self.media.shutdown().await;
     }
 
     pub fn recent_files(&self, limit: usize) -> NexusResult<Vec<RecentFileEntry>> {
@@ -441,6 +549,7 @@ impl NexusEngine {
                     .clone()
                     .unwrap_or_else(|| d.created_at.clone()),
                 exists: p.exists(),
+                cover_path: None,
             });
         }
 
@@ -462,10 +571,11 @@ impl NexusEngine {
                     .clone()
                     .unwrap_or_else(|| c.created_at.clone()),
                 exists: p.exists(),
+                cover_path: None,
             });
         }
 
-        if let Ok(media_hist) = self.media.list_history() {
+        if let Ok(media_hist) = self.media.history(limit * 4) {
             for m in media_hist
                 .iter()
                 .filter(|h| h.status == "completed")
@@ -485,8 +595,9 @@ impl NexusEngine {
                             path: out_p.clone(),
                             source_module: format!("Media Downloader ({})", m.platform),
                             size_bytes,
-                            completed_at: m.created_at.clone(),
+                            completed_at: m.completed_at.clone().unwrap_or_else(|| m.created_at.clone()),
                             exists: true,
+                            cover_path: m.cover_path.clone(),
                         });
                     }
                 }
@@ -516,6 +627,7 @@ impl NexusEngine {
                             .clone()
                             .unwrap_or_else(|| j.created_at.clone()),
                         exists: true,
+                        cover_path: None,
                     });
                 }
             }
@@ -532,6 +644,7 @@ impl NexusEngine {
                         size_bytes: Some(m.output_pdf_bytes),
                         completed_at: m.created_at.clone(),
                         exists: true,
+                        cover_path: None,
                     });
                 }
             }
@@ -548,6 +661,7 @@ impl NexusEngine {
                         size_bytes: Some(s.output_bytes),
                         completed_at: s.created_at.clone(),
                         exists: true,
+                        cover_path: None,
                     });
                 }
             }
@@ -569,7 +683,8 @@ impl NexusEngine {
         let modules = [
             ("home", "Home Dashboard", "System telemetry, download speed & quick widgets"),
             ("ai", "NEXUS AI (Qwen 3.5 / Ollama)", "Local Qwen 3.5 assistant, streaming reasoning, vision & code studio"),
-            ("media", "Universal Media Downloader", "YouTube, TikTok, Instagram, Facebook, X & Web streams"),
+            ("media", "Universal Media Downloader", "YouTube, TikTok, Instagram, Facebook, X, Vimeo, SoundCloud and other sites"),
+            ("live", "NEXUS Live", "Your own M3U and Xtream playlists, TV guide and favourites"),
             ("downloads", "Advanced Download Manager", "Multi-thread queue, HTTP Range pause/resume, speed limits"),
             ("converter", "Universal File Converter", "Video, Audio, Image, Document & Archive conversion suite"),
             ("compressor", "Universal Compressor (Everything Compression)", "Compress PDFs, JPG/PNG/WebP images, MP4/MOV/WebM videos & ZIP folders"),
@@ -577,6 +692,7 @@ impl NexusEngine {
             ("qr", "QR Studio", "Generate, style, validate & scan QR codes (PNG, SVG, PDF)"),
             ("vault", "Private Vault (PC Vault)", "Argon2id + XChaCha20-Poly1305 encrypted password, login & notes manager"),
             ("tempmail", "Temp Mail (Disposable & Catch-All Inbox)", "Multi-provider temporary email, smart OTP & link extraction, Private Custom-Domain IMAP"),
+            ("tempnumber", "Temp Number", "Public numbers that receive SMS codes"),
             ("analyzer", "PC Analyzer", "Live CPU, GPU, RAM, Drives, Network, Startup & Storage diagnostics"),
             ("cleaner", "Smart System Cleaner & Storage X-Ray", "Evidence-based GREEN/YELLOW/RED safe cleanup, SHA-256 duplicates, Storage X-Ray & Trash recovery"),
             ("settings", "Settings & Personalization", "NEXUS Signature, Glassmorphism & Gold Sovereign themes, motion, limits & backups"),
@@ -771,6 +887,42 @@ impl NexusEngine {
                 }))
             }
 
+            // A password on its way to another program (see clipboard.rs).
+            "clipboard_copy_secret" => {
+                let text = args
+                    .get("text")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| NexusError::Validation("Missing text.".into()))?;
+                let secs = args
+                    .get("clear_after_secs")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(25)
+                    .clamp(5, 600);
+                let native = clipboard::copy_secret(text);
+                if native {
+                    // Here and not in the window: it may be closed by then.
+                    tokio::spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
+                        clipboard::clear_secret();
+                    });
+                }
+                Ok(json!({ "native": native }))
+            }
+            "clipboard_clear_secret" => Ok(json!({ "cleared": clipboard::clear_secret() })),
+
+            // What is running, and how the jobs the client was following ended.
+            "activity" => {
+                let watch: Vec<String> = args
+                    .get("watch")
+                    .and_then(|v| serde_json::from_value(v.clone()).ok())
+                    .unwrap_or_default();
+                Ok(json!({
+                    "items": self.activity()?,
+                    "settled": self.settled(&watch)?,
+                    "link": self.take_offered_link(),
+                }))
+            }
+
             "global_search" => {
                 let q = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
                 Ok(serde_json::to_value(self.global_search(q)?)?)
@@ -850,8 +1002,18 @@ impl NexusEngine {
                     .get("delete_file")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
-                self.downloader.delete(id, del_file)?;
-                Ok(json!({ "ok": true }))
+                let finished = self
+                    .downloader
+                    .get_item(id)?
+                    .filter(|i| del_file && i.status == "completed")
+                    .map(|i| i.final_path);
+                // The file first: if it cannot be moved, its row stays too.
+                let file_deleted = match finished {
+                    Some(path) => self.recycle(&path).await?,
+                    None => false,
+                };
+                self.downloader.delete(id)?;
+                Ok(json!({ "ok": true, "file_deleted": file_deleted }))
             }
             "downloads_clear_completed" => {
                 let count = self.downloader.clear_completed()?;
@@ -881,31 +1043,21 @@ impl NexusEngine {
                     .get("extract_audio")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
-                if urls.is_empty() {
+                if urls.iter().all(|u| u.trim().is_empty()) {
                     return Err(NexusError::Validation("Provide at least one URL.".into()));
                 }
-                let mut results = Vec::new();
-                let mut errors = Vec::new();
-                for u in urls {
-                    if u.trim().is_empty() {
-                        continue;
-                    }
-                    match self
-                        .media
-                        .start_download(MediaDownloadRequest {
-                            source_url: u.clone(),
-                            format_id: None,
-                            extract_audio,
-                            audio_format: Some("mp3".into()),
-                            selected_collection_indices: None,
-                        })
-                        .await
-                    {
-                        Ok(mut list) => results.append(&mut list),
-                        Err(e) => errors.push(json!({ "url": u, "error": e.to_string() })),
-                    }
-                }
-                Ok(json!({ "queued": results, "errors": errors }))
+                let text = |k: &str| args.get(k).and_then(|v| v.as_str()).map(String::from);
+                let (queued, errors) = self.media.enqueue_links(
+                    &urls,
+                    extract_audio,
+                    text("audio_format"),
+                    text("format_id"),
+                )?;
+                let errors: Vec<Value> = errors
+                    .into_iter()
+                    .map(|(url, error)| json!({ "url": url, "error": error }))
+                    .collect();
+                Ok(json!({ "queued": queued, "errors": errors }))
             }
             "media_engine_status" => Ok(self.media.engine_status()),
 
@@ -1014,13 +1166,53 @@ impl NexusEngine {
                 Ok(self.live.reset_all()?)
             }
             "media_install_engine" => {
-                let path = self.media.ensure_ytdlp_engine().await?;
+                let component = args
+                    .get("component")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("yt-dlp");
+                let force = args.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
+                let path = self.media.install_component(component, force).await?;
                 Ok(json!({
                     "installed": true,
-                    "ytdlp_path": path.to_string_lossy(),
+                    "component": component,
+                    "path": path.to_string_lossy(),
                 }))
             }
-            "media_history" => Ok(serde_json::to_value(self.media.list_history()?)?),
+            "media_activity" => self.media.activity(),
+            "media_history" => {
+                let limit = args
+                    .get("limit")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(300)
+                    .clamp(1, 2000) as usize;
+                Ok(serde_json::to_value(self.media.history(limit)?)?)
+            }
+            "media_cancel" => {
+                if args.get("all").and_then(|v| v.as_bool()) == Some(true) {
+                    return Ok(json!({ "cancelled": self.media.cancel_all()? }));
+                }
+                self.media.cancel(required_id(&args)?)?;
+                Ok(json!({ "cancelled": 1 }))
+            }
+            "media_retry" => Ok(serde_json::to_value(self.media.retry(required_id(&args)?)?)?),
+            "media_remove" => {
+                let delete_file = args
+                    .get("delete_file")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                let id = required_id(&args)?;
+                let path = self
+                    .media
+                    .get_entry(id)?
+                    .filter(|e| delete_file && e.status == "completed")
+                    .and_then(|e| e.output_path);
+                let file_deleted = match path {
+                    Some(p) => self.recycle(&p).await?,
+                    None => false,
+                };
+                self.media.remove(id)?;
+                Ok(json!({ "removed": true, "file_deleted": file_deleted }))
+            }
             "media_clear_history" => {
                 let n = self.media.clear_history()?;
                 Ok(json!({ "removed": n }))
@@ -1042,11 +1234,10 @@ impl NexusEngine {
                         "Add at least one file to convert.".into(),
                     ));
                 }
-                let mut jobs = Vec::new();
-                for r in requests {
-                    jobs.push(self.converter.enqueue(r)?);
-                }
-                Ok(serde_json::to_value(jobs)?)
+                Ok(serde_json::to_value(self.converter.enqueue_all(requests)?)?)
+            }
+            "converter_retry" => {
+                Ok(serde_json::to_value(self.converter.retry(required_id(&args)?)?)?)
             }
             "converter_cancel" => {
                 let id = args
@@ -1056,12 +1247,19 @@ impl NexusEngine {
                 Ok(serde_json::to_value(self.converter.cancel(id)?)?)
             }
             "converter_delete" => {
-                let id = args
-                    .get("id")
-                    .and_then(|v| v.as_str())
-                    .ok_or_else(|| NexusError::Validation("Missing job id".into()))?;
+                let id = required_id(&args)?;
+                let file = args.get("delete_file").and_then(|v| v.as_bool()).unwrap_or(false);
+                let path = self
+                    .converter
+                    .get_job(id)?
+                    .filter(|j| file && j.status == "completed")
+                    .map(|j| j.output_path);
+                let file_deleted = match path {
+                    Some(p) => self.recycle(&p).await?,
+                    None => false,
+                };
                 self.converter.delete(id)?;
-                Ok(json!({ "ok": true }))
+                Ok(json!({ "ok": true, "file_deleted": file_deleted }))
             }
             "converter_clear_history" => {
                 let n = self.converter.clear_history()?;
@@ -1084,15 +1282,10 @@ impl NexusEngine {
                 let bytes = B64
                     .decode(clean_b64.trim())
                     .map_err(|e| NexusError::Validation(format!("Invalid base64: {}", e)))?;
+                // Only what a file system refuses is replaced.
                 let safe_name: String = filename
                     .chars()
-                    .map(|c| {
-                        if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' {
-                            c
-                        } else {
-                            '_'
-                        }
-                    })
+                    .map(|c| if c.is_control() || "/\\:*?\"<>|%".contains(c) { '_' } else { c })
                     .collect();
                 let staged_dir = self.data_dir.join("Staging");
                 std::fs::create_dir_all(&staged_dir)?;
@@ -1129,11 +1322,14 @@ impl NexusEngine {
                         "Add at least one file to compress.".into(),
                     ));
                 }
-                let mut out = Vec::new();
-                for r in requests {
-                    out.push(self.compressor.enqueue_file(r)?);
-                }
-                Ok(serde_json::to_value(out)?)
+                Ok(serde_json::to_value(self.compressor.enqueue_all(requests)?)?)
+            }
+            "compressor_cancel" => {
+                self.compressor.cancel(required_id(&args)?)?;
+                Ok(json!({ "ok": true }))
+            }
+            "compressor_retry" => {
+                Ok(serde_json::to_value(self.compressor.retry(required_id(&args)?)?)?)
             }
             "compressor_zip_bundle" => {
                 let req: CompressZipBundleRequest = serde_json::from_value(args)?;
@@ -1142,12 +1338,19 @@ impl NexusEngine {
                 )?)
             }
             "compressor_delete" => {
-                let id = args
-                    .get("id")
-                    .and_then(|v| v.as_str())
-                    .ok_or_else(|| NexusError::Validation("Missing job id".into()))?;
+                let id = required_id(&args)?;
+                let file = args.get("delete_file").and_then(|v| v.as_bool()).unwrap_or(false);
+                let path = self
+                    .compressor
+                    .get_job(id)?
+                    .filter(|j| file && j.status == "completed")
+                    .map(|j| j.output_path);
+                let file_deleted = match path {
+                    Some(p) => self.recycle(&p).await?,
+                    None => false,
+                };
                 self.compressor.delete_job(id)?;
-                Ok(json!({ "ok": true }))
+                Ok(json!({ "ok": true, "file_deleted": file_deleted }))
             }
             "compressor_clear_history" => {
                 let removed = self.compressor.clear_history()?;
@@ -1226,11 +1429,7 @@ impl NexusEngine {
                     let s = self.settings.get()?;
                     let dir = PathBuf::from(&s.download_dir).join("QR-Exports");
                     std::fs::create_dir_all(&dir)?;
-                    dir.join(format!(
-                        "nexus_qr_{}.{}",
-                        &uuid::Uuid::new_v4().to_string()[..8],
-                        format
-                    ))
+                    free_path(&dir, &QrStudioManager::file_stem(&req)?, &format)
                 };
                 let (saved, verification) = self.qr.export_to_file(req, &format, &out_path)?;
                 Ok(json!({
@@ -1472,13 +1671,39 @@ impl NexusEngine {
                     .ok_or_else(|| {
                         NexusError::Validation("Backup file path is required.".into())
                     })?;
-                let restored = self.vault.restore_encrypted_backup(pw, Path::new(bp))?;
-                Ok(json!({ "restored_count": restored }))
+                let result = self.vault.restore_encrypted_backup(pw, Path::new(bp));
+                // The copy made for reading is not needed any more, also when
+                // the password was wrong: the next try brings the file again.
+                if Path::new(bp).starts_with(self.data_dir.join("Staging")) {
+                    let _ = std::fs::remove_file(bp);
+                }
+                let (restored, kept) = result?;
+                Ok(json!({ "restored_count": restored, "kept_count": kept }))
+            }
+            "vault_touch" => Ok(serde_json::to_value(self.vault.touch()?)?),
+            "vault_new_recovery_key" => {
+                let pw = args.get("master_password").and_then(|v| v.as_str()).unwrap_or("");
+                Ok(serde_json::to_value(self.vault.new_recovery_key(pw)?)?)
+            }
+            "vault_import_items" => {
+                let items: Vec<VaultItemInput> = serde_json::from_value(args.get("items").cloned().unwrap_or_default())?;
+                let (added, same) = self.vault.import_items(items)?;
+                Ok(json!({ "added": added, "already_there": same }))
             }
 
             // PC Analyzer
             "analyzer_snapshot" => Ok(serde_json::to_value(self.analyzer.snapshot()?)?),
             "analyzer_startup_apps" => Ok(serde_json::to_value(PcAnalyzer::list_startup_apps()?)?),
+            // Programs for everyone can be switched off there only.
+            "analyzer_open_task_manager" => {
+                #[cfg(target_os = "windows")]
+                {
+                    std_cmd_no_window("cmd").args(["/C", "start", "", "taskmgr.exe", "/0", "/startup"]).spawn()?;
+                    Ok(json!({ "opened": true }))
+                }
+                #[cfg(not(target_os = "windows"))]
+                Err(NexusError::Validation("This works on Windows only.".into()))
+            }
             "analyzer_toggle_startup" => {
                 let id = args
                     .get("id")
@@ -1495,18 +1720,6 @@ impl NexusEngine {
                 PcAnalyzer::set_startup_app_enabled(id, enabled, confirmed)?;
                 Ok(json!({ "ok": true }))
             }
-            "analyzer_storage_scan" => {
-                let default_root = self.data_dir.to_string_lossy().into_owned();
-                let path_str = args
-                    .get("path")
-                    .and_then(|v| v.as_str())
-                    .filter(|s| !s.trim().is_empty())
-                    .unwrap_or(&default_root);
-                let report = PcAnalyzer::analyze_directory(Path::new(path_str))?;
-                Ok(serde_json::to_value(report)?)
-            }
-
-            // Smart System Cleaner & Storage X-Ray
             "cleaner_scan" => {
                 let req: CleanerScanRequest = if args.is_null() {
                     CleanerScanRequest {
@@ -1559,7 +1772,53 @@ impl NexusEngine {
                 let restored = self.cleaner.restore_item(id)?;
                 Ok(serde_json::to_value(restored)?)
             }
+            "cleaner_batches" => {
+                let cleaner = self.cleaner.clone();
+                let list = tokio::task::spawn_blocking(move || cleaner.list_batches(30))
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(serde_json::to_value(list)?)
+            }
+            "cleaner_places" => Ok(CleanerManager::places()
+                .into_iter()
+                .map(|(name, path)| json!({ "name": name, "path": path }))
+                .collect()),
+            "cleaner_show" => {
+                let path = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+                if !self.cleaner.knows(path) {
+                    return Err(NexusError::Validation("Scan again first: this file is not in the last list.".into()));
+                }
+                let p = Path::new(path);
+                let dir = if p.is_dir() { Some(p) } else { p.parent() };
+                let dir = dir.filter(|d| d.is_dir()).ok_or_else(|| NexusError::NotFound("The folder is not there any more.".into()))?;
+                self.open_directory_in_file_manager(dir)?;
+                Ok(json!({ "opened": true }))
+            }
+            "cleaner_restore_batch" => {
+                let id = args.get("batch_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let cleaner = self.cleaner.clone();
+                let (back, left) = tokio::task::spawn_blocking(move || cleaner.restore_batch(&id))
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(json!({ "restored": back, "left": left }))
+            }
+            "cleaner_bin" => {
+                let cleaner = self.cleaner.clone();
+                let size = tokio::task::spawn_blocking(move || cleaner.bin_size())
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))?;
+                Ok(size.map_or(Value::Null, |(items, bytes)| json!({ "items": items, "bytes": bytes })))
+            }
+            "cleaner_empty_bin" => {
+                let sure = args.get("confirmed_by_user").and_then(|v| v.as_bool()).unwrap_or(false);
+                let cleaner = self.cleaner.clone();
+                let freed = tokio::task::spawn_blocking(move || cleaner.empty_bin(sure))
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(json!({ "freed_bytes": freed }))
+            }
 
+            "analyzer_benchmark_phase" => Ok(json!({ "phase": self.analyzer.benchmark_phase() })),
             "analyzer_run_benchmark" => {
                 let mode = args
                     .get("suite_mode")
@@ -1594,6 +1853,11 @@ impl NexusEngine {
                 let s = self.settings.get()?;
                 let out_dir = PathBuf::from(&s.download_dir).join("System-Reports");
                 let res = self.analyzer.export_dna_report(fmt, &out_dir)?;
+                if args.get("show").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    // The page opens in the browser, the data file in its folder.
+                    let path = Path::new(&res.output_path);
+                    self.open_directory_in_file_manager(if fmt == "json" { &out_dir } else { path })?;
+                }
                 Ok(serde_json::to_value(res)?)
             }
             "open_in_file_explorer" => {
@@ -1616,6 +1880,26 @@ impl NexusEngine {
                         .to_path_buf()
                 };
                 self.open_directory_in_file_manager(&dir_to_open)?;
+                Ok(json!({ "opened": true }))
+            }
+
+            // r43: play or read a finished file with the program the person has
+            // chosen for it. Nothing that could run code is ever started.
+            "open_file" => {
+                let target = args
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| NexusError::Validation("Missing path".into()))?;
+                let canonical = self.validate_permitted_path(Path::new(target))?;
+                if !canonical.is_file() {
+                    return Err(NexusError::NotFound("This file is no longer there.".into()));
+                }
+                if !opens_without_running_code(&canonical) {
+                    return Err(NexusError::Validation(
+                        "NEXUS opens media, documents and archives. This kind of file can only be shown in its folder.".into(),
+                    ));
+                }
+                self.open_directory_in_file_manager(&canonical)?;
                 Ok(json!({ "opened": true }))
             }
 
@@ -2017,7 +2301,27 @@ impl NexusEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_staging_prefix_never_reaches_a_name() {
+        let g = |p: &str| given_name(Path::new(p));
+        assert_eq!(g("/d/Staging/187f3cab01020304_0001_Foto al mare.png"), "Foto al mare.png");
+        assert_eq!(g("/d/Staging/a1b2c3d4_a_b.txt"), "a_b.txt");
+        assert_eq!(g("/d/Staging/note_di_classe.txt"), "note_di_classe.txt");
+        // Somebody's own file may look the same: it keeps its name.
+        assert_eq!(g("/home/x/deadbeef_note.txt"), "deadbeef_note.txt");
+    }
     use tempfile::tempdir;
+
+    #[test]
+    fn only_harmless_files_can_be_opened() {
+        for ok in ["a.mp4", "b.PDF", "c.zip", "d e.m4a"] {
+            assert!(opens_without_running_code(Path::new(ok)), "{ok}");
+        }
+        for no in ["a.exe", "b.bat", "c.ps1", "d.lnk", "e.html", "f.js", "g", "h.mp4.exe", "i.msi"] {
+            assert!(!opens_without_running_code(Path::new(no)), "{no}");
+        }
+    }
 
     #[tokio::test]
     async fn test_rpc_file_sandboxing_and_global_search_ai_deeplink() {

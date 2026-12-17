@@ -1,405 +1,145 @@
-import React from 'react';
-import { motion, MotionStyle } from 'framer-motion';
-import {
-  Badge,
-  GlassButton,
-  GlassModal,
-  isMotionDisabled,
-  NexusLogoMark,
-} from './GlassUI';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { RotateCcw, X } from 'lucide-react';
+import { nexusRpc } from '../api/client';
+import type { AppInfo } from '../types/nexus';
+import { isMotionDisabled, NexusLogoMark } from './GlassUI';
+import { CreditsShow, type Act } from './CreditsShow';
+// Names, roles, sentences and logos are in content/credits.ts
+import { PEOPLE, ROLES, TEXT, type Who } from '../content/credits';
 
-interface AboutModalProps {
-  open: boolean;
-  onClose: () => void;
-  appVersion?: string;
-}
-
-type ContributorId = 'arena' | 'reison' | 'chatgpt' | 'gemini' | 'grok';
-type FxTier = 'primary' | 'secondary' | 'standard';
-
-interface ContributorSpec {
-  id: ContributorId;
-  name: string;
-  logoPath: string;
-  wideCrest?: boolean;
-}
-
-const CONTRIBUTORS: Record<ContributorId, ContributorSpec> = {
-  arena: {
-    id: 'arena',
-    name: 'Arena AI',
-    logoPath: '/credits/arena-ai.png',
-  },
-  reison: {
-    id: 'reison',
-    name: 'Reison',
-    logoPath: '/credits/reison.png',
-    wideCrest: true,
-  },
-  chatgpt: {
-    id: 'chatgpt',
-    name: 'ChatGPT',
-    logoPath: '/credits/chatgpt.png',
-  },
-  gemini: {
-    id: 'gemini',
-    name: 'Gemini',
-    logoPath: '/credits/gemini.png',
-  },
-  grok: {
-    id: 'grok',
-    name: 'Grok AI',
-    logoPath: '/credits/grok-ai.png',
-  },
+const Face: React.FC<{ who: Who; large?: boolean }> = ({ who, large }) => {
+  const p = PEOPLE[who];
+  return <span className="cr-face" data-who={who} data-large={large || undefined}><img src={p.logo} alt="" draggable={false} /></span>;
 };
 
-interface CreditRowSpec {
-  number: string;
-  role: string;
-  contributors: ContributorId[];
-  fxTier: FxTier;
-  testId: string;
-}
+const ACTS: Act[] = ['name', 'pair', 'cast'];
+const LASTS: Partial<Record<Act, number>> = { name: 4200, pair: 6400 };
+const SPRING = { type: 'spring' as const, stiffness: 210, damping: 24 };
 
-const CREDIT_ROWS: readonly CreditRowSpec[] = [
-  {
-    number: '01',
-    role: 'Main Generation',
-    contributors: ['arena'],
-    fxTier: 'primary',
-    testId: 'credit-row-1',
-  },
-  {
-    number: '02',
-    role: 'Visual, Technical, Creative and Prompt Supervisor and Coordinator',
-    contributors: ['reison'],
-    fxTier: 'secondary',
-    testId: 'credit-row-2',
-  },
-  {
-    number: '03',
-    role: 'Prompting',
-    contributors: ['chatgpt', 'reison', 'gemini'],
-    fxTier: 'secondary',
-    testId: 'credit-row-3',
-  },
-  {
-    number: '04',
-    role: 'Visual Assets',
-    contributors: ['arena'],
-    fxTier: 'standard',
-    testId: 'credit-row-4',
-  },
-  {
-    number: '05',
-    role: 'Visual Assets Helper',
-    contributors: ['chatgpt', 'grok', 'gemini'],
-    fxTier: 'standard',
-    testId: 'credit-row-5',
-  },
-];
+export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+  const still = isMotionDisabled();
+  const [act, setAct] = useState<Act>('name');
+  const [round, setRound] = useState(0);
+  const [version, setVersion] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const gold = typeof document !== 'undefined' && document.documentElement.dataset.nexusTheme === 'gold';
 
-const ContributorChip: React.FC<{ id: ContributorId; fxTier: FxTier }> = ({
-  id,
-  fxTier,
-}) => {
-  const spec = CONTRIBUTORS[id];
+  useEffect(() => {
+    if (!open) return;
+    setAct(still ? 'cast' : 'name');
+    setRound((r) => r + 1);
+    nexusRpc<AppInfo>('app_info').then((i) => setVersion(i.version)).catch(() => undefined);
+  }, [open, still]);
+  useEffect(() => {
+    const ms = LASTS[act];
+    if (!open || still || !ms) return undefined;
+    const t = window.setTimeout(() => setAct(ACTS[ACTS.indexOf(act) + 1]), ms);
+    return () => window.clearTimeout(t);
+  }, [open, act, still, round]);
+  const go = useCallback((by: number) => setAct((a) => ACTS[Math.min(ACTS.length - 1, Math.max(0, ACTS.indexOf(a) + by))]), []);
+  useEffect(() => {
+    if (!open) return undefined;
+    const before = document.activeElement as HTMLElement | null;
+    box.current?.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close.current(); }
+      if (e.key === 'ArrowRight') go(1);
+      if (e.key === 'ArrowLeft') go(-1);
+      if (e.key === 'Tab' && box.current) {
+        const stops = [...box.current.querySelectorAll<HTMLElement>('button')]; const i = stops.indexOf(document.activeElement as HTMLElement);
+        e.preventDefault(); stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
+      }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => { window.removeEventListener('keydown', key, true); if (before?.isConnected) before.focus({ preventScroll: true }); };
+  }, [open, go]);
 
-  const chipStyle: React.CSSProperties =
-    fxTier === 'primary'
-      ? {
-          border: '1px solid transparent',
-          background:
-            'linear-gradient(var(--solid-card-bg), var(--solid-card-bg)) padding-box, linear-gradient(90deg, rgba(56, 189, 248, 0.85), rgba(234, 179, 8, 0.88), rgba(129, 140, 248, 0.85)) border-box',
-          boxShadow:
-            '0 0 20px -5px rgba(56, 189, 248, 0.48), 0 0 14px -6px rgba(234, 179, 8, 0.36)',
-          color: 'var(--text-primary)',
-        }
-      : fxTier === 'secondary'
-        ? {
-            border: '1px solid transparent',
-            background:
-              'linear-gradient(var(--solid-card-bg), var(--solid-card-bg)) padding-box, linear-gradient(90deg, rgba(56, 189, 248, 0.34), rgba(212, 168, 83, 0.36), rgba(129, 140, 248, 0.30)) border-box',
-            color: 'var(--text-primary)',
-          }
-        : {
-            backgroundColor: 'var(--solid-card-bg)',
-            borderColor: 'var(--solid-card-border)',
-            color: 'var(--text-primary)',
-          };
-
-  return (
-    <span
-      className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-xl border text-xs font-bold transition-transform duration-150 hover:-translate-y-0.5 select-none"
-      style={chipStyle}
-    >
-      {/* Inner logo box — Arena AI logo & all brand marks remain 100% unmodified */}
-      <span
-        className={`${
-          spec.wideCrest ? 'w-7 h-6' : 'w-6 h-6'
-        } rounded-lg inline-flex items-center justify-center shrink-0 overflow-hidden bg-[#070E20] border border-[var(--glass-border)]`}
-      >
-        <img
-          src={spec.logoPath}
-          alt={`${spec.name} logo`}
-          width={spec.wideCrest ? 24 : 16}
-          height={spec.wideCrest ? 24 : 16}
-          draggable={false}
-          className={`${
-            spec.wideCrest ? 'w-6 h-6' : 'w-4 h-4'
-          } object-contain pointer-events-none select-none`}
-        />
-      </span>
-      <span>{spec.name}</span>
-    </span>
-  );
-};
-
-export const AboutModal: React.FC<AboutModalProps> = ({
-  open,
-  onClose,
-  appVersion = 'v1.0.0',
-}) => {
-  const reduced = isMotionDisabled();
-
-  return (
-    <GlassModal
-      open={open}
-      onClose={onClose}
-      title="Credits"
-      maxWidth="max-w-2xl"
-    >
-      <div data-testid="nexus-about-modal" className="space-y-4">
-        {/* Precision Architectural Credits Stage — Pure Credits Only */}
-        <div
-          data-testid="about-credits-section"
-          className="relative rounded-[20px] p-5 overflow-hidden space-y-4"
-          style={{
-            backgroundColor: 'var(--media-stage-surface)',
-          }}
+  const rise = (delay: number) => ({ initial: still ? (false as const) : { opacity: 0, y: 26 }, animate: { opacity: 1, y: 0 }, transition: still ? { duration: 0 } : { ...SPRING, delay } });
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="credits"
+          ref={box}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Credits"
+          tabIndex={-1}
+          className="cr"
+          data-testid="nexus-about-modal"
+          data-act={act}
+          data-gold={gold || undefined}
+          initial={still ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: still ? 0 : 0.26 } }}
+          transition={{ duration: still ? 0 : 0.5 }}
         >
-          {/* Subtle 36x36 Architectural Grid + Dual-Tone Sapphire/Gold Rim */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <div
-              className="absolute inset-0 rounded-[20px]"
-              style={{
-                padding: '1px',
-                background:
-                  'linear-gradient(135deg, rgba(56, 189, 248, 0.46), rgba(218, 168, 92, 0.38), rgba(99, 102, 241, 0.44))',
-                WebkitMask:
-                  'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-                WebkitMaskComposite: 'xor',
-                maskComposite: 'exclude',
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                backgroundImage:
-                  'linear-gradient(to right, var(--media-stage-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--media-stage-grid) 1px, transparent 1px)',
-                backgroundSize: '36px 36px',
-                WebkitMaskImage:
-                  'radial-gradient(ellipse 88% 90% at 50% 50%, #000 38%, transparent 100%)',
-                maskImage:
-                  'radial-gradient(ellipse 88% 90% at 50% 50%, #000 38%, transparent 100%)',
-              }}
-            />
-            <div
-              className="absolute -top-12 left-1/3 w-72 h-36 rounded-full blur-2xl opacity-70"
-              style={{
-                background:
-                  'radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(218, 168, 92, 0.14) 55%, transparent 75%)',
-              }}
-            />
-          </div>
+          {!gold && <div className="cr-light" aria-hidden="true"><i /><i /><i /></div>}
+          {!still && <CreditsShow act={act} gold={gold} />}
 
-          {/* Minimal NEXUS Identity Crest (Static, Clean, 0.00px Centered — No Rotating Ring) */}
-          <div className="relative z-10 flex items-center justify-between gap-3 pb-3 border-b border-[var(--solid-card-border)]">
-            <div className="flex items-center gap-3">
-              <div
-                data-testid="credits-nexus-logo-frame"
-                className="relative w-[44px] h-[44px] inline-flex items-center justify-center shrink-0 rounded-xl bg-[var(--solid-card-bg)] border border-[var(--glass-border)]"
-              >
-                <NexusLogoMark size={34} interactive={false} />
-              </div>
-              <div className="flex items-center gap-2.5">
-                <span className="text-base font-black tracking-[0.22em] text-[var(--text-primary)]">
-                  NEXUS
-                </span>
-                <Badge tone="cyan">{appVersion}</Badge>
-              </div>
-            </div>
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-              Official Credits
-            </span>
-          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            {act === 'name' && (
+              <motion.section key={`n${round}`} className="cr-act cr-name" exit={{ opacity: 0, transition: { duration: 0.22 } }}>
+                <h2>{TEXT.title}</h2>
+                <motion.p {...rise(1.7)}>{TEXT.madeBy}</motion.p>
+              </motion.section>
+            )}
+            {act === 'pair' && (
+              <motion.section key={`p${round}`} className="cr-act cr-pair" data-testid="credits-pair" exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.24 } }}>
+                <div className="cr-meet">
+                  <motion.div initial={{ x: -190, opacity: 0, rotate: -14, scale: 0.7 }} animate={{ x: [-190, -70, -70, 14, 0], opacity: 1, rotate: [-14, -4, -4, 3, 0], scale: [0.7, 1, 1, 1.07, 1] }} transition={{ duration: 2.1, times: [0, 0.34, 0.6, 0.76, 1], ease: ['easeOut', 'linear', 'easeIn', 'easeOut'], opacity: { duration: 0.5 } }}><Face who="arena" large /></motion.div>
+                  <motion.span className="cr-x" aria-hidden="true" initial={{ scale: 0, rotate: -180, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 15, delay: 1.58 }}>×</motion.span>
+                  <motion.div initial={{ x: 190, opacity: 0, rotate: 14, scale: 0.7 }} animate={{ x: [190, 70, 70, -14, 0], opacity: 1, rotate: [14, 4, 4, -3, 0], scale: [0.7, 1, 1, 1.07, 1] }} transition={{ duration: 2.1, times: [0, 0.34, 0.6, 0.76, 1], ease: ['easeOut', 'linear', 'easeIn', 'easeOut'], opacity: { duration: 0.5 } }}><Face who="claude" large /></motion.div>
+                  <motion.i aria-hidden="true" className="cr-wave" initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: [0.2, 0.4, 4.4], opacity: [0, 0.9, 0] }} transition={{ duration: 1.1, delay: 1.5, times: [0, 0.08, 1], ease: [0.16, 1, 0.3, 1] }} />
+                </div>
+                <h2 aria-label={TEXT.pair.replace('×', 'and')}>
+                  {[...TEXT.pair].map((ch, i) => (ch === ' ' ? ' ' : <motion.span key={i} aria-hidden="true" initial={{ opacity: 0, y: 34, rotateX: -80 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 22, delay: 1.85 + i * 0.035 }}>{ch}</motion.span>))}
+                </h2>
+                <motion.p {...rise(2.5)}>{TEXT.pairNote}</motion.p>
+              </motion.section>
+            )}
+            {act === 'cast' && (
+              <motion.section key={`c${round}`} className="cr-act cr-cast" data-testid="about-credits-section" exit={{ opacity: 0, transition: { duration: 0.2 } }}>
+                <motion.div {...rise(0)} className="cr-brand"><NexusLogoMark size={64} interactive={false} /><h2>{TEXT.title}</h2></motion.div>
+                <ul>
+                  {ROLES.map((r, i) => (
+                    <motion.li key={r.role} data-testid={`credit-row-${i + 1}`} {...rise(0.14 + i * 0.13)}>
+                      <span>{r.role}</span>
+                      <div>
+                        {r.who.map((w, k) => (
+                          <React.Fragment key={w}>
+                            {r.together && k > 0 && <em aria-hidden="true">×</em>}
+                            <motion.b initial={still ? false : { opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 19, delay: 0.32 + i * 0.13 + k * 0.07 }}><Face who={w} />{PEOPLE[w].name}</motion.b>
+                          </React.Fragment>
+                        ))}
+                      </div>
+                    </motion.li>
+                  ))}
+                </ul>
+                <motion.p {...rise(0.9)}>{version ? `Version ${version}. ` : ''}{TEXT.thanks}</motion.p>
+              </motion.section>
+            )}
+          </AnimatePresence>
 
-          {/* Exact 5 Organized Credit Rows (Tier 1: #01 Arena AI, Tier 2: #02 & #03 Subtle FX, Tier 3: #04 & #05 Clean) */}
-          <div className="relative z-10 space-y-2.5">
-            {CREDIT_ROWS.map((row, idx) => {
-              const isPrimary = row.fxTier === 'primary';
-              const isSecondary = row.fxTier === 'secondary';
-
-              const rowStyle: MotionStyle = isPrimary
-                ? {
-                    border: '1.5px solid transparent',
-                    background:
-                      'linear-gradient(var(--solid-card-bg), var(--solid-card-bg)) padding-box, linear-gradient(90deg, rgba(56, 189, 248, 0.92) 0%, rgba(234, 179, 8, 0.95) 50%, rgba(129, 140, 248, 0.92) 100%) border-box',
-                    boxShadow:
-                      '0 12px 34px -14px rgba(56, 189, 248, 0.45), 0 0 26px -12px rgba(234, 179, 8, 0.36)',
-                  }
-                : isSecondary
-                  ? {
-                      border: '1px solid transparent',
-                      background:
-                        'linear-gradient(var(--solid-card-bg), var(--solid-card-bg)) padding-box, linear-gradient(90deg, rgba(56, 189, 248, 0.36) 0%, rgba(212, 168, 83, 0.38) 50%, rgba(129, 140, 248, 0.34) 100%) border-box',
-                      boxShadow: '0 8px 22px -16px rgba(56, 189, 248, 0.22)',
-                    }
-                  : {
-                      backgroundColor: 'var(--solid-card-bg)',
-                      border: '1px solid var(--solid-card-border)',
-                    };
-
-              return (
-                <motion.div
-                  key={row.number}
-                  data-testid={row.testId}
-                  initial={reduced ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    delay: reduced ? 0 : 0.04 * idx,
-                    duration: reduced ? 0 : 0.24,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  className="relative rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-hidden"
-                  style={rowStyle}
-                >
-                  {/* Tier 1 Primary FX (#01 Main Generation — Arena AI): Ambient Edge Wash + Vivid Specular Sweep */}
-                  {isPrimary && (
-                    <>
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0"
-                        style={{
-                          background:
-                            'radial-gradient(65% 120% at 0% 50%, rgba(56, 189, 248, 0.11) 0%, transparent 65%), radial-gradient(65% 120% at 100% 50%, rgba(234, 179, 8, 0.12) 0%, transparent 65%)',
-                        }}
-                      />
-                      {!reduced && (
-                        <motion.div
-                          aria-hidden="true"
-                          initial={{ x: '-115%' }}
-                          animate={{ x: '215%' }}
-                          transition={{
-                            duration: 3.1,
-                            repeat: Infinity,
-                            repeatDelay: 2.8,
-                            ease: 'easeInOut',
-                          }}
-                          className="pointer-events-none absolute inset-y-0 w-2/5 -skew-x-12"
-                          style={{
-                            background:
-                              'linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.08) 35%, rgba(250, 204, 21, 0.10) 65%, transparent 100%)',
-                          }}
-                        />
-                      )}
-                    </>
-                  )}
-
-                  {/* Tier 2 Secondary FX (#02 & #03): Softer, Calmer Understated Ambient Sheen */}
-                  {isSecondary && (
-                    <>
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0"
-                        style={{
-                          background:
-                            'radial-gradient(55% 100% at 100% 50%, rgba(56, 189, 248, 0.045) 0%, transparent 70%)',
-                        }}
-                      />
-                      {!reduced && (
-                        <motion.div
-                          aria-hidden="true"
-                          initial={{ x: '-120%' }}
-                          animate={{ x: '220%' }}
-                          transition={{
-                            duration: 4.6,
-                            delay: idx * 0.7,
-                            repeat: Infinity,
-                            repeatDelay: 5.2,
-                            ease: 'easeInOut',
-                          }}
-                          className="pointer-events-none absolute inset-y-0 w-1/3 -skew-x-12"
-                          style={{
-                            background:
-                              'linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.034) 50%, transparent 100%)',
-                          }}
-                        />
-                      )}
-                    </>
-                  )}
-
-                  <div className="relative z-10 flex items-center gap-3 min-w-0">
-                    <span
-                      className="w-7 h-7 rounded-lg font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0 border"
-                      style={
-                        isPrimary
-                          ? {
-                              color: 'var(--nexus-accent-ink)',
-                              borderColor: 'rgba(56, 189, 248, 0.55)',
-                              backgroundColor: 'var(--solid-subsurface-bg)',
-                              boxShadow: '0 0 12px -3px rgba(56, 189, 248, 0.45)',
-                            }
-                          : isSecondary
-                            ? {
-                                color: 'var(--text-primary)',
-                                borderColor: 'var(--glass-border)',
-                                backgroundColor: 'var(--solid-subsurface-bg)',
-                              }
-                            : {
-                                color: 'var(--text-muted)',
-                                borderColor: 'var(--solid-card-border)',
-                                backgroundColor: 'var(--solid-subsurface-bg)',
-                              }
-                      }
-                    >
-                      {row.number}
-                    </span>
-                    <span
-                      className={`text-[13px] leading-snug ${
-                        isPrimary
-                          ? 'font-extrabold text-[var(--text-primary)]'
-                          : isSecondary
-                            ? 'font-semibold text-[var(--text-primary)]'
-                            : 'font-medium text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {row.role}
-                    </span>
-                  </div>
-
-                  <div className="relative z-10 flex flex-wrap items-center sm:justify-end gap-1.5 shrink-0">
-                    {row.contributors.map((cid) => (
-                      <ContributorChip key={cid} id={cid} fxTier={row.fxTier} />
-                    ))}
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end">
-          <GlassButton
-            variant="primary"
-            size="sm"
-            testId="nexus-about-close-btn"
-            onClick={onClose}
-          >
-            Close
-          </GlassButton>
-        </div>
-      </div>
-    </GlassModal>
+          <button type="button" className="cr-close" aria-label="Close" title="Close" data-testid="nexus-about-close-btn" onClick={onClose}><X size={20} /></button>
+          {!still && (
+            <nav className="cr-nav" aria-label="Parts of the credits">
+              {ACTS.map((a, i) => (
+                <button key={a} type="button" aria-label={['NEXUS', 'Arena and Claude', 'Everybody'][i]} aria-current={act === a || undefined} data-testid={`credits-act-${a}`} onClick={() => setAct(a)}>
+                  <i style={{ '--ms': `${LASTS[a] ?? 0}ms` } as React.CSSProperties} data-run={act === a && LASTS[a] ? round : undefined} />
+                </button>
+              ))}
+              <button type="button" className="cr-again" aria-label="Play again" title="Play again" data-shown={act === 'cast'} tabIndex={act === 'cast' ? 0 : -1} onClick={() => { setRound((r) => r + 1); setAct('name'); }}><RotateCcw size={15} /></button>
+            </nav>
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 };

@@ -110,6 +110,15 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
       if (disposed || !active || renderer.getContext().isContextLost()) return;
       time = t;
       active.update(dt, time, phase);
+      // r43: the pointer was recorded and never used. Scenes without a camera
+      // rig of their own lean towards it, slowly enough to feel like weight.
+      if (active.pointer) active.pointer(pointerState.nx, pointerState.ny);
+      else {
+        const k = Math.min(1, dt * 3);
+        const r = active.scene.rotation;
+        r.y += (pointerState.nx * 0.2 - r.y) * k;
+        r.x += (-pointerState.ny * 0.13 - r.x) * k;
+      }
       renderer.render(active.scene, active.camera);
     },
     resize(w: number, h: number, pixelRatio: number) {

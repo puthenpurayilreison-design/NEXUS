@@ -3,6 +3,7 @@ use crate::error::{NexusError, NexusResult};
 use chrono::{DateTime, Local, TimeZone, Utc};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
+use crate::readings::{self, MemoryModule};
 use sha2::{Digest, Sha256};
 #[cfg(target_os = "windows")]
 use std::collections::HashMap;
@@ -16,7 +17,9 @@ use uuid::Uuid;
 #[cfg(not(target_os = "windows"))]
 use sysinfo::{Components, DiskKind, Disks, Networks, System};
 
-const MAX_HISTORY_SAMPLES: usize = 120;
+/// Four to five minutes at one reading every two seconds.
+const MAX_HISTORY_SAMPLES: usize = 150;
+const MIN_SAMPLE_GAP: std::time::Duration = std::time::Duration::from_millis(700);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CpuTelemetry {
@@ -27,6 +30,9 @@ pub struct CpuTelemetry {
     pub logical_cores: usize,
     pub frequency_mhz: u64,
     pub max_frequency_mhz: Option<u64>,
+    /// What the maker promises under full load.
+    #[serde(default)]
+    pub base_frequency_mhz: Option<u64>,
     pub l1_cache_kb: Option<u64>,
     pub l2_cache_kb: Option<u64>,
     pub l3_cache_kb: Option<u64>,
@@ -66,6 +72,24 @@ pub struct GpuTelemetry {
     pub note: String,
 }
 
+impl GpuTelemetry {
+    fn nothing(note: &str) -> Self {
+        Self {
+            detected: false,
+            model: None,
+            vendor: None,
+            driver_version: None,
+            driver_date: None,
+            usage_pct: None,
+            temperature_celsius: None,
+            vram_total_mb: None,
+            vram_used_mb: None,
+            adapters: Vec::new(),
+            note: note.into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MemoryTelemetry {
     pub total_bytes: u64,
@@ -78,8 +102,10 @@ pub struct MemoryTelemetry {
     pub swap_free_bytes: u64,
     pub memory_type: Option<String>,
     pub speed_mts: Option<u32>,
+    /// "2 of 4"
     pub slots_populated: Option<String>,
-    pub hardware_detail_note: String,
+    #[serde(default)]
+    pub modules: Vec<MemoryModule>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -116,6 +142,9 @@ pub struct MotherboardTelemetry {
 pub struct NetworkInterfaceStats {
     pub name: String,
     pub interface_type: String,
+    /// The card itself, when the name is only what the system calls it.
+    #[serde(default)]
+    pub model: Option<String>,
     pub oper_state: String,
     pub mac_address: Option<String>,
     pub ip_addresses: Vec<String>,
@@ -156,8 +185,12 @@ pub struct SystemSpecs {
 pub struct ProcessSummary {
     pub pid: u32,
     pub name: String,
+    /// Share of the whole processor, like in the Task Manager.
     pub cpu_pct: f32,
     pub memory_bytes: u64,
+    /// How many processes of this program run.
+    #[serde(default)]
+    pub count: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -195,25 +228,44 @@ pub struct StartupAppEntry {
     pub location: String,
     pub enabled: bool,
     pub user_modifiable: bool,
+    /// The program it would start is not there any more.
+    pub missing: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StorageEntrySummary {
-    pub name: String,
-    pub path: String,
-    pub is_dir: bool,
-    pub size_bytes: u64,
-    pub pct_of_scanned: f32,
+/// The program at the start of a command line, with or without quotes and with
+/// spaces in its path.
+fn program_in(command: &str) -> Option<PathBuf> {
+    let command = command.trim();
+    if let Some(rest) = command.strip_prefix('"') {
+        return Some(PathBuf::from(rest.split('"').next()?));
+    }
+    let whole = PathBuf::from(command);
+    if whole.is_file() {
+        return Some(whole);
+    }
+    let cuts = command.match_indices(' ').map(|(i, _)| i).chain([command.len()]);
+    let mut first = None;
+    for i in cuts {
+        let p = PathBuf::from(&command[..i]);
+        if p.is_file() || p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) {
+            return Some(p);
+        }
+        first.get_or_insert(p);
+    }
+    first
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StorageAnalysisReport {
-    pub root_path: String,
-    pub total_scanned_bytes: u64,
-    pub file_count: u64,
-    pub dir_count: u64,
-    pub top_entries: Vec<StorageEntrySummary>,
-    pub largest_files: Vec<StorageEntrySummary>,
+/// Only a full path that leads nowhere counts: for anything else the system
+/// looks in more places than NEXUS.
+fn leads_nowhere(command: &str) -> bool {
+    let mut full = command.to_string();
+    // %ProgramFiles%\App\app.exe
+    while let Some((before, rest)) = full.split_once('%') {
+        let Some((name, after)) = rest.split_once('%') else { break };
+        let Ok(value) = std::env::var(name) else { return false };
+        full = format!("{before}{value}{after}");
+    }
+    program_in(&full).is_some_and(|p| p.is_absolute() && !p.exists())
 }
 
 // ============================================================================
@@ -228,7 +280,6 @@ pub struct CpuBenchmarkResult {
     pub scaling_ratio: f64,
     pub threads_used: usize,
     pub duration_ms: u64,
-    pub interpretive_tier: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -237,7 +288,6 @@ pub struct MemoryBenchmarkResult {
     pub random_latency_ns: f64,
     pub working_set_mb: u64,
     pub duration_ms: u64,
-    pub interpretive_tier: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -248,7 +298,6 @@ pub struct StorageBenchmarkResult {
     pub test_file_mb: u64,
     pub target_mount: String,
     pub duration_ms: u64,
-    pub interpretive_tier: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -277,7 +326,14 @@ pub struct BenchmarkRunRecord {
     pub storage: Option<StorageBenchmarkResult>,
     pub gpu: Option<GpuBenchmarkResult>,
     pub total_duration_ms: u64,
+    /// Results of another test cannot be compared with these.
+    #[serde(default)]
+    pub method: u32,
 }
+
+/// 2: longer runs, the drive itself instead of the memory, a real walk through
+/// the memory.
+const BENCHMARK_METHOD: u32 = 2;
 
 // ============================================================================
 // System Intelligence Diagnostics & PC DNA Report Types
@@ -373,6 +429,7 @@ fn detect_cpu_instruction_sets() -> Vec<String> {
 #[derive(Debug, Clone, Default)]
 struct StaticCpuDetails {
     max_frequency_mhz: Option<u64>,
+    base_frequency_mhz: Option<u64>,
     l1_cache_kb: Option<u64>,
     l2_cache_kb: Option<u64>,
     l3_cache_kb: Option<u64>,
@@ -387,6 +444,10 @@ fn probe_linux_cpu_details() -> StaticCpuDetails {
         ..Default::default()
     };
 
+    details.base_frequency_mhz = std::fs::read_to_string("/sys/devices/system/cpu/cpu0/cpufreq/base_frequency")
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .map(|khz| khz / 1000);
     if let Ok(raw) =
         std::fs::read_to_string("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")
     {
@@ -659,63 +720,6 @@ mod win32_ffi {
         battery_full_life_time: u32,
     }
 
-    #[repr(C)]
-    struct ProcessEntry32W {
-        dw_size: u32,
-        cnt_usage: u32,
-        th32_process_id: u32,
-        th32_default_heap_id: usize,
-        th32_module_id: u32,
-        cnt_threads: u32,
-        th32_parent_process_id: u32,
-        pc_pri_class_base: i32,
-        dw_flags: u32,
-        sz_exe_file: [u16; 260],
-    }
-
-    #[repr(C)]
-    struct ProcessMemoryCounters {
-        cb: u32,
-        page_fault_count: u32,
-        peak_working_set_size: usize,
-        working_set_size: usize,
-        quota_peak_paged_pool_usage: usize,
-        quota_paged_pool_usage: usize,
-        quota_peak_non_paged_pool_usage: usize,
-        quota_non_paged_pool_usage: usize,
-        pagefile_usage: usize,
-        peak_pagefile_usage: usize,
-    }
-
-    #[repr(C)]
-    #[derive(Copy, Clone)]
-    struct MibIfRow {
-        wsz_name: [u16; 256],
-        dw_index: u32,
-        dw_type: u32,
-        dw_mtu: u32,
-        dw_speed: u32,
-        dw_phys_addr_len: u32,
-        b_phys_addr: [u8; 8],
-        dw_admin_status: u32,
-        dw_oper_status: u32,
-        dw_last_change: u32,
-        dw_in_octets: u32,
-        dw_in_ucast_pkts: u32,
-        dw_in_nucast_pkts: u32,
-        dw_in_discards: u32,
-        dw_in_errors: u32,
-        dw_in_unknown_protos: u32,
-        dw_out_octets: u32,
-        dw_out_ucast_pkts: u32,
-        dw_out_nucast_pkts: u32,
-        dw_out_discards: u32,
-        dw_out_errors: u32,
-        dw_out_qlen: u32,
-        dw_descr_len: u32,
-        b_descr: [u8; 256],
-    }
-
     #[link(name = "kernel32")]
     extern "system" {
         fn GetSystemTimes(
@@ -745,16 +749,18 @@ mod win32_ffi {
             n_file_system_name_size: u32,
         ) -> i32;
         fn GetSystemPowerStatus(lp_system_power_status: *mut SystemPowerStatus) -> i32;
-        fn CreateToolhelp32Snapshot(dw_flags: u32, th32_process_id: u32) -> isize;
-        fn Process32FirstW(h_snapshot: isize, lppe: *mut ProcessEntry32W) -> i32;
-        fn Process32NextW(h_snapshot: isize, lppe: *mut ProcessEntry32W) -> i32;
-        fn OpenProcess(dw_desired_access: u32, b_inherit_handle: i32, dw_process_id: u32) -> isize;
-        fn CloseHandle(h_object: isize) -> i32;
-        fn K32GetProcessMemoryInfo(
-            process: isize,
-            ppsmem_counters: *mut ProcessMemoryCounters,
-            cb: u32,
+        fn CreateFileW(name: *const u16, access: u32, share: u32, security: *const core::ffi::c_void, how: u32, flags: u32, template: isize) -> isize;
+        fn DeviceIoControl(
+            device: isize,
+            code: u32,
+            input: *const core::ffi::c_void,
+            input_len: u32,
+            output: *mut core::ffi::c_void,
+            output_len: u32,
+            returned: *mut u32,
+            overlapped: *mut core::ffi::c_void,
         ) -> i32;
+        fn CloseHandle(h_object: isize) -> i32;
     }
 
     #[link(name = "ntdll")]
@@ -765,11 +771,6 @@ mod win32_ffi {
             system_information_length: u32,
             return_length: *mut u32,
         ) -> i32;
-    }
-
-    #[link(name = "iphlpapi")]
-    extern "system" {
-        fn GetIfTable(p_if_table: *mut u8, pdw_size: *mut u32, b_order: i32) -> u32;
     }
 
     #[link(name = "advapi32")]
@@ -897,7 +898,7 @@ mod win32_ffi {
                     memory_type: None,
                     speed_mts: None,
                     slots_populated: None,
-                    hardware_detail_note: "Memory telemetry unavailable".into(),
+                    modules: Vec::new(),
                 };
             }
             let total = mem.ull_total_phys;
@@ -923,8 +924,30 @@ mod win32_ffi {
                 memory_type: None,
                 speed_mts: None,
                 slots_populated: None,
-                hardware_detail_note: "Live physical & pagefile counters via Win32 GlobalMemoryStatusEx; SMBIOS DIMM SPD clocks require elevated WMI access.".into(),
+                modules: Vec::new(),
             }
+        }
+    }
+
+    /// Whether a drive has moving parts: the answer of the drive itself to the
+    /// question Windows asks before it defragments. Needs no special rights.
+    fn spins(letter: char) -> Option<bool> {
+        const SHARE_READ_WRITE: u32 = 0x3;
+        const OPEN_EXISTING: u32 = 3;
+        const IOCTL_STORAGE_QUERY_PROPERTY: u32 = 0x002D_1400;
+        const SEEK_PENALTY_PROPERTY: u32 = 7;
+        let path = to_wide(&format!(r"\\.\{letter}:"));
+        let query = [SEEK_PENALTY_PROPERTY, 0, 0];
+        let mut answer = [0u32; 3];
+        let mut got = 0u32;
+        unsafe {
+            let drive = CreateFileW(path.as_ptr(), 0, SHARE_READ_WRITE, std::ptr::null(), OPEN_EXISTING, 0, 0);
+            if drive == -1 || drive == 0 {
+                return None;
+            }
+            let ok = DeviceIoControl(drive, IOCTL_STORAGE_QUERY_PROPERTY, query.as_ptr().cast(), 12, answer.as_mut_ptr().cast(), 12, &mut got, std::ptr::null_mut());
+            CloseHandle(drive);
+            (ok != 0 && got >= 9).then_some(answer[2] & 0xFF != 0)
         }
     }
 
@@ -968,29 +991,26 @@ mod win32_ffi {
             let vol_name = if ok_vol != 0 {
                 let s = from_wide_nul(&vol_buf);
                 if s.is_empty() {
-                    format!("Local Disk ({}:)", letter)
-                } else {
-                    format!("{} ({}:)", s, letter)
-                }
-            } else {
-                format!("Local Disk ({}:)", letter)
-            };
-            let fs_name = if ok_vol != 0 {
-                let s = from_wide_nul(&fs_buf);
-                if s.is_empty() {
-                    "NTFS".into()
+                    format!("Drive {letter}")
                 } else {
                     s
                 }
             } else {
-                "NTFS".into()
+                format!("Drive {letter}")
+            };
+            let fs_name = if ok_vol != 0 {
+                from_wide_nul(&fs_buf)
+            } else {
+                String::new()
             };
             let used = total.saturating_sub(avail);
             let pct = ((used as f64 / total as f64) * 1000.0).round() as f32 / 10.0;
-            let media_type = match dtype {
-                2 => "Removable",
-                4 => "Network Share",
-                _ => "Local Disk / SSD",
+            let media_type = match (dtype, spins(letter)) {
+                (2, _) => "Removable",
+                (4, _) => "Network",
+                (_, Some(false)) => "SSD",
+                (_, Some(true)) => "Hard disk",
+                _ => "",
             }
             .to_string();
 
@@ -1010,122 +1030,50 @@ mod win32_ffi {
         drives
     }
 
-    pub fn read_networks(
-        prev_totals: &mut HashMap<u32, (u64, u64)>,
-        dt_secs: f64,
-    ) -> (Vec<NetworkInterfaceStats>, u64, u64) {
-        let mut stats = Vec::new();
-        let mut total_rx_bps = 0u64;
-        let mut total_tx_bps = 0u64;
-
-        unsafe {
-            let mut size = 0u32;
-            let _ = GetIfTable(std::ptr::null_mut(), &mut size, 1);
-            if size < 4 || size > 4 * 1024 * 1024 {
-                return (stats, 0, 0);
+    /// Every network card, and what went through the real ones since last time.
+    pub fn read_networks(prev: &mut HashMap<u32, (u64, u64)>, dt_secs: f64) -> (Vec<NetworkInterfaceStats>, u64, u64) {
+        let cards = readings::network_cards();
+        let mut addresses = readings::addresses();
+        // A tunnel carries what the card below it carries again. Only where no
+        // card calls itself real, as in some virtual machines, all count.
+        let any_real = cards.iter().any(|c| c.hardware && c.up);
+        let (mut list, mut rx_all, mut tx_all) = (Vec::new(), 0, 0);
+        for c in cards {
+            let speed = |now: u64, before: u64| (now.saturating_sub(before) as f64 / dt_secs) as u64;
+            let (rx, tx) = prev.get(&c.index).map_or((0, 0), |(r, t)| (speed(c.received, *r), speed(c.sent, *t)));
+            prev.insert(c.index, (c.received, c.sent));
+            if c.hardware || !any_real {
+                rx_all += rx;
+                tx_all += tx;
             }
-            let mut buf = vec![0u8; size as usize];
-            if GetIfTable(buf.as_mut_ptr(), &mut size, 1) != 0 {
-                return (stats, 0, 0);
+            if !c.up && !c.hardware {
+                continue;
             }
-
-            let num_entries = u32::from_ne_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
-            let row_size = std::mem::size_of::<MibIfRow>();
-            // MIB_IFTABLE has DWORD dwNumEntries followed by MIB_IFROW table[] (4-byte aligned)
-            let rows_offset = 4usize;
-
-            for i in 0..num_entries.min(64) {
-                let start = rows_offset + i * row_size;
-                if start + row_size > buf.len() {
-                    break;
+            list.push(NetworkInterfaceStats {
+                interface_type: match c.kind {
+                    6 => "Ethernet",
+                    71 => "Wi-Fi",
+                    53 | 131 => "Virtual",
+                    243 | 244 => "Mobile",
+                    _ => "Network",
                 }
-                let row: MibIfRow =
-                    std::ptr::read_unaligned(buf.as_ptr().add(start) as *const MibIfRow);
-
-                // Skip loopback (MIB_IF_TYPE_LOOPBACK == 24)
-                if row.dw_type == 24 {
-                    continue;
-                }
-                let dlen = (row.dw_descr_len as usize).min(row.b_descr.len());
-                let name = String::from_utf8_lossy(&row.b_descr[..dlen])
-                    .trim_matches(char::from(0))
-                    .trim()
-                    .to_string();
-                if name.is_empty() || name.to_lowercase().contains("loopback") {
-                    continue;
-                }
-
-                let rx_total = row.dw_in_octets as u64;
-                let tx_total = row.dw_out_octets as u64;
-                if rx_total == 0 && tx_total == 0 && row.dw_oper_status < 4 {
-                    continue;
-                }
-
-                let (rx_bps, tx_bps) =
-                    if let Some(&(prev_rx, prev_tx)) = prev_totals.get(&row.dw_index) {
-                        let drx = rx_total.wrapping_sub(prev_rx);
-                        let dtx = tx_total.wrapping_sub(prev_tx);
-                        ((drx as f64 / dt_secs) as u64, (dtx as f64 / dt_secs) as u64)
-                    } else {
-                        (0, 0)
-                    };
-                prev_totals.insert(row.dw_index, (rx_total, tx_total));
-                total_rx_bps += rx_bps;
-                total_tx_bps += tx_bps;
-
-                let mac_len = (row.dw_phys_addr_len as usize).min(row.b_phys_addr.len());
-                let mac_address =
-                    if mac_len >= 6 && row.b_phys_addr[..mac_len].iter().any(|&b| b != 0) {
-                        Some(
-                            row.b_phys_addr[..mac_len]
-                                .iter()
-                                .map(|b| format!("{:02X}", b))
-                                .collect::<Vec<_>>()
-                                .join(":"),
-                        )
-                    } else {
-                        None
-                    };
-
-                let interface_type = match row.dw_type {
-                    6 => "Ethernet".into(),
-                    71 => "Wi-Fi (802.11)".into(),
-                    53 | 131 => "Virtual / Tunnel".into(),
-                    _ => "Network Adapter".into(),
-                };
-                let oper_state = if row.dw_oper_status >= 4 {
-                    "Up".into()
-                } else {
-                    "Down".into()
-                };
-                let link_speed_mbps = if row.dw_speed > 0 && row.dw_speed < u32::MAX {
-                    Some((row.dw_speed as u64) / 1_000_000)
-                } else {
-                    None
-                };
-                let mtu = if row.dw_mtu > 0 {
-                    Some(row.dw_mtu as u64)
-                } else {
-                    None
-                };
-
-                stats.push(NetworkInterfaceStats {
-                    name,
-                    interface_type,
-                    oper_state,
-                    mac_address,
-                    ip_addresses: Vec::new(),
-                    link_speed_mbps,
-                    mtu,
-                    is_loopback: false,
-                    total_rx_bytes: rx_total,
-                    total_tx_bytes: tx_total,
-                    rx_bytes_per_sec: rx_bps,
-                    tx_bytes_per_sec: tx_bps,
-                });
-            }
+                .into(),
+                oper_state: if c.up { "Up" } else { "Down" }.into(),
+                ip_addresses: addresses.remove(&c.index).unwrap_or_default(),
+                model: (!c.description.is_empty() && c.description != c.alias).then(|| c.description.clone()),
+                name: if c.alias.is_empty() { c.description } else { c.alias },
+                mac_address: c.mac,
+                link_speed_mbps: c.mbps.filter(|_| c.up),
+                mtu: (c.mtu > 0).then_some(u64::from(c.mtu)),
+                is_loopback: false,
+                total_rx_bytes: c.received,
+                total_tx_bytes: c.sent,
+                rx_bytes_per_sec: rx,
+                tx_bytes_per_sec: tx,
+            });
         }
-        (stats, total_rx_bps, total_tx_bps)
+        list.sort_by_key(|n| (n.oper_state != "Up", n.interface_type == "Virtual"));
+        (list, rx_all, tx_all)
     }
 
     pub fn read_battery_fast() -> Option<BatteryTelemetry> {
@@ -1140,7 +1088,7 @@ mod win32_ffi {
                     charge_pct: None,
                     status: None,
                     health_pct: None,
-                    note: "Desktop AC power (no battery pack installed)".into(),
+                    note: String::new(),
                 });
             }
             let charge = if st.battery_life_percent <= 100 {
@@ -1152,68 +1100,40 @@ mod win32_ffi {
                 1 => Some(if (st.battery_flag & 8) != 0 {
                     "Charging".into()
                 } else {
-                    "AC Connected".into()
+                    "Plugged in".into()
                 }),
-                0 => Some("Discharging".into()),
-                _ => Some("Unknown".into()),
+                0 => Some("On battery".into()),
+                _ => None,
             };
             Some(BatteryTelemetry {
                 available: true,
                 charge_pct: charge,
                 status,
                 health_pct: None,
-                note: "Live Win32 Power Manager telemetry".into(),
+                note: String::new(),
             })
         }
     }
 
-    pub fn read_top_processes() -> (Vec<ProcessSummary>, usize) {
-        const TH32CS_SNAPPROCESS: u32 = 0x00000002;
-        const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
-        let mut procs = Vec::new();
-        let mut total_count = 0usize;
-        unsafe {
-            let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-            if snap == -1 || snap == 0 {
-                return (procs, 0);
-            }
-            let mut entry: ProcessEntry32W = std::mem::zeroed();
-            entry.dw_size = std::mem::size_of::<ProcessEntry32W>() as u32;
-            if Process32FirstW(snap, &mut entry) != 0 {
-                loop {
-                    total_count += 1;
-                    let pid = entry.th32_process_id;
-                    if pid != 0 && pid != 4 {
-                        let name = from_wide_nul(&entry.sz_exe_file);
-                        let mut mem_bytes = 0u64;
-                        let hproc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-                        if hproc != 0 {
-                            let mut pmc: ProcessMemoryCounters = std::mem::zeroed();
-                            pmc.cb = std::mem::size_of::<ProcessMemoryCounters>() as u32;
-                            if K32GetProcessMemoryInfo(hproc, &mut pmc, pmc.cb) != 0 {
-                                mem_bytes = pmc.working_set_size as u64;
-                            }
-                            let _ = CloseHandle(hproc);
-                        }
-                        if !name.is_empty() {
-                            procs.push(ProcessSummary {
-                                pid,
-                                name,
-                                cpu_pct: 0.0,
-                                memory_bytes: mem_bytes,
-                            });
-                        }
-                    }
-                    if Process32NextW(snap, &mut entry) == 0 {
-                        break;
-                    }
-                }
-            }
-            let _ = CloseHandle(snap);
-        }
-        procs.sort_by(|a, b| b.memory_bytes.cmp(&a.memory_bytes));
-        procs.truncate(12);
-        (procs, total_count)
+    /// The busiest programs. Processor time is what each one used since the
+    /// last look; the old reading answered 0 % for all of them.
+    pub fn read_top_processes(prev: &mut (Option<Instant>, HashMap<u32, u64>), cores: usize) -> (Vec<ProcessSummary>, usize) {
+        let all = readings::processes();
+        let room = prev.0.map_or(0.0, |t| t.elapsed().as_secs_f64() * 10_000_000.0 * cores.max(1) as f64);
+        let now: HashMap<u32, u64> = all.iter().map(|(pid, _, time, _)| (*pid, *time)).collect();
+        let count = all.len();
+        let list = all
+            .into_iter()
+            .map(|(pid, name, time, memory_bytes)| ProcessSummary {
+                cpu_pct: prev.1.get(&pid).filter(|_| room > 0.0).map_or(0.0, |before| (time.saturating_sub(*before) as f64 / room * 100.0) as f32),
+                pid,
+                name,
+                memory_bytes,
+                count: 1,
+            })
+            .collect();
+        *prev = (Some(Instant::now()), now);
+        (readings::by_program(list), count)
     }
 
     fn split_hive(full_key: &str) -> Option<(usize, &str)> {
@@ -1289,6 +1209,7 @@ mod win32_ffi {
                     ]);
                     Some(n.to_string())
                 }
+                REG_BINARY if (4..8).contains(&size) => Some(u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]).to_string()),
                 REG_BINARY if size >= 8 => {
                     let n = u64::from_le_bytes([
                         buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
@@ -1300,50 +1221,34 @@ mod win32_ffi {
         }
     }
 
-    pub fn enum_reg_string_values(full_key: &str) -> Vec<(String, String)> {
+    /// Every value of a key. The old readers stopped at the first one that did
+    /// not fit, and everything after it was missing from the list.
+    fn enum_reg_values(full_key: &str) -> Vec<(String, u32, Vec<u8>)> {
+        const ERROR_MORE_DATA: i32 = 234;
         let mut out = Vec::new();
         let Some((hive, subkey)) = split_hive(full_key) else {
             return out;
         };
+        let mut name = vec![0u16; 16_384];
+        let mut data = vec![0u8; 4096];
         unsafe {
             let mut hkey: usize = 0;
-            let sub_w = to_wide(subkey);
-            if RegOpenKeyExW(hive, sub_w.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
+            if RegOpenKeyExW(hive, to_wide(subkey).as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
                 return out;
             }
             let mut idx = 0u32;
             loop {
-                let mut name_buf = [0u16; 512];
-                let mut name_len = name_buf.len() as u32;
-                let mut vtype = 0u32;
-                let mut data_buf = [0u8; 2048];
-                let mut data_len = data_buf.len() as u32;
-                let st = RegEnumValueW(
-                    hkey,
-                    idx,
-                    name_buf.as_mut_ptr(),
-                    &mut name_len,
-                    std::ptr::null(),
-                    &mut vtype,
-                    data_buf.as_mut_ptr(),
-                    &mut data_len,
-                );
-                if st != 0 {
-                    break;
+                let (mut name_len, mut data_len, mut kind) = (name.len() as u32, data.len() as u32, 0u32);
+                let st = RegEnumValueW(hkey, idx, name.as_mut_ptr(), &mut name_len, std::ptr::null(), &mut kind, data.as_mut_ptr(), &mut data_len);
+                if st == ERROR_MORE_DATA && data_len as usize > data.len() && data_len < 16 << 20 {
+                    data.resize(data_len as usize, 0);
+                    continue;
                 }
                 idx += 1;
-                if vtype == REG_SZ || vtype == REG_EXPAND_SZ {
-                    let name = OsString::from_wide(&name_buf[..name_len as usize])
-                        .to_string_lossy()
-                        .to_string();
-                    let wslice = std::slice::from_raw_parts(
-                        data_buf.as_ptr() as *const u16,
-                        (data_len as usize) / 2,
-                    );
-                    let val = from_wide_nul(wslice);
-                    if !name.is_empty() && !val.is_empty() {
-                        out.push((name, val));
-                    }
+                match st {
+                    0 => out.push((String::from_utf16_lossy(&name[..name_len as usize]), kind, data[..data_len as usize].to_vec())),
+                    ERROR_MORE_DATA => {}
+                    _ => break,
                 }
             }
             let _ = RegCloseKey(hkey);
@@ -1351,48 +1256,24 @@ mod win32_ffi {
         out
     }
 
+    pub fn enum_reg_string_values(full_key: &str) -> Vec<(String, String)> {
+        enum_reg_values(full_key)
+            .into_iter()
+            .filter(|(_, kind, _)| *kind == REG_SZ || *kind == REG_EXPAND_SZ)
+            .map(|(name, _, data)| {
+                let wide: Vec<u16> = data.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+                (name, from_wide_nul(&wide))
+            })
+            .filter(|(name, value)| !name.is_empty() && !value.is_empty())
+            .collect()
+    }
+
     pub fn enum_reg_binary_first_byte(full_key: &str) -> HashMap<String, u8> {
-        let mut map = HashMap::new();
-        let Some((hive, subkey)) = split_hive(full_key) else {
-            return map;
-        };
-        unsafe {
-            let mut hkey: usize = 0;
-            let sub_w = to_wide(subkey);
-            if RegOpenKeyExW(hive, sub_w.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
-                return map;
-            }
-            let mut idx = 0u32;
-            loop {
-                let mut name_buf = [0u16; 512];
-                let mut name_len = name_buf.len() as u32;
-                let mut vtype = 0u32;
-                let mut data_buf = [0u8; 256];
-                let mut data_len = data_buf.len() as u32;
-                let st = RegEnumValueW(
-                    hkey,
-                    idx,
-                    name_buf.as_mut_ptr(),
-                    &mut name_len,
-                    std::ptr::null(),
-                    &mut vtype,
-                    data_buf.as_mut_ptr(),
-                    &mut data_len,
-                );
-                if st != 0 {
-                    break;
-                }
-                idx += 1;
-                if vtype == REG_BINARY && data_len >= 1 {
-                    let name = OsString::from_wide(&name_buf[..name_len as usize])
-                        .to_string_lossy()
-                        .to_string();
-                    map.insert(name, data_buf[0]);
-                }
-            }
-            let _ = RegCloseKey(hkey);
-        }
-        map
+        enum_reg_values(full_key)
+            .into_iter()
+            .filter(|(_, kind, data)| *kind == REG_BINARY && !data.is_empty())
+            .map(|(name, _, data)| (name, data[0]))
+            .collect()
     }
 
     pub fn probe_windows_motherboard() -> MotherboardTelemetry {
@@ -1414,11 +1295,7 @@ mod win32_ffi {
                 "Disabled".into()
             }
         });
-        let firmware_mode = if secure_boot.is_some() {
-            Some("UEFI".into())
-        } else {
-            Some("UEFI / Legacy BIOS".into())
-        };
+        let firmware_mode = readings::firmware_kind();
 
         MotherboardTelemetry {
             board_vendor,
@@ -1432,9 +1309,25 @@ mod win32_ffi {
             bios_release_date,
             firmware_mode,
             secure_boot,
-            note: "Read from Windows Hardware Description SMBIOS Registry.".into(),
+            note: String::new(),
         }
     }
+}
+
+/// Adds what the firmware says about the memory sticks. They do not change
+/// while the computer runs, so they are read once.
+fn with_modules(mut m: MemoryTelemetry) -> MemoryTelemetry {
+    static STICKS: std::sync::OnceLock<(Vec<MemoryModule>, usize)> = std::sync::OnceLock::new();
+    let (sticks, places) = STICKS.get_or_init(|| readings::memory_modules(&readings::firmware_table()));
+    let shared = |of: &dyn Fn(&MemoryModule) -> Option<String>| {
+        let first = of(sticks.first()?)?;
+        sticks.iter().all(|s| of(s).as_deref() == Some(&first)).then_some(first)
+    };
+    m.memory_type = shared(&|s| s.kind.clone());
+    m.speed_mts = sticks.iter().filter_map(|s| s.speed_mts).min();
+    m.slots_populated = (*places > 0 && !sticks.is_empty()).then(|| format!("{} of {places}", sticks.len()));
+    m.modules = sticks.clone();
+    m
 }
 
 #[cfg(target_os = "windows")]
@@ -1443,9 +1336,12 @@ struct AnalyzerState {
     prev_cpu_total: u64,
     prev_per_core: Vec<(u64, u64)>,
     prev_net_totals: HashMap<u32, (u64, u64)>,
+    prev_programs: (Option<Instant>, HashMap<u32, u64>),
+    cpu_layout: (Option<usize>, [Option<u64>; 3]),
     last_net_sample: Instant,
     history: VecDeque<TelemetryPoint>,
     cached_gpu: Option<(Instant, GpuTelemetry)>,
+    last_overview: Option<(Instant, FullSystemSnapshot)>,
     cpu_model: String,
     cpu_vendor: String,
     cpu_mhz: u64,
@@ -1465,6 +1361,7 @@ struct AnalyzerState {
     last_net_sample: Instant,
     history: VecDeque<TelemetryPoint>,
     cached_gpu: Option<(Instant, GpuTelemetry)>,
+    last_overview: Option<(Instant, FullSystemSnapshot)>,
     static_cpu: StaticCpuDetails,
     motherboard: MotherboardTelemetry,
 }
@@ -1472,6 +1369,8 @@ struct AnalyzerState {
 #[derive(Clone)]
 pub struct PcAnalyzer {
     state: Arc<Mutex<AnalyzerState>>,
+    gpu_probe_running: Arc<std::sync::atomic::AtomicBool>,
+    phase: Arc<std::sync::atomic::AtomicU8>,
     db: Option<Database>,
     data_dir: PathBuf,
 }
@@ -1481,6 +1380,9 @@ impl Default for PcAnalyzer {
         Self::new()
     }
 }
+
+#[cfg(target_os = "windows")]
+const STARTUP_NOTES: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
 
 /// RAII cleanup guard ensuring temporary storage benchmark files are always deleted
 struct TempBenchFileGuard(PathBuf);
@@ -1554,9 +1456,12 @@ impl PcAnalyzer {
                 prev_cpu_total: total0,
                 prev_per_core: per_core0,
                 prev_net_totals: HashMap::new(),
+                prev_programs: Default::default(),
+                cpu_layout: readings::processor_layout(),
                 last_net_sample: Instant::now(),
                 history: VecDeque::with_capacity(MAX_HISTORY_SAMPLES),
                 cached_gpu: None,
+                last_overview: None,
                 cpu_model,
                 cpu_vendor,
                 cpu_mhz,
@@ -1566,6 +1471,8 @@ impl PcAnalyzer {
                 motherboard: win32_ffi::probe_windows_motherboard(),
                 os_specs,
             })),
+            gpu_probe_running: Default::default(),
+            phase: Default::default(),
             db: None,
             data_dir: std::env::temp_dir(),
         }
@@ -1588,41 +1495,114 @@ impl PcAnalyzer {
                 last_net_sample: Instant::now(),
                 history: VecDeque::with_capacity(MAX_HISTORY_SAMPLES),
                 cached_gpu: None,
+                last_overview: None,
                 static_cpu: probe_linux_cpu_details(),
                 motherboard: probe_linux_motherboard(),
             })),
+            gpu_probe_running: Default::default(),
+            phase: Default::default(),
             db: None,
             data_dir: std::env::temp_dir(),
         }
     }
 
     fn resolve_gpu_cached(&self, overview_mode: bool) -> NexusResult<GpuTelemetry> {
-        {
-            let guard = self
-                .state
-                .lock()
-                .map_err(|_| NexusError::Internal("Analyzer mutex poisoned".into()))?;
-            if let Some((ts, g)) = &guard.cached_gpu {
-                let ttl_secs = if g.usage_pct.is_some() {
-                    if overview_mode { 15 } else { 5 }
-                } else {
-                    300
-                };
-                if ts.elapsed().as_secs() < ttl_secs {
-                    return Ok(g.clone());
+        let cached = self
+            .state
+            .lock()
+            .map_err(|_| NexusError::Internal("Analyzer mutex poisoned".into()))?
+            .cached_gpu
+            .clone();
+        let fresh = cached.as_ref().is_some_and(|(ts, g)| {
+            let ttl = if g.usage_pct.is_none() {
+                300
+            } else if overview_mode {
+                15
+            } else {
+                5
+            };
+            ts.elapsed().as_secs() < ttl
+        });
+        let mut gpu = match cached {
+            Some((_, g)) if fresh => g,
+            // Asking the driver takes up to a second or two. Once there is an
+            // answer, the next one is fetched while the page goes on.
+            Some((_, old)) => {
+                self.refresh_gpu_in_background();
+                old
+            }
+            None if overview_mode => {
+                self.refresh_gpu_in_background();
+                GpuTelemetry::nothing("Looking for the graphics card")
+            }
+            None => {
+                // Outside the state mutex, so other readers are not blocked.
+                let probed = Self::probe_gpu();
+                if let Ok(mut guard) = self.state.lock() {
+                    guard.cached_gpu = Some((Instant::now(), probed.clone()));
                 }
+                probed
+            }
+        };
+        if let Some(load) = crate::gpu_counter::sample() {
+            gpu.usage_pct = Some(load.usage_pct);
+            gpu.vram_used_mb = load.vram_used_mb.or(gpu.vram_used_mb);
+            if let Some(first) = gpu.adapters.first_mut() {
+                first.usage_pct = gpu.usage_pct;
+                first.vram_used_mb = gpu.vram_used_mb;
             }
         }
-        // Probe outside the state mutex so subprocess calls never block concurrent readers
-        let probed = Self::probe_gpu();
-        if let Ok(mut guard) = self.state.lock() {
-            guard.cached_gpu = Some((Instant::now(), probed.clone()));
+        Ok(gpu)
+    }
+
+    fn refresh_gpu_in_background(&self) {
+        use std::sync::atomic::Ordering;
+        if self.gpu_probe_running.swap(true, Ordering::SeqCst) {
+            return;
         }
-        Ok(probed)
+        let me = self.clone();
+        let started = std::thread::Builder::new()
+            .name("nexus-gpu-probe".into())
+            .spawn(move || {
+                let probed = Self::probe_gpu();
+                if let Ok(mut guard) = me.state.lock() {
+                    guard.cached_gpu = Some((Instant::now(), probed));
+                }
+                me.gpu_probe_running.store(false, Ordering::SeqCst);
+            });
+        if started.is_err() {
+            self.gpu_probe_running.store(false, Ordering::SeqCst);
+        }
     }
 
     pub fn snapshot_overview(&self) -> NexusResult<FullSystemSnapshot> {
-        self.snapshot_inner(false)
+        // Loads are differences between two readings. Two questions within a
+        // moment would measure a few milliseconds and answer with noise.
+        if let Ok(guard) = self.state.lock() {
+            if let Some((at, last)) = &guard.last_overview {
+                if at.elapsed() < MIN_SAMPLE_GAP {
+                    return Ok(last.clone());
+                }
+            }
+        }
+        let snap = self.snapshot_inner(false)?;
+        if let Ok(mut guard) = self.state.lock() {
+            guard.last_overview = Some((Instant::now(), snap.clone()));
+        }
+        Ok(snap)
+    }
+
+    /// Keeps the history continuous while no page asks for it, so a chart that
+    /// opens later is not empty.
+    pub fn sample_if_idle(&self, min_age: std::time::Duration) {
+        let recent = self
+            .state
+            .lock()
+            .map(|g| g.last_net_sample.elapsed() < min_age)
+            .unwrap_or(true);
+        if !recent {
+            let _ = self.snapshot_overview();
+        }
     }
 
     pub fn snapshot(&self) -> NexusResult<FullSystemSnapshot> {
@@ -1686,17 +1666,16 @@ impl PcAnalyzer {
             model: guard.cpu_model.clone(),
             vendor: guard.cpu_vendor.clone(),
             architecture: std::env::consts::ARCH.to_string(),
-            physical_cores: None,
+            physical_cores: guard.cpu_layout.0,
             logical_cores: guard.logical_cores,
-            frequency_mhz: guard.cpu_mhz,
-            max_frequency_mhz: if guard.cpu_mhz > 0 {
-                Some(guard.cpu_mhz)
-            } else {
-                None
-            },
-            l1_cache_kb: None,
-            l2_cache_kb: None,
-            l3_cache_kb: None,
+            // The registry knows the promised clock only. Windows counts how
+            // far above or below it the processor runs.
+            frequency_mhz: crate::gpu_counter::cpu_speed().map_or(guard.cpu_mhz, |f| (guard.cpu_mhz as f64 * f).round() as u64),
+            max_frequency_mhz: None,
+            base_frequency_mhz: (guard.cpu_mhz > 0).then_some(guard.cpu_mhz),
+            l1_cache_kb: guard.cpu_layout.1[0],
+            l2_cache_kb: guard.cpu_layout.1[1],
+            l3_cache_kb: guard.cpu_layout.1[2],
             stepping_info: guard.cpu_stepping.clone(),
             instruction_sets: guard.cpu_flags.clone(),
             global_usage_pct: global_cpu,
@@ -1704,7 +1683,7 @@ impl PcAnalyzer {
             temperature_celsius: None,
         };
 
-        let memory = win32_ffi::read_memory();
+        let memory = with_modules(win32_ffi::read_memory());
         let ram_pct = memory.usage_pct;
         let drives = win32_ffi::read_drives();
         let (net_stats, total_rx_bps, total_tx_bps) =
@@ -1712,7 +1691,8 @@ impl PcAnalyzer {
 
         let battery = win32_ffi::read_battery_fast().unwrap_or_else(Self::probe_battery);
         let (procs, proc_count) = if include_processes {
-            win32_ffi::read_top_processes()
+            let cores = guard.logical_cores;
+            win32_ffi::read_top_processes(&mut guard.prev_programs, cores)
         } else {
             (Vec::new(), guard.os_specs.process_count)
         };
@@ -1818,6 +1798,7 @@ impl PcAnalyzer {
             logical_cores: logical_cpus_len,
             frequency_mhz: freq_mhz,
             max_frequency_mhz: guard.static_cpu.max_frequency_mhz,
+            base_frequency_mhz: guard.static_cpu.base_frequency_mhz,
             l1_cache_kb: guard.static_cpu.l1_cache_kb,
             l2_cache_kb: guard.static_cpu.l2_cache_kb,
             l3_cache_kb: guard.static_cpu.l3_cache_kb,
@@ -1839,7 +1820,7 @@ impl PcAnalyzer {
         };
         let swap_total = guard.sys.total_swap();
         let swap_used = guard.sys.used_swap();
-        let memory = MemoryTelemetry {
+        let memory = with_modules(MemoryTelemetry {
             total_bytes: total_mem,
             used_bytes: used_mem,
             available_bytes: avail_mem,
@@ -1851,12 +1832,18 @@ impl PcAnalyzer {
             memory_type: None,
             speed_mts: None,
             slots_populated: None,
-            hardware_detail_note: "Live /proc/meminfo physical, buffer/cache & swap counters; physical DIMM SPD table requires root dmidecode.".into(),
-        };
+            modules: Vec::new(),
+        });
 
         // Drives
         let mut drives = Vec::new();
         for d in guard.disks.list() {
+            let kind = d.file_system().to_string_lossy();
+            let seen = drives.iter().any(|x: &DriveInfo| d.name().to_string_lossy() == x.name);
+            // One disk can hang in several places, and some mounts are no disk.
+            if seen || kind.starts_with("fuse.") || ["overlay", "squashfs", "tmpfs"].contains(&kind.as_ref()) {
+                continue;
+            }
             let total = d.total_space();
             let avail = d.available_space();
             let used = total.saturating_sub(avail);
@@ -1871,8 +1858,8 @@ impl PcAnalyzer {
             } else {
                 match d.kind() {
                     DiskKind::SSD => "SSD".to_string(),
-                    DiskKind::HDD => "HDD".to_string(),
-                    DiskKind::Unknown(_) => "Virtual / Volume".to_string(),
+                    DiskKind::HDD => "Hard disk".to_string(),
+                    DiskKind::Unknown(_) => String::new(),
                 }
             };
 
@@ -1947,7 +1934,7 @@ impl PcAnalyzer {
                 .collect();
 
             let interface_type = if sys_net.join("wireless").exists() || lower.starts_with("wl") {
-                "Wi-Fi (802.11)".into()
+                "Wi-Fi".into()
             } else if lower.starts_with("en") || lower.starts_with("eth") {
                 "Ethernet".into()
             } else if lower.starts_with("docker")
@@ -1956,13 +1943,14 @@ impl PcAnalyzer {
                 || lower.starts_with("tun")
                 || lower.starts_with("wg")
             {
-                "Virtual / Bridge".into()
+                "Virtual".into()
             } else {
-                "Network Interface".into()
+                "Network".into()
             };
 
             net_stats.push(NetworkInterfaceStats {
                 name: iface.clone(),
+                model: None,
                 interface_type,
                 oper_state,
                 mac_address,
@@ -1978,7 +1966,8 @@ impl PcAnalyzer {
         }
 
         let battery = Self::probe_battery();
-        let all_procs = guard.sys.processes();
+        // The list also holds every thread, each with the memory of its program.
+        let all_procs: Vec<&sysinfo::Process> = guard.sys.processes().values().filter(|p| p.thread_kind().is_none()).collect();
         let process_count = all_procs.len();
         let boot_secs = System::boot_time();
         let boot_time_utc = if boot_secs > 0 {
@@ -2004,27 +1993,19 @@ impl PcAnalyzer {
             process_count,
         };
 
-        let mut procs: Vec<ProcessSummary> = if include_processes {
-            all_procs
-                .values()
-                .map(|p| ProcessSummary {
-                    pid: p.pid().as_u32(),
-                    name: p.name().to_string_lossy().into_owned(),
-                    cpu_pct: (p.cpu_usage() * 10.0).round() / 10.0,
-                    memory_bytes: p.memory(),
-                })
-                .collect()
+        let procs = if include_processes {
+            let cores = logical_cpus_len.max(1) as f32;
+            let each = |p: &&sysinfo::Process| ProcessSummary {
+                pid: p.pid().as_u32(),
+                name: p.name().to_string_lossy().into_owned(),
+                cpu_pct: p.cpu_usage() / cores,
+                memory_bytes: p.memory(),
+                count: 1,
+            };
+            readings::by_program(all_procs.iter().map(each).collect())
         } else {
             Vec::new()
         };
-        procs.sort_by(|a, b| {
-            b.memory_bytes.cmp(&a.memory_bytes).then_with(|| {
-                b.cpu_pct
-                    .partial_cmp(&a.cpu_pct)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
-        });
-        procs.truncate(12);
 
         let pt = TelemetryPoint {
             timestamp_ms: Utc::now().timestamp_millis(),
@@ -2059,227 +2040,142 @@ impl PcAnalyzer {
         })
     }
 
-    fn probe_gpu() -> GpuTelemetry {
-        // 1. Try nvidia-smi (cross-platform on Windows & Linux for NVIDIA GPUs)
-        if let Ok(out) = crate::std_cmd_no_window("nvidia-smi")
-            .args([
-                "--query-gpu=name,utilization.gpu,temperature.gpu,memory.total,memory.used,driver_version",
-                "--format=csv,noheader,nounits",
-            ])
-            .output()
-        {
-            if out.status.success() {
-                let s = String::from_utf8_lossy(&out.stdout);
-                let mut adapters = Vec::new();
-                for (idx, line) in s.lines().enumerate() {
-                    let cols: Vec<&str> = line.split(',').map(|v| v.trim()).collect();
-                    if cols.len() >= 5 && !cols[0].is_empty() {
-                        let drv = cols
-                            .get(5)
-                            .map(|v| v.to_string())
-                            .filter(|v| !v.is_empty());
-                        adapters.push(GpuAdapterDetail {
-                            index: idx,
-                            model: cols[0].to_string(),
-                            vendor: "NVIDIA".into(),
-                            driver_version: drv,
-                            driver_date: None,
-                            vram_total_mb: cols[3].parse::<u64>().ok(),
-                            vram_used_mb: cols[4].parse::<u64>().ok(),
-                            usage_pct: cols[1].parse::<f32>().ok(),
-                            temperature_celsius: cols[2].parse::<f32>().ok(),
-                            bus_info: None,
-                        });
-                    }
-                }
-                if let Some(primary) = adapters.first().cloned() {
-                    return GpuTelemetry {
-                        detected: true,
-                        model: Some(primary.model),
-                        vendor: Some(primary.vendor),
-                        driver_version: primary.driver_version,
-                        driver_date: None,
-                        usage_pct: primary.usage_pct,
-                        temperature_celsius: primary.temperature_celsius,
-                        vram_total_mb: primary.vram_total_mb,
-                        vram_used_mb: primary.vram_used_mb,
-                        adapters,
-                        note: "Live NVIDIA SMI hardware telemetry".into(),
-                    };
-                }
-            }
+    /// What NVIDIA's own tool says, on Windows and Linux.
+    fn nvidia_cards() -> Vec<GpuAdapterDetail> {
+        let asked = crate::std_cmd_no_window("nvidia-smi")
+            .args(["--query-gpu=name,utilization.gpu,temperature.gpu,memory.total,memory.used,driver_version", "--format=csv,noheader,nounits"])
+            .output();
+        let Some(out) = asked.ok().filter(|o| o.status.success()) else {
+            return Vec::new();
+        };
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter_map(|line| {
+                let c: Vec<&str> = line.split(',').map(str::trim).collect();
+                (c.len() >= 5 && !c[0].is_empty()).then(|| GpuAdapterDetail {
+                    index: 0,
+                    model: c[0].to_string(),
+                    vendor: "NVIDIA".into(),
+                    driver_version: c.get(5).filter(|v| !v.is_empty()).map(|v| v.to_string()),
+                    driver_date: None,
+                    vram_total_mb: c[3].parse().ok(),
+                    vram_used_mb: c[4].parse().ok(),
+                    usage_pct: c[1].parse().ok(),
+                    temperature_celsius: c[2].parse().ok(),
+                    bus_info: None,
+                })
+            })
+            .collect()
+    }
+
+    /// Every card that is in the computer now, with what Windows knows of it.
+    #[cfg(target_os = "windows")]
+    fn other_cards() -> Vec<GpuAdapterDetail> {
+        let mut keys = readings::present_graphics();
+        if keys.is_empty() {
+            keys = (0..4).map(|n| format!(r"HKLM\SYSTEM\CurrentControlSet\Control\Class\{{4d36e968-e325-11ce-bfc1-08002be10318}}\{n:04}")).collect();
         }
-
-        // 2. Windows Display Class Registry (0000..0003)
-        #[cfg(target_os = "windows")]
-        {
-            let mut adapters = Vec::new();
-            for slot in 0..4usize {
-                let disp_class = format!(
-                    r"HKLM\SYSTEM\CurrentControlSet\Control\Class\{{4d36e968-e325-11ce-bfc1-08002be10318}}\{:04}",
-                    slot
-                );
-                if let Some(desc) = win32_ffi::query_reg_value(&disp_class, "DriverDesc") {
-                    let vendor = win32_ffi::query_reg_value(&disp_class, "ProviderName")
-                        .unwrap_or_else(|| "Display Vendor".into());
-                    let driver_version = win32_ffi::query_reg_value(&disp_class, "DriverVersion");
-                    let driver_date = win32_ffi::query_reg_value(&disp_class, "DriverDate");
-                    let vram_total_mb =
-                        win32_ffi::query_reg_value(&disp_class, "HardwareInformation.qwMemorySize")
-                            .or_else(|| {
-                                win32_ffi::query_reg_value(
-                                    &disp_class,
-                                    "HardwareInformation.MemorySize",
-                                )
-                            })
-                            .and_then(|s| s.parse::<u64>().ok())
-                            .filter(|&b| b > 0)
-                            .map(|b| b / (1024 * 1024));
-
-                    adapters.push(GpuAdapterDetail {
-                        index: adapters.len(),
-                        model: desc,
-                        vendor,
-                        driver_version,
-                        driver_date,
-                        vram_total_mb,
-                        vram_used_mb: None,
-                        usage_pct: None,
-                        temperature_celsius: None,
-                        bus_info: Some(format!("Display Class {:04}", slot)),
-                    });
-                }
-            }
-
-            if let Some(primary) = adapters.first().cloned() {
-                return GpuTelemetry {
-                    detected: true,
-                    model: Some(primary.model),
-                    vendor: Some(primary.vendor),
-                    driver_version: primary.driver_version,
-                    driver_date: primary.driver_date,
+        keys.iter()
+            .filter_map(|key| {
+                let ask = |name: &str| win32_ffi::query_reg_value(key, name);
+                let model = ask("DriverDesc")?;
+                let vendor = ask("ProviderName").unwrap_or_default();
+                let version = ask("DriverVersion");
+                let nvidia = vendor.to_lowercase().contains("nvidia");
+                Some(GpuAdapterDetail {
+                    index: 0,
+                    driver_version: version.as_deref().filter(|_| nvidia).and_then(readings::nvidia_version).or(version),
+                    driver_date: ask("DriverDate"),
+                    vram_total_mb: ask("HardwareInformation.qwMemorySize")
+                        .or_else(|| ask("HardwareInformation.MemorySize"))
+                        .and_then(|b| b.parse::<u64>().ok())
+                        .map(|b| b >> 20)
+                        .filter(|mb| *mb > 0),
+                    model,
+                    vendor,
+                    vram_used_mb: None,
                     usage_pct: None,
                     temperature_celsius: None,
-                    vram_total_mb: primary.vram_total_mb,
-                    vram_used_mb: None,
-                    adapters,
-                    note: "Adapter & driver inspected via Windows Display Class Registry; live utilization counter requires vendor SMI.".into(),
-                };
+                    bus_info: None,
+                })
+            })
+            .collect()
+    }
+
+    #[cfg(target_os = "linux")]
+    fn other_cards() -> Vec<GpuAdapterDetail> {
+        let mut cards = Vec::new();
+        for entry in std::fs::read_dir("/sys/class/drm").into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !name.starts_with("card") || name.contains('-') {
+                continue;
+            }
+            let dir = entry.path().join("device");
+            let read = |file: &str| std::fs::read_to_string(dir.join(file)).ok().map(|s| s.trim().to_string());
+            let mb = |file: &str| read(file).and_then(|s| s.parse::<u64>().ok()).map(|b| b >> 20);
+            let vendor = match read("vendor").as_deref() {
+                Some("0x10de") => "NVIDIA",
+                Some("0x1002" | "0x1022") => "AMD",
+                Some("0x8086") => "Intel",
+                Some("0x1af4") => "VirtIO",
+                Some("0x15ad") => "VMware",
+                _ => "",
+            };
+            let driver = read("uevent").and_then(|u| u.lines().find_map(|l| l.strip_prefix("DRIVER=").map(str::to_string)));
+            cards.push(GpuAdapterDetail {
+                index: 0,
+                model: format!("{vendor} graphics").trim().to_string(),
+                vendor: vendor.into(),
+                driver_version: driver.map(|d| match std::fs::read_to_string(format!("/sys/module/{d}/version")) {
+                    Ok(v) => format!("{d} {}", v.trim()),
+                    Err(_) => d,
+                }),
+                driver_date: None,
+                vram_total_mb: mb("mem_info_vram_total"),
+                vram_used_mb: mb("mem_info_vram_used"),
+                usage_pct: read("gpu_busy_percent").and_then(|s| s.parse().ok()),
+                temperature_celsius: None,
+                bus_info: None,
+            });
+        }
+        cards
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    fn other_cards() -> Vec<GpuAdapterDetail> {
+        Vec::new()
+    }
+
+    /// All cards, the strongest first. Laptops have two, and the weaker one
+    /// used to be shown on its own or not at all.
+    fn probe_gpu() -> GpuTelemetry {
+        let mut cards = Self::nvidia_cards();
+        for other in Self::other_cards() {
+            let same = |c: &&mut GpuAdapterDetail| c.model.contains(&other.model) || other.model.contains(&c.model) || (c.vendor == "NVIDIA" && other.vendor.to_uppercase().contains("NVIDIA"));
+            match cards.iter_mut().find(same) {
+                Some(known) => known.driver_date = other.driver_date,
+                None => cards.push(other),
             }
         }
-
-        // 3. Linux /sys/class/drm inspection
-        #[cfg(target_os = "linux")]
-        {
-            if let Ok(entries) = std::fs::read_dir("/sys/class/drm") {
-                let mut adapters = Vec::new();
-                for ent in entries.flatten() {
-                    let name = ent.file_name().to_string_lossy().into_owned();
-                    if name.starts_with("card") && !name.contains('-') {
-                        let dev_dir = ent.path().join("device");
-                        let usage = std::fs::read_to_string(dev_dir.join("gpu_busy_percent"))
-                            .ok()
-                            .and_then(|s| s.trim().parse::<f32>().ok());
-                        let vram_total_mb =
-                            std::fs::read_to_string(dev_dir.join("mem_info_vram_total"))
-                                .ok()
-                                .and_then(|s| s.trim().parse::<u64>().ok())
-                                .map(|b| b / (1024 * 1024));
-                        let vram_used_mb =
-                            std::fs::read_to_string(dev_dir.join("mem_info_vram_used"))
-                                .ok()
-                                .and_then(|s| s.trim().parse::<u64>().ok())
-                                .map(|b| b / (1024 * 1024));
-
-                        let vendor_hex = std::fs::read_to_string(dev_dir.join("vendor"))
-                            .ok()
-                            .map(|s| s.trim().to_lowercase());
-                        let vendor = match vendor_hex.as_deref() {
-                            Some("0x10de") => "NVIDIA".to_string(),
-                            Some("0x1002") | Some("0x1022") => "AMD".to_string(),
-                            Some("0x8086") => "Intel".to_string(),
-                            Some("0x1af4") => "VirtIO GPU".to_string(),
-                            Some("0x15ad") => "VMware SVGA".to_string(),
-                            Some(other) => format!("PCI Vendor {}", other),
-                            None => "Linux DRM".to_string(),
-                        };
-
-                        let mut driver_name = None;
-                        let mut pci_slot = None;
-                        if let Ok(uevent) = std::fs::read_to_string(dev_dir.join("uevent")) {
-                            for line in uevent.lines() {
-                                if let Some(drv) = line.strip_prefix("DRIVER=") {
-                                    driver_name = Some(drv.trim().to_string());
-                                } else if let Some(slot) = line.strip_prefix("PCI_SLOT_NAME=") {
-                                    pci_slot = Some(slot.trim().to_string());
-                                }
-                            }
-                        }
-
-                        let driver_version = driver_name.as_ref().and_then(|drv| {
-                            std::fs::read_to_string(
-                                Path::new("/sys/module").join(drv).join("version"),
-                            )
-                            .ok()
-                            .map(|v| format!("{} {}", drv, v.trim()))
-                            .or_else(|| Some(format!("{} (in-tree kernel module)", drv)))
-                        });
-
-                        let model = match (&driver_name, &pci_slot) {
-                            (Some(drv), Some(slot)) => {
-                                format!("{} Graphics ({} • {})", vendor, drv, slot)
-                            }
-                            _ => format!("{} DRM Adapter ({})", vendor, name),
-                        };
-
-                        adapters.push(GpuAdapterDetail {
-                            index: adapters.len(),
-                            model,
-                            vendor,
-                            driver_version,
-                            driver_date: None,
-                            vram_total_mb,
-                            vram_used_mb,
-                            usage_pct: usage,
-                            temperature_celsius: None,
-                            bus_info: pci_slot,
-                        });
-                    }
-                }
-                if let Some(primary) = adapters.first().cloned() {
-                    return GpuTelemetry {
-                        detected: true,
-                        model: Some(primary.model),
-                        vendor: Some(primary.vendor),
-                        driver_version: primary.driver_version,
-                        driver_date: None,
-                        usage_pct: primary.usage_pct,
-                        temperature_celsius: None,
-                        vram_total_mb: primary.vram_total_mb,
-                        vram_used_mb: primary.vram_used_mb,
-                        adapters,
-                        note: if primary.usage_pct.is_some() {
-                            "Live Linux DRM sysfs utilization".into()
-                        } else {
-                            "DRM adapter detected; live utilization counter not exposed by kernel driver.".into()
-                        },
-                    };
-                }
-            }
+        cards.sort_by_key(|c| std::cmp::Reverse(c.vram_total_mb.unwrap_or(0)));
+        for (i, c) in cards.iter_mut().enumerate() {
+            c.index = i;
         }
-
+        let Some(best) = cards.first().cloned() else {
+            return GpuTelemetry::nothing("No graphics card reported");
+        };
         GpuTelemetry {
-            detected: false,
-            model: None,
-            vendor: None,
-            driver_version: None,
-            driver_date: None,
-            usage_pct: None,
-            temperature_celsius: None,
-            vram_total_mb: None,
-            vram_used_mb: None,
-            adapters: Vec::new(),
-            note: "No dedicated GPU telemetry interface exposed on this host.".into(),
+            detected: true,
+            model: Some(best.model),
+            vendor: Some(best.vendor),
+            driver_version: best.driver_version,
+            driver_date: best.driver_date,
+            usage_pct: best.usage_pct,
+            temperature_celsius: best.temperature_celsius,
+            vram_total_mb: best.vram_total_mb,
+            vram_used_mb: best.vram_used_mb,
+            adapters: cards,
+            note: String::new(),
         }
     }
 
@@ -2316,7 +2212,7 @@ impl PcAnalyzer {
                             charge_pct: cap,
                             status,
                             health_pct: health,
-                            note: format!("Battery sensor ({})", fname),
+                            note: String::new(),
                         };
                     }
                 }
@@ -2328,7 +2224,7 @@ impl PcAnalyzer {
             charge_pct: None,
             status: None,
             health_pct: None,
-            note: "No battery hardware detected (Desktop / AC powered host).".into(),
+            note: String::new(),
         }
     }
 
@@ -2338,61 +2234,50 @@ impl PcAnalyzer {
 
         #[cfg(target_os = "windows")]
         {
-            let run_key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-            let approved_key =
-                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-            let approved_map = win32_ffi::enum_reg_binary_first_byte(approved_key);
-            for (name, cmd) in win32_ffi::enum_reg_string_values(run_key) {
-                let enabled = match approved_map.get(&name) {
-                    Some(&b) => (b & 1) == 0,
-                    None => true,
-                };
-                items.push(StartupAppEntry {
-                    id: format!("hkcu_run:{}", name),
-                    name,
-                    command: cmd,
-                    location: "Registry (HKCU\\...\\Run)".into(),
-                    enabled,
-                    user_modifiable: true,
-                });
+            // Windows notes what was switched off in the Task Manager in lists
+            // of their own. Only one of the four used to be read, so programs
+            // that were off were shown as on.
+            let off = |hive: &str, list: &str| {
+                let notes = win32_ffi::enum_reg_binary_first_byte(&format!("{hive}\\{STARTUP_NOTES}\\{list}"));
+                move |name: &str| notes.get(name).is_some_and(|b| b & 1 == 1)
+            };
+            for (id, hive, key, list, yours) in [
+                ("hkcu_run", "HKCU", r"Software\Microsoft\Windows\CurrentVersion\Run", "Run", true),
+                ("hklm_run", "HKLM", r"Software\Microsoft\Windows\CurrentVersion\Run", "Run", false),
+                ("hklm_run32", "HKLM", r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Run32", false),
+            ] {
+                let is_off = off(hive, list);
+                for (name, command) in win32_ffi::enum_reg_string_values(&format!("{hive}\\{key}")) {
+                    items.push(StartupAppEntry {
+                        id: format!("{id}:{name}"),
+                        enabled: !is_off(&name),
+                        missing: leads_nowhere(&command),
+                        name,
+                        command,
+                        location: if yours { "For you" } else { "For everyone on this computer" }.into(),
+                        user_modifiable: yours,
+                    });
+                }
             }
-
-            let hklm_run = r"HKLM\Software\Microsoft\Windows\CurrentVersion\Run";
-            for (name, cmd) in win32_ffi::enum_reg_string_values(hklm_run) {
-                items.push(StartupAppEntry {
-                    id: format!("hklm_run:{}", name),
-                    name,
-                    command: cmd,
-                    location: "System Registry (HKLM\\...\\Run)".into(),
-                    enabled: true,
-                    user_modifiable: false,
-                });
-            }
-
-            if let Ok(appdata) = std::env::var("APPDATA") {
-                let startup_dir =
-                    PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs\Startup");
-                if let Ok(entries) = std::fs::read_dir(&startup_dir) {
-                    for ent in entries.flatten() {
-                        let path = ent.path();
-                        let fname = ent.file_name().to_string_lossy().into_owned();
-                        if fname.eq_ignore_ascii_case("desktop.ini") {
-                            continue;
-                        }
-                        let enabled = !fname.ends_with(".nexus_disabled");
-                        let clean_name = fname
-                            .trim_end_matches(".nexus_disabled")
-                            .trim_end_matches(".lnk")
-                            .to_string();
-                        items.push(StartupAppEntry {
-                            id: format!("folder:{}", fname),
-                            name: clean_name,
-                            command: path.to_string_lossy().into_owned(),
-                            location: "Windows Startup Folder".into(),
-                            enabled,
-                            user_modifiable: true,
-                        });
+            for (base, hive, yours) in [("APPDATA", "HKCU", true), ("ProgramData", "HKLM", false)] {
+                let Ok(base) = std::env::var(base) else { continue };
+                let dir = PathBuf::from(base).join(r"Microsoft\Windows\Start Menu\Programs\Startup");
+                let is_off = off(hive, "StartupFolder");
+                for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                    let file = entry.file_name().to_string_lossy().into_owned();
+                    if file.eq_ignore_ascii_case("desktop.ini") {
+                        continue;
                     }
+                    items.push(StartupAppEntry {
+                        id: format!("{}:{file}", if yours { "folder" } else { "common_folder" }),
+                        // Older NEXUS versions renamed the shortcut instead.
+                        enabled: !file.ends_with(".nexus_disabled") && !is_off(&file),
+                        name: file.trim_end_matches(".nexus_disabled").trim_end_matches(".lnk").to_string(),
+                        missing: false,
+                        command: entry.path().to_string_lossy().into_owned(),
+                        location: if yours { "For you" } else { "For everyone on this computer" }.into(),
+                        user_modifiable: yours,
+                    });
                 }
             }
         }
@@ -2422,9 +2307,10 @@ impl PcAnalyzer {
                                     .any(|l| l.trim().eq_ignore_ascii_case("Hidden=true"));
                                 items.push(StartupAppEntry {
                                     id: format!("xdg:{}", fname),
+                                    missing: leads_nowhere(&exec),
                                     name,
                                     command: exec,
-                                    location: "XDG Autostart (~/.config/autostart)".into(),
+                                    location: "For you".into(),
                                     enabled: !hidden,
                                     user_modifiable: true,
                                 });
@@ -2473,32 +2359,7 @@ impl PcAnalyzer {
                         "Invalid Registry value name.".into(),
                     ));
                 }
-                let approved_key =
-                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-                let hex_data = if enabled {
-                    "020000000000000000000000"
-                } else {
-                    "030000000000000000000000"
-                };
-                let status = crate::std_cmd_no_window("reg")
-                    .args([
-                        "add",
-                        approved_key,
-                        "/v",
-                        name,
-                        "/t",
-                        "REG_BINARY",
-                        "/d",
-                        hex_data,
-                        "/f",
-                    ])
-                    .status()?;
-                if !status.success() {
-                    return Err(NexusError::Io(
-                        "Failed to update Windows StartupApproved registry key".into(),
-                    ));
-                }
-                return Ok(());
+                return Self::note_startup("Run", name, enabled);
             } else if let Some(raw_token) = id.strip_prefix("folder:") {
                 let appdata = std::env::var("APPDATA").map_err(|_| {
                     NexusError::Validation("APPDATA environment variable not set.".into())
@@ -2549,18 +2410,16 @@ impl PcAnalyzer {
                     ));
                 }
 
-                if enabled && fname.ends_with(".nexus_disabled") {
-                    let restored = canon_startup.join(fname.trim_end_matches(".nexus_disabled"));
-                    std::fs::rename(&canon_file, restored)?;
-                } else if !enabled && !fname.ends_with(".nexus_disabled") {
-                    let disabled_path = canon_startup.join(format!("{}.nexus_disabled", fname));
-                    std::fs::rename(&canon_file, disabled_path)?;
+                // A shortcut an older version renamed gets its name back first.
+                let name = fname.trim_end_matches(".nexus_disabled").to_string();
+                if name != fname {
+                    std::fs::rename(&canon_file, canon_startup.join(&name))?;
                 }
+                Self::note_startup("StartupFolder", &name, enabled)?;
                 return Ok(());
             }
             Err(NexusError::Validation(
-                "System-wide HKLM startup entries require Administrator elevation to modify."
-                    .into(),
+                "This one belongs to the whole computer. Only the Task Manager can switch it off.".into(),
             ))
         }
 
@@ -2569,6 +2428,20 @@ impl PcAnalyzer {
             let cfg = dirs::config_dir()
                 .ok_or_else(|| NexusError::Validation("No XDG config directory.".into()))?;
             Self::set_xdg_startup_enabled_in_dir(&cfg.join("autostart"), id, enabled)
+        }
+    }
+
+    /// Switches a start-up program the way the Task Manager does, so both
+    /// always show the same.
+    #[cfg(target_os = "windows")]
+    fn note_startup(list: &str, name: &str, enabled: bool) -> NexusResult<()> {
+        let key = format!("HKCU\\{STARTUP_NOTES}\\{list}");
+        let data = if enabled { "020000000000000000000000" } else { "030000000000000000000000" };
+        let done = crate::std_cmd_no_window("reg").args(["add", &key, "/v", name, "/t", "REG_BINARY", "/d", data, "/f"]).status()?;
+        if done.success() {
+            Ok(())
+        } else {
+            Err(NexusError::Io("Windows did not accept the change.".into()))
         }
     }
 
@@ -2636,179 +2509,6 @@ impl PcAnalyzer {
         Ok(())
     }
 
-    /// Scans a directory up to bounded depth/entry count to identify space hogs & largest files.
-    pub fn analyze_directory(root: &Path) -> NexusResult<StorageAnalysisReport> {
-        Self::analyze_directory_bounded(root, 40_000)
-    }
-
-    pub fn analyze_directory_bounded(
-        root: &Path,
-        max_files: usize,
-    ) -> NexusResult<StorageAnalysisReport> {
-        if !root.exists() {
-            return Err(NexusError::Validation(format!(
-                "Path does not exist: {}",
-                root.display()
-            )));
-        }
-
-        let mut total_bytes = 0u64;
-        let mut file_count = 0u64;
-        let mut dir_count = 0u64;
-        let mut top_map: Vec<(String, PathBuf, bool, u64)> = Vec::new();
-        let mut largest_files: Vec<StorageEntrySummary> = Vec::new();
-        let mut remaining_budget = max_files.clamp(500, 100_000);
-
-        if root.is_file() {
-            let sz = root.metadata().map(|m| m.len()).unwrap_or(0);
-            let name = root
-                .file_name()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_else(|| root.to_string_lossy().into_owned());
-            let entry = StorageEntrySummary {
-                name,
-                path: root.to_string_lossy().into_owned(),
-                is_dir: false,
-                size_bytes: sz,
-                pct_of_scanned: 100.0,
-            };
-            return Ok(StorageAnalysisReport {
-                root_path: root.to_string_lossy().into_owned(),
-                total_scanned_bytes: sz,
-                file_count: 1,
-                dir_count: 0,
-                top_entries: vec![entry.clone()],
-                largest_files: vec![entry],
-            });
-        }
-
-        for ent in std::fs::read_dir(root)?.flatten() {
-            if remaining_budget == 0 {
-                break;
-            }
-            let p = ent.path();
-            let name = ent.file_name().to_string_lossy().into_owned();
-            let Ok(meta) = ent.metadata() else {
-                continue;
-            };
-            if meta.is_symlink() {
-                continue;
-            }
-            if meta.is_file() {
-                let sz = meta.len();
-                total_bytes += sz;
-                file_count += 1;
-                remaining_budget = remaining_budget.saturating_sub(1);
-                top_map.push((name.clone(), p.clone(), false, sz));
-                largest_files.push(StorageEntrySummary {
-                    name,
-                    path: p.to_string_lossy().into_owned(),
-                    is_dir: false,
-                    size_bytes: sz,
-                    pct_of_scanned: 0.0,
-                });
-            } else if meta.is_dir() {
-                dir_count += 1;
-                let (sub_sz, sub_f, sub_d) =
-                    Self::walk_dir_bounded(&p, 5, &mut remaining_budget, &mut largest_files);
-                total_bytes += sub_sz;
-                file_count += sub_f;
-                dir_count += sub_d;
-                top_map.push((name, p, true, sub_sz));
-            }
-        }
-
-        top_map.sort_by_key(|a| std::cmp::Reverse(a.3));
-        let top_entries = top_map
-            .into_iter()
-            .take(12)
-            .map(|(name, p, is_dir, sz)| StorageEntrySummary {
-                name,
-                path: p.to_string_lossy().into_owned(),
-                is_dir,
-                size_bytes: sz,
-                pct_of_scanned: if total_bytes > 0 {
-                    ((sz as f64 / total_bytes as f64) * 1000.0).round() as f32 / 10.0
-                } else {
-                    0.0
-                },
-            })
-            .collect();
-
-        largest_files.sort_by_key(|a| std::cmp::Reverse(a.size_bytes));
-        largest_files.truncate(15);
-        for f in &mut largest_files {
-            f.pct_of_scanned = if total_bytes > 0 {
-                ((f.size_bytes as f64 / total_bytes as f64) * 1000.0).round() as f32 / 10.0
-            } else {
-                0.0
-            };
-        }
-
-        Ok(StorageAnalysisReport {
-            root_path: root.to_string_lossy().into_owned(),
-            total_scanned_bytes: total_bytes,
-            file_count,
-            dir_count,
-            top_entries,
-            largest_files,
-        })
-    }
-
-    fn walk_dir_bounded(
-        dir: &Path,
-        depth_left: usize,
-        budget: &mut usize,
-        largest_files: &mut Vec<StorageEntrySummary>,
-    ) -> (u64, u64, u64) {
-        if depth_left == 0 || *budget == 0 {
-            return (0, 0, 0);
-        }
-        let Ok(rd) = std::fs::read_dir(dir) else {
-            return (0, 0, 0);
-        };
-        let mut bytes = 0u64;
-        let mut files = 0u64;
-        let mut dirs = 0u64;
-
-        for ent in rd.flatten() {
-            if *budget == 0 {
-                break;
-            }
-            let Ok(meta) = ent.metadata() else {
-                continue;
-            };
-            if meta.is_symlink() {
-                continue;
-            }
-            let p = ent.path();
-            if meta.is_file() {
-                let sz = meta.len();
-                bytes += sz;
-                files += 1;
-                *budget = budget.saturating_sub(1);
-                largest_files.push(StorageEntrySummary {
-                    name: ent.file_name().to_string_lossy().into_owned(),
-                    path: p.to_string_lossy().into_owned(),
-                    is_dir: false,
-                    size_bytes: sz,
-                    pct_of_scanned: 0.0,
-                });
-                if largest_files.len() > 60 {
-                    largest_files.sort_by_key(|a| std::cmp::Reverse(a.size_bytes));
-                    largest_files.truncate(20);
-                }
-            } else if meta.is_dir() {
-                dirs += 1;
-                let (b, f, d) = Self::walk_dir_bounded(&p, depth_left - 1, budget, largest_files);
-                bytes += b;
-                files += f;
-                dirs += d;
-            }
-        }
-        (bytes, files, dirs)
-    }
-
     // ========================================================================
     // Performance Lab — Real Measured Hardware Benchmarks + SQLite Persistence
     // ========================================================================
@@ -2829,248 +2529,184 @@ impl PcAnalyzer {
         std::hint::black_box(acc ^ (fp as u64))
     }
 
+    /// Millions of steps in a second, for a while on one core and then on all.
     fn measure_cpu_benchmark(logical_cores: usize) -> CpuBenchmarkResult {
+        const CHUNK: u64 = 250_000;
         let t0 = Instant::now();
-        let chunk_ops = 250_000u64;
-
-        // 1. Single-thread compute loop (~140ms target window)
-        let single_start = Instant::now();
-        let mut single_ops = 0u64;
-        let mut sink = 0u64;
-        while single_start.elapsed().as_millis() < 140 {
-            sink ^= Self::cpu_kernel_chunk(single_ops, chunk_ops);
-            single_ops += chunk_ops;
-        }
-        std::hint::black_box(sink);
-        let single_secs = single_start.elapsed().as_secs_f64().max(1e-6);
-        let single_mops = ((single_ops as f64 / single_secs) / 1_000_000.0 * 10.0).round() / 10.0;
-
-        // 2. Cryptographic SHA-256 throughput (~90ms target window)
-        let hash_block = vec![0x5Au8; 64 * 1024];
-        let hash_start = Instant::now();
-        let mut hashed_bytes = 0u64;
-        let mut digest_sink = 0u8;
-        while hash_start.elapsed().as_millis() < 90 {
-            let mut hasher = Sha256::new();
-            hasher.update(&hash_block);
-            let out = hasher.finalize();
-            digest_sink ^= out[0];
-            hashed_bytes += hash_block.len() as u64;
-        }
-        std::hint::black_box(digest_sink);
-        let hash_secs = hash_start.elapsed().as_secs_f64().max(1e-6);
-        let sha256_mb_per_sec =
-            (((hashed_bytes as f64 / (1024.0 * 1024.0)) / hash_secs) * 10.0).round() / 10.0;
-
-        // 3. Multi-thread parallel scaling (~160ms target window across logical cores)
-        let threads = logical_cores.clamp(1, 128);
-        let multi_start = Instant::now();
-        let total_multi_ops: u64 = std::thread::scope(|s| {
-            let mut handles = Vec::with_capacity(threads);
-            for tid in 0..threads {
-                handles.push(s.spawn(move || {
-                    let worker_start = Instant::now();
-                    let mut ops = 0u64;
-                    let mut local_sink = 0u64;
-                    while worker_start.elapsed().as_millis() < 160 {
-                        local_sink ^= Self::cpu_kernel_chunk((tid as u64) << 32 | ops, chunk_ops);
-                        ops += chunk_ops;
-                    }
-                    std::hint::black_box(local_sink);
-                    ops
-                }));
+        let work = |seed: u64, ms: u128| {
+            let start = Instant::now();
+            let (mut ops, mut sink) = (0u64, 0u64);
+            while start.elapsed().as_millis() < ms {
+                sink ^= Self::cpu_kernel_chunk(seed << 32 | ops, CHUNK);
+                ops += CHUNK;
             }
-            handles
-                .into_iter()
-                .map(|h| h.join().unwrap_or(0))
-                .sum::<u64>()
-        });
-        let multi_secs = multi_start.elapsed().as_secs_f64().max(1e-6);
-        let multi_mops =
-            ((total_multi_ops as f64 / multi_secs) / 1_000_000.0 * 10.0).round() / 10.0;
-        let scaling_ratio = if single_mops > 0.0 {
-            ((multi_mops / single_mops) * 100.0).round() / 100.0
-        } else {
-            1.0
+            std::hint::black_box(sink);
+            ops as f64 / start.elapsed().as_secs_f64() / 1_000_000.0
         };
+        let round = |v: f64| (v * 10.0).round() / 10.0;
+        // A processor takes a moment to reach its full clock.
+        work(0, 120);
+        let single = round(work(1, 600));
 
-        let interpretive_tier = if multi_mops >= 2200.0 {
-            "Workstation / High-Core Desktop (Interpretive)".into()
-        } else if multi_mops >= 900.0 {
-            "Performance Desktop / Modern Multi-Core (Interpretive)".into()
-        } else {
-            "Standard / Compact Compute Profile (Interpretive)".into()
-        };
+        let block = vec![0x5Au8; 64 * 1024];
+        let start = Instant::now();
+        let mut hashed = 0usize;
+        while start.elapsed().as_millis() < 300 {
+            std::hint::black_box(Sha256::digest(&block));
+            hashed += block.len();
+        }
+        let sha256_mb_per_sec = round(hashed as f64 / (1024.0 * 1024.0) / start.elapsed().as_secs_f64());
 
+        let threads = logical_cores.clamp(1, 256);
+        let multi = round(std::thread::scope(|s| {
+            let all: Vec<_> = (0..threads).map(|id| s.spawn(move || work(id as u64 + 2, 900))).collect();
+            all.into_iter().map(|h| h.join().unwrap_or(0.0)).sum::<f64>()
+        }));
         CpuBenchmarkResult {
-            single_thread_mops: single_mops,
-            multi_thread_mops: multi_mops,
+            single_thread_mops: single,
+            multi_thread_mops: multi,
             sha256_mb_per_sec,
-            scaling_ratio,
+            scaling_ratio: if single > 0.0 { (multi / single * 100.0).round() / 100.0 } else { 1.0 },
             threads_used: threads,
             duration_ms: t0.elapsed().as_millis() as u64,
-            interpretive_tier,
         }
     }
 
     fn measure_memory_benchmark() -> MemoryBenchmarkResult {
+        const BYTES: usize = 64 * 1024 * 1024;
         let t0 = Instant::now();
-        // 32 MiB source + 32 MiB destination = 64 MiB working set (exceeds typical L3 cache)
-        let len_u64 = (32 * 1024 * 1024) / 8;
-        let src: Vec<u64> = (0..len_u64)
-            .map(|i| (i as u64).wrapping_mul(0x517C_C1B7_2722_0A95))
-            .collect();
-        let mut dst = vec![0u64; len_u64];
-
-        let bw_start = Instant::now();
-        let mut bytes_transferred = 0u64;
-        let mut passes = 0u64;
-        while bw_start.elapsed().as_millis() < 150 || passes < 2 {
-            for (d, &s) in dst.iter_mut().zip(src.iter()) {
-                *d = s.wrapping_add(passes);
-            }
-            std::hint::black_box(&dst);
-            // Read + write = 2 * 32 MiB
-            bytes_transferred += (len_u64 as u64) * 8 * 2;
-            passes += 1;
+        let from = vec![0xA5u8; BYTES];
+        let mut to = vec![1u8; BYTES];
+        let start = Instant::now();
+        let mut moved = 0u64;
+        while start.elapsed().as_millis() < 400 {
+            to.copy_from_slice(&from);
+            std::hint::black_box(&mut to);
+            // Every byte is read once and written once.
+            moved += 2 * BYTES as u64;
         }
-        let bw_secs = bw_start.elapsed().as_secs_f64().max(1e-6);
-        let sequential_gb_per_sec =
-            (((bytes_transferred as f64) / (1024.0 * 1024.0 * 1024.0) / bw_secs) * 100.0).round()
-                / 100.0;
+        let gb = moved as f64 / (1024.0 * 1024.0 * 1024.0) / start.elapsed().as_secs_f64();
+        drop((from, to));
 
-        // Pointer-chasing pseudo-random latency across 16 MiB ring (2,097,152 u64 slots)
-        let ring_len = 2 * 1024 * 1024usize; // 16 MiB
-        let mask = ring_len - 1;
-        let mut ring = vec![0usize; ring_len];
-        for (i, slot) in ring.iter_mut().enumerate() {
-            // Prime-step permutation to defeat trivial linear prefetchers
-            *slot = i.wrapping_mul(1_315_423_911).wrapping_add(97_531) & mask;
+        // How long one answer takes: a walk through 64 MB where every step
+        // says where the next one is. The old walk came back to its start
+        // after a short round and measured the cache of the processor.
+        const LINES: usize = BYTES / 64;
+        let mut order: Vec<u32> = (0..LINES as u32).collect();
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        for i in (1..LINES).rev() {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            order.swap(i, (seed % i as u64) as usize);
         }
-
-        let steps = 2_000_000usize;
-        let lat_start = Instant::now();
-        let mut idx = 17usize;
+        let mut room = vec![[0u32; 16]; LINES];
+        for (i, next) in order.iter().enumerate() {
+            room[i][0] = *next;
+        }
+        let steps = 1_500_000u32;
+        let start = Instant::now();
+        let mut at = 0usize;
         for _ in 0..steps {
-            idx = ring[idx];
+            at = room[at][0] as usize;
         }
-        std::hint::black_box(idx);
-        let lat_ns = ((lat_start.elapsed().as_nanos() as f64 / steps as f64) * 10.0).round() / 10.0;
-
-        let interpretive_tier = if sequential_gb_per_sec >= 22.0 {
-            "High-Bandwidth Dual/Quad-Channel Profile (Interpretive)".into()
-        } else if sequential_gb_per_sec >= 10.0 {
-            "Balanced Mainstream Memory Profile (Interpretive)".into()
-        } else {
-            "Standard / Virtualized Memory Bus (Interpretive)".into()
-        };
-
+        std::hint::black_box(at);
+        let ns = start.elapsed().as_nanos() as f64 / f64::from(steps);
         MemoryBenchmarkResult {
-            sequential_gb_per_sec,
-            random_latency_ns: lat_ns,
-            working_set_mb: 64,
+            sequential_gb_per_sec: (gb * 10.0).round() / 10.0,
+            random_latency_ns: (ns * 10.0).round() / 10.0,
+            working_set_mb: (BYTES / (1024 * 1024)) as u64,
             duration_ms: t0.elapsed().as_millis() as u64,
-            interpretive_tier,
         }
     }
 
+    /// Opens a file so that reading it asks the drive and not the memory, where
+    /// the system still keeps what was just written. The old test read from
+    /// there and gave every drive the speed of memory.
+    fn open_past_memory(path: &Path) -> std::io::Result<std::fs::File> {
+        let mut o = std::fs::OpenOptions::new();
+        o.read(true);
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            o.custom_flags(0x2000_0000); // FILE_FLAG_NO_BUFFERING
+        }
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            o.custom_flags(if cfg!(any(target_arch = "aarch64", target_arch = "arm")) { 0x1_0000 } else { 0x4000 }); // O_DIRECT
+        }
+        o.open(path)
+    }
+
     fn measure_storage_benchmark(bench_dir: &Path) -> NexusResult<StorageBenchmarkResult> {
+        const MB: usize = 1024 * 1024;
+        const MOST: usize = 256;
         let t0 = Instant::now();
         std::fs::create_dir_all(bench_dir)?;
-        let temp_path = bench_dir.join(format!(".nexus_perf_{}.tmp", Uuid::new_v4()));
-        let _cleanup = TempBenchFileGuard(temp_path.clone());
-
-        let total_mb = 16u64;
-        let chunk_size = 256 * 1024usize; // 256 KiB blocks
-        let chunks = ((total_mb * 1024 * 1024) as usize) / chunk_size;
-
-        // Pseudo-random incompressible buffer so filesystem compression cannot fake GB/s
-        let mut block = vec![0u8; chunk_size];
-        let mut state = 0xA5A5_5A5A_F0F0_0F0Fu64;
-        for b in block.iter_mut() {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            *b = (state & 0xFF) as u8;
+        let path = bench_dir.join(format!(".nexus_perf_{}.tmp", Uuid::new_v4()));
+        let _cleanup = TempBenchFileGuard(path.clone());
+        // Noise, so that no drive can squeeze it. Reading past the memory wants
+        // room that starts at a multiple of 4096.
+        let mut raw = vec![0u8; 4 * MB + 4096];
+        let shift = raw.as_ptr().align_offset(4096);
+        let room = &mut raw[shift..shift + 4 * MB];
+        let mut seed = 0xA5A5_5A5A_F0F0_0F0Fu64;
+        for b in room.chunks_exact_mut(8) {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            b.copy_from_slice(&seed.to_le_bytes());
         }
+        let per_second = |mb: usize, t: &Instant| (mb as f64 / t.elapsed().as_secs_f64().max(1e-6) * 10.0).round() / 10.0;
 
-        // 1. Sequential Write + fsync (`sync_all`)
-        let write_start = Instant::now();
+        let start = Instant::now();
+        let mut written = 0usize;
         {
-            let mut f = std::fs::File::create(&temp_path)?;
-            for c in 0..chunks {
-                block[0] = (c & 0xFF) as u8;
-                f.write_all(&block)?;
+            let mut f = std::fs::File::create(&path)?;
+            while written < MOST && (written < 16 || start.elapsed().as_millis() < 2500) {
+                f.write_all(room)?;
+                written += 4;
             }
+            // Only now is it on the drive.
             f.sync_all()?;
         }
-        let write_secs = write_start.elapsed().as_secs_f64().max(1e-6);
-        let seq_write_mb_per_sec = (((total_mb as f64) / write_secs) * 10.0).round() / 10.0;
+        let write = per_second(written, &start);
 
-        // 2. Sequential Read
-        let read_start = Instant::now();
-        let mut read_sink = 0u8;
-        {
-            let mut f = std::fs::File::open(&temp_path)?;
-            let mut rbuf = vec![0u8; chunk_size];
-            loop {
-                let n = f.read(&mut rbuf)?;
-                if n == 0 {
-                    break;
+        let (mut read, mut small) = (0.0, 0.0);
+        if let Ok(mut f) = Self::open_past_memory(&path) {
+            let start = Instant::now();
+            let mut done = 0usize;
+            while done < written && start.elapsed().as_millis() < 2500 && f.read_exact(room).is_ok() {
+                done += 4;
+            }
+            if done > 0 {
+                read = per_second(done, &start);
+                let pages = (written * MB / 4096) as u64;
+                let start = Instant::now();
+                let mut asked = 0u64;
+                while start.elapsed().as_millis() < 600 {
+                    seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+                    f.seek(SeekFrom::Start((seed >> 16) % pages * 4096))?;
+                    f.read_exact(&mut room[..4096])?;
+                    asked += 1;
                 }
-                read_sink ^= rbuf[0];
+                small = (asked as f64 / start.elapsed().as_secs_f64()).round();
             }
         }
-        std::hint::black_box(read_sink);
-        let read_secs = read_start.elapsed().as_secs_f64().max(1e-6);
-        let seq_read_mb_per_sec = (((total_mb as f64) / read_secs) * 10.0).round() / 10.0;
-
-        // 3. Random 4 KiB Block Read/Write IOPS
-        let total_4k_blocks = (total_mb * 1024 * 1024) / 4096;
-        let io_ops = 512u64;
-        let iops_start = Instant::now();
-        {
-            let mut f = std::fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(&temp_path)?;
-            let mut buf4k = [0x3Cu8; 4096];
-            let mut rng = 0x1234_5678_9ABC_DEF0u64;
-            for i in 0..io_ops {
-                rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
-                let blk_idx = (rng >> 16) % total_4k_blocks.max(1);
-                f.seek(SeekFrom::Start(blk_idx * 4096))?;
-                if i % 4 == 0 {
-                    buf4k[0] = (i & 0xFF) as u8;
-                    f.write_all(&buf4k)?;
-                } else {
-                    f.read_exact(&mut buf4k)?;
-                    read_sink ^= buf4k[0];
-                }
-            }
-            f.sync_data()?;
-        }
-        std::hint::black_box(read_sink);
-        let iops_secs = iops_start.elapsed().as_secs_f64().max(1e-6);
-        let random_4k_iops = (((io_ops as f64) / iops_secs) * 10.0).round() / 10.0;
-
-        let interpretive_tier = if seq_write_mb_per_sec >= 900.0 {
-            "NVMe PCIe Solid-State Tier (Interpretive)".into()
-        } else if seq_write_mb_per_sec >= 250.0 {
-            "SATA / Standard SSD Tier (Interpretive)".into()
-        } else {
-            "Standard / Shared Volume Tier (Interpretive)".into()
-        };
-
         Ok(StorageBenchmarkResult {
-            seq_write_mb_per_sec,
-            seq_read_mb_per_sec,
-            random_4k_iops,
-            test_file_mb: total_mb,
+            seq_write_mb_per_sec: write,
+            seq_read_mb_per_sec: read,
+            random_4k_iops: small,
+            test_file_mb: written as u64,
             target_mount: bench_dir.to_string_lossy().into_owned(),
             duration_ms: t0.elapsed().as_millis() as u64,
-            interpretive_tier,
         })
+    }
+
+    /// What the speed test is doing right now.
+    pub fn benchmark_phase(&self) -> &'static str {
+        ["", "cpu", "memory", "storage"][usize::from(self.phase.load(std::sync::atomic::Ordering::Relaxed).min(3))]
     }
 
     pub async fn run_benchmark(
@@ -3092,24 +2728,32 @@ impl PcAnalyzer {
         let bench_dir = self.data_dir.join("Benchmarks");
 
         let mode_clone = mode.clone();
+        let phase = self.phase.clone();
         let (cpu_res, mem_res, storage_res, elapsed_ms) =
             tokio::task::spawn_blocking(move || -> NexusResult<_> {
                 let start = Instant::now();
+                let at = |n: u8| phase.store(n, std::sync::atomic::Ordering::Relaxed);
+                at(1);
                 let cpu = if mode_clone == "full" || mode_clone == "cpu" {
                     Some(Self::measure_cpu_benchmark(logical_cores))
                 } else {
                     None
                 };
+                at(2);
                 let mem = if mode_clone == "full" || mode_clone == "memory" {
                     Some(Self::measure_memory_benchmark())
                 } else {
                     None
                 };
+                at(3);
                 let storage = if mode_clone == "full" || mode_clone == "storage" {
-                    Some(Self::measure_storage_benchmark(&bench_dir)?)
+                    let measured = Self::measure_storage_benchmark(&bench_dir);
+                    at(0);
+                    Some(measured?)
                 } else {
                     None
                 };
+                at(0);
                 Ok((cpu, mem, storage, start.elapsed().as_millis() as u64))
             })
             .await
@@ -3131,6 +2775,7 @@ impl PcAnalyzer {
             storage: storage_res,
             gpu: client_gpu,
             total_duration_ms: elapsed_ms + gpu_duration,
+            method: BENCHMARK_METHOD,
         };
 
         if let Some(db) = &self.db {
@@ -3173,7 +2818,9 @@ impl PcAnalyzer {
             let mut list = Vec::new();
             for r in rows {
                 if let Ok(rec) = serde_json::from_str::<BenchmarkRunRecord>(&r?) {
-                    list.push(rec);
+                    if rec.method == BENCHMARK_METHOD {
+                        list.push(rec);
+                    }
                 }
             }
             Ok(list)
@@ -3194,376 +2841,110 @@ impl PcAnalyzer {
     // System Intelligence — Evidence-Based Diagnostics Engine
     // ========================================================================
 
+    /// Looks at the things that make a computer slow or fail, and says what to
+    /// do about them. Every line rests on a reading.
     pub fn diagnose_system(&self) -> NexusResult<SystemDiagnosticsReport> {
         let snap = self.snapshot()?;
         let startups = Self::list_startup_apps().unwrap_or_default();
-        let benchmarks = self.list_benchmarks().unwrap_or_default();
-        let mut findings = Vec::new();
+        Ok(Self::judge(&snap, startups.iter().filter(|s| s.enabled).count()))
+    }
 
-        // 1. Processor Load & Thermal Inspection
-        let avg_cpu = if snap.history.is_empty() {
-            snap.cpu.global_usage_pct
-        } else {
-            snap.history.iter().map(|p| p.cpu_pct).sum::<f32>() / snap.history.len() as f32
-        };
-        let temp_ev = snap
-            .cpu
-            .temperature_celsius
-            .map(|t| format!("Package temp: {:.1}°C", t))
-            .unwrap_or_else(|| "Thermal sensor: Unavailable on host".into());
-
-        if let Some(temp) = snap.cpu.temperature_celsius {
-            if temp >= 88.0 {
-                findings.push(SystemDiagnosticFinding {
-                    id: "cpu_thermal_high".into(),
-                    category: "Processor".into(),
-                    severity: "warning".into(),
-                    title: "Elevated Processor Package Temperature".into(),
-                    evidence: format!(
-                        "CPU usage {:.1}% (rolling avg {:.1}%) • {}",
-                        snap.cpu.global_usage_pct, avg_cpu, temp_ev
-                    ),
-                    explanation: "Sustained package temperatures above 88°C can trigger frequency throttling under heavy multi-core workloads.".into(),
-                    recommendation: "Verify fan curves, heatsink airflow clearance, and background CPU-intensive processes in the Processor tab.".into(),
-                });
-            }
-        }
-
-        if avg_cpu >= 85.0 {
+    fn judge(snap: &FullSystemSnapshot, starting: usize) -> SystemDiagnosticsReport {
+        let size = Self::fmt_bytes_human;
+        let mut findings: Vec<SystemDiagnosticFinding> = Vec::new();
+        let mut say = |id: &str, category: &str, severity: &str, title: String, evidence: String, explanation: &str, recommendation: &str| {
             findings.push(SystemDiagnosticFinding {
-                id: "cpu_sustained_load".into(),
-                category: "Processor".into(),
-                severity: "advisory".into(),
-                title: "High Sustained Processor Utilization".into(),
-                evidence: format!(
-                    "Current CPU {:.1}% • Rolling average {:.1}% across {} logical threads ({})",
-                    snap.cpu.global_usage_pct, avg_cpu, snap.cpu.logical_cores, temp_ev
-                ),
-                explanation: "More than 85% of logical processor capacity is actively saturated across recent telemetry samples.".into(),
-                recommendation: "Inspect Top Processes in the Overview/Processor view to confirm whether a background job or transcode is consuming CPU.".into(),
-            });
-        } else {
-            findings.push(SystemDiagnosticFinding {
-                id: "cpu_headroom_ok".into(),
-                category: "Processor".into(),
-                severity: "healthy".into(),
-                title: "Healthy Processor Compute Headroom".into(),
-                evidence: format!(
-                    "{} • Current {:.1}% (avg {:.1}%) • {} threads • {}",
-                    snap.cpu.model, snap.cpu.global_usage_pct, avg_cpu, snap.cpu.logical_cores, temp_ev
-                ),
-                explanation: "Processor utilization is well within responsive desktop operating bounds with ample headroom for media conversion, PDF rendering, or local AI.".into(),
-                recommendation: "No action needed.".into(),
-            });
-        }
-
-        // 2. Physical Memory & Swap Pressure
-        let avail_gb = snap.memory.available_bytes as f64 / (1024.0 * 1024.0 * 1024.0);
-        let total_gb = snap.memory.total_bytes as f64 / (1024.0 * 1024.0 * 1024.0);
-        let swap_used_mb = snap.memory.swap_used_bytes / (1024 * 1024);
-
-        if snap.memory.usage_pct >= 90.0 || avail_gb < 1.0 {
-            findings.push(SystemDiagnosticFinding {
-                id: "memory_pressure_high".into(),
-                category: "Memory".into(),
-                severity: "warning".into(),
-                title: "High Physical Memory Pressure".into(),
-                evidence: format!(
-                    "RAM usage {:.1}% ({:.2} GiB available of {:.2} GiB) • Swap used: {} MiB",
-                    snap.memory.usage_pct, avail_gb, total_gb, swap_used_mb
-                ),
-                explanation: "Low available physical RAM forces OS page reclamation and swap activity, increasing latency for large PDFs or local LLM inference.".into(),
-                recommendation: "Close high-memory background processes or unload idle Ollama models in NEXUS AI when not in use.".into(),
-            });
-        } else if snap.memory.usage_pct >= 78.0 {
-            findings.push(SystemDiagnosticFinding {
-                id: "memory_pressure_moderate".into(),
-                category: "Memory".into(),
-                severity: "advisory".into(),
-                title: "Moderate Memory Utilization".into(),
-                evidence: format!(
-                    "RAM usage {:.1}% ({:.2} GiB available of {:.2} GiB) • Swap used: {} MiB",
-                    snap.memory.usage_pct, avail_gb, total_gb, swap_used_mb
-                ),
-                explanation:
-                    "System memory is moderately utilized while still maintaining working headroom."
-                        .into(),
-                recommendation:
-                    "Monitor memory headroom before loading >8B parameter local AI models.".into(),
-            });
-        } else {
-            findings.push(SystemDiagnosticFinding {
-                id: "memory_pressure_healthy".into(),
-                category: "Memory".into(),
-                severity: "healthy".into(),
-                title: "Balanced Physical Memory & Swap State".into(),
-                evidence: format!(
-                    "RAM usage {:.1}% ({:.2} GiB free of {:.2} GiB) • Swap used: {} MiB",
-                    snap.memory.usage_pct, avail_gb, total_gb, swap_used_mb
-                ),
-                explanation:
-                    "Ample physical memory is immediately available without swap thrashing.".into(),
-                recommendation: "No action needed.".into(),
-            });
-        }
-
-        // 3. Storage Capacity Inspection Across Mounted Volumes
-        if snap.drives.is_empty() {
-            findings.push(SystemDiagnosticFinding {
-                id: "storage_none".into(),
-                category: "Storage".into(),
-                severity: "info".into(),
-                title: "No Standard Block Volumes Enumerated".into(),
-                evidence: "0 mounted block volumes returned by OS volume table".into(),
-                explanation: "Containerized or virtualized filesystems may hide raw block mount tables.".into(),
-                recommendation: "Use the Directory Space Analyzer in the Storage tab to inspect workspace folder consumption directly.".into(),
-            });
-        } else {
-            let mut worst_drive: Option<&DriveInfo> = None;
-            for d in &snap.drives {
-                if worst_drive
-                    .map(|w| d.usage_pct > w.usage_pct)
-                    .unwrap_or(true)
-                {
-                    worst_drive = Some(d);
-                }
-            }
-            if let Some(d) = worst_drive {
-                let free_gb = d.available_bytes as f64 / (1024.0 * 1024.0 * 1024.0);
-                if d.usage_pct >= 92.0 || free_gb < 5.0 {
-                    findings.push(SystemDiagnosticFinding {
-                        id: "storage_critical".into(),
-                        category: "Storage".into(),
-                        severity: "critical".into(),
-                        title: format!("Low Free Disk Space on {}", d.mount_point),
-                        evidence: format!(
-                            "Volume {} ({}) is {:.1}% full — only {:.2} GiB free",
-                            d.mount_point, d.file_system, d.usage_pct, free_gb
-                        ),
-                        explanation: "SSDs and OS virtual memory degrade significantly when free space drops below 8%, and large media conversions may fail.".into(),
-                        recommendation: "Run the Directory Space Analyzer in Category 5 (Storage) to locate and archive large files.".into(),
-                    });
-                } else if d.usage_pct >= 82.0 {
-                    findings.push(SystemDiagnosticFinding {
-                        id: "storage_advisory".into(),
-                        category: "Storage".into(),
-                        severity: "advisory".into(),
-                        title: format!("Volume {} Approaching High Utilization", d.mount_point),
-                        evidence: format!(
-                            "Volume {} ({}) is {:.1}% used ({:.2} GiB free)",
-                            d.mount_point, d.file_system, d.usage_pct, free_gb
-                        ),
-                        explanation: "Over four-fifths of volume capacity is allocated.".into(),
-                        recommendation: "Consider compressing cold archives with Universal Compressor or pruning unused downloads.".into(),
-                    });
-                } else {
-                    findings.push(SystemDiagnosticFinding {
-                        id: "storage_healthy".into(),
-                        category: "Storage".into(),
-                        severity: "healthy".into(),
-                        title: "Healthy Storage Volume Capacity".into(),
-                        evidence: format!(
-                            "Highest volume {} is {:.1}% used ({:.2} GiB free across {} volume(s))",
-                            d.mount_point,
-                            d.usage_pct,
-                            free_gb,
-                            snap.drives.len()
-                        ),
-                        explanation: "All mounted volumes maintain healthy free-space margins for optimal SSD wear-leveling and staging throughput.".into(),
-                        recommendation: "No action needed.".into(),
-                    });
-                }
-            }
-        }
-
-        // 4. Graphics Adapter & Sensor Transparency
-        if snap.gpu.detected {
-            findings.push(SystemDiagnosticFinding {
-                id: "gpu_status".into(),
-                category: "Graphics".into(),
-                severity: if snap.gpu.usage_pct.is_some() {
-                    "healthy".into()
-                } else {
-                    "info".into()
-                },
-                title: if snap.gpu.usage_pct.is_some() {
-                    "Graphics Adapter & Live Telemetry Active".into()
-                } else {
-                    "Graphics Adapter Detected (Live Load Counter Not Exposed)".into()
-                },
-                evidence: format!(
-                    "Adapter: {} • Driver: {} • Live Load: {}",
-                    snap.gpu.model.clone().unwrap_or_else(|| "Detected".into()),
-                    snap.gpu
-                        .driver_version
-                        .clone()
-                        .unwrap_or_else(|| "OS Default".into()),
-                    snap.gpu
-                        .usage_pct
-                        .map(|u| format!("{:.1}%", u))
-                        .unwrap_or_else(|| "Unavailable".into())
-                ),
-                explanation: snap.gpu.note.clone(),
-                recommendation: "Use Category 3 (Graphics) to inspect adapter details or Category 9 (Performance Lab) to test WebGL2 compute.".into(),
-            });
-        } else {
-            findings.push(SystemDiagnosticFinding {
-                id: "gpu_none".into(),
-                category: "Graphics".into(),
-                severity: "info".into(),
-                title: "No Dedicated Hardware GPU Counter Exposed".into(),
-                evidence: snap.gpu.note.clone(),
-                explanation: "This host runs without a dedicated vendor GPU telemetry node (common on headless, integrated, or virtualized systems). NEXUS never fabricates GPU percentages.".into(),
-                recommendation: "CPU-optimized threads will automatically handle media, PDF, and QR workloads.".into(),
-            });
-        }
-
-        // 5. Network Interface Readiness
-        let active_nics: Vec<&NetworkInterfaceStats> = snap
-            .networks
-            .iter()
-            .filter(|n| n.oper_state.eq_ignore_ascii_case("up") || n.total_rx_bytes > 0)
-            .collect();
-        if active_nics.is_empty() {
-            findings.push(SystemDiagnosticFinding {
-                id: "network_offline".into(),
-                category: "Network".into(),
-                severity: "warning".into(),
-                title: "No Active External Network Interfaces Detected".into(),
-                evidence: format!("{} non-loopback interfaces enumerated", snap.networks.len()),
-                explanation: "Offline state prevents remote media downloads, though all local converters, PDF Studio, QR Studio, and Private Vault remain 100% functional.".into(),
-                recommendation: "Verify physical Ethernet or Wi-Fi adapter state in Category 7 (Network).".into(),
-            });
-        } else {
-            let primary_nic = active_nics[0];
-            let speed_note = primary_nic
-                .link_speed_mbps
-                .map(|m| format!("{} Mbps link", m))
-                .unwrap_or_else(|| "Link speed counter unavailable".into());
-            findings.push(SystemDiagnosticFinding {
-                id: "network_ready".into(),
-                category: "Network".into(),
-                severity: "healthy".into(),
-                title: "Network Interfaces Operational".into(),
-                evidence: format!(
-                    "{} active adapter(s) • Primary: {} ({}, {})",
-                    active_nics.len(),
-                    primary_nic.name,
-                    primary_nic.interface_type,
-                    speed_note
-                ),
-                explanation:
-                    "Active network transport is ready for multi-connection HTTP Range downloads."
-                        .into(),
-                recommendation: "No action needed.".into(),
-            });
-        }
-
-        // 6. Startup Hygiene
-        let enabled_startups = startups.iter().filter(|s| s.enabled).count();
-        if enabled_startups >= 8 {
-            findings.push(SystemDiagnosticFinding {
-                id: "startup_heavy".into(),
-                category: "Operating System".into(),
-                severity: "advisory".into(),
-                title: "Elevated Login Startup Item Count".into(),
-                evidence: format!(
-                    "{} enabled startup entries ({} total registered)",
-                    enabled_startups,
-                    startups.len()
-                ),
-                explanation: "Launching many background agents at login increases desktop boot latency and baseline RAM usage.".into(),
-                recommendation: "Review and toggle non-essential login apps in Category 8 (Operating System).".into(),
-            });
-        } else {
-            findings.push(SystemDiagnosticFinding {
-                id: "startup_clean".into(),
-                category: "Operating System".into(),
-                severity: "healthy".into(),
-                title: "Clean Login Startup Footprint".into(),
-                evidence: format!(
-                    "{} enabled startup item(s) ({} total inspected)",
-                    enabled_startups,
-                    startups.len()
-                ),
-                explanation:
-                    "Minimal auto-start overhead keeps OS login fast and background memory clean."
-                        .into(),
-                recommendation: "No action needed.".into(),
-            });
-        }
-
-        // 7. Performance Lab Baseline Calibration
-        if let Some(latest) = benchmarks.first() {
-            let mut parts = Vec::new();
-            if let Some(c) = &latest.cpu {
-                parts.push(format!(
-                    "CPU Multi {:.1} MOps/s ({:.2}x)",
-                    c.multi_thread_mops, c.scaling_ratio
-                ));
-            }
-            if let Some(m) = &latest.memory {
-                parts.push(format!(
-                    "RAM {:.2} GB/s ({:.1} ns)",
-                    m.sequential_gb_per_sec, m.random_latency_ns
-                ));
-            }
-            if let Some(s) = &latest.storage {
-                parts.push(format!(
-                    "Disk R/W {:.0}/{:.0} MB/s",
-                    s.seq_read_mb_per_sec, s.seq_write_mb_per_sec
-                ));
-            }
-            findings.push(SystemDiagnosticFinding {
-                id: "perf_baseline_recorded".into(),
-                category: "Performance Lab".into(),
-                severity: "healthy".into(),
-                title: "Measured Hardware Benchmark Baseline Recorded".into(),
-                evidence: if parts.is_empty() {
-                    format!("Run {} recorded on {}", &latest.id[..8], latest.created_at)
-                } else {
-                    parts.join(" • ")
-                },
-                explanation: "Measured subsystem baselines are stored in SQLite for before-and-after regression comparisons.".into(),
-                recommendation: "Re-run Performance Lab after driver, BIOS, or storage changes to compare exact deltas.".into(),
-            });
-        } else {
-            findings.push(SystemDiagnosticFinding {
-                id: "perf_baseline_missing".into(),
-                category: "Performance Lab".into(),
-                severity: "info".into(),
-                title: "No Measured Benchmark Baseline Recorded Yet".into(),
-                evidence: "0 benchmark runs stored in analyzer_benchmarks".into(),
-                explanation: "Running a quick measured benchmark establishes reference CPU, Memory, and Storage figures for this PC.".into(),
-                recommendation: "Open Category 9 (Performance Lab) and click Run Full Benchmark Suite.".into(),
-            });
-        }
-
-        let healthy_count = findings.iter().filter(|f| f.severity == "healthy").count();
-        let advisory_count = findings
-            .iter()
-            .filter(|f| f.severity == "advisory" || f.severity == "info")
-            .count();
-        let warning_count = findings.iter().filter(|f| f.severity == "warning").count();
-        let critical_count = findings.iter().filter(|f| f.severity == "critical").count();
-
-        let overall_status = if critical_count > 0 {
-            "Action Required".into()
-        } else if warning_count > 0 {
-            "Attention Advised".into()
-        } else {
-            "Optimal System Health".into()
+                id: id.into(),
+                category: category.into(),
+                severity: severity.into(),
+                title,
+                evidence,
+                explanation: explanation.into(),
+                recommendation: recommendation.into(),
+            })
         };
 
-        Ok(SystemDiagnosticsReport {
+        let n = snap.history.len();
+        let load = if n == 0 { snap.cpu.global_usage_pct } else { snap.history.iter().map(|p| p.cpu_pct).sum::<f32>() / n as f32 };
+        let evidence = format!("{load:.0}% busy on average while NEXUS was watching");
+        if load >= 85.0 {
+            say("cpu_load", "Processor", "warning", "The processor works at its limit".into(), evidence, "Everything waits for its turn, and fans get loud.", "Look at the busiest programs in the overview and close what you do not need.");
+        } else {
+            say("cpu_load", "Processor", "healthy", "The processor has room".into(), evidence, "", "");
+        }
+        if let Some(t) = snap.cpu.temperature_celsius {
+            let evidence = format!("{t:.0} °C");
+            if t >= 90.0 {
+                say("cpu_heat", "Processor", "warning", "The processor is very hot".into(), evidence, "From about 90 °C on it slows itself down to cool off.", "Clean the fans and keep the air vents free.");
+            } else {
+                say("cpu_heat", "Processor", "healthy", "The processor is cool enough".into(), evidence, "", "");
+            }
+        }
+
+        let m = &snap.memory;
+        let evidence = format!("{} of {} free", size(m.available_bytes), size(m.total_bytes));
+        if m.usage_pct >= 90.0 || m.available_bytes < 700 * 1024 * 1024 {
+            say("memory", "Memory", "warning", "The memory is almost full".into(), evidence, "Windows then moves programs to the disk, and everything feels slow.", "Close programs and browser tabs you do not use.");
+        } else if m.usage_pct >= 80.0 {
+            say("memory", "Memory", "advisory", "The memory is getting full".into(), evidence, "There is still some room, but not for another large program.", "Close something before you start a game or a large file.");
+        } else {
+            say("memory", "Memory", "healthy", "There is enough memory".into(), evidence, "", "");
+        }
+
+        const GB: u64 = 1024 * 1024 * 1024;
+        // Sticks and network folders may be as full as they like.
+        let fixed: Vec<&DriveInfo> = snap.drives.iter().filter(|d| !d.is_removable && d.media_type != "Network" && d.total_bytes > 16 * GB).collect();
+        let mut tight = false;
+        for d in &fixed {
+            let name = d.mount_point.trim_end_matches('\\');
+            let evidence = format!("{} of {} free", size(d.available_bytes), size(d.total_bytes));
+            if d.available_bytes < 5 * GB || (d.usage_pct >= 95.0 && d.available_bytes < 20 * GB) {
+                tight = true;
+                say(&format!("storage:{name}"), "Storage", "critical", format!("{name} is full"), evidence, "Updates, downloads and saving can fail without room.", "Open the System Cleaner, or move large files to another drive.");
+            } else if d.usage_pct >= 88.0 && d.available_bytes < 60 * GB {
+                tight = true;
+                say(&format!("storage:{name}"), "Storage", "advisory", format!("{name} is filling up"), evidence, "SSDs get slower when little is free.", "Open the System Cleaner to see what can go.");
+            }
+        }
+        if !tight && !fixed.is_empty() {
+            let most = fixed.iter().map(|d| d.available_bytes).min().unwrap_or(0);
+            let what = if fixed.len() == 1 { "There is enough room on the drive" } else { "There is enough room on every drive" };
+            say("storage", "Storage", "healthy", what.into(), format!("at least {} free", size(most)), "", "");
+        }
+
+        let programs = if starting == 1 { "1 program starts with the computer".to_string() } else { format!("{starting} programs start with the computer") };
+        if starting >= 10 {
+            say("startup", "Start-up", "advisory", "Many programs start by themselves".into(), programs, "Each makes the start longer and keeps some memory.", "Switch off what you do not need right away, under Start-up.");
+        } else {
+            say("startup", "Start-up", "healthy", "Few programs start by themselves".into(), programs, "", "");
+        }
+
+        let days = snap.specs.uptime_secs / 86_400;
+        if days >= 14 {
+            say("uptime", "System", "advisory", format!("On for {days} days without a restart"), String::new(), "Updates wait for a restart, and programs collect memory over time.", "Restart when it suits you.");
+        }
+        if let Some(left) = snap.battery.health_pct.filter(|h| snap.battery.available && *h < 60.0) {
+            say("battery", "Battery", "advisory", "The battery has aged".into(), format!("It holds {left:.0}% of what it held when it was new"), "It is empty sooner than it used to be.", "A new battery helps if you often work without the charger.");
+        }
+
+        let rank = |s: &str| ["critical", "warning", "advisory"].iter().position(|x| *x == s).unwrap_or(3);
+        findings.sort_by_key(|f| rank(&f.severity));
+        let count = |s: &str| findings.iter().filter(|f| f.severity == s).count();
+        let (critical_count, warning_count, advisory_count) = (count("critical"), count("warning"), count("advisory"));
+        SystemDiagnosticsReport {
             generated_at: Utc::now().to_rfc3339(),
-            overall_status,
-            healthy_count,
+            overall_status: match critical_count + warning_count {
+                0 if advisory_count == 0 => "Everything looks good".into(),
+                0 => "Good, with a hint".into(),
+                1 => "One thing needs you".into(),
+                n => format!("{n} things need you"),
+            },
+            healthy_count: count("healthy"),
             advisory_count,
             warning_count,
             critical_count,
             findings,
-        })
+        }
     }
 
     // ========================================================================
@@ -3595,12 +2976,17 @@ impl PcAnalyzer {
         format: &str,
         output_dir: &Path,
     ) -> NexusResult<DnaReportExportResult> {
-        let snap = self.snapshot()?;
+        let mut snap = self.snapshot()?;
+        // A report is made to be sent. The addresses of this computer are not.
+        for n in &mut snap.networks {
+            n.mac_address = None;
+            n.ip_addresses.clear();
+        }
         let diag = self.diagnose_system()?;
         let benchmarks = self.list_benchmarks().unwrap_or_default();
         let latest_bench = benchmarks.first().cloned();
         let generated_at = Utc::now().to_rfc3339();
-        let stamp = Utc::now().format("%Y%m%d-%H%M%S");
+        let stamp = Local::now().format("%Y-%m-%d %H.%M.%S");
         let safe_host: String = snap
             .specs
             .hostname
@@ -3619,7 +3005,7 @@ impl PcAnalyzer {
         let fmt = format.trim().to_lowercase();
         let (filename, content) = if fmt == "json" {
             let payload = serde_json::json!({
-                "report": "NEXUS PC DNA Report",
+                "report": "This computer, by NEXUS",
                 "version": env!("CARGO_PKG_VERSION"),
                 "generated_at": generated_at,
                 "snapshot": snap,
@@ -3627,12 +3013,12 @@ impl PcAnalyzer {
                 "latest_benchmark": latest_bench,
             });
             (
-                format!("NEXUS-PC-DNA-{}-{}.json", safe_host, stamp),
+                format!("{safe_host} report {stamp}.json"),
                 serde_json::to_string_pretty(&payload)?,
             )
         } else {
-            let html = Self::render_branded_dna_html(&snap, &diag, latest_bench.as_ref());
-            (format!("NEXUS-PC-DNA-{}-{}.html", safe_host, stamp), html)
+            let html = Self::render_report_html(&snap, &diag, latest_bench.as_ref());
+            (format!("{safe_host} report {stamp}.html"), html)
         };
 
         let out_path = output_dir.join(&filename);
@@ -3652,231 +3038,109 @@ impl PcAnalyzer {
         })
     }
 
-    fn render_branded_dna_html(
-        snap: &FullSystemSnapshot,
-        diag: &SystemDiagnosticsReport,
-        bench: Option<&BenchmarkRunRecord>,
-    ) -> String {
+    /// One page about this computer, to keep, print or send to somebody who
+    /// helps. No addresses of network cards, no names of files.
+    fn render_report_html(snap: &FullSystemSnapshot, diag: &SystemDiagnosticsReport, bench: Option<&BenchmarkRunRecord>) -> String {
         let esc = Self::html_escape;
-        let drives_rows: String = snap
+        let size = Self::fmt_bytes_human;
+        let row = |name: &str, value: Option<String>| value.filter(|v| !v.trim().is_empty()).map_or(String::new(), |v| format!("<tr><th>{name}</th><td>{}</td></tr>", esc(&v)));
+        let join = |parts: &[Option<&str>]| Some(parts.iter().flatten().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(" ")).filter(|s| !s.is_empty());
+        let b = &snap.motherboard;
+        let mut parts = String::new();
+        parts += &row("Processor", Some(snap.cpu.model.clone()));
+        parts += &row("Cores", Some(match snap.cpu.physical_cores {
+            Some(c) if c != snap.cpu.logical_cores => format!("{c}, {} threads", snap.cpu.logical_cores),
+            _ => snap.cpu.logical_cores.to_string(),
+        }));
+        parts += &row("Memory", Some(size(snap.memory.total_bytes)));
+        for a in &snap.gpu.adapters {
+            parts += &row("Graphics", Some(a.model.clone()));
+            parts += &row("Graphics driver", a.driver_version.clone());
+        }
+        if snap.gpu.adapters.is_empty() {
+            parts += &row("Graphics", snap.gpu.model.clone());
+        }
+        parts += &row("Computer", join(&[b.system_vendor.as_deref(), b.system_product.as_deref()]));
+        parts += &row("Motherboard", join(&[b.board_vendor.as_deref(), b.board_model.as_deref()]));
+        parts += &row("BIOS", join(&[b.bios_version.as_deref(), b.bios_release_date.as_deref()]));
+        parts += &row("System", Some(snap.specs.long_os_version.clone()));
+        let drives: String = snap
             .drives
             .iter()
-            .map(|d| {
-                format!(
-                    "<tr><td>{}</td><td><code>{}</code></td><td>{}</td><td>{}</td><td>{} / {} ({:.1}%)</td></tr>",
-                    esc(&d.name),
-                    esc(&d.mount_point),
-                    esc(&d.file_system),
-                    esc(&d.media_type),
-                    Self::fmt_bytes_human(d.used_bytes),
-                    Self::fmt_bytes_human(d.total_bytes),
-                    d.usage_pct
-                )
-            })
+            .map(|d| format!("<tr><th>{}</th><td>{}</td><td>{} free of {}</td></tr>", esc(&d.mount_point), esc(&[d.name.as_str(), d.media_type.as_str(), d.file_system.as_str()].iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(", ")), size(d.available_bytes), size(d.total_bytes)))
             .collect();
-
-        let net_rows: String = snap
-            .networks
-            .iter()
-            .map(|n| {
-                format!(
-                    "<tr><td><strong>{}</strong></td><td>{}</td><td>{}</td><td><code>{}</code></td><td>{}</td></tr>",
-                    esc(&n.name),
-                    esc(&n.interface_type),
-                    esc(&n.oper_state),
-                    esc(n.mac_address.as_deref().unwrap_or("Unavailable")),
-                    n.link_speed_mbps
-                        .map(|m| format!("{} Mbps", m))
-                        .unwrap_or_else(|| "Unavailable".into())
-                )
-            })
-            .collect();
-
-        let diag_rows: String = diag
+        let health: String = diag
             .findings
             .iter()
             .map(|f| {
-                format!(
-                    "<div class=\"diag-item\">
-                        <div class=\"diag-head\"><span class=\"badge sev-{sev}\">{sev_up}</span> <strong>{title}</strong> <span class=\"muted\">({cat})</span></div>
-                        <div class=\"evidence\">Evidence: <code>{ev}</code></div>
-                        <div class=\"desc\">{exp}</div>
-                        <div class=\"rec\">Recommendation: {rec}</div>
-                    </div>",
-                    sev = esc(&f.severity),
-                    sev_up = esc(&f.severity.to_uppercase()),
-                    title = esc(&f.title),
-                    cat = esc(&f.category),
-                    ev = esc(&f.evidence),
-                    exp = esc(&f.explanation),
-                    rec = esc(&f.recommendation),
-                )
+                let advice = [f.explanation.as_str(), f.recommendation.as_str()].iter().filter(|t| !t.is_empty()).copied().collect::<Vec<_>>().join(" ");
+                format!("<li class=\"{}\"><strong>{}</strong> <span>{}</span>{}</li>", esc(&f.severity), esc(&f.title), esc(&f.evidence), if advice.is_empty() { String::new() } else { format!("<p>{}</p>", esc(&advice)) })
             })
             .collect();
-
-        let bench_section = if let Some(b) = bench {
-            format!(
-                "<div class=\"grid\">
-                    <div class=\"kv\"><span>Benchmark Timestamp</span><strong>{}</strong></div>
-                    <div class=\"kv\"><span>CPU Single / Multi (Measured)</span><strong>{}</strong></div>
-                    <div class=\"kv\"><span>Memory Bandwidth / Latency (Measured)</span><strong>{}</strong></div>
-                    <div class=\"kv\"><span>Storage Seq Read / Write (Measured)</span><strong>{}</strong></div>
-                </div>",
-                esc(&b.created_at),
-                b.cpu
-                    .as_ref()
-                    .map(|c| format!(
-                        "{:.1} MOps/s • {:.1} MOps/s ({:.2}x across {}T)",
-                        c.single_thread_mops, c.multi_thread_mops, c.scaling_ratio, c.threads_used
-                    ))
-                    .unwrap_or_else(|| "Not run".into()),
-                b.memory
-                    .as_ref()
-                    .map(|m| format!("{:.2} GB/s • {:.1} ns", m.sequential_gb_per_sec, m.random_latency_ns))
-                    .unwrap_or_else(|| "Not run".into()),
-                b.storage
-                    .as_ref()
-                    .map(|s| format!(
-                        "{:.1} MB/s Read • {:.1} MB/s Write • {:.0} IOPS",
-                        s.seq_read_mb_per_sec, s.seq_write_mb_per_sec, s.random_4k_iops
-                    ))
-                    .unwrap_or_else(|| "Not run".into()),
-            )
-        } else {
-            "<p class=\"muted\">No Performance Lab benchmark run recorded at export time.</p>"
-                .to_string()
-        };
-
+        let speed = bench.map_or(String::new(), |b| {
+            let mut rows = String::new();
+            if let Some(c) = &b.cpu {
+                rows += &row("Processor, one core", Some(format!("{:.0} points", c.single_thread_mops)));
+                rows += &row("Processor, all cores", Some(format!("{:.0} points", c.multi_thread_mops)));
+            }
+            if let Some(m) = &b.memory {
+                rows += &row("Memory", Some(format!("{:.1} GB per second, {:.0} ns until it answers", m.sequential_gb_per_sec, m.random_latency_ns)));
+            }
+            if let Some(d) = &b.storage {
+                rows += &row("Drive, writing", Some(format!("{:.0} MB per second", d.seq_write_mb_per_sec)));
+                if d.seq_read_mb_per_sec > 0.0 {
+                    rows += &row("Drive, reading", Some(format!("{:.0} MB per second, {:.0} small pieces per second", d.seq_read_mb_per_sec, d.random_4k_iops)));
+                }
+            }
+            if let Some(g) = b.gpu.as_ref().and_then(|g| g.shader_mpixels_per_sec) {
+                rows += &row("Graphics", Some(format!("{g:.0} points")));
+            }
+            format!("<h2>Speed test</h2><table>{rows}</table>")
+        });
         format!(
             r#"<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<title>NEXUS PC DNA Report — {host}</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{host}, report by NEXUS</title>
 <style>
-  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background:#050b18; color:#f8fafc; margin:0; padding:32px; line-height:1.5; }}
-  .wrap {{ max-width:1040px; margin:0 auto; }}
-  .hero {{ background:linear-gradient(135deg,#0d1b3a 0%,#091226 100%); border:1px solid rgba(56,189,248,0.32); border-radius:20px; padding:24px 28px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; }}
-  .brand {{ font-size:12px; letter-spacing:0.2em; text-transform:uppercase; color:#38bdf8; font-weight:800; }}
-  h1 {{ margin:4px 0; font-size:24px; letter-spacing:-0.02em; }}
-  h2 {{ font-size:14px; text-transform:uppercase; letter-spacing:0.08em; color:#38bdf8; margin:0 0 12px 0; }}
-  .card {{ background:#0b1326; border:1px solid rgba(148,163,184,0.18); border-radius:16px; padding:20px; margin-bottom:16px; }}
-  .grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }}
-  .kv {{ background:#080f1f; border:1px solid rgba(148,163,184,0.14); border-radius:12px; padding:10px 14px; }}
-  .kv span {{ display:block; font-size:11px; color:#94a3b8; }}
-  .kv strong {{ font-size:13px; color:#f8fafc; word-break:break-word; }}
-  table {{ width:100%; border-collapse:collapse; font-size:12.5px; }}
-  th, td {{ text-align:left; padding:9px 10px; border-bottom:1px solid rgba(148,163,184,0.14); }}
-  th {{ color:#94a3b8; font-weight:600; font-size:11px; text-transform:uppercase; }}
-  code {{ font-family:ui-monospace, SFMono-Regular, Consolas, monospace; color:#7dd3fc; font-size:12px; }}
-  .muted {{ color:#94a3b8; font-size:12px; }}
-  .diag-item {{ background:#080f1f; border:1px solid rgba(148,163,184,0.14); border-radius:12px; padding:12px 14px; margin-bottom:10px; font-size:12.5px; }}
-  .diag-head {{ margin-bottom:4px; }}
-  .evidence {{ margin:4px 0; color:#cbd5e1; }}
-  .rec {{ margin-top:4px; color:#38bdf8; font-weight:600; }}
-  .badge {{ display:inline-block; padding:2px 8px; border-radius:99px; font-size:10px; font-weight:700; margin-right:6px; }}
-  .sev-healthy {{ background:rgba(52,211,153,0.16); color:#34d399; }}
-  .sev-info, .sev-advisory {{ background:rgba(56,189,248,0.16); color:#38bdf8; }}
-  .sev-warning {{ background:rgba(251,191,36,0.18); color:#fbbf24; }}
-  .sev-critical {{ background:rgba(251,113,133,0.18); color:#fb7185; }}
+  :root {{ color-scheme: light dark; --ink: #101828; --soft: #5b6475; --line: #dfe3ec; --paper: #fff; --good: #067647; --hint: #8a5a00; --bad: #b42318; }}
+  @media (prefers-color-scheme: dark) {{ :root {{ --ink: #f2f5fb; --soft: #a4aec2; --line: #28344d; --paper: #0b1326; --good: #4ade9b; --hint: #fbbf24; --bad: #fb7185; }} }}
+  body {{ margin: 0; padding: 48px 24px; font: 16px/1.5 system-ui, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); }}
+  main {{ max-width: 760px; margin: 0 auto; }}
+  h1 {{ margin: 0; font-size: 34px; letter-spacing: -0.02em; line-height: 1.15; }}
+  h2 {{ margin: 40px 0 8px; font-size: 20px; letter-spacing: -0.01em; }}
+  p {{ margin: 6px 0 0; color: var(--soft); }}
+  table {{ width: 100%; border-collapse: collapse; }}
+  th, td {{ padding: 10px 12px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); font-weight: 400; overflow-wrap: anywhere; }}
+  th {{ width: 34%; color: var(--soft); }}
+  ul {{ margin: 0; padding: 0; list-style: none; }}
+  li {{ padding: 12px 0 12px 26px; border-bottom: 1px solid var(--line); position: relative; }}
+  li::before {{ content: ""; position: absolute; left: 2px; top: 19px; width: 11px; height: 11px; border-radius: 50%; background: var(--good); }}
+  li.advisory::before {{ background: var(--hint); }}
+  li.warning::before, li.critical::before {{ background: var(--bad); }}
+  li span {{ color: var(--soft); }}
+  @media print {{ body {{ padding: 0; }} }}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="hero">
-    <div>
-      <div class="brand">NEXUS • Hardware Intelligence DNA Report</div>
-      <h1>{host} — {os}</h1>
-      <div class="muted">Captured {captured} • Architecture: {arch} • Status: <strong>{status}</strong></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Processor &amp; Graphics Identity</h2>
-    <div class="grid">
-      <div class="kv"><span>Processor</span><strong>{cpu_model}</strong></div>
-      <div class="kv"><span>Topology &amp; Clock</span><strong>{cores} Logical Threads • {freq} MHz</strong></div>
-      <div class="kv"><span>Instruction Sets</span><strong>{isa}</strong></div>
-      <div class="kv"><span>Graphics Adapter</span><strong>{gpu_model}</strong></div>
-      <div class="kv"><span>Graphics Driver</span><strong>{gpu_drv}</strong></div>
-      <div class="kv"><span>Motherboard / BIOS</span><strong>{mobo}</strong></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Memory Subsystem</h2>
-    <div class="grid">
-      <div class="kv"><span>Total Physical RAM</span><strong>{ram_total}</strong></div>
-      <div class="kv"><span>Used / Available</span><strong>{ram_used} ({ram_pct:.1}%) / {ram_avail}</strong></div>
-      <div class="kv"><span>Virtual Swap</span><strong>{swap_used} / {swap_total}</strong></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Storage Volumes</h2>
-    <table>
-      <thead><tr><th>Volume</th><th>Mount</th><th>Filesystem</th><th>Media</th><th>Allocation</th></tr></thead>
-      <tbody>{drives_rows}</tbody>
-    </table>
-  </div>
-
-  <div class="card">
-    <h2>Network Interfaces</h2>
-    <table>
-      <thead><tr><th>Adapter</th><th>Type</th><th>State</th><th>MAC Address</th><th>Link Speed</th></tr></thead>
-      <tbody>{net_rows}</tbody>
-    </table>
-  </div>
-
-  <div class="card">
-    <h2>Performance Lab — Measured Baselines</h2>
-    {bench_section}
-  </div>
-
-  <div class="card">
-    <h2>System Intelligence Diagnostics</h2>
-    {diag_rows}
-  </div>
-</div>
+<main>
+  <h1>{host}</h1>
+  <p>{status}. Written by NEXUS on {when}.</p>
+  <h2>What is inside</h2>
+  <table>{parts}</table>
+  <h2>Drives</h2>
+  <table>{drives}</table>
+  <h2>Health</h2>
+  <ul>{health}</ul>
+  {speed}
+</main>
 </body>
 </html>"#,
             host = esc(&snap.specs.hostname),
-            os = esc(&snap.specs.long_os_version),
-            captured = esc(&snap.captured_at),
-            arch = esc(&snap.specs.arch),
             status = esc(&diag.overall_status),
-            cpu_model = esc(&snap.cpu.model),
-            cores = snap.cpu.logical_cores,
-            freq = snap.cpu.frequency_mhz,
-            isa = esc(&if snap.cpu.instruction_sets.is_empty() {
-                "Standard ISA".into()
-            } else {
-                snap.cpu.instruction_sets.join(", ")
-            }),
-            gpu_model = esc(snap.gpu.model.as_deref().unwrap_or("Unavailable")),
-            gpu_drv = esc(snap.gpu.driver_version.as_deref().unwrap_or("Unavailable")),
-            mobo = esc(&format!(
-                "{} {} (BIOS {})",
-                snap.motherboard
-                    .board_vendor
-                    .as_deref()
-                    .unwrap_or("Unavailable"),
-                snap.motherboard.board_model.as_deref().unwrap_or(""),
-                snap.motherboard
-                    .bios_version
-                    .as_deref()
-                    .unwrap_or("Unavailable")
-            )),
-            ram_total = Self::fmt_bytes_human(snap.memory.total_bytes),
-            ram_used = Self::fmt_bytes_human(snap.memory.used_bytes),
-            ram_pct = snap.memory.usage_pct,
-            ram_avail = Self::fmt_bytes_human(snap.memory.available_bytes),
-            swap_used = Self::fmt_bytes_human(snap.memory.swap_used_bytes),
-            swap_total = Self::fmt_bytes_human(snap.memory.swap_total_bytes),
-            drives_rows = drives_rows,
-            net_rows = net_rows,
-            bench_section = bench_section,
-            diag_rows = diag_rows,
+            when = Local::now().format("%-d %B %Y, %H:%M"),
         )
     }
 }
@@ -3887,23 +3151,12 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
-    fn test_live_snapshot_and_storage_analyzer() {
+    fn a_reading_has_the_basics() {
         let analyzer = PcAnalyzer::new();
         let snap = analyzer.snapshot().unwrap();
         assert!(snap.cpu.logical_cores >= 1);
         assert!(snap.memory.total_bytes > 0);
         assert!(!snap.specs.arch.is_empty());
-
-        let tmp = tempdir().unwrap();
-        std::fs::write(tmp.path().join("alpha.bin"), vec![7u8; 4096]).unwrap();
-        let sub = tmp.path().join("nested");
-        std::fs::create_dir_all(&sub).unwrap();
-        std::fs::write(sub.join("beta.bin"), vec![9u8; 8192]).unwrap();
-
-        let report = PcAnalyzer::analyze_directory_bounded(tmp.path(), 5000).unwrap();
-        assert_eq!(report.file_count, 2);
-        assert_eq!(report.total_scanned_bytes, 12288);
-        assert_eq!(report.largest_files[0].name, "beta.bin");
     }
 
     #[test]
@@ -3971,9 +3224,66 @@ mod tests {
         let dna = analyzer
             .export_dna_report("html", &tmp.path().join("Exports"))
             .unwrap();
-        assert!(dna
-            .content
-            .contains("NEXUS • Hardware Intelligence DNA Report"));
+        assert!(dna.content.contains("What is inside") && dna.content.contains("Speed test"));
+        for n in &analyzer.snapshot().unwrap().networks {
+            assert!(n.mac_address.as_deref().is_none_or(|m| !dna.content.contains(m)), "no address of a network card");
+        }
         assert!(Path::new(&dna.output_path).is_file());
+    }
+
+    #[test]
+    fn a_program_is_found_in_its_command_line() {
+        let dir = tempdir().unwrap();
+        let app = dir.path().join("My App").join("app.exe");
+        std::fs::create_dir_all(app.parent().unwrap()).unwrap();
+        std::fs::write(&app, b"x").unwrap();
+        let path = app.to_string_lossy().into_owned();
+        for command in [format!("\"{path}\" --hidden"), format!("{path} --hidden"), path.clone()] {
+            assert_eq!(program_in(&command).as_deref(), Some(app.as_path()), "{command}");
+            assert!(!leads_nowhere(&command));
+        }
+        std::env::set_var("NEXUS_TEST_PROGRAMS", dir.path());
+        assert!(!leads_nowhere("%NEXUS_TEST_PROGRAMS%/My App/app.exe -x"));
+        assert!(leads_nowhere("\"%NEXUS_TEST_PROGRAMS%/Gone/app.exe\" -x"));
+        assert!(leads_nowhere(&format!("{}/Gone App/app.exe /background", dir.path().display())));
+        // Without a full path nobody can tell.
+        for unsure in ["rundll32.exe shell32.dll,Run", "nexus --start", "%NOT_SET_ANYWHERE%/x.exe", ""] {
+            assert!(!leads_nowhere(unsure), "{unsure}");
+        }
+    }
+
+    #[test]
+    fn the_health_check_names_what_needs_care() {
+        let mut snap = PcAnalyzer::new().snapshot().unwrap();
+        const GB: u64 = 1 << 30;
+        let drive = |mount: &str, total: u64, free: u64, removable: bool| DriveInfo {
+            name: mount.into(),
+            mount_point: mount.into(),
+            file_system: "NTFS".into(),
+            media_type: "SSD".into(),
+            total_bytes: total * GB,
+            available_bytes: free * GB,
+            used_bytes: (total - free) * GB,
+            usage_pct: ((total - free) * 100 / total) as f32,
+            is_removable: removable,
+            health_status: None,
+        };
+        snap.memory = MemoryTelemetry { total_bytes: 16 * GB, available_bytes: 8 * GB, usage_pct: 50.0, ..snap.memory };
+        snap.cpu.temperature_celsius = Some(50.0);
+        snap.history.clear();
+        snap.cpu.global_usage_pct = 5.0;
+        snap.specs.uptime_secs = 3600;
+        snap.battery.available = false;
+        snap.drives = vec![drive("C:\\", 500, 200, false), drive("E:\\", 32, 0, true)];
+        let fine = PcAnalyzer::judge(&snap, 3);
+        assert_eq!(fine.overall_status, "Everything looks good", "{:?}", fine.findings);
+        assert!(fine.findings.iter().all(|f| f.severity == "healthy"), "a full stick is nobody's illness");
+
+        snap.drives.push(drive("D:\\", 1000, 3, false));
+        snap.memory.usage_pct = 95.0;
+        let bad = PcAnalyzer::judge(&snap, 12);
+        assert_eq!((bad.critical_count, bad.warning_count, bad.advisory_count), (1, 1, 1));
+        assert_eq!(bad.findings[0].title, "D: is full");
+        assert!(bad.findings.iter().filter(|f| f.severity != "healthy").all(|f| !f.recommendation.is_empty()));
     }
 }

@@ -113,7 +113,11 @@ fn main() {
     let base_csp = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http://127.0.0.1:* http://localhost:* https: data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://*.e2b.app";
     let csp = match fs::read_to_string(&index_html) {
         Ok(html) => {
-            let mut hashes: Vec<String> = Vec::new();
+            // A frame made with `srcdoc` inherits this policy. Temp Mail shows a mail in
+            // one and its own small script (IFRAME_BRIDGE_SCRIPT in TempMail.tsx) tells
+            // the page the height and the clicked link. Without this it never ran.
+            let mut hashes: Vec<String> =
+                vec!["'sha256-KEz5CPzq0vUZGrL3oPN0CBJbed6mNxNV7w1af95c6jo='".to_string()];
             let mut rest: &str = html.as_str();
             while let Some(rel) = rest.find("<script") {
                 let seg = &rest[rel..];
@@ -130,6 +134,9 @@ fn main() {
                         Some(e) => {
                             let body = &after_tag[..e];
                             if !body.trim().is_empty() {
+                                // Browsers hash the script after turning CRLF into LF, so a
+                                // Windows checkout must not change the value.
+                                let body = body.replace("\r\n", "\n").replace('\r', "\n");
                                 let digest = Sha256::digest(body.as_bytes());
                                 hashes.push(format!("'sha256-{}'", b64_encode_std(&digest)));
                             }
@@ -156,14 +163,16 @@ fn main() {
         println!("cargo:rerun-if-changed={}", ico_path.display());
 
         let rc_path = out_dir.join("nexus.rc");
-        let res_path = out_dir.join("nexus.res");
+        let res_path = out_dir.join(if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") { "nexus_res.o" } else { "nexus.res" });
         let ico_escaped = ico_path.to_string_lossy().replace('\\', "/");
 
+        // Cargo says 1.0.44, Windows shows 1.0.0.44.
+        let build = env::var("CARGO_PKG_VERSION_PATCH").unwrap();
         let rc_content = format!(
             r#"1 ICON "{ico}"
 1 VERSIONINFO
-FILEVERSION 1,0,0,41
-PRODUCTVERSION 1,0,0,41
+FILEVERSION {comma}
+PRODUCTVERSION {comma}
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -171,12 +180,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "NEXUS Engineering"
       VALUE "FileDescription", "NEXUS - Ultimate PC Toolbox"
-      VALUE "FileVersion", "1.0.0.41"
+      VALUE "FileVersion", "{dots}"
       VALUE "InternalName", "NEXUS.exe"
       VALUE "LegalCopyright", "Copyright (c) 2026 NEXUS Engineering (MIT)"
       VALUE "OriginalFilename", "NEXUS.exe"
       VALUE "ProductName", "NEXUS - Ultimate PC Toolbox"
-      VALUE "ProductVersion", "1.0.0.41"
+      VALUE "ProductVersion", "{dots}"
     END
   END
   BLOCK "VarFileInfo"
@@ -185,18 +194,23 @@ BEGIN
   END
 END
 "#,
-            ico = ico_escaped
+            ico = ico_escaped,
+            comma = format!("1,0,0,{build}"),
+            dots = format!("1.0.0.{build}")
         );
         fs::write(&rc_path, rc_content).unwrap();
 
-            let rc_bin = env::var("RC").unwrap_or_else(|_| "llvm-rc".to_string());
-        let status = Command::new(&rc_bin)
-            .args(["/FO", res_path.to_str().unwrap(), rc_path.to_str().unwrap()])
-            .status();
-        if let Ok(st) = status {
-            if st.success() && res_path.exists() {
-                println!("cargo:rustc-link-arg-bins={}", res_path.display());
-            }
+        // The GNU linker wants the icon and the version as an object file.
+        let gnu = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default() == "gnu";
+        let (tool, args) = if gnu {
+            ("x86_64-w64-mingw32-windres", vec!["-O", "coff", "-c", "65001", "-i", rc_path.to_str().unwrap(), "-o", res_path.to_str().unwrap()])
+        } else {
+            ("llvm-rc", vec!["/FO", res_path.to_str().unwrap(), rc_path.to_str().unwrap()])
+        };
+        let tool = env::var("RC").unwrap_or_else(|_| tool.to_string());
+        match Command::new(&tool).args(&args).status() {
+            Ok(st) if st.success() && res_path.exists() => println!("cargo:rustc-link-arg-bins={}", res_path.display()),
+            other => println!("cargo:warning=NEXUS.exe gets no icon: {tool} said {other:?}"),
         }
 
         // Statically link WebView2LoaderStatic.lib + Win32 desktop shell libraries for native HWND windowing
@@ -206,7 +220,11 @@ END
             vendor_x64.join("WebView2LoaderStatic.lib").display()
         );
         println!("cargo:rustc-link-search=native={}", vendor_x64.display());
-        println!("cargo:rustc-link-lib=static=WebView2LoaderStatic");
+        // The static library needs Microsoft's compiler. Built with another one,
+        // NEXUS carries the small loader file and opens it from there.
+        if !gnu {
+            println!("cargo:rustc-link-lib=static=WebView2LoaderStatic");
+        }
         for sys_lib in [
             "user32", "gdi32", "shell32", "ole32", "advapi32", "dwmapi", "version", "shlwapi",
         ] {

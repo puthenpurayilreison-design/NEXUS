@@ -20,6 +20,8 @@ export type CompressionPreset = 'high_quality' | 'balanced' | 'smallest_size';
 export interface CompressionJob {
   id: string;
   source_name: string;
+  /** The original, while it is still there. */
+  source_path: string | null;
   category: 'pdf' | 'image' | 'video' | 'archive' | string;
   preset: CompressionPreset | string;
   original_bytes: number;
@@ -27,7 +29,9 @@ export interface CompressionJob {
   saved_bytes: number | null;
   reduction_pct: number | null;
   output_path: string;
-  status: 'compressing' | 'completed' | 'failed' | string;
+  status: 'queued' | 'compressing' | 'completed' | 'failed' | 'cancelled';
+  /** Measured share of the work, 0 while nothing measures it. */
+  progress_pct: number;
   duration_ms: number | null;
   sha256: string | null;
   error_msg: string | null;
@@ -253,6 +257,7 @@ export interface CpuTelemetry {
   logical_cores: number;
   frequency_mhz: number;
   max_frequency_mhz?: number | null;
+  base_frequency_mhz?: number | null;
   l1_cache_kb?: number | null;
   l2_cache_kb?: number | null;
   l3_cache_kb?: number | null;
@@ -301,8 +306,17 @@ export interface MemoryTelemetry {
   swap_free_bytes?: number;
   memory_type?: string | null;
   speed_mts?: number | null;
+  /** "2 of 4" */
   slots_populated?: string | null;
-  hardware_detail_note?: string;
+  modules?: MemoryModule[];
+}
+
+export interface MemoryModule {
+  slot: string;
+  bytes: number;
+  kind: string | null;
+  speed_mts: number | null;
+  maker: string | null;
 }
 
 export interface DriveInfo {
@@ -336,6 +350,7 @@ export interface MotherboardTelemetry {
 export interface NetworkInterfaceStats {
   name: string;
   interface_type?: string;
+  model?: string | null;
   oper_state?: string;
   mac_address?: string | null;
   ip_addresses?: string[];
@@ -375,6 +390,7 @@ export interface ProcessSummary {
   name: string;
   cpu_pct: number;
   memory_bytes: number;
+  count?: number;
 }
 
 export interface TelemetryPoint {
@@ -409,7 +425,6 @@ export interface CpuBenchmarkResult {
   scaling_ratio: number;
   threads_used: number;
   duration_ms: number;
-  interpretive_tier: string;
 }
 
 export interface MemoryBenchmarkResult {
@@ -417,7 +432,6 @@ export interface MemoryBenchmarkResult {
   random_latency_ns: number;
   working_set_mb: number;
   duration_ms: number;
-  interpretive_tier: string;
 }
 
 export interface StorageBenchmarkResult {
@@ -427,7 +441,6 @@ export interface StorageBenchmarkResult {
   test_file_mb: number;
   target_mount: string;
   duration_ms: number;
-  interpretive_tier: string;
 }
 
 export interface GpuBenchmarkResult {
@@ -492,23 +505,7 @@ export interface StartupAppEntry {
   location: string;
   enabled: boolean;
   user_modifiable: boolean;
-}
-
-export interface StorageEntrySummary {
-  name: string;
-  path: string;
-  is_dir: boolean;
-  size_bytes: number;
-  pct_of_scanned: number;
-}
-
-export interface StorageAnalysisReport {
-  root_path: string;
-  total_scanned_bytes: number;
-  file_count: number;
-  dir_count: number;
-  top_entries: StorageEntrySummary[];
-  largest_files: StorageEntrySummary[];
+  missing: boolean;
 }
 
 export interface DownloadItem {
@@ -556,6 +553,14 @@ export interface MediaFormatOption {
   is_audio_only: boolean;
   is_image: boolean;
   requires_ytdlp: boolean;
+  /** Read from the source. `null` when it does not say. */
+  width?: number | null;
+  height?: number | null;
+  fps?: number | null;
+  vcodec?: string | null;
+  hdr?: boolean;
+  /** `filesize_bytes` is an estimate, not the exact size. */
+  size_is_estimate?: boolean;
 }
 
 export interface MediaCollectionItem {
@@ -582,6 +587,28 @@ export interface MediaMetadata {
   drm_protected: boolean;
   restriction_notice: string | null;
   ytdlp_available: boolean;
+  /** Real length of a list; `collection_items` is capped. */
+  collection_total?: number | null;
+  is_live?: boolean;
+}
+
+export interface MediaEngineStatus {
+  ytdlp_available: boolean;
+  ytdlp_path: string | null;
+  ytdlp_version: string | null;
+  ytdlp_age_days: number | null;
+  ytdlp_managed: boolean;
+  ffmpeg_available: boolean;
+  ffmpeg_version: string | null;
+  ffmpeg_installable: boolean;
+  js_runtime: 'deno' | 'node' | null;
+  js_runtime_version: string | null;
+  installing: {
+    component: 'yt-dlp' | 'deno' | 'ffmpeg';
+    phase: 'downloading' | 'verifying' | 'unpacking';
+    downloaded_bytes: number;
+    total_bytes: number | null;
+  } | null;
 }
 
 export interface MediaHistoryEntry {
@@ -607,6 +634,16 @@ export interface MediaHistoryEntry {
   eta_secs?: number | null;
   phase?: string | null;
   detail?: string | null;
+  size_bytes?: number | null;
+  completed_at?: string | null;
+  format_id?: string | null;
+  audio_format?: string | null;
+  cover_path?: string | null;
+  /** What was really saved: "1920 × 1080, H.264, 30 fps". */
+  stream_info?: string | null;
+  duration_secs?: number | null;
+  /** Finished, but the file was moved or deleted outside NEXUS. */
+  file_missing?: boolean;
 }
 
 export interface SupportedFormatsMatrix {
@@ -615,6 +652,8 @@ export interface SupportedFormatsMatrix {
   image: string[];
   document: string[];
   archive: string[];
+  /** What can be written. The lists above are what can be opened. */
+  outputs: Record<'video' | 'audio' | 'image' | 'document' | 'archive', string[]>;
   ffmpeg_available: boolean;
   ffmpeg_version: string | null;
 }
@@ -739,6 +778,8 @@ export interface VaultStatus {
   initialized: boolean;
   unlocked: boolean;
   item_count: number;
+  /** Entries that could not be opened the last time the list was read. */
+  damaged_count?: number;
   auto_lock_minutes: number;
   idle_seconds: number | null;
   categories: string[];
@@ -790,6 +831,7 @@ export interface RecentFileEntry {
   size_bytes: number | null;
   completed_at: string;
   exists: boolean;
+  cover_path?: string | null;
 }
 
 export interface DashboardOverview {
@@ -1046,16 +1088,6 @@ export interface AiConversationDetail {
 
 export type CleanerRiskTier = 'GREEN' | 'YELLOW' | 'RED';
 
-export interface CleanerItemExplanation {
-  what_it_is: string;
-  why_flagged: string;
-  created_by: string;
-  recreation_behavior: string;
-  deletion_impact: string;
-  risk_reason: string;
-  recommended_action: string;
-}
-
 export interface CleanerCandidateItem {
   id: string;
   name: string;
@@ -1080,7 +1112,6 @@ export interface CleanerCandidateItem {
   hardlink_key: string | null;
   item_state?: string;
   last_error?: string | null;
-  explanation: CleanerItemExplanation;
 }
 
 export interface CleanerCategorySummary {
@@ -1232,6 +1263,17 @@ export interface CleanerMovedRecord {
   error_msg: string | null;
   created_at: string;
   restored_at: string | null;
+  /** It still lies in the bin. */
+  restorable: boolean;
+}
+
+export interface CleanerBatch {
+  id: string;
+  created_at: string;
+  count: number;
+  bytes: number;
+  restored: number;
+  items: CleanerMovedRecord[];
 }
 
 export interface CleanerExecuteResult {

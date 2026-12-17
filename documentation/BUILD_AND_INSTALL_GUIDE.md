@@ -68,7 +68,7 @@ cargo test -p nexus-core
 makensis \
   -DBIN_EXE="/path/to/x86_64-pc-windows-msvc/release/nexus-desktop.exe" \
   -DASSETS_DIR="application/assets" \
-  -DLICENSE_FILE="LICENSES/LICENSE.txt" \
+  -DLICENSE_FILE="LICENSE" \
   -DFIRST_RUN_README="application/backend/nexus-desktop/installer/README-FIRST-RUN.txt" \
   -DOUT_EXE="installers/windows/NEXUS-Setup-v1.0.0-x64.exe" \
   application/backend/nexus-desktop/installer/nexus-installer.nsi

@@ -1,0 +1,10 @@
+[package]
+name = "rxt"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+rxing = { version = "0.9.4", default-features = false, features = ["decoders", "qrcode", "encoding_rs", "multi_barcode_readers"] }
+image = { version = "0.25", default-features = false, features = ["png","jpeg"] }
+rqrr = "0.7"
+[profile.release]
+opt-level = 3

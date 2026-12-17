@@ -1,0 +1,129 @@
+import React, { useState } from 'react';
+import type { AppSettings, SystemSpecs } from '../../types/nexus';
+import { LivingArtStage } from '../../livingArt/LivingArtStage';
+import { AnimatedNumber, useElementSize } from '../../components/motionKit';
+import type { Metric, MetricId } from './model';
+import { uptime } from './model';
+
+const STROKE = 5;
+const GAP = 5;
+const AIR = 9;
+
+/**
+ * The heart of Home: the living artwork with this computer's four loads around
+ * it. The art itself stays as it is, round and without a frame; the rings use
+ * the empty space outside and carry the same colours as the tiles and the
+ * chart. Pointing at one brings the same resource forward everywhere.
+ */
+export const NexusCore: React.FC<{
+  metrics: Metric[];
+  settings: AppSettings;
+  artOn: boolean;
+  specs: SystemSpecs;
+  focus: MetricId | null;
+  onPoint: (id: MetricId | null) => void;
+  onPick: (id: MetricId) => void;
+}> = ({ metrics, settings, artOn, specs, focus, onPoint, onPick }) => {
+  const [ref, art] = useElementSize<HTMLDivElement>();
+  const [over, setOver] = useState<MetricId | null>(null);
+  const shownId = over ?? focus;
+  const shown = metrics.find((m) => m.id === shownId) ?? null;
+
+  const rim = AIR + metrics.length * STROKE + (metrics.length - 1) * GAP;
+  const inner = art.width || 236;
+  const size = inner + rim * 2;
+  const mid = size / 2;
+
+  const point = (id: MetricId | null) => {
+    setOver(id);
+    onPoint(id);
+  };
+
+  return (
+    <div className="home-core" data-testid="home-core">
+      <div className="home-core-stage" style={{ padding: rim }}>
+        {size > 60 && (
+          <svg
+            className="home-core-rings"
+            width={size}
+            height={size}
+            viewBox={`0 0 ${size} ${size}`}
+            data-active={shownId !== null}
+            role="img"
+            aria-label={metrics
+              .map((m) => `${m.label} ${m.value === null ? 'no reading' : `${Math.round(m.value)}%`}`)
+              .join(', ')}
+            onPointerLeave={() => point(null)}
+          >
+            {metrics.map((m, i) => {
+              // Outermost first: the processor gets the longest arc.
+              const r = mid - STROKE / 2 - i * (STROKE + GAP) - 1;
+              const len = 2 * Math.PI * r;
+              const pct = m.value === null ? 0 : Math.min(100, Math.max(0, m.value));
+              return (
+                <g
+                  key={m.id}
+                  className="home-core-ring"
+                  data-front={shownId === null || shownId === m.id}
+                  onPointerEnter={() => point(m.id)}
+                  onClick={() => onPick(m.id)}
+                >
+                  <circle cx={mid} cy={mid} r={r} fill="none" stroke={m.color} strokeWidth={STROKE} className="home-core-track" />
+                  {m.value !== null && (
+                    <circle
+                      className="home-core-arc"
+                      cx={mid}
+                      cy={mid}
+                      r={r}
+                      fill="none"
+                      stroke={m.color}
+                      strokeWidth={STROKE}
+                      strokeLinecap="round"
+                      strokeDasharray={len}
+                      strokeDashoffset={len * (1 - Math.max(pct, 0.6) / 100)}
+                      transform={`rotate(-90 ${mid} ${mid})`}
+                    />
+                  )}
+                  {/* A wider invisible band makes a 5 px ring easy to hit. */}
+                  <circle cx={mid} cy={mid} r={r} fill="none" stroke="transparent" strokeWidth={STROKE + GAP} pointerEvents="stroke" />
+                </g>
+              );
+            })}
+          </svg>
+        )}
+        <div ref={ref} className="home-core-art">
+          {artOn ? (
+            <LivingArtStage settings={settings} />
+          ) : (
+            <div className="home-core-number" aria-hidden="true">
+              <AnimatedNumber
+                value={(shown ?? metrics[0])?.value ?? null}
+                format={(v) => `${Math.round(v)}%`}
+                className="home-core-big"
+              />
+              <span>{(shown ?? metrics[0])?.label}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="home-core-read">
+        {over && shown ? (
+          <>
+            <strong>
+              {shown.label} {shown.value === null ? '' : `${Math.round(shown.value)}%`}
+            </strong>
+            <span>{shown.note}</span>
+          </>
+        ) : (
+          <>
+            <strong title={specs.hostname}>{specs.hostname}</strong>
+            <span title={specs.kernel_version}>
+              {specs.long_os_version}, on for {uptime(specs.uptime_secs)}
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};

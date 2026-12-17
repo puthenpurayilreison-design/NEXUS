@@ -1,0 +1,126 @@
+/* ==========================================================================
+   Small answers of the interface, the same on every page and in every theme.
+   ========================================================================== */
+:root {
+  /* Goes a little too far and comes back. */
+  --nx-bounce: cubic-bezier(0.3, 1.55, 0.5, 1);
+}
+
+/* ---- the page slides under the top bar ---- */
+.nx-main { margin-top: -64px; padding-top: calc(64px + 1.5rem) !important; scroll-padding-top: 80px; }
+.nx-main::-webkit-scrollbar-track { margin-top: 64px; }
+
+/* ---- label of an icon (Tips.tsx) ---- */
+.nx-hint {
+  position: fixed;
+  z-index: 120;
+  max-width: 280px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 560;
+  line-height: 1.4;
+  color: #f5f8ff;
+  background: rgba(18, 24, 40, 0.94);
+  box-shadow: 0 8px 22px -8px rgba(2, 8, 28, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+.nx-hint[data-below] { transform-origin: 50% 0; }
+
+/* ---- messages ---- */
+.nx-toast { display: flex; align-items: flex-start; gap: 12px; padding: 13px 12px 13px 14px; border-radius: 18px; font-size: 13.5px; line-height: 1.45; pointer-events: auto; touch-action: pan-y; cursor: grab; }
+.nx-toast:active { cursor: grabbing; }
+.nx-toast > div { flex: 1; }
+.nx-toast > i { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; color: var(--nexus-accent-ink); background: var(--mat-active-pill-bg); }
+.nx-toast[data-tone='success'] > i { color: var(--status-success-text); background: var(--status-success-bg); }
+.nx-toast[data-tone='error'] > i { color: var(--status-danger-text); background: var(--status-danger-bg); }
+.nx-toast > i path { stroke-dasharray: 40; animation: nx-draw 480ms 160ms cubic-bezier(0.5, 0, 0.2, 1) backwards; }
+@keyframes nx-draw { from { stroke-dashoffset: 40; } }
+
+/* ---- icons answer, each in its own way ---- */
+[data-nav-item='true'] svg, .st-nav svg, .nx-menu-row svg { transition: transform 320ms var(--nx-bounce), color 160ms; }
+[data-nav-item='true']:hover svg, .st-nav button:hover svg { transform: scale(1.16) rotate(-4deg); }
+[data-nav-item='true']:active svg, .st-nav button:active svg { transform: scale(0.86); transition-duration: 90ms; }
+.nx-menu-row:is(:hover, :focus-visible) svg { transform: translateX(1px) scale(1.12); }
+.nx-menu-row[data-danger='true']:is(:hover, :focus-visible) svg { animation: nx-shake 360ms ease; }
+@keyframes nx-shake { 25% { transform: rotate(-11deg); } 60% { transform: rotate(8deg); } }
+.nx-icon-btn svg { transition: transform 280ms var(--nx-bounce); }
+.nx-icon-btn:hover svg { transform: scale(1.1); }
+.nx-icon-btn svg.lucide-refresh-cw, .nx-icon-btn svg.lucide-rotate-ccw, .rw-btn svg.lucide-refresh-cw { transition-duration: 520ms; }
+:is(.nx-icon-btn, .rw-btn):hover svg.lucide-refresh-cw { transform: rotate(120deg); }
+.nx-icon-btn:hover svg.lucide-rotate-ccw { transform: rotate(-120deg); }
+.nx-icon-btn:hover svg.lucide-x { transform: rotate(90deg); }
+.nx-icon-btn:hover svg.lucide-chevron-left { transform: translateX(-3px); }
+:is(.nx-icon-btn, .rw-btn, .accent-glow-btn):hover svg.lucide-download { animation: nx-drop 620ms ease; }
+@keyframes nx-drop { 40% { transform: translateY(3px); } 70% { transform: translateY(-1px); } }
+.accent-glow-btn svg.lucide-plus, .rw-btn svg.lucide-plus { transition: transform 360ms var(--nx-bounce); }
+:is(.accent-glow-btn, .rw-btn):hover svg.lucide-plus { transform: rotate(90deg); }
+
+/* ---- rows and pictures ---- */
+.vt-avatar, .fw-thumb, .dl-icon > i { transition: transform 280ms var(--nx-bounce), background-color 160ms; }
+:is(.vt-list li button, .dl-row, .nx-act-open):hover :is(.vt-avatar, .fw-thumb, .dl-icon > i) { transform: scale(1.06); }
+:is(.tm-big, .ai-starters button, .qr-looks button, .st-scenes button):hover { translate: 0 -1px; }
+:is(.tm-big, .ai-starters button, .qr-looks button, .st-scenes button) { transition: translate 260ms var(--nx-bounce), transform 180ms var(--nexus-ease-spring), background-color 150ms, color 150ms, box-shadow 150ms; }
+
+/* ---- typing ---- */
+.nx-field > svg { transition: transform 300ms var(--nx-bounce), color 160ms; }
+.nx-field:focus-within > svg:first-child { transform: scale(1.14) rotate(-8deg); color: var(--nexus-accent-ink); }
+:is(input, textarea) { caret-color: var(--nexus-accent); }
+
+html[data-user-motion-off='true'] :is(svg, .vt-avatar, .fw-thumb, .tm-big, .nx-toast path) { transition: none !important; animation: none !important; }
+
+/* ---- names in the side menu ---- */
+.nx-nav-title { padding: 10px 14px 3px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+
+/* ---- the title of the page, in the top bar, once it has scrolled away ---- */
+.nx-bar-title { display: none; align-items: center; gap: 8px; min-width: 0; margin-inline: 10px auto; padding: 6px 10px; border-radius: 10px; font-size: 15px; font-weight: 640; letter-spacing: -0.01em; color: var(--text-primary); opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity 180ms, transform 380ms var(--nexus-ease-spring); }
+.nx-bar-title span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nx-bar-title svg { color: var(--nexus-accent-ink); }
+.nx-bar-title[data-on] { opacity: 1; transform: none; pointer-events: auto; }
+.nx-bar-title:focus-visible { outline: 2px solid var(--focus-ring-color); }
+html[data-user-motion-off='true'] .nx-bar-title { transition: none; }
+@media (min-width: 1100px) { .nx-bar-title { display: inline-flex; } }
+
+/* ---- rows that scroll sideways fade where there is more ---- */
+@property --fl { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fr { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes nx-more { 0% { --fl: 0px; --fr: 28px; } 12% { --fl: 28px; } 88% { --fr: 28px; } 100% { --fl: 28px; --fr: 0px; } }
+@supports (animation-timeline: scroll()) {
+  :is(.pd-tabs, .lv-lists, .tm-filters, .qr-kinds, .st-nav) {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+    animation: nx-more linear both !important;
+    animation-timeline: scroll(self inline) !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .md-head .liquid-segmented-strip button { padding-inline: 10px; }
+}
+
+@media (max-width: 480px) {
+  .md-head [aria-label='View'].liquid-segmented-strip { flex-wrap: nowrap; }
+  .md-head [aria-label='View'].liquid-segmented-strip button { padding-inline: 7px; font-size: 12px; }
+}
+
+/* ---- small text buttons: easy to hit ---- */
+:is(.ai-fold > button, .nexus-sidebar-scroll button) { min-height: 28px; }
+
+/* ---- top bar: its blur is on a layer of its own, so that a menu opened from it
+   can blur the page too (a blur inside a blurred element sees nothing) ---- */
+header[data-surface='liquid-glass-topbar'] { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+header[data-surface='liquid-glass-topbar']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--mat-elevated-bg);
+  -webkit-backdrop-filter: var(--mat-elevated-blur);
+  backdrop-filter: var(--mat-elevated-blur);
+}
+[data-nexus-theme='gold'] header[data-surface='liquid-glass-topbar']::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+@media (max-width: 480px) {
+  .dl-form-two { grid-template-columns: minmax(0, 1fr) !important; }
+}

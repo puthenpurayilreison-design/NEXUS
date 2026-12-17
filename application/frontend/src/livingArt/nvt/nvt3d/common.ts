@@ -12,6 +12,9 @@ export interface Nvt3dScene {
   update(dt: number, time: number, phase: NvtPhaseContext): void;
   resize(w: number, h: number): void;
   click(x: number, y: number, w: number, h: number): void;
+  /** Own reaction to the pointer (-1..1 on both axes). Without it the engine
+   *  turns the whole scene a little. */
+  pointer?(nx: number, ny: number): void;
   dispose(): void;
 }
 

@@ -1,0 +1,12 @@
+import { launch, setTheme, watch, BASE, rpc } from './lib.mjs';
+const [tm, wh, out] = process.argv.slice(2); const [theme, mode] = tm.split('-'); const [w, h] = wh.split('x').map(Number);
+await setTheme(theme, mode); const b = await launch(); const touch = w < 600; const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }); const p = await ctx.newPage(); const log = []; watch(p, log);
+const T = (id) => p.locator(`[data-testid="${id}"]`).first();
+const shot = async (n) => { const r = await p.evaluate(() => { const m = document.querySelector('main'); return [m.scrollWidth - m.clientWidth, m.scrollHeight]; }); await p.screenshot({ path: `${out}-${n}.png` }); console.log(n, JSON.stringify(r)); };
+await p.goto(`${BASE}/#images-pdf`); await p.waitForTimeout(1500);
+await T('pdf-tab-merge-split').click(); await p.waitForTimeout(900); await shot('3'); await T('pdf-merge-file-input').setInputFiles(['cv/relazione.pdf', 'cv/allegato.pdf']); await p.waitForTimeout(3500); await T('merge-page-thumb-2').hover(); await p.waitForTimeout(250); await shot('3b');
+await T('pdf-tab-images-to-pdf').click(); await p.waitForTimeout(700); await T('images-pdf-file-input').setInputFiles(['cv/foto12.jpg', 'cv/telefono.jpg', 'cv/trasparente.png', 'cv/piccola.tif']); await p.waitForTimeout(1500); await shot('2b');
+await T('pdf-tab-compress').click(); await p.waitForTimeout(700); await T('pdf-compress-file-input').setInputFiles(['cv/relazione.pdf', 'cv/chrome.pdf']); await p.waitForTimeout(2200); await T('run-pdf-compress-btn').click(); await p.waitForTimeout(1500); await shot('1b');
+await T('pdf-tab-pdf-to-images').click(); await p.waitForTimeout(700); await T('pdf-to-images-file-input').setInputFiles(['cv/relazione.pdf']); await p.waitForTimeout(2500); await shot('4b');
+await T('pdf-tab-watermark-clean').click(); await p.waitForTimeout(1900); await shot('5'); await T('pdf-watermark-file-input').setInputFiles(['cv/relazione.pdf']); await p.waitForTimeout(2500); await shot('5b');
+console.log(log.filter((l) => !/GL Driver|GPU stall/.test(l)).slice(0, 8).join('\n')); await b.close();

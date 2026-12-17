@@ -28,6 +28,9 @@ interface MediaTransportProps {
   src: string;
   kind: MediaTransportKind;
   testIdPrefix?: string;
+  poster?: string;
+  autoPlay?: boolean;
+  onFailed?: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -43,6 +46,9 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
   src,
   kind,
   testIdPrefix = 'transport',
+  poster,
+  autoPlay = false,
+  onFailed,
 }) => {
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
   const scrubbingRef = useRef(false);
@@ -151,6 +157,11 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
   );
 
   const onRootKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Space on a focused button presses that button: on "Mute" it used to
+    // start the playback instead. A slider keeps its own arrow keys.
+    const on = e.target as HTMLElement;
+    if (e.key === ' ' && on.closest('button')) return;
+    if (e.key.startsWith('Arrow') && on.closest('[role="slider"]')) return;
     if (e.key === ' ' || e.key === 'k') {
       e.preventDefault();
       togglePlay();
@@ -177,6 +188,9 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
         <video
           ref={mediaRef as React.RefObject<HTMLVideoElement>}
           src={src}
+          poster={poster}
+          autoPlay={autoPlay}
+          onError={onFailed}
           playsInline
           onClick={togglePlay}
           data-testid={`${testIdPrefix}-video`}
@@ -186,6 +200,8 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
         <audio
           ref={mediaRef as React.RefObject<HTMLAudioElement>}
           src={src}
+          autoPlay={autoPlay}
+          onError={onFailed}
           data-testid={`${testIdPrefix}-audio`}
           className="hidden"
         />

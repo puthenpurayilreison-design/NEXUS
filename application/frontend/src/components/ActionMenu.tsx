@@ -1,0 +1,153 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Ellipsis } from 'lucide-react';
+import { isMotionDisabled } from '../utils/motion';
+
+export interface MenuAction {
+  id: string;
+  label: string;
+  icon: React.FC<{ className?: string }>;
+  danger?: boolean;
+  /** Draws a line above. */
+  apart?: boolean;
+  run: () => void;
+}
+
+/**
+ * The "more" button of a row. The list opens in front of everything, so it is
+ * never cut by a scrolling box, and works with the arrow keys.
+ */
+export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; className?: string; testId?: string }> = ({
+  label,
+  actions,
+  className = '',
+  testId,
+}) => {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState({ left: 0, top: 0, up: false });
+  const still = isMotionDisabled();
+
+  const place = useCallback(() => {
+    const b = button.current?.getBoundingClientRect();
+    if (!b) return;
+    const w = list.current?.offsetWidth ?? 220;
+    const h = list.current?.offsetHeight ?? 40 * actions.length + 16;
+    const up = b.bottom + h + 12 > window.innerHeight && b.top > h + 12;
+    setAt({
+      left: Math.max(10, Math.min(b.right - w, window.innerWidth - w - 10)),
+      top: up ? b.top - h - 6 : b.bottom + 6,
+      up,
+    });
+  }, [actions.length]);
+
+  const close = useCallback((focus: boolean) => {
+    setOpen(false);
+    if (focus) button.current?.focus();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    place();
+    list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const away = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!list.current?.contains(t) && !button.current?.contains(t)) close(false);
+    };
+    // A scroll somewhere else does not matter: close only if the button itself moved away.
+    const start = button.current?.getBoundingClientRect();
+    const gone = () => {
+      const now = button.current?.getBoundingClientRect();
+      if (!now || !start || Math.abs(now.top - start.top) + Math.abs(now.left - start.left) > 8) close(false);
+    };
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('resize', gone);
+    window.addEventListener('scroll', gone, true);
+    return () => {
+      window.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('resize', gone);
+      window.removeEventListener('scroll', gone, true);
+    };
+  }, [open, place, close]);
+
+  useEffect(() => {
+    if (!actions.length) setOpen(false);
+  }, [actions.length]);
+
+  const onKey = (e: React.KeyboardEvent) => {
+    const rows = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+    const i = rows.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      close(true);
+    } else if (e.key === 'ArrowDown') rows[(i + 1) % rows.length]?.focus();
+    else if (e.key === 'ArrowUp') rows[(i - 1 + rows.length) % rows.length]?.focus();
+    else if (e.key === 'Home') rows[0]?.focus();
+    else if (e.key === 'End') rows[rows.length - 1]?.focus();
+    else if (e.key === 'Tab') close(false);
+    else return;
+    if (e.key !== 'Tab') e.preventDefault();
+  };
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className={`nx-icon-btn ${className}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        title="More"
+        data-testid={testId}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((o) => !o);
+        }}
+      >
+        <Ellipsis className="w-4 h-4" />
+      </button>
+      {createPortal(
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              ref={list}
+              role="menu"
+              aria-label={label}
+              className="nx-menu nexus-floating-surface"
+              style={{ left: at.left, top: at.top, transformOrigin: at.up ? 'bottom right' : 'top right' }}
+              initial={still ? false : { opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={still ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: 0.96, transition: { duration: 0.1 } }}
+              transition={still ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 34 }}
+              onKeyDown={onKey}
+            >
+              {actions.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  className="nx-menu-row"
+                  data-danger={a.danger}
+                  data-apart={a.apart}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    close(true);
+                    a.run();
+                  }}
+                >
+                  <a.icon className="w-4 h-4" />
+                  {a.label}
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+    </>
+  );
+};

@@ -185,8 +185,9 @@ export function buildSun3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene {
       uniform float uTime;
       uniform float uAmount;
       void main() {
-        // tube fades toward the footpoints; flowing packets along u
-        float edge = smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.82, vUv.y);
+        // tube fades toward the footpoints (u runs along it, v around it: the
+        // fade used to cut a seam into the side instead); packets flow along u
+        float edge = smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
         float flow = smoothstep(0.0, 0.45, sin((vUv.x * 4.0 - uTime * 0.9) * 3.14159) * 0.5 + 0.5);
         vec3 col = mix(vec3(0.92, 0.62, 0.34), vec3(1.0, 0.82, 0.55), flow);
         float a = edge * (0.2 + flow * 0.38) * uAmount;
@@ -197,12 +198,20 @@ export function buildSun3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene {
   const loops: import('three').Mesh[] = [];
   for (let i = 0; i < 4; i++) {
     const ang = 0.6 + (i / 4) * Math.PI * 1.6;
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(ang - 0.24) * 1.06, -0.15, Math.sin(ang - 0.24) * 1.06),
-      new THREE.Vector3(Math.cos(ang) * 1.5, 0.55, Math.sin(ang) * 1.5),
-      new THREE.Vector3(Math.cos(ang + 0.24) * 1.06, -0.15, Math.sin(ang + 0.24) * 1.06),
-    ]);
-    const geo = new THREE.TubeGeometry(curve, 24, 0.016, 6, false);
+    // r43: three control points made a spike, two straight lines like an "A". A
+    // coronal loop is an arch that stands on the surface.
+    const base = [-0.5, 0.34, 0.02, 0.58][i];
+    const reach = [0.3, 0.24, 0.34, 0.2][i];
+    const points: import('three').Vector3[] = [];
+    for (let k = 0; k <= 14; k++) {
+      const u = k / 14;
+      const arch = Math.sin(Math.PI * u);
+      const a = ang + (u - 0.5) * 0.62;
+      const lat = base + (u - 0.5) * 0.3;
+      const r = 1.0 + reach * Math.pow(arch, 0.75);
+      points.push(new THREE.Vector3(Math.cos(a) * Math.cos(lat) * r, Math.sin(lat) * r, Math.sin(a) * Math.cos(lat) * r));
+    }
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, 0.014, 6, false);
     const mesh = new THREE.Mesh(geo, loopMat);
     loops.push(mesh);
     scene.add(mesh);
