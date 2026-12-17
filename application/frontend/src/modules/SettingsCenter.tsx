@@ -209,6 +209,12 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
           </Row>
           <SwitchRow title="Reduce motion" note="Turns off everything that moves." on={settings.reduced_motion} onChange={(reduced_motion) => change({ reduced_motion })} testId="settings-reduced-motion" />
         </Group>
+        <Group title="Dynamic Island">
+          <SwitchRow title="Show it at the top" note="Downloads, timers and messages in one pill. Off: small cards in the corner." on={settings.dynamic_island !== false} onChange={(dynamic_island) => change({ dynamic_island })} testId="settings-dynamic-island" />
+          <Row title="Try it" note="Sends made-up messages, also very many at once." off={settings.dynamic_island === false}>
+            <button type="button" className="rw-btn" data-testid="settings-island-test" disabled={settings.dynamic_island === false} onClick={() => window.dispatchEvent(new Event('nexus-island-test'))}>Open the test bar</button>
+          </Row>
+        </Group>
       </>
     ),
     art: (

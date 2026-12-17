@@ -203,6 +203,8 @@ export interface AppSettings {
   accent_color: string;
   animation_intensity: 'fluid' | 'subtle' | 'none';
   reduced_motion: boolean;
+  /** Messages and running work in the black pill above; off: as small cards below. */
+  dynamic_island?: boolean;
   sidebar_collapsed: boolean;
   sidebar_altro_open: boolean;
 

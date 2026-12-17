@@ -62,7 +62,10 @@ import {
 } from './components/GlassUI';
 import { HomeDashboard } from './modules/HomeDashboard';
 import { AboutModal } from './components/AboutModal';
-import { LiveIsland } from './components/LiveIsland';
+import { IslandView } from './island/IslandView';
+import { island } from './island';
+import { TestBar } from './island/TestBar';
+import { useIslandSources } from './island/sources';
 import { NotificationPanel } from './components/NotificationPanel';
 import { revealLook } from './utils/reveal';
 import { GlassLights } from './components/GlassLights';
@@ -263,6 +266,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   minimize_to_tray: false,
   update_channel: 'stable',
   auto_check_updates: true,
+  dynamic_island: true,
   dashboard_widgets: [
     { id: 'telemetry', title: 'Live System Telemetry', visible: true, order: 0 },
     { id: 'downloads', title: 'Active Downloads', visible: true, order: 1 },
@@ -437,6 +441,9 @@ export const App: React.FC = () => {
   );
 
   const notificationsEnabledRef = useRef<boolean>(true);
+  const islandOn = settings.dynamic_island !== false;
+  const islandRef = useRef(islandOn);
+  islandRef.current = islandOn;
   useEffect(() => {
     notificationsEnabledRef.current = settings.notifications_enabled;
   }, [settings.notifications_enabled]);
@@ -454,6 +461,17 @@ export const App: React.FC = () => {
         read: !notificationsEnabledRef.current && tone !== 'error',
       };
       setNotifications((prev) => [entry, ...prev].slice(0, 50));
+      if (islandRef.current && (notificationsEnabledRef.current || tone === 'error')) {
+        const short = tone !== 'error' && message.length < 64;
+        island.alert({
+          id: `note:${tone}:${message}`,
+          kind: tone === 'success' ? 'done' : tone === 'error' ? 'error' : 'note',
+          title: short ? message : entry.title,
+          text: short ? undefined : message,
+          ttl: Math.min(9000, (tone === 'error' ? 5200 : 2800) + Math.max(0, message.length - 60) * 35),
+        });
+        return;
+      }
       if (notificationsEnabledRef.current || tone === 'error') {
         setToasts((prev) => [entry, ...prev].slice(0, 2));
         window.setTimeout(() => {
@@ -745,6 +763,7 @@ export const App: React.FC = () => {
   // return, and the pill says so.
   const secretRef = useRef<{ text: string; native: boolean } | null>(null);
   const [clipboardDue, setClipboardDue] = useState(false);
+  const [clipboardClock, setClipboardClock] = useState<{ until: number; span: number } | null>(null);
 
   const stopClipboardClock = useCallback(() => {
     if (clipboardTimerRef.current) {
@@ -803,6 +822,7 @@ export const App: React.FC = () => {
       setClipboardRemaining(clearSecs);
       notify(`${label} copied. It leaves the clipboard in ${clearSecs} seconds.`, 'info');
       const end = Date.now() + clearSecs * 1000;
+      setClipboardClock({ until: end, span: clearSecs * 1000 });
       clipboardTimerRef.current = window.setInterval(() => {
         const left = Math.ceil((end - Date.now()) / 1000);
         if (left > 0) {
@@ -823,6 +843,15 @@ export const App: React.FC = () => {
     setClipboardDue(true);
     notify('The clipboard is empty.', 'success');
   };
+
+  const aiSnap = useNexusAiStore();
+  useIslandSources({ on: islandOn, writing: aiSnap.generating, page: pendingModule, clipboard: clipboardRemaining > 0 ? clipboardClock : null, wipeClipboard: clearSensitiveClipboardNow, go: (m) => navigateRef.current(m) });
+  const [islandTest, setIslandTest] = useState(false);
+  useEffect(() => {
+    const show = () => setIslandTest(true);
+    window.addEventListener('nexus-island-test', show);
+    return () => window.removeEventListener('nexus-island-test', show);
+  }, []);
 
   const toggleSidebar = async () => {
     const next = { ...settings, sidebar_collapsed: !settings.sidebar_collapsed };
@@ -878,7 +907,6 @@ export const App: React.FC = () => {
   }, []);
   const railed = settings.sidebar_collapsed || tight;
 
-  const aiSnap = useNexusAiStore();
   const unreadCount = notifications.filter((n) => !n.read).length;
   const disableMotion = Boolean(
     settings.reduced_motion || settings.animation_intensity === 'none'
@@ -1099,9 +1127,9 @@ export const App: React.FC = () => {
             </button>
           </div>
 
+          {islandOn && <IslandView />}
           <div className="flex items-center gap-2 shrink-0">
-            <LiveIsland onNavigate={navigateToModule} />
-            {(clipboardRemaining > 0 || clipboardDue) && (
+            {(clipboardDue || (!islandOn && clipboardRemaining > 0)) && (
               <button
                 type="button"
                 data-testid="clipboard-countdown-pill"
@@ -1675,6 +1703,8 @@ export const App: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {islandTest && islandOn && <TestBar onClose={() => setIslandTest(false)} />}
 
       {/* Floating Role-5 Toasts */}
       <div className="nx-toasts">

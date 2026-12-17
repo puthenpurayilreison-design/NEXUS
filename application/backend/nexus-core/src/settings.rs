@@ -8,6 +8,10 @@ use std::path::{Path, PathBuf};
 pub const REGISTERED_THEMES: &[&str] = &["nexus", "glassmorphism", "gold"];
 pub const REGISTERED_APPEARANCES: &[&str] = &["dark", "light"];
 
+fn default_true() -> bool {
+    true
+}
+
 fn default_theme_id() -> String {
     "glassmorphism".to_string()
 }
@@ -28,6 +32,9 @@ pub struct AppSettings {
     pub accent_color: String,
     pub animation_intensity: String,
     pub reduced_motion: bool,
+    /// Messages and running work in the pill at the top of the window.
+    #[serde(default = "default_true")]
+    pub dynamic_island: bool,
     pub sidebar_collapsed: bool,
     /// r31 Part A: open/closed state of the sidebar "Altro" section.
     #[serde(default)]
@@ -78,6 +85,7 @@ impl AppSettings {
             accent_color: "#38BDF8".to_string(),
             animation_intensity: "fluid".to_string(),
             reduced_motion: false,
+            dynamic_island: true,
             sidebar_collapsed: false,
             sidebar_altro_open: false,
 

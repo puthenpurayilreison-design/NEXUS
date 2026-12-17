@@ -19,6 +19,7 @@ import './styles/ai.css';
 import './styles/micro.css';
 import './styles/glass.css';
 import './styles/shell.css';
+import './styles/island.css';
 
 // NEX-6 r24: auto-recognize platform (site / iOS / PC) before first paint
 applyPlatformAttributes();

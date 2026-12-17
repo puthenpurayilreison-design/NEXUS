@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ChevronRight, X } from 'lucide-react';
 import type { ModuleId } from '../../types/nexus';
 import { formatSpeed, getFileUrl } from '../../api/client';
 import { cancelActivity, useActivity } from '../../state/activity';
-import { activityDetail, activityIcon } from '../../components/LiveIsland';
+import { activityDetail, activityIcon } from '../../state/activityLook';
 import { ProgressRing } from '../../components/motionKit';
 import { isMotionDisabled } from '../../utils/motion';
 

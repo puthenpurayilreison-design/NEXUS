@@ -94,61 +94,8 @@
 .nx-icon-btn:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
 .nx-icon-btn:disabled { opacity: 0.4; pointer-events: none; }
 
-/* ---- activity pill in the title bar --------------------------------------- */
-.nx-island-root { position: relative; }
-.nx-island-clip { overflow: hidden; border-radius: 999px; }
-.nx-island {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 36px;
-  max-width: 300px;
-  padding: 0 14px 0 6px;
-  border-radius: 999px;
-  background: var(--solid-card-elevated);
-  border: 1px solid var(--glass-border-strong);
-  font-size: 12px;
-  white-space: nowrap;
-  color: var(--text-primary);
-  transition: border-color 200ms, background-color 200ms;
-}
-.nx-island:hover { border-color: var(--solid-card-hover-border); }
-.nx-island:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
-.nx-island[data-state='completed'] { border-color: var(--status-success-border); }
-.nx-island[data-state='failed'] { border-color: var(--status-danger-border); }
-.nx-island-text { overflow: hidden; text-overflow: ellipsis; font-weight: 600; min-width: 0; }
-.nx-island-value { color: var(--text-muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
-.nx-island-done {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  background: var(--status-success-bg);
-  color: var(--status-success-text);
-  flex-shrink: 0;
-}
-[data-state='failed'] .nx-island-done { background: var(--status-danger-bg); color: var(--status-danger-text); }
-[data-state='cancelled'] .nx-island-done { background: var(--mat-interactive-hover-bg); color: var(--text-secondary); }
-@media (max-width: 1180px) { .nx-island { max-width: 226px; } }
 /* A shortcut nobody can press on a touch screen. */
 html.nexus-touch .nx-kbd { display: none; }
-@media (max-width: 720px) {
-  .nx-island { max-width: 112px; }
-  .nx-island-text { display: none; }
-}
-.nx-island-panel {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 10px);
-  width: min(380px, calc(100vw - 24px));
-  max-height: min(60dvh, 460px);
-  overflow-y: auto;
-  padding: 8px;
-  border-radius: 20px;
-  transform-origin: top right;
-  z-index: 60;
-}
 
 /* ---- rows of running work (pill, Home, library) --------------------------- */
 .nx-act-row { display: flex; align-items: center; gap: 4px; border-radius: 14px; padding: 4px; }
