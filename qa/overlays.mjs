@@ -2,7 +2,7 @@
 import fs from 'fs';
 import { launch, setTheme, rpc, BASE } from './lib.mjs';
 import { mock } from './look.mjs';
-const [tm = 'glassmorphism-dark', size = '1280x800'] = process.argv.slice(2);
+const [tm = 'glassmorphism-dark', size = '1280x800', only = ''] = process.argv.slice(2); // only: about,credits
 const [w, h] = size.split('x').map(Number); fs.mkdirSync('ui', { recursive: true });
 const [a, m] = tm.split('-'); await setTheme(a, m);
 const b = await launch(); const touch = w < 600;
@@ -11,7 +11,7 @@ p.on('pageerror', (e) => console.log('ERROR', e.message)); await mock(p);
 const id = (x) => p.locator(`[data-testid="${x}"]`).first();
 const go = async (g) => { await p.goto(`${BASE}/?o${g}#${g}`); await p.waitForTimeout(1500); };
 const shot = async (n) => { await p.waitForTimeout(800); await p.screenshot({ path: `ui/over-${n}-${w}-${tm}-0.png` }); };
-const tryIt = async (n, f) => { try { await f(); await shot(n); } catch (e) { console.log('could not open', n, e.message.split('\n')[0]); } };
+const tryIt = async (n, f) => { if (only && !only.split(',').includes(n)) return; try { await f(); await shot(n); } catch (e) { console.log('could not open', n, e.message.split('\n')[0]); } };
 await tryIt('theme', async () => { await go('settings'); await id('topbar-theme-picker-btn').click({ timeout: 4000 }); });
 await tryIt('bell', async () => { await go('home'); await id('notification-center-btn').click({ timeout: 4000 }); });
 await tryIt('search', async () => { await go('home'); await id('global-search-trigger').click({ timeout: 4000 }); await p.waitForTimeout(300); await p.keyboard.type('pdf'); });
@@ -21,4 +21,5 @@ await tryIt('download', async () => { await go('downloads'); await id('dl-new-bt
 if (!touch) await tryIt('tools', async () => { await go('home'); if ((await id('nav-altro-toggle').getAttribute('aria-expanded')) === 'false') await id('nav-altro-toggle').click({ timeout: 4000 }); });
 if (touch) await tryIt('more', async () => { await go('home'); await id('mobile-tab-more').click({ timeout: 4000 }); });
 else await tryIt('about', async () => { await go('home'); await id('nexus-about-btn').click({ timeout: 4000 }); await p.waitForTimeout(5000); });
+if (!touch) await tryIt('credits', async () => { await p.waitForTimeout(9000); });
 await b.close(); await rpc('settings_reset');

@@ -508,6 +508,7 @@ jobs:
   # The public page of the version (Releases). Only when every job before is green.
   publish:
     needs: [engine-tests-linux, engine-tests-windows, wine-shutdown, browser-e2e, collect, wine-final]
+    if: "!contains(github.event.head_commit.message, '[dry]')" # a trial: everything but the public page
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -536,6 +537,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RESULTS: ${{ toJSON(needs) }}
+      DRY: ${{ contains(github.event.head_commit.message, '[dry]') }}
     steps:
       - uses: actions/checkout@v4
       - name: write the result
@@ -543,7 +545,7 @@ jobs:
           mkdir -p /tmp/report; STATE=green
           {
             echo "# Release $V, result for ${GITHUB_SHA:0:7}"; echo
-            echo "$RESULTS" | jq -r 'to_entries[] | select(.key != "started") | "- " + (if .value.result == "success" then "OK: " elif .value.result == "skipped" then "not done: " else "FAILED: " end) + .key'
+            echo "$RESULTS" | jq -r 'to_entries[] | select(.key != "started" and (.key != "publish" or env.DRY != "true")) | "- " + (if .value.result == "success" then "OK: " elif .value.result == "skipped" then "not done: " else "FAILED: " end) + .key'
           } > /tmp/report/report.md
           if grep -qE "FAILED|not done" /tmp/report/report.md; then
             STATE=red
