@@ -488,7 +488,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
         </form>
       </GlassModal>
 
-      <GlassModal open={print !== null} title="Check the file" subtitle={print?.filename} onClose={() => setPrint(null)}>
+      <GlassModal open={print !== null} title="Check the file" unsaved={false} subtitle={print?.filename} onClose={() => setPrint(null)}>
         <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
           This is the SHA-256 fingerprint of the file that arrived. If the publisher shows one, paste it below: when both are the same, nothing was changed on the way.
         </p>

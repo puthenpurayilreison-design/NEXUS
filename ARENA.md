@@ -161,7 +161,7 @@ Un tipo nuovo è una riga in `island/kinds.ts`. I lavori lunghi (download, conve
 - Una cosa entra una volta e poi sta ferma. Risponde a chi la tocca, non si muove da sola.
 - Testi dell'app in inglese, corti, senza maiuscole a caso. Niente testi sotto gli 11 pixel.
 
-**Finestre con del testo dentro**: `GlassModal` non si chiude da sola quando c'è qualcosa di scritto (clic fuori, Esc, F5). È voluto, non toglierlo: prima nel Vault si perdeva tutto. Se il contenuto da non perdere non è testo scritto a mano, passa `unsaved`.
+**Finestre con del testo dentro**: `GlassModal` non si chiude da sola quando c'è qualcosa di scritto (clic fuori, Esc, F5). È voluto, non toglierlo: prima nel Vault si perdeva tutto. Se il contenuto da non perdere non è testo scritto a mano, passa `unsaved`. Per una ricerca, dove non si perde niente, passa `unsaved={false}`.
 
 ## 6. Test
 

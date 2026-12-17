@@ -118,7 +118,7 @@ main.nx-main :is(.st-nav, .pd-side) { top: 0; }
 .nx-win-bar h2 { font-size: 16px; font-weight: 680; letter-spacing: -0.014em; line-height: 1.25; white-space: nowrap; }
 .nx-win-bar > div:first-child > div > h2 { padding-left: 6px; font-size: 18px; }
 .nx-win-bar p { padding-left: 6px; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nx-win-do { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 15px 0 12px; flex-shrink: 0; border-radius: 99px; font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--cta-text); background: var(--cta-gradient); transition: scale 160ms ease-out, filter 160ms; }
+.nx-win-do { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 15px 0 12px; flex-shrink: 0; border-radius: 99px; font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--cta-text); background: var(--cta-gradient); transition: scale 160ms ease-out, filter 160ms; }
 .nx-win-do[data-quiet] { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
 .nx-win-do:hover { filter: brightness(1.08); }
 .nx-win-do:active { scale: 0.95; }
@@ -154,7 +154,7 @@ main.nx-main :is(.st-nav, .pd-side) { top: 0; }
 [data-nexus-theme='gold'] .vt-avatar[data-tint] { color: var(--accent-pill-text); background: var(--accent-pill-bg); box-shadow: inset 0 0 0 1px var(--accent-pill-border); }
 @container fw (max-width: 860px) {
   .nx-win-bar { grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto); }
-  .nx-win-do > span { display: none; }
+  .nx-win-do > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* unseen, still read aloud */
   .nx-win-do { padding: 0 10px; }
   .nx-win-bar > div:nth-child(2) { justify-content: center; }
 }

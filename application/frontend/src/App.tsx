@@ -662,8 +662,8 @@ export const App: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (isDialogOpen()) return; // a window is being filled in
-        setSearchOpen((prev) => !prev);
+        // Not on top of another window: it may be half filled in.
+        setSearchOpen((prev) => !prev && !isDialogOpen());
       }
     };
     window.addEventListener('keydown', onKeyDown);

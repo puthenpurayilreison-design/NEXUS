@@ -160,7 +160,7 @@ export const Spotlight: React.FC<{
   };
 
   return (
-    <GlassModal open={open} title="Search NEXUS" onClose={onClose}>
+    <GlassModal open={open} title="Search NEXUS" unsaved={false} onClose={onClose}>
       <div className="space-y-3">
         <label className="nx-field">
           <Search className="w-4 h-4 text-[var(--nexus-accent-ink)] shrink-0" />

@@ -25,7 +25,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### Corretto
 
-- **Nel Vault non si perde più quello che stai scrivendo.** La scheda si chiudeva se selezionavi il testo e lasciavi il mouse fuori, o con un clic fuori dopo Ctrl+A. Ora, se c'è qualcosa di scritto, si chiude solo con i suoi pulsanti: né clic fuori, né Esc, né F5, né Ctrl+K. Vale per tutte le finestre dell'app. Anche scorrere conta come uso, quindi il Vault non si blocca mentre leggi.
+- **Nel Vault non si perde più quello che stai scrivendo.** La scheda si chiudeva se selezionavi il testo e lasciavi il mouse fuori, o con un clic fuori dopo Ctrl+A. Ora, se c'è qualcosa di scritto, si chiude solo con i suoi pulsanti: né clic fuori, né Esc, né F5, né Ctrl+K. Vale per tutte le finestre dell'app dove si scrive, non per la ricerca. Anche scorrere conta come uso, quindi il Vault non si blocca mentre leggi.
 - **NEXUS AI non resta più bloccata a pensare.** Se gira in tondo o pensa troppo, NEXUS la ferma e le fa scrivere la risposta dai suoi appunti. Il segno verde compare solo quando un calcolo ha controllato davvero la risposta, e i numeri vengono riconosciuti comunque siano scritti.
 - NEXUS AI conta le lettere, rovescia le parole e calcola le date con uno strumento esatto, non a memoria.
 - Un clic molto veloce dopo aver cambiato un'opzione non va più a vuoto.

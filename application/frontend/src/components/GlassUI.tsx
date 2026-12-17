@@ -1831,13 +1831,14 @@ export const GlassModal: React.FC<{
   maxWidth?: string;
   preventClose?: boolean;
   testId?: string;
-  /** There is something in here that would be lost. Text typed inside counts by itself. */
+  /** There is something in here that would be lost. Left out, text typed inside counts
+   *  by itself; `false` is for a search or a quick check, where nothing is lost. */
   unsaved?: boolean;
 }> = ({
   open,
   title,
   subtitle,
-  unsaved = false,
+  unsaved,
   onClose,
   children,
   maxWidth = 'max-w-lg',
@@ -1855,8 +1856,9 @@ export const GlassModal: React.FC<{
   if (!open) written.current = false;
   const unsavedRef = useRef(unsaved);
   unsavedRef.current = unsaved;
+  const keeps = () => unsavedRef.current ?? (written.current && [...(dialogRef.current?.querySelectorAll<HTMLInputElement>(WRITTEN) ?? [])].some((el) => el.value.trim() !== ''));
   const leave = () => {
-    if (!written.current && !unsavedRef.current) return onCloseRef.current();
+    if (!keeps()) return onCloseRef.current();
     if (!isMotionDisabled()) dialogRef.current?.animate([{ scale: 1 }, { scale: 1.018 }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' });
     return undefined;
   };
@@ -1899,7 +1901,7 @@ export const GlassModal: React.FC<{
         return;
       }
       const reload = e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r') || (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'));
-      if (reload && (written.current || unsavedRef.current)) {
+      if (reload && keeps()) {
         e.preventDefault();
         return;
       }

@@ -104,7 +104,7 @@ export const Editor: React.FC<{
   };
 
   return (
-    <GlassModal open={open} title={item ? 'Edit' : 'New entry'} onClose={onClose} maxWidth="max-w-xl" unsaved={making}>
+    <GlassModal open={open} title={item ? 'Edit' : 'New entry'} onClose={onClose} maxWidth="max-w-xl" unsaved={making || undefined}>
       {v && (
         <form className="vt-form pd-side" onSubmit={(e) => void save(e)}>
           <SegmentedGlassBar<string>

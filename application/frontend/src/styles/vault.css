@@ -8,7 +8,7 @@
 :is(.vt-gate, .vt-form, .vt-sheet) :is(input, textarea):focus { border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
 :is(.vt-gate, .vt-form, .vt-sheet) input[aria-invalid='true'] { border-color: var(--status-danger-border); }
 .vt-form textarea { padding: 10px 13px; line-height: 1.5; resize: vertical; }
-.vt-link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--nexus-accent-ink); border-radius: 8px; }
+.vt-link { display: inline-flex; align-items: center; min-height: 24px; gap: 6px; font-size: 14px; font-weight: 600; color: var(--nexus-accent-ink); border-radius: 8px; }
 .vt-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .vt-link:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 3px; }
 

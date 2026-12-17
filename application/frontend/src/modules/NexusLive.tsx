@@ -1582,7 +1582,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
         )}
       </GlassModal>
 
-      <GlassModal open={groupsPanelOpen} onClose={() => setGroupsPanelOpen(false)} title={t.groups.title} maxWidth="max-w-md">
+      <GlassModal unsaved={false} open={groupsPanelOpen} onClose={() => setGroupsPanelOpen(false)} title={t.groups.title} maxWidth="max-w-md">
         <div className="rw-box tm-inner tm-tidy">
           {visibleGroups.length === 0 && <p className="vt-none"><Globe size={22} className="mx-auto mb-2" />{t.emptyFilters}</p>}
           {visibleGroups.map((g) => <SwitchRow key={`${g.playlist_id}-${g.group}`} title={g.group} note={`${g.count} ${t.ofChannels}`} on={!g.hidden} onChange={() => void setGroupHidden(g)} />)}
