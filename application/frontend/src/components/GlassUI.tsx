@@ -1815,6 +1815,9 @@ export const EmptyStatePanel: React.FC<{
 
 /** Open dialogs, oldest first. Keys belong to the last one only. */
 const openDialogs: object[] = [];
+export const isDialogOpen = (): boolean => openDialogs.length > 0;
+
+const WRITTEN = 'textarea, input:not([type]), input:is([type="text"], [type="password"], [type="email"], [type="url"], [type="tel"], [type="number"], [type="search"])';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -1828,10 +1831,13 @@ export const GlassModal: React.FC<{
   maxWidth?: string;
   preventClose?: boolean;
   testId?: string;
+  /** There is something in here that would be lost. Text typed inside counts by itself. */
+  unsaved?: boolean;
 }> = ({
   open,
   title,
   subtitle,
+  unsaved = false,
   onClose,
   children,
   maxWidth = 'max-w-lg',
@@ -1842,6 +1848,18 @@ export const GlassModal: React.FC<{
   onCloseRef.current = onClose;
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const still = isMotionDisabled();
+  // Something written is never thrown away by accident: not by a click beside the
+  // window, not by Escape, not by F5. Only the cross and the buttons close it then.
+  const written = useRef(false);
+  const pressedOutside = useRef(false);
+  if (!open) written.current = false;
+  const unsavedRef = useRef(unsaved);
+  unsavedRef.current = unsaved;
+  const leave = () => {
+    if (!written.current && !unsavedRef.current) return onCloseRef.current();
+    if (!isMotionDisabled()) dialogRef.current?.animate([{ scale: 1 }, { scale: 1.018 }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' });
+    return undefined;
+  };
   // The window comes out of the button that was pressed.
   const from = useRef({ x: 0, y: 12 });
 
@@ -1877,7 +1895,12 @@ export const GlassModal: React.FC<{
       if (openDialogs[openDialogs.length - 1] !== me) return;
       if (e.key === 'Escape' && !preventClose) {
         e.stopPropagation();
-        onCloseRef.current();
+        leave();
+        return;
+      }
+      const reload = e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r') || (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'));
+      if (reload && (written.current || unsavedRef.current)) {
+        e.preventDefault();
         return;
       }
       if (e.key !== 'Tab' || !dialogRef.current) return;
@@ -1914,8 +1937,13 @@ export const GlassModal: React.FC<{
       className="fixed inset-0 z-50 flex items-center justify-center p-4 nexus-modal-backdrop"
       style={open ? undefined : { pointerEvents: 'none' }}
       aria-hidden={open ? undefined : true}
-      onClick={() => {
-        if (open && !preventClose) onCloseRef.current();
+      onPointerDown={(e) => (pressedOutside.current = e.target === e.currentTarget)}
+      onClick={(e) => {
+        // Text selected with the mouse, or a scrollbar let go beside the window, ends
+        // in a "click" out here. Only a press that also began here closes it.
+        const meant = pressedOutside.current && e.target === e.currentTarget;
+        pressedOutside.current = false;
+        if (open && !preventClose && meant) leave();
       }}
     >
       <motion.div
@@ -1932,6 +1960,9 @@ export const GlassModal: React.FC<{
         transition={still ? { duration: 0 } : open ? { type: 'spring', stiffness: 400, damping: 34, opacity: { duration: 0.16 } } : { duration: 0.2, ease: [0.4, 0, 1, 1] }}
         className={`nx-modal nexus-floating-surface rounded-2xl w-full ${shown.maxWidth} outline-none`}
         onClick={(e) => e.stopPropagation()}
+        onInput={(e) => {
+          if ((e.target as HTMLElement).matches(WRITTEN)) written.current = true;
+        }}
       >
         <div className="nx-modal-head">
           <div className="min-w-0">

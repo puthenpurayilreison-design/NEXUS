@@ -5,7 +5,7 @@
 .qr-panes { display: grid; grid-template-columns: 178px minmax(0, 1fr) 360px; flex: 1; min-height: 0; }
 .qr-panes[data-two='true'] { grid-template-columns: minmax(0, 1fr) 380px; }
 .qr-panes > * { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
-.qr-form { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; max-width: 760px; width: 100%; margin: 0 auto; padding: 22px 26px 26px; }
+.qr-form { display: grid; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; max-width: 760px; width: 100%; margin: 0 auto; padding: 22px 26px 26px; }
 .qr-form h3 { font-size: 22px; font-weight: 690; letter-spacing: -0.022em; line-height: 1.2; }
 .qr-form h4 { margin: 8px 0 -6px; font-size: 13px; font-weight: 620; color: var(--text-muted); }
 .qr-kinds { display: grid; align-content: start; gap: 2px; padding: 12px 10px; border-right: 1px solid var(--border-subtle); background: var(--pane); }
@@ -48,7 +48,7 @@
 .qr-logo img { width: 48px; height: 48px; object-fit: contain; padding: 5px; border-radius: 12px; background: #fff; }
 .qr-logo .pd-field { flex: 1; max-width: 340px; }
 .qr-result.pd-side, .qr-found.pd-side { position: static; align-content: start; gap: 16px; padding: 22px; border-left: 1px solid var(--border-subtle); background: var(--pane); }
-.qr-code { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 26px; perspective: 900px; background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+.qr-code { position: relative; justify-self: center; width: min(100%, 340px); display: grid; place-items: center; aspect-ratio: 1; border-radius: 26px; perspective: 900px; background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
 .qr-code > div { width: 100%; height: 100%; }
 .qr-sheet { position: relative; width: 100%; height: 100%; border-radius: 26px; transition: transform 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2); filter: drop-shadow(0 18px 28px rgba(2, 8, 28, 0.34)); }
 .qr-sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 26px; opacity: 0; }

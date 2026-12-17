@@ -104,7 +104,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, wipe]);
-  // Typing and clicking here counts as use, also in the windows on top.
+  // Typing, clicking and scrolling here counts as use, also in the windows on top.
   useEffect(() => {
     if (!open) return undefined;
     let last = Date.now();
@@ -113,12 +113,9 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
       last = Date.now();
       void nexusRpc('vault_touch').catch(() => undefined);
     };
-    window.addEventListener('keydown', used, true);
-    window.addEventListener('pointerdown', used, true);
-    return () => {
-      window.removeEventListener('keydown', used, true);
-      window.removeEventListener('pointerdown', used, true);
-    };
+    const signs = ['keydown', 'pointerdown', 'wheel', 'scroll', 'input'] as const;
+    for (const s of signs) window.addEventListener(s, used, { capture: true, passive: true });
+    return () => signs.forEach((s) => window.removeEventListener(s, used, true));
   }, [open]);
 
   const health = useMemo(() => healthOf(items), [items]);
