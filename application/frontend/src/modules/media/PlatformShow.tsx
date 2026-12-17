@@ -1,6 +1,7 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SupportedPlatformLogoId } from '../../utils/platformDetect';
 import { useFrameLoop } from '../../components/motionKit';
+import { open3d, type Stage3d, type WorldId } from './stage3d';
 
 /* One world per platform, drawn behind the link. The logo lands after
    LANDING seconds and sets it in motion; then it calms down and goes on
@@ -157,7 +158,65 @@ const idle: Scene = ({ c, w, h, x, light }, t) => {
 
 const SCENES: Record<ShowId, Scene> = { idle, youtube, tiktok, instagram, facebook, x: xcom, site };
 
-export const PlatformShow: React.FC<{ id: ShowId; reading: boolean; light: boolean; gold: boolean; quiet: boolean; delay?: number }> = ({ id, reading, light, gold, quiet, delay = LANDING }) => {
+interface ShowProps { id: ShowId; reading: boolean; light: boolean; gold: boolean; quiet: boolean; delay?: number }
+
+/** The world in three dimensions; the flat drawing above where the computer cannot keep up. */
+export const PlatformShow: React.FC<ShowProps> = (p) => {
+  const [flat, setFlat] = useState(false);
+  const give = useCallback(() => setFlat(true), []);
+  return p.id === 'idle' || flat ? <Flat {...p} /> : <Deep {...p} id={p.id} onSlow={give} />;
+};
+
+const Deep: React.FC<ShowProps & { id: WorldId; onSlow: () => void }> = ({ id, reading, light, quiet, delay = LANDING, onSlow }) => {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<Stage3d | null>(null);
+  const s = useRef({ start: 0, last: 0, sum: 0, rate: 0, x: 0, y: 0, on: 0, wx: 0, wy: 0, won: 0, moved: 0, slow: 0, seen: 0 });
+  useLayoutEffect(() => { Object.assign(s.current, { start: performance.now() + delay * 1000, sum: 0, rate: 0, last: 0, slow: 0, seen: 0 }); }, [id, delay]);
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return undefined;
+    stage.current = open3d(el);
+    if (!stage.current) { onSlow(); return undefined; }
+    const box = el.parentElement ?? el;
+    const move = (e: PointerEvent) => { const r = el.getBoundingClientRect(); Object.assign(s.current, { wx: ((e.clientX - r.left) / r.width) * 2 - 1, wy: ((e.clientY - r.top) / r.height) * 2 - 1, won: 1, moved: performance.now() }); };
+    const leave = () => Object.assign(s.current, { wx: 0, wy: 0, won: 0, moved: performance.now() });
+    const lost = (e: Event) => { e.preventDefault(); onSlow(); };
+    box.addEventListener('pointermove', move, { passive: true });
+    box.addEventListener('pointerleave', leave);
+    el.addEventListener('webglcontextlost', lost);
+    return () => {
+      box.removeEventListener('pointermove', move);
+      box.removeEventListener('pointerleave', leave);
+      el.removeEventListener('webglcontextlost', lost);
+      stage.current?.end();
+      stage.current = null;
+    };
+  }, [onSlow]);
+  useFrameLoop(
+    canvas,
+    (now) => {
+      const el = canvas.current;
+      const q = s.current;
+      if (!el || !stage.current || !el.clientWidth) return;
+      const gap = q.last ? (now - q.last) / 1000 : 0;
+      const dt = Math.min(0.05, gap);
+      q.last = now;
+      const t = (now - q.start) / 1000;
+      if (t <= 0) return;
+      // Twenty-five slow pictures in the first seconds: this computer is better off with the flat one.
+      if (t < 5 && !document.hidden) { q.seen += 1; if (gap > 0.055) q.slow += 1; if (q.slow > 25 && q.slow > q.seen * 0.5) { onSlow(); return; } }
+      q.rate += ((reading ? 1 : 0) - q.rate) * Math.min(1, dt * 4);
+      q.sum += q.rate * dt;
+      const k = 1 - Math.exp(-7 * dt);
+      q.x += (q.wx - q.x) * k; q.y += (q.wy - q.y) * k; q.on += (q.won - q.on) * k;
+      stage.current.draw({ id, w: el.clientWidth, h: el.clientHeight, dpr: Math.min(1.5, window.devicePixelRatio || 1), t, busy: q.sum, light, hand: { x: q.x, y: q.y, on: q.on } });
+    },
+    { fps: () => (reading || performance.now() - s.current.start < 6000 || performance.now() - s.current.moved < 2500 ? 60 : 30), enabled: !quiet }
+  );
+  return <canvas ref={canvas} className="md-show" data-quiet={quiet || undefined} aria-hidden="true" />;
+};
+
+const Flat: React.FC<ShowProps> = ({ id, reading, light, gold, quiet, delay = LANDING }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const start = useRef(0);
   const busy = useRef({ sum: 0, rate: 0, last: 0 });
