@@ -1,6 +1,6 @@
 # ARENA: parti da qui
 
-Una pagina sola. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se fai così, una modifica piccola prende **10 minuti**, non ore.
+Aggiornata alla **1.0.0.48**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5. Se fai così, una modifica piccola prende **10 minuti**, non ore.
 
 ## 1. Il tuo computer non ha tutto, ed è normale
 
@@ -20,7 +20,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.48` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.49` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -32,7 +32,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.48
+./nexus new 1.0.0.49
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -77,13 +77,13 @@ Percorsi da `application/frontend/src/`.
 | Pagina | File | Motore (`nexus-core/src/`) |
 |---|---|---|
 | Home | `modules/HomeDashboard.tsx`, `modules/home/` | `activity.rs`, `readings.rs` |
-| NEXUS AI | `modules/AiAssistant.tsx` | `ai.rs`, `omnibrain_*.rs` |
+| NEXUS AI | `modules/AiAssistant.tsx`, `styles/ai.css` | `ai.rs` (parla col modello), `omnibrain_tools.rs` (calcoli esatti), `omnibrain_verifier.rs` (controlla la risposta), `omnibrain_policy.rs` (quanto può pensare) |
 | PC Analyzer | `modules/PcAnalyzer.tsx`, `modules/analyzer/` | `analyzer.rs` |
 | Media Downloader | `modules/MediaDownloader.tsx`, `modules/media/` | `media*.rs` |
-| Download Manager | `modules/DownloadManager.tsx` | `downloader.rs` |
-| Converter, Compressor | `modules/FileConverter.tsx`, `modules/UniversalCompressor.tsx`, `modules/files/` | `converter.rs`, `compressor.rs` |
+| Download Manager | `modules/DownloadManager.tsx` | `downloader.rs`, `many.rs` (un file con più connessioni) |
+| Converter, Compressor | `modules/FileConverter.tsx`, `modules/UniversalCompressor.tsx`, `modules/files/` | `converter.rs`, `compressor.rs`, `archives.rs` |
 | PDF Studio | `modules/PdfStudio.tsx`, `modules/pdf/` | `pdf_studio.rs` |
-| QR Studio | `modules/QrStudio.tsx`, `modules/qr/` | `qr.rs` |
+| QR Studio | `modules/QrStudio.tsx`, `modules/qr/`, `styles/tools.css` | `qr.rs` |
 | Private Vault | `modules/PrivateVault.tsx`, `modules/vault/` | `vault.rs` |
 | System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` | `cleaner.rs` |
 | Settings | `modules/SettingsCenter.tsx` | `settings.rs` |
@@ -94,23 +94,26 @@ Percorsi da `application/frontend/src/`.
 
 | Cosa | File |
 |---|---|
+| **Dynamic Island** (messaggi e lavori in alto) | `island/`: `index.ts` (come si usa), `kinds.ts` (icone, colori, priorità), `engine.ts` (la coda), `sources.ts` (chi la riempie), `Face.tsx` e `styles/island.css` (come appare), `spring.ts` (le molle), `TestBar.tsx` |
+| **Sfera di NEXUS AI** | l'immagine è `application/frontend/public/ai/sphere.webp`, il movimento `components/AiOrb.tsx` e `styles/showcase.css` (`.ai-orb`) |
+| Finestra di una pagina: barra col nome e colonne (AI, Vault, Temp Mail, Temp Number, QR) | `components/Win.tsx`, `styles/shell.css` (`.nx-win`) |
 | Colori, trasparenza e sfocatura dei 3 temi | `theme/themeRegistry.ts` |
 | Vetro: bordo, luce sotto il puntatore, luci dietro | `styles/glass.css`, `components/GlassLights.tsx` |
 | Micro-interazioni (icone, messaggi, etichette) | `styles/micro.css` |
 | Etichette delle icone: basta scrivere `title="…"` | `components/Tips.tsx` |
 | Pulsanti, finestre, selettori, cambio pagina | `components/GlassUI.tsx` |
 | Righe, interruttori, numeri delle impostazioni | `components/Rows.tsx` |
-| Menu a sinistra | `components/SidebarNav.tsx` |
+| Menu a sinistra, piastrelle colorate, barra in alto | `components/SidebarNav.tsx`, `styles/shell.css` |
 | Nomi e ordine delle pagine (lista `NAV_ITEMS`), barra in alto, messaggi | `App.tsx` |
-| Animazione di ogni piattaforma (YouTube, TikTok…) | `modules/media/PlatformShow.tsx` |
+| Mondo in 3D di ogni piattaforma (YouTube, TikTok…) | `modules/media/stage3d.ts` (le forme e la luce, in WebGL2), `modules/media/PlatformShow.tsx` (quando parte, e il disegno piatto per chi non ha WebGL) |
 | Volo del logo quando incolli un link | `modules/media/StageScene.tsx` |
 | **Crediti: nomi, ruoli, frasi, loghi** | `content/credits.ts`, un file solo. Le immagini sono in `application/frontend/public/credits/` |
-| Crediti: movimento | `components/AboutModal.tsx` (testi e loghi), `components/CreditsShow.tsx` (le luci, in GLSL), `components/CreditsDots.tsx` (per chi non ha WebGL) |
+| Crediti: movimento | `components/AboutModal.tsx` (testi e loghi), `components/CreditsFace.tsx` (le icone che rispondono al puntatore), `components/CreditsShow.tsx` (le luci, in GLSL), `components/CreditsDots.tsx` (per chi non ha WebGL) |
 | Scenette animate degli strumenti | disegni in `components/showcaseScenes.tsx`, movimenti in `styles/showcase.css`, riquadri in `components/Showcase.tsx` |
 | Scelta della scheda grafica (Home e PC Analyzer) | `state/graphics.ts` |
 | Disegni di PC Analyzer | `modules/analyzer/`: `Board` (il PC), `CoreHeat`, `MemoryMap`, `Dial` |
 | Quando le decorazioni si fermano | `utils/motion.ts`, `isCalm()` |
-| Stile di una pagina | `styles/<pagina>.css`; Settings, AI, LIVE, Temp e Crediti in `styles/pages.css` |
+| Stile di una pagina | `styles/<pagina>.css`; Settings, LIVE, Temp e Crediti in `styles/pages.css` |
 | Scene tonde della Home | `livingArt/` (si prova con `./nexus test living`) |
 
 ### Motore, finestra, pacchetti
@@ -129,7 +132,38 @@ Percorsi da `application/frontend/src/`.
 
 **Comando nuovo del motore**: aggiungi `"nome" => { … }` in `dispatch`, poi nella pagina `await nexusRpc<Tipo>('nome', { … })` da `api/client.ts`.
 
-## 5. Test
+## 5. L'aspetto: usa i pezzi pronti
+
+Dalla 1.0.0.48 tutta l'app segue lo stesso disegno, in stile Apple. Per una cosa nuova **non inventare un altro stile**: prendi il pezzo che c'è.
+
+| Ti serve | Usa |
+|---|---|
+| una pagina con barra e colonne | `<Win left={…} right={…}>` da `components/Win.tsx` |
+| l'icona colorata di uno strumento | classe `nx-tile` con `data-tool="nome"`: i colori sono in `styles/shell.css` |
+| un pulsante | `GlassButton`; nella barra di una pagina la classe `nx-win-do` |
+| una scelta fra poche voci | `SegmentedGlassBar` |
+| un menu con i tre puntini | `ActionMenu` |
+| una finestra sopra la pagina | `GlassModal` o `ConfirmDialog` |
+| un messaggio | `notify('testo', 'success')`, oppure l'isola qui sotto |
+
+**Un messaggio nell'isola**
+
+```ts
+import { island } from '../island';
+island.alert({ kind: 'mail', title: 'New mail', text: 'From Anna' });
+```
+
+Un tipo nuovo è una riga in `island/kinds.ts`. I lavori lunghi (download, conversioni) ci arrivano da soli da `island/sources.ts`. Per provarla: Settings, Appearance, "Open the test bar".
+
+**Movimento**
+
+- Si anima solo con `transform` e `opacity`: il resto fa ricalcolare la pagina e scatta.
+- Una cosa entra una volta e poi sta ferma. Risponde a chi la tocca, non si muove da sola.
+- Testi dell'app in inglese, corti, senza maiuscole a caso. Niente testi sotto gli 11 pixel.
+
+**Finestre con del testo dentro**: `GlassModal` non si chiude da sola quando c'è qualcosa di scritto (clic fuori, Esc, F5). È voluto, non toglierlo: prima nel Vault si perdeva tutto. Se il contenuto da non perdere non è testo scritto a mano, passa `unsaved`.
+
+## 6. Test
 
 Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha Rust e un browser può usare anche `./nexus test <nome>`.
 
@@ -145,6 +179,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `living` | scene tonde della Home |
 | `analyzer` | PC Analyzer e Home su un portatile con due schede grafiche finte |
 | `quiet` | quanto lavora l'app quando nessuno la tocca |
+| `island` | Dynamic Island: coda, priorità, raffiche, fotogrammi |
 | `vault_real` | Private Vault |
 | `ui` | errori dell'interfaccia in tutti i temi e grandezze: bordi, testi tagliati, sovrapposti o poco leggibili. `./nexus test ui 1440x900 gold-dark media` ne prova una parte |
 | `clean_real` | System Cleaner, con una cartella finta |
@@ -152,7 +187,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 
 Se un test cerca un testo che hai cambiato apposta, correggi il test.
 
-## 6. Regole
+## 7. Regole
 
 1. **Mai su `main`, mai `--force`.** Il merge lo decide Reison.
 2. **Il repository è pubblico**: niente password, chiavi, email, dati personali, link IPTV veri.
@@ -165,7 +200,7 @@ Se un test cerca un testo che hai cambiato apposta, correggi il test.
 9. Cerca i colori nelle variabili (`--text-primary`, `--nexus-accent`, `--mat-standard-bg`…), non scriverli a mano: così funzionano in tutti i temi.
 10. Di' solo quello che hai provato davvero. Qui la finestra si prova con Wine, non con Windows vero.
 
-## 7. Cartelle
+## 8. Cartelle
 
 | Cartella | Contiene |
 |---|---|
@@ -177,10 +212,14 @@ Se un test cerca un testo che hai cambiato apposta, correggi il test.
 | `archive/` | roba vecchia: non serve per lavorare, non leggerla |
 | `.run/` | creata dai comandi (dati, foto, rapporti), non va su GitHub |
 
-## 8. Se qualcosa non va
+## 9. Se qualcosa non va
 
 | Problema | Soluzione |
 |---|---|
+| `vault_real` si ferma subito alla chiave di recupero | la porta 4180 è occupata, di solito da una demo rimasta aperta: `./nexus stop` |
+| un test preme un pulsante e non succede niente | guarda se la pagina si è spostata durante il clic: è un errore vero dell'app, non del test |
+| `Cargo.lock` cambiato dopo una versione nuova | devono cambiare solo i pacchetti `nexus-*`; gli altri sono librerie |
+| release rifiutata per il CHANGELOG | c'è ancora una riga `- ` vuota |
 | `needs Rust` o `needs a browser` | è normale: usa il comando che ti suggerisce |
 | `port 4173 is already in use` | `./nexus stop`, oppure `PORT=4175 ./nexus demo` |
 | `./nexus wait` dice "Not finished yet" | fai altro, poi rilancialo |

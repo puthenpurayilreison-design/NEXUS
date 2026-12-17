@@ -2,6 +2,15 @@
 
 Da copiare e incollare. Una richiesta per volta: con sette compiti in un solo messaggio Arena si perde.
 
+## Prima volta dopo una versione nuova
+
+```
+Repository NEXUS. Il progetto è cambiato: ora main è alla versione più nuova.
+Butta il workspace vecchio e riparti da main: git fetch origin, poi git switch -c arena-lavoro origin/main.
+Leggi AGENTS.md, poi ARENA.md fino al punto 3 e il punto 5. Lancia ./nexus setup.
+Non cambiare niente. Dimmi in 3 righe: versione che vedi, se ./nexus check è verde, pronto o no.
+```
+
 ## Modifica piccola (testo, colore, logo)
 
 ```
@@ -15,7 +24,7 @@ Poi ./nexus ship e ./nexus wait. Non fare l'exe. Rispondi in 5 righe.
 ```
 Repository NEXUS. Leggi AGENTS.md e ARENA.md fino al punto 3 e seguili.
 Migliora la pagina [NOME]: [COSA VUOI VEDERE DI DIVERSO].
-Non toccare altre pagine. Aprimi l'anteprima con ./nexus demo.
+Usa i pezzi pronti del punto 5 di ARENA.md, non inventare un altro stile. Non toccare altre pagine. Aprimi l'anteprima con ./nexus demo.
 Poi ./nexus ship, ./nexus wait, e guarda le foto prima di dire che è fatto. Rispondi in 5 righe.
 ```
 

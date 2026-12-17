@@ -68,3 +68,27 @@ Platform-specific operations in `nexus-core` are cleanly isolated behind `#[cfg(
 - **Startup Apps (`analyzer.rs`):** Uses `winreg` (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) on Windows, `~/Library/LaunchAgents/*.plist` on macOS, and `~/.config/autostart/*.desktop` on Linux.
 - **File Explorer Integration (`lib.rs`):** Dispatches `explorer.exe /select,<path>` on Windows, `open -R <path>` on macOS, and `xdg-open` on Linux.
 - **External Companion Tools (`converter.rs` / `media.rs`):** Searches `<exe_dir>/bin/` (with `.exe` suffix on Windows) before falling back to system `PATH`.
+
+---
+
+## 4. What the released program is (1.0.0.48)
+
+The installers contain **`nexus-host`**: it serves the page on this computer only and opens it in its own WebView2 window (`win32_webview.rs`). `nexus-desktop` (Tauri) is kept in the workspace but is not what is released.
+
+### Newer parts of the engine (`nexus-core/src/`)
+
+| File | What it does |
+|---|---|
+| `many.rs` | One file over several connections: pieces, notes beside the `.part` file, resume, one speed limit for all of them. If the server refuses ranges it goes back to one connection |
+| `compressor.rs` | ZIP entries and the pictures of a PDF are worked on by every core, and written in order |
+| `media_runner.rs`, `media.rs` | What was read about a link is kept for ten minutes and given back to yt-dlp; if it has expired the link is read again |
+| `ai.rs`, `omnibrain_*.rs` | The question goes to the model with exact results from local tools. Thinking has its own room and is stopped when it repeats itself; the answer is then written from its notes. The verifier compares the tools' results with the answer |
+
+### Newer parts of the page (`frontend/src/`)
+
+| File | What it does |
+|---|---|
+| `island/` | The Dynamic Island. `engine.ts` is a plain queue without React: priorities, merging of the same message, a digest for bursts. `IslandView.tsx` draws one message with springs (`spring.ts`), changing only `transform`, `opacity` and the outline |
+| `modules/media/stage3d.ts` | One WebGL2 program that draws rounded boxes for every platform. It stops by itself and falls back to a flat drawing |
+| `components/Win.tsx`, `styles/shell.css` | The window pattern shared by AI, Vault, Temp Mail, Temp Number and QR Studio |
+| `components/GlassUI.tsx` | `GlassModal` does not close by accident while it holds something written |

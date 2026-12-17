@@ -31,8 +31,10 @@
 | **Altri strumenti** | NEXUS LIVE | Le tue playlist TV |
 | | Temp Mail | Indirizzi email usa e getta |
 | | Temp Number | Numeri pubblici che ricevono SMS |
-| | QR Studio | Crea, controlla e legge codici QR |
-| | Download Manager | Scarica da un link, con pausa e ripresa |
+| | QR Studio | Crea codici QR, li rilegge per controllo, legge quelli degli altri |
+| | Download Manager | Scarica da un link con più connessioni, pausa e ripresa |
+
+In alto c'è la **Dynamic Island**: download, conversioni, email e codici in una sola pillola che si apre. Si spegne nelle impostazioni.
 
 Tre temi (NEXUS, Glassmorphism, Gold), ognuno chiaro e scuro.
 

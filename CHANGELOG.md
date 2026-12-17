@@ -8,7 +8,32 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### Novità
 
-- 
+- **Dynamic Island.** Download, conversioni, email, codici e messaggi stanno in una pillola in alto che si allarga, si divide in due e si richiude con molle vere. Mostra avanzamento, velocità e miniatura, mette in fila i messaggi per importanza e riunisce le raffiche. Si spegne nelle impostazioni, dove c'è anche una barra per provarla.
+- **Tutta l'app in stile Apple**: menu a sinistra staccato dal bordo con piastrelle colorate, NEXUS AI, Vault, Temp Mail, Temp Number e QR Studio come finestre vere, con barra e colonne.
+- **NEXUS AI ha un volto nuovo**: la sfera di vetro con la N. Si inclina verso il puntatore, e una luce le gira intorno solo mentre lavora davvero.
+- **Media Downloader in 3D**: ogni piattaforma ha il suo mondo, disegnato dalla scheda grafica. Senza WebGL resta il disegno piatto.
+- **Vault**: si apre come una schermata di accesso, con la ghiera che gira; le voci hanno una scheda vera con icona e colore.
+- **QR Studio**: il codice si trasforma quadretto per quadretto mentre scrivi.
+- **Crediti**: le icone crescono sotto il puntatore come nel Dock, con le luci che girano intorno, e rispondono al clic.
+
+### Più veloce
+
+- **Download con più connessioni** (fino a 8) quando il sito le accetta, con pausa e ripresa. Con un server di prova che limita ogni connessione: 2,6 secondi al posto di 10,5.
+- **ZIP e PDF usano tutti i core**: con due core, 240 file in 19,7 secondi al posto di 38, e 14 foto in un PDF in 54 al posto di 107.
+- Le librerie che lavorano di più (immagini, impronte, compressione) sono compilate per la velocità: ridurre una foto da 12 megapixel è circa sei volte più rapido.
+- Un link già letto non viene letto una seconda volta quando premi Download.
+
+### Corretto
+
+- **Nel Vault non si perde più quello che stai scrivendo.** La scheda si chiudeva se selezionavi il testo e lasciavi il mouse fuori, o con un clic fuori dopo Ctrl+A. Ora, se c'è qualcosa di scritto, si chiude solo con i suoi pulsanti: né clic fuori, né Esc, né F5, né Ctrl+K. Vale per tutte le finestre dell'app. Anche scorrere conta come uso, quindi il Vault non si blocca mentre leggi.
+- **NEXUS AI non resta più bloccata a pensare.** Se gira in tondo o pensa troppo, NEXUS la ferma e le fa scrivere la risposta dai suoi appunti. Il segno verde compare solo quando un calcolo ha controllato davvero la risposta, e i numeri vengono riconosciuti comunque siano scritti.
+- NEXUS AI conta le lettere, rovescia le parole e calcola le date con uno strumento esatto, non a memoria.
+- Un clic molto veloce dopo aver cambiato un'opzione non va più a vuoto.
+
+### Progetto
+
+- ARENA.md rinnovata: i file nuovi, i pezzi pronti da usare, gli errori già visti. Nuovo test `island`.
+- `./nexus bump` cambia solo i pacchetti di NEXUS, non le librerie che per caso hanno lo stesso numero.
 
 ## 1.0.0.47
 
