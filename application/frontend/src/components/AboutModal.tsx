@@ -33,7 +33,7 @@ const CAST: { role: string; who: Who[] }[] = [
   { role: 'Idea and direction', who: ['reison'] },
   { role: 'Design and code', who: ['arena', 'claude'] },
   { role: 'Prompts', who: ['reison', 'chatgpt', 'gemini'] },
-  { role: 'Pictures', who: ['arena', 'chatgpt', 'grok', 'gemini'] },
+  { role: 'Ideas and General Help', who: ['arena', 'chatgpt', 'grok', 'gemini'] },
 ];
 
 const Face: React.FC<{ who: Who; large?: boolean }> = ({ who, large }) => {
