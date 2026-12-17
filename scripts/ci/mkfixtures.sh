@@ -51,7 +51,7 @@ mkdir -p "$1/mdata/Nexus-Videos" "$1/dl" "$1/conv" "$1/bak"
 echo "== 3. relazione.pdf (7 pages, exact A4) + allegato.pdf (3 pages with Anna Conti) =="
 node - <<'JS'
 import { createRequire } from 'module';
-const require = createRequire(process.cwd() + '/../application/frontend/node_modules/noop.js');
+const require = createRequire(process.cwd() + '/../../application/frontend/node_modules/noop.js');
 const { chromium } = require('playwright');
 const fs = require('fs');
 let exe = '/usr/bin/google-chrome';
