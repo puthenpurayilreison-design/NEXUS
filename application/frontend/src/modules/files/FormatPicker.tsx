@@ -41,8 +41,10 @@ export const FormatPicker: React.FC<{
       const t = e.target as Node;
       if (!s?.contains(t) && !button.current?.contains(t)) close(false);
     };
-    const scrolled = (e: Event) => {
-      if (!s?.contains(e.target as Node)) close(false);
+    // The last bit of a scroll does not close it, only a button that really moved away.
+    const scrolled = () => {
+      const now = button.current?.getBoundingClientRect();
+      if (!now || !b || Math.abs(now.top - b.top) + Math.abs(now.left - b.left) > 60) close(false);
     };
     const gone = () => close(false);
     window.addEventListener('pointerdown', away, true);
