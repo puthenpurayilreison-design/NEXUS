@@ -27,6 +27,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 - README nuovo, pagina **Releases** con i pacchetti, moduli per segnalare errori e idee, licenza e sicurezza dove GitHub le cerca.
 - `installers/` contiene solo la versione attuale: le altre sono in `installers/old/`. `CONTENUTO.md` è diventato `installers/README.md`.
+- Nomi, ruoli, frasi e loghi dei crediti in un file solo, `content/credits.ts`. Nuovi comandi `./nexus new` e `./nexus find`.
 - `./nexus test ui` cerca da solo gli errori dell'interfaccia: bordi, testi tagliati, sovrapposti o poco leggibili.
 - Due test di System Cleaner non misurano più il tempo su Windows: spostavano i file in una cartella finta, mentre su Windows NEXUS usa il Cestino. Controllano ancora che ogni file venga spostato. La velocità con il Cestino vero non è misurata.
 

@@ -6,39 +6,12 @@ import { nexusRpc } from '../api/client';
 import type { AppInfo } from '../types/nexus';
 import { isMotionDisabled, NexusLogoMark } from './GlassUI';
 import { CreditsShow, type Act } from './CreditsShow';
-
-/* A picture called `claude` in src/assets/credits (png, svg or webp) takes the
-   place of the sign drawn below. Other files there are ignored. */
-const SUPPLIED = Object.values(import.meta.glob('../assets/credits/claude.{png,svg,webp}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)[0];
-
-/** Our own sign for Claude, not a logo: two voices, one inside the other. */
-const ClaudeSign: React.FC = () => (
-  <svg viewBox="0 0 64 64" aria-hidden="true" className="cr-sign">
-    <path d="M14 18h26a9 9 0 0 1 9 9v7a9 9 0 0 1-9 9H27l-9 8v-8.4A9 9 0 0 1 9 34v-7a9 9 0 0 1 5-9Z" pathLength={1} />
-    <path d="M22 27h14M22 34h8" pathLength={1} />
-  </svg>
-);
-
-const PEOPLE = {
-  arena: { name: 'Arena AI', logo: './credits/arena-ai.png' },
-  claude: { name: 'Claude', logo: SUPPLIED ?? null },
-  reison: { name: 'Reison', logo: './credits/reison.png' },
-  chatgpt: { name: 'ChatGPT', logo: './credits/chatgpt.png' },
-  gemini: { name: 'Gemini', logo: './credits/gemini.png' },
-  grok: { name: 'Grok AI', logo: './credits/grok-ai.png' },
-} as const;
-type Who = keyof typeof PEOPLE;
-
-const CAST: { role: string; who: Who[] }[] = [
-  { role: 'Idea and direction', who: ['reison'] },
-  { role: 'Design and code', who: ['arena', 'claude'] },
-  { role: 'Assistants', who: ['reison', 'chatgpt', 'gemini'] },
-  { role: 'General Help', who: ['arena', 'chatgpt', 'grok', 'gemini'] },
-];
+// Names, roles, sentences and logos are in content/credits.ts
+import { PEOPLE, ROLES, TEXT, type Who } from '../content/credits';
 
 const Face: React.FC<{ who: Who; large?: boolean }> = ({ who, large }) => {
   const p = PEOPLE[who];
-  return <span className="cr-face" data-who={who} data-large={large || undefined}>{p.logo ? <img src={p.logo} alt="" draggable={false} /> : <ClaudeSign />}</span>;
+  return <span className="cr-face" data-who={who} data-large={large || undefined}><img src={p.logo} alt="" draggable={false} /></span>;
 };
 
 const ACTS: Act[] = ['name', 'pair', 'cast'];
@@ -112,8 +85,8 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
           <AnimatePresence mode="wait" initial={false}>
             {act === 'name' && (
               <motion.section key={`n${round}`} className="cr-act cr-name" exit={{ opacity: 0, transition: { duration: 0.22 } }}>
-                <h2>NEXUS</h2>
-                <motion.p {...rise(1.7)}>Made by Reison</motion.p>
+                <h2>{TEXT.title}</h2>
+                <motion.p {...rise(1.7)}>{TEXT.madeBy}</motion.p>
               </motion.section>
             )}
             {act === 'pair' && (
@@ -124,23 +97,23 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
                   <motion.div initial={{ x: 190, opacity: 0, rotate: 14, scale: 0.7 }} animate={{ x: [190, 70, 70, -14, 0], opacity: 1, rotate: [14, 4, 4, -3, 0], scale: [0.7, 1, 1, 1.07, 1] }} transition={{ duration: 2.1, times: [0, 0.34, 0.6, 0.76, 1], ease: ['easeOut', 'linear', 'easeIn', 'easeOut'], opacity: { duration: 0.5 } }}><Face who="claude" large /></motion.div>
                   <motion.i aria-hidden="true" className="cr-wave" initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: [0.2, 0.4, 4.4], opacity: [0, 0.9, 0] }} transition={{ duration: 1.1, delay: 1.5, times: [0, 0.08, 1], ease: [0.16, 1, 0.3, 1] }} />
                 </div>
-                <h2 aria-label="Arena and Claude">
-                  {[...'Arena × Claude'].map((ch, i) => (ch === ' ' ? ' ' : <motion.span key={i} aria-hidden="true" initial={{ opacity: 0, y: 34, rotateX: -80 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 22, delay: 1.85 + i * 0.035 }}>{ch}</motion.span>))}
+                <h2 aria-label={TEXT.pair.replace('×', 'and')}>
+                  {[...TEXT.pair].map((ch, i) => (ch === ' ' ? ' ' : <motion.span key={i} aria-hidden="true" initial={{ opacity: 0, y: 34, rotateX: -80 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 22, delay: 1.85 + i * 0.035 }}>{ch}</motion.span>))}
                 </h2>
-                <motion.p {...rise(2.5)}>They built NEXUS together, with Reison directing.</motion.p>
+                <motion.p {...rise(2.5)}>{TEXT.pairNote}</motion.p>
               </motion.section>
             )}
             {act === 'cast' && (
               <motion.section key={`c${round}`} className="cr-act cr-cast" data-testid="about-credits-section" exit={{ opacity: 0, transition: { duration: 0.2 } }}>
-                <motion.div {...rise(0)} className="cr-brand"><NexusLogoMark size={64} interactive={false} /><h2>NEXUS</h2></motion.div>
+                <motion.div {...rise(0)} className="cr-brand"><NexusLogoMark size={64} interactive={false} /><h2>{TEXT.title}</h2></motion.div>
                 <ul>
-                  {CAST.map((r, i) => (
+                  {ROLES.map((r, i) => (
                     <motion.li key={r.role} data-testid={`credit-row-${i + 1}`} {...rise(0.14 + i * 0.13)}>
                       <span>{r.role}</span>
                       <div>
                         {r.who.map((w, k) => (
                           <React.Fragment key={w}>
-                            {i === 1 && k > 0 && <em aria-hidden="true">×</em>}
+                            {r.together && k > 0 && <em aria-hidden="true">×</em>}
                             <motion.b initial={still ? false : { opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 19, delay: 0.32 + i * 0.13 + k * 0.07 }}><Face who={w} />{PEOPLE[w].name}</motion.b>
                           </React.Fragment>
                         ))}
@@ -148,7 +121,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
                     </motion.li>
                   ))}
                 </ul>
-                <motion.p {...rise(0.9)}>{version ? `Version ${version}. ` : ''}Thanks to the open source projects inside NEXUS.</motion.p>
+                <motion.p {...rise(0.9)}>{version ? `Version ${version}. ` : ''}{TEXT.thanks}</motion.p>
               </motion.section>
             )}
           </AnimatePresence>

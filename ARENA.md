@@ -18,18 +18,16 @@ NEXUS è un programma per Windows fatto di due pezzi:
 | la foto di una pagina, con dati finti | `./nexus look media glassmorphism-dark` (finisce in `.run/shots/`) |
 | sapere se ho rotto qualcosa | `./nexus check` |
 | provare a fondo una parte | `./nexus test pages` (gli altri nomi sono al punto 5) |
-| cambiare versione | `./nexus bump 1.0.0.46` |
+| sapere quale file aprire | `./nexus find crediti` |
+| iniziare una versione nuova | `./nexus new 1.0.0.46` |
+| cambiare solo il numero di versione | `./nexus bump 1.0.0.46` |
 | mandare e far costruire l'exe | `./nexus ship "cosa ho cambiato"` |
 
 ## 3. Il giro di lavoro
 
 ```bash
-git fetch origin
-git switch claude-1.0.0.45                 # l'ultimo branch buono
-git pull
-git switch -c arena-1.0.0.46               # un branch nuovo: mai su main
-./nexus setup
-./nexus bump 1.0.0.46
+./nexus new 1.0.0.46                       # branch arena-1.0.0.46, partendo dalla versione più nuova
+./nexus setup                              # solo la prima volta
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus look media                         # guarda la foto prima di dire che è fatto
 ./nexus ship "Media: pulsante più grande"
@@ -75,8 +73,8 @@ Percorsi da `application/frontend/src/`.
 | Nomi e ordine delle pagine (lista `NAV_ITEMS`), barra in alto, messaggi | `App.tsx` |
 | Animazione di ogni piattaforma (YouTube, TikTok…) | `modules/media/PlatformShow.tsx` |
 | Volo del logo quando incolli un link | `modules/media/StageScene.tsx` |
-| Crediti: nomi e ruoli (lista `CAST`), film | `components/AboutModal.tsx`, `components/CreditsShow.tsx` |
-| Loghi dei crediti | `assets/credits/` |
+| **Crediti: nomi, ruoli, frasi, loghi** | `content/credits.ts`, un file solo. Le immagini sono in `application/frontend/public/credits/` |
+| Crediti: movimento | `components/AboutModal.tsx`, `components/CreditsShow.tsx` |
 | Stile di una pagina | `styles/<pagina>.css`; Settings, AI, LIVE, Temp e Crediti in `styles/pages.css` |
 | Scene tonde della Home | `livingArt/` |
 
@@ -132,7 +130,7 @@ Se un test cerca un testo che hai cambiato apposta, correggi il test.
 | `scripts/` | installer e script di GitHub |
 | `installers/` | i pacchetti della versione attuale, gli altri in `old/` |
 | `documentation/` | architettura, sicurezza, screenshot |
-| `archive/` | roba vecchia: non serve per lavorare |
+| `archive/` | roba vecchia: non serve per lavorare, non leggerla |
 | `.run/` | creata dai comandi (dati, foto, log), non va su GitHub |
 
 ## 8. Se qualcosa non va

@@ -1,0 +1,35 @@
+/**
+ * CREDITS: everything you can read or see there is in this file.
+ *
+ * - Change a role or a sentence: edit the text below.
+ * - Change a logo: replace the picture in  application/frontend/public/credits/
+ * - Add a person: one line in PEOPLE (with a picture), then the name in ROLES.
+ *
+ * The movement is elsewhere: components/AboutModal.tsx and CreditsShow.tsx
+ */
+export const PEOPLE = {
+  arena: { name: 'Arena AI', logo: './credits/arena-ai.png' },
+  claude: { name: 'Claude', logo: './credits/claude.webp' },
+  reison: { name: 'Reison', logo: './credits/reison.png' },
+  chatgpt: { name: 'ChatGPT', logo: './credits/chatgpt.png' },
+  gemini: { name: 'Gemini', logo: './credits/gemini.png' },
+  grok: { name: 'Grok AI', logo: './credits/grok-ai.png' },
+} as const;
+
+export type Who = keyof typeof PEOPLE;
+
+/** `together` puts a × between the names. */
+export const ROLES: { role: string; who: Who[]; together?: boolean }[] = [
+  { role: 'Idea and direction', who: ['reison'] },
+  { role: 'Design and code', who: ['arena', 'claude'], together: true },
+  { role: 'Assistants', who: ['reison', 'chatgpt', 'gemini'] },
+  { role: 'General Help', who: ['arena', 'chatgpt', 'grok', 'gemini'] },
+];
+
+export const TEXT = {
+  title: 'NEXUS',
+  madeBy: 'Made by Reison',
+  pair: 'Arena × Claude',
+  pairNote: 'They built NEXUS together, with Reison directing.',
+  thanks: 'Thanks to the open source projects inside NEXUS.',
+};
