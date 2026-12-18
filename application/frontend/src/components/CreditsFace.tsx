@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { PEOPLE, type Who } from '../content/credits';
+import React, { useEffect, useRef } from 'react';
+import { LOGOS, PEOPLE, type Who } from '../content/credits';
 import { isMotionDisabled } from '../utils/motion';
 
 /**
@@ -13,15 +13,8 @@ export interface Call { x: number; y: number; r: number; power: number; burst: n
 export const noCall = (): Call => ({ x: 0, y: 0, r: 30, power: 0, burst: -9 });
 
 export const Face: React.FC<{ who: Who; large?: boolean }> = ({ who, large }) => {
-  const [turns, setTurns] = useState(0);
-  return (
-    <span className="cr-face" data-who={who} data-large={large || undefined} onClick={() => setTurns((n) => n + 1)}>
-      <span className="cr-tile">
-        <span key={turns} data-turn={turns > 0 || undefined}><img src={PEOPLE[who].logo} alt="" draggable={false} /></span>
-      </span>
-      {turns > 0 && <i key={turns} aria-hidden="true" />}
-    </span>
-  );
+  const {width,x,y}=LOGOS[who];
+  return <span className="cr-face" data-who={who} data-large={large || undefined}><span className="cr-tile"><span><img src={PEOPLE[who].logo} alt="" draggable={false} style={{width:`${width}%`,height:'auto',maxWidth:'none',transform:`translate(${x}%,${y}%)`}}/></span></span></span>;
 };
 
 interface Spring { v: number; speed: number }

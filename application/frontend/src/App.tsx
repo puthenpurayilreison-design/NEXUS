@@ -28,6 +28,7 @@ import {
   QrCode,
   RefreshCw,
   Search,
+  Send,
   Settings,
   ShieldAlert,
   Sparkles,
@@ -86,6 +87,7 @@ import {
 import { nexusAiStore, useNexusAiStore } from './api/aiService';
 
 const MODULE_LOADERS = {
+  transfers: () => import('./modules/Transfers').then(m => ({default:m.Transfers})),
   ai: () => import('./modules/AiAssistant').then((m) => ({ default: m.AiAssistant })),
   media: () =>
     import('./modules/MediaDownloader').then((m) => ({ default: m.MediaDownloader })),
@@ -116,6 +118,7 @@ const MODULE_LOADERS = {
     import('./modules/SettingsCenter').then((m) => ({ default: m.SettingsCenter })),
 } as const;
 
+const Transfers = React.lazy(MODULE_LOADERS.transfers);
 const AiAssistant = React.lazy(MODULE_LOADERS.ai);
 const MediaDownloader = React.lazy(MODULE_LOADERS.media);
 const NexusLive = React.lazy(MODULE_LOADERS.live);
@@ -161,6 +164,7 @@ const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   { id: 'ai', label: 'NEXUS AI', subtitle: 'Runs on this computer', group: 'Core & Intelligence', icon: Bot },
   { id: 'analyzer', label: 'PC Analyzer', subtitle: 'Hardware and performance', group: 'Core & Intelligence', icon: Cpu },
   { id: 'media', label: 'Media Downloader', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
+  { id: 'transfers', label: 'NEXUS Transfers', subtitle: 'Send a file with a link that expires', group: 'Media & Transfers', icon: Send },
   { id: 'converter', label: 'File Converter', subtitle: 'Change the format', group: 'File & Document Studio', icon: RefreshCw },
   { id: 'compressor', label: 'Compressor', subtitle: 'Smaller files', group: 'File & Document Studio', icon: Minimize2 },
   { id: 'images-pdf', label: 'PDF Studio', subtitle: 'Everything for PDFs', group: 'File & Document Studio', icon: Layers },
@@ -170,7 +174,7 @@ const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   // r37: NEXUS LIVE moved from the main sidebar into the collapsible OTHER
   // section (user requirement) — same module id/route, first OTHER entry.
   { id: 'live', label: 'NEXUS LIVE', subtitle: 'Your TV playlists', group: 'Altro', icon: Tv },
-  { id: 'tempmail', label: 'Temp Mail', subtitle: 'Throwaway addresses', group: 'Altro', icon: Mail },
+  { id: 'tempmail', label: 'TempAlias', subtitle: 'Throwaway and alias addresses', group: 'Altro', icon: Mail },
   { id: 'tempnumber', label: 'Temp Number', subtitle: 'Public SMS numbers', group: 'Altro', icon: Smartphone },
   { id: 'qr', label: 'QR Studio', subtitle: 'Create and read codes', group: 'Altro', icon: QrCode },
   { id: 'downloads', label: 'Download Manager', subtitle: 'Files from any link', group: 'Altro', icon: ArrowDownToLine },
@@ -210,7 +214,7 @@ function resolveRouteFromHash(rawHash: string): {
   if (clean === 'vault' || clean === 'pc-vault' || clean === 'private-vault') {
     return { moduleId: 'vault' };
   }
-  if (clean === 'tempmail' || clean === 'temp-mail' || clean === 'disposable-mail') {
+  if (clean === 'tempmail' || clean === 'tempalias' || clean === 'temp-alias' || clean === 'temp-mail' || clean === 'disposable-mail') {
     return { moduleId: 'tempmail' };
   }
   if (clean === 'analyzer' || clean === 'pc-analyzer') {
@@ -243,6 +247,7 @@ function resolveRouteFromHash(rawHash: string): {
 const BOOT_SNAPSHOT = readThemeBootSnapshot();
 
 const DEFAULT_SETTINGS: AppSettings = {
+  transfers_share_base: 'https://puthenpurayilreison-design.github.io/NEXUS/',
   theme_id: BOOT_SNAPSHOT.theme_id,
   theme: BOOT_SNAPSHOT.theme,
   accent_color: BOOT_SNAPSHOT.accent_color,
@@ -1112,7 +1117,7 @@ export const App: React.FC = () => {
       <div className="flex-1 flex flex-col h-full min-w-0 relative z-10 nexus-tabbar-pad">
         <header data-surface="liquid-glass-topbar" className="nx-bar" data-over={under || undefined}>
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <button type="button" data-testid="global-search-trigger" className="nx-search" onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setSearchOpen(true); }}>
+            <button type="button" data-testid="global-search-trigger" aria-label="Search NEXUS" className="nx-search" onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setSearchOpen(true); }}>
               <Search size={15} /><span>Search or paste a link</span><kbd>Ctrl K</kbd>
             </button>
             {/* The name of the page comes up here when its title has scrolled away. */}
@@ -1338,6 +1343,7 @@ export const App: React.FC = () => {
                 {activeModule === 'ai' && (
                   <AiAssistant settings={settings} notify={notify} />
                 )}
+                {activeModule === 'transfers' && <Transfers/>}
                 {activeModule === 'media' && (
                   <MediaDownloader
                     onNavigate={navigateToModule}

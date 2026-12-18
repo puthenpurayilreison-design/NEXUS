@@ -21,6 +21,7 @@ pub struct StructuredLogger {
     entries: Arc<Mutex<VecDeque<LogEntry>>>,
     redaction_regex: Arc<Regex>,
     recovery_regex: Arc<Regex>,
+    provider_regex: Arc<Regex>,
 }
 
 impl Default for StructuredLogger {
@@ -39,11 +40,13 @@ impl StructuredLogger {
             entries: Arc::new(Mutex::new(VecDeque::with_capacity(MAX_LOG_ENTRIES))),
             redaction_regex: Arc::new(redaction_regex),
             recovery_regex: Arc::new(recovery_regex),
+            provider_regex: Arc::new(Regex::new(r#"(?i)(?:\b(?:bearer|basic)\s+[a-z0-9._~+/=|-]+|(?:addy|pixeldrain)_api_key[\s"':=]+[^\s,;'"}]+)"#).expect("provider credentials")),
         }
     }
 
     pub fn redact(&self, raw: &str) -> String {
-        let step1 = self.redaction_regex.replace_all(raw, "$1=[REDACTED]");
+        let safe = self.provider_regex.replace_all(raw, "[REDACTED]");
+        let step1 = self.redaction_regex.replace_all(&safe, "$1=[REDACTED]");
         self.recovery_regex
             .replace_all(&step1, "[REDACTED-RECOVERY-KEY]")
             .into_owned()
@@ -89,6 +92,14 @@ impl StructuredLogger {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn redacts_provider_keys_and_auth_headers() {
+        let l = StructuredLogger::new();
+        for text in [r#"{"addy_api_key":"abc123"}"#, "pixeldrain_api_key=abc123", "Authorization: Bearer abc123", "Authorization: Basic abc123"] {
+            assert!(!l.redact(text).contains("abc123"));
+        }
+    }
 
     #[test]
     fn redacts_passwords_and_recovery_keys() {

@@ -7,7 +7,7 @@ import { explain } from './model';
 import { installComponent } from './mediaStore';
 import type { Notify } from './actions';
 
-type Part = 'yt-dlp' | 'ffmpeg' | 'deno';
+type Part = 'yt-dlp' | 'ffmpeg' | 'deno' | 'gallery-dl';
 
 const STEP = { downloading: 'Downloading', verifying: 'Checking it against the published checksum', unpacking: 'Unpacking' } as const;
 
@@ -65,6 +65,12 @@ export const EngineDialog: React.FC<{ open: boolean; onClose: () => void; engine
       version: engine?.ffmpeg_version ?? '',
       action: engine && !engine.ffmpeg_available && engine.ffmpeg_installable ? { label: 'Install', force: false } : null,
       hint: engine && !engine.ffmpeg_available && !engine.ffmpeg_installable ? 'Install it with the package manager of your system, for example: sudo apt install ffmpeg' : undefined,
+    },
+    {
+      id: 'gallery-dl', name: 'Public albums', what: 'gallery-dl lists photos and videos without using an account.',
+      have: !!engine?.gallery_available, version: engine?.gallery_version ?? '',
+      action: engine?.gallery_installable ? {label: engine.gallery_available ? 'Install verified version' : 'Install gallery-dl', force: engine.gallery_available} : null,
+      hint: engine && !engine.gallery_installable ? 'Install gallery-dl for your system and add it to PATH.' : undefined,
     },
     {
       id: 'deno',

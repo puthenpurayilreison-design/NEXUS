@@ -2163,6 +2163,7 @@ impl AiManager {
             .and_then(|p| p.parse::<u16>().ok());
 
         let sync_fut = tokio::task::spawn_blocking(move || {
+            if let Some(output)=crate::omnibrain_chemistry::run(&prompt_owned).or_else(||crate::omnibrain_network::run(&prompt_owned)){return vec![output];}
             let mut list = Vec::new();
             if let Some(o) = run_binary_ascii_tool(&prompt_owned) {
                 list.push(o);
@@ -2852,9 +2853,9 @@ impl AiManager {
                     "verification": ver_report,
                 });
                 let exec_summary = format!(
-                    "Mode: DETERMINISTIC_TOOL | Executed {} tool(s) locally in {:.2}ms with 100% byte/math verification.",
+                    "Mode: DETERMINISTIC_TOOL | Executed {} tool(s) locally in {:.2}ms; {} returned verified results.",
                     tool_outputs.len(),
-                    total_ms
+                    total_ms, tool_outputs.iter().filter(|t|t.ok && t.verified).count()
                 );
                 let _ = manager.update_assistant_message_with_meta(
                     &assistant_msg_id,

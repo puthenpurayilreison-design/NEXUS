@@ -22,7 +22,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.51` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.52` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -34,7 +34,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.51
+./nexus new 1.0.0.52
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -90,6 +90,11 @@ Percorsi da `application/frontend/src/`.
 | System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` | `cleaner.rs` |
 | Settings | `modules/SettingsCenter.tsx` | `settings.rs` |
 | NEXUS LIVE | `modules/NexusLive.tsx` | `live.rs` |
+| Album pubblici | `modules/media/EngineDialog.tsx`, `ResultCard.tsx` | `gallery.rs`, `media_engine.rs`, `media_runner.rs` |
+| SponsorBlock | `modules/media/SponsorOptions.tsx`, Settings › Downloads | `sponsorblock.rs`, `media_runner.rs` |
+| Humanizer | `modules/HumanizeDialog.tsx`, `AiAssistant.tsx` | `humanizer.rs`, `data/humanizer/` |
+| NEXUS Transfers | `modules/Transfers.tsx`, `modules/settings/PixelAccount.tsx`, `share/index.html` | `transfers.rs`, `transfers/jobs.rs` |
+| TempAlias: sezione Alias e Accounts | `modules/AliasPanel.tsx`, `SettingsCenter.tsx` | `alias.rs`, `tempmail/keyring.rs` |
 | Temp Mail, Temp Number | `modules/TempMail.tsx`, `modules/TempNumber.tsx` | `tempmail/`, `tempnumber/` |
 
 ### Aspetto e movimento
@@ -179,6 +184,10 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `qr_real` | QR Studio |
 | `media_real`, `media_api` | Media Downloader, con un sito finto |
 | `dl_real` | Download Manager |
+| `media_extras` | Preferenza SponsorBlock (nessun contatto con YouTube) |
+| `humanizer` | Riscrittura sul modello finto, confronto fatti e due lingue |
+| `transfers`, `share_page` | Invio, annullamento, servizi finti; pagina pubblica bilingue |
+| `tempalias` | Account e ciclo di vita degli alias, con addy.io locale |
 | `pages` | Settings, Temp Mail, Temp Number, LIVE, AI, con dati finti |
 | `credits` | Crediti |
 | `living` | scene tonde della Home |

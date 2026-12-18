@@ -7,6 +7,7 @@
  */
 import { createRequire } from 'module';
 import fs from 'fs';
+import { full } from '/home/user/NEXUS/qa/demo_data.mjs';
 import { fake } from '/home/user/NEXUS/qa/fakepc.mjs';
 const require = createRequire('/home/user/NEXUS/application/frontend/');
 const { chromium } = require('playwright');
@@ -20,6 +21,7 @@ const MODULES = [
   ['ai', 'ai-assistant'],
   ['analyzer', 'pc-analyzer'],
   ['media', 'media-downloader'],
+  ['transfers', 'transfers'],
   ['live', 'nexus-live'],
   ['converter', 'file-converter'],
   ['compressor', 'compressor'],
@@ -61,9 +63,15 @@ async function gotoModule(id) {
 
 // 15 moduli nell'appearance di default
 for (const [id, name] of MODULES) {
+  if (id === 'transfers') await page.route('**/api/rpc', r=>{const {cmd}=r.request().postDataJSON();return ['transfers_status','transfers_list'].includes(cmd)?r.fulfill({json:{ok:true,data:full[cmd]()}}):r.fallback();});
   await gotoModule(id);
   if (id === 'analyzer') await page.waitForTimeout(3000);
   await shot(name);
+  if (id === 'tempmail') {
+    await page.route('**/api/rpc', r => { const {cmd} = r.request().postDataJSON(); return ['alias_list','alias_status'].includes(cmd) ? r.fulfill({json:{ok:true,data:full[cmd]()}}) : r.fallback(); });
+    await page.getByTestId('alias-tab-alias').click(); await page.getByTestId('alias-list').waitFor(); await shot('tempalias-alias');
+    await page.getByTestId('alias-tab-mail').click();
+  }
 }
 
 // 6 combinazioni tema x appearance sulla Home (via Settings reali)

@@ -36,6 +36,7 @@ const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Component {
     Ytdlp,
+    GalleryDl,
     Deno,
     Ffmpeg,
 }
@@ -44,6 +45,7 @@ impl Component {
     pub fn parse(s: &str) -> Option<Self> {
         match s {
             "yt-dlp" | "ytdlp" => Some(Self::Ytdlp),
+            "gallery-dl" => Some(Self::GalleryDl),
             "deno" => Some(Self::Deno),
             "ffmpeg" => Some(Self::Ffmpeg),
             _ => None,
@@ -53,17 +55,20 @@ impl Component {
     pub fn id(self) -> &'static str {
         match self {
             Self::Ytdlp => "yt-dlp",
+            Self::GalleryDl => "gallery-dl",
             Self::Deno => "deno",
             Self::Ffmpeg => "ffmpeg",
         }
     }
 }
 
+enum Checksum { Published(String), Pinned(&'static str) }
+
 /// Where a component comes from and how it is unpacked.
 struct Source {
     url: String,
     /// Published checksum list (`<sha256>  <file>` lines) for the same release.
-    sums_url: Option<String>,
+    checksum: Checksum,
     /// File name inside the checksum list.
     asset: String,
     /// Executables to extract; empty when the asset IS the executable.
@@ -128,6 +133,17 @@ fn hash_from_sums(list: &str, asset: &str) -> Option<String> {
 fn source_for(c: Component) -> NexusResult<Source> {
     let arm = cfg!(target_arch = "aarch64");
     Ok(match c {
+        Component::GalleryDl => {
+            // Last stable mikf/gallery-dl GitHub release with standalone binaries.
+            // No SHA256SUMS asset: pin both the tag and GitHub's per-asset digest.
+            let (asset, sha) = match (std::env::consts::OS, std::env::consts::ARCH) {
+                ("windows", "x86_64") => ("gallery-dl.exe", "aaeae0e65f056efe3ff8a6ea8ffe4d39ccfef712f14ac7ab8bbf04a61ed50202"),
+                ("windows", "x86") => ("gallery-dl_x86.exe", "9282020d9942d434bfc4d4da17bdf37336bb4e52414743f683c53b7de1ab66db"),
+                ("linux", "x86_64") => ("gallery-dl.bin", "2a3de06d4f92641732384f63ece713e1f0a7aa082c1c080c0c6b90cded44d2cf"),
+                _ => return Err(NexusError::Validation("Install gallery-dl for your system and put it on PATH.".into())),
+            };
+            Source { url:format!("https://github.com/mikf/gallery-dl/releases/download/v1.31.10/{asset}"), checksum:Checksum::Pinned(sha), asset:asset.into(), members:vec![] }
+        }
         Component::Ytdlp => {
             let asset = if cfg!(target_os = "windows") {
                 if arm { "yt-dlp_arm64.exe" } else { "yt-dlp.exe" }
@@ -141,7 +157,7 @@ fn source_for(c: Component) -> NexusResult<Source> {
             let base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
             Source {
                 url: format!("{base}/{asset}"),
-                sums_url: Some(format!("{base}/SHA2-256SUMS")),
+                checksum: Checksum::Published(format!("{base}/SHA2-256SUMS")),
                 asset: asset.into(),
                 members: vec![],
             }
@@ -159,7 +175,7 @@ fn source_for(c: Component) -> NexusResult<Source> {
             let base = "https://github.com/denoland/deno/releases/latest/download";
             Source {
                 url: format!("{base}/{asset}"),
-                sums_url: Some(format!("{base}/{asset}.sha256sum")),
+                checksum: Checksum::Published(format!("{base}/{asset}.sha256sum")),
                 asset,
                 members: vec!["deno"],
             }
@@ -179,7 +195,7 @@ fn source_for(c: Component) -> NexusResult<Source> {
             let base = "https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download";
             Source {
                 url: format!("{base}/{asset}"),
-                sums_url: Some(format!("{base}/checksums.sha256")),
+                checksum: Checksum::Published(format!("{base}/checksums.sha256")),
                 asset: asset.into(),
                 members: vec!["ffmpeg", "ffprobe"],
             }
@@ -326,6 +342,7 @@ impl MediaEngine {
         let deno = ConverterManager::find_binary("deno");
         let node = if deno.is_none() { ConverterManager::find_binary("node") } else { None };
         let ffmpeg = ConverterManager::find_binary("ffmpeg");
+        let gallery = ConverterManager::find_binary("gallery-dl");
         let ytdlp_version = ytdlp.as_deref().and_then(|p| self.version_of(p, "--version"));
         let ffmpeg_version = ffmpeg.as_deref().and_then(|p| self.version_of(p, "-version"));
         let js_version = deno
@@ -337,6 +354,9 @@ impl MediaEngine {
             .map(|p| p.starts_with(managed_dir()))
             .unwrap_or(false);
         serde_json::json!({
+            "gallery_available":gallery.is_some(),
+            "gallery_installable":source_for(Component::GalleryDl).is_ok(),
+            "gallery_version":gallery.as_deref().and_then(|p| self.version_of(p,"--version")),
             "ytdlp_available": ytdlp.is_some(),
             "ytdlp_path": ytdlp.map(|p| p.to_string_lossy().into_owned()),
             "ytdlp_age_days": ytdlp_version.as_deref().and_then(version_age_days),
@@ -374,11 +394,7 @@ impl MediaEngine {
     /// Downloads, verifies and installs one component. With `force` an existing
     /// copy is replaced by the latest release (this is what "Update" does).
     pub async fn install(&self, c: Component, force: bool) -> NexusResult<PathBuf> {
-        let primary = match c {
-            Component::Ytdlp => "yt-dlp",
-            Component::Deno => "deno",
-            Component::Ffmpeg => "ffmpeg",
-        };
+        let primary = c.id();
         if !force {
             if let Some(existing) = ConverterManager::find_binary(primary) {
                 return Ok(existing);
@@ -421,8 +437,8 @@ impl MediaEngine {
             .build()
             .map_err(|e| NexusError::Network(e.to_string()))?;
 
-        let expected = match &src.sums_url {
-            Some(u) => {
+        let expected = match &src.checksum {
+            Checksum::Published(u) => {
                 let text = client
                     .get(u)
                     .timeout(Duration::from_secs(30))
@@ -432,14 +448,14 @@ impl MediaEngine {
                     .map_err(|e| NexusError::Network(format!("Checksum list unavailable: {e}")))?
                     .text()
                     .await?;
-                Some(hash_from_sums(&text, &src.asset).ok_or_else(|| {
+                hash_from_sums(&text, &src.asset).ok_or_else(|| {
                     NexusError::Network(format!(
                         "The release does not publish a checksum for {}.",
                         src.asset
                     ))
-                })?)
+                })?
             }
-            None => None,
+            Checksum::Pinned(sha) => (*sha).to_string(),
         };
 
         let mut resp = client.get(&src.url).send().await?;
@@ -490,7 +506,7 @@ impl MediaEngine {
         };
         self.set_progress(Some(phase("verifying")));
         let actual = hex::encode(hasher.finalize());
-        if expected.as_deref().map(|e| e != actual).unwrap_or(false) {
+        if expected != actual {
             let _ = tokio::fs::remove_file(&tmp).await;
             return Err(NexusError::Network(format!(
                 "{} did not match its published checksum, so it was discarded.",

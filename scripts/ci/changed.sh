@@ -5,6 +5,16 @@ PAGES=(); SUITES=(); RUST=no; SHARED=no
 add() { PAGES+=($1); SUITES+=($2); }
 while read -r f; do
   case "$f" in
+    share/*|qa/share_page.mjs) add "" share_page;;
+    */transfers.rs|*/transfers/jobs.rs) RUST=yes; add transfers transfers;;
+    *Transfers.tsx|*/transfers.css|qa/transfers.mjs) add transfers transfers;;
+    */humanizer.rs|*/data/humanizer/*) RUST=yes; add ai humanizer;;
+    *HumanizeDialog.tsx|*/humanizer.css|qa/humanizer.mjs) add ai humanizer;;
+    qa/ai_exam/*|*/data/science/*) RUST=yes; add ai pages;;
+    */sponsorblock.rs|*/gallery.rs) RUST=yes; add "settings media" media_extras;;
+    *SponsorOptions.tsx|qa/media_extras.mjs) add "settings media" media_extras;;
+    */alias.rs) RUST=yes; add tempalias tempalias;;
+    *AliasPanel.tsx|*/aliases.css|qa/tempalias.mjs|qa/mock_services.mjs) add tempalias tempalias;;
     application/backend/*) RUST=yes; case "$f" in
       */media*) add media "media_api media_real";; */downloader*) add downloads dl_real;; */converter*|*/compressor*) add converter files_real;;
       */pdf*) add images-pdf pdf_real;; */qr*) add qr qr_real;; */vault*) add vault vault_real;; */cleaner*) add cleaner clean_real;; */analyzer*) add analyzer "";; *) add "home settings" pages;; esac;;

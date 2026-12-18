@@ -34,6 +34,13 @@ mod pictures;
 pub mod qr;
 pub mod readings;
 pub mod settings;
+mod alias;
+mod humanizer;
+mod omnibrain_chemistry;
+mod omnibrain_network;
+mod sponsorblock;
+mod gallery;
+mod transfers;
 pub mod tempmail;
 pub mod tempnumber;
 pub mod vault;
@@ -251,7 +258,9 @@ pub struct NexusEngine {
     pub analyzer: PcAnalyzer,
     pub cleaner: CleanerManager,
     pub ai: AiManager,
+    humanizer: humanizer::Humanizer,
     pub tempmail: TempMailEngine,
+    transfers: transfers::jobs::Jobs,
     pub tempnumber: TempNumberManager,
     /// A link the browser handed over, until a window shows it.
     offered_link: Arc<std::sync::Mutex<Option<(String, std::time::Instant)>>>,
@@ -483,6 +492,7 @@ impl NexusEngine {
         );
         let live = live::LiveManager::new(db.clone(), data_dir)?;
         let tempmail = TempMailEngine::new(db.clone(), logger.clone(), data_dir)?;
+        let transfers = transfers::jobs::Jobs::new(db.clone(), tempmail.keyring.clone(), settings.clone())?;
         let tempnumber = TempNumberManager::new(db.clone(), logger.clone(), data_dir)?;
         tempnumber.spawn_public_sms_poller();
 
@@ -527,7 +537,9 @@ impl NexusEngine {
             analyzer,
             cleaner,
             ai,
+            humanizer: Default::default(),
             tempmail,
+            transfers,
             tempnumber,
             offered_link: Arc::default(),
         })
@@ -693,6 +705,7 @@ impl NexusEngine {
             ("home", "Home Dashboard", "System telemetry, download speed & quick widgets"),
             ("ai", "NEXUS AI (Qwen 3.5 / Ollama)", "Local Qwen 3.5 assistant, streaming reasoning, vision & code studio"),
             ("media", "Universal Media Downloader", "YouTube, TikTok, Instagram, Facebook, X, Vimeo, SoundCloud and other sites"),
+            ("transfers", "NEXUS Transfers", "Send a file with a link that expires"),
             ("live", "NEXUS Live", "Your own M3U and Xtream playlists, TV guide and favourites"),
             ("downloads", "Advanced Download Manager", "Multi-thread queue, HTTP Range pause/resume, speed limits"),
             ("converter", "Universal File Converter", "Video, Audio, Image, Document & Archive conversion suite"),
@@ -2143,6 +2156,77 @@ impl NexusEngine {
             // -----------------------------------------------------------------
             // TEMP MAIL (Disposable Multi-Provider & Private Catch-All IMAP)
             // -----------------------------------------------------------------
+            "humanize" => {
+                let req = serde_json::from_value(args).map_err(|_| NexusError::Validation("Invalid editorial request.".into()))?;
+                self.humanizer.run(self.ai.get_config()?, req).await
+            }
+            "humanize_progress" | "humanize_cancel" => {
+                let id = uuid::Uuid::parse_str(required_id(&args)?).map_err(|_| NexusError::Validation("Invalid edit ID.".into()))?;
+                Ok(if cmd == "humanize_cancel" { json!(self.humanizer.cancel(id)) } else { self.humanizer.progress(id) })
+            }
+            "media_sponsor_get" | "media_sponsor_set" => {
+                let ffmpeg = ConverterManager::find_binary("ffmpeg").is_some();
+                let choice = if cmd == "media_sponsor_set" {
+                    let choice: sponsorblock::Choice = serde_json::from_value(args).map_err(|_| NexusError::Validation("Invalid SponsorBlock choice.".into()))?;
+                    choice.save(&self.db, ffmpeg)?; choice
+                } else {sponsorblock::Choice::get(&self.db)?};
+                Ok(json!({"choice":choice,"ffmpeg":ffmpeg}))
+            }
+            "transfers_send" => {
+                let raw = args["path"].as_str().ok_or_else(|| NexusError::Validation("Choose a file.".into()))?;
+                let path = self.validate_permitted_path(Path::new(raw))?;
+                // The UI stages picked files. Other paths must be the recorded output of
+                // a finished download, not an arbitrary file inside the NEXUS data root.
+                let staged = std::fs::canonicalize(self.data_dir.join("Staging")).ok();
+                if staged.as_deref() != path.parent() {
+                    let known: bool = self.db.with_conn(|c| Ok(c.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM downloads WHERE final_path=?1 AND status='completed' UNION ALL SELECT 1 FROM media_history WHERE output_path=?1 AND status='completed')",
+                        [raw], |r| r.get(0))?))?;
+                    if !known { return Err(NexusError::Validation("Choose a file or select a finished download.".into())); }
+                }
+                let opt = |k: &str, fallback: &'static str| match args.get(k) {
+                    None | Some(Value::Null) => Ok(fallback),
+                    Some(v) => v.as_str().ok_or_else(||NexusError::Validation("Invalid transfer option.".into())),
+                };
+                let id = self.transfers.send(&path,opt("service","auto")?,opt("expiry","24h")?).await?;
+                Ok(json!({"id":id}))
+            }
+            "transfers_cancel" => { self.transfers.cancel(required_id(&args)?)?; Ok(Value::Null) }
+            "transfers_list" => Ok(json!(self.transfers.list()?)),
+            "transfers_delete" => self.transfers.delete(required_id(&args)?).await,
+            "transfers_qr" => self.transfers.qr(required_id(&args)?),
+            "transfers_set_key" => self.transfers.set_key(args["key"].as_str().unwrap_or("")).await,
+            "transfers_forget_key" => self.transfers.forget_key(),
+            "transfers_status" => self.transfers.status(args["probe"].as_bool().unwrap_or(true)).await,
+            "alias_connect" | "alias_disconnect" | "alias_status" | "alias_list" | "alias_options"
+            | "alias_create" | "alias_edit" | "alias_set_active" | "alias_delete" => {
+                let api = alias::Addy::new(&self.tempmail.keyring)?;
+                let invalid = |s: &str| NexusError::Validation(s.into());
+                let id = || uuid::Uuid::parse_str(required_id(&args)?).map_err(|_| invalid("Invalid alias ID."));
+                let text = |name: &str| match args.get(name) {
+                    None | Some(Value::Null) => Ok(None),
+                    Some(value) => value.as_str().map(Some).ok_or_else(|| invalid("Expected a text value.")),
+                };
+                match cmd {
+                    "alias_connect" => api.connect(text("key")?.unwrap_or("")).await,
+                    "alias_disconnect" => api.disconnect(),
+                    "alias_status" => api.status().await,
+                    "alias_options" => api.options().await,
+                    "alias_list" => {
+                        let page = match args.get("page") {
+                            None => 1,
+                            Some(value) => value.as_u64().and_then(|n| u32::try_from(n).ok())
+                                .ok_or_else(|| invalid("Expected a positive page number."))?,
+                        };
+                        api.list(page).await
+                    }
+                    "alias_create" => api.create(text("description")?.unwrap_or(""), text("domain")?, text("format")?).await,
+                    "alias_edit" => api.edit(id()?, text("description")?.ok_or_else(|| invalid("Missing description."))?).await,
+                    "alias_set_active" => api.set_active(id()?, args["active"].as_bool().ok_or_else(|| invalid("Choose on or off."))?).await,
+                    "alias_delete" => api.delete(id()?).await,
+                    _ => unreachable!(),
+                }
+            }
             "tempmail_get_state" => {
                 let refresh = args
                     .get("refresh_providers")

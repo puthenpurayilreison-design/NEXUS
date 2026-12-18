@@ -261,6 +261,11 @@ pub fn verify_and_reconcile_response(
         report.checks_run += 1;
 
         let represented = match t.tool.as_str() {
+            "subnet" | "unix_mode" => t.structured.as_object().is_some_and(|o| o.iter().filter(|(k,v)|k.as_str()!="source"&&!v.is_null()).all(|(_,v)|v.as_str().map(|s| reconciled.contains(s)).unwrap_or_else(||says_number(&reconciled,&v.to_string())))),
+            "molar_mass" => t.structured["value"].as_str().is_some_and(|expected| {
+                // The number and unit must belong to the same quantity.
+                reconciled.split("g/mol").take(reconciled.matches("g/mol").count()).any(|before|before.trim_end().split_whitespace().last().is_some_and(|word|says_number(word.trim_matches('*'),expected)))
+            }),
             "calculator" => t
                 .structured
                 .get("result")
@@ -685,7 +690,7 @@ fn readings(token: &str) -> Vec<String> {
 }
 
 /// Does the answer state this number, in any of the usual ways to write it?
-fn says_number(answer: &str, wanted: &str) -> bool {
+pub(crate) fn says_number(answer: &str, wanted: &str) -> bool {
     let wanted = wanted.trim().replace('−', "-").replace(',', "");
     let (minus, digits) = match wanted.strip_prefix('-') {
         Some(rest) => (true, rest),

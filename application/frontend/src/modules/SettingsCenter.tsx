@@ -2,6 +2,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, RefreshCw, Smartphone, Sun } from 'lucide-react';
+import { SponsorOptions } from './media/SponsorOptions';
+import { PixelAccount } from './settings/PixelAccount';
+import { AliasPanel } from './AliasPanel';
 import { PhonePanel } from './settings/PhonePanel';
 import { useLaSettings } from '../livingArt/laSettings';
 import { SCENE_DEFS } from '../livingArt/scenes';
@@ -34,6 +37,7 @@ const SECTIONS = [
   { id: 'downloads', label: 'Downloads', icon: ArrowDownToLine },
   { id: 'files', label: 'Conversions', icon: RefreshCw },
   { id: 'vault', label: 'Vault and privacy', icon: Lock },
+  { id: 'accounts', label: 'Accounts', icon: Lock },
   { id: 'phone', label: 'Phone', icon: Smartphone },
   { id: 'app', label: 'App and start-up', icon: AppWindow },
   { id: 'about', label: 'About', icon: Info },
@@ -162,6 +166,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
   };
 
   const pages: Record<SectionId, React.ReactNode> = {
+    accounts: <><AliasPanel accountOnly/><PixelAccount/></>,
     look: (
       <>
         <Group title="Theme">
@@ -253,7 +258,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
       </>
     ),
     downloads: (
-      <Group note="For the Download Manager.">
+      <><Group note="For the Download Manager.">
         <FolderRow title="Folder" value={settings.download_dir} onChange={(download_dir) => change({ download_dir })} onError={(m) => notify(m, 'error')} testId="settings-download-dir" />
         <SwitchRow title="Sort into folders" note="Videos, music, pictures, documents and so on." on={settings.auto_organize_folders} onChange={(auto_organize_folders) => change({ auto_organize_folders })} />
         <Row title="At the same time" note="The others wait for their turn.">
@@ -265,7 +270,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
             <Stepper label="Speed limit" unit="KB/s" step={256} min={16} max={1048576} value={settings.speed_limit_kbps} onChange={(speed_limit_kbps) => change({ speed_limit_kbps })} testId="settings-speed-limit" />
           </Row>
         )}
-      </Group>
+      </Group><SponsorOptions/></>
     ),
     files: (
       <Group note="For the Converter and PDF Studio.">

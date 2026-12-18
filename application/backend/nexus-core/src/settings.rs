@@ -14,6 +14,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_share_base() -> String {
+    "https://puthenpurayilreison-design.github.io/NEXUS/".into()
+}
+
 fn default_theme_id() -> String {
     "glassmorphism".to_string()
 }
@@ -45,6 +49,8 @@ pub struct AppSettings {
     #[serde(default)]
     pub sidebar_altro_open: bool,
 
+    #[serde(default = "default_share_base")]
+    pub transfers_share_base: String,
     pub download_dir: String,
     /// r33: dedicated root folder for media (video/audio) downloads.
     /// Empty => platform default: Windows `C:\Nexus-Videos`, otherwise `<download_dir>/Media`.
@@ -95,6 +101,7 @@ impl AppSettings {
             sidebar_collapsed: false,
             sidebar_altro_open: false,
 
+            transfers_share_base: default_share_base(),
             download_dir: dl_dir.to_string_lossy().into_owned(),
             media_dir: String::new(),
             max_simultaneous_downloads: 3,

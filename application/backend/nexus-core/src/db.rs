@@ -80,6 +80,12 @@ impl Database {
                     updated_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS transfers (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL,
+                    service TEXT NOT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL,
+                    sha256 TEXT, direct TEXT, share TEXT, expires TEXT, error TEXT
+                );
+
                 CREATE TABLE IF NOT EXISTS downloads (
                     id TEXT PRIMARY KEY,
                     url TEXT NOT NULL,
@@ -529,6 +535,7 @@ impl Database {
                 "audio_format TEXT",
                 "cover_path TEXT",
                 "stream_info TEXT",
+                "sponsor_summary TEXT",
                 "duration_secs INTEGER",
             ] {
                 let _ = conn.execute(

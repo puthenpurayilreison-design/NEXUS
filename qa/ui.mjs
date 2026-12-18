@@ -8,7 +8,7 @@ import { launch, setTheme, rpc, MODULES, BASE } from './lib.mjs';
 import { mock, act } from './look.mjs';
 const sizes = (process.argv[2] || '1440x900,1024x700,390x844').split(',').map((x) => x.split('x').map(Number));
 const themes = (process.argv[3] || 'nexus-dark,nexus-light,glassmorphism-dark,glassmorphism-light,gold-dark,gold-light').split(',');
-const pages = process.argv[4] ? process.argv[4].split(',') : MODULES;
+const pages = process.argv[4] ? process.argv[4].split(',') : [...MODULES,'tempalias'];
 fs.rmSync('ui', { recursive: true, force: true }); fs.mkdirSync('ui');
 const look = () => {
   const out = []; const texts = [];
@@ -65,7 +65,7 @@ for (const tm of themes) {
     await mock(p);
     for (const g of pages) {
       await p.goto(`${BASE}/?${g}#${g}`); await p.waitForTimeout(g === 'analyzer' ? 2500 : 900);
-      if (act[g]) { await act[g](p).catch(() => {}); await p.waitForTimeout(400); }
+      if (act[g]) { await act[g](p); await p.waitForTimeout(400); }
       const tall = await p.evaluate(() => { const x = document.querySelector('main'); return x.scrollHeight - x.clientHeight; });
       for (let k = 0; k <= (tall > 60 ? 1 : 0); k += 1) {
         if (k) { await p.evaluate(() => document.querySelector('main').scrollTo(0, 1e6)); await p.waitForTimeout(250); }

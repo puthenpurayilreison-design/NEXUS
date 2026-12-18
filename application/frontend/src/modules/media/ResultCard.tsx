@@ -1,3 +1,4 @@
+import { SponsorOptions } from './SponsorOptions';
 /** Media Downloader: what was found at a link, with the choice of format and quality. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -104,9 +105,11 @@ export const ResultCard = React.forwardRef<
   const groups = useMemo(() => groupFormats(meta), [meta]);
   const collection = isCollection(meta);
   const pictures = onlyPictures(meta);
+  const album = meta.formats.some(f=>f.id==='gallery-original');
+  const albumSummary = album ? ['image','video'].map(kind=>{const n=meta.collection_items.filter(i=>i.media_type===kind).length;return n?`${n} ${kind==='image'?'photo':'video'}${n===1?'':'s'}`:'';}).filter(Boolean).join(' · '):'';
   const [choice, setChoice] = useState<Choice>(readChoice);
   const [mode, setMode] = useState<Mode>(() =>
-    groups.video.length && (choice.mode === 'video' || !groups.audio.length)
+    album ? 'video' : groups.video.length && (choice.mode === 'video' || !groups.audio.length)
       ? 'video'
       : groups.audio.length || groups.video.length
         ? 'audio'
@@ -169,7 +172,7 @@ export const ResultCard = React.forwardRef<
 
   const take = async () => {
     if (starting || state.step === 'busy') return;
-    if (collection && mode !== 'image' && !picked.size) {
+    if (collection && (pictures || mode !== 'image') && !picked.size) {
       notify('Choose at least one item.', 'info');
       return;
     }
@@ -206,7 +209,7 @@ export const ResultCard = React.forwardRef<
   const film = groups.video.find((f) => f.direct_url && !f.requires_ytdlp)?.direct_url ?? null;
   const theme = platform ? PLATFORM_STAGE_THEMES[platform] : null;
   const light = document.documentElement.dataset.theme === 'light';
-  const noun = pictures ? ['picture', 'pictures'] : mode === 'audio' ? ['track', 'tracks'] : ['video', 'videos'];
+  const noun = album ? ['file','files'] : pictures ? ['picture', 'pictures'] : mode === 'audio' ? ['track', 'tracks'] : ['video', 'videos'];
   const label = collection && mode !== 'image'
     ? picked.size
       ? `Download ${picked.size} ${picked.size === 1 ? noun[0] : noun[1]}`
@@ -265,7 +268,7 @@ export const ResultCard = React.forwardRef<
                 {author}
                 {author && collection ? ', ' : ''}
                 {collection
-                  ? `${meta.collection_total ?? meta.collection_items.length} ${pictures ? 'pictures' : 'items'}`
+                  ? albumSummary || `${meta.collection_total ?? meta.collection_items.length} ${pictures ? 'pictures' : 'items'}`
                   : ''}
               </p>
             )}
@@ -279,13 +282,14 @@ export const ResultCard = React.forwardRef<
               </span>
               {notice.fix && notice.fix !== 'retry' && (
                 <GlassButton size="sm" onClick={() => onFix(notice.fix)}>
-                  {notice.fix === 'install-engine' ? 'Install it' : notice.fix === 'update-engine' ? 'Update the engine' : notice.fix === 'install-ffmpeg' ? 'See FFmpeg' : 'Save as a file'}
+                  {notice.fix === 'install-gallery' ? 'Set up gallery-dl' : notice.fix === 'install-engine' ? 'Install it' : notice.fix === 'update-engine' ? 'Update the engine' : notice.fix === 'install-ffmpeg' ? 'See FFmpeg' : 'Save as a file'}
                 </GlassButton>
               )}
             </div>
           )}
 
-          {canTake && !pictures && (
+          {canTake && !pictures && mode==='video' && meta.platform.toLowerCase()==='youtube' && <SponsorOptions/>}
+          {canTake && !pictures && !album && (
             <div className="md-pick" data-busy={busy}>
               <SegmentedGlassBar<Mode>
                 layoutId="media-output-mode-seg"
@@ -367,12 +371,13 @@ export const ResultCard = React.forwardRef<
 
         {canTake && (
           <div className="md-take">
+            {album && known.length>0 && <small role="status">{known.filter(j=>j.status==='completed').length} / {known.length} files saved</small>}
             <GetButton
               state={state}
               starting={starting}
               label={label}
               size={collection ? '' : chosen ? sizeText(chosen) : ''}
-              disabled={collection && mode !== 'image' && picked.size === 0}
+              disabled={collection && (pictures || mode !== 'image') && picked.size === 0}
               look={buttonLook(theme, light)}
               color={theme && theme.id !== 'x' && theme.id !== 'tiktok' ? theme.accentHex : 'var(--nexus-accent)'}
               onStart={() => void take()}

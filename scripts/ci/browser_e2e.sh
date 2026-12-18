@@ -102,6 +102,26 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries]
   fi
 }
 
+# Alias requests go only to an isolated provider in this process tree.
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" tempalias "* || " $ONLY " == *" transfers "* || " $ONLY " == *" humanizer "* ]]; then
+  export NEXUS_ADDY_URL="http://127.0.0.1:8897"
+  export NEXUS_LITTERBOX_URL="$NEXUS_ADDY_URL/litter" NEXUS_PIXELDRAIN_URL="$NEXUS_ADDY_URL/pixel" NEXUS_TEST_LITTER_LIMIT=4096
+  node mock_services.mjs & MOCK_PID=$!
+  trap 'kill "$MOCK_PID" 2>/dev/null || true' EXIT
+  curl --retry 5 --retry-connrefused -fsS "$NEXUS_ADDY_URL/health" >/dev/null || exit 93
+  start_host 4173 "$QA/d-alias"
+  run_suite tempalias 240
+  start_host 4173 "$QA/d-transfers"
+  run_suite transfers 300
+  start_host 4173 "$QA/d-humanizer"
+  run_suite humanizer 240
+  NEXT=""
+fi
+
+# Standalone, no NEXUS host or provider is needed.
+export NEXUS_SHARE_HTML="$REPO/share/index.html"
+run_suite share_page 120
+
 # 1. converter + compressor
 start_host 4173 "$QA/d-files"
 run_suite files_real 600
@@ -117,6 +137,7 @@ run_suite qr_real 600
 # 4. media downloader (page + batch against the fake site)
 start_host 4173 "$QA/d-media"
 run_suite media_real 900
+run_suite media_extras 120
 
 # 5. media engine api (fresh empty video folder)
 start_host 4173 "$QA/d-mediaapi"

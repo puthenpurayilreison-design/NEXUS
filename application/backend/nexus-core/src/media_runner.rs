@@ -32,7 +32,7 @@ use uuid::Uuid;
 
 const COLUMNS: &str = "id, platform, source_url, title, author, thumbnail_url, quality, \
      audio_only, output_path, status, error_msg, created_at, size_bytes, completed_at, \
-     format_id, audio_format, cover_path, stream_info, duration_secs";
+     format_id, audio_format, cover_path, stream_info, duration_secs, sponsor_summary";
 
 /// Interrupted transfers keep their partial data this long, so Retry resumes.
 const PARTIAL_KEEP: Duration = Duration::from_secs(72 * 3600);
@@ -49,6 +49,7 @@ enum JobSource {
     Direct {
         url: String,
         filename: String,
+        album: Option<String>,
         category: &'static str,
         extract_to: Option<String>,
     },
@@ -267,6 +268,9 @@ struct EngineOutput {
     file: Option<PathBuf>,
     title: Option<String>,
     facts: StreamFacts,
+    sponsor_chapters: Option<serde_json::Value>,
+    original: Option<f64>,
+    finished: Option<f64>,
     log: Vec<String>,
 }
 
@@ -350,6 +354,7 @@ fn row_to_entry(r: &Row) -> rusqlite::Result<MediaHistoryEntry> {
         audio_format: r.get(15)?,
         cover_path: r.get(16)?,
         stream_info: r.get(17)?,
+        sponsor_summary:r.get(19)?,
         duration_secs: r.get::<_, Option<i64>>(18)?.map(|v| v.max(0) as u64),
         ..Default::default()
     })
@@ -488,6 +493,7 @@ impl MediaDownloaderManager {
                 f.container.clone()
             };
             JobSource::Direct {
+                album: None,
                 filename: direct_filename(&meta.title, &ext),
                 url,
                 category: if f.is_image {
@@ -541,6 +547,7 @@ impl MediaDownloaderManager {
             let already_sound = item.media_type == "audio" || !is_video_ext(&ext);
             JobSource::Direct {
                 url: item.media_url.clone(),
+                album: meta.formats.iter().any(|f| f.id=="gallery-original").then(|| jobs::file_stem_from_title(&meta.title)),
                 filename: direct_filename(&item.title, &ext),
                 category: if is_image {
                     "Images"
@@ -583,13 +590,14 @@ impl MediaDownloaderManager {
                     .unwrap_or_else(|| "A live broadcast can be saved once it is over.".into()),
             ));
         }
+        if meta.formats.iter().any(|f|f.id=="gallery-original") && req.selected_collection_indices.as_ref().is_some_and(Vec::is_empty){return Err(NexusError::Validation("Choose at least one file.".into()));}
         let picked: Vec<&MediaCollectionItem> = match &req.selected_collection_indices {
             Some(ix) if !ix.is_empty() => {
                 ix.iter().filter_map(|i| meta.collection_items.iter().find(|c| c.index == *i)).collect()
             }
             _ if meta.is_playlist
                 && !meta.collection_items.is_empty()
-                && (meta.collection_items.iter().all(|c| c.requires_ytdlp)
+                && (meta.formats.iter().any(|f|f.id=="gallery-original") || meta.collection_items.iter().all(|c| c.requires_ytdlp)
                     || (req.format_id.is_none() && meta.platform == "X")) =>
             {
                 meta.collection_items.iter().collect()
@@ -694,7 +702,7 @@ impl MediaDownloaderManager {
         self.db.with_conn(|c| {
             c.execute(
                 "UPDATE media_history SET status = 'queued', error_msg = NULL, output_path = NULL, \
-                 size_bytes = NULL, completed_at = NULL, stream_info = NULL, created_at = ?1 WHERE id = ?2",
+                 size_bytes = NULL, completed_at = NULL, sponsor_summary=NULL, stream_info = NULL, created_at = ?1 WHERE id = ?2",
                 params![Utc::now().to_rfc3339(), id],
             )?;
             Ok(())
@@ -1164,6 +1172,8 @@ impl MediaDownloaderManager {
         if limit_kbps > 0 {
             cmd.arg("--limit-rate").arg(format!("{limit_kbps}K"));
         }
+        let sponsors = crate::sponsorblock::Choice::get(&self.db)?;
+        cmd.args(sponsors.args(&plan.platform, audio.is_some(), ffmpeg.is_some()));
         match audio {
             Some(target) => {
                 cmd.args(jobs::audio_args(target, ffmpeg.is_some()));
@@ -1277,6 +1287,7 @@ impl MediaDownloaderManager {
         })?;
 
         // The library shows what was really saved.
+        let sponsor_summary=sponsors.summary(said.sponsor_chapters.as_ref(),said.original,said.finished);
         let facts = said.facts;
         let title = said.title.filter(|t| !t.trim().is_empty());
         let _ = self.db.with_conn(|c| {
@@ -1285,8 +1296,8 @@ impl MediaDownloaderManager {
             }
             if plan.audio_format.is_none() {
                 c.execute(
-                    "UPDATE media_history SET stream_info = ?1, quality = COALESCE(?2, quality) WHERE id = ?3",
-                    params![facts.describe(), facts.class(), id],
+                    "UPDATE media_history SET stream_info = ?1, quality = COALESCE(?2, quality), sponsor_summary=?4 WHERE id = ?3",
+                    params![facts.describe(), facts.class(), id,sponsor_summary],
                 )?;
             }
             Ok(())
@@ -1348,6 +1359,9 @@ impl MediaDownloaderManager {
                     l.eta_secs = None;
                 });
             }
+        } else if let Some(p)=t.strip_prefix("NEXUS_SB_CHAPTERS:") {got.sponsor_chapters=serde_json::from_str(p).ok();
+        } else if let Some(p)=t.strip_prefix("NEXUS_SB_ORIGINAL:") {got.original=p.parse().ok();
+        } else if let Some(p)=t.strip_prefix("NEXUS_SB_FINAL:") {got.finished=p.parse().ok();
         } else if let Some(p) = t.strip_prefix("NEXUS_META:") {
             got.facts = StreamFacts::parse(p);
             let bytes = got.facts.bytes;
@@ -1376,13 +1390,13 @@ impl MediaDownloaderManager {
         plan: &JobPlan,
         mut cancel: CancelSignal,
     ) -> Result<PathBuf, JobError> {
-        let JobSource::Direct { url, filename, category, extract_to } = &plan.source else {
+        let JobSource::Direct { url, filename, category, extract_to, album } = &plan.source else {
             return Err(JobError::Failed("Wrong job kind.".into()));
         };
         let library = self.media_dir()?;
         // A video that is only needed for its sound never enters the library.
         let staging = staging_dir_for(&library, id);
-        let dir = if extract_to.is_some() { staging.clone() } else { library.clone() };
+        let dir = if extract_to.is_some() { staging.clone() } else if let Some(name)=album {library.join(name)} else { library.clone() };
         let dl = self.downloader.enqueue(EnqueueDownloadRequest {
             url: url.clone(),
             filename: Some(filename.clone()),
@@ -1869,6 +1883,16 @@ mod tests {
             &MediaDownloadRequest { selected_collection_indices: Some(vec![9]), ..request(None) },
         );
         assert!(none.is_err());
+    }
+
+    #[test]
+    fn gallery_selection_stays_under_one_safe_album_directory() {
+        let meta=MediaMetadata {title:"../A/B".into(),is_playlist:true,formats:vec![MediaFormatOption{id:"gallery-original".into(),..Default::default()}],collection_items:(1..=2).map(|index|MediaCollectionItem{index,title:format!("photo {index}"),media_url:format!("https://i.imgur.com/{index}.jpg"),media_type:"image".into(),thumbnail_url:None,duration_secs:None,author:None,requires_ytdlp:false}).collect(),..Default::default()};
+        let pick=|indices|MediaDownloadRequest{selected_collection_indices:Some(indices),..request(None)};
+        let plans=MediaDownloaderManager::plans_for(&meta,&pick(vec![2])).unwrap();
+        assert_eq!(plans.len(),1);assert!(plans[0].source_url.ends_with("/2.jpg"));
+        assert!(matches!(&plans[0].source,JobSource::Direct{album:Some(name),..} if name=="A-B"));
+        assert!(MediaDownloaderManager::plans_for(&meta,&pick(vec![])).is_err());
     }
 
     #[test]

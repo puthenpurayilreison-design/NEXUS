@@ -42,7 +42,7 @@ const GROUPS: App[][] = [
   [
     { id: 'ai', label: 'AI', hint: 'A local assistant, offline', icon: Bot },
     { id: 'vault', label: 'Vault', hint: 'Encrypted passwords and notes', icon: Lock },
-    { id: 'tempmail', label: 'Temp Mail', hint: 'A throwaway address', icon: Mail },
+    { id: 'tempmail', label: 'TempAlias', hint: 'Throwaway and alias addresses', icon: Mail },
     { id: 'tempnumber', label: 'Temp SMS', hint: 'Public numbers for SMS', icon: Smartphone },
   ],
   [

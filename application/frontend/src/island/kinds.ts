@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Bell, Bot, Check, CircleAlert, ClipboardCheck, Globe, Info, Layers, Lock, Mail, MessageCircle, Minimize2, RefreshCw, Sparkles, Timer, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { ArrowDownToLine, Send, Bell, Bot, Check, CircleAlert, ClipboardCheck, Globe, Info, Layers, Lock, Mail, MessageCircle, Minimize2, RefreshCw, Sparkles, Timer, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { KindRules, Tone } from './engine';
 
 /**
@@ -15,6 +15,7 @@ export interface Kind extends KindRules {
 
 const PLAIN: Kind = { icon: Bell, tint: ['#8d99b3', '#4e5a73'] };
 const kinds = new Map<string, Kind>([
+  ['transfers', {icon:Send,tint:['#5896fc','#4056a4']}],
   ['media', { icon: Globe, tint: ['#ff7468', '#d9273c'] }],
   ['downloads', { icon: ArrowDownToLine, tint: ['#4bcab5', '#0f8878'] }],
   ['converter', { icon: RefreshCw, tint: ['#ffab4a', '#dc6c06'] }],

@@ -21,6 +21,7 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
+  Send,
   Square,
   Trash2,
 } from 'lucide-react';
@@ -40,7 +41,7 @@ import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar } from '../co
 import { LiveChart } from '../components/LiveChart';
 import { ProgressRing } from '../components/motionKit';
 import { pokeActivity } from '../state/activity';
-import { useHandoff } from '../utils/handoff';
+import { offerTransfer, useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
 import { hostOf, linksIn } from './media/model';
 
@@ -223,6 +224,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
     const list: MenuAction[] = [];
     if (done) {
       list.push(
+        { id: 'transfer', label: 'Send with Transfers', icon: Send, run: () => offerTransfer(i.final_path,i.filename,i.total_bytes ?? i.downloaded_bytes) },
         { id: 'folder', label: 'Show in folder', icon: FolderOpen, run: () => void revealOutputFile(i.final_path).then((ok) => ok || notify('The folder could not be opened.', 'error')) },
         { id: 'copy', label: 'Save a copy', icon: Download, run: () => void saveOutputFile(i.final_path, i.filename).then((ok) => ok || notify('The file is not there any more.', 'error')) }
       );

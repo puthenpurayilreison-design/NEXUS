@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Copy, Download, ExternalLink, FolderOpen, ListX, RotateCcw, Trash2 } from 'lucide-react';
+import { Copy, Download, ExternalLink, FolderOpen, ListX, RotateCcw, Send, Trash2 } from 'lucide-react';
 import type { MediaHistoryEntry } from '../../types/nexus';
 import { copyTextToClipboard, formatBytes, openExternalUrl, openOutputFile, revealOutputFile, saveOutputFile } from '../../api/client';
 import { ConfirmDialog } from '../../components/GlassUI';
 import type { MenuAction } from '../../components/ActionMenu';
 import { removeMedia, retryMedia } from './mediaStore';
 import { onPhone } from '../../utils/phone';
+
+import { offerTransfer } from '../../utils/handoff';
 
 export type Notify = (msg: string, tone?: 'success' | 'error' | 'info') => void;
 
@@ -23,6 +25,7 @@ export function entryActions(e: MediaHistoryEntry, notify: Notify, askDelete: (e
   if (here) {
     list.push(
       { id: 'open', label: onPhone ? 'Play' : 'Open in your player', icon: ExternalLink, run: () => void openOutputFile(path).catch((x: unknown) => notify(said(x, 'The file could not be opened.'), 'error')) },
+      { id: 'transfer', label: 'Send with Transfers', icon: Send, run: () => offerTransfer(path,path.split(/[\\/]/).pop() || e.title,e.size_bytes ?? null) },
       { id: 'folder', label: onPhone ? 'Save to this phone' : 'Show in folder', icon: FolderOpen, run: () => void revealOutputFile(path).then((ok) => ok || notify('The folder could not be opened.', 'error')) },
       ...(onPhone ? [] : [{ id: 'copy', label: 'Save a copy', icon: Download, run: () => void saveOutputFile(path, path.split(/[\\/]/).pop()).then((ok) => ok || notify('The file is not there any more.', 'error')) }])
     );
