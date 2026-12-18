@@ -1,0 +1,119 @@
+# PROGRESS — NEXUS 1.0.0.51
+
+Lista di controllo di tutte le parti (A–M). Ogni parte è divisa nei passi del
+metodo (prompt §2b): piano → motore → comando → pagina → test/foto → rilettura →
+check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H, C, I, J, D.
+
+## Avvio (punto 3)
+- [x] Branch `arena-1.0.0.51` da `origin/main` (1.0.0.50), `./nexus setup`, `./nexus new 1.0.0.51`
+- [x] `.arena/PROMPT-1.0.0.51.md` e `.arena/PROGRESS.md` creati
+- [x] Lettura: AGENTS.md, CODE_MAP.md (1–5), ARENA.md (fino a 3, 4 come indice, 5, 9), CHANGELOG (1.0.0.48–50)
+- [ ] Primo ship "Start 1.0.0.51" + pull request in bozza (arena-1.0.0.51 → main)
+
+## Parte A — TempAlias (media)
+- [ ] Piano in questo file (file, comandi, testid, test)
+- [ ] Motore `alias.rs` (addy.io API v1, chiave in CredentialVault) + test con server finto
+- [ ] Comandi in dispatch: alias_connect/disconnect/status/list/create/set_active/delete
+- [ ] Pagina: TempAlias (label/subtitle, id 'tempmail'), SegmentedGlassBar Temp Mail/Alias, schermata connect, lista alias, New alias modal, Settings › Accounts
+- [ ] Server finti: qa/mock_services.mjs (addy) + browser_e2e.sh (NEXUS_ADDY_URL)
+- [ ] Test browser tempalias.mjs + demo_data/look (alias_status, alias_list)
+- [ ] Rilettura diff, ./nexus check, ship, wait verde
+
+## Parte B — NEXUS Transfers (grande)
+- [ ] Piano
+- [ ] Motore `transfers.rs` (Litterbox ≤1 GB, Pixeldrain >1 GB fino a 3 GB, streaming, SHA-256, tabella db, QR via QrStudioManager, transfers_share_base)
+- [ ] Comandi: transfers_send/cancel/list/delete/set_key/forget_key/status
+- [ ] Pagina Transfers (Send + lista, Create link, biglietto con QR, Send with Transfers da Media Downloader e Download Manager, Dynamic Island)
+- [ ] share/index.html (pagina pubblica, fragment #u=…, lingue it/en, VLC, OG 1200×630) + .github/workflows/pages.yml
+- [ ] Server finti Litterbox/Pixeldrain in mock_services.mjs + env in browser_e2e.sh
+- [ ] Test transfers.mjs + share_page.mjs + demo_data/look
+- [ ] Rilettura, check, ship, wait verde
+
+## Parte C — Omnibrain AI esperta (grande)
+- [ ] Piano
+- [ ] Dati offline `data/science/*.json` (CODATA, IUPAC, materiali, SI, resistori, porte/servizi, HTTP) con campo source
+- [ ] Strumenti nuovi in omnibrain_tools.rs (matematica, chimica, fisica, meccanica, informatica/cyber difensiva) + ≥6 test ciascuno
+- [ ] build_dynamic_directive: struttura risposta esperta, numeri solo dagli strumenti, onestà
+- [ ] Revisore senior (seconda passata, con timeout, "not reviewed")
+- [ ] Verificatore esteso ai nuovi risultati
+- [ ] Sicurezza difensiva/didattica mantenuta
+- [ ] Settings AI: consiglio modelli per VRAM (RTX 5050 8 GB)
+- [ ] Esame qa/ai_exam/ (≥200 domande, questions.json, test motore con include_str!, punteggio per campo)
+- [ ] Rilettura, check, ship, wait verde
+
+## Parte D — Widget risposte AI (media)
+- [ ] Piano
+- [ ] Widget nexus-chart/steps/compare/stat/formula/timeline/circuit/molecule in AiMarkdown (JSON validato, checked, sandbox, accessibilità)
+- [ ] Istruzioni al modello (solo quando servono)
+- [ ] Test ai_widgets.mjs (anche JSON rotto, chiaro/scuro/Gold)
+- [ ] Rilettura, check, ship, wait verde
+
+## Parte E — Stile Apple su tutta l'app (grande)
+- [ ] Passare tutte le pagine (chiaro/scuro/Gold, 1440×900, 1024×700, 390×844) secondo §7
+- [ ] Mondi 3D Media Downloader: non tornare indietro su YouTube/TikTok; stessa regola per Instagram/Facebook/X/sito
+- [ ] Foto ./nexus wait; ./nexus test ui solo se c'è già un browser
+- [ ] Rilettura, check, ship, wait verde
+
+## Parte F — Crediti (piccola)
+- [ ] ROLES in content/credits.ts ESATTAMENTE: Idea and direction (Reison); Design and code (Arena AI × Claude); Assistants (ChatGPT, Gemini, Grok AI). "General Help" rimosso del tutto
+- [ ] scripts/credits-logos.mjs: fattore di scala per logo in credits.ts (stesso peso ottico); stessa piastrella per tutti
+- [ ] Animazione stile Apple (un ruolo alla volta, loghi a 70–90 ms, Design and code da lati opposti con linea di luce, finale sfera NEXUS, Dock, frecce/Esc/rivedi, reduced motion)
+- [ ] Test qa/credits.mjs aggiornati (3 ruoli esatti, no "General Help", altezza visiva ±6%, no deformazioni, frecce/Esc, quiet, console)
+- [ ] Rilettura, check, ship, wait verde
+
+## Parte G — Humanizer (piccola)
+- [ ] Piano
+- [ ] data/humanizer/SKILL.md (blader/humanizer, MIT, senza modifiche, versione+commit in commento) + LICENSE + data/humanizer/nexus.md (italiano) + THIRD_PARTY_NOTICES + riga crediti "Open source"
+- [ ] Motore humanizer.rs: comando humanize {text, language, strength, voice_sample} → {text, changes, kept_ok}; controllo kept_ok (numeri/URL/virgolette/codice), secondo tentativo, blocchi+annulla, Ollama spento gestito
+- [ ] Pagina: modalità Humanize in AiAssistant + azione sotto ogni risposta; scheda Result/Changes; Copy/Use in chat/Try again; Strength + Match my style; Ctrl+K "Humanize text"
+- [ ] Test qa/humanizer.mjs (modello finto, it/en, temi, telefono)
+- [ ] Rilettura, check, ship, wait verde
+
+## Parte H — SponsorBlock + gallery-dl (piccola)
+- [ ] SponsorBlock: impostazione Off/Mark/Remove (default Mark), categorie, solo YouTube video, FFmpeg mancante → Remove spento, "N segments removed" dai numeri veri, THIRD_PARTY_NOTICES (CC BY-NC-SA)
+- [ ] gallery-dl: Component::GalleryDl in media_engine.rs (release ufficiale, SHA-256, aggiornabile), elenco prima (dry-run), scelta tutte/alcune, avanzamento vero, solo pubblico, THIRD_PARTY_NOTICES (GPL-2.0)
+- [ ] Test motore (argomenti, info JSON finto, elenco finto, scelta parziale, privato, mancante) + qa/media_extras.mjs
+- [ ] Rilettura, check, ship, wait verde
+
+## Parte I — Compressor foto più leggere (piccola)
+- [ ] oxipng (PNG lossless) + mozjpeg (JPEG) in pictures.rs; misura prima/dopo (dimensione + SSIM); se peggio, tenere il vecchio; EXIF invariato
+- [ ] Se mozjpeg non compila per Windows dopo un tentativo serio: solo oxipng, JPEG com'è, scriverlo nel rapporto
+- [ ] Test motore prima/dopo; files_real verde
+- [ ] Rilettura, check, ship, wait verde
+
+## Parte J — OCR PDF Studio (media)
+- [ ] Piano + prova motori in ordine (ocrs → ocr-rs → Tesseract ita/eng); prova: ≥98% caratteri e tutte le accentate; scrivere quale passa e punteggio
+- [ ] Motore ocr.rs: modelli scaricati con SHA-256 (fuori dal repo se >20 MB), testo invisibile con lopdf, pagine con testo lasciate, avanzamento/annulla/isola
+- [ ] Pagina: azione "Make searchable" (lingua Auto/Italian/English, anteprima con evidenziazione, Make searchable / Copy text)
+- [ ] Test qa/ocr.mjs + test motore (prova, misto, foto storta, output cercabile)
+- [ ] Rilettura, check, ship, wait verde
+
+## Parte K — Test e documentazione
+- [ ] Suite nuove in qa/ + browser_e2e.sh + elenco nexus: tempalias, transfers, share_page, ai_widgets, humanizer, media_extras, ocr
+- [ ] Test motore: alias, transfers, humanizer, ocr, yt-dlp/gallery-dl args, compressione, strumenti AI, dati, revisore, ai_exam
+- [ ] Verdi: files_real, pdf_real, qr_real, media_real, media_api, dl_real, pages, credits, living, analyzer, quiet, island, phone, vault_real, clean_real, ~280 test motore + nuovi
+- [ ] CHANGELOG 1.0.0.51 (italiano, nessuna riga "- " vuota)
+- [ ] ARENA.md §4 (righe nuove) e §6 (suite nuove); README (una riga per feature); THIRD_PARTY_NOTICES; scripts/codemap-intro.md ("Create an alias", "Send with Transfers")
+- [ ] Ogni file nuovo con commento //! in testa
+
+## Parte L — Rilascio
+- [ ] ./nexus check → "Everything fine"
+- [ ] ./nexus release "TempAlias, NEXUS Transfers, Humanizer, SponsorBlock e gallery-dl, foto più leggere, OCR, NEXUS AI esperta, widget, stile Apple, crediti"
+- [ ] ./nexus wait fino a tutto verde (correggere cause, mai abbassare controlli)
+- [ ] git pull del commit installer; SHA256SUMS-1.0.0.51.txt verificato
+- [ ] NON unire a main; aggiornare descrizione PR con rapporto M, togliere bozza
+- [ ] Controllo finale rileggendo il prompt: per A–J "fatto e provato" / "fatto, non provato" / "mancante" con motivo
+
+## Parte M — Rapporto finale
+- [ ] Un solo messaggio in italiano: versione/branch/esito GitHub; cosa è cambiato (parole semplici); provato vs non provato; link PR; cosa deve fare il proprietario (unire a main, attivare Pages, account addy.io/Pixeldrain); problemi aperti con errore esatto
+
+---
+
+## Decisioni prese
+- (da compilare durante il lavoro)
+
+## Scoperte
+- (da compilare durante il lavoro)
+
+## Problemi aperti (errore esatto)
+- (da compilare durante il lavoro)
