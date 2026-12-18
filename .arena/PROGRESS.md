@@ -21,7 +21,7 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [x] Comandi in dispatch (validazione Rust; esecuzione in CI): alias_connect/disconnect/status/list/create/set_active/delete
 - [x] Pagina implementata; TypeScript e build verificati localmente: TempAlias (label/subtitle, id 'tempmail'), SegmentedGlassBar Temp Mail/Alias, schermata connect, lista alias, New alias modal, Settings › Accounts
 - [x] Server finti: qa/mock_services.mjs (addy) + browser_e2e.sh (NEXUS_ADDY_URL)
-- [ ] Test browser tempalias.mjs scritto, collegato alla CI; attesa esecuzione + demo_data/look (alias_status, alias_list)
+- [x] `fd1bbf6`: tempalias 15/15 e sei foto native nei tre temi su desktop e telefono, ancora da rileggere.
 - [ ] Rilettura diff, ./nexus check, ship, wait verde
 
 ## Parte B — NEXUS Transfers (grande)
@@ -39,7 +39,7 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [x] Pagina Transfers implementata e compilata (Send + lista, Create link, biglietto con QR, Send with Transfers da Media Downloader e Download Manager, Dynamic Island)
 - [x] Pagina statica implementata, non pubblicata (Pages solo dopo merge a main): share/index.html (pagina pubblica, fragment #u=…, lingue it/en, VLC, OG 1200×630) + .github/workflows/pages.yml
 - [x] Server finti Litterbox/Pixeldrain in mock_services.mjs + env in browser_e2e.sh
-- [ ] Test transfers.mjs e share_page.mjs scritti e registrati, demo_data/look collegati. Sei prove del parser del frammento passate con Node; browser e Rust da verificare.
+- [ ] Verifiche ancora incomplete: demo_data/look collegati, trasferimenti 15/15 e share_page 70/70 con host reale e server finti. Restano prove di file grandi e servizi pubblici.
 - [ ] Rilettura, check, ship, wait verde
 
 ## Parte C — Omnibrain AI esperta (grande)
@@ -78,7 +78,7 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [x] ROLES in content/credits.ts ESATTAMENTE: Idea and direction (Reison); Design and code (Arena AI × Claude); Assistants (ChatGPT, Gemini, Grok AI). "General Help" rimosso del tutto
 - [x] scripts/credits-logos.mjs: fattore di scala per logo in credits.ts (stesso peso ottico); stessa piastrella per tutti
 - [x] Sequenza implementata e compilata: animazione stile Apple (un ruolo alla volta, loghi a 70–90 ms, Design and code da lati opposti con linea di luce, finale sfera NEXUS, Dock, frecce/Esc/rivedi, reduced motion)
-- [ ] Test qa/credits.mjs aggiornati, da provare su GitHub (3 ruoli esatti, no "General Help", altezza visiva ±6%, no deformazioni, frecce/Esc, quiet, console)
+- [x] `fd1bbf6`: test qa/credits.mjs 24/24 su GitHub (3 ruoli esatti, no "General Help", altezza visiva ±6%, no deformazioni, frecce/Esc, quiet, console)
 - [ ] Rilettura, check, ship, wait verde
 
 ## Parte G — Humanizer (piccola)
@@ -158,3 +158,6 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - C passo successivo: rete locale solo calcolo (nessuna connessione). CIDR con maschera, indirizzo di rete, broadcast solo IPv4, conteggio /31 e /32 distinto, IPv6 senza broadcast; permessi ottali/rwx, incluse le tre cifre speciali. Router mirato a una domanda intera, risposte strutturate, vettori RFC e POSIX verificati senza Ollama.
 
 - C: quesiti locali scritti 29 (14 chimica, 15 reti/permessi), inclusi /31, /32, /128 e bit speciali Unix. Oltre ai vettori attesi POSIX, test di andata/ritorno su 4096 modalità. Non dichiarati passati prima della CI.
+
+- Esito definitivo run `50363019109` (`fd1bbf6`): TS/build/smoke verdi, **288** test core passati, 2 ignorati, **6** host passati. Browser: TempAlias 15/15, Transfers 15/15, share_page 70/70, media_real 41/41, dl_real 21/21, pages 55/55, credits 24/24. Solo Humanizer fallisce: `AssertionError [ERR_ASSERTION]: literal diff` dopo aver premuto Changes. Il selettore segmentato applica la scelta dopo la transizione; il test attende il vero `<del>` e confronta entrambi i testi, senza saltare il controllo. Nuova esecuzione necessaria.
+- Audit `fd1bbf6`: corretti nome pulsante ricerca e label telefono (non più segnalati). Restano due pulsanti piccoli in Temp Mail (`119x18`); aumentata area attiva, da ricontrollare.

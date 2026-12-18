@@ -277,7 +277,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `ai.css` | 160 | NEXUS AI: one window, from the bar above to the bottom edge. |
-| `aliases.css` | 14 | Forwarding addresses: readable rows, native controls and theme-owned colours. |
+| `aliases.css` | 18 | Forwarding addresses: readable rows, native controls and theme-owned colours. |
 | `analyzer.css` | 258 | the drawing of the computer |
 | `cleaner.css` | 190 | System Cleaner |
 | `credits.css` | 4 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
@@ -743,4 +743,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-336 files, 124,520 lines. Made from the code of version 1.0.0.51.
+336 files, 124,524 lines. Made from the code of version 1.0.0.51.

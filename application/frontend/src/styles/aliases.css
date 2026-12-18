@@ -11,3 +11,7 @@
 .alias-address > div { flex: 1; overflow-wrap: anywhere; transition: opacity .18s ease; }
 .alias-address[data-active=false] > div { opacity: .7; }
 .alias-error { padding: 10px; border-inline-start: 3px solid currentColor; }
+
+/* Provider links are separate actions, including when their captions wrap. */
+.tm-about .md-link { min-height: 32px; }
+@media (pointer: coarse) { .tm-about .md-link { min-height: 44px; } }
