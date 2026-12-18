@@ -456,7 +456,11 @@ pub(crate) fn run_all(prompt: &str) -> Vec<OmniToolOutput> {
 
 /// True when the question is a short, exact calculation a tool fully answers.
 pub(crate) fn is_exact(prompt: &str) -> bool {
-    prompt.trim().len() <= 220 && run_all(prompt).iter().any(|o| o.ok)
+    // Routing runs on every message: only a short question with a number can be an
+    // exact calculation, the rest goes to the model (the tools still run for it).
+    prompt.trim().len() <= 220
+        && prompt.bytes().any(|b| b.is_ascii_digit())
+        && run_all(prompt).iter().any(|o| o.ok)
 }
 
 /// The field a question belongs to, for the expert answer style.

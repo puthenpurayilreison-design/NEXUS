@@ -213,8 +213,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `AboutModal.tsx` | 96 | Names, roles, sentences and logos are in content/credits.ts |
 | `ActionMenu.tsx` | 157 | The "more" button of a row. |
-| `AiMarkdown.tsx` | 1206 | The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. |
+| `AiMarkdown.tsx` | 1219 | The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. |
 | `AiOrb.tsx` | 22 | The face of NEXUS AI: the owner's own glass sphere with the N (`public/ai/sphere.webp`; change that file to change it everywhere). |
+| `AiWidgets.tsx` | 367 | Pictures inside NEXUS AI answers. |
 | `CountryFlag.tsx` | 91 | Bundled country-flag assets (user-provided, ). |
 | `CreditsDots.tsx` | 73 | For computers without WebGL: the film of CreditsShow with fewer points. |
 | `CreditsFace.tsx` | 103 | The icons of the credits answer the hand: they grow when it comes near, like a Dock, lean towards it, give way when pressed and turn over when let go. |
@@ -299,6 +300,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `tools.css` | 141 | Kinds, the form, the code: three panes of one window. |
 | `transfers.css` | 58 | Transfers window: a quiet send form, followed by real transfer receipts. |
 | `vault.css` | 200 | Private Vault |
+| `widgets.css` | 76 | Pictures inside NEXUS AI answers (components/AiWidgets.tsx). |
 
 ### Page: texts and data
 
@@ -402,8 +404,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ocr_layer.rs` | 316 | Searchable PDFs: puts the words read by OCR (in the page, with Tesseract) under the original pages as invisible text, so the PDF can be searched, selected and copied while every page looks exactly as before. |
 | `omnibrain_chemistry.rs` | 222 | Table-based neutral-formula calculator. |
 | `omnibrain_network.rs` | 178 | Purely local network arithmetic and POSIX mode translation. |
-| `omnibrain_policy.rs` | 1911 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
-| `omnibrain_router.rs` | 1092 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
+| `omnibrain_policy.rs` | 1917 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
+| `omnibrain_router.rs` | 1093 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
 | `omnibrain_tools.rs` | 4224 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
 | `omnibrain_verifier.rs` | 763 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
 | `pdf_studio.rs` | 2684 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
@@ -411,15 +413,15 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `pictures.rs` | 646 | opening a picture the way it is meant to be seen. |
 | `qr.rs` | 1689 | QR Studio: makes QR codes, reads each back to check it, reads codes from pictures, and keeps the list. |
 | `readings.rs` | 487 | what the machine says about itself: memory modules, programs and, on Windows, processor layout, network traffic, graphics cards and firmware. |
-| `science/bio.rs` | 96 | Biology: DNA and RNA sequences — complement, transcription, translation with the standard genetic code (NCBI translation table 1), GC content. |
+| `science/bio.rs` | 99 | Biology: DNA and RNA sequences — complement, transcription, translation with the standard genetic code (NCBI translation table 1), GC content. |
 | `science/chem.rs` | 684 | Chemistry: balancing, moles and grams, ideal gas, pH of strong acids and bases, dilution, element facts. |
 | `science/data.rs` | 348 | Reference data (data/science/*.json) and the lookup tool for constants, materials, planets, the Mohs scale and the layers of the Earth. |
-| `science/it.rs` | 650 | Computing and defensive security: identify and compute hashes, decode a JWT (without trusting it), estimate the strength of your own password, ports, HTTP codes, CVSS v3.1 base scores and regular expressions. |
+| `science/it.rs` | 656 | Computing and defensive security: identify and compute hashes, decode a JWT (without trusting it), estimate the strength of your own password, ports, HTTP codes, CVSS v3.1 base scores and regular expressions. |
 | `science/math.rs` | 1374 | Maths: equations of degree 1-4, linear systems up to 4×4, symbolic derivatives, integrals of polynomials and basic functions, exact fractions. |
-| `science/mod.rs` | 911 | Exact science tools for NEXUS AI. |
+| `science/mod.rs` | 915 | Exact science tools for NEXUS AI. |
 | `science/phys.rs` | 1061 | Physics, electrical, mechanics, logistics, Earth science and astronomy formulas. |
 | `science/review.rs` | 241 | Senior review: after a technical answer, the same local model reads its draft again as a senior reviewer, against the verified tool results. |
-| `science/tests.rs` | 224 |  |
+| `science/tests.rs` | 225 |  |
 | `settings.rs` | 641 | Settings: the saved choices of the user, with their limits checked. |
 | `sponsorblock.rs` | 192 | User-controlled yt-dlp chapter marking or removal, restricted to YouTube video jobs. |
 | `tempmail/blocklist.rs` | 224 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
@@ -454,6 +456,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
+| `ai_widgets.mjs` | 98 | NEXUS AI widgets: an answer with every widget, one with broken JSON and one with a wrong shape. |
 | `analyzer.mjs` | 27 | PC Analyzer and the graphics tile of Home with a laptop that has two cards (made-up readings). |
 | `art.py` | 52 | round covers for songs |
 | `audit.mjs` | 39 | Helper of the tests |
@@ -526,8 +529,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `ai_exam.py` | 271 | ── math (≥12) |
-| `ci/browser_e2e.sh` | 187 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 35 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/browser_e2e.sh` | 189 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 36 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 104 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
@@ -759,4 +762,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-351 files, 134,533 lines. Made from the code of version 1.0.0.51.
+354 files, 135,111 lines. Made from the code of version 1.0.0.51.

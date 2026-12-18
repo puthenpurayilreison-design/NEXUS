@@ -131,6 +131,8 @@ start_host 4173 "$QA/d-pdf"
 run_suite pdf_real 600
 start_host 4173 "$QA/d-ocr"
 run_suite ocr 600
+start_host 4173 "$QA/d-widgets"
+run_suite ai_widgets 300
 
 # 3. qr studio
 start_host 4173 "$QA/d-qr"

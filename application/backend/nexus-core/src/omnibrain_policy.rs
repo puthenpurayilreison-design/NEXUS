@@ -1257,7 +1257,13 @@ pub fn build_dynamic_directive(input: DirectiveInput) -> String {
             "{}\nExpert rules: numbers come only from the verified tool results above; never invent a value, unit, standard, CVE, source or quote. \
              Separate fact, estimate and opinion. If the question is ambiguous give both readings; if a needed value is missing, say which. \
              If the thing asked about does not exist, say so. Explain a technical term the first time you use it. \
-             Answer shape: the answer in one line, then data and assumptions → formula → calculation with units → result → check (units, order of magnitude), then common mistakes if useful.\n",
+             Answer shape: the answer in one line, then data and assumptions → formula → calculation with units → result → check (units, order of magnitude), then common mistakes if useful.\n\
+             Pictures: only when one clearly helps, add at most one fenced block whose language is one of these and whose body is JSON only — \
+             nexus-stat {{\"items\":[{{\"label\",\"value\",\"unit\"}}]}} for 1-4 key results; nexus-steps {{\"steps\":[{{\"title\",\"body\",\"formula\"}}],\"result\"}}; \
+             nexus-chart {{\"type\":\"line|bar|scatter\",\"x\":{{\"label\",\"unit\",\"values\":[..]}},\"y\":{{\"label\",\"unit\"}},\"series\":[{{\"name\",\"values\":[..]}}]}}; \
+             nexus-compare {{\"items\":[2-4 names],\"rows\":[{{\"label\",\"values\":[..]}}]}}; nexus-formula {{\"formula\",\"symbols\":[{{\"symbol\",\"meaning\",\"unit\"}}]}}; \
+             nexus-timeline {{\"events\":[{{\"date\",\"title\",\"text\"}}]}}; nexus-circuit {{\"kind\":\"series|parallel\",\"resistors\":[ohms],\"source_v\"}}; \
+             nexus-molecule {{\"atoms\":[{{\"id\",\"el\",\"x\",\"y\"}}],\"bonds\":[{{\"a\",\"b\",\"order\"}}]}}. Use only numbers from the tool results.\n",
             crate::science::expert_style(f)
         ),
         None => String::new(),

@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { GlassButton, GlassModal, StatusBadge } from './GlassUI';
 import { copyTextToClipboard } from '../api/client';
+import { AiWidget, isWidget, parseWidget } from './AiWidgets';
+import '../styles/widgets.css';
 
 interface CodeActionProps {
   onSaveSnippet: (code: string, language: string) => Promise<void>;
@@ -1165,13 +1167,24 @@ const GroundedDataTableView: React.FC<{
 export const AiMarkdown: React.FC<
   {
     content: string;
+    /** Summaries of the verified tool results of this answer, for the "checked" marks. */
+    verified?: string[];
   } & CodeActionProps
-> = React.memo(({ content, onSaveSnippet, onNotify }) => {
+> = React.memo(({ content, onSaveSnippet, onNotify, verified }) => {
   const segments = useMemo(() => splitTopLevelBlocks(content), [content]);
 
   return (
     <div className="space-y-1 min-w-0">
       {segments.map((seg, idx) => {
+        if (seg.kind === 'code' && isWidget(seg.language)) {
+          if (seg.incomplete) {
+            return <div key={`seg_w_${idx}`} className="aw aw-wait" data-testid="ai-widget-drawing" aria-label="Drawing" />;
+          }
+          const value = parseWidget(seg.language, seg.code);
+          if (value) {
+            return <AiWidget key={`seg_w_${idx}`} lang={seg.language.toLowerCase() as never} value={value} verified={verified} />;
+          }
+        }
         if (seg.kind === 'code') {
           return (
             <CodeBlockView

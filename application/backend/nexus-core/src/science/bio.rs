@@ -31,8 +31,11 @@ pub(crate) fn dna(ask: &Ask) -> Option<Work> {
     ]) {
         return None;
     }
-    let re = re!(r"\b([ACGTUacgtu]{6,3000})\b");
+    let re = re!(r"\b([ACGTUacgtu]{6,})\b");
     let raw = re.captures(ask.raw)?.get(1)?.as_str().to_uppercase();
+    if raw.len() > 3000 {
+        return None;
+    }
     let is_rna = raw.contains('U');
     let dna: String = raw.replace('U', "T");
     let comp: String = dna

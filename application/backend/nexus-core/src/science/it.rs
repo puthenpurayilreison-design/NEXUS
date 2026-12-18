@@ -168,6 +168,9 @@ pub(crate) fn hash_text(ask: &Ask) -> Option<Work> {
 }
 
 pub(crate) fn jwt(ask: &Ask) -> Option<Work> {
+    if !ask.raw.contains("eyJ") {
+        return None;
+    }
     let re = re!(r"(eyJ[A-Za-z0-9_-]+)\.(eyJ[A-Za-z0-9_-]+)\.([A-Za-z0-9_-]*)");
     let c = re.captures(ask.raw)?;
     let dec = |s: &str| -> Option<Value> {
@@ -576,6 +579,9 @@ pub(crate) fn cvss_score(vector: &str) -> Option<(f64, &'static str)> {
 }
 
 pub(crate) fn cvss(ask: &Ask) -> Option<Work> {
+    if !ask.raw.contains("AV:") {
+        return None;
+    }
     let re =
         re!(r"(?:CVSS:3\.[01]/)?AV:[NALP]/AC:[LH]/PR:[NLH]/UI:[NR]/S:[UC]/C:[HLN]/I:[HLN]/A:[HLN]");
     let v = re.find(ask.raw)?.as_str();

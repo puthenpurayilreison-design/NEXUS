@@ -620,7 +620,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                       {busy && !m.content && !m.thinking && <span role="status" aria-label="Working on the answer"><AiOrb busy size={34} /></span>}
                       {m.content && (
                         <div data-testid="ai-msg-content">
-                          <AiMarkdown content={m.content} onNotify={notify} onSaveSnippet={async (code, l) => { await nexusAiStore.saveCodeBlockToFile(code, l); }} />
+                          <AiMarkdown content={m.content} verified={(m.metadata?.tools ?? []).filter((t) => t.verified).map((t) => t.summary)} onNotify={notify} onSaveSnippet={async (code, l) => { await nexusAiStore.saveCodeBlockToFile(code, l); }} />
                         </div>
                       )}
                       {m.error_msg && <p className="ai-bad"><CircleAlert size={16} /> {m.error_msg}</p>}

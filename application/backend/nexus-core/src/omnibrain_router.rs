@@ -230,8 +230,9 @@ pub fn classify_task(prompt: &str, attachments: &[AiAttachment]) -> OmniTaskProf
         && trimmed.len() < 160;
 
     if !asks_open_ended_reasoning
-        && (crate::omnibrain_chemistry::formula(trimmed).is_some()
-            || crate::omnibrain_network::query(trimmed).is_some()
+        && ((low.contains("molar") && crate::omnibrain_chemistry::formula(trimmed).is_some())
+            || ((low.contains('/') || low.contains("permess") || low.contains("unix") || low.contains("chmod"))
+                && crate::omnibrain_network::query(trimmed).is_some())
             || crate::science::is_exact(trimmed)
             || is_pure_binary
             || is_pure_hex
