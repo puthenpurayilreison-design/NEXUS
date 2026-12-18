@@ -243,6 +243,7 @@ function resolveRouteFromHash(rawHash: string): {
 const BOOT_SNAPSHOT = readThemeBootSnapshot();
 
 const DEFAULT_SETTINGS: AppSettings = {
+  transfers_share_base: 'https://puthenpurayilreison-design.github.io/NEXUS/',
   theme_id: BOOT_SNAPSHOT.theme_id,
   theme: BOOT_SNAPSHOT.theme,
   accent_color: BOOT_SNAPSHOT.accent_color,

@@ -254,6 +254,7 @@ pub struct NexusEngine {
     pub cleaner: CleanerManager,
     pub ai: AiManager,
     pub tempmail: TempMailEngine,
+    transfers: transfers::jobs::Jobs,
     pub tempnumber: TempNumberManager,
     /// A link the browser handed over, until a window shows it.
     offered_link: Arc<std::sync::Mutex<Option<(String, std::time::Instant)>>>,
@@ -485,6 +486,7 @@ impl NexusEngine {
         );
         let live = live::LiveManager::new(db.clone(), data_dir)?;
         let tempmail = TempMailEngine::new(db.clone(), logger.clone(), data_dir)?;
+        let transfers = transfers::jobs::Jobs::new(db.clone(), tempmail.keyring.clone(), settings.clone())?;
         let tempnumber = TempNumberManager::new(db.clone(), logger.clone(), data_dir)?;
         tempnumber.spawn_public_sms_poller();
 
@@ -530,6 +532,7 @@ impl NexusEngine {
             cleaner,
             ai,
             tempmail,
+            transfers,
             tempnumber,
             offered_link: Arc::default(),
         })

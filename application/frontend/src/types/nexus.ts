@@ -199,6 +199,7 @@ export type ThemeId = 'nexus' | 'glassmorphism' | 'gold';
 export type AppearanceMode = 'dark' | 'light';
 
 export interface AppSettings {
+  transfers_share_base: string;
   theme_id?: ThemeId;
   theme: AppearanceMode;
   accent_color: string;

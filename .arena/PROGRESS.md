@@ -34,6 +34,7 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
   - Contratto Pixeldrain verificato sulla documentazione ufficiale `Fornaxian/pixeldrain_web/res/include/md/api_{file,user}.md`: PUT con corpo raw, `subscription.file_size_limit`, DELETE, `delete_after_date` opzionale.
 - [ ] Motore `transfers.rs` (Litterbox ≤1 GB, Pixeldrain >1 GB fino a 3 GB, streaming, SHA-256, tabella db, QR via QrStudioManager, transfers_share_base)
   - [x] Trasporto scritto con test HTTP locali per multipart e raw PUT, limiti e impronta; non ancora collegato alla pagina né verificato da Rust.
+  - [x] Gestione lavori e storico SQLite scritti: annullamento, ripartenza, scadenze, risposta Pages in cache e fallback, QR senza storico. Test di ripartenza e frammenti inclusi; resta da eseguire la CI.
 - [ ] Comandi: transfers_send/cancel/list/delete/set_key/forget_key/status
 - [ ] Pagina Transfers (Send + lista, Create link, biglietto con QR, Send with Transfers da Media Downloader e Download Manager, Dynamic Island)
 - [ ] share/index.html (pagina pubblica, fragment #u=…, lingue it/en, VLC, OG 1200×630) + .github/workflows/pages.yml

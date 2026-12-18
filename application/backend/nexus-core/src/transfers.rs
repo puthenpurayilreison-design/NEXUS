@@ -2,6 +2,7 @@
 //! Litterbox tools.php: multipart reqtype=fileupload, time and fileToUpload.
 //! Pixeldrain official api_file.md/api_user.md: GET /user, PUT /file/{name} (raw
 //! body), DELETE /file/{id}. A retention policy is not a guaranteed expiry date.
+pub(crate) mod jobs;
 use crate::error::{NexusError, NexusResult};
 use chrono::{DateTime, Utc};
 use futures_util::stream;

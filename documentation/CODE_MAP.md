@@ -86,7 +86,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `App.tsx` | 1759 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `App.tsx` | 1760 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
 | `index.css` | 2181 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
 | `main.tsx` | 34 | Start of the page: reads the theme before the first paint and mounts App. |
 | `platform.ts` | 67 | NEX-6 — Platform auto-recognition (site / iOS / PC). |
@@ -305,7 +305,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `nexus.ts` | 1627 | Types of everything the engine sends to the page. |
+| `nexus.ts` | 1628 | Types of everything the engine sends to the page. |
 
 ### Page: small helpers
 
@@ -373,13 +373,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `clipboard.rs` | 194 | passwords on the clipboard. |
 | `compressor.rs` | 2407 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
 | `converter.rs` | 1045 | File converter. |
-| `db.rs` | 651 | The SQLite database: opening it, its tables, and the log of notifications. |
+| `db.rs` | 657 | The SQLite database: opening it, its tables, and the log of notifications. |
 | `documents.rs` | 573 | text, tables, Word files and simple PDF pages for the converter. |
 | `downloader.rs` | 1676 | Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256 of each file. |
 | `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
 | `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
-| `lib.rs` | 2477 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2480 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 107 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -396,7 +396,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `pictures.rs` | 503 | opening a picture the way it is meant to be seen. |
 | `qr.rs` | 1689 | QR Studio: makes QR codes, reads each back to check it, reads codes from pictures, and keeps the list. |
 | `readings.rs` | 487 | what the machine says about itself: memory modules, programs and, on Windows, processor layout, network traffic, graphics cards and firmware. |
-| `settings.rs` | 634 | Settings: the saved choices of the user, with their limits checked. |
+| `settings.rs` | 641 | Settings: the saved choices of the user, with their limits checked. |
 | `tempmail/blocklist.rs` | 224 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
 | `tempmail/imap.rs` | 811 | Native Async IMAP4rev1 + Implicit TLS / Explicit STARTTLS + RFC 2177 IDLE Engine. |
 | `tempmail/keyring.rs` | 375 | OS-Backed Secret & Session Credential Vault for TEMP MAIL. |
@@ -410,7 +410,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `tempnumber/models.rs` | 168 | TEMP NUMBER — free public-SMS aggregator DTOs. |
 | `tempnumber/sources.rs` | 651 | TEMP NUMBER — free public SMS sources (adapters). |
 | `tempnumber/tests.rs` | 1029 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
-| `transfers.rs` | 197 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
+| `transfers/jobs.rs` | 157 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
+| `transfers.rs` | 198 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
 | `vault.rs` | 2761 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
 
 ### Program (Rust): local server and Windows window
@@ -710,4 +711,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-317 files, 123,687 lines. Made from the code of version 1.0.0.51.
+318 files, 123,863 lines. Made from the code of version 1.0.0.51.
