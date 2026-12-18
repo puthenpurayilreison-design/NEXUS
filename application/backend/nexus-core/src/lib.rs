@@ -34,6 +34,7 @@ mod pictures;
 pub mod qr;
 pub mod readings;
 pub mod settings;
+mod alias;
 pub mod tempmail;
 pub mod tempnumber;
 pub mod vault;

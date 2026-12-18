@@ -8,7 +8,7 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [x] Branch `arena-1.0.0.51` da `origin/main` (1.0.0.50), `./nexus setup`, `./nexus new 1.0.0.51`
 - [x] `.arena/PROMPT-1.0.0.51.md` e `.arena/PROGRESS.md` creati
 - [x] Lettura: AGENTS.md, CODE_MAP.md (1–5), ARENA.md (fino a 3, 4 come indice, 5, 9), CHANGELOG (1.0.0.48–50)
-- [ ] Primo ship "Start 1.0.0.51" + pull request in bozza (arena-1.0.0.51 → main)
+- [x] Primo ship e PR in bozza #3 (arena/0dc71192-nexus → main); #2 chiusa come sostituita.
 
 ## Parte A — TempAlias (media)
 - [x] Piano TempAlias (sessione `arena/0dc71192-nexus`; il merge del precedente `origin/arena-1.0.0.51` è già incluso).
@@ -17,7 +17,7 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
   - Wrapper di Temp Mail, tab persistente, navigazione e Settings › Accounts; testid `alias-connect`, `alias-list`, `alias-new`, `alias-delete`.
   - Server HTTP locale: autenticazione, lifecycle completo, paginazione, limiti, indisponibilità e mancata divulgazione della chiave.
   - `qa/tempalias.mjs`: attraversare entrambe le sezioni, verificare stati ed errori; foto desktop/telefono nei tre temi.
-- [ ] Motore `alias.rs` (addy.io API v1, chiave in CredentialVault) + test con server finto
+- [ ] Motore implementato e test HTTP scritti, in attesa del risultato Rust su GitHub: `alias.rs` (addy.io API v1, chiave in CredentialVault) + test con server finto
 - [ ] Comandi in dispatch: alias_connect/disconnect/status/list/create/set_active/delete
 - [ ] Pagina: TempAlias (label/subtitle, id 'tempmail'), SegmentedGlassBar Temp Mail/Alias, schermata connect, lista alias, New alias modal, Settings › Accounts
 - [ ] Server finti: qa/mock_services.mjs (addy) + browser_e2e.sh (NEXUS_ADDY_URL)
