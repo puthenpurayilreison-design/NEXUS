@@ -31,7 +31,7 @@ await T('converter-start-btn').click(); let l = await settled('converter_list');
 is(l.every((j) => j.status === 'completed'), 'all five converted', JSON.stringify(l.map((j) => [j.source_name, j.status, j.error_msg])));
 const files = fs.readdirSync(OUT).sort(); is(JSON.stringify(files) === JSON.stringify(['Film.mp3', 'Foto al mare (1).png', 'Logo.webp', 'strano.zip', 'voti.pdf']), 'names without any prefix', files.join(' | '));
 await p.waitForFunction(() => document.querySelectorAll('[data-testid="conversion-job"]').length === 5); is((await T('held-file').count()) === 0, 'the bench is empty again');
-is(await p.locator('[data-testid="conversion-job"]', { hasText: 'Foto al mare (1).png' }).locator('img').evaluate((i) => i.naturalWidth) === 300, 'the converted photo is shown upright');
+{ const img = p.locator('[data-testid="conversion-job"]', { hasText: 'Foto al mare (1).png' }).locator('img'); let w = 0; for (let k = 0; k < 40 && !w; k += 1) { w = await img.evaluate((i) => (i.complete ? i.naturalWidth : 0)); if (!w) await p.waitForTimeout(125); } is(w === 300, 'the converted photo is shown upright', w); } // a slow computer loads the picture later
 // the last choice is remembered
 await T('converter-dropzone-input').setInputFiles([DIR + '/Film.mkv']); await p.waitForTimeout(500); is((await to(0)) === 'mp3', 'the last format is offered again'); 
 is((await T('converter-start-btn').textContent()) === 'Convert to MP3', 'the button says what happens');
