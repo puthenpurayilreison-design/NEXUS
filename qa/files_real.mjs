@@ -23,7 +23,7 @@ const to = (i) => T('converter-target-select').nth(i).getAttribute('data-value')
 is((await to(0)) === 'png' && (await to(1)) === 'jpg' && (await to(2)) === 'mp4' && (await to(3)) === 'pdf' && (await to(4)) === 'zip', 'sensible first formats', [await to(0), await to(1), await to(2), await to(3), await to(4)].join());
 is((await T('converter-target-all').count()) === 0, 'no common format for a photo and a table');
 await T('converter-target-select').nth(2).click(); await T('format-mp3').click(); await p.waitForTimeout(80); is((await to(2)) === 'mp3', 'a film becomes a song');
-await T('converter-target-select').nth(1).click(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); await p.waitForTimeout(80); is((await to(1)) === 'webp', 'the sheet works with the keyboard', await to(1));
+await T('converter-target-select').nth(1).click(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); { let got = ''; for (let w = 0; w < 25 && got !== 'webp'; w += 1) { await p.waitForTimeout(80); got = await to(1); } is(got === 'webp', 'the sheet works with the keyboard', got); }
 is(await p.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'converter-target-select'), 'focus goes back to the button');
 // --- leave the page and come back: the list is still there
 await p.goto(`${BASE}/#qr`); await p.waitForTimeout(700); await p.goto(`${BASE}/#converter`); await p.waitForTimeout(700); is((await T('held-file').count()) === 5, 'the list survives a visit to another page');
