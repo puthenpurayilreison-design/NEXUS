@@ -1,0 +1,14 @@
+analyzer EDGE main is 58px too wide   [390/glassmorphism-dark 390/nexus-light]
+analyzer OVER "10 (16 threads)" / "All together" dd.   [1440/glassmorphism-dark 1440/nexus-light]
+cleaner EDGE main is 24px too wide   [390/glassmorphism-dark 390/nexus-light]
+home OVER "Compress" / "Compress" span.home-app-label   [390/glassmorphism-dark 390/nexus-light]
+qr CUT "Add to your list" span.   [390/glassmorphism-dark 390/nexus-light]
+qr CUT-V "Add to your list" span.   [390/glassmorphism-dark 390/nexus-light]
+tempmail CUT "New address" span.   [390/glassmorphism-dark 390/nexus-light]
+tempmail CUT-V "New address" span.   [390/glassmorphism-dark 390/nexus-light]
+tempmail SMALL button.md-link "Powered by Mail.tm" 119x18   [1440/glassmorphism-dark 1440/nexus-light]
+tempmail SMALL button.md-link "Rules of the service" 119x18   [1440/glassmorphism-dark 1440/nexus-light]
+tempnumber CUT "Pick one for me" span.   [390/glassmorphism-dark 390/nexus-light]
+tempnumber CUT-V "Pick one for me" span.   [390/glassmorphism-dark 390/nexus-light]
+
+12 things to look at, 86 pictures

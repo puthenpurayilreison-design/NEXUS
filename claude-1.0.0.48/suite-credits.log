@@ -1,0 +1,10 @@
+  ok   plays to the end by itself
+  ok   four rows
+  ok   a point goes to its part
+  FAIL arrow key
+    frames in a second 16
+  ok   Escape closes
+  ok   the page is still there
+  ok   without motion: the whole list at once
+
+6 ok, 1 failed

@@ -1,0 +1,51 @@
+moon {"state":"running","r":"nvt3d","frames":29,"gl":"ready","tier":"high","err":0}
+  ok   moon: it moves, also with Windows animations off 17 frames in 2.5 seconds
+  ok   moon: no jumps normal 0.07, worst {"alone":0.07,"pointer":1.32,"click":0.72,"size":0.35,"phase":0.3,"theme":0.07}, frames 172
+  ok   moon: never goes black 1.00
+  ok   moon: no errors 
+  ok   moon: moves again after another page 2858 ms
+sun {"state":"running","r":"nvt3d","frames":41,"gl":"ready","tier":"high","err":0}
+  ok   sun: it moves, also with Windows animations off 13 frames in 2.5 seconds
+  ok   sun: no jumps normal 0.56, worst {"alone":0.56,"pointer":5,"click":2.24,"size":0.78,"phase":0.8,"theme":0.47}, frames 160
+  ok   sun: never goes black 0.92
+  ok   sun: no errors 
+  ok   sun: moves again after another page 3639 ms
+jellyfish {"state":"running","r":"nvt3d","frames":58,"gl":"ready","tier":"high","err":0}
+  ok   jellyfish: it moves, also with Windows animations off 22 frames in 2.5 seconds
+  ok   jellyfish: no jumps normal 1.11, worst {"alone":1.2,"pointer":1.56,"click":0.93,"size":1.06,"phase":1.55,"theme":1.25}, frames 191
+  ok   jellyfish: never goes black 0.81
+  ok   jellyfish: no errors 
+  ok   jellyfish: moves again after another page 3651 ms
+planets {"state":"running","r":"nvt3d","frames":44,"gl":"ready","tier":"high","err":0}
+  ok   planets: it moves, also with Windows animations off 15 frames in 2.5 seconds
+  ok   planets: no jumps normal 0.14, worst {"alone":0.14,"pointer":1.65,"click":0.83,"size":0.66,"phase":0.36,"theme":0.17}, frames 166
+  ok   planets: never goes black 0.99
+  ok   planets: no errors 
+  ok   planets: moves again after another page 3131 ms
+butterflies {"state":"running","r":"nvt2d","frames":40,"gl":"unavailable","tier":"high","err":0}
+  ok   butterflies: it moves, also with Windows animations off 16 frames in 2.5 seconds
+  ok   butterflies: no jumps normal 4.46, worst {"alone":4.78,"pointer":5.75,"click":5.06,"size":4.8,"phase":5.98,"theme":4.63}, frames 160
+  ok   butterflies: never goes black 0.95
+  ok   butterflies: no errors 
+  ok   butterflies: moves again after another page 1480 ms
+lifeforms {"state":"running","r":"nvt2d","frames":42,"gl":"unavailable","tier":"high","err":0}
+  ok   lifeforms: it moves, also with Windows animations off 18 frames in 2.5 seconds
+  ok   lifeforms: no jumps normal 1.08, worst {"alone":1.11,"pointer":1.22,"click":1.51,"size":2.46,"phase":1.79,"theme":1.07}, frames 161
+  ok   lifeforms: never goes black 0.98
+  ok   lifeforms: no errors 
+  ok   lifeforms: moves again after another page 2168 ms
+aurora {"state":"running","r":"nvt2d","frames":38,"gl":"unavailable","tier":"high","err":0}
+  ok   aurora: it moves, also with Windows animations off 15 frames in 2.5 seconds
+  ok   aurora: no jumps normal 0.38, worst {"alone":0.39,"pointer":0.4,"click":1.22,"size":1.63,"phase":1.2,"theme":0.32}, frames 173
+  ok   aurora: never goes black 0.98
+  ok   aurora: no errors 
+  ok   aurora: moves again after another page 2518 ms
+nebula {"state":"running","r":"nvt2d","frames":39,"gl":"unavailable","tier":"high","err":0}
+  ok   nebula: it moves, also with Windows animations off 15 frames in 2.5 seconds
+  ok   nebula: no jumps normal 0.36, worst {"alone":0.5,"pointer":0.31,"click":6.68,"size":2.54,"phase":2.07,"theme":0.24}, frames 164
+  ok   nebula: never goes black 0.99
+  ok   nebula: no errors 
+  ok   nebula: moves again after another page 1740 ms
+  ok   Still picture: it stands still nvt3d
+
+41 ok, 0 failed
