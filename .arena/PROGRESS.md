@@ -51,7 +51,7 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [ ] Revisore senior (seconda passata, con timeout, "not reviewed")
 - [ ] Verificatore esteso ai nuovi risultati
 - [ ] Sicurezza difensiva/didattica mantenuta
-- [ ] Settings AI: consiglio modelli per VRAM (RTX 5050 8 GB)
+- [x] Consiglio implementato in Settings AI (lettura VRAM, nessun cambio o download; UI da verificare): consiglio modelli per VRAM (RTX 5050 8 GB)
 - [ ] Esame qa/ai_exam/ (≥200 domande, questions.json, test motore con include_str!, punteggio per campo)
 - [ ] Rilettura, check, ship, wait verde
 
@@ -155,3 +155,6 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 
 - `fd1bbf6`, run 50363019109: compile e test Rust verdi; prove browser non ancora terminate. H (`95f2e0c`, `b84f622`) e primo incremento C devono ancora passare in CI.
 - E/H: corretto alla fonte il tentativo di caricare un frame video remoto vietato da `media-src`. La tile usa il simbolo se manca la copertina; video locale invariato. Aggiunta asserzione CSP a media_real. Estesa la cattura CI a tutte le route nei tre temi e tre misure, senza ridimensionare le immagini native; revisione visiva ancora da fare.
+- C passo successivo: rete locale solo calcolo (nessuna connessione). CIDR con maschera, indirizzo di rete, broadcast solo IPv4, conteggio /31 e /32 distinto, IPv6 senza broadcast; permessi ottali/rwx, incluse le tre cifre speciali. Router mirato a una domanda intera, risposte strutturate, vettori RFC e POSIX verificati senza Ollama.
+
+- C: quesiti locali scritti 29 (14 chimica, 15 reti/permessi), inclusi /31, /32, /128 e bit speciali Unix. Oltre ai vettori attesi POSIX, test di andata/ritorno su 4096 modalità. Non dichiarati passati prima della CI.

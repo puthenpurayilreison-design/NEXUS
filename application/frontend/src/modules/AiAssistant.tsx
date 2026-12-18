@@ -13,6 +13,7 @@ import {
   AiAttachment,
   AiChatMessage,
   AppSettings,
+  FullSystemSnapshot,
   OmniMessageMetadata,
   OmniSecondaryProvider,
   OmniToolOutput,
@@ -109,6 +110,17 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   const [humanize,setHumanize] = useState<string|null>(null);
   useHandoff('ai', h=>{if(h.intent==='humanize')setHumanize('');});
   const [configOpen, setConfigOpen] = useState(false);
+  const [cardMemory, setCardMemory] = useState<{name:string; gib:number}|null>(null);
+  useEffect(() => {
+    if (!configOpen) return;
+    let open = true;
+    void nexusRpc<FullSystemSnapshot>('analyzer_snapshot').then(s => {
+      if (!open) return;
+      const g = s.gpu;
+      setCardMemory(g?.vram_total_mb ? {name:g.model || 'Graphics card',gib:g.vram_total_mb/1024} : null);
+    }).catch(() => { if (open) setCardMemory(null); });
+    return () => { open = false; };
+  }, [configOpen]);
   const [configTab, setConfigTab] = useState<Page>('model');
   const [toolInputDraft, setToolInputDraft] = useState('12 kWh / 350 W');
   const [toolExecResult, setToolExecResult] = useState<OmniToolOutput | null>(null);
@@ -686,6 +698,10 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                 <Row title="Always keep in mind" stack>
                   <div className="rw-path w-full"><input data-testid="ai-system-prompt-input" aria-label="Always keep in mind" value={sysPromptDraft} placeholder="For example: answer in Italian" onChange={(e) => setSysPromptDraft(e.target.value)} onBlur={() => { if (sysPromptDraft !== ai.config.system_prompt) set({ system_prompt: sysPromptDraft }); }} /></div>
                 </Row>
+              </Group>
+              <Group title="Model memory" testId="ai-model-memory" note="Quantization, context length and other apps affect what fits. This advice does not download or select a model.">
+                <Row title={cardMemory ? `${cardMemory.name} · ${cardMemory.gib.toFixed(1)} GiB VRAM` : 'Video memory not reported'} note={cardMemory && cardMemory.gib < 7.5 ? 'Try a quantized 4B model and a short context first. A larger model may use system RAM and respond more slowly.' : cardMemory && cardMemory.gib >= 18 ? 'Larger quantized models may fit, but leave space for the context cache. Check actual memory use before increasing context.' : 'On an 8 GB card such as an RTX 5050, a quantized 4B model leaves more room. A quantized 9B may fit with a short context; a 17 GB model cannot fit entirely in 8 GB.'}/>
+                <Row title="Uncertainty matters" note="Abliterated models are tuned to refuse less often. They may also say “I don’t know” less often; a confident answer is not a verification."/>
               </Group>
               <Group title="Ollama">
                 <Row title="Remembers of a conversation" note="More needs more memory.">

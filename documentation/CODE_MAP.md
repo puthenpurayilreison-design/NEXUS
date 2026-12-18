@@ -98,7 +98,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `aiService.ts` | 1208 | NEXUS AI on the page side: conversations, models, the answer that arrives word by word from /api/ai/chat/stream. |
+| `aiService.ts` | 1211 | NEXUS AI on the page side: conversations, models, the answer that arrives word by word from /api/ai/chat/stream. |
 | `client.ts` | 417 | nexusRpc(): how the page asks the engine, over /api/rpc. |
 
 ### Page: the tools (one file per page, parts in a folder of the same name)
@@ -107,7 +107,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `AiAssistant.tsx` | 791 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
+| `AiAssistant.tsx` | 807 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
 | `AliasPanel.tsx` | 112 | Permanent addy.io forwarding addresses. |
 | `analyzer/Board.tsx` | 166 | Drives that belong to the computer, the fullest first only where there are too many. |
 | `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
@@ -389,7 +389,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `gallery.rs` | 48 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
 | `humanizer.rs` | 120 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2529 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2530 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -398,10 +398,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media_runner.rs` | 1926 | lifecycle of a media download: queue, run, cancel, retry, library. |
 | `media.rs` | 3220 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
 | `omnibrain_chemistry.rs` | 78 | Table-based neutral-formula calculator. |
-| `omnibrain_policy.rs` | 1884 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
+| `omnibrain_network.rs` | 63 | Purely local network arithmetic and POSIX mode translation. |
+| `omnibrain_policy.rs` | 1889 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
 | `omnibrain_router.rs` | 1089 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
-| `omnibrain_tools.rs` | 4220 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
-| `omnibrain_verifier.rs` | 761 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
+| `omnibrain_tools.rs` | 4224 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
+| `omnibrain_verifier.rs` | 762 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
 | `pdf_studio.rs` | 2648 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
 | `phone.rs` | 229 | Use NEXUS from a phone on the same Wi-Fi. |
 | `pictures.rs` | 503 | opening a picture the way it is meant to be seen. |
@@ -567,7 +568,7 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `ai_prepare_attachment` | `api/aiService.ts` |
 | `ai_save_code_snippet` | `api/aiService.ts` |
 | `ai_chat_sync` | `api/aiService.ts` |
-| `analyzer_snapshot` | `modules/PcAnalyzer.tsx` |
+| `analyzer_snapshot` | `modules/AiAssistant.tsx`, `modules/PcAnalyzer.tsx` |
 | `analyzer_startup_apps` | `modules/analyzer/Startup.tsx` |
 | `analyzer_open_task_manager` | `modules/analyzer/Startup.tsx` |
 | `analyzer_toggle_startup` | `modules/analyzer/Startup.tsx` |
@@ -742,4 +743,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-335 files, 124,427 lines. Made from the code of version 1.0.0.51.
+336 files, 124,520 lines. Made from the code of version 1.0.0.51.

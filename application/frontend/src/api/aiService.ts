@@ -45,6 +45,9 @@ export interface LiveOmniExecution {
 export function isDeterministicLocalQuery(rawText: string): boolean {
   const t = rawText.trim();
   if (!t) return false;
+  if (/^(?:(?:calculate|what is|calcola|qual è)\s+(?:the\s+|la\s+)?)?(?:massa molare|molar mass)(?:\s+(?:di|of))?\s*[:=]?\s*[A-Z(][A-Za-z0-9()·]{0,179}[?.!]?$/i.test(t)) return true;
+  if (/^(?:(?:calculate|calcola)\s+)?(?:CIDR|subnet|sottorete)(?:\s+(?:for|di))?\s*:?\s*[a-fA-F0-9:.]+\/\d{1,3}\??$/i.test(t)) return true;
+  if (/^(?:unix permissions|permessi unix|chmod)\s*:?\s*(?:[0-7]{3,4}|[-rwxstST]{9})\??$/i.test(t)) return true;
   if (/^(?:what\s+is\s+|compute\s+|calculate\s+|solve\s+|eval(?:uate)?\s+)?[0-9\s+\-*/%^().,!]+(?:\s*=\s*\?)?$/i.test(t) && /[+\-*/%^!]/.test(t)) {
     return true;
   }

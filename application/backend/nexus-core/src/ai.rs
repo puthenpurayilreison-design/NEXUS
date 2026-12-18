@@ -2163,7 +2163,7 @@ impl AiManager {
             .and_then(|p| p.parse::<u16>().ok());
 
         let sync_fut = tokio::task::spawn_blocking(move || {
-            if let Some(output)=crate::omnibrain_chemistry::run(&prompt_owned){return vec![output];}
+            if let Some(output)=crate::omnibrain_chemistry::run(&prompt_owned).or_else(||crate::omnibrain_network::run(&prompt_owned)){return vec![output];}
             let mut list = Vec::new();
             if let Some(o) = run_binary_ascii_tool(&prompt_owned) {
                 list.push(o);

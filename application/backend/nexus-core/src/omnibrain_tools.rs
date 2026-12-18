@@ -46,7 +46,7 @@ pub struct OmniToolOutput {
 }
 
 pub fn tool_registry_definitions() -> Vec<OmniToolDefinition> {
-    vec![
+    let mut defs=vec![
         OmniToolDefinition {
             name:"molar_mass".into(),title:"Molar mass".into(),category:"chemistry".into(),description:"Conventional molar mass of a neutral formula, including grouped atoms and hydrates.".into(),deterministic:true,timeout_ms:100,permission_scope:"pure_compute".into(),input_schema:json!({"type":"object","properties":{"formula":{"type":"string"}}}),output_schema:json!({"type":"object","properties":{"value":{"type":["string","null"]},"unit":{"type":"string"}}}),
         },
@@ -248,7 +248,11 @@ pub fn tool_registry_definitions() -> Vec<OmniToolDefinition> {
             input_schema: json!({"type": "object", "properties": {"query": {"type": "string"}}}),
             output_schema: json!({"type": "object", "properties": {"cpu_temp_available": {"type": "boolean"}, "cpu_temp_celsius": {"type": ["number", "null"]}}}),
         },
-    ]
+    ];
+    for (name,title) in [("subnet","IPv4 / IPv6 subnet"),("unix_mode","Unix permissions")] {
+        defs.push(OmniToolDefinition{name:name.into(),title:title.into(),category:"systems".into(),description:"Local deterministic translation; no host or filesystem access.".into(),deterministic:true,timeout_ms:100,permission_scope:"pure_compute".into(),input_schema:json!({"type":"string"}),output_schema:json!({"type":"object"})});
+    }
+    defs
 }
 
 // ============================================================================
@@ -3970,7 +3974,7 @@ mod tests {
 
     #[test]
     fn test_precision_calculator_and_modular_pow() {
-        assert_eq!(tool_registry_definitions().len(), 19);
+        assert_eq!(tool_registry_definitions().len(), 21);
         assert!(tool_registry_definitions().iter().any(|d| d.name=="molar_mass" && d.deterministic));
         let c1 = run_calculator_on_prompt(
             "Calculate ((37 * 43) + sqrt(1764) - (2^10 / 16)) * 3 exactly.",

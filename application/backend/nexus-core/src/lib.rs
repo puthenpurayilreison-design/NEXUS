@@ -37,6 +37,7 @@ pub mod settings;
 mod alias;
 mod humanizer;
 mod omnibrain_chemistry;
+mod omnibrain_network;
 mod sponsorblock;
 mod gallery;
 mod transfers;

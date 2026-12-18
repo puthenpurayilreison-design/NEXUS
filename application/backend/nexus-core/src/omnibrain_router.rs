@@ -230,7 +230,7 @@ pub fn classify_task(prompt: &str, attachments: &[AiAttachment]) -> OmniTaskProf
         && trimmed.len() < 160;
 
     if !asks_open_ended_reasoning
-        && (crate::omnibrain_chemistry::formula(trimmed).is_some() || is_pure_binary
+        && (crate::omnibrain_chemistry::formula(trimmed).is_some() || crate::omnibrain_network::query(trimmed).is_some() || is_pure_binary
             || is_pure_hex
             || is_pure_b64
             || is_pure_json_val
