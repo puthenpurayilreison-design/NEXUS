@@ -90,6 +90,7 @@ Percorsi da `application/frontend/src/`.
 | System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` | `cleaner.rs` |
 | Settings | `modules/SettingsCenter.tsx` | `settings.rs` |
 | NEXUS LIVE | `modules/NexusLive.tsx` | `live.rs` |
+| Album pubblici | `modules/media/EngineDialog.tsx`, `ResultCard.tsx` | `gallery.rs`, `media_engine.rs`, `media_runner.rs` |
 | SponsorBlock | `modules/media/SponsorOptions.tsx`, Settings › Downloads | `sponsorblock.rs`, `media_runner.rs` |
 | Humanizer | `modules/HumanizeDialog.tsx`, `AiAssistant.tsx` | `humanizer.rs`, `data/humanizer/` |
 | NEXUS Transfers | `modules/Transfers.tsx`, `modules/settings/PixelAccount.tsx`, `share/index.html` | `transfers.rs`, `transfers/jobs.rs` |

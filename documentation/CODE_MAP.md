@@ -153,16 +153,16 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/actions.tsx` | 65 | Everything that can be done with one entry, in the order of use. |
 | `media/BatchPanel.tsx` | 278 | Media Downloader, Several links: many links pasted at once, each read and saved. |
 | `media/Cover.tsx` | 75 | A picture that never leaves a broken frame. |
-| `media/EngineDialog.tsx` | 123 | The programs behind the downloader: what they are for and how old they are. |
+| `media/EngineDialog.tsx` | 129 | The programs behind the downloader: what they are for and how old they are. |
 | `media/GetButton.tsx` | 166 | One answer for one or many files asked for together. |
 | `media/Library.tsx` | 225 | The last things saved, in one row, under an empty link field. |
 | `media/LinkStage.tsx` | 438 | Media Downloader: the link field, Paste, and the stage that recognises the platform. |
 | `media/mediaStore.ts` | 181 | What the Media Downloader knows. |
-| `media/model.ts` | 264 | Media Downloader helpers: names of formats and qualities, the last choice, and errors of sites in plain words. |
+| `media/model.ts` | 266 | Media Downloader helpers: names of formats and qualities, the last choice, and errors of sites in plain words. |
 | `media/PlatformShow.tsx` | 240 | One world per platform, drawn behind the link. |
 | `media/PlaylistPicker.tsx` | 132 | Every item of a playlist, or every picture of a page. |
 | `media/QueuePanel.tsx` | 199 | Finished since NEXUS was opened: older ones live in the library. |
-| `media/ResultCard.tsx` | 436 | Media Downloader: what was found at a link, with the choice of format and quality. |
+| `media/ResultCard.tsx` | 439 | Media Downloader: what was found at a link, with the choice of format and quality. |
 | `media/SponsorOptions.tsx` | 19 | One saved YouTube chapter preference shared by the media card and Settings. |
 | `media/stage3d.ts` | 358 | The worlds behind a link, in three dimensions. |
 | `media/StageScene.tsx` | 354 | The signature scenes of the link stage (, ), moved here unchanged in their choreography. |
@@ -313,7 +313,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `nexus.ts` | 1630 | Types of everything the engine sends to the page. |
+| `nexus.ts` | 1633 | Types of everything the engine sends to the page. |
 
 ### Page: small helpers
 
@@ -386,16 +386,17 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `downloader.rs` | 1676 | Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256 of each file. |
 | `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
 | `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
+| `gallery.rs` | 48 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
 | `humanizer.rs` | 120 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2527 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2528 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
-| `media_engine.rs` | 614 | the tools behind the Media Downloader, managed in one place. |
+| `media_engine.rs` | 630 | the tools behind the Media Downloader, managed in one place. |
 | `media_jobs.rs` | 981 | job control and format facts for the Media Downloader. |
-| `media_runner.rs` | 1912 | lifecycle of a media download: queue, run, cancel, retry, library. |
-| `media.rs` | 3203 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
+| `media_runner.rs` | 1926 | lifecycle of a media download: queue, run, cancel, retry, library. |
+| `media.rs` | 3220 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
 | `omnibrain_policy.rs` | 1884 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
 | `omnibrain_router.rs` | 1089 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
 | `omnibrain_tools.rs` | 4216 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
@@ -740,4 +741,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-333 files, 124,213 lines. Made from the code of version 1.0.0.51.
+334 files, 124,323 lines. Made from the code of version 1.0.0.51.

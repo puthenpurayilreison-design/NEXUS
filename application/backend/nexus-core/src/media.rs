@@ -2684,9 +2684,26 @@ impl MediaDownloaderManager {
                         ytdlp_bin = self.tool().await;
                     }
                 }
-                let meta = adapter
-                    .inspect(&parsed, &self.client, ytdlp_bin.as_ref())
-                    .await?;
+                let album = crate::gallery::site(&parsed);
+                let gallery = album.and_then(|_|crate::gallery::installed());
+                let mut meta = match album {
+                    Some(site) if gallery.is_some() || !matches!(site,"Instagram"|"X") => {
+                        match crate::gallery::inspect(&parsed,site,gallery.as_deref()).await {
+                            Ok(m) if matches!(site,"Instagram"|"X") && m.collection_items.iter().all(|i|i.media_type=="video") => {
+                                // Prefer the existing quality/audio picker for ordinary videos.
+                                adapter.inspect(&parsed,&self.client,ytdlp_bin.as_ref()).await.unwrap_or(m)
+                            }
+                            Ok(m) => m,
+                            Err(e @ NexusError::MediaRestricted(_)) => return Err(e),
+                            Err(_) if matches!(site,"Instagram"|"X") => adapter.inspect(&parsed,&self.client,ytdlp_bin.as_ref()).await?,
+                            Err(e) => return Err(e),
+                        }
+                    }
+                    _ => adapter.inspect(&parsed,&self.client,ytdlp_bin.as_ref()).await?,
+                };
+                if album.is_some() && gallery.is_none() && meta.restriction_notice.is_none() {
+                    meta.restriction_notice=Some("Install gallery-dl to read the public album.".into());
+                }
                 if let Ok(mut cache) = self.inspect_cache.lock() {
                     if cache.len() >= 64 {
                         cache.clear();

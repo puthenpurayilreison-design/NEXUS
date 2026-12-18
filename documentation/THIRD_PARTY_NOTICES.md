@@ -41,3 +41,10 @@ YouTube chapter times are supplied by [SponsorBlock](https://sponsor.ajay.app/)
 contributors under CC BY-NC-SA 4.0. The optional integration uses yt-dlp's
 SponsorBlock postprocessor. No copy of the database is bundled. Commercial reuse
 of the community dataset requires separate permission.
+
+### gallery-dl
+
+[gallery-dl](https://github.com/mikf/gallery-dl), Copyright Mike Fährmann and
+contributors, GPL-2.0-only. Optional, separately installed executable; NEXUS
+does not link its code. [Source and license for the pinned GitHub release](https://github.com/mikf/gallery-dl/tree/v1.31.10).
+The installer verifies the official per-asset SHA-256 before replacing the binary.

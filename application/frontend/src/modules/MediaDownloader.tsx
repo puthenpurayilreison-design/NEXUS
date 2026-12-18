@@ -315,7 +315,7 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
                       <GlassButton variant="primary" onClick={() => fix(problem.what.fix)}>
                         {problem.what.fix === 'as-file'
                           ? 'Save as a file'
-                          : problem.what.fix === 'update-engine'
+                          : problem.what.fix === 'install-gallery' ? 'Set up gallery-dl' : problem.what.fix === 'update-engine'
                             ? 'Update the engine'
                             : problem.what.fix === 'install-ffmpeg'
                               ? 'Set up FFmpeg'

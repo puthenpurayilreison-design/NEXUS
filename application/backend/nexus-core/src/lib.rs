@@ -37,6 +37,7 @@ pub mod settings;
 mod alias;
 mod humanizer;
 mod sponsorblock;
+mod gallery;
 mod transfers;
 pub mod tempmail;
 pub mod tempnumber;

@@ -204,7 +204,7 @@ export function linksIn(text: string): string[] {
 
 /* ---- errors ----------------------------------------------------------------------- */
 
-export type Fix = 'retry' | 'update-engine' | 'install-engine' | 'install-ffmpeg' | 'as-file' | null;
+export type Fix = 'retry' | 'update-engine' | 'install-gallery' | 'install-engine' | 'install-ffmpeg' | 'as-file' | null;
 
 export interface Explained {
   title: string;
@@ -223,6 +223,8 @@ const NOTHING: Explained = {
 };
 
 const RULES: [RegExp, string, string, Fix][] = [
+  [/install gallery-dl/, 'Read the whole public album', 'Install gallery-dl in Behind the downloader, then read this link again.', 'install-gallery'],
+  [/this post is private or needs a login/, 'This post is private or needs a login.', 'NEXUS only downloads public posts.', null],
   [/drm/, 'This media is copy-protected', 'The site uses DRM, and NEXUS does not remove it.', null],
   [/no space|not enough space|disk (is )?full|os error (28|112)\b/, 'The disk is full', 'Free some space, then try again.', 'retry'],
   [/permission denied|access is denied|os error (5|13)\b/, 'The folder cannot be written', 'Choose another download folder in Settings, or check what protects this one.', 'retry'],

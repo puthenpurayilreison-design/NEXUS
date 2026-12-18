@@ -611,6 +611,9 @@ export interface MediaMetadata {
 }
 
 export interface MediaEngineStatus {
+  gallery_available: boolean;
+  gallery_version: string | null;
+  gallery_installable: boolean;
   ytdlp_available: boolean;
   ytdlp_path: string | null;
   ytdlp_version: string | null;
@@ -622,7 +625,7 @@ export interface MediaEngineStatus {
   js_runtime: 'deno' | 'node' | null;
   js_runtime_version: string | null;
   installing: {
-    component: 'yt-dlp' | 'deno' | 'ffmpeg';
+    component: 'yt-dlp' | 'deno' | 'ffmpeg' | 'gallery-dl';
     phase: 'downloading' | 'verifying' | 'unpacking';
     downloaded_bytes: number;
     total_bytes: number | null;

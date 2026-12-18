@@ -30,6 +30,7 @@
 | | System Cleaner | Trova lo spazio sprecato e lo sposta nel cestino |
 | | Settings | Temi, colori, animazioni, limiti |
 | **Altri strumenti** | NEXUS LIVE | Le tue playlist TV |
+| | Album pubblici | Il Media Downloader elenca foto e video con gallery-dl e salva solo i file scelti |
 | | SponsorBlock | Segna gli sponsor come capitoli o li rimuove dai video YouTube con FFmpeg |
 | | Humanizer in NEXUS AI | Rivede testi italiani e inglesi sul computer e mostra le modifiche |
 | | NEXUS Transfers | Condivide un file tramite Litterbox o Pixeldrain, con link e QR |

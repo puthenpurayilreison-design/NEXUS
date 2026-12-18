@@ -169,7 +169,7 @@ export async function clearMedia(): Promise<number> {
   return r.removed;
 }
 
-export async function installComponent(component: 'yt-dlp' | 'deno' | 'ffmpeg', force: boolean): Promise<void> {
+export async function installComponent(component: 'yt-dlp' | 'deno' | 'ffmpeg' | 'gallery-dl', force: boolean): Promise<void> {
   const run = nexusRpc('media_install_engine', { component, force });
   window.setTimeout(refreshEngine, 120);
   try {

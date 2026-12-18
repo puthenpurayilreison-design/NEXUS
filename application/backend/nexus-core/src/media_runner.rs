@@ -49,6 +49,7 @@ enum JobSource {
     Direct {
         url: String,
         filename: String,
+        album: Option<String>,
         category: &'static str,
         extract_to: Option<String>,
     },
@@ -492,6 +493,7 @@ impl MediaDownloaderManager {
                 f.container.clone()
             };
             JobSource::Direct {
+                album: None,
                 filename: direct_filename(&meta.title, &ext),
                 url,
                 category: if f.is_image {
@@ -545,6 +547,7 @@ impl MediaDownloaderManager {
             let already_sound = item.media_type == "audio" || !is_video_ext(&ext);
             JobSource::Direct {
                 url: item.media_url.clone(),
+                album: meta.formats.iter().any(|f| f.id=="gallery-original").then(|| jobs::file_stem_from_title(&meta.title)),
                 filename: direct_filename(&item.title, &ext),
                 category: if is_image {
                     "Images"
@@ -587,13 +590,14 @@ impl MediaDownloaderManager {
                     .unwrap_or_else(|| "A live broadcast can be saved once it is over.".into()),
             ));
         }
+        if meta.formats.iter().any(|f|f.id=="gallery-original") && req.selected_collection_indices.as_ref().is_some_and(Vec::is_empty){return Err(NexusError::Validation("Choose at least one file.".into()));}
         let picked: Vec<&MediaCollectionItem> = match &req.selected_collection_indices {
             Some(ix) if !ix.is_empty() => {
                 ix.iter().filter_map(|i| meta.collection_items.iter().find(|c| c.index == *i)).collect()
             }
             _ if meta.is_playlist
                 && !meta.collection_items.is_empty()
-                && (meta.collection_items.iter().all(|c| c.requires_ytdlp)
+                && (meta.formats.iter().any(|f|f.id=="gallery-original") || meta.collection_items.iter().all(|c| c.requires_ytdlp)
                     || (req.format_id.is_none() && meta.platform == "X")) =>
             {
                 meta.collection_items.iter().collect()
@@ -1386,13 +1390,13 @@ impl MediaDownloaderManager {
         plan: &JobPlan,
         mut cancel: CancelSignal,
     ) -> Result<PathBuf, JobError> {
-        let JobSource::Direct { url, filename, category, extract_to } = &plan.source else {
+        let JobSource::Direct { url, filename, category, extract_to, album } = &plan.source else {
             return Err(JobError::Failed("Wrong job kind.".into()));
         };
         let library = self.media_dir()?;
         // A video that is only needed for its sound never enters the library.
         let staging = staging_dir_for(&library, id);
-        let dir = if extract_to.is_some() { staging.clone() } else { library.clone() };
+        let dir = if extract_to.is_some() { staging.clone() } else if let Some(name)=album {library.join(name)} else { library.clone() };
         let dl = self.downloader.enqueue(EnqueueDownloadRequest {
             url: url.clone(),
             filename: Some(filename.clone()),
@@ -1879,6 +1883,16 @@ mod tests {
             &MediaDownloadRequest { selected_collection_indices: Some(vec![9]), ..request(None) },
         );
         assert!(none.is_err());
+    }
+
+    #[test]
+    fn gallery_selection_stays_under_one_safe_album_directory() {
+        let meta=MediaMetadata {title:"../A/B".into(),is_playlist:true,formats:vec![MediaFormatOption{id:"gallery-original".into(),..Default::default()}],collection_items:(1..=2).map(|index|MediaCollectionItem{index,title:format!("photo {index}"),media_url:format!("https://i.imgur.com/{index}.jpg"),media_type:"image".into(),thumbnail_url:None,duration_secs:None,author:None,requires_ytdlp:false}).collect(),..Default::default()};
+        let pick=|indices|MediaDownloadRequest{selected_collection_indices:Some(indices),..request(None)};
+        let plans=MediaDownloaderManager::plans_for(&meta,&pick(vec![2])).unwrap();
+        assert_eq!(plans.len(),1);assert!(plans[0].source_url.ends_with("/2.jpg"));
+        assert!(matches!(&plans[0].source,JobSource::Direct{album:Some(name),..} if name=="A-B"));
+        assert!(MediaDownloaderManager::plans_for(&meta,&pick(vec![])).is_err());
     }
 
     #[test]
