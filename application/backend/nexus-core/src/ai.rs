@@ -2163,8 +2163,17 @@ impl AiManager {
             .and_then(|p| p.parse::<u16>().ok());
 
         let sync_fut = tokio::task::spawn_blocking(move || {
-            if let Some(output)=crate::omnibrain_chemistry::run(&prompt_owned).or_else(||crate::omnibrain_network::run(&prompt_owned)){return vec![output];}
-            let mut list = Vec::new();
+            if let Some(output) = crate::omnibrain_chemistry::run(&prompt_owned)
+                .or_else(|| crate::omnibrain_network::run(&prompt_owned))
+            {
+                return vec![output];
+            }
+            // Exact science tools: when one answers, the generic calculators stay out.
+            let science = crate::science::run_all(&prompt_owned);
+            if science.iter().any(|o| o.ok) {
+                return science;
+            }
+            let mut list = science;
             if let Some(o) = run_binary_ascii_tool(&prompt_owned) {
                 list.push(o);
             }
@@ -3650,6 +3659,30 @@ impl AiManager {
                     None => ("completed", None),
                 }
             };
+            // Senior review of technical answers: the same model rereads its draft against
+            // the verified tool results. It never blocks: on timeout the draft stays.
+            let mut review_meta = Value::Null;
+            if cfg_raw.verification_enabled && final_state.0 == "completed" && active_provider == "ollama" {
+                if let Some(field) = crate::science::field_of(&effective_prompt) {
+                    let review = crate::science::review::review(
+                        &client,
+                        &endpoint_url,
+                        &active_model,
+                        model_caps.supports_thinking,
+                        field,
+                        &effective_prompt,
+                        &full_content,
+                        &tool_outputs,
+                        std::time::Duration::from_secs(45),
+                    )
+                    .await;
+                    review_meta = json!({ "status": review.label(), "field": field });
+                    if let crate::science::review::Review::Corrected { answer, issues } = review {
+                        review_meta["issues"] = json!(issues);
+                        full_content = answer;
+                    }
+                }
+            }
             let (verified_content, ver_report) = if cfg_raw.verification_enabled {
                 verify_and_reconcile_response(&full_content, &tool_outputs)
             } else {
@@ -3682,6 +3715,7 @@ impl AiManager {
                     "verified": t.verified
                 })).collect::<Vec<_>>(),
                 "verification": ver_report,
+                "review": review_meta,
             });
 
             let _ = manager.update_assistant_message_with_meta(

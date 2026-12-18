@@ -38,6 +38,7 @@ mod alias;
 mod humanizer;
 mod omnibrain_chemistry;
 mod omnibrain_network;
+mod science;
 mod sponsorblock;
 mod gallery;
 mod transfers;

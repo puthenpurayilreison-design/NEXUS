@@ -1,0 +1,218 @@
+{
+ "source": "CODATA 2018 recommended values (NIST, 2019); exact values fixed by the 2019 SI redefinition",
+ "constants": [
+  {
+   "key": "c",
+   "names": [
+    "velocità della luce",
+    "speed of light"
+   ],
+   "symbol": "c",
+   "value": 299792458,
+   "unit": "m/s",
+   "exact": true
+  },
+  {
+   "key": "h",
+   "names": [
+    "costante di planck",
+    "planck constant",
+    "planck's constant"
+   ],
+   "symbol": "h",
+   "value": 6.62607015e-34,
+   "unit": "J·s",
+   "exact": true
+  },
+  {
+   "key": "e",
+   "names": [
+    "carica elementare",
+    "elementary charge",
+    "carica dell'elettrone",
+    "electron charge"
+   ],
+   "symbol": "e",
+   "value": 1.602176634e-19,
+   "unit": "C",
+   "exact": true
+  },
+  {
+   "key": "NA",
+   "names": [
+    "avogadro",
+    "numero di avogadro",
+    "avogadro constant",
+    "avogadro's number"
+   ],
+   "symbol": "N_A",
+   "value": 6.02214076e+23,
+   "unit": "1/mol",
+   "exact": true
+  },
+  {
+   "key": "kB",
+   "names": [
+    "boltzmann",
+    "costante di boltzmann",
+    "boltzmann constant"
+   ],
+   "symbol": "k_B",
+   "value": 1.380649e-23,
+   "unit": "J/K",
+   "exact": true
+  },
+  {
+   "key": "R",
+   "names": [
+    "costante dei gas",
+    "gas constant",
+    "costante universale dei gas"
+   ],
+   "symbol": "R",
+   "value": 8.314462618,
+   "unit": "J/(mol·K)",
+   "exact": true
+  },
+  {
+   "key": "G",
+   "names": [
+    "costante gravitazionale",
+    "gravitational constant",
+    "costante di gravitazione universale"
+   ],
+   "symbol": "G",
+   "value": 6.6743e-11,
+   "unit": "m³/(kg·s²)",
+   "exact": false,
+   "uncertainty": 1.5e-15
+  },
+  {
+   "key": "g0",
+   "names": [
+    "accelerazione di gravità standard",
+    "standard gravity",
+    "accelerazione di gravità",
+    "gravitational acceleration"
+   ],
+   "symbol": "g₀",
+   "value": 9.80665,
+   "unit": "m/s²",
+   "exact": true
+  },
+  {
+   "key": "me",
+   "names": [
+    "massa dell'elettrone",
+    "electron mass"
+   ],
+   "symbol": "m_e",
+   "value": 9.1093837015e-31,
+   "unit": "kg",
+   "exact": false
+  },
+  {
+   "key": "mp",
+   "names": [
+    "massa del protone",
+    "proton mass"
+   ],
+   "symbol": "m_p",
+   "value": 1.67262192369e-27,
+   "unit": "kg",
+   "exact": false
+  },
+  {
+   "key": "mn",
+   "names": [
+    "massa del neutrone",
+    "neutron mass"
+   ],
+   "symbol": "m_n",
+   "value": 1.67492749804e-27,
+   "unit": "kg",
+   "exact": false
+  },
+  {
+   "key": "eps0",
+   "names": [
+    "permittività del vuoto",
+    "vacuum permittivity",
+    "costante dielettrica del vuoto"
+   ],
+   "symbol": "ε₀",
+   "value": 8.8541878128e-12,
+   "unit": "F/m",
+   "exact": false
+  },
+  {
+   "key": "mu0",
+   "names": [
+    "permeabilità magnetica del vuoto",
+    "vacuum permeability",
+    "permeabilità del vuoto"
+   ],
+   "symbol": "μ₀",
+   "value": 1.25663706212e-06,
+   "unit": "N/A²",
+   "exact": false
+  },
+  {
+   "key": "sigma",
+   "names": [
+    "stefan-boltzmann",
+    "costante di stefan",
+    "stefan–boltzmann constant"
+   ],
+   "symbol": "σ",
+   "value": 5.670374419e-08,
+   "unit": "W/(m²·K⁴)",
+   "exact": true
+  },
+  {
+   "key": "atm",
+   "names": [
+    "atmosfera standard",
+    "standard atmosphere"
+   ],
+   "symbol": "atm",
+   "value": 101325,
+   "unit": "Pa",
+   "exact": true
+  },
+  {
+   "key": "F",
+   "names": [
+    "costante di faraday",
+    "faraday constant"
+   ],
+   "symbol": "F",
+   "value": 96485.33212,
+   "unit": "C/mol",
+   "exact": true
+  },
+  {
+   "key": "au",
+   "names": [
+    "unità astronomica",
+    "astronomical unit"
+   ],
+   "symbol": "au",
+   "value": 149597870700,
+   "unit": "m",
+   "exact": true
+  },
+  {
+   "key": "ly",
+   "names": [
+    "anno luce",
+    "light-year",
+    "light year"
+   ],
+   "symbol": "ly",
+   "value": 9460730472580800,
+   "unit": "m",
+   "exact": true
+  }
+ ]
+}

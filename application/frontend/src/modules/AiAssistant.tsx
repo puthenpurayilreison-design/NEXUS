@@ -85,10 +85,19 @@ const Proof: React.FC<{ metadata?: OmniMessageMetadata | null; live?: LiveOmniEx
   const v = metadata?.verification || live?.verification || null;
   const status = v?.status || 'model_only';
   const provider = metadata?.provider_used || live?.providerUsed || '';
-  const lines = [...tools.map((t) => `${t.title}: ${t.summary}`), ...(v?.evidence ?? []).filter((e) => !tools.some((t) => e.endsWith(t.summary))), ...(v?.confirmed_errors ?? []).map((e) => `Corrected: ${e}`)];
+  const review = metadata?.review || null;
+  const reviewLines = !review
+    ? []
+    : review.status === 'corrected'
+      ? [`Senior review corrected the answer${review.issues?.length ? `: ${review.issues.join('; ')}` : ''}`]
+      : review.status === 'passed'
+        ? ['Senior review: no errors found']
+        : ['Senior review: not reviewed (it ran out of time)'];
+  const lines = [...tools.map((t) => `${t.title}: ${t.summary}`), ...(v?.evidence ?? []).filter((e) => !tools.some((t) => e.endsWith(t.summary))), ...(v?.confirmed_errors ?? []).map((e) => `Corrected: ${e}`), ...reviewLines];
   if ((status === 'model_only' || status === 'code_read') && lines.length === 0 && !provider.startsWith('openai_compatible:')) return null;
-  const good = status === 'verified' || status === 'self_corrected';
-  const label = status === 'verified' ? 'Checked by calculation' : status === 'self_corrected' ? 'Checked and corrected' : status === 'advisory' ? 'Read with care' : status === 'code_read' ? 'Code read for mistakes, not run' : tools.length ? 'Tools used' : `Answered by ${provider.replace(/^openai_compatible:/, '')}`;
+  const corrected = status === 'self_corrected' || review?.status === 'corrected';
+  const good = status === 'verified' || corrected;
+  const label = corrected ? 'Checked and corrected' : status === 'verified' ? 'Checked by calculation' : status === 'advisory' ? 'Read with care' : status === 'code_read' ? 'Code read for mistakes, not run' : tools.length ? 'Tools used' : `Answered by ${provider.replace(/^openai_compatible:/, '')}`;
   return (
     <div className="ai-fold" data-testid="ai-omnibrain-bar" data-open={open} data-tone={good ? 'good' : status === 'advisory' ? 'warn' : undefined}>
       <button type="button" data-testid="ai-verification-badge" aria-expanded={lines.length ? open : undefined} disabled={!lines.length} onClick={() => setOpen((o) => !o)}>

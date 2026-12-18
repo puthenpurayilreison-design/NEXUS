@@ -975,6 +975,8 @@ export interface OmniMessageMetadata {
   estimated_cost_usd?: number;
   tools?: OmniToolTrace[];
   verification?: OmniVerificationReport;
+  /** Senior second reading of a technical answer. */
+  review?: { status: 'passed' | 'corrected' | 'not reviewed' | string; field?: string; issues?: string[] } | null;
 }
 
 export interface AiTelemetrySummary {

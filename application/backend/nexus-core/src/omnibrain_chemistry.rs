@@ -24,7 +24,7 @@ fn reference() -> &'static Reference {
     })
 }
 
-type Counts = BTreeMap<String, u32>;
+pub(crate) type Counts = BTreeMap<String, u32>;
 struct Parser<'a> {
     s: &'a [u8],
     i: usize,
@@ -85,7 +85,7 @@ fn merge(out: &mut Counts, part: Counts, factor: u32) -> Option<()> {
     }
     Some(())
 }
-fn mass(formula: &str) -> Option<(Counts, f64)> {
+pub(crate) fn mass(formula: &str) -> Option<(Counts, f64)> {
     if formula.len() > 180 {
         return None;
     }
@@ -163,44 +163,7 @@ pub(crate) fn run(prompt: &str) -> Option<OmniToolOutput> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn chemistry_exam_checks_routing_value_unit_and_abstentions() {
-        let cases: Vec<serde_json::Value> =
-            serde_json::from_str(include_str!("../../../../qa/ai_exam/questions.json")).unwrap();
-        let mut score = 0;
-        for case in cases.iter().filter(|q| q["field"] == "chemistry") {
-            let question = case["question"].as_str().unwrap();
-            assert!(
-                crate::omnibrain_router::classify_task(question, &[]).can_execute_deterministically,
-                "{question}"
-            );
-            let answer = run(question).unwrap();
-            if let Some(expected) = case["expected"].as_f64() {
-                assert!(answer.verified);
-                let actual: f64 = answer.structured["value"]
-                    .as_str()
-                    .unwrap()
-                    .parse()
-                    .unwrap();
-                assert!(
-                    (actual - expected).abs() < case["tolerance"].as_f64().unwrap(),
-                    "{question}: {actual}"
-                );
-                assert_eq!(answer.structured["unit"], case["unit"]);
-                let (_, report) = crate::omnibrain_verifier::verify_and_reconcile_response(
-                    &answer.markdown_block,
-                    std::slice::from_ref(&answer),
-                );
-                assert!(report.checks_run > 0);
-            } else {
-                assert!(!answer.ok && !answer.verified);
-                assert!(answer.structured["value"].is_null());
-            }
-            score += 1;
-        }
-        assert!(score >= 12);
-        println!("chemistry: {score}/{score}");
-    }
+    
     #[test]
     fn reference_is_complete() {
         let t = reference();

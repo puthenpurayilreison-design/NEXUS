@@ -1,0 +1,207 @@
+{
+ "source": "CRC Handbook of Chemistry and Physics (typical values near 20 °C); alloys and woods vary by grade",
+ "properties": {
+  "density": "kg/m³",
+  "young_gpa": "GPa",
+  "specific_heat": "J/(kg·K)",
+  "resistivity": "Ω·m"
+ },
+ "materials": [
+  {
+   "key": "water",
+   "names": [
+    "acqua",
+    "water"
+   ],
+   "density": 998,
+   "specific_heat": 4182
+  },
+  {
+   "key": "ice",
+   "names": [
+    "ghiaccio",
+    "ice"
+   ],
+   "density": 917,
+   "specific_heat": 2090
+  },
+  {
+   "key": "aluminium",
+   "names": [
+    "alluminio",
+    "aluminium",
+    "aluminum"
+   ],
+   "density": 2700,
+   "young_gpa": 69,
+   "specific_heat": 897,
+   "resistivity": 2.65e-08
+  },
+  {
+   "key": "iron",
+   "names": [
+    "ferro",
+    "iron"
+   ],
+   "density": 7874,
+   "young_gpa": 211,
+   "specific_heat": 449,
+   "resistivity": 9.71e-08
+  },
+  {
+   "key": "steel",
+   "names": [
+    "acciaio",
+    "steel"
+   ],
+   "density": 7850,
+   "young_gpa": 200,
+   "specific_heat": 490,
+   "resistivity": 1.4e-07
+  },
+  {
+   "key": "copper",
+   "names": [
+    "rame",
+    "copper"
+   ],
+   "density": 8960,
+   "young_gpa": 117,
+   "specific_heat": 385,
+   "resistivity": 1.68e-08
+  },
+  {
+   "key": "gold",
+   "names": [
+    "oro",
+    "gold"
+   ],
+   "density": 19300,
+   "young_gpa": 79,
+   "specific_heat": 129,
+   "resistivity": 2.44e-08
+  },
+  {
+   "key": "silver",
+   "names": [
+    "argento",
+    "silver"
+   ],
+   "density": 10490,
+   "young_gpa": 83,
+   "specific_heat": 235,
+   "resistivity": 1.59e-08
+  },
+  {
+   "key": "lead",
+   "names": [
+    "piombo",
+    "lead"
+   ],
+   "density": 11340,
+   "young_gpa": 16,
+   "specific_heat": 129,
+   "resistivity": 2.2e-07
+  },
+  {
+   "key": "titanium",
+   "names": [
+    "titanio",
+    "titanium"
+   ],
+   "density": 4506,
+   "young_gpa": 116,
+   "specific_heat": 523,
+   "resistivity": 4.2e-07
+  },
+  {
+   "key": "brass",
+   "names": [
+    "ottone",
+    "brass"
+   ],
+   "density": 8500,
+   "young_gpa": 100,
+   "specific_heat": 380,
+   "resistivity": 6e-08
+  },
+  {
+   "key": "glass",
+   "names": [
+    "vetro",
+    "glass"
+   ],
+   "density": 2500,
+   "young_gpa": 70,
+   "specific_heat": 840
+  },
+  {
+   "key": "concrete",
+   "names": [
+    "calcestruzzo",
+    "cemento",
+    "concrete"
+   ],
+   "density": 2400,
+   "young_gpa": 30,
+   "specific_heat": 880
+  },
+  {
+   "key": "granite",
+   "names": [
+    "granito",
+    "granite"
+   ],
+   "density": 2700,
+   "young_gpa": 50,
+   "specific_heat": 790
+  },
+  {
+   "key": "oak",
+   "names": [
+    "legno di quercia",
+    "quercia",
+    "oak"
+   ],
+   "density": 750,
+   "young_gpa": 11,
+   "specific_heat": 2380
+  },
+  {
+   "key": "air",
+   "names": [
+    "aria",
+    "air"
+   ],
+   "density": 1.204,
+   "specific_heat": 1005
+  },
+  {
+   "key": "mercury",
+   "names": [
+    "mercurio liquido",
+    "mercury metal"
+   ],
+   "density": 13534,
+   "specific_heat": 140,
+   "resistivity": 9.6e-07
+  },
+  {
+   "key": "ethanol",
+   "names": [
+    "etanolo",
+    "alcol etilico",
+    "ethanol"
+   ],
+   "density": 789,
+   "specific_heat": 2440
+  }
+ ],
+ "road_friction": {
+  "source": "typical tyre-road friction coefficients used in road-safety teaching",
+  "dry": 0.7,
+  "wet": 0.4,
+  "snow": 0.2,
+  "ice": 0.1
+ }
+}

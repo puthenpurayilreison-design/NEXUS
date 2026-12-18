@@ -1,0 +1,430 @@
+{
+ "source": "IANA Service Name and Transport Protocol Port Number Registry; HTTP status codes from RFC 9110 (2022) and RFC 6585",
+ "ports": [
+  [
+   20,
+   "ftp-data",
+   "TCP"
+  ],
+  [
+   21,
+   "ftp",
+   "TCP"
+  ],
+  [
+   22,
+   "ssh",
+   "TCP"
+  ],
+  [
+   23,
+   "telnet",
+   "TCP"
+  ],
+  [
+   25,
+   "smtp",
+   "TCP"
+  ],
+  [
+   53,
+   "dns",
+   "TCP/UDP"
+  ],
+  [
+   67,
+   "dhcp server",
+   "UDP"
+  ],
+  [
+   68,
+   "dhcp client",
+   "UDP"
+  ],
+  [
+   69,
+   "tftp",
+   "UDP"
+  ],
+  [
+   80,
+   "http",
+   "TCP"
+  ],
+  [
+   110,
+   "pop3",
+   "TCP"
+  ],
+  [
+   123,
+   "ntp",
+   "UDP"
+  ],
+  [
+   137,
+   "netbios-ns",
+   "UDP"
+  ],
+  [
+   139,
+   "netbios-ssn",
+   "TCP"
+  ],
+  [
+   143,
+   "imap",
+   "TCP"
+  ],
+  [
+   161,
+   "snmp",
+   "UDP"
+  ],
+  [
+   389,
+   "ldap",
+   "TCP"
+  ],
+  [
+   443,
+   "https",
+   "TCP (UDP for HTTP/3)"
+  ],
+  [
+   445,
+   "smb",
+   "TCP"
+  ],
+  [
+   465,
+   "smtps (submission over TLS)",
+   "TCP"
+  ],
+  [
+   514,
+   "syslog",
+   "UDP"
+  ],
+  [
+   587,
+   "smtp submission",
+   "TCP"
+  ],
+  [
+   636,
+   "ldaps",
+   "TCP"
+  ],
+  [
+   853,
+   "dns over tls",
+   "TCP"
+  ],
+  [
+   993,
+   "imaps",
+   "TCP"
+  ],
+  [
+   995,
+   "pop3s",
+   "TCP"
+  ],
+  [
+   1194,
+   "openvpn",
+   "UDP/TCP"
+  ],
+  [
+   1433,
+   "microsoft sql server",
+   "TCP"
+  ],
+  [
+   1521,
+   "oracle database",
+   "TCP"
+  ],
+  [
+   1883,
+   "mqtt",
+   "TCP"
+  ],
+  [
+   3306,
+   "mysql",
+   "TCP"
+  ],
+  [
+   3389,
+   "rdp (remote desktop)",
+   "TCP/UDP"
+  ],
+  [
+   5060,
+   "sip",
+   "UDP/TCP"
+  ],
+  [
+   5432,
+   "postgresql",
+   "TCP"
+  ],
+  [
+   5900,
+   "vnc",
+   "TCP"
+  ],
+  [
+   6379,
+   "redis",
+   "TCP"
+  ],
+  [
+   8080,
+   "http alternate",
+   "TCP"
+  ],
+  [
+   8443,
+   "https alternate",
+   "TCP"
+  ],
+  [
+   27017,
+   "mongodb",
+   "TCP"
+  ],
+  [
+   51820,
+   "wireguard",
+   "UDP"
+  ]
+ ],
+ "http": [
+  [
+   100,
+   "Continue"
+  ],
+  [
+   101,
+   "Switching Protocols"
+  ],
+  [
+   200,
+   "OK"
+  ],
+  [
+   201,
+   "Created"
+  ],
+  [
+   202,
+   "Accepted"
+  ],
+  [
+   204,
+   "No Content"
+  ],
+  [
+   206,
+   "Partial Content"
+  ],
+  [
+   301,
+   "Moved Permanently"
+  ],
+  [
+   302,
+   "Found"
+  ],
+  [
+   303,
+   "See Other"
+  ],
+  [
+   304,
+   "Not Modified"
+  ],
+  [
+   307,
+   "Temporary Redirect"
+  ],
+  [
+   308,
+   "Permanent Redirect"
+  ],
+  [
+   400,
+   "Bad Request"
+  ],
+  [
+   401,
+   "Unauthorized"
+  ],
+  [
+   403,
+   "Forbidden"
+  ],
+  [
+   404,
+   "Not Found"
+  ],
+  [
+   405,
+   "Method Not Allowed"
+  ],
+  [
+   406,
+   "Not Acceptable"
+  ],
+  [
+   408,
+   "Request Timeout"
+  ],
+  [
+   409,
+   "Conflict"
+  ],
+  [
+   410,
+   "Gone"
+  ],
+  [
+   411,
+   "Length Required"
+  ],
+  [
+   412,
+   "Precondition Failed"
+  ],
+  [
+   413,
+   "Content Too Large"
+  ],
+  [
+   414,
+   "URI Too Long"
+  ],
+  [
+   415,
+   "Unsupported Media Type"
+  ],
+  [
+   416,
+   "Range Not Satisfiable"
+  ],
+  [
+   418,
+   "(Unused) — reserved by RFC 9110"
+  ],
+  [
+   422,
+   "Unprocessable Content"
+  ],
+  [
+   426,
+   "Upgrade Required"
+  ],
+  [
+   428,
+   "Precondition Required"
+  ],
+  [
+   429,
+   "Too Many Requests"
+  ],
+  [
+   431,
+   "Request Header Fields Too Large"
+  ],
+  [
+   451,
+   "Unavailable For Legal Reasons"
+  ],
+  [
+   500,
+   "Internal Server Error"
+  ],
+  [
+   501,
+   "Not Implemented"
+  ],
+  [
+   502,
+   "Bad Gateway"
+  ],
+  [
+   503,
+   "Service Unavailable"
+  ],
+  [
+   504,
+   "Gateway Timeout"
+  ],
+  [
+   505,
+   "HTTP Version Not Supported"
+  ],
+  [
+   511,
+   "Network Authentication Required"
+  ]
+ ],
+ "resistor_colors": {
+  "source": "IEC 60062",
+  "digits": [
+   [
+    "nero",
+    "black"
+   ],
+   [
+    "marrone",
+    "brown"
+   ],
+   [
+    "rosso",
+    "red"
+   ],
+   [
+    "arancione",
+    "orange"
+   ],
+   [
+    "giallo",
+    "yellow"
+   ],
+   [
+    "verde",
+    "green"
+   ],
+   [
+    "blu",
+    "blue"
+   ],
+   [
+    "viola",
+    "violet"
+   ],
+   [
+    "grigio",
+    "grey"
+   ],
+   [
+    "bianco",
+    "white"
+   ]
+  ],
+  "tolerance": {
+   "brown": 1,
+   "red": 2,
+   "green": 0.5,
+   "blue": 0.25,
+   "violet": 0.1,
+   "grey": 0.05,
+   "gold": 5,
+   "silver": 10
+  }
+ }
+}

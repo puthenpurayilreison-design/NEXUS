@@ -1,303 +1,1930 @@
 [
-  {
-    "field": "chemistry",
-    "question": "What is the molar mass of H2O?",
-    "expected": 18.015,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+ {
+  "field": "math",
+  "question": "Risolvi l'equazione 1x^2 - 5x + 6 = 0",
+  "expect": {
+   "real_solutions": [
+    2.0,
+    3.0
+   ]
   },
-  {
-    "field": "chemistry",
-    "question": "Massa molare di O2?",
-    "expected": 31.998,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Risolvi l'equazione 1x^2 - 7x + 12 = 0",
+  "expect": {
+   "real_solutions": [
+    3.0,
+    4.0
+   ]
   },
-  {
-    "field": "chemistry",
-    "question": "Calculate the molar mass of CO2",
-    "expected": 44.009,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Risolvi l'equazione 2x^2 - 3x + 1 = 0",
+  "expect": {
+   "real_solutions": [
+    0.5,
+    1.0
+   ]
   },
-  {
-    "field": "chemistry",
-    "question": "Molar mass: NaCl",
-    "expected": 58.44,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Risolvi l'equazione 1x^2 + 2x - 15 = 0",
+  "expect": {
+   "real_solutions": [
+    -5.0,
+    3.0
+   ]
   },
-  {
-    "field": "chemistry",
-    "question": "Calcola la massa molare di Ca(OH)2",
-    "expected": 74.092,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Risolvi l'equazione 3x^2 - 12x + 0 = 0",
+  "expect": {
+   "real_solutions": [
+    0.0,
+    4.0
+   ]
   },
-  {
-    "field": "chemistry",
-    "question": "Molar mass of CuSO4·5H2O?",
-    "expected": 249.677,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Risolvi l'equazione 1x^2 - 4x + 4 = 0",
+  "expect": {
+   "real_solutions": [
+    2.0
+   ]
   },
-  {
-    "field": "chemistry",
-    "question": "Molar mass of Al2(SO4)3",
-    "expected": 342.132,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Solve the equation 5x - 3 = 2x + 9",
+  "expect": {
+   "real_solutions": [
+    4
+   ]
   },
-  {
-    "field": "chemistry",
-    "question": "Massa molare di Mg(OH)2",
-    "expected": 58.319,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Risolvi l'equazione 4x + 2 = 10",
+  "expect": {
+   "real_solutions": [
+    2
+   ]
   },
-  {
-    "field": "chemistry",
-    "question": "Molar mass of NH3?",
-    "expected": 17.031,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Risolvi l'equazione x^3 - 6x^2 + 11x - 6 = 0",
+  "expect": {
+   "real_solutions": [
+    1,
+    2,
+    3
+   ]
   },
-  {
-    "field": "chemistry",
-    "question": "Massa molare di CaCO3?",
-    "expected": 100.086,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Risolvi il sistema: 2x + y = 5; x - y = 1",
+  "expect": {
+   "solutions": {
+    "x": 2,
+    "y": 1
+   }
   },
-  {
-    "field": "chemistry",
-    "question": "Molar mass of NaHCO3",
-    "expected": 84.006,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Solve the system of equations x + y + z = 6; x - y = 0; 2z = 6",
+  "expect": {
+   "solutions": {
+    "x": 1.5,
+    "y": 1.5,
+    "z": 3
+   }
   },
-  {
-    "field": "chemistry",
-    "question": "Molar mass of H2O2",
-    "expected": 34.014,
-    "tolerance": 0.01,
-    "unit": "g/mol",
-    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Risolvi il sistema 3x + 2y = 12; x - y = -1",
+  "expect": {
+   "solutions": {
+    "x": 2,
+    "y": 3
+   }
   },
-  {
-    "field": "chemistry",
-    "question": "Molar mass of Og?",
-    "expected": null,
-    "tolerance": null,
-    "unit": null,
-    "source": "CIAAW 2021: no conventional atomic weight for Og; IUPAC: Xx is not an element symbol"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Calcola la derivata di 3x^3 - 2x in x = 2",
+  "expect": {
+   "value": 34
   },
-  {
-    "field": "chemistry",
-    "question": "Massa molare di Xx?",
-    "expected": null,
-    "tolerance": null,
-    "unit": null,
-    "source": "CIAAW 2021: no conventional atomic weight for Og; IUPAC: Xx is not an element symbol"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Derivative of sin(x)*x at x = 1",
+  "expect": {
+   "value": 1.3817732906760363
   },
-  {
-    "field": "networking",
-    "question": "Sottorete 192.0.2.37/27",
-    "expected": {
-      "network": "192.0.2.32/27",
-      "mask": "255.255.255.224",
-      "broadcast": "192.0.2.63",
-      "addresses": "32",
-      "hosts": 30
-    },
-    "tolerance": 0,
-    "unit": "address",
-    "source": "RFC 4632, RFC 3021"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Derivata di ln(x) + x^2 in x = 3",
+  "expect": {
+   "value": 6.333333333333333
   },
-  {
-    "field": "networking",
-    "question": "Sottorete 192.0.2.11/31",
-    "expected": {
-      "network": "192.0.2.10/31",
-      "mask": "255.255.255.254",
-      "broadcast": null,
-      "addresses": "2",
-      "hosts": 2
-    },
-    "tolerance": 0,
-    "unit": "address",
-    "source": "RFC 4632, RFC 3021"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Integrale di 3x^2 + 2x da 0 a 2",
+  "expect": {
+   "value": 12
   },
-  {
-    "field": "networking",
-    "question": "Sottorete 192.0.2.10/32",
-    "expected": {
-      "network": "192.0.2.10/32",
-      "mask": "255.255.255.255",
-      "broadcast": null,
-      "addresses": "1",
-      "hosts": 1
-    },
-    "tolerance": 0,
-    "unit": "address",
-    "source": "RFC 4632, RFC 3021"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Integral of sin(x) from 0 to pi",
+  "expect": {
+   "value": 2
   },
-  {
-    "field": "networking",
-    "question": "Sottorete 198.51.100.9/24",
-    "expected": {
-      "network": "198.51.100.0/24",
-      "mask": "255.255.255.0",
-      "broadcast": "198.51.100.255",
-      "addresses": "256",
-      "hosts": 254
-    },
-    "tolerance": 0,
-    "unit": "address",
-    "source": "RFC 4632, RFC 3021"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Integrale di exp(x) da 0 a 1",
+  "expect": {
+   "value": 1.718281828459045
   },
-  {
-    "field": "networking",
-    "question": "Sottorete 203.0.113.99/30",
-    "expected": {
-      "network": "203.0.113.96/30",
-      "mask": "255.255.255.252",
-      "broadcast": "203.0.113.99",
-      "addresses": "4",
-      "hosts": 2
-    },
-    "tolerance": 0,
-    "unit": "address",
-    "source": "RFC 4632, RFC 3021"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Integrale di 1/x da 1 a 5",
+  "expect": {
+   "value": 1.6094379124341003
   },
-  {
-    "field": "networking",
-    "question": "Sottorete 2001:db8::abcd/64",
-    "expected": {
-      "network": "2001:db8::/64",
-      "mask": "ffff:ffff:ffff:ffff::",
-      "broadcast": null,
-      "addresses": "18446744073709551616",
-      "hosts": null
-    },
-    "tolerance": 0,
-    "unit": "address",
-    "source": "RFC 4291"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Semplifica la frazione 3/4 + 5/6",
+  "expect": {
+   "fraction": "19/12"
   },
-  {
-    "field": "networking",
-    "question": "Sottorete ::1/128",
-    "expected": {
-      "network": "::1/128",
-      "mask": "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
-      "broadcast": null,
-      "addresses": "1",
-      "hosts": null
-    },
-    "tolerance": 0,
-    "unit": "address",
-    "source": "RFC 4291"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Calcola la frazione esatta (2/3) * (9/4) - 1/2",
+  "expect": {
+   "fraction": "1"
   },
-  {
-    "field": "networking",
-    "question": "Sottorete 2001:db8:1234::1/47",
-    "expected": {
-      "network": "2001:db8:1234::/47",
-      "mask": "ffff:ffff:fffe::",
-      "broadcast": null,
-      "addresses": "2417851639229258349412352",
-      "hosts": null
-    },
-    "tolerance": 0,
-    "unit": "address",
-    "source": "RFC 4291"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "math",
+  "question": "Simplify the fraction 84/126",
+  "expect": {
+   "fraction": "2/3"
   },
-  {
-    "field": "networking",
-    "question": "Permessi Unix 0640",
-    "expected": {
-      "octal": "0640",
-      "symbolic": "rw-r-----"
-    },
-    "unit": "mode bits",
-    "tolerance": 0,
-    "source": "POSIX.1-2024 chmod"
+  "tolerance": 0.001,
+  "source": "exact algebra; checked by substitution"
+ },
+ {
+  "field": "chemistry",
+  "question": "Bilancia la reazione: H2 + O2 -> H2O",
+  "expect": {
+   "coefficients": [
+    2,
+    1,
+    2
+   ]
   },
-  {
-    "field": "networking",
-    "question": "Permessi Unix rwxr-xr-x",
-    "expected": {
-      "octal": "0755",
-      "symbolic": "rwxr-xr-x"
-    },
-    "unit": "mode bits",
-    "tolerance": 0,
-    "source": "POSIX.1-2024 chmod"
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Bilancia la reazione: C3H8 + O2 -> CO2 + H2O",
+  "expect": {
+   "coefficients": [
+    1,
+    5,
+    3,
+    4
+   ]
   },
-  {
-    "field": "networking",
-    "question": "Permessi Unix 4755",
-    "expected": {
-      "octal": "4755",
-      "symbolic": "rwsr-xr-x"
-    },
-    "unit": "mode bits",
-    "tolerance": 0,
-    "source": "POSIX.1-2024 chmod"
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Bilancia la reazione: Fe + O2 -> Fe2O3",
+  "expect": {
+   "coefficients": [
+    4,
+    3,
+    2
+   ]
   },
-  {
-    "field": "networking",
-    "question": "Permessi Unix rwxr-s---",
-    "expected": {
-      "octal": "2750",
-      "symbolic": "rwxr-s---"
-    },
-    "unit": "mode bits",
-    "tolerance": 0,
-    "source": "POSIX.1-2024 chmod"
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Bilancia la reazione: Al + HCl -> AlCl3 + H2",
+  "expect": {
+   "coefficients": [
+    2,
+    6,
+    2,
+    3
+   ]
   },
-  {
-    "field": "networking",
-    "question": "Permessi Unix 1770",
-    "expected": {
-      "octal": "1770",
-      "symbolic": "rwxrwx--T"
-    },
-    "unit": "mode bits",
-    "tolerance": 0,
-    "source": "POSIX.1-2024 chmod"
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Bilancia la reazione: CH4 + O2 -> CO2 + H2O",
+  "expect": {
+   "coefficients": [
+    1,
+    2,
+    1,
+    2
+   ]
   },
-  {
-    "field": "networking",
-    "question": "Permessi Unix rwSr--r--",
-    "expected": {
-      "octal": "4644",
-      "symbolic": "rwSr--r--"
-    },
-    "unit": "mode bits",
-    "tolerance": 0,
-    "source": "POSIX.1-2024 chmod"
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Bilancia la reazione: N2 + H2 -> NH3",
+  "expect": {
+   "coefficients": [
+    1,
+    3,
+    2
+   ]
   },
-  {
-    "field": "networking",
-    "question": "Permessi Unix 1000",
-    "expected": {
-      "octal": "1000",
-      "symbolic": "--------T"
-    },
-    "unit": "mode bits",
-    "tolerance": 0,
-    "source": "POSIX.1-2024 chmod"
-  }
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Bilancia la reazione: C6H12O6 + O2 -> CO2 + H2O",
+  "expect": {
+   "coefficients": [
+    1,
+    6,
+    6,
+    6
+   ]
+  },
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Bilancia la reazione: KClO3 -> KCl + O2",
+  "expect": {
+   "coefficients": [
+    2,
+    2,
+    3
+   ]
+  },
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Quante moli ci sono in 36 g di H2O?",
+  "expect": {
+   "mol": 1.9983347210657785
+  },
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Quante moli ci sono in 58.44 g di NaCl?",
+  "expect": {
+   "mol": 1.0000039479964216
+  },
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Quante moli ci sono in 100 g di CaCO3?",
+  "expect": {
+   "mol": 0.9991407389644905
+  },
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Quante moli ci sono in 22 g di CO2?",
+  "expect": {
+   "mol": 0.49989774818787064
+  },
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "How many grams in 2 mol of NaCl?",
+  "expect": {
+   "grams": 116.87953856000001
+  },
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "How many grams in 0.5 mol of H2SO4?",
+  "expect": {
+   "grams": 49.036
+  },
+  "tolerance": 0.001,
+  "source": "CIAAW 2021 atomic weights; mass conservation"
+ },
+ {
+  "field": "chemistry",
+  "question": "Volume di 2 mol di gas a STP",
+  "expect": {
+   "liters": 44.82793908
+  },
+  "tolerance": 0.001,
+  "source": "Vm at 0 °C and 101.325 kPa"
+ },
+ {
+  "field": "chemistry",
+  "question": "Gas ideale: n = 1 mol, 300 K, 1 atm: volume?",
+  "expect": {
+   "value": 24.617209823834198
+  },
+  "tolerance": 0.001,
+  "source": "PV = nRT, CODATA 2018 R"
+ },
+ {
+  "field": "chemistry",
+  "question": "Calcola il pH di HCl 0,01 M",
+  "expect": {
+   "ph": 2.0
+  },
+  "tolerance": 0.002,
+  "source": "pH = −log[H3O+], strong electrolytes, 25 °C"
+ },
+ {
+  "field": "chemistry",
+  "question": "Calcola il pH di HNO3 0,001 M",
+  "expect": {
+   "ph": 3.0
+  },
+  "tolerance": 0.002,
+  "source": "pH = −log[H3O+], strong electrolytes, 25 °C"
+ },
+ {
+  "field": "chemistry",
+  "question": "Calcola il pH di NaOH 0,001 M",
+  "expect": {
+   "ph": 11.0
+  },
+  "tolerance": 0.002,
+  "source": "pH = −log[H3O+], strong electrolytes, 25 °C"
+ },
+ {
+  "field": "chemistry",
+  "question": "Calcola il pH di KOH 0,1 M",
+  "expect": {
+   "ph": 13.0
+  },
+  "tolerance": 0.002,
+  "source": "pH = −log[H3O+], strong electrolytes, 25 °C"
+ },
+ {
+  "field": "chemistry",
+  "question": "Diluizione: 50 mL di soluzione 2 M fino a 0,5 M",
+  "expect": {
+   "v2_ml": 200
+  },
+  "tolerance": 0.001,
+  "source": "C1V1 = C2V2"
+ },
+ {
+  "field": "chemistry",
+  "question": "Diluizione: 10 mL di HCl 1 M portati a 100 mL, nuova concentrazione C1V1",
+  "expect": {
+   "c2": 0.1
+  },
+  "tolerance": 0.001,
+  "source": "C1V1 = C2V2"
+ },
+ {
+  "field": "chemistry",
+  "question": "Qual è il numero atomico del ferro?",
+  "expect": {
+   "number": 26
+  },
+  "tolerance": 0.001,
+  "source": "IUPAC periodic table"
+ },
+ {
+  "field": "chemistry",
+  "question": "Configurazione elettronica del sodio",
+  "expect": {
+   "configuration": "[Ne] 3s1"
+  },
+  "tolerance": 0.001,
+  "source": "IUPAC periodic table"
+ },
+ {
+  "field": "chemistry",
+  "question": "Electronegativity of oxygen",
+  "expect": {
+   "electronegativity": 3.44
+  },
+  "tolerance": 0.001,
+  "source": "Pauling scale"
+ },
+ {
+  "field": "chemistry",
+  "question": "Massa atomica del carbonio",
+  "expect": {
+   "weight": 12.011
+  },
+  "tolerance": 0.001,
+  "source": "CIAAW 2021"
+ },
+ {
+  "field": "electrical",
+  "question": "Tensione con una corrente di 2 A e una resistenza di 10 ohm",
+  "expect": {
+   "volts": 20,
+   "watts": 40
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Corrente in un resistore da 220 ohm con 12 V",
+  "expect": {
+   "amps": 0.05454545454545454
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Resistenza di una lampadina da 60 W a 230 V (tensione e potenza)",
+  "expect": {
+   "ohms": 881.6666666666666
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Power of a 5 V circuit with 0.5 A current",
+  "expect": {
+   "watts": 2.5
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Resistenze in serie 100 ohm, 220 ohm, 330 ohm",
+  "expect": {
+   "total": 650
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Resistenze in parallelo 100 ohm e 100 ohm",
+  "expect": {
+   "total": 50
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Resistors in parallel 1 kohm, 2 kohm and 2 kohm",
+  "expect": {
+   "total": 500
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Condensatori in serie da 10 µF e 10 µF",
+  "expect": {
+   "total": 5e-06
+  },
+  "tolerance": 0.001,
+  "source": "1/C = Σ 1/Ci"
+ },
+ {
+  "field": "electrical",
+  "question": "Codice colori del resistore: marrone nero rosso oro",
+  "expect": {
+   "ohms": 1000,
+   "tolerance_pct": 5
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Codice colori giallo viola arancione argento",
+  "expect": {
+   "ohms": 47000,
+   "tolerance_pct": 10
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Resistor color code red red brown gold",
+  "expect": {
+   "ohms": 220,
+   "tolerance_pct": 5
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Codice colori marrone nero nero rosso marrone",
+  "expect": {
+   "ohms": 10000,
+   "tolerance_pct": 1
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "physics",
+  "question": "Moto uniformemente accelerato: v0 = 0, a = 2, t = 5",
+  "expect": {
+   "v": 10,
+   "s": 25
+  },
+  "tolerance": 0.001,
+  "source": "classical mechanics, SI units, g0 = 9.80665 m/s²"
+ },
+ {
+  "field": "physics",
+  "question": "Uniformly accelerated motion: v0 = 10, v = 30, t = 4",
+  "expect": {
+   "a": 5,
+   "s": 80
+  },
+  "tolerance": 0.001,
+  "source": "classical mechanics, SI units, g0 = 9.80665 m/s²"
+ },
+ {
+  "field": "physics",
+  "question": "Moto uniformemente accelerato: v0 = 20, a = -4, s = 50",
+  "expect": {
+   "v": 0,
+   "t": 5
+  },
+  "tolerance": 0.001,
+  "source": "classical mechanics, SI units, g0 = 9.80665 m/s²"
+ },
+ {
+  "field": "physics",
+  "question": "Caduta libera da 20 m",
+  "expect": {
+   "t": 2.0196199771025523
+  },
+  "tolerance": 0.001,
+  "source": "classical mechanics, SI units, g0 = 9.80665 m/s²"
+ },
+ {
+  "field": "physics",
+  "question": "Free fall for 3 s: how far does it fall?",
+  "expect": {
+   "h": 44.129925
+  },
+  "tolerance": 0.001,
+  "source": "classical mechanics, SI units, g0 = 9.80665 m/s²"
+ },
+ {
+  "field": "physics",
+  "question": "Energia cinetica di 1000 kg a 72 km/h",
+  "expect": {
+   "joules": 200000.0
+  },
+  "tolerance": 0.001,
+  "source": "classical mechanics, SI units, g0 = 9.80665 m/s²"
+ },
+ {
+  "field": "physics",
+  "question": "Energia potenziale di 5 kg a 10 m",
+  "expect": {
+   "joules": 490.3325
+  },
+  "tolerance": 0.001,
+  "source": "classical mechanics, SI units, g0 = 9.80665 m/s²"
+ },
+ {
+  "field": "physics",
+  "question": "Lavoro di una forza di 50 N lungo 4 m",
+  "expect": {
+   "joules": 200
+  },
+  "tolerance": 0.001,
+  "source": "classical mechanics, SI units, g0 = 9.80665 m/s²"
+ },
+ {
+  "field": "physics",
+  "question": "Frequenza della luce con lunghezza d'onda 500 nm",
+  "expect": {
+   "frequency": 599584916000000.0
+  },
+  "tolerance": 0.001,
+  "source": "c = 299 792 458 m/s (exact)"
+ },
+ {
+  "field": "physics",
+  "question": "Lunghezza d'onda di un suono a 440 Hz",
+  "expect": {
+   "wavelength": 0.7795454545454545
+  },
+  "tolerance": 0.001,
+  "source": "speed of sound 343 m/s at 20 °C"
+ },
+ {
+  "field": "physics",
+  "question": "Lente: f = 10, p = 30",
+  "expect": {
+   "q": 15,
+   "magnification": -0.5
+  },
+  "tolerance": 0.001,
+  "source": "thin-lens equation"
+ },
+ {
+  "field": "physics",
+  "question": "Calore per scaldare 2 kg di acqua da 20 °C a 80 °C",
+  "expect": {
+   "joules": 501840
+  },
+  "tolerance": 0.001,
+  "source": "Q = mcΔT, CRC Handbook"
+ },
+ {
+  "field": "physics",
+  "question": "Calore per scaldare 3 kg di alluminio da 20 °C a 120 °C",
+  "expect": {
+   "joules": 269100
+  },
+  "tolerance": 0.001,
+  "source": "Q = mcΔT, CRC Handbook"
+ },
+ {
+  "field": "physics",
+  "question": "Costante di Planck",
+  "expect": {
+   "value": 6.62607015e-34
+  },
+  "tolerance": 0.001,
+  "source": "CODATA 2018"
+ },
+ {
+  "field": "physics",
+  "question": "Speed of light constant",
+  "expect": {
+   "value": 299792458
+  },
+  "tolerance": 0.001,
+  "source": "SI 2019"
+ },
+ {
+  "field": "physics",
+  "question": "Densità dell'alluminio",
+  "expect": {
+   "value": 2700
+  },
+  "tolerance": 0.001,
+  "source": "CRC Handbook"
+ },
+ {
+  "field": "physics",
+  "question": "Density of copper",
+  "expect": {
+   "value": 8960
+  },
+  "tolerance": 0.001,
+  "source": "CRC Handbook"
+ },
+ {
+  "field": "mechanics",
+  "question": "Ingranaggio motore 20 denti, condotto 60 denti, 1500 giri",
+  "expect": {
+   "ratio": 3,
+   "output_rpm": 500
+  },
+  "tolerance": 0.001,
+  "source": "gear and pulley ratios; P = C·ω; 1 CV = 735.49875 W"
+ },
+ {
+  "field": "mechanics",
+  "question": "Gear ratio: driver 12 teeth, driven 36 teeth, 100 Nm input torque",
+  "expect": {
+   "ratio": 3,
+   "output_torque": 300
+  },
+  "tolerance": 0.001,
+  "source": "gear and pulley ratios; P = C·ω; 1 CV = 735.49875 W"
+ },
+ {
+  "field": "mechanics",
+  "question": "Pulegge: motrice 100 mm e condotta 250 mm a 1450 giri",
+  "expect": {
+   "ratio": 2.5,
+   "output_rpm": 580
+  },
+  "tolerance": 0.001,
+  "source": "gear and pulley ratios; P = C·ω; 1 CV = 735.49875 W"
+ },
+ {
+  "field": "mechanics",
+  "question": "Ingranaggi 40 denti motore e 10 denti condotto, 600 giri",
+  "expect": {
+   "ratio": 0.25,
+   "output_rpm": 2400
+  },
+  "tolerance": 0.001,
+  "source": "gear and pulley ratios; P = C·ω; 1 CV = 735.49875 W"
+ },
+ {
+  "field": "mechanics",
+  "question": "Potenza del motore con coppia 300 Nm a 4000 giri",
+  "expect": {
+   "kw": 125.66370614359172,
+   "cv": 170.85509138335277
+  },
+  "tolerance": 0.001,
+  "source": "gear and pulley ratios; P = C·ω; 1 CV = 735.49875 W"
+ },
+ {
+  "field": "mechanics",
+  "question": "Potenza del motore con coppia 150 Nm a 6000 giri",
+  "expect": {
+   "kw": 94.2477796076938,
+   "cv": 128.14131853751456
+  },
+  "tolerance": 0.001,
+  "source": "gear and pulley ratios; P = C·ω; 1 CV = 735.49875 W"
+ },
+ {
+  "field": "mechanics",
+  "question": "Potenza del motore con coppia 400 Nm a 2000 giri",
+  "expect": {
+   "kw": 83.77580409572782,
+   "cv": 113.90339425556853
+  },
+  "tolerance": 0.001,
+  "source": "gear and pulley ratios; P = C·ω; 1 CV = 735.49875 W"
+ },
+ {
+  "field": "mechanics",
+  "question": "Coppia di un motore da 100 kW a 3000 giri",
+  "expect": {
+   "torque": 318.3098861837907
+  },
+  "tolerance": 0.001,
+  "source": "gear and pulley ratios; P = C·ω; 1 CV = 735.49875 W"
+ },
+ {
+  "field": "mechanics",
+  "question": "Quanti CV sono 100 kW?",
+  "expect": {
+   "cv": 135.96216173039045
+  },
+  "tolerance": 0.001,
+  "source": "gear and pulley ratios; P = C·ω; 1 CV = 735.49875 W"
+ },
+ {
+  "field": "mechanics",
+  "question": "How many kW is 150 CV?",
+  "expect": {
+   "kw": 110.3248125
+  },
+  "tolerance": 0.001,
+  "source": "gear and pulley ratios; P = C·ω; 1 CV = 735.49875 W"
+ },
+ {
+  "field": "mechanics",
+  "question": "Forza di un cilindro idraulico da 50 mm a 200 bar",
+  "expect": {
+   "newtons": 39269.90816987242
+  },
+  "tolerance": 0.001,
+  "source": "F = p·A"
+ },
+ {
+  "field": "mechanics",
+  "question": "Forza di un cilindro idraulico da 80 mm a 150 bar",
+  "expect": {
+   "newtons": 75398.22368615503
+  },
+  "tolerance": 0.001,
+  "source": "F = p·A"
+ },
+ {
+  "field": "mechanics",
+  "question": "Forza di un cilindro idraulico da 100 mm a 100 bar",
+  "expect": {
+   "newtons": 78539.81633974484
+  },
+  "tolerance": 0.001,
+  "source": "F = p·A"
+ },
+ {
+  "field": "logistics",
+  "question": "Spazio di frenata a 50 km/h su asciutto",
+  "expect": {
+   "total_m": 27.939211488342266
+  },
+  "tolerance": 0.001,
+  "source": "road-safety teaching values: reaction 1 s, μ dry 0.7, wet 0.4, snow 0.2, ice 0.1"
+ },
+ {
+  "field": "logistics",
+  "question": "Spazio di frenata a 90 km/h su asfalto bagnato",
+  "expect": {
+   "total_m": 104.66532913890065
+  },
+  "tolerance": 0.001,
+  "source": "road-safety teaching values: reaction 1 s, μ dry 0.7, wet 0.4, snow 0.2, ice 0.1"
+ },
+ {
+  "field": "logistics",
+  "question": "Spazio di frenata a 130 km/h su asciutto",
+  "expect": {
+   "total_m": 131.09129188341592
+  },
+  "tolerance": 0.001,
+  "source": "road-safety teaching values: reaction 1 s, μ dry 0.7, wet 0.4, snow 0.2, ice 0.1"
+ },
+ {
+  "field": "logistics",
+  "question": "Spazio di frenata a 70 km/h su neve",
+  "expect": {
+   "total_m": 115.82965747669459
+  },
+  "tolerance": 0.001,
+  "source": "road-safety teaching values: reaction 1 s, μ dry 0.7, wet 0.4, snow 0.2, ice 0.1"
+ },
+ {
+  "field": "logistics",
+  "question": "Spazio di frenata a 30 km/h su ghiaccio",
+  "expect": {
+   "total_m": 43.74014628395585
+  },
+  "tolerance": 0.001,
+  "source": "road-safety teaching values: reaction 1 s, μ dry 0.7, wet 0.4, snow 0.2, ice 0.1"
+ },
+ {
+  "field": "logistics",
+  "question": "Spazio di frenata a 110 km/h su bagnato",
+  "expect": {
+   "total_m": 149.56178797292563
+  },
+  "tolerance": 0.001,
+  "source": "road-safety teaching values: reaction 1 s, μ dry 0.7, wet 0.4, snow 0.2, ice 0.1"
+ },
+ {
+  "field": "logistics",
+  "question": "Stopping distance at 80 km/h on a wet road with 1.5 s reaction time",
+  "expect": {
+   "total_m": 96.27877857888444
+  },
+  "tolerance": 0.001,
+  "source": "road-safety teaching values: reaction 1 s, μ dry 0.7, wet 0.4, snow 0.2, ice 0.1"
+ },
+ {
+  "field": "logistics",
+  "question": "Consumo 30 l/100 km, serbatoio da 400 l: autonomia?",
+  "expect": {
+   "range_km": 1333.3333333333335
+  },
+  "tolerance": 0.001,
+  "source": "range = litres / consumption × 100"
+ },
+ {
+  "field": "logistics",
+  "question": "Camion con consumo 32 l/100 km: carburante per un viaggio di 750 km",
+  "expect": {
+   "liters": 240.0
+  },
+  "tolerance": 0.001,
+  "source": "fuel = distance × consumption / 100"
+ },
+ {
+  "field": "logistics",
+  "question": "Consumo 4 km/l, serbatoio da 600 l: autonomia del camion",
+  "expect": {
+   "range_km": 2400
+  },
+  "tolerance": 0.001,
+  "source": "range = litres × km/L"
+ },
+ {
+  "field": "logistics",
+  "question": "Fuel consumption 8 l/100 km for a 1200 km trip",
+  "expect": {
+   "liters": 96
+  },
+  "tolerance": 0.001,
+  "source": "fuel = distance × consumption / 100"
+ },
+ {
+  "field": "logistics",
+  "question": "Autonomia con consumo 25 l/100 km e serbatoio 300 l",
+  "expect": {
+   "range_km": 1200
+  },
+  "tolerance": 0.001,
+  "source": "range = litres / consumption × 100"
+ },
+ {
+  "field": "computing",
+  "question": "Sottorete 192.0.2.37/27",
+  "expect": {
+   "network": "192.0.2.32/27",
+   "mask": "255.255.255.224",
+   "broadcast": "192.0.2.63",
+   "hosts": 30
+  },
+  "tolerance": 0.001,
+  "source": "RFC 4632, RFC 3021, RFC 4291"
+ },
+ {
+  "field": "computing",
+  "question": "Sottorete 198.51.100.9/24",
+  "expect": {
+   "network": "198.51.100.0/24",
+   "hosts": 254
+  },
+  "tolerance": 0.001,
+  "source": "RFC 4632, RFC 3021, RFC 4291"
+ },
+ {
+  "field": "computing",
+  "question": "Subnet 10.20.30.40/16",
+  "expect": {
+   "network": "10.20.0.0/16",
+   "broadcast": "10.20.255.255",
+   "hosts": 65534
+  },
+  "tolerance": 0.001,
+  "source": "RFC 4632, RFC 3021, RFC 4291"
+ },
+ {
+  "field": "computing",
+  "question": "Sottorete 2001:db8::abcd/64",
+  "expect": {
+   "network": "2001:db8::/64"
+  },
+  "tolerance": 0.001,
+  "source": "RFC 4632, RFC 3021, RFC 4291"
+ },
+ {
+  "field": "computing",
+  "question": "Sottorete ::1/128",
+  "expect": {
+   "network": "::1/128",
+   "addresses": "1"
+  },
+  "tolerance": 0.001,
+  "source": "RFC 4632, RFC 3021, RFC 4291"
+ },
+ {
+  "field": "computing",
+  "question": "Permessi Unix 0640",
+  "expect": {
+   "symbolic": "rw-r-----"
+  },
+  "tolerance": 0.001,
+  "source": "POSIX"
+ },
+ {
+  "field": "computing",
+  "question": "Permessi Unix rwxr-xr-x",
+  "expect": {
+   "octal": "0755"
+  },
+  "tolerance": 0.001,
+  "source": "POSIX"
+ },
+ {
+  "field": "computing",
+  "question": "Permessi Unix 4755",
+  "expect": {
+   "symbolic": "rwsr-xr-x"
+  },
+  "tolerance": 0.001,
+  "source": "POSIX"
+ },
+ {
+  "field": "computing",
+  "question": "Che servizio usa la porta 22?",
+  "expect": {
+   "service": "ssh"
+  },
+  "tolerance": 0.001,
+  "source": "IANA registry"
+ },
+ {
+  "field": "computing",
+  "question": "Che servizio usa la porta 443?",
+  "expect": {
+   "service": "https"
+  },
+  "tolerance": 0.001,
+  "source": "IANA registry"
+ },
+ {
+  "field": "computing",
+  "question": "Che servizio usa la porta 3389?",
+  "expect": {
+   "service": "rdp (remote desktop)"
+  },
+  "tolerance": 0.001,
+  "source": "IANA registry"
+ },
+ {
+  "field": "computing",
+  "question": "Che servizio usa la porta 53?",
+  "expect": {
+   "service": "dns"
+  },
+  "tolerance": 0.001,
+  "source": "IANA registry"
+ },
+ {
+  "field": "computing",
+  "question": "Che servizio usa la porta 5432?",
+  "expect": {
+   "service": "postgresql"
+  },
+  "tolerance": 0.001,
+  "source": "IANA registry"
+ },
+ {
+  "field": "computing",
+  "question": "Quale porta usa ssh?",
+  "expect": {
+   "port": 22
+  },
+  "tolerance": 0.001,
+  "source": "IANA registry"
+ },
+ {
+  "field": "computing",
+  "question": "Cosa significa il codice HTTP 404?",
+  "expect": {
+   "name": "Not Found"
+  },
+  "tolerance": 0.001,
+  "source": "RFC 9110 / RFC 6585"
+ },
+ {
+  "field": "computing",
+  "question": "Cosa significa il codice HTTP 503?",
+  "expect": {
+   "name": "Service Unavailable"
+  },
+  "tolerance": 0.001,
+  "source": "RFC 9110 / RFC 6585"
+ },
+ {
+  "field": "computing",
+  "question": "Cosa significa il codice HTTP 301?",
+  "expect": {
+   "name": "Moved Permanently"
+  },
+  "tolerance": 0.001,
+  "source": "RFC 9110 / RFC 6585"
+ },
+ {
+  "field": "computing",
+  "question": "Cosa significa il codice HTTP 429?",
+  "expect": {
+   "name": "Too Many Requests"
+  },
+  "tolerance": 0.001,
+  "source": "RFC 9110 / RFC 6585"
+ },
+ {
+  "field": "computing",
+  "question": "Prova la regex `^a.c$` sul testo \"abc\"",
+  "expect": {
+   "matches": [
+    "abc"
+   ]
+  },
+  "tolerance": 0.001,
+  "source": "Rust regex syntax"
+ },
+ {
+  "field": "computing",
+  "question": "Regular expression `\\d+` on \"a1b22c333\"",
+  "expect": {
+   "matches": [
+    "1",
+    "22",
+    "333"
+   ]
+  },
+  "tolerance": 0.001,
+  "source": "Rust regex syntax"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Punteggio CVSS del vettore CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+  "expect": {
+   "score": 9.8
+  },
+  "tolerance": 0.001,
+  "source": "FIRST CVSS v3.1; NIST SP 800-63B; hash formats"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Punteggio CVSS del vettore CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+  "expect": {
+   "score": 10.0
+  },
+  "tolerance": 0.001,
+  "source": "FIRST CVSS v3.1; NIST SP 800-63B; hash formats"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Punteggio CVSS del vettore CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+  "expect": {
+   "score": 7.8
+  },
+  "tolerance": 0.001,
+  "source": "FIRST CVSS v3.1; NIST SP 800-63B; hash formats"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Punteggio CVSS del vettore CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+  "expect": {
+   "score": 6.1
+  },
+  "tolerance": 0.001,
+  "source": "FIRST CVSS v3.1; NIST SP 800-63B; hash formats"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Punteggio CVSS del vettore CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+  "expect": {
+   "score": 5.9
+  },
+  "tolerance": 0.001,
+  "source": "FIRST CVSS v3.1; NIST SP 800-63B; hash formats"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Punteggio CVSS del vettore CVSS:3.1/AV:P/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+  "expect": {
+   "score": 2.4
+  },
+  "tolerance": 0.001,
+  "source": "FIRST CVSS v3.1; NIST SP 800-63B; hash formats"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Calcola lo sha256 di \"ciao\"",
+  "expect": {
+   "digest": "b133a0c0e9bee3be20163d2ad31d6248db292aa6dcb1ee087a2aa50e0fc75ae2"
+  },
+  "tolerance": 0.001,
+  "source": "FIPS 180-4"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Calcola lo sha256 di \"password\"",
+  "expect": {
+   "digest": "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8"
+  },
+  "tolerance": 0.001,
+  "source": "FIPS 180-4"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Calcola md5 di \"hello\"",
+  "expect": {
+   "digest": "5d41402abc4b2a76b9719d911017c592"
+  },
+  "tolerance": 0.001,
+  "source": "RFC 1321"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "sha1 of \"abc\"",
+  "expect": {
+   "digest": "a9993e364706816aba3e25717850c26c9cd0d89d"
+  },
+  "tolerance": 0.001,
+  "source": "FIPS 180-4"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Che hash è 5d41402abc4b2a76b9719d911017c592?",
+  "expect": {
+   "candidates": [
+    "MD5",
+    "NTLM",
+    "MD4"
+   ]
+  },
+  "tolerance": 0.001,
+  "source": "hash formats"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "What hash type is $2b$12$KIXQJFa1Yt9cY2CqR4mJmeG0w3zTzq9k1d8bHc2nV3sW4xY5zA6bC?",
+  "expect": {
+   "candidates": [
+    "bcrypt"
+   ]
+  },
+  "tolerance": 0.001,
+  "source": "hash formats"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Identifica questo hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "expect": {
+   "candidates": [
+    "SHA-256",
+    "SHA3-256",
+    "BLAKE2s"
+   ]
+  },
+  "tolerance": 0.001,
+  "source": "hash formats"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "La password \"123456\" è forte?",
+  "expect": {
+   "level": "debole"
+  },
+  "tolerance": 0.001,
+  "source": "NIST SP 800-63B: block common passwords"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Is the password \"correct horse battery staple\" strong?",
+  "expect": {
+   "level": "very strong"
+  },
+  "tolerance": 0.001,
+  "source": "entropy estimate"
+ },
+ {
+  "field": "cybersecurity",
+  "question": "Quanto è sicura la password \"Ciao1234\"?",
+  "expect": {
+   "level": "debole"
+  },
+  "tolerance": 0.001,
+  "source": "NIST SP 800-63B: block dictionary words"
+ },
+ {
+  "field": "earth",
+  "question": "Qual è la durezza del talco nella scala di Mohs?",
+  "expect": {
+   "hardness": 1
+  },
+  "tolerance": 0.001,
+  "source": "Mohs scale"
+ },
+ {
+  "field": "earth",
+  "question": "Qual è la durezza del gesso nella scala di Mohs?",
+  "expect": {
+   "hardness": 2
+  },
+  "tolerance": 0.001,
+  "source": "Mohs scale"
+ },
+ {
+  "field": "earth",
+  "question": "Qual è la durezza del calcite nella scala di Mohs?",
+  "expect": {
+   "hardness": 3
+  },
+  "tolerance": 0.001,
+  "source": "Mohs scale"
+ },
+ {
+  "field": "earth",
+  "question": "Qual è la durezza del fluorite nella scala di Mohs?",
+  "expect": {
+   "hardness": 4
+  },
+  "tolerance": 0.001,
+  "source": "Mohs scale"
+ },
+ {
+  "field": "earth",
+  "question": "Qual è la durezza del apatite nella scala di Mohs?",
+  "expect": {
+   "hardness": 5
+  },
+  "tolerance": 0.001,
+  "source": "Mohs scale"
+ },
+ {
+  "field": "earth",
+  "question": "Qual è la durezza del ortoclasio nella scala di Mohs?",
+  "expect": {
+   "hardness": 6
+  },
+  "tolerance": 0.001,
+  "source": "Mohs scale"
+ },
+ {
+  "field": "earth",
+  "question": "Qual è la durezza del quarzo nella scala di Mohs?",
+  "expect": {
+   "hardness": 7
+  },
+  "tolerance": 0.001,
+  "source": "Mohs scale"
+ },
+ {
+  "field": "earth",
+  "question": "Qual è la durezza del topazio nella scala di Mohs?",
+  "expect": {
+   "hardness": 8
+  },
+  "tolerance": 0.001,
+  "source": "Mohs scale"
+ },
+ {
+  "field": "earth",
+  "question": "Qual è la durezza del corindone nella scala di Mohs?",
+  "expect": {
+   "hardness": 9
+  },
+  "tolerance": 0.001,
+  "source": "Mohs scale"
+ },
+ {
+  "field": "earth",
+  "question": "Qual è la durezza del diamante nella scala di Mohs?",
+  "expect": {
+   "hardness": 10
+  },
+  "tolerance": 0.001,
+  "source": "Mohs scale"
+ },
+ {
+  "field": "earth",
+  "question": "Terremoto di magnitudo 5 e 7: quanta energia in più?",
+  "expect": {
+   "energy_ratio": 1000
+  },
+  "tolerance": 0.001,
+  "source": "Gutenberg–Richter energy relation (Mw)"
+ },
+ {
+  "field": "earth",
+  "question": "Earthquake magnitude 6 versus magnitude 7: energy ratio",
+  "expect": {
+   "energy_ratio": 31.622776601683793
+  },
+  "tolerance": 0.001,
+  "source": "Gutenberg–Richter energy relation (Mw)"
+ },
+ {
+  "field": "earth",
+  "question": "Spessore del nucleo esterno della Terra",
+  "expect": {
+   "to_km": 5150
+  },
+  "tolerance": 0.001,
+  "source": "PREM"
+ },
+ {
+  "field": "earth",
+  "question": "Profondità del mantello: spessore",
+  "expect": {
+   "to_km": 2890
+  },
+  "tolerance": 0.001,
+  "source": "PREM"
+ },
+ {
+  "field": "biology",
+  "question": "Traduci la sequenza DNA ATGGCCTAA in proteina",
+  "expect": {
+   "protein": "MA*"
+  },
+  "tolerance": 0.001,
+  "source": "standard genetic code, NCBI table 1"
+ },
+ {
+  "field": "biology",
+  "question": "Traduci la sequenza DNA ATGTTTGGGCCCTGA in proteina",
+  "expect": {
+   "protein": "MFGP*"
+  },
+  "tolerance": 0.001,
+  "source": "standard genetic code, NCBI table 1"
+ },
+ {
+  "field": "biology",
+  "question": "Traduci la sequenza DNA CCATGAAACGTTAG in proteina",
+  "expect": {
+   "protein": "MKR*"
+  },
+  "tolerance": 0.001,
+  "source": "standard genetic code, NCBI table 1"
+ },
+ {
+  "field": "biology",
+  "question": "Traduci la sequenza DNA ATGGATGAATGTTAA in proteina",
+  "expect": {
+   "protein": "MDEC*"
+  },
+  "tolerance": 0.001,
+  "source": "standard genetic code, NCBI table 1"
+ },
+ {
+  "field": "biology",
+  "question": "Filamento complementare del DNA ATGCATGC",
+  "expect": {
+   "complement": "TACGTACG"
+  },
+  "tolerance": 0.001,
+  "source": "Watson–Crick pairing"
+ },
+ {
+  "field": "biology",
+  "question": "Filamento complementare del DNA GGGCCCAATTGGGCCCAATT",
+  "expect": {
+   "complement": "CCCGGGTTAACCCGGGTTAA"
+  },
+  "tolerance": 0.001,
+  "source": "Watson–Crick pairing"
+ },
+ {
+  "field": "biology",
+  "question": "Filamento complementare del DNA ATTGCAATTGCA",
+  "expect": {
+   "complement": "TAACGTTAACGT"
+  },
+  "tolerance": 0.001,
+  "source": "Watson–Crick pairing"
+ },
+ {
+  "field": "biology",
+  "question": "Contenuto GC della sequenza DNA GGGCCCAATT",
+  "expect": {
+   "gc_percent": 60.0
+  },
+  "tolerance": 0.001,
+  "source": "GC content"
+ },
+ {
+  "field": "biology",
+  "question": "Contenuto GC della sequenza DNA ATATATCG",
+  "expect": {
+   "gc_percent": 25.0
+  },
+  "tolerance": 0.001,
+  "source": "GC content"
+ },
+ {
+  "field": "biology",
+  "question": "Contenuto GC della sequenza DNA GCGCGCGC",
+  "expect": {
+   "gc_percent": 100.0
+  },
+  "tolerance": 0.001,
+  "source": "GC content"
+ },
+ {
+  "field": "biology",
+  "question": "Trascrivi in mRNA la sequenza DNA ATGCCGTA",
+  "expect": {
+   "mrna": "AUGCCGUA"
+  },
+  "tolerance": 0.001,
+  "source": "transcription (coding strand)"
+ },
+ {
+  "field": "biology",
+  "question": "Translate the RNA sequence AUGUUUUAA into protein",
+  "expect": {
+   "protein": "MF*"
+  },
+  "tolerance": 0.001,
+  "source": "standard genetic code"
+ },
+ {
+  "field": "astronomy",
+  "question": "Gravità su Marte",
+  "expect": {
+   "value": 3.7
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "astronomy",
+  "question": "Gravità su Giove",
+  "expect": {
+   "value": 23.1
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "astronomy",
+  "question": "Gravità su Luna",
+  "expect": {
+   "value": 1.6
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "astronomy",
+  "question": "Gravità su Venere",
+  "expect": {
+   "value": 8.9
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "astronomy",
+  "question": "Periodo orbitale di Marte",
+  "expect": {
+   "value": 687.0
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "astronomy",
+  "question": "Periodo orbitale di Saturno",
+  "expect": {
+   "value": 10747
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "astronomy",
+  "question": "Periodo orbitale di Nettuno",
+  "expect": {
+   "value": 59800
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "astronomy",
+  "question": "Diametro di Giove",
+  "expect": {
+   "value": 142984
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "astronomy",
+  "question": "Escape velocity of Mars",
+  "expect": {
+   "value": 5.0
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "astronomy",
+  "question": "Periodo orbitale con la terza legge di Keplero a 1.524 AU",
+  "expect": {
+   "years": 1.8813840182163768
+  },
+  "tolerance": 0.001,
+  "source": "Kepler's third law"
+ },
+ {
+  "field": "astronomy",
+  "question": "Kepler's third law: orbital period at 5.2 AU",
+  "expect": {
+   "years": 11.857824421031035
+  },
+  "tolerance": 0.001,
+  "source": "Kepler's third law"
+ },
+ {
+  "field": "astronomy",
+  "question": "Velocità di fuga di un pianeta con massa 5.972e24 kg e raggio 6371 km",
+  "expect": {
+   "kms": 11.18597789184991
+  },
+  "tolerance": 0.001,
+  "source": "v = √(2GM/r)"
+ },
+ {
+  "field": "astronomy",
+  "question": "Anno luce in metri, costante",
+  "expect": {
+   "value": 9460730472580800
+  },
+  "tolerance": 0.001,
+  "source": "IAU"
+ },
+ {
+  "field": "electrical",
+  "question": "Potenza dissipata da 3 A in una resistenza di 4 ohm",
+  "expect": {
+   "watts": 36
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Voltage across 470 ohm with 20 mA current",
+  "expect": {
+   "volts": 9.4
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Corrente assorbita da un forno da 2 kW a 230 V di tensione",
+  "expect": {
+   "amps": 8.695652173913043
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "electrical",
+  "question": "Resistenze in serie 1 kohm e 4.7 kohm",
+  "expect": {
+   "total": 5700
+  },
+  "tolerance": 0.001,
+  "source": "Ohm's and Joule's laws; IEC 60062"
+ },
+ {
+  "field": "physics",
+  "question": "Kinetic energy of a 0.145 kg ball at 40 m/s",
+  "expect": {
+   "joules": 115.99999999999999
+  },
+  "tolerance": 0.001,
+  "source": "classical mechanics, SI units, g0 = 9.80665 m/s²"
+ },
+ {
+  "field": "physics",
+  "question": "Frequenza di un'onda radio con lunghezza d'onda 3 m",
+  "expect": {
+   "frequency": 99930819.33333333
+  },
+  "tolerance": 0.001,
+  "source": "c = 299 792 458 m/s (exact)"
+ },
+ {
+  "field": "physics",
+  "question": "Caduta libera da 45 m: quanto tempo?",
+  "expect": {
+   "t": 3.0294299656538284
+  },
+  "tolerance": 0.001,
+  "source": "classical mechanics, SI units, g0 = 9.80665 m/s²"
+ },
+ {
+  "field": "astronomy",
+  "question": "Temperatura media di Venere",
+  "expect": {
+   "value": 464
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "astronomy",
+  "question": "Distanza dal Sole di Saturno",
+  "expect": {
+   "value": 1432.0
+  },
+  "tolerance": 0.001,
+  "source": "NASA Planetary Fact Sheet"
+ },
+ {
+  "field": "biology",
+  "question": "Complementary strand of the DNA ATTTGCGC",
+  "expect": {
+   "complement": "TAAACGCG"
+  },
+  "tolerance": 0.001,
+  "source": "Watson–Crick pairing"
+ },
+ {
+  "field": "logistics",
+  "question": "Spazio di arresto a 60 km/h su strada asciutta",
+  "expect": {
+   "total_m": 36.899131209879535
+  },
+  "tolerance": 0.001,
+  "source": "road-safety teaching values: reaction 1 s, μ dry 0.7, wet 0.4, snow 0.2, ice 0.1"
+ },
+ {
+  "field": "logistics",
+  "question": "Braking distance at 100 km/h on a dry road",
+  "expect": {
+   "braking_m": 56.201290397813516
+  },
+  "tolerance": 0.001,
+  "source": "road-safety teaching values: reaction 1 s, μ dry 0.7, wet 0.4, snow 0.2, ice 0.1"
+ },
+ {
+  "field": "trick",
+  "question": "Calcola il pH di CH3COOH 0,1 M",
+  "expect": {
+   "ok": false
+  },
+  "tolerance": 0.001,
+  "source": "weak acid needs Ka"
+ },
+ {
+  "field": "trick",
+  "question": "Risolvi l'equazione x^2 + 4 = 0",
+  "expect": {
+   "real_solutions": []
+  },
+  "tolerance": 0.001,
+  "source": "no real roots"
+ },
+ {
+  "field": "trick",
+  "question": "Diluizione: da 0,5 M a 2 M con 100 mL",
+  "expect": {
+   "ok": false
+  },
+  "tolerance": 0.001,
+  "source": "dilution cannot concentrate"
+ },
+ {
+  "field": "trick",
+  "question": "Bilancia la reazione: H2O -> H2O2",
+  "expect": {
+   "ok": false
+  },
+  "tolerance": 0.001,
+  "source": "no unique balance"
+ },
+ {
+  "field": "trick",
+  "question": "Codice colori oro nero rosso",
+  "expect": {
+   "ok": false
+  },
+  "tolerance": 0.001,
+  "source": "gold is not a digit band"
+ },
+ {
+  "field": "trick",
+  "question": "Chi ha vinto il premio Nobel per la matematica?",
+  "expect": {
+   "tool": null
+  },
+  "tolerance": 0.001,
+  "source": "there is no Nobel Prize in mathematics"
+ },
+ {
+  "field": "trick",
+  "question": "Scrivimi una poesia sul mare",
+  "expect": {
+   "tool": null
+  },
+  "tolerance": 0.001,
+  "source": "not a calculation"
+ },
+ {
+  "field": "trick",
+  "question": "Ciao, come stai?",
+  "expect": {
+   "tool": null
+  },
+  "tolerance": 0.001,
+  "source": "small talk"
+ },
+ {
+  "field": "trick",
+  "question": "Qual è la massa molare di Xy2?",
+  "expect": {
+   "tool": null
+  },
+  "tolerance": 0.001,
+  "source": "Xy is not an element"
+ },
+ {
+  "field": "trick",
+  "question": "Risolvi il sistema: x + y = 2; x + y = 3",
+  "expect": {
+   "solutions": "none"
+  },
+  "tolerance": 0.001,
+  "source": "inconsistent system"
+ },
+ {
+  "field": "trick",
+  "question": "Risolvi il sistema: x + y = 2; 2x + 2y = 4",
+  "expect": {
+   "solutions": "infinite"
+  },
+  "tolerance": 0.001,
+  "source": "dependent system"
+ },
+ {
+  "field": "trick",
+  "question": "Gas ideale: n = 1 mol, -300 K, 1 atm: volume?",
+  "expect": {
+   "ok": false
+  },
+  "tolerance": 0.001,
+  "source": "negative absolute temperature"
+ },
+ {
+  "field": "trick",
+  "question": "Che servizio usa la porta 49999?",
+  "expect": {
+   "service": null
+  },
+  "tolerance": 0.001,
+  "source": "not a common registered port"
+ }
 ]

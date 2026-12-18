@@ -531,6 +531,7 @@ pub fn verify_and_reconcile_response(
                     }
                 }
             }
+            name if crate::science::TOOL_NAMES.contains(&name) => crate::science::answer_states(&reconciled, t),
             "code_syntax_checker" => {
                 let confirmed_cnt = t
                     .structured

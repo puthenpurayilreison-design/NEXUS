@@ -1,0 +1,152 @@
+{
+ "source": "NASA Planetary Fact Sheet (Williams, NSSDCA, 2024); mass in 10^24 kg, distance in 10^6 km",
+ "bodies": [
+  {
+   "key": "mercury",
+   "names": [
+    "mercurio",
+    "mercury"
+   ],
+   "mass": 0.33,
+   "diameter_km": 4879,
+   "gravity": 3.7,
+   "escape_kms": 4.3,
+   "distance_mkm": 57.9,
+   "period_days": 88.0,
+   "mean_temp_c": 167
+  },
+  {
+   "key": "venus",
+   "names": [
+    "venere",
+    "venus"
+   ],
+   "mass": 4.87,
+   "diameter_km": 12104,
+   "gravity": 8.9,
+   "escape_kms": 10.4,
+   "distance_mkm": 108.2,
+   "period_days": 224.7,
+   "mean_temp_c": 464
+  },
+  {
+   "key": "earth",
+   "names": [
+    "terra",
+    "earth"
+   ],
+   "mass": 5.97,
+   "diameter_km": 12756,
+   "gravity": 9.8,
+   "escape_kms": 11.2,
+   "distance_mkm": 149.6,
+   "period_days": 365.2,
+   "mean_temp_c": 15
+  },
+  {
+   "key": "moon",
+   "names": [
+    "luna",
+    "moon"
+   ],
+   "mass": 0.073,
+   "diameter_km": 3475,
+   "gravity": 1.6,
+   "escape_kms": 2.4,
+   "distance_mkm": 0.384,
+   "period_days": 27.3,
+   "mean_temp_c": -20,
+   "orbits": "earth"
+  },
+  {
+   "key": "mars",
+   "names": [
+    "marte",
+    "mars"
+   ],
+   "mass": 0.642,
+   "diameter_km": 6792,
+   "gravity": 3.7,
+   "escape_kms": 5.0,
+   "distance_mkm": 228.0,
+   "period_days": 687.0,
+   "mean_temp_c": -65
+  },
+  {
+   "key": "jupiter",
+   "names": [
+    "giove",
+    "jupiter"
+   ],
+   "mass": 1898,
+   "diameter_km": 142984,
+   "gravity": 23.1,
+   "escape_kms": 59.5,
+   "distance_mkm": 778.5,
+   "period_days": 4331,
+   "mean_temp_c": -110
+  },
+  {
+   "key": "saturn",
+   "names": [
+    "saturno",
+    "saturn"
+   ],
+   "mass": 568,
+   "diameter_km": 120536,
+   "gravity": 9.0,
+   "escape_kms": 35.5,
+   "distance_mkm": 1432.0,
+   "period_days": 10747,
+   "mean_temp_c": -140
+  },
+  {
+   "key": "uranus",
+   "names": [
+    "urano",
+    "uranus"
+   ],
+   "mass": 86.8,
+   "diameter_km": 51118,
+   "gravity": 8.7,
+   "escape_kms": 21.3,
+   "distance_mkm": 2867.0,
+   "period_days": 30589,
+   "mean_temp_c": -195
+  },
+  {
+   "key": "neptune",
+   "names": [
+    "nettuno",
+    "neptune"
+   ],
+   "mass": 102,
+   "diameter_km": 49528,
+   "gravity": 11.0,
+   "escape_kms": 23.5,
+   "distance_mkm": 4515.0,
+   "period_days": 59800,
+   "mean_temp_c": -200
+  },
+  {
+   "key": "pluto",
+   "names": [
+    "plutone",
+    "pluto"
+   ],
+   "mass": 0.013,
+   "diameter_km": 2376,
+   "gravity": 0.7,
+   "escape_kms": 1.3,
+   "distance_mkm": 5906.4,
+   "period_days": 90560,
+   "mean_temp_c": -225,
+   "note": "dwarf planet since IAU 2006"
+  }
+ ],
+ "sun": {
+  "mass_kg": 1.9885e+30,
+  "gm": 1.32712440018e+20,
+  "radius_km": 695700
+ }
+}

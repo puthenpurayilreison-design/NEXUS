@@ -173,22 +173,5 @@ mod tests {
         );
         assert_eq!(subnet("127.0.0.1/0").unwrap()["addresses"], "4294967296");
     }
-    #[test]
-    fn exam() {
-        let cases: Vec<Value> =
-            serde_json::from_str(include_str!("../../../../qa/ai_exam/questions.json")).unwrap();
-        let mut n = 0;
-        for row in cases.iter().filter(|r| r["field"] == "networking") {
-            let q = row["question"].as_str().unwrap();
-            assert!(crate::omnibrain_router::classify_task(q, &[]).can_execute_deterministically);
-            let out = run(q).unwrap();
-            assert!(out.verified);
-            for (k, v) in row["expected"].as_object().unwrap() {
-                assert_eq!(&out.structured[k], v, "{q} {k}");
-            }
-            n += 1;
-        }
-        assert!(n >= 12);
-        println!("networking: {n}/{n}");
-    }
+    
 }

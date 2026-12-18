@@ -1,0 +1,112 @@
+{
+ "source": "Mohs scale (Mohs, 1812); Earth layers: PREM model (Dziewonski & Anderson, 1981) and USGS",
+ "mohs": [
+  {
+   "hardness": 1,
+   "names": [
+    "talco",
+    "talc"
+   ]
+  },
+  {
+   "hardness": 2,
+   "names": [
+    "gesso",
+    "gypsum"
+   ]
+  },
+  {
+   "hardness": 3,
+   "names": [
+    "calcite",
+    "calcite"
+   ]
+  },
+  {
+   "hardness": 4,
+   "names": [
+    "fluorite",
+    "fluorite"
+   ]
+  },
+  {
+   "hardness": 5,
+   "names": [
+    "apatite",
+    "apatite"
+   ]
+  },
+  {
+   "hardness": 6,
+   "names": [
+    "ortoclasio",
+    "orthoclase"
+   ]
+  },
+  {
+   "hardness": 7,
+   "names": [
+    "quarzo",
+    "quartz"
+   ]
+  },
+  {
+   "hardness": 8,
+   "names": [
+    "topazio",
+    "topaz"
+   ]
+  },
+  {
+   "hardness": 9,
+   "names": [
+    "corindone",
+    "corundum"
+   ]
+  },
+  {
+   "hardness": 10,
+   "names": [
+    "diamante",
+    "diamond"
+   ]
+  }
+ ],
+ "layers": [
+  {
+   "names": [
+    "crosta",
+    "crust"
+   ],
+   "from_km": 0,
+   "to_km": 35,
+   "note": "oceanic 5–10 km, continental 30–70 km"
+  },
+  {
+   "names": [
+    "mantello",
+    "mantle"
+   ],
+   "from_km": 35,
+   "to_km": 2890
+  },
+  {
+   "names": [
+    "nucleo esterno",
+    "outer core"
+   ],
+   "from_km": 2890,
+   "to_km": 5150,
+   "note": "liquid iron–nickel"
+  },
+  {
+   "names": [
+    "nucleo interno",
+    "inner core"
+   ],
+   "from_km": 5150,
+   "to_km": 6371,
+   "note": "solid iron–nickel"
+  }
+ ]
+}
