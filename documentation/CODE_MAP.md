@@ -152,7 +152,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `HumanizeDialog.tsx` | 35 | A private editing sheet. |
 | `media/actions.tsx` | 65 | Everything that can be done with one entry, in the order of use. |
 | `media/BatchPanel.tsx` | 278 | Media Downloader, Several links: many links pasted at once, each read and saved. |
-| `media/Cover.tsx` | 75 | A picture that never leaves a broken frame. |
+| `media/Cover.tsx` | 84 | A picture that never leaves a broken frame. |
 | `media/EngineDialog.tsx` | 129 | The programs behind the downloader: what they are for and how old they are. |
 | `media/GetButton.tsx` | 166 | One answer for one or many files asked for together. |
 | `media/Library.tsx` | 225 | The last things saved, in one row, under an empty link field. |
@@ -466,7 +466,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media_anim.mjs` | 10 | What the stage does, frame by frame, when the address of a platform is typed. |
 | `media_api.mjs` | 65 | engine job through the throttled server |
 | `media_extras.mjs` | 8 | Change the real host preference without contacting YouTube or SponsorBlock. |
-| `media_real.mjs` | 49 | Helper of the tests |
+| `media_real.mjs` | 50 | Helper of the tests |
 | `mkauto.sh` | 9 | Helper of the tests |
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
@@ -530,7 +530,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `check.yml` | 160 | The quick control, on every push (a few minutes). |
+| `check.yml` | 165 | The quick control, on every push (a few minutes). |
 | `pages.yml` | 28 | Publish only the recipient page; file metadata is never part of this site. |
 | `release.yml` | 568 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
@@ -742,4 +742,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-335 files, 124,412 lines. Made from the code of version 1.0.0.51.
+335 files, 124,427 lines. Made from the code of version 1.0.0.51.

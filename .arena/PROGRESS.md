@@ -17,7 +17,7 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
   - Wrapper di Temp Mail, tab persistente, navigazione e Settings › Accounts; testid `alias-connect`, `alias-list`, `alias-new`, `alias-delete`.
   - Server HTTP locale: autenticazione, lifecycle completo, paginazione, limiti, indisponibilità e mancata divulgazione della chiave.
   - `qa/tempalias.mjs`: attraversare entrambe le sezioni, verificare stati ed errori; foto desktop/telefono nei tre temi.
-- [ ] Motore implementato e test HTTP scritti, in attesa del risultato Rust su GitHub: `alias.rs` (addy.io API v1, chiave in CredentialVault) + test con server finto
+- [x] Test Rust passati su GitHub `fd1bbf6`: `alias.rs` (addy.io API v1, chiave in CredentialVault) + test con server finto
 - [x] Comandi in dispatch (validazione Rust; esecuzione in CI): alias_connect/disconnect/status/list/create/set_active/delete
 - [x] Pagina implementata; TypeScript e build verificati localmente: TempAlias (label/subtitle, id 'tempmail'), SegmentedGlassBar Temp Mail/Alias, schermata connect, lista alias, New alias modal, Settings › Accounts
 - [x] Server finti: qa/mock_services.mjs (addy) + browser_e2e.sh (NEXUS_ADDY_URL)
@@ -89,7 +89,7 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
   - Modale in AI, da compositore, risposta e Ctrl+K: `humanizer-text`, `humanizer-run`, `humanizer-changes`, `humanizer-copy`. Uso in chat senza invio automatico.
   - Test del contratto con Ollama finto, verifica conservazione, retry, annullamento e suite browser inglese/italiano.
 - [x] data/humanizer/SKILL.md (blader/humanizer, MIT, senza modifiche, versione+commit in commento) + LICENSE + data/humanizer/nexus.md (italiano) + THIRD_PARTY_NOTICES + riga crediti "Open source"
-- [x] Motore e test scritti (Rust da verificare): humanizer.rs: comando humanize {text, language, strength, voice_sample} → {text, changes, kept_ok}; controllo kept_ok (numeri/URL/virgolette/codice), secondo tentativo, blocchi+annulla, Ollama spento gestito
+- [x] Motore e test Rust passati (`fd1bbf6`): humanizer.rs: comando humanize {text, language, strength, voice_sample} → {text, changes, kept_ok}; controllo kept_ok (numeri/URL/virgolette/codice), secondo tentativo, blocchi+annulla, Ollama spento gestito
 - [x] Pagina compilata: modalità Humanize in AiAssistant + azione sotto ogni risposta; scheda Result/Changes; Copy/Use in chat/Try again; Strength + Match my style; Ctrl+K "Humanize text"
 - [ ] Test qa/humanizer.mjs scritto e registrato (modello finto, it/en, temi, telefono); in attesa della CI.
 - [ ] Rilettura, check, ship, wait verde
@@ -152,3 +152,6 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - `qa/tempalias.mjs`: `nexus-modal-backdrop ... intercepts pointer events`. Dopo il limite l'editor ha una descrizione non salvata: per progetto Escape non la scarta. Il test ora preme Close dialog e attende la chiusura; non si forza il clic sullo switch.
 - `99e38a1` media_real è passato ma nel suo log compaiono errori CSP preesistenti di anteprima per i server finti 8898/8899; non indebolire la CSP. G/F e le correzioni A/E in attesa della CI successiva. Non rilasciare.
 - H, gallery-dl: le release GitHub di mikf fino a v1.32.22 rimandano a Codeberg senza binari. L'ultima stabile GitHub con binari è v1.31.10: verificati i digest ufficiali di gallery-dl.exe, gallery-dl_x86.exe e gallery-dl.bin via API Releases, fissati nel gestore. Nessun binario in Git. Altre architetture: installazione di sistema esplicita. `--dump-json --no-download`, messaggi Url (3), config ignorata e cache temporanea; ammette soltanto post e CDN noti, scarta Queue e non usa credenziali. Resta da verificare in CI e su servizi reali.
+
+- `fd1bbf6`, run 50363019109: compile e test Rust verdi; prove browser non ancora terminate. H (`95f2e0c`, `b84f622`) e primo incremento C devono ancora passare in CI.
+- E/H: corretto alla fonte il tentativo di caricare un frame video remoto vietato da `media-src`. La tile usa il simbolo se manca la copertina; video locale invariato. Aggiunta asserzione CSP a media_real. Estesa la cattura CI a tutte le route nei tre temi e tre misure, senza ridimensionare le immagini native; revisione visiva ancora da fare.

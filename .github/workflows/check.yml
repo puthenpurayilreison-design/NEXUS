@@ -60,10 +60,15 @@ jobs:
           OK=0; node smoke.mjs 2>&1 | tee -a /tmp/report/pages.txt || OK=1
           if [ -n "$PAGES" ]; then
             command -v convert >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends imagemagick; } >/dev/null
-            node ui.mjs 1440x900,390x844 glassmorphism-dark,nexus-light "$PAGES" > /tmp/report/ui.txt 2>&1 || true
-            case "$SUITES" in *credits*) node overlays.mjs glassmorphism-dark 1280x800 about,credits || true;; esac
+            # The shared shell and phone layout affect every route, not only the
+            # module whose engine changed. Keep the real viewport in the report.
+            node ui.mjs 1440x900,1024x700,390x844 glassmorphism-dark,nexus-light,gold-dark > /tmp/report/ui.txt 2>&1 || OK=1
+            case "$SUITES" in *credits*)
+              for theme in nexus-light glassmorphism-dark gold-dark; do
+                for size in 1440x900 390x844; do node overlays.mjs "$theme" "$size" about,credits >> /tmp/report/overlays.txt 2>&1 || OK=1; done
+              done;; esac
             mkdir -p /tmp/report/pictures
-            for f in ui/*-0.png; do convert "$f" -resize '1200x>' -quality 72 "/tmp/report/pictures/$(basename "${f%-0.png}").jpg" || true; done
+            for f in ui/*-0.png; do convert "$f" -quality 76 "/tmp/report/pictures/$(basename "${f%-0.png}").jpg" || true; done
           fi
           exit $OK
       # A broken page is said at once: the long tests start only when the pages are fine.

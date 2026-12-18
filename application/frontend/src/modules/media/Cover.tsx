@@ -32,6 +32,15 @@ export const Cover: React.FC<{
   useEffect(() => setAt(0), [first]);
   const Icon = ICON[kind];
   const src = tries[at];
+  // The desktop CSP allows video frames only from this origin. A remote
+  // file without a poster uses the symbol until there is a local copy.
+  let localFilm: URL | null = null;
+  if (film) {
+    try {
+      const u = new URL(film, window.location.href);
+      if (u.origin === window.location.origin && /^https?:$/.test(u.protocol)) localFilm = u;
+    } catch { /* malformed preview: use the symbol */ }
+  }
   const [noFilm, setNoFilm] = useState(false);
   useEffect(() => setNoFilm(false), [film]);
   return (
@@ -51,9 +60,9 @@ export const Cover: React.FC<{
           }}
           onError={() => setAt((n) => n + 1)}
         />
-      ) : film && !noFilm ? (
+      ) : localFilm && !noFilm ? (
         <video
-          src={`${film}#t=1.5`}
+          src={`${localFilm.href.split('#')[0]}#t=1.5`}
           muted
           playsInline
           preload="metadata"
