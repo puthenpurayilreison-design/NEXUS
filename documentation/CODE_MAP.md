@@ -376,7 +376,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
 | `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
-| `lib.rs` | 2447 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2476 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 107 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -704,4 +704,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-312 files, 123,215 lines. Made from the code of version 1.0.0.51.
+312 files, 123,244 lines. Made from the code of version 1.0.0.51.

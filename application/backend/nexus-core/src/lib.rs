@@ -2144,6 +2144,35 @@ impl NexusEngine {
             // -----------------------------------------------------------------
             // TEMP MAIL (Disposable Multi-Provider & Private Catch-All IMAP)
             // -----------------------------------------------------------------
+            "alias_connect" | "alias_disconnect" | "alias_status" | "alias_list" | "alias_options"
+            | "alias_create" | "alias_edit" | "alias_set_active" | "alias_delete" => {
+                let api = alias::Addy::new(&self.tempmail.keyring)?;
+                let invalid = |s: &str| NexusError::Validation(s.into());
+                let id = || uuid::Uuid::parse_str(required_id(&args)?).map_err(|_| invalid("Invalid alias ID."));
+                let text = |name: &str| match args.get(name) {
+                    None | Some(Value::Null) => Ok(None),
+                    Some(value) => value.as_str().map(Some).ok_or_else(|| invalid("Expected a text value.")),
+                };
+                match cmd {
+                    "alias_connect" => api.connect(text("key")?.unwrap_or("")).await,
+                    "alias_disconnect" => api.disconnect(),
+                    "alias_status" => api.status().await,
+                    "alias_options" => api.options().await,
+                    "alias_list" => {
+                        let page = match args.get("page") {
+                            None => 1,
+                            Some(value) => value.as_u64().and_then(|n| u32::try_from(n).ok())
+                                .ok_or_else(|| invalid("Expected a positive page number."))?,
+                        };
+                        api.list(page).await
+                    }
+                    "alias_create" => api.create(text("description")?.unwrap_or(""), text("domain")?, text("format")?).await,
+                    "alias_edit" => api.edit(id()?, text("description")?.ok_or_else(|| invalid("Missing description."))?).await,
+                    "alias_set_active" => api.set_active(id()?, args["active"].as_bool().ok_or_else(|| invalid("Choose on or off."))?).await,
+                    "alias_delete" => api.delete(id()?).await,
+                    _ => unreachable!(),
+                }
+            }
             "tempmail_get_state" => {
                 let refresh = args
                     .get("refresh_providers")
