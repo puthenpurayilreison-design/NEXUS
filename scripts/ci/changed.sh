@@ -6,6 +6,8 @@ add() { PAGES+=($1); SUITES+=($2); }
 while read -r f; do
   case "$f" in
     share/*|qa/share_page.mjs) add "" share_page;;
+    */transfers.rs|*/transfers/jobs.rs) RUST=yes; add transfers transfers;;
+    *Transfers.tsx|*/transfers.css|qa/transfers.mjs) add transfers transfers;;
     */alias.rs) RUST=yes; add tempalias tempalias;;
     *AliasPanel.tsx|*/aliases.css|qa/tempalias.mjs|qa/mock_services.mjs) add tempalias tempalias;;
     application/backend/*) RUST=yes; case "$f" in

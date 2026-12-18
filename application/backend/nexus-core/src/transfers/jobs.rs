@@ -54,9 +54,9 @@ impl Jobs {
         let online = allowed && t.http.head(base).timeout(Duration::from_secs(5)).send().await.is_ok_and(|r| r.status().is_success());
         *guard = Some((base.into(), Instant::now(), online)); online
     }
-    pub(crate) async fn status(&self) -> NexusResult<Value> {
+    pub(crate) async fn status(&self, probe: bool) -> NexusResult<Value> {
         let t = Transport::new()?; let base = self.settings.get()?.transfers_share_base;
-        Ok(json!({"has_key":self.vault.has_secret(PIXEL_KEY), "litterbox_limit":t.litter_limit,"share_online":self.page_online(&t,&base).await}))
+        Ok(json!({"has_key":self.vault.has_secret(PIXEL_KEY), "litterbox_limit":t.litter_limit,"share_online":probe && self.page_online(&t,&base).await}))
     }
     pub(crate) async fn set_key(&self, key: &str) -> NexusResult<Value> {
         let key = key.trim(); if key.is_empty() || key.len() > 4096 || !key.bytes().all(|b| b.is_ascii_graphic()) { return Err(invalid("Enter a valid Pixeldrain API key.")); }
@@ -104,6 +104,9 @@ impl Jobs {
     pub(crate) fn cancel(&self, id: &str) -> NexusResult<()> {
         let mut live = self.live.lock().map_err(|_| invalid("Transfer state is unavailable."))?;
         live.get_mut(id).and_then(|j|j.cancel.take()).ok_or_else(||invalid("This transfer is no longer uploading."))?.send(()).map_err(|_|invalid("This transfer has already finished."))
+    }
+    pub(crate) fn has_live_jobs(&self) -> bool {
+        self.live.lock().map(|jobs| !jobs.is_empty()).unwrap_or(false)
     }
     pub(crate) fn list(&self) -> NexusResult<Vec<Transfer>> {
         let mut rows = self.db.with_conn(|c| {

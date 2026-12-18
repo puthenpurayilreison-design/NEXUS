@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Copy, Mail, Pencil, Trash2 } from 'lucide-react';
-import { nexusRpc, formatBytes, openExternalUrl } from '../api/client';
+import { copyTextToClipboard, nexusRpc, formatBytes, openExternalUrl } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
 import { ConfirmDialog, GlassButton, GlassModal, isMotionDisabled } from '../components/GlassUI';
 import { Group, Pick, Row } from '../components/Rows';
@@ -65,8 +65,8 @@ export function AliasPanel({ accountOnly = false }: { accountOnly?: boolean }) {
     setEditor(null); await refresh(editor.kind === 'new' ? 1 : page);
   });
   const copy = async (email: string) => {
-    try { await navigator.clipboard.writeText(email); island.alert({ kind: 'copy', title: 'Address copied' }); }
-    catch { island.alert({ kind: 'error', title: 'Could not copy the address' }); }
+    const copied = await copyTextToClipboard(email);
+    island.alert({ kind: copied ? 'copy' : 'error', title: copied ? 'Address copied' : 'Could not copy the address' });
   };
   const warning = error && <p role="alert" className="alias-error" data-testid="alias-error">{error}</p>;
   const a = status?.account;
@@ -106,6 +106,6 @@ export function AliasPanel({ accountOnly = false }: { accountOnly?: boolean }) {
           <label>Format<Pick value={format} onChange={e => setFormat(e.target.value)}><option value="">Account default</option>{Object.entries(formats).map(([id,label]) => <option key={id} value={id}>{label}</option>)}</Pick></label></>}
         <GlassButton type="submit" variant="primary" data-testid="alias-save" disabled={busy || (editor?.kind === 'new' && !domain)}>{editor?.kind === 'new' ? 'Create alias' : 'Save'}</GlassButton>
       </form></GlassModal>
-    <ConfirmDialog open={!!remove} title="Delete this alias?" message={`${remove?.email ?? ''} will stop receiving mail. You cannot undo this in NEXUS.`} confirmLabel="Delete" danger onCancel={() => setRemove(null)} onConfirm={() => { if (remove) void run(async () => { setRemove(null); await nexusRpc('alias_delete',{id:remove.id}); await refresh(list?.aliases.length === 1 && page > 1 ? page-1 : page); }); }}/>
+    <ConfirmDialog open={!!remove} title="Delete this alias?" message={`${remove?.email ?? ''} will stop receiving mail. You cannot undo this in NEXUS.`} confirmLabel="Delete" confirmTestId="alias-delete" danger onCancel={() => setRemove(null)} onConfirm={() => { if (remove) void run(async () => { setRemove(null); await nexusRpc('alias_delete',{id:remove.id}); await refresh(list?.aliases.length === 1 && page > 1 ? page-1 : page); }); }}/>
   </div>;
 }

@@ -41,6 +41,7 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 
 | Action | Path |
 |---|---|
+| Send with Transfers | Completed download → `offerTransfer` → `Transfers.tsx` → `transfers_send` → staging or known output → `transfers/jobs.rs` (history) → `transfers.rs` (streaming) |
 | Create an alias | `modules/AliasPanel.tsx` → `alias_create` → `alias.rs` → addy.io (the access key stays in `CredentialVault`) |
 | Download a video | `modules/MediaDownloader.tsx` (link, platform, options) → `media_inspect` → `media.rs` reads the page with yt-dlp and remembers it for 10 minutes → `media_download` → `media_jobs.rs` (queue) → `media_runner.rs` (runs yt-dlp and FFmpeg; `media_engine.rs` installs and updates them) → progress comes back through `state/activity.ts` → `island/sources.ts` shows it in the Dynamic Island |
 | Download a file | `modules/DownloadManager.tsx` → `downloads_enqueue` → `downloader.rs` → `many.rs` when the server accepts several connections → `.part` file, then the final name and its SHA-256 |
@@ -86,7 +87,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `App.tsx` | 1760 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `App.tsx` | 1765 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
 | `index.css` | 2181 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
 | `main.tsx` | 34 | Start of the page: reads the theme before the first paint and mounts App. |
 | `platform.ts` | 67 | NEX-6 — Platform auto-recognition (site / iOS / PC). |
@@ -126,7 +127,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `cleaner/TwinsTab.tsx` | 104 | The same file in several places. |
 | `cleaner/useCleaner.ts` | 135 | Takes what was moved out of a list, so the page needs no new scan. |
 | `cleaner/XrayTab.tsx` | 262 | Fills a rectangle with pieces as square as they can be, the largest first. |
-| `DownloadManager.tsx` | 547 | Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. |
+| `DownloadManager.tsx` | 549 | Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. |
 | `FileConverter.tsx` | 353 | File Converter page: choose files, choose what each becomes, convert. |
 | `files/bench.ts` | 243 | A file as it comes from a drop or a dialog, with its place in the folder. |
 | `files/CompareView.tsx` | 109 | The original and the smaller picture in one frame. |
@@ -148,7 +149,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `home/RecentShelf.tsx` | 132 | The last finished files, with a picture where there is one. |
 | `home/VaultPanel.tsx` | 64 | Is the vault open, and for how long still. |
 | `HomeDashboard.tsx` | 230 | Home: how this computer is doing, what NEXUS is working on, and the shortest way into every tool. |
-| `media/actions.tsx` | 62 | Everything that can be done with one entry, in the order of use. |
+| `media/actions.tsx` | 65 | Everything that can be done with one entry, in the order of use. |
 | `media/BatchPanel.tsx` | 278 | Media Downloader, Several links: many links pasted at once, each read and saved. |
 | `media/Cover.tsx` | 75 | A picture that never leaves a broken frame. |
 | `media/EngineDialog.tsx` | 123 | The programs behind the downloader: what they are for and how old they are. |
@@ -187,10 +188,12 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `qr/shape.ts` | 49 | The same outlines the engine draws, for the small pictures of the looks. |
 | `QrStudio.tsx` | 836 | QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. |
 | `settings/PhonePanel.tsx` | 104 | Settings, Phone: switch on the door for phones, show the QR to pair one, list and remove phones. |
-| `SettingsCenter.tsx` | 385 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
+| `settings/PixelAccount.tsx` | 16 | Pixeldrain credentials belong in the host's sealed account vault. |
+| `SettingsCenter.tsx` | 386 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
 | `SystemCleaner.tsx` | 223 | System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. |
 | `TempMail.tsx` | 1351 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 716 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
+| `Transfers.tsx` | 84 | Send a picked file or a completed download, then share its expiring link. |
 | `UniversalCompressor.tsx` | 344 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
 | `vault/Detail.tsx` | 160 | Digits and signs in their own colour, so O and 0 cannot be mixed up. |
 | `vault/Dial.tsx` | 72 | The lock of the vault. |
@@ -241,7 +244,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `Face.tsx` | 131 | A picture only once it is complete; until then, or if it never comes, the icon. |
 | `index.ts` | 8 | The one island of the app. |
 | `IslandView.tsx` | 258 | The island. The engine says what to show; here the springs take the black body from one size to the next. |
-| `kinds.ts` | 59 | How each kind of message looks and how much it matters. |
+| `kinds.ts` | 60 | How each kind of message looks and how much it matters. |
 | `Shape.tsx` | 34 | The black body. |
 | `sources.ts` | 92 | What NEXUS itself tells the island: work that goes on, its end, the AI, the clipboard. |
 | `spring.ts` | 79 | Springs as iOS describes them: `response` is how long one swing takes, `damping` 1 stops without going past, less goes past and comes back. |
@@ -253,7 +256,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `activity.ts` | 175 | One thing NEXUS is working on, whatever module started it. |
+| `activity.ts` | 177 | One thing NEXUS is working on, whatever module started it. |
 | `activityLook.ts` | 17 | Second line of a row: what is happening, how fast, how long still. |
 | `graphics.ts` | 71 | Which graphics card the app talks about. |
 
@@ -286,9 +289,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `pdf.css` | 142 | PDF Studio: pages on the left, one column of choices on the right |
 | `phone.css` | 43 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
 | `shared.css` | 158 | shared parts: live chart, rings, activity pill, search, dialogs |
-| `shell.css` | 179 | The frame: the bar on the left, the bar above, the colour of each page. |
+| `shell.css` | 181 | The frame: the bar on the left, the bar above, the colour of each page. |
 | `showcase.css` | 160 | Small scenes that show what a tool can do (components/Showcase.tsx). |
 | `tools.css` | 141 | Kinds, the form, the code: three panes of one window. |
+| `transfers.css` | 3 | Transfers window: a quiet send form, followed by real transfer receipts. |
 | `vault.css` | 200 | Private Vault |
 
 ### Page: texts and data
@@ -305,7 +309,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `nexus.ts` | 1628 | Types of everything the engine sends to the page. |
+| `nexus.ts` | 1629 | Types of everything the engine sends to the page. |
 
 ### Page: small helpers
 
@@ -314,7 +318,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `buttonFx.ts` | 252 | Button FX — per-button signature click animations (). |
-| `handoff.ts` | 43 | Passes files or a link from one page to another inside the window, so a file dropped on Home is already loaded when the Converter opens. |
+| `handoff.ts` | 49 | Passes files or a link from one page to another inside the window, so a file dropped on Home is already loaded when the Converter opens. |
 | `hardware.ts` | 86 | Names the way people say them: "Intel(R) Core(TM) i7-12700K CPU @ 3.60GHz" is an Intel Core i7-12700K. |
 | `motion.ts` | 48 | The one answer to "may this move?". |
 | `pdfRenderer.ts` | 195 | Has: RenderedPageThumbnail, HighDpiRenderedPage, loadPdfDocument, renderPdfPageThumbnail, renderPdfPageHighDpi, parsePageRangeSpec |
@@ -364,9 +368,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `activity.rs` | 239 | everything NEXUS is working on right now, in one list. |
+| `activity.rs` | 248 | everything NEXUS is working on right now, in one list. |
 | `ai.rs` | 4675 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
-| `alias.rs` | 225 | Permanent forwarding addresses via addy.io API v1. |
+| `alias.rs` | 242 | Permanent forwarding addresses via addy.io API v1. |
 | `analyzer.rs` | 3520 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 392 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
 | `cleaner.rs` | 5857 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
@@ -381,7 +385,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
 | `lib.rs` | 2506 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
-| `logging.rs` | 107 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
+| `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
 | `media_engine.rs` | 614 | the tools behind the Media Downloader, managed in one place. |
 | `media_jobs.rs` | 981 | job control and format facts for the Media Downloader. |
@@ -410,7 +414,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `tempnumber/models.rs` | 168 | TEMP NUMBER — free public-SMS aggregator DTOs. |
 | `tempnumber/sources.rs` | 651 | TEMP NUMBER — free public SMS sources (adapters). |
 | `tempnumber/tests.rs` | 1029 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
-| `transfers/jobs.rs` | 157 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
+| `transfers/jobs.rs` | 160 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
 | `transfers.rs` | 198 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
 | `vault.rs` | 2761 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
 
@@ -437,7 +441,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `credits.mjs` | 9 | Helper of the tests |
 | `cv_old.mjs` | 8 | Helper of the tests |
 | `cv_probe.mjs` | 7 | Has: conv, sh, px |
-| `demo_data.mjs` | 29 | Made-up answers for mail, numbers, TV and chat. |
+| `demo_data.mjs` | 31 | Made-up answers for mail, numbers, TV and chat. |
 | `demo_record.mjs` | 27 | Writes demo_answers.json: what a fresh NEXUS answers to every page. |
 | `dl_real.mjs` | 31 | browser button |
 | `explain_test.mjs` | 17 | Helper of the tests |
@@ -457,7 +461,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
 | `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
-| `mock_services.mjs` | 35 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
+| `mock_services.mjs` | 58 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
 | `ov.mjs` | 6 | Helper of the tests |
@@ -485,6 +489,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `start.sh` | 10 | start.sh <port> <datadir> [webdir] -> prints pid |
 | `start3.sh` | 4 | Helper of the tests |
 | `tempalias.mjs` | 44 | Full TempAlias lifecycle through the real RPC and a local addy.io provider. |
+| `transfers.mjs` | 28 | Upload, byte progress, cancellation, expiry and deletion through the real host and local providers. |
 | `ui_contrast.py` | 26 | Text that is hard to read, measured on the pictures of ui.mjs (WCAG: 4.5, or 3 for big text). |
 | `ui.mjs` | 85 | Looks for mistakes of the interface on every page, theme and size, with made-up data. |
 | `vault_look.mjs` | 10 | Helper of the tests |
@@ -496,10 +501,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `ci/browser_e2e.sh` | 178 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 25 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/browser_e2e.sh` | 182 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 27 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
-| `ci/official_shots.mjs` | 102 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
+| `ci/official_shots.mjs` | 104 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
 | `ci/report.sh` | 23 | report.sh <folder> <running/green/red>: puts the folder on the branch ci-reports, where ./nexus wait reads it with git alone. |
 | `ci/shots_proxy.mjs` | 102 | Proxy di sanitizzazione per screenshot ufficiali: ascolta :4177, inoltra a nexus-host reale su :4178 e riscrive i dati di sistema REALI (hostname, OS, kernel, CPU, RAM, storage, uptime, path) con valo |
@@ -597,7 +602,7 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `converter_clear_history` | not called by name: built at run time, or for tests and other programs |
 | `converter_stage_base64_file` | `api/client.ts` |
 | `dashboard_overview` | `App.tsx` |
-| `downloads_overview` | `modules/DownloadManager.tsx` |
+| `downloads_overview` | `modules/DownloadManager.tsx`, `modules/Transfers.tsx` |
 | `downloads_enqueue` | `modules/DownloadManager.tsx` |
 | `downloads_pause` | `modules/DownloadManager.tsx` |
 | `downloads_resume` | `modules/DownloadManager.tsx` |
@@ -634,7 +639,7 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `media_engine_status` | `modules/media/mediaStore.ts` |
 | `media_install_engine` | `modules/media/mediaStore.ts` |
 | `media_activity` | `modules/media/mediaStore.ts` |
-| `media_history` | `modules/media/mediaStore.ts` |
+| `media_history` | `modules/media/mediaStore.ts`, `modules/Transfers.tsx` |
 | `media_cancel` | `modules/media/mediaStore.ts`, `state/activity.ts` |
 | `media_retry` | `modules/media/mediaStore.ts` |
 | `media_remove` | `modules/media/mediaStore.ts` |
@@ -691,14 +696,14 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `tempnumber_search_messages` | `modules/TempNumber.tsx` |
 | `tempnumber_delete_cached_messages` | `modules/TempNumber.tsx` |
 | `tempnumber_set_source_enabled` | `modules/TempNumber.tsx` |
-| `transfers_send` | not called by name: built at run time, or for tests and other programs |
-| `transfers_cancel` | not called by name: built at run time, or for tests and other programs |
-| `transfers_list` | not called by name: built at run time, or for tests and other programs |
-| `transfers_delete` | not called by name: built at run time, or for tests and other programs |
-| `transfers_qr` | not called by name: built at run time, or for tests and other programs |
-| `transfers_set_key` | not called by name: built at run time, or for tests and other programs |
-| `transfers_forget_key` | not called by name: built at run time, or for tests and other programs |
-| `transfers_status` | not called by name: built at run time, or for tests and other programs |
+| `transfers_send` | `modules/Transfers.tsx` |
+| `transfers_cancel` | `modules/Transfers.tsx`, `state/activity.ts` |
+| `transfers_list` | `modules/Transfers.tsx` |
+| `transfers_delete` | `modules/Transfers.tsx` |
+| `transfers_qr` | `modules/Transfers.tsx` |
+| `transfers_set_key` | `modules/settings/PixelAccount.tsx` |
+| `transfers_forget_key` | `modules/settings/PixelAccount.tsx` |
+| `transfers_status` | `modules/settings/PixelAccount.tsx`, `modules/Transfers.tsx` |
 | `vault_status` | `App.tsx`, `modules/PrivateVault.tsx` |
 | `vault_initialize` | `modules/vault/Gate.tsx` |
 | `vault_unlock` | `modules/vault/Gate.tsx` |
@@ -721,4 +726,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-320 files, 123,951 lines. Made from the code of version 1.0.0.51.
+324 files, 124,178 lines. Made from the code of version 1.0.0.51.

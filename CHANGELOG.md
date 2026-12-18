@@ -9,7 +9,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 ### Novità
 
 - **TempAlias (in sviluppo).** Il motore comunica con addy.io e conserva la chiave nel portachiavi protetto di NEXUS.
-- **Transfers (in sviluppo).** Preparato il caricamento a blocchi per Litterbox e Pixeldrain. Non è ancora disponibile dal menu.
+- **Transfers (in sviluppo).** Un file scelto o un download completato si può condividere con un link o un QR. Litterbox ha una scadenza scelta; Pixeldrain usa i limiti dell’account collegato.
 
 ## 1.0.0.50
 

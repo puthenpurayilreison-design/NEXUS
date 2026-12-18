@@ -36,10 +36,10 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
   - [x] Trasporto scritto con test HTTP locali per multipart e raw PUT, limiti e impronta; non ancora collegato alla pagina né verificato da Rust.
   - [x] Gestione lavori e storico SQLite scritti: annullamento, ripartenza, scadenze, risposta Pages in cache e fallback, QR senza storico. Test di ripartenza e frammenti inclusi; resta da eseguire la CI.
 - [x] Comandi implementati (in attesa di CI): transfers_send/cancel/list/delete/set_key/forget_key/status
-- [ ] Pagina Transfers (Send + lista, Create link, biglietto con QR, Send with Transfers da Media Downloader e Download Manager, Dynamic Island)
+- [x] Pagina Transfers implementata e compilata (Send + lista, Create link, biglietto con QR, Send with Transfers da Media Downloader e Download Manager, Dynamic Island)
 - [x] Pagina statica implementata, non pubblicata (Pages solo dopo merge a main): share/index.html (pagina pubblica, fragment #u=…, lingue it/en, VLC, OG 1200×630) + .github/workflows/pages.yml
-- [ ] Server finti Litterbox/Pixeldrain in mock_services.mjs + env in browser_e2e.sh
-- [ ] Test transfers.mjs + share_page.mjs + demo_data/look
+- [x] Server finti Litterbox/Pixeldrain in mock_services.mjs + env in browser_e2e.sh
+- [ ] Test transfers.mjs e share_page.mjs scritti e registrati, demo_data/look collegati. Sei prove del parser del frammento passate con Node; browser e Rust da verificare.
 - [ ] Rilettura, check, ship, wait verde
 
 ## Parte C — Omnibrain AI esperta (grande)

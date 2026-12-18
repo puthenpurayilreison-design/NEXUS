@@ -8,6 +8,7 @@ import type { ModuleId } from '../types/nexus';
 export interface Handoff {
   module: ModuleId;
   files?: File[];
+  transfer?: {path:string; name:string; size:number|null};
   url?: string;
   /** What to do with it, when the page offers more than one thing. */
   intent?: string;
@@ -39,4 +40,9 @@ export function useHandoff(module: ModuleId, receive: (h: Handoff) => void): voi
       waiting.delete(take);
     };
   }, [module]);
+}
+
+/** Only preselect the file; starting a transfer always requires Create link. */
+export function offerTransfer(path:string,name:string,size:number|null){
+  handOff({module:'transfers',transfer:{path,name,size}});location.hash='transfers';
 }

@@ -103,13 +103,17 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries]
 }
 
 # Alias requests go only to an isolated provider in this process tree.
-if [ -z "$ONLY" ] || [[ " $ONLY " == *" tempalias "* ]]; then
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" tempalias "* || " $ONLY " == *" transfers "* ]]; then
   export NEXUS_ADDY_URL="http://127.0.0.1:8897"
+  export NEXUS_LITTERBOX_URL="$NEXUS_ADDY_URL/litter" NEXUS_PIXELDRAIN_URL="$NEXUS_ADDY_URL/pixel" NEXUS_TEST_LITTER_LIMIT=4096
   node mock_services.mjs & MOCK_PID=$!
   trap 'kill "$MOCK_PID" 2>/dev/null || true' EXIT
   curl --retry 5 --retry-connrefused -fsS "$NEXUS_ADDY_URL/health" >/dev/null || exit 93
   start_host 4173 "$QA/d-alias"
   run_suite tempalias 240
+  start_host 4173 "$QA/d-transfers"
+  run_suite transfers 300
+  NEXT=""
 fi
 
 # Standalone, no NEXUS host or provider is needed.

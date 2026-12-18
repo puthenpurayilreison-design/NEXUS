@@ -5,7 +5,7 @@ import type { ModuleId } from '../types/nexus';
 /** One thing NEXUS is working on, whatever module started it. */
 export interface ActivityItem {
   id: string;
-  module: Extract<ModuleId, 'media' | 'downloads' | 'converter' | 'compressor' | 'cleaner'>;
+  module: Extract<ModuleId, 'transfers' | 'media' | 'downloads' | 'converter' | 'compressor' | 'cleaner'>;
   title: string;
   status: 'running' | 'waiting' | 'paused';
   phase: string | null;
@@ -144,6 +144,7 @@ export function subscribeLink(fn: (url: string) => void): () => void {
 export async function cancelActivity(item: ActivityItem): Promise<void> {
   const cmd = {
     media: 'media_cancel',
+    transfers:'transfers_cancel',
     downloads: 'downloads_cancel',
     converter: 'converter_cancel',
     compressor: 'compressor_cancel',
@@ -154,6 +155,7 @@ export async function cancelActivity(item: ActivityItem): Promise<void> {
 }
 
 const PHASE: Record<string, string> = {
+  uploading: 'Uploading',
   waiting: 'Waiting for its turn',
   reading: 'Reading the link',
   connecting: 'Connecting',

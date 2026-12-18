@@ -130,7 +130,24 @@ impl<'a> Addy<'a> {
             Some(_) => return Err(invalid("Choose a valid alias domain.")),
             None => self.options().await?["default_domain"].as_str().map(|s| json!(s)).ok_or_else(|| invalid("Choose a domain for this alias."))?,
         };
-        let mut v = self.request(&self.key()?, Method::POST, "aliases", Some(body)).await?;
+        let key = self.key()?;
+        let mut v = match self.request(&key, Method::POST, "aliases", Some(body)).await {
+            Ok(v) => v,
+            Err(err @ NexusError::Validation(_)) => {
+                // Read-only follow-up, never retry the POST. Quote a quota only
+                // when addy.io actually reports both numbers for this account.
+                if err.said().contains("limit") {
+                    if let Ok(status) = self.account(&key).await {
+                        let a = &status["account"];
+                        if let (Some(used), Some(max)) = (a["shared_alias_count"].as_u64(), a["shared_alias_limit"].as_u64()) {
+                            if used >= max && max > 0 { return Err(invalid(&format!("Shared alias limit reached ({used} / {max}). Switch off an alias or choose another domain."))); }
+                        }
+                    }
+                }
+                return Err(err);
+            }
+            Err(err) => return Err(err),
+        };
         Ok(json!(decode::<Alias>(v["data"].take())?))
     }
     pub(crate) async fn edit(&self, id: Uuid, description: &str) -> NexusResult<Value> {

@@ -176,3 +176,5 @@ main.nx-main :is(.st-nav, .pd-side) { top: 0; }
 .nx-btn[data-variant='secondary']:hover:not(:disabled) { background: color-mix(in srgb, var(--text-primary) 15%, transparent); }
 [data-nexus-theme='glassmorphism'] .nx-btn[data-variant='secondary']::after { content: none; }
 .rw-btn { border-radius: 99px; }
+
+.nx-tile[data-tool='transfers'] { background: linear-gradient(145deg,#5592f6,#4156a4); color: white; }

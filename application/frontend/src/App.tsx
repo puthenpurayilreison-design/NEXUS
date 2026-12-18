@@ -28,6 +28,7 @@ import {
   QrCode,
   RefreshCw,
   Search,
+  Send,
   Settings,
   ShieldAlert,
   Sparkles,
@@ -86,6 +87,7 @@ import {
 import { nexusAiStore, useNexusAiStore } from './api/aiService';
 
 const MODULE_LOADERS = {
+  transfers: () => import('./modules/Transfers').then(m => ({default:m.Transfers})),
   ai: () => import('./modules/AiAssistant').then((m) => ({ default: m.AiAssistant })),
   media: () =>
     import('./modules/MediaDownloader').then((m) => ({ default: m.MediaDownloader })),
@@ -116,6 +118,7 @@ const MODULE_LOADERS = {
     import('./modules/SettingsCenter').then((m) => ({ default: m.SettingsCenter })),
 } as const;
 
+const Transfers = React.lazy(MODULE_LOADERS.transfers);
 const AiAssistant = React.lazy(MODULE_LOADERS.ai);
 const MediaDownloader = React.lazy(MODULE_LOADERS.media);
 const NexusLive = React.lazy(MODULE_LOADERS.live);
@@ -161,6 +164,7 @@ const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   { id: 'ai', label: 'NEXUS AI', subtitle: 'Runs on this computer', group: 'Core & Intelligence', icon: Bot },
   { id: 'analyzer', label: 'PC Analyzer', subtitle: 'Hardware and performance', group: 'Core & Intelligence', icon: Cpu },
   { id: 'media', label: 'Media Downloader', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
+  { id: 'transfers', label: 'NEXUS Transfers', subtitle: 'Send a file with a link that expires', group: 'Media & Transfers', icon: Send },
   { id: 'converter', label: 'File Converter', subtitle: 'Change the format', group: 'File & Document Studio', icon: RefreshCw },
   { id: 'compressor', label: 'Compressor', subtitle: 'Smaller files', group: 'File & Document Studio', icon: Minimize2 },
   { id: 'images-pdf', label: 'PDF Studio', subtitle: 'Everything for PDFs', group: 'File & Document Studio', icon: Layers },
@@ -1339,6 +1343,7 @@ export const App: React.FC = () => {
                 {activeModule === 'ai' && (
                   <AiAssistant settings={settings} notify={notify} />
                 )}
+                {activeModule === 'transfers' && <Transfers/>}
                 {activeModule === 'media' && (
                   <MediaDownloader
                     onNavigate={navigateToModule}

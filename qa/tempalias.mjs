@@ -21,7 +21,7 @@ try {
   async function create(note) { await t('alias-new').click(); await t('alias-description').fill(note); await t('alias-save').click(); }
   await create('Bookshop'); await t('alias-list').getByText('Bookshop').waitFor();
   await create('Another'); await t('alias-error').waitFor(); ok(/limit/i.test(await t('alias-error').innerText()), 'plan limit'); await p.keyboard.press('Escape');
-  const change = async value => { await t('alias-active').setChecked(value,{force:true}); await p.waitForFunction(v => document.querySelector('.alias-address')?.dataset.active === String(v),value); };
+  const change = async value => { await t('alias-active').locator('..').click(); await p.waitForFunction(v => document.querySelector('.alias-address')?.dataset.active === String(v),value); };
   await change(false); await change(true); ok(await t('alias-active').isChecked(), 'forwarding restored');
   const menu = async name => { await t('alias-actions').click(); await p.getByRole('menuitem',{name,exact:true}).click(); };
   await menu('Copy'); ok((await p.evaluate(() => navigator.clipboard.readText())).endsWith('@example.test'), 'real clipboard');

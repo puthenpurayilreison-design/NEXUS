@@ -1,12 +1,35 @@
 // Loopback-only provider fixtures: exercise the real host, without accounts or external traffic.
 import http from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 const aliases = new Map();
 const active = () => [...aliases.values()].filter(a => a.active).length;
 const limit = 1;
+const files = new Map();
+const fixtureKey = 'Basic '+Buffer.from(':fixture-pixel-key').toString('base64');
 const server = http.createServer(async (req, res) => {
   const send = (code, data) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(data === undefined ? '' : JSON.stringify(data)); };
   const path = new URL(req.url, 'http://localhost').pathname;
+  if(path === '/share/') {res.writeHead(200,{'content-type':'text/html'});res.end('<title>NEXUS</title>');return;}
+  if(path === '/missing/') return send(404);
+  if(path === '/litter' && req.method === 'POST') {
+    let head='',length=0; for await(const chunk of req){length+=chunk.length;if(head.length<2048)head+=chunk.toString('latin1',0,2048-head.length);}
+    if(!length||!['fileupload','name="time"','name="fileToUpload"'].every(s=>head.includes(s))) return send(400);
+    if(head.includes('offline.txt'))return send(503);
+    res.writeHead(200,{'content-type':'text/plain'});res.end(head.includes('broken.txt')?'not a URL':'https://files.catbox.moe/test123.txt');return;
+  }
+  if(path.startsWith('/pixel/')) {
+    if(req.headers.authorization!==fixtureKey)return send(401);
+    if(path==='/pixel/user')return send(200,{username:'Demo',can_upload:true,subscription:{file_size_limit:5000000000}});
+    if(!path.startsWith('/pixel/file/'))return send(404);
+    if(req.method==='PUT') {
+      const hash=createHash('sha256');let size=0;
+      try { for await(const chunk of req){hash.update(chunk);size+=chunk.length;if(path.includes('slow'))await new Promise(resolve=>setTimeout(resolve,35));} } catch {return;}
+      const id=randomUUID().replaceAll('-','').slice(0,8),info={id,size,hash_sha256:hash.digest('hex'),delete_after_date:'0001-01-01T00:00:00Z'};files.set(id,info);return send(201,info);
+    }
+    const id=path.split('/').at(-1);
+    if(req.method==='DELETE')return files.delete(id)?send(200,{success:true}):send(404);
+    return files.has(id)?send(200,files.get(id)):send(404);
+  }
   if (path === '/health') return send(200, { ok: true });
   if (req.headers.authorization === 'Bearer simulate-outage') return send(503);
   if (req.headers.authorization !== 'Bearer fixture-addy-key') return send(401);

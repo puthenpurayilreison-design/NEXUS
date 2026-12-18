@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, RefreshCw, Smartphone, Sun } from 'lucide-react';
+import { PixelAccount } from './settings/PixelAccount';
 import { AliasPanel } from './AliasPanel';
 import { PhonePanel } from './settings/PhonePanel';
 import { useLaSettings } from '../livingArt/laSettings';
@@ -164,7 +165,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
   };
 
   const pages: Record<SectionId, React.ReactNode> = {
-    accounts: <AliasPanel accountOnly/>,
+    accounts: <><AliasPanel accountOnly/><PixelAccount/></>,
     look: (
       <>
         <Group title="Theme">

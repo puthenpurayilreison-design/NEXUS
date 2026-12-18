@@ -42,6 +42,14 @@ impl NexusEngine {
     pub fn activity(&self) -> NexusResult<Vec<ActivityItem>> {
         let mut out = Vec::new();
 
+        if self.transfers.has_live_jobs() {
+        for r in self.transfers.list()?.into_iter().filter(|r| r.status == "uploading") {
+            out.push(ActivityItem { id:r.id, module:"transfers", title:r.name, status:"running", phase:Some("uploading".into()),
+                progress_pct:Some(100.0*r.sent as f64/r.size.max(1) as f64), speed_bps:r.speed_bps,
+                eta_secs:r.speed_bps.filter(|v| *v>0.).map(|v| (r.size.saturating_sub(r.sent) as f64/v).ceil() as u64),
+                started_at:r.created_at, can_cancel:true, ..Default::default() });
+        }
+        }
         for e in self.media.active_entries()? {
             let waiting = e.status == "queued";
             let phase = e.phase.clone().unwrap_or_default();
@@ -166,7 +174,8 @@ impl NexusEngine {
     /// How the jobs a client was following have ended. Rows that are still
     /// running are left out.
     pub fn settled(&self, ids: &[String]) -> NexusResult<Vec<SettledItem>> {
-        const SOURCES: [(&str, &str); 4] = [
+        const SOURCES: [(&str, &str); 5] = [
+            ("transfers", "SELECT name, CASE status WHEN 'ready' THEN 'completed' ELSE status END, error FROM transfers WHERE id=?1"),
             ("media", "SELECT title, status, error_msg FROM media_history WHERE id = ?1"),
             ("downloads", "SELECT filename, status, error_msg FROM downloads WHERE id = ?1"),
             ("converter", "SELECT source_name, status, error_msg FROM conversions WHERE id = ?1"),

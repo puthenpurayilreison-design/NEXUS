@@ -2173,7 +2173,7 @@ impl NexusEngine {
             "transfers_qr" => self.transfers.qr(required_id(&args)?),
             "transfers_set_key" => self.transfers.set_key(args["key"].as_str().unwrap_or("")).await,
             "transfers_forget_key" => self.transfers.forget_key(),
-            "transfers_status" => self.transfers.status().await,
+            "transfers_status" => self.transfers.status(args["probe"].as_bool().unwrap_or(true)).await,
             "alias_connect" | "alias_disconnect" | "alias_status" | "alias_list" | "alias_options"
             | "alias_create" | "alias_edit" | "alias_set_active" | "alias_delete" => {
                 let api = alias::Addy::new(&self.tempmail.keyring)?;

@@ -3,6 +3,7 @@ export type ModuleId =
   | 'home'
   | 'ai'
   | 'media'
+  | 'transfers'
   | 'live'
   | 'downloads'
   | 'converter'
