@@ -39,6 +39,7 @@ mod humanizer;
 mod omnibrain_chemistry;
 mod omnibrain_network;
 mod science;
+mod ocr_layer;
 mod sponsorblock;
 mod gallery;
 mod transfers;
@@ -1429,6 +1430,10 @@ impl NexusEngine {
                 let req: PdfWatermarkCleanRequest = serde_json::from_value(args)?;
                 let res = self.pdf_studio.watermark_and_clean(req).await?;
                 Ok(serde_json::to_value(res)?)
+            }
+            "pdf_ocr_layer" => {
+                let req: crate::ocr_layer::OcrLayerRequest = serde_json::from_value(args)?;
+                Ok(serde_json::to_value(self.pdf_studio.searchable(req).await?)?)
             }
             "pdf_studio_history" => Ok(serde_json::to_value(self.pdf_studio.list_history()?)?),
             "pdf_studio_clear_history" => {

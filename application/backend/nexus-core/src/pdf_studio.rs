@@ -936,6 +936,42 @@ impl PdfStudioManager {
         Ok(res)
     }
 
+    /// Make searchable: the words read by OCR in the page go under the original pages.
+    pub async fn searchable(&self, req: crate::ocr_layer::OcrLayerRequest) -> NexusResult<crate::ocr_layer::OcrLayerResult> {
+        let src = PathBuf::from(&req.source_path);
+        if !src.is_file() {
+            return Err(NexusError::Validation("The PDF is no longer there. Open it again.".into()));
+        }
+        if req.pages.len() > 2000 || req.pages.iter().any(|p| p.words.len() > 20_000) {
+            return Err(NexusError::Validation("Too many pages or words in one go.".into()));
+        }
+        let out_dir = self.studio_dir("Searchable")?;
+        let stem = Self::clean_stem(req.display_name.as_deref().unwrap_or("Document"));
+        let out_path = crate::free_path(&out_dir, &format!("{stem} searchable"), "pdf");
+        let (src_c, out_c, pages) = (src.clone(), out_path.clone(), req.pages.clone());
+        let (page_count, touched, words) = tokio::task::spawn_blocking(move || {
+            crate::ocr_layer::write_searchable(&src_c, &pages, &out_c).inspect_err(|_| {
+                let _ = std::fs::remove_file(&out_c);
+            })
+        })
+        .await
+        .map_err(|e| NexusError::Internal(e.to_string()))??;
+        let input_bytes = std::fs::metadata(&src)?.len();
+        let output_bytes = std::fs::metadata(&out_path)?.len();
+        let filename = file_name(&out_path);
+        let output_path = out_path.to_string_lossy().into_owned();
+        self.record_history(
+            "searchable",
+            &filename,
+            &output_path,
+            input_bytes,
+            output_bytes,
+            page_count,
+            &format!("Text on {} · {words} words", pages_said(touched)),
+        );
+        Ok(crate::ocr_layer::OcrLayerResult { filename, output_path, page_count, pages_with_new_text: touched, words, input_bytes, output_bytes })
+    }
+
     fn watermark_and_clean_blocking(
         req: &PdfWatermarkCleanRequest,
         dst: &Path,

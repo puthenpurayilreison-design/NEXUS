@@ -107,7 +107,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `AiAssistant.tsx` | 807 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
+| `AiAssistant.tsx` | 816 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
 | `AliasPanel.tsx` | 382 | Permanent addy.io forwarding addresses. |
 | `analyzer/Board.tsx` | 166 | Drives that belong to the computer, the fullest first only where there are too many. |
 | `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
@@ -179,11 +179,12 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `pdf/PagesTab.tsx` | 286 | PDF Studio, Join and cut: several PDFs into one, or one cut into parts, page by page. |
 | `pdf/PicturesTab.tsx` | 304 | Where the picture lands on its page, by the same rule the engine uses. |
 | `pdf/ResultBar.tsx` | 52 | What has just been made, with the one thing people do next. |
+| `pdf/SearchTab.tsx` | 329 | PDF Studio, Searchable: scanned pages and photos of pages get their text read (OCR, in this page, offline) and put under the page, so the PDF can be searched and copied. |
 | `pdf/SmallerTab.tsx` | 218 | PDF Studio, Make smaller: a lighter PDF at the chosen strength. |
 | `pdf/StackScene.tsx` | 40 | Four pages that change places: what this tab is for. |
 | `pdf/StampScene.tsx` | 35 | A sheet that gets its stamp. |
 | `pdf/types.ts` | 17 | What every tab of PDF Studio gets. |
-| `PdfStudio.tsx` | 188 | PDF Studio page: the tabs (join and cut, from pictures, smaller, to pictures, watermark). |
+| `PdfStudio.tsx` | 191 | PDF Studio page: the tabs (join and cut, from pictures, smaller, to pictures, watermark, searchable). |
 | `PrivateVault.tsx` | 362 | Private Vault page: the closed gate, then groups, list and detail of the entries. |
 | `qr/Morph.tsx` | 89 | QR Studio: the code on screen, changing square by square while you write. |
 | `qr/read.ts` | 106 | What a scanned code says, in lines a person can read. |
@@ -290,7 +291,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media.css` | 432 | Media Downloader. |
 | `micro.css` | 125 | Small answers of the interface, the same on every page and in every theme. |
 | `pages.css` | 522 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
-| `pdf.css` | 142 | PDF Studio: pages on the left, one column of choices on the right |
+| `pdf.css` | 153 | PDF Studio: pages on the left, one column of choices on the right |
 | `phone.css` | 43 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
 | `shared.css` | 158 | shared parts: live chart, rings, activity pill, search, dialogs |
 | `shell.css` | 181 | The frame: the bar on the left, the bar above, the colour of each page. |
@@ -313,7 +314,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `nexus.ts` | 1633 | Types of everything the engine sends to the page. |
+| `nexus.ts` | 1636 | Types of everything the engine sends to the page. |
 
 ### Page: small helpers
 
@@ -325,6 +326,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `handoff.ts` | 49 | Passes files or a link from one page to another inside the window, so a file dropped on Home is already loaded when the Converter opens. |
 | `hardware.ts` | 86 | Names the way people say them: "Intel(R) Core(TM) i7-12700K CPU @ 3.60GHz" is an Intel Core i7-12700K. |
 | `motion.ts` | 48 | The one answer to "may this move?". |
+| `ocr.ts` | 81 | OCR in the page with Tesseract (tesseract.js), Italian and English, fully offline: the engine and the language data are in public/ocr. |
 | `pdfRenderer.ts` | 195 | Has: RenderedPageThumbnail, HighDpiRenderedPage, loadPdfDocument, renderPdfPageThumbnail, renderPdfPageHighDpi, parsePageRangeSpec |
 | `phone.ts` | 7 | NEXUS opened from a phone, through the address of the computer on the Wi-Fi, and not inside its own window on the computer. |
 | `platformDetect.ts` | 304 | Returns `true` only when `rawInput` contains a valid HTTP(S)/domain host explicitly followed by `/` (e.g. |
@@ -373,13 +375,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `activity.rs` | 248 | everything NEXUS is working on right now, in one list. |
-| `ai.rs` | 4676 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
+| `ai.rs` | 4710 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `alias.rs` | 407 | Permanent forwarding addresses via addy.io API v1. |
 | `analyzer.rs` | 3520 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 392 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
 | `cleaner.rs` | 5857 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
 | `clipboard.rs` | 194 | passwords on the clipboard. |
-| `compressor.rs` | 2407 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
+| `compressor.rs` | 2402 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
 | `converter.rs` | 1045 | File converter. |
 | `db.rs` | 658 | The SQLite database: opening it, its tables, and the log of notifications. |
 | `documents.rs` | 573 | text, tables, Word files and simple PDF pages for the converter. |
@@ -389,7 +391,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `gallery.rs` | 235 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
 | `humanizer.rs` | 373 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2530 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2536 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -397,17 +399,27 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media_jobs.rs` | 981 | job control and format facts for the Media Downloader. |
 | `media_runner.rs` | 1926 | lifecycle of a media download: queue, run, cancel, retry, library. |
 | `media.rs` | 3220 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
-| `omnibrain_chemistry.rs` | 259 | Table-based neutral-formula calculator. |
-| `omnibrain_network.rs` | 195 | Purely local network arithmetic and POSIX mode translation. |
-| `omnibrain_policy.rs` | 1889 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
-| `omnibrain_router.rs` | 1089 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
+| `ocr_layer.rs` | 316 | Searchable PDFs: puts the words read by OCR (in the page, with Tesseract) under the original pages as invisible text, so the PDF can be searched, selected and copied while every page looks exactly as before. |
+| `omnibrain_chemistry.rs` | 222 | Table-based neutral-formula calculator. |
+| `omnibrain_network.rs` | 178 | Purely local network arithmetic and POSIX mode translation. |
+| `omnibrain_policy.rs` | 1911 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
+| `omnibrain_router.rs` | 1092 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
 | `omnibrain_tools.rs` | 4224 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
-| `omnibrain_verifier.rs` | 762 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
-| `pdf_studio.rs` | 2648 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
+| `omnibrain_verifier.rs` | 763 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
+| `pdf_studio.rs` | 2684 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
 | `phone.rs` | 229 | Use NEXUS from a phone on the same Wi-Fi. |
-| `pictures.rs` | 503 | opening a picture the way it is meant to be seen. |
+| `pictures.rs` | 646 | opening a picture the way it is meant to be seen. |
 | `qr.rs` | 1689 | QR Studio: makes QR codes, reads each back to check it, reads codes from pictures, and keeps the list. |
 | `readings.rs` | 487 | what the machine says about itself: memory modules, programs and, on Windows, processor layout, network traffic, graphics cards and firmware. |
+| `science/bio.rs` | 96 | Biology: DNA and RNA sequences — complement, transcription, translation with the standard genetic code (NCBI translation table 1), GC content. |
+| `science/chem.rs` | 684 | Chemistry: balancing, moles and grams, ideal gas, pH of strong acids and bases, dilution, element facts. |
+| `science/data.rs` | 348 | Reference data (data/science/*.json) and the lookup tool for constants, materials, planets, the Mohs scale and the layers of the Earth. |
+| `science/it.rs` | 650 | Computing and defensive security: identify and compute hashes, decode a JWT (without trusting it), estimate the strength of your own password, ports, HTTP codes, CVSS v3.1 base scores and regular expressions. |
+| `science/math.rs` | 1374 | Maths: equations of degree 1-4, linear systems up to 4×4, symbolic derivatives, integrals of polynomials and basic functions, exact fractions. |
+| `science/mod.rs` | 911 | Exact science tools for NEXUS AI. |
+| `science/phys.rs` | 1061 | Physics, electrical, mechanics, logistics, Earth science and astronomy formulas. |
+| `science/review.rs` | 241 | Senior review: after a technical answer, the same local model reads its draft again as a senior reviewer, against the verified tool results. |
+| `science/tests.rs` | 224 |  |
 | `settings.rs` | 641 | Settings: the saved choices of the user, with their limits checked. |
 | `sponsorblock.rs` | 192 | User-controlled yt-dlp chapter marking or removal, restricted to YouTube video jobs. |
 | `tempmail/blocklist.rs` | 224 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
@@ -475,6 +487,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mock_services.mjs` | 139 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
+| `ocr.mjs` | 91 | PDF Studio › Searchable: a photo of a page with Italian text becomes a searchable PDF, read in the page by the bundled OCR (no network). |
 | `ov.mjs` | 6 | Helper of the tests |
 | `overlays.mjs` | 26 | Pictures of everything that opens over a page: menus, panels, windows. |
 | `pages.mjs` | 31 | The five new pages with made-up data: does every part answer? |
@@ -512,8 +525,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `ci/browser_e2e.sh` | 185 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 32 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ai_exam.py` | 271 | ── math (≥12) |
+| `ci/browser_e2e.sh` | 187 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 35 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 104 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
@@ -524,6 +538,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `credits-logos.mjs` | 26 | Measure alpha bounds with ImageMagick; update optical placement without touching source artwork. |
 | `demo.mjs` | 67 | ./nexus demo: the real pages with made-up answers. |
 | `nexus_setup.nsi` | 90 |  |
+| `ocr-assets.mjs` | 27 | Copies the OCR engine (tesseract.js, Apache-2.0) and the Italian and English data (tessdata best_int via @tesseract.js-data, Apache-2.0 data, MIT packaging) into application/frontend/public/ocr, so OC |
 
 ### GitHub: checks, exe, release
 
@@ -538,7 +553,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 ## 7. Every command of the engine
 
-The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 196 commands.
+The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 197 commands.
 
 Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs`: `/api/ai/chat/stream` and `/api/ai/pull/stream` (answers of NEXUS AI word by word), `/api/upload`, `/api/file`, `/api/ws` (live events), `/capture` and `/api/browser-capture` (the browser button), `/api/live/hls` and `/api/live/logo` (NEXUS LIVE).
 
@@ -668,13 +683,14 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `open_file` | `api/client.ts` |
 | `open_media_folder` | not called by name: built at run time, or for tests and other programs |
 | `open_external_url` | not called by name: built at run time, or for tests and other programs |
-| `pdf_images_merge` | `modules/pdf/PicturesTab.tsx` |
+| `pdf_images_merge` | `modules/pdf/PicturesTab.tsx`, `modules/pdf/SearchTab.tsx` |
 | `pdf_images_history` | `modules/PdfStudio.tsx` |
 | `pdf_inspect` | `modules/pdf/doc.ts` |
 | `pdf_compress_direct` | `modules/pdf/SmallerTab.tsx` |
 | `pdf_merge_split` | `modules/pdf/PagesTab.tsx` |
 | `pdf_bundle_images` | `modules/pdf/ExportTab.tsx` |
 | `pdf_watermark_clean` | `modules/pdf/MarkTab.tsx` |
+| `pdf_ocr_layer` | `modules/pdf/SearchTab.tsx` |
 | `pdf_studio_history` | `modules/PdfStudio.tsx` |
 | `pdf_studio_clear_history` | `modules/PdfStudio.tsx` |
 | `phone_status` | `modules/settings/PhonePanel.tsx` |
@@ -743,4 +759,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-336 files, 127,612 lines. Made from the code of version 1.0.0.51.
+351 files, 134,533 lines. Made from the code of version 1.0.0.51.

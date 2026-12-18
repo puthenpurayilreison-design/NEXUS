@@ -38,7 +38,7 @@ const say = (e: unknown) => (e instanceof Error ? e.message : 'Could not finish 
 const nameOf = (s: string) => s.split(/[\\/]/).pop() || s;
 async function copy(url: string) {
   const ok = await copyTextToClipboard(url);
-  island.alert({ kind: ok ? 'copy' : 'error', title: ok ? 'Ready, link copied' : 'Could not copy the link' });
+  island.alert({ kind: ok ? 'clipboard' : 'error', title: ok ? 'Ready, link copied' : 'Could not copy the link' });
 }
 export function Transfers() {
   const [status, setStatus] = useState<Status | null>(null),

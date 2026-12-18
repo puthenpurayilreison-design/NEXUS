@@ -129,6 +129,8 @@ run_suite files_real 600
 # 2. pdf studio
 start_host 4173 "$QA/d-pdf"
 run_suite pdf_real 600
+start_host 4173 "$QA/d-ocr"
+run_suite ocr 600
 
 # 3. qr studio
 start_host 4173 "$QA/d-qr"

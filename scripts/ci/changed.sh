@@ -14,6 +14,9 @@ while read -r f; do
     */sponsorblock.rs|*/gallery.rs) RUST=yes; add "settings media" media_extras;;
     *SponsorOptions.tsx|qa/media_extras.mjs) add "settings media" media_extras;;
     */alias.rs) RUST=yes; add tempalias tempalias;;
+    */ocr_layer.rs) RUST=yes; add images-pdf ocr;;
+    *SearchTab.tsx|*/utils/ocr.ts|qa/ocr.mjs|qa/fixtures/ocr-*|application/frontend/public/ocr/*) add images-pdf ocr;;
+    */science/*) RUST=yes; add ai pages;;
     *AliasPanel.tsx|*/aliases.css|qa/tempalias.mjs|qa/mock_services.mjs) add tempalias tempalias;;
     application/backend/*) RUST=yes; case "$f" in
       */media*) add media "media_api media_real";; */downloader*) add downloads dl_real;; */converter*|*/compressor*) add converter files_real;;

@@ -62,6 +62,7 @@ export type PdfStudioTabId =
   | 'images-to-pdf'
   | 'merge-split'
   | 'pdf-to-images'
+  | 'searchable'
   | 'watermark-clean';
 
 export interface PdfPageSummary {

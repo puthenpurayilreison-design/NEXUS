@@ -139,7 +139,7 @@ case "${1:-help}" in
       page; engine; host; tests_copy
       (cd "$QA" && BASE="$URL" node ui.mjs "${@:3}"; python3 ui_contrast.py); stop; exit
     fi
-    if [ -n "${2:-}" ] && [ ! -f "$ROOT/qa/$2.mjs" ]; then die "no such suite. They are: files_real pdf_real qr_real media_real media_api dl_real pages credits living analyzer quiet island phone vault_real clean_real tempalias transfers share_page humanizer media_extras ui engine"; fi
+    if [ -n "${2:-}" ] && [ ! -f "$ROOT/qa/$2.mjs" ]; then die "no such suite. They are: files_real pdf_real ocr qr_real media_real media_api dl_real pages credits living analyzer quiet island phone vault_real clean_real tempalias transfers share_page humanizer media_extras ui engine"; fi
     stop; page; engine; bash "$ROOT/scripts/ci/browser_e2e.sh" "$ROOT" "${2:-}" ;;
   bump)
     [[ "${2:-}" =~ ^1\.0\.0\.([0-9]+)$ ]] || die "./nexus bump 1.0.0.46"

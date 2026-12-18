@@ -1,6 +1,6 @@
-/** PDF Studio page: the tabs (join and cut, from pictures, smaller, to pictures, watermark). Each tab is in modules/pdf/. */
+/** PDF Studio page: the tabs (join and cut, from pictures, smaller, to pictures, watermark, searchable). Each tab is in modules/pdf/. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FileImage, Images, Layers, ListX, Minimize2, Scissors, Stamp } from 'lucide-react';
+import { FileImage, Images, Layers, ListX, Minimize2, Scissors, ScanText, Stamp } from 'lucide-react';
 import type { ImagesToPdfResult, ModuleId, PdfStudioHistoryItem, PdfStudioTabId } from '../types/nexus';
 import { formatBytes, nexusRpc } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
@@ -19,6 +19,7 @@ import { MarkTab } from './pdf/MarkTab';
 import { PagesTab } from './pdf/PagesTab';
 import { PicturesTab } from './pdf/PicturesTab';
 import { madeActions, openMade } from './pdf/ResultBar';
+import { SearchTab } from './pdf/SearchTab';
 import { SmallerTab } from './pdf/SmallerTab';
 import type { TabProps } from './pdf/types';
 
@@ -28,6 +29,7 @@ const TABS: { id: PdfStudioTabId; label: string; icon: React.ReactNode; view: Re
   { id: 'compress', label: 'Make smaller', icon: <Minimize2 className="w-3.5 h-3.5" />, view: SmallerTab },
   { id: 'pdf-to-images', label: 'To pictures', icon: <Images className="w-3.5 h-3.5" />, view: ExportTab },
   { id: 'watermark-clean', label: 'Watermark', icon: <Stamp className="w-3.5 h-3.5" />, view: MarkTab },
+  { id: 'searchable', label: 'Searchable', icon: <ScanText className="w-3.5 h-3.5" />, view: SearchTab },
 ];
 
 const SHOWS: { id: PdfStudioTabId; title: string; text: string; scene: React.ReactNode }[] = [
@@ -36,6 +38,7 @@ const SHOWS: { id: PdfStudioTabId; title: string; text: string; scene: React.Rea
   { id: 'compress', title: 'Make smaller', text: 'Light enough to send, still good to read.', scene: <SmallerScene /> },
   { id: 'pdf-to-images', title: 'To pictures', text: 'Pages as PNG or JPG.', scene: <PicturesOutScene /> },
   { id: 'watermark-clean', title: 'Watermark', text: 'Your words or logo across every page.', scene: <MarkScene /> },
+  { id: 'searchable', title: 'Searchable', text: 'Scans and photos get text you can search and copy.', scene: <PicturesOutScene /> },
 ];
 
 const SHOWN = 8;
