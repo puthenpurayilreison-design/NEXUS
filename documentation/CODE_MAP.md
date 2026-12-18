@@ -41,6 +41,7 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 
 | Action | Path |
 |---|---|
+| Create an alias | `modules/AliasPanel.tsx` → `alias_create` → `alias.rs` → addy.io (the access key stays in `CredentialVault`) |
 | Download a video | `modules/MediaDownloader.tsx` (link, platform, options) → `media_inspect` → `media.rs` reads the page with yt-dlp and remembers it for 10 minutes → `media_download` → `media_jobs.rs` (queue) → `media_runner.rs` (runs yt-dlp and FFmpeg; `media_engine.rs` installs and updates them) → progress comes back through `state/activity.ts` → `island/sources.ts` shows it in the Dynamic Island |
 | Download a file | `modules/DownloadManager.tsx` → `downloads_enqueue` → `downloader.rs` → `many.rs` when the server accepts several connections → `.part` file, then the final name and its SHA-256 |
 | Convert or compress | `modules/FileConverter.tsx` / `UniversalCompressor.tsx` + `modules/files/` → `converter_batch_enqueue` / `compressor_batch_enqueue` → `converter.rs`, `compressor.rs`, `pictures.rs`, `documents.rs`, `archives.rs`; video through `ffmpeg.rs` (graphics card first, processor if it refuses) |
@@ -434,7 +435,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `credits.mjs` | 9 | Helper of the tests |
 | `cv_old.mjs` | 8 | Helper of the tests |
 | `cv_probe.mjs` | 7 | Has: conv, sh, px |
-| `demo_data.mjs` | 27 | Made-up answers for mail, numbers, TV and chat. |
+| `demo_data.mjs` | 29 | Made-up answers for mail, numbers, TV and chat. |
 | `demo_record.mjs` | 27 | Writes demo_answers.json: what a fresh NEXUS answers to every page. |
 | `dl_real.mjs` | 31 | browser button |
 | `explain_test.mjs` | 17 | Helper of the tests |
@@ -446,7 +447,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `jelly.mjs` | 2 | Helper of the tests |
 | `lib.mjs` | 30 | Pictures are only for looking at: a slow machine must not fail the test because of one. |
 | `living.mjs` | 61 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
-| `look.mjs` | 16 | Pages with made-up data. |
+| `look.mjs` | 17 | Pages with made-up data. |
 | `media_anim.mjs` | 10 | What the stage does, frame by frame, when the address of a platform is typed. |
 | `media_api.mjs` | 65 | engine job through the throttled server |
 | `media_real.mjs` | 49 | Helper of the tests |
@@ -454,6 +455,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
 | `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
+| `mock_services.mjs` | 35 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
 | `ov.mjs` | 6 | Helper of the tests |
@@ -479,6 +481,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `speed.mjs` | 8 | How long from a click to a page that can be used, and which questions to the engine are slow. |
 | `start.sh` | 10 | start.sh <port> <datadir> [webdir] -> prints pid |
 | `start3.sh` | 4 | Helper of the tests |
+| `tempalias.mjs` | 44 | Full TempAlias lifecycle through the real RPC and a local addy.io provider. |
 | `ui_contrast.py` | 26 | Text that is hard to read, measured on the pictures of ui.mjs (WCAG: 4.5, or 3 for big text). |
 | `ui.mjs` | 85 | Looks for mistakes of the interface on every page, theme and size, with made-up data. |
 | `vault_look.mjs` | 10 | Helper of the tests |
@@ -490,10 +493,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `ci/browser_e2e.sh` | 164 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 22 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/browser_e2e.sh` | 174 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 24 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
-| `ci/official_shots.mjs` | 96 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
+| `ci/official_shots.mjs` | 102 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
 | `ci/report.sh` | 23 | report.sh <folder> <running/green/red>: puts the folder on the branch ci-reports, where ./nexus wait reads it with git alone. |
 | `ci/shots_proxy.mjs` | 102 | Proxy di sanitizzazione per screenshot ufficiali: ascolta :4177, inoltra a nexus-host reale su :4178 e riscrive i dati di sistema REALI (hostname, OS, kernel, CPU, RAM, storage, uptime, path) con valo |
@@ -508,7 +511,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `check.yml` | 154 | The quick control, on every push (a few minutes). |
+| `check.yml` | 157 | The quick control, on every push (a few minutes). |
 | `release.yml` | 568 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
 
@@ -706,4 +709,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-314 files, 123,386 lines. Made from the code of version 1.0.0.51.
+316 files, 123,489 lines. Made from the code of version 1.0.0.51.

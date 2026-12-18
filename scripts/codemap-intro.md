@@ -41,6 +41,7 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 
 | Action | Path |
 |---|---|
+| Create an alias | `modules/AliasPanel.tsx` → `alias_create` → `alias.rs` → addy.io (the access key stays in `CredentialVault`) |
 | Download a video | `modules/MediaDownloader.tsx` (link, platform, options) → `media_inspect` → `media.rs` reads the page with yt-dlp and remembers it for 10 minutes → `media_download` → `media_jobs.rs` (queue) → `media_runner.rs` (runs yt-dlp and FFmpeg; `media_engine.rs` installs and updates them) → progress comes back through `state/activity.ts` → `island/sources.ts` shows it in the Dynamic Island |
 | Download a file | `modules/DownloadManager.tsx` → `downloads_enqueue` → `downloader.rs` → `many.rs` when the server accepts several connections → `.part` file, then the final name and its SHA-256 |
 | Convert or compress | `modules/FileConverter.tsx` / `UniversalCompressor.tsx` + `modules/files/` → `converter_batch_enqueue` / `compressor_batch_enqueue` → `converter.rs`, `compressor.rs`, `pictures.rs`, `documents.rs`, `archives.rs`; video through `ffmpeg.rs` (graphics card first, processor if it refuses) |

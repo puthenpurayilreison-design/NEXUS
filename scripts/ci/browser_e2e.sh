@@ -102,6 +102,16 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries]
   fi
 }
 
+# Alias requests go only to an isolated provider in this process tree.
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" tempalias "* ]]; then
+  export NEXUS_ADDY_URL="http://127.0.0.1:8897"
+  node mock_services.mjs & MOCK_PID=$!
+  trap 'kill "$MOCK_PID" 2>/dev/null || true' EXIT
+  curl --retry 5 --retry-connrefused -fsS "$NEXUS_ADDY_URL/health" >/dev/null || exit 93
+  start_host 4173 "$QA/d-alias"
+  run_suite tempalias 240
+fi
+
 # 1. converter + compressor
 start_host 4173 "$QA/d-files"
 run_suite files_real 600

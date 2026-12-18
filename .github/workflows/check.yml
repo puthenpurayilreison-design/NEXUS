@@ -125,6 +125,9 @@ jobs:
           DOCS: ${{ steps.what.outputs.DOCS }}
           JOB: ${{ job.status }}
         run: |
+          if compgen -G '.run/qa/s43/tempalias-*.jpg' >/dev/null; then
+            mkdir -p /tmp/report/pictures; cp .run/qa/s43/tempalias-*.jpg /tmp/report/pictures/
+          fi
           STATE=green
           line() { case "$2" in success) echo "- OK: $1";; failure) echo "- FAILED: $1"; STATE=red;; *) ;; esac; }
           R=/tmp/report/report.md; cp -r /tmp/suite-*.log /tmp/report/ 2>/dev/null || true

@@ -90,6 +90,7 @@ Percorsi da `application/frontend/src/`.
 | System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` | `cleaner.rs` |
 | Settings | `modules/SettingsCenter.tsx` | `settings.rs` |
 | NEXUS LIVE | `modules/NexusLive.tsx` | `live.rs` |
+| TempAlias: sezione Alias e Accounts | `modules/AliasPanel.tsx`, `SettingsCenter.tsx` | `alias.rs`, `tempmail/keyring.rs` |
 | Temp Mail, Temp Number | `modules/TempMail.tsx`, `modules/TempNumber.tsx` | `tempmail/`, `tempnumber/` |
 
 ### Aspetto e movimento
@@ -179,6 +180,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `qr_real` | QR Studio |
 | `media_real`, `media_api` | Media Downloader, con un sito finto |
 | `dl_real` | Download Manager |
+| `tempalias` | Account e ciclo di vita degli alias, con addy.io locale |
 | `pages` | Settings, Temp Mail, Temp Number, LIVE, AI, con dati finti |
 | `credits` | Crediti |
 | `living` | scene tonde della Home |

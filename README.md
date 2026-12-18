@@ -30,7 +30,7 @@
 | | System Cleaner | Trova lo spazio sprecato e lo sposta nel cestino |
 | | Settings | Temi, colori, animazioni, limiti |
 | **Altri strumenti** | NEXUS LIVE | Le tue playlist TV |
-| | Temp Mail | Indirizzi email usa e getta |
+| | TempAlias | Indirizzi usa e getta e alias permanenti addy.io, disattivabili per singolo sito |
 | | Temp Number | Numeri pubblici che ricevono SMS |
 | | QR Studio | Crea codici QR, li rilegge per controllo, legge quelli degli altri |
 | | Download Manager | Scarica da un link con più connessioni, pausa e ripresa |
