@@ -379,7 +379,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
 | `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
-| `lib.rs` | 2476 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2477 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 107 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -410,6 +410,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `tempnumber/models.rs` | 168 | TEMP NUMBER — free public-SMS aggregator DTOs. |
 | `tempnumber/sources.rs` | 651 | TEMP NUMBER — free public SMS sources (adapters). |
 | `tempnumber/tests.rs` | 1029 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
+| `transfers.rs` | 197 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
 | `vault.rs` | 2761 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
 
 ### Program (Rust): local server and Windows window
@@ -709,4 +710,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-316 files, 123,489 lines. Made from the code of version 1.0.0.51.
+317 files, 123,687 lines. Made from the code of version 1.0.0.51.

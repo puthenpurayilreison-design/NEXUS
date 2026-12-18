@@ -25,8 +25,15 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [ ] Rilettura diff, ./nexus check, ship, wait verde
 
 ## Parte B — NEXUS Transfers (grande)
-- [ ] Piano
+- [x] Piano: implementazione incrementale mentre la CI verifica TempAlias.
+  - `transfers.rs`: prima trasporto (scelta, controlli, streaming/hash, risposta tipizzata); poi gestione lavori, cancellazione, ripartenza e storico `db.rs`.
+  - `lib.rs`: transfers_send/cancel/list/delete/set_key/forget_key/status; percorsi solo da staging o download, chiavi solo nel vault condiviso.
+  - `settings.rs`: indirizzo Pages predefinito; verifica periodica, fallback diretto e QR senza storico. `activity.ts` e `island` per lo stato.
+  - Finestra `Transfers.tsx`, testid `transfers-file`, `transfers-send`, `transfers-progress`, `transfers-copy`, `transfers-cancel`, `transfers-qr`; accesso da file completato o da Accounts.
+  - `share/index.html`, workflow Pages, test bilingui `qa/share_page.mjs`; test streaming in `mock_services.mjs` e `qa/transfers.mjs` con limiti piccoli.
+  - Contratto Pixeldrain verificato sulla documentazione ufficiale `Fornaxian/pixeldrain_web/res/include/md/api_{file,user}.md`: PUT con corpo raw, `subscription.file_size_limit`, DELETE, `delete_after_date` opzionale.
 - [ ] Motore `transfers.rs` (Litterbox ≤1 GB, Pixeldrain >1 GB fino a 3 GB, streaming, SHA-256, tabella db, QR via QrStudioManager, transfers_share_base)
+  - [x] Trasporto scritto con test HTTP locali per multipart e raw PUT, limiti e impronta; non ancora collegato alla pagina né verificato da Rust.
 - [ ] Comandi: transfers_send/cancel/list/delete/set_key/forget_key/status
 - [ ] Pagina Transfers (Send + lista, Create link, biglietto con QR, Send with Transfers da Media Downloader e Download Manager, Dynamic Island)
 - [ ] share/index.html (pagina pubblica, fragment #u=…, lingue it/en, VLC, OG 1200×630) + .github/workflows/pages.yml
