@@ -1,0 +1,67 @@
+
+added 161 packages in 4s
+[36mvite v6.4.6 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 2133 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mweb-bundle/[22m[2massets/[22m[32mgb-DooewDkT.png                             [39m[1m[2m    4.52 kB[22m[1m[22m
+[2mweb-bundle/[22m[32mindex.html                                         [39m[1m[2m   38.03 kB[22m[1m[22m[2m │ gzip:  26.94 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[32minter-latin-wght-normal-B-_oQOMI.woff2      [39m[1m[2m   48.37 kB[22m[1m[22m
+[2mweb-bundle/[22m[2massets/[22m[32minter-latin-ext-wght-normal-D1UEuuI2.woff2  [39m[1m[2m   85.16 kB[22m[1m[22m
+[2mweb-bundle/[22m[2massets/[22m[32mpdf.worker.min-yatZIOMy.mjs                 [39m[1m[2m1,375.84 kB[22m[1m[22m
+[2mweb-bundle/[22m[2massets/[22m[35mindex-Bud4DBqC.css                          [39m[1m[2m  313.36 kB[22m[1m[22m[2m │ gzip:  59.01 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mWin-BVM0m7uB.js                             [39m[1m[2m    0.41 kB[22m[1m[22m[2m │ gzip:   0.28 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mHeldRow-CoLntH-N.js                         [39m[1m[2m    1.12 kB[22m[1m[22m[2m │ gzip:   0.67 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mmediaStore-F8xKIGfp.js                      [39m[1m[2m    2.27 kB[22m[1m[22m[2m │ gzip:   1.07 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mActionMenu-DNpWdo5q.js                      [39m[1m[2m    2.79 kB[22m[1m[22m[2m │ gzip:   1.30 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mpdfRenderer-fN86WO7G.js                     [39m[1m[2m    3.16 kB[22m[1m[22m[2m │ gzip:   1.50 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mRows-D_fv4gle.js                            [39m[1m[2m    3.49 kB[22m[1m[22m[2m │ gzip:   1.41 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mbench-Dp2pKzSE.js                           [39m[1m[2m    3.74 kB[22m[1m[22m[2m │ gzip:   1.70 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mcommon-rlDQXjyF.js                          [39m[1m[2m    3.79 kB[22m[1m[22m[2m │ gzip:   1.64 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mScenes-DFkRN0UB.js                          [39m[1m[2m    5.35 kB[22m[1m[22m[2m │ gzip:   2.13 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mJobList-C1Q_rnUI.js                         [39m[1m[2m    5.99 kB[22m[1m[22m[2m │ gzip:   2.65 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mmodel-C-gAKoN_.js                           [39m[1m[2m    7.03 kB[22m[1m[22m[2m │ gzip:   3.43 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mmoon3d-DutRK8bX.js                          [39m[1m[2m    8.41 kB[22m[1m[22m[2m │ gzip:   3.37 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36msun3d-YOVu-AcQ.js                           [39m[1m[2m    8.79 kB[22m[1m[22m[2m │ gzip:   3.25 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mplanets3d-ClEG5yXt.js                       [39m[1m[2m   10.60 kB[22m[1m[22m[2m │ gzip:   3.61 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mjellyfish3d-dyhpIoph.js                     [39m[1m[2m   11.35 kB[22m[1m[22m[2m │ gzip:   4.09 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mUniversalCompressor-BNT45NAB.js             [39m[1m[2m   12.42 kB[22m[1m[22m[2m │ gzip:   5.03 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mFileConverter-DhOn3bSD.js                   [39m[1m[2m   13.50 kB[22m[1m[22m[2m │ gzip:   5.77 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mSettingsCenter-uCz_1jDX.js                  [39m[1m[2m   14.34 kB[22m[1m[22m[2m │ gzip:   5.01 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mshowcaseScenes-DG9LTZqF.js                  [39m[1m[2m   14.64 kB[22m[1m[22m[2m │ gzip:   4.40 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mDownloadManager-CW_d6xcH.js                 [39m[1m[2m   14.94 kB[22m[1m[22m[2m │ gzip:   5.58 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mTempNumber-Bka6gZGr.js                      [39m[1m[2m   26.61 kB[22m[1m[22m[2m │ gzip:  10.75 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mQrStudio-Dmkr_JQz.js                        [39m[1m[2m   28.10 kB[22m[1m[22m[2m │ gzip:  10.07 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mSystemCleaner-C0oQmmjU.js                   [39m[1m[2m   33.55 kB[22m[1m[22m[2m │ gzip:  11.14 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mTempMail-C6pOljmf.js                        [39m[1m[2m   33.80 kB[22m[1m[22m[2m │ gzip:  10.88 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mNexusLive-31yKMBne.js                       [39m[1m[2m   35.73 kB[22m[1m[22m[2m │ gzip:  11.76 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mPrivateVault-oUNd5Ngw.js                    [39m[1m[2m   37.53 kB[22m[1m[22m[2m │ gzip:  12.63 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mPcAnalyzer-CeuUE7qO.js                      [39m[1m[2m   39.16 kB[22m[1m[22m[2m │ gzip:  13.92 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mPdfStudio-BOYMqvVU.js                       [39m[1m[2m   46.82 kB[22m[1m[22m[2m │ gzip:  15.14 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mAiAssistant-c37T8Bdb.js                     [39m[1m[2m   55.24 kB[22m[1m[22m[2m │ gzip:  17.70 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mMediaDownloader-Bw5IqrPk.js                 [39m[1m[2m   98.77 kB[22m[1m[22m[2m │ gzip:  34.20 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mmotion-ui-BBiGcwOi.js                       [39m[1m[2m  189.06 kB[22m[1m[22m[2m │ gzip:  53.95 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mpdf-engine-Bg_-211m.js                      [39m[1m[2m  333.02 kB[22m[1m[22m[2m │ gzip:  98.05 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mhls-KQqKYj-e.js                             [39m[1m[2m  396.71 kB[22m[1m[22m[2m │ gzip: 123.25 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mindex-D6IkKMVz.js                           [39m[1m[2m  556.77 kB[22m[1m[22m[2m │ gzip: 208.01 kB[22m
+[2mweb-bundle/[22m[2massets/[22m[36mthree.module-BT1pP-6r.js                    [39m[1m[2m  704.89 kB[22m[1m[22m[2m │ gzip: 181.19 kB[22m
+[32m✓ built in 5.11s[39m
+ok   home         text 987, outside the edge 0, errors 0 
+ok   ai           text 614, outside the edge 0, errors 0 
+ok   analyzer     text 595, outside the edge 0, errors 0 
+ok   media        text 529, outside the edge 0, errors 0 
+ok   converter    text 469, outside the edge 0, errors 0 
+ok   compressor   text 482, outside the edge 0, errors 0 
+ok   images-pdf   text 546, outside the edge 0, errors 0 
+ok   vault        text 286, outside the edge 0, errors 0 
+ok   cleaner      text 219, outside the edge 0, errors 0 
+ok   settings     text 463, outside the edge 0, errors 0 
+ok   live         text 495, outside the edge 0, errors 0 
+ok   tempmail     text 594, outside the edge 0, errors 0 
+ok   tempnumber   text 365, outside the edge 0, errors 0 
+ok   qr           text 269, outside the edge 0, errors 0 
+ok   downloads    text 358, outside the edge 0, errors 0 
+ok   labels of the icons
+
+16 ok, 0 failed
