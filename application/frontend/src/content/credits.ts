@@ -31,5 +31,5 @@ export const TEXT = {
   madeBy: 'Made by Reison',
   pair: 'Arena × Claude',
   pairNote: 'They built NEXUS together, with Reison directing.',
-  thanks: 'Thanks to the open source projects inside NEXUS.',
+  thanks: 'Thanks to the open source projects inside NEXUS. Open source: Humanizer by Siqi Chen (MIT).',
 };

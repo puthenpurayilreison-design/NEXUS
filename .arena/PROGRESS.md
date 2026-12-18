@@ -75,11 +75,16 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [ ] Rilettura, check, ship, wait verde
 
 ## Parte G — Humanizer (piccola)
-- [ ] Piano
-- [ ] data/humanizer/SKILL.md (blader/humanizer, MIT, senza modifiche, versione+commit in commento) + LICENSE + data/humanizer/nexus.md (italiano) + THIRD_PARTY_NOTICES + riga crediti "Open source"
-- [ ] Motore humanizer.rs: comando humanize {text, language, strength, voice_sample} → {text, changes, kept_ok}; controllo kept_ok (numeri/URL/virgolette/codice), secondo tentativo, blocchi+annulla, Ollama spento gestito
-- [ ] Pagina: modalità Humanize in AiAssistant + azione sotto ogni risposta; scheda Result/Changes; Copy/Use in chat/Try again; Strength + Match my style; Ctrl+K "Humanize text"
-- [ ] Test qa/humanizer.mjs (modello finto, it/en, temi, telefono)
+- [x] Piano (in parallelo ai controlli remoti A/B):
+  - `data/humanizer/`: copia integra MIT di SKILL.md, LICENSE, regole italiane separate e provenienza; avviso nelle licenze e crediti.
+  - `humanizer.rs`: blocchi per paragrafi, estrazione e confronto di fatti letterali, massimo due richieste al modello locale scelto. Nessun testo o campione viene scritto su disco.
+  - Dispatch `humanize`, `humanize_progress`, `humanize_cancel`: stato transitorio per singolo lavoro e annullamento della richiesta HTTP.
+  - Modale in AI, da compositore, risposta e Ctrl+K: `humanizer-text`, `humanizer-run`, `humanizer-changes`, `humanizer-copy`. Uso in chat senza invio automatico.
+  - Test del contratto con Ollama finto, verifica conservazione, retry, annullamento e suite browser inglese/italiano.
+- [x] data/humanizer/SKILL.md (blader/humanizer, MIT, senza modifiche, versione+commit in commento) + LICENSE + data/humanizer/nexus.md (italiano) + THIRD_PARTY_NOTICES + riga crediti "Open source"
+- [x] Motore e test scritti (Rust da verificare): humanizer.rs: comando humanize {text, language, strength, voice_sample} → {text, changes, kept_ok}; controllo kept_ok (numeri/URL/virgolette/codice), secondo tentativo, blocchi+annulla, Ollama spento gestito
+- [x] Pagina compilata: modalità Humanize in AiAssistant + azione sotto ogni risposta; scheda Result/Changes; Copy/Use in chat/Try again; Strength + Match my style; Ctrl+K "Humanize text"
+- [ ] Test qa/humanizer.mjs scritto e registrato (modello finto, it/en, temi, telefono); in attesa della CI.
 - [ ] Rilettura, check, ship, wait verde
 
 ## Parte H — SponsorBlock + gallery-dl (piccola)

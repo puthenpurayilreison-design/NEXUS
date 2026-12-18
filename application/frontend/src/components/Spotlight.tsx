@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, File, Globe, Link2, Search } from 'lucide-react';
 import type { GlobalSearchHit, ModuleId } from '../types/nexus';
 import { nexusRpc } from '../api/client';
+import { handOff } from '../utils/handoff';
 import { GlassModal } from './GlassUI';
 import type { SidebarNavItemSpec } from './SidebarNav';
 
@@ -104,6 +105,7 @@ export const Spotlight: React.FC<{
         run: done(() => onOpenLink(url, 'downloads')),
       });
     }
+    if (q && 'humanize text'.includes(q)) out.push({key:'humanize',title:'Humanize text',subtitle:'Edit with your local model',group:'Actions',icon:<File/>,run:done(()=>{handOff({module:'ai',intent:'humanize'});onOpenPage('ai');})});
     // Titles first: "pdf" must bring PDF Studio before pages that mention PDF.
     const score = (p: SidebarNavItemSpec) => {
       const l = p.label.toLowerCase();

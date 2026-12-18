@@ -1,5 +1,7 @@
 /** NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { HumanizeDialog } from './HumanizeDialog';
+import { useHandoff } from '../utils/handoff';
 import { AiOrb } from '../components/AiOrb';
 import { Showcase } from '../components/Showcase';
 import { BinaryScene, CalcScene, CodeScene, WavesScene } from '../components/showcaseScenes';
@@ -104,6 +106,8 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   const still = isMotionDisabled();
   const [listOpen, setListOpen] = useState(() => window.innerWidth > 1180);
   const [convSearch, setConvSearch] = useState('');
+  const [humanize,setHumanize] = useState<string|null>(null);
+  useHandoff('ai', h=>{if(h.intent==='humanize')setHumanize('');});
   const [configOpen, setConfigOpen] = useState(false);
   const [configTab, setConfigTab] = useState<Page>('model');
   const [toolInputDraft, setToolInputDraft] = useState('12 kWh / 350 W');
@@ -579,7 +583,8 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                             {m.content && <p>{m.content}</p>}
                             <footer>
                               <time>{time(m.created_at)}</time>
-                              {tool('Copy', copiedMsgId === m.id ? <Check size={15} /> : <Copy size={15} />, () => copyMsg(m))}
+                              {m.content.trim() && tool('Humanize', <PenLine size={15}/>, ()=>setHumanize(m.content), 'ai-msg-humanize')}
+                          {tool('Copy', copiedMsgId === m.id ? <Check size={15} /> : <Copy size={15} />, () => copyMsg(m))}
                               {!ai.generating && tool('Change and ask again', <Pencil size={15} />, () => { setEditingMsgId(m.id); setEditMsgDraft(m.content); }, 'ai-msg-edit-btn')}
                               {!ai.generating && tool('Delete', <Trash2 size={15} />, () => void nexusAiStore.deleteMessage(m.conversation_id, m.id), 'ai-msg-delete-btn')}
                             </footer>
@@ -601,6 +606,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                       {(busy || m.content.trim()) && <Proof metadata={m.metadata} live={busy ? ai.liveExecution : null} />}
                       {!busy && (
                         <footer>
+                          {m.content.trim() && tool('Humanize', <PenLine size={15}/>, ()=>setHumanize(m.content), 'ai-msg-humanize')}
                           {tool('Copy', copiedMsgId === m.id ? <Check size={15} /> : <Copy size={15} />, () => copyMsg(m), 'ai-msg-copy-btn')}
                           {!ai.generating && tool('Answer again', <RotateCcw size={15} />, () => void nexusAiStore.regenerateMessage(m.id).catch(fail), 'ai-msg-regenerate-btn')}
                           {!ai.generating && tool('Delete', <Trash2 size={15} />, () => void nexusAiStore.deleteMessage(m.conversation_id, m.id), 'ai-msg-delete-btn')}
@@ -653,6 +659,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                 ]}
               />
               <textarea ref={composerRef} data-testid="ai-composer-input" rows={1} value={ai.composerText} aria-label="Your message" placeholder={selectedModel || hasEnabledFallback ? 'Ask something' : 'Write a calculation'} onChange={(e) => nexusAiStore.setComposerText(e.target.value)} onPaste={handleComposerPaste} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }} />
+              <button type="button" className="nx-icon-btn" data-testid="ai-humanize" aria-label="Humanize" title="Humanize" onClick={()=>setHumanize(ai.composerText)}><PenLine size={17}/></button>
               {ai.generating
                 ? <button type="button" className="ai-send" data-testid="ai-stop-btn" aria-label="Stop" title="Stop" onClick={() => nexusAiStore.stopGeneration()}><Square size={14} fill="currentColor" /></button>
                 : <button type="button" className="ai-send" data-testid="ai-send-btn" aria-label="Send" title="Send" disabled={!canSendCurrentDraft} onClick={() => void handleSend()}><ArrowUp size={20} /></button>}
@@ -661,6 +668,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
         </div>
       </section>
 
+      {humanize!==null && <HumanizeDialog initial={humanize} close={()=>setHumanize(null)} useText={s=>{nexusAiStore.setComposerText(s);setHumanize(null);composerRef.current?.focus();}} settings={()=>{setHumanize(null);setConfigOpen(true);}}/>}
       <GlassModal open={configOpen} title="Settings of NEXUS AI" onClose={() => setConfigOpen(false)} maxWidth="max-w-2xl" testId="ai-config-panel">
         <SegmentedGlassBar<Page> ariaLabel="Part" size="sm" value={configTab} onChange={setConfigTab} options={[{ id: 'model', label: 'Answers', testId: 'ai-config-tab-runtime' }, { id: 'memory', label: 'Memory', testId: 'ai-config-tab-memory' }, { id: 'providers', label: 'Online help', testId: 'ai-config-tab-providers' }, { id: 'tools', label: 'Exact tools', testId: 'ai-config-tab-tools' }]} />
         <div className="ai-settings">

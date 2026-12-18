@@ -9,6 +9,12 @@ const fixtureKey = 'Basic '+Buffer.from(':fixture-pixel-key').toString('base64')
 const server = http.createServer(async (req, res) => {
   const send = (code, data) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(data === undefined ? '' : JSON.stringify(data)); };
   const path = new URL(req.url, 'http://localhost').pathname;
+  if(path==='/ollama/api/chat'){
+    let raw='';for await(const chunk of req)raw+=chunk;
+    const prompt=JSON.parse(raw),input=JSON.parse(prompt.messages[1].content),original=input.text;
+    const text=original.startsWith('Wrong number')?'Wrong number 24':original.replace(/^It is important to note that |^È importante sottolineare che /,'');
+    return send(200,{message:{content:JSON.stringify({text,changes:[{before:original,after:text,reason:'Filler phrase'}]})}});
+  }
   if(path === '/share/') {res.writeHead(200,{'content-type':'text/html'});res.end('<title>NEXUS</title>');return;}
   if(path === '/missing/') return send(404);
   if(path === '/litter' && req.method === 'POST') {

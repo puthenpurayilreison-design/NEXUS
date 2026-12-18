@@ -27,3 +27,10 @@ NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the fol
 ## External Companion Binaries (Optional Runtime Tools)
 - **FFmpeg / FFprobe** (`https://ffmpeg.org`) — Licensed under the **LGPL v2.1+ or GPL v2+/v3+** depending on enabled codec flags in the user-supplied or bundled build. Invoked strictly as an external out-of-process CLI executable (`std::process::Command` / `tokio::process::Command`) without static linking into NEXUS binaries.
 - **yt-dlp** (`https://github.com/yt-dlp/yt-dlp`) — **Unlicense** (Public Domain). Optional user-supplied external CLI helper for public, non-DRM media format inspection.
+
+### Humanizer — editorial skill
+
+[blader/humanizer](https://github.com/blader/humanizer), 5.0.0, commit
+`a7d8ee075f06e624024beac0d4485b179a5e16ab`. Copyright © 2025 Siqi Chen.
+MIT; the original skill and full license are in `application/backend/nexus-core/data/humanizer/`.
+The Italian editorial rules in `nexus.md` are separate NEXUS additions.

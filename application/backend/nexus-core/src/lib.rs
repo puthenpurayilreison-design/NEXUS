@@ -35,6 +35,7 @@ pub mod qr;
 pub mod readings;
 pub mod settings;
 mod alias;
+mod humanizer;
 mod transfers;
 pub mod tempmail;
 pub mod tempnumber;
@@ -253,6 +254,7 @@ pub struct NexusEngine {
     pub analyzer: PcAnalyzer,
     pub cleaner: CleanerManager,
     pub ai: AiManager,
+    humanizer: humanizer::Humanizer,
     pub tempmail: TempMailEngine,
     transfers: transfers::jobs::Jobs,
     pub tempnumber: TempNumberManager,
@@ -531,6 +533,7 @@ impl NexusEngine {
             analyzer,
             cleaner,
             ai,
+            humanizer: Default::default(),
             tempmail,
             transfers,
             tempnumber,
@@ -2148,6 +2151,14 @@ impl NexusEngine {
             // -----------------------------------------------------------------
             // TEMP MAIL (Disposable Multi-Provider & Private Catch-All IMAP)
             // -----------------------------------------------------------------
+            "humanize" => {
+                let req = serde_json::from_value(args).map_err(|_| NexusError::Validation("Invalid editorial request.".into()))?;
+                self.humanizer.run(self.ai.get_config()?, req).await
+            }
+            "humanize_progress" | "humanize_cancel" => {
+                let id = uuid::Uuid::parse_str(required_id(&args)?).map_err(|_| NexusError::Validation("Invalid edit ID.".into()))?;
+                Ok(if cmd == "humanize_cancel" { json!(self.humanizer.cancel(id)) } else { self.humanizer.progress(id) })
+            }
             "transfers_send" => {
                 let raw = args["path"].as_str().ok_or_else(|| NexusError::Validation("Choose a file.".into()))?;
                 let path = self.validate_permitted_path(Path::new(raw))?;

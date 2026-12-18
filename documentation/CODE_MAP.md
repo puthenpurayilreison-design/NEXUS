@@ -107,7 +107,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `AiAssistant.tsx` | 783 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
+| `AiAssistant.tsx` | 791 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
 | `AliasPanel.tsx` | 112 | Permanent addy.io forwarding addresses. |
 | `analyzer/Board.tsx` | 166 | Drives that belong to the computer, the fullest first only where there are too many. |
 | `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
@@ -149,6 +149,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `home/RecentShelf.tsx` | 132 | The last finished files, with a picture where there is one. |
 | `home/VaultPanel.tsx` | 64 | Is the vault open, and for how long still. |
 | `HomeDashboard.tsx` | 230 | Home: how this computer is doing, what NEXUS is working on, and the shortest way into every tool. |
+| `HumanizeDialog.tsx` | 35 | A private editing sheet. |
 | `media/actions.tsx` | 65 | Everything that can be done with one entry, in the order of use. |
 | `media/BatchPanel.tsx` | 278 | Media Downloader, Several links: many links pasted at once, each read and saved. |
 | `media/Cover.tsx` | 75 | A picture that never leaves a broken frame. |
@@ -230,7 +231,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `Showcase.tsx` | 70 | What a tool can do, shown instead of told: one small scene for each thing. |
 | `showcaseScenes.tsx` | 278 | The small scenes of Showcase. |
 | `SidebarNav.tsx` | 137 | The pages of the app. |
-| `Spotlight.tsx` | 222 | Ctrl+K. Everything is reachable without the mouse: arrows move, Enter opens. |
+| `Spotlight.tsx` | 224 | Ctrl+K. Everything is reachable without the mouse: arrows move, Enter opens. |
 | `Tips.tsx` | 90 | One small label for every element with a `title`. |
 | `Win.tsx` | 18 | A page that is one window, like Mail or Passwords on a Mac: a bar with the controls, then the panes. |
 
@@ -282,6 +283,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 105 | Glassmorphism. |
 | `home.css` | 276 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
+| `humanizer.css` | 3 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `island.css` | 86 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
 | `media.css` | 432 | Media Downloader. |
 | `micro.css` | 125 | Small answers of the interface, the same on every page and in every theme. |
@@ -383,7 +385,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
 | `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
-| `lib.rs` | 2506 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `humanizer.rs` | 120 | Local prose editing with a literal preservation check. |
+| `lib.rs` | 2517 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -449,6 +452,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `files_look.mjs` | 23 | node files_look.mjs <theme-mode> <w>x<h> <outprefix> |
 | `files_real.mjs` | 73 | The converter and the compressor, used like a person would, against the real engine. |
 | `gl.mjs` | 18 | Helper of the tests |
+| `humanizer.mjs` | 21 | English/Italian edits go through the real local-model client. |
 | `island.mjs` | 37 | The island: first its engine alone with a clock of our own, then the real page. |
 | `jelly.mjs` | 2 | Helper of the tests |
 | `lib.mjs` | 30 | Pictures are only for looking at: a slow machine must not fail the test because of one. |
@@ -461,7 +465,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
 | `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
-| `mock_services.mjs` | 58 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
+| `mock_services.mjs` | 64 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
 | `ov.mjs` | 6 | Helper of the tests |
@@ -501,8 +505,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `ci/browser_e2e.sh` | 182 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 27 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/browser_e2e.sh` | 184 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 29 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 104 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
@@ -519,14 +523,14 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `check.yml` | 157 | The quick control, on every push (a few minutes). |
+| `check.yml` | 160 | The quick control, on every push (a few minutes). |
 | `pages.yml` | 28 | Publish only the recipient page; file metadata is never part of this site. |
 | `release.yml` | 568 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
 
 ## 7. Every command of the engine
 
-The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 191 commands.
+The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 194 commands.
 
 Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs`: `/api/ai/chat/stream` and `/api/ai/pull/stream` (answers of NEXUS AI word by word), `/api/upload`, `/api/file`, `/api/ws` (live events), `/capture` and `/api/browser-capture` (the browser button), `/api/live/hls` and `/api/live/logo` (NEXUS LIVE).
 
@@ -611,6 +615,9 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `downloads_clear_completed` | `modules/DownloadManager.tsx` |
 | `file_preview_text` | `components/QuickLook.tsx` |
 | `global_search` | `components/Spotlight.tsx` |
+| `humanize` | `modules/AiAssistant.tsx`, `modules/HumanizeDialog.tsx`, `components/Spotlight.tsx` |
+| `humanize_progress` | `modules/HumanizeDialog.tsx` |
+| `humanize_cancel` | `modules/HumanizeDialog.tsx` |
 | `live_playlists_list` | `modules/NexusLive.tsx` |
 | `live_playlist_import_m3u` | `modules/NexusLive.tsx` |
 | `live_playlist_import_xtream` | `modules/NexusLive.tsx` |
@@ -726,4 +733,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-324 files, 124,178 lines. Made from the code of version 1.0.0.51.
+328 files, 124,391 lines. Made from the code of version 1.0.0.51.

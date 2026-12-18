@@ -685,7 +685,7 @@ fn readings(token: &str) -> Vec<String> {
 }
 
 /// Does the answer state this number, in any of the usual ways to write it?
-fn says_number(answer: &str, wanted: &str) -> bool {
+pub(crate) fn says_number(answer: &str, wanted: &str) -> bool {
     let wanted = wanted.trim().replace('−', "-").replace(',', "");
     let (minus, digits) = match wanted.strip_prefix('-') {
         Some(rest) => (true, rest),

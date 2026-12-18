@@ -8,6 +8,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### Novità
 
+- **Humanizer (in sviluppo).** NEXUS AI può riscrivere un testo in italiano o inglese con il modello locale e segnalare numeri, link, citazioni o codice da ricontrollare.
 - **TempAlias (in sviluppo).** Il motore comunica con addy.io e conserva la chiave nel portachiavi protetto di NEXUS.
 - **Transfers (in sviluppo).** Un file scelto o un download completato si può condividere con un link o un QR. Litterbox ha una scadenza scelta; Pixeldrain usa i limiti dell’account collegato.
 

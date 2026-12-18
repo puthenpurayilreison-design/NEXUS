@@ -103,7 +103,7 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries]
 }
 
 # Alias requests go only to an isolated provider in this process tree.
-if [ -z "$ONLY" ] || [[ " $ONLY " == *" tempalias "* || " $ONLY " == *" transfers "* ]]; then
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" tempalias "* || " $ONLY " == *" transfers "* || " $ONLY " == *" humanizer "* ]]; then
   export NEXUS_ADDY_URL="http://127.0.0.1:8897"
   export NEXUS_LITTERBOX_URL="$NEXUS_ADDY_URL/litter" NEXUS_PIXELDRAIN_URL="$NEXUS_ADDY_URL/pixel" NEXUS_TEST_LITTER_LIMIT=4096
   node mock_services.mjs & MOCK_PID=$!
@@ -113,6 +113,8 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" tempalias "* || " $ONLY " == *" transfer
   run_suite tempalias 240
   start_host 4173 "$QA/d-transfers"
   run_suite transfers 300
+  start_host 4173 "$QA/d-humanizer"
+  run_suite humanizer 240
   NEXT=""
 fi
 
