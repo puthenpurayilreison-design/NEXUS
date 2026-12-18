@@ -108,7 +108,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `AiAssistant.tsx` | 807 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
-| `AliasPanel.tsx` | 112 | Permanent addy.io forwarding addresses. |
+| `AliasPanel.tsx` | 382 | Permanent addy.io forwarding addresses. |
 | `analyzer/Board.tsx` | 166 | Drives that belong to the computer, the fullest first only where there are too many. |
 | `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
 | `analyzer/coreLog.ts` | 17 | The last two minutes of every core, kept while the app is open. |
@@ -149,7 +149,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `home/RecentShelf.tsx` | 132 | The last finished files, with a picture where there is one. |
 | `home/VaultPanel.tsx` | 64 | Is the vault open, and for how long still. |
 | `HomeDashboard.tsx` | 230 | Home: how this computer is doing, what NEXUS is working on, and the shortest way into every tool. |
-| `HumanizeDialog.tsx` | 35 | A private editing sheet. |
+| `HumanizeDialog.tsx` | 213 | A private editing sheet. |
 | `media/actions.tsx` | 65 | Everything that can be done with one entry, in the order of use. |
 | `media/BatchPanel.tsx` | 278 | Media Downloader, Several links: many links pasted at once, each read and saved. |
 | `media/Cover.tsx` | 84 | A picture that never leaves a broken frame. |
@@ -163,7 +163,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/PlaylistPicker.tsx` | 132 | Every item of a playlist, or every picture of a page. |
 | `media/QueuePanel.tsx` | 199 | Finished since NEXUS was opened: older ones live in the library. |
 | `media/ResultCard.tsx` | 439 | Media Downloader: what was found at a link, with the choice of format and quality. |
-| `media/SponsorOptions.tsx` | 19 | One saved YouTube chapter preference shared by the media card and Settings. |
+| `media/SponsorOptions.tsx` | 99 | One saved YouTube chapter preference shared by the media card and Settings. |
 | `media/stage3d.ts` | 358 | The worlds behind a link, in three dimensions. |
 | `media/StageScene.tsx` | 354 | The signature scenes of the link stage (, ), moved here unchanged in their choreography. |
 | `media/stageThemes.ts` | 188 | The look of the link stage per platform. |
@@ -190,12 +190,12 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `qr/shape.ts` | 49 | The same outlines the engine draws, for the small pictures of the looks. |
 | `QrStudio.tsx` | 836 | QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. |
 | `settings/PhonePanel.tsx` | 104 | Settings, Phone: switch on the door for phones, show the QR to pair one, list and remove phones. |
-| `settings/PixelAccount.tsx` | 16 | Pixeldrain credentials belong in the host's sealed account vault. |
+| `settings/PixelAccount.tsx` | 80 | Pixeldrain credentials belong in the host's sealed account vault. |
 | `SettingsCenter.tsx` | 387 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
 | `SystemCleaner.tsx` | 223 | System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. |
 | `TempMail.tsx` | 1351 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 716 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
-| `Transfers.tsx` | 84 | Send a picked file or a completed download, then share its expiring link. |
+| `Transfers.tsx` | 377 | Send a picked file or a completed download, then share its expiring link. |
 | `UniversalCompressor.tsx` | 344 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
 | `vault/Detail.tsx` | 160 | Digits and signs in their own colour, so O and 0 cannot be mixed up. |
 | `vault/Dial.tsx` | 72 | The lock of the vault. |
@@ -277,15 +277,15 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `ai.css` | 160 | NEXUS AI: one window, from the bar above to the bottom edge. |
-| `aliases.css` | 18 | Forwarding addresses: readable rows, native controls and theme-owned colours. |
+| `aliases.css` | 77 | Forwarding addresses: readable rows, native controls and theme-owned colours. |
 | `analyzer.css` | 258 | the drawing of the computer |
 | `cleaner.css` | 190 | System Cleaner |
-| `credits.css` | 4 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
+| `credits.css` | 135 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
 | `files.css` | 163 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 105 | Glassmorphism. |
 | `home.css` | 276 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
-| `humanizer.css` | 3 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
+| `humanizer.css` | 43 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `island.css` | 86 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
 | `media.css` | 432 | Media Downloader. |
 | `micro.css` | 125 | Small answers of the interface, the same on every page and in every theme. |
@@ -296,7 +296,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `shell.css` | 181 | The frame: the bar on the left, the bar above, the colour of each page. |
 | `showcase.css` | 160 | Small scenes that show what a tool can do (components/Showcase.tsx). |
 | `tools.css` | 141 | Kinds, the form, the code: three panes of one window. |
-| `transfers.css` | 3 | Transfers window: a quiet send form, followed by real transfer receipts. |
+| `transfers.css` | 58 | Transfers window: a quiet send form, followed by real transfer receipts. |
 | `vault.css` | 200 | Private Vault |
 
 ### Page: texts and data
@@ -374,7 +374,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `activity.rs` | 248 | everything NEXUS is working on right now, in one list. |
 | `ai.rs` | 4676 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
-| `alias.rs` | 246 | Permanent forwarding addresses via addy.io API v1. |
+| `alias.rs` | 407 | Permanent forwarding addresses via addy.io API v1. |
 | `analyzer.rs` | 3520 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 392 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
 | `cleaner.rs` | 5857 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
@@ -386,9 +386,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `downloader.rs` | 1676 | Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256 of each file. |
 | `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
 | `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
-| `gallery.rs` | 48 | Anonymous post enumeration. |
+| `gallery.rs` | 235 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
-| `humanizer.rs` | 120 | Local prose editing with a literal preservation check. |
+| `humanizer.rs` | 373 | Local prose editing with a literal preservation check. |
 | `lib.rs` | 2530 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
@@ -397,8 +397,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media_jobs.rs` | 981 | job control and format facts for the Media Downloader. |
 | `media_runner.rs` | 1926 | lifecycle of a media download: queue, run, cancel, retry, library. |
 | `media.rs` | 3220 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
-| `omnibrain_chemistry.rs` | 78 | Table-based neutral-formula calculator. |
-| `omnibrain_network.rs` | 63 | Purely local network arithmetic and POSIX mode translation. |
+| `omnibrain_chemistry.rs` | 259 | Table-based neutral-formula calculator. |
+| `omnibrain_network.rs` | 195 | Purely local network arithmetic and POSIX mode translation. |
 | `omnibrain_policy.rs` | 1889 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
 | `omnibrain_router.rs` | 1089 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
 | `omnibrain_tools.rs` | 4224 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
@@ -409,7 +409,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `qr.rs` | 1689 | QR Studio: makes QR codes, reads each back to check it, reads codes from pictures, and keeps the list. |
 | `readings.rs` | 487 | what the machine says about itself: memory modules, programs and, on Windows, processor layout, network traffic, graphics cards and firmware. |
 | `settings.rs` | 641 | Settings: the saved choices of the user, with their limits checked. |
-| `sponsorblock.rs` | 50 | User-controlled yt-dlp chapter marking or removal, restricted to YouTube video jobs. |
+| `sponsorblock.rs` | 192 | User-controlled yt-dlp chapter marking or removal, restricted to YouTube video jobs. |
 | `tempmail/blocklist.rs` | 224 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
 | `tempmail/imap.rs` | 811 | Native Async IMAP4rev1 + Implicit TLS / Explicit STARTTLS + RFC 2177 IDLE Engine. |
 | `tempmail/keyring.rs` | 375 | OS-Backed Secret & Session Credential Vault for TEMP MAIL. |
@@ -423,8 +423,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `tempnumber/models.rs` | 168 | TEMP NUMBER — free public-SMS aggregator DTOs. |
 | `tempnumber/sources.rs` | 651 | TEMP NUMBER — free public SMS sources (adapters). |
 | `tempnumber/tests.rs` | 1029 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
-| `transfers/jobs.rs` | 160 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
-| `transfers.rs` | 198 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
+| `transfers/jobs.rs` | 364 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
+| `transfers.rs` | 484 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
 | `vault.rs` | 2761 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
 
 ### Program (Rust): local server and Windows window
@@ -458,7 +458,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `files_look.mjs` | 23 | node files_look.mjs <theme-mode> <w>x<h> <outprefix> |
 | `files_real.mjs` | 73 | The converter and the compressor, used like a person would, against the real engine. |
 | `gl.mjs` | 18 | Helper of the tests |
-| `humanizer.mjs` | 21 | English/Italian edits go through the real local-model client. |
+| `humanizer.mjs` | 79 | English/Italian edits go through the real local-model client. |
 | `island.mjs` | 37 | The island: first its engine alone with a clock of our own, then the real page. |
 | `jelly.mjs` | 2 | Helper of the tests |
 | `lib.mjs` | 30 | Pictures are only for looking at: a slow machine must not fail the test because of one. |
@@ -466,13 +466,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `look.mjs` | 17 | Pages with made-up data. |
 | `media_anim.mjs` | 10 | What the stage does, frame by frame, when the address of a platform is typed. |
 | `media_api.mjs` | 65 | engine job through the throttled server |
-| `media_extras.mjs` | 8 | Change the real host preference without contacting YouTube or SponsorBlock. |
+| `media_extras.mjs` | 48 | Change the real host preference without contacting YouTube or SponsorBlock. |
 | `media_real.mjs` | 50 | Helper of the tests |
 | `mkauto.sh` | 9 | Helper of the tests |
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
 | `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
-| `mock_services.mjs` | 64 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
+| `mock_services.mjs` | 139 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
 | `ov.mjs` | 6 | Helper of the tests |
@@ -491,7 +491,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `rpc.py` | 20 | Helper of the tests |
 | `scenes.mjs` | 12 | Helper of the tests |
 | `seed.mjs` | 5 | Helper of the tests |
-| `share_page.mjs` | 29 | Static receiver on touch and desktop devices, without requests to any real file service. |
+| `share_page.mjs` | 81 | Static receiver on touch and desktop devices, without requests to any real file service. |
 | `sheet.py` | 8 | Helper of the tests |
 | `shot.mjs` | 16 | node shot.mjs <module> <theme-mode> <w>x<h> <out> [js-file/-] [wait] |
 | `slow.py` | 43 | tiny range-capable server with a speed limit: /slow/<kbps>/<file> |
@@ -499,8 +499,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `speed.mjs` | 8 | How long from a click to a page that can be used, and which questions to the engine are slow. |
 | `start.sh` | 10 | start.sh <port> <datadir> [webdir] -> prints pid |
 | `start3.sh` | 4 | Helper of the tests |
-| `tempalias.mjs` | 44 | Full TempAlias lifecycle through the real RPC and a local addy.io provider. |
-| `transfers.mjs` | 28 | Upload, byte progress, cancellation, expiry and deletion through the real host and local providers. |
+| `tempalias.mjs` | 110 | Full TempAlias lifecycle through the real RPC and a local addy.io provider. |
+| `transfers.mjs` | 96 | Upload, byte progress, cancellation, expiry and deletion through the real host and local providers. |
 | `ui_contrast.py` | 26 | Text that is hard to read, measured on the pictures of ui.mjs (WCAG: 4.5, or 3 for big text). |
 | `ui.mjs` | 85 | Looks for mistakes of the interface on every page, theme and size, with made-up data. |
 | `vault_look.mjs` | 10 | Helper of the tests |
@@ -521,7 +521,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ci/shots_proxy.mjs` | 102 | Proxy di sanitizzazione per screenshot ufficiali: ascolta :4177, inoltra a nexus-host reale su :4178 e riscrive i dati di sistema REALI (hostname, OS, kernel, CPU, RAM, storage, uptime, path) con valo |
 | `ci/wine_shutdown.sh` | 157 | wine_shutdown.sh <wine-qa-dir> <path-to-nexus-exe> Runs the README 1.0.0.42 point-1 protocol (window close / restart / tray / folder dialog) under Wine + Xvfb and prints a PASS/FAIL line per check. |
 | `codemap.mjs` | 112 | Writes documentation/CODE_MAP.md: every source file with its size and what it is, and every command of the engine with the files of the page that call it. |
-| `credits-logos.mjs` | 13 | Measure alpha bounds with ImageMagick; update optical placement without touching source artwork. |
+| `credits-logos.mjs` | 26 | Measure alpha bounds with ImageMagick; update optical placement without touching source artwork. |
 | `demo.mjs` | 67 | ./nexus demo: the real pages with made-up answers. |
 | `nexus_setup.nsi` | 90 |  |
 
@@ -743,4 +743,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-336 files, 124,524 lines. Made from the code of version 1.0.0.51.
+336 files, 127,612 lines. Made from the code of version 1.0.0.51.
