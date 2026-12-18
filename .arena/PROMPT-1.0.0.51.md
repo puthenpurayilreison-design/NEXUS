@@ -75,7 +75,9 @@ Memoria del lavoro (nel repository, committata)
 Salvataggi
 - Dopo OGNI passo del metodo (motore, comando, pagina, test), non solo a fine parte: ./nexus check, commit, ./nexus ship "messaggio". Commit piccoli: una sessione interrotta perde al massimo un passo.
 - A fine parte: ./nexus wait fino al verde.
-- Un solo branch: arena-1.0.0.51. Una sola pull request: arena-1.0.0.51 → main, come bozza (draft), titolo "NEXUS 1.0.0.51", aperta dopo il primo push. Non unirla mai: la unisce il proprietario.
+- Branch: la sessione parte già sul branch che Arena le assegna (per esempio arena/787370c4-nexus). Lavori SOLO lì: non creare, non cambiare e non rinominare branch (niente git switch, git checkout -b, git branch). ./nexus ship pusha il branch corrente e GitHub lo controlla come gli altri.
+- Il lavoro delle sessioni precedenti sta nel branch più recente che contiene .arena/PROGRESS.md: all'inizio lo unisci nel tuo (punto 3).
+- Pull request: una sola aperta per la 1.0.0.51, in bozza (draft), titolo "NEXUS 1.0.0.51", dal branch della sessione verso main. Se l'ambiente non ti permette di aprirla, non insistere: la apre il proprietario con il pulsante "Create PR". Se ne esiste una da un branch precedente, chiudila con il commento "Sostituita da #N" (senza cancellare il branch). Non unirla mai: la unisce il proprietario.
 
 Ordine di importanza (se il lavoro non entra tutto): A, B, G, E, F, H, C, I, J, D.
 
@@ -121,19 +123,19 @@ Cosa NON serve fare (resta nei confini):
 3. AVVIO
 =====================================================================
 
-Prima di tutto: git fetch origin, poi guarda se esiste origin/arena-1.0.0.51.
+Prima di tutto: git branch --show-current (è il branch della sessione: resti lì), git fetch origin, poi cerca il lavoro già fatto: il branch remoto più recente che contiene .arena/PROGRESS.md.
+  for b in $(git for-each-ref --sort=-committerdate --format='%(refname:short)' refs/remotes/origin); do git cat-file -e "$b:.arena/PROGRESS.md" 2>/dev/null && { echo "$b"; break; }; done
 
-Se NON esiste (prima sessione):
-  git switch -c arena-1.0.0.51 origin/main
+Se NON c'è (prima sessione):
   Controllo: application/frontend/package.json deve avere "version": "1.0.50" e CHANGELOG.md deve iniziare con "## 1.0.0.50". Se no, sei sulla copia sbagliata: riparti da origin/main.
   ./nexus setup
-  ./nexus new 1.0.0.51
+  ./nexus new 1.0.0.51      (il branch della sessione parte da main, quindi resta quello: lo dice "Working on <branch>")
   Crea .arena/PROMPT-1.0.0.51.md (questo prompt intero) e .arena/PROGRESS.md (la lista di controllo), committa, ./nexus ship "Start 1.0.0.51", apri la pull request in bozza.
 
-Se esiste (sessione successiva, anche se l'utente scrive solo «continua»):
-  git switch arena-1.0.0.51 && git pull --rebase origin arena-1.0.0.51
+Se c'è (sessione successiva, anche se l'utente scrive solo «continua»):
+  git merge <quel branch>         (porta tutto il lavoro fatto; se ci sono conflitti tieni la versione più avanti e ricontrolla)
   ./nexus setup
-  Leggi .arena/PROGRESS.md e riprendi dal primo punto non spuntato. NON ricreare il branch, NON ripartire da main, NON rifare ./nexus new.
+  Scrivi in .arena/PROGRESS.md il nome del branch di questa sessione, poi riprendi dal primo punto non spuntato. NON ripartire da main, NON rifare ./nexus new, NON ricominciare parti già spuntate.
 
 Nella prima sessione leggi, in quest'ordine (nelle successive solo quello che serve al punto in corso):
   1. AGENTS.md
@@ -152,7 +154,7 @@ Il ciclo di lavoro: modifica → ./nexus check → commit → ./nexus ship "mess
 Rami e tag
 - main: la versione ufficiale (1.0.0.50). Da qui parti. Non ci scrivi mai.
 - claude-1.0.0.42 … claude-1.0.0.50: versioni passate (claude-1.0.0.50 = main). Storia: non modificarli, non cancellarli.
-- arena-1.0.0.51: il TUO branch, l'unico su cui scrivi.
+- arena/<id>-nexus: il branch della sessione, assegnato da Arena: l'unico su cui scrivi. arena-1.0.0.51 e gli arena/… delle sessioni prima della tua con .arena/PROGRESS.md contengono lavoro della 1.0.0.51: si uniscono, non si cancellano.
 - arena-1.0.0.41, arena-prova, arena/…: sessioni vecchie di Arena. Ignorali, non partire da lì, non cancellarli.
 - ci-reports: risultati dei controlli di GitHub. Lo legge ./nexus wait: non toccarlo.
 - Tag v1.0.0.45 … v1.0.0.50: le versioni pubblicate, con l'exe nella pagina Releases. Il tag v1.0.0.51 lo crea ./nexus release.
@@ -212,8 +214,11 @@ Comandi lunghi che vanno in timeout nello strumento della shell
 Nella macchina mancano Node, Rust o il browser
 → Non installarli a forza. Scrivi il codice con attenzione e fai compilare e provare GitHub con ./nexus ship e ./nexus wait.
 
-Più branch o più pull request create per sbaglio
-→ Uno solo di ciascuno (arena-1.0.0.51 e la sua pull request). Se ne hai creato un altro, riporta il lavoro su arena-1.0.0.51 e chiudi il resto senza cancellare niente di main.
+"La sessione indica un altro branch" (vincolo di Arena)
+→ Succede se crei o cambi branch: non farlo mai. Il lavoro di altri branch si porta con git merge dentro il branch della sessione, che resta sempre quello.
+
+Più pull request aperte per la 1.0.0.51
+→ Ne resta aperta una sola, quella del branch della sessione; le altre si chiudono con "Sostituita da #N".
 
 Copia vecchia del progetto (Arena è già partita dalla 1.0.0.45 con main più avanti)
 → git fetch origin, parti da origin/main, fai il controllo della versione del punto 3.
@@ -704,4 +709,4 @@ Documentazione, committata con il codice:
 - Problemi rimasti aperti: errore esatto e cosa hai provato.
 
 
-Inizia adesso dal punto 3: prima sessione → branch, lettura, .arena/PROMPT e .arena/PROGRESS, pull request in bozza, poi parte A. Sessione successiva → riprendi dal primo punto non spuntato di .arena/PROGRESS.md.
+Inizia adesso dal punto 3: prima sessione → lettura, .arena/PROMPT e .arena/PROGRESS, pull request in bozza, poi parte A. Sessione successiva → unisci il lavoro precedente nel branch della sessione e riprendi dal primo punto non spuntato di .arena/PROGRESS.md.

@@ -11,7 +11,12 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [ ] Primo ship "Start 1.0.0.51" + pull request in bozza (arena-1.0.0.51 → main)
 
 ## Parte A — TempAlias (media)
-- [ ] Piano in questo file (file, comandi, testid, test)
+- [x] Piano TempAlias (sessione `arena/0dc71192-nexus`; il merge del precedente `origin/arena-1.0.0.51` è già incluso).
+  - `alias.rs`: client addy v1 e viste tipizzate, con il CredentialVault condiviso; timeout e messaggi senza segreti.
+  - `lib.rs`: alias_connect/disconnect/status/list/create/set_active/delete, validazione di chiave, pagina, id e descrizione.
+  - Wrapper di Temp Mail, tab persistente, navigazione e Settings › Accounts; testid `alias-connect`, `alias-list`, `alias-new`, `alias-delete`.
+  - Server HTTP locale: autenticazione, lifecycle completo, paginazione, limiti, indisponibilità e mancata divulgazione della chiave.
+  - `qa/tempalias.mjs`: attraversare entrambe le sezioni, verificare stati ed errori; foto desktop/telefono nei tre temi.
 - [ ] Motore `alias.rs` (addy.io API v1, chiave in CredentialVault) + test con server finto
 - [ ] Comandi in dispatch: alias_connect/disconnect/status/list/create/set_active/delete
 - [ ] Pagina: TempAlias (label/subtitle, id 'tempmail'), SegmentedGlassBar Temp Mail/Alias, schermata connect, lista alias, New alias modal, Settings › Accounts
