@@ -5,7 +5,7 @@ export { iso };
 export async function mock(p, over = {}) { const m = { ...full, ...over }; await p.route('**/api/rpc', async (r) => { const b = r.request().postDataJSON(); const f = m[b.cmd]; if (!f) return r.continue(); await r.fulfill({ json: { ok: true, data: f(b.args ?? {}) } }); }); }
 export const act = {
   tempalias: async p => { await p.getByTestId('alias-tab-alias').click(); await p.getByTestId('alias-list').waitFor(); },
-  tempmail: async (p) => { await p.locator('[data-testid="tempmail-msg-row-m1"]').click(); }, tempnumber: async (p) => { await p.locator('[data-testid="tempnumber-favorite-row-+15550100123"]').click(); },
+  tempmail: async (p) => { await p.getByTestId('alias-tab-mail').click(); await p.locator('[data-testid="tempmail-msg-row-m1"]').click(); }, tempnumber: async (p) => { await p.locator('[data-testid="tempnumber-favorite-row-+15550100123"]').click(); },
 };
 if (process.argv[1].endsWith('look.mjs')) {
   const [tm, wh, out, kind, ...pages] = process.argv.slice(2); const [w, h] = wh.split('x').map(Number); const [a, m] = tm.split('-'); await setTheme(a, m);

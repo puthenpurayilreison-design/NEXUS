@@ -701,6 +701,7 @@ impl NexusEngine {
             ("home", "Home Dashboard", "System telemetry, download speed & quick widgets"),
             ("ai", "NEXUS AI (Qwen 3.5 / Ollama)", "Local Qwen 3.5 assistant, streaming reasoning, vision & code studio"),
             ("media", "Universal Media Downloader", "YouTube, TikTok, Instagram, Facebook, X, Vimeo, SoundCloud and other sites"),
+            ("transfers", "NEXUS Transfers", "Send a file with a link that expires"),
             ("live", "NEXUS Live", "Your own M3U and Xtream playlists, TV guide and favourites"),
             ("downloads", "Advanced Download Manager", "Multi-thread queue, HTTP Range pause/resume, speed limits"),
             ("converter", "Universal File Converter", "Video, Audio, Image, Document & Archive conversion suite"),

@@ -13,8 +13,8 @@ try {
   await p.getByRole('button',{name:'Use in chat'}).click();ok(await t('ai-composer-input').inputValue()==='12 people joined.','use without sending');await t('ai-humanize').click();
   await edit('È importante sottolineare che 15 persone sono arrivate.');ok(await t('humanizer-result').innerText()==='15 persone sono arrivate.','Italian edit');
   await edit('Wrong number 12');ok(await t('humanizer-warning').isVisible(),'changed fact flagged after retry');
-  await p.keyboard.press('Escape');fs.mkdirSync('s43',{recursive:true});for(const [theme,mode] of [['nexus','light'],['glassmorphism','dark'],['gold','dark']])for(const [width,height] of [[1440,900],[390,844]]){
-    await setTheme(theme,mode);await p.setViewportSize({width,height});await p.reload();await t('ai-humanize').click();await edit('È importante sottolineare che 15 persone sono arrivate.');await p.screenshot({path:`s43/humanizer-${theme}-${width}.jpg`,quality:80});await p.keyboard.press('Escape');
+  await p.getByRole('dialog',{name:'Humanize',exact:true}).getByRole('button',{name:'Close dialog'}).click();fs.mkdirSync('s43',{recursive:true});for(const [theme,mode] of [['nexus','light'],['glassmorphism','dark'],['gold','dark']])for(const [width,height] of [[1440,900],[390,844]]){
+    await setTheme(theme,mode);await p.setViewportSize({width,height});await p.reload();await t('ai-humanize').click();await edit('È importante sottolineare che 15 persone sono arrivate.');await p.screenshot({path:`s43/humanizer-${theme}-${width}.jpg`,quality:80});await p.getByRole('dialog',{name:'Humanize',exact:true}).getByRole('button',{name:'Close dialog'}).click();
   }
   assert.deepEqual(errors,[]);console.log(`${n} ok, 0 failed`);
 }finally{await browser.close();}

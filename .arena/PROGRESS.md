@@ -134,10 +134,14 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 ---
 
 ## Decisioni prese
-- (da compilare durante il lavoro)
+- Dati di piano mancanti nella risposta addy.io: nessun limite inventato. Solo il motore usa chiave e API; nessuna registrazione account in NEXUS.
 
 ## Scoperte
-- (da compilare durante il lavoro)
+- CI di `99e38a1`: TypeScript/build e smoke **17 ok, 0 failed**. Suite Transfers 15/15; share_page 70/70; media_real 41/41; dl_real 21/21; pages 55/55. I quattro test Rust di Transfers sono verdi. Nessun servizio cloud reale né dispositivo fisico provato.
+- Audit telefono `ui.txt`: `NAME button.nx-search` e `TINY 10px ... nexus-tab-label`; aggiunti nome accessibile e carattere da 11px. Audit completo E ancora aperto.
+- F: scala loghi misurata sui pixel alpha originali; per i due loghi larghi uguagliata l’area, non stirata l’altezza (i due criteri non possono valere contemporaneamente a proporzioni fisse). Rigenerazione locale identica byte per byte.
 
 ## Problemi aperti (errore esatto)
-- (da compilare durante il lavoro)
+- `99e38a1`: `alias::tests::round_trip_through_vault_and_http`: `called Result::unwrap_err() on an Ok value` nella prova servizio giù. Fermare l'accept loop non chiude una connessione keep-alive già accettata. Corretto il fixture (porta chiusa separata), senza modificare il comportamento del motore. 285 altri test Rust passati, 2 ignorati; host non eseguito dopo il fallimento core.
+- `qa/tempalias.mjs`: `nexus-modal-backdrop ... intercepts pointer events`. Dopo il limite l'editor ha una descrizione non salvata: per progetto Escape non la scarta. Il test ora preme Close dialog e attende la chiusura; non si forza il clic sullo switch.
+- `99e38a1` media_real è passato ma nel suo log compaiono errori CSP preesistenti di anteprima per i server finti 8898/8899; non indebolire la CSP. G/F e le correzioni A/E in attesa della CI successiva. Non rilasciare.

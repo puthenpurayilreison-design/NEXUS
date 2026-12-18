@@ -1117,7 +1117,7 @@ export const App: React.FC = () => {
       <div className="flex-1 flex flex-col h-full min-w-0 relative z-10 nexus-tabbar-pad">
         <header data-surface="liquid-glass-topbar" className="nx-bar" data-over={under || undefined}>
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <button type="button" data-testid="global-search-trigger" className="nx-search" onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setSearchOpen(true); }}>
+            <button type="button" data-testid="global-search-trigger" aria-label="Search NEXUS" className="nx-search" onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setSearchOpen(true); }}>
               <Search size={15} /><span>Search or paste a link</span><kbd>Ctrl K</kbd>
             </button>
             {/* The name of the page comes up here when its title has scrolled away. */}

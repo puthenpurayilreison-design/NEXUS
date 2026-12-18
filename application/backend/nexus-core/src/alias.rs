@@ -233,7 +233,11 @@ mod tests {
         api.edit(id,"Edited").await.unwrap();
         api.delete(id).await.unwrap();
         assert!(api.create("quota",Some("example.test"),None).await.unwrap_err().said().contains("limit"));
-        task.abort(); let _ = task.await;
+        // Aborting axum's accept loop does not kill keep-alive connections.
+        // Reserve a fresh port until the server has stopped, then close it.
+        let down = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        api.base = format!("http://{}",down.local_addr().unwrap());
+        task.abort(); let _ = task.await; drop(down);
         assert!(api.status().await.unwrap_err().said().contains("reach"));
         assert_eq!(api.disconnect().unwrap()["connected"],false);
         assert!(!vault.has_secret(KEY));

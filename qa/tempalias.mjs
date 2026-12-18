@@ -20,7 +20,7 @@ try {
   await p.reload(); await t('alias-new').waitFor(); ok(await t('alias-list').isVisible(), 'last section remembered');
   async function create(note) { await t('alias-new').click(); await t('alias-description').fill(note); await t('alias-save').click(); }
   await create('Bookshop'); await t('alias-list').getByText('Bookshop').waitFor();
-  await create('Another'); await t('alias-error').waitFor(); ok(/limit/i.test(await t('alias-error').innerText()), 'plan limit'); await p.keyboard.press('Escape');
+  await create('Another'); await t('alias-error').waitFor(); ok(/limit/i.test(await t('alias-error').innerText()), 'plan limit'); await p.getByRole('dialog').getByRole('button',{name:'Close dialog'}).click(); await p.getByRole('dialog').waitFor({state:'hidden'});
   const change = async value => { await t('alias-active').locator('..').click(); await p.waitForFunction(v => document.querySelector('.alias-address')?.dataset.active === String(v),value); };
   await change(false); await change(true); ok(await t('alias-active').isChecked(), 'forwarding restored');
   const menu = async name => { await t('alias-actions').click(); await p.getByRole('menuitem',{name,exact:true}).click(); };
