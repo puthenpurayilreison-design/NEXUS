@@ -12,7 +12,7 @@ pub(crate) fn query(prompt: &str) -> Option<(&'static str, &str)> {
     static CIDR: OnceLock<Regex> = OnceLock::new();
     static MODE: OnceLock<Regex> = OnceLock::new();
     let q = prompt.trim();
-    if let Some(c)=CIDR.get_or_init(||Regex::new(r"^(?i:(?:(?:calculate|calcola)\s+)?(?:CIDR|subnet|sottorete)(?:\s+(?:for|di))?)\s*:?\s*([a-fA-F0-9:.]+/\d{1,3})[?]?$" ).unwrap()).captures(q){return Some(("subnet",c.get(1)?.as_str()));}
+    if let Some(c)=CIDR.get_or_init(||Regex::new(r"^(?i:(?:(?:calculate|calcola)\s+)?(?:CIDR|subnet|sottorete)(?:\s+(?:for|di))?)(?:\s*:\s+|\s+)([a-fA-F0-9:.]+/\d{1,3})[?]?$" ).unwrap()).captures(q){return Some(("subnet",c.get(1)?.as_str()));}
     let c=MODE.get_or_init(||Regex::new(r"^(?i:(?:unix permissions|permessi unix|chmod))\s*:?\s*([0-7]{3,4}|[-rwxstST]{9})[?]?$" ).unwrap()).captures(q)?;
     Some(("unix_mode", c.get(1)?.as_str()))
 }
