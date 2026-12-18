@@ -10,6 +10,7 @@ while read -r f; do
     *Transfers.tsx|*/transfers.css|qa/transfers.mjs) add transfers transfers;;
     */humanizer.rs|*/data/humanizer/*) RUST=yes; add ai humanizer;;
     *HumanizeDialog.tsx|*/humanizer.css|qa/humanizer.mjs) add ai humanizer;;
+    qa/ai_exam/*|*/data/science/*) RUST=yes; add ai pages;;
     */sponsorblock.rs|*/gallery.rs) RUST=yes; add "settings media" media_extras;;
     *SponsorOptions.tsx|qa/media_extras.mjs) add "settings media" media_extras;;
     */alias.rs) RUST=yes; add tempalias tempalias;;

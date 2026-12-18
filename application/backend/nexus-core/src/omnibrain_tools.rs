@@ -48,6 +48,9 @@ pub struct OmniToolOutput {
 pub fn tool_registry_definitions() -> Vec<OmniToolDefinition> {
     vec![
         OmniToolDefinition {
+            name:"molar_mass".into(),title:"Molar mass".into(),category:"chemistry".into(),description:"Conventional molar mass of a neutral formula, including grouped atoms and hydrates.".into(),deterministic:true,timeout_ms:100,permission_scope:"pure_compute".into(),input_schema:json!({"type":"object","properties":{"formula":{"type":"string"}}}),output_schema:json!({"type":"object","properties":{"value":{"type":["string","null"]},"unit":{"type":"string"}}}),
+        },
+        OmniToolDefinition {
             name: "calculator".into(),
             title: "Precision AST Calculator".into(),
             category: "math".into(),
@@ -3967,7 +3970,8 @@ mod tests {
 
     #[test]
     fn test_precision_calculator_and_modular_pow() {
-        assert_eq!(tool_registry_definitions().len(), 18);
+        assert_eq!(tool_registry_definitions().len(), 19);
+        assert!(tool_registry_definitions().iter().any(|d| d.name=="molar_mass" && d.deterministic));
         let c1 = run_calculator_on_prompt(
             "Calculate ((37 * 43) + sqrt(1764) - (2^10 / 16)) * 3 exactly.",
         )

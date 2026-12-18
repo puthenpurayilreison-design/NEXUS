@@ -373,7 +373,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `activity.rs` | 248 | everything NEXUS is working on right now, in one list. |
-| `ai.rs` | 4675 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
+| `ai.rs` | 4676 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `alias.rs` | 246 | Permanent forwarding addresses via addy.io API v1. |
 | `analyzer.rs` | 3520 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 392 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
@@ -389,7 +389,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `gallery.rs` | 48 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
 | `humanizer.rs` | 120 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2528 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2529 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -397,10 +397,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media_jobs.rs` | 981 | job control and format facts for the Media Downloader. |
 | `media_runner.rs` | 1926 | lifecycle of a media download: queue, run, cancel, retry, library. |
 | `media.rs` | 3220 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
+| `omnibrain_chemistry.rs` | 78 | Table-based neutral-formula calculator. |
 | `omnibrain_policy.rs` | 1884 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
 | `omnibrain_router.rs` | 1089 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
-| `omnibrain_tools.rs` | 4216 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
-| `omnibrain_verifier.rs` | 757 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
+| `omnibrain_tools.rs` | 4220 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
+| `omnibrain_verifier.rs` | 761 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
 | `pdf_studio.rs` | 2648 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
 | `phone.rs` | 229 | Use NEXUS from a phone on the same Wi-Fi. |
 | `pictures.rs` | 503 | opening a picture the way it is meant to be seen. |
@@ -511,7 +512,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `ci/browser_e2e.sh` | 185 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 31 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/changed.sh` | 32 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 104 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
@@ -741,4 +742,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-334 files, 124,323 lines. Made from the code of version 1.0.0.51.
+335 files, 124,412 lines. Made from the code of version 1.0.0.51.

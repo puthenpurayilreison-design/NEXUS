@@ -43,7 +43,8 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [ ] Rilettura, check, ship, wait verde
 
 ## Parte C — Omnibrain AI esperta (grande)
-- [ ] Piano
+- [x] Piano: primo incremento puramente locale — anagrafica dei 118 elementi riconosciuti, pesi atomici CIAAW separati da numeri di massa isotopici, parser di formule con parentesi e idrati, risultato con unità e provenienza; casi noti e input non supportati. Poi estendere gli altri strumenti, revisore e matrice d’esame per campo. Non contare come verificata una risposta senza riscontro.
+- [x] Prima implementazione C (solo chimica): 118 elementi, 84 pesi convenzionali CIAAW, nessun peso inventato per gli elementi senza valore. Calcolatore massa molare EN/IT con gruppi/idrati e astensione; 14 quesiti di chimica collegati al test Rust (non è ancora l’esame completo). Test Rust non ancora eseguiti.
 - [ ] Dati offline `data/science/*.json` (CODATA, IUPAC, materiali, SI, resistori, porte/servizi, HTTP) con campo source
 - [ ] Strumenti nuovi in omnibrain_tools.rs (matematica, chimica, fisica, meccanica, informatica/cyber difensiva) + ≥6 test ciascuno
 - [ ] build_dynamic_directive: struttura risposta esperta, numeri solo dagli strumenti, onestà

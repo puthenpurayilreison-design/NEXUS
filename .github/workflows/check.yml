@@ -74,7 +74,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/engine
-          key: engine-${{ hashFiles('application/backend/**/*.rs', 'application/backend/**/Cargo.*', 'application/frontend/index.html') }}
+          key: engine-${{ hashFiles('application/backend/**/*.rs', 'application/backend/nexus-core/data/**', 'application/backend/**/Cargo.*', 'application/frontend/index.html') }}
       - name: libraries of the engine
         if: steps.pages.outcome != 'failure' && ((steps.what.outputs.SUITES != '' && steps.engine.outputs.cache-hit != 'true') || steps.what.outputs.RUST == 'yes')
         uses: actions/cache@v4

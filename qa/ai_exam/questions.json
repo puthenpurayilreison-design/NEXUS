@@ -1,0 +1,114 @@
+[
+  {
+    "field": "chemistry",
+    "question": "What is the molar mass of H2O?",
+    "expected": 18.015,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Massa molare di O2?",
+    "expected": 31.998,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Calculate the molar mass of CO2",
+    "expected": 44.009,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Molar mass: NaCl",
+    "expected": 58.44,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Calcola la massa molare di Ca(OH)2",
+    "expected": 74.092,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Molar mass of CuSO4·5H2O?",
+    "expected": 249.677,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Molar mass of Al2(SO4)3",
+    "expected": 342.132,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Massa molare di Mg(OH)2",
+    "expected": 58.319,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Molar mass of NH3?",
+    "expected": 17.031,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Massa molare di CaCO3?",
+    "expected": 100.086,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Molar mass of NaHCO3",
+    "expected": 84.006,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Molar mass of H2O2",
+    "expected": 34.014,
+    "tolerance": 0.01,
+    "unit": "g/mol",
+    "source": "CIAAW standard atomic weights (2021); sum of stoichiometric counts × conventional weight"
+  },
+  {
+    "field": "chemistry",
+    "question": "Molar mass of Og?",
+    "expected": null,
+    "tolerance": null,
+    "unit": null,
+    "source": "CIAAW 2021: no conventional atomic weight for Og; IUPAC: Xx is not an element symbol"
+  },
+  {
+    "field": "chemistry",
+    "question": "Massa molare di Xx?",
+    "expected": null,
+    "tolerance": null,
+    "unit": null,
+    "source": "CIAAW 2021: no conventional atomic weight for Og; IUPAC: Xx is not an element symbol"
+  }
+]

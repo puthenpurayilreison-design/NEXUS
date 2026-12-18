@@ -48,3 +48,14 @@ of the community dataset requires separate permission.
 contributors, GPL-2.0-only. Optional, separately installed executable; NEXUS
 does not link its code. [Source and license for the pinned GitHub release](https://github.com/mikf/gallery-dl/tree/v1.31.10).
 The installer verifies the official per-asset SHA-256 before replacing the binary.
+
+### Local element reference
+
+`data/science/elements.json` includes adapted element descriptors from
+[Bowserinator/Periodic-Table-JSON](https://github.com/Bowserinator/Periodic-Table-JSON/tree/a4859536499c2cb7ddf2666d8273e4ec98084d0a)
+and its contributors, under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+The adapted data file is distributed under the same license. Retained only the
+118 named elements, omitted prose and images, left f-block groups unspecified.
+Weights are conventional, not exact isotope masses: [CIAAW](https://ciaaw.org/atomic-weights.htm),
+2021 table as transcribed in [periodictable](https://github.com/python-periodictable/periodictable/blob/c84e81fde0d34e2cf2092c95097787813ae06a9f/periodictable/mass.py).
+No conventional weight is substituted for elements without one.

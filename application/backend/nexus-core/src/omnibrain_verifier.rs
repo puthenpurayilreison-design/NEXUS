@@ -261,6 +261,10 @@ pub fn verify_and_reconcile_response(
         report.checks_run += 1;
 
         let represented = match t.tool.as_str() {
+            "molar_mass" => t.structured["value"].as_str().is_some_and(|expected| {
+                // The number and unit must belong to the same quantity.
+                reconciled.split("g/mol").take(reconciled.matches("g/mol").count()).any(|before|before.trim_end().split_whitespace().last().is_some_and(|word|says_number(word.trim_matches('*'),expected)))
+            }),
             "calculator" => t
                 .structured
                 .get("result")

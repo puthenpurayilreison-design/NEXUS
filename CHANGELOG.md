@@ -8,6 +8,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### Novità
 
+- **NEXUS AI, chimica offline.** Massa molare di formule neutre con parentesi e idrati, usando i pesi atomici convenzionali CIAAW. Nessun valore stimato per gli elementi senza peso convenzionale.
 - **Album pubblici.** Nel Media Downloader puoi installare gallery-dl con verifica SHA-256, leggere un post senza account e scegliere i file da salvare.
 - **Video YouTube.** SponsorBlock può segnare i segmenti come capitoli o rimuoverli con FFmpeg. NEXUS mostra il tempo risparmiato solo quando le durate confermano il taglio.
 - **Crediti.** Tre ruoli, loghi originali con dimensioni misurate e una sequenza che si ferma sulla sfera di NEXUS.
