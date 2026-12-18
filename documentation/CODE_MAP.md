@@ -209,14 +209,14 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `AboutModal.tsx` | 146 | Names, roles, sentences and logos are in content/credits.ts |
+| `AboutModal.tsx` | 96 | Names, roles, sentences and logos are in content/credits.ts |
 | `ActionMenu.tsx` | 157 | The "more" button of a row. |
 | `AiMarkdown.tsx` | 1206 | The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. |
 | `AiOrb.tsx` | 22 | The face of NEXUS AI: the owner's own glass sphere with the N (`public/ai/sphere.webp`; change that file to change it everywhere). |
 | `CountryFlag.tsx` | 91 | Bundled country-flag assets (user-provided, ). |
 | `CreditsDots.tsx` | 73 | For computers without WebGL: the film of CreditsShow with fewer points. |
-| `CreditsFace.tsx` | 110 | The icons of the credits answer the hand: they grow when it comes near, like a Dock, lean towards it, give way when pressed and turn over when let go. |
-| `CreditsShow.tsx` | 322 | The film behind the credits: 26 000 lights, placed by the graphics chip. |
+| `CreditsFace.tsx` | 103 | The icons of the credits answer the hand: they grow when it comes near, like a Dock, lean towards it, give way when pressed and turn over when let go. |
+| `CreditsShow.tsx` | 22 | One credit at a time. |
 | `GlassLights.tsx` | 28 | The soft lights behind the glass theme. |
 | `GlassUI.tsx` | 2091 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
 | `LiveChart.tsx` | 599 | Live chart of one or more measurements over time. |
@@ -279,6 +279,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `aliases.css` | 14 | Forwarding addresses: readable rows, native controls and theme-owned colours. |
 | `analyzer.css` | 258 | the drawing of the computer |
 | `cleaner.css` | 190 | System Cleaner |
+| `credits.css` | 4 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
 | `files.css` | 163 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 105 | Glassmorphism. |
@@ -303,7 +304,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `credits.ts` | 36 | CREDITS: everything you can read or see there is in this file. |
+| `credits.ts` | 69 | CREDITS: everything you can read or see there is in this file. |
 
 ### Page: types of what the engine sends
 
@@ -441,7 +442,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `audit.mjs` | 39 | Helper of the tests |
 | `clean_look.mjs` | 10 | Helper of the tests |
 | `clean_real.mjs` | 30 | own files need a second yes |
-| `credits.mjs` | 9 | Helper of the tests |
+| `credits.mjs` | 25 | Verify the editorial sequence, keyboard controls and actual visible dimensions of the original logos. |
 | `cv_old.mjs` | 8 | Helper of the tests |
 | `cv_probe.mjs` | 7 | Has: conv, sh, px |
 | `demo_data.mjs` | 31 | Made-up answers for mail, numbers, TV and chat. |
@@ -514,6 +515,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ci/shots_proxy.mjs` | 102 | Proxy di sanitizzazione per screenshot ufficiali: ascolta :4177, inoltra a nexus-host reale su :4178 e riscrive i dati di sistema REALI (hostname, OS, kernel, CPU, RAM, storage, uptime, path) con valo |
 | `ci/wine_shutdown.sh` | 157 | wine_shutdown.sh <wine-qa-dir> <path-to-nexus-exe> Runs the README 1.0.0.42 point-1 protocol (window close / restart / tray / folder dialog) under Wine + Xvfb and prints a PASS/FAIL line per check. |
 | `codemap.mjs` | 112 | Writes documentation/CODE_MAP.md: every source file with its size and what it is, and every command of the engine with the files of the page that call it. |
+| `credits-logos.mjs` | 13 | Measure alpha bounds with ImageMagick; update optical placement without touching source artwork. |
 | `demo.mjs` | 67 | ./nexus demo: the real pages with made-up answers. |
 | `nexus_setup.nsi` | 90 |  |
 
@@ -733,4 +735,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-328 files, 124,391 lines. Made from the code of version 1.0.0.51.
+330 files, 124,100 lines. Made from the code of version 1.0.0.51.

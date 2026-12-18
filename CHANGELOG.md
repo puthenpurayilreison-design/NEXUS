@@ -8,6 +8,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### Novità
 
+- **Crediti.** Tre ruoli, loghi originali con dimensioni misurate e una sequenza che si ferma sulla sfera di NEXUS.
 - **Humanizer (in sviluppo).** NEXUS AI può riscrivere un testo in italiano o inglese con il modello locale e segnalare numeri, link, citazioni o codice da ricontrollare.
 - **TempAlias (in sviluppo).** Il motore comunica con addy.io e conserva la chiave nel portachiavi protetto di NEXUS.
 - **Transfers (in sviluppo).** Un file scelto o un download completato si può condividere con un link o un QR. Litterbox ha una scadenza scelta; Pixeldrain usa i limiti dell’account collegato.

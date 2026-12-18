@@ -22,8 +22,7 @@ export type Who = keyof typeof PEOPLE;
 export const ROLES: { role: string; who: Who[]; together?: boolean }[] = [
   { role: 'Idea and direction', who: ['reison'] },
   { role: 'Design and code', who: ['arena', 'claude'], together: true },
-  { role: 'Assistants', who: ['reison', 'chatgpt', 'gemini'] },
-  { role: 'General Help', who: ['arena', 'chatgpt', 'grok', 'gemini'] },
+  { role: 'Assistants', who: ['chatgpt', 'gemini', 'grok'] },
 ];
 
 export const TEXT = {
@@ -33,3 +32,37 @@ export const TEXT = {
   pairNote: 'They built NEXUS together, with Reison directing.',
   thanks: 'Thanks to the open source projects inside NEXUS. Open source: Humanizer by Siqi Chen (MIT).',
 };
+
+// Generated optical placements (scripts/credits-logos.mjs).
+export const LOGOS = {
+  "arena": {
+    "width": 101.21201,
+    "x": 0,
+    "y": 0
+  },
+  "claude": {
+    "width": 93.23467,
+    "x": -0.07143,
+    "y": -0.07143
+  },
+  "reison": {
+    "width": 88.53524,
+    "x": 0,
+    "y": 0
+  },
+  "chatgpt": {
+    "width": 82.28571,
+    "x": 0,
+    "y": 0
+  },
+  "gemini": {
+    "width": 79.05882,
+    "x": 0,
+    "y": 0
+  },
+  "grok": {
+    "width": 83.13402,
+    "x": 0,
+    "y": 0
+  }
+} as const;

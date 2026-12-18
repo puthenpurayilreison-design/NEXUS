@@ -62,16 +62,22 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [ ] Rilettura, check, ship, wait verde
 
 ## Parte E — Stile Apple su tutta l'app (grande)
+- [x] Piano audit: `qa/ui.mjs` per tutte le route nei tre temi e tre dimensioni, inclusi Alias e Transfers; esaminare gli esiti per pagina prima di toccare CSS o movimenti. Verificare anche le finestre sovrapposte e gli stati di errore. Non modificare i mondi YouTube/TikTok.
 - [ ] Passare tutte le pagine (chiaro/scuro/Gold, 1440×900, 1024×700, 390×844) secondo §7
 - [ ] Mondi 3D Media Downloader: non tornare indietro su YouTube/TikTok; stessa regola per Instagram/Facebook/X/sito
 - [ ] Foto ./nexus wait; ./nexus test ui solo se c'è già un browser
 - [ ] Rilettura, check, ship, wait verde
 
 ## Parte F — Crediti (piccola)
-- [ ] ROLES in content/credits.ts ESATTAMENTE: Idea and direction (Reison); Design and code (Arena AI × Claude); Assistants (ChatGPT, Gemini, Grok AI). "General Help" rimosso del tutto
-- [ ] scripts/credits-logos.mjs: fattore di scala per logo in credits.ts (stesso peso ottico); stessa piastrella per tutti
-- [ ] Animazione stile Apple (un ruolo alla volta, loghi a 70–90 ms, Design and code da lati opposti con linea di luce, finale sfera NEXUS, Dock, frecce/Esc/rivedi, reduced motion)
-- [ ] Test qa/credits.mjs aggiornati (3 ruoli esatti, no "General Help", altezza visiva ±6%, no deformazioni, frecce/Esc, quiet, console)
+- [x] Piano: `credits.ts` contiene i tre ruoli; `scripts/credits-logos.mjs` misura le alpha box originali e registra le scale, senza modificare immagini.
+  - Nessun comando del motore oltre ad `app_info` già presente.
+  - Presentare un ruolo per volta (titolo 300 ms, poi loghi sfalsati di 80 ms). Solo la coppia entra da lati opposti; linea breve poi ×. Sfera ferma al termine.
+  - Riutilizzare Dock e focus trap; frecce, Esc, replay; reduced motion mostra subito tutti i ruoli, senza film in background.
+  - `qa/credits.mjs`: ruoli e nomi, geometria misurata sui pixel alpha, nessun logo deformato, quiete finale e navigazione.
+- [x] ROLES in content/credits.ts ESATTAMENTE: Idea and direction (Reison); Design and code (Arena AI × Claude); Assistants (ChatGPT, Gemini, Grok AI). "General Help" rimosso del tutto
+- [x] scripts/credits-logos.mjs: fattore di scala per logo in credits.ts (stesso peso ottico); stessa piastrella per tutti
+- [x] Sequenza implementata e compilata: animazione stile Apple (un ruolo alla volta, loghi a 70–90 ms, Design and code da lati opposti con linea di luce, finale sfera NEXUS, Dock, frecce/Esc/rivedi, reduced motion)
+- [ ] Test qa/credits.mjs aggiornati, da provare su GitHub (3 ruoli esatti, no "General Help", altezza visiva ±6%, no deformazioni, frecce/Esc, quiet, console)
 - [ ] Rilettura, check, ship, wait verde
 
 ## Parte G — Humanizer (piccola)
