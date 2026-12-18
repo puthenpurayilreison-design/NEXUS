@@ -30,7 +30,7 @@ export const TEXT = {
   madeBy: 'Made by Reison',
   pair: 'Arena × Claude',
   pairNote: 'They built NEXUS together, with Reison directing.',
-  thanks: 'Thanks to the open source projects inside NEXUS. Open source: Humanizer by Siqi Chen (MIT).',
+  thanks: 'Built with open source: yt-dlp, FFmpeg, gallery-dl, Tesseract OCR, Humanizer by Siqi Chen, oxipng and mozjpeg. Thank you.',
 };
 
 // Generated optical placements (scripts/credits-logos.mjs).

@@ -14,6 +14,9 @@ import { onPhone } from '../utils/phone';
 import type { DownloadOverview, MediaHistoryEntry } from '../types/nexus';
 import '../styles/transfers.css';
 
+/** What the person reads for each state of a transfer. */
+const STATUS_WORD: Record<string, string> = { uploading: 'Sending', ready: 'Ready', expired: 'Expired', deleted: 'Deleted', failed: 'Not sent' };
+
 interface Status {
   has_key: boolean;
   litterbox_limit: number;
@@ -262,7 +265,7 @@ export function Transfers() {
                 <div className="tr-job" key={r.id}>
                   <Row
                     title={r.name}
-                    note={`${formatBytes(r.size)} · ${r.service === 'pixeldrain' ? 'Pixeldrain' : 'Litterbox'} · ${r.status}`}
+                    note={`${formatBytes(r.size)} · ${r.service === 'pixeldrain' ? 'Pixeldrain' : 'Litterbox'} · ${STATUS_WORD[r.status] ?? r.status}`}
                   >
                     <ActionMenu
                       label={`Actions for ${r.name}`}
@@ -298,7 +301,7 @@ export function Transfers() {
                           : ''}
                       </small>
                       <button
-                        className="rw-btn"
+                        className="rw-btn tr-cancel"
                         data-testid="transfers-cancel"
                         onClick={() => action(() => nexusRpc('transfers_cancel', { id: r.id }))}
                       >
@@ -306,7 +309,12 @@ export function Transfers() {
                       </button>
                     </div>
                   )}
-                  {r.status === 'ready' && r.expires && <small>Available until {new Date(r.expires).toLocaleString()}</small>}
+                  {r.status === 'ready' && r.expires && (
+                    <small className="tr-until">
+                      Available until{' '}
+                      {new Date(r.expires).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </small>
+                  )}
                   {r.error && <small>{r.error}</small>}
                 </div>
               ))}

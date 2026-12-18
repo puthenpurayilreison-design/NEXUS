@@ -196,7 +196,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `SystemCleaner.tsx` | 223 | System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. |
 | `TempMail.tsx` | 1351 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 716 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
-| `Transfers.tsx` | 377 | Send a picked file or a completed download, then share its expiring link. |
+| `Transfers.tsx` | 385 | Send a picked file or a completed download, then share its expiring link. |
 | `UniversalCompressor.tsx` | 344 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
 | `vault/Detail.tsx` | 160 | Digits and signs in their own colour, so O and 0 cannot be mixed up. |
 | `vault/Dial.tsx` | 72 | The lock of the vault. |
@@ -279,10 +279,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `ai.css` | 160 | NEXUS AI: one window, from the bar above to the bottom edge. |
-| `aliases.css` | 77 | Forwarding addresses: readable rows, native controls and theme-owned colours. |
+| `aliases.css` | 97 | Forwarding addresses: readable rows, native controls and theme-owned colours. |
 | `analyzer.css` | 258 | the drawing of the computer |
 | `cleaner.css` | 190 | System Cleaner |
-| `credits.css` | 135 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
+| `credits.css` | 141 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
 | `files.css` | 163 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 105 | Glassmorphism. |
@@ -298,7 +298,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `shell.css` | 181 | The frame: the bar on the left, the bar above, the colour of each page. |
 | `showcase.css` | 160 | Small scenes that show what a tool can do (components/Showcase.tsx). |
 | `tools.css` | 141 | Kinds, the form, the code: three panes of one window. |
-| `transfers.css` | 58 | Transfers window: a quiet send form, followed by real transfer receipts. |
+| `transfers.css` | 101 | Transfers window: a quiet send form, followed by real transfer receipts. |
 | `vault.css` | 200 | Private Vault |
 | `widgets.css` | 76 | Pictures inside NEXUS AI answers (components/AiWidgets.tsx). |
 
@@ -762,4 +762,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-354 files, 135,111 lines. Made from the code of version 1.0.0.51.
+354 files, 135,188 lines. Made from the code of version 1.0.0.51.
