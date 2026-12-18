@@ -20,12 +20,12 @@
 | | Pagina | Cosa fa |
 |---|---|---|
 | **Essenziali** | Home | Processore, memoria e disco dal vivo, lavori in corso, file recenti |
-| | NEXUS AI | Chat che gira sul tuo computer, con [Ollama](https://ollama.com) |
+| | NEXUS AI | Chat che gira sul tuo computer, con [Ollama](https://ollama.com): calcoli esatti di scienze e tecnica, revisore senior, grafici e widget nelle risposte |
 | | PC Analyzer | Cosa c'è nel PC, quanto va veloce, cosa parte all'avvio |
 | **Media** | Media Downloader | Video, playlist e audio da pagine pubbliche |
 | **File** | File Converter | Video, audio, immagini, documenti e archivi in un altro formato |
 | | Compressor | Foto, video e PDF più leggeri, cartelle in uno ZIP |
-| | PDF Studio | Unisci, dividi, filigrana, da immagini e in immagini |
+| | PDF Studio | Unisci, dividi, filigrana, da immagini e in immagini, rende cercabili le scansioni (OCR offline) |
 | **Sistema** | Private Vault | Password e note cifrate, apribili solo con la tua password |
 | | System Cleaner | Trova lo spazio sprecato e lo sposta nel cestino |
 | | Settings | Temi, colori, animazioni, limiti |

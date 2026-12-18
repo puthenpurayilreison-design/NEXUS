@@ -93,6 +93,10 @@ Percorsi da `application/frontend/src/`.
 | Album pubblici | `modules/media/EngineDialog.tsx`, `ResultCard.tsx` | `gallery.rs`, `media_engine.rs`, `media_runner.rs` |
 | SponsorBlock | `modules/media/SponsorOptions.tsx`, Settings › Downloads | `sponsorblock.rs`, `media_runner.rs` |
 | Humanizer | `modules/HumanizeDialog.tsx`, `AiAssistant.tsx` | `humanizer.rs`, `data/humanizer/` |
+| NEXUS AI esperta: strumenti esatti di scienze e tecnica, dati di riferimento, revisore senior, esame | `components/AiMarkdown.tsx` | `science/` (`math.rs`, `chem.rs`, `phys.rs`, `it.rs`, `bio.rs`, `data.rs`, `review.rs`), `data/science/*.json`, esame `qa/ai_exam/questions.json` rifatto da `scripts/ai_exam.py` |
+| Widget nelle risposte (grafici, passaggi, confronti, numeri, formule, linea del tempo, circuiti, molecole) | `components/AiWidgets.tsx`, `styles/widgets.css` | istruzioni al modello in `omnibrain_policy.rs` (`expert_line`) |
+| PDF Studio › Searchable (OCR offline, italiano e inglese) | `modules/pdf/SearchTab.tsx`, `utils/ocr.ts`, `public/ocr/` (copiati da `scripts/ocr-assets.mjs`) | `ocr_layer.rs`, `pdf_studio.rs` (`searchable`) |
+| Foto più leggere (mozjpeg, oxipng) | — | `pictures.rs` (`encode_jpeg`, `optimize_png`), `compressor.rs` |
 | NEXUS Transfers | `modules/Transfers.tsx`, `modules/settings/PixelAccount.tsx`, `share/index.html` | `transfers.rs`, `transfers/jobs.rs` |
 | TempAlias: sezione Alias e Accounts | `modules/AliasPanel.tsx`, `SettingsCenter.tsx` | `alias.rs`, `tempmail/keyring.rs` |
 | Temp Mail, Temp Number | `modules/TempMail.tsx`, `modules/TempNumber.tsx` | `tempmail/`, `tempnumber/` |
@@ -188,6 +192,8 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `humanizer` | Riscrittura sul modello finto, confronto fatti e due lingue |
 | `transfers`, `share_page` | Invio, annullamento, servizi finti; pagina pubblica bilingue |
 | `tempalias` | Account e ciclo di vita degli alias, con addy.io locale |
+| `ocr` | PDF Studio › Searchable: foto di una pagina italiana → PDF cercabile, anteprima, Copy text con accenti, niente scaricato da fuori |
+| `ai_widgets` | Tutti i widget delle risposte, JSON rotto mostrato come codice, "checked", tre temi, desktop e iPhone |
 | `pages` | Settings, Temp Mail, Temp Number, LIVE, AI, con dati finti |
 | `credits` | Crediti |
 | `living` | scene tonde della Home |
@@ -198,7 +204,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `vault_real` | Private Vault |
 | `ui` | errori dell'interfaccia in tutti i temi e grandezze: bordi, testi tagliati, sovrapposti o poco leggibili. `./nexus test ui 1440x900 gold-dark media` ne prova una parte |
 | `clean_real` | System Cleaner, con una cartella finta |
-| `engine` | il motore Rust |
+| `engine` | il motore Rust, con l'esame di NEXUS AI (`science::tests::exam`: 202 domande, 11 campi più domande trabocchetto) |
 
 Se un test cerca un testo che hai cambiato apposta, correggi il test.
 

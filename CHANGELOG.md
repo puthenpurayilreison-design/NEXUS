@@ -8,13 +8,21 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### Novità
 
-- **NEXUS AI, chimica offline.** Massa molare di formule neutre con parentesi e idrati, usando i pesi atomici convenzionali CIAAW. Nessun valore stimato per gli elementi senza peso convenzionale.
-- **Album pubblici.** Nel Media Downloader puoi installare gallery-dl con verifica SHA-256, leggere un post senza account e scegliere i file da salvare.
-- **Video YouTube.** SponsorBlock può segnare i segmenti come capitoli o rimuoverli con FFmpeg. NEXUS mostra il tempo risparmiato solo quando le durate confermano il taglio.
-- **Crediti.** Tre ruoli, loghi originali con dimensioni misurate e una sequenza che si ferma sulla sfera di NEXUS.
-- **Humanizer (in sviluppo).** NEXUS AI può riscrivere un testo in italiano o inglese con il modello locale e segnalare numeri, link, citazioni o codice da ricontrollare.
-- **TempAlias (in sviluppo).** Il motore comunica con addy.io e conserva la chiave nel portachiavi protetto di NEXUS.
-- **Transfers (in sviluppo).** Un file scelto o un download completato si può condividere con un link o un QR. Litterbox ha una scadenza scelta; Pixeldrain usa i limiti dell’account collegato.
+- **TempAlias.** La pagina Temp Mail si chiama TempAlias e ha due sezioni: Temp Mail, come prima, e **Alias**: indirizzi permanenti di addy.io che inoltrano alla tua email vera. Ne crei uno per sito e lo spegni con un tocco. La chiave di addy.io resta nel portachiavi protetto di NEXUS (Settings › Accounts).
+- **NEXUS Transfers.** Nuova pagina, subito dopo Media Downloader: mandi un file (anche un download appena finito) con un link che scade. Fino a 1 GB con Litterbox, senza account (1, 12, 24 o 72 ore); oltre, fino a 3 GB e più, con Pixeldrain e la tua chiave. Avanzamento vero, Annulla, QR e link copiato da solo.
+  - Chi riceve il link apre una pagina semplicissima, in italiano o inglese: un pulsante grande giusto per il suo telefono o computer ("Guarda", "Salva sull'iPhone", "Scarica"), "Apri in VLC" sull'iPhone, frasi chiare se il file è scaduto. La pagina va online su GitHub Pages quando il proprietario lo attiva; fino ad allora NEXUS condivide il link diretto.
+- **NEXUS AI esperta in scienze e tecnica.** 42 strumenti esatti in 11 campi: equazioni fino al 4° grado, sistemi, derivate e integrali, frazioni; bilanciamento delle reazioni, moli, gas, pH, diluizioni, tavola periodica; legge di Ohm, resistenze, codice colori; moto, caduta libera, energia, onde, lenti, calore; ingranaggi, coppia e potenza, cilindri idraulici; spazio di frenata e consumi; sottoreti, porte, codici HTTP; CVSS, hash, JWT e forza della propria password (solo difesa); DNA; pianeti, Keplero, terremoti. Dati di riferimento con la loro fonte (CODATA, CIAAW, NASA, IANA, RFC). I numeri vengono dagli strumenti, la risposta segue lo schema dell'esperto e un **revisore senior** la rilegge prima di mostrarla ("Checked and corrected" quando corregge). Un esame di 202 domande controlla tutto a ogni build.
+- **Widget nelle risposte.** NEXUS AI può disegnare grafici (linee, barre, punti) con la tabella dei valori, passaggi numerati, confronti, numeri grandi con il segno "checked", formule con i simboli spiegati, linee del tempo, circuiti di resistenze e molecole. Un widget scritto male diventa un normale blocco di codice.
+- **Humanizer.** In NEXUS AI ("Humanize" nella barra e sotto ogni risposta, anche da Ctrl+K): riscrive un testo togliendo i segni tipici della scrittura AI, in italiano e in inglese, con il modello locale. Mostra cosa ha cambiato e perché, e avvisa se un numero, un link o una citazione è cambiato. Da blader/humanizer (MIT).
+- **Media Downloader.** SponsorBlock toglie o segna sponsor, intro e promemoria dai video YouTube. gallery-dl (si installa da Behind the downloader, con impronta controllata) scarica tutte le foto e i video dei post e degli album pubblici; per i profili privati NEXUS lo dice e non entra.
+- **Foto più leggere.** Compressor e Converter usano mozjpeg per i JPEG (dal 21% al 62% più piccoli nelle prove, con la stessa qualità misurata) e oxipng per ogni PNG finale, senza perdita.
+- **PDF Studio › Searchable.** Un PDF scansionato o le foto di pagine diventano un PDF in cui cercare e copiare il testo; "Copy text" dà solo il testo. Il testo si legge sul computer (Tesseract, italiano e inglese), niente viene mandato fuori. Le pagine restano identiche, il testo sta sotto.
+- **Crediti.** Tre ruoli (Idea and direction: Reison · Design and code: Arena AI × Claude · Assistants: ChatGPT, Gemini, Grok AI), loghi della stessa grandezza visiva, una sequenza in stile presentazione che si ferma sulla sfera di NEXUS, e i progetti open source usati.
+
+### Corretto
+
+- Il calcolo delle sottoreti IPv6 come `::1/128` non perdeva più i due punti iniziali.
+- Barre di avanzamento e misuratori nel colore di NEXUS, non più verde e grigio; stati dei trasferimenti in parole ("Sending", "Ready") e date leggibili.
 
 ## 1.0.0.50
 

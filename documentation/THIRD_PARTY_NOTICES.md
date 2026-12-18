@@ -59,3 +59,30 @@ The adapted data file is distributed under the same license. Retained only the
 Weights are conventional, not exact isotope masses: [CIAAW](https://ciaaw.org/atomic-weights.htm),
 2021 table as transcribed in [periodictable](https://github.com/python-periodictable/periodictable/blob/c84e81fde0d34e2cf2092c95097787813ae06a9f/periodictable/mass.py).
 No conventional weight is substituted for elements without one.
+
+### OCR: tesseract.js and Tesseract data
+
+PDF Studio › Searchable runs [tesseract.js](https://github.com/naptha/tesseract.js) 7 and
+[tesseract.js-core](https://github.com/naptha/tesseract.js-core) 6 (Apache License 2.0), a
+WebAssembly build of [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) (Apache
+License 2.0), in the page. The Italian and English models are the integer `tessdata_best`
+models (Apache License 2.0), packaged by `@tesseract.js-data/ita` and `@tesseract.js-data/eng`
+1.0.0 (MIT). They are copied into `application/frontend/public/ocr/` by
+`scripts/ocr-assets.mjs`, with their SHA-256 in `public/ocr/SHA256SUMS`, so OCR works
+offline and nothing is downloaded at run time.
+
+### Picture encoders: oxipng and mozjpeg
+
+PNG files are optimised without loss by [oxipng](https://github.com/shssoichiro/oxipng)
+(MIT). JPEG files are encoded by [mozjpeg](https://github.com/mozilla/mozjpeg) through the
+[mozjpeg crate](https://github.com/kornelski/mozjpeg-rust) (IJG, BSD-3-Clause and zlib
+licences), linked statically into the engine.
+
+### Science reference data
+
+`application/backend/nexus-core/data/science/` holds values with their source inside each
+file: CODATA 2018 constants (NIST), CIAAW 2021 atomic weights, typical material properties
+(CRC Handbook), the NASA Planetary Fact Sheet, the Mohs scale and the PREM Earth model,
+the IANA port registry, HTTP status codes from RFC 9110 and RFC 6585, and the IEC 60062
+resistor colour code. Facts and measured values are not copyrightable; the files are
+NEXUS's own selection.
