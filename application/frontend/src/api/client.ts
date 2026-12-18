@@ -1,5 +1,6 @@
 /** nexusRpc(): how the page asks the engine, over /api/rpc. Also links to files and small formatters of sizes and times. */
 import { invoke } from '@tauri-apps/api/core';
+import { onPhone } from '../utils/phone';
 
 declare global {
   interface Window {
@@ -137,6 +138,8 @@ export async function nexusRpc<T = unknown>(
       }
 
       const payload = await resp.json().catch(() => null);
+      // A phone that was removed in Settings: the page that asks to pair it again.
+      if (resp.status === 401 && payload?.error === 'PHONE_NOT_PAIRED') window.location.reload();
       if (!resp.ok || !payload?.ok) {
         const code = payload?.error?.code || 'RPC_ERROR';
         const message = payload?.error?.message || `Request failed (${resp.status})`;
@@ -245,6 +248,8 @@ export async function saveOutputFile(path: string, filename?: string): Promise<b
  * on Linux). Works wherever the NEXUS backend runs, i.e. every desktop app.
  */
 export async function revealOutputFile(path: string): Promise<boolean> {
+  // On a phone the folder is on the computer: the file is saved on the phone instead.
+  if (onPhone) return saveOutputFile(path, path.split(/[\\/]/).pop());
   try {
     const res = await nexusRpc<{ opened: boolean }>('open_in_file_explorer', { path });
     return Boolean(res?.opened);
@@ -255,6 +260,11 @@ export async function revealOutputFile(path: string): Promise<boolean> {
 
 /** Opens a finished file with the program the person uses for it. */
 export async function openOutputFile(path: string): Promise<void> {
+  // On a phone it opens in the phone's own player, in a new tab of Safari.
+  if (onPhone) {
+    window.open(getFileUrl(path, true), '_blank', 'noopener');
+    return;
+  }
   await nexusRpc('open_file', { path });
 }
 

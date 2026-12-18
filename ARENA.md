@@ -1,6 +1,6 @@
 # ARENA: parti da qui
 
-Aggiornata alla **1.0.0.48**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
+Aggiornata alla **1.0.0.49**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
 
 Per capire il progetto intero c'è **[documentation/CODE_MAP.md](documentation/CODE_MAP.md)**, in inglese: come parlano pagina e motore, il percorso di ogni azione dal clic al disco, e l'elenco di **tutti i file** e di **tutti i comandi del motore**, rifatto dal codice a ogni `./nexus check`. Se fai così, una modifica piccola prende **10 minuti**, non ore.
 
@@ -22,7 +22,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.49` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.50` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -34,7 +34,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.49
+./nexus new 1.0.0.50
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -96,6 +96,7 @@ Percorsi da `application/frontend/src/`.
 
 | Cosa | File |
 |---|---|
+| **Uso dal telefono** (interruttore, QR, telefoni abbinati) | pagina: `modules/settings/PhonePanel.tsx`, `utils/phone.ts` (`onPhone`, `onIos`), aspetto `styles/phone.css`; motore: `nexus-core/src/phone.rs` (codici e chiavi); la porta per i telefoni: `phone_guard_layer` e `watch_phone_door` in `nexus-host/src/main.rs` |
 | **Dynamic Island** (messaggi e lavori in alto) | `island/`: `index.ts` (come si usa), `kinds.ts` (icone, colori, priorità), `engine.ts` (la coda), `sources.ts` (chi la riempie), `Face.tsx` e `styles/island.css` (come appare), `spring.ts` (le molle), `TestBar.tsx` |
 | **Sfera di NEXUS AI** | l'immagine è `application/frontend/public/ai/sphere.webp`, il movimento `components/AiOrb.tsx` e `styles/showcase.css` (`.ai-orb`) |
 | Finestra di una pagina: barra col nome e colonne (AI, Vault, Temp Mail, Temp Number, QR) | `components/Win.tsx`, `styles/shell.css` (`.nx-win`) |
@@ -163,6 +164,8 @@ Un tipo nuovo è una riga in `island/kinds.ts`. I lavori lunghi (download, conve
 - Una cosa entra una volta e poi sta ferma. Risponde a chi la tocca, non si muove da sola.
 - Testi dell'app in inglese, corti, senza maiuscole a caso. Niente testi sotto gli 11 pixel.
 
+**Telefono**: tutto quello che vale solo per il telefono sta in `styles/phone.css`, sotto `html.nexus-touch` e larghezza fino a 1023 px, così il computer non cambia. Nel codice, `onPhone` dice se la pagina è aperta da un telefono: lì "apri" e "mostra nella cartella" agiscono sul telefono (`openOutputFile`, `revealOutputFile` in `api/client.ts`). I comandi `phone_*` il programma li rifiuta se arrivano da un telefono: non toglierlo.
+
 **Finestre con del testo dentro**: `GlassModal` non si chiude da sola quando c'è qualcosa di scritto (clic fuori, Esc, F5). È voluto, non toglierlo: prima nel Vault si perdeva tutto. Se il contenuto da non perdere non è testo scritto a mano, passa `unsaved`. Per una ricerca, dove non si perde niente, passa `unsaved={false}`.
 
 ## 6. Test
@@ -182,6 +185,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `analyzer` | PC Analyzer e Home su un portatile con due schede grafiche finte |
 | `quiet` | quanto lavora l'app quando nessuno la tocca |
 | `island` | Dynamic Island: coda, priorità, raffiche, fotogrammi |
+| `phone` | uso dal telefono: porta chiusa, abbinamento, aspetto iPhone, telefono rimosso, interruttore spento |
 | `vault_real` | Private Vault |
 | `ui` | errori dell'interfaccia in tutti i temi e grandezze: bordi, testi tagliati, sovrapposti o poco leggibili. `./nexus test ui 1440x900 gold-dark media` ne prova una parte |
 | `clean_real` | System Cleaner, con una cartella finta |

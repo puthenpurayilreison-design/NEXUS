@@ -511,3 +511,11 @@ html[data-user-motion-off='true'] .cr-face > i { display: none; }
 }
 /* Nothing crosses the line of text at the bottom. */
 .md-stage-foot { text-shadow: 0 0 8px var(--media-stage-surface), 0 0 8px var(--media-stage-surface); }
+
+/* Settings, Phone: the code to scan and the three steps beside it */
+.st-phone { display: grid; grid-template-columns: auto 1fr; gap: 6px 22px; align-items: center; padding: 14px 16px; }
+.st-phone img { grid-row: span 3; width: 196px; height: 196px; border-radius: 18px; background: #fff; padding: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }
+.st-phone ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--text-primary); }
+.st-phone p { margin: 0; font-size: 12px; color: var(--text-muted); }
+.st-phone .rw-btn { justify-self: start; }
+@media (max-width: 640px) { .st-phone { grid-template-columns: 1fr; justify-items: center; text-align: left; } .st-phone img { grid-row: auto; } }

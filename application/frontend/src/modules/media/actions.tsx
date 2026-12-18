@@ -5,6 +5,7 @@ import { copyTextToClipboard, formatBytes, openExternalUrl, openOutputFile, reve
 import { ConfirmDialog } from '../../components/GlassUI';
 import type { MenuAction } from '../../components/ActionMenu';
 import { removeMedia, retryMedia } from './mediaStore';
+import { onPhone } from '../../utils/phone';
 
 export type Notify = (msg: string, tone?: 'success' | 'error' | 'info') => void;
 
@@ -21,9 +22,9 @@ export function entryActions(e: MediaHistoryEntry, notify: Notify, askDelete: (e
   const list: MenuAction[] = [];
   if (here) {
     list.push(
-      { id: 'open', label: 'Open in your player', icon: ExternalLink, run: () => void openOutputFile(path).catch((x: unknown) => notify(said(x, 'The file could not be opened.'), 'error')) },
-      { id: 'folder', label: 'Show in folder', icon: FolderOpen, run: () => void revealOutputFile(path).then((ok) => ok || notify('The folder could not be opened.', 'error')) },
-      { id: 'copy', label: 'Save a copy', icon: Download, run: () => void saveOutputFile(path, path.split(/[\\/]/).pop()).then((ok) => ok || notify('The file is not there any more.', 'error')) }
+      { id: 'open', label: onPhone ? 'Play' : 'Open in your player', icon: ExternalLink, run: () => void openOutputFile(path).catch((x: unknown) => notify(said(x, 'The file could not be opened.'), 'error')) },
+      { id: 'folder', label: onPhone ? 'Save to this phone' : 'Show in folder', icon: FolderOpen, run: () => void revealOutputFile(path).then((ok) => ok || notify('The folder could not be opened.', 'error')) },
+      ...(onPhone ? [] : [{ id: 'copy', label: 'Save a copy', icon: Download, run: () => void saveOutputFile(path, path.split(/[\\/]/).pop()).then((ok) => ok || notify('The file is not there any more.', 'error')) }])
     );
   }
   list.push(

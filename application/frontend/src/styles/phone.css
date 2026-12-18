@@ -1,0 +1,42 @@
+/* NEXUS on a phone: touch screens under 1024px, and above all the iPhone in
+   Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`).
+   One menu only, the bar at the bottom; the notch, the rounded corners and the
+   home bar are kept free; no zoom on a double tap or when a field is touched. */
+
+@media (max-width: 1023px) {
+  html.nexus-touch .nexus-sidebar-desktop { display: none; }
+  html.nexus-touch body { overscroll-behavior: none; }
+  html.nexus-touch :is(button, a, [role='button'], input, label) { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+  /* Top bar: below the notch, the search as a round button */
+  html.nexus-touch .nx-bar { height: calc(56px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px)); inset: 0 0 auto 0; }
+  html.nexus-touch main.nx-main { padding-top: calc(64px + env(safe-area-inset-top, 0px)); scroll-padding-top: calc(64px + env(safe-area-inset-top, 0px)); padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); }
+  /* A window (AI, Vault, Mail…) fills what is left between the two bars */
+  html.nexus-touch .nx-win { min-height: calc(100dvh - 76px - env(safe-area-inset-top, 0px) - var(--nexus-tabbar-h) - env(safe-area-inset-bottom, 0px)); margin-bottom: 0; }
+  html.nexus-touch .nx-bar .nx-search { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  html.nexus-touch .nx-bar .nx-search :is(span, kbd) { display: none; }
+  html.nexus-touch .nx-bar :is(button, a) { min-width: 40px; min-height: 40px; }
+
+  /* NEXUS AI like Messages: the conversation scrolls, the box to write in stays above the bar */
+  html.nexus-touch .ai-work { height: calc(100dvh - 72px - env(safe-area-inset-top, 0px) - var(--nexus-tabbar-h) - env(safe-area-inset-bottom, 0px)); min-height: 0; margin: -4px -14px 0; border-radius: 20px; }
+  html.nexus-touch .ai-composer { margin-bottom: 10px; }
+
+  /* The bar at the bottom: every place fits, nothing to slide sideways */
+  html.nexus-touch .nexus-tabbar-scroller { overflow: hidden; scroll-snap-type: none; }
+  html.nexus-touch .nexus-tabbar-track { width: 100%; padding: 0 max(6px, env(safe-area-inset-left, 0px)) 0 max(6px, env(safe-area-inset-right, 0px)); gap: 0; }
+  html.nexus-touch .nexus-tab-item { flex: 1 1 0; min-width: 0; padding: 0; }
+  html.nexus-touch .nexus-tab-item > span:first-child { padding: 4px; }
+  html.nexus-touch .nexus-tab-label { font-size: 10px; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  html.nexus-touch .nexus-tab-item[aria-current='page'] svg { transform: scale(1.06); }
+  html.nexus-touch:not([data-user-motion-off='true']) .nexus-tab-item svg { transition: transform 360ms cubic-bezier(0.2, 1.4, 0.35, 1); }
+}
+
+/* Opened from the Home Screen: there is no Safari bar, the page goes under the status bar */
+@media (display-mode: standalone) {
+  html.nexus-touch body { -webkit-user-select: none; user-select: none; }
+  html.nexus-touch :is(input, textarea, [contenteditable='true'], .ai-msg, code, pre) { -webkit-user-select: text; user-select: text; }
+}
+
+/* iPhone: no menu when a picture or button is held, smooth text */
+html[data-platform='ios'] :is(img, button, a) { -webkit-touch-callout: none; }
+html[data-platform='ios'] body { -webkit-text-size-adjust: 100%; }

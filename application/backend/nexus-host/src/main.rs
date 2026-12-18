@@ -192,12 +192,18 @@ fn pick_folder(title: &str, start: &str) -> Result<Option<String>, String> {
 
 async fn handle_rpc(
     State(engine): State<NexusEngine>,
+    phone: Option<axum::Extension<ViaPhone>>,
     Json(req): Json<RpcEnvelope>,
 ) -> impl IntoResponse {
     record_client_activity();
-    let answer = match window_command(&req.cmd, &req.args).await {
-        Some(a) => a,
-        None => engine.dispatch(&req.cmd, req.args).await,
+    // Phones are paired and removed from the computer only.
+    let answer = if phone.is_some() && req.cmd.starts_with("phone_") {
+        Err(nexus_core::error::NexusError::Validation("Phones are managed on the computer, in Settings.".into()))
+    } else {
+        match window_command(&req.cmd, &req.args).await {
+            Some(a) => a,
+            None => engine.dispatch(&req.cmd, req.args).await,
+        }
     };
     match answer {
         Ok(data) => (
@@ -854,20 +860,142 @@ async fn security_headers_layer(req: Request<Body>, next: Next) -> Response {
     res
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// Use from a phone. Off by default (Settings › Phone). When on, a second door
+// opens on the Wi-Fi; it lets in only phones paired with a one-time QR code
+// (`nexus-core/src/phone.rs`). The door for this computer stays as it was.
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Marks a request that came in through the phone door.
+#[derive(Clone, Copy)]
+struct ViaPhone;
+
+const PHONE_COOKIE: &str = "nexus_phone";
+
+fn phone_page(status: StatusCode, title: &str, text: &str) -> Response {
+    let html = format!(
+        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>NEXUS</title><style>body{{margin:0;min-height:100dvh;display:grid;place-items:center;font:17px/1.45 -apple-system,system-ui,sans-serif;background:#0b1020;color:#eef2ff;text-align:center;padding:24px;box-sizing:border-box}}main{{max-width:340px}}b{{display:block;font-size:22px;margin:16px 0 8px}}p{{margin:0;color:#aab4cf}}i{{display:inline-block;width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,#3b82f6,#8b5cf6)}}</style></head><body><main><i></i><b>{title}</b><p>{text}</p></main></body></html>"#
+    );
+    (status, [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], html).into_response()
+}
+
+async fn phone_guard_layer(State(engine): State<NexusEngine>, mut req: Request<Body>, next: Next) -> Response {
+    let path = req.uri().path().to_string();
+    if !engine.phone.is_open() {
+        return phone_page(StatusCode::SERVICE_UNAVAILABLE, "NEXUS is not open to phones", "On the computer, open Settings, Phone, and switch it on.");
+    }
+    // Read before any await: a body is not shared between threads, so no borrow of it may live on.
+    let head = |h: &HeaderMap, name: HeaderName| h.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let (agent, cookies) = (head(req.headers(), header::USER_AGENT), head(req.headers(), header::COOKIE));
+    if path == "/pair" {
+        let code = req
+            .uri()
+            .query()
+            .and_then(|q| q.split('&').find_map(|kv| kv.strip_prefix("code=")))
+            .unwrap_or("")
+            .to_string();
+        return match engine.phone.pair(&code, &agent) {
+            Some(key) => Response::builder()
+                .status(StatusCode::SEE_OTHER)
+                .header(header::LOCATION, "/")
+                .header(header::CACHE_CONTROL, "no-store")
+                .header(header::SET_COOKIE, format!("{PHONE_COOKIE}={key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict"))
+                .body(Body::empty())
+                .unwrap_or_default(),
+            None => phone_page(StatusCode::FORBIDDEN, "This code no longer works", "Codes work once and for ten minutes. On the computer, open Settings, Phone, and scan the new code."),
+        };
+    }
+    let key = cookies
+        .split(';')
+        .find_map(|c| c.trim().strip_prefix(&format!("{PHONE_COOKIE}=")).map(str::to_string))
+        .unwrap_or_default();
+    if !engine.phone.allows(&key) {
+        return if path.starts_with("/api/") {
+            (StatusCode::UNAUTHORIZED, Json(json!({ "ok": false, "error": "PHONE_NOT_PAIRED" }))).into_response()
+        } else {
+            phone_page(StatusCode::UNAUTHORIZED, "Pair this phone first", "On the computer, open NEXUS, Settings, Phone. Switch it on and scan the code with the camera of this phone.")
+        };
+    }
+    req.extensions_mut().insert(ViaPhone);
+    next.run(req).await
+}
+
+/// The address of this computer on the local network: the one used to reach
+/// the internet. Connecting a UDP socket sends nothing.
+fn lan_address() -> Option<IpAddr> {
+    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("8.8.8.8:80").ok()?;
+    s.local_addr().ok().map(|a| a.ip()).filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
+}
+
+/// Opens and closes the phone door when the setting changes.
+fn watch_phone_door(engine: NexusEngine, app: Router) {
+    tokio::spawn(async move {
+        let first: u16 = std::env::var("NEXUS_PHONE_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(4777);
+        let mut open: Option<(tokio::task::JoinHandle<()>, tokio::sync::oneshot::Sender<()>)> = None;
+        loop {
+            let want = engine.settings.get().map(|s| s.phone_access).unwrap_or(false);
+            if open.as_ref().is_some_and(|(h, _)| h.is_finished()) {
+                open = None;
+            }
+            if want && open.is_none() {
+                let mut bound = None;
+                for port in first..first.saturating_add(10) {
+                    if let Ok(l) = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await {
+                        bound = Some((l, port));
+                        break;
+                    }
+                }
+                match (bound, lan_address()) {
+                    (Some((listener, port)), Some(ip)) => {
+                        engine.phone.set_address(Some(format!("http://{ip}:{port}")), None);
+                        let service = app.clone().into_make_service_with_connect_info::<SocketAddr>();
+                        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+                        let serving = tokio::spawn(async move {
+                            let _ = axum::serve(listener, service)
+                                .with_graceful_shutdown(async {
+                                    let _ = stopped.await;
+                                })
+                                .await;
+                        });
+                        open = Some((serving, stop));
+                    }
+                    (None, _) => engine.phone.set_address(None, Some(format!("Ports {first} to {} are all in use by other programs.", first + 9))),
+                    (_, None) => engine.phone.set_address(None, Some("This computer is not connected to a network.".into())),
+                }
+            } else if !want {
+                // Refused at once by the guard; idle connections are closed, and
+                // anything still running after three seconds is stopped.
+                engine.phone.set_address(None, None);
+                if let Some((h, stop)) = open.take() {
+                    let _ = stop.send(());
+                    tokio::spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                        h.abort();
+                    });
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+        }
+    });
+}
+
 #[derive(Clone)]
 struct ClientGuardState {
     windows: Arc<Mutex<HashMap<IpAddr, (std::time::Instant, u32, u32)>>>,
 }
 
 /// Why a request must not be served, or `None` when it is fine.
-fn refusal(method: &Method, path: &str, headers: &HeaderMap) -> Option<&'static str> {
+fn refusal(method: &Method, path: &str, headers: &HeaderMap, via_phone: bool) -> Option<&'static str> {
     let text = |name: HeaderName| {
         headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string()
     };
     // DNS rebinding: a hostile page can point its own domain at 127.0.0.1. The
     // browser then treats NEXUS as that page's origin, so the name matters.
     let host = text(header::HOST);
-    if !is_permitted_host(&host) {
+    // A paired phone reaches NEXUS by the computer's address on the Wi-Fi.
+    let phone_host = via_phone && host_of(&host).trim_matches(['[', ']']).parse::<IpAddr>().is_ok();
+    if !is_permitted_host(&host) && !phone_host {
         return Some("FORBIDDEN_HOST");
     }
     if !path.starts_with("/api/") {
@@ -893,7 +1021,8 @@ async fn client_guard_layer(
     req: Request<Body>,
     next: Next,
 ) -> Response {
-    if let Some(why) = refusal(req.method(), req.uri().path(), req.headers()) {
+    let via_phone = req.extensions().get::<ViaPhone>().is_some();
+    if let Some(why) = refusal(req.method(), req.uri().path(), req.headers(), via_phone) {
         return (StatusCode::FORBIDDEN, Json(json!({ "ok": false, "error": why }))).into_response();
     }
     // Per-IP fixed-window rate limit (60s), global + stricter on /api/rpc.
@@ -1158,7 +1287,10 @@ async fn main() {
         },
         client_guard_layer,
     ))
-    .with_state(engine);
+    .with_state(engine.clone());
+
+    // The same app behind the phone door, which lets only paired phones in.
+    watch_phone_door(engine.clone(), app.clone().layer(middleware::from_fn_with_state(engine, phone_guard_layer)));
 
     let default_host = bind_host();
 
@@ -1413,7 +1545,7 @@ mod tests {
             for (k, v) in h {
                 m.insert(*k, HeaderValue::from_str(v).unwrap());
             }
-            refusal(&method, path, &m)
+            refusal(&method, path, &m, false)
         };
         let me = ("host", "127.0.0.1:4173");
         assert_eq!(ask(Method::POST, "/api/rpc", &[me, ("origin", "http://127.0.0.1:4173")]), None);

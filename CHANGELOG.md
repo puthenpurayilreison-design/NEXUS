@@ -4,7 +4,27 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.48 (attuale)
+## 1.0.0.49 (attuale)
+
+### Novità
+
+- **NEXUS dall'iPhone.** In Settings, Phone, c'è un interruttore, spento di partenza. Acceso, NEXUS mostra un codice QR: lo inquadri con la fotocamera dell'iPhone e Safari apre NEXUS, collegato al computer attraverso il Wi-Fi di casa. Con "Aggiungi alla schermata Home" diventa un'icona che si apre a tutto schermo.
+  - Entra solo un telefono abbinato: il codice vale una volta e per dieci minuti, poi il telefono tiene una chiave sua. Sul computer resta salvata solo l'impronta della chiave.
+  - Settings elenca i telefoni abbinati; "Remove" ne chiude fuori uno all'istante. Spegnendo l'interruttore nessun telefono entra più, nemmeno con una connessione già aperta.
+  - Un telefono non può abbinarne altri, e un sito diverso non può usare la chiave del telefono.
+  - Sul telefono un video finito si apre nel lettore dell'iPhone e "Save to this phone" lo salva sull'iPhone. I file restano sul computer.
+- **Fatta per l'iPhone**: un solo menu, la barra in basso con tutte le voci senza scorrere, lo spazio per la tacca e la barra Home, i campi che non fanno zoomare Safari, la casella di NEXUS AI ferma sopra la barra come in Messaggi, l'icona per la schermata Home.
+- **YouTube nel Media Downloader**: al posto di 48 schede, 4 video (2 quando la finestra è stretta) che non si coprono mai. Ognuno si riproduce: la sua linea rossa si riempie, alla fine fa un giro su una molla e torna come il video seguente. Quando NEXUS legge un link vanno più veloci.
+
+### Corretto
+
+- Sullo schermo stretto di un telefono non compaiono più due menu insieme, e su Settings la barra in basso non illumina più "Vault".
+
+### Progetto
+
+- Nuovo test `phone`: porta chiusa, abbinamento, codice usato due volte, aspetto sul telefono, telefono rimosso, interruttore spento.
+
+## 1.0.0.48
 
 ### Novità
 

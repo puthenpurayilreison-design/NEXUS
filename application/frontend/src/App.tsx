@@ -1035,7 +1035,8 @@ export const App: React.FC = () => {
       '[data-testid="mobile-tabbar-scroller"]'
     );
     const update = () => {
-      const el = tabbarBtnRefs.current[currentNav.id];
+      // A page without its own place in the bar lives under More.
+      const el = tabbarBtnRefs.current[currentNav.id] ?? tabbarBtnRefs.current.more;
       if (!el) return;
       setTabbarIndicator({ x: el.offsetLeft, w: el.offsetWidth });
       if (scroller) {
@@ -1527,7 +1528,8 @@ export const App: React.FC = () => {
                 if (e.detail > 0) e.currentTarget.blur();
                 setMobileMoreOpen(true);
               }}
-              className="nexus-tab-item text-[var(--text-muted)]"
+              aria-current={(['home', 'ai', 'media', 'downloads', 'vault'] as string[]).includes(currentNav.id) ? undefined : 'page'}
+              className={`nexus-tab-item ${(['home', 'ai', 'media', 'downloads', 'vault'] as string[]).includes(currentNav.id) ? 'text-[var(--text-muted)]' : 'text-[var(--nexus-accent-ink)]'}`}
             >
               <span className="p-1.5">
                 <LayoutGrid className="w-5 h-5" />

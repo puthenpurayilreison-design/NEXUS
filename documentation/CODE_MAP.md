@@ -47,6 +47,7 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 | Ask NEXUS AI | `modules/AiAssistant.tsx` → `api/aiService.ts` → POST `/api/ai/chat/stream` (`nexus-host/src/main.rs`) → `ai.rs` talks to Ollama; `omnibrain_router.rs` decides which exact tools to run, `omnibrain_tools.rs` runs them, `omnibrain_policy.rs` limits the thinking, `omnibrain_verifier.rs` checks the answer against the tools |
 | Save a password | `modules/vault/Editor.tsx` → `vault_upsert_item` → `vault.rs` (Argon2id key, XChaCha20-Poly1305 per entry) → `db.rs`. Nothing readable is stored |
 | Clean the disk | `modules/SystemCleaner.tsx` → `cleaner_scan` → `cleaner_execute_trash` → `cleaner.rs`, always to the Recycle Bin, with undo |
+| Use from the iPhone | Settings › Phone (`modules/settings/PhonePanel.tsx`) switches `phone_access` on → `watch_phone_door` in `nexus-host/src/main.rs` opens a second door on the Wi-Fi (port 4777) → the QR holds `/pair?code=…` → `phone.rs` gives the phone a key in a cookie → `phone_guard_layer` lets in only those keys. The page knows it is on a phone from `utils/phone.ts`; its look is `styles/phone.css` |
 | A message at the top | anything → `island.alert({ kind, title })` from `island/index.ts` → `engine.ts` (queue, priority) → `IslandView.tsx` |
 
 ## 4. Rules the code depends on
@@ -57,8 +58,9 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 4. Gold theme: no blur anywhere. Glass effects only for `[data-nexus-theme='glassmorphism']`.
 5. Use the ready pieces for the look (`ARENA.md` section 5): `Win`, `GlassButton`, `GlassModal`, `SegmentedGlassBar`, `ActionMenu`, `.nx-tile`, `island`. Colours from the CSS variables, not written by hand.
 6. Deleted files go to the Recycle Bin; nothing is deleted for good as a fallback.
-7. No DRM, paywalls or private content. No secrets in the repository: it is public.
-8. New text of the app in plain, short English.
+7. NEXUS answers this computer only, unless the owner switches on Settings › Phone; then only paired phones get in (`phone.rs`). Never open it to the network any other way.
+8. No DRM, paywalls or private content. No secrets in the repository: it is public.
+9. New text of the app in plain, short English.
 
 ## 5. How to check a change
 
@@ -83,9 +85,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `App.tsx` | 1757 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `App.tsx` | 1759 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
 | `index.css` | 2181 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
-| `main.tsx` | 33 | Start of the page: reads the theme before the first paint and mounts App. |
+| `main.tsx` | 34 | Start of the page: reads the theme before the first paint and mounts App. |
 | `platform.ts` | 67 | NEX-6 — Platform auto-recognition (site / iOS / PC). |
 
 ### Page: talking to the engine
@@ -95,7 +97,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `aiService.ts` | 1208 | NEXUS AI on the page side: conversations, models, the answer that arrives word by word from /api/ai/chat/stream. |
-| `client.ts` | 407 | nexusRpc(): how the page asks the engine, over /api/rpc. |
+| `client.ts` | 417 | nexusRpc(): how the page asks the engine, over /api/rpc. |
 
 ### Page: the tools (one file per page, parts in a folder of the same name)
 
@@ -144,7 +146,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `home/RecentShelf.tsx` | 132 | The last finished files, with a picture where there is one. |
 | `home/VaultPanel.tsx` | 64 | Is the vault open, and for how long still. |
 | `HomeDashboard.tsx` | 230 | Home: how this computer is doing, what NEXUS is working on, and the shortest way into every tool. |
-| `media/actions.tsx` | 61 | Everything that can be done with one entry, in the order of use. |
+| `media/actions.tsx` | 62 | Everything that can be done with one entry, in the order of use. |
 | `media/BatchPanel.tsx` | 278 | Media Downloader, Several links: many links pasted at once, each read and saved. |
 | `media/Cover.tsx` | 75 | A picture that never leaves a broken frame. |
 | `media/EngineDialog.tsx` | 123 | The programs behind the downloader: what they are for and how old they are. |
@@ -157,7 +159,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/PlaylistPicker.tsx` | 132 | Every item of a playlist, or every picture of a page. |
 | `media/QueuePanel.tsx` | 199 | Finished since NEXUS was opened: older ones live in the library. |
 | `media/ResultCard.tsx` | 434 | Media Downloader: what was found at a link, with the choice of format and quality. |
-| `media/stage3d.ts` | 318 | The worlds behind a link, in three dimensions. |
+| `media/stage3d.ts` | 343 | The worlds behind a link, in three dimensions. |
 | `media/StageScene.tsx` | 354 | The signature scenes of the link stage (, ), moved here unchanged in their choreography. |
 | `media/stageThemes.ts` | 188 | The look of the link stage per platform. |
 | `MediaDownloader.tsx` | 396 | Media Downloader page: the link, the world of its platform, the options, the queue and the library. |
@@ -182,7 +184,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `qr/read.ts` | 106 | What a scanned code says, in lines a person can read. |
 | `qr/shape.ts` | 49 | The same outlines the engine draws, for the small pictures of the looks. |
 | `QrStudio.tsx` | 836 | QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. |
-| `SettingsCenter.tsx` | 379 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
+| `settings/PhonePanel.tsx` | 104 | Settings, Phone: switch on the door for phones, show the QR to pair one, list and remove phones. |
+| `SettingsCenter.tsx` | 382 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
 | `SystemCleaner.tsx` | 223 | System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. |
 | `TempMail.tsx` | 1338 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 716 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
@@ -276,8 +279,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `island.css` | 86 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
 | `media.css` | 432 | Media Downloader. |
 | `micro.css` | 125 | Small answers of the interface, the same on every page and in every theme. |
-| `pages.css` | 514 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
+| `pages.css` | 522 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
 | `pdf.css` | 142 | PDF Studio: pages on the left, one column of choices on the right |
+| `phone.css` | 43 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
 | `shared.css` | 158 | shared parts: live chart, rings, activity pill, search, dialogs |
 | `shell.css` | 179 | The frame: the bar on the left, the bar above, the colour of each page. |
 | `showcase.css` | 160 | Small scenes that show what a tool can do (components/Showcase.tsx). |
@@ -298,7 +302,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `nexus.ts` | 1625 | Types of everything the engine sends to the page. |
+| `nexus.ts` | 1627 | Types of everything the engine sends to the page. |
 
 ### Page: small helpers
 
@@ -311,6 +315,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `hardware.ts` | 86 | Names the way people say them: "Intel(R) Core(TM) i7-12700K CPU @ 3.60GHz" is an Intel Core i7-12700K. |
 | `motion.ts` | 48 | The one answer to "may this move?". |
 | `pdfRenderer.ts` | 195 | Has: RenderedPageThumbnail, HighDpiRenderedPage, loadPdfDocument, renderPdfPageThumbnail, renderPdfPageHighDpi, parsePageRangeSpec |
+| `phone.ts` | 7 | NEXUS opened from a phone, through the address of the computer on the Wi-Fi, and not inside its own window on the computer. |
 | `platformDetect.ts` | 304 | Returns `true` only when `rawInput` contains a valid HTTP(S)/domain host explicitly followed by `/` (e.g. |
 | `pointerLight.ts` | 57 | Where the pointer is, for two things: - the edge of the glass under it lights up (`--gx`, `--gy`, see glass.css); - windows and theme changes start from the last press (`lastPress`). |
 | `reveal.ts` | 45 | Changes the look of the whole window: the new one opens as a circle from the place that was clicked. |
@@ -370,7 +375,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
 | `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
-| `lib.rs` | 2431 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2446 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 107 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -383,10 +388,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `omnibrain_tools.rs` | 4216 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
 | `omnibrain_verifier.rs` | 757 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
 | `pdf_studio.rs` | 2648 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
+| `phone.rs` | 229 | Use NEXUS from a phone on the same Wi-Fi. |
 | `pictures.rs` | 503 | opening a picture the way it is meant to be seen. |
 | `qr.rs` | 1689 | QR Studio: makes QR codes, reads each back to check it, reads codes from pictures, and keeps the list. |
 | `readings.rs` | 487 | what the machine says about itself: memory modules, programs and, on Windows, processor layout, network traffic, graphics cards and firmware. |
-| `settings.rs` | 630 | Settings: the saved choices of the user, with their limits checked. |
+| `settings.rs` | 634 | Settings: the saved choices of the user, with their limits checked. |
 | `tempmail/blocklist.rs` | 224 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
 | `tempmail/imap.rs` | 811 | Native Async IMAP4rev1 + Implicit TLS / Explicit STARTTLS + RFC 2177 IDLE Engine. |
 | `tempmail/keyring.rs` | 375 | OS-Backed Secret & Session Credential Vault for TEMP MAIL. |
@@ -408,7 +414,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `main.rs` | 1476 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
+| `main.rs` | 1608 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
 | `win32_webview.rs` | 1674 | Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11. |
 
 ### Tests in a real browser
@@ -455,6 +461,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `pc_real.mjs` | 33 | The analyzer against the real engine (host 4186, made-up home). |
 | `pdf_look.mjs` | 13 | Helper of the tests |
 | `pdf_real.mjs` | 39 | PDF Studio used like a person would, against the real engine. |
+| `phone.mjs` | 65 | Use from a phone: the door is shut until switched on, only a paired phone gets in, a code works once, the phone gets the phone layout, removing it shuts it out. |
 | `qr_look.mjs` | 15 | Helper of the tests |
 | `qr_real.mjs` | 51 | Every kind of code, made and saved in the window, then read by OpenCV and by NEXUS. |
 | `quiet.mjs` | 28 | How much the app costs while nobody touches it: drawings per second, endless animations, blurred area, and the processor time of the browser's drawing process. |
@@ -480,7 +487,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `ci/browser_e2e.sh` | 163 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/browser_e2e.sh` | 164 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
 | `ci/changed.sh` | 22 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 96 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
@@ -504,7 +511,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 ## 7. Every command of the engine
 
-The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 180 commands.
+The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 183 commands.
 
 Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs`: `/api/ai/chat/stream` and `/api/ai/pull/stream` (answers of NEXUS AI word by word), `/api/upload`, `/api/file`, `/api/ws` (live events), `/capture` and `/api/browser-capture` (the browser button), `/api/live/hls` and `/api/live/logo` (NEXUS LIVE).
 
@@ -638,6 +645,9 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `pdf_watermark_clean` | `modules/pdf/MarkTab.tsx` |
 | `pdf_studio_history` | `modules/PdfStudio.tsx` |
 | `pdf_studio_clear_history` | `modules/PdfStudio.tsx` |
+| `phone_status` | `modules/settings/PhonePanel.tsx` |
+| `phone_new_code` | `modules/settings/PhonePanel.tsx` |
+| `phone_forget` | `modules/settings/PhonePanel.tsx` |
 | `qr_generate` | `modules/QrStudio.tsx` |
 | `qr_export` | `modules/QrStudio.tsx` |
 | `qr_scan_base64` | `modules/QrStudio.tsx` |
@@ -693,4 +703,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-306 files, 122,322 lines. Made from the code of version 1.0.0.48.
+311 files, 122,974 lines. Made from the code of version 1.0.0.49.

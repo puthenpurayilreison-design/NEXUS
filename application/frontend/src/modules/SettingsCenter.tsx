@@ -1,7 +1,8 @@
 /** Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, RefreshCw, Sun } from 'lucide-react';
+import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, RefreshCw, Smartphone, Sun } from 'lucide-react';
+import { PhonePanel } from './settings/PhonePanel';
 import { useLaSettings } from '../livingArt/laSettings';
 import { SCENE_DEFS } from '../livingArt/scenes';
 import type { LaSceneChoice } from '../livingArt/laTypes';
@@ -33,6 +34,7 @@ const SECTIONS = [
   { id: 'downloads', label: 'Downloads', icon: ArrowDownToLine },
   { id: 'files', label: 'Conversions', icon: RefreshCw },
   { id: 'vault', label: 'Vault and privacy', icon: Lock },
+  { id: 'phone', label: 'Phone', icon: Smartphone },
   { id: 'app', label: 'App and start-up', icon: AppWindow },
   { id: 'about', label: 'About', icon: Info },
 ] as const;
@@ -312,6 +314,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
         </Group>
       </>
     ),
+    phone: <PhonePanel on={Boolean(settings.phone_access)} onChange={(phone_access) => change({ phone_access })} />,
     about: (
       <>
         <div className="st-about" data-testid="settings-about-card">

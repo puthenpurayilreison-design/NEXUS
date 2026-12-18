@@ -29,6 +29,7 @@ pub mod omnibrain_router;
 pub mod omnibrain_tools;
 pub mod omnibrain_verifier;
 pub mod pdf_studio;
+pub mod phone;
 mod pictures;
 pub mod qr;
 pub mod readings;
@@ -245,6 +246,8 @@ pub struct NexusEngine {
     pub media: MediaDownloaderManager,
     pub live: live::LiveManager,
     pub qr: QrStudioManager,
+    /// Phones paired to use NEXUS over the Wi-Fi (`phone.rs`).
+    pub phone: Arc<phone::PhoneAccess>,
     pub analyzer: PcAnalyzer,
     pub cleaner: CleanerManager,
     pub ai: AiManager,
@@ -469,6 +472,7 @@ impl NexusEngine {
             media.warm_up();
         }
         let qr = QrStudioManager::new(db.clone());
+        let phone = Arc::new(phone::PhoneAccess::new(data_dir));
         let analyzer = PcAnalyzer::with_storage(db.clone(), data_dir.to_path_buf());
         let cleaner = CleanerManager::new(db.clone(), logger.clone(), data_dir.to_path_buf());
         let ai = AiManager::new(
@@ -519,6 +523,7 @@ impl NexusEngine {
             media,
             live,
             qr,
+            phone,
             analyzer,
             cleaner,
             ai,
@@ -946,6 +951,16 @@ impl NexusEngine {
 
             // Settings
             "settings_get" => Ok(serde_json::to_value(self.settings.get()?)?),
+            // Only from the computer: the program refuses these when they come from a phone.
+            "phone_status" => Ok(self.phone.status(self.settings.get()?.phone_access)),
+            "phone_new_code" => {
+                self.phone.new_code();
+                Ok(self.phone.status(self.settings.get()?.phone_access))
+            }
+            "phone_forget" => {
+                self.phone.forget(args.get("id").and_then(|v| v.as_str()).unwrap_or(""));
+                Ok(self.phone.status(self.settings.get()?.phone_access))
+            }
             "settings_save" => {
                 let next: AppSettings = serde_json::from_value(args)?;
                 let saved = self.settings.save(&next)?;

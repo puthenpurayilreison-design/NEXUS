@@ -37,6 +37,9 @@ pub struct AppSettings {
     /// Messages and running work in the pill at the top of the window.
     #[serde(default = "default_true")]
     pub dynamic_island: bool,
+    /// NEXUS can be used from a paired phone on the same Wi-Fi (`phone.rs`).
+    #[serde(default)]
+    pub phone_access: bool,
     pub sidebar_collapsed: bool,
     /// r31 Part A: open/closed state of the sidebar "Altro" section.
     #[serde(default)]
@@ -88,6 +91,7 @@ impl AppSettings {
             animation_intensity: "fluid".to_string(),
             reduced_motion: false,
             dynamic_island: true,
+            phone_access: false,
             sidebar_collapsed: false,
             sidebar_altro_open: false,
 

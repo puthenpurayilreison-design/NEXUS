@@ -47,6 +47,7 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 | Ask NEXUS AI | `modules/AiAssistant.tsx` → `api/aiService.ts` → POST `/api/ai/chat/stream` (`nexus-host/src/main.rs`) → `ai.rs` talks to Ollama; `omnibrain_router.rs` decides which exact tools to run, `omnibrain_tools.rs` runs them, `omnibrain_policy.rs` limits the thinking, `omnibrain_verifier.rs` checks the answer against the tools |
 | Save a password | `modules/vault/Editor.tsx` → `vault_upsert_item` → `vault.rs` (Argon2id key, XChaCha20-Poly1305 per entry) → `db.rs`. Nothing readable is stored |
 | Clean the disk | `modules/SystemCleaner.tsx` → `cleaner_scan` → `cleaner_execute_trash` → `cleaner.rs`, always to the Recycle Bin, with undo |
+| Use from the iPhone | Settings › Phone (`modules/settings/PhonePanel.tsx`) switches `phone_access` on → `watch_phone_door` in `nexus-host/src/main.rs` opens a second door on the Wi-Fi (port 4777) → the QR holds `/pair?code=…` → `phone.rs` gives the phone a key in a cookie → `phone_guard_layer` lets in only those keys. The page knows it is on a phone from `utils/phone.ts`; its look is `styles/phone.css` |
 | A message at the top | anything → `island.alert({ kind, title })` from `island/index.ts` → `engine.ts` (queue, priority) → `IslandView.tsx` |
 
 ## 4. Rules the code depends on
@@ -57,8 +58,9 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 4. Gold theme: no blur anywhere. Glass effects only for `[data-nexus-theme='glassmorphism']`.
 5. Use the ready pieces for the look (`ARENA.md` section 5): `Win`, `GlassButton`, `GlassModal`, `SegmentedGlassBar`, `ActionMenu`, `.nx-tile`, `island`. Colours from the CSS variables, not written by hand.
 6. Deleted files go to the Recycle Bin; nothing is deleted for good as a fallback.
-7. No DRM, paywalls or private content. No secrets in the repository: it is public.
-8. New text of the app in plain, short English.
+7. NEXUS answers this computer only, unless the owner switches on Settings › Phone; then only paired phones get in (`phone.rs`). Never open it to the network any other way.
+8. No DRM, paywalls or private content. No secrets in the repository: it is public.
+9. New text of the app in plain, short English.
 
 ## 5. How to check a change
 

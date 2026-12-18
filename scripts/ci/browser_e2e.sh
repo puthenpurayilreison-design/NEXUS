@@ -134,6 +134,7 @@ run_suite living 700 1
 run_suite analyzer 200 1
 run_suite quiet 300 1
 run_suite island 200 1
+run_suite phone 120 1
 
 # 7. private vault (own host on 4180, fresh data)
 start_host 4180 "$QA/h2/d"

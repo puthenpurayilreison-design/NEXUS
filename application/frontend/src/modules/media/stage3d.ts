@@ -59,7 +59,8 @@ void main() {
     vec2 p = spot.xy / half_.y; float d = sign2(p), w = fwidth(d) + 0.004; float in_ = smoothstep(w, -w, d) * smoothstep(0.2, 0.6, abs(nv) + 0.25);
     c = mix(c, vec3(1.0) * (0.86 + 0.14 * key), in_ * 0.94);
     if (sign_ < 1.5) { // the line of a player
-      float y = p.y + 0.82, wide = half_.x / half_.y - 0.16, at = fract(sin(tint.r * 91.0 + half_.x * 7.0) * 43.0) * 0.6 + 0.2; float bar = smoothstep(0.05, 0.03, abs(y)) * step(abs(p.x), wide);
+      float y = p.y + 0.82, wide = half_.x / half_.y - 0.16, f = sign_ - 1.0; // 1.02 to 1.48: how much has played
+      float at = f > 0.01 ? clamp((f - 0.02) / 0.46, 0.0, 1.0) : fract(sin(tint.r * 91.0 + half_.x * 7.0) * 43.0) * 0.6 + 0.2; float bar = smoothstep(0.05, 0.03, abs(y)) * step(abs(p.x), wide);
       c = mix(c, p.x < -wide + 2.0 * wide * at ? glow : vec3(0.75), bar * 0.95);
     }
   }
@@ -105,7 +106,7 @@ const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.s
 
 /** Puts one piece: middle, angles, half sizes, roundness, colour, sign, how late it comes. */
 type Put = (x: number, y: number, z: number, rx: number, ry: number, rz: number, w: number, h: number, d: number, r: number, c: Rgb, sign?: number, late?: number, alpha?: number) => void;
-type World = (put: Put, t: number, busy: number, light: boolean, wide: number) => void;
+type World = (put: Put, t: number, busy: number, light: boolean, wide: number, aspect: number) => void;
 
 const RED = ['#ff4b4b', '#d5202c', '#9c1420', '#e86a5c', '#5a1a22', '#b9303a'].map(hex);
 const WARM = ['#fdc468', '#fa7e1e', '#e8386c', '#c22f9a', '#8a3ac8', '#5b52d8'].map(hex);
@@ -113,15 +114,39 @@ const BLUE = ['#1877f2', '#3f8cff', '#0f5fd0', '#6aa8ff'].map(hex);
 const SITE = ['#3a6df0', '#19a7c9', '#7b5cf0', '#2f8f6b', '#e08a2c', '#d8527c'].map(hex);
 
 const WORLDS: Record<WorldId, World> = {
-  // A street of videos that comes towards you on both sides.
-  youtube(put, t, busy) {
-    const way = travel(t, 9, 0.85, busy * 5);
-    for (let i = 0; i < 48; i += 1) {
-      const s = i % 2 ? 1 : -1;
-      const row = (Math.floor(i / 2) % 3) - 1;
-      const z = mod(Math.floor(i / 6) * 2.3 + (row & 1) * 1.15 + way, 18.4) - 14;
-      const a = at(i);
-      put(s * (3.25 + Math.abs(row) * -0.35 + Math.sin(z * 0.35) * 0.18), row * 1.42 + 0.1 + Math.sin(t * 0.7 + i) * 0.05, z, row * 0.16, -s * (0.92 + Math.sin(t * 0.5 + i) * 0.05), s * row * 0.06, 0.94, 0.55, 0.05, 0.05, RED[Math.floor(a * 6)], G.play, 0.02 * (i % 12));
+  // Four videos, two on each side of the words, never in each other's way. Each one
+  // plays: its red line fills; at the end it turns round once on a spring and comes
+  // back as the next video. Reading a link makes them all play faster.
+  youtube(put, t, busy, _light, _wide, aspect) {
+    // Places are given as a share of the half width of the stage, so they fit any window:
+    // four when there is room, the two near ones when it is narrow.
+    const roomy = aspect >= 2.6;
+    const k = Math.min(1, Math.max(0.62, aspect / 3.4)); // smaller videos in a small stage
+    const SLOTS = roomy
+      ? [[-0.4, 0.1, -1.4, 0.4], [0.4, 0.1, -1.4, -0.4], [-0.8, 0.3, -4.2, 0.62], [0.8, 0.3, -4.2, -0.62]]
+      : [[-0.66, 0.35, -1.6, 0.45], [0.66, 0.35, -1.6, -0.45]];
+    for (let i = 0; i < SLOTS.length; i += 1) {
+      const [share, y, z, face] = SLOTS[i];
+      const x = (share * aspect * (6 - z)) / 2.15;
+      const pace = 0.13 + 0.025 * at(i + 3);
+      const run = t * pace + 0.15 + 0.6 * at(i) + busy * 0.5;
+      const lap = Math.floor(run);
+      const since = (run - lap) / pace; // seconds since this video started
+      const turn = lap > 0 ? TAU * spring(since * 1.25) : 0;
+      const hop = lap > 0 ? Math.exp(-3.2 * since) * Math.sin(Math.min(Math.PI, since * 4.2)) : 0;
+      const shown = lap - (lap > 0 && since < 0.32 ? 1 : 0); // the new video appears while its back is turned
+      put(
+        x,
+        y + Math.sin(t * 0.55 + i * 2.1) * 0.06 + hop * 0.3,
+        z + hop * 0.5,
+        -0.05 + Math.sin(t * 0.4 + i) * 0.03,
+        face + Math.sin(t * 0.33 + i * 1.3) * 0.06 + (x < 0 ? turn : -turn),
+        0,
+        1.2 * k, 0.675 * k, 0.06, 0.09 * k,
+        RED[[0, 1, 5, 3, 2][mod(i * 2 + shown, 5)]],
+        G.play + 0.02 + 0.46 * (run - lap),
+        0.14 + 0.1 * i,
+      );
     }
   },
   // A ring of bars that jump to a beat, seen twice a little apart.
@@ -294,7 +319,7 @@ export function open3d(canvas: HTMLCanvasElement): Stage3d | null {
         raw.set([X, Y, Z, size * (1 + f * 0.12), rx - f * 0.25, ry * (1 - f * 0.6) + (late < 0 ? 0 : (1 - e) * 2.4), rz, sign, hw, hh, hd, r, c[0], c[1], c[2], late < 0 ? alpha * e : alpha * Math.min(1, Math.max(0, (t - late) * 5))], o);
         n += 1;
       };
-      WORLDS[id](put, t, busy, light, Math.min(1.75, Math.max(1, aspect / 1.7)));
+      WORLDS[id](put, t, busy, light, Math.min(1.75, Math.max(1, aspect / 1.7)), aspect);
       order.length = n;
       for (let i = 0; i < n; i += 1) order[i] = i;
       order.sort((a, b) => raw[a * FLOATS + 2] - raw[b * FLOATS + 2]);

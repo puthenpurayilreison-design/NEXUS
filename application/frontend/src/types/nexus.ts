@@ -206,6 +206,8 @@ export interface AppSettings {
   reduced_motion: boolean;
   /** Messages and running work in the black pill above; off: as small cards below. */
   dynamic_island?: boolean;
+  /** A paired phone on the same Wi-Fi can use NEXUS. */
+  phone_access?: boolean;
   sidebar_collapsed: boolean;
   sidebar_altro_open: boolean;
 
