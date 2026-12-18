@@ -110,6 +110,7 @@ type World = (put: Put, t: number, busy: number, light: boolean, wide: number, a
 
 const RED = ['#ff4b4b', '#d5202c', '#9c1420', '#e86a5c', '#5a1a22', '#b9303a'].map(hex);
 const WARM = ['#fdc468', '#fa7e1e', '#e8386c', '#c22f9a', '#8a3ac8', '#5b52d8'].map(hex);
+const TT = ['#fe2c55', '#25f4ee', '#1d2230', '#c8215a'].map(hex);
 const BLUE = ['#1877f2', '#3f8cff', '#0f5fd0', '#6aa8ff'].map(hex);
 const SITE = ['#3a6df0', '#19a7c9', '#7b5cf0', '#2f8f6b', '#e08a2c', '#d8527c'].map(hex);
 
@@ -149,22 +150,36 @@ const WORLDS: Record<WorldId, World> = {
       );
     }
   },
-  // A ring of bars that jump to a beat, seen twice a little apart.
-  tiktok(put, t, busy, _light, wide) {
-    const beat = mod(t * 1.95 + busy * 1.6, 1);
-    const kick = Math.exp(-4.4 * beat);
-    const first = Math.exp(-1.8 * t);
-    const n = 72;
-    for (let twin = 0; twin < 2; twin += 1) for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * TAU + t * 0.16 + busy * 0.5 + (twin ? 0.024 : -0.024) * (1 + kick * 1.6 + first * 9);
-      const wave = 0.5 + 0.5 * Math.sin(i * 0.7 + t * 2.6) * Math.cos(i * 0.31 - t * 1.7);
-      const tall = 0.16 + wave * (0.36 + kick * 0.95) + first * 1.1;
-      const rr = 4.35 + (twin ? 0.07 : -0.07);
-      put(Math.sin(a) * rr * wide, -1.05 + tall + Math.cos(a) * -0.62, Math.cos(a) * rr * 0.78 - 1.2, 0, a, 0, 0.085, tall, 0.085, 0.085, twin ? [0.996, 0.17, 0.33] : [0.12, 0.9, 0.88], G.none, 0.006 * Math.abs(i - n / 2), 0.92);
-    }
-    for (let i = 0; i < 12; i += 1) {
-      const a = (i / 12) * TAU - t * 0.2 - busy * 0.4;
-      put(Math.sin(a) * 5.2 * wide, 0.85 + Math.sin(t * 1.2 + i * 2) * 0.22 + kick * 0.12, Math.cos(a) * 3.4 - 1.6, 0, Math.sin(t * 0.6 + i) * 0.5, Math.sin(t + i) * 0.16, 0.3, 0.3, 0.07, 0.07, i % 2 ? [0.1, 0.12, 0.17] : [0.16, 0.18, 0.24], i % 3 ? G.note : G.heart, 0.1 + i * 0.03);
+  // Four tall videos, like phones held up, two on each side of the words. They sway a
+  // little; now and then one is swiped: it turns over upwards on a spring and comes
+  // back as the next video. Reading a link makes the swipes come sooner.
+  tiktok(put, t, busy, _light, _wide, aspect) {
+    const roomy = aspect >= 2.6;
+    const k = Math.min(1, Math.max(0.62, aspect / 3.4));
+    const SLOTS = roomy
+      ? [[-0.36, 0.05, -1.4, 0.32], [0.36, 0.05, -1.4, -0.32], [-0.74, 0.2, -4.0, 0.5], [0.74, 0.2, -4.0, -0.5]]
+      : [[-0.62, 0.25, -1.6, 0.4], [0.62, 0.25, -1.6, -0.4]];
+    for (let i = 0; i < SLOTS.length; i += 1) {
+      const [share, y, z, face] = SLOTS[i];
+      const x = (share * aspect * (6 - z)) / 2.15;
+      const pace = 0.15 + 0.02 * at(i + 5);
+      const run = t * pace + 0.2 + 0.55 * at(i + 11) + busy * 0.6;
+      const lap = Math.floor(run);
+      const since = (run - lap) / pace; // seconds since the last swipe
+      const swipe = lap > 0 ? TAU * spring(since * 1.1) : 0;
+      const shown = lap - (lap > 0 && since < 0.36 ? 1 : 0); // the next video appears while it faces away
+      put(
+        x,
+        y + Math.sin(t * 0.5 + i * 1.9) * 0.05,
+        z,
+        -0.04 + swipe,
+        face + Math.sin(t * 0.3 + i * 1.1) * 0.05,
+        Math.sin(t * 0.42 + i) * 0.02,
+        0.54 * k, 0.96 * k, 0.06, 0.12 * k,
+        TT[mod(i + shown, 4)],
+        mod(i + shown, 2) ? G.heart : G.note,
+        0.14 + 0.1 * i,
+      );
     }
   },
   // Pictures, films and hearts on three tilted rings.

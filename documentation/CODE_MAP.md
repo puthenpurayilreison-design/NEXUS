@@ -159,7 +159,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/PlaylistPicker.tsx` | 132 | Every item of a playlist, or every picture of a page. |
 | `media/QueuePanel.tsx` | 199 | Finished since NEXUS was opened: older ones live in the library. |
 | `media/ResultCard.tsx` | 434 | Media Downloader: what was found at a link, with the choice of format and quality. |
-| `media/stage3d.ts` | 343 | The worlds behind a link, in three dimensions. |
+| `media/stage3d.ts` | 358 | The worlds behind a link, in three dimensions. |
 | `media/StageScene.tsx` | 354 | The signature scenes of the link stage (, ), moved here unchanged in their choreography. |
 | `media/stageThemes.ts` | 188 | The look of the link stage per platform. |
 | `MediaDownloader.tsx` | 396 | Media Downloader page: the link, the world of its platform, the options, the queue and the library. |
@@ -703,4 +703,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-311 files, 122,974 lines. Made from the code of version 1.0.0.49.
+311 files, 122,989 lines. Made from the code of version 1.0.0.50.

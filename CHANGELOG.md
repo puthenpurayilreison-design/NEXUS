@@ -4,7 +4,13 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.49 (attuale)
+## 1.0.0.50 (attuale)
+
+### Novità
+
+- **TikTok nel Media Downloader più calmo.** Al posto di 144 barre che saltavano a tempo e 12 note in movimento, 4 video verticali come telefoni (2 nelle finestre strette), che non si coprono mai. Si muovono appena; ogni tanto uno viene "swipato": si gira verso l'alto su una molla e torna come il video seguente. Quando NEXUS legge un link gli swipe arrivano prima.
+
+## 1.0.0.49
 
 ### Novità
 
