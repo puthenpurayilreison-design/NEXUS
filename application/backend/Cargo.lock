@@ -3182,7 +3182,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nexus-core"
-version = "1.0.51"
+version = "1.0.52"
 dependencies = [
  "argon2",
  "axum",
@@ -3222,6 +3222,7 @@ dependencies = [
  "sevenz-rust",
  "sha1",
  "sha2 0.10.9",
+ "similar",
  "sysinfo",
  "tar",
  "tempfile",
@@ -3238,7 +3239,7 @@ dependencies = [
 
 [[package]]
 name = "nexus-desktop"
-version = "1.0.51"
+version = "1.0.52"
 dependencies = [
  "nexus-core",
  "serde_json",
@@ -3250,7 +3251,7 @@ dependencies = [
 
 [[package]]
 name = "nexus-host"
-version = "1.0.51"
+version = "1.0.52"
 dependencies = [
  "axum",
  "futures-util",
@@ -4839,6 +4840,12 @@ name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+
+[[package]]
+name = "similar"
+version = "2.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbbb5d9659141646ae647b42fe094daf6c6192d1620870b449d9557f748b2daa"
 
 [[package]]
 name = "simplecss"

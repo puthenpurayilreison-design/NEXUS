@@ -4,7 +4,22 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.51 (attuale)
+## 1.0.0.52 (attuale)
+
+### Novità
+
+- **NEXUS Multibrain.** Nuova pagina subito dopo NEXUS AI: una squadra di AI lavora insieme su un obiettivo. Un pianificatore divide il lavoro in passi con criteri chiari di "fatto", i passi indipendenti girano insieme, e ogni risultato viene controllato dai **revisori** criterio per criterio: se manca qualcosa torna indietro con i problemi precisi (fino a 3 tentativi). NEXUS controlla da solo file vuoti, segnaposto come "...", JSON non valido, parentesi non chiuse e percorsi sbagliati. Un passo che non passa blocca quelli che dipendono da lui e la corsa finisce come **"Needs you"**, mai come fatta. Anche la risposta finale viene ricontrollata.
+  - **Multibrain automatico** (predefinito): la squadra si forma da sola con i tuoi modelli. Il più forte pianifica, un modello per il codice scrive il codice, e i revisori sono di un'altra famiglia di modelli, così non hanno gli stessi punti ciechi. Con due o più modelli buoni ogni passo viene fatto due volte in modo indipendente ("double check") e si tiene il migliore. Se vuoi, puoi scegliere tu ogni agente.
+  - **Le tue API**: NVIDIA, OpenRouter, Groq, Mistral, Google Gemini, OpenAI, xAI, DeepSeek, Together, Ollama o qualsiasi indirizzo compatibile con OpenAI. Un catalogo mostra i modelli di ogni servizio. Le chiavi restano nel portachiavi protetto, non compaiono mai nella pagina, e una chiave sbagliata non viene salvata.
+  - **GitHub**: colleghi un token, sfogli repository, branch, file e issue, e passi un repository alla squadra, che legge i file che le servono. Le modifiche diventano una **pull request in bozza** su un branch nuovo, con il diff davanti, e partono **solo quando premi Approva**. Anche una issue nuova parte solo con Crea.
+  - Tutto dal vivo: una scheda per agente (modello, stato, token, tempo, cosa sta facendo), la linea dei passi con i criteri spuntati, la risposta con i widget, Stop immediato.
+- **NEXUS AI con le tue API.** Nel catalogo dei modelli premi "Use in NEXUS AI": quel modello compare nella scelta del modello della chat, accanto a quelli del computer, e risponde parola per parola, anche senza Ollama. Il pulsante con il cervello passa la domanda a NEXUS Multibrain.
+
+### Tolto
+
+- **Alias (addy.io).** La pagina torna a chiamarsi **Temp Mail** e fa solo l'email temporanea, come prima. La chiave di addy.io, se c'era, viene cancellata dal portachiavi.
+
+## 1.0.0.51
 
 ### Novità
 

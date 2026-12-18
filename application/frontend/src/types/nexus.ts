@@ -2,6 +2,7 @@
 export type ModuleId =
   | 'home'
   | 'ai'
+  | 'agents'
   | 'media'
   | 'transfers'
   | 'live'
@@ -969,6 +970,8 @@ export interface OmniVerificationReport {
 export interface OmniMessageMetadata {
   execution_mode?: 'FAST' | 'DEEP' | 'VISION' | 'CODE' | 'TOOL' | 'RESEARCH' | string;
   provider_used?: string;
+  /** The service's name, for answers from your AI services. */
+  provider_name?: string | null;
   model_used?: string;
   escalated_from?: string | null;
   ttft_ms?: number;

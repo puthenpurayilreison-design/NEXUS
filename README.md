@@ -20,7 +20,7 @@
 | | Pagina | Cosa fa |
 |---|---|---|
 | **Essenziali** | Home | Processore, memoria e disco dal vivo, lavori in corso, file recenti |
-| | NEXUS AI | Chat che gira sul tuo computer, con [Ollama](https://ollama.com): calcoli esatti di scienze e tecnica, revisore senior, grafici e widget nelle risposte |
+| | NEXUS AI | Chat che gira sul tuo computer con [Ollama](https://ollama.com), o con i modelli dei tuoi servizi AI: calcoli esatti di scienze e tecnica, revisore senior, grafici e widget nelle risposte |
 | | PC Analyzer | Cosa c'è nel PC, quanto va veloce, cosa parte all'avvio |
 | **Media** | Media Downloader | Video, playlist e audio da pagine pubbliche |
 | **File** | File Converter | Video, audio, immagini, documenti e archivi in un altro formato |
@@ -34,7 +34,8 @@
 | | SponsorBlock | Segna gli sponsor come capitoli o li rimuove dai video YouTube con FFmpeg |
 | | Humanizer in NEXUS AI | Rivede testi italiani e inglesi sul computer e mostra le modifiche |
 | | NEXUS Transfers | Condivide un file tramite Litterbox o Pixeldrain, con link e QR |
-| | TempAlias | Indirizzi usa e getta e alias permanenti addy.io, disattivabili per singolo sito |
+| | NEXUS Multibrain | Una squadra di AI con le tue API (NVIDIA, OpenRouter, Groq e altre): si divide il lavoro, ogni risultato è controllato da revisori, e con GitHub prepara pull request che partono solo con il tuo Approva |
+| | Temp Mail | Indirizzi email usa e getta con la loro casella |
 | | Temp Number | Numeri pubblici che ricevono SMS |
 | | QR Studio | Crea codici QR, li rilegge per controllo, legge quelli degli altri |
 | | Download Manager | Scarica da un link con più connessioni, pausa e ripresa |
@@ -55,13 +56,13 @@ Tutte le pagine: [screenshots](documentation/screenshots/current).
 
 | File | Per chi |
 |---|---|
-| `NEXUS-Setup-1.0.0.51.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
-| `NEXUS-Portable-1.0.0.51.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
-| `NEXUS-Linux-1.0.0.51.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
+| `NEXUS-Setup-1.0.0.52.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
+| `NEXUS-Portable-1.0.0.52.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
+| `NEXUS-Linux-1.0.0.52.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
 
 Sono nella pagina [Releases](https://github.com/puthenpurayilreison-design/NEXUS/releases/latest) e in [`installers/`](installers).
 
-**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.51.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
+**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.52.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
 
 Alcune funzioni usano programmi esterni gratuiti: **FFmpeg** per video e audio, **yt-dlp** per i siti video, **Ollama** per l'AI. Il resto funziona da solo.
 
@@ -95,7 +96,7 @@ archive/          materiale vecchio
 
 ## Cosa sapere
 
-- La finestra della 1.0.0.51 è stata provata con Wine, non su un PC Windows vero.
+- La finestra della 1.0.0.52 è stata provata con Wine, non su un PC Windows vero.
 - Alcuni siti, YouTube compreso, a volte bloccano i download: non dipende da NEXUS.
 - Processore e scheda video mostrano solo i dati che il tuo hardware comunica.
 

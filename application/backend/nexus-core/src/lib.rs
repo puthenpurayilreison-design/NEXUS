@@ -34,11 +34,11 @@ mod pictures;
 pub mod qr;
 pub mod readings;
 pub mod settings;
-mod alias;
 mod humanizer;
 mod omnibrain_chemistry;
 mod omnibrain_network;
 mod science;
+pub mod agents;
 mod ocr_layer;
 mod sponsorblock;
 mod gallery;
@@ -263,6 +263,8 @@ pub struct NexusEngine {
     humanizer: humanizer::Humanizer,
     pub tempmail: TempMailEngine,
     transfers: transfers::jobs::Jobs,
+    /// NEXUS Agents: your AI services, teams of agents, GitHub (`agents/`).
+    pub agents: agents::Agents,
     pub tempnumber: TempNumberManager,
     /// A link the browser handed over, until a window shows it.
     offered_link: Arc<std::sync::Mutex<Option<(String, std::time::Instant)>>>,
@@ -494,7 +496,13 @@ impl NexusEngine {
         );
         let live = live::LiveManager::new(db.clone(), data_dir)?;
         let tempmail = TempMailEngine::new(db.clone(), logger.clone(), data_dir)?;
+        // The alias section (addy.io) was removed: its key, if any, does not stay behind.
+        if tempmail.keyring.has_secret("addy_api_key") {
+            let _ = tempmail.keyring.delete_secret("addy_api_key");
+        }
         let transfers = transfers::jobs::Jobs::new(db.clone(), tempmail.keyring.clone(), settings.clone())?;
+        let agents = agents::Agents::new(db.clone(), tempmail.keyring.clone())?;
+        ai.set_agents(agents.clone());
         let tempnumber = TempNumberManager::new(db.clone(), logger.clone(), data_dir)?;
         tempnumber.spawn_public_sms_poller();
 
@@ -542,6 +550,7 @@ impl NexusEngine {
             humanizer: Default::default(),
             tempmail,
             transfers,
+            agents,
             tempnumber,
             offered_link: Arc::default(),
         })
@@ -1431,6 +1440,7 @@ impl NexusEngine {
                 let res = self.pdf_studio.watermark_and_clean(req).await?;
                 Ok(serde_json::to_value(res)?)
             }
+            c if c.starts_with("agents_") || c.starts_with("github_") => self.agents.handle(c, &args).await,
             "pdf_ocr_layer" => {
                 let req: crate::ocr_layer::OcrLayerRequest = serde_json::from_value(args)?;
                 Ok(serde_json::to_value(self.pdf_studio.searchable(req).await?)?)
@@ -2204,35 +2214,6 @@ impl NexusEngine {
             "transfers_set_key" => self.transfers.set_key(args["key"].as_str().unwrap_or("")).await,
             "transfers_forget_key" => self.transfers.forget_key(),
             "transfers_status" => self.transfers.status(args["probe"].as_bool().unwrap_or(true)).await,
-            "alias_connect" | "alias_disconnect" | "alias_status" | "alias_list" | "alias_options"
-            | "alias_create" | "alias_edit" | "alias_set_active" | "alias_delete" => {
-                let api = alias::Addy::new(&self.tempmail.keyring)?;
-                let invalid = |s: &str| NexusError::Validation(s.into());
-                let id = || uuid::Uuid::parse_str(required_id(&args)?).map_err(|_| invalid("Invalid alias ID."));
-                let text = |name: &str| match args.get(name) {
-                    None | Some(Value::Null) => Ok(None),
-                    Some(value) => value.as_str().map(Some).ok_or_else(|| invalid("Expected a text value.")),
-                };
-                match cmd {
-                    "alias_connect" => api.connect(text("key")?.unwrap_or("")).await,
-                    "alias_disconnect" => api.disconnect(),
-                    "alias_status" => api.status().await,
-                    "alias_options" => api.options().await,
-                    "alias_list" => {
-                        let page = match args.get("page") {
-                            None => 1,
-                            Some(value) => value.as_u64().and_then(|n| u32::try_from(n).ok())
-                                .ok_or_else(|| invalid("Expected a positive page number."))?,
-                        };
-                        api.list(page).await
-                    }
-                    "alias_create" => api.create(text("description")?.unwrap_or(""), text("domain")?, text("format")?).await,
-                    "alias_edit" => api.edit(id()?, text("description")?.ok_or_else(|| invalid("Missing description."))?).await,
-                    "alias_set_active" => api.set_active(id()?, args["active"].as_bool().ok_or_else(|| invalid("Choose on or off."))?).await,
-                    "alias_delete" => api.delete(id()?).await,
-                    _ => unreachable!(),
-                }
-            }
             "tempmail_get_state" => {
                 let refresh = args
                     .get("refresh_providers")

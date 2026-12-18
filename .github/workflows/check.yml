@@ -130,9 +130,6 @@ jobs:
           DOCS: ${{ steps.what.outputs.DOCS }}
           JOB: ${{ job.status }}
         run: |
-          if compgen -G '.run/qa/s43/tempalias-*.jpg' >/dev/null; then
-            mkdir -p /tmp/report/pictures; cp .run/qa/s43/tempalias-*.jpg /tmp/report/pictures/
-          fi
           if compgen -G '.run/qa/s43/humanizer-*.jpg' >/dev/null; then
             mkdir -p /tmp/report/pictures; cp .run/qa/s43/humanizer-*.jpg /tmp/report/pictures/
           fi

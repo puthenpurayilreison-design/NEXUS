@@ -1,9 +1,6 @@
 // Loopback-only provider fixtures: exercise the real host, without accounts or external traffic.
 import http from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
-const aliases = new Map();
-const active = () => [...aliases.values()].filter((a) => a.active).length;
-const limit = 1;
 const files = new Map();
 const fixtureKey = 'Basic ' + Buffer.from(':fixture-pixel-key').toString('base64');
 const server = http.createServer(async (req, res) => {
@@ -25,6 +22,8 @@ const server = http.createServer(async (req, res) => {
       message: { content: JSON.stringify({ text, changes: [{ before: original, after: text, reason: 'Filler phrase' }] }) },
     });
   }
+  if (path.startsWith('/openai/')) return openai(req, res, path, send);
+  if (path.startsWith('/gh/')) return github(req, res, path, send);
   if (path === '/share/') {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end('<title>NEXUS</title>');
@@ -71,68 +70,127 @@ const server = http.createServer(async (req, res) => {
     return files.has(id) ? send(200, files.get(id)) : send(404);
   }
   if (path === '/health') return send(200, { ok: true });
-  if (req.headers.authorization === 'Bearer simulate-outage') return send(503);
-  if (req.headers.authorization !== 'Bearer fixture-addy-key') return send(401);
-  if (req.headers['x-requested-with'] !== 'XMLHttpRequest') return send(400);
-  let text = '';
-  for await (const chunk of req) text += chunk;
-  let body;
-  try {
-    body = JSON.parse(text || '{}');
-  } catch {
-    return send(400);
-  }
-  const id = path.split('/').at(-1);
-  if (path === '/account-details')
-    return send(200, {
-      data: {
-        username: 'Demo',
-        subscription: 'test',
-        active_shared_domain_alias_count: active(),
-        active_shared_domain_alias_limit: limit,
-        bandwidth: 8700,
-        bandwidth_limit: 950000,
-        webhook_secret: 'must-not-return',
-      },
-    });
-  if (path === '/domain-options')
-    return send(200, { data: ['example.test'], defaultAliasDomain: 'example.test', defaultAliasFormat: 'uuid' });
-  if (path === '/aliases' && req.method === 'GET')
-    return send(200, { data: [...aliases.values()].reverse(), links: { next: null } });
-  if (path === '/aliases' && req.method === 'POST') {
-    if (active() >= limit) return send(403);
-    if (body.domain !== 'example.test') return send(422);
-    const id = randomUUID();
-    const row = {
-      id,
-      email: `shop.${id.slice(0, 4)}@example.test`,
-      description: body.description,
-      active: true,
-      emails_forwarded: 0,
-      emails_blocked: 0,
-      created_at: new Date().toISOString(),
-    };
-    aliases.set(id, row);
-    return send(201, { data: row });
-  }
-  if (path === '/active-aliases' && req.method === 'POST' && aliases.has(body.id)) {
-    aliases.get(body.id).active = true;
-    return send(200, { data: aliases.get(body.id) });
-  }
-  if (aliases.has(id)) {
-    if (path.startsWith('/active-aliases/') && req.method === 'DELETE') {
-      aliases.get(id).active = false;
-      return send(204);
-    }
-    if (path.startsWith('/aliases/') && req.method === 'DELETE') {
-      aliases.delete(id);
-      return send(204);
-    }
-    if (path.startsWith('/aliases/') && req.method === 'PATCH') {
-      aliases.get(id).description = body.description;
-      return send(200, { data: aliases.get(id) });
-    }
-  }
   send(404);
 });
+
+// ── An OpenAI-compatible service and GitHub, for NEXUS Agents ──
+const body = async (req) => {
+  let raw = '';
+  for await (const chunk of req) raw += chunk;
+  return raw ? JSON.parse(raw) : {};
+};
+const gh = { issues: [{ number: 7, title: 'Greeting is missing', html_url: 'https://github.com/demo/hello/issues/7', labels: [{ name: 'good first issue' }] }], prs: [], puts: [], refs: [], calls: 0 };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** How many "- " lines follow DONE WHEN, so the review has one entry per criterion. */
+const criteria = (text) => {
+  const at = text.indexOf('DONE WHEN');
+  if (at < 0) return 1;
+  const lines = text.slice(at).split('\n').slice(1);
+  let n = 0;
+  for (const l of lines) {
+    if (l.startsWith('- ')) n++;
+    else break;
+  }
+  return Math.max(1, n);
+};
+async function openai(req, res, path, send) {
+  if (req.headers.authorization !== 'Bearer fixture-openai-key') return send(401, { error: { message: 'Invalid key' } });
+  if (path === '/openai/v1/models')
+    return send(200, { data: [
+      { id: 'nvidia/nemotron-3-ultra', owned_by: 'nvidia', context_length: 262144 },
+      { id: 'moonshotai/kimi-k3.1-pro', owned_by: 'moonshotai', context_length: 131072 },
+      { id: 'qwen/qwen3.5-coder', owned_by: 'qwen' },
+    ] });
+  if (path !== '/openai/v1/chat/completions') return send(404);
+  const b = await body(req);
+  gh.calls++;
+  const system = b.messages[0].content, user = b.messages[1].content;
+  const goal = (user.match(/GOAL:\n([^\n]*)/) || [])[1] || '';
+  const say = (o) => send(200, { choices: [{ message: { role: 'assistant', content: typeof o === 'string' ? o : JSON.stringify(o) } }], usage: { prompt_tokens: 420, completion_tokens: 160 } });
+  if (b.stream) {
+    // NEXUS AI chat: an answer streamed as Server-Sent Events, word by word.
+    gh.chats = (gh.chats || 0) + 1;
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    const words = ['Ciao! ', 'Sono ', 'il ', 'servizio ', 'finto, ', 'collegato ', 'con ', 'la ', 'tua ', 'chiave.'];
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: 'The person greets me.' } }] })}\n\n`);
+    for (const w of words) {
+      await wait(60);
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: w } }] })}\n\n`);
+    }
+    res.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 120, completion_tokens: 10 } })}\n\n`);
+    res.end('data: [DONE]\n\n');
+    return;
+  }
+  if (goal.includes('slow')) {
+    // Never answers in time: only Stop ends this run.
+    await wait(25000);
+    return say({});
+  }
+  await wait(goal.includes('impossible') ? 40 : 260);
+  if (system.includes('You are the planner')) {
+    if (goal.includes('impossible'))
+      return say({ steps: [{ id: 's1', title: 'Prove it', role: 'researcher', depends_on: [], instructions: 'Prove 1 = 2.', done_when: ['A valid proof'], files: [] }, { id: 's2', title: 'Write it up', role: 'researcher', depends_on: ['s1'], instructions: 'Summarise.', done_when: ['Summary'], files: [] }] });
+    return say(`<think>planning</think>${JSON.stringify({ steps: [
+      { id: 's1', title: 'Read the README', role: 'researcher', depends_on: [], instructions: 'Say what the project does.', done_when: ['States the purpose in one sentence'], files: ['README.md'] },
+      { id: 's2', title: 'List the languages', role: 'researcher', depends_on: [], instructions: 'Name the languages used.', done_when: ['Names every language in the file list'], files: [] },
+      { id: 's3', title: 'Add a greeting file', role: 'coder', depends_on: ['s1'], instructions: 'Create hello.txt with a greeting.', done_when: ['hello.txt says hello world'], files: [] },
+    ] })}`);
+  }
+  if (system.includes('strict senior reviewer')) {
+    const n = criteria(user);
+    const fail = goal.includes('impossible') || (user.includes('STEP s3') && !/File hello\.txt:\n```\nhello world/.test(user));
+    if (fail) return say({ verdict: 'fix', criteria: Array.from({ length: n }, () => ({ criterion: 'c', met: false, why: 'Not shown in the output.' })), problems: [goal.includes('impossible') ? '1 = 2 has no valid proof.' : 'hello.txt must say hello world.'] });
+    return say({ verdict: 'pass', criteria: Array.from({ length: n }, () => ({ criterion: 'c', met: true, why: 'Shown in the output.' })), problems: [] });
+  }
+  if (system.includes('final answer'))
+    return say({ answer: goal.includes('impossible') ? 'The proof did not pass the checks, so there is no answer.' : '## Done\n\nThe project greets people. I added **hello.txt**.\n\n```nexus-stat\n{"items": [{"value": 3, "label": "Steps passed"}]}\n```' });
+  if (system.includes('software engineer'))
+    return say({ result: 'Created hello.txt.', files: [{ path: 'hello.txt', content: user.includes('THE REVIEW FOUND') ? 'hello world\n' : 'hi\n' }], need_files: [] });
+  if (user.includes('STEP s2')) return say({ result: 'Markdown only.', need_files: [] });
+  return say({ result: user.includes('A tiny project that greets') ? 'A tiny project that greets people.' : 'Unknown: the README was not given.', need_files: [] });
+}
+async function github(req, res, path, send) {
+  const p = path.slice(3);
+  if (p === '/_state') return send(200, gh);
+  if (req.headers.authorization !== 'Bearer github_pat_fixture_0123456789abcdef') return send(401, { message: 'Bad credentials' });
+  const R = '/repos/demo/hello';
+  if (p === '/user') return send(200, { login: 'demo', name: 'Demo Person', avatar_url: '' });
+  if (p === '/user/repos') return send(200, [
+    { full_name: 'demo/hello', private: true, description: 'A tiny project that greets.', default_branch: 'main', pushed_at: '2026-12-01T10:00:00Z', language: 'Markdown', stargazers_count: 3, permissions: { push: true } },
+    { full_name: 'demo/notes', private: false, description: null, default_branch: 'main', pushed_at: '2026-11-01T10:00:00Z', language: null, stargazers_count: 0, permissions: { push: false } },
+  ]);
+  if (p === R) return send(200, { full_name: 'demo/hello', default_branch: 'main', description: 'A tiny project that greets.' });
+  if (p === R + '/branches') return send(200, [{ name: 'main' }, { name: 'dev' }]);
+  if (p.startsWith(R + '/git/trees/')) return send(200, { tree: [{ path: 'README.md', type: 'blob', size: 40 }, { path: 'docs', type: 'tree' }, { path: 'docs/guide.md', type: 'blob', size: 12 }] });
+  if (p === R + '/contents/README.md') return send(200, { type: 'file', size: 40, sha: 'readme-sha', content: Buffer.from('# Hello\nA tiny project that greets.\n').toString('base64') });
+  if (p === R + '/contents/docs/guide.md') return send(200, { type: 'file', size: 12, sha: 'guide-sha', content: Buffer.from('Read me.\n').toString('base64') });
+  if (p.startsWith(R + '/contents/')) {
+    if (req.method === 'PUT') {
+      const b = await body(req);
+      gh.puts.push({ path: p.slice((R + '/contents/').length), branch: b.branch, content: Buffer.from(b.content, 'base64').toString() });
+      return send(201, { content: {} });
+    }
+    return send(404, { message: 'Not Found' });
+  }
+  if (p === R + '/git/ref/heads/main') return send(200, { object: { sha: 'base123' } });
+  if (p === R + '/git/refs' && req.method === 'POST') {
+    gh.refs.push((await body(req)).ref);
+    return send(201, { ref: 'ok' });
+  }
+  if (p === R + '/pulls' && req.method === 'POST') {
+    gh.prs.push(await body(req));
+    return send(201, { html_url: `https://github.com/demo/hello/pull/${gh.prs.length}` });
+  }
+  if (p === R + '/issues') {
+    if (req.method === 'POST') {
+      const b = await body(req);
+      const number = 8 + gh.issues.length;
+      gh.issues.unshift({ number, title: b.title, body: b.body, html_url: `https://github.com/demo/hello/issues/${number}`, labels: [] });
+      return send(201, { html_url: gh.issues[0].html_url });
+    }
+    return send(200, gh.issues);
+  }
+  return send(404, { message: 'Not Found' });
+}
+
 server.listen(Number(process.env.MOCK_PORT ?? 8897), '127.0.0.1');

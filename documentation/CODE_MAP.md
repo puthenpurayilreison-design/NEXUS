@@ -41,8 +41,9 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 
 | Action | Path |
 |---|---|
+| Run NEXUS Multibrain | `Agents.tsx` → `agents_run_start` (`auto: true`) → `agents/multibrain.rs` (team) → `agents/run.rs` (plan → steps in parallel → NEXUS checks → reviewers → answer) → draft PR only on `agents_action_approve` → `agents/github.rs` |
+| Chat with an API model | `AiAssistant.tsx` model `api:<service>:<model>` → `ai_chat_stream` → `ai.rs` `stream_openai_compatible` (key from `agents/mod.rs` `chat_target`) |
 | Send with Transfers | Completed download → `offerTransfer` → `Transfers.tsx` → `transfers_send` → staging or known output → `transfers/jobs.rs` (history) → `transfers.rs` (streaming) |
-| Create an alias | `modules/AliasPanel.tsx` → `alias_create` → `alias.rs` → addy.io (the access key stays in `CredentialVault`) |
 | Ask a science question | `AiAssistant.tsx` → `ai.rs` `run_parallel_tools` → `science::run_all` (exact tool + `data/science/*.json`) → `omnibrain_policy.rs` adds the expert rules → the model answers → `science/review.rs` rereads it → `omnibrain_verifier.rs` checks the numbers |
 | Make a PDF searchable | `modules/pdf/SearchTab.tsx` → pdf.js draws each page → `utils/ocr.ts` (Tesseract in the page, `public/ocr/`) → `pdf_ocr_layer` → `ocr_layer.rs` puts invisible text under the pages |
 | Download a video | `modules/MediaDownloader.tsx` (link, platform, options) → `media_inspect` → `media.rs` reads the page with yt-dlp and remembers it for 10 minutes → `media_download` → `media_jobs.rs` (queue) → `media_runner.rs` (runs yt-dlp and FFmpeg; `media_engine.rs` installs and updates them) → progress comes back through `state/activity.ts` → `island/sources.ts` shows it in the Dynamic Island |
@@ -89,7 +90,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `App.tsx` | 1765 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `App.tsx` | 1773 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
 | `index.css` | 2181 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
 | `main.tsx` | 34 | Start of the page: reads the theme before the first paint and mounts App. |
 | `platform.ts` | 67 | NEX-6 — Platform auto-recognition (site / iOS / PC). |
@@ -109,8 +110,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `AiAssistant.tsx` | 816 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
-| `AliasPanel.tsx` | 382 | Permanent addy.io forwarding addresses. |
+| `Agents.tsx` | 1846 | NEXUS Multibrain: your own AI services, a team of agents that work together on one goal, and GitHub. |
+| `AiAssistant.tsx` | 828 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
 | `analyzer/Board.tsx` | 166 | Drives that belong to the computer, the fullest first only where there are too many. |
 | `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
 | `analyzer/coreLog.ts` | 17 | The last two minutes of every core, kept while the app is open. |
@@ -194,9 +195,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `QrStudio.tsx` | 836 | QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. |
 | `settings/PhonePanel.tsx` | 104 | Settings, Phone: switch on the door for phones, show the QR to pair one, list and remove phones. |
 | `settings/PixelAccount.tsx` | 80 | Pixeldrain credentials belong in the host's sealed account vault. |
-| `SettingsCenter.tsx` | 387 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
+| `SettingsCenter.tsx` | 386 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
 | `SystemCleaner.tsx` | 223 | System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. |
-| `TempMail.tsx` | 1351 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
+| `TempMail.tsx` | 1338 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 716 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
 | `Transfers.tsx` | 385 | Send a picked file or a completed download, then share its expiring link. |
 | `UniversalCompressor.tsx` | 344 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
@@ -250,7 +251,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `Face.tsx` | 131 | A picture only once it is complete; until then, or if it never comes, the icon. |
 | `index.ts` | 8 | The one island of the app. |
 | `IslandView.tsx` | 258 | The island. The engine says what to show; here the springs take the black body from one size to the next. |
-| `kinds.ts` | 60 | How each kind of message looks and how much it matters. |
+| `kinds.ts` | 61 | How each kind of message looks and how much it matters. |
 | `Shape.tsx` | 34 | The black body. |
 | `sources.ts` | 92 | What NEXUS itself tells the island: work that goes on, its end, the AI, the clipboard. |
 | `spring.ts` | 79 | Springs as iOS describes them: `response` is how long one swing takes, `damping` 1 stops without going past, less goes past and comes back. |
@@ -280,8 +281,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
+| `agents.css` | 1266 | NEXUS Agents: quiet panes, one live moment — the agents at work. |
 | `ai.css` | 160 | NEXUS AI: one window, from the bar above to the bottom edge. |
-| `aliases.css` | 97 | Forwarding addresses: readable rows, native controls and theme-owned colours. |
 | `analyzer.css` | 258 | the drawing of the computer |
 | `cleaner.css` | 190 | System Cleaner |
 | `credits.css` | 141 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
@@ -293,7 +294,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `island.css` | 86 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
 | `media.css` | 432 | Media Downloader. |
 | `micro.css` | 125 | Small answers of the interface, the same on every page and in every theme. |
-| `pages.css` | 522 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
+| `pages.css` | 526 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
 | `pdf.css` | 153 | PDF Studio: pages on the left, one column of choices on the right |
 | `phone.css` | 43 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
 | `shared.css` | 158 | shared parts: live chart, rings, activity pill, search, dialogs |
@@ -318,7 +319,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `nexus.ts` | 1636 | Types of everything the engine sends to the page. |
+| `nexus.ts` | 1639 | Types of everything the engine sends to the page. |
 
 ### Page: small helpers
 
@@ -327,7 +328,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `buttonFx.ts` | 252 | Button FX — per-button signature click animations (). |
-| `handoff.ts` | 49 | Passes files or a link from one page to another inside the window, so a file dropped on Home is already loaded when the Converter opens. |
+| `handoff.ts` | 51 | Passes files or a link from one page to another inside the window, so a file dropped on Home is already loaded when the Converter opens. |
 | `hardware.ts` | 86 | Names the way people say them: "Intel(R) Core(TM) i7-12700K CPU @ 3.60GHz" is an Intel Core i7-12700K. |
 | `motion.ts` | 48 | The one answer to "may this move?". |
 | `ocr.ts` | 81 | OCR in the page with Tesseract (tesseract.js), Italian and English, fully offline: the engine and the language data are in public/ocr. |
@@ -379,8 +380,12 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `activity.rs` | 248 | everything NEXUS is working on right now, in one list. |
-| `ai.rs` | 4710 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
-| `alias.rs` | 407 | Permanent forwarding addresses via addy.io API v1. |
+| `agents/github.rs` | 507 | GitHub for NEXUS Agents (REST API v3, version 2022-11-28). |
+| `agents/mod.rs` | 715 | NEXUS Agents: your own AI services (any OpenAI-compatible API: NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address), a team of agents that work toget |
+| `agents/multibrain.rs` | 284 | NEXUS Multibrain: the team builds itself. |
+| `agents/run.rs` | 1478 | The team at work. |
+| `agents/tests.rs` | 460 | A whole team run against a pretend AI service and a pretend GitHub, both on this computer: plan, parallel steps, a reviewer that sends one step back, the final answer, the draft pull request after Approve. |
+| `ai.rs` | 4953 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `analyzer.rs` | 3520 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 392 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
 | `cleaner.rs` | 5857 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
@@ -395,7 +400,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `gallery.rs` | 235 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
 | `humanizer.rs` | 373 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2536 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2517 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -458,6 +463,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
+| `agents.mjs` | 209 | NEXUS Agents through the real host: a service with its own key, a team, GitHub, a whole run with a step sent back by the reviewer, the draft pull request only after Approve, a run that cannot pass ("n |
 | `ai_widgets.mjs` | 98 | NEXUS AI widgets: an answer with every widget, one with broken JSON and one with a wrong shape. |
 | `analyzer.mjs` | 27 | PC Analyzer and the graphics tile of Home with a laptop that has two cards (made-up readings). |
 | `art.py` | 52 | round covers for songs |
@@ -467,7 +473,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `credits.mjs` | 25 | Verify the editorial sequence, keyboard controls and actual visible dimensions of the original logos. |
 | `cv_old.mjs` | 8 | Helper of the tests |
 | `cv_probe.mjs` | 7 | Has: conv, sh, px |
-| `demo_data.mjs` | 32 | Made-up answers for mail, numbers, TV and chat. |
+| `demo_data.mjs` | 30 | Made-up answers for mail, numbers, TV and chat. |
 | `demo_record.mjs` | 27 | Writes demo_answers.json: what a fresh NEXUS answers to every page. |
 | `dl_real.mjs` | 31 | browser button |
 | `explain_test.mjs` | 17 | Helper of the tests |
@@ -480,7 +486,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `jelly.mjs` | 2 | Helper of the tests |
 | `lib.mjs` | 30 | Pictures are only for looking at: a slow machine must not fail the test because of one. |
 | `living.mjs` | 61 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
-| `look.mjs` | 17 | Pages with made-up data. |
+| `look.mjs` | 16 | Pages with made-up data. |
 | `media_anim.mjs` | 10 | What the stage does, frame by frame, when the address of a platform is typed. |
 | `media_api.mjs` | 65 | engine job through the throttled server |
 | `media_extras.mjs` | 48 | Change the real host preference without contacting YouTube or SponsorBlock. |
@@ -489,7 +495,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
 | `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
-| `mock_services.mjs` | 139 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
+| `mock_services.mjs` | 197 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
 | `ocr.mjs` | 91 | PDF Studio › Searchable: a photo of a page with Italian text becomes a searchable PDF, read in the page by the bundled OCR (no network). |
@@ -517,7 +523,6 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `speed.mjs` | 8 | How long from a click to a page that can be used, and which questions to the engine are slow. |
 | `start.sh` | 10 | start.sh <port> <datadir> [webdir] -> prints pid |
 | `start3.sh` | 4 | Helper of the tests |
-| `tempalias.mjs` | 110 | Full TempAlias lifecycle through the real RPC and a local addy.io provider. |
 | `transfers.mjs` | 96 | Upload, byte progress, cancellation, expiry and deletion through the real host and local providers. |
 | `ui_contrast.py` | 26 | Text that is hard to read, measured on the pictures of ui.mjs (WCAG: 4.5, or 3 for big text). |
 | `ui.mjs` | 85 | Looks for mistakes of the interface on every page, theme and size, with made-up data. |
@@ -531,10 +536,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `ai_exam.py` | 271 | ── math (≥12) |
-| `ci/browser_e2e.sh` | 189 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 36 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/browser_e2e.sh` | 190 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 37 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
-| `ci/official_shots.mjs` | 104 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
+| `ci/official_shots.mjs` | 100 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
 | `ci/report.sh` | 23 | report.sh <folder> <running/green/red>: puts the folder on the branch ci-reports, where ./nexus wait reads it with git alone. |
 | `ci/shots_proxy.mjs` | 102 | Proxy di sanitizzazione per screenshot ufficiali: ascolta :4177, inoltra a nexus-host reale su :4178 e riscrive i dati di sistema REALI (hostname, OS, kernel, CPU, RAM, storage, uptime, path) con valo |
@@ -551,7 +556,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `check.yml` | 165 | The quick control, on every push (a few minutes). |
+| `check.yml` | 162 | The quick control, on every push (a few minutes). |
 | `pages.yml` | 28 | Publish only the recipient page; file metadata is never part of this site. |
 | `release.yml` | 568 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
@@ -764,4 +769,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-354 files, 135,188 lines. Made from the code of version 1.0.0.51.
+358 files, 141,247 lines. Made from the code of version 1.0.0.52.

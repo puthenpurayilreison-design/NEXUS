@@ -41,7 +41,7 @@ export function PixelAccount() {
       />
       {has !== null && (
         <form
-          className="alias-form"
+          className="acct-form"
           onSubmit={(e) => {
             e.preventDefault();
             void save();

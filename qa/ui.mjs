@@ -8,7 +8,7 @@ import { launch, setTheme, rpc, MODULES, BASE } from './lib.mjs';
 import { mock, act } from './look.mjs';
 const sizes = (process.argv[2] || '1440x900,1024x700,390x844').split(',').map((x) => x.split('x').map(Number));
 const themes = (process.argv[3] || 'nexus-dark,nexus-light,glassmorphism-dark,glassmorphism-light,gold-dark,gold-light').split(',');
-const pages = process.argv[4] ? process.argv[4].split(',') : [...MODULES,'tempalias'];
+const pages = process.argv[4] ? process.argv[4].split(',') : [...MODULES];
 fs.rmSync('ui', { recursive: true, force: true }); fs.mkdirSync('ui');
 const look = () => {
   const out = []; const texts = [];

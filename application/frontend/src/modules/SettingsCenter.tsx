@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, RefreshCw, Smartphone, Sun } from 'lucide-react';
 import { SponsorOptions } from './media/SponsorOptions';
 import { PixelAccount } from './settings/PixelAccount';
-import { AliasPanel } from './AliasPanel';
 import { PhonePanel } from './settings/PhonePanel';
 import { useLaSettings } from '../livingArt/laSettings';
 import { SCENE_DEFS } from '../livingArt/scenes';
@@ -166,7 +165,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
   };
 
   const pages: Record<SectionId, React.ReactNode> = {
-    accounts: <><AliasPanel accountOnly/><PixelAccount/></>,
+    accounts: <PixelAccount/>,
     look: (
       <>
         <Group title="Theme">

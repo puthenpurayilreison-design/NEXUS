@@ -23,6 +23,7 @@ NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the fol
 - **Archive Processing (`zip`, `tar`, `flate2`, `sevenz-rust`)** — MIT / Apache-2.0 Licenses
 - **HTML & XML Parsing (`scraper`, `quick-xml`)** — MIT / MPL-2.0 Licenses
 - **System Telemetry (`sysinfo`, `winreg`)** — MIT License
+- **Text diffs (`similar`)** — Apache-2.0 License, Armin Ronacher (diffs shown before a NEXUS Multibrain pull request is approved)
 
 ## External Companion Binaries (Optional Runtime Tools)
 - **FFmpeg / FFprobe** (`https://ffmpeg.org`) — Licensed under the **LGPL v2.1+ or GPL v2+/v3+** depending on enabled codec flags in the user-supplied or bundled build. Invoked strictly as an external out-of-process CLI executable (`std::process::Command` / `tokio::process::Command`) without static linking into NEXUS binaries.

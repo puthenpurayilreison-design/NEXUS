@@ -37,6 +37,7 @@ import {
   Unlock,
   X,
   Smartphone,
+  Brain,
 } from 'lucide-react';
 import {
   AppNotification,
@@ -89,6 +90,7 @@ import { nexusAiStore, useNexusAiStore } from './api/aiService';
 const MODULE_LOADERS = {
   transfers: () => import('./modules/Transfers').then(m => ({default:m.Transfers})),
   ai: () => import('./modules/AiAssistant').then((m) => ({ default: m.AiAssistant })),
+  agents: () => import('./modules/Agents').then((m) => ({ default: m.Agents })),
   media: () =>
     import('./modules/MediaDownloader').then((m) => ({ default: m.MediaDownloader })),
   live: () =>
@@ -120,6 +122,7 @@ const MODULE_LOADERS = {
 
 const Transfers = React.lazy(MODULE_LOADERS.transfers);
 const AiAssistant = React.lazy(MODULE_LOADERS.ai);
+const Agents = React.lazy(MODULE_LOADERS.agents);
 const MediaDownloader = React.lazy(MODULE_LOADERS.media);
 const NexusLive = React.lazy(MODULE_LOADERS.live);
 const DownloadManager = React.lazy(MODULE_LOADERS.downloads);
@@ -162,6 +165,7 @@ interface UiToast {
 const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   { id: 'home', label: 'Home', subtitle: 'Overview', group: 'Home', icon: Home },
   { id: 'ai', label: 'NEXUS AI', subtitle: 'Runs on this computer', group: 'Core & Intelligence', icon: Bot },
+  { id: 'agents', label: 'NEXUS Multibrain', subtitle: 'A team of AIs, your APIs, GitHub', group: 'Core & Intelligence', icon: Brain },
   { id: 'analyzer', label: 'PC Analyzer', subtitle: 'Hardware and performance', group: 'Core & Intelligence', icon: Cpu },
   { id: 'media', label: 'Media Downloader', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
   { id: 'transfers', label: 'NEXUS Transfers', subtitle: 'Send a file with a link that expires', group: 'Media & Transfers', icon: Send },
@@ -174,7 +178,7 @@ const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   // r37: NEXUS LIVE moved from the main sidebar into the collapsible OTHER
   // section (user requirement) — same module id/route, first OTHER entry.
   { id: 'live', label: 'NEXUS LIVE', subtitle: 'Your TV playlists', group: 'Altro', icon: Tv },
-  { id: 'tempmail', label: 'TempAlias', subtitle: 'Throwaway and alias addresses', group: 'Altro', icon: Mail },
+  { id: 'tempmail', label: 'Temp Mail', subtitle: 'Throwaway inbox', group: 'Altro', icon: Mail },
   { id: 'tempnumber', label: 'Temp Number', subtitle: 'Public SMS numbers', group: 'Altro', icon: Smartphone },
   { id: 'qr', label: 'QR Studio', subtitle: 'Create and read codes', group: 'Altro', icon: QrCode },
   { id: 'downloads', label: 'Download Manager', subtitle: 'Files from any link', group: 'Altro', icon: ArrowDownToLine },
@@ -208,6 +212,9 @@ function resolveRouteFromHash(rawHash: string): {
 } {
   const clean = rawHash.replace(/^#\/?/, '').trim().toLowerCase();
   if (!clean) return { moduleId: null };
+  if (clean === 'multibrain' || clean === 'nexus-multibrain' || clean === 'agents') {
+    return { moduleId: 'agents' };
+  }
   if (clean === 'ai' || clean === 'nexus-ai' || clean === 'ollama') {
     return { moduleId: 'ai' };
   }
@@ -1344,6 +1351,7 @@ export const App: React.FC = () => {
                   <AiAssistant settings={settings} notify={notify} />
                 )}
                 {activeModule === 'transfers' && <Transfers/>}
+                {activeModule === 'agents' && <Agents />}
                 {activeModule === 'media' && (
                   <MediaDownloader
                     onNavigate={navigateToModule}

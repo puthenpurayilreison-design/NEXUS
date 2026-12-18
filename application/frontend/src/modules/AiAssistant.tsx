@@ -1,13 +1,13 @@
 /** NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HumanizeDialog } from './HumanizeDialog';
-import { useHandoff } from '../utils/handoff';
+import { handOff, useHandoff } from '../utils/handoff';
 import { AiOrb } from '../components/AiOrb';
 import { Showcase } from '../components/Showcase';
 import { BinaryScene, CalcScene, CodeScene, WavesScene } from '../components/showcaseScenes';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowUp, Bot, Check, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, LoaderCircle, PanelLeft, PenLine, Pencil, Pin, Plus, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, X, Zap,
+  ArrowUp, Bot, Check, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, LoaderCircle, PanelLeft, PenLine, Pencil, Pin, Plus, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, Brain, X, Zap,
 } from 'lucide-react';
 import {
   AiAttachment,
@@ -97,7 +97,7 @@ const Proof: React.FC<{ metadata?: OmniMessageMetadata | null; live?: LiveOmniEx
   if ((status === 'model_only' || status === 'code_read') && lines.length === 0 && !provider.startsWith('openai_compatible:')) return null;
   const corrected = status === 'self_corrected' || review?.status === 'corrected';
   const good = status === 'verified' || corrected;
-  const label = corrected ? 'Checked and corrected' : status === 'verified' ? 'Checked by calculation' : status === 'advisory' ? 'Read with care' : status === 'code_read' ? 'Code read for mistakes, not run' : tools.length ? 'Tools used' : `Answered by ${provider.replace(/^openai_compatible:/, '')}`;
+  const label = corrected ? 'Checked and corrected' : status === 'verified' ? 'Checked by calculation' : status === 'advisory' ? 'Read with care' : status === 'code_read' ? 'Code read for mistakes, not run' : tools.length ? 'Tools used' : `Answered by ${metadata?.provider_name || provider.replace(/^openai_compatible:/, '')}`;
   return (
     <div className="ai-fold" data-testid="ai-omnibrain-bar" data-open={open} data-tone={good ? 'good' : status === 'advisory' ? 'warn' : undefined}>
       <button type="button" data-testid="ai-verification-badge" aria-expanded={lines.length ? open : undefined} disabled={!lines.length} onClick={() => setOpen((o) => !o)}>
@@ -263,9 +263,19 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   }, [ai.composerText]);
 
   const isAutoRouting = ai.config.routing_mode !== 'manual';
+  // Models of your AI services (chosen in NEXUS Multibrain › APIs), as `api:<service>:<model>`.
+  const [apiModels, setApiModels] = useState<{ id: string; model: string; provider_name: string }[]>([]);
+  useEffect(() => {
+    const load = () => { nexusRpc<{ id: string; model: string; provider_name: string }[]>('agents_chat_models').then(setApiModels).catch(() => setApiModels([])); };
+    load();
+    window.addEventListener('nexus-chat-models', load);
+    return () => window.removeEventListener('nexus-chat-models', load);
+  }, []);
+  const apiChoice = !isAutoRouting ? apiModels.find((m) => m.id === ai.config.selected_model) ?? null : null;
 
   const selectedModel = useMemo(() => {
     if (!ai.status || ai.status.models.length === 0) return null;
+    if (!isAutoRouting && ai.config.selected_model.startsWith('api:')) return null;
     if (isAutoRouting) {
       const target = ai.config.selected_model || ai.status.selected_model;
       return (
@@ -280,8 +290,8 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   }, [ai.status, ai.config.selected_model, isAutoRouting]);
 
   const hasEnabledFallback = useMemo(
-    () => Boolean((ai.config.fallback_providers || []).some((p) => p.enabled)),
-    [ai.config.fallback_providers]
+    () => Boolean((ai.config.fallback_providers || []).some((p) => p.enabled)) || apiChoice !== null,
+    [ai.config.fallback_providers, apiChoice]
   );
 
   const supportsVision = useMemo(() => {
@@ -457,7 +467,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   const set = (patch: Parameters<typeof nexusAiStore.updateConfig>[0]) => { nexusAiStore.updateConfig(patch).catch(fail); };
   const conv = ai.activeConversation;
   const providers = ai.config.fallback_providers || [];
-  const noModel = (!ai.status || ai.status.models.length === 0) && !hasEnabledFallback;
+  const noModel = (!ai.status || ai.status.models.length === 0) && !hasEnabledFallback && apiModels.length === 0;
   const copyMsg = (m: AiChatMessage) => { navigator.clipboard.writeText(m.content).then(() => flashCopiedMsg(m.id)).catch(() => notify('The text was not copied.', 'error')); };
   const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const tool = (label: string, icon: React.ReactNode, run: () => void, testId?: string) => <button type="button" className="nx-icon-btn" aria-label={label} title={label} data-testid={testId} onClick={run}>{icon}</button>;
@@ -518,17 +528,18 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
             <div className="ai-title">
               <h2>{conv && messages.length ? conv.title : 'NEXUS AI'}</h2>
               <div>
-                <span className="ai-state" data-testid="ai-connection-badge" data-on={ready} title={state}><i /><b>{ready ? 'On this computer' : state}</b></span>
+                <span className="ai-state" data-testid="ai-connection-badge" data-on={ready || !!apiChoice} title={apiChoice ? `${apiChoice.model} on ${apiChoice.provider_name}` : state}><i /><b>{apiChoice ? `Online · ${apiChoice.provider_name}` : ready ? 'On this computer' : state}</b></span>
                 {!noModel && (
                   <Pick
                     testId="ai-model-select"
                     className="ai-model"
                     aria-label="Model"
-                    value={isAutoRouting || !ai.status?.models.length ? 'auto' : selectedModel?.name ?? ''}
+                    value={isAutoRouting ? 'auto' : apiChoice ? apiChoice.id : !ai.status?.models.length ? 'auto' : selectedModel?.name ?? ''}
                     onChange={(e) => { if (e.target.value) nexusAiStore.selectModel(e.target.value).catch(fail); }}
                   >
                     <option value="auto">Best for each question</option>
-                    {(ai.status?.models ?? []).map((m) => <option key={m.name} value={m.name}>{MODELS.find((x) => x.id === m.name)?.name ?? m.name}</option>)}
+                    {(ai.status?.models ?? []).length > 0 && <optgroup label="On this computer">{(ai.status?.models ?? []).map((m) => <option key={m.name} value={m.name}>{MODELS.find((x) => x.id === m.name)?.name ?? m.name}</option>)}</optgroup>}
+                    {apiModels.length > 0 && <optgroup label="Your AI services">{apiModels.map((m) => <option key={m.id} value={m.id}>{m.model.split('/').pop()} · {m.provider_name}</option>)}</optgroup>}
                   </Pick>
                 )}
               </div>
@@ -680,7 +691,8 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                 ]}
               />
               <textarea ref={composerRef} data-testid="ai-composer-input" rows={1} value={ai.composerText} aria-label="Your message" placeholder={selectedModel || hasEnabledFallback ? 'Ask something' : 'Write a calculation'} onChange={(e) => nexusAiStore.setComposerText(e.target.value)} onPaste={handleComposerPaste} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }} />
-              <button type="button" className="nx-icon-btn" data-testid="ai-humanize" aria-label="Humanize" title="Humanize" onClick={()=>setHumanize(ai.composerText)}><PenLine size={17}/></button>
+              <button type="button" className="nx-icon-btn" data-testid="ai-agents" aria-label="Ask NEXUS Multibrain" title="Ask NEXUS Multibrain: a team of AIs splits the work and checks it" onClick={()=>{handOff({module:'agents',text:ai.composerText.trim()});location.hash='agents';}}><Brain size={17}/></button>
+            <button type="button" className="nx-icon-btn" data-testid="ai-humanize" aria-label="Humanize" title="Humanize" onClick={()=>setHumanize(ai.composerText)}><PenLine size={17}/></button>
               {ai.generating
                 ? <button type="button" className="ai-send" data-testid="ai-stop-btn" aria-label="Stop" title="Stop" onClick={() => nexusAiStore.stopGeneration()}><Square size={14} fill="currentColor" /></button>
                 : <button type="button" className="ai-send" data-testid="ai-send-btn" aria-label="Send" title="Send" disabled={!canSendCurrentDraft} onClick={() => void handleSend()}><ArrowUp size={20} /></button>}

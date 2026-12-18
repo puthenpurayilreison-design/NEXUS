@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Send, Bell, Bot, Check, CircleAlert, ClipboardCheck, Globe, Info, Layers, Lock, Mail, MessageCircle, Minimize2, RefreshCw, Sparkles, Timer, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { ArrowDownToLine, Send, Bell, Bot, Check, CircleAlert, ClipboardCheck, Globe, Info, Layers, Lock, Mail, MessageCircle, Minimize2, RefreshCw, Sparkles, Timer, TriangleAlert, Brain, type LucideIcon } from 'lucide-react';
 import type { KindRules, Tone } from './engine';
 
 /**
@@ -22,6 +22,7 @@ const kinds = new Map<string, Kind>([
   ['compressor', { icon: Minimize2, tint: ['#ffc93a', '#c98500'] }],
   ['cleaner', { icon: Sparkles, tint: ['#45cee2', '#0c8bab'] }],
   ['ai', { icon: Bot, tint: ['#c07bff', '#6a4df0'] }],
+  ['agents', { icon: Brain, tint: ['#7f8cff', '#4b3fd6'], tone: 'good' }],
   ['mail', { icon: Mail, tint: ['#55bcff', '#0b80d8'], ttl: 4800 }],
   ['sms', { icon: MessageCircle, tint: ['#64d873', '#1e9439'], ttl: 4800 }],
   ['vault', { icon: Lock, tint: ['#8289f7', '#4a45c6'], priority: 2 }],

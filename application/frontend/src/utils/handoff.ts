@@ -10,6 +10,8 @@ export interface Handoff {
   files?: File[];
   transfer?: {path:string; name:string; size:number|null};
   url?: string;
+  /** Text to start from (a question for NEXUS Multibrain). */
+  text?: string;
   /** What to do with it, when the page offers more than one thing. */
   intent?: string;
 }

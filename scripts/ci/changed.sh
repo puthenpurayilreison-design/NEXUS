@@ -13,12 +13,13 @@ while read -r f; do
     qa/ai_exam/*|*/data/science/*) RUST=yes; add ai pages;;
     */sponsorblock.rs|*/gallery.rs) RUST=yes; add "settings media" media_extras;;
     *SponsorOptions.tsx|qa/media_extras.mjs) add "settings media" media_extras;;
-    */alias.rs) RUST=yes; add tempalias tempalias;;
     */ocr_layer.rs) RUST=yes; add images-pdf ocr;;
     *SearchTab.tsx|*/utils/ocr.ts|qa/ocr.mjs|qa/fixtures/ocr-*|application/frontend/public/ocr/*) add images-pdf ocr;;
     */science/*) RUST=yes; add ai pages;;
     *AiWidgets.tsx|*/widgets.css|qa/ai_widgets.mjs) add ai ai_widgets;;
-    *AliasPanel.tsx|*/aliases.css|qa/tempalias.mjs|qa/mock_services.mjs) add tempalias tempalias;;
+    qa/mock_services.mjs) add "transfers agents" "transfers humanizer agents";;
+    */agents/*) RUST=yes; add agents agents;;
+    *modules/Agents.tsx|*/agents.css|qa/agents.mjs) add agents agents;;
     application/backend/*) RUST=yes; case "$f" in
       */media*) add media "media_api media_real";; */downloader*) add downloads dl_real;; */converter*|*/compressor*) add converter files_real;;
       */pdf*) add images-pdf pdf_real;; */qr*) add qr qr_real;; */vault*) add vault vault_real;; */cleaner*) add cleaner clean_real;; */analyzer*) add analyzer "";; *) add "home settings" pages;; esac;;

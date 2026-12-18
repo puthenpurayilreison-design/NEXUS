@@ -19,6 +19,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const MODULES = [
   ['home', 'home-living-art'],
   ['ai', 'ai-assistant'],
+  ['agents', 'nexus-agents'],
   ['analyzer', 'pc-analyzer'],
   ['media', 'media-downloader'],
   ['transfers', 'transfers'],
@@ -67,11 +68,6 @@ for (const [id, name] of MODULES) {
   await gotoModule(id);
   if (id === 'analyzer') await page.waitForTimeout(3000);
   await shot(name);
-  if (id === 'tempmail') {
-    await page.route('**/api/rpc', r => { const {cmd} = r.request().postDataJSON(); return ['alias_list','alias_status'].includes(cmd) ? r.fulfill({json:{ok:true,data:full[cmd]()}}) : r.fallback(); });
-    await page.getByTestId('alias-tab-alias').click(); await page.getByTestId('alias-list').waitFor(); await shot('tempalias-alias');
-    await page.getByTestId('alias-tab-mail').click();
-  }
 }
 
 // 6 combinazioni tema x appearance sulla Home (via Settings reali)

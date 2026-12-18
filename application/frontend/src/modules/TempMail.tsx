@@ -24,7 +24,6 @@ import {
   triggerBrowserDownload,
 } from '../api/client';
 import { GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
-import { AliasPanel } from './AliasPanel';
 import { ActionMenu } from '../components/ActionMenu';
 import { Win, tint } from '../components/Win';
 import { Group, Pick, Row, SwitchRow } from '../components/Rows';
@@ -82,18 +81,7 @@ interface Props {
   notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
-export const TempMail: React.FC<Props> = (props) => {
-  const [section, setSection] = useState<'mail' | 'alias'>(() => {
-    try { return localStorage.getItem('nexus.tempalias.section') === 'alias' ? 'alias' : 'mail'; } catch { return 'mail'; }
-  });
-  const tabs = <SegmentedGlassBar<'mail' | 'alias'> size="sm" ariaLabel="Address type" value={section} onChange={s => {
-    setSection(s); try { localStorage.setItem('nexus.tempalias.section', s); } catch { /* optional */ }
-  }} options={[{id:'mail',label:'Temp Mail',testId:'alias-tab-mail'}, {id:'alias',label:'Alias',testId:'alias-tab-alias'}]}/>;
-  return section === 'mail' ? <MailSection {...props} tabs={tabs}/> : <div className="fw"><Win left={tabs} middle={<h2>TempAlias</h2>}><AliasPanel/></Win></div>;
-};
-
-const MailSection: React.FC<Props & {tabs: React.ReactNode}> = ({
-  tabs,
+export const TempMail: React.FC<Props> = ({
   settings,
   onCopySensitive,
   notify,
@@ -955,10 +943,22 @@ ${htmlPayload}
 
   const shell = (children: React.ReactNode, notices?: React.ReactNode) => (
     <Win
-      left={tabs}
+      left={!bootLoading && !bootError && (
+        <SegmentedGlassBar<TempMailTabId>
+          layoutId="tempmail-top-tabs"
+          size="sm"
+          ariaLabel="What to show"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { id: 'inbox', label: 'Mail', badge: box?.unread_count || undefined, testId: 'tempmail-tab-inbox' },
+            { id: 'providers', label: 'Services', testId: 'tempmail-tab-providers' },
+          ]}
+        />
+      )}
       middle={
         <>
-          <h2 className={activeTab === 'inbox' && box ? 'sr-only' : undefined}>TempAlias</h2>
+          <h2 className={activeTab === 'inbox' && box ? 'sr-only' : undefined}>Temp Mail</h2>
           {activeTab === 'inbox' && box && (
             <div className="tm-url" data-testid="tempmail-hero-card" data-state={box.status}>
               <i title={box.status === 'active' ? 'This address works' : 'This address does not answer'} />
@@ -998,19 +998,6 @@ ${htmlPayload}
       )}
       notices={notices}
     >
-      {!bootLoading && !bootError && (
-        <SegmentedGlassBar<TempMailTabId>
-          layoutId="tempmail-top-tabs"
-          size="sm"
-          ariaLabel="What to show"
-          value={activeTab}
-          onChange={setActiveTab}
-          options={[
-            { id: 'inbox', label: 'Mail', badge: box?.unread_count || undefined, testId: 'tempmail-tab-inbox' },
-            { id: 'providers', label: 'Services', testId: 'tempmail-tab-providers' },
-          ]}
-        />
-      )}
       {children}
     </Win>
   );

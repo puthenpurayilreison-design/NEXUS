@@ -41,8 +41,9 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 
 | Action | Path |
 |---|---|
+| Run NEXUS Multibrain | `Agents.tsx` → `agents_run_start` (`auto: true`) → `agents/multibrain.rs` (team) → `agents/run.rs` (plan → steps in parallel → NEXUS checks → reviewers → answer) → draft PR only on `agents_action_approve` → `agents/github.rs` |
+| Chat with an API model | `AiAssistant.tsx` model `api:<service>:<model>` → `ai_chat_stream` → `ai.rs` `stream_openai_compatible` (key from `agents/mod.rs` `chat_target`) |
 | Send with Transfers | Completed download → `offerTransfer` → `Transfers.tsx` → `transfers_send` → staging or known output → `transfers/jobs.rs` (history) → `transfers.rs` (streaming) |
-| Create an alias | `modules/AliasPanel.tsx` → `alias_create` → `alias.rs` → addy.io (the access key stays in `CredentialVault`) |
 | Ask a science question | `AiAssistant.tsx` → `ai.rs` `run_parallel_tools` → `science::run_all` (exact tool + `data/science/*.json`) → `omnibrain_policy.rs` adds the expert rules → the model answers → `science/review.rs` rereads it → `omnibrain_verifier.rs` checks the numbers |
 | Make a PDF searchable | `modules/pdf/SearchTab.tsx` → pdf.js draws each page → `utils/ocr.ts` (Tesseract in the page, `public/ocr/`) → `pdf_ocr_layer` → `ocr_layer.rs` puts invisible text under the pages |
 | Download a video | `modules/MediaDownloader.tsx` (link, platform, options) → `media_inspect` → `media.rs` reads the page with yt-dlp and remembers it for 10 minutes → `media_download` → `media_jobs.rs` (queue) → `media_runner.rs` (runs yt-dlp and FFmpeg; `media_engine.rs` installs and updates them) → progress comes back through `state/activity.ts` → `island/sources.ts` shows it in the Dynamic Island |
