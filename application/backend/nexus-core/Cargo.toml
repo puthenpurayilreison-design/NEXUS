@@ -26,6 +26,8 @@ zeroize = { version = "1.8", features = ["derive"] }
 sha2 = "0.10"
 sha1 = "0.10"
 md-5 = "0.10"
+oxipng = { version = "9", default-features = false, features = ["parallel"] }
+mozjpeg = { version = "0.10", default-features = false }
 hex = "0.4"
 base64 = "0.22"
 

@@ -144,33 +144,124 @@ pub fn has_transparency(img: &DynamicImage) -> bool {
     img.color().has_alpha() && img.to_rgba8().pixels().any(|p| p.0[3] < 255)
 }
 
+fn mozjpeg_bytes(rgb: &image::RgbImage, quality: u8) -> Option<Vec<u8>> {
+    let (w, h) = (rgb.width() as usize, rgb.height() as usize);
+    let made = std::panic::catch_unwind(|| -> std::io::Result<Vec<u8>> {
+        let mut c = mozjpeg::Compress::new(mozjpeg::ColorSpace::JCS_RGB);
+        c.set_size(w, h);
+        c.set_quality(f32::from(quality.clamp(1, 100)));
+        c.set_progressive_mode();
+        c.set_optimize_coding(true);
+        let mut started = c.start_compress(Vec::new())?;
+        started.write_scanlines(rgb.as_raw())?;
+        started.finish()
+    });
+    made.ok()?.ok().filter(|b| !b.is_empty())
+}
+
+/// Mean SSIM of the luminance on 8×8 windows (Wang et al., 2004): 1 means identical.
+pub(crate) fn ssim(a: &image::RgbImage, b: &image::RgbImage) -> f64 {
+    if a.dimensions() != b.dimensions() || a.width() < 16 || a.height() < 16 {
+        return 0.0;
+    }
+    let la = DynamicImage::ImageRgb8(a.clone()).to_luma8();
+    let lb = DynamicImage::ImageRgb8(b.clone()).to_luma8();
+    let (c1, c2) = ((0.01f64 * 255.0).powi(2), (0.03f64 * 255.0).powi(2));
+    // Big pictures: every other window is enough for a stable mean.
+    let step = if la.width() as u64 * la.height() as u64 > 4_000_000 { 16 } else { 8 };
+    let (mut sum, mut n) = (0.0, 0.0);
+    for y in (0..la.height() - 8).step_by(step) {
+        for x in (0..la.width() - 8).step_by(step) {
+            let px = |img: &image::GrayImage, i: u32, j: u32| f64::from(img.get_pixel(x + i, y + j).0[0]);
+            let (mut ma, mut mb) = (0.0, 0.0);
+            for j in 0..8 {
+                for i in 0..8 {
+                    ma += px(&la, i, j);
+                    mb += px(&lb, i, j);
+                }
+            }
+            ma /= 64.0;
+            mb /= 64.0;
+            let (mut va, mut vb, mut cov) = (0.0, 0.0, 0.0);
+            for j in 0..8 {
+                for i in 0..8 {
+                    let p = px(&la, i, j) - ma;
+                    let q = px(&lb, i, j) - mb;
+                    va += p * p;
+                    vb += q * q;
+                    cov += p * q;
+                }
+            }
+            let (va, vb, cov) = (va / 63.0, vb / 63.0, cov / 63.0);
+            sum += ((2.0 * ma * mb + c1) * (2.0 * cov + c2)) / ((ma * ma + mb * mb + c1) * (va + vb + c2));
+            n += 1.0;
+        }
+    }
+    sum / n
+}
+
+/// JPEG with the mozjpeg encoder (progressive, optimised Huffman tables, trellis
+/// quantisation) when it gives a smaller file with at least the same measured quality
+/// (SSIM) as the plain encoder at this setting; otherwise the plain encoder's file.
+pub fn encode_jpeg(rgb: &image::RgbImage, quality: u8) -> NexusResult<Vec<u8>> {
+    let mut plain = Vec::new();
+    JpegEncoder::new_with_quality(&mut plain, quality)
+        .encode_image(rgb)
+        .map_err(|e| NexusError::Conversion(e.to_string()))?;
+    let decode = |b: &[u8]| image::load_from_memory_with_format(b, image::ImageFormat::Jpeg).ok().map(|d| d.to_rgb8());
+    let Some(plain_img) = decode(&plain) else { return Ok(plain) };
+    let target = ssim(rgb, &plain_img) - 0.002;
+    // mozjpeg's tables are tuned for the eye: start a little higher and step up.
+    for bump in [4u8, 9, 14, 20] {
+        let Some(moz) = mozjpeg_bytes(rgb, quality.saturating_add(bump)) else { break };
+        if moz.len() >= plain.len() {
+            break;
+        }
+        if decode(&moz).is_some_and(|m| ssim(rgb, &m) >= target) {
+            return Ok(moz);
+        }
+    }
+    Ok(plain)
+}
+
+/// Lossless PNG optimisation with oxipng (better filters and deflate). Returns the
+/// input unchanged when oxipng cannot make it smaller or fails.
+pub fn optimize_png(png: Vec<u8>) -> Vec<u8> {
+    let mut opts = oxipng::Options::from_preset(2);
+    opts.timeout = Some(std::time::Duration::from_secs(12));
+    match oxipng::optimize_from_memory(&png, &opts) {
+        Ok(better) if better.len() < png.len() => better,
+        _ => png,
+    }
+}
+
 pub fn write_jpeg(
     img: &DynamicImage,
     quality: u8,
     exif: Option<&[u8]>,
     dst: &Path,
 ) -> NexusResult<()> {
-    let rgb = on_white(img);
-    let mut w = BufWriter::new(std::fs::File::create(dst)?);
-    let mut enc = JpegEncoder::new_with_quality(&mut w, quality);
-    if let Some(x) = exif {
-        let _ = enc.set_exif_metadata(x.to_vec());
+    let mut bytes = encode_jpeg(&on_white(img), quality)?;
+    if let Some(x) = exif.filter(|x| x.len() < 60_000) {
+        bytes = jpeg_with_exif(bytes, x);
     }
-    enc.encode_image(&rgb)
-        .map_err(|e| NexusError::Conversion(e.to_string()))?;
-    w.flush()?;
+    std::fs::write(dst, bytes)?;
     Ok(())
 }
 
+/// `small`: the PNG is a final file, so it also goes through oxipng.
 pub fn write_png(img: &DynamicImage, exif: Option<&[u8]>, small: bool, dst: &Path) -> NexusResult<()> {
-    let mut w = BufWriter::new(std::fs::File::create(dst)?);
+    let mut buf = Vec::new();
     let level = if small { CompressionType::Best } else { CompressionType::Default };
-    let mut enc = PngEncoder::new_with_quality(&mut w, level, FilterType::Adaptive);
+    let mut enc = PngEncoder::new_with_quality(&mut buf, level, FilterType::Adaptive);
     if let Some(x) = exif {
         let _ = enc.set_exif_metadata(x.to_vec());
     }
     enc.write_image(img.as_bytes(), img.width(), img.height(), img.color().into())
         .map_err(|e| NexusError::Conversion(e.to_string()))?;
+    let bytes = if small && exif.is_none() { optimize_png(buf) } else { buf };
+    let mut w = BufWriter::new(std::fs::File::create(dst)?);
+    w.write_all(&bytes)?;
     w.flush()?;
     Ok(())
 }
@@ -498,5 +589,57 @@ pub(crate) mod tests {
             assert_eq!(open_page(&p, i).unwrap().image.to_luma8().get_pixel(1, 1).0[0], *shade);
         }
         assert!(open_page(&p, 3).is_err());
+    }
+
+    /// Test pictures made here: a photo-like scene, a screenshot with text-like edges, a drawing.
+    fn samples() -> Vec<(&'static str, image::RgbImage)> {
+        let photo = image::RgbImage::from_fn(640, 480, |x, y| {
+            // Gentle grain like a phone camera, on smooth light and shadow.
+            let n = (((x * 7919 + y * 104_729) % 7) as f32) - 3.0;
+            let r = 120.0 + 80.0 * ((x as f32) / 90.0).sin() + n;
+            let g = 100.0 + 60.0 * ((y as f32) / 70.0).cos() + n;
+            let b = 140.0 + 50.0 * (((x + y) as f32) / 120.0).sin();
+            image::Rgb([r.clamp(0.0, 255.0) as u8, g.clamp(0.0, 255.0) as u8, b.clamp(0.0, 255.0) as u8])
+        });
+        let shot = image::RgbImage::from_fn(800, 500, |x, y| {
+            let text = (y % 18 < 11) && (x % 9 < 6) && (x / 90 % 3 != 2) && y > 60;
+            if y < 48 { image::Rgb([30, 110, 230]) } else if text { image::Rgb([30, 30, 34]) } else { image::Rgb([248, 248, 250]) }
+        });
+        let drawing = image::RgbImage::from_fn(500, 500, |x, y| {
+            let d = (((x as i32 - 250).pow(2) + (y as i32 - 250).pow(2)) as f32).sqrt();
+            if (d - 150.0).abs() < 6.0 { image::Rgb([220, 40, 60]) } else if x.abs_diff(y) < 4 { image::Rgb([20, 20, 20]) } else { image::Rgb([255, 255, 255]) }
+        });
+        vec![("photo", photo), ("screenshot", shot), ("drawing", drawing)]
+    }
+
+    #[test]
+    fn mozjpeg_is_smaller_at_the_same_quality() {
+        for (name, img) in samples() {
+            for q in [50u8, 68, 84] {
+                let mut old = Vec::new();
+                JpegEncoder::new_with_quality(&mut old, q).encode_image(&img).unwrap();
+                let new = encode_jpeg(&img, q).unwrap();
+                let decode = |b: &[u8]| image::load_from_memory(b).unwrap().to_rgb8();
+                let (so, sn) = (ssim(&img, &decode(&old)), ssim(&img, &decode(&new)));
+                println!("{name} q{q}: {} → {} bytes ({:.1}% smaller), SSIM {so:.4} → {sn:.4}", old.len(), new.len(), 100.0 * (1.0 - new.len() as f64 / old.len() as f64));
+                assert!(new.len() <= old.len(), "{name} q{q}: bigger than before");
+                assert!(sn >= so - 0.01, "{name} q{q}: quality dropped");
+            }
+        }
+    }
+
+    #[test]
+    fn oxipng_is_lossless_and_never_bigger() {
+        for (name, img) in samples() {
+            let mut old = Vec::new();
+            PngEncoder::new_with_quality(&mut old, CompressionType::Best, FilterType::Adaptive)
+                .write_image(img.as_raw(), img.width(), img.height(), image::ExtendedColorType::Rgb8)
+                .unwrap();
+            let new = optimize_png(old.clone());
+            println!("{name} png: {} → {} bytes", old.len(), new.len());
+            assert!(new.len() <= old.len());
+            assert_eq!(image::load_from_memory(&new).unwrap().to_rgb8(), img, "{name}: pixels changed");
+        }
+        assert_eq!(optimize_png(b"not a png".to_vec()), b"not a png".to_vec());
     }
 }

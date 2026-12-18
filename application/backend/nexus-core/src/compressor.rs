@@ -961,12 +961,7 @@ impl CompressorManager {
         match to.as_str() {
             "jpg" => {
                 let encode = |side: u32, q: u8| -> NexusResult<Vec<u8>> {
-                    let rgb = pictures::on_white(&within(side));
-                    let mut out = Vec::new();
-                    JpegEncoder::new_with_quality(&mut out, q)
-                        .write_image(rgb.as_raw(), rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8)
-                        .map_err(|e| NexusError::Conversion(e.to_string()))?;
-                    Ok(out)
+                    pictures::encode_jpeg(&pictures::on_white(&within(side)), q)
                 };
                 let mut best = match preset {
                     "high_quality" => encode(0, 84)?,
@@ -1002,7 +997,7 @@ impl CompressorManager {
                         }
                     }
                 }
-                finish(best)
+                finish(pictures::optimize_png(best))
             }
             "webp" => {
                 let Some(ffmpeg) = ConverterManager::find_binary("ffmpeg") else {
