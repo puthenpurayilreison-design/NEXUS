@@ -1,3 +1,134 @@
 /* Same neutral tile for every original mark; only the collaboration gets a line of light. */
-.cr {background:var(--bg-base,#101520);color:var(--text-primary)}[data-theme='light'] .cr{background:#f5f6f9}.cr[data-gold]{background:var(--bg-base,#17130e)}.cr-sequence{align-self:center;text-align:center;display:grid;justify-items:center;gap:18px;min-width:0;padding:64px 18px 86px}.cr-role,.cr-finale{display:grid;justify-items:center;gap:18px}.cr-role h2,.cr-finale h2{font-size:clamp(24px,4vw,44px);letter-spacing:-.035em;font-weight:680}.cr-people{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(8px,2.5vw,32px)}.cr-person{display:grid;justify-items:center;gap:12px;min-width:72px}.cr-person b{font-size:clamp(15px,2vw,21px);font-weight:600}.cr-sequence .cr-face{--side:clamp(56px,7vw,92px)}.cr-sequence .cr-face[data-who] .cr-tile{background:#30394a;box-shadow:inset 0 0 0 1px #ffffff27,0 4px 14px #0002}.cr-sequence .cr-face .cr-tile::after,.cr-sequence .cr-face .cr-tile::before{display:none}.cr-sequence .cr-face img{filter:none}.cr[data-gold] .cr-face[data-who] .cr-tile{background:#373126;box-shadow:none}[data-theme='light'] .cr .cr-face[data-who] .cr-tile{background:#e0e4ed;box-shadow:inset 0 0 0 1px #1e2e4418}.cr-join{position:relative;display:grid;place-items:center;width:32px;margin-bottom:27px}.cr-join i{position:absolute;height:2px;width:100%;background:linear-gradient(90deg,#8bbaf1,#ab8bc5)}.cr-join em{position:relative;background:var(--bg-base,#101520);padding:0 3px;font-style:normal;font-size:19px}.cr-finale p,.cr-finale small{color:var(--text-secondary)}.cr-finale small{max-width:34rem}.cr-sequence:has(.cr-role):has(.cr-finale) .cr-role{gap:5px}.cr-sequence:has(.cr-role):has(.cr-finale) .cr-face{--side:clamp(38px,5vh,54px)}.cr-sequence:has(.cr-role):has(.cr-finale) .cr-role h2{font-size:18px}.cr-sequence:has(.cr-role):has(.cr-finale) .cr-person{gap:3px}.cr-sequence:has(.cr-role):has(.cr-finale) .cr-join{margin-bottom:20px}.cr .cr-close,.cr .cr-nav button{color:var(--text-primary)}.cr .cr-nav button:not(.cr-again) i{background:var(--text-muted)}.cr .cr-nav button[aria-current] i{background:var(--text-primary)}
-.cr-finale .ai-orb:not([data-busy='true']) *{animation:none!important}.cr-sequence .cr-person .cr-face .cr-tile img{object-fit:contain}.cr .cr-join em{color:var(--text-primary)}
+.cr {
+  background: var(--bg-base, #101520);
+  color: var(--text-primary);
+}
+[data-theme='light'] .cr {
+  background: #f5f6f9;
+}
+.cr[data-gold] {
+  background: var(--bg-base, #17130e);
+}
+.cr-sequence {
+  align-self: center;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  min-width: 0;
+  padding: 64px 18px 86px;
+}
+.cr-role,
+.cr-finale {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+.cr-role h2,
+.cr-finale h2 {
+  font-size: clamp(24px, 4vw, 44px);
+  letter-spacing: -0.035em;
+  font-weight: 680;
+}
+.cr-people {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(8px, 2.5vw, 32px);
+}
+.cr-person {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  min-width: 72px;
+}
+.cr-person b {
+  font-size: clamp(15px, 2vw, 21px);
+  font-weight: 600;
+}
+.cr-sequence .cr-face {
+  --side: clamp(56px, 7vw, 92px);
+}
+.cr-sequence .cr-face[data-who] .cr-tile {
+  background: #30394a;
+  box-shadow:
+    inset 0 0 0 1px #ffffff27,
+    0 4px 14px #0002;
+}
+.cr-sequence .cr-face .cr-tile::after,
+.cr-sequence .cr-face .cr-tile::before {
+  display: none;
+}
+.cr-sequence .cr-face img {
+  filter: none;
+}
+.cr[data-gold] .cr-face[data-who] .cr-tile {
+  background: #373126;
+  box-shadow: none;
+}
+[data-theme='light'] .cr .cr-face[data-who] .cr-tile {
+  background: #e0e4ed;
+  box-shadow: inset 0 0 0 1px #1e2e4418;
+}
+.cr-join {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  margin-bottom: 27px;
+}
+.cr-join i {
+  position: absolute;
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, #8bbaf1, #ab8bc5);
+}
+.cr-join em {
+  position: relative;
+  background: var(--bg-base, #101520);
+  padding: 0 3px;
+  font-style: normal;
+  font-size: 19px;
+}
+.cr-finale p,
+.cr-finale small {
+  color: var(--text-secondary);
+}
+.cr-finale small {
+  max-width: 34rem;
+}
+.cr-sequence:has(.cr-role):has(.cr-finale) .cr-role {
+  gap: 5px;
+}
+.cr-sequence:has(.cr-role):has(.cr-finale) .cr-face {
+  --side: clamp(38px, 5vh, 54px);
+}
+.cr-sequence:has(.cr-role):has(.cr-finale) .cr-role h2 {
+  font-size: 18px;
+}
+.cr-sequence:has(.cr-role):has(.cr-finale) .cr-person {
+  gap: 3px;
+}
+.cr-sequence:has(.cr-role):has(.cr-finale) .cr-join {
+  margin-bottom: 20px;
+}
+.cr .cr-close,
+.cr .cr-nav button {
+  color: var(--text-primary);
+}
+.cr .cr-nav button:not(.cr-again) i {
+  background: var(--text-muted);
+}
+.cr .cr-nav button[aria-current] i {
+  background: var(--text-primary);
+}
+.cr-finale .ai-orb:not([data-busy='true']) * {
+  animation: none !important;
+}
+.cr-sequence .cr-person .cr-face .cr-tile img {
+  object-fit: contain;
+}
+.cr .cr-join em {
+  color: var(--text-primary);
+}

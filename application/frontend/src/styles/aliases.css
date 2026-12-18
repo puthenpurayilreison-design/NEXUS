@@ -1,17 +1,76 @@
 /* Forwarding addresses: readable rows, native controls and theme-owned colours. */
-.alias-pane { width: min(100%, 52rem); margin-inline: auto; padding: clamp(12px, 2.5vw, 32px); min-height: 0; overflow: auto; }
-.alias-pane .rw-group + .rw-group { margin-top: 24px; }
-.alias-form { display: grid; gap: 14px; padding: 18px; }
-.alias-form label, .alias-meter, .alias-address > div { display: grid; gap: 4px; min-width: 0; }
-.alias-form input { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 10px; padding: 9px 12px; min-width: 0; width: 100%; }
-.alias-actions, .alias-address { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.alias-usage { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 10rem),1fr)); gap: 14px; padding: 16px; }
-.alias-meter progress { width: 100%; height: 6px; accent-color: var(--accent); }
-.alias-address { padding: 13px 16px; flex-wrap: nowrap; }
-.alias-address > div { flex: 1; overflow-wrap: anywhere; transition: opacity .18s ease; }
-.alias-address[data-active=false] > div { opacity: .7; }
-.alias-error { padding: 10px; border-inline-start: 3px solid currentColor; }
+.alias-pane {
+  width: min(100%, 52rem);
+  margin-inline: auto;
+  padding: clamp(12px, 2.5vw, 32px);
+  min-height: 0;
+  overflow: auto;
+}
+.alias-pane .rw-group + .rw-group {
+  margin-top: 24px;
+}
+.alias-form {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+.alias-form label,
+.alias-meter,
+.alias-address > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.alias-form input {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  padding: 9px 12px;
+  min-width: 0;
+  width: 100%;
+}
+.alias-actions,
+.alias-address {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.alias-usage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 14px;
+  padding: 16px;
+}
+.alias-meter progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.alias-address {
+  padding: 13px 16px;
+  flex-wrap: nowrap;
+}
+.alias-address > div {
+  flex: 1;
+  overflow-wrap: anywhere;
+  transition: opacity 0.18s ease;
+}
+.alias-address[data-active='false'] > div {
+  opacity: 0.7;
+}
+.alias-error {
+  padding: 10px;
+  border-inline-start: 3px solid currentColor;
+}
 
 /* Provider links are separate actions, including when their captions wrap. */
-.tm-about .md-link { min-height: 32px; }
-@media (pointer: coarse) { .tm-about .md-link { min-height: 44px; } }
+.tm-about .md-link {
+  min-height: 32px;
+}
+@media (pointer: coarse) {
+  .tm-about .md-link {
+    min-height: 44px;
+  }
+}
