@@ -535,6 +535,7 @@ impl Database {
                 "audio_format TEXT",
                 "cover_path TEXT",
                 "stream_info TEXT",
+                "sponsor_summary TEXT",
                 "duration_secs INTEGER",
             ] {
                 let _ = conn.execute(

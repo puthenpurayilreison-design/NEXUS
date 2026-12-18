@@ -1,3 +1,4 @@
+import { SponsorOptions } from './SponsorOptions';
 /** Media Downloader: what was found at a link, with the choice of format and quality. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -285,6 +286,7 @@ export const ResultCard = React.forwardRef<
             </div>
           )}
 
+          {canTake && !pictures && mode==='video' && meta.platform.toLowerCase()==='youtube' && <SponsorOptions/>}
           {canTake && !pictures && (
             <div className="md-pick" data-busy={busy}>
               <SegmentedGlassBar<Mode>

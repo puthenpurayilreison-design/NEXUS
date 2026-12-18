@@ -32,7 +32,7 @@ use uuid::Uuid;
 
 const COLUMNS: &str = "id, platform, source_url, title, author, thumbnail_url, quality, \
      audio_only, output_path, status, error_msg, created_at, size_bytes, completed_at, \
-     format_id, audio_format, cover_path, stream_info, duration_secs";
+     format_id, audio_format, cover_path, stream_info, duration_secs, sponsor_summary";
 
 /// Interrupted transfers keep their partial data this long, so Retry resumes.
 const PARTIAL_KEEP: Duration = Duration::from_secs(72 * 3600);
@@ -267,6 +267,9 @@ struct EngineOutput {
     file: Option<PathBuf>,
     title: Option<String>,
     facts: StreamFacts,
+    sponsor_chapters: Option<serde_json::Value>,
+    original: Option<f64>,
+    finished: Option<f64>,
     log: Vec<String>,
 }
 
@@ -350,6 +353,7 @@ fn row_to_entry(r: &Row) -> rusqlite::Result<MediaHistoryEntry> {
         audio_format: r.get(15)?,
         cover_path: r.get(16)?,
         stream_info: r.get(17)?,
+        sponsor_summary:r.get(19)?,
         duration_secs: r.get::<_, Option<i64>>(18)?.map(|v| v.max(0) as u64),
         ..Default::default()
     })
@@ -694,7 +698,7 @@ impl MediaDownloaderManager {
         self.db.with_conn(|c| {
             c.execute(
                 "UPDATE media_history SET status = 'queued', error_msg = NULL, output_path = NULL, \
-                 size_bytes = NULL, completed_at = NULL, stream_info = NULL, created_at = ?1 WHERE id = ?2",
+                 size_bytes = NULL, completed_at = NULL, sponsor_summary=NULL, stream_info = NULL, created_at = ?1 WHERE id = ?2",
                 params![Utc::now().to_rfc3339(), id],
             )?;
             Ok(())
@@ -1164,6 +1168,8 @@ impl MediaDownloaderManager {
         if limit_kbps > 0 {
             cmd.arg("--limit-rate").arg(format!("{limit_kbps}K"));
         }
+        let sponsors = crate::sponsorblock::Choice::get(&self.db)?;
+        cmd.args(sponsors.args(&plan.platform, audio.is_some(), ffmpeg.is_some()));
         match audio {
             Some(target) => {
                 cmd.args(jobs::audio_args(target, ffmpeg.is_some()));
@@ -1277,6 +1283,7 @@ impl MediaDownloaderManager {
         })?;
 
         // The library shows what was really saved.
+        let sponsor_summary=sponsors.summary(said.sponsor_chapters.as_ref(),said.original,said.finished);
         let facts = said.facts;
         let title = said.title.filter(|t| !t.trim().is_empty());
         let _ = self.db.with_conn(|c| {
@@ -1285,8 +1292,8 @@ impl MediaDownloaderManager {
             }
             if plan.audio_format.is_none() {
                 c.execute(
-                    "UPDATE media_history SET stream_info = ?1, quality = COALESCE(?2, quality) WHERE id = ?3",
-                    params![facts.describe(), facts.class(), id],
+                    "UPDATE media_history SET stream_info = ?1, quality = COALESCE(?2, quality), sponsor_summary=?4 WHERE id = ?3",
+                    params![facts.describe(), facts.class(), id,sponsor_summary],
                 )?;
             }
             Ok(())
@@ -1348,6 +1355,9 @@ impl MediaDownloaderManager {
                     l.eta_secs = None;
                 });
             }
+        } else if let Some(p)=t.strip_prefix("NEXUS_SB_CHAPTERS:") {got.sponsor_chapters=serde_json::from_str(p).ok();
+        } else if let Some(p)=t.strip_prefix("NEXUS_SB_ORIGINAL:") {got.original=p.parse().ok();
+        } else if let Some(p)=t.strip_prefix("NEXUS_SB_FINAL:") {got.finished=p.parse().ok();
         } else if let Some(p) = t.strip_prefix("NEXUS_META:") {
             got.facts = StreamFacts::parse(p);
             let bytes = got.facts.bytes;

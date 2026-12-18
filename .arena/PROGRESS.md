@@ -94,7 +94,12 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
 - [ ] Rilettura, check, ship, wait verde
 
 ## Parte H — SponsorBlock + gallery-dl (piccola)
-- [ ] SponsorBlock: impostazione Off/Mark/Remove (default Mark), categorie, solo YouTube video, FFmpeg mancante → Remove spento, "N segments removed" dai numeri veri, THIRD_PARTY_NOTICES (CC BY-NC-SA)
+- [x] Piano: prima SponsorBlock con preferenza tipizzata in SQLite; `media_runner.rs` costruisce gli argomenti solo per video YouTube, `media.rs` restituisce il riepilogo verificato.
+  - Comandi get/set, stesso controllo React in Settings e nella scheda video, testid `media-sponsor-mode` e `media-sponsor-<categoria>`.
+  - Test Rust: Off/Mark/Remove, esclusione audio e piattaforme diverse, dipendenza FFmpeg, JSON di capitoli e durata post-elaborazione. Suite `qa/media_extras.mjs` verifica persistenza senza servizi veri.
+  - gallery-dl è un passo distinto: gestore binario con release e hash, elenco pubblico senza credenziali, selezione e scaricamento. Nessun controllo UI finché il motore non è pronto.
+- [x] SponsorBlock: motore, RPC, controllo condiviso Settings/scheda YouTube, test Rust e suite browser scritti. `./nexus check` (TS/Vite) passato; esecuzione Rust/browser e foto ancora da verificare.
+- [ ] Verifica CI SponsorBlock: impostazione Off/Mark/Remove (default Mark), categorie, solo YouTube video, FFmpeg mancante → Remove spento, "N segments removed" dai numeri veri, THIRD_PARTY_NOTICES (CC BY-NC-SA)
 - [ ] gallery-dl: Component::GalleryDl in media_engine.rs (release ufficiale, SHA-256, aggiornabile), elenco prima (dry-run), scelta tutte/alcune, avanzamento vero, solo pubblico, THIRD_PARTY_NOTICES (GPL-2.0)
 - [ ] Test motore (argomenti, info JSON finto, elenco finto, scelta parziale, privato, mancante) + qa/media_extras.mjs
 - [ ] Rilettura, check, ship, wait verde

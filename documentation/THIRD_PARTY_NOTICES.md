@@ -34,3 +34,10 @@ NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the fol
 `a7d8ee075f06e624024beac0d4485b179a5e16ab`. Copyright © 2025 Siqi Chen.
 MIT; the original skill and full license are in `application/backend/nexus-core/data/humanizer/`.
 The Italian editorial rules in `nexus.md` are separate NEXUS additions.
+
+### SponsorBlock community data
+
+YouTube chapter times are supplied by [SponsorBlock](https://sponsor.ajay.app/)
+contributors under CC BY-NC-SA 4.0. The optional integration uses yt-dlp's
+SponsorBlock postprocessor. No copy of the database is bundled. Commercial reuse
+of the community dataset requires separate permission.

@@ -137,6 +137,7 @@ run_suite qr_real 600
 # 4. media downloader (page + batch against the fake site)
 start_host 4173 "$QA/d-media"
 run_suite media_real 900
+run_suite media_extras 120
 
 # 5. media engine api (fresh empty video folder)
 start_host 4173 "$QA/d-mediaapi"

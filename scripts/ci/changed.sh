@@ -10,6 +10,8 @@ while read -r f; do
     *Transfers.tsx|*/transfers.css|qa/transfers.mjs) add transfers transfers;;
     */humanizer.rs|*/data/humanizer/*) RUST=yes; add ai humanizer;;
     *HumanizeDialog.tsx|*/humanizer.css|qa/humanizer.mjs) add ai humanizer;;
+    */sponsorblock.rs) RUST=yes; add "settings media" media_extras;;
+    *SponsorOptions.tsx|qa/media_extras.mjs) add "settings media" media_extras;;
     */alias.rs) RUST=yes; add tempalias tempalias;;
     *AliasPanel.tsx|*/aliases.css|qa/tempalias.mjs|qa/mock_services.mjs) add tempalias tempalias;;
     application/backend/*) RUST=yes; case "$f" in

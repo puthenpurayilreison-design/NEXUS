@@ -144,6 +144,8 @@ pub struct MediaHistoryEntry {
     #[serde(default)]
     pub stream_info: Option<String>,
     #[serde(default)]
+    pub sponsor_summary: Option<String>,
+    #[serde(default)]
     pub duration_secs: Option<u64>,
     /// r43: finished, but the file was moved or deleted outside NEXUS.
     #[serde(default)]

@@ -90,6 +90,7 @@ Percorsi da `application/frontend/src/`.
 | System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` | `cleaner.rs` |
 | Settings | `modules/SettingsCenter.tsx` | `settings.rs` |
 | NEXUS LIVE | `modules/NexusLive.tsx` | `live.rs` |
+| SponsorBlock | `modules/media/SponsorOptions.tsx`, Settings › Downloads | `sponsorblock.rs`, `media_runner.rs` |
 | Humanizer | `modules/HumanizeDialog.tsx`, `AiAssistant.tsx` | `humanizer.rs`, `data/humanizer/` |
 | NEXUS Transfers | `modules/Transfers.tsx`, `modules/settings/PixelAccount.tsx`, `share/index.html` | `transfers.rs`, `transfers/jobs.rs` |
 | TempAlias: sezione Alias e Accounts | `modules/AliasPanel.tsx`, `SettingsCenter.tsx` | `alias.rs`, `tempmail/keyring.rs` |
@@ -182,6 +183,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `qr_real` | QR Studio |
 | `media_real`, `media_api` | Media Downloader, con un sito finto |
 | `dl_real` | Download Manager |
+| `media_extras` | Preferenza SponsorBlock (nessun contatto con YouTube) |
 | `humanizer` | Riscrittura sul modello finto, confronto fatti e due lingue |
 | `transfers`, `share_page` | Invio, annullamento, servizi finti; pagina pubblica bilingue |
 | `tempalias` | Account e ciclo di vita degli alias, con addy.io locale |

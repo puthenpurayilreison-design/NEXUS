@@ -155,14 +155,15 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/Cover.tsx` | 75 | A picture that never leaves a broken frame. |
 | `media/EngineDialog.tsx` | 123 | The programs behind the downloader: what they are for and how old they are. |
 | `media/GetButton.tsx` | 166 | One answer for one or many files asked for together. |
-| `media/Library.tsx` | 224 | The last things saved, in one row, under an empty link field. |
+| `media/Library.tsx` | 225 | The last things saved, in one row, under an empty link field. |
 | `media/LinkStage.tsx` | 438 | Media Downloader: the link field, Paste, and the stage that recognises the platform. |
 | `media/mediaStore.ts` | 181 | What the Media Downloader knows. |
 | `media/model.ts` | 264 | Media Downloader helpers: names of formats and qualities, the last choice, and errors of sites in plain words. |
 | `media/PlatformShow.tsx` | 240 | One world per platform, drawn behind the link. |
 | `media/PlaylistPicker.tsx` | 132 | Every item of a playlist, or every picture of a page. |
 | `media/QueuePanel.tsx` | 199 | Finished since NEXUS was opened: older ones live in the library. |
-| `media/ResultCard.tsx` | 434 | Media Downloader: what was found at a link, with the choice of format and quality. |
+| `media/ResultCard.tsx` | 436 | Media Downloader: what was found at a link, with the choice of format and quality. |
+| `media/SponsorOptions.tsx` | 19 | One saved YouTube chapter preference shared by the media card and Settings. |
 | `media/stage3d.ts` | 358 | The worlds behind a link, in three dimensions. |
 | `media/StageScene.tsx` | 354 | The signature scenes of the link stage (, ), moved here unchanged in their choreography. |
 | `media/stageThemes.ts` | 188 | The look of the link stage per platform. |
@@ -190,7 +191,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `QrStudio.tsx` | 836 | QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. |
 | `settings/PhonePanel.tsx` | 104 | Settings, Phone: switch on the door for phones, show the QR to pair one, list and remove phones. |
 | `settings/PixelAccount.tsx` | 16 | Pixeldrain credentials belong in the host's sealed account vault. |
-| `SettingsCenter.tsx` | 386 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
+| `SettingsCenter.tsx` | 387 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
 | `SystemCleaner.tsx` | 223 | System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. |
 | `TempMail.tsx` | 1351 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 716 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
@@ -312,7 +313,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `nexus.ts` | 1629 | Types of everything the engine sends to the page. |
+| `nexus.ts` | 1630 | Types of everything the engine sends to the page. |
 
 ### Page: small helpers
 
@@ -380,21 +381,21 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `clipboard.rs` | 194 | passwords on the clipboard. |
 | `compressor.rs` | 2407 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
 | `converter.rs` | 1045 | File converter. |
-| `db.rs` | 657 | The SQLite database: opening it, its tables, and the log of notifications. |
+| `db.rs` | 658 | The SQLite database: opening it, its tables, and the log of notifications. |
 | `documents.rs` | 573 | text, tables, Word files and simple PDF pages for the converter. |
 | `downloader.rs` | 1676 | Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256 of each file. |
 | `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
 | `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
 | `humanizer.rs` | 120 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2518 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2527 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
 | `media_engine.rs` | 614 | the tools behind the Media Downloader, managed in one place. |
 | `media_jobs.rs` | 981 | job control and format facts for the Media Downloader. |
-| `media_runner.rs` | 1902 | lifecycle of a media download: queue, run, cancel, retry, library. |
-| `media.rs` | 3201 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
+| `media_runner.rs` | 1912 | lifecycle of a media download: queue, run, cancel, retry, library. |
+| `media.rs` | 3203 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
 | `omnibrain_policy.rs` | 1884 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
 | `omnibrain_router.rs` | 1089 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
 | `omnibrain_tools.rs` | 4216 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
@@ -405,6 +406,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `qr.rs` | 1689 | QR Studio: makes QR codes, reads each back to check it, reads codes from pictures, and keeps the list. |
 | `readings.rs` | 487 | what the machine says about itself: memory modules, programs and, on Windows, processor layout, network traffic, graphics cards and firmware. |
 | `settings.rs` | 641 | Settings: the saved choices of the user, with their limits checked. |
+| `sponsorblock.rs` | 50 | User-controlled yt-dlp chapter marking or removal, restricted to YouTube video jobs. |
 | `tempmail/blocklist.rs` | 224 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
 | `tempmail/imap.rs` | 811 | Native Async IMAP4rev1 + Implicit TLS / Explicit STARTTLS + RFC 2177 IDLE Engine. |
 | `tempmail/keyring.rs` | 375 | OS-Backed Secret & Session Credential Vault for TEMP MAIL. |
@@ -445,7 +447,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `credits.mjs` | 25 | Verify the editorial sequence, keyboard controls and actual visible dimensions of the original logos. |
 | `cv_old.mjs` | 8 | Helper of the tests |
 | `cv_probe.mjs` | 7 | Has: conv, sh, px |
-| `demo_data.mjs` | 31 | Made-up answers for mail, numbers, TV and chat. |
+| `demo_data.mjs` | 32 | Made-up answers for mail, numbers, TV and chat. |
 | `demo_record.mjs` | 27 | Writes demo_answers.json: what a fresh NEXUS answers to every page. |
 | `dl_real.mjs` | 31 | browser button |
 | `explain_test.mjs` | 17 | Helper of the tests |
@@ -461,6 +463,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `look.mjs` | 17 | Pages with made-up data. |
 | `media_anim.mjs` | 10 | What the stage does, frame by frame, when the address of a platform is typed. |
 | `media_api.mjs` | 65 | engine job through the throttled server |
+| `media_extras.mjs` | 8 | Change the real host preference without contacting YouTube or SponsorBlock. |
 | `media_real.mjs` | 49 | Helper of the tests |
 | `mkauto.sh` | 9 | Helper of the tests |
 | `mkfiles.mjs` | 25 | Helper of the tests |
@@ -506,8 +509,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `ci/browser_e2e.sh` | 184 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 29 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/browser_e2e.sh` | 185 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 31 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 104 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
@@ -532,7 +535,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 ## 7. Every command of the engine
 
-The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 194 commands.
+The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 196 commands.
 
 Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs`: `/api/ai/chat/stream` and `/api/ai/pull/stream` (answers of NEXUS AI word by word), `/api/upload`, `/api/file`, `/api/ws` (live events), `/capture` and `/api/browser-capture` (the browser button), `/api/live/hls` and `/api/live/logo` (NEXUS LIVE).
 
@@ -653,6 +656,8 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `media_retry` | `modules/media/mediaStore.ts` |
 | `media_remove` | `modules/media/mediaStore.ts` |
 | `media_clear_history` | `modules/media/mediaStore.ts` |
+| `media_sponsor_get` | `modules/media/SponsorOptions.tsx` |
+| `media_sponsor_set` | `modules/media/SponsorOptions.tsx` |
 | `notifications_list` | `App.tsx` |
 | `notifications_mark_read` | `App.tsx` |
 | `notifications_clear` | `App.tsx` |
@@ -735,4 +740,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-330 files, 124,105 lines. Made from the code of version 1.0.0.51.
+333 files, 124,213 lines. Made from the code of version 1.0.0.51.

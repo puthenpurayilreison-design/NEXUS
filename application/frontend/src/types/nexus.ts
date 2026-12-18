@@ -659,6 +659,7 @@ export interface MediaHistoryEntry {
   cover_path?: string | null;
   /** What was really saved: "1920 × 1080, H.264, 30 fps". */
   stream_info?: string | null;
+  sponsor_summary?: string | null;
   duration_secs?: number | null;
   /** Finished, but the file was moved or deleted outside NEXUS. */
   file_missing?: boolean;

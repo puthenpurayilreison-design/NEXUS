@@ -8,6 +8,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### Novità
 
+- **Video YouTube.** SponsorBlock può segnare i segmenti come capitoli o rimuoverli con FFmpeg. NEXUS mostra il tempo risparmiato solo quando le durate confermano il taglio.
 - **Crediti.** Tre ruoli, loghi originali con dimensioni misurate e una sequenza che si ferma sulla sfera di NEXUS.
 - **Humanizer (in sviluppo).** NEXUS AI può riscrivere un testo in italiano o inglese con il modello locale e segnalare numeri, link, citazioni o codice da ricontrollare.
 - **TempAlias (in sviluppo).** Il motore comunica con addy.io e conserva la chiave nel portachiavi protetto di NEXUS.

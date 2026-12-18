@@ -36,6 +36,7 @@ pub mod readings;
 pub mod settings;
 mod alias;
 mod humanizer;
+mod sponsorblock;
 mod transfers;
 pub mod tempmail;
 pub mod tempnumber;
@@ -2159,6 +2160,14 @@ impl NexusEngine {
             "humanize_progress" | "humanize_cancel" => {
                 let id = uuid::Uuid::parse_str(required_id(&args)?).map_err(|_| NexusError::Validation("Invalid edit ID.".into()))?;
                 Ok(if cmd == "humanize_cancel" { json!(self.humanizer.cancel(id)) } else { self.humanizer.progress(id) })
+            }
+            "media_sponsor_get" | "media_sponsor_set" => {
+                let ffmpeg = ConverterManager::find_binary("ffmpeg").is_some();
+                let choice = if cmd == "media_sponsor_set" {
+                    let choice: sponsorblock::Choice = serde_json::from_value(args).map_err(|_| NexusError::Validation("Invalid SponsorBlock choice.".into()))?;
+                    choice.save(&self.db, ffmpeg)?; choice
+                } else {sponsorblock::Choice::get(&self.db)?};
+                Ok(json!({"choice":choice,"ffmpeg":ffmpeg}))
             }
             "transfers_send" => {
                 let raw = args["path"].as_str().ok_or_else(|| NexusError::Validation("Choose a file.".into()))?;
