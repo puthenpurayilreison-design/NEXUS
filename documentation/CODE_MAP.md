@@ -106,6 +106,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `AiAssistant.tsx` | 783 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
+| `AliasPanel.tsx` | 112 | Permanent addy.io forwarding addresses. |
 | `analyzer/Board.tsx` | 166 | Drives that belong to the computer, the fullest first only where there are too many. |
 | `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
 | `analyzer/coreLog.ts` | 17 | The last two minutes of every core, kept while the app is open. |
@@ -185,9 +186,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `qr/shape.ts` | 49 | The same outlines the engine draws, for the small pictures of the looks. |
 | `QrStudio.tsx` | 836 | QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. |
 | `settings/PhonePanel.tsx` | 104 | Settings, Phone: switch on the door for phones, show the QR to pair one, list and remove phones. |
-| `SettingsCenter.tsx` | 382 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
+| `SettingsCenter.tsx` | 385 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
 | `SystemCleaner.tsx` | 223 | System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. |
-| `TempMail.tsx` | 1338 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
+| `TempMail.tsx` | 1351 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 716 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
 | `UniversalCompressor.tsx` | 344 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
 | `vault/Detail.tsx` | 160 | Digits and signs in their own colour, so O and 0 cannot be mixed up. |
@@ -270,6 +271,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `ai.css` | 160 | NEXUS AI: one window, from the bar above to the bottom edge. |
+| `aliases.css` | 14 | Forwarding addresses: readable rows, native controls and theme-owned colours. |
 | `analyzer.css` | 258 | the drawing of the computer |
 | `cleaner.css` | 190 | System Cleaner |
 | `files.css` | 163 | Converter and Compressor: one bench for both |
@@ -704,4 +706,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-312 files, 123,244 lines. Made from the code of version 1.0.0.51.
+314 files, 123,386 lines. Made from the code of version 1.0.0.51.

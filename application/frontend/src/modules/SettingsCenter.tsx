@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, RefreshCw, Smartphone, Sun } from 'lucide-react';
+import { AliasPanel } from './AliasPanel';
 import { PhonePanel } from './settings/PhonePanel';
 import { useLaSettings } from '../livingArt/laSettings';
 import { SCENE_DEFS } from '../livingArt/scenes';
@@ -34,6 +35,7 @@ const SECTIONS = [
   { id: 'downloads', label: 'Downloads', icon: ArrowDownToLine },
   { id: 'files', label: 'Conversions', icon: RefreshCw },
   { id: 'vault', label: 'Vault and privacy', icon: Lock },
+  { id: 'accounts', label: 'Accounts', icon: Lock },
   { id: 'phone', label: 'Phone', icon: Smartphone },
   { id: 'app', label: 'App and start-up', icon: AppWindow },
   { id: 'about', label: 'About', icon: Info },
@@ -162,6 +164,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
   };
 
   const pages: Record<SectionId, React.ReactNode> = {
+    accounts: <AliasPanel accountOnly/>,
     look: (
       <>
         <Group title="Theme">

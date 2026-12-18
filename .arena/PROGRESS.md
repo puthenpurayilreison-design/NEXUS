@@ -19,7 +19,7 @@ check/ship/wait. Aggiornata a ogni passo. Ordine di importanza: A, B, G, E, F, H
   - `qa/tempalias.mjs`: attraversare entrambe le sezioni, verificare stati ed errori; foto desktop/telefono nei tre temi.
 - [ ] Motore implementato e test HTTP scritti, in attesa del risultato Rust su GitHub: `alias.rs` (addy.io API v1, chiave in CredentialVault) + test con server finto
 - [x] Comandi in dispatch (validazione Rust; esecuzione in CI): alias_connect/disconnect/status/list/create/set_active/delete
-- [ ] Pagina: TempAlias (label/subtitle, id 'tempmail'), SegmentedGlassBar Temp Mail/Alias, schermata connect, lista alias, New alias modal, Settings › Accounts
+- [x] Pagina implementata; TypeScript e build verificati localmente: TempAlias (label/subtitle, id 'tempmail'), SegmentedGlassBar Temp Mail/Alias, schermata connect, lista alias, New alias modal, Settings › Accounts
 - [ ] Server finti: qa/mock_services.mjs (addy) + browser_e2e.sh (NEXUS_ADDY_URL)
 - [ ] Test browser tempalias.mjs + demo_data/look (alias_status, alias_list)
 - [ ] Rilettura diff, ./nexus check, ship, wait verde

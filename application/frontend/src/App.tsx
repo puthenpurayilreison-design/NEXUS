@@ -170,7 +170,7 @@ const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   // r37: NEXUS LIVE moved from the main sidebar into the collapsible OTHER
   // section (user requirement) — same module id/route, first OTHER entry.
   { id: 'live', label: 'NEXUS LIVE', subtitle: 'Your TV playlists', group: 'Altro', icon: Tv },
-  { id: 'tempmail', label: 'Temp Mail', subtitle: 'Throwaway addresses', group: 'Altro', icon: Mail },
+  { id: 'tempmail', label: 'TempAlias', subtitle: 'Throwaway and alias addresses', group: 'Altro', icon: Mail },
   { id: 'tempnumber', label: 'Temp Number', subtitle: 'Public SMS numbers', group: 'Altro', icon: Smartphone },
   { id: 'qr', label: 'QR Studio', subtitle: 'Create and read codes', group: 'Altro', icon: QrCode },
   { id: 'downloads', label: 'Download Manager', subtitle: 'Files from any link', group: 'Altro', icon: ArrowDownToLine },
@@ -210,7 +210,7 @@ function resolveRouteFromHash(rawHash: string): {
   if (clean === 'vault' || clean === 'pc-vault' || clean === 'private-vault') {
     return { moduleId: 'vault' };
   }
-  if (clean === 'tempmail' || clean === 'temp-mail' || clean === 'disposable-mail') {
+  if (clean === 'tempmail' || clean === 'tempalias' || clean === 'temp-alias' || clean === 'temp-mail' || clean === 'disposable-mail') {
     return { moduleId: 'tempmail' };
   }
   if (clean === 'analyzer' || clean === 'pc-analyzer') {
