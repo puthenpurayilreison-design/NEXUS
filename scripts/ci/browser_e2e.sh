@@ -112,6 +112,10 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" tempalias "* ]]; then
   run_suite tempalias 240
 fi
 
+# Standalone, no NEXUS host or provider is needed.
+export NEXUS_SHARE_HTML="$REPO/share/index.html"
+run_suite share_page 120
+
 # 1. converter + compressor
 start_host 4173 "$QA/d-files"
 run_suite files_real 600

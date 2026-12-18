@@ -476,6 +476,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `rpc.py` | 20 | Helper of the tests |
 | `scenes.mjs` | 12 | Helper of the tests |
 | `seed.mjs` | 5 | Helper of the tests |
+| `share_page.mjs` | 29 | Static receiver on touch and desktop devices, without requests to any real file service. |
 | `sheet.py` | 8 | Helper of the tests |
 | `shot.mjs` | 16 | node shot.mjs <module> <theme-mode> <w>x<h> <out> [js-file/-] [wait] |
 | `slow.py` | 43 | tiny range-capable server with a speed limit: /slow/<kbps>/<file> |
@@ -495,8 +496,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `ci/browser_e2e.sh` | 174 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 24 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/browser_e2e.sh` | 178 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 25 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 102 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
@@ -514,6 +515,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `check.yml` | 157 | The quick control, on every push (a few minutes). |
+| `pages.yml` | 28 | Publish only the recipient page; file metadata is never part of this site. |
 | `release.yml` | 568 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
 
@@ -719,4 +721,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-318 files, 123,889 lines. Made from the code of version 1.0.0.51.
+320 files, 123,951 lines. Made from the code of version 1.0.0.51.
