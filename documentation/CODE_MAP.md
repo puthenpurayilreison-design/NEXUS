@@ -379,7 +379,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
 | `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
-| `lib.rs` | 2480 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2506 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 107 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -519,7 +519,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 ## 7. Every command of the engine
 
-The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 183 commands.
+The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 191 commands.
 
 Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs`: `/api/ai/chat/stream` and `/api/ai/pull/stream` (answers of NEXUS AI word by word), `/api/upload`, `/api/file`, `/api/ws` (live events), `/capture` and `/api/browser-capture` (the browser button), `/api/live/hls` and `/api/live/logo` (NEXUS LIVE).
 
@@ -689,6 +689,14 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `tempnumber_search_messages` | `modules/TempNumber.tsx` |
 | `tempnumber_delete_cached_messages` | `modules/TempNumber.tsx` |
 | `tempnumber_set_source_enabled` | `modules/TempNumber.tsx` |
+| `transfers_send` | not called by name: built at run time, or for tests and other programs |
+| `transfers_cancel` | not called by name: built at run time, or for tests and other programs |
+| `transfers_list` | not called by name: built at run time, or for tests and other programs |
+| `transfers_delete` | not called by name: built at run time, or for tests and other programs |
+| `transfers_qr` | not called by name: built at run time, or for tests and other programs |
+| `transfers_set_key` | not called by name: built at run time, or for tests and other programs |
+| `transfers_forget_key` | not called by name: built at run time, or for tests and other programs |
+| `transfers_status` | not called by name: built at run time, or for tests and other programs |
 | `vault_status` | `App.tsx`, `modules/PrivateVault.tsx` |
 | `vault_initialize` | `modules/vault/Gate.tsx` |
 | `vault_unlock` | `modules/vault/Gate.tsx` |
@@ -711,4 +719,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-318 files, 123,863 lines. Made from the code of version 1.0.0.51.
+318 files, 123,889 lines. Made from the code of version 1.0.0.51.

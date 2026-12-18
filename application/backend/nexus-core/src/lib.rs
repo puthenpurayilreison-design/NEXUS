@@ -2148,6 +2148,32 @@ impl NexusEngine {
             // -----------------------------------------------------------------
             // TEMP MAIL (Disposable Multi-Provider & Private Catch-All IMAP)
             // -----------------------------------------------------------------
+            "transfers_send" => {
+                let raw = args["path"].as_str().ok_or_else(|| NexusError::Validation("Choose a file.".into()))?;
+                let path = self.validate_permitted_path(Path::new(raw))?;
+                // The UI stages picked files. Other paths must be the recorded output of
+                // a finished download, not an arbitrary file inside the NEXUS data root.
+                let staged = std::fs::canonicalize(self.data_dir.join("Staging")).ok();
+                if staged.as_deref() != path.parent() {
+                    let known: bool = self.db.with_conn(|c| Ok(c.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM downloads WHERE final_path=?1 AND status='completed' UNION ALL SELECT 1 FROM media_history WHERE output_path=?1 AND status='completed')",
+                        [raw], |r| r.get(0))?))?;
+                    if !known { return Err(NexusError::Validation("Choose a file or select a finished download.".into())); }
+                }
+                let opt = |k: &str, fallback: &'static str| match args.get(k) {
+                    None | Some(Value::Null) => Ok(fallback),
+                    Some(v) => v.as_str().ok_or_else(||NexusError::Validation("Invalid transfer option.".into())),
+                };
+                let id = self.transfers.send(&path,opt("service","auto")?,opt("expiry","24h")?).await?;
+                Ok(json!({"id":id}))
+            }
+            "transfers_cancel" => { self.transfers.cancel(required_id(&args)?)?; Ok(Value::Null) }
+            "transfers_list" => Ok(json!(self.transfers.list()?)),
+            "transfers_delete" => self.transfers.delete(required_id(&args)?).await,
+            "transfers_qr" => self.transfers.qr(required_id(&args)?),
+            "transfers_set_key" => self.transfers.set_key(args["key"].as_str().unwrap_or("")).await,
+            "transfers_forget_key" => self.transfers.forget_key(),
+            "transfers_status" => self.transfers.status().await,
             "alias_connect" | "alias_disconnect" | "alias_status" | "alias_list" | "alias_options"
             | "alias_create" | "alias_edit" | "alias_set_active" | "alias_delete" => {
                 let api = alias::Addy::new(&self.tempmail.keyring)?;
