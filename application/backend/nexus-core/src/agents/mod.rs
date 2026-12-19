@@ -10,6 +10,7 @@
 //! - `github.rs`: read repositories; every write (issue, branch, pull request) waits for
 //!   the person's "Approve".
 
+pub(crate) mod build;
 pub(crate) mod github;
 pub(crate) mod multibrain;
 pub(crate) mod run;
@@ -128,6 +129,8 @@ pub struct Agents {
     vault: CredentialVault,
     http: reqwest::Client,
     runs: Arc<Mutex<HashMap<String, Arc<run::Run>>>>,
+    builds: Arc<Mutex<HashMap<String, Arc<build::Build>>>>,
+    videos: Arc<Mutex<HashMap<String, build::Video>>>,
 }
 
 fn invalid(m: impl Into<String>) -> NexusError {
@@ -203,6 +206,8 @@ impl Agents {
             vault,
             http,
             runs: Arc::new(Mutex::new(HashMap::new())),
+            builds: Arc::new(Mutex::new(HashMap::new())),
+            videos: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 
@@ -288,15 +293,7 @@ impl Agents {
         Ok(())
     }
 
-    /// A service and its key, for one answer of the NEXUS AI chat.
-    pub(crate) fn chat_target(&self, id: &str) -> NexusResult<(Provider, Option<String>)> {
-        let p = self
-            .provider(id)
-            .map_err(|_| invalid("That AI service was removed. Choose another model."))?;
-        Ok((p, self.key_of(id)?))
-    }
-
-    /// Models chosen for the NEXUS AI chat (at most 30).
+    /// Models chosen for Agent AI › Chat (at most 30); Multibrain picks from them too.
     pub fn chat_models(&self) -> NexusResult<Vec<Value>> {
         let providers = self.providers()?;
         let list = self
@@ -697,6 +694,23 @@ impl Agents {
             "agents_runs" => json!(self.list_runs()?),
             "agents_action_approve" => run::approve(self, s("run")?, s("action")?).await?,
             "agents_action_discard" => run::discard(self, s("run")?, s("action")?)?,
+            // Agent AI › Chat and › Agent (build.rs).
+            "agents_chat_send" => self.chat_answer(args).await?,
+            "agents_build_start" => self.start_build(args)?,
+            "agents_build_status" => self.build_view(s("id")?)?,
+            "agents_build_stop" => {
+                self.stop_build(s("id")?)?;
+                json!({"ok": true})
+            }
+            "agents_build_save" => self.save_html(args)?,
+            "agents_video_ready" => Self::video_ready(),
+            "agents_video_begin" => self.video_begin(args)?,
+            "agents_video_frames" => self.video_frames(args)?,
+            "agents_video_finish" => self.video_finish(args).await?,
+            "agents_video_cancel" => {
+                self.video_cancel(s("id")?);
+                json!({"ok": true})
+            }
             c if c.starts_with("github_") => github::GitHub::new(&self.vault, &self.http)?.handle(c, args).await?,
             _ => return Err(invalid(format!("Unknown command {cmd}"))),
         })

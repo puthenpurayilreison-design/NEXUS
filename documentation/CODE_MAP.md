@@ -110,8 +110,12 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `Agents.tsx` | 1846 | NEXUS Multibrain: your own AI services, a team of agents that work together on one goal, and GitHub. |
-| `AiAssistant.tsx` | 828 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
+| `agentai/BuildTab.tsx` | 703 | Agent AI › Agent: say what to build — an app, a website, an interface or a 2D video — and one builder makes it in a single offline HTML file. |
+| `agentai/ChatTab.tsx` | 277 | Agent AI › Chat: talk with the models of your AI services. |
+| `agentai/shared.tsx` | 57 | Agent AI: pieces shared by the Chat and Agent tabs. |
+| `agentai/Stage.tsx` | 138 | The stage: shows what the agent built inside /stage.html, an isolated frame with no access to NEXUS and no network. |
+| `Agents.tsx` | 1867 | Agent AI: Chat with the models of your AI services, an Agent that builds apps, websites, interfaces and 2D videos (agentai/), and Nexus Workflow, a team of agents that work together on one goal with GitHub (Multibrain). |
+| `AiAssistant.tsx` | 766 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
 | `analyzer/Board.tsx` | 166 | Drives that belong to the computer, the fullest first only where there are too many. |
 | `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
 | `analyzer/coreLog.ts` | 17 | The last two minutes of every core, kept while the app is open. |
@@ -281,6 +285,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
+| `agentai.css` | 511 | Agent AI › Chat and › Agent. |
 | `agents.css` | 1266 | NEXUS Agents: quiet panes, one live moment — the agents at work. |
 | `ai.css` | 160 | NEXUS AI: one window, from the bar above to the bottom edge. |
 | `analyzer.css` | 258 | the drawing of the computer |
@@ -380,12 +385,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `activity.rs` | 248 | everything NEXUS is working on right now, in one list. |
+| `agents/build.rs` | 640 | Agent AI › Agent: one builder makes a whole thing from a prompt, in one HTML file that works offline: an app, a website, an interface, or a 2D animated video. |
 | `agents/github.rs` | 507 | GitHub for NEXUS Agents (REST API v3, version 2022-11-28). |
-| `agents/mod.rs` | 715 | NEXUS Agents: your own AI services (any OpenAI-compatible API: NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address), a team of agents that work toget |
+| `agents/mod.rs` | 729 | NEXUS Agents: your own AI services (any OpenAI-compatible API: NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address), a team of agents that work toget |
 | `agents/multibrain.rs` | 284 | NEXUS Multibrain: the team builds itself. |
 | `agents/run.rs` | 1478 | The team at work. |
 | `agents/tests.rs` | 460 | A whole team run against a pretend AI service and a pretend GitHub, both on this computer: plan, parallel steps, a reviewer that sends one step back, the final answer, the draft pull request after Approve. |
-| `ai.rs` | 4953 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
+| `ai.rs` | 4927 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `analyzer.rs` | 3520 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 392 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
 | `cleaner.rs` | 5857 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
@@ -400,7 +406,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `gallery.rs` | 235 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
 | `humanizer.rs` | 373 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2517 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2531 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2703 | NEXUS LIVE — Part B. |
 | `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 358 | One file over several connections. |
@@ -454,7 +460,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `main.rs` | 1608 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
+| `main.rs` | 1609 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
 | `win32_webview.rs` | 1674 | Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11. |
 
 ### Tests in a real browser
@@ -463,7 +469,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `agents.mjs` | 209 | NEXUS Agents through the real host: a service with its own key, a team, GitHub, a whole run with a step sent back by the reviewer, the draft pull request only after Approve, a run that cannot pass ("n |
+| `agents.mjs` | 272 | NEXUS Agents through the real host: a service with its own key, a team, GitHub, a whole run with a step sent back by the reviewer, the draft pull request only after Approve, a run that cannot pass ("n |
 | `ai_widgets.mjs` | 98 | NEXUS AI widgets: an answer with every widget, one with broken JSON and one with a wrong shape. |
 | `analyzer.mjs` | 27 | PC Analyzer and the graphics tile of Home with a laptop that has two cards (made-up readings). |
 | `art.py` | 52 | round covers for songs |
@@ -495,7 +501,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
 | `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
-| `mock_services.mjs` | 197 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
+| `mock_services.mjs` | 221 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
 | `ocr.mjs` | 91 | PDF Studio › Searchable: a photo of a page with Italian text becomes a searchable PDF, read in the page by the bundled OCR (no network). |
@@ -769,4 +775,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-358 files, 141,247 lines. Made from the code of version 1.0.0.52.
+364 files, 143,622 lines. Made from the code of version 1.0.0.53.

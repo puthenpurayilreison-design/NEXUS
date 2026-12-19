@@ -56,7 +56,7 @@ try {
   ok((await t('agents-catalog').innerText()).includes('262.1k context'), 'context size shown');
   await p.locator('.ag-model', { hasText: 'nemotron-3-ultra' }).getByTestId('agents-pin').click();
   await p.locator('[data-testid="agents-pin"][aria-pressed="true"]').waitFor();
-  ok((await rpc('agents_chat_models')).length === 1, 'model chosen for NEXUS AI');
+  ok((await rpc('agents_chat_models')).length === 1, 'model chosen for Agent AI chat');
   await p.keyboard.press('Escape');
   const providers = await rpc('agents_providers');
   ok(providers.length === 1 && providers[0].has_key && !JSON.stringify(providers).includes('fixture-openai-key'), 'key kept only in the keyring');
@@ -140,7 +140,7 @@ try {
   // 5. A goal that cannot pass (custom team): never shown as done, the next step is blocked, nothing to approve.
   await p.locator('.nx-win-bar').getByText('Team', { exact: true }).click();
   await t('agents-multibrain').setChecked(false, { force: true });
-  await p.locator('.nx-win-bar').getByText('Run', { exact: true }).click();
+  await t('agentai-tab-workflow').click();
   await p.locator('.ag-new').click();
   await t('agents-repo').selectOption('');
   await t('agents-goal').fill('impossible: prove that 1 = 2');
@@ -162,29 +162,89 @@ try {
   n++;
   ok((await rpc('agents_runs')).length === 3, 'runs kept in the list');
 
-  // 7. NEXUS AI answers with a model of your services, streamed; a question goes to Multibrain in one tap.
+  // 7. NEXUS AI uses only the model on this computer; a question goes to Nexus Workflow in one tap.
   const chatModel = (await rpc('agents_chat_models'))[0];
   await p.goto(BASE + '/#ai');
-  await t('ai-model-select').waitFor();
-  await t('ai-model-select').selectOption(chatModel.id);
-  await until(async () => (await t('ai-connection-badge').innerText()).includes('Online'), 8000, 'online badge');
-  n++;
-  const before = (await state()).chats || 0;
-  await t('ai-composer-input').fill('Ciao');
-  await t('ai-send-btn').click();
-  await until(async () => (await t('ai-msg-assistant').last().innerText().catch(() => '')).includes('collegato con la tua chiave'), 20000, 'streamed answer');
-  ok(((await state()).chats || 0) === before + 1, 'one call to the service');
-  ok(!(await t('ai-msg-assistant').last().innerText()).includes('The person greets me'), 'thinking kept apart from the answer');
+  await t('ai-composer-input').waitFor();
+  ok((await p.locator('[data-testid="ai-model-select"] option[value^="api:"]').count()) === 0, 'no online model in NEXUS AI');
+  ok(!(await t('ai-connection-badge').innerText()).includes('Online'), 'NEXUS AI is not online');
+  ok((await t('ai-config-tab-providers').count()) === 0, 'no online help in NEXUS AI');
   await t('ai-composer-input').fill('Plan a small website for a bakery');
   await t('ai-agents').click();
   await t('agents-goal').waitFor();
-  ok((await t('agents-goal').inputValue()) === 'Plan a small website for a bakery', 'question handed to Multibrain');
+  ok((await t('agents-goal').inputValue()) === 'Plan a small website for a bakery', 'question handed to Nexus Workflow');
+
+  // 8. Agent AI › Chat: a model of your services answers; the answer goes on to the Agent.
+  await t('agentai-tab-chat').click();
+  await t('agentai-model').waitFor();
+  ok((await t('agentai-model').inputValue()) === chatModel.id, 'chat model chosen');
+  const calls = (await state()).calls;
+  await t('agentai-input').fill('Ciao');
+  await t('agentai-send').click();
+  await until(async () => (await t('agentai-answer').last().innerText().catch(() => '')).includes('collegato con la tua chiave'), 15000, 'chat answer');
+  ok((await state()).calls === calls + 1, 'one call to the service');
+  ok((await t('agentai-chats').locator('li button').count()) >= 1, 'chat kept in the list');
+
+  // 9. Agent AI › Agent: an app built, sent back by NEXUS (outside script) and by the reviewer, then shown.
+  await t('agentai-tab-agent').click();
+  await t('agentai-kind-app').click();
+  await t('agentai-prompt').fill('A habit tracker with streaks');
+  await t('agentai-build').click();
+  await t('agentai-live').waitFor();
+  await t('agentai-result').waitFor({ timeout: 30000 });
+  await assert.rejects(rpc('agents_build_status', { id: 'nope' }), /not here/);
+  n++;
+  ok((await state()).builds >= 3, 'builder sent back twice');
+  ok((await state()).reviews >= 2, 'reviewer checked it again');
+  const frame = p.frameLocator('[data-testid="agentai-preview"]');
+  await frame.getByRole('button', { name: 'Add habit' }).click();
+  await frame.getByText('Read 10 pages').waitFor();
+  ok(true, 'the built app works in the stage');
+  ok(await p.evaluate(() => {
+    const f = document.querySelector('[data-testid="agentai-preview"]');
+    try { return !f.contentWindow.document; } catch { return true; }
+  }), 'the stage cannot reach NEXUS');
+  await t('agentai-save').click();
+  await p.getByRole('button', { name: 'Show', exact: true }).waitFor();
+  ok(true, 'saved as HTML');
+
+  // 10. An error that shows only when it runs is sent back on its own and fixed.
+  await p.locator('.ag-new').click();
+  await t('agentai-prompt').fill('A broken counter app');
+  const before = (await state()).builds;
+  await t('agentai-build').click();
+  await t('agentai-run-errors').waitFor({ timeout: 30000 });
+  ok((await t('agentai-run-errors').innerText()).includes('nope') || (await t('agentai-run-errors').innerText()).includes('null'), 'runtime error caught');
+  await t('agentai-live').waitFor({ timeout: 10000 });
+  await t('agentai-result').waitFor({ timeout: 30000 });
+  await p.waitForTimeout(3000);
+  ok((await t('agentai-run-errors').count()) === 0, 'fixed version runs without errors');
+  ok((await state()).builds >= before + 4, 'the fix went back to the builder');
+
+  // 11. A 2D video: the scene contract is checked, it plays, and it becomes an MP4.
+  await p.locator('.ag-new').click();
+  await t('agentai-kind-video').click();
+  await t('agentai-prompt').fill('A countdown intro 3, 2, 1');
+  await t('agentai-seconds').selectOption('5');
+  await t('agentai-build').click();
+  await t('agentai-result').waitFor({ timeout: 30000 });
+  await t('agentai-player').waitFor({ timeout: 10000 });
+  ok((await t('agentai-player').innerText()).includes('640×360'), 'scene read from the video');
+  const ready = await rpc('agents_video_ready');
+  if (ready.ffmpeg) {
+    await t('agentai-mp4').click();
+    await t('agentai-video').waitFor({ timeout: 60000 });
+    ok((await t('agentai-video').innerText()).includes('60 frames'), 'MP4 with every frame');
+  } else console.log('(FFmpeg is not here: MP4 not tried)');
+  await assert.rejects(rpc('agents_video_frames', { id: 'nope', start: 0, frames: [] }), /not here/);
+  n++;
 
   // 8. Phone: everything fits.
   const phone = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const q = await phone.newPage();
   q.on('pageerror', (e) => errors.push(e.message));
   await q.goto(BASE + '/#agents');
+  await q.getByTestId('agentai-tab-workflow').click();
   await q.getByTestId('agents-runs').waitFor();
   await q.getByTestId('agents-runs').locator('li button').first().click();
   await q.getByTestId('agents-live').waitFor();
@@ -195,7 +255,10 @@ try {
   ok(over <= 1, `no sideways scrolling on a phone (${over})`);
   await phone.close();
 
-  assert.deepEqual(errors, []);
+  // The broken app of step 10 fails on purpose inside the isolated stage; nothing else may.
+  const real = errors.filter((e) => e !== "Cannot set properties of null (setting 'textContent')");
+  if (real.length) console.log('PAGE ERRORS', JSON.stringify(real));
+  assert.deepEqual(real, []);
   console.log(`${n} ok, 0 failed`);
 } catch (e) {
   console.log(`FAILED ${e.message}`);

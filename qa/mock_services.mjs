@@ -121,6 +121,30 @@ async function openai(req, res, path, send) {
     res.end('data: [DONE]\n\n');
     return;
   }
+  // Agent AI › Chat: a plain answer.
+  if (system.includes('You are Agent AI chat')) return say('Ciao! Sono il servizio finto, collegato con la tua chiave.');
+  // Agent AI › Agent: the builder makes a page; NEXUS and the reviewer send it back once each.
+  const all = b.messages.map((m) => m.content).join('\n');
+  const last = b.messages[b.messages.length - 1].content;
+  if (system.includes('You are the NEXUS builder')) {
+    gh.builds = (gh.builds || 0) + 1;
+    await wait(120);
+    if (system.includes('motion designer')) {
+      const random = last.includes('NEXUS checked the file') ? 'nexus.random(7)()' : 'Math.random()';
+      return say('Here is the video.\n```html\n<!DOCTYPE html><html><head><title>Intro</title></head><body><canvas id="stage" width="640" height="360"></canvas><script>\nconst r = ' + random + ';\nwindow.NEXUS_SCENE = { width: 640, height: 360, fps: 30, duration: 2, draw(ctx, t) {\n  ctx.fillStyle = "#0a0f1e"; ctx.fillRect(0, 0, 640, 360);\n  const p = nexus.spring(nexus.progress(t, 0, 1));\n  ctx.globalAlpha = p; ctx.fillStyle = "#fff"; ctx.font = "700 72px -apple-system, sans-serif";\n  ctx.fillText(String(3 - Math.min(2, Math.floor(t * 1.5))), 290, 205); ctx.globalAlpha = 1;\n} };\n</script><p>An intro that counts down from three with a spring, on a dark blue background, for the test of NEXUS.</p></body></html>\n```');
+    }
+    const broken = all.includes('broken') && !last.includes('WHEN IT RAN');
+    const cdn = !last.includes('NEXUS checked the file') && !last.includes('reviewer') && !last.includes('WHEN IT RAN') && !last.includes('THE CURRENT FILE');
+    const focus = last.includes('reviewer') || last.includes('THE CURRENT FILE') || last.includes('WHEN IT RAN') ? 'button:focus-visible{outline:2px solid #0a84ff}' : '';
+    const page = '<!DOCTYPE html><html><head><title>Habits</title>' + (cdn ? '<script src="https://cdn.example.com/react.js"></script>' : '') + '<style>body{margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif}main{padding:32px}' + focus + '</style></head><body><main><h1>Habits</h1><button id="add">Add habit</button><ul id="list"></ul><p>Track what you do every day, keep your streak and see the week at a glance.</p></main><script>\n' + (broken ? 'document.getElementById("nope").textContent = "x";\n' : '') + 'document.getElementById("add").addEventListener("click", () => { const li = document.createElement("li"); li.textContent = "Read 10 pages"; document.getElementById("list").append(li); });\n</script></body></html>';
+    return say('```html\n' + page + '\n```');
+  }
+  if (system.includes('NEXUS design reviewer')) {
+    gh.reviews = (gh.reviews || 0) + 1;
+    if (!user.includes('motion designer') && !/focus-visible/.test(user) && !user.includes('NEXUS_SCENE'))
+      return say({ verdict: 'fix', problems: ['Keyboard focus is invisible: add a :focus-visible ring to the buttons.'], good: ['Clean layout'] });
+    return say({ verdict: 'pass', problems: [], good: ['Clean layout', 'Works offline'] });
+  }
   if (goal.includes('slow')) {
     // Never answers in time: only Stop ends this run.
     await wait(25000);

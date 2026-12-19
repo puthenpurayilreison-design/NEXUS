@@ -34,7 +34,7 @@
 | | SponsorBlock | Segna gli sponsor come capitoli o li rimuove dai video YouTube con FFmpeg |
 | | Humanizer in NEXUS AI | Rivede testi italiani e inglesi sul computer e mostra le modifiche |
 | | NEXUS Transfers | Condivide un file tramite Litterbox o Pixeldrain, con link e QR |
-| | NEXUS Multibrain | Una squadra di AI con le tue API (NVIDIA, OpenRouter, Groq e altre): si divide il lavoro, ogni risultato è controllato da revisori, e con GitHub prepara pull request che partono solo con il tuo Approva |
+| | Agent AI | Le tue API (NVIDIA, OpenRouter, Groq e altre) in tre parti: **Chat**; **Agent**, che costruisce app, siti, interfacce e video 2D in stile Apple da un prompt, controllati e provati, con l'MP4 sul computer; **Nexus Workflow**, una squadra di AI che si divide il lavoro, con revisori e pull request su GitHub che partono solo con il tuo Approva |
 | | Temp Mail | Indirizzi email usa e getta con la loro casella |
 | | Temp Number | Numeri pubblici che ricevono SMS |
 | | QR Studio | Crea codici QR, li rilegge per controllo, legge quelli degli altri |
@@ -56,13 +56,13 @@ Tutte le pagine: [screenshots](documentation/screenshots/current).
 
 | File | Per chi |
 |---|---|
-| `NEXUS-Setup-1.0.0.52.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
-| `NEXUS-Portable-1.0.0.52.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
-| `NEXUS-Linux-1.0.0.52.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
+| `NEXUS-Setup-1.0.0.53.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
+| `NEXUS-Portable-1.0.0.53.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
+| `NEXUS-Linux-1.0.0.53.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
 
 Sono nella pagina [Releases](https://github.com/puthenpurayilreison-design/NEXUS/releases/latest) e in [`installers/`](installers).
 
-**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.52.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
+**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.53.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
 
 Alcune funzioni usano programmi esterni gratuiti: **FFmpeg** per video e audio, **yt-dlp** per i siti video, **Ollama** per l'AI. Il resto funziona da solo.
 
@@ -96,7 +96,7 @@ archive/          materiale vecchio
 
 ## Cosa sapere
 
-- La finestra della 1.0.0.52 è stata provata con Wine, non su un PC Windows vero.
+- La finestra della 1.0.0.53 è stata provata con Wine, non su un PC Windows vero.
 - Alcuni siti, YouTube compreso, a volte bloccano i download: non dipende da NEXUS.
 - Processore e scheda video mostrano solo i dati che il tuo hardware comunica.
 

@@ -1,5 +1,6 @@
-/** NEXUS Multibrain: your own AI services, a team of agents that work together on one goal,
- *  and GitHub. The engine does the work (agents/ in nexus-core); this page shows it live. */
+/** Agent AI: Chat with the models of your AI services, an Agent that builds apps, websites,
+ *  interfaces and 2D videos (agentai/), and Nexus Workflow, a team of agents that work together
+ *  on one goal with GitHub (Multibrain). The engine does the work (agents/ in nexus-core); this page shows it live. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Brain,
@@ -33,9 +34,12 @@ import { Win } from '../components/Win';
 import { island } from '../island';
 import { nexusAiStore } from '../api/aiService';
 import { useHandoff } from '../utils/handoff';
+import { BuildTab } from './agentai/BuildTab';
+import { ChatTab } from './agentai/ChatTab';
 import '../styles/agents.css';
+import '../styles/agentai.css';
 
-type Tab = 'run' | 'team' | 'apis' | 'github';
+type Tab = 'chat' | 'agent' | 'run' | 'team' | 'apis' | 'github';
 interface Preset {
   id: string;
   name: string;
@@ -218,7 +222,8 @@ const Md = ({ content }: { content: string }) => (
 );
 
 export function Agents() {
-  const [tab, setTab] = useState<Tab>('run');
+  const [tab, setTab] = useState<Tab>('chat');
+  const [agentSeed, setAgentSeed] = useState<{ text: string; at: number } | null>(null);
   const [presets, setPresets] = useState<Preset[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [team, setTeam] = useState<Team | null>(null);
@@ -275,7 +280,7 @@ export function Agents() {
     <div className="fw">
       <Win
         testId="agents-page"
-        left={<h2>NEXUS Multibrain</h2>}
+        left={<h2>Agent AI</h2>}
         middle={
           <SegmentedGlassBar<Tab>
             ariaLabel="Section"
@@ -283,7 +288,9 @@ export function Agents() {
             value={tab}
             onChange={setTab}
             options={[
-              { id: 'run', label: 'Run' },
+              { id: 'chat', label: 'Chat', testId: 'agentai-tab-chat' },
+              { id: 'agent', label: 'Agent', testId: 'agentai-tab-agent' },
+              { id: 'run', label: 'Nexus Workflow', testId: 'agentai-tab-workflow' },
               { id: 'team', label: 'Team' },
               { id: 'apis', label: 'APIs' },
               { id: 'github', label: 'GitHub' },
@@ -299,6 +306,20 @@ export function Agents() {
         }
       >
         <div className="ag-body" data-tab={tab}>
+          {tab === 'chat' && (
+            <ChatTab
+              goApis={() => setTab('apis')}
+              toAgent={(text) => {
+                setAgentSeed({ text, at: Date.now() });
+                setTab('agent');
+              }}
+              toWorkflow={(text) => {
+                setSeed({ text, at: Date.now() });
+                setTab('run');
+              }}
+            />
+          )}
+          {tab === 'agent' && <BuildTab seed={agentSeed} ready={providers.length > 0} goApis={() => setTab('apis')} />}
           {tab === 'run' && (
             <RunTab providers={providers} team={team} auto={auto} seed={seed} gh={gh} repo={repo} setRepo={setRepo} go={setTab} />
           )}
@@ -1007,7 +1028,7 @@ function TeamTab(props: {
         }
       >
         <SwitchRow
-          title="NEXUS Multibrain"
+          title="Multibrain"
           note="The team builds itself and splits the work"
           on={auto}
           testId="agents-multibrain"
@@ -1510,7 +1531,7 @@ function ModelCatalog({ provider, close }: { provider: Provider | null; close: (
                 data-testid="agents-pin"
                 onClick={() => void togglePin(m.id)}
               >
-                <Star size={12} /> {pinned(m.id) ? 'In NEXUS AI and Multibrain' : 'Use in NEXUS AI'}
+                <Star size={12} /> {pinned(m.id) ? 'In Chat and the team' : 'Use in Chat'}
               </button>
             </article>
           ))}

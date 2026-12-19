@@ -165,7 +165,7 @@ interface UiToast {
 const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   { id: 'home', label: 'Home', subtitle: 'Overview', group: 'Home', icon: Home },
   { id: 'ai', label: 'NEXUS AI', subtitle: 'Runs on this computer', group: 'Core & Intelligence', icon: Bot },
-  { id: 'agents', label: 'NEXUS Multibrain', subtitle: 'A team of AIs, your APIs, GitHub', group: 'Core & Intelligence', icon: Brain },
+  { id: 'agents', label: 'Agent AI', subtitle: 'Chat, Agent and Nexus Workflow', group: 'Core & Intelligence', icon: Brain },
   { id: 'analyzer', label: 'PC Analyzer', subtitle: 'Hardware and performance', group: 'Core & Intelligence', icon: Cpu },
   { id: 'media', label: 'Media Downloader', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
   { id: 'transfers', label: 'NEXUS Transfers', subtitle: 'Send a file with a link that expires', group: 'Media & Transfers', icon: Send },
@@ -212,7 +212,7 @@ function resolveRouteFromHash(rawHash: string): {
 } {
   const clean = rawHash.replace(/^#\/?/, '').trim().toLowerCase();
   if (!clean) return { moduleId: null };
-  if (clean === 'multibrain' || clean === 'nexus-multibrain' || clean === 'agents') {
+  if (['multibrain', 'nexus-multibrain', 'agents', 'agent-ai', 'agentai', 'workflow'].includes(clean)) {
     return { moduleId: 'agents' };
   }
   if (clean === 'ai' || clean === 'nexus-ai' || clean === 'ollama') {

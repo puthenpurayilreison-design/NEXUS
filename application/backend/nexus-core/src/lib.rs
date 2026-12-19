@@ -1440,7 +1440,21 @@ impl NexusEngine {
                 let res = self.pdf_studio.watermark_and_clean(req).await?;
                 Ok(serde_json::to_value(res)?)
             }
-            c if c.starts_with("agents_") || c.starts_with("github_") => self.agents.handle(c, &args).await,
+            c if c.starts_with("agents_") || c.starts_with("github_") => {
+                // Where Agent AI saves: chosen here, never by the page, inside the folders
+                // NEXUS may open (videos next to the downloaded videos, pages in Downloads).
+                let mut args = args;
+                if matches!(c, "agents_build_save" | "agents_video_finish") {
+                    let s = self.settings.get()?;
+                    let dir = if c == "agents_video_finish" {
+                        s.effective_media_dir().join("Agent AI")
+                    } else {
+                        PathBuf::from(&s.download_dir).join("NEXUS Agent AI")
+                    };
+                    args["out_dir"] = json!(dir.to_string_lossy());
+                }
+                self.agents.handle(c, &args).await
+            }
             "pdf_ocr_layer" => {
                 let req: crate::ocr_layer::OcrLayerRequest = serde_json::from_value(args)?;
                 Ok(serde_json::to_value(self.pdf_studio.searchable(req).await?)?)

@@ -776,7 +776,7 @@ pub struct AiManager {
 }
 
 impl AiManager {
-    /// Lets the chat use the services added in NEXUS Multibrain (`api:<service>:<model>`).
+    /// Kept for the engine wiring; NEXUS AI itself answers only with the local model.
     pub fn set_agents(&self, agents: crate::agents::Agents) {
         let _ = self.agents.set(agents);
     }
@@ -1159,8 +1159,8 @@ impl AiManager {
 
         // Resolve active selected model without ever auto-downloading
         let mut active_selected = cfg.selected_model.clone();
-        // A model of your AI services stays chosen: it is not on this computer by design.
-        if !eligible.is_empty() && !active_selected.starts_with("api:") {
+        // Only models on this computer: an old `api:` choice moves to the first local model.
+        if !eligible.is_empty() {
             let exact_exists = eligible.iter().any(|m| m.name == active_selected);
             if !exact_exists {
                 active_selected = eligible[0].name.clone();
@@ -2285,38 +2285,12 @@ impl AiManager {
             .map(|s| s.trim())
             .filter(|s| !s.is_empty());
 
-        // A model of one of your AI services: `api:<service id>:<model>`. It answers as a
-        // configured OpenAI-compatible provider, with its key read from the keyring now.
-        let api_choice: Option<(String, String)> = match explicit_model_opt.and_then(|m| m.strip_prefix("api:")) {
-            Some(rest) => {
-                let (pid, model) = rest
-                    .split_once(':')
-                    .filter(|(p, m)| !p.is_empty() && !m.trim().is_empty())
-                    .ok_or_else(|| NexusError::Validation("Choose the model again.".into()))?;
-                let agents = self.agents.get().ok_or_else(|| NexusError::Internal("AI services are not ready.".into()))?;
-                let (p, key) = agents.chat_target(pid)?;
-                let id = format!("api-{pid}");
-                cfg_raw.fallback_providers.retain(|x| x.id != id);
-                cfg_raw.fallback_providers.insert(
-                    0,
-                    crate::omnibrain_router::OmniSecondaryProvider {
-                        id: id.clone(),
-                        name: p.name.clone(),
-                        kind: "openai_compatible".into(),
-                        base_url: p.base_url.clone(),
-                        api_key: key.unwrap_or_default(),
-                        default_model: model.trim().to_string(),
-                        supports_vision: false,
-                        enabled: true,
-                        cost_per_1k_input_usd: 0.0,
-                        cost_per_1k_output_usd: 0.0,
-                    },
-                );
-                Some((id, model.trim().to_string()))
-            }
-            None => None,
-        };
-        let explicit_model_opt = if api_choice.is_some() { None } else { explicit_model_opt };
+        // NEXUS AI answers only with the model on this computer. The models of your AI
+        // services live in Agent AI › Chat; an old `api:` choice falls back to the local one,
+        // and the cloud fallbacks of older versions are not used.
+        let explicit_model_opt = explicit_model_opt.filter(|m| !m.starts_with("api:"));
+        cfg_raw.fallback_providers.clear();
+        let api_choice: Option<(String, String)> = None;
 
         let effective_routing_mode = if api_choice.is_some() {
             "api".to_string()

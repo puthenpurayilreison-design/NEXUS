@@ -820,7 +820,8 @@ const RPC_RATE_PER_MIN: u32 = 3000;
 const API_RATE_PER_MIN: u32 = 6000;
 
 async fn security_headers_layer(req: Request<Body>, next: Next) -> Response {
-    let is_sandbox_page = req.uri().path() == "/sandbox.html";
+    // The code runner and the Agent AI stage set their own CSP (see their files).
+    let is_sandbox_page = matches!(req.uri().path(), "/sandbox.html" | "/stage.html");
     let mut res = next.run(req).await;
     let mut is_html = res
         .headers()

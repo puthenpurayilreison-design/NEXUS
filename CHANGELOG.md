@@ -4,7 +4,23 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.52 (attuale)
+## 1.0.0.53 (attuale)
+
+### Novità
+
+- **Agent AI.** NEXUS Multibrain diventa **Agent AI**, con tre parti: **Chat**, **Agent** e **Nexus Workflow** (più Team, APIs e GitHub). Sul telefono la barra delle sezioni ora si vede e scorre di lato: prima mancava.
+  - **Chat**: parli con i modelli dei tuoi servizi (NVIDIA, OpenRouter, Groq, Gemini, OpenAI, Ollama…). Nel catalogo il pulsante si chiama "Use in Chat". Sotto ogni risposta: "Build it" la passa all'Agent, "Give to Workflow" alla squadra.
+  - **Agent**: scrivi cosa vuoi e un costruttore fa **un'app, un sito, un'interfaccia o un video 2D** in un solo file HTML che funziona senza internet, in stile Apple: font di sistema, vetro, chiaro e scuro, movimenti a molla solo con transform e opacità, telefono e computer. NEXUS controlla da solo il file (niente file presi da internet o chiamate di rete, tag e parentesi chiuse, niente "..." o TODO, per i video le regole della scena) e lo rimanda indietro; poi un **revisore di un'altra famiglia di modelli** lo controlla, e ricontrolla le correzioni. Il risultato gira subito in NEXUS, isolato (senza accesso a NEXUS e senza rete): se quando gira compare un errore, viene rimandato al costruttore da solo, una volta. Anteprima computer e telefono, "Save HTML" in Download › NEXUS Agent AI, e una casella per cambiare qualcosa.
+  - **Video 2D da un prompt**: il costruttore anima una scena (16:9, 9:16 o 1:1, da 5 a 30 secondi) che disegna ogni fotogramma solo dal tempo, così la registrazione viene sempre uguale. La guardi, la fermi, scorri la linea del tempo, e **Make MP4** disegna ogni fotogramma e lo unisce in un MP4 H.264 con FFmpeg, sul computer, in Video NEXUS › Agent AI. L'avanzamento è il numero vero di fotogrammi. Senza FFmpeg, su Windows c'è il pulsante per installarlo.
+  - **Nexus Workflow**: la squadra di prima (Multibrain automatico, revisori, GitHub con Approva), con lo stesso funzionamento.
+- **NEXUS AI usa solo il modello del computer.** Tolti i modelli dei servizi dalla scelta del modello e la sezione "Online help": i modelli online stanno in Agent AI. Una scelta vecchia di un modello online torna da sola al modello del computer. Il pulsante con il cervello passa la domanda a Nexus Workflow.
+
+### Progetto
+
+- Nuovo `agents/build.rs` (costruttore, controlli, revisore, MP4) con i suoi test, `modules/agentai/` (Chat, Agent, stage), `public/stage.html` (la pagina isolata dove girano le creazioni e si disegnano i fotogrammi).
+- Il test `agents` prova anche: NEXUS AI senza modelli online, una chat, un'app rimandata da NEXUS e dal revisore e poi usata nello stage, un errore a runtime corretto da solo, un video registrato in MP4 con tutti i fotogrammi.
+
+## 1.0.0.52
 
 ### Novità
 

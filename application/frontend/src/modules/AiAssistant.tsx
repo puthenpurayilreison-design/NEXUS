@@ -15,7 +15,6 @@ import {
   AppSettings,
   FullSystemSnapshot,
   OmniMessageMetadata,
-  OmniSecondaryProvider,
   OmniToolOutput,
   OmniToolTrace,
 } from '../types/nexus';
@@ -108,7 +107,7 @@ const Proof: React.FC<{ metadata?: OmniMessageMetadata | null; live?: LiveOmniEx
   );
 };
 
-type Page = 'model' | 'memory' | 'providers' | 'tools';
+type Page = 'model' | 'memory' | 'tools';
 
 export const AiAssistant: React.FC<Props> = ({ notify }) => {
   const ai = useNexusAiStore();
@@ -149,11 +148,6 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   const [memContentDraft, setMemContentDraft] = useState('');
 
   // Secondary provider draft
-  const [provNameDraft, setProvNameDraft] = useState('');
-  const [provUrlDraft, setProvUrlDraft] = useState('');
-  const [provModelDraft, setProvModelDraft] = useState('qwen3.5-plus');
-  const [provKeyDraft, setProvKeyDraft] = useState('');
-  const [provVisionDraft, setProvVisionDraft] = useState(true);
 
   // Conversation rename & delete dialogs
   const [renamingConvId, setRenamingConvId] = useState<string | null>(null);
@@ -263,19 +257,11 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   }, [ai.composerText]);
 
   const isAutoRouting = ai.config.routing_mode !== 'manual';
-  // Models of your AI services (chosen in NEXUS Multibrain › APIs), as `api:<service>:<model>`.
-  const [apiModels, setApiModels] = useState<{ id: string; model: string; provider_name: string }[]>([]);
-  useEffect(() => {
-    const load = () => { nexusRpc<{ id: string; model: string; provider_name: string }[]>('agents_chat_models').then(setApiModels).catch(() => setApiModels([])); };
-    load();
-    window.addEventListener('nexus-chat-models', load);
-    return () => window.removeEventListener('nexus-chat-models', load);
-  }, []);
-  const apiChoice = !isAutoRouting ? apiModels.find((m) => m.id === ai.config.selected_model) ?? null : null;
+  // NEXUS AI answers only with the model on this computer; your AI services are in Agent AI.
+
 
   const selectedModel = useMemo(() => {
     if (!ai.status || ai.status.models.length === 0) return null;
-    if (!isAutoRouting && ai.config.selected_model.startsWith('api:')) return null;
     if (isAutoRouting) {
       const target = ai.config.selected_model || ai.status.selected_model;
       return (
@@ -289,23 +275,15 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     return ai.status.models.find((m) => m.name === target) || ai.status.models[0] || null;
   }, [ai.status, ai.config.selected_model, isAutoRouting]);
 
-  const hasEnabledFallback = useMemo(
-    () => Boolean((ai.config.fallback_providers || []).some((p) => p.enabled)) || apiChoice !== null,
-    [ai.config.fallback_providers, apiChoice]
-  );
+  // No online help any more: only the model on this computer answers.
+  const hasEnabledFallback = false;
 
   const supportsVision = useMemo(() => {
-    const secondaryVision = (ai.config.fallback_providers || []).some(
-      (p) => p.enabled && p.supports_vision
-    );
     if (!isAutoRouting) {
       return Boolean(selectedModel?.capabilities.supports_vision);
     }
-    return (
-      Boolean(ai.status?.models.some((m) => m.capabilities.supports_vision)) ||
-      secondaryVision
-    );
-  }, [ai.status, ai.config.fallback_providers, isAutoRouting, selectedModel]);
+    return Boolean(ai.status?.models.some((m) => m.capabilities.supports_vision));
+  }, [ai.status, isAutoRouting, selectedModel]);
 
   const supportsThinking = useMemo(() => {
     if (!isAutoRouting) {
@@ -438,36 +416,14 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     notify('Conversation saved as a text file.', 'success');
   };
 
-  const handleAddProvider = async () => {
-    if (!provNameDraft.trim() || !provUrlDraft.trim() || !provModelDraft.trim()) {
-      notify('Name, address and model are needed.', 'error');
-      return;
-    }
-    const nextProv: OmniSecondaryProvider = {
-      id: `prov_${Date.now().toString(36)}`,
-      name: provNameDraft.trim(),
-      kind: 'openai_compatible',
-      base_url: provUrlDraft.trim(),
-      api_key: provKeyDraft.trim(),
-      default_model: provModelDraft.trim(),
-      supports_vision: provVisionDraft,
-      enabled: true,
-    };
-    const nextList = [...(ai.config.fallback_providers || []), nextProv];
-    await nexusAiStore.updateConfig({ fallback_providers: nextList });
-    setProvNameDraft('');
-    setProvUrlDraft('');
-    setProvKeyDraft('');
-    notify(`${nextProv.name} added.`, 'success');
-  };
+
 
   const ready = ai.status?.state === 'ready';
   const state = !ai.status ? (ai.loadingStatus ? 'Looking for Ollama' : 'Ollama does not answer') : ready ? 'Runs on this computer' : ai.status.state === 'no_qwen35_models' ? 'No model yet' : ai.status.state === 'ollama_not_installed' ? 'Ollama is not installed' : 'Ollama is not running';
   const fail = (e: unknown) => notify(e instanceof Error ? e.message : String(e), 'error');
   const set = (patch: Parameters<typeof nexusAiStore.updateConfig>[0]) => { nexusAiStore.updateConfig(patch).catch(fail); };
   const conv = ai.activeConversation;
-  const providers = ai.config.fallback_providers || [];
-  const noModel = (!ai.status || ai.status.models.length === 0) && !hasEnabledFallback && apiModels.length === 0;
+  const noModel = !ai.status || ai.status.models.length === 0;
   const copyMsg = (m: AiChatMessage) => { navigator.clipboard.writeText(m.content).then(() => flashCopiedMsg(m.id)).catch(() => notify('The text was not copied.', 'error')); };
   const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const tool = (label: string, icon: React.ReactNode, run: () => void, testId?: string) => <button type="button" className="nx-icon-btn" aria-label={label} title={label} data-testid={testId} onClick={run}>{icon}</button>;
@@ -528,18 +484,17 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
             <div className="ai-title">
               <h2>{conv && messages.length ? conv.title : 'NEXUS AI'}</h2>
               <div>
-                <span className="ai-state" data-testid="ai-connection-badge" data-on={ready || !!apiChoice} title={apiChoice ? `${apiChoice.model} on ${apiChoice.provider_name}` : state}><i /><b>{apiChoice ? `Online · ${apiChoice.provider_name}` : ready ? 'On this computer' : state}</b></span>
+                <span className="ai-state" data-testid="ai-connection-badge" data-on={ready} title={state}><i /><b>{ready ? 'On this computer' : state}</b></span>
                 {!noModel && (
                   <Pick
                     testId="ai-model-select"
                     className="ai-model"
                     aria-label="Model"
-                    value={isAutoRouting ? 'auto' : apiChoice ? apiChoice.id : !ai.status?.models.length ? 'auto' : selectedModel?.name ?? ''}
+                    value={isAutoRouting ? 'auto' : !ai.status?.models.length ? 'auto' : selectedModel?.name ?? ''}
                     onChange={(e) => { if (e.target.value) nexusAiStore.selectModel(e.target.value).catch(fail); }}
                   >
                     <option value="auto">Best for each question</option>
                     {(ai.status?.models ?? []).length > 0 && <optgroup label="On this computer">{(ai.status?.models ?? []).map((m) => <option key={m.name} value={m.name}>{MODELS.find((x) => x.id === m.name)?.name ?? m.name}</option>)}</optgroup>}
-                    {apiModels.length > 0 && <optgroup label="Your AI services">{apiModels.map((m) => <option key={m.id} value={m.id}>{m.model.split('/').pop()} · {m.provider_name}</option>)}</optgroup>}
                   </Pick>
                 )}
               </div>
@@ -691,7 +646,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                 ]}
               />
               <textarea ref={composerRef} data-testid="ai-composer-input" rows={1} value={ai.composerText} aria-label="Your message" placeholder={selectedModel || hasEnabledFallback ? 'Ask something' : 'Write a calculation'} onChange={(e) => nexusAiStore.setComposerText(e.target.value)} onPaste={handleComposerPaste} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }} />
-              <button type="button" className="nx-icon-btn" data-testid="ai-agents" aria-label="Ask NEXUS Multibrain" title="Ask NEXUS Multibrain: a team of AIs splits the work and checks it" onClick={()=>{handOff({module:'agents',text:ai.composerText.trim()});location.hash='agents';}}><Brain size={17}/></button>
+              <button type="button" className="nx-icon-btn" data-testid="ai-agents" aria-label="Ask Agent AI" title="Ask Agent AI: in Nexus Workflow a team of AIs with your services splits the work and checks it" onClick={()=>{handOff({module:'agents',text:ai.composerText.trim()});location.hash='agents';}}><Brain size={17}/></button>
             <button type="button" className="nx-icon-btn" data-testid="ai-humanize" aria-label="Humanize" title="Humanize" onClick={()=>setHumanize(ai.composerText)}><PenLine size={17}/></button>
               {ai.generating
                 ? <button type="button" className="ai-send" data-testid="ai-stop-btn" aria-label="Stop" title="Stop" onClick={() => nexusAiStore.stopGeneration()}><Square size={14} fill="currentColor" /></button>
@@ -703,7 +658,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
 
       {humanize!==null && <HumanizeDialog initial={humanize} close={()=>setHumanize(null)} useText={s=>{nexusAiStore.setComposerText(s);setHumanize(null);composerRef.current?.focus();}} settings={()=>{setHumanize(null);setConfigOpen(true);}}/>}
       <GlassModal open={configOpen} title="Settings of NEXUS AI" onClose={() => setConfigOpen(false)} maxWidth="max-w-2xl" testId="ai-config-panel">
-        <SegmentedGlassBar<Page> ariaLabel="Part" size="sm" value={configTab} onChange={setConfigTab} options={[{ id: 'model', label: 'Answers', testId: 'ai-config-tab-runtime' }, { id: 'memory', label: 'Memory', testId: 'ai-config-tab-memory' }, { id: 'providers', label: 'Online help', testId: 'ai-config-tab-providers' }, { id: 'tools', label: 'Exact tools', testId: 'ai-config-tab-tools' }]} />
+        <SegmentedGlassBar<Page> ariaLabel="Part" size="sm" value={configTab} onChange={setConfigTab} options={[{ id: 'model', label: 'Answers', testId: 'ai-config-tab-runtime' }, { id: 'memory', label: 'Memory', testId: 'ai-config-tab-memory' }, { id: 'tools', label: 'Exact tools', testId: 'ai-config-tab-tools' }]} />
         <div className="ai-settings">
           {configTab === 'model' && (
             <>
@@ -754,23 +709,6 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
               </form>
               {ai.memories.map((x) => <Row key={x.id} title={x.key} note={x.content}>{tool(`Forget ${x.key}`, <Trash2 size={16} />, () => void nexusAiStore.deleteMemory(x.id))}</Row>)}
               {ai.memories.length > 1 && <Row title="Forget everything"><button type="button" className="rw-btn tm-red" data-testid="ai-memory-clear-btn" onClick={() => nexusAiStore.clearMemories().catch(fail)}>Forget</button></Row>}
-            </Group>
-          )}
-          {configTab === 'providers' && (
-            <Group note="Used only when the model on this computer cannot answer. What you ask then goes to that service.">
-              {providers.map((x) => (
-                <div key={x.id} className="ai-provider">
-                  <SwitchRow title={x.name} note={`${x.default_model}, ${x.base_url}`} on={x.enabled} onChange={(enabled) => set({ fallback_providers: providers.map((y) => (y.id === x.id ? { ...y, enabled } : y)) })} />
-                  {tool(`Remove ${x.name}`, <Trash2 size={16} />, () => set({ fallback_providers: providers.filter((y) => y.id !== x.id) }))}
-                </div>
-              ))}
-              <form className="dl-form ai-new" onSubmit={(e) => { e.preventDefault(); handleAddProvider().catch(fail); }}>
-                <div className="dl-form-two"><label><span>Name</span><input value={provNameDraft} onChange={(e) => setProvNameDraft(e.target.value)} /></label><label><span>Model</span><input spellCheck={false} value={provModelDraft} onChange={(e) => setProvModelDraft(e.target.value)} /></label></div>
-                <label><span>Address (OpenAI-compatible)</span><input spellCheck={false} value={provUrlDraft} onChange={(e) => setProvUrlDraft(e.target.value)} placeholder="https://api.example.com/v1" /></label>
-                <label><span>Key</span><input type="password" autoComplete="off" value={provKeyDraft} onChange={(e) => setProvKeyDraft(e.target.value)} /></label>
-                <SwitchRow title="It can see pictures" on={provVisionDraft} onChange={setProvVisionDraft} />
-                <button type="submit" className="rw-btn">Add service</button>
-              </form>
             </Group>
           )}
           {configTab === 'tools' && (

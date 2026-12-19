@@ -566,7 +566,7 @@ pub(crate) fn self_check(role: &str, result: &str, files: &[FileOut]) -> Vec<Str
 }
 
 /// Brackets that do not close, ignoring strings and comments (C-like languages).
-fn unbalanced(src: &str) -> Option<String> {
+pub(crate) fn unbalanced(src: &str) -> Option<String> {
     let b: Vec<char> = src.chars().collect();
     let mut stack = Vec::new();
     let mut i = 0;
