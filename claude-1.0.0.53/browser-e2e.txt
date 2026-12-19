@@ -1,0 +1,218 @@
+Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+  ok   the same id changes what is shown 
+  ok   a hundred steps in a row are one drawing 
+  ok   a number that makes no sense does no harm 
+  ok   the end is said 
+  ok   and the other goes on 
+  ok   six mails are one message 
+  ok   100,000 different messages taken in 59 ms 
+  ok   one drawing, none lost 
+  ok   the important one is not buried 
+  ok   the rest becomes one line 
+  ok   and it is over 
+  ok   time stands still under the hand 
+  ok   and goes on after 
+  ok   what is put away does not come back 
+  ok   20,000 random steps: never two clocks, always back to rest 
+# The page
+  ok   a message comes down and opens 
+  ok   with a little swing 
+  ok   without a jump in width 
+  ok   the words stay inside 
+  ok   it closes and goes back up 
+  ok   and nothing of it is left 
+  ok   a download becomes a small pill 
+  ok   the number runs 
+  ok   the second thing is a bubble of its own 
+  ok   a click opens it 
+  ok   the body is as large as the list 
+  ok   one can be stopped there 
+  ok   Escape closes it 
+  ok   a picture that does not exist leaves the icon 
+  ok   a thousand at once end as one line 
+  ok   soon 
+     storm: 37 pictures a second here, typical 23.1 ms, longest 74 ms
+  ok   faces do not pile up 
+  ok   after the storm it rests 
+  ok   nothing else on the page moved 
+  ok   no errors 
+  ok   it can be switched off 
+
+41 ok, 0 failed
+
+7 ok, 0 failed
+
+    window still after 11 frames in 2488 ms
+
+35 ok, 0 failed
+
+  ok   empty state
+  ok   four links
+     clip360.mp4:downloading missing.zip:queued canzone.mp3:completed clip720.mp4:downloading
+  ok   four rows, two at once
+     clip360.mp4 | 96.0 KB of 680.3 KB, 25.0 KB/s, 23 s left  //  missing.zip | Waiting for its turn  //  canzone.mp3 | 156.8 KB, 127.0.0.1  //  clip720.mp4 | 5.1 MB of 10.8 MB, 1.6 MB/s, 3 s left
+  ok   pause
+  ok   resume goes on from there
+  ok   a wrong link says why
+  ok   stop
+  ok   a stopped one starts again
+  ok   finished
+  ok   fingerprint matches
+  ok   and a wrong one is refused
+  ok   delete sends it to the bin
+  ok   button says Schedule
+  ok   scheduled
+  ok   start now
+     javascript:void(window.open('http://127.0.0.1:4173/capture?url='+encodeURIComponent(location.href),'_blank','noopener'))
+  ok   bookmark address
+  ok   page of the button
+  ok   the open window shows the link
+  ok   and waits for a click
+  ok   other addresses are refused
+  ok   a picture of another page cannot send links
+
+21 ok, 0 failed
+
+
+24 ok, 0 failed
+
+  ok safe files are chosen by themselves
+  ok the explanation is there
+  ok one file less
+  ok a whole kind off
+  ok moved and honest about the space
+  ok the caches are empty
+  ok nothing else was touched
+  ok undo brings every file back
+  ok own files are named
+  ok installers are gone
+  ok two groups
+  ok one of each cannot be ticked
+  ok the oldest stays
+  ok no duplicates left
+  ok folders are drawn by size
+  ok a way back
+  ok a wrong folder is told
+  ok system folders are refused
+  ok three clean-ups listed
+  ok a single file comes back
+  ok the bin is empty
+  ok the list says what is gone
+
+22 ok, 0 failed
+
+  ok   fast and economical cores apart 
+  ok   core by core: a point says which core and how much 
+  ok   the RTX by default NVIDIA GeForce RTX 5050 Laptop GPU
+  ok   its kinds of work 
+  ok   its temperature 
+  ok   the Intel with its own numbers, not the heat of the other 
+  ok   the memory it borrows 
+  ok   two loads, one for each card 23% and 18%
+  ok   arrow keys go through both cards 
+  ok   the memory map fills its space exactly 1.000
+  ok   Home shows the card you chose 
+  ok   and you can choose it there 
+  ok   pointing at the rings moves nothing on the page 1 positions, words: Processor, Graphics, Memory, MY-COMPUTER, Storage
+  ok   and every ring answers 
+  ok   no errors 
+
+15 ok, 0 failed
+
+96 ok, 0 failed
+
+FAILED locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('[data-testid="agentai-preview"]').contentFrame().getByText('Read 10 pages') to be visible
+
+Agent AI
+Chat
+Agent
+Nexus Workflow
+Team
+APIs
+GitHub
+New creation
+A habit tracker with streaks
+App · Dec 19
+A habit tracker with streaks
+
+App · checked by NEXUS and the reviewer · runs without errors
+
+Desktop
+Phone
+Save HTML
+55 ok, 1 failed
+
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed)
+humanizer: PASS (7 ok, 0 failed)
+agents: CRASH exit=1
+share_page: PASS (70 ok, 0 failed)
+files_real: PASS (35 ok, 0 failed)
+pdf_real: PASS (26 ok, 0 failed)
+ocr: PASS (13 ok, 0 failed)
+ai_widgets: PASS (96 ok, 0 failed)
+qr_real: PASS (31 ok, 0 failed)
+!! FAILED locator.waitFor: Timeout 30000ms exceeded.
+
+41 ok, 0 failed
+=== suite: phone (timeout 120s) ===
+  ok   the computer lists it as an iPhone
+  ok   the paired phone uses the engine
+  ok   but cannot pair other phones
+  ok   Settings is marked under More
+  ok   removed on the computer: shut out at once
+  ok   switched off: nobody gets in (closed)
+  ok   and a moment later the door is closed
+  ok   and this computer goes on as before
+  ok   no errors in the page 
+18 ok, 0 failed
+host 4180 (/home/runner/work/NEXUS/NEXUS/.run/qa/h2/d): HEALTH OK
+=== suite: vault_real (timeout 900s) ===
+  ok F5
+  ok Ctrl+R
+  ok scrolling
+  ok Cancel closes it
+  ok an empty one closes with Escape
+  ok typing and scrolling keep it open
+  ok without use it locks itself
+  ok the open window is gone, too
+
+49 ok, 0 failed
+=== suite: clean_real (timeout 900s) ===
+  ok folders are drawn by size
+  ok a way back
+  ok a wrong folder is told
+  ok system folders are refused
+  ok three clean-ups listed
+  ok a single file comes back
+  ok the bin is empty
+  ok the list says what is gone
+
+22 ok, 0 failed
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed)
+humanizer: PASS (7 ok, 0 failed)
+agents: CRASH exit=1
+share_page: PASS (70 ok, 0 failed)
+files_real: PASS (35 ok, 0 failed)
+pdf_real: PASS (26 ok, 0 failed)
+ocr: PASS (13 ok, 0 failed)
+ai_widgets: PASS (96 ok, 0 failed)
+qr_real: PASS (31 ok, 0 failed)
+media_real: PASS (42 ok, 0 failed)
+media_extras: PASS (3 ok, 0 failed)
+media_api: PASS (48 ok, 0 failed)
+dl_real: PASS (21 ok, 0 failed)
+pages: PASS (54 ok, 0 failed)
+credits: PASS (24 ok, 0 failed)
+living: PASS (41 ok, 0 failed)
+analyzer: PASS (15 ok, 0 failed)
+quiet: PASS (20 ok, 0 failed)
+island: PASS (41 ok, 0 failed)
+phone: PASS (18 ok, 0 failed)
+vault_real: PASS (49 ok, 0 failed)
+clean_real: PASS (22 ok, 0 failed)
+E2E_FAIL_TOTAL=1
+
