@@ -1,0 +1,34 @@
+Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+D:\a\_temp/nexus-core-tests.txt:error: test failed, to rerun pass `-p nexus-core --lib`
+failures:
+
+---- downloader::tests::pause_resume_and_cancel_over_several_connections stdout ----
+
+thread 'downloader::tests::pause_resume_and_cancel_over_several_connections' (4428) panicked at nexus-core\src\downloader.rs:1464:9:
+took too long: Ok(Some(DownloadItem { id: "2a67760b-e563-4864-a710-72da61d321d2", url: "http://127.0.0.1:61208/big.bin", filename: "big.bin", destination_dir: "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\nexus-ci-longpath-tests\\.tmpgvs8TY", final_path: "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\nexus-ci-longpath-tests\\.tmpgvs8TY\\big.bin", category: "Other", total_bytes: Some(24000000), downloaded_bytes: 9271072, status: "paused", speed_bps: 0, eta_secs: None, resumable: true, sha256: None, error_msg: None, scheduled_at: None, created_at: "2026-12-19T13:17:21.546210400+00:00", completed_at: None }))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    downloader::tests::pause_resume_and_cancel_over_several_connections
+
+test result: FAILED. 330 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 100.51s
+
+error: test failed, to rerun pass `-p nexus-core --lib`
+---- downloader::tests::pause_resume_and_cancel_over_several_connections stdout ----
+
+thread 'downloader::tests::pause_resume_and_cancel_over_several_connections' (4428) panicked at nexus-core\src\downloader.rs:1464:9:
+took too long: Ok(Some(DownloadItem { id: "2a67760b-e563-4864-a710-72da61d321d2", url: "http://127.0.0.1:61208/big.bin", filename: "big.bin", destination_dir: "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\nexus-ci-longpath-tests\\.tmpgvs8TY", final_path: "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\nexus-ci-longpath-tests\\.tmpgvs8TY\\big.bin", category: "Other", total_bytes: Some(24000000), downloaded_bytes: 9271072, status: "paused", speed_bps: 0, eta_secs: None, resumable: true, sha256: None, error_msg: None, scheduled_at: None, created_at: "2026-12-19T13:17:21.546210400+00:00", completed_at: None }))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    downloader::tests::pause_resume_and_cancel_over_several_connections
+test downloader::tests::pause_resume_and_cancel_over_several_connections ... FAILED
+test result: FAILED. 330 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 100.51s
+error: test failed, to rerun pass `-p nexus-core --lib`
+
+test result: FAILED. 330 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 100.51s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Process completed with exit code 101.
