@@ -110,7 +110,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `agentai/BuildTab.tsx` | 703 | Agent AI › Agent: say what to build — an app, a website, an interface or a 2D video — and one builder makes it in a single offline HTML file. |
+| `agentai/BuildTab.tsx` | 705 | Agent AI › Agent: say what to build — an app, a website, an interface or a 2D video — and one builder makes it in a single offline HTML file. |
 | `agentai/ChatTab.tsx` | 277 | Agent AI › Chat: talk with the models of your AI services. |
 | `agentai/shared.tsx` | 57 | Agent AI: pieces shared by the Chat and Agent tabs. |
 | `agentai/Stage.tsx` | 138 | The stage: shows what the agent built inside /stage.html, an isolated frame with no access to NEXUS and no network. |
@@ -469,7 +469,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `agents.mjs` | 272 | NEXUS Agents through the real host: a service with its own key, a team, GitHub, a whole run with a step sent back by the reviewer, the draft pull request only after Approve, a run that cannot pass ("n |
+| `agents.mjs` | 273 | NEXUS Agents through the real host: a service with its own key, a team, GitHub, a whole run with a step sent back by the reviewer, the draft pull request only after Approve, a run that cannot pass ("n |
 | `ai_widgets.mjs` | 98 | NEXUS AI widgets: an answer with every widget, one with broken JSON and one with a wrong shape. |
 | `analyzer.mjs` | 27 | PC Analyzer and the graphics tile of Home with a laptop that has two cards (made-up readings). |
 | `art.py` | 52 | round covers for songs |
@@ -775,4 +775,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-364 files, 143,622 lines. Made from the code of version 1.0.0.53.
+364 files, 143,625 lines. Made from the code of version 1.0.0.53.

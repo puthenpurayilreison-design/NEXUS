@@ -196,6 +196,7 @@ try {
   n++;
   ok((await state()).builds >= 3, 'builder sent back twice');
   ok((await state()).reviews >= 2, 'reviewer checked it again');
+  await p.locator('.aa-preview[data-loaded="true"]').waitFor({ timeout: 15000 });
   const frame = p.frameLocator('[data-testid="agentai-preview"]');
   await frame.getByRole('button', { name: 'Add habit' }).click();
   await frame.getByText('Read 10 pages').waitFor();

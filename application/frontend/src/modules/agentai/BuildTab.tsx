@@ -450,6 +450,7 @@ function Result({
   const [installing, setInstalling] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   // Errors when it runs are sent back once on their own; after that you decide.
   const autoFixed = useRef(false);
   const seen = useRef(new Set<string>());
@@ -464,6 +465,7 @@ function Result({
     setErrors((e) => [...e, text].slice(0, 12));
   }, []);
   const onLoaded = useCallback(() => {
+    setLoaded(true);
     window.setTimeout(() => {
       const list = Array.from(seen.current);
       // Once on its own; if the fix has errors too, the person decides.
@@ -544,7 +546,7 @@ function Result({
         </div>
       </div>
 
-      <div className="aa-preview" data-device={video ? 'video' : device} data-shape={creation.shape || '16:9'}>
+      <div className="aa-preview" data-device={video ? 'video' : device} data-shape={creation.shape || '16:9'} data-loaded={loaded || undefined}>
         <Stage
           ref={stage}
           html={creation.html}
