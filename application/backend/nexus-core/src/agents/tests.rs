@@ -23,6 +23,15 @@ fn reply(content: String) -> Json<Value> {
     )
 }
 
+/// A model whose name says "silent" never answers well: its service is down (503).
+async fn chat_or_silent(state: State<Fake>, Json(b): Json<Value>) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    if b["model"].as_str().unwrap_or_default().contains("silent") {
+        return (axum::http::StatusCode::SERVICE_UNAVAILABLE, Json(json!({"error": {"message": "overloaded"}}))).into_response();
+    }
+    chat(state, Json(b)).await.into_response()
+}
+
 async fn chat(State(f): State<Fake>, Json(b): Json<Value>) -> Json<Value> {
     let system = b["messages"][0]["content"]
         .as_str()
@@ -86,7 +95,7 @@ async fn serve(f: Fake) -> String {
     let puts = f.puts.clone();
     let trees: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let app = Router::new()
-        .route("/v1/chat/completions", post(chat))
+        .route("/v1/chat/completions", post(chat_or_silent))
         .route("/v1/models", get(|| async { Json(json!({"data": [{"id": "nvidia/nemotron-3-ultra", "owned_by": "nvidia"}, {"id": "moonshotai/kimi-k3.1-pro", "owned_by": "moonshotai"}]})) }))
         .route("/gh/user", get(|| async { Json(json!({"login": "reison", "name": "Reison", "avatar_url": "x"})) }))
         .route("/gh/user/repos", get(|| async { Json(json!([{"full_name": "reison/hello", "private": true, "default_branch": "main", "permissions": {"push": true}}])) }))
@@ -474,4 +483,85 @@ async fn a_slow_service_is_stopped_at_once() {
         .await
         .is_err());
     assert!(t.elapsed() < std::time::Duration::from_secs(3));
+}
+
+#[test]
+fn small_plan_mistakes_are_fixed_without_asking_again() {
+    use super::run::repair_plan;
+    use std::collections::HashSet;
+    let paths: HashSet<String> = ["src/App.tsx".to_string(), "src/motion.ts".to_string()].into_iter().collect();
+    // The plan of the real run that was thrown away: seven criteria and two files to create.
+    let plan = json!({"steps": [{"id": "s7", "title": "Animations", "role": "coder", "depends_on": [], "instructions": "Add PageTransition.tsx",
+        "done_when": ["a", "b", "c", "d", "e", "f", "g"],
+        "files": ["src/components/PageTransition.tsx", "./src/motion.ts", "src/styles/animations.css"]}]});
+    let fixed = repair_plan(&plan, &paths, true);
+    assert_eq!(fixed["steps"][0]["done_when"].as_array().unwrap().len(), 6);
+    assert_eq!(fixed["steps"][0]["files"], json!(["src/motion.ts"]));
+    // Without a repository every name stays (they are ignored later).
+    let free = repair_plan(&plan, &HashSet::new(), false);
+    assert_eq!(free["steps"][0]["files"].as_array().unwrap().len(), 3);
+}
+
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_silent_model_does_not_stop_the_work_and_can_be_swapped() {
+    let f = Fake::default();
+    let base = serve(f.clone()).await;
+    let (a, _d) = engine();
+    let p = a.save_provider(&json!({"preset": "custom", "name": "Fake", "base_url": format!("{base}/v1"), "key": "nvapi-test-key-123"})).unwrap();
+    let m = |role: &str, model: &str| json!({"role": role, "provider": p.id, "model": model});
+    let team = json!({"members": [m("planner", "nvidia/nemotron-3-ultra"), m("researcher", "nvidia/nemotron-3-ultra"), m("researcher", "silent-kimi"),
+        m("coder", "nvidia/nemotron-3-ultra"), m("reviewer", "moonshotai/kimi-k3.1-pro"), m("reviewer", "silent-glm")], "parallel": 2, "double_check": true});
+    let wait = |id: String| {
+        let a = a.clone();
+        async move {
+            let mut v = Value::Null;
+            for _ in 0..800 {
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                v = a.run_view(&id).unwrap();
+                if v["finished_at"].is_string() {
+                    break;
+                }
+            }
+            v
+        }
+    };
+    // 1. Nobody touches it: the silent researcher and reviewer are left out, the work is done.
+    let id = a.start_run(&json!({"goal": "Count to three", "team": team})).unwrap()["id"].as_str().unwrap().to_string();
+    assert!(a.list_runs().unwrap().iter().any(|r| r["id"] == id.as_str()), "in the list from the first moment");
+    let v = wait(id).await;
+    assert_eq!(v["status"], "done", "{v:#}");
+    let silent = v["agents"].as_array().unwrap().iter().find(|x| x["model"] == "silent-kimi").unwrap().clone();
+    assert_eq!(silent["status"], "error");
+    assert!(silent["note"].as_str().unwrap().starts_with("Could not answer"), "{silent:#}");
+    let log = v["log"].to_string();
+    assert!(log.contains("trying again"), "the card said it was trying again");
+    assert!(log.contains("goes on with the other"), "{log}");
+    assert!(log.contains("left out of the next jobs"), "{log}");
+    let benched_at = log.rfind("silent-kimi is left out").unwrap();
+    assert!(!log[benched_at..].contains("silent-kimi: Fake answered"), "a benched agent is not asked again: {log}");
+
+    // 2. You give the silent one another model while it waits: it works at once with that one.
+    let id = a.start_run(&json!({"goal": "Count to three", "team": team})).unwrap()["id"].as_str().unwrap().to_string();
+    let mut swapped = false;
+    for _ in 0..400 {
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        let v = a.run_view(&id).unwrap();
+        let ag = v["agents"].as_array().unwrap();
+        if let Some(k) = ag.iter().find(|x| x["model"] == "silent-kimi" && x["status"] == "working") {
+            let key = k["key"].as_str().unwrap().to_string();
+            let out = a.handle("agents_run_swap", &json!({"run": id, "agent": key, "model": format!("api:{}:nvidia/nemotron-3-ultra", p.id)})).await.unwrap();
+            assert!(out["agents"].as_array().unwrap().iter().any(|x| x["key"] == key.as_str() && x["model"] == "nvidia/nemotron-3-ultra"));
+            swapped = true;
+            break;
+        }
+    }
+    assert!(swapped, "the silent researcher was seen at work");
+    assert!(a.handle("agents_run_swap", &json!({"run": id, "agent": "a99", "model": format!("api:{}:x", p.id)})).await.is_err());
+    assert!(a.handle("agents_run_swap", &json!({"run": id, "agent": "a2", "model": "api:nope:x"})).await.is_err());
+    let v = wait(id).await;
+    assert_eq!(v["status"], "done", "{v:#}");
+    assert!(v["log"].to_string().contains("You gave the researcher"));
+    let now = v["agents"].as_array().unwrap().iter().find(|x| x["key"] == "a2").unwrap().clone();
+    assert_ne!(now["status"], "error", "{now:#}");
 }

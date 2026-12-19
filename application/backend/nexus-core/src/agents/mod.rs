@@ -151,12 +151,17 @@ pub(crate) fn refusal_fix(detail: &str, max: &mut u32, completion_key: &mut bool
     false
 }
 
+/// States of a run that is still going.
+const UNFINISHED: &[&str] = &["planning", "working", "finishing"];
+
 #[derive(Clone)]
 pub struct Agents {
     db: Database,
     vault: CredentialVault,
     http: reqwest::Client,
     runs: Arc<Mutex<HashMap<String, Arc<run::Run>>>>,
+    /// One writer at a time for the measured facts about models.
+    stats_lock: Arc<Mutex<()>>,
     builds: Arc<Mutex<HashMap<String, Arc<build::Build>>>>,
     videos: Arc<Mutex<HashMap<String, build::Video>>>,
 }
@@ -234,6 +239,7 @@ impl Agents {
             vault,
             http,
             runs: Arc::new(Mutex::new(HashMap::new())),
+            stats_lock: Arc::new(Mutex::new(())),
             builds: Arc::new(Mutex::new(HashMap::new())),
             videos: Arc::new(Mutex::new(HashMap::new())),
         })
@@ -420,6 +426,39 @@ impl Agents {
         max_tokens: u32,
         stop: &run::Stop,
     ) -> NexusResult<Reply> {
+        self.chat_with(provider, model, messages, max_tokens, stop, &|_| {}).await
+    }
+
+    /// A model call that says what is happening (`note`): a slow or silent service, a try
+    /// again, a request it refused and NEXUS fixed. A card of the team shows it.
+    pub(crate) async fn chat_with(
+        &self,
+        provider: &str,
+        model: &str,
+        messages: &[Value],
+        max_tokens: u32,
+        stop: &run::Stop,
+        note: &(dyn Fn(String) + Sync),
+    ) -> NexusResult<Reply> {
+        let out = self.chat_inner(provider, model, messages, max_tokens, stop, note).await;
+        // What Multibrain learns: did it answer, and how fast (not when you stopped it).
+        match &out {
+            Ok(r) => self.record_model(provider, model, true, r.ms),
+            Err(_) if stop.is_set() => {}
+            Err(_) => self.record_model(provider, model, false, 0),
+        }
+        out
+    }
+
+    async fn chat_inner(
+        &self,
+        provider: &str,
+        model: &str,
+        messages: &[Value],
+        max_tokens: u32,
+        stop: &run::Stop,
+        note: &(dyn Fn(String) + Sync),
+    ) -> NexusResult<Reply> {
         let p = self.provider(provider)?;
         let key = self.key_of(provider)?;
         let started = Instant::now();
@@ -438,9 +477,13 @@ impl Agents {
             if temperature {
                 body["temperature"] = json!(0.2);
             }
+            // About 2 min for an ordinary answer, more for a long file: a service that stays
+            // silent longer is tried again instead of waiting for ever.
+            let limit = Duration::from_secs((90 + max as u64 / 100).min(300));
             let mut req = self
                 .http
                 .post(format!("{}/chat/completions", p.base_url))
+                .timeout(limit)
                 .json(&body);
             if let Some(k) = &key {
                 req = req.bearer_auth(k);
@@ -456,6 +499,14 @@ impl Agents {
                     })?;
                     let msg = &v["choices"][0]["message"];
                     let text = msg["content"].as_str().unwrap_or_default().to_string();
+                    let thought = ["reasoning_content", "reasoning"].iter().any(|k| msg[*k].as_str().is_some_and(|t| !t.trim().is_empty()));
+                    if text.trim().is_empty() && thought && max < 32_000 && fixes < 4 {
+                        // A reasoning model spent the whole limit thinking: more room, at once.
+                        fixes += 1;
+                        max = (max * 2).min(32_000);
+                        note(format!("{model} only thought and wrote nothing: more room ({max} tokens), trying again"));
+                        continue;
+                    }
                     if text.trim().is_empty() {
                         last = format!("{} sent an empty answer.", p.name);
                         Duration::from_secs(2)
@@ -501,6 +552,7 @@ impl Agents {
                         400 | 422 if fixes < 4 && refusal_fix(&detail, &mut max, &mut completion_key, &mut temperature) => {
                             fixes += 1;
                             last = format!("{} refused the request: {detail}", p.name);
+                            note(format!("{} refused the request, fixed it: trying again", p.name));
                             continue;
                         }
                         400 | 422 => {
@@ -526,12 +578,17 @@ impl Agents {
                     }
                 }
                 Err(e) => {
-                    last = format!("{} did not answer: {}", p.name, short_err(&e));
+                    last = if e.is_timeout() {
+                        format!("{} did not answer in {} min", p.name, limit.as_secs().div_ceil(60))
+                    } else {
+                        format!("{} did not answer: {}", p.name, short_err(&e))
+                    };
                     Duration::from_secs(if attempt == 0 { 2 } else { 6 })
                 }
             };
             attempt += 1;
             if attempt < 3 {
+                note(format!("{last}: trying again ({} of 3)", attempt + 1));
                 tokio::select! {
                     _ = tokio::time::sleep(wait) => {}
                     _ = stop.wait() => return Err(run::stopped()),
@@ -580,6 +637,57 @@ impl Agents {
             let rows = st.query_map([], |r| Ok(json!({"id": r.get::<_, String>(0)?, "goal": r.get::<_, String>(1)?, "status": r.get::<_, String>(2)?, "created_at": r.get::<_, String>(3)?})))?;
             Ok(rows.collect::<Result<Vec<_>, _>>()?)
         })
+        .map(|mut list| {
+            for r in list.iter_mut() {
+                let live = r["id"].as_str().is_some_and(|id| self.is_live(id));
+                if !live && UNFINISHED.contains(&r["status"].as_str().unwrap_or_default()) {
+                    r["status"] = json!("stopped");
+                }
+            }
+            list
+        })
+    }
+
+    /// Every model's measured answers, failures and time ("provider:model" → stat).
+    pub(crate) fn model_stats(&self) -> HashMap<String, multibrain::ModelStat> {
+        self.get_kv("model_stats")
+            .ok()
+            .flatten()
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default()
+    }
+
+    fn record_model(&self, provider: &str, model: &str, ok: bool, ms: u64) {
+        let Ok(_g) = self.stats_lock.lock() else { return };
+        let mut all = self.model_stats();
+        // Old facts fade: past 200 calls a model keeps its average but counts from fresh.
+        let st = all.entry(format!("{provider}:{model}")).or_default();
+        if st.ok + st.fails >= 200 {
+            let avg = st.total_ms / st.ok.max(1);
+            *st = multibrain::ModelStat { ok: st.ok / 2, fails: st.fails / 2, total_ms: avg * (st.ok / 2) };
+        }
+        if ok {
+            st.ok += 1;
+            st.total_ms += ms;
+        } else {
+            st.fails += 1;
+        }
+        let _ = self.set_kv("model_stats", &json!(all));
+    }
+
+    fn is_live(&self, id: &str) -> bool {
+        self.runs.lock().ok().and_then(|m| m.get(id).map(|r| r.is_running())).unwrap_or(false)
+    }
+
+    /// Runs and builds still working: NEXUS stays beside the clock until they finish.
+    pub fn active_count(&self) -> usize {
+        let runs = self.runs.lock().map(|m| m.values().filter(|r| r.is_running()).count()).unwrap_or(0);
+        let builds = self
+            .builds
+            .lock()
+            .map(|m| m.values().filter(|b| b.view.lock().map(|v| v["status"] == "working").unwrap_or(false)).count())
+            .unwrap_or(0);
+        runs + builds
     }
 
     pub fn run_view(&self, id: &str) -> NexusResult<Value> {
@@ -594,7 +702,22 @@ impl Agents {
                     |r| r.get(0),
                 )
                 .optional()?;
-            s.and_then(|s| serde_json::from_str(&s).ok())
+            s.and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                .map(|mut v| {
+                    // Saved while it worked, and NEXUS was closed or the computer turned off.
+                    if UNFINISHED.contains(&v["status"].as_str().unwrap_or_default()) {
+                        v["status"] = json!("stopped");
+                        v["phase"] = json!("Interrupted: NEXUS was closed while the team worked");
+                        if let Some(agents) = v["agents"].as_array_mut() {
+                            for a in agents {
+                                a["status"] = json!("idle");
+                                a["task"] = json!("");
+                                a["since"] = Value::Null;
+                            }
+                        }
+                    }
+                    v
+                })
                 .ok_or_else(|| invalid("That run is not there any more."))
         })
     }
@@ -655,6 +778,8 @@ impl Agents {
             .lock()
             .map_err(|_| NexusError::Internal("runs".into()))?
             .insert(r.id.clone(), r.clone());
+        // In the list of runs from the first moment, not only after the plan.
+        let _ = self.save_run(&view);
         let me = self.clone();
         tokio::spawn(async move {
             run::execute(me.clone(), r.clone()).await;
@@ -734,6 +859,20 @@ impl Agents {
             }
             "agents_run_start" => self.start_run(args)?,
             "agents_run_status" => self.run_view(s("id")?)?,
+            // Another model for one agent while the run works (it does not answer, it is slow…).
+            "agents_run_swap" => {
+                let (pid, model) = s("model")?
+                    .strip_prefix("api:")
+                    .and_then(|r| r.split_once(':'))
+                    .filter(|(p, m)| self.provider(p).is_ok() && !m.trim().is_empty() && m.len() <= 200)
+                    .ok_or_else(|| invalid("Choose a model of one of your AI services."))?;
+                let run = self.run_handle(s("run")?)?;
+                if !run.is_running() {
+                    return Err(invalid("This run has finished."));
+                }
+                run.swap(s("agent")?, pid, model)?;
+                self.run_view(s("run")?)?
+            }
             "agents_run_stop" => {
                 self.stop_run(s("id")?)?;
                 json!({"ok": true})

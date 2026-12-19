@@ -1120,6 +1120,8 @@ fn has_active_background_work(engine: &NexusEngine) -> bool {
         || engine.compressor.active_count() > 0
         || engine.cleaner.is_busy()
         || engine.ai.active_count() > 0
+        // Agent AI: the team and the Agent go on when the window closes.
+        || engine.agents.active_count() > 0
 }
 
 #[cfg(target_os = "windows")]

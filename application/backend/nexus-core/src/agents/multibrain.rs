@@ -33,6 +33,9 @@ pub(crate) const JOBS: &[(&str, &str, &str)] = &[
     ("reviewer2", "reviewer", "Second reviewer"),
     ("check_researcher", "researcher", "Double check: researcher"),
     ("check_coder", "coder", "Double check: coder"),
+    ("coder2", "coder", "Second coder"),
+    ("researcher2", "researcher", "Second researcher"),
+    ("writer2", "writer", "Second writer"),
     ("builder", "coder", "Agent: builder"),
     ("design_reviewer", "reviewer", "Agent: design reviewer"),
 ];
@@ -76,6 +79,53 @@ pub(crate) struct Candidate {
     pub strength: f64,
     pub coder: bool,
     pub family: String,
+    /// Size in billions of parameters, when the name says it.
+    pub size: Option<f64>,
+    /// How long it takes to answer here, measured (ms), when known.
+    pub avg_ms: Option<u64>,
+}
+
+/// What NEXUS saw of a model in its own runs: answers, failures, time.
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize)]
+pub struct ModelStat {
+    pub ok: u64,
+    pub fails: u64,
+    pub total_ms: u64,
+}
+
+/// The time a worker that does many steps costs: slow giants lose some points for those jobs.
+fn slowness(c: &Candidate) -> f64 {
+    match c.avg_ms {
+        // A worker answers many times in a run: a minute per answer costs a lot.
+        Some(ms) if ms > 90_000 => 6.0,
+        Some(ms) if ms > 45_000 => 4.0,
+        Some(ms) if ms > 20_000 => 1.5,
+        Some(_) => 0.0,
+        None => match c.size {
+            Some(b) if b >= 300.0 => 1.5,
+            Some(b) if b >= 150.0 => 0.5,
+            _ => 0.0,
+        },
+    }
+}
+
+/// Measured facts move a model up or down: failures cost a lot, a slow model a little,
+/// a fast one gains a little. Few calls say nothing yet.
+pub(crate) fn learn(c: &mut Candidate, st: &ModelStat) {
+    let total = st.ok + st.fails;
+    if total >= 3 {
+        let fail_rate = st.fails as f64 / total as f64;
+        c.strength -= fail_rate * 6.0;
+    }
+    if st.ok >= 2 {
+        let avg = st.total_ms / st.ok;
+        c.avg_ms = Some(avg);
+        if avg > 90_000 {
+            c.strength -= 1.0;
+        } else if avg < 10_000 {
+            c.strength += 0.5;
+        }
+    }
 }
 
 /// Not for chatting: embeddings, rerankers, safety filters, speech, pictures.
@@ -133,6 +183,22 @@ pub(crate) fn candidate(provider: &str, model: &str) -> Candidate {
         ("gpt-5", 3.0),
         ("sonnet", 2.0),
         ("405b", 1.0),
+        ("kimi-k3", 2.5),
+        ("kimi-k2", 1.5),
+        ("glm-5", 2.0),
+        ("glm-4.6", 1.0),
+        ("deepseek-v4", 3.0),
+        ("deepseek-v3", 2.0),
+        ("deepseek-r", 2.0),
+        ("qwen3.5", 2.0),
+        ("qwen3-max", 2.5),
+        ("gemini-3", 3.0),
+        ("gemini-2.5-pro", 2.0),
+        ("grok-4", 2.5),
+        ("claude", 2.0),
+        ("gpt-oss-120b", 1.0),
+        ("mistral-large", 1.5),
+        ("llama-4", 1.0),
     ] {
         if name.contains(w) {
             strength += v;
@@ -148,6 +214,9 @@ pub(crate) fn candidate(provider: &str, model: &str) -> Candidate {
         ("haiku", -1.5),
         ("1b", -2.0),
         ("3b", -1.0),
+        // Free tiers answer slowly and hit their limits often.
+        (":free", -1.5),
+        ("preview", -0.5),
     ] {
         if name.contains(w) {
             strength += v;
@@ -175,6 +244,8 @@ pub(crate) fn candidate(provider: &str, model: &str) -> Candidate {
         strength,
         coder,
         family,
+        size,
+        avg_ms: None,
     }
 }
 
@@ -216,7 +287,21 @@ pub(crate) fn build(mut list: Vec<Candidate>) -> NexusResult<AutoTeam> {
         coder.model,
         if coder.coder { ", made for code" } else { "" }
     ));
-    let researcher = best.clone();
+    // Researcher and writer do most steps: the best model that is also quick, not
+    // necessarily the slow giant that plans.
+    let quick = |c: &Candidate| c.strength - slowness(c);
+    let researcher = list
+        .iter()
+        .max_by(|a, b| quick(a).partial_cmp(&quick(b)).unwrap_or(std::cmp::Ordering::Equal))
+        .cloned()
+        .unwrap_or_else(|| best.clone());
+    if researcher.model != best.model {
+        why.push(format!(
+            "Researcher and writer: {}, strong and quicker for the many steps{}.",
+            researcher.model,
+            researcher.avg_ms.map(|ms| format!(" (about {} s an answer here)", ms / 1000)).unwrap_or_default()
+        ));
+    }
     // Reviewer: the strongest model of another family than the workers.
     let workers = [coder.family.clone(), researcher.family.clone()];
     let reviewer = list.iter().find(|c| !workers.contains(&c.family)).cloned();
@@ -279,7 +364,8 @@ pub(crate) fn build(mut list: Vec<Candidate>) -> NexusResult<AutoTeam> {
         team: Team {
             members,
             double_check,
-            parallel: 3,
+            // Four steps at once: the plan asks for independent steps.
+            parallel: 4,
         },
         why,
         slots,
@@ -337,6 +423,13 @@ impl Agents {
                         }
                     }
                 }
+            }
+        }
+        // What NEXUS measured in your runs moves each model up or down.
+        let stats = self.model_stats();
+        for c in list.iter_mut() {
+            if let Some(st) = stats.get(&format!("{}:{}", c.provider, c.model)) {
+                learn(c, st);
             }
         }
         let mut auto = build(list)?;
@@ -411,5 +504,38 @@ mod pin_tests {
         assert_eq!(auto.agent[1].model, "nvidia/nemotron-3-ultra-550b", "a removed service is ignored");
         assert_eq!(auto.team.members.len(), auto.slots.len());
         assert!(auto.why.iter().any(|w| w.contains("chosen by you")));
+    }
+}
+
+#[cfg(test)]
+mod learn_tests {
+    use super::*;
+
+    #[test]
+    fn measured_facts_choose_the_best_for_each_job() {
+        let giant = candidate("nv", "nvidia/nemotron-3-ultra-550b-a55b");
+        let kimi = candidate("nv2", "moonshotai/kimi-k3.1-pro");
+        let free = candidate("or", "prime/intellect-4:free");
+        assert!(free.strength < candidate("or", "prime/intellect-4").strength, "a free tier counts a little less");
+        // The giant plans; the quick strong one researches.
+        let mut g = giant.clone();
+        learn(&mut g, &ModelStat { ok: 4, fails: 0, total_ms: 4 * 70_000 });
+        let mut k = kimi.clone();
+        learn(&mut k, &ModelStat { ok: 6, fails: 0, total_ms: 6 * 8_000 });
+        let auto = build(vec![g.clone(), k.clone()]).unwrap();
+        let at = |slot: &str| auto.team.members[auto.slots.iter().position(|s| s == slot).unwrap()].model.clone();
+        assert_eq!(at("planner"), g.model);
+        assert_eq!(at("researcher"), k.model, "{:?}", auto.why);
+        assert!(auto.why.iter().any(|w| w.contains("quicker")));
+        // A model that fails most of the time loses its place.
+        let mut broken = kimi.clone();
+        learn(&mut broken, &ModelStat { ok: 1, fails: 5, total_ms: 9_000 });
+        assert!(broken.strength < kimi.strength - 4.0);
+        let auto = build(vec![giant.clone(), broken.clone()]).unwrap();
+        assert_ne!(auto.team.members[auto.slots.iter().position(|s| s == "researcher").unwrap()].model, broken.model);
+        // Two calls say nothing yet.
+        let mut few = kimi.clone();
+        learn(&mut few, &ModelStat { ok: 0, fails: 2, total_ms: 0 });
+        assert_eq!(few.strength, kimi.strength);
     }
 }

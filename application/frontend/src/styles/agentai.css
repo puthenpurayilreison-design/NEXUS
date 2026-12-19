@@ -658,3 +658,206 @@ html[data-user-motion-off='true'] .aa-caret {
   display: inline-flex;
   gap: 8px;
 }
+
+/* ── Nexus Workflow while it works ── */
+/* Now: who is on what, with a clock that runs. */
+.ag-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--nexus-accent) 8%, var(--solid-card-bg));
+  border: 1px solid color-mix(in srgb, var(--nexus-accent) 22%, var(--border-subtle));
+}
+.ag-now-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nexus-accent-ink);
+  padding-right: 4px;
+}
+.ag-now-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 10px 5px 5px;
+  border-radius: 999px;
+  background: var(--solid-card-bg);
+  font-size: 12.5px;
+  animation: aa-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ag-now-item .ag-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+.ag-now-item span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 340px;
+  color: var(--text-secondary);
+}
+.ag-now-item em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+/* The steps at a glance: one pill each, coloured by state. */
+.ag-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ag-flow li {
+  position: relative;
+  min-width: 38px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: var(--mat-active-pill-bg);
+  overflow: hidden;
+  transition:
+    background-color 300ms,
+    color 300ms;
+}
+.ag-flow li:is([data-s='working'], [data-s='redo']) {
+  color: #fff;
+  background: var(--nexus-accent);
+}
+.ag-flow li[data-s='review'] {
+  color: #fff;
+  background: #8b5cf6;
+}
+.ag-flow li[data-s='passed'] {
+  color: #fff;
+  background: #22a35a;
+}
+.ag-flow li:is([data-s='failed'], [data-s='blocked']) {
+  color: #fff;
+  background: #d9443a;
+}
+.ag-flow li:is([data-s='working'], [data-s='review'], [data-s='redo'])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: translateX(-100%);
+  animation: ag-flow-sweep 1.4s ease-in-out infinite;
+}
+@keyframes ag-flow-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+/* Who works stands out; who waits steps back a little. */
+.ag-live[data-status='working'] .ag-agent:not([data-s='working']),
+.ag-live[data-status='planning'] .ag-agent:not([data-s='working']) {
+  opacity: 0.72;
+}
+.ag-agent {
+  transition:
+    opacity 300ms,
+    transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ag-agent[data-s='working'] {
+  border-color: color-mix(in srgb, var(--role) 45%, var(--border-subtle));
+  box-shadow: 0 10px 30px -20px var(--role);
+}
+.ag-agent .ag-state {
+  font-variant-numeric: tabular-nums;
+}
+.ag-step-who {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: auto;
+}
+.ag-step-who .ag-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  animation: aa-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-flow li::after,
+  .ag-now-item,
+  .ag-step-who .ag-avatar {
+    animation: none !important;
+  }
+}
+html[data-user-motion-off='true'] :is(.ag-flow li::after, .ag-now-item, .ag-step-who .ag-avatar) {
+  animation: none !important;
+}
+
+/* A card says what is happening with its service, and offers another model. */
+.ag-note {
+  margin: -4px 0 0;
+  padding: 6px 9px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  animation: aa-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ag-note[data-tone='warn'] {
+  background: color-mix(in srgb, #f5a524 14%, transparent);
+  color: color-mix(in srgb, #f5a524 80%, var(--text-primary));
+}
+.ag-note[data-tone='bad'] {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+}
+.ag-note[data-tone='good'] {
+  background: color-mix(in srgb, #22b35c 12%, transparent);
+  color: color-mix(in srgb, #22b35c 75%, var(--text-primary));
+}
+.ag-swap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  opacity: 0.75;
+  transition:
+    opacity 200ms,
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ag-swap:hover,
+.ag-swap:focus-within {
+  opacity: 1;
+}
+.ag-swap[data-urgent='true'] {
+  opacity: 1;
+  color: #fff;
+  border-color: transparent;
+  background: #f5a524;
+}
+/* The real menu covers the pill, invisible: a tap opens the system list. */
+.ag-swap select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ag-swap:has(select:focus-visible) {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}

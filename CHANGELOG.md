@@ -4,7 +4,34 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.55 (attuale)
+## 1.0.0.56 (attuale)
+
+### Novità
+
+- **Nexus Workflow più veloce, senza nessuno fermo.**
+  - Mentre il Planner fa il piano, un Researcher legge subito l'obiettivo e il repository e prepara un **brief per la squadra**, che arriva a tutti i passi.
+  - **Planner con riserva**: se il Planner non ha finito in 12 secondi, un modello di un'altra famiglia fa il piano anche lui, e si usa il primo piano valido. L'altra richiesta si ferma.
+  - **Double check e revisori in contemporanea**: i due lavoratori e i due revisori lavorano insieme, non uno dopo l'altro. Anche il controllo finale della risposta.
+  - **4 passi insieme** invece di 3. Il Planner prepara passi indipendenti e mette nella lista ogni file da leggere, così i lavoratori non devono chiederli dopo.
+- **Vista del lavoro in tempo reale.** Aggiornamento ogni 0,35 s e orologio che scorre. **Now**: chi lavora e su cosa, con il tempo che corre. Una riga con un pallino colorato per ogni passo (in attesa, al lavoro, in revisione, passato, fallito). Sulle schede il tempo della chiamata in corso, chi lavora in evidenza e chi aspetta attenuato. Su ogni passo le facce degli agenti che ci lavorano. L'attività è aperta da subito, e il lavoro è nella lista appena parte.
+- **Cambia modello mentre lavora.** Su ogni scheda c'è **Change model**: la chiamata bloccata si ferma e lo stesso lavoro riparte subito con il nuovo modello. Il pulsante si accende da solo quando un modello non risponde, sta riprovando o lavora da più di un minuto.
+- **Più posti nel Team**: Second coder, Second researcher e Second writer, spenti finché non gli dai un modello. I passi dello stesso tipo se li dividono a turno. Una squadra può avere fino a 12 agenti.
+- **Scelta automatica che impara.** Multibrain ricorda per ogni modello quante volte risponde, quante fallisce e quanto ci mette. Chi fallisce spesso scende, e per Researcher e Writer (che fanno tanti passi) sceglie il modello forte e veloce, non il gigante lento. Riconosce le famiglie recenti (kimi-k3, glm-5, deepseek, qwen3, gemini, grok, claude, gpt-5) e dà un po' meno punti ai modelli ":free".
+- **Continua anche se chiudi la finestra.** Finché la squadra o l'Agent lavorano, NEXUS resta accanto all'orologio e si chiude da solo alla fine. Il telefono collegato vede il lavoro dal vivo. Un lavoro interrotto perché NEXUS è stato chiuso davvero viene segnato "Interrupted", non resta su "Planning" per sempre.
+
+### Correzioni
+
+- **Un modello che non risponde non blocca più tutto.** Prima un lavoratore muto (per esempio kimi su NVIDIA2) faceva fallire l'intero passo, anche se l'altro lavoratore aveva finito, e tutti i passi dopo restavano bloccati. Ora il passo va avanti con chi ha risposto (lavoratore o revisore), e il modello muto va in panchina per il resto del lavoro.
+- **Ogni chiamata ha un limite di tempo**: circa 2 minuti, di più solo per file lunghi. Prima si aspettava fino a 4 minuti per tentativo, in silenzio. La scheda dice cosa succede ("NVIDIA2 did not answer in 2 min: trying again (2 of 3)") e perché non ha risposto.
+- **Modelli che "pensano e non rispondono"**: se un modello di ragionamento usa tutto il limite per pensare, NEXUS gli dà più spazio e riprova subito.
+- **Piano buttato per niente**: con 7 criteri o con file nuovi da creare nella lista dei file da leggere, il piano veniva rifatto da capo (un minuto in più). Ora NEXUS lo corregge da solo.
+
+### Progetto
+
+- Motore: `agents/run.rs` (`repair_plan`, `swap`, `member_now`, panchina, brief, planner di riserva, lavoratori e revisori con `join_all`); `agents/mod.rs` (`chat_with` con note e limite di tempo, statistiche dei modelli, `active_count`, `agents_run_swap`, lavori interrotti); `agents/multibrain.rs` (`ModelStat`, `learn`, `slowness`). Programma: Agent AI tra i lavori che tengono NEXUS acceso.
+- Test: motore (piano corretto da solo, modello muto saltato e messo in panchina, cambio di modello a metà, scelta che impara) e `agents` (Now, riga dei passi, Change model, lavoro in lista da subito).
+
+## 1.0.0.55
 
 ### Novità
 

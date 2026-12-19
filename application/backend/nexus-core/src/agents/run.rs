@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio::sync::Notify;
 
 pub(crate) fn stopped() -> NexusError {
@@ -86,8 +86,8 @@ impl Team {
     pub fn check(&self, providers: &[super::Provider]) -> NexusResult<()> {
         let count = |r: &str| self.members.iter().filter(|m| m.role == r).count();
         let bad = |m: &str| Err(NexusError::Validation(m.into()));
-        if self.members.is_empty() || self.members.len() > 8 {
-            return bad("A team has 3 to 8 agents.");
+        if self.members.is_empty() || self.members.len() > 12 {
+            return bad("A team has 3 to 12 agents.");
         }
         if count("planner") != 1 {
             return bad("The team needs exactly one planner.");
@@ -146,6 +146,12 @@ pub struct AgentView {
     pub tokens_out: u64,
     pub ms: u64,
     pub last: String,
+    /// When the current call began (ms since 1970), for the live clock on its card.
+    #[serde(default)]
+    pub since: Option<i64>,
+    /// What is happening with its service now, or why it could not answer.
+    #[serde(default)]
+    pub note: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -165,6 +171,9 @@ pub struct StepView {
     pub problems: Vec<String>,
     pub criteria: Vec<Value>,
     pub ms: u64,
+    /// When the step began (ms since 1970), for the live clock.
+    #[serde(default)]
+    pub since: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -233,11 +242,17 @@ pub(crate) struct Run {
     state: Mutex<View>,
     files: Mutex<HashMap<String, String>>,
     next_worker: Mutex<HashMap<String, usize>>,
+    /// One per agent: woken when you give it another model while it works.
+    kicks: Vec<Notify>,
+    /// Agents whose service could not answer: left out of the next jobs while others of the
+    /// same role can do them (a new model brings them back).
+    benched: Mutex<HashSet<usize>>,
 }
 
 impl Run {
     pub fn new(goal: String, repo: Option<String>, team: Team) -> Self {
         let id = uuid::Uuid::new_v4().to_string();
+        let members = team.members.len();
         let agents = team
             .members
             .iter()
@@ -254,6 +269,8 @@ impl Run {
                 tokens_out: 0,
                 ms: 0,
                 last: String::new(),
+                since: None,
+                note: String::new(),
             })
             .collect();
         let view = View {
@@ -286,7 +303,46 @@ impl Run {
             state: Mutex::new(view),
             files: Mutex::new(HashMap::new()),
             next_worker: Mutex::new(HashMap::new()),
+            kicks: (0..members).map(|_| Notify::new()).collect(),
+            benched: Mutex::new(HashSet::new()),
         }
+    }
+
+    /// The model an agent uses now: the team's, or the one you gave it while the run works.
+    fn member_now(&self, member: usize) -> Member {
+        let key = format!("a{member}");
+        let mut m = self.team.members[member].clone();
+        self.with(|v| {
+            if let Some(a) = v.agents.iter().find(|a| a.key == key) {
+                m.provider = a.provider.clone();
+                m.model = a.model.clone();
+            }
+        });
+        m
+    }
+
+    /// Gives an agent another model while the run works. If it is waiting for an answer, that
+    /// request stops and the same work starts again with the new model.
+    pub fn swap(&self, agent: &str, provider: &str, model: &str) -> NexusResult<()> {
+        let i: usize = agent
+            .strip_prefix('a')
+            .and_then(|n| n.parse().ok())
+            .filter(|i| *i < self.kicks.len())
+            .ok_or_else(|| NexusError::Validation("That agent is not in this run.".into()))?;
+        let (role, old) = self.with(|v| {
+            let a = &mut v.agents[i];
+            let old = a.model.clone();
+            a.provider = provider.into();
+            a.model = model.into();
+            a.note = format!("Now uses {model} (you chose it).");
+            (a.role.clone(), old)
+        });
+        self.log("NEXUS", format!("You gave the {role}'s job from {old} to {model}."));
+        if let Ok(mut b) = self.benched.lock() {
+            b.remove(&i);
+        }
+        self.kicks[i].notify_waiters();
+        Ok(())
     }
 
     pub fn view(&self) -> Value {
@@ -348,13 +404,28 @@ impl Run {
     }
 
     fn members_of(&self, role: &str) -> Vec<usize> {
-        self.team
+        let all: Vec<usize> = self
+            .team
             .members
             .iter()
             .enumerate()
             .filter(|(_, m)| m.role == role)
             .map(|(i, _)| i)
-            .collect()
+            .collect();
+        // Those that answer, when there are any; else everyone (they may work again).
+        let benched = self.benched.lock().map(|b| b.clone()).unwrap_or_default();
+        let up: Vec<usize> = all.iter().copied().filter(|i| !benched.contains(i)).collect();
+        if up.is_empty() {
+            all
+        } else {
+            up
+        }
+    }
+
+    fn bench(&self, member: usize) {
+        if let Ok(mut b) = self.benched.lock() {
+            b.insert(member);
+        }
     }
 
     /// Workers of a role take steps in turn.
@@ -372,6 +443,20 @@ impl Run {
         let i = list[*n % list.len()];
         *n += 1;
         Some(i)
+    }
+
+    /// A card back to rest when its call was dropped (the other planner was faster).
+    fn idle(&self, member: usize) {
+        let key = format!("a{member}");
+        self.with(|v| {
+            if let Some(a) = v.agents.iter_mut().find(|a| a.key == key) {
+                if a.status == "working" {
+                    a.status = "idle".into();
+                    a.task = String::new();
+                    a.since = None;
+                }
+            }
+        });
     }
 
     fn finish(&self, status: &str, phase: &str, error: Option<String>) {
@@ -407,12 +492,15 @@ async fn ask(
     tries: u32,
     valid: &(dyn Fn(&Value) -> Vec<String> + Sync),
 ) -> NexusResult<Value> {
-    let m = run.team.members[member].clone();
+    let mut m = run.member_now(member);
+    let role = m.role.clone();
     let key = format!("a{member}");
     run.with(|v| {
         if let Some(a) = v.agents.iter_mut().find(|a| a.key == key) {
             a.status = "working".into();
             a.task = task.into();
+            a.since = Some(Utc::now().timestamp_millis());
+            a.note = String::new();
         }
     });
     let mut messages = vec![
@@ -423,7 +511,35 @@ async fn ask(
     let result = async {
         for attempt in 0..tries.max(1) {
             run.stop.check()?;
-            let reply: Reply = agents.chat(&m.provider, &m.model, &messages, max_tokens, &run.stop).await?;
+            let say = |n: String| {
+                run.with(|v| {
+                    if let Some(a) = v.agents.iter_mut().find(|a| a.key == key) {
+                        a.note = n.clone();
+                    }
+                });
+                run.log(&role, format!("{}: {n}", run.member_now(member).model));
+            };
+            // A new model given while it waits: the same work, again, with that model.
+            let reply: Reply = loop {
+                let kicked = run.kicks[member].notified();
+                tokio::pin!(kicked);
+                tokio::select! {
+                    r = agents.chat_with(&m.provider, &m.model, &messages, max_tokens, &run.stop, &say) => break r?,
+                    _ = &mut kicked => {
+                        m = run.member_now(member);
+                        run.with(|v| {
+                            if let Some(a) = v.agents.iter_mut().find(|a| a.key == key) {
+                                a.since = Some(Utc::now().timestamp_millis());
+                            }
+                        });
+                    }
+                }
+            };
+            run.with(|v| {
+                if let Some(a) = v.agents.iter_mut().find(|a| a.key == key) {
+                    a.note = String::new();
+                }
+            });
             run.with(|v| {
                 v.tokens_in += reply.tokens_in;
                 v.tokens_out += reply.tokens_out;
@@ -463,9 +579,49 @@ async fn ask(
                 "error".into()
             };
             a.task = String::new();
+            a.since = None;
+            if let Err(e) = &result {
+                if !run.stop.is_set() {
+                    a.note = format!("Could not answer: {e}");
+                }
+            }
         }
     });
+    // A service that does not answer is not asked again in this run while others can work.
+    if let Err(NexusError::Network(_)) = &result {
+        if !run.stop.is_set() {
+            run.bench(member);
+            run.log("NEXUS", format!("{} is left out of the next jobs: its service does not answer. Give it another model to bring it back.", run.member_now(member).model));
+        }
+    }
     result
+}
+
+/// Small mistakes in a plan are fixed here instead of asking the planner again, which costs
+/// a minute with a large model: more than six criteria keep the first six, and files that
+/// are not in the repository are new files to create, so they leave the list of files to read.
+pub(crate) fn repair_plan(v: &Value, paths: &HashSet<String>, has_repo: bool) -> Value {
+    let mut v = v.clone();
+    if let Some(steps) = v["steps"].as_array_mut() {
+        for s in steps.iter_mut() {
+            if let Some(c) = s["done_when"].as_array_mut() {
+                c.retain(|x| x.as_str().is_some_and(|t| !t.trim().is_empty()));
+                c.truncate(6);
+            }
+            if let Some(f) = s["files"].as_array_mut() {
+                f.retain(|x| {
+                    x.as_str()
+                        .is_some_and(|p| !has_repo || paths.contains(p.trim().trim_start_matches("./")))
+                });
+                for x in f.iter_mut() {
+                    if let Some(p) = x.as_str() {
+                        *x = json!(p.trim().trim_start_matches("./"));
+                    }
+                }
+            }
+        }
+    }
+    v
 }
 
 /// What an agent just said, in words a person reads on its card (not raw JSON).
@@ -618,6 +774,8 @@ pub(crate) fn unbalanced(src: &str) -> Option<String> {
 }
 
 // ───────────────────────────── prompts ─────────────────────────────
+
+const BRIEF_SYSTEM: &str = "You are the researcher of a team of AI agents. While the planner plans, read the GOAL and the REPOSITORY and write a short brief for the whole team: what the goal really asks, the files that matter most (exact paths from the repository), the conventions of this code, and the risks. Facts only: say when something is a guess. Answer with {\"brief\":\"markdown, at most 250 words\"}.";
 
 fn worker_system(role: &str) -> &'static str {
     match role {
@@ -804,6 +962,7 @@ async fn work(agents: &Agents, run: &Arc<Run>) -> NexusResult<()> {
         .unwrap_or_default();
     let has_repo = repo.is_some();
     let roles_c = roles.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let paths_v = paths.clone();
     let plan_valid = move |v: &Value| -> Vec<String> {
         let mut p = Vec::new();
         let steps = v["steps"].as_array().cloned().unwrap_or_default();
@@ -852,7 +1011,7 @@ async fn work(agents: &Agents, run: &Arc<Run>) -> NexusResult<()> {
                     // Without a repository there are no files to read: the list is ignored.
                     break;
                 }
-                if !paths.contains(&f) {
+                if !paths_v.contains(&f) {
                     p.push(format!(
                         "step {id}: “{f}” is not in the repository file list."
                     ));
@@ -862,18 +1021,81 @@ async fn work(agents: &Agents, run: &Arc<Run>) -> NexusResult<()> {
         }
         p
     };
-    let plan = ask(
-        agents,
-        run,
-        planner,
-        "Planning",
-        &format!("You are the planner of a team of AI agents. Split the GOAL into the smallest set of steps (1 to 8) that fully achieves it. Roles available for steps: {}. researcher finds and explains facts and reads files; coder writes complete files; writer writes text for people. A reviewer checks every step only against its done_when criteria, so each criterion must be concrete and checkable from that step's output alone. A step may depend only on earlier steps. Steps that do not depend on each other run at the same time. If the goal needs repository files, put their exact paths in files (only from the repository file list). Answer with {{\"steps\":[{{\"id\":\"s1\",\"title\":\"...\",\"role\":\"...\",\"depends_on\":[],\"instructions\":\"...\",\"done_when\":[\"...\"],\"files\":[]}}]}}.", roles.join(", ")),
-        format!("GOAL:\n{goal}\n\n{}", repo.as_ref().map(|r| r.overview.clone()).unwrap_or_else(|| "No repository.".into())),
-        3000,
-        3,
-        &plan_valid,
-    )
-    .await?;
+    let plan_system = format!("You are the planner of a team of AI agents. Split the GOAL into the smallest set of steps (1 to 8) that fully achieves it. Roles available for steps: {}. researcher finds and explains facts and reads files; coder writes complete files; writer writes text for people. A reviewer checks every step only against its done_when criteria, so each criterion must be concrete and checkable from that step's output alone. A step may depend only on earlier steps. Steps that do not depend on each other run at the same time, so make as many steps as possible independent: do not put one step in front of everything when the others can start from the goal and the repository alone. If the goal needs repository files, put their exact paths in files: only existing paths from the repository file list, every file the step must READ (up to 8, so the worker does not have to ask for them later); files to create go in the instructions. Answer with {{\"steps\":[{{\"id\":\"s1\",\"title\":\"...\",\"role\":\"...\",\"depends_on\":[],\"instructions\":\"...\",\"done_when\":[\"...\"],\"files\":[]}}]}}.", roles.join(", "));
+    let plan_user = format!("GOAL:\n{goal}\n\n{}", repo.as_ref().map(|r| r.overview.clone()).unwrap_or_else(|| "No repository.".into()));
+    let paths_c = paths.clone();
+    let plan_check = move |v: &Value| plan_valid(&repair_plan(v, &paths_c, has_repo));
+
+    // From the first moment the team works: a researcher writes a brief while the plan is made.
+    let briefer = run.members_of("researcher").first().copied();
+    let brief_job = briefer.map(|b| {
+        let (a, r) = (agents.clone(), run.clone());
+        let user = format!("GOAL:\n{goal}\n\n{}", repo.as_ref().map(|r| r.overview.chars().take(30_000).collect::<String>()).unwrap_or_else(|| "No repository.".into()));
+        tokio::spawn(async move {
+            ask(&a, &r, b, "Reading the goal for the team", BRIEF_SYSTEM, user, 1_500, 2, &|v: &Value| if v["brief"].as_str().is_some_and(|t| !t.trim().is_empty()) { Vec::new() } else { vec!["brief must be a non-empty string.".to_string()] })
+                .await
+                .ok()
+                .and_then(|v| v["brief"].as_str().map(|t| t.chars().take(4_000).collect::<String>()))
+        })
+    });
+
+    // A large planner can take a minute: after 12 s a model of another kind plans too, and the
+    // first good plan is used. The other request is dropped.
+    let backup = (0..run.team.members.len())
+        .filter(|&i| i != planner && Some(i) != briefer && run.team.members[i].model != run.team.members[planner].model)
+        .min_by_key(|&i| match run.team.members[i].role.as_str() { "reviewer" => 0, "researcher" => 1, _ => 2 });
+    let first = ask(agents, run, planner, "Planning", &plan_system, plan_user.clone(), 3000, 3, &plan_check);
+    tokio::pin!(first);
+    let plan = match backup {
+        None => first.await?,
+        Some(b) => {
+            tokio::select! {
+                r = &mut first => r?,
+                _ = tokio::time::sleep(Duration::from_secs(12)) => {
+                    run.log("NEXUS", format!("The planner is taking long: {} plans too, and the first good plan is used.", run.team.members[b].model));
+                    let second = ask(agents, run, b, "Planning too", &plan_system, plan_user.clone(), 3000, 3, &plan_check);
+                    tokio::pin!(second);
+                    let (v, who) = tokio::select! {
+                        r = &mut first => match r {
+                            Ok(v) => (v, planner),
+                            Err(e) => match (&mut second).await { Ok(v) => (v, b), Err(_) => return Err(e) },
+                        },
+                        r = &mut second => match r {
+                            Ok(v) => (v, b),
+                            Err(_) => ((&mut first).await?, planner),
+                        },
+                    };
+                    run.idle(if who == planner { b } else { planner });
+                    if who == b {
+                        run.log("NEXUS", format!("The plan of {} came first.", run.team.members[b].model));
+                    }
+                    v
+                }
+            }
+        }
+    };
+    let plan = repair_plan(&plan, &paths, has_repo);
+    // The brief joins if it is ready; the team does not wait more than 3 s for it.
+    let brief = match brief_job {
+        Some(mut h) => match tokio::time::timeout(Duration::from_secs(3), &mut h).await {
+            Ok(Ok(b)) => b,
+            _ => {
+                h.abort();
+                if let Some(b) = briefer {
+                    run.idle(b);
+                }
+                None
+            }
+        },
+        None => None,
+    };
+    if brief.is_some() {
+        run.log("researcher", "Brief for the team ready.");
+    }
+    let step_goal = match &brief {
+        Some(b) => format!("{goal}\n\nTEAM BRIEF (the researcher read the goal and the repository while the plan was made):\n{b}"),
+        None => goal.clone(),
+    };
     let steps: Vec<StepView> = plan["steps"]
         .as_array()
         .cloned()
@@ -943,7 +1165,7 @@ async fn work(agents: &Agents, run: &Arc<Run>) -> NexusResult<()> {
                 break;
             }
             running.insert(s.id.clone());
-            let (a, r, rp, g) = (agents.clone(), run.clone(), repo.clone(), goal.clone());
+            let (a, r, rp, g) = (agents.clone(), run.clone(), repo.clone(), step_goal.clone());
             set.spawn(async move {
                 let id = s.id.clone();
                 let ok = do_step(&a, &r, rp.as_deref(), &g, s).await;
@@ -1036,18 +1258,31 @@ async fn finish_up(
         };
         answer = a["answer"].as_str().unwrap_or_default().to_string();
         verdict_problems.clear();
-        for rv in run.members_of("reviewer") {
-            let r = match ask(agents, run, rv, "Checking the answer", REVIEWER, format!("GOAL:\n{goal}\n\nDONE WHEN:\n- {}\n\nCHECKED STEP RESULTS:\n{results}\n\nOUTPUT:\n{answer}", final_criteria.join("\n- ")), 2500, 3, &review_valid(final_criteria.len())).await {
+        // The reviewers check at the same time; one that cannot answer is left out.
+        let check_user = format!("GOAL:\n{goal}\n\nDONE WHEN:\n- {}\n\nCHECKED STEP RESULTS:\n{results}\n\nOUTPUT:\n{answer}", final_criteria.join("\n- "));
+        let valid = review_valid(final_criteria.len());
+        let checks = run.members_of("reviewer").into_iter().map(|rv| {
+            let (u, valid) = (check_user.clone(), &valid);
+            async move { ask(agents, run, rv, "Checking the answer", REVIEWER, u, 2500, 3, valid).await }
+        });
+        let mut answered = 0;
+        let mut unreachable = Vec::new();
+        for r in futures_util::future::join_all(checks).await {
+            let r = match r {
                 Ok(r) => r,
                 Err(e) if run.stop.is_set() => return Err(e),
                 Err(e) => {
-                    verdict_problems.push(format!("The answer could not be checked: {e}"));
+                    unreachable.push(format!("The answer could not be checked: {e}"));
                     continue;
                 }
             };
+            answered += 1;
             if r["verdict"] != "pass" {
                 verdict_problems.extend(strs(&r["problems"]));
             }
+        }
+        if answered == 0 {
+            verdict_problems.extend(unreachable);
         }
         if verdict_problems.is_empty() {
             break;
@@ -1178,88 +1413,134 @@ async fn do_step(
                 "redo".into()
             };
             v.attempts = attempt;
+            if v.since.is_none() {
+                v.since = Some(Utc::now().timestamp_millis());
+            }
         });
-        let mut outputs: Vec<(usize, String, Vec<FileOut>)> = Vec::new();
-        for member in std::iter::once(first).chain(second) {
-            let mut need_round = 0;
-            loop {
-                let user = format!(
-                    "GOAL:\n{goal}\n\nSTEP {} — {}\n{}\n\nDONE WHEN (all must be true):\n- {}\n\nRESULTS OF EARLIER STEPS:\n{}\n\n{}{}{}",
-                    s.id,
-                    s.title,
-                    s.instructions,
-                    crit.join("\n- "),
-                    if deps.is_empty() { "none".into() } else { deps.clone() },
-                    repo.map(|r| format!("REPOSITORY:\n{}\n", r.overview.chars().take(20_000).collect::<String>())).unwrap_or_default(),
-                    if files_text.is_empty() { String::new() } else { format!("\nREPOSITORY FILES:\n{files_text}\n") },
-                    match &previous {
-                        Some(prev) => format!("\nYOUR PREVIOUS RESULT:\n{prev}\n\nTHE REVIEW FOUND THESE PROBLEMS — FIX ALL OF THEM:\n- {}\n", problems.join("\n- ")),
-                        None => String::new(),
+        // With the double check both workers work at the same time, each with its own files.
+        let one = |member: usize, mut wanted: Vec<String>, mut files_text: String| {
+            let (s, deps, crit, previous, problems) = (&s, &deps, &crit, &previous, &problems);
+            async move {
+                let mut need_round = 0;
+                loop {
+                    let user = format!(
+                        "GOAL:\n{goal}\n\nSTEP {} — {}\n{}\n\nDONE WHEN (all must be true):\n- {}\n\nRESULTS OF EARLIER STEPS:\n{}\n\n{}{}{}",
+                        s.id,
+                        s.title,
+                        s.instructions,
+                        crit.join("\n- "),
+                        if deps.is_empty() { "none".into() } else { deps.clone() },
+                        repo.map(|r| format!("REPOSITORY:\n{}\n", r.overview.chars().take(20_000).collect::<String>())).unwrap_or_default(),
+                        if files_text.is_empty() { String::new() } else { format!("\nREPOSITORY FILES:\n{files_text}\n") },
+                        match &previous {
+                            Some(prev) => format!("\nYOUR PREVIOUS RESULT:\n{prev}\n\nTHE REVIEW FOUND THESE PROBLEMS — FIX ALL OF THEM:\n- {}\n", problems.join("\n- ")),
+                            None => String::new(),
+                        }
+                    );
+                    let shape = format!(
+                        "Answer with {{\"result\":\"markdown\",{}\"need_files\":[],\"notes\":\"assumptions\"}}. need_files: up to 5 exact repository paths you still need (only when a repository is given); leave it empty when you have what you need.",
+                        if s.role == "coder" { "\"files\":[{\"path\":\"relative/path\",\"content\":\"the whole file\"}]," } else { "" }
+                    );
+                    let role = s.role.clone();
+                    let out = ask(
+                        agents,
+                        run,
+                        member,
+                        &format!("Step {} {}", s.id, s.title),
+                        &format!("{}\n{shape}", worker_system(&s.role)),
+                        user,
+                        if role == "coder" { 16_000 } else { 6_000 },
+                        3,
+                        &|v: &Value| {
+                            let mut p = Vec::new();
+                            if !v["result"].is_string() {
+                                p.push("result must be a string.".to_string());
+                            }
+                            if v.get("files")
+                                .is_some_and(|f| !f.is_array() && !f.is_null())
+                            {
+                                p.push("files must be a list.".into());
+                            }
+                            p
+                        },
+                    )
+                    .await?;
+                    let need: Vec<String> = strs(&out["need_files"])
+                        .into_iter()
+                        .filter(|p| !wanted.contains(p))
+                        .take(5)
+                        .collect();
+                    if let (Some(r), false, true) = (repo, need.is_empty(), need_round < 2) {
+                        need_round += 1;
+                        run.log(&s.role, format!("{} asks for {}", s.id, need.join(", ")));
+                        wanted.extend(need);
+                        files_text = fetch_files(agents, run, r, &wanted).await;
+                        continue;
                     }
-                );
-                let shape = format!(
-                    "Answer with {{\"result\":\"markdown\",{}\"need_files\":[],\"notes\":\"assumptions\"}}. need_files: up to 5 exact repository paths you still need (only when a repository is given); leave it empty when you have what you need.",
-                    if s.role == "coder" { "\"files\":[{\"path\":\"relative/path\",\"content\":\"the whole file\"}]," } else { "" }
-                );
-                let role = s.role.clone();
-                let out = ask(
-                    agents,
-                    run,
-                    member,
-                    &format!("Step {} {}", s.id, s.title),
-                    &format!("{}\n{shape}", worker_system(&s.role)),
-                    user,
-                    if role == "coder" { 16_000 } else { 6_000 },
-                    3,
-                    &|v: &Value| {
-                        let mut p = Vec::new();
-                        if !v["result"].is_string() {
-                            p.push("result must be a string.".to_string());
-                        }
-                        if v.get("files")
-                            .is_some_and(|f| !f.is_array() && !f.is_null())
-                        {
-                            p.push("files must be a list.".into());
-                        }
-                        p
-                    },
-                )
-                .await?;
-                let need: Vec<String> = strs(&out["need_files"])
-                    .into_iter()
-                    .filter(|p| !wanted.contains(p))
-                    .take(5)
-                    .collect();
-                if let (Some(r), false, true) = (repo, need.is_empty(), need_round < 2) {
-                    need_round += 1;
-                    run.log(&s.role, format!("{} asks for {}", s.id, need.join(", ")));
-                    wanted.extend(need);
-                    files_text = fetch_files(agents, run, r, &wanted).await;
+                    let files: Vec<FileOut> = out["files"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(|f| {
+                            Some(FileOut {
+                                path: f["path"]
+                                    .as_str()?
+                                    .trim()
+                                    .trim_start_matches("./")
+                                    .to_string(),
+                                content: f["content"].as_str()?.to_string(),
+                            })
+                        })
+                        .collect();
+                    return Ok::<_, NexusError>((
+                        member,
+                        out["result"].as_str().unwrap_or_default().to_string(),
+                        files,
+                        wanted,
+                        files_text,
+                    ));
+                }
+                    }
+        };
+        let mut jobs = vec![one(first, wanted.clone(), files_text.clone())];
+        if let Some(sec) = second {
+            jobs.push(one(sec, wanted.clone(), files_text.clone()));
+        }
+        let mut outputs: Vec<(usize, String, Vec<FileOut>)> = Vec::new();
+        let before = wanted.len();
+        let mut texts = Vec::new();
+        let mut failed: Option<NexusError> = None;
+        for r in futures_util::future::join_all(jobs).await {
+            // A worker whose service does not answer does not stop the step: the other goes on.
+            let (member, result, files, w, t) = match r {
+                Ok(x) => x,
+                Err(e) => {
+                    run.stop.check()?;
+                    run.log("NEXUS", format!("{}: one worker could not answer ({e}); the step goes on with the other.", s.id));
+                    failed = Some(e);
                     continue;
                 }
-                let files: Vec<FileOut> = out["files"]
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default()
-                    .iter()
-                    .filter_map(|f| {
-                        Some(FileOut {
-                            path: f["path"]
-                                .as_str()?
-                                .trim()
-                                .trim_start_matches("./")
-                                .to_string(),
-                            content: f["content"].as_str()?.to_string(),
-                        })
-                    })
-                    .collect();
-                outputs.push((
-                    member,
-                    out["result"].as_str().unwrap_or_default().to_string(),
-                    files,
-                ));
-                break;
+            };
+            for p in w {
+                if !wanted.contains(&p) {
+                    wanted.push(p);
+                }
             }
+            texts.push(t);
+            outputs.push((member, result, files));
+        }
+        if outputs.is_empty() {
+            return Err(failed.unwrap_or_else(|| NexusError::Validation("No worker could answer.".into())));
+        }
+        // The reviewers see every file the workers read.
+        if wanted.len() != before || texts.len() > 1 {
+            files_text = match repo {
+                Some(r) if !wanted.is_empty() => fetch_files(agents, run, r, &wanted).await,
+                _ => texts.into_iter().max_by_key(|t| t.len()).unwrap_or_default(),
+            };
+        } else if let Some(t) = texts.pop() {
+            files_text = t;
         }
         // NEXUS's own checks first: no reviewer time spent on broken shapes.
         let own: Vec<String> = outputs
@@ -1285,35 +1566,44 @@ async fn do_step(
                         .collect::<String>()
                 )
             };
-            for rv in run.members_of("reviewer") {
-                let body = if outputs.len() == 2 {
-                    format!("OUTPUT A:\n{}\n\nOUTPUT B (made independently):\n{}\n\nAlso add \"pick\":\"A\" or \"B\" for the better output. If A and B disagree on a fact or a result, that is a problem unless the better one is clearly proven right.", shown(&outputs[0].1, &outputs[0].2), shown(&outputs[1].1, &outputs[1].2))
+            // The reviewers check at the same time; every one must pass it.
+            let body = if outputs.len() == 2 {
+                format!("OUTPUT A:\n{}\n\nOUTPUT B (made independently):\n{}\n\nAlso add \"pick\":\"A\" or \"B\" for the better output. If A and B disagree on a fact or a result, that is a problem unless the better one is clearly proven right.", shown(&outputs[0].1, &outputs[0].2), shown(&outputs[1].1, &outputs[1].2))
+            } else {
+                format!("OUTPUT:\n{}", shown(&result, &files))
+            };
+            let user = format!(
+                "GOAL:\n{goal}\n\nSTEP {} — {}\n{}\n\nDONE WHEN:\n- {}\n\n{}{body}",
+                s.id,
+                s.title,
+                s.instructions,
+                crit.join("\n- "),
+                if files_text.is_empty() {
+                    String::new()
                 } else {
-                    format!("OUTPUT:\n{}", shown(&result, &files))
+                    format!("REPOSITORY FILES THE WORKER HAD:\n{files_text}\n\n")
+                }
+            );
+            let label = format!("Checking {}", s.id);
+            let valid = review_valid(crit.len());
+            let checks = run.members_of("reviewer").into_iter().map(|rv| {
+                let (user, label, valid) = (user.clone(), &label, &valid);
+                async move { ask(agents, run, rv, label, REVIEWER, user, 3000, 3, valid).await }
+            });
+            let mut answered = 0;
+            let mut last_err: Option<NexusError> = None;
+            for r in futures_util::future::join_all(checks).await {
+                // A reviewer that cannot answer is left out; at least one must check.
+                let r = match r {
+                    Ok(r) => r,
+                    Err(e) => {
+                        run.stop.check()?;
+                        run.log("NEXUS", format!("{}: a reviewer could not answer ({e}); the others decide.", s.id));
+                        last_err = Some(e);
+                        continue;
+                    }
                 };
-                let r = ask(
-                    agents,
-                    run,
-                    rv,
-                    &format!("Checking {}", s.id),
-                    REVIEWER,
-                    format!(
-                        "GOAL:\n{goal}\n\nSTEP {} — {}\n{}\n\nDONE WHEN:\n- {}\n\n{}{body}",
-                        s.id,
-                        s.title,
-                        s.instructions,
-                        crit.join("\n- "),
-                        if files_text.is_empty() {
-                            String::new()
-                        } else {
-                            format!("REPOSITORY FILES THE WORKER HAD:\n{files_text}\n\n")
-                        }
-                    ),
-                    3000,
-                    3,
-                    &review_valid(crit.len()),
-                )
-                .await?;
+                answered += 1;
                 if outputs.len() == 2 && r["pick"] == "B" {
                     result = outputs[1].1.clone();
                     files = outputs[1].2.clone();
@@ -1322,6 +1612,9 @@ async fn do_step(
                 if r["verdict"] != "pass" {
                     problems.extend(strs(&r["problems"]));
                 }
+            }
+            if answered == 0 {
+                return Err(last_err.unwrap_or_else(|| NexusError::Validation("No reviewer could answer.".into())));
             }
             run.step(&s.id, |v| v.criteria = criteria);
         }

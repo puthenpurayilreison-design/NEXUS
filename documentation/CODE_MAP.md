@@ -115,7 +115,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `agentai/GitHubSheets.tsx` | 361 | Agent AI › Agent and GitHub. |
 | `agentai/shared.tsx` | 57 | Agent AI: pieces shared by the Chat and Agent tabs. |
 | `agentai/Stage.tsx` | 159 | The stage: shows what the agent built inside /stage.html, an isolated frame with no access to NEXUS and no network. |
-| `Agents.tsx` | 1980 | Agent AI: Chat with the models of your AI services, an Agent that builds apps, websites, interfaces and 2D videos (agentai/), and Nexus Workflow, a team of agents that work together on one goal with GitHub (Multibrain). |
+| `Agents.tsx` | 2682 | Agent AI: Chat with the models of your AI services, an Agent that builds apps, websites, interfaces and 2D videos (agentai/), and Nexus Workflow, a team of agents that work together on one goal with GitHub (Multibrain). |
 | `AiAssistant.tsx` | 766 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
 | `analyzer/Board.tsx` | 166 | Drives that belong to the computer, the fullest first only where there are too many. |
 | `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
@@ -286,7 +286,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `agentai.css` | 661 | Agent AI › Chat and › Agent. |
+| `agentai.css` | 864 | Agent AI › Chat and › Agent. |
 | `agents.css` | 1266 | NEXUS Agents: quiet panes, one live moment — the agents at work. |
 | `ai.css` | 160 | NEXUS AI: one window, from the bar above to the bottom edge. |
 | `analyzer.css` | 258 | the drawing of the computer |
@@ -389,10 +389,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `agents/build.rs` | 745 | Agent AI › Agent: one builder makes a whole thing from a prompt, in one HTML file that works offline: an app, a website, an interface, or a 2D animated video. |
 | `agents/chat.rs` | 224 | Agent AI › Chat, word by word: the answer of a model of your services arrives as it is written. |
 | `agents/github.rs` | 552 | GitHub for NEXUS Agents (REST API v3, version 2022-11-28). |
-| `agents/mod.rs` | 781 | NEXUS Agents: your own AI services (any OpenAI-compatible API: NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address), a team of agents that work toget |
-| `agents/multibrain.rs` | 416 | NEXUS Multibrain: the team builds itself. |
-| `agents/run.rs` | 1478 | The team at work. |
-| `agents/tests.rs` | 478 | A whole team run against a pretend AI service and a pretend GitHub, both on this computer: plan, parallel steps, a reviewer that sends one step back, the final answer, the draft pull request after Approve. |
+| `agents/mod.rs` | 920 | NEXUS Agents: your own AI services (any OpenAI-compatible API: NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address), a team of agents that work toget |
+| `agents/multibrain.rs` | 542 | NEXUS Multibrain: the team builds itself. |
+| `agents/run.rs` | 1771 | The team at work. |
+| `agents/tests.rs` | 568 | A whole team run against a pretend AI service and a pretend GitHub, both on this computer: plan, parallel steps, a reviewer that sends one step back, the final answer, the draft pull request after Approve. |
 | `ai.rs` | 4927 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `analyzer.rs` | 3520 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 392 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
@@ -462,7 +462,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `main.rs` | 1632 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
+| `main.rs` | 1634 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
 | `win32_webview.rs` | 1674 | Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11. |
 
 ### Tests in a real browser
@@ -471,7 +471,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `agents.mjs` | 353 | NEXUS Agents through the real host: a service with its own key, a team, GitHub, a whole run with a step sent back by the reviewer, the draft pull request only after Approve, a run that cannot pass ("n |
+| `agents.mjs` | 360 | NEXUS Agents through the real host: a service with its own key, a team, GitHub, a whole run with a step sent back by the reviewer, the draft pull request only after Approve, a run that cannot pass ("n |
 | `ai_widgets.mjs` | 98 | NEXUS AI widgets: an answer with every widget, one with broken JSON and one with a wrong shape. |
 | `analyzer.mjs` | 27 | PC Analyzer and the graphics tile of Home with a laptop that has two cards (made-up readings). |
 | `art.py` | 52 | round covers for songs |
@@ -777,4 +777,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-366 files, 145,142 lines. Made from the code of version 1.0.0.55.
+366 files, 146,704 lines. Made from the code of version 1.0.0.56.

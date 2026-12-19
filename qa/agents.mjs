@@ -99,7 +99,7 @@ try {
   n += 2;
   await t('agents-jobs-reset').click();
   await until(async () => Object.keys((await rpc('agents_auto_team')).pins).length === 0, 8000, 'all automatic');
-  ok((await p.getByText('Chosen by you').count()) === 0, 'all automatic again');
+  ok(await until(async () => (await p.getByText('Chosen by you', { exact: true }).count()) === 0, 5000, 'page all automatic'), 'all automatic again');
 
   // 3. GitHub: connect, browse, an issue only after Create.
   await p.getByRole('radio', { name: 'GitHub' }).or(p.getByRole('tab', { name: 'GitHub' })).or(p.getByRole('button', { name: 'GitHub', exact: true })).first().click();
@@ -140,6 +140,7 @@ try {
   await until(async () => (await t('agents-live').getAttribute('data-status')) === 'done', 40000, 'run done');
   ok((await t('agents-status').innerText()).includes('Done'), 'done shown');
   ok((await t('agents-steps').locator('li[data-s="passed"]').count()) === 3, 'every step passed');
+  ok((await t('agents-flow').locator('li[data-s="passed"]').count()) === 3, 'the steps at a glance');
   ok((await t('agents-steps').innerText()).includes('try 2 of 3'), 'the step sent back is visible');
   ok((await t('agents-answer').innerText()).includes('hello.txt'), 'answer rendered');
   ok((await t('agents-answer').innerText()).includes('Checked'), 'answer checked by the reviewer');
@@ -176,6 +177,12 @@ try {
   await p.locator('.ag-new').click();
   await t('agents-goal').fill('slow: think about it for a long time');
   await t('agents-start').click();
+  // While it works: who is on what, with a clock; another model can be given to any agent.
+  await t('agents-now').waitFor();
+  ok(await until(async () => /Planner/.test(await t('agents-now').innerText()), 5000, 'planner in Now'), 'Now says who works');
+  const cards = await t('agents-cards').locator('.ag-agent').count();
+  ok(cards >= 4 && (await p.locator('[data-testid^="agents-swap-"]').count()) === cards, 'Change model on every card');
+  ok((await rpc('agents_runs')).some((r) => r.status === 'planning'), 'in the list from the first moment');
   await t('agents-stop').click();
   await until(async () => (await t('agents-live').getAttribute('data-status')) === 'stopped', 6000, 'stopped');
   n++;
