@@ -102,10 +102,9 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries]
   fi
 }
 
-# File, AI and GitHub services are fakes on loopback, in this process tree.
-if [ -z "$ONLY" ] || [[ " $ONLY " == *" transfers "* || " $ONLY " == *" humanizer "* || " $ONLY " == *" agents "* ]]; then
+# File and AI services are fakes on loopback, in this process tree.
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" transfers "* || " $ONLY " == *" humanizer "* || " $ONLY " == *" myai "* ]]; then
   export NEXUS_ADDY_URL="http://127.0.0.1:8897"
-  export NEXUS_GITHUB_URL="$NEXUS_ADDY_URL/gh"
   export NEXUS_LITTERBOX_URL="$NEXUS_ADDY_URL/litter" NEXUS_PIXELDRAIN_URL="$NEXUS_ADDY_URL/pixel" NEXUS_TEST_LITTER_LIMIT=4096
   node mock_services.mjs & MOCK_PID=$!
   trap 'kill "$MOCK_PID" 2>/dev/null || true' EXIT
@@ -114,8 +113,8 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" transfers "* || " $ONLY " == *" humanize
   run_suite transfers 300
   start_host 4173 "$QA/d-humanizer"
   run_suite humanizer 240
-  start_host 4173 "$QA/d-agents"
-  run_suite agents 300
+  start_host 4173 "$QA/d-myai"
+  run_suite myai 240
   NEXT=""
 fi
 

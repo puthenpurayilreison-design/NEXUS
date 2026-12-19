@@ -63,20 +63,28 @@ pub async fn probe(path: &Path) -> Option<Probe> {
     ])
     .arg(path)
     .stdin(Stdio::null());
-    let out = tokio::time::timeout(Duration::from_secs(25), cmd.output()).await.ok()?.ok()?;
+    let out = tokio::time::timeout(Duration::from_secs(25), cmd.output())
+        .await
+        .ok()?
+        .ok()?;
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
     Some(read_probe(&v))
 }
 
 fn read_probe(v: &serde_json::Value) -> Probe {
-    let text = |s: &serde_json::Value, k: &str| s.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let text = |s: &serde_json::Value, k: &str| {
+        s.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string()
+    };
     let streams = v
         .get("streams")
         .and_then(|s| s.as_array())
         .map(|list| {
             list.iter()
                 .map(|s| {
-                    let cover = s.pointer("/disposition/attached_pic").and_then(|x| x.as_i64()) == Some(1);
+                    let cover = s
+                        .pointer("/disposition/attached_pic")
+                        .and_then(|x| x.as_i64())
+                        == Some(1);
                     let fmt = text(s, "sample_fmt");
                     let bits: u32 = text(s, "bits_per_raw_sample").parse().unwrap_or(0);
                     Stream {
@@ -122,12 +130,19 @@ pub async fn run(
         return Err(NexusError::Cancelled);
     }
     let mut cmd = crate::tokio_cmd_no_window(bin);
-    cmd.args(["-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats"])
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
+    cmd.args([
+        "-hide_banner",
+        "-nostdin",
+        "-y",
+        "-progress",
+        "pipe:1",
+        "-nostats",
+    ])
+    .args(args)
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .kill_on_drop(true);
     own_process_group(&mut cmd);
     let mut child = cmd
         .spawn()
@@ -217,9 +232,38 @@ impl CardEncoder {
     /// The same quality step as `-crf` of the processor's encoder.
     fn settings(self, crf: &str) -> Vec<String> {
         let list: Vec<&str> = match self {
-            Self::Nvidia => vec!["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", crf, "-b:v", "0", "-spatial-aq", "1", "-pix_fmt", "yuv420p"],
-            Self::Intel => vec!["-c:v", "h264_qsv", "-preset", "medium", "-global_quality", crf, "-pix_fmt", "nv12"],
-            Self::Amd => vec!["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", crf, "-qp_p", crf, "-pix_fmt", "yuv420p"],
+            Self::Nvidia => vec![
+                "-c:v",
+                "h264_nvenc",
+                "-preset",
+                "p5",
+                "-tune",
+                "hq",
+                "-rc",
+                "vbr",
+                "-cq",
+                crf,
+                "-b:v",
+                "0",
+                "-spatial-aq",
+                "1",
+                "-pix_fmt",
+                "yuv420p",
+            ],
+            Self::Intel => vec![
+                "-c:v",
+                "h264_qsv",
+                "-preset",
+                "medium",
+                "-global_quality",
+                crf,
+                "-pix_fmt",
+                "nv12",
+            ],
+            Self::Amd => vec![
+                "-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", crf, "-qp_p",
+                crf, "-pix_fmt", "yuv420p",
+            ],
         };
         list.into_iter().map(String::from).collect()
     }
@@ -231,12 +275,28 @@ pub async fn card_encoder() -> Option<CardEncoder> {
         .get_or_init(|| async {
             let bin = ConverterManager::find_binary("ffmpeg")?;
             for card in [CardEncoder::Nvidia, CardEncoder::Intel, CardEncoder::Amd] {
-                let mut args: Vec<String> = ["-hide_banner", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=0.4"].map(String::from).to_vec();
+                let mut args: Vec<String> = [
+                    "-hide_banner",
+                    "-nostdin",
+                    "-loglevel",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc2=s=640x360:r=30:d=0.4",
+                ]
+                .map(String::from)
+                .to_vec();
                 args.extend(card.settings("23"));
                 args.extend(["-f", "null", "-"].map(String::from));
                 let mut cmd = crate::tokio_cmd_no_window(&bin);
-                cmd.args(&args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
-                let tried = tokio::time::timeout(std::time::Duration::from_secs(12), cmd.status()).await;
+                cmd.args(&args)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .kill_on_drop(true);
+                let tried =
+                    tokio::time::timeout(std::time::Duration::from_secs(12), cmd.status()).await;
                 if matches!(tried, Ok(Ok(s)) if s.success()) {
                     return Some(card);
                 }
@@ -249,10 +309,18 @@ pub async fn card_encoder() -> Option<CardEncoder> {
 /// The same work with the card as the encoder. `None` when there is nothing to
 /// encode as H.264.
 pub fn on_card(args: &[String], card: CardEncoder) -> Option<Vec<String>> {
-    let from = args.windows(2).position(|w| w[0] == "-c:v" && w[1] == "libx264")?;
+    let from = args
+        .windows(2)
+        .position(|w| w[0] == "-c:v" && w[1] == "libx264")?;
     let crf = args[from..].windows(2).find(|w| w[0] == "-crf")?[1].clone();
     // `-c:v libx264 -preset x -crf y -pix_fmt z`
-    let to = from + 2 + args[from + 2..].chunks(2).take_while(|c| matches!(c[0].as_str(), "-preset" | "-crf" | "-pix_fmt")).count() * 2;
+    let to = from
+        + 2
+        + args[from + 2..]
+            .chunks(2)
+            .take_while(|c| matches!(c[0].as_str(), "-preset" | "-crf" | "-pix_fmt"))
+            .count()
+            * 2;
     let mut out = args[..from].to_vec();
     out.extend(card.settings(&crf));
     out.extend_from_slice(&args[to..]);
@@ -266,13 +334,34 @@ pub fn reason(stderr: &str) -> String {
     for (mark, text) in [
         ("no space left", "The disk is full."),
         ("not enough space", "The disk is full."),
-        ("permission denied", "The folder or the file cannot be written or read."),
-        ("invalid data found", "This file is damaged, or it is not what its name says."),
-        ("moov atom not found", "This video is incomplete: its recording or download was interrupted."),
-        ("does not contain any stream", "The file has nothing that fits the chosen format."),
-        ("matches no streams", "The file has nothing that fits the chosen format."),
-        ("unknown encoder", "This copy of FFmpeg cannot write the chosen format."),
-        ("cannot allocate memory", "There is not enough memory for this file."),
+        (
+            "permission denied",
+            "The folder or the file cannot be written or read.",
+        ),
+        (
+            "invalid data found",
+            "This file is damaged, or it is not what its name says.",
+        ),
+        (
+            "moov atom not found",
+            "This video is incomplete: its recording or download was interrupted.",
+        ),
+        (
+            "does not contain any stream",
+            "The file has nothing that fits the chosen format.",
+        ),
+        (
+            "matches no streams",
+            "The file has nothing that fits the chosen format.",
+        ),
+        (
+            "unknown encoder",
+            "This copy of FFmpeg cannot write the chosen format.",
+        ),
+        (
+            "cannot allocate memory",
+            "There is not enough memory for this file.",
+        ),
     ] {
         if low.contains(mark) {
             return text.into();
@@ -302,10 +391,24 @@ mod tests {
         let words = |t: &str| t.split(' ').map(String::from).collect::<Vec<_>>();
         let cpu = words("-i a.mkv -map 0:V:0 -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -vf scale=2 -c:a copy out.mp4");
         let nv = on_card(&cpu, CardEncoder::Nvidia).unwrap().join(" ");
-        assert!(nv.starts_with("-i a.mkv -map 0:V:0 -c:v h264_nvenc ") && nv.contains("-cq 19 ") && nv.ends_with(" -vf scale=2 -c:a copy out.mp4"), "{nv}");
+        assert!(
+            nv.starts_with("-i a.mkv -map 0:V:0 -c:v h264_nvenc ")
+                && nv.contains("-cq 19 ")
+                && nv.ends_with(" -vf scale=2 -c:a copy out.mp4"),
+            "{nv}"
+        );
         assert!(!nv.contains("-crf") && !nv.contains("libx264"));
-        assert_eq!(on_card(&words("-i a.webm -c:v libvpx-vp9 -crf 33 out.webm"), CardEncoder::Intel), None);
-        assert_eq!(on_card(&words("-i a.mkv -c:v copy out.mp4"), CardEncoder::Intel), None);
+        assert_eq!(
+            on_card(
+                &words("-i a.webm -c:v libvpx-vp9 -crf 33 out.webm"),
+                CardEncoder::Intel
+            ),
+            None
+        );
+        assert_eq!(
+            on_card(&words("-i a.mkv -c:v copy out.mp4"), CardEncoder::Intel),
+            None
+        );
     }
 
     #[test]
@@ -324,7 +427,10 @@ mod tests {
     #[test]
     fn reasons_are_readable() {
         assert_eq!(reason("x\n[mov @ 1] moov atom not found\nfile.mp4: Invalid data found when processing input\n"), "This file is damaged, or it is not what its name says.");
-        assert_eq!(reason("[libx264] width not divisible by 2 (321x241)\nConversion failed!\n"), "FFmpeg stopped: [libx264] width not divisible by 2 (321x241)");
+        assert_eq!(
+            reason("[libx264] width not divisible by 2 (321x241)\nConversion failed!\n"),
+            "FFmpeg stopped: [libx264] width not divisible by 2 (321x241)"
+        );
         assert_eq!(reason(""), "FFmpeg stopped: FFmpeg did not say why.");
     }
 
@@ -336,19 +442,46 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let out = dir.path().join("a.mp4").to_string_lossy().into_owned();
         // Debug output is far larger than a pipe: the old loop stopped here.
-        let args: Vec<String> = ["-loglevel", "debug", "-f", "lavfi", "-i", "testsrc2=s=320x240:d=4:r=30", "-c:v", "libx264", "-preset", "ultrafast", &out]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
+        let args: Vec<String> = [
+            "-loglevel",
+            "debug",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=s=320x240:d=4:r=30",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            &out,
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
         let (_keep, mut rx) = watch::channel(false);
         let mut seen = 0;
-        tokio::time::timeout(Duration::from_secs(60), run(&args, Some(4.0), &mut rx, |_| seen += 1))
-            .await
-            .expect("must not hang")
-            .unwrap();
+        tokio::time::timeout(
+            Duration::from_secs(60),
+            run(&args, Some(4.0), &mut rx, |_| seen += 1),
+        )
+        .await
+        .expect("must not hang")
+        .unwrap();
         assert!(seen > 0);
 
-        let long: Vec<String> = ["-re", "-f", "lavfi", "-i", "testsrc2=s=64x64:d=600", "-f", "null", "-"].iter().map(|s| s.to_string()).collect();
+        let long: Vec<String> = [
+            "-re",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=s=64x64:d=600",
+            "-f",
+            "null",
+            "-",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
         let (tx, mut rx) = watch::channel(false);
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(400)).await;

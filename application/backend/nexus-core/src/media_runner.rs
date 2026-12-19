@@ -8,9 +8,9 @@
 //!   * nothing could be stopped or tried again;
 //!   * clearing the history also erased downloads that were still running.
 
-use crate::error::{NexusError, NexusResult};
-use crate::downloader::EnqueueDownloadRequest;
 use crate::converter::ConverterManager;
+use crate::downloader::EnqueueDownloadRequest;
+use crate::error::{NexusError, NexusResult};
 use crate::media::{
     apply_progress_sample, candidate_media_files, classify_staging_artifacts, file_nonempty,
     parse_ytdlp_progress_line, probe_media_file, push_stream_lines, redact_url_for_log,
@@ -73,7 +73,10 @@ impl JobPlan {
     /// Direct files use their own name as the title, extension included.
     fn title_without_ext(&self) -> String {
         let p = Path::new(&self.title);
-        match (p.file_stem().and_then(|s| s.to_str()), p.extension().and_then(|e| e.to_str())) {
+        match (
+            p.file_stem().and_then(|s| s.to_str()),
+            p.extension().and_then(|e| e.to_str()),
+        ) {
             (Some(stem), Some(ext)) if is_video_ext(ext) => stem.to_string(),
             _ => self.title.clone(),
         }
@@ -129,7 +132,11 @@ impl StreamFacts {
     /// `size_a|size_b|vcodec|width|height|fps` (missing values print as NA).
     fn parse(payload: &str) -> Self {
         let f: Vec<&str> = payload.split('|').map(str::trim).collect();
-        let n = |i: usize| f.get(i).and_then(|v| v.parse::<f64>().ok()).filter(|v| *v > 0.0);
+        let n = |i: usize| {
+            f.get(i)
+                .and_then(|v| v.parse::<f64>().ok())
+                .filter(|v| *v > 0.0)
+        };
         let bytes = match (n(0), n(1)) {
             (Some(a), Some(b)) => Some((a + b) as u64),
             (Some(a), None) => Some(a as u64),
@@ -192,13 +199,19 @@ impl FileFacts {
             .stdin(std::process::Stdio::null())
             .output()
             .ok()?;
-        serde_json::from_slice(&out.stdout).ok().map(|v| Self::from_json(&v))
+        serde_json::from_slice(&out.stdout)
+            .ok()
+            .map(|v| Self::from_json(&v))
     }
 
     fn from_json(v: &serde_json::Value) -> Self {
-        let text = |o: &serde_json::Value, k: &str| o.get(k).and_then(|x| x.as_str()).map(String::from);
+        let text =
+            |o: &serde_json::Value, k: &str| o.get(k).and_then(|x| x.as_str()).map(String::from);
         let num = |o: &serde_json::Value, k: &str| {
-            o.get(k).and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())))
+            o.get(k).and_then(|x| {
+                x.as_f64()
+                    .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+            })
         };
         let mut f = Self::default();
         let none = Vec::new();
@@ -206,7 +219,10 @@ impl FileFacts {
             match text(s, "codec_type").as_deref() {
                 Some("video") => {
                     // The cover of a song is stored as a picture stream.
-                    let cover = s.pointer("/disposition/attached_pic").and_then(|x| x.as_i64()) == Some(1);
+                    let cover = s
+                        .pointer("/disposition/attached_pic")
+                        .and_then(|x| x.as_i64())
+                        == Some(1);
                     if cover || f.has_picture {
                         continue;
                     }
@@ -222,7 +238,10 @@ impl FileFacts {
                         let (a, b): (f64, f64) = (a.parse().ok()?, b.parse().ok()?);
                         (b > 0.0 && a > 0.0).then(|| (a / b).round() as u32)
                     });
-                    f.hdr = matches!(text(s, "color_transfer").as_deref(), Some("smpte2084" | "arib-std-b67"));
+                    f.hdr = matches!(
+                        text(s, "color_transfer").as_deref(),
+                        Some("smpte2084" | "arib-std-b67")
+                    );
                 }
                 Some("audio") if f.audio_codec.is_none() => {
                     f.audio_codec = text(s, "codec_name").map(|c| match c.as_str() {
@@ -288,13 +307,20 @@ fn title_from_url(url: &str) -> String {
     let Ok(u) = Url::parse(url.trim()) else {
         return url.trim().chars().take(80).collect();
     };
-    let host = u.host_str().unwrap_or("link").trim_start_matches("www.").to_string();
+    let host = u
+        .host_str()
+        .unwrap_or("link")
+        .trim_start_matches("www.")
+        .to_string();
     let tail = u
         .path_segments()
         .and_then(|s| s.filter(|p| !p.is_empty()).next_back())
         .map(jobs::percent_decode)
         .unwrap_or_default();
-    let q = u.query_pairs().find(|(k, _)| k == "v").map(|(_, v)| v.into_owned());
+    let q = u
+        .query_pairs()
+        .find(|(k, _)| k == "v")
+        .map(|(_, v)| v.into_owned());
     match q.or((!tail.is_empty()).then_some(tail)) {
         Some(t) => format!("{host}/{t}").chars().take(80).collect(),
         None => host,
@@ -354,7 +380,7 @@ fn row_to_entry(r: &Row) -> rusqlite::Result<MediaHistoryEntry> {
         audio_format: r.get(15)?,
         cover_path: r.get(16)?,
         stream_info: r.get(17)?,
-        sponsor_summary:r.get(19)?,
+        sponsor_summary: r.get(19)?,
         duration_secs: r.get::<_, Option<i64>>(18)?.map(|v| v.max(0) as u64),
         ..Default::default()
     })
@@ -376,7 +402,10 @@ impl MediaDownloaderManager {
     }
 
     fn live_snapshot(&self) -> std::collections::HashMap<String, LiveMediaProgress> {
-        self.live_progress.lock().map(|m| m.clone()).unwrap_or_default()
+        self.live_progress
+            .lock()
+            .map(|m| m.clone())
+            .unwrap_or_default()
     }
 
     fn max_parallel(&self) -> usize {
@@ -527,7 +556,11 @@ impl MediaDownloaderManager {
     ) -> JobPlan {
         let f = Self::choose_format(meta, req);
         let is_image = item.media_type == "image";
-        let audio = if is_image { None } else { Self::audio_target(req, f) };
+        let audio = if is_image {
+            None
+        } else {
+            Self::audio_target(req, f)
+        };
         let quality = match (&audio, is_image) {
             (Some(a), _) => audio_label(a),
             (None, true) => "Original".into(),
@@ -542,12 +575,21 @@ impl MediaDownloaderManager {
                 expected_bytes: None,
             }
         } else {
-            let ext = extension_in_url(&item.media_url)
-                .unwrap_or_else(|| if is_image { "jpg".into() } else { "mp4".into() });
+            let ext = extension_in_url(&item.media_url).unwrap_or_else(|| {
+                if is_image {
+                    "jpg".into()
+                } else {
+                    "mp4".into()
+                }
+            });
             let already_sound = item.media_type == "audio" || !is_video_ext(&ext);
             JobSource::Direct {
                 url: item.media_url.clone(),
-                album: meta.formats.iter().any(|f| f.id=="gallery-original").then(|| jobs::file_stem_from_title(&meta.title)),
+                album: meta
+                    .formats
+                    .iter()
+                    .any(|f| f.id == "gallery-original")
+                    .then(|| jobs::file_stem_from_title(&meta.title)),
                 filename: direct_filename(&item.title, &ext),
                 category: if is_image {
                     "Images"
@@ -566,7 +608,10 @@ impl MediaDownloaderManager {
             source_url: item.media_url.clone(),
             title: item.title.clone(),
             author: item.author.clone().or_else(|| meta.author.clone()),
-            thumbnail_url: item.thumbnail_url.clone().or_else(|| meta.thumbnail_url.clone()),
+            thumbnail_url: item
+                .thumbnail_url
+                .clone()
+                .or_else(|| meta.thumbnail_url.clone()),
             quality,
             audio_only: audio.is_some(),
             format_id: f.map(|f| f.id.clone()).unwrap_or_else(|| "best-mp4".into()),
@@ -590,14 +635,23 @@ impl MediaDownloaderManager {
                     .unwrap_or_else(|| "A live broadcast can be saved once it is over.".into()),
             ));
         }
-        if meta.formats.iter().any(|f|f.id=="gallery-original") && req.selected_collection_indices.as_ref().is_some_and(Vec::is_empty){return Err(NexusError::Validation("Choose at least one file.".into()));}
+        if meta.formats.iter().any(|f| f.id == "gallery-original")
+            && req
+                .selected_collection_indices
+                .as_ref()
+                .is_some_and(Vec::is_empty)
+        {
+            return Err(NexusError::Validation("Choose at least one file.".into()));
+        }
         let picked: Vec<&MediaCollectionItem> = match &req.selected_collection_indices {
-            Some(ix) if !ix.is_empty() => {
-                ix.iter().filter_map(|i| meta.collection_items.iter().find(|c| c.index == *i)).collect()
-            }
+            Some(ix) if !ix.is_empty() => ix
+                .iter()
+                .filter_map(|i| meta.collection_items.iter().find(|c| c.index == *i))
+                .collect(),
             _ if meta.is_playlist
                 && !meta.collection_items.is_empty()
-                && (meta.formats.iter().any(|f|f.id=="gallery-original") || meta.collection_items.iter().all(|c| c.requires_ytdlp)
+                && (meta.formats.iter().any(|f| f.id == "gallery-original")
+                    || meta.collection_items.iter().all(|c| c.requires_ytdlp)
                     || (req.format_id.is_none() && meta.platform == "X")) =>
             {
                 meta.collection_items.iter().collect()
@@ -605,9 +659,14 @@ impl MediaDownloaderManager {
             _ => return Ok(vec![Self::plan_single(meta, req)?]),
         };
         if picked.is_empty() {
-            return Err(NexusError::Validation("Choose at least one item to download.".into()));
+            return Err(NexusError::Validation(
+                "Choose at least one item to download.".into(),
+            ));
         }
-        Ok(picked.into_iter().map(|i| Self::plan_item(meta, i, req)).collect())
+        Ok(picked
+            .into_iter()
+            .map(|i| Self::plan_item(meta, i, req))
+            .collect())
     }
 
     // -- public API --------------------------------------------------------
@@ -651,8 +710,7 @@ impl MediaDownloaderManager {
                     continue;
                 }
             };
-            let audio = extract_audio
-                .then(|| audio_format.clone().unwrap_or_else(|| "mp3".into()));
+            let audio = extract_audio.then(|| audio_format.clone().unwrap_or_else(|| "mp3".into()));
             let plan = JobPlan {
                 platform: self
                     .detect_platform(parsed.as_str())
@@ -671,7 +729,11 @@ impl MediaDownloaderManager {
                 audio_only: audio.is_some(),
                 format_id: format_id.clone().unwrap_or_default(),
                 audio_format: audio.clone(),
-                source: JobSource::Engine { limit: None, audio: None, expected_bytes: None },
+                source: JobSource::Engine {
+                    limit: None,
+                    audio: None,
+                    expected_bytes: None,
+                },
             };
             let entry = self.insert_row(&plan)?;
             self.launch(
@@ -692,9 +754,9 @@ impl MediaDownloaderManager {
     /// Starts a finished, failed or cancelled job again with the same choice.
     /// Partial data of an interrupted transfer is picked up where it stopped.
     pub fn retry(&self, id: &str) -> NexusResult<MediaHistoryEntry> {
-        let entry = self
-            .get_entry(id)?
-            .ok_or_else(|| NexusError::NotFound("This download is no longer in the list.".into()))?;
+        let entry = self.get_entry(id)?.ok_or_else(|| {
+            NexusError::NotFound("This download is no longer in the list.".into())
+        })?;
         if matches!(entry.status.as_str(), "queued" | "downloading") {
             return Ok(entry);
         }
@@ -762,10 +824,8 @@ impl MediaDownloaderManager {
 
     /// Clears what is over. Running downloads stay, files stay.
     pub fn clear_history(&self) -> NexusResult<usize> {
-        let over: Vec<MediaHistoryEntry> = self.select(
-            "WHERE status NOT IN ('queued', 'downloading')",
-            params![],
-        )?;
+        let over: Vec<MediaHistoryEntry> =
+            self.select("WHERE status NOT IN ('queued', 'downloading')", params![])?;
         let n = self.db.with_conn(|c| {
             Ok(c.execute(
                 "DELETE FROM media_history WHERE status NOT IN ('queued', 'downloading')",
@@ -805,7 +865,10 @@ impl MediaDownloaderManager {
         for e in &mut list {
             self.enrich(e, &live);
             e.file_missing = e.status == "completed"
-                && !e.output_path.as_deref().is_some_and(|p| Path::new(p).is_file());
+                && !e
+                    .output_path
+                    .as_deref()
+                    .is_some_and(|p| Path::new(p).is_file());
         }
         Ok(list)
     }
@@ -954,7 +1017,13 @@ impl MediaDownloaderManager {
     fn launch(&self, id: String, pending: Pending) {
         let signal = self.cancels.register(&id);
         if let Ok(mut m) = self.live_progress.lock() {
-            m.insert(id.clone(), LiveMediaProgress { phase: "waiting".into(), ..Default::default() });
+            m.insert(
+                id.clone(),
+                LiveMediaProgress {
+                    phase: "waiting".into(),
+                    ..Default::default()
+                },
+            );
         }
         self.bump();
         let mgr = self.clone();
@@ -963,7 +1032,9 @@ impl MediaDownloaderManager {
             let run = std::panic::AssertUnwindSafe(mgr.run_job(&id, pending, signal));
             let result = match run.catch_unwind().await {
                 Ok(r) => r,
-                Err(_) => Err(JobError::Failed("The download stopped unexpectedly.".into())),
+                Err(_) => Err(JobError::Failed(
+                    "The download stopped unexpectedly.".into(),
+                )),
             };
             mgr.settle(&id, result).await;
         });
@@ -982,7 +1053,10 @@ impl MediaDownloaderManager {
             p = self.gate.acquire(|| self.max_parallel()) => p,
         };
         let _ = self.db.with_conn(|c| {
-            c.execute("UPDATE media_history SET status = 'downloading' WHERE id = ?1", params![id])?;
+            c.execute(
+                "UPDATE media_history SET status = 'downloading' WHERE id = ?1",
+                params![id],
+            )?;
             Ok(())
         });
         self.bump();
@@ -998,9 +1072,9 @@ impl MediaDownloaderManager {
                     m = self.inspect_url(&req.source_url) => m?,
                 };
                 let mut plans = Self::plans_for(&meta, &req)?.into_iter();
-                let first = plans
-                    .next()
-                    .ok_or_else(|| JobError::Failed("Nothing to download was found here.".into()))?;
+                let first = plans.next().ok_or_else(|| {
+                    JobError::Failed("Nothing to download was found here.".into())
+                })?;
                 self.describe_row(id, &first);
                 // The link was a list: the remaining entries join the queue.
                 for p in plans {
@@ -1015,10 +1089,12 @@ impl MediaDownloaderManager {
 
         let cover = self.spawn_cover_from_web(id, &plan);
         let out = match &plan.source {
-            JobSource::Engine { .. } => match self.run_engine(id, &plan, signal.clone(), true).await {
-                Err(JobError::AskAgain) => self.run_engine(id, &plan, signal, false).await,
-                other => other,
-            },
+            JobSource::Engine { .. } => {
+                match self.run_engine(id, &plan, signal.clone(), true).await {
+                    Err(JobError::AskAgain) => self.run_engine(id, &plan, signal, false).await,
+                    other => other,
+                }
+            }
             JobSource::Direct { .. } => self.run_direct(id, &plan, signal).await,
         };
         if let Some(h) = cover {
@@ -1071,7 +1147,10 @@ impl MediaDownloaderManager {
                 }
                 self.logger.info(
                     "media",
-                    &format!("Completed {} download: '{}' ({} bytes)", plan.platform, plan.title, size),
+                    &format!(
+                        "Completed {} download: '{}' ({} bytes)",
+                        plan.platform, plan.title, size
+                    ),
                 );
                 self.finish_live(id);
                 self.ensure_cover(id, &path).await;
@@ -1096,7 +1175,8 @@ impl MediaDownloaderManager {
                     )?;
                     Ok(())
                 });
-                self.logger.error("media", &format!("Job {id} failed: {clean}"));
+                self.logger
+                    .error("media", &format!("Job {id} failed: {clean}"));
                 self.finish_live(id);
             }
         }
@@ -1119,7 +1199,12 @@ impl MediaDownloaderManager {
         mut cancel: CancelSignal,
         quick: bool,
     ) -> Result<PathBuf, JobError> {
-        let JobSource::Engine { limit, audio, expected_bytes } = &plan.source else {
+        let JobSource::Engine {
+            limit,
+            audio,
+            expected_bytes,
+        } = &plan.source
+        else {
             return Err(JobError::Failed("Wrong job kind.".into()));
         };
         self.ensure_ytdlp_engine().await?;
@@ -1180,7 +1265,12 @@ impl MediaDownloaderManager {
                 if ffmpeg.is_some() && target != "wav" {
                     // Title, artist and cover inside the file: that is what a
                     // music player shows.
-                    cmd.args(["--embed-metadata", "--embed-thumbnail", "--convert-thumbnails", "jpg"]);
+                    cmd.args([
+                        "--embed-metadata",
+                        "--embed-thumbnail",
+                        "--convert-thumbnails",
+                        "jpg",
+                    ]);
                 }
             }
             None => {
@@ -1189,7 +1279,10 @@ impl MediaDownloaderManager {
         }
         // The site has just been read to show the options: go on from there.
         let mut note = None;
-        if let Some(json) = quick.then(|| crate::media::known(&plan.source_url)).flatten() {
+        if let Some(json) = quick
+            .then(|| crate::media::known(&plan.source_url))
+            .flatten()
+        {
             let at = std::env::temp_dir().join(format!("nexus-{id}.info.json"));
             if std::fs::write(&at, json).is_ok() {
                 cmd.arg("--load-info-json").arg(&at);
@@ -1251,7 +1344,10 @@ impl MediaDownloaderManager {
         if !status.success() && !cosmetic_only {
             let mut msg = jobs::short_extractor_error(&log);
             if msg == "The source did not explain why." {
-                msg = format!("The media engine stopped with code {}.", status.code().unwrap_or(-1));
+                msg = format!(
+                    "The media engine stopped with code {}.",
+                    status.code().unwrap_or(-1)
+                );
             }
             let left = classify_staging_artifacts(&staging);
             if left.contains("not merged") {
@@ -1287,7 +1383,8 @@ impl MediaDownloaderManager {
         })?;
 
         // The library shows what was really saved.
-        let sponsor_summary=sponsors.summary(said.sponsor_chapters.as_ref(),said.original,said.finished);
+        let sponsor_summary =
+            sponsors.summary(said.sponsor_chapters.as_ref(), said.original, said.finished);
         let facts = said.facts;
         let title = said.title.filter(|t| !t.trim().is_empty());
         let _ = self.db.with_conn(|c| {
@@ -1359,9 +1456,12 @@ impl MediaDownloaderManager {
                     l.eta_secs = None;
                 });
             }
-        } else if let Some(p)=t.strip_prefix("NEXUS_SB_CHAPTERS:") {got.sponsor_chapters=serde_json::from_str(p).ok();
-        } else if let Some(p)=t.strip_prefix("NEXUS_SB_ORIGINAL:") {got.original=p.parse().ok();
-        } else if let Some(p)=t.strip_prefix("NEXUS_SB_FINAL:") {got.finished=p.parse().ok();
+        } else if let Some(p) = t.strip_prefix("NEXUS_SB_CHAPTERS:") {
+            got.sponsor_chapters = serde_json::from_str(p).ok();
+        } else if let Some(p) = t.strip_prefix("NEXUS_SB_ORIGINAL:") {
+            got.original = p.parse().ok();
+        } else if let Some(p) = t.strip_prefix("NEXUS_SB_FINAL:") {
+            got.finished = p.parse().ok();
         } else if let Some(p) = t.strip_prefix("NEXUS_META:") {
             got.facts = StreamFacts::parse(p);
             let bytes = got.facts.bytes;
@@ -1390,13 +1490,26 @@ impl MediaDownloaderManager {
         plan: &JobPlan,
         mut cancel: CancelSignal,
     ) -> Result<PathBuf, JobError> {
-        let JobSource::Direct { url, filename, category, extract_to, album } = &plan.source else {
+        let JobSource::Direct {
+            url,
+            filename,
+            category,
+            extract_to,
+            album,
+        } = &plan.source
+        else {
             return Err(JobError::Failed("Wrong job kind.".into()));
         };
         let library = self.media_dir()?;
         // A video that is only needed for its sound never enters the library.
         let staging = staging_dir_for(&library, id);
-        let dir = if extract_to.is_some() { staging.clone() } else if let Some(name)=album {library.join(name)} else { library.clone() };
+        let dir = if extract_to.is_some() {
+            staging.clone()
+        } else if let Some(name) = album {
+            library.join(name)
+        } else {
+            library.clone()
+        };
         let dl = self.downloader.enqueue(EnqueueDownloadRequest {
             url: url.clone(),
             filename: Some(filename.clone()),
@@ -1427,7 +1540,8 @@ impl MediaDownloaderManager {
                     "completed" => break PathBuf::from(cur.final_path),
                     "failed" => {
                         return Err(JobError::Failed(
-                            cur.error_msg.unwrap_or_else(|| "The transfer failed.".into()),
+                            cur.error_msg
+                                .unwrap_or_else(|| "The transfer failed.".into()),
                         ))
                     }
                     "cancelled" => return Err(JobError::Cancelled),
@@ -1445,20 +1559,24 @@ impl MediaDownloaderManager {
             ));
         }
 
-        let Some(target) = extract_to else { return Ok(file) };
+        let Some(target) = extract_to else {
+            return Ok(file);
+        };
         self.set_live(id, |l| {
             l.phase = "extracting_audio".into();
             l.progress_pct = 0.0;
             l.speed_bps = None;
             l.eta_secs = None;
         });
-        let job = self.converter.enqueue(crate::converter::ConversionRequest {
-            source_path: file.to_string_lossy().into_owned(),
-            target_format: target.clone(),
-            quality_preset: Some("studio".into()),
-            preserve_metadata: Some(true),
-            output_dir: Some(dir.to_string_lossy().into_owned()),
-        })?;
+        let job = self
+            .converter
+            .enqueue(crate::converter::ConversionRequest {
+                source_path: file.to_string_lossy().into_owned(),
+                target_format: target.clone(),
+                quality_preset: Some("studio".into()),
+                preserve_metadata: Some(true),
+                output_dir: Some(dir.to_string_lossy().into_owned()),
+            })?;
         self.set_live(id, |l| l.conversion_id = Some(job.id.clone()));
         loop {
             tokio::select! {
@@ -1494,7 +1612,8 @@ impl MediaDownloaderManager {
                     }
                     "failed" => {
                         return Err(JobError::Failed(
-                            j.error_msg.unwrap_or_else(|| "The audio could not be extracted.".into()),
+                            j.error_msg
+                                .unwrap_or_else(|| "The audio could not be extracted.".into()),
                         ))
                     }
                     "cancelled" => return Err(JobError::Cancelled),
@@ -1517,7 +1636,13 @@ impl MediaDownloaderManager {
     ) -> Option<tokio::task::JoinHandle<()>> {
         let dir = self.covers_dir.clone()?;
         let url = plan.thumbnail_url.clone()?;
-        if self.get_entry(id).ok().flatten().and_then(|e| e.cover_path).is_some_and(|p| Path::new(&p).is_file()) {
+        if self
+            .get_entry(id)
+            .ok()
+            .flatten()
+            .and_then(|e| e.cover_path)
+            .is_some_and(|p| Path::new(&p).is_file())
+        {
             return None;
         }
         let same_host = match (Url::parse(&url), Url::parse(&plan.source_url)) {
@@ -1528,16 +1653,22 @@ impl MediaDownloaderManager {
         Some(tokio::spawn(async move {
             let check = url.clone();
             let allowed = same_host
-                || tokio::task::spawn_blocking(move || crate::live::validate_public_http_url(&check).is_ok())
-                    .await
-                    .unwrap_or(false);
+                || tokio::task::spawn_blocking(move || {
+                    crate::live::validate_public_http_url(&check).is_ok()
+                })
+                .await
+                .unwrap_or(false);
             if !allowed {
                 return;
             }
-            let Some(bytes) = mgr.fetch_small(&url, 12 * 1024 * 1024).await else { return };
+            let Some(bytes) = mgr.fetch_small(&url, 12 * 1024 * 1024).await else {
+                return;
+            };
             let target = dir.join(format!("{id}.jpg"));
             let out = target.clone();
-            let ok = tokio::task::spawn_blocking(move || write_cover(&bytes, &out)).await.unwrap_or(false);
+            let ok = tokio::task::spawn_blocking(move || write_cover(&bytes, &out))
+                .await
+                .unwrap_or(false);
             if ok {
                 mgr.set_cover(&id, &target);
             }
@@ -1545,7 +1676,14 @@ impl MediaDownloaderManager {
     }
 
     async fn fetch_small(&self, url: &str, cap: usize) -> Option<Vec<u8>> {
-        let mut resp = self.http().get(url).send().await.ok()?.error_for_status().ok()?;
+        let mut resp = self
+            .http()
+            .get(url)
+            .send()
+            .await
+            .ok()?
+            .error_for_status()
+            .ok()?;
         let mut out = Vec::new();
         while let Ok(Some(c)) = resp.chunk().await {
             out.extend_from_slice(&c);
@@ -1569,23 +1707,42 @@ impl MediaDownloaderManager {
 
     /// No picture from the source: take one from the file itself.
     async fn ensure_cover(&self, id: &str, file: &Path) {
-        let Some(dir) = self.covers_dir.clone() else { return };
-        let Ok(Some(entry)) = self.get_entry(id) else { return };
-        if entry.cover_path.as_deref().is_some_and(|p| Path::new(p).is_file()) {
+        let Some(dir) = self.covers_dir.clone() else {
+            return;
+        };
+        let Ok(Some(entry)) = self.get_entry(id) else {
+            return;
+        };
+        if entry
+            .cover_path
+            .as_deref()
+            .is_some_and(|p| Path::new(p).is_file())
+        {
             return;
         }
-        let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        let ext = file
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
         let target = dir.join(format!("{id}.jpg"));
         let _ = std::fs::create_dir_all(&dir);
         let (src, out) = (file.to_path_buf(), target.clone());
-        let ok = if matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp") {
+        let ok = if matches!(
+            ext.as_str(),
+            "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp"
+        ) {
             tokio::task::spawn_blocking(move || {
-                std::fs::read(&src).map(|b| write_cover(&b, &out)).unwrap_or(false)
+                std::fs::read(&src)
+                    .map(|b| write_cover(&b, &out))
+                    .unwrap_or(false)
             })
             .await
             .unwrap_or(false)
         } else {
-            let Some(ffmpeg) = ConverterManager::find_binary("ffmpeg") else { return };
+            let Some(ffmpeg) = ConverterManager::find_binary("ffmpeg") else {
+                return;
+            };
             // A frame after the first seconds avoids black or title frames; a
             // very short clip falls back to its first one. For sound files the
             // same call picks the embedded cover.
@@ -1594,7 +1751,15 @@ impl MediaDownloaderManager {
                 let mut cmd = crate::tokio_cmd_no_window(&ffmpeg);
                 cmd.args(["-v", "error", "-nostdin", "-y", "-ss", seek, "-i"])
                     .arg(&src)
-                    .args(["-an", "-frames:v", "1", "-vf", "scale='min(640,iw)':-2", "-q:v", "4"])
+                    .args([
+                        "-an",
+                        "-frames:v",
+                        "1",
+                        "-vf",
+                        "scale='min(640,iw)':-2",
+                        "-q:v",
+                        "4",
+                    ])
                     .arg(&out);
                 let ran = jobs::run_tool(cmd, Duration::from_secs(20)).await;
                 if ran.is_ok_and(|o| o.status.success()) && file_nonempty(&out) {
@@ -1621,7 +1786,9 @@ impl MediaDownloaderManager {
         let Ok(dir) = self.media_dir() else { return };
         let probe = staging_dir_for(&dir, "x");
         let Some(root) = probe.parent() else { return };
-        let Ok(rd) = std::fs::read_dir(root) else { return };
+        let Ok(rd) = std::fs::read_dir(root) else {
+            return;
+        };
         for e in rd.flatten() {
             let old = e
                 .metadata()
@@ -1689,7 +1856,9 @@ fn commit_from_staging(
     let root = std::fs::canonicalize(staging).unwrap_or_else(|_| staging.to_path_buf());
     let mut found = candidate_media_files(staging);
     if let Some(p) = printed.filter(|p| {
-        std::fs::canonicalize(p).map(|c| c.starts_with(&root)).unwrap_or(false)
+        std::fs::canonicalize(p)
+            .map(|c| c.starts_with(&root))
+            .unwrap_or(false)
     }) {
         found.insert(0, p);
     }
@@ -1706,7 +1875,11 @@ fn commit_from_staging(
     if let Some(w) = wanted_ext {
         let right: Vec<PathBuf> = found
             .iter()
-            .filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(w)))
+            .filter(|p| {
+                p.extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|e| e.eq_ignore_ascii_case(w))
+            })
             .cloned()
             .collect();
         if !right.is_empty() {
@@ -1733,19 +1906,31 @@ fn commit_from_staging(
     }
     if why.is_empty() {
         let left = classify_staging_artifacts(staging);
-        return Err(if left.is_empty() { "No file was produced.".into() } else { format!("{left}.") });
+        return Err(if left.is_empty() {
+            "No file was produced.".into()
+        } else {
+            format!("{left}.")
+        });
     }
     why.dedup();
     Err(why.join(" "))
 }
 
 fn write_cover(bytes: &[u8], target: &Path) -> bool {
-    let Ok(img) = image::load_from_memory(bytes) else { return false };
-    let small = if img.width() > 640 { img.resize(640, 640, image::imageops::FilterType::Triangle) } else { img };
+    let Ok(img) = image::load_from_memory(bytes) else {
+        return false;
+    };
+    let small = if img.width() > 640 {
+        img.resize(640, 640, image::imageops::FilterType::Triangle)
+    } else {
+        img
+    };
     if let Some(p) = target.parent() {
         let _ = std::fs::create_dir_all(p);
     }
-    let Ok(mut f) = std::fs::File::create(target) else { return false };
+    let Ok(mut f) = std::fs::File::create(target) else {
+        return false;
+    };
     let ok = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut f, 84)
         .encode_image(&small.to_rgb8())
         .is_ok();
@@ -1785,7 +1970,10 @@ mod tests {
         assert_eq!(f.bytes, Some(150));
         assert_eq!(f.describe().as_deref(), Some("1920 × 804, H.264, 30 fps"));
         assert_eq!(f.class().as_deref(), Some("1080p"));
-        assert_eq!(StreamFacts::parse("NA|NA|NA|NA|NA|NA"), StreamFacts::default());
+        assert_eq!(
+            StreamFacts::parse("NA|NA|NA|NA|NA|NA"),
+            StreamFacts::default()
+        );
         assert_eq!(StreamFacts::default().describe(), None);
         assert_eq!(StreamFacts::parse("7|NA|none|NA|NA|NA").bytes, Some(7));
     }
@@ -1800,7 +1988,10 @@ mod tests {
             "format": {"duration":"61.6"}
         });
         let f = FileFacts::from_json(&v);
-        assert_eq!(f.describe().as_deref(), Some("3840 × 2160, HEVC, 60 fps, HDR"));
+        assert_eq!(
+            f.describe().as_deref(),
+            Some("3840 × 2160, HEVC, 60 fps, HDR")
+        );
         assert_eq!(f.picture.class().as_deref(), Some("4K"));
         assert_eq!(f.duration_secs, Some(62));
         let song = serde_json::json!({
@@ -1813,16 +2004,28 @@ mod tests {
         let f = FileFacts::from_json(&song);
         assert!(!f.has_picture, "a cover is not a video");
         assert_eq!(f.describe().as_deref(), Some("MP3, 320 kbps, 44.1 kHz"));
-        assert_eq!(FileFacts::from_json(&serde_json::json!({})).describe(), None);
+        assert_eq!(
+            FileFacts::from_json(&serde_json::json!({})).describe(),
+            None
+        );
     }
 
     #[test]
     fn names_never_double_the_extension() {
         assert_eq!(direct_filename("Clip.mp4", "mp4"), "Clip.mp4");
         assert_eq!(direct_filename("Clip.MP4", "mp4"), "Clip.mp4");
-        assert_eq!(direct_filename("Intervista v1.2", "mp4"), "Intervista v1.2.mp4");
-        assert_eq!(title_from_url("https://www.youtube.com/watch?v=abc123"), "youtube.com/abc123");
-        assert_eq!(title_from_url("https://a.b/dir/My%20Clip.mp4"), "a.b/My Clip.mp4");
+        assert_eq!(
+            direct_filename("Intervista v1.2", "mp4"),
+            "Intervista v1.2.mp4"
+        );
+        assert_eq!(
+            title_from_url("https://www.youtube.com/watch?v=abc123"),
+            "youtube.com/abc123"
+        );
+        assert_eq!(
+            title_from_url("https://a.b/dir/My%20Clip.mp4"),
+            "a.b/My Clip.mp4"
+        );
         assert_eq!(title_from_url("https://a.b/"), "a.b");
         assert_eq!(recorded_quality("Best (1080p)"), "1080p");
         assert_eq!(recorded_quality("MP3 320 kbps"), "MP3 320 kbps");
@@ -1873,26 +2076,56 @@ mod tests {
         assert_eq!(all[1].source_url, "https://example.com/v/1");
         let some = MediaDownloaderManager::plans_for(
             &meta,
-            &MediaDownloadRequest { selected_collection_indices: Some(vec![2]), ..request(None) },
+            &MediaDownloadRequest {
+                selected_collection_indices: Some(vec![2]),
+                ..request(None)
+            },
         )
         .unwrap();
         assert_eq!(some.len(), 1);
         assert_eq!(some[0].title, "Episodio 2");
         let none = MediaDownloaderManager::plans_for(
             &meta,
-            &MediaDownloadRequest { selected_collection_indices: Some(vec![9]), ..request(None) },
+            &MediaDownloadRequest {
+                selected_collection_indices: Some(vec![9]),
+                ..request(None)
+            },
         );
         assert!(none.is_err());
     }
 
     #[test]
     fn gallery_selection_stays_under_one_safe_album_directory() {
-        let meta=MediaMetadata {title:"../A/B".into(),is_playlist:true,formats:vec![MediaFormatOption{id:"gallery-original".into(),..Default::default()}],collection_items:(1..=2).map(|index|MediaCollectionItem{index,title:format!("photo {index}"),media_url:format!("https://i.imgur.com/{index}.jpg"),media_type:"image".into(),thumbnail_url:None,duration_secs:None,author:None,requires_ytdlp:false}).collect(),..Default::default()};
-        let pick=|indices|MediaDownloadRequest{selected_collection_indices:Some(indices),..request(None)};
-        let plans=MediaDownloaderManager::plans_for(&meta,&pick(vec![2])).unwrap();
-        assert_eq!(plans.len(),1);assert!(plans[0].source_url.ends_with("/2.jpg"));
+        let meta = MediaMetadata {
+            title: "../A/B".into(),
+            is_playlist: true,
+            formats: vec![MediaFormatOption {
+                id: "gallery-original".into(),
+                ..Default::default()
+            }],
+            collection_items: (1..=2)
+                .map(|index| MediaCollectionItem {
+                    index,
+                    title: format!("photo {index}"),
+                    media_url: format!("https://i.imgur.com/{index}.jpg"),
+                    media_type: "image".into(),
+                    thumbnail_url: None,
+                    duration_secs: None,
+                    author: None,
+                    requires_ytdlp: false,
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let pick = |indices| MediaDownloadRequest {
+            selected_collection_indices: Some(indices),
+            ..request(None)
+        };
+        let plans = MediaDownloaderManager::plans_for(&meta, &pick(vec![2])).unwrap();
+        assert_eq!(plans.len(), 1);
+        assert!(plans[0].source_url.ends_with("/2.jpg"));
         assert!(matches!(&plans[0].source,JobSource::Direct{album:Some(name),..} if name=="A-B"));
-        assert!(MediaDownloaderManager::plans_for(&meta,&pick(vec![])).is_err());
+        assert!(MediaDownloaderManager::plans_for(&meta, &pick(vec![])).is_err());
     }
 
     #[test]

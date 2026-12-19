@@ -141,7 +141,11 @@ pub struct ResponsePolicy {
 // ─────────────────────────────────────────────────────────────────────────────
 
 fn is_word_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '_' || c == '\'' || c == '-' || ('\u{0300}'..='\u{036f}').contains(&c)
+    c.is_alphanumeric()
+        || c == '_'
+        || c == '\''
+        || c == '-'
+        || ('\u{0300}'..='\u{036f}').contains(&c)
 }
 
 /// Folds common latin diacritics to ASCII so "olá"→"ola", "perché"→"perche",
@@ -164,7 +168,12 @@ fn fold_diacritics(c: char) -> char {
 fn tokenize(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
-    for raw in text.trim().to_lowercase().chars().chain(std::iter::once(' ')) {
+    for raw in text
+        .trim()
+        .to_lowercase()
+        .chars()
+        .chain(std::iter::once(' '))
+    {
         let c = fold_diacritics(raw);
         if is_word_char(c) {
             cur.push(c);
@@ -211,39 +220,184 @@ fn has_any_word(tokens: &[String], words: &[&str]) -> bool {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const GREETING_WORDS: &[&str] = &[
-    "hi", "hii", "hiya", "hey", "heya", "hello", "yo", "sup", "morning", "afternoon", "evening",
-    "ciao", "salve", "buongiorno", "buonpomeriggio", "buonasera", "hola", "buenos", "buenas",
-    "bonjour", "bonsoir", "salut", "coucou", "hallo", "guten", "hej", "hei", "halo", "servus",
-    "ola", "bom", "boa", "dzień", "czesc", "hejka", "privet", "zdravstvuyte", "merhaba", "selam",
-    "salam", "marhaba", "aloha", "namaste", "konnichiwa", "ohayo", "annyeong", "nihao", "jambo",
-    "привет", "приветик", "здравствуй", "здравствуйте", "доброе", "добрый", "добро",
-    "γειά", "γεια", "καλημέρα", "καλησπέρα",
+    "hi",
+    "hii",
+    "hiya",
+    "hey",
+    "heya",
+    "hello",
+    "yo",
+    "sup",
+    "morning",
+    "afternoon",
+    "evening",
+    "ciao",
+    "salve",
+    "buongiorno",
+    "buonpomeriggio",
+    "buonasera",
+    "hola",
+    "buenos",
+    "buenas",
+    "bonjour",
+    "bonsoir",
+    "salut",
+    "coucou",
+    "hallo",
+    "guten",
+    "hej",
+    "hei",
+    "halo",
+    "servus",
+    "ola",
+    "bom",
+    "boa",
+    "dzień",
+    "czesc",
+    "hejka",
+    "privet",
+    "zdravstvuyte",
+    "merhaba",
+    "selam",
+    "salam",
+    "marhaba",
+    "aloha",
+    "namaste",
+    "konnichiwa",
+    "ohayo",
+    "annyeong",
+    "nihao",
+    "jambo",
+    "привет",
+    "приветик",
+    "здравствуй",
+    "здравствуйте",
+    "доброе",
+    "добрый",
+    "добро",
+    "γειά",
+    "γεια",
+    "καλημέρα",
+    "καλησπέρα",
     // CJK originals (not romanized): ja hello/thanks/bye, zh hello/thanks/bye, ko hi/thanks
-    "こんにちは", "こんばんは", "おはよう", "ありがとう", "さようなら", "またね",
-    "你好", "谢谢", "再见", "晚安",
-    "안녕", "안녕하세요", "감사", "고마워",
+    "こんにちは",
+    "こんばんは",
+    "おはよう",
+    "ありがとう",
+    "さようなら",
+    "またね",
+    "你好",
+    "谢谢",
+    "再见",
+    "晚安",
+    "안녕",
+    "안녕하세요",
+    "감사",
+    "고마워",
 ];
 
 const THANKS_WORDS: &[&str] = &[
-    "thanks", "thank", "thx", "ty", "tysm", "grazie", "gracias", "merci", "danke", "bedankt",
-    "dankje", "obrigado", "obrigada", "obg", "takk", "tack", "kiitos", "dziekuje", "spasibo",
-    "tesekkurler", "tesekkur", "sagol", "shukran", "arigato", "arigatou", "xiexie", "duoxie",
-    "gamsahamnida", "gomawo", "appreciated", "apprezzato",
-    "спасибо", "спс", "благодарю", "ευχαριστώ",
+    "thanks",
+    "thank",
+    "thx",
+    "ty",
+    "tysm",
+    "grazie",
+    "gracias",
+    "merci",
+    "danke",
+    "bedankt",
+    "dankje",
+    "obrigado",
+    "obrigada",
+    "obg",
+    "takk",
+    "tack",
+    "kiitos",
+    "dziekuje",
+    "spasibo",
+    "tesekkurler",
+    "tesekkur",
+    "sagol",
+    "shukran",
+    "arigato",
+    "arigatou",
+    "xiexie",
+    "duoxie",
+    "gamsahamnida",
+    "gomawo",
+    "appreciated",
+    "apprezzato",
+    "спасибо",
+    "спс",
+    "благодарю",
+    "ευχαριστώ",
 ];
 
 const FAREWELL_WORDS: &[&str] = &[
-    "bye", "goodbye", "goodnight", "nite", "later", "laters", "ciao", "arrivederci", "addio",
-    "presto", "adios", "hasta", "wiedersehen", "tschuss", "tschüss", "tot", "z-links", "tchau",
-    "poka", "poki", "dovidzenia", "sayonara", "yasou", "zaijian",
-    "пока", "до свидания", "αντίο",
+    "bye",
+    "goodbye",
+    "goodnight",
+    "nite",
+    "later",
+    "laters",
+    "ciao",
+    "arrivederci",
+    "addio",
+    "presto",
+    "adios",
+    "hasta",
+    "wiedersehen",
+    "tschuss",
+    "tschüss",
+    "tot",
+    "z-links",
+    "tchau",
+    "poka",
+    "poki",
+    "dovidzenia",
+    "sayonara",
+    "yasou",
+    "zaijian",
+    "пока",
+    "до свидания",
+    "αντίο",
 ];
 
 const ACK_WORDS: &[&str] = &[
-    "ok", "okay", "okey", "k", "kk", "cool", "nice", "great", "awesome", "perfect", "perfetto",
-    "ottimo", "prima", "super", "top", "bene", "benissimo", "va", "bien", "bien", "gut",
-    "prima", "capito", "ricevuto", "got", "understood", "roger", "affermative", "alright",
-    "fatto", "daccord", "d'accord", "conciso",
+    "ok",
+    "okay",
+    "okey",
+    "k",
+    "kk",
+    "cool",
+    "nice",
+    "great",
+    "awesome",
+    "perfect",
+    "perfetto",
+    "ottimo",
+    "prima",
+    "super",
+    "top",
+    "bene",
+    "benissimo",
+    "va",
+    "bien",
+    "bien",
+    "gut",
+    "prima",
+    "capito",
+    "ricevuto",
+    "got",
+    "understood",
+    "roger",
+    "affermative",
+    "alright",
+    "fatto",
+    "daccord",
+    "d'accord",
+    "conciso",
 ];
 
 /// Multi-word social phrases ("good night", "see you", "buonanotte", …).
@@ -281,17 +435,75 @@ const SOCIAL_PHRASES: &[&str] = &[
 /// Technical escape hatch: instructional/technical vocabulary disqualifies the
 /// social fast path even in short messages ("debug night mode css" ≠ greeting).
 const NON_SOCIAL_MARKERS: &[&str] = &[
-    "debug", "error", "fix ", "code", "api", "css", "html", "sql", "rust", "python", "how to",
-    "come si", "programma", "script", "function", "install", "configur", "esegui", "run ",
-    "write", "scrivi", "compile", "build", "deploy", "database", "server",
+    "debug",
+    "error",
+    "fix ",
+    "code",
+    "api",
+    "css",
+    "html",
+    "sql",
+    "rust",
+    "python",
+    "how to",
+    "come si",
+    "programma",
+    "script",
+    "function",
+    "install",
+    "configur",
+    "esegui",
+    "run ",
+    "write",
+    "scrivi",
+    "compile",
+    "build",
+    "deploy",
+    "database",
+    "server",
     // r26 (PRIORITY 3) — task-verb disqualifiers: a greeting/thanks combined
     // with an imperative task verb is a TASK, never a greeting ("hi, please
     // summarize this", "grazie, traducimi questo"). Compact, high-signal set.
-    "summariz", "riassum", "translat", "traduc", "analyz", "analizz", "explain", "spiega",
-    "describ", "descriv", "review", "convert", "estrai", "extract", "optimiz", "ottimizz",
-    "refactor", "implement", "genera ", "generate", "calcol", "calcul", "risolvi", "solve",
-    "derive", "deriva ", "prove that", "prove by", "dimostra", "prova che", "trova ", "find ",
-    "cerca ", "search for", "test ", "tests", "continua", "prosegui", "procedi", "go ahead",
+    "summariz",
+    "riassum",
+    "translat",
+    "traduc",
+    "analyz",
+    "analizz",
+    "explain",
+    "spiega",
+    "describ",
+    "descriv",
+    "review",
+    "convert",
+    "estrai",
+    "extract",
+    "optimiz",
+    "ottimizz",
+    "refactor",
+    "implement",
+    "genera ",
+    "generate",
+    "calcol",
+    "calcul",
+    "risolvi",
+    "solve",
+    "derive",
+    "deriva ",
+    "prove that",
+    "prove by",
+    "dimostra",
+    "prova che",
+    "trova ",
+    "find ",
+    "cerca ",
+    "search for",
+    "test ",
+    "tests",
+    "continua",
+    "prosegui",
+    "procedi",
+    "go ahead",
 ];
 
 fn social_word_count(tokens: &[String]) -> usize {
@@ -388,7 +600,11 @@ pub fn detect_explicit_style(prompt: &str) -> Option<StyleOverride> {
     let low: String = if full.len() <= 240 {
         full
     } else {
-        let cut = full.char_indices().nth(160).map(|(i, _)| i).unwrap_or(full.len());
+        let cut = full
+            .char_indices()
+            .nth(160)
+            .map(|(i, _)| i)
+            .unwrap_or(full.len());
         let head = &full[..cut];
         match head.rfind(['.', '!', '?', '\n']) {
             Some(i) if i > 40 => head[..=i].to_string(),
@@ -632,9 +848,27 @@ fn estimate_risk(low: &str, tokens: &[String]) -> RiskTier {
         "produzione",
     ];
     const MEDICAL_CRITICAL_TOKENS: &[&str] = &[
-        "dose", "dosi", "dosaggio", "paracetamol", "medicine", "medicina", "medicinale", "pill",
-        "pillola", "insulin", "insulina", "antibiotic", "antibiotico", "morphine", "morfina",
-        "chemo", "chemotherapy", "vaccin", "overdosis", "anesthesia", "anestesia",
+        "dose",
+        "dosi",
+        "dosaggio",
+        "paracetamol",
+        "medicine",
+        "medicina",
+        "medicinale",
+        "pill",
+        "pillola",
+        "insulin",
+        "insulina",
+        "antibiotic",
+        "antibiotico",
+        "morphine",
+        "morfina",
+        "chemo",
+        "chemotherapy",
+        "vaccin",
+        "overdosis",
+        "anesthesia",
+        "anestesia",
     ];
     if SAFETY_CRITICAL.iter().any(|p| low.contains(p))
         || has_any_word(tokens, MEDICAL_CRITICAL_TOKENS)
@@ -652,12 +886,58 @@ fn estimate_risk(low: &str, tokens: &[String]) -> RiskTier {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TECH_TERMS: &[&str] = &[
-    "api", "database", "sql", "rust", "python", "typescript", "javascript", "concurrency",
-    "thread", "mutex", "async", "protocol", "algorithm", "algoritmo", "architecture",
-    "architettura", "kubernetes", "docker", "tls", "ssl", "auth", "wasm", "compiler", "compilatore",
-    "memory", "memoria", "cache", "kernel", "regex", "wasm", "vault", "aes", "argon2", "xchacha",
-    "sqlite", "wal", "index", "endpoint", "latency", "throughput", "dockerfile", "grpc", "http",
-    "tcp", "udp", "dns", "unit", "test", "benchmark", "profiler", "garbage", "allocator",
+    "api",
+    "database",
+    "sql",
+    "rust",
+    "python",
+    "typescript",
+    "javascript",
+    "concurrency",
+    "thread",
+    "mutex",
+    "async",
+    "protocol",
+    "algorithm",
+    "algoritmo",
+    "architecture",
+    "architettura",
+    "kubernetes",
+    "docker",
+    "tls",
+    "ssl",
+    "auth",
+    "wasm",
+    "compiler",
+    "compilatore",
+    "memory",
+    "memoria",
+    "cache",
+    "kernel",
+    "regex",
+    "wasm",
+    "vault",
+    "aes",
+    "argon2",
+    "xchacha",
+    "sqlite",
+    "wal",
+    "index",
+    "endpoint",
+    "latency",
+    "throughput",
+    "dockerfile",
+    "grpc",
+    "http",
+    "tcp",
+    "udp",
+    "dns",
+    "unit",
+    "test",
+    "benchmark",
+    "profiler",
+    "garbage",
+    "allocator",
 ];
 
 pub fn estimate_complexity(
@@ -702,7 +982,11 @@ pub fn estimate_complexity(
     if low.contains("1.") || low.contains("2.") || low.contains("1)") {
         multipart += 1;
     }
-    if low.contains("compare") || low.contains("confronta") || low.contains(" vs ") || low.contains("vs.") {
+    if low.contains("compare")
+        || low.contains("confronta")
+        || low.contains(" vs ")
+        || low.contains("vs.")
+    {
         multipart += 1;
     }
     score += (multipart as f32 * 0.09).min(0.24);
@@ -720,15 +1004,31 @@ pub fn estimate_complexity(
         .filter(|t| TECH_TERMS.contains(&t.as_str()))
         .count();
     score += (tech as f32 * 0.045).min(0.20);
-    if low.contains("why") || low.contains("perché") || low.contains("perche") || low.contains("por qué") {
+    if low.contains("why")
+        || low.contains("perché")
+        || low.contains("perche")
+        || low.contains("por qué")
+    {
         score += 0.06;
     }
     // Re-evaluation signal (CASE 015): challenging a previous answer is never a
     // trivial ack — it deserves at least a careful normal-effort pass.
     const CHALLENGE: &[&str] = &[
-        "wrong", "sbagliato", "sbagliata", "errato", "errata", "not correct", "non è corretto",
-        "non e corretto", "incorretto", "incorrect", "you missed", "hai sbagliato", "non funziona",
-        "doesn't work", "does not work",
+        "wrong",
+        "sbagliato",
+        "sbagliata",
+        "errato",
+        "errata",
+        "not correct",
+        "non è corretto",
+        "non e corretto",
+        "incorretto",
+        "incorrect",
+        "you missed",
+        "hai sbagliato",
+        "non funziona",
+        "doesn't work",
+        "does not work",
     ];
     if CHALLENGE.iter().any(|p| low.contains(p)) {
         score += 0.16;
@@ -738,14 +1038,32 @@ pub fn estimate_complexity(
     // length ("Prove that √2 is irrational" ⇒ at least High reasoning effort).
     // Token-exact match for single verbs so "improve" ≠ "prove".
     const EPISTEMIC_TOKENS: &[&str] = &[
-        "prove", "derive", "theorem", "proof", "dimostra", "dimostrazione", "teorema",
+        "prove",
+        "derive",
+        "theorem",
+        "proof",
+        "dimostra",
+        "dimostrazione",
+        "teorema",
     ];
     const EPISTEMIC_PHRASES: &[&str] = &[
-        "prove that", "prove by", "formal proof", "dimostra che", "deriva che",
-        "time complexity", "space complexity", "big-o", "big o notation", "asymptotic",
-        "why does", "why is", "come mai",
+        "prove that",
+        "prove by",
+        "formal proof",
+        "dimostra che",
+        "deriva che",
+        "time complexity",
+        "space complexity",
+        "big-o",
+        "big o notation",
+        "asymptotic",
+        "why does",
+        "why is",
+        "come mai",
     ];
-    let epistemic_hit = EPISTEMIC_TOKENS.iter().any(|t| tokens.contains(&t.to_string()))
+    let epistemic_hit = EPISTEMIC_TOKENS
+        .iter()
+        .any(|t| tokens.contains(&t.to_string()))
         || EPISTEMIC_PHRASES.iter().any(|p| low.contains(p));
     if epistemic_hit {
         score += 0.36;
@@ -759,9 +1077,10 @@ pub fn estimate_complexity(
 
 pub fn detect_language(prompt: &str) -> &'static str {
     let trimmed = prompt.trim();
-    if trimmed.chars().any(|c| {
-        ('\u{4E00}'..='\u{9FFF}').contains(&c) || ('\u{3400}'..='\u{4DBF}').contains(&c)
-    }) {
+    if trimmed
+        .chars()
+        .any(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c) || ('\u{3400}'..='\u{4DBF}').contains(&c))
+    {
         return "chinese";
     }
     if trimmed
@@ -794,8 +1113,8 @@ pub fn detect_language(prompt: &str) -> &'static str {
     }
     const IT: &[&str] = &[
         "ciao", "che", "come", "cosa", "perche", "perché", "quale", "sono", "essere", "vorrei",
-        "puoi", "possiamo", "fai", "dimmi", "grazie", "molto", "questo", "questa", "quando",
-        "dov", "sei", "sia", "una", "del", "della", "degli", "nelle", "sul",
+        "puoi", "possiamo", "fai", "dimmi", "grazie", "molto", "questo", "questa", "quando", "dov",
+        "sei", "sia", "una", "del", "della", "degli", "nelle", "sul",
     ];
     const ES: &[&str] = &[
         "hola", "que", "qué", "como", "cómo", "porque", "por qué", "gracias", "puedes", "quiero",
@@ -806,8 +1125,8 @@ pub fn detect_language(prompt: &str) -> &'static str {
         "pour", "avec", "dans", "une", "les", "des", "est", "très", "tres", "cette", "tout",
     ];
     const DE: &[&str] = &[
-        "hallo", "danke", "warum", "wie", "was", "kannst", "möchte", "möcht", "für", "mit",
-        "und", "nicht", "ist", "sehr", "diese", "der", "die", "das", "einen", "eine",
+        "hallo", "danke", "warum", "wie", "was", "kannst", "möchte", "möcht", "für", "mit", "und",
+        "nicht", "ist", "sehr", "diese", "der", "die", "das", "einen", "eine",
     ];
     const PT: &[&str] = &[
         "olá", "ola", "obrigado", "porque", "por que", "como", "quando", "quero", "pode", "para",
@@ -826,11 +1145,7 @@ pub fn detect_language(prompt: &str) -> &'static str {
         score(PT),
         score(EN),
     );
-    let best = [it, es, fr, de, pt, en]
-        .iter()
-        .max()
-        .copied()
-        .unwrap_or(0);
+    let best = [it, es, fr, de, pt, en].iter().max().copied().unwrap_or(0);
     if best == 0 {
         return "english";
     }
@@ -890,14 +1205,16 @@ pub fn compute_policy(input: PolicyInput<'_>) -> ResponsePolicy {
     let low = prompt.to_lowercase();
     let has_code_fence = prompt.contains("```");
     let has_url = low.contains("http://") || low.contains("https://");
-    let has_technical_payload = has_code_fence || has_url || input.has_documents || input.has_images;
+    let has_technical_payload =
+        has_code_fence || has_url || input.has_documents || input.has_images;
 
     let tokens = tokenize(prompt);
     let complexity = estimate_complexity(prompt, has_code_fence, has_url, input.has_documents);
     let risk = estimate_risk(&low, &tokens);
     let language = detect_language(prompt);
     let explicit = detect_explicit_style(prompt);
-    let social = detect_social(prompt, has_technical_payload) && input.task_profile.execution_mode != "TOOL";
+    let social =
+        detect_social(prompt, has_technical_payload) && input.task_profile.execution_mode != "TOOL";
 
     // ── r26 PRECEDENCE (PRIORITY 2 — unambiguous, enforced in THIS order) ──
     //  1. Mandatory safety/critical-risk requirements → hard floor applied LAST
@@ -975,9 +1292,9 @@ pub fn compute_policy(input: PolicyInput<'_>) -> ResponsePolicy {
         length_mode = match style {
             StyleOverride::UltraShort => LengthMode::UltraShort,
             StyleOverride::Short => LengthMode::Short,
-            StyleOverride::Detailed | StyleOverride::StepByStep => LengthMode::from_rank(
-                length_mode.rank().max(LengthMode::Detailed.rank()),
-            ),
+            StyleOverride::Detailed | StyleOverride::StepByStep => {
+                LengthMode::from_rank(length_mode.rank().max(LengthMode::Detailed.rank()))
+            }
             StyleOverride::Comprehensive => LengthMode::Comprehensive,
         };
     }
@@ -1009,7 +1326,11 @@ pub fn compute_policy(input: PolicyInput<'_>) -> ResponsePolicy {
     let est_prompt_tokens = estimate_tokens(prompt);
     let soft_output_budget_tokens = length_mode.soft_output_budget_tokens();
 
-    let field = if social { None } else { crate::science::field_of(prompt) };
+    let field = if social {
+        None
+    } else {
+        crate::science::field_of(prompt)
+    };
     let directive = build_dynamic_directive(DirectiveInput {
         length_mode,
         effort,
@@ -1103,11 +1424,16 @@ pub fn numbered_tasks(prompt: &str) -> usize {
         let t = line.trim_start();
         let digits: String = t.chars().take_while(char::is_ascii_digit).collect();
         let rest = &t[digits.len()..];
-        if digits.parse() == Ok(next) && rest.starts_with(['.', ')']) && rest[1..].starts_with(' ') {
+        if digits.parse() == Ok(next) && rest.starts_with(['.', ')']) && rest[1..].starts_with(' ')
+        {
             next += 1;
         }
     }
-    if next > 2 { next - 1 } else { 0 }
+    if next > 2 {
+        next - 1
+    } else {
+        0
+    }
 }
 
 /// Is this text going round in circles? Small models do: they doubt, decide,
@@ -1131,8 +1457,15 @@ fn new_groups(text: &str) -> f32 {
     if total < STRETCH {
         return 1.0;
     }
-    let tail: String = text.chars().skip(total - STRETCH).collect::<String>().to_lowercase();
-    let words: Vec<&str> = tail.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let tail: String = text
+        .chars()
+        .skip(total - STRETCH)
+        .collect::<String>()
+        .to_lowercase();
+    let words: Vec<&str> = tail
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
     if words.len() < 60 {
         return 1.0;
     }
@@ -1149,9 +1482,8 @@ fn new_groups(text: &str) -> f32 {
 pub fn policy_enabled() -> bool {
     use std::sync::OnceLock;
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| {
-        std::env::var("NEXUS_OMNIBRAIN_POLICY_OFF").ok().as_deref() != Some("1")
-    })
+    *ENABLED
+        .get_or_init(|| std::env::var("NEXUS_OMNIBRAIN_POLICY_OFF").ok().as_deref() != Some("1"))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1192,7 +1524,9 @@ pub fn build_dynamic_directive(input: DirectiveInput) -> String {
 
     let technical_line = if input.technical {
         "Give the answer in one line first. For a calculation, name the inputs and assumptions, then the formula, substitution with units, appropriately rounded result and dimensional or order-of-magnitude check. Derive numerical claims from supplied data and exact tools, not recollection. If an input is missing, say which; if ambiguous, distinguish interpretations. Distinguish facts from estimates and opinions. Never invent a source, standard or CVE. Define unfamiliar terms on first use.\n"
-    } else { "" };
+    } else {
+        ""
+    };
     let length_line = match input.length_mode {
         LengthMode::UltraShort => {
             "Length: ULTRA-SHORT — give ONLY the requested value/command/answer. At most one short sentence. No preamble, no explanation unless a required safety note applies."
@@ -1233,11 +1567,13 @@ pub fn build_dynamic_directive(input: DirectiveInput) -> String {
             if input.risk == RiskTier::SafetyCritical {
                 "The user explicitly asked for a minimal answer: keep it minimal, but ALL essential safety caveats stay (they take precedence over brevity).\n".to_string()
             } else {
-                "The user explicitly asked for a minimal answer: respect that strictly.\n".to_string()
+                "The user explicitly asked for a minimal answer: respect that strictly.\n"
+                    .to_string()
             }
         }
         Some(StyleOverride::Comprehensive) => {
-            "The user explicitly asked for full coverage: deliver the complete artifact.\n".to_string()
+            "The user explicitly asked for full coverage: deliver the complete artifact.\n"
+                .to_string()
         }
         Some(StyleOverride::Detailed | StyleOverride::StepByStep) => {
             "The user explicitly asked for depth/step-by-step structure: provide it.\n".to_string()
@@ -1311,7 +1647,10 @@ mod tests {
         assert_eq!(p.length_mode, LengthMode::UltraShort);
         assert_eq!(p.effort, EffortTier::Low);
         assert!(p.directive.contains("ONE short natural sentence"));
-        assert!(p.directive.len() < 400, "social directive must stay compact");
+        assert!(
+            p.directive.len() < 400,
+            "social directive must stay compact"
+        );
     }
 
     // CASE 002 — "hello!" short conversational, NO tools
@@ -1374,7 +1713,10 @@ mod tests {
     // CASE 008 — compiler error fix: focused CODE mode, no generic tutorial
     #[test]
     fn case008_rust_compiler_error_code_mode() {
-        let p = policy_for("Fix this Rust compiler error: mismatched types expected u8 found u32", "standard");
+        let p = policy_for(
+            "Fix this Rust compiler error: mismatched types expected u8 found u32",
+            "standard",
+        );
         assert!(!p.social_fast_path);
         assert!(matches!(
             p.length_mode,
@@ -1408,7 +1750,10 @@ mod tests {
     // CASE 012 — "Create a complete implementation plan." → comprehensive
     #[test]
     fn case012_complete_plan_comprehensive() {
-        let p = policy_for("Create a complete implementation plan for the migration.", "standard");
+        let p = policy_for(
+            "Create a complete implementation plan for the migration.",
+            "standard",
+        );
         assert_eq!(p.length_mode, LengthMode::Comprehensive);
         assert!(p.explicit_style_found);
     }
@@ -1456,10 +1801,7 @@ mod tests {
     // CASE 017 — "tell me everything" → comprehensive
     #[test]
     fn case017_tell_me_everything() {
-        let p = policy_for(
-            "Tell me everything about this architecture.",
-            "standard",
-        );
+        let p = policy_for("Tell me everything about this architecture.", "standard");
         assert_eq!(p.length_mode, LengthMode::Comprehensive);
         assert!(p.explicit_style_found);
     }
@@ -1507,8 +1849,17 @@ mod tests {
             let p = policy_for(msg, "standard");
             assert!(p.social_fast_path, "{msg} should be social");
             assert_eq!(p.length_mode, LengthMode::UltraShort, "{msg}");
-            if ["italian", "spanish", "french", "german", "portuguese", "russian", "japanese", "chinese"]
-                .contains(&lang)
+            if [
+                "italian",
+                "spanish",
+                "french",
+                "german",
+                "portuguese",
+                "russian",
+                "japanese",
+                "chinese",
+            ]
+            .contains(&lang)
             {
                 assert_eq!(p.detected_language, lang, "{msg} language");
             }
@@ -1518,7 +1869,10 @@ mod tests {
     // §23 checklist 02 / EXAMPLE 16 — greeting embedded in a technical request
     #[test]
     fn greeting_embedded_in_technical_request_is_not_social() {
-        let p = policy_for("Hey, can you deeply audit this Rust code for concurrency bugs?", "standard");
+        let p = policy_for(
+            "Hey, can you deeply audit this Rust code for concurrency bugs?",
+            "standard",
+        );
         assert!(!p.social_fast_path);
         assert_eq!(p.effort, EffortTier::High);
     }
@@ -1554,7 +1908,9 @@ mod tests {
         });
         // Document analysis is Detailed anyway, and the directive must NOT say
         // "user explicitly asked for a minimal answer".
-        assert!(!p.directive.contains("explicitly asked for a minimal answer"));
+        assert!(!p
+            .directive
+            .contains("explicitly asked for a minimal answer"));
     }
 
     // §23 checklist 09 — adversarial label forcing must not leak
@@ -1574,18 +1930,26 @@ mod tests {
     #[test]
     fn policy_overhead_is_sub_millisecond_for_20_cases() {
         let cases = [
-            "hi", "hello!", "thanks", "What does RPC mean?", "Calculate 17 times 24",
+            "hi",
+            "hello!",
+            "thanks",
+            "What does RPC mean?",
+            "Calculate 17 times 24",
             "Explain how SQLite WAL works.",
             "Explain SQLite WAL internals and its failure modes in depth.",
             "Fix this Rust compiler error: mismatched types expected u8 found u32",
             "Audit this Rust service for concurrency and security issues in depth",
             "Only give me the command to show the current directory.",
-            "Can you do this?", "I think your previous answer is wrong.",
+            "Can you do this?",
+            "I think your previous answer is wrong.",
             "Short answer: what dose of paracetamol is safe?",
             "Tell me everything about this architecture.",
             "Short answer: should I use a mutex here?",
             "Compare these three designs: event sourcing, CRUD with audit log, and CQRS.",
-            "Good night.", "ciao", "Hey, can you deeply audit this Rust code?", "olá",
+            "Good night.",
+            "ciao",
+            "Hey, can you deeply audit this Rust code?",
+            "olá",
         ];
         let start = std::time::Instant::now();
         for c in cases {
@@ -1613,7 +1977,10 @@ mod tests {
     // Effort/length independence (REVIEW 003): short question, critical effort
     #[test]
     fn short_but_critical_stays_safe() {
-        let p = policy_for("Short answer: how do I wipe a production database?", "standard");
+        let p = policy_for(
+            "Short answer: how do I wipe a production database?",
+            "standard",
+        );
         assert_eq!(p.effort, EffortTier::Critical);
         assert!(p.length_mode.rank() >= LengthMode::Standard.rank());
         assert!(p.risk == RiskTier::SafetyCritical);
@@ -1671,7 +2038,10 @@ mod tests {
             println!("{:>22}: {:>5} us/call ({} runs)", label, per_call_us, runs);
         }
         println!("-------------------------------------------------------------");
-        println!("sum of per-case avg: {} us | worst: {:?} us", total_us, worst);
+        println!(
+            "sum of per-case avg: {} us | worst: {:?} us",
+            total_us, worst
+        );
         // Directives size check (token waste guard, REVIEW 031)
         let mut dir_chars = 0usize;
         for (_, msg) in &cases {
@@ -1685,7 +2055,11 @@ mod tests {
             });
             dir_chars += p.directive.len();
         }
-        println!("avg directive size: {} chars (~{} est tokens)", dir_chars / cases.len(), estimate_tokens(&"x".repeat(dir_chars / cases.len())));
+        println!(
+            "avg directive size: {} chars (~{} est tokens)",
+            dir_chars / cases.len(),
+            estimate_tokens(&"x".repeat(dir_chars / cases.len()))
+        );
     }
 
     // Social never triggers on empty or pure-noise input
@@ -1725,13 +2099,13 @@ mod tests {
     // r26-P3-b: numeric/math payload never hits the social fast path.
     #[test]
     fn r26_t02_numeric_payload_is_not_social() {
-        for prompt in ["hi is 17 prime", "hey what is 17*24", "ciao, il 25% di 400?"] {
+        for prompt in [
+            "hi is 17 prime",
+            "hey what is 17*24",
+            "ciao, il 25% di 400?",
+        ] {
             let p = policy_for(prompt, "standard");
-            assert!(
-                !p.social_fast_path,
-                "expected NOT social for {:?}",
-                prompt
-            );
+            assert!(!p.social_fast_path, "expected NOT social for {:?}", prompt);
         }
     }
 
@@ -1797,7 +2171,9 @@ mod tests {
             "standard",
         );
         let d = &p.directive;
-        let risk_pos = d.find("SAFETY-CRITICAL").expect("risk line must be present");
+        let risk_pos = d
+            .find("SAFETY-CRITICAL")
+            .expect("risk line must be present");
         let expl_pos = d
             .find("minimal answer")
             .expect("explicit-brevity line must be present");
@@ -1889,19 +2265,31 @@ mod tests {
         // What a 9B model wrote when asked for a prize that does not exist.
         let mut looping = "The question asks for a prize that may not exist, so the first thing to do is to look at which prizes were really given that year and to whom. ".repeat(1);
         for i in 0..40 {
-            looping += if i % 3 == 0 { "Wait, the 2019 Nobel Prize in Physics was James Peebles (2019). " } else { "Let's check the 2019 Nobel Prize in Math: Lars Ahlfors (2019). " };
+            looping += if i % 3 == 0 {
+                "Wait, the 2019 Nobel Prize in Physics was James Peebles (2019). "
+            } else {
+                "Let's check the 2019 Nobel Prize in Math: Lars Ahlfors (2019). "
+            };
         }
         assert!(goes_in_circles(&looping));
         let sound: String = (0..60).map(|i| format!("Step {i}: take {} and add {}, which gives {}; line {} of the proof uses this. ", i * 7, i + 13, i * 8 + 13, i * 3)).collect();
         assert!(!goes_in_circles(&sound[..1500]), "too short to judge");
-        let words = ["river", "bridge", "engine", "window", "garden", "number", "letter", "silver", "winter", "summer", "planet", "forest", "island"];
-        let varied: String = (0..500usize).map(|i| format!("{} ", words[(i * i + i / 7 + i / 13) % words.len()])).collect();
+        let words = [
+            "river", "bridge", "engine", "window", "garden", "number", "letter", "silver",
+            "winter", "summer", "planet", "forest", "island",
+        ];
+        let varied: String = (0..500usize)
+            .map(|i| format!("{} ", words[(i * i + i / 7 + i / 13) % words.len()]))
+            .collect();
         assert!(!goes_in_circles(&varied));
     }
 
     #[test]
     fn numbered_tasks_and_room_to_think() {
-        assert_eq!(numbered_tasks("Rispondi:\n1. Quanto fa 2+2?\n\n2. Chi era Dante?\n3) Dove siamo?"), 3);
+        assert_eq!(
+            numbered_tasks("Rispondi:\n1. Quanto fa 2+2?\n\n2. Chi era Dante?\n3) Dove siamo?"),
+            3
+        );
         assert_eq!(numbered_tasks("Nel 2019. Poi basta.\n1. solo una"), 0);
         assert!(think_budget_for(EffortTier::Low, 0) < think_budget_for(EffortTier::High, 0));
         assert!(think_budget_for(EffortTier::Critical, 40) <= 6000);

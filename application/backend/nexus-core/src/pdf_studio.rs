@@ -249,14 +249,20 @@ impl PdfStudioManager {
     }
 
     fn clean_stem(raw_name: &str) -> String {
-        let stem = Path::new(raw_name).file_stem().and_then(|s| s.to_str()).unwrap_or("document");
+        let stem = Path::new(raw_name)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("document");
         file_stem_from_title(stem)
     }
 
     /// A name somebody typed: "Report v1.2" has no file ending to cut off.
     fn typed_stem(name: &str) -> String {
         let n = name.trim();
-        let n = n.strip_suffix(".pdf").or_else(|| n.strip_suffix(".PDF")).unwrap_or(n);
+        let n = n
+            .strip_suffix(".pdf")
+            .or_else(|| n.strip_suffix(".PDF"))
+            .unwrap_or(n);
         file_stem_from_title(n)
     }
 
@@ -549,7 +555,11 @@ impl PdfStudioManager {
             &if res.parts.len() == 1 {
                 pages_said(res.total_pages_exported)
             } else {
-                format!("{} in {} files", pages_said(res.total_pages_exported), res.parts.len())
+                format!(
+                    "{} in {} files",
+                    pages_said(res.total_pages_exported),
+                    res.parts.len()
+                )
             },
         );
 
@@ -665,9 +675,18 @@ impl PdfStudioManager {
                 base_stem.to_string()
             } else if mode == "split_each_page" {
                 // Numbers of equal length keep the files in order.
-                format!("{set} page {:0w$}", indices0[0] + 1, w = total_visual.to_string().len())
+                format!(
+                    "{set} page {:0w$}",
+                    indices0[0] + 1,
+                    w = total_visual.to_string().len()
+                )
             } else {
-                format!("{set} part {:0w$}, {}", g_idx + 1, pages_label(label), w = groups.len().to_string().len())
+                format!(
+                    "{set} part {:0w$}, {}",
+                    g_idx + 1,
+                    pages_label(label),
+                    w = groups.len().to_string().len()
+                )
             };
             let part_path = crate::free_path(out_dir, &wanted, "pdf");
             let part_filename = file_name(&part_path);
@@ -771,7 +790,11 @@ impl PdfStudioManager {
             let base = self.studio_dir("PDF-to-Images")?;
             let mut n = 1;
             loop {
-                let d = base.join(if n == 1 { stem.clone() } else { format!("{stem} ({n})") });
+                let d = base.join(if n == 1 {
+                    stem.clone()
+                } else {
+                    format!("{stem} ({n})")
+                });
                 if !d.exists() {
                     break d;
                 }
@@ -787,7 +810,14 @@ impl PdfStudioManager {
 
         let res = tokio::task::spawn_blocking(move || -> NexusResult<PdfImagesExportResult> {
             let mut exported_items = Vec::with_capacity(req_c.images.len());
-            let digits = req_c.images.iter().map(|i| i.page_number).max().unwrap_or(1).to_string().len();
+            let digits = req_c
+                .images
+                .iter()
+                .map(|i| i.page_number)
+                .max()
+                .unwrap_or(1)
+                .to_string()
+                .len();
 
             for item in &req_c.images {
                 let staged = Path::new(&item.staged_path);
@@ -817,7 +847,8 @@ impl PdfStudioManager {
             let zf = BufWriter::new(File::create(&zip_path)?);
             let mut writer = zip::ZipWriter::new(zf);
             // Pictures are packed already.
-            let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            let opts =
+                SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
 
             for exp in &exported_items {
                 writer
@@ -894,8 +925,15 @@ impl PdfStudioManager {
             .filter(|s| !s.trim().is_empty())
             .or(req.display_name.as_deref())
             .unwrap_or("Document");
-        let typed = req.output_filename.as_deref().is_some_and(|s| !s.trim().is_empty());
-        let stem = if typed { Self::typed_stem(raw_base) } else { Self::clean_stem(raw_base) };
+        let typed = req
+            .output_filename
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty());
+        let stem = if typed {
+            Self::typed_stem(raw_base)
+        } else {
+            Self::clean_stem(raw_base)
+        };
         let wanted = match (typed, req.watermark_enabled) {
             (true, _) => stem,
             (false, true) => format!("{stem} with watermark"),
@@ -937,13 +975,20 @@ impl PdfStudioManager {
     }
 
     /// Make searchable: the words read by OCR in the page go under the original pages.
-    pub async fn searchable(&self, req: crate::ocr_layer::OcrLayerRequest) -> NexusResult<crate::ocr_layer::OcrLayerResult> {
+    pub async fn searchable(
+        &self,
+        req: crate::ocr_layer::OcrLayerRequest,
+    ) -> NexusResult<crate::ocr_layer::OcrLayerResult> {
         let src = PathBuf::from(&req.source_path);
         if !src.is_file() {
-            return Err(NexusError::Validation("The PDF is no longer there. Open it again.".into()));
+            return Err(NexusError::Validation(
+                "The PDF is no longer there. Open it again.".into(),
+            ));
         }
         if req.pages.len() > 2000 || req.pages.iter().any(|p| p.words.len() > 20_000) {
-            return Err(NexusError::Validation("Too many pages or words in one go.".into()));
+            return Err(NexusError::Validation(
+                "Too many pages or words in one go.".into(),
+            ));
         }
         let out_dir = self.studio_dir("Searchable")?;
         let stem = Self::clean_stem(req.display_name.as_deref().unwrap_or("Document"));
@@ -969,7 +1014,15 @@ impl PdfStudioManager {
             page_count,
             &format!("Text on {} · {words} words", pages_said(touched)),
         );
-        Ok(crate::ocr_layer::OcrLayerResult { filename, output_path, page_count, pages_with_new_text: touched, words, input_bytes, output_bytes })
+        Ok(crate::ocr_layer::OcrLayerResult {
+            filename,
+            output_path,
+            page_count,
+            pages_with_new_text: touched,
+            words,
+            input_bytes,
+            output_bytes,
+        })
     }
 
     fn watermark_and_clean_blocking(
@@ -1027,7 +1080,9 @@ impl PdfStudioManager {
             let colour = parse_hex_rgb_f32(&req.color_hex);
             let words = req.text.as_deref().map(str::trim).unwrap_or("").to_string();
             if !is_image_wm && words.is_empty() {
-                return Err(NexusError::Validation("Write the text of the watermark first.".into()));
+                return Err(NexusError::Validation(
+                    "Write the text of the watermark first.".into(),
+                ));
             }
             // The built-in font of a PDF writes western European text only. Any
             // other script used to leave blank spaces: it is drawn instead.
@@ -1037,22 +1092,22 @@ impl PdfStudioManager {
                 let img = if drawn {
                     pictures::draw_words(&words, colour)?
                 } else {
-                let logo_p = req
-                    .logo_staged_path
-                    .as_deref()
-                    .filter(|s| !s.trim().is_empty())
-                    .ok_or_else(|| {
-                        NexusError::Validation(
+                    let logo_p =
+                        req.logo_staged_path
+                            .as_deref()
+                            .filter(|s| !s.trim().is_empty())
+                            .ok_or_else(|| {
+                                NexusError::Validation(
                             "Upload a PNG, JPG, or WebP logo image for Logo Watermark mode.".into(),
                         )
-                    })?;
-                let img = pictures::open(Path::new(logo_p))?.image;
-                // Enough for print at this size; a 40-megapixel logo is not.
-                if img.width().max(img.height()) > 1600 {
-                    img.resize(1600, 1600, image::imageops::FilterType::Lanczos3)
-                } else {
-                    img
-                }
+                            })?;
+                    let img = pictures::open(Path::new(logo_p))?.image;
+                    // Enough for print at this size; a 40-megapixel logo is not.
+                    if img.width().max(img.height()) > 1600 {
+                        img.resize(1600, 1600, image::imageops::FilterType::Lanczos3)
+                    } else {
+                        img
+                    }
                 };
                 let (lw, lh) = img.dimensions();
                 if lw == 0 || lh == 0 {
@@ -1122,7 +1177,6 @@ impl PdfStudioManager {
                 wm_font_id = Some(fid);
             }
 
-
             // Save-state prefix stream (`q\n`) so original page transforms never leak into our watermark
             let q_save_id = doc.add_object(Stream::new(dictionary! {}, b"q\n".to_vec()));
 
@@ -1135,9 +1189,15 @@ impl PdfStudioManager {
                 let frame = page_frame(&doc, page_id);
                 let (pw, ph) = (frame.seen_w, frame.seen_h);
                 let ops = match wm_logo_info {
-                    Some((_, lw, lh)) if drawn => build_drawn_text_ops(pw, ph, &words, lw, lh, scale, rot_deg, &placement),
-                    Some((_, lw, lh)) => build_logo_watermark_ops(pw, ph, lw, lh, scale, rot_deg, &placement),
-                    None => build_text_watermark_ops(pw, ph, &words, scale, rot_deg, colour, &placement),
+                    Some((_, lw, lh)) if drawn => {
+                        build_drawn_text_ops(pw, ph, &words, lw, lh, scale, rot_deg, &placement)
+                    }
+                    Some((_, lw, lh)) => {
+                        build_logo_watermark_ops(pw, ph, lw, lh, scale, rot_deg, &placement)
+                    }
+                    None => {
+                        build_text_watermark_ops(pw, ph, &words, scale, rot_deg, colour, &placement)
+                    }
                 };
 
                 // Close the `q` around the page first, then draw from a clean start.
@@ -1201,7 +1261,11 @@ impl PdfStudioManager {
                 };
                 dict.remove(b"PieceInfo");
                 dict.remove(b"LastModified");
-                if !dict.get(b"Type").and_then(|t| t.as_name()).is_ok_and(|t| t == b"Metadata") {
+                if !dict
+                    .get(b"Type")
+                    .and_then(|t| t.as_name())
+                    .is_ok_and(|t| t == b"Metadata")
+                {
                     dict.remove(b"Metadata");
                 }
             }
@@ -1270,9 +1334,12 @@ pub fn parse_page_ranges(expr: &str, max_page: usize) -> NexusResult<Vec<(String
     // Keyboards and phones write "1–3" and "1; 3" just as often.
     let expr = expr.replace(['–', '—', '−'], "-").replace([';', '\n'], ",");
     let number = |s: &str, whole: &str| -> NexusResult<usize> {
-        s.trim()
-            .parse()
-            .map_err(|_| NexusError::Validation(format!("\"{}\" is not a page. Write for example 1-3, 5.", whole.trim())))
+        s.trim().parse().map_err(|_| {
+            NexusError::Validation(format!(
+                "\"{}\" is not a page. Write for example 1-3, 5.",
+                whole.trim()
+            ))
+        })
     };
     for raw_token in expr.split(',') {
         let token = raw_token.trim();
@@ -1281,8 +1348,16 @@ pub fn parse_page_ranges(expr: &str, max_page: usize) -> NexusResult<Vec<(String
         }
         if let Some((lhs, rhs)) = token.split_once('-') {
             // "5-" goes to the end and "-3" starts at the first page.
-            let a = if lhs.trim().is_empty() && !rhs.trim().is_empty() { 1 } else { number(lhs, token)? };
-            let b = if rhs.trim().is_empty() { max_page } else { number(rhs, token)? };
+            let a = if lhs.trim().is_empty() && !rhs.trim().is_empty() {
+                1
+            } else {
+                number(lhs, token)?
+            };
+            let b = if rhs.trim().is_empty() {
+                max_page
+            } else {
+                number(rhs, token)?
+            };
             if a == 0 || b == 0 || a > max_page || b > max_page {
                 return Err(NexusError::Validation(format!(
                     "There is no page {}: the document has {}.",
@@ -1322,20 +1397,33 @@ fn pages_said(n: usize) -> String {
 /// "p3-5" becomes "pages 3-5".
 fn pages_label(label: &str) -> String {
     let l = label.trim_start_matches('p');
-    if l.contains('-') { format!("pages {l}") } else { format!("page {l}") }
+    if l.contains('-') {
+        format!("pages {l}")
+    } else {
+        format!("page {l}")
+    }
 }
 
 fn file_name(p: &Path) -> String {
-    p.file_name().and_then(|n| n.to_str()).unwrap_or("document.pdf").to_string()
+    p.file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("document.pdf")
+        .to_string()
 }
 
 fn file_stem(p: &Path) -> String {
-    p.file_stem().and_then(|n| n.to_str()).unwrap_or("document").to_string()
+    p.file_stem()
+        .and_then(|n| n.to_str())
+        .unwrap_or("document")
+        .to_string()
 }
 
 fn open_pdf(path: &Path) -> NexusResult<Document> {
     if !path.is_file() {
-        return Err(NexusError::NotFound(format!("{} is not there any more.", file_name(path))));
+        return Err(NexusError::NotFound(format!(
+            "{} is not there any more.",
+            file_name(path)
+        )));
     }
     let doc = Document::load(path)
         .map_err(|e| NexusError::Conversion(format!("This PDF cannot be read: {e}")))?;
@@ -1385,7 +1473,11 @@ fn page_frame(doc: &Document, page_id: ObjectId) -> Frame {
     Frame {
         seen_w,
         seen_h,
-        matrix: m.iter().map(|v| format!("{v:.2}")).collect::<Vec<_>>().join(" "),
+        matrix: m
+            .iter()
+            .map(|v| format!("{v:.2}"))
+            .collect::<Vec<_>>()
+            .join(" "),
     }
 }
 
@@ -1680,16 +1772,26 @@ fn carry_form(
     let mut form = Dictionary::new();
     for name in order {
         let src = docs.get(*name)?;
-        let Some(old) = src.catalog().ok().and_then(|c| c.get(b"AcroForm").ok()).and_then(|f| match f {
-            Object::Reference(id) => src.get_dictionary(*id).ok(),
-            Object::Dictionary(d) => Some(d),
-            _ => None,
-        }) else {
+        let Some(old) = src
+            .catalog()
+            .ok()
+            .and_then(|c| c.get(b"AcroForm").ok())
+            .and_then(|f| match f {
+                Object::Reference(id) => src.get_dictionary(*id).ok(),
+                Object::Dictionary(d) => Some(d),
+                _ => None,
+            })
+        else {
             continue;
         };
         let list = match old.get(b"Fields") {
             Ok(Object::Array(a)) => a.clone(),
-            Ok(Object::Reference(id)) => src.get_object(*id).ok().and_then(|o| o.as_array().ok()).cloned().unwrap_or_default(),
+            Ok(Object::Reference(id)) => src
+                .get_object(*id)
+                .ok()
+                .and_then(|o| o.as_array().ok())
+                .cloned()
+                .unwrap_or_default(),
             _ => Vec::new(),
         };
         let memo = memos.get_mut(*name)?;
@@ -1755,7 +1857,11 @@ fn build_lossless_assembled_pdf(
         let id = out_doc.new_object_id();
         new_ids.push(id);
         if let Some(old) = pages_lookup[&p.source_path].get(&p.page_number) {
-            memos.get_mut(&p.source_path).unwrap().entry(*old).or_insert(id);
+            memos
+                .get_mut(&p.source_path)
+                .unwrap()
+                .entry(*old)
+                .or_insert(id);
         }
     }
 
@@ -1836,7 +1942,9 @@ fn build_lossless_assembled_pdf(
         new_page.set("Type", "Page");
         new_page.set("Parent", out_pages_id);
 
-        out_doc.objects.insert(new_page_id, Object::Dictionary(new_page));
+        out_doc
+            .objects
+            .insert(new_page_id, Object::Dictionary(new_page));
         kids.push(new_page_id.into());
     }
 
@@ -2077,13 +2185,23 @@ fn build_drawn_text_ops(
             let s = size((base * 0.52).clamp(9.0, 72.0));
             for r in 0..4 {
                 for c in 0..3 {
-                    ops += &stamp(pw * (c as f32 + 0.5) / 3.0, ph * (r as f32 + 0.5) / 4.0, s, cos, sin);
+                    ops += &stamp(
+                        pw * (c as f32 + 0.5) / 3.0,
+                        ph * (r as f32 + 0.5) / 4.0,
+                        s,
+                        cos,
+                        sin,
+                    );
                 }
             }
         }
         "header" | "footer" => {
             let f = (base * 0.45).clamp(9.0, 48.0);
-            let y = if placement == "header" { ph - (f * 1.35).max(28.0) } else { (f * 1.15).max(24.0) };
+            let y = if placement == "header" {
+                ph - (f * 1.35).max(28.0)
+            } else {
+                (f * 1.15).max(24.0)
+            };
             ops += &stamp(pw / 2.0, y, size(f), 1.0, 0.0);
         }
         _ => ops += &stamp(pw / 2.0, ph / 2.0, size(base), cos, sin),
@@ -2580,9 +2698,14 @@ mod tests {
 
     #[test]
     fn ranges_are_read_the_way_people_write_them() {
-        let pages = |e: &str| parse_page_ranges(e, 9).map(|g| g.into_iter().map(|x| x.1).collect::<Vec<_>>());
+        let pages = |e: &str| {
+            parse_page_ranges(e, 9).map(|g| g.into_iter().map(|x| x.1).collect::<Vec<_>>())
+        };
         assert_eq!(pages("1–3; 5").unwrap(), [vec![1, 2, 3], vec![5]]);
-        assert_eq!(pages("8-, -2, 3-1").unwrap(), [vec![8, 9], vec![1, 2], vec![3, 2, 1]]);
+        assert_eq!(
+            pages("8-, -2, 3-1").unwrap(),
+            [vec![8, 9], vec![1, 2], vec![3, 2, 1]]
+        );
         assert!(pages("10").unwrap_err().to_string().contains("no page 10"));
         assert!(pages("uno").unwrap_err().to_string().contains("uno"));
         assert!(pages("-").is_err() && pages(" ").is_err());
@@ -2598,10 +2721,16 @@ mod tests {
         let page = doc.get_pages()[&1];
         let d = doc.get_dictionary_mut(page).unwrap();
         d.set("Rotate", 90);
-        d.set("MediaBox", vec![10.into(), 20.into(), 610.into(), 420.into()]);
+        d.set(
+            "MediaBox",
+            vec![10.into(), 20.into(), 610.into(), 420.into()],
+        );
         doc.save(&src).unwrap();
         let st = studio(dir.path());
-        let r = st.watermark_and_clean(stamp(&src, "PERCHÉ 25 €")).await.unwrap();
+        let r = st
+            .watermark_and_clean(stamp(&src, "PERCHÉ 25 €"))
+            .await
+            .unwrap();
         assert_eq!(r.filename, "Relazione finale with watermark.pdf");
         let s = streams(&r.output_path);
         assert!(s.contains("q 0.00 1.00 -1.00 0.00 610.00 20.00 cm"), "{s}");
@@ -2612,8 +2741,18 @@ mod tests {
         assert_eq!(again.filename, "Relazione finale with watermark (2).pdf");
         assert!(st.watermark_and_clean(stamp(&src, "  ")).await.is_err());
         // The old way to write "ë" is one byte.
-        assert_eq!(decode_pdf_string(&Object::String(b"Zo\xEB".to_vec(), lopdf::StringFormat::Literal)).unwrap(), "Zoë");
-        assert_eq!(decode_pdf_string(&pdf_text("Città – 日本")).unwrap(), "Città – 日本");
+        assert_eq!(
+            decode_pdf_string(&Object::String(
+                b"Zo\xEB".to_vec(),
+                lopdf::StringFormat::Literal
+            ))
+            .unwrap(),
+            "Zoë"
+        );
+        assert_eq!(
+            decode_pdf_string(&pdf_text("Città – 日本")).unwrap(),
+            "Città – 日本"
+        );
     }
 
     #[tokio::test]
@@ -2623,7 +2762,9 @@ mod tests {
         make_sample_pdf_with_metadata(&src, 3, "A");
         let mut doc = Document::load(&src).unwrap();
         let pages = doc.get_pages();
-        let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Courier" });
+        let font = doc.add_object(
+            dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Courier" },
+        );
         let field = doc.add_object(dictionary! {
             "Type" => "Annot", "Subtype" => "Widget", "FT" => "Tx", "T" => Object::string_literal("name"),
             "Rect" => vec![0.into(), 0.into(), 90.into(), 20.into()], "P" => pages[&1],
@@ -2634,12 +2775,20 @@ mod tests {
         });
         let d = doc.get_dictionary_mut(pages[&1]).unwrap();
         d.set("Annots", vec![field.into(), link.into()]);
-        d.get_mut(b"Resources").unwrap().as_dict_mut().unwrap().set("Font", dictionary! { "P" => font });
+        d.get_mut(b"Resources")
+            .unwrap()
+            .as_dict_mut()
+            .unwrap()
+            .set("Font", dictionary! { "P" => font });
         let cat = doc.catalog_mut().unwrap();
         cat.set("AcroForm", dictionary! { "Fields" => vec![field.into()], "DA" => Object::string_literal("/Helv 0 Tf") });
         doc.save(&src).unwrap();
 
-        let place = |n| PdfPagePlacement { source_path: src.to_string_lossy().into_owned(), page_number: n, extra_rotation_deg: 0 };
+        let place = |n| PdfPagePlacement {
+            source_path: src.to_string_lossy().into_owned(),
+            page_number: n,
+            extra_rotation_deg: 0,
+        };
         let st = studio(dir.path());
         let r = st
             .merge_or_split_pdfs(PdfMergeSplitRequest {
@@ -2654,12 +2803,38 @@ mod tests {
         let out = Document::load(&r.primary_output_path).unwrap();
         let pages = out.get_pages();
         let two = out.get_dictionary(pages[&2]).unwrap();
-        assert!(two.get(b"Resources").unwrap().as_dict().unwrap().get(b"Font").unwrap().as_dict().unwrap().has(b"P"));
+        assert!(two
+            .get(b"Resources")
+            .unwrap()
+            .as_dict()
+            .unwrap()
+            .get(b"Font")
+            .unwrap()
+            .as_dict()
+            .unwrap()
+            .has(b"P"));
         let notes = two.get(b"Annots").unwrap().as_array().unwrap();
-        let link = out.get_dictionary(notes[1].as_reference().unwrap()).unwrap();
-        assert_eq!(link.get(b"Dest").unwrap().as_array().unwrap()[0].as_reference().unwrap(), pages[&1], "page 3 is page 1 now");
-        let form = out.catalog().unwrap().get(b"AcroForm").unwrap().as_dict().unwrap();
-        assert_eq!(form.get(b"Fields").unwrap().as_array().unwrap()[0], notes[0]);
+        let link = out
+            .get_dictionary(notes[1].as_reference().unwrap())
+            .unwrap();
+        assert_eq!(
+            link.get(b"Dest").unwrap().as_array().unwrap()[0]
+                .as_reference()
+                .unwrap(),
+            pages[&1],
+            "page 3 is page 1 now"
+        );
+        let form = out
+            .catalog()
+            .unwrap()
+            .get(b"AcroForm")
+            .unwrap()
+            .as_dict()
+            .unwrap();
+        assert_eq!(
+            form.get(b"Fields").unwrap().as_array().unwrap()[0],
+            notes[0]
+        );
 
         let r = st
             .merge_or_split_pdfs(PdfMergeSplitRequest {
@@ -2671,13 +2846,19 @@ mod tests {
             .await
             .unwrap();
         let names: Vec<_> = r.parts.iter().map(|p| p.filename.as_str()).collect();
-        assert_eq!(names, ["Parti part 1, pages 1-2.pdf", "Parti part 2, page 3.pdf"]);
+        assert_eq!(
+            names,
+            ["Parti part 1, pages 1-2.pdf", "Parti part 2, page 3.pdf"]
+        );
         assert_eq!(r.primary_filename, "Parti.zip");
     }
 
     #[test]
     fn words_are_measured_like_the_font_draws_them() {
         assert_eq!(helvetica_bold_width("CONFIDENTIAL", 1000.0), 7444.0);
-        assert_eq!(helvetica_bold_width("PERCHÉ", 10.0), helvetica_bold_width("PERCHE", 10.0));
+        assert_eq!(
+            helvetica_bold_width("PERCHÉ", 10.0),
+            helvetica_bold_width("PERCHE", 10.0)
+        );
     }
 }

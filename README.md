@@ -32,9 +32,9 @@
 | **Altri strumenti** | NEXUS LIVE | Le tue playlist TV |
 | | Album pubblici | Il Media Downloader elenca foto e video con gallery-dl e salva solo i file scelti |
 | | SponsorBlock | Segna gli sponsor come capitoli o li rimuove dai video YouTube con FFmpeg |
-| | Humanizer in NEXUS AI | Rivede testi italiani e inglesi sul computer e mostra le modifiche |
+| | Le mie AI in NEXUS AI | Aggiungi le tue AI con la chiave API (NVIDIA, OpenRouter, Groq, Mistral, Gemini o un indirizzo compatibile OpenAI): i modelli che scegli rispondono in NEXUS AI accanto al modello locale. Le chiavi restano nel portachiavi |
+| | Humanizer in NEXUS AI | Rivede testi italiani e inglesi con il modello locale o una delle tue AI e mostra le modifiche |
 | | NEXUS Transfers | Condivide un file tramite Litterbox o Pixeldrain, con link e QR |
-| | Agent AI | Le tue API (NVIDIA, OpenRouter, Groq e altre) in tre parti: **Chat**; **Agent**, che costruisce app, siti, interfacce e video 2D in stile Apple da un prompt, controllati e provati, con l'MP4 sul computer; **Nexus Workflow**, una squadra di AI che si divide il lavoro, con revisori e pull request su GitHub che partono solo con il tuo Approva |
 | | Temp Mail | Indirizzi email usa e getta con la loro casella |
 | | Temp Number | Numeri pubblici che ricevono SMS |
 | | QR Studio | Crea codici QR, li rilegge per controllo, legge quelli degli altri |
@@ -56,13 +56,13 @@ Tutte le pagine: [screenshots](documentation/screenshots/current).
 
 | File | Per chi |
 |---|---|
-| `NEXUS-Setup-1.0.0.56.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
-| `NEXUS-Portable-1.0.0.56.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
-| `NEXUS-Linux-1.0.0.56.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
+| `NEXUS-Setup-1.0.0.57.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
+| `NEXUS-Portable-1.0.0.57.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
+| `NEXUS-Linux-1.0.0.57.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
 
 Sono nella pagina [Releases](https://github.com/puthenpurayilreison-design/NEXUS/releases/latest) e in [`installers/`](installers).
 
-**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.56.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
+**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.57.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
 
 Alcune funzioni usano programmi esterni gratuiti: **FFmpeg** per video e audio, **yt-dlp** per i siti video, **Ollama** per l'AI. Il resto funziona da solo.
 
@@ -96,7 +96,7 @@ archive/          materiale vecchio
 
 ## Cosa sapere
 
-- La finestra della 1.0.0.56 è stata provata con Wine, non su un PC Windows vero.
+- La finestra della 1.0.0.57 è stata provata con Wine, non su un PC Windows vero.
 - Alcuni siti, YouTube compreso, a volte bloccano i download: non dipende da NEXUS.
 - Processore e scheda video mostrano solo i dati che il tuo hardware comunica.
 

@@ -62,7 +62,10 @@ impl Component {
     }
 }
 
-enum Checksum { Published(String), Pinned(&'static str) }
+enum Checksum {
+    Published(String),
+    Pinned(&'static str),
+}
 
 /// Where a component comes from and how it is unpacked.
 struct Source {
@@ -115,7 +118,11 @@ pub fn version_age_days(version: &str) -> Option<i64> {
     let m: u32 = it.next()?.parse().ok()?;
     let d: u32 = it.next()?.parse().ok()?;
     let released = chrono::NaiveDate::from_ymd_opt(y, m, d)?;
-    Some((chrono::Utc::now().date_naive() - released).num_days().max(0))
+    Some(
+        (chrono::Utc::now().date_naive() - released)
+            .num_days()
+            .max(0),
+    )
 }
 
 /// Finds the published hash of `asset` in a `sha256sum` style list.
@@ -137,16 +144,40 @@ fn source_for(c: Component) -> NexusResult<Source> {
             // Last stable mikf/gallery-dl GitHub release with standalone binaries.
             // No SHA256SUMS asset: pin both the tag and GitHub's per-asset digest.
             let (asset, sha) = match (std::env::consts::OS, std::env::consts::ARCH) {
-                ("windows", "x86_64") => ("gallery-dl.exe", "aaeae0e65f056efe3ff8a6ea8ffe4d39ccfef712f14ac7ab8bbf04a61ed50202"),
-                ("windows", "x86") => ("gallery-dl_x86.exe", "9282020d9942d434bfc4d4da17bdf37336bb4e52414743f683c53b7de1ab66db"),
-                ("linux", "x86_64") => ("gallery-dl.bin", "2a3de06d4f92641732384f63ece713e1f0a7aa082c1c080c0c6b90cded44d2cf"),
-                _ => return Err(NexusError::Validation("Install gallery-dl for your system and put it on PATH.".into())),
+                ("windows", "x86_64") => (
+                    "gallery-dl.exe",
+                    "aaeae0e65f056efe3ff8a6ea8ffe4d39ccfef712f14ac7ab8bbf04a61ed50202",
+                ),
+                ("windows", "x86") => (
+                    "gallery-dl_x86.exe",
+                    "9282020d9942d434bfc4d4da17bdf37336bb4e52414743f683c53b7de1ab66db",
+                ),
+                ("linux", "x86_64") => (
+                    "gallery-dl.bin",
+                    "2a3de06d4f92641732384f63ece713e1f0a7aa082c1c080c0c6b90cded44d2cf",
+                ),
+                _ => {
+                    return Err(NexusError::Validation(
+                        "Install gallery-dl for your system and put it on PATH.".into(),
+                    ))
+                }
             };
-            Source { url:format!("https://github.com/mikf/gallery-dl/releases/download/v1.31.10/{asset}"), checksum:Checksum::Pinned(sha), asset:asset.into(), members:vec![] }
+            Source {
+                url: format!(
+                    "https://github.com/mikf/gallery-dl/releases/download/v1.31.10/{asset}"
+                ),
+                checksum: Checksum::Pinned(sha),
+                asset: asset.into(),
+                members: vec![],
+            }
         }
         Component::Ytdlp => {
             let asset = if cfg!(target_os = "windows") {
-                if arm { "yt-dlp_arm64.exe" } else { "yt-dlp.exe" }
+                if arm {
+                    "yt-dlp_arm64.exe"
+                } else {
+                    "yt-dlp.exe"
+                }
             } else if cfg!(target_os = "macos") {
                 "yt-dlp_macos"
             } else if arm {
@@ -206,8 +237,9 @@ fn source_for(c: Component) -> NexusResult<Source> {
 /// Extracts the wanted executables from a release archive, wherever they sit.
 fn unpack_members(archive: &Path, members: &[&str], dest: &Path) -> NexusResult<Vec<PathBuf>> {
     let file = std::fs::File::open(archive)?;
-    let mut zip = zip::ZipArchive::new(file)
-        .map_err(|e| NexusError::Internal(format!("The downloaded archive is not readable: {e}")))?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| {
+        NexusError::Internal(format!("The downloaded archive is not readable: {e}"))
+    })?;
     let mut done = Vec::new();
     for base in members {
         let wanted = [format!("{base}.exe"), base.to_string()];
@@ -340,11 +372,19 @@ impl MediaEngine {
     pub fn status(&self) -> serde_json::Value {
         let ytdlp = ConverterManager::find_binary("yt-dlp");
         let deno = ConverterManager::find_binary("deno");
-        let node = if deno.is_none() { ConverterManager::find_binary("node") } else { None };
+        let node = if deno.is_none() {
+            ConverterManager::find_binary("node")
+        } else {
+            None
+        };
         let ffmpeg = ConverterManager::find_binary("ffmpeg");
         let gallery = ConverterManager::find_binary("gallery-dl");
-        let ytdlp_version = ytdlp.as_deref().and_then(|p| self.version_of(p, "--version"));
-        let ffmpeg_version = ffmpeg.as_deref().and_then(|p| self.version_of(p, "-version"));
+        let ytdlp_version = ytdlp
+            .as_deref()
+            .and_then(|p| self.version_of(p, "--version"));
+        let ffmpeg_version = ffmpeg
+            .as_deref()
+            .and_then(|p| self.version_of(p, "-version"));
         let js_version = deno
             .as_deref()
             .or(node.as_deref())
@@ -408,17 +448,20 @@ impl MediaEngine {
             }
         }
         let src = source_for(c)?;
-        self.logger
-            .info("media", &format!("Installing {} from its official release page", c.id()));
+        self.logger.info(
+            "media",
+            &format!("Installing {} from its official release page", c.id()),
+        );
         let result = self.fetch_and_install(c, primary, &src).await;
         self.set_progress(None);
         match &result {
             Ok(p) => self
                 .logger
                 .info("media", &format!("{} installed at {}", c.id(), p.display())),
-            Err(e) => self
-                .logger
-                .warn("media", &format!("{} could not be installed: {}", c.id(), e)),
+            Err(e) => self.logger.warn(
+                "media",
+                &format!("{} could not be installed: {}", c.id(), e),
+            ),
         }
         result
     }
@@ -475,7 +518,9 @@ impl MediaEngine {
             loop {
                 let chunk = tokio::time::timeout(CHUNK_TIMEOUT, resp.chunk())
                     .await
-                    .map_err(|_| NexusError::Network("The connection stalled for 30 seconds.".into()))??;
+                    .map_err(|_| {
+                        NexusError::Network("The connection stalled for 30 seconds.".into())
+                    })??;
                 let Some(chunk) = chunk else { break };
                 hasher.update(&chunk);
                 file.write_all(&chunk).await?;
@@ -534,9 +579,10 @@ impl MediaEngine {
 /// `ffmpeg -version` print it as a word on the first line.
 fn parse_version(out: &str) -> Option<String> {
     let first = out.lines().next()?.trim();
-    let word = first
-        .split_whitespace()
-        .find(|w| w.trim_start_matches(['v', 'n', 'N', '-']).starts_with(|c: char| c.is_ascii_digit()))?;
+    let word = first.split_whitespace().find(|w| {
+        w.trim_start_matches(['v', 'n', 'N', '-'])
+            .starts_with(|c: char| c.is_ascii_digit())
+    })?;
     let clean = word.trim_start_matches(['v', 'n', 'N', '-']);
     Some(clean.chars().take(24).collect())
 }
@@ -564,12 +610,18 @@ mod tests {
     #[test]
     fn version_strings_are_reduced_to_the_number() {
         assert_eq!(parse_version("2026.12.12\n").as_deref(), Some("2026.12.12"));
-        assert_eq!(parse_version("deno 2.6.1 (stable, release, x86_64)").as_deref(), Some("2.6.1"));
+        assert_eq!(
+            parse_version("deno 2.6.1 (stable, release, x86_64)").as_deref(),
+            Some("2.6.1")
+        );
         assert_eq!(
             parse_version("ffmpeg version 6.1.1-3ubuntu5 Copyright (c)").as_deref(),
             Some("6.1.1-3ubuntu5")
         );
-        assert_eq!(parse_version("ffmpeg version n7.1-18-g Copyright").as_deref(), Some("7.1-18-g"));
+        assert_eq!(
+            parse_version("ffmpeg version n7.1-18-g Copyright").as_deref(),
+            Some("7.1-18-g")
+        );
         assert_eq!(parse_version("v22.11.0").as_deref(), Some("22.11.0"));
         assert_eq!(parse_version(""), None);
     }
@@ -577,9 +629,15 @@ mod tests {
     #[test]
     fn age_is_counted_from_the_release_date() {
         let today = chrono::Utc::now().date_naive();
-        assert_eq!(version_age_days(&today.format("%Y.%m.%d").to_string()), Some(0));
+        assert_eq!(
+            version_age_days(&today.format("%Y.%m.%d").to_string()),
+            Some(0)
+        );
         let old = today - chrono::Days::new(45);
-        assert_eq!(version_age_days(&old.format("%Y.%m.%d.123456").to_string()), Some(45));
+        assert_eq!(
+            version_age_days(&old.format("%Y.%m.%d.123456").to_string()),
+            Some(45)
+        );
         assert_eq!(version_age_days("nightly"), None);
     }
 

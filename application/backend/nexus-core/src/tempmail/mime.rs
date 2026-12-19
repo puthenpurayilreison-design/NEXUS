@@ -130,11 +130,41 @@ fn truncate_utf8_preserving_extension(filename: &str, max_bytes: usize) -> Strin
 pub fn is_dangerous_extension(filename: &str) -> bool {
     let lower = filename.trim().to_ascii_lowercase();
     const DANGEROUS_EXTS: &[&str] = &[
-        ".exe", ".msi", ".msp", ".bat", ".cmd", ".com", ".scr", ".pif", ".vbs", ".vbe", ".js",
-        ".jse", ".wsf", ".wsh", ".ps1", ".psm1", ".hta", ".cpl", ".jar", ".reg", ".lnk", ".iso",
-        ".img", ".vhd", ".vhdx", ".dll", ".sys", ".appx", ".msix", ".sh", ".AppImage",
+        ".exe",
+        ".msi",
+        ".msp",
+        ".bat",
+        ".cmd",
+        ".com",
+        ".scr",
+        ".pif",
+        ".vbs",
+        ".vbe",
+        ".js",
+        ".jse",
+        ".wsf",
+        ".wsh",
+        ".ps1",
+        ".psm1",
+        ".hta",
+        ".cpl",
+        ".jar",
+        ".reg",
+        ".lnk",
+        ".iso",
+        ".img",
+        ".vhd",
+        ".vhdx",
+        ".dll",
+        ".sys",
+        ".appx",
+        ".msix",
+        ".sh",
+        ".AppImage",
     ];
-    DANGEROUS_EXTS.iter().any(|ext| lower.ends_with(&ext.to_ascii_lowercase()))
+    DANGEROUS_EXTS
+        .iter()
+        .any(|ext| lower.ends_with(&ext.to_ascii_lowercase()))
 }
 
 pub fn parse_raw_mime(raw: &[u8]) -> ParsedMimeEmail {
@@ -172,7 +202,10 @@ pub fn parse_raw_mime(raw: &[u8]) -> ParsedMimeEmail {
         for (k, v) in &headers {
             if k == hname {
                 for addr in extract_email_addresses(v) {
-                    if !out.to_addresses.iter().any(|existing| existing.eq_ignore_ascii_case(&addr))
+                    if !out
+                        .to_addresses
+                        .iter()
+                        .any(|existing| existing.eq_ignore_ascii_case(&addr))
                     {
                         out.to_addresses.push(addr);
                     }
@@ -211,7 +244,8 @@ fn walk_mime_entity(
         return;
     }
 
-    let content_type_raw = get_header(headers, "content-type").unwrap_or("text/plain; charset=utf-8");
+    let content_type_raw =
+        get_header(headers, "content-type").unwrap_or("text/plain; charset=utf-8");
     let (mime_main, ct_params) = parse_header_with_params(content_type_raw);
     let disposition_raw = get_header(headers, "content-disposition").unwrap_or("");
     let (disp_type, disp_params) = parse_header_with_params(disposition_raw);
@@ -234,8 +268,8 @@ fn walk_mime_entity(
     }
 
     let decoded_bytes = decode_transfer_encoding(body, &transfer_enc);
-    let filename_param = get_param(&disp_params, "filename")
-        .or_else(|| get_param(&ct_params, "name"));
+    let filename_param =
+        get_param(&disp_params, "filename").or_else(|| get_param(&ct_params, "name"));
 
     let is_explicit_attachment = disp_type == "attachment"
         || (filename_param.is_some()
@@ -410,7 +444,8 @@ fn split_multipart<'a>(body: &'a [u8], boundary: &str) -> Vec<&'a [u8]> {
     let mut parts = Vec::new();
     for win in positions.windows(2) {
         let start_marker_end = win[0] + mbytes.len();
-        if start_marker_end + 2 <= body.len() && &body[start_marker_end..start_marker_end + 2] == b"--"
+        if start_marker_end + 2 <= body.len()
+            && &body[start_marker_end..start_marker_end + 2] == b"--"
         {
             break;
         }
@@ -595,7 +630,10 @@ pub fn parse_single_mailbox(raw: &str) -> (String, String) {
         }
     }
     if trimmed.contains('@') && !trimmed.contains(' ') {
-        return (String::new(), trimmed.trim_matches(['<', '>', '"']).to_ascii_lowercase());
+        return (
+            String::new(),
+            trimmed.trim_matches(['<', '>', '"']).to_ascii_lowercase(),
+        );
     }
     (trimmed.to_string(), String::new())
 }

@@ -417,7 +417,11 @@ impl CleanerManager {
 
     pub fn is_busy(&self) -> bool {
         let scanning = self.progress.lock().map(|p| p.scanning).unwrap_or(false);
-        let executing = self.exec_progress.lock().map(|p| p.running).unwrap_or(false);
+        let executing = self
+            .exec_progress
+            .lock()
+            .map(|p| p.running)
+            .unwrap_or(false);
         scanning || executing
     }
 
@@ -444,10 +448,7 @@ impl CleanerManager {
     }
 
     pub fn scan_progress(&self) -> CleanerScanProgress {
-        self.progress
-            .lock()
-            .map(|g| g.clone())
-            .unwrap_or_default()
+        self.progress.lock().map(|g| g.clone()).unwrap_or_default()
     }
 
     pub fn execute_progress(&self) -> CleanerExecuteProgress {
@@ -479,7 +480,9 @@ impl CleanerManager {
         let mgr = self.clone();
         tokio::task::spawn_blocking(move || mgr.execute_trash_cleanup(req))
             .await
-            .map_err(|e| NexusError::Internal(format!("Cleaner execution worker panicked: {}", e)))?
+            .map_err(|e| {
+                NexusError::Internal(format!("Cleaner execution worker panicked: {}", e))
+            })?
     }
 
     fn stop_progress(&self, scan_gen: u64) {
@@ -527,7 +530,9 @@ impl CleanerManager {
             if !pb.is_dir() {
                 // It used to look at the standard places instead, without a word.
                 self.stop_progress(scan_gen);
-                return Err(NexusError::Validation(format!("There is no folder {trimmed}.")));
+                return Err(NexusError::Validation(format!(
+                    "There is no folder {trimmed}."
+                )));
             }
             if let Ok(meta) = fs::symlink_metadata(&pb) {
                 if is_symlink_or_reparse(&meta) {
@@ -769,7 +774,8 @@ impl CleanerManager {
                         && logical_bytes < 32 * 1024
                         && matches!(
                             *root_ctx,
-                            RootContext::VerifiedSystemTemp | RootContext::VerifiedBrowserOrPkgCache
+                            RootContext::VerifiedSystemTemp
+                                | RootContext::VerifiedBrowserOrPkgCache
                         );
                     let hl_id = if skip_win_hardlink_probe {
                         None
@@ -797,7 +803,9 @@ impl CleanerManager {
                             ent.1 += 1;
                         }
                         // A hidden folder right below the root is the same one.
-                        if let Some(hidden_anc) = nearest_hidden_dir(root_path, &path).filter(|h| Some(h) != top.as_ref()) {
+                        if let Some(hidden_anc) =
+                            nearest_hidden_dir(root_path, &path).filter(|h| Some(h) != top.as_ref())
+                        {
                             let ent = folder_rollups
                                 .entry(hidden_anc)
                                 .or_insert((0u64, 0usize, true));
@@ -832,8 +840,7 @@ impl CleanerManager {
                     );
 
                     if let Some(ref cand_pre) = classified_opt {
-                        if cand_pre.risk_tier != "RED"
-                            && is_file_open_or_locked(&path, &open_paths)
+                        if cand_pre.risk_tier != "RED" && is_file_open_or_locked(&path, &open_paths)
                         {
                             classified_opt = evaluate_file_candidate(
                                 &path,
@@ -963,12 +970,12 @@ impl CleanerManager {
                 // r34: bounded parallel edge-hashing, order-preserving — the
                 // grouping below behaves exactly like the sequential version.
                 let cancel = &self.cancel_flag;
-                let hashed: Vec<Option<([u8; 32], PathBuf, u64)>> = parallel_map_bounded(
-                    paths,
-                    cancel,
-                    dup_hash_workers(),
-                    |item| hash_file_edges(&item.0, sz).ok().map(|qh| (qh, item.0.clone(), item.1)),
-                );
+                let hashed: Vec<Option<([u8; 32], PathBuf, u64)>> =
+                    parallel_map_bounded(paths, cancel, dup_hash_workers(), |item| {
+                        hash_file_edges(&item.0, sz)
+                            .ok()
+                            .map(|qh| (qh, item.0.clone(), item.1))
+                    });
                 let mut quick_map: HashMap<[u8; 32], Vec<(PathBuf, u64)>> = HashMap::new();
                 for r in hashed.into_iter().flatten() {
                     quick_map.entry(r.0).or_default().push((r.1, r.2));
@@ -981,20 +988,13 @@ impl CleanerManager {
                     // Progress is updated once per group with REAL counters
                     // (same totals as the sequential loop, coarser cadence).
                     let cancel = &self.cancel_flag;
-                    let rep_path = qlist
-                        .first()
-                        .map(|(p, _)| p.clone())
-                        .unwrap_or_default();
-                    let hashed: Vec<Option<(String, PathBuf, u64)>> = parallel_map_bounded(
-                        qlist,
-                        cancel,
-                        dup_hash_workers(),
-                        |item| {
+                    let rep_path = qlist.first().map(|(p, _)| p.clone()).unwrap_or_default();
+                    let hashed: Vec<Option<(String, PathBuf, u64)>> =
+                        parallel_map_bounded(qlist, cancel, dup_hash_workers(), |item| {
                             hash_file_full_sha256(&item.0, cancel)
                                 .ok()
                                 .map(|fh| (fh, item.0.clone(), item.1))
-                        },
-                    );
+                        });
                     files_hashed += hashed.iter().filter(|r| r.is_some()).count();
                     update_live_progress(
                         "verifying_duplicates_sha256",
@@ -1014,8 +1014,7 @@ impl CleanerManager {
                     for r in hashed.into_iter().flatten() {
                         full_map.entry(r.0).or_default().push((r.1, r.2));
                     }
-                    for (sha_hex, mut flist) in full_map.into_iter().filter(|(_, v)| v.len() >= 2)
-                    {
+                    for (sha_hex, mut flist) in full_map.into_iter().filter(|(_, v)| v.len() >= 2) {
                         if duplicate_groups.len() >= MAX_DUPLICATE_GROUPS {
                             break;
                         }
@@ -1067,7 +1066,11 @@ impl CleanerManager {
                                     allocated_bytes: alloc,
                                     modified_unix_ms: mt,
                                     modified_iso: iso,
-                                    risk_tier: if locked { "RED".into() } else { "YELLOW".into() },
+                                    risk_tier: if locked {
+                                        "RED".into()
+                                    } else {
+                                        "YELLOW".into()
+                                    },
                                     category: "duplicates".into(),
                                     subcategory: "duplicates".into(),
                                     rule_id: "YELLOW_SHA256_DUPLICATE_COPY".into(),
@@ -1297,9 +1300,7 @@ impl CleanerManager {
             ));
         }
         if req.items.is_empty() {
-            return Err(NexusError::Validation(
-                "Nothing is chosen.".into(),
-            ));
+            return Err(NexusError::Validation("Nothing is chosen.".into()));
         }
 
         let op_id = req
@@ -1782,10 +1783,7 @@ impl CleanerManager {
                             local_out
                         }));
                     }
-                    handles
-                        .into_iter()
-                        .filter_map(|h| h.join().ok())
-                        .collect()
+                    handles.into_iter().filter_map(|h| h.join().ok()).collect()
                 });
 
             let m_add = moved_cnt.load(AtomicOrdering::Relaxed);
@@ -1804,7 +1802,12 @@ impl CleanerManager {
                 records_with_sidecar.push(rec_pair);
             }
         } else {
-            let _ = (&batch_short_tag, &deletion_date_iso, validated_total, pre_processed);
+            let _ = (
+                &batch_short_tag,
+                &deletion_date_iso,
+                validated_total,
+                pre_processed,
+            );
             #[cfg(target_os = "windows")]
             {
                 let _com_guard = WindowsComStaGuard::init();
@@ -1948,10 +1951,8 @@ impl CleanerManager {
             Ok(())
         })?;
 
-        let all_records: Vec<CleanerMovedRecord> = records_with_sidecar
-            .into_iter()
-            .map(|(r, _)| r)
-            .collect();
+        let all_records: Vec<CleanerMovedRecord> =
+            records_with_sidecar.into_iter().map(|(r, _)| r).collect();
 
         // O(N) zero-syscall in-memory report reconciliation (< 1ms for 15,000+ items!)
         let updated_report = {
@@ -2156,45 +2157,46 @@ impl CleanerManager {
     }
 
     pub fn list_history(&self, limit: usize) -> NexusResult<Vec<CleanerMovedRecord>> {
-        self.db.with_conn(|conn| {
-            let mut stmt = conn.prepare(
-                "SELECT id, batch_id, item_name, original_path, trash_path, is_dir, size_bytes,
+        self.db
+            .with_conn(|conn| {
+                let mut stmt = conn.prepare(
+                    "SELECT id, batch_id, item_name, original_path, trash_path, is_dir, size_bytes,
                         risk_tier, category, rule_id, status, COALESCE(item_state, 'Verified'),
                         error_msg, created_at, restored_at
                  FROM cleaner_history
                  ORDER BY created_at DESC, rowid DESC
                  LIMIT ?1",
-            )?;
-            let rows = stmt.query_map(params![limit as i64], |r| {
-                Ok(CleanerMovedRecord {
-                    id: r.get(0)?,
-                    batch_id: r.get(1)?,
-                    item_name: r.get(2)?,
-                    original_path: r.get(3)?,
-                    trash_path: r.get(4)?,
-                    is_dir: r.get::<_, i64>(5)? != 0,
-                    size_bytes: r.get::<_, i64>(6)?.max(0) as u64,
-                    risk_tier: r.get(7)?,
-                    category: r.get(8)?,
-                    rule_id: r.get(9)?,
-                    status: r.get(10)?,
-                    item_state: r.get(11)?,
-                    error_msg: r.get(12)?,
-                    created_at: r.get(13)?,
-                    restored_at: r.get(14)?,
-                    restorable: false,
-                })
-            })?;
-            let mut out = Vec::new();
-            for row in rows {
-                out.push(row?);
-            }
-            Ok(out)
-        })
-        .map(|mut list: Vec<CleanerMovedRecord>| {
-            self.mark_restorable(&mut list);
-            list
-        })
+                )?;
+                let rows = stmt.query_map(params![limit as i64], |r| {
+                    Ok(CleanerMovedRecord {
+                        id: r.get(0)?,
+                        batch_id: r.get(1)?,
+                        item_name: r.get(2)?,
+                        original_path: r.get(3)?,
+                        trash_path: r.get(4)?,
+                        is_dir: r.get::<_, i64>(5)? != 0,
+                        size_bytes: r.get::<_, i64>(6)?.max(0) as u64,
+                        risk_tier: r.get(7)?,
+                        category: r.get(8)?,
+                        rule_id: r.get(9)?,
+                        status: r.get(10)?,
+                        item_state: r.get(11)?,
+                        error_msg: r.get(12)?,
+                        created_at: r.get(13)?,
+                        restored_at: r.get(14)?,
+                        restorable: false,
+                    })
+                })?;
+                let mut out = Vec::new();
+                for row in rows {
+                    out.push(row?);
+                }
+                Ok(out)
+            })
+            .map(|mut list: Vec<CleanerMovedRecord>| {
+                self.mark_restorable(&mut list);
+                list
+            })
     }
 
     /// Marks what can still be brought back.
@@ -2207,16 +2209,25 @@ impl CleanerManager {
             if in_windows_bin {
                 let home = PathBuf::from(&r.original_path);
                 if let Some(volume) = windows_volume_root(&home) {
-                    let bin = bins.entry(volume.clone()).or_insert_with(|| bin_entries(&volume));
-                    r.restorable = find_in_bin(bin, &volume, &home, (!r.is_dir).then_some(r.size_bytes)).is_some();
+                    let bin = bins
+                        .entry(volume.clone())
+                        .or_insert_with(|| bin_entries(&volume));
+                    r.restorable =
+                        find_in_bin(bin, &volume, &home, (!r.is_dir).then_some(r.size_bytes))
+                            .is_some();
                 }
                 continue;
             }
-            r.restorable = !in_windows_bin && !r.trash_path.is_empty() && Path::new(&r.trash_path).exists();
+            r.restorable =
+                !in_windows_bin && !r.trash_path.is_empty() && Path::new(&r.trash_path).exists();
         }
     }
 
-    fn records_where(&self, filter: &str, value: &str) -> NexusResult<Vec<(CleanerMovedRecord, Option<String>)>> {
+    fn records_where(
+        &self,
+        filter: &str,
+        value: &str,
+    ) -> NexusResult<Vec<(CleanerMovedRecord, Option<String>)>> {
         self.db.with_conn(|conn| {
             let mut stmt = conn.prepare(&format!(
                 "SELECT id, batch_id, item_name, original_path, trash_path, is_dir, size_bytes,
@@ -2296,7 +2307,10 @@ impl CleanerManager {
             ("Everything of yours", dirs::home_dir()),
         ]
         .into_iter()
-        .filter_map(|(name, dir)| dir.filter(|d| d.is_dir()).map(|d| (name, d.to_string_lossy().into_owned())))
+        .filter_map(|(name, dir)| {
+            dir.filter(|d| d.is_dir())
+                .map(|d| (name, d.to_string_lossy().into_owned()))
+        })
         .collect()
     }
 
@@ -2307,7 +2321,9 @@ impl CleanerManager {
                 r.candidates.iter().any(|c| c.path == path)
                     || r.largest_files.iter().any(|f| f.path == path)
                     || r.largest_folders.iter().any(|f| f.path == path)
-                    || r.duplicate_groups.iter().any(|g| g.files.iter().any(|f| f.path == path))
+                    || r.duplicate_groups
+                        .iter()
+                        .any(|g| g.files.iter().any(|f| f.path == path))
             })
         }) == Some(true)
     }
@@ -2317,12 +2333,19 @@ impl CleanerManager {
         let (rec, info) = self
             .records_where("id = ?1", history_id)?
             .pop()
-            .ok_or_else(|| NexusError::NotFound("This entry is not in the list any more.".into()))?;
+            .ok_or_else(|| {
+                NexusError::NotFound("This entry is not in the list any more.".into())
+            })?;
         if rec.status == "restored" {
             return Err(NexusError::Validation("It is already back.".into()));
         }
         let rec = self.restore_record(rec, info, &mut HashMap::new())?;
-        let _ = self.db.push_notification("info", "cleaner", "Brought back", &format!("{} is back in its place.", rec.item_name));
+        let _ = self.db.push_notification(
+            "info",
+            "cleaner",
+            "Brought back",
+            &format!("{} is back in its place.", rec.item_name),
+        );
         Ok(rec)
     }
 
@@ -2338,13 +2361,16 @@ impl CleanerManager {
             match self.restore_record(rec, info, &mut bins) {
                 Ok(_) => back += 1,
                 Err(e) => {
-                    self.logger.warn("system_cleaner", &format!("Not brought back: {e}"));
+                    self.logger
+                        .warn("system_cleaner", &format!("Not brought back: {e}"));
                     left += 1;
                 }
             }
         }
         if back + left == 0 {
-            return Err(NexusError::NotFound("There is nothing left to bring back.".into()));
+            return Err(NexusError::NotFound(
+                "There is nothing left to bring back.".into(),
+            ));
         }
         Ok((back, left))
     }
@@ -2367,7 +2393,10 @@ impl CleanerManager {
         } else {
             let lies = PathBuf::from(&rec.trash_path);
             if !lies.exists() {
-                return Err(NexusError::NotFound(format!("{} is not in the Recycle Bin any more.", rec.item_name)));
+                return Err(NexusError::NotFound(format!(
+                    "{} is not in the Recycle Bin any more.",
+                    rec.item_name
+                )));
             }
             put_back(&lies, &home)?;
             if let Some(i) = info.filter(|i| !i.is_empty()) {
@@ -2396,7 +2425,11 @@ impl CleanerManager {
         }
         match dir {
             Some(root) => {
-                let files = if root.join("files").is_dir() { root.join("files") } else { root };
+                let files = if root.join("files").is_dir() {
+                    root.join("files")
+                } else {
+                    root
+                };
                 let things = fs::read_dir(&files).into_iter().flatten().flatten().count() as u64;
                 Some((things, tree_bytes(&files)))
             }
@@ -2407,23 +2440,42 @@ impl CleanerManager {
     /// Empties the bin, after the person has said so. Only now is the space free.
     pub fn empty_bin(&self, confirmed: bool) -> NexusResult<u64> {
         if !confirmed {
-            return Err(NexusError::Validation("Confirm first that the Recycle Bin may be emptied.".into()));
+            return Err(NexusError::Validation(
+                "Confirm first that the Recycle Bin may be emptied.".into(),
+            ));
         }
         let before = self.bin_size().map_or(0, |b| b.1);
         let (_, _, dir) = resolve_platform_trash_info(&self.nexus_data_dir);
         match dir {
             Some(root) => {
-                let parts = if root.join("files").is_dir() { vec![root.join("files"), root.join("info")] } else { vec![root] };
-                for entry in parts.iter().flat_map(|p| fs::read_dir(p).into_iter().flatten().flatten()) {
+                let parts = if root.join("files").is_dir() {
+                    vec![root.join("files"), root.join("info")]
+                } else {
+                    vec![root]
+                };
+                for entry in parts
+                    .iter()
+                    .flat_map(|p| fs::read_dir(p).into_iter().flatten().flatten())
+                {
                     let path = entry.path();
                     let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
-                    let _ = if is_dir { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+                    let _ = if is_dir {
+                        fs::remove_dir_all(&path)
+                    } else {
+                        fs::remove_file(&path)
+                    };
                 }
             }
             None => native_empty_bin()?,
         }
         let after = self.bin_size().map_or(0, |b| b.1);
-        self.logger.info("system_cleaner", &format!("The Recycle Bin was emptied, {} bytes are free again.", before.saturating_sub(after)));
+        self.logger.info(
+            "system_cleaner",
+            &format!(
+                "The Recycle Bin was emptied, {} bytes are free again.",
+                before.saturating_sub(after)
+            ),
+        );
         Ok(before.saturating_sub(after))
     }
 }
@@ -2435,9 +2487,16 @@ type BinList = BinEntry;
 type BinList = std::convert::Infallible;
 
 #[cfg(target_os = "windows")]
-fn restore_native(home: &Path, size: Option<u64>, bins: &mut HashMap<PathBuf, Vec<BinList>>) -> NexusResult<()> {
-    let volume = windows_volume_root(home)
-        .ok_or_else(|| NexusError::Validation("Open the Recycle Bin on the desktop to bring this file back.".into()))?;
+fn restore_native(
+    home: &Path,
+    size: Option<u64>,
+    bins: &mut HashMap<PathBuf, Vec<BinList>>,
+) -> NexusResult<()> {
+    let volume = windows_volume_root(home).ok_or_else(|| {
+        NexusError::Validation(
+            "Open the Recycle Bin on the desktop to bring this file back.".into(),
+        )
+    })?;
     // Perhaps its folder was taken out of the bin by hand.
     if bins.is_empty() {
         bring_back_all_left_batches();
@@ -2445,13 +2504,21 @@ fn restore_native(home: &Path, size: Option<u64>, bins: &mut HashMap<PathBuf, Ve
             return Ok(());
         }
     }
-    let bin = bins.entry(volume.clone()).or_insert_with(|| bin_entries(&volume));
+    let bin = bins
+        .entry(volume.clone())
+        .or_insert_with(|| bin_entries(&volume));
     restore_from_bin(bin, &volume, home, size)
 }
 
 #[cfg(not(target_os = "windows"))]
-fn restore_native(_: &Path, _: Option<u64>, _: &mut HashMap<PathBuf, Vec<BinList>>) -> NexusResult<()> {
-    Err(NexusError::NotFound("It is not in the Recycle Bin any more.".into()))
+fn restore_native(
+    _: &Path,
+    _: Option<u64>,
+    _: &mut HashMap<PathBuf, Vec<BinList>>,
+) -> NexusResult<()> {
+    Err(NexusError::NotFound(
+        "It is not in the Recycle Bin any more.".into(),
+    ))
 }
 
 #[cfg(target_os = "windows")]
@@ -2471,7 +2538,11 @@ extern "system" {
 
 #[cfg(target_os = "windows")]
 fn native_bin_size() -> Option<(u64, u64)> {
-    let mut info = ShQueryRbInfo { size: std::mem::size_of::<ShQueryRbInfo>() as u32, bytes: 0, items: 0 };
+    let mut info = ShQueryRbInfo {
+        size: std::mem::size_of::<ShQueryRbInfo>() as u32,
+        bytes: 0,
+        items: 0,
+    };
     let ok = unsafe { SHQueryRecycleBinW(std::ptr::null(), &mut info) } == 0;
     ok.then_some((info.items.max(0) as u64, info.bytes.max(0) as u64))
 }
@@ -2490,13 +2561,17 @@ fn native_empty_bin() -> NexusResult<()> {
     // Without Windows' own question, window and sound: NEXUS has asked.
     match unsafe { SHEmptyRecycleBinW(0, std::ptr::null(), 0x1 | 0x2 | 0x4) } {
         0 => Ok(()),
-        code => Err(NexusError::Io(format!("Windows did not empty the Recycle Bin (code {code:#x})."))),
+        code => Err(NexusError::Io(format!(
+            "Windows did not empty the Recycle Bin (code {code:#x})."
+        ))),
     }
 }
 
 #[cfg(not(target_os = "windows"))]
 fn native_empty_bin() -> NexusResult<()> {
-    Err(NexusError::Io("This system has no bin NEXUS can empty.".into()))
+    Err(NexusError::Io(
+        "This system has no bin NEXUS can empty.".into(),
+    ))
 }
 
 fn tree_bytes(dir: &Path) -> u64 {
@@ -2552,7 +2627,10 @@ fn format_bytes_decimal(bytes: u64) -> String {
     }
 }
 
-fn reconcile_report_with_batch_records(rep: &mut CleanerScanReport, records: &[CleanerMovedRecord]) {
+fn reconcile_report_with_batch_records(
+    rep: &mut CleanerScanReport,
+    records: &[CleanerMovedRecord],
+) {
     let mut removed_keys: HashSet<String> = HashSet::with_capacity(records.len());
     let mut in_use_keys: HashSet<String> = HashSet::new();
     let mut error_by_key: HashMap<String, (String, String)> = HashMap::new();
@@ -2706,7 +2784,13 @@ fn infer_root_context(canon: &Path, nexus_data_dir: &Path) -> RootContext {
 }
 
 /// What a program built on Chromium writes only to be faster.
-const CHROMIUM_PARTS: [&str; 5] = ["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"];
+const CHROMIUM_PARTS: [&str; 5] = [
+    "Cache",
+    "Code Cache",
+    "GPUCache",
+    "DawnGraphiteCache",
+    "DawnWebGPUCache",
+];
 
 /// The caches of every profile of a browser. Only the first profile used to be
 /// looked at.
@@ -2717,7 +2801,17 @@ fn chromium_caches(browser: &Path, out: &mut Vec<PathBuf>) {
             out.extend(CHROMIUM_PARTS.iter().map(|p| entry.path().join(p)));
         }
     }
-    out.extend(["ShaderCache", "GrShaderCache", "GraphiteDawnCache", "Cache", "GPUCache"].iter().map(|p| browser.join(p)));
+    out.extend(
+        [
+            "ShaderCache",
+            "GrShaderCache",
+            "GraphiteDawnCache",
+            "Cache",
+            "GPUCache",
+        ]
+        .iter()
+        .map(|p| browser.join(p)),
+    );
 }
 
 fn discover_default_safe_roots(
@@ -2738,7 +2832,13 @@ fn discover_default_safe_roots(
             caches.push(c.join("pip").join("http"));
             caches.push(c.join("pip").join("cache").join("http-v2"));
             caches.push(c.join("mozilla").join("firefox"));
-            for browser in ["google-chrome", "chromium", "BraveSoftware/Brave-Browser", "microsoft-edge", "vivaldi"] {
+            for browser in [
+                "google-chrome",
+                "chromium",
+                "BraveSoftware/Brave-Browser",
+                "microsoft-edge",
+                "vivaldi",
+            ] {
                 chromium_caches(&c.join(browser), &mut caches);
             }
         }
@@ -2783,7 +2883,12 @@ fn discover_default_safe_roots(
         if let Some(home) = dirs::home_dir() {
             caches.push(home.join(".npm").join("_cacache"));
         }
-        out.extend(caches.into_iter().filter(|c| c.is_dir()).map(|c| (c, RootContext::VerifiedBrowserOrPkgCache)));
+        out.extend(
+            caches
+                .into_iter()
+                .filter(|c| c.is_dir())
+                .map(|c| (c, RootContext::VerifiedBrowserOrPkgCache)),
+        );
     }
 
     if req.include_downloads_review {
@@ -2828,8 +2933,17 @@ pub fn is_critical_os_root(path: &Path) -> bool {
         [letter, b':', ..] if letter.is_ascii_alphabetic() => &low[2..],
         _ => return false,
     };
-    let env_dir = |name: &str| std::env::var(name).ok().map(|v| v.replace('\\', "/").trim_end_matches('/').to_ascii_lowercase());
-    let own = ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)"].iter().filter_map(|n| env_dir(n)).any(|d| low == d || low.starts_with(&format!("{d}/")));
+    let env_dir = |name: &str| {
+        std::env::var(name).ok().map(|v| {
+            v.replace('\\', "/")
+                .trim_end_matches('/')
+                .to_ascii_lowercase()
+        })
+    };
+    let own = ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)"]
+        .iter()
+        .filter_map(|n| env_dir(n))
+        .any(|d| low == d || low.starts_with(&format!("{d}/")));
     own || [
         "/windows",
         "/program files",
@@ -2850,16 +2964,20 @@ fn classify_protected_directory(dir: &Path, nexus_data_dir: &Path) -> Option<Cle
 
     // Never descend into NEXUS's own AppWindowProfile while NEXUS is running
     if norm.contains("/nexus/appwindowprofile") {
-        return Some(make_protected_dir_item(
-            dir,
-            name,
-            "NEXUS itself",
-        ));
+        return Some(make_protected_dir_item(dir, name, "NEXUS itself"));
     }
 
     let is_protected = matches!(
         low_name.as_str(),
-        ".git" | ".ssh" | ".gnupg" | ".aws" | ".kube" | "keychains" | "gnupg" | "$recycle.bin" | "system volume information"
+        ".git"
+            | ".ssh"
+            | ".gnupg"
+            | ".aws"
+            | ".kube"
+            | "keychains"
+            | "gnupg"
+            | "$recycle.bin"
+            | "system volume information"
     ) || is_critical_os_root(dir)
         || dir == nexus_data_dir;
 
@@ -3014,11 +3132,7 @@ fn evaluate_file_candidate(
     let hl_str = hl_id.map(|(d, i)| format!("{}:{}", d, i));
     let hidden = is_hidden_path_or_meta(path, Some(meta));
 
-    let make_item = |tier: &str,
-                     cat: &str,
-                     subcat: &str,
-                     rule: &str,
-                     default_sel: bool| {
+    let make_item = |tier: &str, cat: &str, subcat: &str, rule: &str, default_sel: bool| {
         let selectable = tier != "RED" && !in_use && trash_available;
         CleanerCandidateItem {
             id: Uuid::new_v4().to_string(),
@@ -3055,31 +3169,84 @@ fn evaluate_file_candidate(
     };
 
     if in_use {
-        return Some(make_item("RED", "protected_system", "Open in a program", "RED_ACTIVE_OPEN_FILE_HANDLE", false));
+        return Some(make_item(
+            "RED",
+            "protected_system",
+            "Open in a program",
+            "RED_ACTIVE_OPEN_FILE_HANDLE",
+            false,
+        ));
     }
 
-    let is_nexus_core_file = path.starts_with(nexus_data_dir) && !path.starts_with(nexus_data_dir.join("staged_uploads"));
+    let is_nexus_core_file = path.starts_with(nexus_data_dir)
+        && !path.starts_with(nexus_data_dir.join("staged_uploads"));
     let is_sensitive_ext = matches!(
         ext.as_str(),
-        "sqlite" | "sqlite3" | "db" | "wal" | "shm" | "pem" | "key" | "pfx" | "p12" | "kdbx" | "keystore" | "nxvault"
+        "sqlite"
+            | "sqlite3"
+            | "db"
+            | "wal"
+            | "shm"
+            | "pem"
+            | "key"
+            | "pfx"
+            | "p12"
+            | "kdbx"
+            | "keystore"
+            | "nxvault"
     );
     let is_sensitive_name = matches!(
         low_name.as_str(),
-        ".env" | "id_rsa" | "id_ed25519" | "known_hosts" | "authorized_keys" | "cookies" | "login data" | "web data" | "places.sqlite" | "key4.db"
-            | "logins.json" | "portable.marker"
+        ".env"
+            | "id_rsa"
+            | "id_ed25519"
+            | "known_hosts"
+            | "authorized_keys"
+            | "cookies"
+            | "login data"
+            | "web data"
+            | "places.sqlite"
+            | "key4.db"
+            | "logins.json"
+            | "portable.marker"
     );
     if is_nexus_core_file || is_sensitive_ext || is_sensitive_name || is_critical_os_root(path) {
-        return Some(make_item("RED", "protected_system", "Passwords, keys and databases", "RED_SENSITIVE_DB_OR_CREDENTIAL", false));
+        return Some(make_item(
+            "RED",
+            "protected_system",
+            "Passwords, keys and databases",
+            "RED_SENSITIVE_DB_OR_CREDENTIAL",
+            false,
+        ));
     }
 
-    if (root_ctx == RootContext::VerifiedBrowserOrPkgCache || is_verified_ephemeral_cache_path(&low_norm)) && trash_available {
+    if (root_ctx == RootContext::VerifiedBrowserOrPkgCache
+        || is_verified_ephemeral_cache_path(&low_norm))
+        && trash_available
+    {
         let has = |words: &[&str]| words.iter().any(|w| low_norm.contains(w));
         // Games build their graphics cache again, but the first start stutters,
         // so it is offered and not chosen.
-        let graphics = has(&["/d3dscache/", "/dxcache/", "/dxccache/", "/glcache/", "/vkcache/", "/intel/shadercache/"]);
+        let graphics = has(&[
+            "/d3dscache/",
+            "/dxcache/",
+            "/dxccache/",
+            "/glcache/",
+            "/vkcache/",
+            "/intel/shadercache/",
+        ]);
         let kind = if graphics {
             "graphics"
-        } else if has(&["/google/chrome/", "/google-chrome/", "bravesoftware", "/microsoft/edge/", "firefox", "chromium", "/vivaldi/", "opera software"]) {
+        } else if has(&[
+            "/google/chrome/",
+            "/google-chrome/",
+            "bravesoftware",
+            "/microsoft/edge/",
+            "firefox",
+            "chromium",
+            "/vivaldi/",
+            "opera software",
+        ]) {
             "browsers"
         } else if has(&["_cacache", "/pip/"]) {
             "packages"
@@ -3090,7 +3257,13 @@ fn evaluate_file_candidate(
         } else {
             "programs"
         };
-        return Some(make_item("GREEN", "verified_cache", kind, "GREEN_VERIFIED_EPHEMERAL_CACHE", !graphics));
+        return Some(make_item(
+            "GREEN",
+            "verified_cache",
+            kind,
+            "GREEN_VERIFIED_EPHEMERAL_CACHE",
+            !graphics,
+        ));
     }
 
     if root_ctx == RootContext::VerifiedSystemTemp && trash_available {
@@ -3098,30 +3271,83 @@ fn evaluate_file_candidate(
         // An installer that waits for a restart keeps its files here for hours,
         // and nothing holds them open. A quarter of an hour was not enough.
         if age >= TEMP_REST_MS {
-            return Some(make_item("GREEN", "system_temp", "temp", "GREEN_VERIFIED_TEMP_ROOT_FILE", true));
+            return Some(make_item(
+                "GREEN",
+                "system_temp",
+                "temp",
+                "GREEN_VERIFIED_TEMP_ROOT_FILE",
+                true,
+            ));
         }
     }
 
-    let is_installer = matches!(ext.as_str(), "msi" | "dmg" | "pkg" | "deb" | "rpm" | "appimage") || (ext == "exe" && root_ctx == RootContext::UserDownloads);
+    let is_installer = matches!(
+        ext.as_str(),
+        "msi" | "dmg" | "pkg" | "deb" | "rpm" | "appimage"
+    ) || (ext == "exe" && root_ctx == RootContext::UserDownloads);
     if is_installer {
-        return Some(make_item("YELLOW", "downloads_installers", "installers", "YELLOW_DOWNLOADED_INSTALLER", false));
+        return Some(make_item(
+            "YELLOW",
+            "downloads_installers",
+            "installers",
+            "YELLOW_DOWNLOADED_INSTALLER",
+            false,
+        ));
     }
 
-    let is_archive = matches!(ext.as_str(), "zip" | "7z" | "rar" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "iso");
+    let is_archive = matches!(
+        ext.as_str(),
+        "zip" | "7z" | "rar" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "iso"
+    );
     if is_archive && (root_ctx == RootContext::UserDownloads || logical_bytes >= 10 * 1024 * 1024) {
-        return Some(make_item("YELLOW", "archives_backups", "archives", "YELLOW_ARCHIVE_OR_ISO", false));
+        return Some(make_item(
+            "YELLOW",
+            "archives_backups",
+            "archives",
+            "YELLOW_ARCHIVE_OR_ISO",
+            false,
+        ));
     }
 
     if matches!(ext.as_str(), "bak" | "old" | "orig" | "swp") {
-        return Some(make_item("YELLOW", "archives_backups", "backups", "YELLOW_BACKUP_SNAPSHOT_EXT", false));
+        return Some(make_item(
+            "YELLOW",
+            "archives_backups",
+            "backups",
+            "YELLOW_BACKUP_SNAPSHOT_EXT",
+            false,
+        ));
     }
 
-    if ["/__pycache__/", "/.pytest_cache/", "/node_modules/", "/target/debug/", "/target/release/"].iter().any(|d| low_norm.contains(d)) {
-        return Some(make_item("YELLOW", "dev_build_artifacts", "developer", "YELLOW_DEV_BUILD_ARTIFACT", false));
+    if [
+        "/__pycache__/",
+        "/.pytest_cache/",
+        "/node_modules/",
+        "/target/debug/",
+        "/target/release/",
+    ]
+    .iter()
+    .any(|d| low_norm.contains(d))
+    {
+        return Some(make_item(
+            "YELLOW",
+            "dev_build_artifacts",
+            "developer",
+            "YELLOW_DEV_BUILD_ARTIFACT",
+            false,
+        ));
     }
 
-    if logical_bytes >= min_large_bytes && (root_ctx == RootContext::UserDownloads || logical_bytes >= MIN_LARGE_MEDIA_BYTES) {
-        return Some(make_item("YELLOW", "large_files", "large", "YELLOW_LARGE_USER_FILE", false));
+    if logical_bytes >= min_large_bytes
+        && (root_ctx == RootContext::UserDownloads || logical_bytes >= MIN_LARGE_MEDIA_BYTES)
+    {
+        return Some(make_item(
+            "YELLOW",
+            "large_files",
+            "large",
+            "YELLOW_LARGE_USER_FILE",
+            false,
+        ));
     }
 
     None
@@ -3340,15 +3566,16 @@ fn validate_and_canonicalize_parent(
                 }
             };
             if is_symlink_or_reparse(&meta) {
-                return Err(RevalidateOutcome::Blocked(format!("{} is a link to another place and was not followed.", prefix.display())));
+                return Err(RevalidateOutcome::Blocked(format!(
+                    "{} is a link to another place and was not followed.",
+                    prefix.display()
+                )));
             }
         }
 
         let raw_canon = parent.canonicalize().map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
-                RevalidateOutcome::NoLongerPresent(
-                    "It was already gone.".into(),
-                )
+                RevalidateOutcome::NoLongerPresent("It was already gone.".into())
             } else {
                 RevalidateOutcome::Blocked("Its folder could not be read.".into())
             }
@@ -3394,14 +3621,10 @@ fn revalidate_target_fast(
     }
 
     let Some(parent) = target.parent() else {
-        return Err(RevalidateOutcome::Blocked(
-            "This is a whole drive.".into(),
-        ));
+        return Err(RevalidateOutcome::Blocked("This is a whole drive.".into()));
     };
     let Some(leaf_name) = target.file_name() else {
-        return Err(RevalidateOutcome::Blocked(
-            "The path names no file.".into(),
-        ));
+        return Err(RevalidateOutcome::Blocked("The path names no file.".into()));
     };
 
     let canon_parent = validate_and_canonicalize_parent(parent, nexus_data_dir, parent_cache)?;
@@ -3428,9 +3651,12 @@ fn revalidate_target_fast(
     let canon = canon_parent.join(leaf_name);
 
     if is_critical_os_root(&canon) {
-        return Err(RevalidateOutcome::Blocked("It belongs to the system.".to_string()));
+        return Err(RevalidateOutcome::Blocked(
+            "It belongs to the system.".to_string(),
+        ));
     }
-    if canon.starts_with(nexus_data_dir) && !canon.starts_with(nexus_data_dir.join("staged_uploads"))
+    if canon.starts_with(nexus_data_dir)
+        && !canon.starts_with(nexus_data_dir.join("staged_uploads"))
     {
         return Err(RevalidateOutcome::Blocked(
             "It belongs to NEXUS itself.".into(),
@@ -3449,7 +3675,9 @@ fn revalidate_target_fast(
         let live_size = live_meta.len();
         let live_mtime = metadata_modified_ms(&live_meta);
         if live_size != expected_size {
-            return Err(RevalidateOutcome::Blocked("It changed after the scan, so it was left alone. Scan again.".to_string()));
+            return Err(RevalidateOutcome::Blocked(
+                "It changed after the scan, so it was left alone. Scan again.".to_string(),
+            ));
         }
         if expected_mtime_ms > 0 && live_mtime.abs_diff(expected_mtime_ms) > 1500 {
             return Err(RevalidateOutcome::Blocked(
@@ -3465,7 +3693,11 @@ fn resolve_platform_trash_info(_nexus_data_dir: &Path) -> (bool, String, Option<
     // Every test has a bin of its own. They shared one through the environment
     // and took each other's files.
     #[cfg(test)]
-    if let Some(own) = _nexus_data_dir.parent().map(|p| p.join("isolated_trash")).filter(|p| p.is_dir()) {
+    if let Some(own) = _nexus_data_dir
+        .parent()
+        .map(|p| p.join("isolated_trash"))
+        .filter(|p| p.is_dir())
+    {
         return (true, "Isolated Recovery Trash".into(), Some(own));
     }
     if let Ok(custom_trash) = std::env::var("NEXUS_TRASH_DIR") {
@@ -3558,9 +3790,9 @@ pub(crate) fn recycle_file(
         &date,
     ) {
         Ok(_) => Ok(()),
-        Err(MoveToDirOutcome::AlreadyAbsent) => {
-            Err(NexusError::NotFound("The file is not there any more.".into()))
-        }
+        Err(MoveToDirOutcome::AlreadyAbsent) => Err(NexusError::NotFound(
+            "The file is not there any more.".into(),
+        )),
         Err(MoveToDirOutcome::LockedOrDenied(m) | MoveToDirOutcome::Error(m)) => {
             Err(NexusError::Io(m))
         }
@@ -3618,12 +3850,17 @@ fn bring_back_left_batches(base: &Path, volume: &Path) -> usize {
         while let Some(dir) = open.pop() {
             for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
                 let path = entry.path();
-                let Ok(meta) = fs::symlink_metadata(&path) else { continue };
+                let Ok(meta) = fs::symlink_metadata(&path) else {
+                    continue;
+                };
                 if meta.is_dir() && !is_symlink_or_reparse(&meta) {
                     open.push(path);
                 } else if let Ok(rel) = path.strip_prefix(&batch) {
                     let home = volume.join(rel);
-                    if rel != Path::new(BATCH_LIST) && !home.exists() && put_back(&path, &home).is_ok() {
+                    if rel != Path::new(BATCH_LIST)
+                        && !home.exists()
+                        && put_back(&path, &home).is_ok()
+                    {
                         back += 1;
                     }
                 }
@@ -3653,7 +3890,9 @@ fn bring_back_all_left_batches() {
 fn holds_files(dir: &Path) -> bool {
     let mut open = vec![dir.to_path_buf()];
     while let Some(d) = open.pop() {
-        let Ok(list) = fs::read_dir(&d) else { return true };
+        let Ok(list) = fs::read_dir(&d) else {
+            return true;
+        };
         for entry in list.flatten() {
             let path = entry.path();
             match fs::symlink_metadata(&path) {
@@ -3707,14 +3946,29 @@ fn parse_bin_info(bytes: &[u8]) -> Option<(String, u64)> {
 #[cfg(any(target_os = "windows", test))]
 fn bin_entries(volume: &Path) -> Vec<BinEntry> {
     let mut all = Vec::new();
-    for person in fs::read_dir(volume.join("$Recycle.Bin")).into_iter().flatten().flatten() {
+    for person in fs::read_dir(volume.join("$Recycle.Bin"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
         for entry in fs::read_dir(person.path()).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let Some(rest) = name.strip_prefix("$I") else { continue };
+            let Some(rest) = name.strip_prefix("$I") else {
+                continue;
+            };
             let content = person.path().join(format!("$R{rest}"));
-            let Some((original, deleted)) = fs::read(entry.path()).ok().and_then(|b| parse_bin_info(&b)) else { continue };
+            let Some((original, deleted)) =
+                fs::read(entry.path()).ok().and_then(|b| parse_bin_info(&b))
+            else {
+                continue;
+            };
             if fs::symlink_metadata(&content).is_ok() {
-                all.push(BinEntry { info: entry.path(), content, original, deleted });
+                all.push(BinEntry {
+                    info: entry.path(),
+                    content,
+                    original,
+                    deleted,
+                });
             }
         }
     }
@@ -3725,10 +3979,17 @@ fn bin_entries(volume: &Path) -> Vec<BinEntry> {
 /// Where a file that was removed lies in the bin: by itself, or inside the
 /// folder it travelled in.
 #[cfg(any(target_os = "windows", test))]
-fn find_in_bin(bin: &[BinEntry], volume: &Path, original: &Path, size: Option<u64>) -> Option<(usize, PathBuf)> {
+fn find_in_bin(
+    bin: &[BinEntry],
+    volume: &Path,
+    original: &Path,
+    size: Option<u64>,
+) -> Option<(usize, PathBuf)> {
     let want = normalize_cmp_path(&original.to_string_lossy());
     let rel = original.strip_prefix(volume).ok()?;
-    let fits = |p: &Path| fs::symlink_metadata(p).is_ok_and(|m| m.is_dir() || size.is_none_or(|s| m.len() == s));
+    let fits = |p: &Path| {
+        fs::symlink_metadata(p).is_ok_and(|m| m.is_dir() || size.is_none_or(|s| m.len() == s))
+    };
     bin.iter().enumerate().find_map(|(i, e)| {
         let inside = e.content.join(rel);
         if normalize_cmp_path(&e.original) == want && fits(&e.content) {
@@ -3743,7 +4004,12 @@ fn find_in_bin(bin: &[BinEntry], volume: &Path, original: &Path, size: Option<u6
 
 /// Takes a file out of the bin and puts it back where it was.
 #[cfg(any(target_os = "windows", test))]
-fn restore_from_bin(bin: &[BinEntry], volume: &Path, original: &Path, size: Option<u64>) -> NexusResult<()> {
+fn restore_from_bin(
+    bin: &[BinEntry],
+    volume: &Path,
+    original: &Path,
+    size: Option<u64>,
+) -> NexusResult<()> {
     let (i, lies) = find_in_bin(bin, volume, original, size)
         .ok_or_else(|| NexusError::NotFound("It is not in the Recycle Bin any more.".into()))?;
     put_back(&lies, original)?;
@@ -3991,9 +4257,7 @@ fn windows_move_slice_with_split(
                     rule_id: vc.rule_id.clone(),
                     status: "skipped".into(),
                     item_state: "InUseSkipped".into(),
-                    error_msg: Some(
-                        "A program is using it.".into(),
-                    ),
+                    error_msg: Some("A program is using it.".into()),
                     created_at: started_iso.to_string(),
                     restored_at: None,
                     restorable: false,
@@ -4203,10 +4467,8 @@ fn windows_execute_recycle_bin_fast(
                             .unwrap_or(vc.canon_path.as_path());
                         let mut dest = stage_container.join(rel);
                         if dest.exists() {
-                            dest = stage_container.join(format!(
-                                "{}_{}",
-                                processed_so_far, vc.item_name
-                            ));
+                            dest = stage_container
+                                .join(format!("{}_{}", processed_so_far, vc.item_name));
                         }
                         if let Some(pdir) = dest.parent() {
                             if !created_dirs.contains(pdir) {
@@ -4223,10 +4485,8 @@ fn windows_execute_recycle_bin_fast(
 
                         match rename_res {
                             Ok(()) => {
-                                manifest_lines.push_str(&format!(
-                                    "{}\r\n",
-                                    vc.canon_path.to_string_lossy()
-                                ));
+                                manifest_lines
+                                    .push_str(&format!("{}\r\n", vc.canon_path.to_string_lossy()));
                                 staged_ok.push((vc, dest));
                             }
                             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -4272,10 +4532,7 @@ fn windows_execute_recycle_bin_fast(
                                         rule_id: vc.rule_id,
                                         status: "skipped".into(),
                                         item_state: "InUseSkipped".into(),
-                                        error_msg: Some(
-                                            "A program is using it."
-                                                .into(),
-                                        ),
+                                        error_msg: Some("A program is using it.".into()),
                                         created_at: started_iso.to_string(),
                                         restored_at: None,
                                         restorable: false,
@@ -4303,10 +4560,7 @@ fn windows_execute_recycle_bin_fast(
                         continue;
                     }
 
-                    let _ = fs::write(
-                        stage_container.join(BATCH_LIST),
-                        manifest_lines.as_bytes(),
-                    );
+                    let _ = fs::write(stage_container.join(BATCH_LIST), manifest_lines.as_bytes());
                     if let Ok(mut ep) = exec_progress.lock() {
                         ep.current_item = "Sending batch container to Windows Recycle Bin…".into();
                         ep.percent = 89.0;
@@ -4526,7 +4780,11 @@ fn windows_move_batch_to_recycle_bin(
         w_func: FO_DELETE,
         p_from: wide_list.as_ptr(),
         p_to: std::ptr::null(),
-        f_flags: FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT | FOF_WANTNUKEWARNING,
+        f_flags: FOF_ALLOWUNDO
+            | FOF_NOCONFIRMATION
+            | FOF_NOERRORUI
+            | FOF_SILENT
+            | FOF_WANTNUKEWARNING,
         f_any_operations_aborted: 0,
         h_name_mappings: 0,
         lpsz_progress_title: std::ptr::null(),
@@ -4708,7 +4966,12 @@ fn dup_hash_workers() -> usize {
 /// r34: bounded parallel map that PRESERVES INPUT ORDER and always returns
 /// exactly `items.len()` aligned results (None = failure or cancelled).
 /// Chunks the input across at most `max_workers` scoped threads.
-fn parallel_map_bounded<I, T, F>(items: Vec<I>, cancel: &AtomicBool, max_workers: usize, f: F) -> Vec<Option<T>>
+fn parallel_map_bounded<I, T, F>(
+    items: Vec<I>,
+    cancel: &AtomicBool,
+    max_workers: usize,
+    f: F,
+) -> Vec<Option<T>>
 where
     I: Send + Sync,
     T: Send,
@@ -4742,17 +5005,20 @@ where
         for (ci, start) in (0..n).step_by(chunk).enumerate() {
             let end = (start + chunk).min(n);
             let slice = &items[start..end];
-            handles.push((ci, scope.spawn(move || {
-                let mut out: Vec<Option<T>> = Vec::with_capacity(slice.len());
-                for item in slice {
-                    if cancel.load(AtomicOrdering::Relaxed) {
-                        out.push(None);
-                        continue;
+            handles.push((
+                ci,
+                scope.spawn(move || {
+                    let mut out: Vec<Option<T>> = Vec::with_capacity(slice.len());
+                    for item in slice {
+                        if cancel.load(AtomicOrdering::Relaxed) {
+                            out.push(None);
+                            continue;
+                        }
+                        out.push(fref(item));
                     }
-                    out.push(fref(item));
-                }
-                (ci, out)
-            })));
+                    (ci, out)
+                }),
+            ));
         }
         for (_ci, handle) in handles {
             if let Ok((c, out)) = handle.join() {
@@ -5048,8 +5314,8 @@ fn classify_file_type_group(p: &Path) -> String {
         "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "md" | "csv" => {
             "Documents".into()
         }
-        "rs" | "ts" | "tsx" | "js" | "py" | "go" | "c" | "cpp" | "h" | "json" | "toml"
-        | "yaml" | "yml" | "wasm" | "rlib" | "o" => "Code & Build Artifacts".into(),
+        "rs" | "ts" | "tsx" | "js" | "py" | "go" | "c" | "cpp" | "h" | "json" | "toml" | "yaml"
+        | "yml" | "wasm" | "rlib" | "o" => "Code & Build Artifacts".into(),
         "tmp" | "temp" | "cache" | "dmp" | "log" | "part" => "Temp, Logs & Dumps".into(),
         "db" | "sqlite" | "sqlite3" | "wal" => "Databases".into(),
         _ => "Other Files".into(),
@@ -5125,12 +5391,27 @@ fn collect_drive_snapshots() -> Vec<DriveSpaceSnapshot> {
                 let used = total.saturating_sub(free);
                 let mut fs_name = [0u16; 32];
                 let (none, zero) = (std::ptr::null_mut::<u16>(), std::ptr::null_mut::<u32>());
-                let known = unsafe { GetVolumeInformationW(wide.as_ptr(), none, 0, zero, zero, zero, fs_name.as_mut_ptr(), 32) } != 0;
+                let known = unsafe {
+                    GetVolumeInformationW(
+                        wide.as_ptr(),
+                        none,
+                        0,
+                        zero,
+                        zero,
+                        zero,
+                        fs_name.as_mut_ptr(),
+                        32,
+                    )
+                } != 0;
                 let end = fs_name.iter().position(|c| *c == 0).unwrap_or(0);
                 out.push(DriveSpaceSnapshot {
                     mount_point: root,
                     // It said NTFS for every drive, USB sticks included.
-                    fs_type: if known { String::from_utf16_lossy(&fs_name[..end]) } else { String::new() },
+                    fs_type: if known {
+                        String::from_utf16_lossy(&fs_name[..end])
+                    } else {
+                        String::new()
+                    },
                     total_bytes: total,
                     used_bytes: used,
                     available_bytes: avail,
@@ -5184,7 +5465,11 @@ mod tests {
 
         let chrome_prof = ws.join("Google/Chrome/User Data/Default");
         fs::create_dir_all(chrome_prof.join("Cache/Cache_Data")).unwrap();
-        fs::write(chrome_prof.join("Cache/Cache_Data/f_0001a"), vec![b'C'; 16384]).unwrap();
+        fs::write(
+            chrome_prof.join("Cache/Cache_Data/f_0001a"),
+            vec![b'C'; 16384],
+        )
+        .unwrap();
         fs::write(chrome_prof.join("Cookies"), vec![b'S'; 8192]).unwrap();
 
         let report = mgr
@@ -5291,7 +5576,10 @@ mod tests {
                     allow_yellow_items: true,
                     operation_id: None,
                     items: vec![CleanerExecuteItemInput {
-                        path: scan_root.join("sneaky_symlink.tmp").to_string_lossy().to_string(),
+                        path: scan_root
+                            .join("sneaky_symlink.tmp")
+                            .to_string_lossy()
+                            .to_string(),
                         expected_size_bytes: 0,
                         expected_modified_unix_ms: 0,
                         risk_tier: "GREEN".into(),
@@ -5360,7 +5648,10 @@ mod tests {
         assert!(!cache_file.exists());
 
         // Reconciled report must immediately omit `tarball_cache.bin`!
-        let reconciled = clean_exec.updated_report.as_ref().expect("reconciled report");
+        let reconciled = clean_exec
+            .updated_report
+            .as_ref()
+            .expect("reconciled report");
         assert!(!reconciled
             .candidates
             .iter()
@@ -5649,12 +5940,20 @@ mod tests {
         let recycle = scan_root.join("$Recycle.Bin").join("S-1-5-18");
         fs::create_dir_all(&recycle).unwrap();
         fs::write(recycle.join("$R7A2QK1_resurrected.tmp"), vec![0x11u8; 4096]).unwrap();
-        let staging = scan_root.join(".nexus_recycle_batches").join("NEXUS_Cleanup_x_1");
+        let staging = scan_root
+            .join(".nexus_recycle_batches")
+            .join("NEXUS_Cleanup_x_1");
         fs::create_dir_all(&staging).unwrap();
         fs::write(staging.join("staged_leftover.tmp"), vec![0x22u8; 4096]).unwrap();
-        let win_staging = scan_root.join("NEXUS_Recycle_Batches").join("NEXUS_Cleanup_y_2");
+        let win_staging = scan_root
+            .join("NEXUS_Recycle_Batches")
+            .join("NEXUS_Cleanup_y_2");
         fs::create_dir_all(&win_staging).unwrap();
-        fs::write(win_staging.join("staged_leftover_2.tmp"), vec![0x33u8; 4096]).unwrap();
+        fs::write(
+            win_staging.join("staged_leftover_2.tmp"),
+            vec![0x33u8; 4096],
+        )
+        .unwrap();
         let svi = scan_root.join("System Volume Information");
         fs::create_dir_all(&svi).unwrap();
         fs::write(svi.join("tracking.log"), vec![0x44u8; 4096]).unwrap();
@@ -5672,7 +5971,11 @@ mod tests {
             })
             .unwrap();
 
-        assert_eq!(report.candidates.len(), 1, "only the real cache file may be found");
+        assert_eq!(
+            report.candidates.len(),
+            1,
+            "only the real cache file may be found"
+        );
         assert_eq!(report.candidates[0].path, real_file);
         assert_eq!(report.safe_green_reclaimable_bytes, 65_536);
 
@@ -5704,16 +6007,26 @@ mod tests {
 
     #[test]
     fn the_windows_bin_is_read_and_gives_files_back() {
-        assert_eq!(parse_bin_info(&bin_info("C:\\Users\\Zoë\\a b.txt", 7, 99)).unwrap(), ("C:\\Users\\Zoë\\a b.txt".into(), 99));
+        assert_eq!(
+            parse_bin_info(&bin_info("C:\\Users\\Zoë\\a b.txt", 7, 99)).unwrap(),
+            ("C:\\Users\\Zoë\\a b.txt".into(), 99)
+        );
         assert!(parse_bin_info(&[2, 0, 0]).is_none());
-        assert!(parse_bin_info(&bin_info("x", 1, 1)[..29]).is_none(), "a cut file is refused");
+        assert!(
+            parse_bin_info(&bin_info("x", 1, 1)[..29]).is_none(),
+            "a cut file is refused"
+        );
 
         let tmp = TempDir::new().unwrap();
         let volume = tmp.path();
         let bin = volume.join("$Recycle.Bin").join("S-1-5-21-1");
         fs::create_dir_all(&bin).unwrap();
         let put = |code: &str, original: &Path, text: &str, time: u64| {
-            fs::write(bin.join(format!("$I{code}")), bin_info(&original.to_string_lossy(), text.len() as u64, time)).unwrap();
+            fs::write(
+                bin.join(format!("$I{code}")),
+                bin_info(&original.to_string_lossy(), text.len() as u64, time),
+            )
+            .unwrap();
             fs::write(bin.join(format!("$R{code}")), text).unwrap();
         };
         // The same file was removed twice: the newer one comes back.
@@ -5722,8 +6035,16 @@ mod tests {
         put("BBBBBB.txt", &letter, "nuova!!", 20);
         // Three files travelled in one folder.
         let batch = volume.join("Temp/NEXUS_Recycle_Batches/NEXUS_Cleanup_20261216_1");
-        fs::write(bin.join("$ICCCCCC"), bin_info(&batch.to_string_lossy(), 0, 30)).unwrap();
-        for (rel, text) in [("Users/anna/a.log", "uno"), ("Users/anna/deep/b.log", "due"), (BATCH_LIST, "list")] {
+        fs::write(
+            bin.join("$ICCCCCC"),
+            bin_info(&batch.to_string_lossy(), 0, 30),
+        )
+        .unwrap();
+        for (rel, text) in [
+            ("Users/anna/a.log", "uno"),
+            ("Users/anna/deep/b.log", "due"),
+            (BATCH_LIST, "list"),
+        ] {
             let p = bin.join("$RCCCCCC").join(rel);
             fs::create_dir_all(p.parent().unwrap()).unwrap();
             fs::write(p, text).unwrap();
@@ -5735,11 +6056,20 @@ mod tests {
         assert_eq!(fs::read_to_string(&letter).unwrap(), "nuova!!");
         assert!(!bin.join("$IBBBBBB.txt").exists() && bin.join("$IAAAAAA.txt").exists());
 
-        let (a, b) = (volume.join("Users/anna/a.log"), volume.join("Users/anna/deep/b.log"));
+        let (a, b) = (
+            volume.join("Users/anna/a.log"),
+            volume.join("Users/anna/deep/b.log"),
+        );
         restore_from_bin(&list, volume, &a, Some(3)).unwrap();
         assert!(bin.join("$ICCCCCC").exists(), "one file is still inside");
         restore_from_bin(&list, volume, &b, Some(3)).unwrap();
-        assert_eq!((fs::read_to_string(&a).unwrap(), fs::read_to_string(&b).unwrap()), ("uno".into(), "due".into()));
+        assert_eq!(
+            (
+                fs::read_to_string(&a).unwrap(),
+                fs::read_to_string(&b).unwrap()
+            ),
+            ("uno".into(), "due".into())
+        );
         assert!(!bin.join("$ICCCCCC").exists() && !bin.join("$RCCCCCC").exists());
         assert!(restore_from_bin(&bin_entries(volume), volume, &b, Some(3)).is_err());
     }
@@ -5759,9 +6089,19 @@ mod tests {
         fs::write(volume.join("Users/anna/nota.txt"), b"nuova").unwrap();
 
         assert_eq!(bring_back_left_batches(&base, volume), 1);
-        assert_eq!(fs::read(volume.join("Users/anna/tesi.docx")).unwrap(), b"una tesi");
-        assert_eq!(fs::read(volume.join("Users/anna/nota.txt")).unwrap(), b"nuova");
-        assert_eq!(fs::read(batch.join("Users/anna/nota.txt")).unwrap(), b"vecchia", "the other copy stays");
+        assert_eq!(
+            fs::read(volume.join("Users/anna/tesi.docx")).unwrap(),
+            b"una tesi"
+        );
+        assert_eq!(
+            fs::read(volume.join("Users/anna/nota.txt")).unwrap(),
+            b"nuova"
+        );
+        assert_eq!(
+            fs::read(batch.join("Users/anna/nota.txt")).unwrap(),
+            b"vecchia",
+            "the other copy stays"
+        );
         fs::remove_file(batch.join("Users/anna/nota.txt")).unwrap();
         assert_eq!(bring_back_left_batches(&base, volume), 0);
         assert!(!batch.exists(), "an empty one goes away");
@@ -5770,10 +6110,21 @@ mod tests {
 
     #[test]
     fn system_folders_are_safe_on_every_drive() {
-        for p in ["F:\\", "D:\\Windows\\System32", "e:/Program Files (x86)/x", "G:\\$Recycle.Bin\\S-1", "C:\\ProgramData\\Microsoft\\x"] {
+        for p in [
+            "F:\\",
+            "D:\\Windows\\System32",
+            "e:/Program Files (x86)/x",
+            "G:\\$Recycle.Bin\\S-1",
+            "C:\\ProgramData\\Microsoft\\x",
+        ] {
             assert!(is_critical_os_root(Path::new(p)), "{p}");
         }
-        for p in ["D:\\Foto", "C:\\Users\\anna\\Downloads", "E:\\Windows foto", "C:\\ProgramData\\Gioco"] {
+        for p in [
+            "D:\\Foto",
+            "C:\\Users\\anna\\Downloads",
+            "E:\\Windows foto",
+            "C:\\ProgramData\\Gioco",
+        ] {
             assert!(!is_critical_os_root(Path::new(p)), "{p}");
         }
     }
@@ -5792,7 +6143,10 @@ mod tests {
             })
         };
         let wrong = ask(&tmp.path().join("non-esiste")).unwrap_err().to_string();
-        assert!(wrong.contains("There is no folder") && wrong.contains("non-esiste"), "{wrong}");
+        assert!(
+            wrong.contains("There is no folder") && wrong.contains("non-esiste"),
+            "{wrong}"
+        );
         assert!(!mgr.scan_progress().scanning);
 
         // Below the temp folder of the system: one file of today, one of last week.
@@ -5801,13 +6155,32 @@ mod tests {
         for (name, days) in [("oggi.tmp", 0), ("vecchio.tmp", 7), (".nascosta/v.dat", 7)] {
             let f = File::create(dir.join(name)).unwrap();
             f.set_len(1000).unwrap();
-            f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86_400)).unwrap();
+            f.set_modified(
+                std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86_400),
+            )
+            .unwrap();
         }
         let report = ask(&dir).unwrap();
-        let names: Vec<_> = report.candidates.iter().filter(|c| c.risk_tier == "GREEN").map(|c| c.name.clone()).collect();
-        assert!(names.contains(&"vecchio.tmp".to_string()) && !names.contains(&"oggi.tmp".to_string()), "{names:?}");
-        let hidden = report.largest_folders.iter().find(|f| f.name == ".nascosta").unwrap();
-        assert_eq!((hidden.logical_bytes, hidden.file_count), (1000, 1), "counted once");
+        let names: Vec<_> = report
+            .candidates
+            .iter()
+            .filter(|c| c.risk_tier == "GREEN")
+            .map(|c| c.name.clone())
+            .collect();
+        assert!(
+            names.contains(&"vecchio.tmp".to_string()) && !names.contains(&"oggi.tmp".to_string()),
+            "{names:?}"
+        );
+        let hidden = report
+            .largest_folders
+            .iter()
+            .find(|f| f.name == ".nascosta")
+            .unwrap();
+        assert_eq!(
+            (hidden.logical_bytes, hidden.file_count),
+            (1000, 1),
+            "counted once"
+        );
     }
 
     #[test]
@@ -5841,9 +6214,16 @@ mod tests {
         assert_eq!(mgr.bin_size().unwrap(), (3, 1500));
         assert!(mgr.list_history(10).unwrap().iter().all(|r| r.restorable));
         let log = mgr.list_batches(5).unwrap();
-        assert_eq!((log.len(), log[0].count, log[0].bytes, log[0].items.len()), (1, 3, 1500, 3));
+        assert_eq!(
+            (log.len(), log[0].count, log[0].bytes, log[0].items.len()),
+            (1, 3, 1500, 3)
+        );
         fs::write(dir.join("b"), b"neu").unwrap();
-        assert_eq!(mgr.restore_batch(&done.batch_id).unwrap(), (2, 1), "a taken place stays as it is");
+        assert_eq!(
+            mgr.restore_batch(&done.batch_id).unwrap(),
+            (2, 1),
+            "a taken place stays as it is"
+        );
         assert_eq!(fs::read(dir.join("b")).unwrap(), b"neu");
         assert_eq!(fs::read(dir.join("a")).unwrap().len(), 500);
 

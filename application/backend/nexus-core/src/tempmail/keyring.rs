@@ -174,7 +174,6 @@ impl CredentialVault {
         self.delete_secret(&format!("mbx:{}", mailbox_id))
     }
 
-
     fn load_or_create_master_key(&self) -> NexusResult<Zeroizing<[u8; 32]>> {
         if self.master_key_path.exists() {
             let bytes = Zeroizing::new(std::fs::read(&self.master_key_path)?);
@@ -255,7 +254,7 @@ fn write_restricted_file(path: &Path, data: &[u8]) -> NexusResult<()> {
 mod win32_cred {
     use super::*;
     use core::ffi::c_void;
-    use std::ptr::{null_mut};
+    use std::ptr::null_mut;
 
     const CRED_TYPE_GENERIC: u32 = 1;
     const CRED_PERSIST_LOCAL_MACHINE: u32 = 2;
@@ -286,7 +285,12 @@ mod win32_cred {
     #[link(name = "advapi32")]
     extern "system" {
         fn CredWriteW(credential: *const CREDENTIALW, flags: u32) -> i32;
-        fn CredReadW(target_name: *const u16, cred_type: u32, flags: u32, credential: *mut *mut CREDENTIALW) -> i32;
+        fn CredReadW(
+            target_name: *const u16,
+            cred_type: u32,
+            flags: u32,
+            credential: *mut *mut CREDENTIALW,
+        ) -> i32;
         fn CredDeleteW(target_name: *const u16, cred_type: u32, flags: u32) -> i32;
         fn CredFree(buffer: *mut c_void);
     }
@@ -342,7 +346,8 @@ mod win32_cred {
         }
         let result = unsafe {
             let cred_ref = &*pcred;
-            let bytes = if cred_ref.credential_blob.is_null() || cred_ref.credential_blob_size == 0 {
+            let bytes = if cred_ref.credential_blob.is_null() || cred_ref.credential_blob_size == 0
+            {
                 Vec::new()
             } else {
                 std::slice::from_raw_parts(

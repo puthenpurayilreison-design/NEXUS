@@ -24,17 +24,61 @@ pub struct SanitizedEmailViews {
 }
 
 const FORBIDDEN_SUBTREE_TAGS: &[&str] = &[
-    "script", "style", "iframe", "frame", "frameset", "object", "embed", "applet", "form",
-    "input", "button", "select", "textarea", "option", "meta", "link", "base", "svg", "math",
-    "noscript", "template", "portal", "canvas", "audio", "video", "source", "track", "head",
-    "title",
+    "script", "style", "iframe", "frame", "frameset", "object", "embed", "applet", "form", "input",
+    "button", "select", "textarea", "option", "meta", "link", "base", "svg", "math", "noscript",
+    "template", "portal", "canvas", "audio", "video", "source", "track", "head", "title",
 ];
 
 const ALLOWED_TAGS: &[&str] = &[
-    "div", "span", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i",
-    "u", "s", "code", "pre", "blockquote", "ul", "ol", "li", "dl", "dt", "dd", "table", "thead",
-    "tbody", "tfoot", "tr", "th", "td", "caption", "colgroup", "col", "a", "img", "section",
-    "article", "header", "footer", "main", "aside", "small", "sub", "sup", "mark", "center",
+    "div",
+    "span",
+    "p",
+    "br",
+    "hr",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "u",
+    "s",
+    "code",
+    "pre",
+    "blockquote",
+    "ul",
+    "ol",
+    "li",
+    "dl",
+    "dt",
+    "dd",
+    "table",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "th",
+    "td",
+    "caption",
+    "colgroup",
+    "col",
+    "a",
+    "img",
+    "section",
+    "article",
+    "header",
+    "footer",
+    "main",
+    "aside",
+    "small",
+    "sub",
+    "sup",
+    "mark",
+    "center",
     "font",
 ];
 
@@ -265,14 +309,7 @@ fn serialize_clean_node(
 
             let anchor_start_len = plain_text.len();
             for child in node.children() {
-                serialize_clean_node(
-                    child,
-                    out_blocked,
-                    out_allowed,
-                    plain_text,
-                    anchors,
-                    report,
-                );
+                serialize_clean_node(child, out_blocked, out_allowed, plain_text, anchors, report);
             }
             if tag == "a" {
                 if let Some(href) = el.attr("href") {
@@ -295,14 +332,7 @@ fn serialize_clean_node(
         }
         _ => {
             for child in node.children() {
-                serialize_clean_node(
-                    child,
-                    out_blocked,
-                    out_allowed,
-                    plain_text,
-                    anchors,
-                    report,
-                );
+                serialize_clean_node(child, out_blocked, out_allowed, plain_text, anchors, report);
             }
         }
     }
@@ -391,7 +421,10 @@ fn build_safe_attributes(
             if let Some((url, _)) = validate_safe_external_url(href) {
                 let host = url.host_str().unwrap_or("");
                 parts.push(format!("href=\"{}\"", escape_attr(url.as_str())));
-                parts.push(format!("title=\"Opens external domain: {}\"", escape_attr(host)));
+                parts.push(format!(
+                    "title=\"Opens external domain: {}\"",
+                    escape_attr(host)
+                ));
                 parts.push("rel=\"noopener noreferrer\"".to_string());
                 parts.push("target=\"_blank\"".to_string());
             }
@@ -410,7 +443,10 @@ fn build_safe_attributes(
             }
             "align" | "valign" => {
                 let v = attr_val.trim().to_ascii_lowercase();
-                if matches!(v.as_str(), "left" | "center" | "right" | "top" | "middle" | "bottom") {
+                if matches!(
+                    v.as_str(),
+                    "left" | "center" | "right" | "top" | "middle" | "bottom"
+                ) {
                     parts.push(format!("{}=\"{}\"", aname, v));
                 }
             }

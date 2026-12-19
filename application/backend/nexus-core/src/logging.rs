@@ -96,7 +96,12 @@ mod tests {
     #[test]
     fn redacts_provider_keys_and_auth_headers() {
         let l = StructuredLogger::new();
-        for text in [r#"{"addy_api_key":"abc123"}"#, "pixeldrain_api_key=abc123", "Authorization: Bearer abc123", "Authorization: Basic abc123"] {
+        for text in [
+            r#"{"addy_api_key":"abc123"}"#,
+            "pixeldrain_api_key=abc123",
+            "Authorization: Bearer abc123",
+            "Authorization: Basic abc123",
+        ] {
             assert!(!l.redact(text).contains("abc123"));
         }
     }

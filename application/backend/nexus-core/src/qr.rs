@@ -196,9 +196,7 @@ impl QrStudioManager {
             "text" => {
                 let txt = req.text.as_deref().unwrap_or("").trim();
                 if txt.is_empty() {
-                    return Err(NexusError::Validation(
-                        "Write something first.".into(),
-                    ));
+                    return Err(NexusError::Validation("Write something first.".into()));
                 }
                 let lbl = req
                     .label
@@ -209,13 +207,17 @@ impl QrStudioManager {
             "wifi" => {
                 let ssid = req.wifi_ssid.as_deref().unwrap_or("").trim();
                 if ssid.is_empty() {
-                    return Err(NexusError::Validation("The name of the network is missing.".into()));
+                    return Err(NexusError::Validation(
+                        "The name of the network is missing.".into(),
+                    ));
                 }
                 let enc = req.wifi_encryption.as_deref().unwrap_or("WPA");
                 let open = enc.eq_ignore_ascii_case("nopass");
                 let pwd = req.wifi_password.as_deref().unwrap_or("");
                 if !open && pwd.is_empty() {
-                    return Err(NexusError::Validation("The password of the network is missing.".into()));
+                    return Err(NexusError::Validation(
+                        "The password of the network is missing.".into(),
+                    ));
                 }
                 let esc = |s: &str| {
                     s.chars()
@@ -225,7 +227,11 @@ impl QrStudioManager {
                         })
                         .collect::<String>()
                 };
-                let mut payload = format!("WIFI:T:{};S:{};", if open { "nopass" } else { enc }, esc(ssid));
+                let mut payload = format!(
+                    "WIFI:T:{};S:{};",
+                    if open { "nopass" } else { enc },
+                    esc(ssid)
+                );
                 if !open {
                     payload.push_str(&format!("P:{};", esc(pwd)));
                 }
@@ -233,18 +239,13 @@ impl QrStudioManager {
                     payload.push_str("H:true;");
                 }
                 payload.push(';');
-                let lbl = req
-                    .label
-                    .clone()
-                    .unwrap_or_else(|| ssid.to_string());
+                let lbl = req.label.clone().unwrap_or_else(|| ssid.to_string());
                 Ok((payload, lbl))
             }
             "email" => {
                 let to = req.email_to.as_deref().unwrap_or("").trim();
                 if to.is_empty() || !to.contains('@') {
-                    return Err(NexusError::Validation(
-                        "This is not a mail address.".into(),
-                    ));
+                    return Err(NexusError::Validation("This is not a mail address.".into()));
                 }
                 let subj = req.email_subject.as_deref().unwrap_or("");
                 let body = req.email_body.as_deref().unwrap_or("");
@@ -260,10 +261,7 @@ impl QrStudioManager {
                     payload.push('?');
                     payload.push_str(&params.join("&"));
                 }
-                let lbl = req
-                    .label
-                    .clone()
-                    .unwrap_or_else(|| to.to_string());
+                let lbl = req.label.clone().unwrap_or_else(|| to.to_string());
                 Ok((payload, lbl))
             }
             "geo" => {
@@ -273,9 +271,7 @@ impl QrStudioManager {
                 let lat = req.geo_lat.unwrap_or(f64::NAN);
                 let lng = req.geo_lng.unwrap_or(f64::NAN);
                 if !lat.is_finite() || !lng.is_finite() {
-                    return Err(NexusError::Validation(
-                        "Write both coordinates.".into(),
-                    ));
+                    return Err(NexusError::Validation("Write both coordinates.".into()));
                 }
                 if !(-90.0..=90.0).contains(&lat) {
                     return Err(NexusError::Validation(
@@ -309,7 +305,12 @@ impl QrStudioManager {
                 // Phones sort by the parts of the name; without this line some
                 // saved the whole name as the surname, others nothing.
                 let (first, last) = name.rsplit_once(' ').unwrap_or((name, ""));
-                let mut vcard = format!("BEGIN:VCARD\nVERSION:3.0\nN:{};{};;;\nFN:{}\n", esc(last), esc(first), esc(name));
+                let mut vcard = format!(
+                    "BEGIN:VCARD\nVERSION:3.0\nN:{};{};;;\nFN:{}\n",
+                    esc(last),
+                    esc(first),
+                    esc(name)
+                );
                 if let Some(org) = req.contact_org.as_deref().filter(|s| !s.trim().is_empty()) {
                     vcard.push_str(&format!("ORG:{}\n", esc(org)));
                 }
@@ -331,23 +332,23 @@ impl QrStudioManager {
                     vcard.push_str(&format!("URL:{}\n", u.trim()));
                 }
                 vcard.push_str("END:VCARD");
-                let lbl = req
-                    .label
-                    .clone()
-                    .unwrap_or_else(|| name.to_string());
+                let lbl = req.label.clone().unwrap_or_else(|| name.to_string());
                 Ok((vcard, lbl))
             }
             "phone" => {
                 let ph = req.phone.as_deref().unwrap_or("").trim();
                 if ph.is_empty() {
-                    return Err(NexusError::Validation(
-                        "Write a number first.".into(),
-                    ));
+                    return Err(NexusError::Validation("Write a number first.".into()));
                 }
                 // The address of a call has no spaces, brackets or dashes.
-                let digits: String = ph.chars().filter(|c| c.is_ascii_digit() || matches!(c, '+' | '*' | '#')).collect();
+                let digits: String = ph
+                    .chars()
+                    .filter(|c| c.is_ascii_digit() || matches!(c, '+' | '*' | '#'))
+                    .collect();
                 if digits.is_empty() {
-                    return Err(NexusError::Validation("This is not a telephone number.".into()));
+                    return Err(NexusError::Validation(
+                        "This is not a telephone number.".into(),
+                    ));
                 }
                 let payload = format!("tel:{digits}");
                 let lbl = req.label.clone().unwrap_or_else(|| ph.to_string());
@@ -427,11 +428,27 @@ impl QrStudioManager {
             let name = scheme.to_ascii_lowercase();
             const KNOWN: &[&str] = &["http", "https", "mailto", "tel", "geo", "sms", "smsto"];
             const STARTS: &[&str] = &[
-                "magnet", "intent", "market", "itms-apps", "itms-services", "steam", "ms-settings", "ms-appinstaller",
-                "search-ms", "whatsapp", "tg", "skype", "facetime", "bitcoin", "ethereum", "monero",
+                "magnet",
+                "intent",
+                "market",
+                "itms-apps",
+                "itms-services",
+                "steam",
+                "ms-settings",
+                "ms-appinstaller",
+                "search-ms",
+                "whatsapp",
+                "tg",
+                "skype",
+                "facetime",
+                "bitcoin",
+                "ethereum",
+                "monero",
             ];
             let like_a_link = !name.is_empty()
-                && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'))
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'))
                 && !trimmed.contains(char::is_whitespace)
                 && (rest.starts_with("//") || STARTS.contains(&name.as_str()));
             if like_a_link && !KNOWN.contains(&name.as_str()) {
@@ -460,8 +477,7 @@ impl QrStudioManager {
                     }
                     if host.parse::<std::net::IpAddr>().is_ok() {
                         warnings.push(
-                            "The link goes to a raw IP address instead of a named site."
-                                .into(),
+                            "The link goes to a raw IP address instead of a named site.".into(),
                         );
                     }
                     // r18 note: the url crate IDNA-encodes non-ASCII hosts to
@@ -480,16 +496,12 @@ impl QrStudioManager {
                         .iter()
                         .any(|&s| h_low == s || h_low.ends_with(&format!(".{}", s)))
                     {
-                        warnings.push(
-                            "A link shortener hides where this really goes."
-                                .into(),
-                        );
+                        warnings.push("A link shortener hides where this really goes.".into());
                     }
                 }
-                let status = if warnings
-                    .iter()
-                    .any(|w| w.contains("phishing") || w.contains("raw IP") || w.contains("Unexpected link"))
-                {
+                let status = if warnings.iter().any(|w| {
+                    w.contains("phishing") || w.contains("raw IP") || w.contains("Unexpected link")
+                }) {
                     "warning"
                 } else if !warnings.is_empty() {
                     "caution"
@@ -525,9 +537,11 @@ impl QrStudioManager {
     /// hides squares, so it gets the most repair data and room to sit in.
     fn encode(payload: &str, logo: bool) -> NexusResult<QrCode> {
         let data = payload.as_bytes();
-        let too_long = || NexusError::Validation("This is too long for one code. Shorten the text.".into());
+        let too_long =
+            || NexusError::Validation("This is too long for one code. Shorten the text.".into());
         if logo {
-            let code = QrCode::with_error_correction_level(data, EcLevel::H).map_err(|_| too_long())?;
+            let code =
+                QrCode::with_error_correction_level(data, EcLevel::H).map_err(|_| too_long())?;
             return Ok(if code.width() < 33 {
                 QrCode::with_version(data, Version::Normal(4), EcLevel::H).unwrap_or(code)
             } else {
@@ -574,12 +588,16 @@ impl QrStudioManager {
             0
         };
         let edge = (n - hole) / 2;
-        let in_hole = |x: usize, y: usize| hole > 0 && (edge..edge + hole).contains(&x) && (edge..edge + hole).contains(&y);
+        let in_hole = |x: usize, y: usize| {
+            hole > 0 && (edge..edge + hole).contains(&x) && (edge..edge + hole).contains(&y)
+        };
         let on = |x: i64, y: i64| {
             let side = n as i64;
             (0..side).contains(&x) && (0..side).contains(&y) && {
                 let (x, y) = (x as usize, y as usize);
-                dark[y * n + x] == QrColor::Dark && !Self::is_finder_pattern(x, y, n) && !in_hole(x, y)
+                dark[y * n + x] == QrColor::Dark
+                    && !Self::is_finder_pattern(x, y, n)
+                    && !in_hole(x, y)
             }
         };
 
@@ -594,11 +612,26 @@ impl QrStudioManager {
                 }
                 let (px, py) = (x + q, y + q);
                 match style {
-                    "dots" => d.push_str(&format!("M{:.2} {:.1}a.45 .45 0 1 0 .9 0a.45 .45 0 1 0-.9 0z", px as f64 + 0.05, py as f64 + 0.5)),
+                    "dots" => d.push_str(&format!(
+                        "M{:.2} {:.1}a.45 .45 0 1 0 .9 0a.45 .45 0 1 0-.9 0z",
+                        px as f64 + 0.05,
+                        py as f64 + 0.5
+                    )),
                     "rounded" => {
                         // Neighbours flow together; only free corners are round.
-                        let (up, right, down, left) = (on(cx, cy - 1), on(cx + 1, cy), on(cx, cy + 1), on(cx - 1, cy));
-                        let half = |free: bool, round: &str, square: &str| if free { round.to_string() } else { square.to_string() };
+                        let (up, right, down, left) = (
+                            on(cx, cy - 1),
+                            on(cx + 1, cy),
+                            on(cx, cy + 1),
+                            on(cx - 1, cy),
+                        );
+                        let half = |free: bool, round: &str, square: &str| {
+                            if free {
+                                round.to_string()
+                            } else {
+                                square.to_string()
+                            }
+                        };
                         d.push_str(&format!("M{px} {:.1}", py as f64 + 0.5));
                         d.push_str(&half(!up && !left, "a.5 .5 0 0 1 .5-.5", "v-.5h.5"));
                         d.push_str(&half(!up && !right, "a.5 .5 0 0 1 .5 .5", "h.5v.5"));
@@ -636,9 +669,14 @@ impl QrStudioManager {
         }
 
         let px = size_px.clamp(256, 2048);
-        let mut svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {units} {units}" width="{px}" height="{px}">"#);
+        let mut svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {units} {units}" width="{px}" height="{px}">"#
+        );
         if !opts.transparent_bg {
-            svg.push_str(&format!(r#"<rect width="{units}" height="{units}" fill="{}"/>"#, hex(bg)));
+            svg.push_str(&format!(
+                r#"<rect width="{units}" height="{units}" fill="{}"/>"#,
+                hex(bg)
+            ));
         }
         let ink = if let Some(to) = opts.gradient_to {
             svg.push_str(&format!(
@@ -651,13 +689,17 @@ impl QrStudioManager {
         } else {
             hex(fg)
         };
-        svg.push_str(&format!(r#"<path fill="{ink}" fill-rule="evenodd" d="{d}"/>"#));
+        svg.push_str(&format!(
+            r#"<path fill="{ink}" fill-rule="evenodd" d="{d}"/>"#
+        ));
         if let Some(text) = logo {
             let picture = B64
                 .decode(text.split_once(";base64,").map_or(text, |(_, b)| b).trim())
                 .ok()
                 .and_then(|b| image::load_from_memory(&b).ok())
-                .ok_or_else(|| NexusError::Validation("This logo cannot be opened. Try a PNG or a JPG.".into()))?
+                .ok_or_else(|| {
+                    NexusError::Validation("This logo cannot be opened. Try a PNG or a JPG.".into())
+                })?
                 .thumbnail(600, 600);
             let mut png = Vec::new();
             picture
@@ -751,7 +793,10 @@ impl QrStudioManager {
         let contrast = Self::contrast_ratio(fg, bg);
 
         if contrast < 2.2 {
-            return Err(NexusError::Validation("These two colours are too alike for a camera. Choose a dark and a light one.".into()));
+            return Err(NexusError::Validation(
+                "These two colours are too alike for a camera. Choose a dark and a light one."
+                    .into(),
+            ));
         }
 
         // r18 quiet-zone guard: only spec-compliant values are accepted.
@@ -768,7 +813,9 @@ impl QrStudioManager {
                 let g2 = Self::parse_hex_color(s)?;
                 let g2_contrast = Self::contrast_ratio(g2, bg);
                 if g2_contrast < 2.2 {
-                    return Err(NexusError::Validation("The second colour is too close to the background for a camera.".into()));
+                    return Err(NexusError::Validation(
+                        "The second colour is too close to the background for a camera.".into(),
+                    ));
                 }
                 Some(g2)
             }
@@ -815,14 +862,21 @@ impl QrStudioManager {
         if quiet_zone < 6 {
             notes.push("Leave some white around the code when you print it.".to_string());
         }
-        let logo_obstruction = if req.logo_data_url.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false) {
+        let logo_obstruction = if req
+            .logo_data_url
+            .as_deref()
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false)
+        {
             Some(obstruction_pct)
         } else {
             None
         };
         if let Some(pct) = logo_obstruction {
             if pct > 12.0 {
-                notes.push(format!("The logo covers {pct:.0}% of the code. Try one print before you make many."));
+                notes.push(format!(
+                    "The logo covers {pct:.0}% of the code. Try one print before you make many."
+                ));
             }
         }
         if req.transparent_bg.unwrap_or(false) {
@@ -885,7 +939,13 @@ impl QrStudioManager {
     /// One line for each content. Saving a code as PNG and as PDF, or again in
     /// another colour, brings its line back to the top; a name given by hand
     /// stays.
-    fn remember(&self, req: &QrGenerateRequest, payload: &str, label: &str, safety: &str) -> NexusResult<String> {
+    fn remember(
+        &self,
+        req: &QrGenerateRequest,
+        payload: &str,
+        label: &str,
+        safety: &str,
+    ) -> NexusResult<String> {
         let now = Utc::now().to_rfc3339();
         let logo = i32::from(req.logo_data_url.is_some());
         self.db.with_conn(|conn| {
@@ -918,13 +978,18 @@ impl QrStudioManager {
             "pdf" => picture_in_pdf(path),
             _ => None,
         };
-        let right = picture.is_some_and(|p| Self::decode_all_rgba(&p.to_rgba8()).iter().any(|c| c == expected));
+        let right = picture.is_some_and(|p| {
+            Self::decode_all_rgba(&p.to_rgba8())
+                .iter()
+                .any(|c| c == expected)
+        });
         QrExportVerification {
             status: if right { "verified" } else { "failed" }.into(),
             notes: vec![if right {
                 "The saved file was read back and is correct.".into()
             } else {
-                "The saved file could not be read back. Save it again, or choose stronger colours.".into()
+                "The saved file could not be read back. Save it again, or choose stronger colours."
+                    .into()
             }],
         }
     }
@@ -932,14 +997,25 @@ impl QrStudioManager {
     /// "QR Casa al mare": the file says what it is about.
     pub fn file_stem(req: &QrGenerateRequest) -> NexusResult<String> {
         let label = Self::build_payload(req)?.1;
-        let label = label.trim_start_matches("https://").trim_start_matches("http://").trim_start_matches("www.");
+        let label = label
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .trim_start_matches("www.");
         let clean: String = label
             .chars()
-            .map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { ' ' } else { c })
+            .map(|c| {
+                if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
+                    ' '
+                } else {
+                    c
+                }
+            })
             .collect();
         let words: Vec<&str> = clean.split_whitespace().collect();
         let short: String = words.join(" ").chars().take(60).collect();
-        Ok(format!("QR {}", short.trim_end_matches(['.', ' '])).trim_end().to_string())
+        Ok(format!("QR {}", short.trim_end_matches(['.', ' ']))
+            .trim_end()
+            .to_string())
     }
 
     pub fn export_to_file(
@@ -957,21 +1033,30 @@ impl QrStudioManager {
         })?;
         if !made.verified_scannable {
             return Err(NexusError::Validation(
-                "Phones could not read this code. Choose stronger colours or a smaller logo.".into(),
+                "Phones could not read this code. Choose stronger colours or a smaller logo."
+                    .into(),
             ));
         }
         let png = B64
-            .decode(made.png_data_url.trim_start_matches("data:image/png;base64,"))
+            .decode(
+                made.png_data_url
+                    .trim_start_matches("data:image/png;base64,"),
+            )
             .map_err(|e| NexusError::Internal(e.to_string()))?;
         let bytes = match format {
             "png" => png,
             "svg" => made.svg_markup.clone().into_bytes(),
             "pdf" => {
-                let picture = image::load_from_memory(&png).map_err(|e| NexusError::Internal(e.to_string()))?;
+                let picture = image::load_from_memory(&png)
+                    .map_err(|e| NexusError::Internal(e.to_string()))?;
                 let label = Self::build_payload(&req)?.1;
                 a4_sheet(&crate::pictures::on_white(&picture), &label)?
             }
-            other => return Err(NexusError::Validation(format!("A code cannot be saved as {other}."))),
+            other => {
+                return Err(NexusError::Validation(format!(
+                    "A code cannot be saved as {other}."
+                )))
+            }
         };
         if let Some(p) = output_path.parent() {
             std::fs::create_dir_all(p)?;
@@ -1158,11 +1243,18 @@ fn url_encode_simple(s: &str) -> String {
 }
 
 fn read_like_a_phone(luma: &image::GrayImage) -> Vec<String> {
-    use rxing::{common::HybridBinarizer, multi::MultipleBarcodeReader, BinaryBitmap, DecodeHints, Luma8LuminanceSource};
-    let Ok(source) = Luma8LuminanceSource::new(luma.as_raw().clone(), luma.width(), luma.height()) else {
+    use rxing::{
+        common::HybridBinarizer, multi::MultipleBarcodeReader, BinaryBitmap, DecodeHints,
+        Luma8LuminanceSource,
+    };
+    let Ok(source) = Luma8LuminanceSource::new(luma.as_raw().clone(), luma.width(), luma.height())
+    else {
         return Vec::new();
     };
-    let hints = DecodeHints { TryHarder: Some(true), ..Default::default() };
+    let hints = DecodeHints {
+        TryHarder: Some(true),
+        ..Default::default()
+    };
     rxing::qrcode::cpp_port::QrReader
         .decode_multiple_with_hints(&mut BinaryBitmap::new(HybridBinarizer::new(source)), &hints)
         .map(|all| all.iter().map(|r| r.getText().to_string()).collect())
@@ -1205,13 +1297,26 @@ fn a4_sheet(picture: &image::RgbImage, caption: &str) -> NexusResult<Vec<u8>> {
         let size = (20.0 * room / wide).min(20.0);
         let hex: String = text.iter().map(|b| format!("{b:02X}")).collect();
         let x = (W - helvetica_bold_width(&words, size)) / 2.0;
-        ops.extend(format!("BT /F1 {size} Tf 0.07 0.09 0.15 rg {x} {} Td <{hex}> Tj ET\n", bottom - 34.0).bytes());
+        ops.extend(
+            format!(
+                "BT /F1 {size} Tf 0.07 0.09 0.15 rg {x} {} Td <{hex}> Tj ET\n",
+                bottom - 34.0
+            )
+            .bytes(),
+        );
     } else if let Ok(drawn) = crate::pictures::draw_words(&words, (0.07, 0.09, 0.15)) {
         let drawn = crate::pictures::on_white(&drawn);
         let k = (room / drawn.width() as f32).min(21.0 / drawn.height() as f32);
         let (w, h) = (drawn.width() as f32 * k, drawn.height() as f32 * k);
         things.set("Words", add(&mut doc, &drawn));
-        ops.extend(format!("q {w} 0 0 {h} {} {} cm /Words Do Q\n", (W - w) / 2.0, bottom - 20.0 - h).bytes());
+        ops.extend(
+            format!(
+                "q {w} 0 0 {h} {} {} cm /Words Do Q\n",
+                (W - w) / 2.0,
+                bottom - 20.0 - h
+            )
+            .bytes(),
+        );
     }
 
     let pages = doc.new_object_id();
@@ -1221,7 +1326,12 @@ fn a4_sheet(picture: &image::RgbImage, caption: &str) -> NexusResult<Vec<u8>> {
         "MediaBox" => vec![0.into(), 0.into(), Object::Real(W), Object::Real(H)],
         "Resources" => dictionary! { "XObject" => things, "Font" => dictionary! { "F1" => font } },
     });
-    doc.objects.insert(pages, Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1 }));
+    doc.objects.insert(
+        pages,
+        Object::Dictionary(
+            dictionary! { "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1 },
+        ),
+    );
     let root = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
     doc.trailer.set("Root", root);
     let mut out = Vec::new();
@@ -1242,7 +1352,11 @@ fn picture_in_pdf(path: &Path) -> Option<image::DynamicImage> {
         // The reader refuses to unpack anything that calls itself a picture.
         let mut plain = s.clone();
         plain.dict.remove(b"Subtype");
-        image::RgbImage::from_raw(w as u32, h as u32, plain.decompressed_content().unwrap_or(plain.content))
+        image::RgbImage::from_raw(
+            w as u32,
+            h as u32,
+            plain.decompressed_content().unwrap_or(plain.content),
+        )
     })?;
     Some(image::DynamicImage::ImageRgb8(found))
 }
@@ -1312,10 +1426,14 @@ mod tests {
         let png_path = dir.path().join("wifi.png");
         let svg_path = dir.path().join("wifi.svg");
         let pdf_path = dir.path().join("wifi.pdf");
-        let (p, vpng) = studio.export_to_file(req.clone(), "png", &png_path).unwrap();
+        let (p, vpng) = studio
+            .export_to_file(req.clone(), "png", &png_path)
+            .unwrap();
         assert!(p.ends_with("wifi.png"));
         assert_eq!(vpng.status, "verified");
-        let (_, vsvg) = studio.export_to_file(req.clone(), "svg", &svg_path).unwrap();
+        let (_, vsvg) = studio
+            .export_to_file(req.clone(), "svg", &svg_path)
+            .unwrap();
         assert_eq!(vsvg.status, "verified");
         let (_, vpdf) = studio.export_to_file(req, "pdf", &pdf_path).unwrap();
         assert_eq!(vpdf.status, "verified");
@@ -1424,7 +1542,10 @@ mod tests {
         r.style = "rounded".into();
         r.fg_gradient_to = Some("#7C3AED".into());
         let g = studio.generate(r).unwrap();
-        assert!(g.verified_scannable, "gradient QR must decode independently");
+        assert!(
+            g.verified_scannable,
+            "gradient QR must decode independently"
+        );
         assert!(g.svg_markup.contains("nexusQrGrad"));
         assert!(g.svg_markup.contains("#7C3AED"));
 
@@ -1441,9 +1562,14 @@ mod tests {
         let db = Database::open(&dir.path().join("qr5.db")).unwrap();
         let studio = QrStudioManager::new(db);
         // 1x1 red PNG as data URL
-        let png = image::DynamicImage::ImageRgba8(image::ImageBuffer::from_pixel(8, 8, image::Rgba([220, 38, 38, 255])));
+        let png = image::DynamicImage::ImageRgba8(image::ImageBuffer::from_pixel(
+            8,
+            8,
+            image::Rgba([220, 38, 38, 255]),
+        ));
         let mut buf = Vec::new();
-        png.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png).unwrap();
+        png.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)
+            .unwrap();
         let logo = format!("data:image/png;base64,{}", B64.encode(&buf));
 
         let mut r = base_req("url");
@@ -1455,7 +1581,11 @@ mod tests {
         let g = studio.generate(r).unwrap();
         assert!(g.verified_scannable);
         let pct = g.validation.logo_obstruction_pct.unwrap();
-        assert!(pct > 0.0 && pct < 30.0, "obstruction {} must be reported sanely", pct);
+        assert!(
+            pct > 0.0 && pct < 30.0,
+            "obstruction {} must be reported sanely",
+            pct
+        );
         assert!(g.svg_markup.contains("<image"));
 
         // scale clamped to hard cap 20%
@@ -1465,7 +1595,11 @@ mod tests {
         r.logo_scale_pct = Some(45.0);
         let g2 = studio.generate(r).unwrap();
         let pct2 = g2.validation.logo_obstruction_pct.unwrap();
-        assert!(pct2 <= 30.0, "hard cap 20% scale must bound obstruction ({}%)", pct2);
+        assert!(
+            pct2 <= 30.0,
+            "hard cap 20% scale must bound obstruction ({}%)",
+            pct2
+        );
     }
 
     #[test]
@@ -1494,8 +1628,16 @@ mod tests {
         image::imageops::overlay(&mut canvas, &b, a.width() as i64 + gap as i64, 0);
 
         let all = QrStudioManager::decode_all_rgba(&canvas);
-        assert!(all.iter().any(|p| p.contains("alpha")), "alpha missing: {:?}", all);
-        assert!(all.iter().any(|p| p.contains("beta")), "beta missing: {:?}", all);
+        assert!(
+            all.iter().any(|p| p.contains("alpha")),
+            "alpha missing: {:?}",
+            all
+        );
+        assert!(
+            all.iter().any(|p| p.contains("beta")),
+            "beta missing: {:?}",
+            all
+        );
     }
 
     #[test]
@@ -1524,7 +1666,9 @@ mod tests {
         assert_eq!(item.label, "My Renamed Wi-Fi");
 
         // search by payload substring
-        let hits = studio.list_history(false, Some("searchable"), None).unwrap();
+        let hits = studio
+            .list_history(false, Some("searchable"), None)
+            .unwrap();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].id, g2.history_id.unwrap());
 
@@ -1545,10 +1689,7 @@ mod tests {
         // Cyrillic а → IDNA punycode xn--: the punycode warning is the
         // homograph signal (verified behavior of the url crate).
         let rep = QrStudioManager::evaluate_safety("https://аpple.com/login");
-        assert!(rep
-            .warnings
-            .iter()
-            .any(|w| w.contains("look like others")));
+        assert!(rep.warnings.iter().any(|w| w.contains("look like others")));
         let rep = QrStudioManager::evaluate_safety("https://bank.com/ok");
         assert!(rep.warnings.is_empty());
     }
@@ -1559,16 +1700,25 @@ mod tests {
         let mut r = base_req("wifi");
         r.wifi_ssid = Some("Casa; \"mare\"".into());
         r.wifi_password = Some(r"a:b\c".into());
-        assert_eq!(of(r.clone()).unwrap(), r#"WIFI:T:WPA;S:Casa\; \"mare\";P:a\:b\\c;;"#);
+        assert_eq!(
+            of(r.clone()).unwrap(),
+            r#"WIFI:T:WPA;S:Casa\; \"mare\";P:a\:b\\c;;"#
+        );
         r.wifi_password = None;
-        assert!(of(r.clone()).is_err(), "a protected network needs its password");
+        assert!(
+            of(r.clone()).is_err(),
+            "a protected network needs its password"
+        );
         r.wifi_encryption = Some("nopass".into());
         assert_eq!(of(r).unwrap(), r#"WIFI:T:nopass;S:Casa\; \"mare\";;"#);
         let mut r = base_req("contact");
         r.contact_name = Some("Anna Maria Conti".into());
         r.contact_org = Some("Conti, Figli; C.".into());
         let v = of(r).unwrap();
-        assert!(v.contains("\nN:Conti;Anna Maria;;;\nFN:Anna Maria Conti\nORG:Conti\\, Figli\\; C.\n"), "{v}");
+        assert!(
+            v.contains("\nN:Conti;Anna Maria;;;\nFN:Anna Maria Conti\nORG:Conti\\, Figli\\; C.\n"),
+            "{v}"
+        );
         let mut r = base_req("phone");
         r.phone = Some("+39 (0544) 12-34".into());
         assert_eq!(of(r).unwrap(), "tel:+3905441234");
@@ -1579,12 +1729,24 @@ mod tests {
 
     #[test]
     fn only_links_are_judged_as_links() {
-        for fine in ["Nota: chiama Anna", "BEGIN:VCARD\nVERSION:3.0\nFN:A\nEND:VCARD", "WIFI:T:WPA;S:a;P:b;;", "orario:18"] {
+        for fine in [
+            "Nota: chiama Anna",
+            "BEGIN:VCARD\nVERSION:3.0\nFN:A\nEND:VCARD",
+            "WIFI:T:WPA;S:a;P:b;;",
+            "orario:18",
+        ] {
             let r = QrStudioManager::evaluate_safety(fine);
             assert!(r.warnings.is_empty(), "{fine}: {:?}", r.warnings);
         }
-        for odd in ["magnet:?xt=urn:btih:1", "myapp://do/it", "otpauth://totp/x?secret=ABC"] {
-            assert!(!QrStudioManager::evaluate_safety(odd).warnings.is_empty(), "{odd}");
+        for odd in [
+            "magnet:?xt=urn:btih:1",
+            "myapp://do/it",
+            "otpauth://totp/x?secret=ABC",
+        ] {
+            assert!(
+                !QrStudioManager::evaluate_safety(odd).warnings.is_empty(),
+                "{odd}"
+            );
         }
     }
 
@@ -1596,10 +1758,18 @@ mod tests {
         r.url = Some("https://nexus.app/foto".into());
         r.transparent_bg = Some(true);
         let g = studio.generate(r).unwrap();
-        let png = B64.decode(g.png_data_url.split_once(',').unwrap().1).unwrap();
-        assert_eq!(QrStudioManager::scan_image_bytes(&png).unwrap().payload, "https://nexus.app/foto");
+        let png = B64
+            .decode(g.png_data_url.split_once(',').unwrap().1)
+            .unwrap();
+        assert_eq!(
+            QrStudioManager::scan_image_bytes(&png).unwrap().payload,
+            "https://nexus.app/foto"
+        );
         // The same code small in a photo of 12 megapixels with grain.
-        let code = image::load_from_memory(&png).unwrap().resize(1500, 1500, image::imageops::FilterType::Nearest).to_rgba8();
+        let code = image::load_from_memory(&png)
+            .unwrap()
+            .resize(1500, 1500, image::imageops::FilterType::Nearest)
+            .to_rgba8();
         let mut photo = RgbaImage::from_pixel(4000, 3000, image::Rgba([206, 200, 190, 255]));
         image::imageops::overlay(&mut photo, &code, 1300, 800);
         let mut seed = 7u32;
@@ -1608,7 +1778,10 @@ mod tests {
             let n = (seed >> 24) as i32 % 61 - 30;
             (0..3).for_each(|k| p.0[k] = (p.0[k] as i32 + n).clamp(0, 255) as u8);
         }
-        assert_eq!(QrStudioManager::decode_all_rgba(&photo), ["https://nexus.app/foto"]);
+        assert_eq!(
+            QrStudioManager::decode_all_rgba(&photo),
+            ["https://nexus.app/foto"]
+        );
     }
 
     #[test]
@@ -1620,9 +1793,14 @@ mod tests {
         r.wifi_password = Some("onda".into());
         r.save_to_history = true;
         r.transparent_bg = Some(true);
-        assert_eq!(QrStudioManager::file_stem(&r).unwrap(), "QR Perché mare blu");
+        assert_eq!(
+            QrStudioManager::file_stem(&r).unwrap(),
+            "QR Perché mare blu"
+        );
         for f in ["png", "svg", "pdf"] {
-            let (_, v) = studio.export_to_file(r.clone(), f, &dir.path().join(format!("x.{f}"))).unwrap();
+            let (_, v) = studio
+                .export_to_file(r.clone(), f, &dir.path().join(format!("x.{f}")))
+                .unwrap();
             assert_eq!(v.status, "verified", "{f}");
         }
         let list = studio.list_history(false, None, None).unwrap();
@@ -1632,11 +1810,21 @@ mod tests {
         let doc = lopdf::Document::load(dir.path().join("x.pdf")).unwrap();
         let page = *doc.get_pages().values().next().unwrap();
         let text = String::from_utf8(doc.get_page_content(page).unwrap()).unwrap();
-        let n: Vec<f32> = text.split_whitespace().skip(1).take(6).map(|v| v.parse().unwrap()).collect();
-        assert!(n[4] > 0.0 && n[4] + n[0] < 595.0 && n[5] + n[3] < 841.0, "{n:?}");
+        let n: Vec<f32> = text
+            .split_whitespace()
+            .skip(1)
+            .take(6)
+            .map(|v| v.parse().unwrap())
+            .collect();
+        assert!(
+            n[4] > 0.0 && n[4] + n[0] < 595.0 && n[5] + n[3] < 841.0,
+            "{n:?}"
+        );
         // Writing the fonts of a PDF do not have is drawn.
         r.wifi_ssid = Some("海の家".into());
-        assert!(studio.export_to_file(r, "pdf", &dir.path().join("y.pdf")).is_ok());
+        assert!(studio
+            .export_to_file(r, "pdf", &dir.path().join("y.pdf"))
+            .is_ok());
     }
 
     #[test]
@@ -1645,9 +1833,13 @@ mod tests {
         let studio = QrStudioManager::new(Database::open(&dir.path().join("q.db")).unwrap());
         // A wide red banner, as many company logos are.
         let mut png = Vec::new();
-        image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(300, 100, image::Rgb([210, 20, 30])))
-            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-            .unwrap();
+        image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            300,
+            100,
+            image::Rgb([210, 20, 30]),
+        ))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
         let logo = format!("data:image/png;base64,{}", B64.encode(&png));
         for style in ["square", "rounded", "dots"] {
             // A very short text used to give a code the logo covered up.
@@ -1658,11 +1850,23 @@ mod tests {
             r.logo_scale_pct = Some(20.0);
             r.size_px = Some(1024);
             let g = studio.generate(r).unwrap();
-            assert_eq!(g.validation.status, "verified", "{style}: {:?}", g.validation.notes);
-            let img = image::load_from_memory(&B64.decode(g.png_data_url.split_once(',').unwrap().1).unwrap()).unwrap().to_rgba8();
+            assert_eq!(
+                g.validation.status, "verified",
+                "{style}: {:?}",
+                g.validation.notes
+            );
+            let img = image::load_from_memory(
+                &B64.decode(g.png_data_url.split_once(',').unwrap().1)
+                    .unwrap(),
+            )
+            .unwrap()
+            .to_rgba8();
             assert_eq!(img.dimensions(), (1024, 1024));
             let (mut x0, mut y0, mut x1, mut y1) = (9999, 9999, 0, 0);
-            for (x, y, p) in img.enumerate_pixels().filter(|(_, _, p)| p.0[0] > 180 && p.0[1] < 60) {
+            for (x, y, p) in img
+                .enumerate_pixels()
+                .filter(|(_, _, p)| p.0[0] > 180 && p.0[1] < 60)
+            {
                 let _ = p;
                 (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
             }
@@ -1672,17 +1876,24 @@ mod tests {
         let mut r = base_req("text");
         r.text = Some("ciao".into());
         r.logo_data_url = Some("data:image/png;base64,AAAA".into());
-        assert!(studio.generate(r).unwrap_err().to_string().contains("logo cannot be opened"));
+        assert!(studio
+            .generate(r)
+            .unwrap_err()
+            .to_string()
+            .contains("logo cannot be opened"));
     }
 
     #[test]
     fn codes_are_as_coarse_as_they_can_be() {
         let card = "BEGIN:VCARD\nVERSION:3.0\nN:Conti;Anna;;;\nFN:Anna Conti\nORG:Porto Antico\nTEL:+39 0544 123456\nEMAIL:anna@example.com\nEND:VCARD";
         let now = QrStudioManager::encode(card, false).unwrap().width();
-        let before = QrCode::with_error_correction_level(card, EcLevel::H).unwrap().width();
+        let before = QrCode::with_error_correction_level(card, EcLevel::H)
+            .unwrap()
+            .width();
         assert!(now < before, "{now} {before}");
         // Long texts use the level with less repair data before giving up.
         assert!(QrStudioManager::encode(&"parola ".repeat(400), false).is_ok());
-        assert!(QrStudioManager::encode(&"parola ".repeat(500), false).is_err_and(|e| e.to_string().contains("too long")));
+        assert!(QrStudioManager::encode(&"parola ".repeat(500), false)
+            .is_err_and(|e| e.to_string().contains("too long")));
     }
 }

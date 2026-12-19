@@ -183,12 +183,13 @@ fn score_numeric_candidate(
     let prev_char = text[..start].chars().next_back();
     let next_char = text[end..].chars().next();
 
-    if matches!(prev_char, Some('#') | Some('$') | Some('€') | Some('£') | Some('¥') | Some('+')) {
+    if matches!(
+        prev_char,
+        Some('#') | Some('$') | Some('€') | Some('£') | Some('¥') | Some('+')
+    ) {
         return None;
     }
-    if matches!(prev_char, Some('/') | Some('.'))
-        || matches!(next_char, Some('/') | Some('-'))
-    {
+    if matches!(prev_char, Some('/') | Some('.')) || matches!(next_char, Some('/') | Some('-')) {
         return None;
     }
     // r17 Phase-20 root-cause fix: `G-204118` (letter-prefixed dash code) is
@@ -342,22 +343,22 @@ fn score_numeric_candidate(
         ("bestätigungscode", 54, "Verification Code"),
         // Multilingual verification cues (r15, public-SMS aggregator):
         // additive — the numeric-token scoring guards still apply.
-        ("verifieringskod", 50, "Verification Code"),   // sv
-        ("bekräftelsekod", 52, "Verification Code"),    // sv
-        ("bekreftelseskode", 52, "Verification Code"),  // no
+        ("verifieringskod", 50, "Verification Code"), // sv
+        ("bekräftelsekod", 52, "Verification Code"),  // sv
+        ("bekreftelseskode", 52, "Verification Code"), // no
         ("kod weryfikacyjny", 52, "Verification Code"), // pl
-        ("weryfikacyjny", 48, "Verification Code"),     // pl
-        ("codice di verifica", 54, "Verification Code"),// it
-        ("codice è", 46, "Verification Code"),          // it: "Il tuo codice è 222506"
-        ("codice di conferma", 52, "Confirmation Code"),// it
+        ("weryfikacyjny", 48, "Verification Code"),   // pl
+        ("codice di verifica", 54, "Verification Code"), // it
+        ("codice è", 46, "Verification Code"),        // it: "Il tuo codice è 222506"
+        ("codice di conferma", 52, "Confirmation Code"), // it
         ("código de verificação", 54, "Verification Code"), // pt
-        ("sicherheitscode", 54, "Security Code"),       // de
-        ("prüfcode", 52, "Verification Code"),          // de
-        ("mã xác nhận", 50, "Verification Code"),       // vi
-        ("onay kodu", 50, "Verification Code"),         // tr
-        ("doğrulama kodu", 50, "Verification Code"),    // tr
+        ("sicherheitscode", 54, "Security Code"),     // de
+        ("prüfcode", 52, "Verification Code"),        // de
+        ("mã xác nhận", 50, "Verification Code"),     // vi
+        ("onay kodu", 50, "Verification Code"),       // tr
+        ("doğrulama kodu", 50, "Verification Code"),  // tr
         ("код подтверждения", 52, "Verification Code"), // ru
-        ("verificat", 46, "Verification Code"),         // ro/it family stem
+        ("verificat", 46, "Verification Code"),       // ro/it family stem
     ];
 
     let mut matched_strong_cue = false;
@@ -381,14 +382,14 @@ fn score_numeric_candidate(
             ("account security", 22),
             ("expires in", 24),
             ("valid for", 24),
-            ("verifiering", 26),  // sv: verifieringskod (stem already in HIGH)
-            ("bekräft", 24),      // sv
-            ("bekreft", 24),      // no
-            ("weryfik", 24),      // pl
-            ("verifica", 24),     // it/pt/ro stem
-            ("doğrulama", 24),    // tr
-            ("onay", 22),         // tr
-            ("xác nhận", 22),     // vi
+            ("verifiering", 26), // sv: verifieringskod (stem already in HIGH)
+            ("bekräft", 24),     // sv
+            ("bekreft", 24),     // no
+            ("weryfik", 24),     // pl
+            ("verifica", 24),    // it/pt/ro stem
+            ("doğrulama", 24),   // tr
+            ("onay", 22),        // tr
+            ("xác nhận", 22),    // vi
         ];
         for (phrase, pts) in MEDIUM_CUES {
             if local_win.contains(phrase) {
@@ -408,7 +409,9 @@ fn score_numeric_candidate(
     }
 
     // Mild negative dampeners if broader window mentions billing/shipping
-    if local_win.contains("shipping") || local_win.contains("billing") || local_win.contains("unsubscribe")
+    if local_win.contains("shipping")
+        || local_win.contains("billing")
+        || local_win.contains("unsubscribe")
     {
         score -= 18;
     }
@@ -430,7 +433,13 @@ fn extract_and_rank_links(
 
     // 1. Anchors from parsed HTML DOM (preserve human anchor text!)
     for (href, anchor_label) in html_anchors {
-        push_classified_link(href, anchor_label, &mut seen, &mut verification_links, &mut all_links);
+        push_classified_link(
+            href,
+            anchor_label,
+            &mut seen,
+            &mut verification_links,
+            &mut all_links,
+        );
     }
 
     // 2. Plain-text URLs
@@ -520,7 +529,8 @@ fn push_classified_link(
         warnings.push("Deceptive URL userinfo (@) — verify destination host".to_string());
     }
     if crate::tempmail::security::is_private_or_loopback_host(&domain) {
-        warnings.push("Localhost / private network target — do not open unless expected".to_string());
+        warnings
+            .push("Localhost / private network target — do not open unless expected".to_string());
     }
     if domain.starts_with("xn--") || domain.contains(".xn--") {
         warnings.push("IDN / Punycode domain — verify spelling carefully".to_string());
@@ -531,14 +541,14 @@ fn push_classified_link(
 
     let clean_anchor =
         if context_or_anchor.trim().is_empty() || context_or_anchor.chars().count() > 90 {
-        if has_verify_signal {
-            format!("Verify on {}", domain)
+            if has_verify_signal {
+                format!("Verify on {}", domain)
+            } else {
+                domain.clone()
+            }
         } else {
-            domain.clone()
-        }
-    } else {
-        context_or_anchor.trim().to_string()
-    };
+            context_or_anchor.trim().to_string()
+        };
 
     let item = ExtractedLink {
         url: canonical,
@@ -593,30 +603,55 @@ fn has_verification_vocabulary(lower: &str) -> bool {
         // Multilingual verification vocabulary (public-SMS aggregator, r15):
         // SMS on shared public numbers frequently arrives in non-English
         // languages. Additive keywords — scoring still guards false positives.
-        "kod",            // sv/no/pl: verifieringskod, bekreftelseskode, kod weryfikacyjny
-        "verifica",       // it/pt/ro: codice di verifica, verificação, verificare
-        "verifiera",      // sv: verifiera
-        "bekräft",        // sv: bekräftelsekod
-        "bekreft",        // no: bekreftelseskode
-        "codigo",         // es/pt without accent
-        "pin kodu",       // pl
-        "sicherheits",    // de: Sicherheitscode (also caught by 'code')
-        "prüf",           // de: Prüfcodes / Prüfziffer
-        "кода",           // ru/bg: кода / кодът
-        "weryfik",        // pl: weryfikacyjny
-        "mã xác",         // vi: mã xác nhận
-        "onay kodu",      // tr
-        "doğrulama",      // tr
-        "acknowledg",     // generic confirm-family
+        "kod",         // sv/no/pl: verifieringskod, bekreftelseskode, kod weryfikacyjny
+        "verifica",    // it/pt/ro: codice di verifica, verificação, verificare
+        "verifiera",   // sv: verifiera
+        "bekräft",     // sv: bekräftelsekod
+        "bekreft",     // no: bekreftelseskode
+        "codigo",      // es/pt without accent
+        "pin kodu",    // pl
+        "sicherheits", // de: Sicherheitscode (also caught by 'code')
+        "prüf",        // de: Prüfcodes / Prüfziffer
+        "кода",        // ru/bg: кода / кодът
+        "weryfik",     // pl: weryfikacyjny
+        "mã xác",      // vi: mã xác nhận
+        "onay kodu",   // tr
+        "doğrulama",   // tr
+        "acknowledg",  // generic confirm-family
     ];
     WORDS.iter().any(|w| lower.contains(w))
 }
 
 fn contains_month_or_tz(lower: &str) -> bool {
     const TOKENS: &[&str] = &[
-        "jan ", "feb ", "mar ", "apr ", "may ", "jun ", "jul ", "aug ", "sep ", "oct ", "nov ",
-        "dec ", "january", "february", "march", "april", "june", "july", "august", "september",
-        "october", "november", "december", " utc", " gmt", " pst", " est", " cet",
+        "jan ",
+        "feb ",
+        "mar ",
+        "apr ",
+        "may ",
+        "jun ",
+        "jul ",
+        "aug ",
+        "sep ",
+        "oct ",
+        "nov ",
+        "dec ",
+        "january",
+        "february",
+        "march",
+        "april",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+        " utc",
+        " gmt",
+        " pst",
+        " est",
+        " cet",
     ];
     TOKENS.iter().any(|t| lower.contains(t))
 }
@@ -638,7 +673,9 @@ fn is_street_suffix_after(after_lower: &str) -> bool {
         "st", "st.", "street", "ave", "ave.", "avenue", "blvd", "road", "rd", "rd.", "pkwy",
         "parkway", "lane", "ln", "drive", "dr", "way",
     ];
-    words.iter().any(|w| STREET_WORDS.contains(&w.trim_matches(',')))
+    words
+        .iter()
+        .any(|w| STREET_WORDS.contains(&w.trim_matches(',')))
 }
 
 fn is_phone_neighbor(bytes: &[u8], start: usize, end: usize) -> bool {
@@ -711,27 +748,107 @@ mod otp_pr_dataset_tests {
     fn dataset() -> Vec<Case> {
         vec![
             // ---- POSITIVE: canonical real-world verification SMS patterns ----
-            Case { body: "Your verification code is 482913", is_otp: true, expected_code: Some("482913") },
-            Case { body: "G-204118 is your Google verification code", is_otp: true, expected_code: Some("204118") },
-            Case { body: "Din verifieringskod är 5527. Den gäller i 10 minuter.", is_otp: true, expected_code: Some("5527") },
-            Case { body: "Your NEXUS login OTP is 815427", is_otp: true, expected_code: Some("815427") },
-            Case { body: "330129 is your login code. Never share it with anyone.", is_otp: true, expected_code: Some("330129") },
-            Case { body: "Use 559102 to verify your identity", is_otp: true, expected_code: Some("559102") },
-            Case { body: "Votre code de vérification : 7241", is_otp: true, expected_code: Some("7241") },
-            Case { body: "Your one-time password is 601384", is_otp: true, expected_code: Some("601384") },
-            Case { body: "To confirm your account enter code 118342", is_otp: true, expected_code: Some("118342") },
-            Case { body: "2FA code 904152 for your secure sign-in", is_otp: true, expected_code: Some("904152") },
+            Case {
+                body: "Your verification code is 482913",
+                is_otp: true,
+                expected_code: Some("482913"),
+            },
+            Case {
+                body: "G-204118 is your Google verification code",
+                is_otp: true,
+                expected_code: Some("204118"),
+            },
+            Case {
+                body: "Din verifieringskod är 5527. Den gäller i 10 minuter.",
+                is_otp: true,
+                expected_code: Some("5527"),
+            },
+            Case {
+                body: "Your NEXUS login OTP is 815427",
+                is_otp: true,
+                expected_code: Some("815427"),
+            },
+            Case {
+                body: "330129 is your login code. Never share it with anyone.",
+                is_otp: true,
+                expected_code: Some("330129"),
+            },
+            Case {
+                body: "Use 559102 to verify your identity",
+                is_otp: true,
+                expected_code: Some("559102"),
+            },
+            Case {
+                body: "Votre code de vérification : 7241",
+                is_otp: true,
+                expected_code: Some("7241"),
+            },
+            Case {
+                body: "Your one-time password is 601384",
+                is_otp: true,
+                expected_code: Some("601384"),
+            },
+            Case {
+                body: "To confirm your account enter code 118342",
+                is_otp: true,
+                expected_code: Some("118342"),
+            },
+            Case {
+                body: "2FA code 904152 for your secure sign-in",
+                is_otp: true,
+                expected_code: Some("904152"),
+            },
             // ---- NEGATIVE: spec'd distinctions (dates, prices, order IDs, chat) ----
-            Case { body: "Lunch tomorrow at the usual place? 🍜", is_otp: false, expected_code: None },
-            Case { body: "50% OFF all shoes today only! Visit our store.", is_otp: false, expected_code: None },
-            Case { body: "Your order #A77B94 has shipped and arrives Thursday.", is_otp: false, expected_code: None },
-            Case { body: "Your invoice total is 1250 EUR, due 30 June.", is_otp: false, expected_code: None },
-            Case { body: "Meeting moved to 1430, room 12B.", is_otp: false, expected_code: None },
-            Case { body: "Happy birthday! Have a wonderful day 🎂", is_otp: false, expected_code: None },
-            Case { body: "Your subscription renews on 15 January for 9.99 EUR.", is_otp: false, expected_code: None },
-            Case { body: "Traffic alert: motorway closed between exit 23 and 27.", is_otp: false, expected_code: None },
-            Case { body: "Your parcel will be delivered between 1400 and 1600.", is_otp: false, expected_code: None },
-            Case { body: "Reminder: dentist appointment Wednesday at 930.", is_otp: false, expected_code: None },
+            Case {
+                body: "Lunch tomorrow at the usual place? 🍜",
+                is_otp: false,
+                expected_code: None,
+            },
+            Case {
+                body: "50% OFF all shoes today only! Visit our store.",
+                is_otp: false,
+                expected_code: None,
+            },
+            Case {
+                body: "Your order #A77B94 has shipped and arrives Thursday.",
+                is_otp: false,
+                expected_code: None,
+            },
+            Case {
+                body: "Your invoice total is 1250 EUR, due 30 June.",
+                is_otp: false,
+                expected_code: None,
+            },
+            Case {
+                body: "Meeting moved to 1430, room 12B.",
+                is_otp: false,
+                expected_code: None,
+            },
+            Case {
+                body: "Happy birthday! Have a wonderful day 🎂",
+                is_otp: false,
+                expected_code: None,
+            },
+            Case {
+                body: "Your subscription renews on 15 January for 9.99 EUR.",
+                is_otp: false,
+                expected_code: None,
+            },
+            Case {
+                body: "Traffic alert: motorway closed between exit 23 and 27.",
+                is_otp: false,
+                expected_code: None,
+            },
+            Case {
+                body: "Your parcel will be delivered between 1400 and 1600.",
+                is_otp: false,
+                expected_code: None,
+            },
+            Case {
+                body: "Reminder: dentist appointment Wednesday at 930.",
+                is_otp: false,
+                expected_code: None,
+            },
         ]
     }
 
@@ -753,7 +870,9 @@ mod otp_pr_dataset_tests {
                     let digits: String = c.code.chars().filter(|ch| ch.is_ascii_digit()).collect();
                     digits == want || c.code == want
                 });
-                if hit { tp += 1 } else {
+                if hit {
+                    tp += 1
+                } else {
                     fn_ += 1;
                     misses.push(format!("MISSED {:?} -> {:?}", want, detected));
                 }
@@ -764,13 +883,23 @@ mod otp_pr_dataset_tests {
         }
 
         let recall = tp as f64 / (tp + fn_) as f64;
-        let precision = if tp + fp == 0 { 1.0 } else { tp as f64 / (tp + fp) as f64 };
+        let precision = if tp + fp == 0 {
+            1.0
+        } else {
+            tp as f64 / (tp + fp) as f64
+        };
         eprintln!(
             "PR CAMPAIGN: tp={} fn={} fp={} recall={:.3} precision={:.3}\nmisses:\n{}\nfalse-alarms:\n{}",
             tp, fn_, fp, recall, precision,
             misses.join("\n"), false_alarms.join("\n")
         );
-        assert!(recall >= 0.9, "recall {recall:.3} below 0.9 — misses: {misses:?}");
-        assert!(precision >= 0.9, "precision {precision:.3} below 0.9 — false alarms: {false_alarms:?}");
+        assert!(
+            recall >= 0.9,
+            "recall {recall:.3} below 0.9 — misses: {misses:?}"
+        );
+        assert!(
+            precision >= 0.9,
+            "precision {precision:.3} below 0.9 — false alarms: {false_alarms:?}"
+        );
     }
 }

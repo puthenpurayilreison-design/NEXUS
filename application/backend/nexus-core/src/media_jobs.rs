@@ -79,7 +79,10 @@ impl JobGate {
             s.next_ticket += 1;
             s.waiting.push_back(id);
         }
-        Ticket { gate: self.clone(), id }
+        Ticket {
+            gate: self.clone(),
+            id,
+        }
     }
 
     fn try_admit(&self, ticket: &Ticket, limit: usize) -> Option<JobPermit> {
@@ -248,11 +251,18 @@ pub fn short_extractor_error(stderr: &str) -> String {
             }
         }
     }
-    let cut = [" Use --", " See  http", " See http", "; please report", " (caused by", " Confirm you are on the latest"]
-        .iter()
-        .filter_map(|m| t.find(m))
-        .min()
-        .unwrap_or(t.len());
+    let cut = [
+        " Use --",
+        " See  http",
+        " See http",
+        "; please report",
+        " (caused by",
+        " Confirm you are on the latest",
+    ]
+    .iter()
+    .filter_map(|m| t.find(m))
+    .min()
+    .unwrap_or(t.len());
     let t = t[..cut].trim().trim_end_matches([';', ',']);
     if t.is_empty() {
         "The source did not explain why.".into()
@@ -289,7 +299,10 @@ fn num(v: &Value, key: &str) -> Option<u64> {
 }
 
 fn codec_is_none(v: &Value, key: &str) -> bool {
-    matches!(v.get(key).and_then(|c| c.as_str()), None | Some("none") | Some(""))
+    matches!(
+        v.get(key).and_then(|c| c.as_str()),
+        None | Some("none") | Some("")
+    )
 }
 
 /// Human codec name plus its preference rank. Lower is better: H.264 plays
@@ -371,7 +384,10 @@ pub fn quality_tiers(meta: &Value, can_merge: bool) -> (Vec<QualityTier>, AudioF
     let mut audio = AudioFacts::default();
     let mut tiers: BTreeMap<u32, QualityTier> = BTreeMap::new();
     let empty = Vec::new();
-    let fmts = meta.get("formats").and_then(|f| f.as_array()).unwrap_or(&empty);
+    let fmts = meta
+        .get("formats")
+        .and_then(|f| f.as_array())
+        .unwrap_or(&empty);
 
     // Audio first: the picture sizes below depend on it. MP4 wants an AAC
     // track, so an m4a stream wins over a larger Opus one.
@@ -409,7 +425,9 @@ pub fn quality_tiers(meta: &Value, can_merge: bool) -> (Vec<QualityTier>, AudioF
         }
         let w = num(f, "width").unwrap_or(0) as u32;
         let h = num(f, "height").unwrap_or(0) as u32;
-        let Some(class) = quality_class(w, h) else { continue };
+        let Some(class) = quality_class(w, h) else {
+            continue;
+        };
         let (label, rank) = codec_label(raw_codec);
         let exact = num(f, "filesize");
         let size = exact.or_else(|| num(f, "filesize_approx"));
@@ -428,7 +446,11 @@ pub fn quality_tiers(meta: &Value, can_merge: bool) -> (Vec<QualityTier>, AudioF
             width: w,
             height: h,
             fps: num(f, "fps").map(|x| x as u32),
-            vcodec: if label.is_empty() { None } else { Some(label.to_string()) },
+            vcodec: if label.is_empty() {
+                None
+            } else {
+                Some(label.to_string())
+            },
             hdr: f
                 .get("dynamic_range")
                 .and_then(|d| d.as_str())
@@ -436,15 +458,25 @@ pub fn quality_tiers(meta: &Value, can_merge: bool) -> (Vec<QualityTier>, AudioF
                 .unwrap_or(false),
             bytes,
             estimated: bytes.is_some()
-                && (exact.is_none() || (separate_audio && (audio.estimated || audio.bytes.is_none()))),
+                && (exact.is_none()
+                    || (separate_audio && (audio.estimated || audio.bytes.is_none()))),
             rank,
         };
         let replace = match tiers.get(&class) {
             None => true,
             Some(cur) => {
                 // Same order as the `-S` expression in `video_sort`.
-                (cand.short_edge, std::cmp::Reverse(cand.rank), cand.fps.unwrap_or(0), cand.bytes.unwrap_or(0))
-                    > (cur.short_edge, std::cmp::Reverse(cur.rank), cur.fps.unwrap_or(0), cur.bytes.unwrap_or(0))
+                (
+                    cand.short_edge,
+                    std::cmp::Reverse(cand.rank),
+                    cand.fps.unwrap_or(0),
+                    cand.bytes.unwrap_or(0),
+                ) > (
+                    cur.short_edge,
+                    std::cmp::Reverse(cur.rank),
+                    cur.fps.unwrap_or(0),
+                    cur.bytes.unwrap_or(0),
+                )
             }
         };
         if replace {
@@ -473,7 +505,15 @@ pub fn audio_args(target: &str, have_ffmpeg: bool) -> Vec<String> {
         match target {
             "m4a" => a.extend(["-f", "ba[ext=m4a]/ba/b", "-x", "--audio-format", "m4a"]),
             "wav" => a.extend(["-f", "ba/b", "-x", "--audio-format", "wav"]),
-            _ => a.extend(["-f", "ba/b", "-x", "--audio-format", "mp3", "--audio-quality", "320K"]),
+            _ => a.extend([
+                "-f",
+                "ba/b",
+                "-x",
+                "--audio-format",
+                "mp3",
+                "--audio-quality",
+                "320K",
+            ]),
         }
     }
     a.into_iter().map(String::from).collect()
@@ -502,8 +542,10 @@ pub fn within_ceiling<'a>(
 ) -> Option<&'a MediaFormatOption> {
     let class = |id: &str| id.strip_prefix("res-").and_then(|n| n.parse::<u32>().ok());
     let limit = class(wanted)?;
-    let tiers: Vec<(u32, &MediaFormatOption)> =
-        formats.iter().filter_map(|f| class(&f.id).map(|c| (c, f))).collect();
+    let tiers: Vec<(u32, &MediaFormatOption)> = formats
+        .iter()
+        .filter_map(|f| class(&f.id).map(|c| (c, f)))
+        .collect();
     tiers
         .iter()
         .filter(|(c, _)| *c <= limit)
@@ -564,22 +606,27 @@ pub fn format_options(
         }),
     }
     for t in tiers {
-        out.push(from_tier(format!("res-{}", t.class), class_name(t.class), t));
+        out.push(from_tier(
+            format!("res-{}", t.class),
+            class_name(t.class),
+            t,
+        ));
     }
 
-    let audio_option = |id: &str, container: &str, quality: &str, label: &str, size: Option<u64>, guess: bool| {
-        MediaFormatOption {
-            id: id.into(),
-            label: label.into(),
-            quality: quality.into(),
-            container: container.into(),
-            filesize_bytes: size,
-            size_is_estimate: guess && size.is_some(),
-            is_audio_only: true,
-            requires_ytdlp: true,
-            ..Default::default()
-        }
-    };
+    let audio_option =
+        |id: &str, container: &str, quality: &str, label: &str, size: Option<u64>, guess: bool| {
+            MediaFormatOption {
+                id: id.into(),
+                label: label.into(),
+                quality: quality.into(),
+                container: container.into(),
+                filesize_bytes: size,
+                size_is_estimate: guess && size.is_some(),
+                is_audio_only: true,
+                requires_ytdlp: true,
+                ..Default::default()
+            }
+        };
     if !have_ffmpeg {
         // Nothing can be converted without FFmpeg: the only honest option is the
         // track exactly as the source publishes it.
@@ -594,12 +641,23 @@ pub fn format_options(
         return out;
     }
     let est = |bytes_per_sec: u64| duration_secs.filter(|d| *d > 0).map(|d| d * bytes_per_sec);
-    out.push(audio_option("audio-mp3", "mp3", "MP3 320 kbps", "Plays everywhere", est(40_000), true));
+    out.push(audio_option(
+        "audio-mp3",
+        "mp3",
+        "MP3 320 kbps",
+        "Plays everywhere",
+        est(40_000),
+        true,
+    ));
     out.push(audio_option(
         "audio-m4a",
         "m4a",
         "M4A (AAC)",
-        if audio.is_aac { "Original track, no re-encoding" } else { "Converted to AAC" },
+        if audio.is_aac {
+            "Original track, no re-encoding"
+        } else {
+            "Converted to AAC"
+        },
         audio.bytes,
         audio.estimated || !audio.is_aac,
     ));
@@ -629,8 +687,14 @@ impl PictureLimit {
     pub fn from_option(f: &MediaFormatOption) -> Option<Self> {
         let class: u32 = f.id.strip_prefix("res-")?.parse().ok()?;
         Some(match (f.width, f.height) {
-            (Some(w), Some(h)) => Self { width: w, short_edge: w.min(h) },
-            _ => Self { width: (class as u64 * 16 / 9) as u32 + 1, short_edge: class },
+            (Some(w), Some(h)) => Self {
+                width: w,
+                short_edge: w.min(h),
+            },
+            _ => Self {
+                width: (class as u64 * 16 / 9) as u32 + 1,
+                short_edge: class,
+            },
         })
     }
 }
@@ -638,7 +702,9 @@ impl PictureLimit {
 /// Extractor arguments for a picture job.
 pub fn video_args(limit: Option<PictureLimit>, have_ffmpeg: bool) -> Vec<String> {
     let sort = video_sort(limit.map(|l| l.short_edge));
-    let cap = limit.map(|l| format!("[width<=?{}]", l.width)).unwrap_or_default();
+    let cap = limit
+        .map(|l| format!("[width<=?{}]", l.width))
+        .unwrap_or_default();
     let mut a = vec!["-S".to_string(), sort, "-f".to_string()];
     if have_ffmpeg {
         // The last two alternatives keep the job alive when the cap excludes
@@ -667,9 +733,16 @@ pub fn file_stem_from_title(title: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ");
     s = s.chars().take(80).collect::<String>();
-    let s = s.trim_matches(|c: char| c == '.' || c == ' ' || c == '-').to_string();
+    let s = s
+        .trim_matches(|c: char| c == '.' || c == ' ' || c == '-')
+        .to_string();
     let reserved = {
-        let up = s.split('.').next().unwrap_or("").trim().to_ascii_uppercase();
+        let up = s
+            .split('.')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_uppercase();
         matches!(up.as_str(), "CON" | "PRN" | "AUX" | "NUL")
             || ((up.starts_with("COM") || up.starts_with("LPT"))
                 && up.len() == 4
@@ -721,11 +794,24 @@ mod tests {
 
     #[test]
     fn a_ceiling_never_picks_something_larger_while_a_smaller_one_exists() {
-        let f = |id: &str| MediaFormatOption { id: id.into(), ..Default::default() };
-        let all = [f("best-mp4"), f("res-2160"), f("res-1440"), f("res-720"), f("audio-mp3")];
+        let f = |id: &str| MediaFormatOption {
+            id: id.into(),
+            ..Default::default()
+        };
+        let all = [
+            f("best-mp4"),
+            f("res-2160"),
+            f("res-1440"),
+            f("res-720"),
+            f("audio-mp3"),
+        ];
         assert_eq!(within_ceiling(&all, "res-1080").unwrap().id, "res-720");
         assert_eq!(within_ceiling(&all, "res-1440").unwrap().id, "res-1440");
-        assert_eq!(within_ceiling(&all, "res-480").unwrap().id, "res-720", "smallest there is");
+        assert_eq!(
+            within_ceiling(&all, "res-480").unwrap().id,
+            "res-720",
+            "smallest there is"
+        );
         assert!(within_ceiling(&all, "audio-mp3").is_none());
         assert!(within_ceiling(&[f("best-mp4")], "res-1080").is_none());
     }
@@ -786,7 +872,10 @@ mod tests {
             {"ext":"mp4","vcodec":"avc1.4d401f","acodec":"none","width":1280,"height":720,"fps":60,"filesize":90_000_000}
         ]});
         let (t, _) = quality_tiers(&v, true);
-        assert_eq!(t.iter().map(|x| x.class).collect::<Vec<_>>(), vec![2160, 720]);
+        assert_eq!(
+            t.iter().map(|x| x.class).collect::<Vec<_>>(),
+            vec![2160, 720]
+        );
         assert_eq!(t[0].vcodec.as_deref(), Some("VP9"));
         assert!(t[0].hdr);
         assert_eq!(t[0].fps, Some(60));
@@ -843,7 +932,10 @@ mod tests {
         assert!(!a.is_aac);
         let opts = format_options(&t, &a, Some(60), true);
         assert!(opts.iter().all(|o| o.is_audio_only));
-        assert_eq!(opts.iter().find(|o| o.id == "audio-m4a").unwrap().label, "Converted to AAC");
+        assert_eq!(
+            opts.iter().find(|o| o.id == "audio-m4a").unwrap().label,
+            "Converted to AAC"
+        );
     }
 
     #[test]
@@ -856,14 +948,26 @@ mod tests {
         };
         assert_eq!(
             PictureLimit::from_option(&scope),
-            Some(PictureLimit { width: 1920, short_edge: 804 })
+            Some(PictureLimit {
+                width: 1920,
+                short_edge: 804
+            })
         );
-        let class_only = MediaFormatOption { id: "res-1080".into(), ..Default::default() };
+        let class_only = MediaFormatOption {
+            id: "res-1080".into(),
+            ..Default::default()
+        };
         assert_eq!(
             PictureLimit::from_option(&class_only),
-            Some(PictureLimit { width: 1921, short_edge: 1080 })
+            Some(PictureLimit {
+                width: 1921,
+                short_edge: 1080
+            })
         );
-        let best = MediaFormatOption { id: "best-mp4".into(), ..Default::default() };
+        let best = MediaFormatOption {
+            id: "best-mp4".into(),
+            ..Default::default()
+        };
         assert_eq!(PictureLimit::from_option(&best), None);
         let args = video_args(PictureLimit::from_option(&scope), true);
         assert!(args.contains(&"bv*[width<=?1920]+ba/b[width<=?1920]/bv*+ba/b".to_string()));
@@ -873,7 +977,10 @@ mod tests {
 
     #[test]
     fn file_names_stay_readable_and_legal() {
-        assert_eq!(file_stem_from_title("Tramonto: a Ravenna / parte 1?"), "Tramonto- a Ravenna - parte 1");
+        assert_eq!(
+            file_stem_from_title("Tramonto: a Ravenna / parte 1?"),
+            "Tramonto- a Ravenna - parte 1"
+        );
         assert_eq!(file_stem_from_title("  ..  "), "Media");
         assert_eq!(file_stem_from_title("CON"), "CON file");
         assert_eq!(file_stem_from_title("Perché no"), "Perché no");
@@ -903,7 +1010,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mark = dir.path().join("child.pid");
         let mut cmd = crate::tokio_cmd_no_window("sh");
-        cmd.arg("-c").arg(format!("sleep 60 & echo $! > {}; wait", mark.display()));
+        cmd.arg("-c")
+            .arg(format!("sleep 60 & echo $! > {}; wait", mark.display()));
         let started = std::time::Instant::now();
         let out = run_tool(cmd, Duration::from_millis(400)).await;
         assert!(matches!(out, Err(ToolError::TimedOut)));

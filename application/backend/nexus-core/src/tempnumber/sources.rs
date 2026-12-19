@@ -98,16 +98,28 @@ pub struct SourceFailure {
 
 impl SourceFailure {
     pub fn account_gate(msg: impl Into<String>) -> Self {
-        Self { kind: SourceErrorKind::AccountGate, message: msg.into() }
+        Self {
+            kind: SourceErrorKind::AccountGate,
+            message: msg.into(),
+        }
     }
     pub fn rate_limit(msg: impl Into<String>) -> Self {
-        Self { kind: SourceErrorKind::RateLimit, message: msg.into() }
+        Self {
+            kind: SourceErrorKind::RateLimit,
+            message: msg.into(),
+        }
     }
     pub fn network(msg: impl Into<String>) -> Self {
-        Self { kind: SourceErrorKind::Network, message: msg.into() }
+        Self {
+            kind: SourceErrorKind::Network,
+            message: msg.into(),
+        }
     }
     pub fn parse(msg: impl Into<String>) -> Self {
-        Self { kind: SourceErrorKind::Parse, message: msg.into() }
+        Self {
+            kind: SourceErrorKind::Parse,
+            message: msg.into(),
+        }
     }
 }
 
@@ -406,9 +418,8 @@ impl PublicSmsSource for SmstomeSource {
     ) -> BoxFuture<'a, Result<SourceInbox, SourceFailure>> {
         Box::pin(async move {
             static PHONE_RE: OnceLock<Regex> = OnceLock::new();
-            let re = PHONE_RE.get_or_init(|| {
-                Regex::new(r"/phone/(\d+)/").expect("valid ref digits regex")
-            });
+            let re = PHONE_RE
+                .get_or_init(|| Regex::new(r"/phone/(\d+)/").expect("valid ref digits regex"));
             let e164 = re
                 .captures(ref_path)
                 .and_then(|c| c.get(1))
@@ -416,10 +427,10 @@ impl PublicSmsSource for SmstomeSource {
             let url = format!("{base}{ref_path}");
             let body = get_text(http, &url).await?;
             let doc = Html::parse_document(&body);
-            let row_sel = Selector::parse("table tr")
-                .map_err(|_| SourceFailure::parse("bad selector"))?;
-            let cell_sel = Selector::parse("td, th")
-                .map_err(|_| SourceFailure::parse("bad selector"))?;
+            let row_sel =
+                Selector::parse("table tr").map_err(|_| SourceFailure::parse("bad selector"))?;
+            let cell_sel =
+                Selector::parse("td, th").map_err(|_| SourceFailure::parse("bad selector"))?;
             let mut messages = Vec::new();
             for row in doc.select(&row_sel) {
                 let cells: Vec<String> = row.select(&cell_sel).map(|c| cell_text(&c)).collect();
@@ -591,8 +602,8 @@ impl PublicSmsSource for ReceivesmsCoSource {
             let body = get_text(http, &url).await?;
             let doc = Html::parse_document(&body);
             // The inbox page declares the number itself in a data-code attribute.
-            let code_sel = Selector::parse("[data-code]")
-                .map_err(|_| SourceFailure::parse("bad selector"))?;
+            let code_sel =
+                Selector::parse("[data-code]").map_err(|_| SourceFailure::parse("bad selector"))?;
             let e164 = doc
                 .select(&code_sel)
                 .next()
@@ -600,12 +611,12 @@ impl PublicSmsSource for ReceivesmsCoSource {
                 .and_then(normalize_e164);
             let card_sel = Selector::parse("article.entry-card")
                 .map_err(|_| SourceFailure::parse("bad selector"))?;
-            let from_sel = Selector::parse("a.from-link")
-                .map_err(|_| SourceFailure::parse("bad selector"))?;
-            let rel_sel = Selector::parse(".muted")
-                .map_err(|_| SourceFailure::parse("bad selector"))?;
-            let sms_sel = Selector::parse(".sms")
-                .map_err(|_| SourceFailure::parse("bad selector"))?;
+            let from_sel =
+                Selector::parse("a.from-link").map_err(|_| SourceFailure::parse("bad selector"))?;
+            let rel_sel =
+                Selector::parse(".muted").map_err(|_| SourceFailure::parse("bad selector"))?;
+            let sms_sel =
+                Selector::parse(".sms").map_err(|_| SourceFailure::parse("bad selector"))?;
             let mut messages = Vec::new();
             for card in doc.select(&card_sel) {
                 let sender = card

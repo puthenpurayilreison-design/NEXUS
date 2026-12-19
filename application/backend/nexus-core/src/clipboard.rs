@@ -35,7 +35,9 @@ pub fn copy_secret(text: &str) -> bool {
 
 /// Removes the last secret if it is still on the clipboard.
 pub fn clear_secret() -> bool {
-    let Some(last) = LAST.lock().ok().and_then(|l| *l) else { return false };
+    let Some(last) = LAST.lock().ok().and_then(|l| *l) else {
+        return false;
+    };
     let gone = native::clear_if(|now| fingerprint(now) == last);
     if gone {
         if let Ok(mut l) = LAST.lock() {
@@ -124,7 +126,9 @@ mod native {
             .chain(std::iter::once(0))
             .flat_map(|u| u.to_le_bytes())
             .collect();
-        let Some(_open) = Open::new() else { return false };
+        let Some(_open) = Open::new() else {
+            return false;
+        };
         if unsafe { EmptyClipboard() } == 0 || !put(CF_UNICODETEXT, &wide) {
             return false;
         }
@@ -144,7 +148,9 @@ mod native {
     }
 
     pub fn clear_if(is_ours: impl Fn(&str) -> bool) -> bool {
-        let Some(_open) = Open::new() else { return false };
+        let Some(_open) = Open::new() else {
+            return false;
+        };
         unsafe {
             let mem = GetClipboardData(CF_UNICODETEXT);
             if mem.is_null() {

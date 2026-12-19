@@ -581,24 +581,20 @@ impl ProviderRegistry {
     /// 3. longer documented expiry before shorter.
     /// Never invents anything: works exclusively on what the provider returned.
     fn best_evidence_domain<'a>(&self, domains: &'a [DomainOption]) -> Option<&'a DomainOption> {
-        domains
-            .iter()
-            .min_by_key(|d| {
-                // Later expiry must rank BETTER: invert the timestamp so that
-                // min_by_key prefers the longest-lived domain. Permanent
-                // (no documented expiry) always ranks best with 0.
-                let expiry_rank = match &d.expires_at {
-                    None => 0u64,
-                    Some(ts) => {
-                        u64::MAX.saturating_sub(
-                            chrono::DateTime::parse_from_rfc3339(ts)
-                                .map(|dt| dt.timestamp().max(0) as u64)
-                                .unwrap_or(0),
-                        )
-                    }
-                };
-                (d.radar_listed as u8, expiry_rank)
-            })
+        domains.iter().min_by_key(|d| {
+            // Later expiry must rank BETTER: invert the timestamp so that
+            // min_by_key prefers the longest-lived domain. Permanent
+            // (no documented expiry) always ranks best with 0.
+            let expiry_rank = match &d.expires_at {
+                None => 0u64,
+                Some(ts) => u64::MAX.saturating_sub(
+                    chrono::DateTime::parse_from_rfc3339(ts)
+                        .map(|dt| dt.timestamp().max(0) as u64)
+                        .unwrap_or(0),
+                ),
+            };
+            (d.radar_listed as u8, expiry_rank)
+        })
     }
 
     async fn pace_provider(&self, provider_id: &str) {
@@ -658,11 +654,8 @@ impl ProviderRegistry {
         for pid in order {
             if let Some(t) = guard.get(pid) {
                 let (cstate, cooldown) = t.circuit_state_label();
-                let radar_flags: Vec<bool> = t
-                    .cached_domains
-                    .iter()
-                    .map(|d| d.radar_listed)
-                    .collect();
+                let radar_flags: Vec<bool> =
+                    t.cached_domains.iter().map(|d| d.radar_listed).collect();
                 let clean = radar_flags.iter().filter(|f| !**f).count();
                 let listed = radar_flags.len() - clean;
                 out.push(ProviderHealthSnapshot {
@@ -761,8 +754,14 @@ impl ProviderRegistry {
     ) -> NexusResult<Vec<DomainOption>> {
         let started = Instant::now();
         let res = match provider_id {
-            "mail_tm" => self.hydra_domains("mail_tm", &self.endpoints.mail_tm_api).await,
-            "mail_gw" => self.hydra_domains("mail_gw", &self.endpoints.mail_gw_api).await,
+            "mail_tm" => {
+                self.hydra_domains("mail_tm", &self.endpoints.mail_tm_api)
+                    .await
+            }
+            "mail_gw" => {
+                self.hydra_domains("mail_gw", &self.endpoints.mail_gw_api)
+                    .await
+            }
             "dropmail" => self.dropmail_domains().await,
             "guerrilla" => self.guerrilla_probe_domains().await,
             "maildrop" => self.maildrop_probe_domains().await,
@@ -868,7 +867,13 @@ impl ProviderRegistry {
             // Only try providers that genuinely honor custom usernames!
             vec!["mail_tm", "guerrilla", "mail_gw"]
         } else {
-            vec!["mail_tm", "temp_mail_io", "dropmail", "guerrilla", "mail_gw"]
+            vec![
+                "mail_tm",
+                "temp_mail_io",
+                "dropmail",
+                "guerrilla",
+                "mail_gw",
+            ]
         };
         if lol_key_present {
             candidates.insert(1, "tempmail_lol");
@@ -944,12 +949,22 @@ impl ProviderRegistry {
         let started = Instant::now();
         let res = match provider_id {
             "mail_tm" => {
-                self.hydra_create_mailbox("mail_tm", &self.endpoints.mail_tm_api, domain, custom_username)
-                    .await
+                self.hydra_create_mailbox(
+                    "mail_tm",
+                    &self.endpoints.mail_tm_api,
+                    domain,
+                    custom_username,
+                )
+                .await
             }
             "mail_gw" => {
-                self.hydra_create_mailbox("mail_gw", &self.endpoints.mail_gw_api, domain, custom_username)
-                    .await
+                self.hydra_create_mailbox(
+                    "mail_gw",
+                    &self.endpoints.mail_gw_api,
+                    domain,
+                    custom_username,
+                )
+                .await
             }
             "dropmail" => self.dropmail_create_mailbox(domain).await,
             "guerrilla" => self.guerrilla_create_mailbox(custom_username).await,
@@ -1071,7 +1086,11 @@ impl ProviderRegistry {
                             })
                             .max()
                             .unwrap_or(now);
-                        if ev.last_delivery_observed.map(|cur| newest > cur).unwrap_or(true) {
+                        if ev
+                            .last_delivery_observed
+                            .map(|cur| newest > cur)
+                            .unwrap_or(true)
+                        {
                             ev.last_delivery_observed = Some(newest);
                         }
                     }
@@ -1192,7 +1211,9 @@ impl ProviderRegistry {
             let decoded = base64::engine::general_purpose::STANDARD
                 .decode(&cleaned)
                 .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(&cleaned))
-                .map_err(|e| NexusError::Validation(format!("Invalid attachment encoding: {}", e)))?;
+                .map_err(|e| {
+                    NexusError::Validation(format!("Invalid attachment encoding: {}", e))
+                })?;
             if decoded.len() > MAX_ATTACHMENT_DOWNLOAD_BYTES {
                 return Err(NexusError::Validation(
                     "Attachment exceeds 25 MiB safety limit.".into(),
@@ -1222,7 +1243,9 @@ impl ProviderRegistry {
                     .timeout(Duration::from_secs(20))
                     .send()
                     .await
-                    .map_err(|e| NexusError::Network(format!("Attachment download failed: {}", e)))?;
+                    .map_err(|e| {
+                        NexusError::Network(format!("Attachment download failed: {}", e))
+                    })?;
                 if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
                     self.hydra_refresh_jwt(provider_id, api_base, address, secret)
                         .await?;
@@ -1335,8 +1358,14 @@ impl ProviderRegistry {
 
         let mut domains = Vec::new();
         for item in members {
-            let is_active = item.get("isActive").and_then(|v| v.as_bool()).unwrap_or(true);
-            let is_private = item.get("isPrivate").and_then(|v| v.as_bool()).unwrap_or(false);
+            let is_active = item
+                .get("isActive")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let is_private = item
+                .get("isPrivate")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
             let Some(dom) = item.get("domain").and_then(|v| v.as_str()) else {
                 continue;
             };
@@ -1632,11 +1661,8 @@ impl ProviderRegistry {
             )
             .trim()
             .to_string();
-            let raw_subj = decode_rfc2047(
-                item.get("subject")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or(""),
-            );
+            let raw_subj =
+                decode_rfc2047(item.get("subject").and_then(|v| v.as_str()).unwrap_or(""));
             let subject = if raw_subj.trim().is_empty() {
                 "(No Subject)".to_string()
             } else {
@@ -1693,11 +1719,7 @@ impl ProviderRegistry {
         secret: &MailboxSecret,
     ) -> NexusResult<RemoteFullMessage> {
         self.pace_provider(provider_id).await;
-        let msg_url = format!(
-            "{}/messages/{}",
-            base_url.trim_end_matches('/'),
-            remote_id
-        );
+        let msg_url = format!("{}/messages/{}", base_url.trim_end_matches('/'), remote_id);
         let resp = self
             .http
             .get(&msg_url)
@@ -1738,11 +1760,7 @@ impl ProviderRegistry {
             .and_then(|v| v.as_str())
             .unwrap_or(address)
             .to_string();
-        let raw_subj = decode_rfc2047(
-            item.get("subject")
-                .and_then(|v| v.as_str())
-                .unwrap_or(""),
-        );
+        let raw_subj = decode_rfc2047(item.get("subject").and_then(|v| v.as_str()).unwrap_or(""));
         let subject = if raw_subj.trim().is_empty() {
             "(No Subject)".to_string()
         } else {
@@ -2060,7 +2078,10 @@ impl ProviderRegistry {
 
     async fn dropmail_domains(&self) -> NexusResult<Vec<DomainOption>> {
         let payload = self
-            .dropmail_graphql("query { domains { id name availableVia expiresAt } }", json!({}))
+            .dropmail_graphql(
+                "query { domains { id name availableVia expiresAt } }",
+                json!({}),
+            )
             .await?;
         let arr = payload
             .pointer("/data/domains")
@@ -2104,7 +2125,9 @@ impl ProviderRegistry {
             });
         }
         if out.is_empty() {
-            return Err(NexusError::Network("DropMail returned 0 API domains".into()));
+            return Err(NexusError::Network(
+                "DropMail returned 0 API domains".into(),
+            ));
         }
         Ok(out)
     }
@@ -2147,7 +2170,10 @@ impl ProviderRegistry {
             .await?;
 
         if let Some(errs) = payload.get("errors").and_then(|v| v.as_array()) {
-            if let Some(first) = errs.first().and_then(|e| e.get("message")).and_then(|m| m.as_str())
+            if let Some(first) = errs
+                .first()
+                .and_then(|e| e.get("message"))
+                .and_then(|m| m.as_str())
             {
                 return Err(NexusError::Network(format!("DropMail error: {}", first)));
             }
@@ -2169,7 +2195,9 @@ impl ProviderRegistry {
             .get("addresses")
             .and_then(|v| v.as_array())
             .and_then(|a| a.first())
-            .ok_or_else(|| NexusError::Network("DropMail returned session with no address".into()))?;
+            .ok_or_else(|| {
+                NexusError::Network("DropMail returned session with no address".into())
+            })?;
 
         let address = addr_obj
             .get("address")
@@ -2342,10 +2370,7 @@ impl ProviderRegistry {
             if !to_addr.eq_ignore_ascii_case(address) {
                 continue;
             }
-            let header_from = m
-                .get("headerFrom")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
+            let header_from = m.get("headerFrom").and_then(|v| v.as_str()).unwrap_or("");
             let (parsed_name, parsed_addr) = parse_single_mailbox(header_from);
             let from_addr = if !parsed_addr.is_empty() {
                 parsed_addr
@@ -2524,7 +2549,11 @@ impl ProviderRegistry {
             let _ = self
                 .http
                 .get(&self.endpoints.guerrilla_ajax)
-                .query(&[("f", "forget_me"), ("email_addr", email), ("sid_token", sid)])
+                .query(&[
+                    ("f", "forget_me"),
+                    ("email_addr", email),
+                    ("sid_token", sid),
+                ])
                 .timeout(Duration::from_secs(4))
                 .send()
                 .await;
@@ -2706,10 +2735,7 @@ impl ProviderRegistry {
                 Some(Value::Number(n)) => n.to_string(),
                 _ => continue,
             };
-            let mail_from_raw = item
-                .get("mail_from")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
+            let mail_from_raw = item.get("mail_from").and_then(|v| v.as_str()).unwrap_or("");
             // Skip Guerrilla's built-in welcome promo message (`no-reply@guerrillamail.com` id `1`)
             if rid == "1" && mail_from_raw.contains("guerrillamail.com") {
                 continue;
@@ -2737,7 +2763,11 @@ impl ProviderRegistry {
                 .to_string();
             let ts_epoch = item
                 .get("mail_timestamp")
-                .and_then(|v| v.as_str().and_then(|s| s.parse::<i64>().ok()).or_else(|| v.as_i64()))
+                .and_then(|v| {
+                    v.as_str()
+                        .and_then(|s| s.parse::<i64>().ok())
+                        .or_else(|| v.as_i64())
+                })
                 .unwrap_or_else(|| Utc::now().timestamp());
             let received_at = chrono::DateTime::from_timestamp(ts_epoch, 0)
                 .map(|dt| dt.to_rfc3339())
@@ -2876,7 +2906,7 @@ impl ProviderRegistry {
             is_private_domain: false,
             is_public_inbox: true,
             radar_listed: false, // annotated centrally by discover_provider_domains
-                expires_at: None,
+            expires_at: None,
         }])
     }
 
@@ -2945,10 +2975,7 @@ impl ProviderRegistry {
             let Some(rid) = it.get("id").and_then(|v| v.as_str()) else {
                 continue;
             };
-            let hfrom = it
-                .get("headerfrom")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
+            let hfrom = it.get("headerfrom").and_then(|v| v.as_str()).unwrap_or("");
             let (fname, faddr) = parse_single_mailbox(hfrom);
             let subj = it
                 .get("subject")
@@ -3092,7 +3119,10 @@ impl ProviderRegistry {
         self.pace_provider("temp_mail_io").await;
         let resp = self
             .http
-            .get(format!("{}/api/v3/domains", self.endpoints.temp_mail_io_api))
+            .get(format!(
+                "{}/api/v3/domains",
+                self.endpoints.temp_mail_io_api
+            ))
             .timeout(Duration::from_secs(8))
             .send()
             .await
@@ -3173,10 +3203,9 @@ impl ProviderRegistry {
                 resp.status()
             )));
         }
-        let data: Value = resp
-            .json()
-            .await
-            .map_err(|e| NexusError::Network(format!("Temp-Mail.io malformed create JSON: {}", e)))?;
+        let data: Value = resp.json().await.map_err(|e| {
+            NexusError::Network(format!("Temp-Mail.io malformed create JSON: {}", e))
+        })?;
         let address = data
             .get("email")
             .and_then(|v| v.as_str())
@@ -3242,11 +3271,7 @@ impl ProviderRegistry {
         let mut new_full = Vec::new();
 
         for it in items {
-            let Some(rid) = it
-                .get("id")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string())
-            else {
+            let Some(rid) = it.get("id").and_then(|v| v.as_str()).map(|s| s.to_string()) else {
                 continue;
             };
             let raw_from = it.get("from").and_then(|v| v.as_str()).unwrap_or("");
@@ -3303,17 +3328,15 @@ impl ProviderRegistry {
                             .and_then(|v| v.as_str())
                             .or_else(|| a.get("name").and_then(|v| v.as_str()))
                             .unwrap_or("attachment.bin");
-                        let (clean_name, is_dangerous) =
-                            sanitize_attachment_filename(raw_name);
+                        let (clean_name, is_dangerous) = sanitize_attachment_filename(raw_name);
                         let aid = a
                             .get("id")
                             .and_then(|v| v.as_str())
                             .map(|s| s.to_string())
                             .unwrap_or_else(|| rid.clone());
-                        let size = a
-                            .get("size")
-                            .and_then(|v| v.as_u64())
-                            .unwrap_or_else(|| a.get("bytes").and_then(|v| v.as_u64()).unwrap_or(0));
+                        let size = a.get("size").and_then(|v| v.as_u64()).unwrap_or_else(|| {
+                            a.get("bytes").and_then(|v| v.as_u64()).unwrap_or(0)
+                        });
                         let mime = a
                             .get("mime")
                             .and_then(|v| v.as_str())
@@ -3378,7 +3401,10 @@ impl ProviderRegistry {
                 "Remote Temp-Mail.io inbox already expired upstream.".into(),
             ))
         } else {
-            Ok((false, format!("Temp-Mail.io delete returned HTTP {}", status)))
+            Ok((
+                false,
+                format!("Temp-Mail.io delete returned HTTP {}", status),
+            ))
         }
     }
 
@@ -3655,10 +3681,9 @@ impl ProviderRegistry {
                 code, detail
             )));
         }
-        let data: Value = resp
-            .json()
-            .await
-            .map_err(|e| NexusError::Network(format!("TempMail.lol malformed create JSON: {}", e)))?;
+        let data: Value = resp.json().await.map_err(|e| {
+            NexusError::Network(format!("TempMail.lol malformed create JSON: {}", e))
+        })?;
         let address = data
             .get("address")
             .and_then(|v| v.as_str())
@@ -3737,8 +3762,16 @@ impl ProviderRegistry {
 
         for it in items {
             // v2 email objects have no upstream id — derive a stable deterministic key
-            let sender = it.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let to_addr = it.get("to").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let sender = it
+                .get("from")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let to_addr = it
+                .get("to")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             let subject = decode_rfc2047(it.get("subject").and_then(|v| v.as_str()).unwrap_or(""));
             let date_ms = it.get("date").and_then(|v| v.as_i64()).unwrap_or(0);
             let rid = format!("{}|{}|{}", sender, date_ms, subject);
@@ -3801,16 +3834,20 @@ fn parse_retry_after(resp: &reqwest::Response) -> Option<u64> {
         .and_then(|s| s.trim().parse::<u64>().ok())
 }
 
-pub fn resolve_pinned_provider_url(base_endpoint: &str, raw_download_url: &str) -> NexusResult<String> {
+pub fn resolve_pinned_provider_url(
+    base_endpoint: &str,
+    raw_download_url: &str,
+) -> NexusResult<String> {
     let base = Url::parse(base_endpoint)
         .map_err(|e| NexusError::Internal(format!("Invalid provider base URL: {}", e)))?;
-    let resolved = if raw_download_url.starts_with("http://") || raw_download_url.starts_with("https://") {
-        Url::parse(raw_download_url)
-            .map_err(|_| NexusError::Validation("Malformed attachment download URL.".into()))?
-    } else {
-        base.join(raw_download_url)
-            .map_err(|_| NexusError::Validation("Malformed relative attachment path.".into()))?
-    };
+    let resolved =
+        if raw_download_url.starts_with("http://") || raw_download_url.starts_with("https://") {
+            Url::parse(raw_download_url)
+                .map_err(|_| NexusError::Validation("Malformed attachment download URL.".into()))?
+        } else {
+            base.join(raw_download_url)
+                .map_err(|_| NexusError::Validation("Malformed relative attachment path.".into()))?
+        };
 
     if resolved.scheme() != base.scheme()
         || resolved.host_str() != base.host_str()
@@ -3869,9 +3906,10 @@ mod best_domain_tests {
     fn picker() -> ProviderRegistry {
         // Registry construction is not needed for the pure ranking helper;
         // build via the standard constructor used across tests.
-        ProviderRegistry::new(reqwest::Client::new(), CredentialVault::new(
-            &std::env::temp_dir().join("nexus_r18_domtest"),
-        ).expect("vault"))
+        ProviderRegistry::new(
+            reqwest::Client::new(),
+            CredentialVault::new(&std::env::temp_dir().join("nexus_r18_domtest")).expect("vault"),
+        )
     }
 
     #[test]
@@ -3882,21 +3920,30 @@ mod best_domain_tests {
             dom("listed.org", true, None),
             dom("clean-short.org", false, Some("2027-03-10T00:00:00Z")),
         ];
-        assert_eq!(reg.best_evidence_domain(&domains).unwrap().domain, "clean-short.org");
+        assert_eq!(
+            reg.best_evidence_domain(&domains).unwrap().domain,
+            "clean-short.org"
+        );
 
         // both clean: permanent (no expiry) beats rotating long-lived.
         let domains = vec![
             dom("rotating-long.org", false, Some("2027-03-10T00:00:00Z")),
             dom("permanent.org", false, None),
         ];
-        assert_eq!(reg.best_evidence_domain(&domains).unwrap().domain, "permanent.org");
+        assert_eq!(
+            reg.best_evidence_domain(&domains).unwrap().domain,
+            "permanent.org"
+        );
 
         // both clean+rotating: longer expiry wins (earliest loses).
         let domains = vec![
             dom("soon.org", false, Some("2026-12-31T00:00:00Z")),
             dom("later.org", false, Some("2027-12-31T00:00:00Z")),
         ];
-        assert_eq!(reg.best_evidence_domain(&domains).unwrap().domain, "later.org");
+        assert_eq!(
+            reg.best_evidence_domain(&domains).unwrap().domain,
+            "later.org"
+        );
 
         // realistic Best Choice set incl. pickmail.org-style rotating domain:
         // radar-clean rotating beats a radar-listed permanent domain.
@@ -3905,7 +3952,13 @@ mod best_domain_tests {
             dom("pickmail.org", false, Some("2027-03-10T00:00:00Z")),
             dom("10mail.org", false, None),
         ];
-        assert_eq!(reg.best_evidence_domain(&domains).unwrap().domain, "10mail.org");
-        assert_eq!(reg.best_evidence_domain(&domains).unwrap().domain != "blocked.example", true);
+        assert_eq!(
+            reg.best_evidence_domain(&domains).unwrap().domain,
+            "10mail.org"
+        );
+        assert_eq!(
+            reg.best_evidence_domain(&domains).unwrap().domain != "blocked.example",
+            true
+        );
     }
 }

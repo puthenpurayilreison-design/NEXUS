@@ -164,14 +164,14 @@ mod tests {
         // Widely-listed disposable provider domains MUST be flagged listed
         for listed in [
             "mailinator.com",
-            "euploading.com",     // Mail.tm rotation domain (user's Genspark failure)
+            "euploading.com", // Mail.tm rotation domain (user's Genspark failure)
             "mail.tm",
             "guerrillamailblock.com",
-            "10mail.org",         // DropMail
+            "10mail.org", // DropMail
             "dropmail.me",
             "maildrop.cc",
             "mailto.plus",
-            "tanpony.com",        // Temp-Mail.io rotation domain
+            "tanpony.com", // Temp-Mail.io rotation domain
         ] {
             assert!(
                 is_disposable_domain(listed),

@@ -41,24 +41,43 @@ pub fn memory_modules(table: &[u8]) -> (Vec<MemoryModule>, usize) {
                 t += if texts.is_empty() { 2 } else { 1 };
                 break;
             }
-            texts.push(String::from_utf8_lossy(&table[t..t + end]).trim().to_string());
+            texts.push(
+                String::from_utf8_lossy(&table[t..t + end])
+                    .trim()
+                    .to_string(),
+            );
             t += end + 1;
         }
         at = t;
         if kind != 17 {
             continue;
         }
-        let word = |i: usize| part.get(i..i + 2).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
+        let word = |i: usize| {
+            part.get(i..i + 2)
+                .map_or(0, |b| u16::from_le_bytes([b[0], b[1]]))
+        };
         let text = |i: usize| {
             let n = *part.get(i)? as usize;
             let s: &String = texts.get(n.checked_sub(1)?)?;
-            let filler = ["unknown", "not specified", "undefined", "none", "n/a", "to be filled by o.e.m.", "0000"];
+            let filler = [
+                "unknown",
+                "not specified",
+                "undefined",
+                "none",
+                "n/a",
+                "to be filled by o.e.m.",
+                "0000",
+            ];
             (!s.is_empty() && !filler.contains(&s.to_lowercase().as_str())).then(|| s.clone())
         };
         places += 1;
         let bytes = match word(0x0C) {
             0 | 0xFFFF => continue,
-            0x7FFF => part.get(0x1C..0x20).map_or(0, |b| u64::from(u32::from_le_bytes([b[0], b[1], b[2], b[3]]) & 0x7FFF_FFFF)) << 20,
+            0x7FFF => {
+                part.get(0x1C..0x20).map_or(0, |b| {
+                    u64::from(u32::from_le_bytes([b[0], b[1], b[2], b[3]]) & 0x7FFF_FFFF)
+                }) << 20
+            }
             kb if kb & 0x8000 != 0 => u64::from(kb & 0x7FFF) << 10,
             mb => u64::from(mb) << 20,
         };
@@ -74,7 +93,9 @@ pub fn memory_modules(table: &[u8]) -> (Vec<MemoryModule>, usize) {
             _ => None,
         };
         // What it runs at counts, not what is printed on it.
-        let speed = [word(0x20), word(0x15)].into_iter().find(|s| *s > 0 && *s < 0xFFFF);
+        let speed = [word(0x20), word(0x15)]
+            .into_iter()
+            .find(|s| *s > 0 && *s < 0xFFFF);
         found.push(MemoryModule {
             slot: text(0x10).unwrap_or_else(|| format!("Slot {places}")),
             bytes,
@@ -91,8 +112,21 @@ pub fn memory_modules(table: &[u8]) -> (Vec<MemoryModule>, usize) {
 pub fn by_program(all: Vec<ProcessSummary>) -> Vec<ProcessSummary> {
     let mut sums: HashMap<String, ProcessSummary> = HashMap::new();
     for p in all {
-        let name = p.name.strip_suffix(".exe").or_else(|| p.name.strip_suffix(".EXE")).unwrap_or(&p.name).to_string();
-        let sum = sums.entry(name.to_lowercase()).or_insert_with(|| ProcessSummary { name, cpu_pct: 0.0, memory_bytes: 0, count: 0, ..p.clone() });
+        let name = p
+            .name
+            .strip_suffix(".exe")
+            .or_else(|| p.name.strip_suffix(".EXE"))
+            .unwrap_or(&p.name)
+            .to_string();
+        let sum = sums
+            .entry(name.to_lowercase())
+            .or_insert_with(|| ProcessSummary {
+                name,
+                cpu_pct: 0.0,
+                memory_bytes: 0,
+                count: 0,
+                ..p.clone()
+            });
         sum.cpu_pct += p.cpu_pct;
         sum.memory_bytes += p.memory_bytes;
         sum.count += p.count;
@@ -101,7 +135,11 @@ pub fn by_program(all: Vec<ProcessSummary>) -> Vec<ProcessSummary> {
     for p in &mut list {
         p.cpu_pct = (p.cpu_pct.min(100.0) * 10.0).round() / 10.0;
     }
-    list.sort_by(|a, b| b.cpu_pct.total_cmp(&a.cpu_pct).then(b.memory_bytes.cmp(&a.memory_bytes)));
+    list.sort_by(|a, b| {
+        b.cpu_pct
+            .total_cmp(&a.cpu_pct)
+            .then(b.memory_bytes.cmp(&a.memory_bytes))
+    });
     let rest = list.split_off(list.len().min(10));
     let mut hungry = rest;
     hungry.sort_by_key(|p| std::cmp::Reverse(p.memory_bytes));
@@ -142,19 +180,43 @@ mod win {
     }
     #[link(name = "ntdll")]
     extern "system" {
-        fn NtQuerySystemInformation(class: u32, buffer: *mut c_void, size: u32, needed: *mut u32) -> i32;
+        fn NtQuerySystemInformation(
+            class: u32,
+            buffer: *mut c_void,
+            size: u32,
+            needed: *mut u32,
+        ) -> i32;
     }
     #[link(name = "iphlpapi")]
     extern "system" {
         fn GetIfTable2(table: *mut *mut u8) -> u32;
         fn FreeMibTable(table: *mut c_void);
-        fn GetAdaptersAddresses(family: u32, flags: u32, reserved: *mut c_void, list: *mut u8, size: *mut u32) -> u32;
+        fn GetAdaptersAddresses(
+            family: u32,
+            flags: u32,
+            reserved: *mut c_void,
+            list: *mut u8,
+            size: *mut u32,
+        ) -> u32;
     }
     #[link(name = "setupapi")]
     extern "system" {
-        fn SetupDiGetClassDevsW(class: *const [u8; 16], enumerator: *const u16, parent: isize, flags: u32) -> isize;
+        fn SetupDiGetClassDevsW(
+            class: *const [u8; 16],
+            enumerator: *const u16,
+            parent: isize,
+            flags: u32,
+        ) -> isize;
         fn SetupDiEnumDeviceInfo(list: isize, index: u32, device: *mut Device) -> i32;
-        fn SetupDiGetDeviceRegistryPropertyW(list: isize, device: *mut Device, what: u32, kind: *mut u32, buffer: *mut u8, size: u32, needed: *mut u32) -> i32;
+        fn SetupDiGetDeviceRegistryPropertyW(
+            list: isize,
+            device: *mut Device,
+            what: u32,
+            kind: *mut u32,
+            buffer: *mut u8,
+            size: u32,
+            needed: *mut u32,
+        ) -> i32;
         fn SetupDiDestroyDeviceInfoList(list: isize) -> i32;
     }
 
@@ -175,8 +237,12 @@ mod win {
         if p.is_null() {
             return String::new();
         }
-        let len = (0..most).take_while(|i| std::ptr::read_unaligned(p.add(*i)) != 0).count();
-        let units: Vec<u16> = (0..len).map(|i| std::ptr::read_unaligned(p.add(i))).collect();
+        let len = (0..most)
+            .take_while(|i| std::ptr::read_unaligned(p.add(*i)) != 0)
+            .count();
+        let units: Vec<u16> = (0..len)
+            .map(|i| std::ptr::read_unaligned(p.add(i)))
+            .collect();
         String::from_utf16_lossy(&units).trim().to_string()
     }
 
@@ -230,14 +296,18 @@ mod win {
                 match at::<u32>(e, 8) {
                     0 => cores += 1,
                     2 => {
-                        if let Some(sum) = cache.get_mut((at::<u8>(e, 16) as usize).wrapping_sub(1)) {
+                        if let Some(sum) = cache.get_mut((at::<u8>(e, 16) as usize).wrapping_sub(1))
+                        {
                             *sum += u64::from(at::<u32>(e, 20)) / 1024;
                         }
                     }
                     _ => {}
                 }
             }
-            ((cores > 0).then_some(cores), cache.map(|kb| (kb > 0).then_some(kb)))
+            (
+                (cores > 0).then_some(cores),
+                cache.map(|kb| (kb > 0).then_some(kb)),
+            )
         }
     }
 
@@ -251,7 +321,14 @@ mod win {
         let mut needed = 0u32;
         let filled = (0..6).any(|_| {
             let size = (raw.len() * 8) as u32;
-            match unsafe { NtQuerySystemInformation(SYSTEM_PROCESS_INFORMATION, raw.as_mut_ptr().cast(), size, &mut needed) } {
+            match unsafe {
+                NtQuerySystemInformation(
+                    SYSTEM_PROCESS_INFORMATION,
+                    raw.as_mut_ptr().cast(),
+                    size,
+                    &mut needed,
+                )
+            } {
                 0 => true,
                 TOO_SMALL => {
                     raw.resize((needed.max(size) as usize + (1 << 16)) / 8, 0);
@@ -271,7 +348,11 @@ mod win {
                 let name = wide_text(at::<*const u16>(e, 0x40), at::<u16>(e, 0x38) as usize / 2);
                 let time = at::<i64>(e, 0x28).max(0) as u64 + at::<i64>(e, 0x30).max(0) as u64;
                 let own = at::<i64>(e, 0x08).max(0) as u64;
-                let memory = if own > 0 { own } else { at::<usize>(e, 0x90) as u64 };
+                let memory = if own > 0 {
+                    own
+                } else {
+                    at::<usize>(e, 0x90) as u64
+                };
                 if pid != 0 && !name.is_empty() {
                     out.push((pid, name, time, memory));
                 }
@@ -326,7 +407,12 @@ mod win {
                     kind,
                     up: at::<u32>(r, 1156) == 1,
                     hardware: flags & 1 != 0,
-                    mac: (len == 6 && mac.iter().any(|b| *b != 0)).then(|| mac.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":")),
+                    mac: (len == 6 && mac.iter().any(|b| *b != 0)).then(|| {
+                        mac.iter()
+                            .map(|b| format!("{b:02X}"))
+                            .collect::<Vec<_>>()
+                            .join(":")
+                    }),
                     mtu: at(r, 1124),
                     mbps: (bits > 0 && bits < u64::MAX / 2).then_some(bits / 1_000_000),
                     received: at(r, 1208),
@@ -345,7 +431,15 @@ mod win {
         let mut size = 32_768u32;
         for _ in 0..4 {
             let mut raw = vec![0u64; size as usize / 8 + 1];
-            match unsafe { GetAdaptersAddresses(0, SKIP_ANYCAST_MULTICAST_DNS, std::ptr::null_mut(), raw.as_mut_ptr().cast(), &mut size) } {
+            match unsafe {
+                GetAdaptersAddresses(
+                    0,
+                    SKIP_ANYCAST_MULTICAST_DNS,
+                    std::ptr::null_mut(),
+                    raw.as_mut_ptr().cast(),
+                    &mut size,
+                )
+            } {
                 0 => {}
                 111 if size <= 1 << 22 => continue,
                 _ => return out,
@@ -358,8 +452,12 @@ mod win {
                         let socket = at::<*const u8>(address, 16);
                         if !socket.is_null() {
                             let text = match at::<u16>(socket, 0) {
-                                2 => Some(std::net::Ipv4Addr::from(at::<[u8; 4]>(socket, 4)).to_string()),
-                                23 => Some(std::net::Ipv6Addr::from(at::<[u8; 16]>(socket, 8)).to_string()),
+                                2 => Some(
+                                    std::net::Ipv4Addr::from(at::<[u8; 4]>(socket, 4)).to_string(),
+                                ),
+                                23 => Some(
+                                    std::net::Ipv6Addr::from(at::<[u8; 16]>(socket, 8)).to_string(),
+                                ),
                                 _ => None,
                             };
                             out.entry(at(card, 4)).or_default().extend(text);
@@ -378,7 +476,10 @@ mod win {
     /// The class key also keeps cards that were taken out years ago.
     pub fn present_graphics() -> Vec<String> {
         // {4d36e968-e325-11ce-bfc1-08002be10318}
-        const DISPLAY: [u8; 16] = [0x68, 0xE9, 0x36, 0x4D, 0x25, 0xE3, 0xCE, 0x11, 0xBF, 0xC1, 0x08, 0x00, 0x2B, 0xE1, 0x03, 0x18];
+        const DISPLAY: [u8; 16] = [
+            0x68, 0xE9, 0x36, 0x4D, 0x25, 0xE3, 0xCE, 0x11, 0xBF, 0xC1, 0x08, 0x00, 0x2B, 0xE1,
+            0x03, 0x18,
+        ];
         const ONLY_PRESENT: u32 = 0x2;
         const DRIVER_KEY: u32 = 0x9;
         let mut out = Vec::new();
@@ -388,14 +489,31 @@ mod win {
                 return out;
             }
             for i in 0..16 {
-                let mut device = Device { size: std::mem::size_of::<Device>() as u32, class: [0; 16], instance: 0, reserved: 0 };
+                let mut device = Device {
+                    size: std::mem::size_of::<Device>() as u32,
+                    class: [0; 16],
+                    instance: 0,
+                    reserved: 0,
+                };
                 if SetupDiEnumDeviceInfo(list, i, &mut device) == 0 {
                     break;
                 }
                 let mut key = [0u16; 260];
                 let (mut kind, mut needed) = (0u32, 0u32);
-                if SetupDiGetDeviceRegistryPropertyW(list, &mut device, DRIVER_KEY, &mut kind, key.as_mut_ptr().cast(), 518, &mut needed) != 0 {
-                    out.push(format!(r"HKLM\SYSTEM\CurrentControlSet\Control\Class\{}", wide_text(key.as_ptr(), 260)));
+                if SetupDiGetDeviceRegistryPropertyW(
+                    list,
+                    &mut device,
+                    DRIVER_KEY,
+                    &mut kind,
+                    key.as_mut_ptr().cast(),
+                    518,
+                    &mut needed,
+                ) != 0
+                {
+                    out.push(format!(
+                        r"HKLM\SYSTEM\CurrentControlSet\Control\Class\{}",
+                        wide_text(key.as_ptr(), 260)
+                    ));
                 }
             }
             SetupDiDestroyDeviceInfoList(list);
@@ -432,14 +550,55 @@ mod tests {
         let mut table = part(0, &[], 24, &["A maker", "1.0"]);
         table.extend(part(4, &[], 48, &[]));
         // 16 GB of DDR5: too much for the small field, so the large one counts.
-        table.extend(part(17, &[(0x0C, &[0xFF, 0x7F]), (0x10, &[1]), (0x12, &[0x22]), (0x15, &5600u16.to_le_bytes()), (0x17, &[2]), (0x1C, &32768u32.to_le_bytes()), (0x20, &4800u16.to_le_bytes())], 40, &["DIMM_A2", "Kingston"]));
-        table.extend(part(17, &[(0x0C, &[0, 0]), (0x10, &[1]), (0x12, &[2])], 40, &["DIMM_A1"]));
-        table.extend(part(17, &[(0x0C, &8192u16.to_le_bytes()), (0x10, &[1]), (0x12, &[0x1A]), (0x15, &3200u16.to_le_bytes()), (0x17, &[2])], 40, &["DIMM_B2", "Unknown"]));
+        table.extend(part(
+            17,
+            &[
+                (0x0C, &[0xFF, 0x7F]),
+                (0x10, &[1]),
+                (0x12, &[0x22]),
+                (0x15, &5600u16.to_le_bytes()),
+                (0x17, &[2]),
+                (0x1C, &32768u32.to_le_bytes()),
+                (0x20, &4800u16.to_le_bytes()),
+            ],
+            40,
+            &["DIMM_A2", "Kingston"],
+        ));
+        table.extend(part(
+            17,
+            &[(0x0C, &[0, 0]), (0x10, &[1]), (0x12, &[2])],
+            40,
+            &["DIMM_A1"],
+        ));
+        table.extend(part(
+            17,
+            &[
+                (0x0C, &8192u16.to_le_bytes()),
+                (0x10, &[1]),
+                (0x12, &[0x1A]),
+                (0x15, &3200u16.to_le_bytes()),
+                (0x17, &[2]),
+            ],
+            40,
+            &["DIMM_B2", "Unknown"],
+        ));
         table.extend(part(127, &[], 4, &[]));
         let (found, places) = memory_modules(&table);
         assert_eq!(places, 3);
-        let stick = |slot: &str, gb: u64, kind: &str, mts: u32, maker: Option<&str>| MemoryModule { slot: slot.into(), bytes: gb << 30, kind: Some(kind.into()), speed_mts: Some(mts), maker: maker.map(Into::into) };
-        assert_eq!(found, vec![stick("DIMM_A2", 32, "DDR5", 4800, Some("Kingston")), stick("DIMM_B2", 8, "DDR4", 3200, None)]);
+        let stick = |slot: &str, gb: u64, kind: &str, mts: u32, maker: Option<&str>| MemoryModule {
+            slot: slot.into(),
+            bytes: gb << 30,
+            kind: Some(kind.into()),
+            speed_mts: Some(mts),
+            maker: maker.map(Into::into),
+        };
+        assert_eq!(
+            found,
+            vec![
+                stick("DIMM_A2", 32, "DDR5", 4800, Some("Kingston")),
+                stick("DIMM_B2", 8, "DDR4", 3200, None)
+            ]
+        );
         // A table that was cut off is no reason to fall over.
         for cut in 0..table.len() {
             memory_modules(&table[..cut]);
@@ -448,10 +607,31 @@ mod tests {
 
     #[test]
     fn processes_of_one_program_are_one_line() {
-        let p = |name: &str, cpu: f32, mb: u64| ProcessSummary { pid: 1, name: name.into(), cpu_pct: cpu, memory_bytes: mb << 20, count: 1 };
-        let list = by_program(vec![p("chrome.exe", 2.04, 100), p("Chrome.exe", 1.0, 300), p("game.exe", 40.0, 2000), p("idle", 0.0, 5)]);
-        let got: Vec<_> = list.iter().map(|p| (p.name.as_str(), p.cpu_pct, p.memory_bytes >> 20, p.count)).collect();
-        assert_eq!(got, [("game", 40.0, 2000, 1), ("chrome", 3.0, 400, 2), ("idle", 0.0, 5, 1)]);
+        let p = |name: &str, cpu: f32, mb: u64| ProcessSummary {
+            pid: 1,
+            name: name.into(),
+            cpu_pct: cpu,
+            memory_bytes: mb << 20,
+            count: 1,
+        };
+        let list = by_program(vec![
+            p("chrome.exe", 2.04, 100),
+            p("Chrome.exe", 1.0, 300),
+            p("game.exe", 40.0, 2000),
+            p("idle", 0.0, 5),
+        ]);
+        let got: Vec<_> = list
+            .iter()
+            .map(|p| (p.name.as_str(), p.cpu_pct, p.memory_bytes >> 20, p.count))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("game", 40.0, 2000, 1),
+                ("chrome", 3.0, 400, 2),
+                ("idle", 0.0, 5, 1)
+            ]
+        );
         // The largest is in the list even when it does nothing.
         let mut many: Vec<_> = (0..30).map(|i| p(&format!("p{i}"), i as f32, 10)).collect();
         many.push(p("sleeper", 0.0, 9000));
@@ -471,12 +651,34 @@ mod tests {
         let (cores, cache) = processor_layout();
         let cores = cores.expect("cores");
         assert!((1..=1024).contains(&cores), "{cores} cores");
-        println!("cores {cores}, cache {cache:?}, firmware {:?}", firmware_kind());
+        println!(
+            "cores {cores}, cache {cache:?}, firmware {:?}",
+            firmware_kind()
+        );
         let all = processes();
-        assert!(all.iter().any(|(pid, ..)| *pid == std::process::id()), "{all:?}");
-        println!("{} programs, first {:?}", all.len(), all.iter().take(4).collect::<Vec<_>>());
+        assert!(
+            all.iter().any(|(pid, ..)| *pid == std::process::id()),
+            "{all:?}"
+        );
+        println!(
+            "{} programs, first {:?}",
+            all.len(),
+            all.iter().take(4).collect::<Vec<_>>()
+        );
         for c in network_cards() {
-            println!("card {} {:?} {:?} kind {} up {} hardware {} {:?} {:?} Mbps, {} in, {} out", c.index, c.alias, c.description, c.kind, c.up, c.hardware, c.mac, c.mbps, c.received, c.sent);
+            println!(
+                "card {} {:?} {:?} kind {} up {} hardware {} {:?} {:?} Mbps, {} in, {} out",
+                c.index,
+                c.alias,
+                c.description,
+                c.kind,
+                c.up,
+                c.hardware,
+                c.mac,
+                c.mbps,
+                c.received,
+                c.sent
+            );
             assert!(!c.alias.is_empty() || !c.description.is_empty());
         }
         println!("addresses {:?}", addresses());

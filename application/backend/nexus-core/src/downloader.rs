@@ -330,7 +330,9 @@ impl DownloadManager {
     fn filename_from_header(cd: &str) -> Option<String> {
         let mut plain = None;
         for part in cd.split(';') {
-            let Some((k, v)) = part.split_once('=') else { continue };
+            let Some((k, v)) = part.split_once('=') else {
+                continue;
+            };
             let v = v.trim().trim_matches('"');
             match k.trim().to_ascii_lowercase().as_str() {
                 "filename*" => {
@@ -374,7 +376,10 @@ impl DownloadManager {
             return first;
         }
         let as_path = Path::new(filename);
-        let stem = as_path.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
+        let stem = as_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("file");
         let ext = as_path
             .extension()
             .and_then(|e| e.to_str())
@@ -579,11 +584,15 @@ impl DownloadManager {
         // It was begun over several connections: go on the same way.
         if existing_offset > 0 {
             if let Some(map) = many::Map::read(&part_path) {
-                return self.run_many(id, &item.url, map, None, &part_path, &final_path, rx).await;
+                return self
+                    .run_many(id, &item.url, map, None, &part_path, &final_path, rx)
+                    .await;
             }
             // A partial file that is already as long as the whole one, without its
             // notes: nobody can say what is missing.
-            if item.total_bytes.is_some_and(|t| t <= existing_offset) && many::map_path(&part_path).exists() {
+            if item.total_bytes.is_some_and(|t| t <= existing_offset)
+                && many::map_path(&part_path).exists()
+            {
                 let _ = tokio::fs::remove_file(&part_path).await;
                 existing_offset = 0;
             }
@@ -614,7 +623,10 @@ impl DownloadManager {
                 }
             };
             let code = resp.status();
-            if code == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && existing_offset > 0 && attempt == 1 {
+            if code == reqwest::StatusCode::RANGE_NOT_SATISFIABLE
+                && existing_offset > 0
+                && attempt == 1
+            {
                 // The partial file does not match the remote one any more (or is
                 // already complete): start over instead of failing for ever.
                 let _ = tokio::fs::remove_file(&part_path).await;
@@ -695,9 +707,13 @@ impl DownloadManager {
             Ok(())
         })?;
 
-        if let Some(total) = total_bytes.filter(|t| existing_offset == 0 && accepts_ranges && *t >= many::WORTH_IT) {
+        if let Some(total) =
+            total_bytes.filter(|t| existing_offset == 0 && accepts_ranges && *t >= many::WORTH_IT)
+        {
             let map = many::Map::new(total, many::version_of(&resp));
-            return self.run_many(id, &item.url, map, Some(resp), &part_path, &final_path, rx).await;
+            return self
+                .run_many(id, &item.url, map, Some(resp), &part_path, &final_path, rx)
+                .await;
         }
 
         let mut file = if existing_offset > 0 {
@@ -827,17 +843,30 @@ impl DownloadManager {
 
     /// The same download over several connections.
     #[allow(clippy::too_many_arguments)]
-    async fn run_many(&self, id: &str, url: &str, map: many::Map, first: Option<reqwest::Response>, part: &Path, dest: &Path, rx: watch::Receiver<ControlSignal>) -> NexusResult<()> {
+    async fn run_many(
+        &self,
+        id: &str,
+        url: &str,
+        map: many::Map,
+        first: Option<reqwest::Response>,
+        part: &Path,
+        dest: &Path,
+        rx: watch::Receiver<ControlSignal>,
+    ) -> NexusResult<()> {
         let total = map.total();
         let brake = Arc::new(many::Brake::default());
-        brake.bytes_per_sec.store(self.speed_limit() * 1024, Ordering::Relaxed);
+        brake
+            .bytes_per_sec
+            .store(self.speed_limit() * 1024, Ordering::Relaxed);
         let mut limit_read = Instant::now();
         let mut written = Instant::now() - Duration::from_secs(1);
         let mut window: VecDeque<(Instant, u64)> = VecDeque::new();
         let tell = |got: u64| {
             if limit_read.elapsed() > Duration::from_secs(1) {
                 limit_read = Instant::now();
-                brake.bytes_per_sec.store(self.speed_limit() * 1024, Ordering::Relaxed);
+                brake
+                    .bytes_per_sec
+                    .store(self.speed_limit() * 1024, Ordering::Relaxed);
             }
             if written.elapsed() < Duration::from_millis(250) && got < total {
                 return;
@@ -849,7 +878,8 @@ impl DownloadManager {
                 window.pop_front();
             }
             let (since, from) = window[0];
-            let speed = (got.saturating_sub(from) as f64 / since.elapsed().as_secs_f64().max(0.2)) as u64;
+            let speed =
+                (got.saturating_sub(from) as f64 / since.elapsed().as_secs_f64().max(0.2)) as u64;
             let eta = (speed > 0).then(|| ((total - got) / speed) as i64);
             let _ = self.db.with_conn(|c| {
                 c.execute("UPDATE downloads SET total_bytes = ?1, downloaded_bytes = ?2, speed_bps = ?3, eta_secs = ?4, resumable = 1 WHERE id = ?5", params![total as i64, got as i64, speed as i64, eta, id])?;
@@ -857,7 +887,17 @@ impl DownloadManager {
             });
         };
         let asked = rx.clone();
-        let end = many::fetch(self.client.clone(), url, part, map, first, brake.clone(), move || *asked.borrow() != ControlSignal::Run, tell).await?;
+        let end = many::fetch(
+            self.client.clone(),
+            url,
+            part,
+            map,
+            first,
+            brake.clone(),
+            move || *asked.borrow() != ControlSignal::Run,
+            tell,
+        )
+        .await?;
         if matches!(end, many::End::Complete) {
             return self.finish(id, part, dest, total).await;
         }
@@ -879,7 +919,13 @@ impl DownloadManager {
     }
 
     /// The whole file is here: its fingerprint, its real name, the news.
-    async fn finish(&self, id: &str, part_path: &Path, final_path: &Path, downloaded: u64) -> NexusResult<()> {
+    async fn finish(
+        &self,
+        id: &str,
+        part_path: &Path,
+        final_path: &Path,
+        downloaded: u64,
+    ) -> NexusResult<()> {
         // Compute SHA-256 of completed file on blocking pool
         let part_clone = part_path.to_path_buf();
         let sha256_hex = tokio::task::spawn_blocking(move || -> NexusResult<String> {
@@ -925,13 +971,20 @@ impl DownloadManager {
             "Download Completed",
             &format!(
                 "{} is ready ({}).",
-                final_path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(),
+                final_path
+                    .file_name()
+                    .map(|n| n.to_string_lossy())
+                    .unwrap_or_default(),
                 human_bytes(downloaded)
             ),
         );
         self.logger.info(
             "downloader",
-            &format!("Completed download {} ({} bytes).", final_path.display(), downloaded),
+            &format!(
+                "Completed download {} ({} bytes).",
+                final_path.display(),
+                downloaded
+            ),
         );
         Ok(())
     }
@@ -942,16 +995,14 @@ impl DownloadManager {
                 let _ = tx.send(ControlSignal::Pause);
             }
         }
-        let disk_part_len = self
-            .get_item(id)?
-            .and_then(|it| {
-                let part = PathBuf::from(format!("{}.part", it.final_path));
-                // Over several connections the file has its full length from the start.
-                if many::map_path(&part).exists() {
-                    return many::Map::read(&part).map(|m| m.done());
-                }
-                std::fs::metadata(part).ok().map(|m| m.len())
-            });
+        let disk_part_len = self.get_item(id)?.and_then(|it| {
+            let part = PathBuf::from(format!("{}.part", it.final_path));
+            // Over several connections the file has its full length from the start.
+            if many::map_path(&part).exists() {
+                return many::Map::read(&part).map(|m| m.done());
+            }
+            std::fs::metadata(part).ok().map(|m| m.len())
+        });
 
         self.db.with_conn(|conn| {
             if let Some(bytes_on_disk) = disk_part_len {
@@ -1036,7 +1087,7 @@ impl DownloadManager {
         let _ = self.cancel(id);
         if let Some(item) = self.get_item(id)? {
             let _ = std::fs::remove_file(format!("{}.part", item.final_path));
-                let _ = std::fs::remove_file(format!("{}.part.map", item.final_path));
+            let _ = std::fs::remove_file(format!("{}.part.map", item.final_path));
         }
         self.db.with_conn(|conn| {
             conn.execute("DELETE FROM downloads WHERE id = ?1", params![id])?;
@@ -1178,14 +1229,21 @@ mod tests {
     #[test]
     fn names_come_out_readable() {
         let n = |u: &str| DownloadManager::infer_filename_from_url(&Url::parse(u).unwrap());
-        assert_eq!(n("https://a.b/x/My%20File%20%28v2%29.zip?t=1"), "My File (v2).zip");
+        assert_eq!(
+            n("https://a.b/x/My%20File%20%28v2%29.zip?t=1"),
+            "My File (v2).zip"
+        );
         assert_eq!(n("https://a.b/perch%C3%A9.pdf"), "perché.pdf");
         let h = DownloadManager::filename_from_header;
         assert_eq!(
-            h("attachment; filename=\"fallback.pdf\"; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf").as_deref(),
+            h("attachment; filename=\"fallback.pdf\"; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf")
+                .as_deref(),
             Some("résumé.pdf")
         );
-        assert_eq!(h("attachment; filename=report.csv").as_deref(), Some("report.csv"));
+        assert_eq!(
+            h("attachment; filename=report.csv").as_deref(),
+            Some("report.csv")
+        );
         assert_eq!(h("inline"), None);
         assert_eq!(human_bytes(1_503_238_553), "1.4 GB");
         assert_eq!(human_bytes(900), "900 B");
@@ -1217,7 +1275,10 @@ mod tests {
         assert_eq!(a, out.join("video.mp4"));
         assert_eq!(b, out.join("video (2).mp4"));
         std::fs::write(out.join("video (3).mp4.part"), b"x").unwrap();
-        assert_eq!(m.free_path(&out, "video.mp4", None), out.join("video (4).mp4"));
+        assert_eq!(
+            m.free_path(&out, "video.mp4", None),
+            out.join("video (4).mp4")
+        );
     }
 
     #[tokio::test]
@@ -1227,7 +1288,10 @@ mod tests {
                 "/",
                 get(|| async {
                     Response::builder()
-                        .header("Content-Disposition", "attachment; filename*=UTF-8''dati%20finali.csv")
+                        .header(
+                            "Content-Disposition",
+                            "attachment; filename*=UTF-8''dati%20finali.csv",
+                        )
                         .body(Body::from("a,b"))
                         .unwrap()
                 }),
@@ -1287,7 +1351,10 @@ mod tests {
         let first = wait(id.clone()).await;
         std::fs::rename(&first.final_path, format!("{}.part", first.final_path)).unwrap();
         m.db.with_conn(|c| {
-            c.execute("UPDATE downloads SET status = 'paused' WHERE id = ?1", params![id])?;
+            c.execute(
+                "UPDATE downloads SET status = 'paused' WHERE id = ?1",
+                params![id],
+            )?;
             Ok(())
         })
         .unwrap();
@@ -1401,11 +1468,20 @@ mod tests {
     /// NEX-5 race regression: cancel() on an already-completed download must NOT
     /// corrupt its status (guarded UPDATE) and must not touch the delivered file.
     fn wanted(addr: &std::net::SocketAddr, dir: &Path) -> EnqueueDownloadRequest {
-        EnqueueDownloadRequest { url: format!("http://{addr}/big.bin"), filename: Some("big.bin".into()), category: None, destination_dir: Some(dir.to_string_lossy().into_owned()), scheduled_at: None }
+        EnqueueDownloadRequest {
+            url: format!("http://{addr}/big.bin"),
+            filename: Some("big.bin".into()),
+            category: None,
+            destination_dir: Some(dir.to_string_lossy().into_owned()),
+            scheduled_at: None,
+        }
     }
 
     /// A server that gives each connection 3 MB/s, like many do, and counts them.
-    async fn slow_server(data: Arc<Vec<u8>>, most: usize) -> (std::net::SocketAddr, Arc<AtomicUsize>) {
+    async fn slow_server(
+        data: Arc<Vec<u8>>,
+        most: usize,
+    ) -> (std::net::SocketAddr, Arc<AtomicUsize>) {
         let open = Arc::new(AtomicUsize::new(0));
         let peak = Arc::new(AtomicUsize::new(0));
         let (o, p) = (open.clone(), peak.clone());
@@ -1426,21 +1502,40 @@ mod tests {
                         return Response::builder().status(503).body(Body::empty()).unwrap();
                     }
                     peak.fetch_max(now, Ordering::SeqCst);
-                    let from = headers.get("range").and_then(|v| v.to_str().ok()).and_then(|v| v.trim_start_matches("bytes=").split('-').next()?.parse::<usize>().ok());
+                    let from = headers
+                        .get("range")
+                        .and_then(|v| v.to_str().ok())
+                        .and_then(|v| {
+                            v.trim_start_matches("bytes=")
+                                .split('-')
+                                .next()?
+                                .parse::<usize>()
+                                .ok()
+                        });
                     let total = data.len();
                     let start = from.unwrap_or(0);
-                    let body = futures_util::stream::unfold((data, start, left), |(d, at, l)| async move {
-                        if at >= d.len() {
-                            return None;
-                        }
-                        tokio::time::sleep(Duration::from_millis(20)).await;
-                        let end = (at + 60_000).min(d.len());
-                        let part = axum::body::Bytes::copy_from_slice(&d[at..end]);
-                        Some((Ok::<_, std::io::Error>(part), (d, end, l)))
-                    });
-                    let mut b = Response::builder().status(if from.is_some() { 206 } else { 200 }).header("accept-ranges", "bytes").header("etag", "\"v1\"").header("content-length", total - start);
+                    let body = futures_util::stream::unfold(
+                        (data, start, left),
+                        |(d, at, l)| async move {
+                            if at >= d.len() {
+                                return None;
+                            }
+                            tokio::time::sleep(Duration::from_millis(20)).await;
+                            let end = (at + 60_000).min(d.len());
+                            let part = axum::body::Bytes::copy_from_slice(&d[at..end]);
+                            Some((Ok::<_, std::io::Error>(part), (d, end, l)))
+                        },
+                    );
+                    let mut b = Response::builder()
+                        .status(if from.is_some() { 206 } else { 200 })
+                        .header("accept-ranges", "bytes")
+                        .header("etag", "\"v1\"")
+                        .header("content-length", total - start);
                     if from.is_some() {
-                        b = b.header("content-range", format!("bytes {}-{}/{}", start, total - 1, total));
+                        b = b.header(
+                            "content-range",
+                            format!("bytes {}-{}/{}", start, total - 1, total),
+                        );
                     }
                     b.body(Body::from_stream(body)).unwrap()
                 }
@@ -1452,7 +1547,11 @@ mod tests {
         (addr, peak)
     }
 
-    async fn until(m: &DownloadManager, id: &str, want: impl Fn(&DownloadItem) -> bool) -> DownloadItem {
+    async fn until(
+        m: &DownloadManager,
+        id: &str,
+        want: impl Fn(&DownloadItem) -> bool,
+    ) -> DownloadItem {
         for _ in 0..1200 {
             let i = m.get_item(id).unwrap().unwrap();
             if want(&i) {
@@ -1467,7 +1566,16 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn several_connections_are_faster_and_the_file_is_the_same() {
         let mut x = 88172645463325252u64;
-        let data: Arc<Vec<u8>> = Arc::new((0..30_000_000).map(|_| { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x as u8 }).collect());
+        let data: Arc<Vec<u8>> = Arc::new(
+            (0..30_000_000)
+                .map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 7;
+                    x ^= x << 17;
+                    x as u8
+                })
+                .collect(),
+        );
         let hash = hex::encode(Sha256::digest(data.as_slice()));
         let dir = tempdir().unwrap();
         // One connection is measured first: on Windows a 20 ms pause lasts longer, so a
@@ -1483,7 +1591,10 @@ mod tests {
             if most == 1 {
                 alone = secs;
             }
-            println!("at most {most} connections: {secs:.1} s, alone {alone:.1} s, used {}", peak.load(Ordering::SeqCst));
+            println!(
+                "at most {most} connections: {secs:.1} s, alone {alone:.1} s, used {}",
+                peak.load(Ordering::SeqCst)
+            );
             assert_eq!(done.sha256.as_deref(), Some(hash.as_str()));
             assert!(alone / secs > at_least, "{secs}");
             assert!(!many::map_path(&PathBuf::from(format!("{}.part", done.final_path))).exists());
@@ -1492,7 +1603,11 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn pause_resume_and_cancel_over_several_connections() {
-        let data: Arc<Vec<u8>> = Arc::new((0..24_000_000u32).map(|i| (i.wrapping_mul(2654435761) >> 21) as u8).collect());
+        let data: Arc<Vec<u8>> = Arc::new(
+            (0..24_000_000u32)
+                .map(|i| (i.wrapping_mul(2654435761) >> 21) as u8)
+                .collect(),
+        );
         let hash = hex::encode(Sha256::digest(data.as_slice()));
         let dir = tempdir().unwrap();
         let (addr, _) = slow_server(data.clone(), 100).await;
@@ -1500,12 +1615,19 @@ mod tests {
         let id = m.enqueue(wanted(&addr, dir.path())).unwrap().id;
         let mut before = 0;
         for _ in 0..3 {
-            until(&m, &id, |i| i.status == "downloading" && i.downloaded_bytes > before + 2_000_000).await;
+            until(&m, &id, |i| {
+                i.status == "downloading" && i.downloaded_bytes > before + 2_000_000
+            })
+            .await;
             m.pause(&id).unwrap();
             tokio::time::sleep(Duration::from_millis(500)).await;
             let p = m.get_item(&id).unwrap().unwrap();
             assert_eq!(p.status, "paused");
-            assert!(p.downloaded_bytes > before && p.downloaded_bytes < data.len() as u64, "{}", p.downloaded_bytes);
+            assert!(
+                p.downloaded_bytes > before && p.downloaded_bytes < data.len() as u64,
+                "{}",
+                p.downloaded_bytes
+            );
             before = p.downloaded_bytes;
             m.resume(&id).unwrap();
         }
@@ -1516,7 +1638,9 @@ mod tests {
         m.cancel(&id).unwrap();
         tokio::time::sleep(Duration::from_millis(500)).await;
         let part = PathBuf::from(format!("{}.part", i.final_path));
-        assert!(!part.exists() && !many::map_path(&part).exists() && !Path::new(&i.final_path).exists());
+        assert!(
+            !part.exists() && !many::map_path(&part).exists() && !Path::new(&i.final_path).exists()
+        );
     }
 
     #[tokio::test]
@@ -1560,8 +1684,14 @@ mod tests {
         assert!(std::fs::metadata(&completed.final_path).is_ok());
 
         let after = mgr.cancel(&item.id).unwrap();
-        assert_eq!(after.status, "completed", "cancel must not overwrite completed");
-        assert!(std::fs::metadata(&completed.final_path).is_ok(), "cancel must not delete a completed file");
+        assert_eq!(
+            after.status, "completed",
+            "cancel must not overwrite completed"
+        );
+        assert!(
+            std::fs::metadata(&completed.final_path).is_ok(),
+            "cancel must not delete a completed file"
+        );
     }
 
     /// NEX-5 race regression: cancel() on an in-flight download transitions to
@@ -1609,7 +1739,10 @@ mod tests {
         // time to land: status must STAY cancelled and no complete file may remain.
         tokio::time::sleep(Duration::from_millis(700)).await;
         let after = mgr.get_item(&item.id).unwrap().unwrap();
-        assert_eq!(after.status, "cancelled", "completion write must not resurrect a cancelled item");
+        assert_eq!(
+            after.status, "cancelled",
+            "completion write must not resurrect a cancelled item"
+        );
         assert!(
             !std::fs::metadata(format!("{}.part", after.final_path)).is_ok(),
             ".part file must be removed after cancel"

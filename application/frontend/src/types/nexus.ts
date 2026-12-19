@@ -2,7 +2,6 @@
 export type ModuleId =
   | 'home'
   | 'ai'
-  | 'agents'
   | 'media'
   | 'transfers'
   | 'live'

@@ -90,7 +90,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `App.tsx` | 1773 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `App.tsx` | 1766 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
 | `index.css` | 2181 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
 | `main.tsx` | 34 | Start of the page: reads the theme before the first paint and mounts App. |
 | `platform.ts` | 67 | NEX-6 — Platform auto-recognition (site / iOS / PC). |
@@ -110,13 +110,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `agentai/BuildTab.tsx` | 762 | Agent AI › Agent: say what to build — an app, a website, an interface or a 2D video — and one builder makes it in a single offline HTML file. |
-| `agentai/ChatTab.tsx` | 382 | Agent AI › Chat: talk with the models of your AI services. |
-| `agentai/GitHubSheets.tsx` | 361 | Agent AI › Agent and GitHub. |
-| `agentai/shared.tsx` | 57 | Agent AI: pieces shared by the Chat and Agent tabs. |
-| `agentai/Stage.tsx` | 159 | The stage: shows what the agent built inside /stage.html, an isolated frame with no access to NEXUS and no network. |
-| `Agents.tsx` | 2682 | Agent AI: Chat with the models of your AI services, an Agent that builds apps, websites, interfaces and 2D videos (agentai/), and Nexus Workflow, a team of agents that work together on one goal with GitHub (Multibrain). |
-| `AiAssistant.tsx` | 766 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
+| `AiAssistant.tsx` | 780 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
 | `analyzer/Board.tsx` | 166 | Drives that belong to the computer, the fullest first only where there are too many. |
 | `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
 | `analyzer/coreLog.ts` | 17 | The last two minutes of every core, kept while the app is open. |
@@ -177,6 +171,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/stageThemes.ts` | 188 | The look of the link stage per platform. |
 | `MediaDownloader.tsx` | 396 | Media Downloader page: the link, the world of its platform, the options, the queue and the library. |
 | `mediaProviderTheme.ts` | 118 | Part E — Brand-aware provider design tokens for the Media Downloader. |
+| `MyAis.tsx` | 168 | My AIs: your own AI services with their API key. |
 | `NexusLive.tsx` | 1599 | NEXUS LIVE — Part B (frontend). |
 | `PcAnalyzer.tsx` | 156 | PC Analyzer page: overview, details, startup programs, health and speed test. |
 | `pdf/doc.ts` | 68 | The pages of one file as small pictures, drawn one after the other on demand. |
@@ -286,9 +281,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `agentai.css` | 864 | Agent AI › Chat and › Agent. |
-| `agents.css` | 1266 | NEXUS Agents: quiet panes, one live moment — the agents at work. |
-| `ai.css` | 160 | NEXUS AI: one window, from the bar above to the bottom edge. |
+| `ai.css` | 222 | NEXUS AI: one window, from the bar above to the bottom edge. |
 | `analyzer.css` | 258 | the drawing of the computer |
 | `cleaner.css` | 190 | System Cleaner |
 | `credits.css` | 141 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
@@ -325,7 +318,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `nexus.ts` | 1639 | Types of everything the engine sends to the page. |
+| `nexus.ts` | 1638 | Types of everything the engine sends to the page. |
 
 ### Page: small helpers
 
@@ -385,49 +378,42 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `activity.rs` | 248 | everything NEXUS is working on right now, in one list. |
-| `agents/build.rs` | 745 | Agent AI › Agent: one builder makes a whole thing from a prompt, in one HTML file that works offline: an app, a website, an interface, or a 2D animated video. |
-| `agents/chat.rs` | 224 | Agent AI › Chat, word by word: the answer of a model of your services arrives as it is written. |
-| `agents/github.rs` | 552 | GitHub for NEXUS Agents (REST API v3, version 2022-11-28). |
-| `agents/mod.rs` | 920 | NEXUS Agents: your own AI services (any OpenAI-compatible API: NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address), a team of agents that work toget |
-| `agents/multibrain.rs` | 542 | NEXUS Multibrain: the team builds itself. |
-| `agents/run.rs` | 1771 | The team at work. |
-| `agents/tests.rs` | 568 | A whole team run against a pretend AI service and a pretend GitHub, both on this computer: plan, parallel steps, a reviewer that sends one step back, the final answer, the draft pull request after Approve. |
-| `ai.rs` | 4927 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
-| `analyzer.rs` | 3520 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
-| `archives.rs` | 392 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
-| `cleaner.rs` | 5857 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
-| `clipboard.rs` | 194 | passwords on the clipboard. |
-| `compressor.rs` | 2402 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
-| `converter.rs` | 1045 | File converter. |
+| `activity.rs` | 300 | everything NEXUS is working on right now, in one list. |
+| `ai.rs` | 5093 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
+| `analyzer.rs` | 4107 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
+| `archives.rs` | 462 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
+| `cleaner.rs` | 6237 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
+| `clipboard.rs` | 200 | passwords on the clipboard. |
+| `compressor.rs` | 2905 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
+| `converter.rs` | 1285 | File converter. |
 | `db.rs` | 658 | The SQLite database: opening it, its tables, and the log of notifications. |
-| `documents.rs` | 573 | text, tables, Word files and simple PDF pages for the converter. |
-| `downloader.rs` | 1676 | Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256 of each file. |
+| `documents.rs` | 690 | text, tables, Word files and simple PDF pages for the converter. |
+| `downloader.rs` | 1809 | Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256 of each file. |
 | `error.rs` | 132 | The one error type of the engine, and how it is sent to the page. |
-| `ffmpeg.rs` | 364 | one way to look into media files and to run FFmpeg. |
+| `ffmpeg.rs` | 497 | one way to look into media files and to run FFmpeg. |
 | `gallery.rs` | 235 | Anonymous post enumeration. |
-| `gpu_counter.rs` | 563 | Load of every graphics card on Windows, each one on its own. |
-| `humanizer.rs` | 373 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2531 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
-| `live.rs` | 2703 | NEXUS LIVE — Part B. |
-| `logging.rs` | 118 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
-| `many.rs` | 358 | One file over several connections. |
-| `media_engine.rs` | 630 | the tools behind the Media Downloader, managed in one place. |
-| `media_jobs.rs` | 981 | job control and format facts for the Media Downloader. |
-| `media_runner.rs` | 1926 | lifecycle of a media download: queue, run, cancel, retry, library. |
-| `media.rs` | 3220 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
-| `ocr_layer.rs` | 316 | Searchable PDFs: puts the words read by OCR (in the page, with Tesseract) under the original pages as invisible text, so the PDF can be searched, selected and copied while every page looks exactly as before. |
+| `gpu_counter.rs` | 757 | Load of every graphics card on Windows, each one on its own. |
+| `humanizer.rs` | 521 | Local prose editing with a literal preservation check. |
+| `lib.rs` | 2676 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `live.rs` | 2837 | NEXUS LIVE — Part B. |
+| `logging.rs` | 123 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
+| `many.rs` | 442 | One file over several connections. |
+| `media_engine.rs` | 688 | the tools behind the Media Downloader, managed in one place. |
+| `media_jobs.rs` | 1089 | job control and format facts for the Media Downloader. |
+| `media_runner.rs` | 2159 | lifecycle of a media download: queue, run, cancel, retry, library. |
+| `media.rs` | 3353 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
+| `ocr_layer.rs` | 393 | Searchable PDFs: puts the words read by OCR (in the page, with Tesseract) under the original pages as invisible text, so the PDF can be searched, selected and copied while every page looks exactly as before. |
 | `omnibrain_chemistry.rs` | 222 | Table-based neutral-formula calculator. |
-| `omnibrain_network.rs` | 178 | Purely local network arithmetic and POSIX mode translation. |
-| `omnibrain_policy.rs` | 1917 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
-| `omnibrain_router.rs` | 1093 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
-| `omnibrain_tools.rs` | 4224 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
-| `omnibrain_verifier.rs` | 763 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
-| `pdf_studio.rs` | 2684 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
-| `phone.rs` | 229 | Use NEXUS from a phone on the same Wi-Fi. |
-| `pictures.rs` | 646 | opening a picture the way it is meant to be seen. |
-| `qr.rs` | 1689 | QR Studio: makes QR codes, reads each back to check it, reads codes from pictures, and keeps the list. |
-| `readings.rs` | 487 | what the machine says about itself: memory modules, programs and, on Windows, processor layout, network traffic, graphics cards and firmware. |
+| `omnibrain_network.rs` | 177 | Purely local network arithmetic and POSIX mode translation. |
+| `omnibrain_policy.rs` | 2305 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
+| `omnibrain_router.rs` | 1101 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
+| `omnibrain_tools.rs` | 4394 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
+| `omnibrain_verifier.rs` | 831 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
+| `pdf_studio.rs` | 2865 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
+| `phone.rs` | 276 | Use NEXUS from a phone on the same Wi-Fi. |
+| `pictures.rs` | 786 | opening a picture the way it is meant to be seen. |
+| `qr.rs` | 1900 | QR Studio: makes QR codes, reads each back to check it, reads codes from pictures, and keeps the list. |
+| `readings.rs` | 689 | what the machine says about itself: memory modules, programs and, on Windows, processor layout, network traffic, graphics cards and firmware. |
 | `science/bio.rs` | 99 | Biology: DNA and RNA sequences — complement, transcription, translation with the standard genetic code (NCBI translation table 1), GC content. |
 | `science/chem.rs` | 684 | Chemistry: balancing, moles and grams, ideal gas, pH of strong acids and bases, dilution, element facts. |
 | `science/data.rs` | 348 | Reference data (data/science/*.json) and the lookup tool for constants, materials, planets, the Mohs scale and the layers of the Earth. |
@@ -436,25 +422,26 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `science/mod.rs` | 915 | Exact science tools for NEXUS AI. |
 | `science/phys.rs` | 1061 | Physics, electrical, mechanics, logistics, Earth science and astronomy formulas. |
 | `science/review.rs` | 241 | Senior review: after a technical answer, the same local model reads its draft again as a senior reviewer, against the verified tool results. |
-| `science/tests.rs` | 225 |  |
+| `science/tests.rs` | 224 |  |
+| `services.rs` | 467 | Your own AI services for NEXUS AI ("My AIs"): any OpenAI-compatible API — NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address. |
 | `settings.rs` | 641 | Settings: the saved choices of the user, with their limits checked. |
 | `sponsorblock.rs` | 192 | User-controlled yt-dlp chapter marking or removal, restricted to YouTube video jobs. |
 | `tempmail/blocklist.rs` | 224 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
 | `tempmail/imap.rs` | 811 | Native Async IMAP4rev1 + Implicit TLS / Explicit STARTTLS + RFC 2177 IDLE Engine. |
-| `tempmail/keyring.rs` | 375 | OS-Backed Secret & Session Credential Vault for TEMP MAIL. |
-| `tempmail/mime.rs` | 636 | Untrusted RFC 5322 / 2045 / 2047 MIME Parser for TEMP MAIL. |
-| `tempmail/mod.rs` | 2846 | TEMP MAIL Core Engine (`REISON VISION`). |
+| `tempmail/keyring.rs` | 380 | OS-Backed Secret & Session Credential Vault for TEMP MAIL. |
+| `tempmail/mime.rs` | 674 | Untrusted RFC 5322 / 2045 / 2047 MIME Parser for TEMP MAIL. |
+| `tempmail/mod.rs` | 2898 | TEMP MAIL Core Engine (`REISON VISION`). |
 | `tempmail/models.rs` | 245 | Temp Mail: the shapes of mailboxes, messages and codes shared by the other files. |
-| `tempmail/otp.rs` | 777 | Smart Contextual OTP & Confirmation Link Detection Engine. |
-| `tempmail/providers.rs` | 3912 | Multi-Provider Temporary Email Abstraction, Circuit Breakers, Rate Limiters, and Verified 2026 Provider Adapters (`Mail.tm`, `DropMail.me`, `Guerrilla Mail`, `Mail.gw`, and Opt-In `Maildrop.cc`). |
-| `tempmail/security.rs` | 553 | Defense-in-Depth HTML5 AST Email Sanitizer & Remote Tracker Blocker. |
-| `tempnumber/mod.rs` | 1923 | TEMP NUMBER — free public-SMS aggregator manager. |
+| `tempmail/otp.rs` | 906 | Smart Contextual OTP & Confirmation Link Detection Engine. |
+| `tempmail/providers.rs` | 3965 | Multi-Provider Temporary Email Abstraction, Circuit Breakers, Rate Limiters, and Verified 2026 Provider Adapters (`Mail.tm`, `DropMail.me`, `Guerrilla Mail`, `Mail.gw`, and Opt-In `Maildrop.cc`). |
+| `tempmail/security.rs` | 589 | Defense-in-Depth HTML5 AST Email Sanitizer & Remote Tracker Blocker. |
+| `tempnumber/mod.rs` | 2044 | TEMP NUMBER — free public-SMS aggregator manager. |
 | `tempnumber/models.rs` | 168 | TEMP NUMBER — free public-SMS aggregator DTOs. |
-| `tempnumber/sources.rs` | 651 | TEMP NUMBER — free public SMS sources (adapters). |
-| `tempnumber/tests.rs` | 1029 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
+| `tempnumber/sources.rs` | 662 | TEMP NUMBER — free public SMS sources (adapters). |
+| `tempnumber/tests.rs` | 1111 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
 | `transfers/jobs.rs` | 364 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
 | `transfers.rs` | 484 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
-| `vault.rs` | 2761 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
+| `vault.rs` | 2954 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
 
 ### Program (Rust): local server and Windows window
 
@@ -462,7 +449,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `main.rs` | 1634 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
+| `main.rs` | 1609 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
 | `win32_webview.rs` | 1674 | Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11. |
 
 ### Tests in a real browser
@@ -471,7 +458,6 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `agents.mjs` | 360 | NEXUS Agents through the real host: a service with its own key, a team, GitHub, a whole run with a step sent back by the reviewer, the draft pull request only after Approve, a run that cannot pass ("n |
 | `ai_widgets.mjs` | 98 | NEXUS AI widgets: an answer with every widget, one with broken JSON and one with a wrong shape. |
 | `analyzer.mjs` | 27 | PC Analyzer and the graphics tile of Home with a laptop that has two cards (made-up readings). |
 | `art.py` | 52 | round covers for songs |
@@ -503,9 +489,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
 | `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
-| `mock_services.mjs` | 252 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
+| `mock_services.mjs` | 119 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
+| `myai.mjs` | 108 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
 | `ocr.mjs` | 91 | PDF Studio › Searchable: a photo of a page with Italian text becomes a searchable PDF, read in the page by the bundled OCR (no network). |
 | `ov.mjs` | 6 | Helper of the tests |
 | `overlays.mjs` | 26 | Pictures of everything that opens over a page: menus, panels, windows. |
@@ -544,7 +531,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `ai_exam.py` | 271 | ── math (≥12) |
-| `ci/browser_e2e.sh` | 190 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/browser_e2e.sh` | 189 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
 | `ci/changed.sh` | 37 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 100 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
@@ -777,4 +764,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-366 files, 146,704 lines. Made from the code of version 1.0.0.56.
+353 files, 140,980 lines. Made from the code of version 1.0.0.57.

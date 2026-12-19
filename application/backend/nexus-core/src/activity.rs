@@ -43,17 +43,35 @@ impl NexusEngine {
         let mut out = Vec::new();
 
         if self.transfers.has_live_jobs() {
-        for r in self.transfers.list()?.into_iter().filter(|r| r.status == "uploading") {
-            out.push(ActivityItem { id:r.id, module:"transfers", title:r.name, status:"running", phase:Some("uploading".into()),
-                progress_pct:Some(100.0*r.sent as f64/r.size.max(1) as f64), speed_bps:r.speed_bps,
-                eta_secs:r.speed_bps.filter(|v| *v>0.).map(|v| (r.size.saturating_sub(r.sent) as f64/v).ceil() as u64),
-                started_at:r.created_at, can_cancel:true, ..Default::default() });
-        }
+            for r in self
+                .transfers
+                .list()?
+                .into_iter()
+                .filter(|r| r.status == "uploading")
+            {
+                out.push(ActivityItem {
+                    id: r.id,
+                    module: "transfers",
+                    title: r.name,
+                    status: "running",
+                    phase: Some("uploading".into()),
+                    progress_pct: Some(100.0 * r.sent as f64 / r.size.max(1) as f64),
+                    speed_bps: r.speed_bps,
+                    eta_secs: r
+                        .speed_bps
+                        .filter(|v| *v > 0.)
+                        .map(|v| (r.size.saturating_sub(r.sent) as f64 / v).ceil() as u64),
+                    started_at: r.created_at,
+                    can_cancel: true,
+                    ..Default::default()
+                });
+            }
         }
         for e in self.media.active_entries()? {
             let waiting = e.status == "queued";
             let phase = e.phase.clone().unwrap_or_default();
-            let measured = matches!(phase.as_str(), "downloading" | "paused") && e.total_bytes.is_some();
+            let measured =
+                matches!(phase.as_str(), "downloading" | "paused") && e.total_bytes.is_some();
             out.push(ActivityItem {
                 id: e.id,
                 module: "media",
@@ -93,7 +111,14 @@ impl NexusEngine {
                 module: "downloads",
                 title: d.filename,
                 status,
-                phase: Some(if status == "running" { "downloading" } else { "waiting" }.into()),
+                phase: Some(
+                    if status == "running" {
+                        "downloading"
+                    } else {
+                        "waiting"
+                    }
+                    .into(),
+                ),
                 progress_pct: total
                     .map(|t| (d.downloaded_bytes as f64 / t as f64 * 100.0).clamp(0.0, 99.9)),
                 speed_bps: Some(d.speed_bps as f64).filter(|s| *s > 0.0),
@@ -118,7 +143,14 @@ impl NexusEngine {
                 module: "converter",
                 title: format!("{} to {}", j.source_name, j.target_format.to_uppercase()),
                 status,
-                phase: Some(if status == "running" { "converting" } else { "waiting" }.into()),
+                phase: Some(
+                    if status == "running" {
+                        "converting"
+                    } else {
+                        "waiting"
+                    }
+                    .into(),
+                ),
                 progress_pct: Some(j.progress_pct).filter(|p| status == "running" && *p > 0.0),
                 started_at: j.created_at,
                 can_cancel: true,
@@ -137,7 +169,14 @@ impl NexusEngine {
                 module: "compressor",
                 title: j.source_name,
                 status,
-                phase: Some(if status == "running" { "compressing" } else { "waiting" }.into()),
+                phase: Some(
+                    if status == "running" {
+                        "compressing"
+                    } else {
+                        "waiting"
+                    }
+                    .into(),
+                ),
                 progress_pct: Some(j.progress_pct).filter(|p| status == "running" && *p > 0.0),
                 started_at: j.created_at,
                 can_cancel: true,
@@ -190,10 +229,18 @@ impl NexusEngine {
                         .prepare_cached(sql)?
                         .query_row(params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
                         .optional()?;
-                    let Some((title, status, error)) = row else { continue };
+                    let Some((title, status, error)) = row else {
+                        continue;
+                    };
                     found = true;
                     if matches!(status.as_str(), "completed" | "failed" | "cancelled") {
-                        out.push(SettledItem { id: id.clone(), module, title, status, error });
+                        out.push(SettledItem {
+                            id: id.clone(),
+                            module,
+                            title,
+                            status,
+                            error,
+                        });
                     }
                     break;
                 }
@@ -237,9 +284,14 @@ mod tests {
         let first = a.iter().find(|i| i.id == "d1").unwrap();
         assert_eq!(first.progress_pct, Some(25.0));
         let unknown = a.iter().find(|i| i.id == "d2").unwrap();
-        assert_eq!(unknown.progress_pct, None, "an unknown length has no percentage");
+        assert_eq!(
+            unknown.progress_pct, None,
+            "an unknown length has no percentage"
+        );
 
-        let s = eng.settled(&["d1".into(), "d3".into(), "gone".into()]).unwrap();
+        let s = eng
+            .settled(&["d1".into(), "d3".into(), "gone".into()])
+            .unwrap();
         assert_eq!(s.len(), 2);
         assert_eq!(s[0].status, "completed");
         assert_eq!(s[1].status, "removed");

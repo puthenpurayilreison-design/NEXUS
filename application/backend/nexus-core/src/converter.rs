@@ -71,9 +71,16 @@ pub struct FormatOutputs {
     pub archive: Vec<String>,
 }
 
-const VIDEO_IN: &[&str] = &["mp4", "m4v", "mkv", "mov", "avi", "webm", "wmv", "flv", "mpg", "mpeg", "ts", "m2ts", "mts", "3gp", "ogv"];
-const AUDIO_IN: &[&str] = &["mp3", "wav", "flac", "aac", "ogg", "oga", "opus", "m4a", "wma", "aiff", "aif"];
-const IMAGE_IN: &[&str] = &["jpg", "jpeg", "jfif", "png", "webp", "avif", "bmp", "gif", "ico", "tiff", "tif", "svg"];
+const VIDEO_IN: &[&str] = &[
+    "mp4", "m4v", "mkv", "mov", "avi", "webm", "wmv", "flv", "mpg", "mpeg", "ts", "m2ts", "mts",
+    "3gp", "ogv",
+];
+const AUDIO_IN: &[&str] = &[
+    "mp3", "wav", "flac", "aac", "ogg", "oga", "opus", "m4a", "wma", "aiff", "aif",
+];
+const IMAGE_IN: &[&str] = &[
+    "jpg", "jpeg", "jfif", "png", "webp", "avif", "bmp", "gif", "ico", "tiff", "tif", "svg",
+];
 const DOCUMENT_IN: &[&str] = &["pdf", "docx", "txt", "md", "log", "csv", "tsv"];
 const ARCHIVE_IN: &[&str] = &["zip", "7z", "tar"];
 const VIDEO_OUT: &[&str] = &["mp4", "mkv", "mov", "webm", "avi"];
@@ -136,8 +143,11 @@ impl ConverterManager {
         let v = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         // Without FFmpeg films and music cannot be touched at all, and WebP and
         // AVIF cannot be written. Offering them would end in an error.
-        let images: Vec<&str> =
-            IMAGE_OUT.iter().copied().filter(|f| ffmpeg_available || *f != "avif").collect();
+        let images: Vec<&str> = IMAGE_OUT
+            .iter()
+            .copied()
+            .filter(|f| ffmpeg_available || *f != "avif")
+            .collect();
         SupportedFormatsMatrix {
             video: v(VIDEO_IN),
             audio: v(AUDIO_IN),
@@ -145,8 +155,16 @@ impl ConverterManager {
             document: v(DOCUMENT_IN),
             archive: v(ARCHIVE_IN),
             outputs: FormatOutputs {
-                video: if ffmpeg_available { v(VIDEO_OUT) } else { Vec::new() },
-                audio: if ffmpeg_available { v(AUDIO_OUT) } else { Vec::new() },
+                video: if ffmpeg_available {
+                    v(VIDEO_OUT)
+                } else {
+                    Vec::new()
+                },
+                audio: if ffmpeg_available {
+                    v(AUDIO_OUT)
+                } else {
+                    Vec::new()
+                },
                 image: v(&images),
                 document: v(DOCUMENT_OUT),
                 archive: v(ARCHIVE_IN),
@@ -239,15 +257,27 @@ impl ConverterManager {
     }
 
     /// A name nobody has: no file, and no other conversion on its way there.
-    fn free_output(&self, dir: &Path, stem: &str, ext: &str, source: &Path) -> NexusResult<PathBuf> {
+    fn free_output(
+        &self,
+        dir: &Path,
+        stem: &str,
+        ext: &str,
+        source: &Path,
+    ) -> NexusResult<PathBuf> {
         let taken: Vec<String> = self.db.with_conn(|c| {
-            let mut st = c.prepare("SELECT output_path FROM conversions WHERE status IN ('queued', 'converting')")?;
+            let mut st = c.prepare(
+                "SELECT output_path FROM conversions WHERE status IN ('queued', 'converting')",
+            )?;
             let rows = st.query_map([], |r| r.get::<_, String>(0))?;
             Ok(rows.flatten().collect())
         })?;
         let mut n = 1;
         loop {
-            let name = if n == 1 { format!("{stem}.{ext}") } else { format!("{stem} ({n}).{ext}") };
+            let name = if n == 1 {
+                format!("{stem}.{ext}")
+            } else {
+                format!("{stem} ({n}).{ext}")
+            };
             let p = dir.join(name);
             if p != source && !p.exists() && !taken.iter().any(|t| Path::new(t) == p) {
                 return Ok(p);
@@ -259,9 +289,16 @@ impl ConverterManager {
     fn plan(&self, req: &ConversionRequest) -> NexusResult<ConversionJob> {
         let src = PathBuf::from(req.source_path.trim().trim_matches('"'));
         if !src.is_file() {
-            return Err(NexusError::NotFound(format!("There is no file at {}", src.display())));
+            return Err(NexusError::NotFound(format!(
+                "There is no file at {}",
+                src.display()
+            )));
         }
-        let source_format = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        let source_format = src
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
         let target_format = plain(&req.target_format);
         let to = Self::format_category(&target_format).ok_or_else(|| {
             NexusError::Validation(format!("NEXUS cannot write .{target_format} files."))
@@ -281,7 +318,9 @@ impl ConverterManager {
             )));
         }
         if plain(&source_format) == target_format && source_format != "m4v" {
-            return Err(NexusError::Validation(format!("This file is already .{target_format}.")));
+            return Err(NexusError::Validation(format!(
+                "This file is already .{target_format}."
+            )));
         }
         let settings = self.settings.get()?;
         let dir = req
@@ -292,7 +331,11 @@ impl ConverterManager {
             .unwrap_or_else(|| PathBuf::from(&settings.conversion_output_dir));
         std::fs::create_dir_all(&dir)?;
         let name = crate::given_name(&src);
-        let stem = Path::new(&name).file_stem().and_then(|s| s.to_str()).filter(|s| !s.trim().is_empty()).unwrap_or("converted");
+        let stem = Path::new(&name)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("converted");
         let output = self.free_output(&dir, stem, &target_format, &src)?;
         Ok(ConversionJob {
             id: Uuid::new_v4().to_string(),
@@ -366,9 +409,15 @@ impl ConverterManager {
                         id: Uuid::new_v4().to_string(),
                         source_name: crate::given_name(&p),
                         source_path: p.to_string_lossy().into_owned(),
-                        source_format: p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase(),
+                        source_format: p
+                            .extension()
+                            .and_then(|e| e.to_str())
+                            .unwrap_or("")
+                            .to_lowercase(),
                         target_format: plain(&req.target_format),
-                        category: Self::format_category(&plain(&req.target_format)).unwrap_or("document").into(),
+                        category: Self::format_category(&plain(&req.target_format))
+                            .unwrap_or("document")
+                            .into(),
                         quality_preset: req.quality_preset.unwrap_or_else(|| "balanced".into()),
                         preserve_metadata: req.preserve_metadata.unwrap_or(true),
                         output_path: String::new(),
@@ -415,7 +464,11 @@ impl ConverterManager {
 
     /// Works on a hidden file next to the result, so a half-written one never
     /// carries the final name, not even after a power cut.
-    async fn run(&self, job: &ConversionJob, rx: watch::Receiver<bool>) -> NexusResult<(PathBuf, Option<String>)> {
+    async fn run(
+        &self,
+        job: &ConversionJob,
+        rx: watch::Receiver<bool>,
+    ) -> NexusResult<(PathBuf, Option<String>)> {
         let target = PathBuf::from(&job.output_path);
         let dir = target.parent().map(Path::to_path_buf).unwrap_or_default();
         let work = dir.join(format!(".nexus-{}.{}", &job.id[..8], job.target_format));
@@ -428,7 +481,11 @@ impl ConverterManager {
             let _one = self.naming.lock();
             // Somebody may have put a file there in the meantime.
             let end = if target.exists() {
-                let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("converted").to_string();
+                let stem = target
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("converted")
+                    .to_string();
                 self.free_output(&dir, &stem, &job.target_format, Path::new(&job.source_path))?
             } else {
                 target.clone()
@@ -460,7 +517,11 @@ impl ConverterManager {
                         "success",
                         "File Converter",
                         "Conversion finished",
-                        &format!("{} is now {}", job.source_name, path.file_name().and_then(|n| n.to_str()).unwrap_or("ready")),
+                        &format!(
+                            "{} is now {}",
+                            job.source_name,
+                            path.file_name().and_then(|n| n.to_str()).unwrap_or("ready")
+                        ),
                     );
                 }
             }
@@ -474,7 +535,8 @@ impl ConverterManager {
                 });
             }
             Err(e) => {
-                self.logger.error("converter", &format!("Conversion {} failed: {}", job.id, e));
+                self.logger
+                    .error("converter", &format!("Conversion {} failed: {}", job.id, e));
                 let _ = self.db.with_conn(|c| {
                     c.execute(
                         "UPDATE conversions SET status = 'failed', error_msg = ?1 WHERE id = ?2",
@@ -516,10 +578,12 @@ impl ConverterManager {
 
     /// The same file into the same format once more.
     pub fn retry(&self, id: &str) -> NexusResult<ConversionJob> {
-        let j = self
-            .get_job(id)?
-            .ok_or_else(|| NexusError::NotFound("This conversion is no longer in the list.".into()))?;
-        let dir = Path::new(&j.output_path).parent().map(|p| p.to_string_lossy().into_owned());
+        let j = self.get_job(id)?.ok_or_else(|| {
+            NexusError::NotFound("This conversion is no longer in the list.".into())
+        })?;
+        let dir = Path::new(&j.output_path)
+            .parent()
+            .map(|p| p.to_string_lossy().into_owned());
         let new = self.enqueue(ConversionRequest {
             source_path: j.source_path,
             target_format: j.target_format,
@@ -623,8 +687,13 @@ impl ConverterManager {
             // A card encodes several times faster and leaves the processor free. The
             // two ends of the scale stay with the processor: it makes the most of
             // every byte. If the card refuses a film, the processor does it.
-            if matches!(job.quality_preset.as_str(), "high" | "balanced" | "") && tries[0].iter().any(|a| a == "libx264") {
-                if let Some(quick) = ffmpeg::card_encoder().await.and_then(|card| ffmpeg::on_card(&tries[0], card)) {
+            if matches!(job.quality_preset.as_str(), "high" | "balanced" | "")
+                && tries[0].iter().any(|a| a == "libx264")
+            {
+                if let Some(quick) = ffmpeg::card_encoder()
+                    .await
+                    .and_then(|card| ffmpeg::on_card(&tries[0], card))
+                {
                     tries.insert(0, quick);
                 }
             }
@@ -639,7 +708,9 @@ impl ConverterManager {
                 })
                 .await;
                 match done {
-                    Err(e) if i + 1 == count || matches!(e, NexusError::Cancelled) => return Err(e),
+                    Err(e) if i + 1 == count || matches!(e, NexusError::Cancelled) => {
+                        return Err(e)
+                    }
                     Err(_) => continue,
                     Ok(()) => break,
                 }
@@ -711,7 +782,11 @@ fn said(e: &NexusError) -> String {
 }
 
 /// Which streams go in and what happens to them.
-fn media_args(job: &ConversionJob, p: &Probe, out: &Path) -> NexusResult<(Vec<String>, Option<String>)> {
+fn media_args(
+    job: &ConversionJob,
+    p: &Probe,
+    out: &Path,
+) -> NexusResult<(Vec<String>, Option<String>)> {
     let to = job.target_format.as_str();
     let q = job.quality_preset.as_str();
     let mut a: Vec<String> = vec!["-i".into(), job.source_path.clone()];
@@ -729,36 +804,55 @@ fn media_args(job: &ConversionJob, p: &Probe, out: &Path) -> NexusResult<(Vec<St
 
     if job.category == "video" {
         if known && p.first(Kind::Video).is_none() {
-            return Err(NexusError::Conversion("There is no picture in this file.".into()));
+            return Err(NexusError::Conversion(
+                "There is no picture in this file.".into(),
+            ));
         }
         let vcodec = p.first(Kind::Video).map(|s| s.codec.as_str()).unwrap_or("");
         let acodecs: Vec<&str> = p.all(Kind::Audio).map(|s| s.codec.as_str()).collect();
         if known {
             add(&["-map", "0:V:0"]);
             // Every language, not only the first one. WebM and AVI players expect one.
-            add(&["-map", if matches!(to, "webm" | "avi") { "0:a:0?" } else { "0:a?" }]);
+            add(&[
+                "-map",
+                if matches!(to, "webm" | "avi") {
+                    "0:a:0?"
+                } else {
+                    "0:a?"
+                },
+            ]);
             let words = ["subrip", "ass", "ssa", "webvtt", "mov_text", "text"];
             let subs: Vec<_> = p.all(Kind::Subtitle).collect();
             let usable: Vec<_> = subs
                 .iter()
-                .filter(|s| to == "mkv" || (matches!(to, "mp4" | "mov") && words.contains(&s.codec.as_str())))
+                .filter(|s| {
+                    to == "mkv"
+                        || (matches!(to, "mp4" | "mov") && words.contains(&s.codec.as_str()))
+                })
                 .collect();
             for s in &usable {
                 add(&["-map", &format!("0:{}", s.index)]);
             }
             if !usable.is_empty() {
                 let each_text = usable.iter().all(|s| words.contains(&s.codec.as_str()));
-                add(&["-c:s", match to {
-                    "mkv" if usable.iter().any(|s| s.codec == "mov_text") && each_text => "srt",
-                    "mkv" => "copy",
-                    _ => "mov_text",
-                }]);
+                add(&[
+                    "-c:s",
+                    match to {
+                        "mkv" if usable.iter().any(|s| s.codec == "mov_text") && each_text => "srt",
+                        "mkv" => "copy",
+                        _ => "mov_text",
+                    },
+                ]);
             }
             if usable.len() < subs.len() {
                 note = Some(format!(
                     "{} subtitle track{} left out: .{to} cannot hold this kind.",
                     subs.len() - usable.len(),
-                    if subs.len() - usable.len() == 1 { " was" } else { "s were" }
+                    if subs.len() - usable.len() == 1 {
+                        " was"
+                    } else {
+                        "s were"
+                    }
                 ));
             }
         }
@@ -780,16 +874,64 @@ fn media_args(job: &ConversionJob, p: &Probe, out: &Path) -> NexusResult<(Vec<St
         } else {
             match to {
                 "webm" => {
-                    let crf = match q { "lossless" => "20", "high" => "28", "compact" => "40", _ => "33" };
-                    add(&["-c:v", "libvpx-vp9", "-crf", crf, "-b:v", "0", "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-pix_fmt", "yuv420p"]);
+                    let crf = match q {
+                        "lossless" => "20",
+                        "high" => "28",
+                        "compact" => "40",
+                        _ => "33",
+                    };
+                    add(&[
+                        "-c:v",
+                        "libvpx-vp9",
+                        "-crf",
+                        crf,
+                        "-b:v",
+                        "0",
+                        "-deadline",
+                        "good",
+                        "-cpu-used",
+                        "4",
+                        "-row-mt",
+                        "1",
+                        "-pix_fmt",
+                        "yuv420p",
+                    ]);
                 }
                 "avi" => {
-                    let qs = match q { "lossless" => "2", "high" => "3", "compact" => "8", _ => "5" };
-                    add(&["-c:v", "mpeg4", "-vtag", "xvid", "-qscale:v", qs, "-pix_fmt", "yuv420p"]);
+                    let qs = match q {
+                        "lossless" => "2",
+                        "high" => "3",
+                        "compact" => "8",
+                        _ => "5",
+                    };
+                    add(&[
+                        "-c:v",
+                        "mpeg4",
+                        "-vtag",
+                        "xvid",
+                        "-qscale:v",
+                        qs,
+                        "-pix_fmt",
+                        "yuv420p",
+                    ]);
                 }
                 _ => {
-                    let crf = match q { "lossless" => "16", "high" => "19", "compact" => "28", _ => "23" };
-                    add(&["-c:v", "libx264", "-preset", if q == "lossless" { "medium" } else { "fast" }, "-crf", crf, "-pix_fmt", "yuv420p"]);
+                    let crf = match q {
+                        "lossless" => "16",
+                        "high" => "19",
+                        "compact" => "28",
+                        _ => "23",
+                    };
+                    add(&[
+                        "-c:v",
+                        "libx264",
+                        "-preset",
+                        if q == "lossless" { "medium" } else { "fast" },
+                        "-crf",
+                        crf,
+                        "-pix_fmt",
+                        "yuv420p",
+                    ]);
                 }
             }
             if to != "webm" {
@@ -807,12 +949,18 @@ fn media_args(job: &ConversionJob, p: &Probe, out: &Path) -> NexusResult<(Vec<St
         if keep && !acodecs.is_empty() && acodecs.iter().all(|c| fits(c)) {
             add(&["-c:a", "copy"]);
         } else {
-            let enc = match to { "webm" => "libopus", "avi" => "libmp3lame", _ => "aac" };
+            let enc = match to {
+                "webm" => "libopus",
+                "avi" => "libmp3lame",
+                _ => "aac",
+            };
             add(&["-c:a", enc, "-b:a", rate]);
         }
     } else {
         if known && p.first(Kind::Audio).is_none() {
-            return Err(NexusError::Conversion("There is no sound in this file.".into()));
+            return Err(NexusError::Conversion(
+                "There is no sound in this file.".into(),
+            ));
         }
         let first = p.first(Kind::Audio);
         let codec = first.map(|s| s.codec.as_str()).unwrap_or("");
@@ -825,7 +973,15 @@ fn media_args(job: &ConversionJob, p: &Probe, out: &Path) -> NexusResult<(Vec<St
         match cover {
             Some(c) => {
                 add(&["-map", &format!("0:{}", c.index), "-c:v"]);
-                add(&[if matches!(c.codec.as_str(), "mjpeg" | "png") { "copy" } else { "mjpeg" }, "-disposition:v:0", "attached_pic"]);
+                add(&[
+                    if matches!(c.codec.as_str(), "mjpeg" | "png") {
+                        "copy"
+                    } else {
+                        "mjpeg"
+                    },
+                    "-disposition:v:0",
+                    "attached_pic",
+                ]);
             }
             None => add(&["-vn"]),
         }
@@ -840,10 +996,32 @@ fn media_args(job: &ConversionJob, p: &Probe, out: &Path) -> NexusResult<(Vec<St
             add(&["-c:a", "copy"]);
         } else {
             match to {
-                "mp3" => add(&["-c:a", "libmp3lame", "-b:a", if q == "lossless" { "320k" } else { rate }]),
-                "wav" => add(&["-c:a", if q == "lossless" && first.is_some_and(|s| s.deep_audio) { "pcm_s24le" } else { "pcm_s16le" }]),
+                "mp3" => add(&[
+                    "-c:a",
+                    "libmp3lame",
+                    "-b:a",
+                    if q == "lossless" { "320k" } else { rate },
+                ]),
+                "wav" => add(&[
+                    "-c:a",
+                    if q == "lossless" && first.is_some_and(|s| s.deep_audio) {
+                        "pcm_s24le"
+                    } else {
+                        "pcm_s16le"
+                    },
+                ]),
                 "flac" => add(&["-c:a", "flac"]),
-                "ogg" => add(&["-c:a", "libvorbis", "-q:a", match q { "lossless" => "9", "high" => "7", "compact" => "3", _ => "5" }]),
+                "ogg" => add(&[
+                    "-c:a",
+                    "libvorbis",
+                    "-q:a",
+                    match q {
+                        "lossless" => "9",
+                        "high" => "7",
+                        "compact" => "3",
+                        _ => "5",
+                    },
+                ]),
                 _ => add(&["-c:a", "aac", "-b:a", rate]),
             }
         }
@@ -851,7 +1029,10 @@ fn media_args(job: &ConversionJob, p: &Probe, out: &Path) -> NexusResult<(Vec<St
             add(&["-id3v2_version", "3"]);
         }
     }
-    add(&["-map_metadata", if job.preserve_metadata { "0" } else { "-1" }]);
+    add(&[
+        "-map_metadata",
+        if job.preserve_metadata { "0" } else { "-1" },
+    ]);
     if !job.preserve_metadata {
         add(&["-map_chapters", "-1"]);
     }
@@ -875,13 +1056,19 @@ fn run_tool(args: &[&str]) -> NexusResult<()> {
     if out.status.success() {
         Ok(())
     } else {
-        Err(NexusError::Conversion(ffmpeg::reason(&String::from_utf8_lossy(&out.stderr))))
+        Err(NexusError::Conversion(ffmpeg::reason(
+            &String::from_utf8_lossy(&out.stderr),
+        )))
     }
 }
 
 /// A picture file that goes away by itself.
 fn scratch_png() -> NexusResult<tempfile::TempPath> {
-    Ok(tempfile::Builder::new().prefix("nexus_").suffix(".png").tempfile()?.into_temp_path())
+    Ok(tempfile::Builder::new()
+        .prefix("nexus_")
+        .suffix(".png")
+        .tempfile()?
+        .into_temp_path())
 }
 
 fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
@@ -890,15 +1077,25 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
     let exif = pic.exif.as_deref().filter(|_| job.preserve_metadata);
     let q = job.quality_preset.as_str();
     let eight = |i: &DynamicImage| -> DynamicImage {
-        if i.color().has_alpha() { DynamicImage::ImageRgba8(i.to_rgba8()) } else { DynamicImage::ImageRgb8(i.to_rgb8()) }
+        if i.color().has_alpha() {
+            DynamicImage::ImageRgba8(i.to_rgba8())
+        } else {
+            DynamicImage::ImageRgb8(i.to_rgb8())
+        }
     };
     let save = |i: &DynamicImage, f: image::ImageFormat| {
-        i.save_with_format(dst, f).map_err(|e| NexusError::Conversion(e.to_string()))
+        i.save_with_format(dst, f)
+            .map_err(|e| NexusError::Conversion(e.to_string()))
     };
     match job.target_format.as_str() {
         "png" => pictures::write_png(&pic.image, exif, q != "compact", dst),
         "jpg" => {
-            let n = match q { "lossless" => 98, "high" => 92, "compact" => 70, _ => 85 };
+            let n = match q {
+                "lossless" => 98,
+                "high" => 92,
+                "compact" => 70,
+                _ => 85,
+            };
             pictures::write_jpeg(&pic.image, n, exif, dst)
         }
         "bmp" => save(&eight(&pic.image), image::ImageFormat::Bmp),
@@ -909,31 +1106,72 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
             }
             let tmp = scratch_png()?;
             pictures::write_png(&eight(&pic.image), None, false, &tmp)?;
-            let n = match q { "high" => "92", "compact" => "65", _ => "82" };
-            run_tool(&["-i", &tmp.to_string_lossy(), "-c:v", "libwebp", "-q:v", n, "-f", "webp", &dst.to_string_lossy()])
+            let n = match q {
+                "high" => "92",
+                "compact" => "65",
+                _ => "82",
+            };
+            run_tool(&[
+                "-i",
+                &tmp.to_string_lossy(),
+                "-c:v",
+                "libwebp",
+                "-q:v",
+                n,
+                "-f",
+                "webp",
+                &dst.to_string_lossy(),
+            ])
         }
         "avif" => {
             let tmp = scratch_png()?;
             pictures::write_png(&eight(&pic.image), None, false, &tmp)?;
-            let crf = match q { "lossless" => "12", "high" => "20", "compact" => "38", _ => "28" };
-            let (i, o) = (tmp.to_string_lossy().into_owned(), dst.to_string_lossy().into_owned());
+            let crf = match q {
+                "lossless" => "12",
+                "high" => "20",
+                "compact" => "38",
+                _ => "28",
+            };
+            let (i, o) = (
+                tmp.to_string_lossy().into_owned(),
+                dst.to_string_lossy().into_owned(),
+            );
             // Without a pixel format FFmpeg stores RGB planes, which Windows
             // Photos and older browsers show as noise.
-            let pix = if q == "lossless" { "yuv444p" } else { "yuv420p" };
+            let pix = if q == "lossless" {
+                "yuv444p"
+            } else {
+                "yuv420p"
+            };
             let mut args: Vec<&str> = vec!["-i", &i];
-            let split = format!("[0:v]split[c][m];[c]format={pix}[c2];[m]alphaextract,format=gray[a]");
+            let split =
+                format!("[0:v]split[c][m];[c]format={pix}[c2];[m]alphaextract,format=gray[a]");
             if pictures::has_transparency(&pic.image) {
                 args.extend(["-filter_complex", &split, "-map", "[c2]", "-map", "[a]"]);
             } else {
                 args.extend(["-pix_fmt", pix]);
             }
-            args.extend(["-c:v", "libaom-av1", "-still-picture", "1", "-crf", crf, "-cpu-used", "6", "-f", "avif", &o]);
+            args.extend([
+                "-c:v",
+                "libaom-av1",
+                "-still-picture",
+                "1",
+                "-crf",
+                crf,
+                "-cpu-used",
+                "6",
+                "-f",
+                "avif",
+                &o,
+            ]);
             run_tool(&args)
         }
         "svg" => {
             use base64::{engine::general_purpose::STANDARD, Engine};
             let mut png = std::io::Cursor::new(Vec::new());
-            pic.image.write_to(&mut png, image::ImageFormat::Png).map_err(|e| NexusError::Conversion(e.to_string()))?;
+            pic.image
+                .write_to(&mut png, image::ImageFormat::Png)
+                .map_err(|e| NexusError::Conversion(e.to_string()))?;
             let (w, h) = (pic.image.width(), pic.image.height());
             std::fs::write(dst, format!(
                 "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"><image width=\"{w}\" height=\"{h}\" href=\"data:image/png;base64,{}\"/></svg>\n",
@@ -941,7 +1179,9 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
             ))?;
             Ok(())
         }
-        other => Err(NexusError::Conversion(format!("NEXUS cannot write .{other} pictures."))),
+        other => Err(NexusError::Conversion(format!(
+            "NEXUS cannot write .{other} pictures."
+        ))),
     }
 }
 

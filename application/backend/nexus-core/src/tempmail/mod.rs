@@ -23,8 +23,8 @@ use crate::tempmail::keyring::CredentialVault;
 use crate::tempmail::models::*;
 use crate::tempmail::otp::analyze_message_intelligence;
 use crate::tempmail::providers::{
-    ProviderEndpoints, ProviderEvidence, ProviderRegistry,
-    RemoteAttachmentDescriptor, RemoteFullMessage,
+    ProviderEndpoints, ProviderEvidence, ProviderRegistry, RemoteAttachmentDescriptor,
+    RemoteFullMessage,
 };
 use crate::tempmail::security::sanitize_email_html;
 use chrono::{DateTime, Utc};
@@ -130,10 +130,8 @@ impl TempMailEngine {
         let engine = self.clone();
         tokio::spawn(async move {
             loop {
-                tokio::time::sleep(Duration::from_secs(
-                    Self::RETENTION_KEEPALIVE_INTERVAL_SECS,
-                ))
-                .await;
+                tokio::time::sleep(Duration::from_secs(Self::RETENTION_KEEPALIVE_INTERVAL_SECS))
+                    .await;
                 let active = engine
                     .list_mailboxes()
                     .ok()
@@ -588,7 +586,8 @@ impl TempMailEngine {
 
             for inline_att in full.inline_attachments {
                 std::fs::create_dir_all(&msg_att_dir)?;
-                let target_path = msg_att_dir.join(format!("{}_{}", inline_att.id, inline_att.filename));
+                let target_path =
+                    msg_att_dir.join(format!("{}_{}", inline_att.id, inline_att.filename));
                 write_isolated_attachment(&target_path, &inline_att.data)?;
                 stored_atts.push(StoredAttachmentRecord {
                     id: inline_att.id,
@@ -701,7 +700,9 @@ impl TempMailEngine {
                 format!("New Mail • {}", sender)
             };
             let body = format!("[{}] {}", mbx.address, msg.subject);
-            let _ = self.db.push_notification("info", "Temp Mail", &title, &body);
+            let _ = self
+                .db
+                .push_notification("info", "Temp Mail", &title, &body);
         }
         self.emit_ws_event(
             "new_messages",
@@ -830,7 +831,6 @@ impl TempMailEngine {
                 Ok(())
             })?;
             self.recompute_mailbox_counts(&mailbox_id)?;
-
         }
 
         Ok(detail)
@@ -902,7 +902,12 @@ impl TempMailEngine {
                 .unwrap_or_default();
             match self
                 .registry
-                .delete_remote_mailbox(&mbx.provider_id, &mbx.address, &remote_account_id, &mut secret)
+                .delete_remote_mailbox(
+                    &mbx.provider_id,
+                    &mbx.address,
+                    &remote_account_id,
+                    &mut secret,
+                )
                 .await
             {
                 Ok((ok, note)) => {
@@ -1000,7 +1005,9 @@ impl TempMailEngine {
         if let Some(ref existing_path) = stored_atts[idx].local_path {
             let p = Path::new(existing_path);
             if p.exists() {
-                let sz = std::fs::metadata(p).map(|m| m.len()).unwrap_or(stored_atts[idx].size_bytes);
+                let sz = std::fs::metadata(p)
+                    .map(|m| m.len())
+                    .unwrap_or(stored_atts[idx].size_bytes);
                 return Ok(DownloadAttachmentResponse {
                     saved_path: existing_path.clone(),
                     filename: stored_atts[idx].filename.clone(),
@@ -1026,9 +1033,15 @@ impl TempMailEngine {
             .await?;
         let _ = self.keyring.put_mailbox_secret(&mailbox_id, &secret);
 
-        let dir = self.attachments_root.join(&mailbox_id).join(&req.message_id);
+        let dir = self
+            .attachments_root
+            .join(&mailbox_id)
+            .join(&req.message_id);
         std::fs::create_dir_all(&dir)?;
-        let target = dir.join(format!("{}_{}", stored_atts[idx].id, stored_atts[idx].filename));
+        let target = dir.join(format!(
+            "{}_{}",
+            stored_atts[idx].id, stored_atts[idx].filename
+        ));
         write_isolated_attachment(&target, &bytes)?;
 
         let saved_path_str = target.to_string_lossy().to_string();
@@ -1328,8 +1341,7 @@ impl TempMailEngine {
                 let atts_json: String = r.get(10)?;
                 let sec_json: String = r.get(11)?;
 
-                let otps: Vec<OtpCandidate> =
-                    serde_json::from_str(&otp_json).unwrap_or_default();
+                let otps: Vec<OtpCandidate> = serde_json::from_str(&otp_json).unwrap_or_default();
                 let links_val: Value =
                     serde_json::from_str(&links_json).unwrap_or_else(|_| json!({}));
                 let vlinks_len = links_val
@@ -1339,8 +1351,7 @@ impl TempMailEngine {
                     .unwrap_or(0);
                 let atts: Vec<StoredAttachmentRecord> =
                     serde_json::from_str(&atts_json).unwrap_or_default();
-                let sec: EmailSecurityReport =
-                    serde_json::from_str(&sec_json).unwrap_or_default();
+                let sec: EmailSecurityReport = serde_json::from_str(&sec_json).unwrap_or_default();
 
                 Ok(InboxMessageSummary {
                     id: r.get(0)?,
@@ -1645,12 +1656,16 @@ mod tests {
                         }
                         buf.extend_from_slice(&chunk[..n]);
                     }
-                    let req_body =
-                        String::from_utf8_lossy(&buf[body_start..buf.len().min(body_start + content_len)])
-                            .into_owned();
+                    let req_body = String::from_utf8_lossy(
+                        &buf[body_start..buf.len().min(body_start + content_len)],
+                    )
+                    .into_owned();
 
                     let (status_line, resp_json) = if path.starts_with("/fail") {
-                        ("HTTP/1.1 503 Service Unavailable", json!({ "error": "down" }))
+                        (
+                            "HTTP/1.1 503 Service Unavailable",
+                            json!({ "error": "down" }),
+                        )
                     } else if path == "/api/token/generate" {
                         ("HTTP/1.1 200 OK", json!({ "token": "af_testtoken12345" }))
                     } else if path.starts_with("/api/graphql/") {
@@ -1747,8 +1762,7 @@ mod tests {
             }
         });
 
-        let tmp_dir =
-            std::env::temp_dir().join(format!("nexus_tempmail_test_{}", Uuid::new_v4()));
+        let tmp_dir = std::env::temp_dir().join(format!("nexus_tempmail_test_{}", Uuid::new_v4()));
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db = Database::open(&tmp_dir.join("nexus.db")).unwrap();
         let logger = StructuredLogger::new();
@@ -1767,8 +1781,7 @@ mod tests {
         };
 
         let engine =
-            TempMailEngine::with_custom_config(db.clone(), logger, &tmp_dir, endpoints)
-                .unwrap();
+            TempMailEngine::with_custom_config(db.clone(), logger, &tmp_dir, endpoints).unwrap();
 
         // 1. Primary (`mail_tm`) fails with HTTP 503 -> Engine automatically fails over to `dropmail`!
         let created = engine
@@ -1833,21 +1846,26 @@ mod tests {
             "/messages/msg-1/attachment/ATT0001",
         )
         .expect("Same-origin relative attachment URL should succeed");
-        assert_eq!(ok_rel, "https://api.mail.tm/messages/msg-1/attachment/ATT0001");
+        assert_eq!(
+            ok_rel,
+            "https://api.mail.tm/messages/msg-1/attachment/ATT0001"
+        );
 
         // Cross-origin or downgrade URL must be rejected before sending Bearer token
-        assert!(
-            resolve_pinned_provider_url("https://api.mail.tm", "https://attacker.example/steal")
-                .is_err()
-        );
+        assert!(resolve_pinned_provider_url(
+            "https://api.mail.tm",
+            "https://attacker.example/steal"
+        )
+        .is_err());
         assert!(
             resolve_pinned_provider_url("https://api.mail.tm", "http://api.mail.tm/downgrade")
                 .is_err()
         );
-        assert!(
-            resolve_pinned_provider_url("https://api.mail.tm", "http://127.0.0.1:4173/api/file")
-                .is_err()
-        );
+        assert!(resolve_pinned_provider_url(
+            "https://api.mail.tm",
+            "http://127.0.0.1:4173/api/file"
+        )
+        .is_err());
 
         // Verify 5-minute domain catalog TTL cache does not re-hit upstream on non-forced refresh
         let hits = Arc::new(Mutex::new(0usize));
@@ -1950,9 +1968,9 @@ mod tests {
                         .iter()
                         .find(|(m, p, _)| *m == method && path.starts_with(p.as_str()))
                         .map(|(_, _, v)| v.clone());
-                    let body = serde_json::to_vec(&hit.unwrap_or_else(|| {
-                        serde_json::json!({ "error": "unrouted", "path": path })
-                    }))
+                    let body = serde_json::to_vec(&hit.unwrap_or_else(
+                        || serde_json::json!({ "error": "unrouted", "path": path }),
+                    ))
                     .unwrap_or_default();
                     let hdr = format!(
                         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -2038,11 +2056,17 @@ mod tests {
             .unwrap();
         assert_eq!(mbx.provider_id, "temp_mail_io");
         assert!(mbx.address.ends_with("@radar-clean-pool.io"));
-        assert!(!used_fallback, "radar-clean pool sorts to the head of auto candidates");
+        assert!(
+            !used_fallback,
+            "radar-clean pool sorts to the head of auto candidates"
+        );
         assert!(notice.is_none());
 
         let snaps = registry.snapshots();
-        let io_snap = snaps.iter().find(|s| s.provider_id == "temp_mail_io").unwrap();
+        let io_snap = snaps
+            .iter()
+            .find(|s| s.provider_id == "temp_mail_io")
+            .unwrap();
         assert_eq!(io_snap.radar_status, "partial");
         assert_eq!(io_snap.radar_clean_domains, 1);
         assert_eq!(io_snap.radar_listed_domains, 1);
@@ -2093,7 +2117,13 @@ mod tests {
             tempmail_plus_api: "http://127.0.0.1:1".into(),
             tempmail_lol_api: "http://127.0.0.1:1".into(),
         };
-        let make_registry = || ProviderRegistry::with_endpoints(reqwest::Client::new(), vault.clone(), endpoints.clone());
+        let make_registry = || {
+            ProviderRegistry::with_endpoints(
+                reqwest::Client::new(),
+                vault.clone(),
+                endpoints.clone(),
+            )
+        };
 
         // (1) no evidence anywhere: radar-clean fresh pool sorts first
         let reg1 = make_registry();
@@ -2102,7 +2132,10 @@ mod tests {
             .create_disposable_mailbox(None, None, None, false)
             .await
             .unwrap();
-        assert_eq!(mbx1.provider_id, "temp_mail_io", "unproven providers fall back to radar ordering");
+        assert_eq!(
+            mbx1.provider_id, "temp_mail_io",
+            "unproven providers fall back to radar ordering"
+        );
         assert!(!used_fallback1);
 
         // (2) fresh evidence on mail_tm (creation + sync + retrieval + delivery now)
@@ -2336,8 +2369,14 @@ mod tests {
     #[tokio::test]
     async fn test_keepalive_official_extension_and_radar_groups() {
         // 1. Documented retention ranks & radar groups (pure logic)
-        assert!(providers::ProviderRegistry::documented_retention_rank("dropmail") > providers::ProviderRegistry::documented_retention_rank("mail_tm"));
-        assert!(providers::ProviderRegistry::documented_retention_rank("mail_tm") > providers::ProviderRegistry::documented_retention_rank("temp_mail_io"));
+        assert!(
+            providers::ProviderRegistry::documented_retention_rank("dropmail")
+                > providers::ProviderRegistry::documented_retention_rank("mail_tm")
+        );
+        assert!(
+            providers::ProviderRegistry::documented_retention_rank("mail_tm")
+                > providers::ProviderRegistry::documented_retention_rank("temp_mail_io")
+        );
 
         let dir = tempfile::tempdir().unwrap();
         let vault = CredentialVault::new(dir.path()).unwrap();
@@ -2367,10 +2406,7 @@ mod tests {
                     let n = sock.read(&mut buf).await.unwrap_or(0);
                     let req = String::from_utf8_lossy(&buf[..n]).to_string();
                     let is_token = req.contains("/api/token/generate");
-                    let body_start = req
-                        .find("\r\n\r\n")
-                        .map(|i| i + 4)
-                        .unwrap_or(req.len());
+                    let body_start = req.find("\r\n\r\n").map(|i| i + 4).unwrap_or(req.len());
                     let body = &req[body_start..];
                     let parsed: Value = serde_json::from_str(body).unwrap_or(Value::Null);
                     let q = parsed
@@ -2425,8 +2461,7 @@ mod tests {
             }
         });
 
-        let tmp_dir =
-            std::env::temp_dir().join(format!("nexus_tempmail_test_{}", Uuid::new_v4()));
+        let tmp_dir = std::env::temp_dir().join(format!("nexus_tempmail_test_{}", Uuid::new_v4()));
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db = Database::open(&tmp_dir.join("nexus.db")).unwrap();
         let endpoints = ProviderEndpoints {
@@ -2451,10 +2486,7 @@ mod tests {
             .await
             .unwrap();
 
-        let keep = engine
-            .keepalive_mailbox(&created.mailbox.id)
-            .await
-            .unwrap();
+        let keep = engine.keepalive_mailbox(&created.mailbox.id).await.unwrap();
         assert_eq!(keep["provider"], "dropmail");
         assert_eq!(keep["session_accessed"], true);
         assert_eq!(keep["extends_server_state"], true);
@@ -2533,15 +2565,15 @@ mod tests {
             .create_disposable_mailbox(Some("tempmail_lol"), None, None, false)
             .await;
         assert!(gated.is_err());
-        assert!(gated
-            .unwrap_err()
-            .to_string()
-            .contains("API key"));
+        assert!(gated.unwrap_err().to_string().contains("API key"));
 
         // Store the free-account key in the sealed keyring and retry
         registry
             .keyring
-            .put_secret("provider_api_key:tempmail_lol", "tempmail.20260101.nexusprobekey")
+            .put_secret(
+                "provider_api_key:tempmail_lol",
+                "tempmail.20260101.nexusprobekey",
+            )
             .unwrap();
         let (mbx, _, _) = registry
             .create_disposable_mailbox(Some("tempmail_lol"), None, None, false)
@@ -2578,16 +2610,16 @@ mod tests {
 mod deep_tests {
     use super::*;
 
-        // ── r17 Phase 3: deep functional verification (races, session expiry,
-        //    unread ordering) — deterministic stubs, engine-level real flows. ────
+    // ── r17 Phase 3: deep functional verification (races, session expiry,
+    //    unread ordering) — deterministic stubs, engine-level real flows. ────
 
-        /// Minimal mail.tm-compatible stub with a mutable "session expired" flag.
-        async fn spawn_mailtm_stub() -> (String, std::sync::Arc<std::sync::atomic::AtomicBool>) {
-            use std::sync::atomic::AtomicBool;
-            use std::sync::Arc;
-            use axum::response::IntoResponse;
-            let flag = Arc::new(AtomicBool::new(false));
-            let app = axum::Router::new()
+    /// Minimal mail.tm-compatible stub with a mutable "session expired" flag.
+    async fn spawn_mailtm_stub() -> (String, std::sync::Arc<std::sync::atomic::AtomicBool>) {
+        use axum::response::IntoResponse;
+        use std::sync::atomic::AtomicBool;
+        use std::sync::Arc;
+        let flag = Arc::new(AtomicBool::new(false));
+        let app = axum::Router::new()
                 .route(
                     "/domains",
                     axum::routing::get(|| async {
@@ -2666,180 +2698,200 @@ mod deep_tests {
                     "/.well-known/mercure",
                     axum::routing::get(|| async { axum::http::StatusCode::OK }),
                 );
-            let app = app.with_state(flag.clone());
-            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-            let addr = listener.local_addr().unwrap();
-            tokio::spawn(async move {
-                axum::serve(listener, app).await.unwrap();
-            });
-            (format!("http://{}", addr), flag)
+        let app = app.with_state(flag.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        (format!("http://{}", addr), flag)
+    }
+
+    fn engine_endpoints(base: &str) -> ProviderEndpoints {
+        ProviderEndpoints {
+            mail_tm_api: base.to_string(),
+            mail_tm_mercure: format!("{base}/.well-known/mercure"),
+            mail_gw_api: "http://127.0.0.1:1".into(),
+            mail_gw_mercure: "http://127.0.0.1:1".into(),
+            dropmail_base: "http://127.0.0.1:1".into(),
+            guerrilla_ajax: "http://127.0.0.1:1/ajax.php".into(),
+            maildrop_graphql: "http://127.0.0.1:1".into(),
+            temp_mail_io_api: "http://127.0.0.1:1".into(),
+            tempmail_plus_api: "http://127.0.0.1:1".into(),
+            tempmail_lol_api: "http://127.0.0.1:1".into(),
         }
+    }
 
-        fn engine_endpoints(base: &str) -> ProviderEndpoints {
-            ProviderEndpoints {
-                mail_tm_api: base.to_string(),
-                mail_tm_mercure: format!("{base}/.well-known/mercure"),
-                mail_gw_api: "http://127.0.0.1:1".into(),
-                mail_gw_mercure: "http://127.0.0.1:1".into(),
-                dropmail_base: "http://127.0.0.1:1".into(),
-                guerrilla_ajax: "http://127.0.0.1:1/ajax.php".into(),
-                maildrop_graphql: "http://127.0.0.1:1".into(),
-                temp_mail_io_api: "http://127.0.0.1:1".into(),
-                tempmail_plus_api: "http://127.0.0.1:1".into(),
-                tempmail_lol_api: "http://127.0.0.1:1".into(),
-            }
+    #[tokio::test]
+    async fn test_concurrent_mailbox_creation_unique_addresses_and_secrets() {
+        // Phase 3 (race safety): N concurrent creations on ONE shared registry
+        // must yield N distinct verified mailboxes with distinct secrets — no
+        // shared-state corruption, no duplicate addresses.
+        let dir = tempfile::tempdir().unwrap();
+        let vault = CredentialVault::new(dir.path()).unwrap();
+        let (base, _flag) = spawn_mailtm_stub().await;
+        let registry = std::sync::Arc::new(ProviderRegistry::with_endpoints(
+            reqwest::Client::new(),
+            vault,
+            engine_endpoints(&base),
+        ));
+
+        let mut handles = Vec::new();
+        for _ in 0..6 {
+            let reg = registry.clone();
+            handles.push(tokio::spawn(async move {
+                reg.create_disposable_mailbox(Some("mail_tm"), None, None, false)
+                    .await
+            }));
         }
-
-        #[tokio::test]
-        async fn test_concurrent_mailbox_creation_unique_addresses_and_secrets() {
-            // Phase 3 (race safety): N concurrent creations on ONE shared registry
-            // must yield N distinct verified mailboxes with distinct secrets — no
-            // shared-state corruption, no duplicate addresses.
-            let dir = tempfile::tempdir().unwrap();
-            let vault = CredentialVault::new(dir.path()).unwrap();
-            let (base, _flag) = spawn_mailtm_stub().await;
-            let registry = std::sync::Arc::new(ProviderRegistry::with_endpoints(
-                reqwest::Client::new(),
-                vault,
-                engine_endpoints(&base),
-            ));
-
-            let mut handles = Vec::new();
-            for _ in 0..6 {
-                let reg = registry.clone();
-                handles.push(tokio::spawn(async move {
-                    reg.create_disposable_mailbox(Some("mail_tm"), None, None, false)
-                        .await
-                }));
-            }
-            let mut addresses = Vec::new();
-            let mut tokens = Vec::new();
-            for h in handles {
-                let (mbx, _fallback, _notice) = h.await.expect("join").expect("create ok");
-                addresses.push(mbx.address.clone());
-                tokens.push(mbx.secret.auth_token.clone());
-                assert_eq!(mbx.provider_id, "mail_tm");
-                assert!(mbx.address.ends_with("@stub-mail.test"));
-            }
-            let uniq: std::collections::HashSet<_> = addresses.iter().collect();
-            assert_eq!(uniq.len(), 6, "all created addresses must be unique");
-            let uniq_tok: std::collections::HashSet<_> = tokens.iter().collect();
-            assert_eq!(uniq_tok.len(), 6, "all session tokens must be distinct");
+        let mut addresses = Vec::new();
+        let mut tokens = Vec::new();
+        for h in handles {
+            let (mbx, _fallback, _notice) = h.await.expect("join").expect("create ok");
+            addresses.push(mbx.address.clone());
+            tokens.push(mbx.secret.auth_token.clone());
+            assert_eq!(mbx.provider_id, "mail_tm");
+            assert!(mbx.address.ends_with("@stub-mail.test"));
         }
+        let uniq: std::collections::HashSet<_> = addresses.iter().collect();
+        assert_eq!(uniq.len(), 6, "all created addresses must be unique");
+        let uniq_tok: std::collections::HashSet<_> = tokens.iter().collect();
+        assert_eq!(uniq_tok.len(), 6, "all session tokens must be distinct");
+    }
 
-        #[tokio::test]
-        async fn test_expired_session_marks_expired_preserves_identity_and_messages() {
-            // Phase 3 (sessions): when the provider session expires, the mailbox is
-            // marked "expired" with the real reason, its identity (provider/address)
-            // is NEVER replaced, and already-retrieved local messages survive.
-            let dir = tempfile::tempdir().unwrap();
-            let db = crate::db::Database::open(&dir.path().join("nexus.db")).unwrap();
-            let (base, flag) = spawn_mailtm_stub().await;
-            let engine = TempMailEngine::with_custom_config(
-                db,
-                StructuredLogger::new(),
-                dir.path(),
-                engine_endpoints(&base),
-            )
+    #[tokio::test]
+    async fn test_expired_session_marks_expired_preserves_identity_and_messages() {
+        // Phase 3 (sessions): when the provider session expires, the mailbox is
+        // marked "expired" with the real reason, its identity (provider/address)
+        // is NEVER replaced, and already-retrieved local messages survive.
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::db::Database::open(&dir.path().join("nexus.db")).unwrap();
+        let (base, flag) = spawn_mailtm_stub().await;
+        let engine = TempMailEngine::with_custom_config(
+            db,
+            StructuredLogger::new(),
+            dir.path(),
+            engine_endpoints(&base),
+        )
+        .unwrap();
+
+        let resp = engine
+            .create_mailbox(CreateMailboxRequest {
+                provider_id: None,
+                domain: None,
+                custom_username: None,
+                allow_public_inbox: false,
+            })
+            .await
             .unwrap();
+        assert!(!resp.used_fallback);
+        assert!(resp.mailbox.address.ends_with("@stub-mail.test"));
 
-            let resp = engine
-                .create_mailbox(CreateMailboxRequest {
-                    provider_id: None,
-                    domain: None,
-                    custom_username: None,
-                    allow_public_inbox: false,
-                })
-                .await
-                .unwrap();
-            assert!(!resp.used_fallback);
-            assert!(resp.mailbox.address.ends_with("@stub-mail.test"));
+        // Real retrieval first: one sync ingests the stub inbox (3 messages).
+        let sync1 = engine.sync_mailbox(&resp.mailbox.id).await.unwrap();
+        assert_eq!(sync1.messages.len(), 3);
+        assert_eq!(sync1.new_messages.len(), 3);
 
-            // Real retrieval first: one sync ingests the stub inbox (3 messages).
-            let sync1 = engine.sync_mailbox(&resp.mailbox.id).await.unwrap();
-            assert_eq!(sync1.messages.len(), 3);
-            assert_eq!(sync1.new_messages.len(), 3);
+        // Session expires upstream → sync fails, status becomes "expired".
+        flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(engine.sync_mailbox(&resp.mailbox.id).await.is_err());
 
-            // Session expires upstream → sync fails, status becomes "expired".
-            flag.store(true, std::sync::atomic::Ordering::SeqCst);
-            assert!(engine.sync_mailbox(&resp.mailbox.id).await.is_err());
+        let mbx = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
+        assert_eq!(
+            mbx.status, "expired",
+            "auth failure must mark expired, not degraded"
+        );
+        assert!(
+            !mbx.status_reason.unwrap_or_default().is_empty(),
+            "concise real reason surfaced"
+        );
+        assert_eq!(mbx.provider_id, "mail_tm", "identity never replaced");
+        assert_eq!(mbx.address, resp.mailbox.address, "address never replaced");
 
-            let mbx = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
-            assert_eq!(mbx.status, "expired", "auth failure must mark expired, not degraded");
-            assert!(!mbx.status_reason.unwrap_or_default().is_empty(), "concise real reason surfaced");
-            assert_eq!(mbx.provider_id, "mail_tm", "identity never replaced");
-            assert_eq!(mbx.address, resp.mailbox.address, "address never replaced");
+        // Local retrieval still works (messages are local, provider is not).
+        let msgs = engine.list_messages_for_mailbox(&resp.mailbox.id).unwrap();
+        assert_eq!(
+            msgs.len(),
+            3,
+            "already-retrieved messages survive the outage"
+        );
 
-            // Local retrieval still works (messages are local, provider is not).
-            let msgs = engine.list_messages_for_mailbox(&resp.mailbox.id).unwrap();
-            assert_eq!(msgs.len(), 3, "already-retrieved messages survive the outage");
+        // Recovery: provider accepts again → mailbox returns to active.
+        flag.store(false, std::sync::atomic::Ordering::SeqCst);
+        engine.sync_mailbox(&resp.mailbox.id).await.unwrap();
+        let recovered = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
+        assert_eq!(
+            recovered.status, "active",
+            "auto-recovery on next successful sync"
+        );
+        assert!(recovered.status_reason.is_none());
+    }
 
-            // Recovery: provider accepts again → mailbox returns to active.
-            flag.store(false, std::sync::atomic::Ordering::SeqCst);
-            engine.sync_mailbox(&resp.mailbox.id).await.unwrap();
-            let recovered = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
-            assert_eq!(recovered.status, "active", "auto-recovery on next successful sync");
-            assert!(recovered.status_reason.is_none());
-        }
+    #[tokio::test]
+    async fn test_unread_counts_newest_first_ordering_and_mark_read() {
+        // Phase 3 (inbox): newest-first ordering, unread accounting, and the
+        // open-marks-read behaviour with no cross-mailbox contamination.
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::db::Database::open(&dir.path().join("nexus.db")).unwrap();
+        let (base, _flag) = spawn_mailtm_stub().await;
+        let engine = TempMailEngine::with_custom_config(
+            db,
+            StructuredLogger::new(),
+            dir.path(),
+            engine_endpoints(&base),
+        )
+        .unwrap();
 
-        #[tokio::test]
-        async fn test_unread_counts_newest_first_ordering_and_mark_read() {
-            // Phase 3 (inbox): newest-first ordering, unread accounting, and the
-            // open-marks-read behaviour with no cross-mailbox contamination.
-            let dir = tempfile::tempdir().unwrap();
-            let db = crate::db::Database::open(&dir.path().join("nexus.db")).unwrap();
-            let (base, _flag) = spawn_mailtm_stub().await;
-            let engine = TempMailEngine::with_custom_config(
-                db,
-                StructuredLogger::new(),
-                dir.path(),
-                engine_endpoints(&base),
-            )
+        let resp = engine
+            .create_mailbox(CreateMailboxRequest {
+                provider_id: None,
+                domain: None,
+                custom_username: None,
+                allow_public_inbox: false,
+            })
+            .await
             .unwrap();
+        engine.sync_mailbox(&resp.mailbox.id).await.unwrap();
 
-            let resp = engine
-                .create_mailbox(CreateMailboxRequest {
-                    provider_id: None,
-                    domain: None,
-                    custom_username: None,
-                    allow_public_inbox: false,
-                })
-                .await
-                .unwrap();
-            engine.sync_mailbox(&resp.mailbox.id).await.unwrap();
+        let msgs = engine.list_messages_for_mailbox(&resp.mailbox.id).unwrap();
+        assert_eq!(msgs.len(), 3, "all stub messages ingested");
+        // Newest-first ordering by received_at (msg-c 12:15 > msg-b 10:30 > msg-a 09:00)
+        assert_eq!(msgs[0].subject, "Login", "newest first");
+        assert_eq!(msgs[2].subject, "Your code", "oldest last");
+        assert_eq!(msgs[0].from_address, "alert@bank.example");
 
-            let msgs = engine.list_messages_for_mailbox(&resp.mailbox.id).unwrap();
-            assert_eq!(msgs.len(), 3, "all stub messages ingested");
-            // Newest-first ordering by received_at (msg-c 12:15 > msg-b 10:30 > msg-a 09:00)
-            assert_eq!(msgs[0].subject, "Login", "newest first");
-            assert_eq!(msgs[2].subject, "Your code", "oldest last");
-            assert_eq!(msgs[0].from_address, "alert@bank.example");
+        let mbx_after = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
+        assert_eq!(mbx_after.unread_count, 3, "all ingested messages unread");
 
-            let mbx_after = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
-            assert_eq!(mbx_after.unread_count, 3, "all ingested messages unread");
+        // Opening the newest message marks exactly it read.
+        let newest_id = msgs[0].id.clone();
+        let detail = engine.get_message_detail(&newest_id).await.unwrap();
+        assert!(detail.summary.is_read);
+        assert!(detail.text_body.contains("New login"), "body integrity");
+        let mbx_open = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
+        assert_eq!(mbx_open.unread_count, 2, "unread decremented once");
+        assert_eq!(
+            engine.list_messages_for_mailbox(&resp.mailbox.id).unwrap()[0].subject,
+            "Login"
+        );
 
-            // Opening the newest message marks exactly it read.
-            let newest_id = msgs[0].id.clone();
-            let detail = engine.get_message_detail(&newest_id).await.unwrap();
-            assert!(detail.summary.is_read);
-            assert!(detail.text_body.contains("New login"), "body integrity");
-            let mbx_open = engine.get_mailbox_by_id(&resp.mailbox.id).unwrap();
-            assert_eq!(mbx_open.unread_count, 2, "unread decremented once");
-            assert_eq!(engine.list_messages_for_mailbox(&resp.mailbox.id).unwrap()[0].subject, "Login");
-
-            // Second mailbox stays untouched (isolation).
-            let resp2 = engine
-                .create_mailbox(CreateMailboxRequest {
-                    provider_id: None,
-                    domain: None,
-                    custom_username: None,
-                    allow_public_inbox: false,
-                })
-                .await
-                .unwrap();
-            let msgs2 = engine.list_messages_for_mailbox(&resp2.mailbox.id).unwrap();
-            assert!(msgs2.is_empty(), "second mailbox isolated until synced");
-            assert_eq!(resp2.mailbox.address, resp.mailbox.address.replace(
-                &resp.mailbox.local_part, &resp2.mailbox.local_part));
-        }
+        // Second mailbox stays untouched (isolation).
+        let resp2 = engine
+            .create_mailbox(CreateMailboxRequest {
+                provider_id: None,
+                domain: None,
+                custom_username: None,
+                allow_public_inbox: false,
+            })
+            .await
+            .unwrap();
+        let msgs2 = engine.list_messages_for_mailbox(&resp2.mailbox.id).unwrap();
+        assert!(msgs2.is_empty(), "second mailbox isolated until synced");
+        assert_eq!(
+            resp2.mailbox.address,
+            resp.mailbox
+                .address
+                .replace(&resp.mailbox.local_part, &resp2.mailbox.local_part)
+        );
+    }
 }

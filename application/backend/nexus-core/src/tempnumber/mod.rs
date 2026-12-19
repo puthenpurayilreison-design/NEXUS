@@ -76,8 +76,8 @@ impl Default for TempNumberEndpoints {
 }
 
 struct PollState {
-    last_attempt: HashMap<String, i64>, // e164 -> unix secs
-    backoff_secs: HashMap<String, i64>, // e164 -> current backoff
+    last_attempt: HashMap<String, i64>,        // e164 -> unix secs
+    backoff_secs: HashMap<String, i64>,        // e164 -> current backoff
     last_source_request: HashMap<String, i64>, // source_id -> unix millis
 }
 
@@ -100,11 +100,15 @@ impl Clone for TempNumberManager {
             logger: self.logger.clone(),
             http: self.http.clone(),
             endpoints: self.endpoints.clone(),
-            sources: self.sources.iter().map(|s| match s.meta().id {
-                "smstome" => Box::new(SmstomeSource) as Box<dyn PublicSmsSource>,
-                "receivesms_co" => Box::new(ReceivesmsCoSource) as Box<dyn PublicSmsSource>,
-                _ => unreachable!("registered source id"),
-            }).collect(),
+            sources: self
+                .sources
+                .iter()
+                .map(|s| match s.meta().id {
+                    "smstome" => Box::new(SmstomeSource) as Box<dyn PublicSmsSource>,
+                    "receivesms_co" => Box::new(ReceivesmsCoSource) as Box<dyn PublicSmsSource>,
+                    _ => unreachable!("registered source id"),
+                })
+                .collect(),
             ws_tx: self.ws_tx.clone(),
             poll_started: self.poll_started.clone(),
             poll_state: self.poll_state.clone(),
@@ -114,7 +118,11 @@ impl Clone for TempNumberManager {
 }
 
 impl TempNumberManager {
-    pub fn new(db: Database, logger: StructuredLogger, data_dir: &std::path::Path) -> NexusResult<Self> {
+    pub fn new(
+        db: Database,
+        logger: StructuredLogger,
+        data_dir: &std::path::Path,
+    ) -> NexusResult<Self> {
         Self::with_endpoints(db, logger, data_dir, TempNumberEndpoints::default())
     }
 
@@ -510,21 +518,18 @@ impl TempNumberManager {
             let wait_ms = {
                 let mut st = self.poll_state.lock().unwrap();
                 let now_ms = Utc::now().timestamp_millis();
-                let last = st
-                    .last_source_request
-                    .get(source_id)
-                    .copied()
-                    .unwrap_or(0);
+                let last = st.last_source_request.get(source_id).copied().unwrap_or(0);
                 let wait = MIN_SOURCE_REQUEST_GAP_MS - (now_ms - last);
                 if wait <= 0 {
-                    st.last_source_request
-                        .insert(source_id.to_string(), now_ms);
+                    st.last_source_request.insert(source_id.to_string(), now_ms);
                     return;
                 }
                 wait
             };
-            tokio::time::sleep(Duration::from_millis(wait_ms.clamp(1, MIN_SOURCE_REQUEST_GAP_MS) as u64))
-                .await;
+            tokio::time::sleep(Duration::from_millis(
+                wait_ms.clamp(1, MIN_SOURCE_REQUEST_GAP_MS) as u64,
+            ))
+            .await;
         }
     }
 
@@ -562,28 +567,24 @@ impl TempNumberManager {
                         )
                         .unwrap_or((true, "unknown".into(), None, None, None, None)))
                 })?;
-            let countries_cached: i64 = self
-                .db
-                .with_conn(|conn| {
-                    Ok(conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM tempnumber_countries WHERE source_id=?1",
-                            [m.id],
-                            |r| r.get::<_, i64>(0),
-                        )
-                        .unwrap_or(0))
-                })?;
-            let numbers_cached: i64 = self
-                .db
-                .with_conn(|conn| {
-                    Ok(conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM tempnumber_numbers WHERE source_id=?1",
-                            [m.id],
-                            |r| r.get::<_, i64>(0),
-                        )
-                        .unwrap_or(0))
-                })?;
+            let countries_cached: i64 = self.db.with_conn(|conn| {
+                Ok(conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM tempnumber_countries WHERE source_id=?1",
+                        [m.id],
+                        |r| r.get::<_, i64>(0),
+                    )
+                    .unwrap_or(0))
+            })?;
+            let numbers_cached: i64 = self.db.with_conn(|conn| {
+                Ok(conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM tempnumber_numbers WHERE source_id=?1",
+                        [m.id],
+                        |r| r.get::<_, i64>(0),
+                    )
+                    .unwrap_or(0))
+            })?;
             sources.push(SourceStatus {
                 source_id: m.id.to_string(),
                 display_name: m.display_name.to_string(),
@@ -603,15 +604,13 @@ impl TempNumberManager {
         }
         let favorites = self.list_favorites()?;
         let history = self.list_history()?;
-        let cached_messages: i64 = self
-            .db
-            .with_conn(|conn| {
-                Ok(conn
-                    .query_row("SELECT COUNT(*) FROM tempnumber_messages", [], |r| {
-                        r.get::<_, i64>(0)
-                    })
-                    .unwrap_or(0))
-            })?;
+        let cached_messages: i64 = self.db.with_conn(|conn| {
+            Ok(conn
+                .query_row("SELECT COUNT(*) FROM tempnumber_messages", [], |r| {
+                    r.get::<_, i64>(0)
+                })
+                .unwrap_or(0))
+        })?;
         Ok(TempNumberStateSnapshot {
             sources,
             favorites,
@@ -734,12 +733,10 @@ impl TempNumberManager {
 
         // OTP evidence is judged by the SAME intelligence engine used for
         // Temp Mail OTP detection — no substring guessing.
-        let otp_stats: std::collections::HashMap<String, (i64, Option<String>)> = self
-            .db
-            .with_conn(|conn| {
-                let mut stmt = conn.prepare(
-                    "SELECT e164, sender, body, fetched_at FROM tempnumber_messages",
-                )?;
+        let otp_stats: std::collections::HashMap<String, (i64, Option<String>)> =
+            self.db.with_conn(|conn| {
+                let mut stmt =
+                    conn.prepare("SELECT e164, sender, body, fetched_at FROM tempnumber_messages")?;
                 let mapped = stmt.query_map([], |r| {
                     Ok((
                         r.get::<_, String>(0)?,
@@ -759,8 +756,10 @@ impl TempNumberManager {
                         e.0 += 1;
                         let is_newer = match e.2.as_ref() {
                             Some(prev) => {
-                                match (chrono::DateTime::parse_from_rfc3339(prev),
-                                       chrono::DateTime::parse_from_rfc3339(&fetched)) {
+                                match (
+                                    chrono::DateTime::parse_from_rfc3339(prev),
+                                    chrono::DateTime::parse_from_rfc3339(&fetched),
+                                ) {
                                     (Ok(a), Ok(b)) => b > a,
                                     _ => true,
                                 }
@@ -826,9 +825,24 @@ impl TempNumberManager {
             };
 
             match c.health.as_str() {
-                "healthy" => push(25, "source_healthy", format!("{} is healthy", c.source_id), true),
-                "unknown" => push(8, "source_unprobed", "source not checked yet — neutral".into(), false),
-                "degraded" => push(2, "source_degraded", "source recently degraded".into(), true),
+                "healthy" => push(
+                    25,
+                    "source_healthy",
+                    format!("{} is healthy", c.source_id),
+                    true,
+                ),
+                "unknown" => push(
+                    8,
+                    "source_unprobed",
+                    "source not checked yet — neutral".into(),
+                    false,
+                ),
+                "degraded" => push(
+                    2,
+                    "source_degraded",
+                    "source recently degraded".into(),
+                    true,
+                ),
                 _ => {}
             }
 
@@ -840,58 +854,143 @@ impl TempNumberManager {
                     // 0 ms is a real (sub-millisecond local) measurement — the
                     // fastest possible; it is included, never skipped.
                     if ms < 1500 {
-                        push(6, "source_responsive", format!("fast source round-trip ({} ms)", ms), true);
+                        push(
+                            6,
+                            "source_responsive",
+                            format!("fast source round-trip ({} ms)", ms),
+                            true,
+                        );
                     } else if ms < 4000 {
-                        push(3, "source_responsive", format!("acceptable source round-trip ({} ms)", ms), true);
+                        push(
+                            3,
+                            "source_responsive",
+                            format!("acceptable source round-trip ({} ms)", ms),
+                            true,
+                        );
                     }
                 }
             }
 
             if let Some(age) = age_secs(&c.last_fetch_at) {
                 if age < 600 {
-                    push(20, "inbox_verified", format!("inbox retrieved {}s ago", age), true);
+                    push(
+                        20,
+                        "inbox_verified",
+                        format!("inbox retrieved {}s ago", age),
+                        true,
+                    );
                 } else if age < 3600 {
-                    push(14, "inbox_verified", format!("inbox retrieved {}m ago", age / 60), true);
+                    push(
+                        14,
+                        "inbox_verified",
+                        format!("inbox retrieved {}m ago", age / 60),
+                        true,
+                    );
                 } else if age < 21_600 {
-                    push(8, "inbox_verified", format!("inbox retrieved {}h ago", age / 3600), true);
+                    push(
+                        8,
+                        "inbox_verified",
+                        format!("inbox retrieved {}h ago", age / 3600),
+                        true,
+                    );
                 } else if c.msg_count > 0 {
-                    push(4, "inbox_cached", "older cached inbox — verify on open".into(), true);
+                    push(
+                        4,
+                        "inbox_cached",
+                        "older cached inbox — verify on open".into(),
+                        true,
+                    );
                 }
             }
 
             if let Some(age) = age_secs(&c.last_otp_at) {
                 if age < 7200 {
-                    push(18, "otp_evidence", format!("OTP-like message {}m ago", age / 60), true);
+                    push(
+                        18,
+                        "otp_evidence",
+                        format!("OTP-like message {}m ago", age / 60),
+                        true,
+                    );
                 } else if age < 86_400 {
-                    push(10, "otp_evidence", format!("OTP-like message {}h ago", age / 3600), true);
+                    push(
+                        10,
+                        "otp_evidence",
+                        format!("OTP-like message {}h ago", age / 3600),
+                        true,
+                    );
                 } else if c.otp_count > 0 {
-                    push(4, "otp_evidence", "older OTP-like message in cache".into(), true);
+                    push(
+                        4,
+                        "otp_evidence",
+                        "older OTP-like message in cache".into(),
+                        true,
+                    );
                 }
             }
 
             if c.msg_count > 5 {
-                push(6, "active_inbox", format!("{} cached messages", c.msg_count), true);
+                push(
+                    6,
+                    "active_inbox",
+                    format!("{} cached messages", c.msg_count),
+                    true,
+                );
             } else if c.msg_count > 0 {
-                push(3, "active_inbox", format!("{} cached message(s)", c.msg_count), true);
+                push(
+                    3,
+                    "active_inbox",
+                    format!("{} cached message(s)", c.msg_count),
+                    true,
+                );
             }
 
             if let Some(age) = age_secs(&c.checked_at) {
                 if age < 1800 {
-                    push(12, "fresh_listing", format!("listing checked {}m ago", age / 60), true);
+                    push(
+                        12,
+                        "fresh_listing",
+                        format!("listing checked {}m ago", age / 60),
+                        true,
+                    );
                 } else if age < 7200 {
-                    push(8, "fresh_listing", format!("listing checked {}h ago", age / 3600), true);
+                    push(
+                        8,
+                        "fresh_listing",
+                        format!("listing checked {}h ago", age / 3600),
+                        true,
+                    );
                 } else if age < 86_400 {
-                    push(4, "fresh_listing", "listing checked within 24h".into(), true);
+                    push(
+                        4,
+                        "fresh_listing",
+                        "listing checked within 24h".into(),
+                        true,
+                    );
                 }
             }
 
             if let Some(age) = age_secs(&c.last_activity_rfc3339) {
                 if age < 3600 {
-                    push(10, "recent_activity", format!("source shows activity {}m ago", age / 60), true);
+                    push(
+                        10,
+                        "recent_activity",
+                        format!("source shows activity {}m ago", age / 60),
+                        true,
+                    );
                 } else if age < 86_400 {
-                    push(6, "recent_activity", "source shows activity within 24h".into(), true);
+                    push(
+                        6,
+                        "recent_activity",
+                        "source shows activity within 24h".into(),
+                        true,
+                    );
                 } else {
-                    push(2, "recent_activity", "source-listed activity is older".into(), true);
+                    push(
+                        2,
+                        "recent_activity",
+                        "source-listed activity is older".into(),
+                        true,
+                    );
                 }
             }
 
@@ -899,10 +998,20 @@ impl TempNumberManager {
                 push(8, "favourite", "one of your favourites".into(), true);
             }
             if c.view_count > 0 {
-                push(4, "consulted_before", format!("consulted {}× before", c.view_count), true);
+                push(
+                    4,
+                    "consulted_before",
+                    format!("consulted {}× before", c.view_count),
+                    true,
+                );
             }
             if c.recent_source_error {
-                push(-10, "recent_source_error", "source error recorded recently".into(), true);
+                push(
+                    -10,
+                    "recent_source_error",
+                    "source error recorded recently".into(),
+                    true,
+                );
             }
 
             match &best {
@@ -911,25 +1020,23 @@ impl TempNumberManager {
             }
         }
 
-        let (c, score, mut signals) = best
-            .ok_or_else(|| {
-                NexusError::Internal(
-                    "No eligible number: every known source is disabled or unreachable. \
+        let (c, score, mut signals) = best.ok_or_else(|| {
+            NexusError::Internal(
+                "No eligible number: every known source is disabled or unreachable. \
                      Re-enable a source in Providers or browse the Explorer once it recovers."
-                        .into(),
-                )
-            })?;
+                    .into(),
+            )
+        })?;
         signals.sort_by_key(|s| -(s["points"].as_i64().unwrap_or(0)));
         // r17: top 5 (was 4) so the explicit responsiveness criterion remains
         // visible alongside the stronger evidence signals.
         signals.truncate(5);
 
-        let has_verified = signals
-            .iter()
-            .any(|s| s["signal"] == "inbox_verified");
+        let has_verified = signals.iter().any(|s| s["signal"] == "inbox_verified");
         let has_otp = signals.iter().any(|s| s["signal"] == "otp_evidence");
         let headline = if has_verified && has_otp {
-            "Recently verified inbox with OTP evidence — the strongest observation NEXUS has".to_string()
+            "Recently verified inbox with OTP evidence — the strongest observation NEXUS has"
+                .to_string()
         } else if has_verified {
             "Recently verified inbox — strongest observation NEXUS has".to_string()
         } else if has_otp {
@@ -1003,7 +1110,10 @@ impl TempNumberManager {
                 }
                 Err(e) => {
                     self.record_source_fail(id, &e.to_string());
-                    self.logger.warn("tempnumber", &format!("countries fetch failed for {id}: {e}"));
+                    self.logger.warn(
+                        "tempnumber",
+                        &format!("countries fetch failed for {id}: {e}"),
+                    );
                     let mut rows = self.load_cached_countries(id)?;
                     out.append(&mut rows);
                 }
@@ -1201,8 +1311,9 @@ impl TempNumberManager {
         source_id: Option<&str>,
         refresh: bool,
     ) -> NexusResult<Value> {
-        let e164 = normalize_e164(e164_raw)
-            .ok_or_else(|| NexusError::Validation("Number must be a valid international number.".into()))?;
+        let e164 = normalize_e164(e164_raw).ok_or_else(|| {
+            NexusError::Validation("Number must be a valid international number.".into())
+        })?;
 
         let mut ordered_refs: Vec<(String, String)> = self.db.with_conn(|conn| {
             let mut stmt = conn.prepare(
@@ -1234,18 +1345,16 @@ impl TempNumberManager {
         }
 
         let now_ts = Utc::now().timestamp();
-        let last_fetch: i64 = self
-            .db
-            .with_conn(|conn| {
-                Ok(conn
-                    .query_row(
-                        "SELECT MAX(strftime('%s', fetched_at)) FROM tempnumber_messages WHERE e164=?1",
-                        [&e164],
-                        |r| r.get::<_, Option<i64>>(0),
-                    )
-                    .unwrap_or(None)
-                    .unwrap_or(0))
-            })?;
+        let last_fetch: i64 = self.db.with_conn(|conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT MAX(strftime('%s', fetched_at)) FROM tempnumber_messages WHERE e164=?1",
+                    [&e164],
+                    |r| r.get::<_, Option<i64>>(0),
+                )
+                .unwrap_or(None)
+                .unwrap_or(0))
+        })?;
         let cache_fresh = !refresh && (now_ts - last_fetch) < INBOX_CACHE_TTL_SECS;
 
         let mut per_source_errors: Vec<Value> = Vec::new();
@@ -1255,7 +1364,9 @@ impl TempNumberManager {
                 per_source_errors.push(json!({"source": sid, "error": "source disabled"}));
                 continue;
             }
-            let Some(src) = self.find_source(sid) else { continue };
+            let Some(src) = self.find_source(sid) else {
+                continue;
+            };
             if cache_fresh {
                 let cached = self.load_cached_messages(&e164)?;
                 if !cached.is_empty() {
@@ -1310,8 +1421,10 @@ impl TempNumberManager {
                             self.record_source_restriction(sid, &known_cc, &f);
                         }
                     }
-                    self.logger
-                        .warn("tempnumber", &format!("inbox fetch failed on {sid} for {e164}: {f}"));
+                    self.logger.warn(
+                        "tempnumber",
+                        &format!("inbox fetch failed on {sid} for {e164}: {f}"),
+                    );
                     // fall through to next source that knows this number
                 }
             }
@@ -1320,9 +1433,16 @@ impl TempNumberManager {
         if cache_fresh || !refresh {
             let cached = self.load_cached_messages(&e164)?;
             if !cached.is_empty() {
-                return Ok(self.messages_response(&e164, "cache".into(), cached, true, Some(
-                    "Live sources failed; serving the locally cached copy (public data).".into(),
-                )));
+                return Ok(self.messages_response(
+                    &e164,
+                    "cache".into(),
+                    cached,
+                    true,
+                    Some(
+                        "Live sources failed; serving the locally cached copy (public data)."
+                            .into(),
+                    ),
+                ));
             }
         }
         Err(NexusError::Network(format!(
@@ -1492,7 +1612,10 @@ impl TempNumberManager {
                 conn.execute("DELETE FROM tempnumber_favorites WHERE e164=?1", [&e164])?;
                 Ok(())
             })?;
-            self.emit("favorite_changed", json!({"e164": e164, "favorited": false}));
+            self.emit(
+                "favorite_changed",
+                json!({"e164": e164, "favorited": false}),
+            );
             Ok(json!({"e164": e164, "favorited": false}))
         } else {
             let (cc, cname) = self.resolve_country_for(&e164, country_code, country_name);
@@ -1801,9 +1924,8 @@ impl TempNumberManager {
                 st.last_attempt.insert(fav.e164.clone(), now);
             }
             let refs: Vec<(String, String)> = self.db.with_conn(|conn| {
-                let mut stmt = conn.prepare(
-                    "SELECT source_id, ref_path FROM tempnumber_numbers WHERE e164=?1",
-                )?;
+                let mut stmt = conn
+                    .prepare("SELECT source_id, ref_path FROM tempnumber_numbers WHERE e164=?1")?;
                 let mapped = stmt.query_map([&fav.e164], |r| {
                     Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
                 })?;
@@ -1813,17 +1935,15 @@ impl TempNumberManager {
                 }
                 Ok(vec)
             })?;
-            let before: i64 = self
-                .db
-                .with_conn(|conn| {
-                    Ok(conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM tempnumber_messages WHERE e164=?1",
-                            [&fav.e164],
-                            |r| r.get::<_, i64>(0),
-                        )
-                        .unwrap_or(0))
-                })?;
+            let before: i64 = self.db.with_conn(|conn| {
+                Ok(conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM tempnumber_messages WHERE e164=?1",
+                        [&fav.e164],
+                        |r| r.get::<_, i64>(0),
+                    )
+                    .unwrap_or(0))
+            })?;
             let mut any_attempted = false;
             let (fav_cc, _) = self.resolve_country_for(&fav.e164, None, None);
             for (sid, ref_path) in &refs {
@@ -1836,13 +1956,16 @@ impl TempNumberManager {
                 if !fav_cc.is_empty() {
                     if let Some((_, _, _, last_checked)) = self.load_restriction(sid, &fav_cc) {
                         if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&last_checked) {
-                            if (Utc::now().timestamp() - dt.timestamp()) < RESTRICTION_RECHECK_SECS {
+                            if (Utc::now().timestamp() - dt.timestamp()) < RESTRICTION_RECHECK_SECS
+                            {
                                 continue;
                             }
                         }
                     }
                 }
-                let Some(src) = self.find_source(sid) else { continue };
+                let Some(src) = self.find_source(sid) else {
+                    continue;
+                };
                 self.respect_source_gap(sid).await;
                 any_attempted = true;
                 let started = Instant::now();
@@ -1881,19 +2004,17 @@ impl TempNumberManager {
                 // refs unknown — nothing to poll; leave a note in the logs only
                 continue;
             }
-            let after: i64 = self
-                .db
-                .with_conn(|conn| {
-                    Ok(conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM tempnumber_messages WHERE e164=?1",
-                            [&fav.e164],
-                            |r| r.get::<_, i64>(0),
-                        )
-                        .unwrap_or(0))
-                })?;
+            let after: i64 = self.db.with_conn(|conn| {
+                Ok(conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM tempnumber_messages WHERE e164=?1",
+                        [&fav.e164],
+                        |r| r.get::<_, i64>(0),
+                    )
+                    .unwrap_or(0))
+            })?;
             if after > before {
-                let latest = self.load_cached_messages(&fav.e164)?; 
+                let latest = self.load_cached_messages(&fav.e164)?;
                 let top_otp = latest
                     .first()
                     .and_then(|m| m.otp_candidates.first().map(|c| c.code.clone()));

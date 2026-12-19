@@ -173,5 +173,4 @@ mod tests {
         );
         assert_eq!(subnet("127.0.0.1/0").unwrap()["addresses"], "4294967296");
     }
-    
 }

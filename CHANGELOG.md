@@ -4,7 +4,22 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.56 (attuale)
+## 1.0.0.57 (attuale)
+
+### Novità
+
+- **Agent AI tolta del tutto.** Via Chat, Agent, Nexus Workflow, Team, video 2D, collegamento GitHub e i loro dati (lavori, squadre, statistiche). I vecchi link `#agents` aprono NEXUS AI.
+- **Le mie AI dentro NEXUS AI** (menu ⋯ › My AIs, oppure Settings › My AIs). Aggiungi un servizio con la sua chiave API (NVIDIA, OpenRouter, Groq, Mistral, Gemini o un indirizzo compatibile OpenAI), cerca tra i suoi modelli e scegli quelli che vuoi: compaiono nel menu dei modelli in alto, sotto **My AIs**, e rispondono parola per parola. La chiave resta nel portachiavi del computer e non torna mai nella pagina. Le chiavi già salvate per Agent AI restano.
+- **Stile Mac.** Barra laterale traslucida e righe come nel Finder, barra in alto sottile, e le impostazioni di NEXUS AI fatte come Impostazioni di Sistema: elenco a sinistra con le icone colorate, pagina a destra.
+- **Humanizer più facile da trovare**: anche nel menu ⋯ di NEXUS AI, oltre al pulsante accanto a dove scrivi e su ogni risposta.
+
+### Correzioni
+
+- **Humanizer funziona di nuovo.** Con **Best for each question** (Auto) non c'era un modello scelto e Humanizer diceva sempre "Open AI settings…". Ora usa il primo modello installato in Ollama, oppure la tua AI se l'hai scelta in alto.
+  - Dice il motivo vero: Ollama spento, modello non installato, tempo scaduto, chiave rifiutata, codice di errore.
+  - Accetta anche le risposte dentro ```json, con il ragionamento o con il testo semplice. Fino a 5 minuti per parte invece di 3.
+
+## 1.0.0.56
 
 ### Novità
 

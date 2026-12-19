@@ -4,21 +4,22 @@
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
-use crate::omnibrain_router::{
-    classify_task, epistemic_protocol_for_category, list_memories,
-    load_recent_model_perf, record_routing_telemetry, select_optimal_route,
-    select_pruned_message_indices, OmniSecondaryProvider, REDACTED_SECRET_MASK,
-};
 use crate::omnibrain_policy::{
     compute_policy, goes_in_circles, num_predict_for, numbered_tasks, policy_enabled,
     repeats_endlessly, think_budget_for, PolicyInput,
 };
+use crate::omnibrain_router::{
+    classify_task, epistemic_protocol_for_category, list_memories, load_recent_model_perf,
+    record_routing_telemetry, select_optimal_route, select_pruned_message_indices,
+    OmniSecondaryProvider, REDACTED_SECRET_MASK,
+};
 use crate::omnibrain_tools::{
     run_base64_tool, run_binary_ascii_tool, run_calculators, run_code_tools_on_prompt,
-    run_datetime_tool, run_day_after_tool, run_dimensional_physics_tool, run_document_and_file_tools,
-    run_hardware_sensor_tool, run_hex_converter_tool, run_json_validator_tool,
-    run_statistics_analyzer_tool, run_text_comparison_tool, run_unit_converter_tool,
-    run_vision_inspector_tool, run_web_research_tool, run_word_tool, run_workspace_search_tool, OmniToolOutput,
+    run_datetime_tool, run_day_after_tool, run_dimensional_physics_tool,
+    run_document_and_file_tools, run_hardware_sensor_tool, run_hex_converter_tool,
+    run_json_validator_tool, run_statistics_analyzer_tool, run_text_comparison_tool,
+    run_unit_converter_tool, run_vision_inspector_tool, run_web_research_tool, run_word_tool,
+    run_workspace_search_tool, OmniToolOutput,
 };
 use crate::omnibrain_verifier::{
     run_contradiction_and_claim_auditor, verify_and_reconcile_response,
@@ -772,13 +773,13 @@ pub struct AiManager {
     active_streams: Arc<Mutex<HashMap<String, AbortHandle>>>,
     active_count: Arc<AtomicUsize>,
     /// The AI services of NEXUS Multibrain: their models can answer in the chat too.
-    agents: Arc<std::sync::OnceLock<crate::agents::Agents>>,
+    services: Arc<std::sync::OnceLock<crate::services::Services>>,
 }
 
 impl AiManager {
-    /// Kept for the engine wiring; NEXUS AI itself answers only with the local model.
-    pub fn set_agents(&self, agents: crate::agents::Agents) {
-        let _ = self.agents.set(agents);
+    /// Your own AI services (My AIs): their models can answer in NEXUS AI.
+    pub fn set_services(&self, services: crate::services::Services) {
+        let _ = self.services.set(services);
     }
 
     pub fn new(
@@ -803,7 +804,7 @@ impl AiManager {
             show_cache: Arc::new(Mutex::new(HashMap::new())),
             active_streams: Arc::new(Mutex::new(HashMap::new())),
             active_count: Arc::new(AtomicUsize::new(0)),
-            agents: Arc::new(std::sync::OnceLock::new()),
+            services: Arc::new(std::sync::OnceLock::new()),
         }
     }
 
@@ -1159,8 +1160,8 @@ impl AiManager {
 
         // Resolve active selected model without ever auto-downloading
         let mut active_selected = cfg.selected_model.clone();
-        // Only models on this computer: an old `api:` choice moves to the first local model.
-        if !eligible.is_empty() {
+        // A model of your own AI services stays chosen: it is not on this computer by design.
+        if !eligible.is_empty() && !active_selected.starts_with("api:") {
             let exact_exists = eligible.iter().any(|m| m.name == active_selected);
             if !exact_exists {
                 active_selected = eligible[0].name.clone();
@@ -2285,12 +2286,46 @@ impl AiManager {
             .map(|s| s.trim())
             .filter(|s| !s.is_empty());
 
-        // NEXUS AI answers only with the model on this computer. The models of your AI
-        // services live in Agent AI › Chat; an old `api:` choice falls back to the local one,
-        // and the cloud fallbacks of older versions are not used.
-        let explicit_model_opt = explicit_model_opt.filter(|m| !m.starts_with("api:"));
+        // Online help of older versions is not used: NEXUS AI answers with the model on this
+        // computer, or with one of your own AI services when you choose it (`api:<id>:<model>`).
         cfg_raw.fallback_providers.clear();
-        let api_choice: Option<(String, String)> = None;
+        let api_choice: Option<(String, String)> =
+            match explicit_model_opt.and_then(|m| m.strip_prefix("api:")) {
+                Some(rest) => {
+                    let (pid, model) = rest
+                        .split_once(':')
+                        .filter(|(p, m)| !p.is_empty() && !m.trim().is_empty())
+                        .ok_or_else(|| NexusError::Validation("Choose the model again.".into()))?;
+                    let services = self
+                        .services
+                        .get()
+                        .ok_or_else(|| NexusError::Internal("Your AIs are not ready.".into()))?;
+                    let (p, key) = services.chat_target(pid)?;
+                    let id = format!("api-{pid}");
+                    cfg_raw.fallback_providers.insert(
+                        0,
+                        crate::omnibrain_router::OmniSecondaryProvider {
+                            id: id.clone(),
+                            name: p.name.clone(),
+                            kind: "openai_compatible".into(),
+                            base_url: p.base_url.clone(),
+                            api_key: key.unwrap_or_default(),
+                            default_model: model.trim().to_string(),
+                            supports_vision: false,
+                            enabled: true,
+                            cost_per_1k_input_usd: 0.0,
+                            cost_per_1k_output_usd: 0.0,
+                        },
+                    );
+                    Some((id, model.trim().to_string()))
+                }
+                None => None,
+            };
+        let explicit_model_opt = if api_choice.is_some() {
+            None
+        } else {
+            explicit_model_opt
+        };
 
         let effective_routing_mode = if api_choice.is_some() {
             "api".to_string()
@@ -2379,8 +2414,9 @@ impl AiManager {
         // A list of questions needs room for every answer.
         let tasks = numbered_tasks(&effective_prompt);
         if tasks > 0 {
-            response_policy.soft_output_budget_tokens =
-                response_policy.soft_output_budget_tokens.max((tasks as u32 * 170).min(4000));
+            response_policy.soft_output_budget_tokens = response_policy
+                .soft_output_budget_tokens
+                .max((tasks as u32 * 170).min(4000));
         }
         let answer_room = num_predict_for(response_policy.soft_output_budget_tokens);
         let think_room = think_budget_for(response_policy.effort, tasks);
@@ -2764,7 +2800,12 @@ impl AiManager {
         } else if omnibrain_policy_on && req.num_ctx.is_none() {
             (needed.div_ceil(2048) * 2048, think_room)
         } else {
-            (effective_num_ctx, effective_num_ctx.saturating_sub(fixed).clamp(500, think_room))
+            (
+                effective_num_ctx,
+                effective_num_ctx
+                    .saturating_sub(fixed)
+                    .clamp(500, think_room),
+            )
         };
 
         let task = tokio::spawn(async move {
@@ -3053,7 +3094,9 @@ impl AiManager {
                     Some(&meta_obj),
                 );
                 let _ = tx
-                    .send(json!({ "type": "verification", "report": ver_report }).to_string() + "\n")
+                    .send(
+                        json!({ "type": "verification", "report": ver_report }).to_string() + "\n",
+                    )
                     .await;
                 let _ = tx
                     .send(
@@ -3455,7 +3498,9 @@ impl AiManager {
                                         total_duration_ms: total_duration,
                                         load_duration_ms: load_duration.map(|ns| ns / 1_000_000),
                                     });
-                                    if obj.get("done_reason").and_then(|v| v.as_str()) == Some("length") {
+                                    if obj.get("done_reason").and_then(|v| v.as_str())
+                                        == Some("length")
+                                    {
                                         stuck = Some("out of room");
                                     }
                                     saw_done = true;
@@ -3616,7 +3661,15 @@ impl AiManager {
                         &mut ttft_ms,
                         turn_started,
                         &mut |c: &str, t: &str| {
-                            let _ = flush_mgr.update_assistant_message(&flush_id, &flush_conv, c, t, "generating", None, None);
+                            let _ = flush_mgr.update_assistant_message(
+                                &flush_id,
+                                &flush_conv,
+                                c,
+                                t,
+                                "generating",
+                                None,
+                                None,
+                            );
                         },
                     )
                     .await;
@@ -3627,7 +3680,8 @@ impl AiManager {
                                 + ((c_tok as f64) / 1000.0) * sec.cost_per_1k_output_usd;
                             let secs = turn_started.elapsed().as_secs_f64();
                             final_stats = Some(AiGenerationStats {
-                                tokens_per_sec: (c_tok > 0 && secs > 0.0).then(|| ((c_tok as f64 / secs) * 10.0).round() / 10.0),
+                                tokens_per_sec: (c_tok > 0 && secs > 0.0)
+                                    .then(|| ((c_tok as f64 / secs) * 10.0).round() / 10.0),
                                 eval_count: (c_tok > 0).then_some(c_tok),
                                 prompt_eval_count: (p_tok > 0).then_some(p_tok),
                                 total_duration_ms: Some(turn_started.elapsed().as_millis() as u64),
@@ -3710,7 +3764,10 @@ impl AiManager {
             // Senior review of technical answers: the same model rereads its draft against
             // the verified tool results. It never blocks: on timeout the draft stays.
             let mut review_meta = Value::Null;
-            if cfg_raw.verification_enabled && final_state.0 == "completed" && active_provider == "ollama" {
+            if cfg_raw.verification_enabled
+                && final_state.0 == "completed"
+                && active_provider == "ollama"
+            {
                 if let Some(field) = crate::science::field_of(&effective_prompt) {
                     let review = crate::science::review::review(
                         &client,
@@ -4155,7 +4212,10 @@ fn build_tool_grounded_section(tool_outputs: &[OmniToolOutput]) -> Option<String
 /// second go without thinking. The end is left out: that is where it got stuck.
 fn with_own_notes(messages: &[Value], thinking: &str) -> Vec<Value> {
     let total = thinking.chars().count();
-    let notes: String = thinking.chars().take(total.saturating_sub(1800).min(9000)).collect();
+    let notes: String = thinking
+        .chars()
+        .take(total.saturating_sub(1800).min(9000))
+        .collect();
     let mut order = String::from(
         "Write the final answer to the user's last message now, complete, every point in order. No reasoning out loud. If you are unsure of a fact, say that you do not know it.",
     );
@@ -4402,16 +4462,25 @@ async fn stream_openai_compatible(
     flush: &mut (dyn FnMut(&str, &str) + Send),
 ) -> Result<(u64, u64), String> {
     let base = provider.base_url.trim().trim_end_matches('/');
-    let url = if base.ends_with("/chat/completions") { base.to_string() } else { format!("{base}/chat/completions") };
+    let url = if base.ends_with("/chat/completions") {
+        base.to_string()
+    } else {
+        format!("{base}/chat/completions")
+    };
     let local = url::Url::parse(&url)
         .ok()
-        .and_then(|u| u.host_str().map(|h| matches!(h, "127.0.0.1" | "localhost" | "[::1]")))
+        .and_then(|u| {
+            u.host_str()
+                .map(|h| matches!(h, "127.0.0.1" | "localhost" | "[::1]"))
+        })
         .unwrap_or(false);
     let mut builder = reqwest::Client::builder().connect_timeout(Duration::from_secs(10));
     if local {
         builder = builder.no_proxy();
     }
-    let client = builder.build().map_err(|e| format!("HTTP client error: {e}"))?;
+    let client = builder
+        .build()
+        .map_err(|e| format!("HTTP client error: {e}"))?;
     let mut payload = json!({"model": provider.default_model, "messages": messages, "temperature": temperature, "stream": true});
     if let Some(mt) = max_tokens {
         payload["max_tokens"] = json!(mt);
@@ -4430,20 +4499,39 @@ async fn stream_openai_compatible(
             }
             Ok(r) => {
                 let code = r.status().as_u16();
-                let wait = r.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse::<u64>().ok());
+                let wait = r
+                    .headers()
+                    .get("retry-after")
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|v| v.trim().parse::<u64>().ok());
                 let body = r.text().await.unwrap_or_default();
                 let msg = serde_json::from_str::<Value>(&body)
                     .ok()
-                    .and_then(|v| v["error"]["message"].as_str().or_else(|| v["error"].as_str()).or_else(|| v["message"].as_str()).map(String::from))
+                    .and_then(|v| {
+                        v["error"]["message"]
+                            .as_str()
+                            .or_else(|| v["error"].as_str())
+                            .or_else(|| v["message"].as_str())
+                            .map(String::from)
+                    })
                     .unwrap_or_else(|| body.chars().take(200).collect());
                 last = match code {
                     401 | 403 => format!("{} did not accept the key.", provider.name),
-                    404 => format!("{} does not have the model {}.", provider.name, provider.default_model),
-                    429 => format!("{} says too many requests right now. Try again in a moment.", provider.name),
+                    404 => format!(
+                        "{} does not have the model {}.",
+                        provider.name, provider.default_model
+                    ),
+                    429 => format!(
+                        "{} says too many requests right now. Try again in a moment.",
+                        provider.name
+                    ),
                     _ => format!("{} answered {code}: {msg}", provider.name),
                 };
                 if matches!(code, 429 | 500 | 502 | 503 | 504) && attempt < 2 {
-                    tokio::time::sleep(Duration::from_secs(wait.unwrap_or(2 + attempt as u64 * 4).min(20))).await;
+                    tokio::time::sleep(Duration::from_secs(
+                        wait.unwrap_or(2 + attempt as u64 * 4).min(20),
+                    ))
+                    .await;
                     continue;
                 }
                 return Err(last);
@@ -4458,11 +4546,21 @@ async fn stream_openai_compatible(
         }
     }
     let resp = resp.ok_or(last)?;
-    let is_sse = resp.headers().get("content-type").and_then(|v| v.to_str().ok()).map(|v| v.contains("event-stream")).unwrap_or(false);
+    let is_sse = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.contains("event-stream"))
+        .unwrap_or(false);
     let mut splitter = ThinkTagStreamSplitter::default();
     let (mut p_tok, mut c_tok) = (0u64, 0u64);
     let mut last_flush = Instant::now();
-    let send_piece = |kind: &str, piece: &str, content: &mut String, thinking: &mut String, ttft: &mut Option<f64>| -> Option<String> {
+    let send_piece = |kind: &str,
+                      piece: &str,
+                      content: &mut String,
+                      thinking: &mut String,
+                      ttft: &mut Option<f64>|
+     -> Option<String> {
         if piece.is_empty() {
             return None;
         }
@@ -4477,18 +4575,31 @@ async fn stream_openai_compatible(
         Some(json!({"type": kind, "delta": piece}).to_string() + "\n")
     };
     if !is_sse {
-        let v: Value = resp.json().await.map_err(|e| format!("{} sent an answer NEXUS cannot read: {e}", provider.name))?;
-        let text = v["choices"][0]["message"]["content"].as_str().unwrap_or_default();
+        let v: Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("{} sent an answer NEXUS cannot read: {e}", provider.name))?;
+        let text = v["choices"][0]["message"]["content"]
+            .as_str()
+            .unwrap_or_default();
         let (t, a) = splitter.push(text);
         let (t2, a2) = splitter.finish();
-        for (kind, piece) in [("thinking", t), ("token", a), ("thinking", t2), ("token", a2)] {
+        for (kind, piece) in [
+            ("thinking", t),
+            ("token", a),
+            ("thinking", t2),
+            ("token", a2),
+        ] {
             if let Some(line) = send_piece(kind, &piece, content, thinking, ttft_ms) {
                 if tx.send(line).await.is_err() {
                     return Err(STREAM_CANCELLED.into());
                 }
             }
         }
-        return Ok((v["usage"]["prompt_tokens"].as_u64().unwrap_or(0), v["usage"]["completion_tokens"].as_u64().unwrap_or(0)));
+        return Ok((
+            v["usage"]["prompt_tokens"].as_u64().unwrap_or(0),
+            v["usage"]["completion_tokens"].as_u64().unwrap_or(0),
+        ));
     }
     let mut stream = resp.bytes_stream();
     let mut buf: Vec<u8> = Vec::with_capacity(4096);
@@ -4496,21 +4607,35 @@ async fn stream_openai_compatible(
     while !done {
         let next = match tokio::time::timeout(Duration::from_secs(120), stream.next()).await {
             Ok(Some(Ok(chunk))) => chunk,
-            Ok(Some(Err(e))) => return Err(format!("The answer from {} was cut off: {e}", provider.name)),
+            Ok(Some(Err(e))) => {
+                return Err(format!(
+                    "The answer from {} was cut off: {e}",
+                    provider.name
+                ))
+            }
             Ok(None) => break,
-            Err(_) => return Err(format!("{} stopped sending for two minutes.", provider.name)),
+            Err(_) => {
+                return Err(format!(
+                    "{} stopped sending for two minutes.",
+                    provider.name
+                ))
+            }
         };
         buf.extend_from_slice(&next);
         while let Some(pos) = buf.iter().position(|&b| b == b'\n') {
             let line_bytes: Vec<u8> = buf.drain(..=pos).collect();
             let line = String::from_utf8_lossy(&line_bytes);
-            let Some(data) = line.trim().strip_prefix("data:") else { continue };
+            let Some(data) = line.trim().strip_prefix("data:") else {
+                continue;
+            };
             let data = data.trim();
             if data == "[DONE]" {
                 done = true;
                 break;
             }
-            let Ok(v) = serde_json::from_str::<Value>(data) else { continue };
+            let Ok(v) = serde_json::from_str::<Value>(data) else {
+                continue;
+            };
             if let Some(err) = v["error"]["message"].as_str() {
                 return Err(format!("{}: {err}", provider.name));
             }
@@ -4519,9 +4644,18 @@ async fn stream_openai_compatible(
                 c_tok = u["completion_tokens"].as_u64().unwrap_or(c_tok);
             }
             let delta = &v["choices"][0]["delta"];
-            let reasoning = delta["reasoning_content"].as_str().or_else(|| delta["reasoning"].as_str()).unwrap_or_default().to_string();
-            let (inline_think, answer) = splitter.push(delta["content"].as_str().unwrap_or_default());
-            for (kind, piece) in [("thinking", reasoning), ("thinking", inline_think), ("token", answer)] {
+            let reasoning = delta["reasoning_content"]
+                .as_str()
+                .or_else(|| delta["reasoning"].as_str())
+                .unwrap_or_default()
+                .to_string();
+            let (inline_think, answer) =
+                splitter.push(delta["content"].as_str().unwrap_or_default());
+            for (kind, piece) in [
+                ("thinking", reasoning),
+                ("thinking", inline_think),
+                ("token", answer),
+            ] {
                 if let Some(out) = send_piece(kind, &piece, content, thinking, ttft_ms) {
                     if tx.send(out).await.is_err() {
                         return Err(STREAM_CANCELLED.into());
@@ -4841,7 +4975,10 @@ mod tests {
     /// nine, used up its room and left no answer, under a "checked" mark.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_model_stuck_in_its_thinking_still_answers() {
-        use axum::{routing::{get, post}, Json, Router};
+        use axum::{
+            routing::{get, post},
+            Json, Router,
+        };
         use std::sync::{Arc, Mutex};
         let dir = tempfile::tempdir().unwrap();
         let db = Database::open(&dir.path().join("exam.db")).unwrap();
@@ -4877,7 +5014,11 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        ai.save_config(&AiRuntimeConfig { endpoint_url: format!("http://{addr}"), ..AiRuntimeConfig::default() }).unwrap();
+        ai.save_config(&AiRuntimeConfig {
+            endpoint_url: format!("http://{addr}"),
+            ..AiRuntimeConfig::default()
+        })
+        .unwrap();
 
         let ask = |text: &str| AiStreamChatRequest {
             stream_id: None,
@@ -4902,25 +5043,50 @@ mod tests {
             thinking += usize::from(l.contains("\"type\":\"thinking\""));
         }
         assert!(thinking < 400, "the loop went on for {thinking} pieces");
-        let detail = |i: usize| ai.get_conversation(&ai.list_conversations().unwrap()[i].id).unwrap().messages[1].clone();
+        let detail = |i: usize| {
+            ai.get_conversation(&ai.list_conversations().unwrap()[i].id)
+                .unwrap()
+                .messages[1]
+                .clone()
+        };
         let m = detail(0);
         assert_eq!(m.status, "completed");
         assert!(m.content.contains("orebberelotorra"));
         let meta = serde_json::to_value(&m).unwrap()["metadata"].clone();
         assert_eq!(meta["verification"]["status"], "verified");
         let tools = meta["tools"].to_string();
-        assert!(tools.contains("calculator") && tools.contains("word_inspector") && !tools.contains("json_validator"), "{tools}");
+        assert!(
+            tools.contains("calculator")
+                && tools.contains("word_inspector")
+                && !tools.contains("json_validator"),
+            "{tools}"
+        );
         {
             let sent = seen.lock().unwrap();
             assert_eq!((sent.len(), &sent[1]["think"]), (2, &json!(false)));
-            assert!(sent[0]["options"]["num_predict"].as_i64() > sent[1]["options"]["num_predict"].as_i64());
-            assert!(sent[1]["messages"][0]["content"].as_str().unwrap().contains("Question one gives -1534952971"));
+            assert!(
+                sent[0]["options"]["num_predict"].as_i64()
+                    > sent[1]["options"]["num_predict"].as_i64()
+            );
+            assert!(sent[1]["messages"][0]["content"]
+                .as_str()
+                .unwrap()
+                .contains("Question one gives -1534952971"));
         }
 
         // An answer cut by its length limit says so and can be continued.
-        let mut rx = ai.start_chat_stream(AiStreamChatRequest { thinking_enabled: Some(false), ..ask("CUT-ME: spiegami tutta la storia di Ravenna") }).await.unwrap();
+        let mut rx = ai
+            .start_chat_stream(AiStreamChatRequest {
+                thinking_enabled: Some(false),
+                ..ask("CUT-ME: spiegami tutta la storia di Ravenna")
+            })
+            .await
+            .unwrap();
         while rx.recv().await.is_some() {}
         let all: Vec<_> = (0..2).map(detail).collect();
-        assert!(all.iter().any(|m| m.status == "interrupted" && m.error_msg.as_deref().is_some_and(|e| e.contains("length limit"))));
+        assert!(all.iter().any(|m| m.status == "interrupted"
+            && m.error_msg
+                .as_deref()
+                .is_some_and(|e| e.contains("length limit"))));
     }
 }

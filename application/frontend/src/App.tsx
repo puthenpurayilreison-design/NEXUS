@@ -37,7 +37,7 @@ import {
   Unlock,
   X,
   Smartphone,
-  Brain,
+
 } from 'lucide-react';
 import {
   AppNotification,
@@ -90,7 +90,6 @@ import { nexusAiStore, useNexusAiStore } from './api/aiService';
 const MODULE_LOADERS = {
   transfers: () => import('./modules/Transfers').then(m => ({default:m.Transfers})),
   ai: () => import('./modules/AiAssistant').then((m) => ({ default: m.AiAssistant })),
-  agents: () => import('./modules/Agents').then((m) => ({ default: m.Agents })),
   media: () =>
     import('./modules/MediaDownloader').then((m) => ({ default: m.MediaDownloader })),
   live: () =>
@@ -122,7 +121,6 @@ const MODULE_LOADERS = {
 
 const Transfers = React.lazy(MODULE_LOADERS.transfers);
 const AiAssistant = React.lazy(MODULE_LOADERS.ai);
-const Agents = React.lazy(MODULE_LOADERS.agents);
 const MediaDownloader = React.lazy(MODULE_LOADERS.media);
 const NexusLive = React.lazy(MODULE_LOADERS.live);
 const DownloadManager = React.lazy(MODULE_LOADERS.downloads);
@@ -165,7 +163,6 @@ interface UiToast {
 const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   { id: 'home', label: 'Home', subtitle: 'Overview', group: 'Home', icon: Home },
   { id: 'ai', label: 'NEXUS AI', subtitle: 'Runs on this computer', group: 'Core & Intelligence', icon: Bot },
-  { id: 'agents', label: 'Agent AI', subtitle: 'Chat, Agent and Nexus Workflow', group: 'Core & Intelligence', icon: Brain },
   { id: 'analyzer', label: 'PC Analyzer', subtitle: 'Hardware and performance', group: 'Core & Intelligence', icon: Cpu },
   { id: 'media', label: 'Media Downloader', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
   { id: 'transfers', label: 'NEXUS Transfers', subtitle: 'Send a file with a link that expires', group: 'Media & Transfers', icon: Send },
@@ -212,10 +209,7 @@ function resolveRouteFromHash(rawHash: string): {
 } {
   const clean = rawHash.replace(/^#\/?/, '').trim().toLowerCase();
   if (!clean) return { moduleId: null };
-  if (['multibrain', 'nexus-multibrain', 'agents', 'agent-ai', 'agentai', 'workflow'].includes(clean)) {
-    return { moduleId: 'agents' };
-  }
-  if (clean === 'ai' || clean === 'nexus-ai' || clean === 'ollama') {
+  if (['ai', 'nexus-ai', 'ollama', 'multibrain', 'nexus-multibrain', 'agents', 'agent-ai', 'agentai', 'workflow'].includes(clean)) {
     return { moduleId: 'ai' };
   }
   if (clean === 'vault' || clean === 'pc-vault' || clean === 'private-vault') {
@@ -1351,7 +1345,6 @@ export const App: React.FC = () => {
                   <AiAssistant settings={settings} notify={notify} />
                 )}
                 {activeModule === 'transfers' && <Transfers/>}
-                {activeModule === 'agents' && <Agents />}
                 {activeModule === 'media' && (
                   <MediaDownloader
                     onNavigate={navigateToModule}

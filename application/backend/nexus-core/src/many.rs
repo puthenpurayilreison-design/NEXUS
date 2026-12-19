@@ -52,9 +52,18 @@ impl Map {
         // Small enough to share out evenly, large enough that asking costs little.
         let size = (total / 64).clamp(1024 * 1024, 24 * 1024 * 1024);
         let pieces = (0..total.div_ceil(size))
-            .map(|i| Piece { start: i * size, end: ((i + 1) * size).min(total), at: i * size, taken: false })
+            .map(|i| Piece {
+                start: i * size,
+                end: ((i + 1) * size).min(total),
+                at: i * size,
+                taken: false,
+            })
             .collect();
-        Self { total, version, pieces }
+        Self {
+            total,
+            version,
+            pieces,
+        }
     }
     pub fn read(part: &Path) -> Option<Self> {
         let m: Self = serde_json::from_slice(&std::fs::read(map_path(part)).ok()?).ok()?;
@@ -84,9 +93,16 @@ impl Map {
 
 /// Which version of the file a server is talking about.
 pub fn version_of(r: &reqwest::Response) -> Option<String> {
-    let get = |h| r.headers().get(h).and_then(|v| v.to_str().ok()).map(String::from);
+    let get = |h| {
+        r.headers()
+            .get(h)
+            .and_then(|v| v.to_str().ok())
+            .map(String::from)
+    };
     // A weak mark only says "about the same": not enough to put pieces together.
-    get(ETAG).filter(|e| !e.starts_with("W/")).or_else(|| get(LAST_MODIFIED))
+    get(ETAG)
+        .filter(|e| !e.starts_with("W/"))
+        .or_else(|| get(LAST_MODIFIED))
 }
 
 /// Holds everybody back together when a speed limit is set.
@@ -135,20 +151,35 @@ impl Shared {
         let mut m = self.map();
         let free = |p: &Piece| !p.taken && p.at < p.end;
         let i = after
-            .and_then(|end| m.pieces.iter().position(|p| p.start == end && p.at == p.start && free(p)))
+            .and_then(|end| {
+                m.pieces
+                    .iter()
+                    .position(|p| p.start == end && p.at == p.start && free(p))
+            })
             .or_else(|| m.pieces.iter().position(free));
         if let Some(i) = i {
             m.pieces[i].taken = true;
             return Some(i);
         }
-        let (i, left) = m.pieces.iter().enumerate().filter(|(_, p)| p.taken).map(|(i, p)| (i, p.end - p.at)).max_by_key(|x| x.1)?;
+        let (i, left) = m
+            .pieces
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.taken)
+            .map(|(i, p)| (i, p.end - p.at))
+            .max_by_key(|x| x.1)?;
         if left < 2 * 1024 * 1024 {
             return None;
         }
         let end = m.pieces[i].end;
         let cut = end - left / 2;
         m.pieces[i].end = cut;
-        m.pieces.push(Piece { start: cut, end, at: cut, taken: true });
+        m.pieces.push(Piece {
+            start: cut,
+            end,
+            at: cut,
+            taken: true,
+        });
         Some(m.pieces.len() - 1)
     }
     fn say(&self, text: String) {
@@ -171,7 +202,11 @@ async fn connection(s: Arc<Shared>, first: Option<reqwest::Response>) {
     let mut open: Option<Open> = first.map(|r| (r, None));
     let mut end_before = open.as_ref().map(|_| 0);
     let mut tries = 0;
-    let mut file = match tokio::fs::OpenOptions::new().write(true).open(&s.part).await {
+    let mut file = match tokio::fs::OpenOptions::new()
+        .write(true)
+        .open(&s.part)
+        .await
+    {
         Ok(f) => f,
         Err(e) => return s.say(e.to_string()),
     };
@@ -205,7 +240,12 @@ async fn connection(s: Arc<Shared>, first: Option<reqwest::Response>) {
     }
 }
 
-async fn piece(s: &Shared, i: usize, open: &mut Option<Open>, file: &mut tokio::fs::File) -> Result<(), String> {
+async fn piece(
+    s: &Shared,
+    i: usize,
+    open: &mut Option<Open>,
+    file: &mut tokio::fs::File,
+) -> Result<(), String> {
     let (at, version, total) = {
         let m = s.map();
         (m.pieces[i].at, m.version.clone(), m.total)
@@ -218,21 +258,33 @@ async fn piece(s: &Shared, i: usize, open: &mut Option<Open>, file: &mut tokio::
             if let Some(v) = version {
                 q = q.header(IF_RANGE, v);
             }
-            let r = tokio::time::timeout(STALL, q.send()).await.map_err(|_| "The server did not answer.".to_string())?.map_err(|e| e.to_string())?;
+            let r = tokio::time::timeout(STALL, q.send())
+                .await
+                .map_err(|_| "The server did not answer.".to_string())?
+                .map_err(|e| e.to_string())?;
             if r.status() != StatusCode::PARTIAL_CONTENT {
                 return Err(match r.status() {
                     StatusCode::OK => "#The file on the server has changed.".into(),
                     c => format!("#Server returned HTTP {c}"),
                 });
             }
-            let says = r.headers().get(CONTENT_RANGE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
-            if !says.starts_with(&format!("bytes {at}-")) || !(says.ends_with(&format!("/{total}")) || says.ends_with("/*")) {
+            let says = r
+                .headers()
+                .get(CONTENT_RANGE)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_string();
+            if !says.starts_with(&format!("bytes {at}-"))
+                || !(says.ends_with(&format!("/{total}")) || says.ends_with("/*"))
+            {
                 return Err("#The server sent another part than it was asked for.".into());
             }
             (r, None)
         }
     };
-    file.seek(std::io::SeekFrom::Start(at)).await.map_err(|e| e.to_string())?;
+    file.seek(std::io::SeekFrom::Start(at))
+        .await
+        .map_err(|e| e.to_string())?;
     let mut at = at;
     loop {
         if s.stop.load(Ordering::Relaxed) {
@@ -240,13 +292,20 @@ async fn piece(s: &Shared, i: usize, open: &mut Option<Open>, file: &mut tokio::
         }
         let data = match rest.take() {
             Some(d) => Some(d),
-            None => tokio::time::timeout(STALL, resp.chunk()).await.map_err(|_| "No data arrived for a while.".to_string())?.map_err(|e| format!("Transfer interrupted: {e}"))?,
+            None => tokio::time::timeout(STALL, resp.chunk())
+                .await
+                .map_err(|_| "No data arrived for a while.".to_string())?
+                .map_err(|e| format!("Transfer interrupted: {e}"))?,
         };
-        let Some(data) = data else { return Err("Transfer interrupted: the server hung up.".into()) };
+        let Some(data) = data else {
+            return Err("Transfer interrupted: the server hung up.".into());
+        };
         // Somebody may have taken the second half of this piece in the meantime.
         let end = s.map().pieces[i].end;
         let n = (end.saturating_sub(at) as usize).min(data.len());
-        file.write_all(&data[..n]).await.map_err(|e| e.to_string())?;
+        file.write_all(&data[..n])
+            .await
+            .map_err(|e| e.to_string())?;
         file.flush().await.map_err(|e| e.to_string())?;
         at += n as u64;
         let finished = {
@@ -272,10 +331,23 @@ pub enum End {
 
 /// Runs until the file is whole, `asked_to_stop` says so, or nobody gets any further.
 /// `tell` gets the bytes that are here, about seven times a second.
-pub async fn fetch(client: reqwest::Client, url: &str, part: &Path, map: Map, first: Option<reqwest::Response>, brake: Arc<Brake>, mut asked_to_stop: impl FnMut() -> bool, mut tell: impl FnMut(u64)) -> NexusResult<End> {
+pub async fn fetch(
+    client: reqwest::Client,
+    url: &str,
+    part: &Path,
+    map: Map,
+    first: Option<reqwest::Response>,
+    brake: Arc<Brake>,
+    mut asked_to_stop: impl FnMut() -> bool,
+    mut tell: impl FnMut(u64),
+) -> NexusResult<End> {
     let total = map.total;
     {
-        let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(part)?;
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(part)?;
         f.set_len(total)?;
     }
     map.keep(part)?;
@@ -308,7 +380,11 @@ pub async fn fetch(client: reqwest::Client, url: &str, part: &Path, map: Map, fi
         let got = s.map().done();
         // They join one after the other: a server that is in trouble is not stormed.
         let refused = s.alive.load(Ordering::SeqCst) < count;
-        if count < CONNECTIONS && !refused && begun.elapsed() > Duration::from_millis(90 * count as u64) && got < total {
+        if count < CONNECTIONS
+            && !refused
+            && begun.elapsed() > Duration::from_millis(90 * count as u64)
+            && got < total
+        {
             add(None, &mut team);
             count += 1;
         }
@@ -328,14 +404,22 @@ pub async fn fetch(client: reqwest::Client, url: &str, part: &Path, map: Map, fi
                 return Ok(End::Stopped);
             }
             let why = s.trouble.lock().unwrap_or_else(|e| e.into_inner()).take();
-            return Err(NexusError::Network(format!("{} Resume continues from here.", why.unwrap_or_else(|| "The transfer stopped.".into()))));
+            return Err(NexusError::Network(format!(
+                "{} Resume continues from here.",
+                why.unwrap_or_else(|| "The transfer stopped.".into())
+            )));
         }
         if kept.elapsed() > Duration::from_secs(2) {
             kept = Instant::now();
             // First the data, then the note that says it is there.
             let now = s.map().clone();
             let p = part.to_path_buf();
-            let _ = tokio::task::spawn_blocking(move || std::fs::File::open(&p).and_then(|f| f.sync_data()).and_then(|_| now.keep(&p))).await;
+            let _ = tokio::task::spawn_blocking(move || {
+                std::fs::File::open(&p)
+                    .and_then(|f| f.sync_data())
+                    .and_then(|_| now.keep(&p))
+            })
+            .await;
         }
     }
 }

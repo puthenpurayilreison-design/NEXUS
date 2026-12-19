@@ -43,16 +43,7 @@ const REPORT_REASONS_MAX: usize = 20;
 // ---------------------------------------------------------------------------
 
 const SECRET_QUERY_KEYS: [&str; 10] = [
-    "password",
-    "pass",
-    "pwd",
-    "token",
-    "auth",
-    "apikey",
-    "api_key",
-    "key",
-    "session",
-    "user",
+    "password", "pass", "pwd", "token", "auth", "apikey", "api_key", "key", "session", "user",
 ];
 
 /// Redact credentials from a URL before it is logged or persisted into a
@@ -76,18 +67,14 @@ pub fn redact_url_for_log(raw: &str) -> String {
         .into_iter()
         .map(|(k, v)| (k.into_owned(), v.into_owned()))
         .collect();
-    if pairs.iter().any(|(k, _)| {
-        SECRET_QUERY_KEYS
-            .iter()
-            .any(|s| k.eq_ignore_ascii_case(s))
-    }) {
+    if pairs
+        .iter()
+        .any(|(k, _)| SECRET_QUERY_KEYS.iter().any(|s| k.eq_ignore_ascii_case(s)))
+    {
         let redacted: Vec<String> = pairs
             .iter()
             .map(|(k, v)| {
-                if SECRET_QUERY_KEYS
-                    .iter()
-                    .any(|s| k.eq_ignore_ascii_case(s))
-                {
+                if SECRET_QUERY_KEYS.iter().any(|s| k.eq_ignore_ascii_case(s)) {
                     format!("{}=REDACTED", k)
                 } else {
                     format!("{}={}", k, v)
@@ -127,11 +114,7 @@ pub fn validate_public_http_url(raw: &str) -> Result<String, NexusError> {
     }
     // Resolve every address; DNS rebinding is re-checked per redirect hop by
     // the redirect policy below.
-    let host_port = format!(
-        "{}:{}",
-        host,
-        parsed.port_or_known_default().unwrap_or(80)
-    );
+    let host_port = format!("{}:{}", host, parsed.port_or_known_default().unwrap_or(80));
     let addrs: Vec<std::net::SocketAddr> = std::net::ToSocketAddrs::to_socket_addrs(&host_port)
         .map_err(|e| NexusError::Network(format!("DNS resolution failed: {}", e)))?
         .collect();
@@ -214,13 +197,19 @@ async fn fetch_bytes_limited(
 /// lossy otherwise) — M3U playlists in the wild use all of these.
 pub fn decode_playlist_bytes(bytes: &[u8]) -> String {
     if bytes.starts_with(&[0xFF, 0xFE]) {
-        String::from_utf16_lossy(&bytes[2..].chunks(2).map(|c| {
-            u16::from_le_bytes([c[0], *c.get(1).unwrap_or(&0)])
-        }).collect::<Vec<u16>>())
+        String::from_utf16_lossy(
+            &bytes[2..]
+                .chunks(2)
+                .map(|c| u16::from_le_bytes([c[0], *c.get(1).unwrap_or(&0)]))
+                .collect::<Vec<u16>>(),
+        )
     } else if bytes.starts_with(&[0xFE, 0xFF]) {
-        String::from_utf16_lossy(&bytes[2..].chunks(2).map(|c| {
-            u16::from_be_bytes([c[0], *c.get(1).unwrap_or(&0)])
-        }).collect::<Vec<u16>>())
+        String::from_utf16_lossy(
+            &bytes[2..]
+                .chunks(2)
+                .map(|c| u16::from_be_bytes([c[0], *c.get(1).unwrap_or(&0)]))
+                .collect::<Vec<u16>>(),
+        )
     } else {
         String::from_utf8_lossy(bytes).into_owned()
     }
@@ -289,8 +278,7 @@ pub fn parse_m3u_text(text: &str) -> (Vec<M3uEntry>, Vec<(usize, String)>) {
                 tvg_id: parse_extinf_attr_value(line, "tvg-id"),
                 tvg_name: parse_extinf_attr_value(line, "tvg-name"),
                 logo_url: parse_extinf_attr_value(line, "tvg-logo"),
-                group: parse_extinf_attr_value(line, "group-title")
-                    .or_else(|| last_group.clone()),
+                group: parse_extinf_attr_value(line, "group-title").or_else(|| last_group.clone()),
                 country: parse_extinf_attr_value(line, "tvg-country"),
                 language: parse_extinf_attr_value(line, "tvg-language"),
             };
@@ -395,12 +383,9 @@ fn parse_xmltv_time(raw: &str) -> Option<String> {
     } else {
         0
     };
-    let naive = chrono::NaiveDate::from_ymd_opt(y, mo, d)?
-        .and_hms_opt(h, mi, s)?;
+    let naive = chrono::NaiveDate::from_ymd_opt(y, mo, d)?.and_hms_opt(h, mi, s)?;
     use chrono::TimeZone;
-    let utc = chrono::Utc
-        .from_local_datetime(&naive)
-        .single()?
+    let utc = chrono::Utc.from_local_datetime(&naive).single()?
         - chrono::Duration::seconds(offset_secs as i64);
     Some(utc.to_rfc3339())
 }
@@ -545,10 +530,9 @@ pub fn classify_probe(status: Option<u16>, detail: &str) -> (HealthState, String
             HealthState::Unavailable,
             "Blocked for legal/geo reasons (451)".into(),
         ),
-        Some(c) if (500..600).contains(&c) => (
-            HealthState::TemporaryError,
-            format!("Server error ({})", c),
-        ),
+        Some(c) if (500..600).contains(&c) => {
+            (HealthState::TemporaryError, format!("Server error ({})", c))
+        }
         Some(c) => (
             HealthState::TemporaryError,
             format!("Unexpected HTTP status ({})", c),
@@ -669,7 +653,12 @@ impl LiveManager {
     }
 
     /// Import an M3U playlist from a remote URL or a local file (exactly one).
-    pub async fn import_m3u(&self, name: &str, url: Option<&str>, file_path: Option<&str>) -> NexusResult<Value> {
+    pub async fn import_m3u(
+        &self,
+        name: &str,
+        url: Option<&str>,
+        file_path: Option<&str>,
+    ) -> NexusResult<Value> {
         let name = normalize_playlist_name(name)?;
         let (bytes, origin_url, origin_file) = match (url, file_path) {
             (Some(u), None) => {
@@ -683,7 +672,9 @@ impl LiveManager {
                 }
                 let meta = std::fs::metadata(path)?;
                 if meta.len() > MAX_FILE_BODY_BYTES {
-                    return Err(NexusError::Validation("File exceeds the 50 MB limit.".into()));
+                    return Err(NexusError::Validation(
+                        "File exceeds the 50 MB limit.".into(),
+                    ));
                 }
                 (std::fs::read(path)?, None, Some(p.to_string()))
             }
@@ -701,7 +692,18 @@ impl LiveManager {
                 report.len()
             )));
         }
-        self.insert_playlist_channels(&name, "m3u", origin_url, origin_file, None, None, None, None, &entries, &report)
+        self.insert_playlist_channels(
+            &name,
+            "m3u",
+            origin_url,
+            origin_file,
+            None,
+            None,
+            None,
+            None,
+            &entries,
+            &report,
+        )
     }
 
     /// Import an Xtream Codes portal: validates credentials against
@@ -712,11 +714,18 @@ impl LiveManager {
         let username = req.username.trim();
         let password = req.password.trim();
         if username.is_empty() || password.is_empty() {
-            return Err(NexusError::Validation("Username and password are required.".into()));
+            return Err(NexusError::Validation(
+                "Username and password are required.".into(),
+            ));
         }
         let host = normalize_xtream_host(&req.host)?;
         let base = format!("{}/player_api.php", host.trim_end_matches('/'));
-        let api = format!("{}?username={}&password={}", base, urlencode(username), urlencode(password));
+        let api = format!(
+            "{}?username={}&password={}",
+            base,
+            urlencode(username),
+            urlencode(password)
+        );
         let body = fetch_bytes_limited(&self.http, &api, 8 * 1024 * 1024).await?;
         let parsed: Value = serde_json::from_slice(&body)
             .map_err(|_| NexusError::Validation("Portal did not return valid JSON.".into()))?;
@@ -737,7 +746,8 @@ impl LiveManager {
             urlencode(username),
             urlencode(password)
         );
-        let streams_body = fetch_bytes_limited(&self.http, &streams_url, MAX_REMOTE_BODY_BYTES).await?;
+        let streams_body =
+            fetch_bytes_limited(&self.http, &streams_url, MAX_REMOTE_BODY_BYTES).await?;
         let streams: Value = serde_json::from_slice(&streams_body).unwrap_or(Value::Null);
         let empty = Vec::new();
         let items = streams.as_array().unwrap_or(&empty);
@@ -761,8 +771,14 @@ impl LiveManager {
                     .and_then(|v| v.as_str())
                     .map(str::to_string),
                 tvg_name: None,
-                logo_url: it.get("stream_icon").and_then(|v| v.as_str()).map(str::to_string),
-                group: it.get("group_title").and_then(|v| v.as_str()).map(str::to_string),
+                logo_url: it
+                    .get("stream_icon")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                group: it
+                    .get("group_title")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
                 country: None,
                 language: None,
             });
@@ -854,7 +870,11 @@ impl LiveManager {
             )?;
             for e in entries {
                 let scheme = e.url.split("://").next().unwrap_or("http").to_string();
-                let scheme = if scheme.len() > 5 { "http".into() } else { scheme };
+                let scheme = if scheme.len() > 5 {
+                    "http".into()
+                } else {
+                    scheme
+                };
                 stmt.execute(rusqlite::params![
                     format!("lch-{}", short_uuid()),
                     id,
@@ -890,9 +910,7 @@ impl LiveManager {
             .ok_or_else(|| NexusError::Validation("Playlist id is required.".into()))?;
         let name = args.get("name").and_then(|v| v.as_str()).map(str::trim);
         let epg_url = args.get("epg_url").and_then(|v| v.as_str()).map(str::trim);
-        let refresh = args
-            .get("refresh_interval_mins")
-            .and_then(|v| v.as_i64());
+        let refresh = args.get("refresh_interval_mins").and_then(|v| v.as_i64());
         if let Some(n) = name {
             if n.is_empty() {
                 return Err(NexusError::Validation("Name cannot be empty.".into()));
@@ -981,7 +999,9 @@ impl LiveManager {
             .map_err(|_| NexusError::Validation("Playlist not found.".into()))
         })?;
         if !enabled {
-            return Err(NexusError::Validation("Playlist is disabled; enable it before refreshing.".into()));
+            return Err(NexusError::Validation(
+                "Playlist is disabled; enable it before refreshing.".into(),
+            ));
         }
         let (entries, report): (Vec<M3uEntry>, Vec<(usize, String)>) = match kind.as_str() {
             "m3u" => {
@@ -1022,8 +1042,9 @@ impl LiveManager {
                     urlencode(&password)
                 );
                 let body = fetch_bytes_limited(&self.http, &api, 8 * 1024 * 1024).await?;
-                let parsed: Value = serde_json::from_slice(&body)
-                    .map_err(|_| NexusError::Validation("Portal did not return valid JSON.".into()))?;
+                let parsed: Value = serde_json::from_slice(&body).map_err(|_| {
+                    NexusError::Validation("Portal did not return valid JSON.".into())
+                })?;
                 let auth_ok = parsed
                     .get("user_info")
                     .and_then(|u| u.get("auth"))
@@ -1041,7 +1062,8 @@ impl LiveManager {
                     urlencode(&username_s),
                     urlencode(&password)
                 );
-                let sb = fetch_bytes_limited(&self.http, &streams_url, MAX_REMOTE_BODY_BYTES).await?;
+                let sb =
+                    fetch_bytes_limited(&self.http, &streams_url, MAX_REMOTE_BODY_BYTES).await?;
                 let streams: Value = serde_json::from_slice(&sb).unwrap_or(Value::Null);
                 let empty = Vec::new();
                 let mut out = Vec::new();
@@ -1061,10 +1083,19 @@ impl LiveManager {
                             "{LIVE_P}",
                             sid
                         ),
-                        tvg_id: it.get("epg_channel_id").and_then(|v| v.as_str()).map(str::to_string),
+                        tvg_id: it
+                            .get("epg_channel_id")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string),
                         tvg_name: None,
-                        logo_url: it.get("stream_icon").and_then(|v| v.as_str()).map(str::to_string),
-                        group: it.get("group_title").and_then(|v| v.as_str()).map(str::to_string),
+                        logo_url: it
+                            .get("stream_icon")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string),
+                        group: it
+                            .get("group_title")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string),
                         country: None,
                         language: None,
                     });
@@ -1072,7 +1103,10 @@ impl LiveManager {
                 (out, Vec::new())
             }
             other => {
-                return Err(NexusError::Internal(format!("Unknown playlist kind '{}'.", other)));
+                return Err(NexusError::Internal(format!(
+                    "Unknown playlist kind '{}'.",
+                    other
+                )));
             }
         };
         // Re-sync channels: upsert by (playlist_id, url_template); keep
@@ -1147,9 +1181,8 @@ impl LiveManager {
         let keep: Vec<String> = entries.iter().map(|e| e.url.clone()).collect();
         self.db.with_conn(|conn| {
             let existing: Vec<String> = {
-                let mut stmt = conn.prepare(
-                    "SELECT url_template FROM live_channels WHERE playlist_id=?1",
-                )?;
+                let mut stmt =
+                    conn.prepare("SELECT url_template FROM live_channels WHERE playlist_id=?1")?;
                 let rows = stmt
                     .query_map([playlist_id], |r| r.get::<_, String>(0))?
                     .collect::<Result<Vec<String>, rusqlite::Error>>()?;
@@ -1174,8 +1207,8 @@ impl LiveManager {
     /// The frontend calls this on a timer (no server-side cron in the host).
     pub async fn refresh_due(&self) -> NexusResult<Value> {
         let intervals: HashMap<String, i64> = self.db.with_conn(|conn| {
-            let mut stmt =
-                conn.prepare("SELECT id, refresh_interval_mins, last_refresh_at FROM live_playlists")?;
+            let mut stmt = conn
+                .prepare("SELECT id, refresh_interval_mins, last_refresh_at FROM live_playlists")?;
             let rows = stmt
                 .query_map([], |r| {
                     Ok((
@@ -1190,14 +1223,9 @@ impl LiveManager {
                 if mins > 0 {
                     let due = match last {
                         None => true,
-                        Some(ts) => {
-                            chrono::DateTime::parse_from_rfc3339(&ts)
-                                .map(|t| {
-                                    t < Utc::now()
-                                        - chrono::Duration::minutes(mins)
-                                })
-                                .unwrap_or(true)
-                        }
+                        Some(ts) => chrono::DateTime::parse_from_rfc3339(&ts)
+                            .map(|t| t < Utc::now() - chrono::Duration::minutes(mins))
+                            .unwrap_or(true),
                     };
                     if due {
                         map.insert(id, mins);
@@ -1231,9 +1259,20 @@ impl LiveManager {
         let country = args.get("country").and_then(|v| v.as_str());
         let language = args.get("language").and_then(|v| v.as_str());
         let group = args.get("group").and_then(|v| v.as_str());
-        let sort = args.get("sort").and_then(|v| v.as_str()).unwrap_or("name_asc");
-        let limit = args.get("limit").and_then(|v| v.as_i64()).unwrap_or(500).clamp(1, 2000) as usize;
-        let offset = args.get("offset").and_then(|v| v.as_i64()).unwrap_or(0).max(0) as usize;
+        let sort = args
+            .get("sort")
+            .and_then(|v| v.as_str())
+            .unwrap_or("name_asc");
+        let limit = args
+            .get("limit")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(500)
+            .clamp(1, 2000) as usize;
+        let offset = args
+            .get("offset")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0)
+            .max(0) as usize;
 
         let mut sql = String::from(
             "SELECT c.id, c.playlist_id, c.name, c.tvg_id, c.tvg_name, c.logo_url, c.group_name,
@@ -1291,9 +1330,7 @@ impl LiveManager {
             }
             count_sql.replace_range(..count_sql.find("FROM").unwrap_or(0), "");
             let count_sql = format!("SELECT COUNT(*) {}", count_sql.trim_start());
-            let total: i64 = conn
-                .query_row(&count_sql, [], |r| r.get(0))
-                .unwrap_or(0);
+            let total: i64 = conn.query_row(&count_sql, [], |r| r.get(0)).unwrap_or(0);
             let mut stmt = conn.prepare(&sql)?;
             let rows = stmt
                 .query_map([], |r| {
@@ -1373,16 +1410,17 @@ impl LiveManager {
     /// password placeholder is substituted from the CredentialVault here —
     /// the resolved URL is returned once to the player and NEVER logged.
     pub fn resolve_channel_url(&self, channel_id: &str) -> NexusResult<Value> {
-        let (playlist_id, kind, url_template): (String, String, String) = self.db.with_conn(|conn| {
-            conn.query_row(
-                "SELECT c.playlist_id, p.kind, c.url_template
+        let (playlist_id, kind, url_template): (String, String, String) =
+            self.db.with_conn(|conn| {
+                conn.query_row(
+                    "SELECT c.playlist_id, p.kind, c.url_template
                  FROM live_channels c JOIN live_playlists p ON p.id=c.playlist_id
                  WHERE c.id=?1",
-                [channel_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            )
-            .map_err(|_| NexusError::Validation("Channel not found.".into()))
-        })?;
+                    [channel_id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .map_err(|_| NexusError::Validation("Channel not found.".into()))
+            })?;
         let mut url = url_template.clone();
         if kind == "xtream" && (url.contains("{LIVE_U}") || url.contains("{LIVE_P}")) {
             let password = self
@@ -1409,7 +1447,11 @@ impl LiveManager {
         if !matches!(scheme.as_str(), "http" | "https") {
             return Err(NexusError::Validation(format!(
                 "This stream uses '{}' which the in-app player cannot play.",
-                if scheme.is_empty() { "unknown" } else { scheme.as_str() }
+                if scheme.is_empty() {
+                    "unknown"
+                } else {
+                    scheme.as_str()
+                }
             )));
         }
         Ok(json!({ "url": url, "scheme": scheme }))
@@ -1471,7 +1513,9 @@ impl LiveManager {
             )?;
             Ok(())
         })?;
-        Ok(json!({ "id": channel_id, "state": state.as_str(), "detail": detail, "checked_at": now }))
+        Ok(
+            json!({ "id": channel_id, "state": state.as_str(), "detail": detail, "checked_at": now }),
+        )
     }
 
     /// Health report for one playlist (per-state counts, no auto-removal).
@@ -1562,7 +1606,12 @@ impl LiveManager {
         Ok(json!({ "countries": countries, "languages": languages }))
     }
 
-    pub fn set_group_hidden(&self, playlist_id: &str, group: &str, hidden: bool) -> NexusResult<Value> {
+    pub fn set_group_hidden(
+        &self,
+        playlist_id: &str,
+        group: &str,
+        hidden: bool,
+    ) -> NexusResult<Value> {
         let n = self.db.with_conn(|conn| {
             if hidden {
                 conn.execute(
@@ -1582,7 +1631,12 @@ impl LiveManager {
 
     // -- EPG -----------------------------------------------------------------
 
-    pub async fn import_epg(&self, playlist_id: &str, url: Option<&str>, file_path: Option<&str>) -> NexusResult<Value> {
+    pub async fn import_epg(
+        &self,
+        playlist_id: &str,
+        url: Option<&str>,
+        file_path: Option<&str>,
+    ) -> NexusResult<Value> {
         let bytes = match (url, file_path) {
             (Some(u), None) => fetch_bytes_limited(&self.http, u, MAX_REMOTE_BODY_BYTES).await?,
             (None, Some(p)) => {
@@ -1592,7 +1646,9 @@ impl LiveManager {
                 }
                 let meta = std::fs::metadata(path)?;
                 if meta.len() > MAX_FILE_BODY_BYTES {
-                    return Err(NexusError::Validation("EPG file exceeds the 50 MB limit.".into()));
+                    return Err(NexusError::Validation(
+                        "EPG file exceeds the 50 MB limit.".into(),
+                    ));
                 }
                 std::fs::read(path)?
             }
@@ -1650,7 +1706,11 @@ impl LiveManager {
 
     /// Now/Next for the given channels (or all channels with a tvg-id in the
     /// playlist) mapped via tvg-id against the stored XMLTV grid.
-    pub fn epg_now(&self, playlist_id: &str, channel_ids: Option<Vec<String>>) -> NexusResult<Value> {
+    pub fn epg_now(
+        &self,
+        playlist_id: &str,
+        channel_ids: Option<Vec<String>>,
+    ) -> NexusResult<Value> {
         let now = Utc::now().to_rfc3339();
         let now_s = now.as_str();
         let channels: Vec<(String, String, Option<String>)> = self.db.with_conn(|conn| {
@@ -1788,7 +1848,10 @@ pub enum LiveProxyPayload {
     /// HLS playlist with every URI rewritten to loop through the proxy.
     Manifest { body: String },
     /// Anything else (segments, direct TS streams, MP4, garbage): raw stream.
-    Direct { resp: reqwest::Response, peeked: Vec<u8> },
+    Direct {
+        resp: reqwest::Response,
+        peeked: Vec<u8>,
+    },
 }
 
 pub struct ProxyFetchResult {
@@ -2136,7 +2199,9 @@ impl LiveManager {
         {
             Ok(r) => r,
             Err(e) => {
-                steps.push(json!({ "name": "manifest_reachable", "ok": false, "detail": e.to_string() }));
+                steps.push(
+                    json!({ "name": "manifest_reachable", "ok": false, "detail": e.to_string() }),
+                );
                 return Ok(json!({
                     "channel_id": channel_id, "steps": steps,
                     "stream_type": "none", "summary": "unreachable",
@@ -2305,7 +2370,11 @@ impl LiveManager {
                 }
                 Ok(seg_safe) => {
                     match self
-                        .proxy_fetch_response(&seg_safe, Some("bytes=0-1"), Some(Duration::from_secs(6)))
+                        .proxy_fetch_response(
+                            &seg_safe,
+                            Some("bytes=0-1"),
+                            Some(Duration::from_secs(6)),
+                        )
                         .await
                     {
                         Err(e) => {
@@ -2481,7 +2550,9 @@ fn normalize_playlist_name(name: &str) -> NexusResult<String> {
         return Err(NexusError::Validation("Playlist name is required.".into()));
     }
     if n.len() > 120 {
-        return Err(NexusError::Validation("Playlist name is too long (max 120 chars).".into()));
+        return Err(NexusError::Validation(
+            "Playlist name is too long (max 120 chars).".into(),
+        ));
     }
     Ok(n.to_string())
 }
@@ -2550,11 +2621,26 @@ mod r31_live_tests {
         // The orphan URL legitimately completes the preceding EXTINF.
         assert_eq!(entries.len(), 2, "{:?}", entries);
         assert_eq!(entries[0].name, "No URL after me");
-        assert_eq!(entries[1].group.as_deref(), Some("Sports"), "EXTGRP fallback must apply");
-        assert_eq!(report.len(), 2, "malformed EXTINF + non-http URL must be reported: {:?}", report);
+        assert_eq!(
+            entries[1].group.as_deref(),
+            Some("Sports"),
+            "EXTGRP fallback must apply"
+        );
+        assert_eq!(
+            report.len(),
+            2,
+            "malformed EXTINF + non-http URL must be reported: {:?}",
+            report
+        );
         assert!(report.iter().any(|(_, r)| r.contains("without comma")));
         // The rtmp URL arrives with no pending EXTINF -> reported as orphan URL.
-        assert!(report.iter().any(|(_, r)| r.contains("without a preceding #EXTINF")), "{:?}", report);
+        assert!(
+            report
+                .iter()
+                .any(|(_, r)| r.contains("without a preceding #EXTINF")),
+            "{:?}",
+            report
+        );
     }
 
     #[test]
@@ -2568,7 +2654,9 @@ mod r31_live_tests {
 
     #[test]
     fn redact_strips_userinfo_and_secret_params() {
-        let out = redact_url_for_log("http://user:hunter2@portal.example.com/live/u/pw/1.m3u8?password=abc&keep=1");
+        let out = redact_url_for_log(
+            "http://user:hunter2@portal.example.com/live/u/pw/1.m3u8?password=abc&keep=1",
+        );
         assert!(!out.contains("hunter2"), "{}", out);
         assert!(!out.contains("abc"), "{}", out);
         assert!(out.contains("REDACTED"));
@@ -2587,7 +2675,10 @@ mod r31_live_tests {
         assert!(validate_public_http_url("ftp://example.com/x").is_err());
         assert!(validate_public_http_url("not a url").is_err());
         // Public DNS name must pass the textual guard (network not contacted).
-        assert!(validate_public_http_url("https://example.com/x").is_ok() || std::net::ToSocketAddrs::to_socket_addrs(&("example.com", 443)).is_err());
+        assert!(
+            validate_public_http_url("https://example.com/x").is_ok()
+                || std::net::ToSocketAddrs::to_socket_addrs(&("example.com", 443)).is_err()
+        );
     }
 
     #[test]
@@ -2598,8 +2689,15 @@ mod r31_live_tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].tvg_id, "rai1.it");
         assert_eq!(entries[0].title, "News");
-        assert!(entries[0].start_utc.starts_with("2026-12-07T20:00:00"), "{}", entries[0].start_utc);
-        assert_eq!(entries[0].stop_utc.as_deref(), Some("2026-12-07T21:00:00+00:00"));
+        assert!(
+            entries[0].start_utc.starts_with("2026-12-07T20:00:00"),
+            "{}",
+            entries[0].start_utc
+        );
+        assert_eq!(
+            entries[0].stop_utc.as_deref(),
+            Some("2026-12-07T21:00:00+00:00")
+        );
     }
 
     #[test]
@@ -2608,14 +2706,26 @@ mod r31_live_tests {
         assert_eq!(classify_probe(Some(206), "").0, HealthState::Reachable);
         assert_eq!(classify_probe(Some(401), "").0, HealthState::Unavailable);
         assert_eq!(classify_probe(Some(503), "").0, HealthState::TemporaryError);
-        assert_eq!(classify_probe(None, "connection timed out").0, HealthState::TemporaryError);
-        assert_eq!(classify_probe(None, "scheme not supported").0, HealthState::Unsupported);
+        assert_eq!(
+            classify_probe(None, "connection timed out").0,
+            HealthState::TemporaryError
+        );
+        assert_eq!(
+            classify_probe(None, "scheme not supported").0,
+            HealthState::Unsupported
+        );
     }
 
     #[test]
     fn extinf_attr_tolerant_parsing() {
-        assert_eq!(parse_extinf_attr_value(r#"tvg-logo="http://a/b.png" group-title="X""#, "tvg-logo"), Some("http://a/b.png".into()));
-        assert_eq!(parse_extinf_attr_value(r#"tvg-id="a.it""#, "tvg-name"), None);
+        assert_eq!(
+            parse_extinf_attr_value(r#"tvg-logo="http://a/b.png" group-title="X""#, "tvg-logo"),
+            Some("http://a/b.png".into())
+        );
+        assert_eq!(
+            parse_extinf_attr_value(r#"tvg-id="a.it""#, "tvg-name"),
+            None
+        );
     }
 }
 
@@ -2629,7 +2739,8 @@ mod r35_live_tests {
 
     #[test]
     fn rewrite_master_playlist_wraps_variant_uris() {
-        let body = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\n720p/index.m3u8\n";
+        let body =
+            "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\n720p/index.m3u8\n";
         let out = rewrite_m3u8(body, &base());
         assert!(out.contains("#EXT-X-STREAM-INF:BANDWIDTH=2000000\n"));
         let expect = proxy_wrap_url("https://cdn.example.com/live/720p/index.m3u8");
@@ -2650,7 +2761,9 @@ mod r35_live_tests {
         let out = rewrite_m3u8(body, &base());
         assert!(out.contains(&proxy_wrap_url("https://cdn.example.com/live/keys/k1.key")));
         assert!(out.contains(&proxy_wrap_url("https://cdn.example.com/live/init.mp4")));
-        assert!(out.contains(&proxy_wrap_url("https://cdn.example.com/live/seg-1.ts?token=abc")));
+        assert!(out.contains(&proxy_wrap_url(
+            "https://cdn.example.com/live/seg-1.ts?token=abc"
+        )));
         assert!(out.contains("IV=0x1234"));
     }
 
@@ -2674,28 +2787,49 @@ mod r35_live_tests {
 
     #[test]
     fn looks_like_manifest_rules() {
-        assert!(looks_like_manifest(b"#EXTM3U\n#EXT-X-VERSION:3", "application/octet-stream"));
+        assert!(looks_like_manifest(
+            b"#EXTM3U\n#EXT-X-VERSION:3",
+            "application/octet-stream"
+        ));
         assert!(looks_like_manifest(b"#EXTM3U", ""));
-        assert!(!looks_like_manifest(b"<html><body>404</body>", "application/vnd.apple.mpegurl"));
-        assert!(looks_like_manifest(b"#EXT-X-VERSION:3", "application/x-mpegURL"));
+        assert!(!looks_like_manifest(
+            b"<html><body>404</body>",
+            "application/vnd.apple.mpegurl"
+        ));
+        assert!(looks_like_manifest(
+            b"#EXT-X-VERSION:3",
+            "application/x-mpegURL"
+        ));
         assert!(!looks_like_manifest(b"", ""));
     }
 
     #[test]
     fn first_stream_uri_picks_first_plain_line() {
         let body = "#EXTM3U\n# comment\n\nfirst.ts\n#EXTINF:1,\nsecond.ts\n";
-        assert_eq!(first_stream_uri(body, &base()).as_deref(), Some("https://cdn.example.com/live/first.ts"));
+        assert_eq!(
+            first_stream_uri(body, &base()).as_deref(),
+            Some("https://cdn.example.com/live/first.ts")
+        );
         assert_eq!(first_stream_uri("#EXTM3U\n", &base()), None);
     }
 
     #[test]
     fn sniff_image_magic_detects_common_formats() {
-        assert_eq!(sniff_image_magic(&[0x89, b'P', b'N', b'G', 0, 0]), Some("image/png".into()));
-        assert_eq!(sniff_image_magic(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg".into()));
+        assert_eq!(
+            sniff_image_magic(&[0x89, b'P', b'N', b'G', 0, 0]),
+            Some("image/png".into())
+        );
+        assert_eq!(
+            sniff_image_magic(&[0xFF, 0xD8, 0xFF, 0xE0]),
+            Some("image/jpeg".into())
+        );
         assert_eq!(sniff_image_magic(b"GIF89a"), Some("image/gif".into()));
         let webp = b"RIFFxxxxWEBP".to_vec();
         assert_eq!(sniff_image_magic(&webp), Some("image/webp".into()));
-        assert_eq!(sniff_image_magic(b"<svg xmlns=\"http\">"), Some("image/svg+xml".into()));
+        assert_eq!(
+            sniff_image_magic(b"<svg xmlns=\"http\">"),
+            Some("image/svg+xml".into())
+        );
         assert_eq!(sniff_image_magic(b"\x00garbage"), None);
         assert_eq!(sniff_image_magic(&[0x00]), None);
     }

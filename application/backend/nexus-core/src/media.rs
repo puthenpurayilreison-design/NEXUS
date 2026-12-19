@@ -310,8 +310,13 @@ async fn inspect_via_oembed(
         is_playlist: false,
         drm_protected: false,
         restriction_notice: Some(match reason {
-            Some(r) => format!("Only the cover image is available. {} says: {}", platform, r),
-            None => "Only the cover image is available until the media engine is installed.".to_string(),
+            Some(r) => format!(
+                "Only the cover image is available. {} says: {}",
+                platform, r
+            ),
+            None => {
+                "Only the cover image is available until the media engine is installed.".to_string()
+            }
         }),
         ytdlp_available: ytdlp_bin.is_some(),
         ..Default::default()
@@ -325,7 +330,10 @@ const MAX_COLLECTION_ITEMS: usize = 200;
 /// Name shown for a site NEXUS has no dedicated adapter for.
 fn site_name(host: &str) -> String {
     let h = host.trim_end_matches('.').to_lowercase();
-    let h = h.strip_prefix("www.").or_else(|| h.strip_prefix("m.")).unwrap_or(&h);
+    let h = h
+        .strip_prefix("www.")
+        .or_else(|| h.strip_prefix("m."))
+        .unwrap_or(&h);
     const KNOWN: [(&str, &str); 14] = [
         ("vimeo.com", "Vimeo"),
         ("soundcloud.com", "SoundCloud"),
@@ -382,8 +390,16 @@ async fn inspect_with_ytdlp(
     // A post that embeds one video arrives as a list of one: open it, so its
     // qualities are shown instead of a list with a single row.
     if !is_dedicated_playlist {
-        if let Some([only]) = val.get("entries").and_then(|e| e.as_array()).map(|v| v.as_slice()) {
-            if only.get("formats").and_then(|f| f.as_array()).is_some_and(|f| !f.is_empty()) {
+        if let Some([only]) = val
+            .get("entries")
+            .and_then(|e| e.as_array())
+            .map(|v| v.as_slice())
+        {
+            if only
+                .get("formats")
+                .and_then(|f| f.as_array())
+                .is_some_and(|f| !f.is_empty())
+            {
                 val = only.clone();
             } else if let Some(u) = only
                 .get("webpage_url")
@@ -397,7 +413,13 @@ async fn inspect_with_ytdlp(
         }
     }
 
-    if !is_dedicated_playlist && val.get("is_live").and_then(|v| v.as_bool()) != Some(true) && val.get("formats").and_then(|f| f.as_array()).is_some_and(|f| !f.is_empty()) {
+    if !is_dedicated_playlist
+        && val.get("is_live").and_then(|v| v.as_bool()) != Some(true)
+        && val
+            .get("formats")
+            .and_then(|f| f.as_array())
+            .is_some_and(|f| !f.is_empty())
+    {
         remember(source_url.as_str(), &val);
     }
 
@@ -430,7 +452,10 @@ async fn inspect_with_ytdlp(
         .and_then(|v| v.as_str())
         .map(String::from);
 
-    let live_status = val.get("live_status").and_then(|v| v.as_str()).unwrap_or("");
+    let live_status = val
+        .get("live_status")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     let is_live = matches!(live_status, "is_live" | "is_upcoming" | "post_live")
         || (live_status.is_empty() && val.get("is_live").and_then(|v| v.as_bool()) == Some(true));
 
@@ -509,7 +534,11 @@ async fn inspect_with_ytdlp(
                 continue;
             };
 
-            let raw_title = ent.get("title").and_then(|v| v.as_str()).map(str::trim).unwrap_or("");
+            let raw_title = ent
+                .get("title")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .unwrap_or("");
             if matches!(raw_title, "[Deleted video]" | "[Private video]") {
                 continue;
             }
@@ -614,12 +643,15 @@ async fn inspect_with_ytdlp(
 /// What the extractor said about the last few links. A download that starts right
 /// after the options were shown does not have to ask the site again, which takes
 /// several seconds on the large ones.
-static KNOWN: std::sync::Mutex<Vec<(String, std::time::Instant, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());
+static KNOWN: std::sync::Mutex<Vec<(String, std::time::Instant, Vec<u8>)>> =
+    std::sync::Mutex::new(Vec::new());
 /// Addresses of files are signed for a limited time.
 const KNOWN_FOR: Duration = Duration::from_secs(10 * 60);
 
 fn remember(url: &str, val: &serde_json::Value) {
-    let (Ok(mut k), Ok(json)) = (KNOWN.lock(), serde_json::to_vec(val)) else { return };
+    let (Ok(mut k), Ok(json)) = (KNOWN.lock(), serde_json::to_vec(val)) else {
+        return;
+    };
     k.retain(|(u, at, _)| u != url && at.elapsed() < KNOWN_FOR);
     if k.len() >= 12 {
         k.remove(0);
@@ -630,7 +662,9 @@ fn remember(url: &str, val: &serde_json::Value) {
 /// For the engine, if it is fresh enough.
 pub(crate) fn known(url: &str) -> Option<Vec<u8>> {
     let k = KNOWN.lock().ok()?;
-    k.iter().find(|(u, at, _)| u == url && at.elapsed() < KNOWN_FOR).map(|(_, _, j)| j.clone())
+    k.iter()
+        .find(|(u, at, _)| u == url && at.elapsed() < KNOWN_FOR)
+        .map(|(_, _, j)| j.clone())
 }
 
 pub(crate) fn forget(url: &str) {
@@ -654,7 +688,11 @@ async fn ytdlp_json(
         "--playlist-items",
     ]);
     cmd.arg(format!("1:{MAX_COLLECTION_ITEMS}"));
-    cmd.arg(if playlist { "--yes-playlist" } else { "--no-playlist" });
+    cmd.arg(if playlist {
+        "--yes-playlist"
+    } else {
+        "--no-playlist"
+    });
     cmd.arg("--").arg(target);
 
     let limit = Duration::from_secs(if playlist { 75 } else { 45 });
@@ -1540,7 +1578,9 @@ impl PlatformAdapter for TamilMvAdapter {
         ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>
     {
-        Box::pin(inspect_opengraph_platform("TamilMV", url, client, ytdlp_bin))
+        Box::pin(inspect_opengraph_platform(
+            "TamilMV", url, client, ytdlp_bin,
+        ))
     }
 }
 
@@ -1555,7 +1595,9 @@ impl PlatformAdapter for FourKhdHubAdapter {
             .unwrap_or("")
             .trim_end_matches('.')
             .to_lowercase();
-        host_registrable_sld(&host).map(|sld| sld.eq_ignore_ascii_case("4khdhub")).unwrap_or(false)
+        host_registrable_sld(&host)
+            .map(|sld| sld.eq_ignore_ascii_case("4khdhub"))
+            .unwrap_or(false)
     }
     fn inspect<'a>(
         &'a self,
@@ -1564,7 +1606,9 @@ impl PlatformAdapter for FourKhdHubAdapter {
         ytdlp_bin: Option<&'a YtdlpTool>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = NexusResult<MediaMetadata>> + Send + 'a>>
     {
-        Box::pin(inspect_opengraph_platform("4KHDHub", url, client, ytdlp_bin))
+        Box::pin(inspect_opengraph_platform(
+            "4KHDHub", url, client, ytdlp_bin,
+        ))
     }
 }
 
@@ -2141,8 +2185,8 @@ async fn inspect_opengraph_platform(
 /// key, auth, session...). The host and non-sensitive path stay readable.
 pub(crate) fn redact_url_for_log(url: &str) -> String {
     const SENSITIVE_KEYS: [&str; 10] = [
-        "password", "pass", "pwd", "user", "username", "token", "auth",
-        "api_key", "apikey", "session",
+        "password", "pass", "pwd", "user", "username", "token", "auth", "api_key", "apikey",
+        "session",
     ];
     let mut out = url.to_string();
     // userinfo: scheme://user:pass@host -> scheme://host
@@ -2166,7 +2210,10 @@ pub(crate) fn redact_url_for_log(url: &str) -> String {
             }
             let key = pair.split('=').next().unwrap_or("").to_lowercase();
             if SENSITIVE_KEYS.iter().any(|s| key.contains(s)) {
-                kept.push(format!("{}=<redacted>", pair.split('=').next().unwrap_or("p")));
+                kept.push(format!(
+                    "{}=<redacted>",
+                    pair.split('=').next().unwrap_or("p")
+                ));
             } else {
                 kept.push(pair.to_string());
             }
@@ -2208,7 +2255,11 @@ pub(crate) fn candidate_media_files(dir: &Path) -> Vec<PathBuf> {
         if !meta.is_file() {
             continue;
         }
-        let Some(ext) = p.extension().and_then(|e| e.to_str()).map(|e| e.to_lowercase()) else {
+        let Some(ext) = p
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_lowercase())
+        else {
             continue;
         };
         if ARTIFACT_EXTS.contains(&ext.as_str()) {
@@ -2252,9 +2303,15 @@ pub(crate) fn classify_staging_artifacts(dir: &Path) -> String {
         if name.ends_with(".part") {
             parts += 1;
             part_bytes += size;
-        } else if (name.contains(".f") && (name.ends_with(".mp4") || name.ends_with(".webm"))) || name.ends_with(".webm") {
+        } else if (name.contains(".f") && (name.ends_with(".mp4") || name.ends_with(".webm")))
+            || name.ends_with(".webm")
+        {
             frag_video += 1;
-        } else if name.ends_with(".m4a") || name.ends_with(".mp3") || name.ends_with(".opus") || name.ends_with(".ogg") {
+        } else if name.ends_with(".m4a")
+            || name.ends_with(".mp3")
+            || name.ends_with(".opus")
+            || name.ends_with(".ogg")
+        {
             frag_audio += 1;
         } else {
             other += 1;
@@ -2262,12 +2319,19 @@ pub(crate) fn classify_staging_artifacts(dir: &Path) -> String {
     }
     let mut notes: Vec<String> = Vec::new();
     if parts > 0 {
-        notes.push(format!("{} incomplete .part file(s) ({:.1} MB written) - download interrupted", parts, part_bytes as f64 / 1_048_576.0));
+        notes.push(format!(
+            "{} incomplete .part file(s) ({:.1} MB written) - download interrupted",
+            parts,
+            part_bytes as f64 / 1_048_576.0
+        ));
     }
     if frag_video > 0 && frag_audio > 0 {
         notes.push("separate video+audio tracks were downloaded but not merged - ffmpeg merge step failed or ffmpeg is missing".to_string());
     } else if frag_video > 0 || frag_audio > 0 {
-        notes.push(format!("{} unmerged track file(s) present", frag_video + frag_audio));
+        notes.push(format!(
+            "{} unmerged track file(s) present",
+            frag_video + frag_audio
+        ));
     }
     if other > 0 {
         notes.push(format!("{} unrelated artifact(s) present", other));
@@ -2282,8 +2346,7 @@ pub(crate) fn classify_staging_artifacts(dir: &Path) -> String {
 pub(crate) fn staging_dir_for(out_dir: &Path, hist_id: &str) -> PathBuf {
     match out_dir.parent() {
         Some(parent)
-            if parent != out_dir
-                && parent.parent().map(|pp| pp != parent).unwrap_or(false) =>
+            if parent != out_dir && parent.parent().map(|pp| pp != parent).unwrap_or(false) =>
         {
             parent.join(".staging").join(hist_id)
         }
@@ -2323,9 +2386,14 @@ pub(crate) fn unique_destination(dir: &Path, file: &Path) -> PathBuf {
         n += 1;
         if n == 0 {
             // counter wrapped: absurdly defensive
-            candidate = dir.join(format!("{}.{}", stem, std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis()).unwrap_or(0)));
+            candidate = dir.join(format!(
+                "{}.{}",
+                stem,
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis())
+                    .unwrap_or(0)
+            ));
             return candidate;
         }
     }
@@ -2334,18 +2402,19 @@ pub(crate) fn unique_destination(dir: &Path, file: &Path) -> PathBuf {
 /// r31: media integrity probe via ffprobe when available. Ok(Some(info)) =
 /// probe passed; Ok(None) = ffprobe unavailable (skipped); Err(msg) = file is
 /// not readable media.
-pub(crate) fn probe_media_file(
-    path: &Path,
-) -> Result<Option<String>, String> {
+pub(crate) fn probe_media_file(path: &Path) -> Result<Option<String>, String> {
     let Some(ffprobe) = ConverterManager::find_binary("ffprobe") else {
         return Ok(None);
     };
     // A plain Command flashed a black console window at the end of every
     // download on Windows.
     let out = crate::std_cmd_no_window(&ffprobe)
-        .arg("-v").arg("error")
-        .arg("-show_entries").arg("format=format_name,duration,size")
-        .arg("-of").arg("json")
+        .arg("-v")
+        .arg("error")
+        .arg("-show_entries")
+        .arg("format=format_name,duration,size")
+        .arg("-of")
+        .arg("json")
         .arg(path)
         .output();
     match out {
@@ -2353,7 +2422,12 @@ pub(crate) fn probe_media_file(
             let txt = String::from_utf8_lossy(&o.stdout);
             // A probe that reports no format name is not media.
             if txt.contains("format_name") {
-                Ok(Some(txt.lines().next().map(|l| l.to_string()).unwrap_or_default()))
+                Ok(Some(
+                    txt.lines()
+                        .next()
+                        .map(|l| l.to_string())
+                        .unwrap_or_default(),
+                ))
             } else {
                 Err("ffprobe could not detect a media format in the file".into())
             }
@@ -2417,7 +2491,9 @@ pub(crate) fn apply_progress_sample(entry: &mut LiveMediaProgress, smp: &YtdlpPr
     entry.last_file_total = smp.total_bytes.unwrap_or(0);
 
     let done = entry.file_offset_bytes.saturating_add(smp.downloaded_bytes);
-    let measured = smp.total_bytes.map(|t| entry.file_offset_bytes.saturating_add(t));
+    let measured = smp
+        .total_bytes
+        .map(|t| entry.file_offset_bytes.saturating_add(t));
     let total = match (measured, entry.expected_total) {
         // The estimate already includes the sound that has not started yet.
         (Some(m), Some(e)) => Some(m.max(e)),
@@ -2448,7 +2524,10 @@ pub(crate) fn parse_ytdlp_progress_line(line: &str) -> Option<YtdlpProgressSampl
     let payload = &line[idx + "NEXUS_PROG:".len()..];
     let mut parts = payload.split('|');
     let downloaded = parts.next()?.trim().parse::<u64>().ok()?;
-    let parse_u64 = |s: Option<&str>| s.and_then(|v| v.trim().parse::<u64>().ok()).filter(|v| *v > 0);
+    let parse_u64 = |s: Option<&str>| {
+        s.and_then(|v| v.trim().parse::<u64>().ok())
+            .filter(|v| *v > 0)
+    };
     // Field order (r34 template): downloaded | total | estimate | speed | eta |
     // fragment_index | fragment_count. The estimate is ALWAYS consumed even
     // when total is present, so later fields stay aligned.
@@ -2519,9 +2598,8 @@ pub struct MediaDownloaderManager {
 
 pub(crate) type LiveProgressMap =
     Arc<std::sync::Mutex<std::collections::HashMap<String, LiveMediaProgress>>>;
-type InspectCache = Arc<
-    std::sync::Mutex<std::collections::HashMap<String, (std::time::Instant, MediaMetadata)>>,
->;
+type InspectCache =
+    Arc<std::sync::Mutex<std::collections::HashMap<String, (std::time::Instant, MediaMetadata)>>>;
 
 impl MediaDownloaderManager {
     pub fn new(
@@ -2685,24 +2763,41 @@ impl MediaDownloaderManager {
                     }
                 }
                 let album = crate::gallery::site(&parsed);
-                let gallery = album.and_then(|_|crate::gallery::installed());
+                let gallery = album.and_then(|_| crate::gallery::installed());
                 let mut meta = match album {
-                    Some(site) if gallery.is_some() || !matches!(site,"Instagram"|"X") => {
-                        match crate::gallery::inspect(&parsed,site,gallery.as_deref()).await {
-                            Ok(m) if matches!(site,"Instagram"|"X") && m.collection_items.iter().all(|i|i.media_type=="video") => {
+                    Some(site) if gallery.is_some() || !matches!(site, "Instagram" | "X") => {
+                        match crate::gallery::inspect(&parsed, site, gallery.as_deref()).await {
+                            Ok(m)
+                                if matches!(site, "Instagram" | "X")
+                                    && m.collection_items
+                                        .iter()
+                                        .all(|i| i.media_type == "video") =>
+                            {
                                 // Prefer the existing quality/audio picker for ordinary videos.
-                                adapter.inspect(&parsed,&self.client,ytdlp_bin.as_ref()).await.unwrap_or(m)
+                                adapter
+                                    .inspect(&parsed, &self.client, ytdlp_bin.as_ref())
+                                    .await
+                                    .unwrap_or(m)
                             }
                             Ok(m) => m,
                             Err(e @ NexusError::MediaRestricted(_)) => return Err(e),
-                            Err(_) if matches!(site,"Instagram"|"X") => adapter.inspect(&parsed,&self.client,ytdlp_bin.as_ref()).await?,
+                            Err(_) if matches!(site, "Instagram" | "X") => {
+                                adapter
+                                    .inspect(&parsed, &self.client, ytdlp_bin.as_ref())
+                                    .await?
+                            }
                             Err(e) => return Err(e),
                         }
                     }
-                    _ => adapter.inspect(&parsed,&self.client,ytdlp_bin.as_ref()).await?,
+                    _ => {
+                        adapter
+                            .inspect(&parsed, &self.client, ytdlp_bin.as_ref())
+                            .await?
+                    }
                 };
                 if album.is_some() && gallery.is_none() && meta.restriction_notice.is_none() {
-                    meta.restriction_notice=Some("Install gallery-dl to read the public album.".into());
+                    meta.restriction_notice =
+                        Some("Install gallery-dl to read the public album.".into());
                 }
                 if let Ok(mut cache) = self.inspect_cache.lock() {
                     if cache.len() >= 64 {
@@ -2771,10 +2866,7 @@ mod tests {
             "https://4khdhub123.com/x",
         ] {
             let got = mgr.detect_platform(url).unwrap();
-            assert_ne!(
-                got, "TamilMV",
-                "lookalike {url} must NOT route to TamilMV"
-            );
+            assert_ne!(got, "TamilMV", "lookalike {url} must NOT route to TamilMV");
             assert_ne!(got, "4KHDHub", "lookalike {url} must NOT route to 4KHDHub");
         }
         // -- r20b: REAL-WORLD direct signed CDN links (filename embeds source) --
@@ -2808,7 +2900,8 @@ mod tests {
 
         // -- primary platforms unaffected by the new adapters --
         assert_eq!(
-            mgr.detect_platform("https://www.youtube.com/watch?v=abc").unwrap(),
+            mgr.detect_platform("https://www.youtube.com/watch?v=abc")
+                .unwrap(),
             "YouTube"
         );
         assert_eq!(
@@ -2816,7 +2909,8 @@ mod tests {
             "YouTube"
         );
         assert_eq!(
-            mgr.detect_platform("https://www.tiktok.com/@u/video/1").unwrap(),
+            mgr.detect_platform("https://www.tiktok.com/@u/video/1")
+                .unwrap(),
             "TikTok"
         );
         assert_eq!(
@@ -2824,7 +2918,8 @@ mod tests {
             "X"
         );
         assert_eq!(
-            mgr.detect_platform("https://example.com/video.mp4").unwrap(),
+            mgr.detect_platform("https://example.com/video.mp4")
+                .unwrap(),
             "Direct / Web Media"
         );
     }
@@ -2909,13 +3004,19 @@ mod r31_media_pipeline_tests {
 
     #[test]
     fn redact_url_strips_userinfo_and_secret_params() {
-        let r = redact_url_for_log("http://alice:secret123@host.tv:8080/live/abc?password=pw&token=tk&type=m3u_plus");
+        let r = redact_url_for_log(
+            "http://alice:secret123@host.tv:8080/live/abc?password=pw&token=tk&type=m3u_plus",
+        );
         assert!(!r.contains("alice"), "userinfo user leaked: {}", r);
         assert!(!r.contains("secret123"), "userinfo password leaked: {}", r);
         assert!(!r.contains("pw"), "query password leaked: {}", r);
         assert!(!r.contains("tk"), "query token leaked: {}", r);
         assert!(r.contains("host.tv"), "host must stay: {}", r);
-        assert!(r.contains("type=m3u_plus"), "innocent params must stay: {}", r);
+        assert!(
+            r.contains("type=m3u_plus"),
+            "innocent params must stay: {}",
+            r
+        );
     }
 
     #[test]
@@ -2931,10 +3032,18 @@ mod r31_media_pipeline_tests {
         std::fs::write(&a, b"x").unwrap();
         let d = unique_destination(dir.path(), &a);
         assert_ne!(d, a, "must not collide");
-        assert!(d.to_string_lossy().ends_with("(2).mp4"), "got {}", d.display());
+        assert!(
+            d.to_string_lossy().ends_with("(2).mp4"),
+            "got {}",
+            d.display()
+        );
         std::fs::write(&d, b"y").unwrap();
         let d2 = unique_destination(dir.path(), &a);
-        assert!(d2.to_string_lossy().ends_with("(3).mp4"), "got {}", d2.display());
+        assert!(
+            d2.to_string_lossy().ends_with("(3).mp4"),
+            "got {}",
+            d2.display()
+        );
     }
 
     /// r34: raw-byte progress parsing from the yt-dlp template.
@@ -3023,7 +3132,8 @@ mod r31_media_pipeline_tests {
         let s = crate::settings::AppSettings::default_for_base_dir(Path::new("/tmp/nx-test"));
         let expected = PathBuf::from(&s.download_dir).join("Media");
         assert_eq!(s.effective_media_dir(), expected);
-        let mut custom = crate::settings::AppSettings::default_for_base_dir(Path::new("/tmp/nx-test"));
+        let mut custom =
+            crate::settings::AppSettings::default_for_base_dir(Path::new("/tmp/nx-test"));
         custom.media_dir = "/custom/media".into();
         assert_eq!(custom.effective_media_dir(), PathBuf::from("/custom/media"));
     }
@@ -3054,7 +3164,12 @@ mod r31_media_pipeline_tests {
         std::fs::write(dir.path().join("note.txt"), b"4").unwrap();
         std::fs::write(dir.path().join("thumbnail.jpg"), b"5").unwrap();
         let got = candidate_media_files(dir.path());
-        assert_eq!(got.len(), 2, "mp4 fragment + thumbnail expected, got {:?}", got);
+        assert_eq!(
+            got.len(),
+            2,
+            "mp4 fragment + thumbnail expected, got {:?}",
+            got
+        );
     }
 
     #[test]
@@ -3065,7 +3180,11 @@ mod r31_media_pipeline_tests {
         std::fs::write(dir.path().join("video.f140.m4a"), b"a").unwrap();
         let s = classify_staging_artifacts(dir.path());
         assert!(s.contains(".part"), "partial not reported: {}", s);
-        assert!(s.contains("not merged"), "merge failure not reported: {}", s);
+        assert!(
+            s.contains("not merged"),
+            "merge failure not reported: {}",
+            s
+        );
     }
 
     #[test]
@@ -3106,7 +3225,10 @@ mod r36_stream_tests {
     fn push_stream_lines_handles_all_newline_styles() {
         let mut acc = Vec::new();
         let got = push_stream_lines(&mut acc, b"a\nbb\r\nccc\rd");
-        assert_eq!(got, vec!["a".to_string(), "bb".to_string(), "ccc".to_string()]);
+        assert_eq!(
+            got,
+            vec!["a".to_string(), "bb".to_string(), "ccc".to_string()]
+        );
         // partial tail stays buffered
         assert_eq!(acc, b"d".to_vec());
         let got2 = push_stream_lines(&mut acc, b"d\ne");
@@ -3147,7 +3269,11 @@ mod r36_stream_tests {
             .expect("parses");
         let mut e = LiveMediaProgress::default();
         apply_progress_sample(&mut e, &s);
-        assert!((e.progress_pct - 25.0).abs() < 0.01, "pct={}", e.progress_pct);
+        assert!(
+            (e.progress_pct - 25.0).abs() < 0.01,
+            "pct={}",
+            e.progress_pct
+        );
     }
 }
 
@@ -3187,7 +3313,10 @@ mod r38_multi_file_tests {
     fn a_known_total_keeps_the_bar_truthful_from_the_start() {
         // 100 MB of picture and 25 MB of sound: at the end of the picture the
         // job is at 80 percent, not at 100.
-        let mut e = LiveMediaProgress { expected_total: Some(125_000_000), ..Default::default() };
+        let mut e = LiveMediaProgress {
+            expected_total: Some(125_000_000),
+            ..Default::default()
+        };
         apply_progress_sample(&mut e, &sample(Some("137"), 50_000_000, 100_000_000));
         assert!((e.progress_pct - 40.0).abs() < 0.01);
         apply_progress_sample(&mut e, &sample(Some("137"), 100_000_000, 100_000_000));
@@ -3214,6 +3343,10 @@ mod r38_multi_file_tests {
         apply_progress_sample(&mut e, &sample(None, 524288, 1048576));
         assert_eq!(e.downloaded_bytes, 524288);
         assert_eq!(e.total_bytes, Some(1048576));
-        assert!((e.progress_pct - 50.0).abs() < 0.01, "pct={}", e.progress_pct);
+        assert!(
+            (e.progress_pct - 50.0).abs() < 0.01,
+            "pct={}",
+            e.progress_pct
+        );
     }
 }

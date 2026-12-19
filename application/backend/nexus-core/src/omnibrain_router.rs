@@ -231,7 +231,10 @@ pub fn classify_task(prompt: &str, attachments: &[AiAttachment]) -> OmniTaskProf
 
     if !asks_open_ended_reasoning
         && ((low.contains("molar") && crate::omnibrain_chemistry::formula(trimmed).is_some())
-            || ((low.contains('/') || low.contains("permess") || low.contains("unix") || low.contains("chmod"))
+            || ((low.contains('/')
+                || low.contains("permess")
+                || low.contains("unix")
+                || low.contains("chmod"))
                 && crate::omnibrain_network::query(trimmed).is_some())
             || crate::science::is_exact(trimmed)
             || is_pure_binary
@@ -270,21 +273,26 @@ pub fn classify_task(prompt: &str, attachments: &[AiAttachment]) -> OmniTaskProf
     }
 
     // Detect compound scientific / engineering / orbital / power-budget / dimensional tasks
-    let has_engineering_physics = (low.contains("wh") || low.contains("watt") || low.contains("kwh"))
-        && (low.contains("eclipse")
-            || low.contains("holdover")
-            || low.contains("reserve")
-            || low.contains("battery")
-            || low.contains("orbit")
-            || low.contains("satellite")
-            || low.contains("load")
-            || low.contains("hours")
-            || low.contains("consumes")
-            || low.contains("cost"))
-        || (low.contains("orbit") && (low.contains("km") || low.contains("period") || low.contains("altitude")))
-        || (low.contains("dimensional") && low.contains("unit"))
-        || ((low.contains("mbps") || low.contains("gbps"))
-            && (low.contains("gib") || low.contains("mib") || low.contains("tib") || low.contains("transfer")));
+    let has_engineering_physics =
+        (low.contains("wh") || low.contains("watt") || low.contains("kwh"))
+            && (low.contains("eclipse")
+                || low.contains("holdover")
+                || low.contains("reserve")
+                || low.contains("battery")
+                || low.contains("orbit")
+                || low.contains("satellite")
+                || low.contains("load")
+                || low.contains("hours")
+                || low.contains("consumes")
+                || low.contains("cost"))
+            || (low.contains("orbit")
+                && (low.contains("km") || low.contains("period") || low.contains("altitude")))
+            || (low.contains("dimensional") && low.contains("unit"))
+            || ((low.contains("mbps") || low.contains("gbps"))
+                && (low.contains("gib")
+                    || low.contains("mib")
+                    || low.contains("tib")
+                    || low.contains("transfer")));
 
     if has_engineering_physics {
         return OmniTaskProfile {

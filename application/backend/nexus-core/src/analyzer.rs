@@ -3,10 +3,10 @@
 
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
+use crate::readings::{self, MemoryModule};
 use chrono::{DateTime, Local, TimeZone, Utc};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use crate::readings::{self, MemoryModule};
 use sha2::{Digest, Sha256};
 #[cfg(target_os = "windows")]
 use std::collections::HashMap;
@@ -268,7 +268,10 @@ fn program_in(command: &str) -> Option<PathBuf> {
     if whole.is_file() {
         return Some(whole);
     }
-    let cuts = command.match_indices(' ').map(|(i, _)| i).chain([command.len()]);
+    let cuts = command
+        .match_indices(' ')
+        .map(|(i, _)| i)
+        .chain([command.len()]);
     let mut first = None;
     for i in cuts {
         let p = PathBuf::from(&command[..i]);
@@ -286,8 +289,12 @@ fn leads_nowhere(command: &str) -> bool {
     let mut full = command.to_string();
     // %ProgramFiles%\App\app.exe
     while let Some((before, rest)) = full.split_once('%') {
-        let Some((name, after)) = rest.split_once('%') else { break };
-        let Ok(value) = std::env::var(name) else { return false };
+        let Some((name, after)) = rest.split_once('%') else {
+            break;
+        };
+        let Ok(value) = std::env::var(name) else {
+            return false;
+        };
         full = format!("{before}{value}{after}");
     }
     program_in(&full).is_some_and(|p| p.is_absolute() && !p.exists())
@@ -469,10 +476,11 @@ fn probe_linux_cpu_details() -> StaticCpuDetails {
         ..Default::default()
     };
 
-    details.base_frequency_mhz = std::fs::read_to_string("/sys/devices/system/cpu/cpu0/cpufreq/base_frequency")
-        .ok()
-        .and_then(|s| s.trim().parse::<u64>().ok())
-        .map(|khz| khz / 1000);
+    details.base_frequency_mhz =
+        std::fs::read_to_string("/sys/devices/system/cpu/cpu0/cpufreq/base_frequency")
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .map(|khz| khz / 1000);
     if let Ok(raw) =
         std::fs::read_to_string("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")
     {
@@ -774,7 +782,15 @@ mod win32_ffi {
             n_file_system_name_size: u32,
         ) -> i32;
         fn GetSystemPowerStatus(lp_system_power_status: *mut SystemPowerStatus) -> i32;
-        fn CreateFileW(name: *const u16, access: u32, share: u32, security: *const core::ffi::c_void, how: u32, flags: u32, template: isize) -> isize;
+        fn CreateFileW(
+            name: *const u16,
+            access: u32,
+            share: u32,
+            security: *const core::ffi::c_void,
+            how: u32,
+            flags: u32,
+            template: isize,
+        ) -> isize;
         fn DeviceIoControl(
             device: isize,
             code: u32,
@@ -966,11 +982,28 @@ mod win32_ffi {
         let mut answer = [0u32; 3];
         let mut got = 0u32;
         unsafe {
-            let drive = CreateFileW(path.as_ptr(), 0, SHARE_READ_WRITE, std::ptr::null(), OPEN_EXISTING, 0, 0);
+            let drive = CreateFileW(
+                path.as_ptr(),
+                0,
+                SHARE_READ_WRITE,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                0,
+                0,
+            );
             if drive == -1 || drive == 0 {
                 return None;
             }
-            let ok = DeviceIoControl(drive, IOCTL_STORAGE_QUERY_PROPERTY, query.as_ptr().cast(), 12, answer.as_mut_ptr().cast(), 12, &mut got, std::ptr::null_mut());
+            let ok = DeviceIoControl(
+                drive,
+                IOCTL_STORAGE_QUERY_PROPERTY,
+                query.as_ptr().cast(),
+                12,
+                answer.as_mut_ptr().cast(),
+                12,
+                &mut got,
+                std::ptr::null_mut(),
+            );
             CloseHandle(drive);
             (ok != 0 && got >= 9).then_some(answer[2] & 0xFF != 0)
         }
@@ -1056,7 +1089,10 @@ mod win32_ffi {
     }
 
     /// Every network card, and what went through the real ones since last time.
-    pub fn read_networks(prev: &mut HashMap<u32, (u64, u64)>, dt_secs: f64) -> (Vec<NetworkInterfaceStats>, u64, u64) {
+    pub fn read_networks(
+        prev: &mut HashMap<u32, (u64, u64)>,
+        dt_secs: f64,
+    ) -> (Vec<NetworkInterfaceStats>, u64, u64) {
         let cards = readings::network_cards();
         let mut addresses = readings::addresses();
         // A tunnel carries what the card below it carries again. Only where no
@@ -1064,8 +1100,11 @@ mod win32_ffi {
         let any_real = cards.iter().any(|c| c.hardware && c.up);
         let (mut list, mut rx_all, mut tx_all) = (Vec::new(), 0, 0);
         for c in cards {
-            let speed = |now: u64, before: u64| (now.saturating_sub(before) as f64 / dt_secs) as u64;
-            let (rx, tx) = prev.get(&c.index).map_or((0, 0), |(r, t)| (speed(c.received, *r), speed(c.sent, *t)));
+            let speed =
+                |now: u64, before: u64| (now.saturating_sub(before) as f64 / dt_secs) as u64;
+            let (rx, tx) = prev
+                .get(&c.index)
+                .map_or((0, 0), |(r, t)| (speed(c.received, *r), speed(c.sent, *t)));
             prev.insert(c.index, (c.received, c.sent));
             if c.hardware || !any_real {
                 rx_all += rx;
@@ -1085,8 +1124,13 @@ mod win32_ffi {
                 .into(),
                 oper_state: if c.up { "Up" } else { "Down" }.into(),
                 ip_addresses: addresses.remove(&c.index).unwrap_or_default(),
-                model: (!c.description.is_empty() && c.description != c.alias).then(|| c.description.clone()),
-                name: if c.alias.is_empty() { c.description } else { c.alias },
+                model: (!c.description.is_empty() && c.description != c.alias)
+                    .then(|| c.description.clone()),
+                name: if c.alias.is_empty() {
+                    c.description
+                } else {
+                    c.alias
+                },
                 mac_address: c.mac,
                 link_speed_mbps: c.mbps.filter(|_| c.up),
                 mtu: (c.mtu > 0).then_some(u64::from(c.mtu)),
@@ -1142,16 +1186,30 @@ mod win32_ffi {
 
     /// The busiest programs. Processor time is what each one used since the
     /// last look; the old reading answered 0 % for all of them.
-    pub fn read_top_processes(prev: &mut (Option<Instant>, HashMap<u32, u64>), cores: usize) -> (Vec<ProcessSummary>, usize, HashMap<u32, String>) {
+    pub fn read_top_processes(
+        prev: &mut (Option<Instant>, HashMap<u32, u64>),
+        cores: usize,
+    ) -> (Vec<ProcessSummary>, usize, HashMap<u32, String>) {
         let all = readings::processes();
-        let room = prev.0.map_or(0.0, |t| t.elapsed().as_secs_f64() * 10_000_000.0 * cores.max(1) as f64);
+        let room = prev.0.map_or(0.0, |t| {
+            t.elapsed().as_secs_f64() * 10_000_000.0 * cores.max(1) as f64
+        });
         let now: HashMap<u32, u64> = all.iter().map(|(pid, _, time, _)| (*pid, *time)).collect();
         let count = all.len();
-        let names = all.iter().map(|(pid, name, ..)| (*pid, name.clone())).collect();
+        let names = all
+            .iter()
+            .map(|(pid, name, ..)| (*pid, name.clone()))
+            .collect();
         let list = all
             .into_iter()
             .map(|(pid, name, time, memory_bytes)| ProcessSummary {
-                cpu_pct: prev.1.get(&pid).filter(|_| room > 0.0).map_or(0.0, |before| (time.saturating_sub(*before) as f64 / room * 100.0) as f32),
+                cpu_pct: prev
+                    .1
+                    .get(&pid)
+                    .filter(|_| room > 0.0)
+                    .map_or(0.0, |before| {
+                        (time.saturating_sub(*before) as f64 / room * 100.0) as f32
+                    }),
                 pid,
                 name,
                 memory_bytes,
@@ -1235,7 +1293,9 @@ mod win32_ffi {
                     ]);
                     Some(n.to_string())
                 }
-                REG_BINARY if (4..8).contains(&size) => Some(u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]).to_string()),
+                REG_BINARY if (4..8).contains(&size) => {
+                    Some(u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]).to_string())
+                }
                 REG_BINARY if size >= 8 => {
                     let n = u64::from_le_bytes([
                         buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
@@ -1264,15 +1324,29 @@ mod win32_ffi {
             }
             let mut idx = 0u32;
             loop {
-                let (mut name_len, mut data_len, mut kind) = (name.len() as u32, data.len() as u32, 0u32);
-                let st = RegEnumValueW(hkey, idx, name.as_mut_ptr(), &mut name_len, std::ptr::null(), &mut kind, data.as_mut_ptr(), &mut data_len);
+                let (mut name_len, mut data_len, mut kind) =
+                    (name.len() as u32, data.len() as u32, 0u32);
+                let st = RegEnumValueW(
+                    hkey,
+                    idx,
+                    name.as_mut_ptr(),
+                    &mut name_len,
+                    std::ptr::null(),
+                    &mut kind,
+                    data.as_mut_ptr(),
+                    &mut data_len,
+                );
                 if st == ERROR_MORE_DATA && data_len as usize > data.len() && data_len < 16 << 20 {
                     data.resize(data_len as usize, 0);
                     continue;
                 }
                 idx += 1;
                 match st {
-                    0 => out.push((String::from_utf16_lossy(&name[..name_len as usize]), kind, data[..data_len as usize].to_vec())),
+                    0 => out.push((
+                        String::from_utf16_lossy(&name[..name_len as usize]),
+                        kind,
+                        data[..data_len as usize].to_vec(),
+                    )),
                     ERROR_MORE_DATA => {}
                     _ => break,
                 }
@@ -1287,7 +1361,10 @@ mod win32_ffi {
             .into_iter()
             .filter(|(_, kind, _)| *kind == REG_SZ || *kind == REG_EXPAND_SZ)
             .map(|(name, _, data)| {
-                let wide: Vec<u16> = data.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+                let wide: Vec<u16> = data
+                    .chunks_exact(2)
+                    .map(|b| u16::from_le_bytes([b[0], b[1]]))
+                    .collect();
                 (name, from_wide_nul(&wide))
             })
             .filter(|(name, value)| !name.is_empty() && !value.is_empty())
@@ -1344,14 +1421,19 @@ mod win32_ffi {
 /// while the computer runs, so they are read once.
 fn with_modules(mut m: MemoryTelemetry) -> MemoryTelemetry {
     static STICKS: std::sync::OnceLock<(Vec<MemoryModule>, usize)> = std::sync::OnceLock::new();
-    let (sticks, places) = STICKS.get_or_init(|| readings::memory_modules(&readings::firmware_table()));
+    let (sticks, places) =
+        STICKS.get_or_init(|| readings::memory_modules(&readings::firmware_table()));
     let shared = |of: &dyn Fn(&MemoryModule) -> Option<String>| {
         let first = of(sticks.first()?)?;
-        sticks.iter().all(|s| of(s).as_deref() == Some(&first)).then_some(first)
+        sticks
+            .iter()
+            .all(|s| of(s).as_deref() == Some(&first))
+            .then_some(first)
     };
     m.memory_type = shared(&|s| s.kind.clone());
     m.speed_mts = sticks.iter().filter_map(|s| s.speed_mts).min();
-    m.slots_populated = (*places > 0 && !sticks.is_empty()).then(|| format!("{} of {places}", sticks.len()));
+    m.slots_populated =
+        (*places > 0 && !sticks.is_empty()).then(|| format!("{} of {places}", sticks.len()));
     m.modules = sticks.clone();
     m
 }
@@ -1425,7 +1507,15 @@ impl Drop for TempBenchFileGuard {
 /// the same name are one card only where the computer has one of that name.
 fn join_readings(gpu: &mut GpuTelemetry, readings: Vec<crate::gpu_counter::CardReading>) {
     let same = |a: &str, b: &str| {
-        let plain = |s: &str| s.to_lowercase().replace("nvidia ", "").replace("(r)", "").replace("(tm)", "").split_whitespace().collect::<Vec<_>>().join(" ");
+        let plain = |s: &str| {
+            s.to_lowercase()
+                .replace("nvidia ", "")
+                .replace("(r)", "")
+                .replace("(tm)", "")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
         plain(a) == plain(b)
     };
     if gpu.adapters.is_empty() {
@@ -1459,7 +1549,12 @@ fn join_readings(gpu: &mut GpuTelemetry, readings: Vec<crate::gpu_counter::CardR
                 processes: Vec::new(),
             })
             .collect();
-        gpu.adapters.sort_by_key(|a| (a.integrated, std::cmp::Reverse(a.vram_total_mb.unwrap_or(0))));
+        gpu.adapters.sort_by_key(|a| {
+            (
+                a.integrated,
+                std::cmp::Reverse(a.vram_total_mb.unwrap_or(0)),
+            )
+        });
     }
     let mut taken = vec![false; gpu.adapters.len()];
     for r in readings {
@@ -1471,9 +1566,19 @@ fn join_readings(gpu: &mut GpuTelemetry, readings: Vec<crate::gpu_counter::CardR
             0x8086 => "intel",
             _ => "?",
         };
-        let by_maker = || (0..taken.len()).find(|i| !taken[*i] && format!("{} {}", gpu.adapters[*i].vendor, gpu.adapters[*i].model).to_lowercase().contains(maker));
-        let named = free.or_else(|| (0..taken.len()).find(|i| same(&gpu.adapters[*i].model, &r.name)));
-        let Some(i) = named.or_else(by_maker) else { continue };
+        let by_maker = || {
+            (0..taken.len()).find(|i| {
+                !taken[*i]
+                    && format!("{} {}", gpu.adapters[*i].vendor, gpu.adapters[*i].model)
+                        .to_lowercase()
+                        .contains(maker)
+            })
+        };
+        let named =
+            free.or_else(|| (0..taken.len()).find(|i| same(&gpu.adapters[*i].model, &r.name)));
+        let Some(i) = named.or_else(by_maker) else {
+            continue;
+        };
         let a = &mut gpu.adapters[i];
         // The same card listed a second time: keep the entry that is at work.
         if taken[i] && r.usage_pct.unwrap_or(0.0) <= a.usage_pct.unwrap_or(0.0) {
@@ -1485,7 +1590,9 @@ fn join_readings(gpu: &mut GpuTelemetry, readings: Vec<crate::gpu_counter::CardR
         a.shared_total_mb = Some(r.shared_memory_mb).filter(|mb| *mb > 0);
         a.shared_used_mb = r.shared_used_mb;
         // The registry stops at 4 GB for some drivers.
-        a.vram_total_mb = a.vram_total_mb.max(Some(r.own_memory_mb).filter(|mb| *mb > 0));
+        a.vram_total_mb = a
+            .vram_total_mb
+            .max(Some(r.own_memory_mb).filter(|mb| *mb > 0));
         a.vram_used_mb = r.own_used_mb;
         a.engines = r.engines;
         a.processes = r.processes;
@@ -1510,14 +1617,24 @@ fn join_readings(gpu: &mut GpuTelemetry, readings: Vec<crate::gpu_counter::CardR
 
 /// The programs behind the load of a card, by name.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-fn programs_of(processes: &[(u32, f32)], names: &std::collections::HashMap<u32, String>) -> Vec<crate::gpu_counter::EngineLoad> {
+fn programs_of(
+    processes: &[(u32, f32)],
+    names: &std::collections::HashMap<u32, String>,
+) -> Vec<crate::gpu_counter::EngineLoad> {
     let mut sum: std::collections::HashMap<String, f32> = Default::default();
     for (pid, pct) in processes {
         if let Some(name) = names.get(pid) {
-            *sum.entry(name.trim_end_matches(".exe").to_string()).or_default() += pct;
+            *sum.entry(name.trim_end_matches(".exe").to_string())
+                .or_default() += pct;
         }
     }
-    let mut list: Vec<_> = sum.into_iter().map(|(kind, pct)| crate::gpu_counter::EngineLoad { kind, pct: (pct.min(100.0) * 10.0).round() / 10.0 }).collect();
+    let mut list: Vec<_> = sum
+        .into_iter()
+        .map(|(kind, pct)| crate::gpu_counter::EngineLoad {
+            kind,
+            pct: (pct.min(100.0) * 10.0).round() / 10.0,
+        })
+        .collect();
     list.sort_by(|a, b| b.pct.total_cmp(&a.pct));
     list.truncate(5);
     list
@@ -1547,7 +1664,11 @@ impl PcAnalyzer {
         let cpu_mhz = crate::gpu_counter::base_clock_mhz(cores).unwrap_or(cpu_mhz);
         let kinds = crate::gpu_counter::core_kinds();
         let fastest = kinds.iter().map(|k| k.1).max().unwrap_or(0);
-        let cpu_efficient = if kinds.len() == cores && kinds.iter().any(|k| k.1 != fastest) { kinds.iter().map(|k| k.1 != fastest).collect() } else { Vec::new() };
+        let cpu_efficient = if kinds.len() == cores && kinds.iter().any(|k| k.1 != fastest) {
+            kinds.iter().map(|k| k.1 != fastest).collect()
+        } else {
+            Vec::new()
+        };
         let cpu_stepping = win32_ffi::query_reg_value(cpu_key, "Identifier");
 
         let ver_key = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion";
@@ -1658,7 +1779,14 @@ impl PcAnalyzer {
             // sizes stay. Only a driver that keeps its temperature to itself is
             // asked again, through the maker's tool. Elsewhere the load comes from here.
             let ttl = if cfg!(target_os = "windows") {
-                if self.ask_maker_for_heat.load(std::sync::atomic::Ordering::Relaxed) { 20 } else { 900 }
+                if self
+                    .ask_maker_for_heat
+                    .load(std::sync::atomic::Ordering::Relaxed)
+                {
+                    20
+                } else {
+                    900
+                }
             } else if g.usage_pct.is_none() {
                 300
             } else if overview_mode {
@@ -1689,12 +1817,18 @@ impl PcAnalyzer {
                 probed
             }
         };
-        let told_heat: Vec<Option<f32>> = gpu.adapters.iter().map(|a| a.temperature_celsius).collect();
+        let told_heat: Vec<Option<f32>> =
+            gpu.adapters.iter().map(|a| a.temperature_celsius).collect();
         let readings = crate::gpu_counter::sample();
         if !readings.is_empty() {
             join_readings(&mut gpu, readings);
-            let silent = gpu.adapters.iter().any(|a| a.vendor == "NVIDIA" && a.temperature_celsius.is_none());
-            let was = self.ask_maker_for_heat.swap(silent, std::sync::atomic::Ordering::Relaxed);
+            let silent = gpu
+                .adapters
+                .iter()
+                .any(|a| a.vendor == "NVIDIA" && a.temperature_celsius.is_none());
+            let was = self
+                .ask_maker_for_heat
+                .swap(silent, std::sync::atomic::Ordering::Relaxed);
             if silent && was {
                 // The last answer of the tool, at most some seconds old.
                 for (a, told) in gpu.adapters.iter_mut().zip(told_heat) {
@@ -1759,7 +1893,11 @@ impl PcAnalyzer {
         // Home, the history and this page all ask. Whoever comes right after
         // somebody else gets the same loads instead of a difference over a few
         // milliseconds, which is only noise.
-        let wait = self.state.lock().ok().and_then(|g| g.last_overview.as_ref().map(|(at, _)| MIN_SAMPLE_GAP.saturating_sub(at.elapsed())));
+        let wait = self.state.lock().ok().and_then(|g| {
+            g.last_overview
+                .as_ref()
+                .map(|(at, _)| MIN_SAMPLE_GAP.saturating_sub(at.elapsed()))
+        });
         if let Some(wait) = wait.filter(|w| !w.is_zero()) {
             std::thread::sleep(wait);
         }
@@ -1831,7 +1969,8 @@ impl PcAnalyzer {
             logical_cores: guard.logical_cores,
             // The registry knows the promised clock only. Windows counts how
             // far above or below it the processor runs.
-            frequency_mhz: crate::gpu_counter::cpu_speed().map_or(guard.cpu_mhz, |f| (guard.cpu_mhz as f64 * f).round() as u64),
+            frequency_mhz: crate::gpu_counter::cpu_speed()
+                .map_or(guard.cpu_mhz, |f| (guard.cpu_mhz as f64 * f).round() as u64),
             max_frequency_mhz: None,
             base_frequency_mhz: (guard.cpu_mhz > 0).then_some(guard.cpu_mhz),
             l1_cache_kb: guard.cpu_layout.1[0],
@@ -1854,7 +1993,8 @@ impl PcAnalyzer {
         let battery = win32_ffi::read_battery_fast().unwrap_or_else(Self::probe_battery);
         let (procs, proc_count) = if include_processes {
             let cores = guard.logical_cores;
-            let (list, count, names) = win32_ffi::read_top_processes(&mut guard.prev_programs, cores);
+            let (list, count, names) =
+                win32_ffi::read_top_processes(&mut guard.prev_programs, cores);
             for a in &mut gpu.adapters {
                 a.programs = programs_of(&a.processes, &names);
             }
@@ -2008,9 +2148,14 @@ impl PcAnalyzer {
         let mut drives = Vec::new();
         for d in guard.disks.list() {
             let kind = d.file_system().to_string_lossy();
-            let seen = drives.iter().any(|x: &DriveInfo| d.name().to_string_lossy() == x.name);
+            let seen = drives
+                .iter()
+                .any(|x: &DriveInfo| d.name().to_string_lossy() == x.name);
             // One disk can hang in several places, and some mounts are no disk.
-            if seen || kind.starts_with("fuse.") || ["overlay", "squashfs", "tmpfs"].contains(&kind.as_ref()) {
+            if seen
+                || kind.starts_with("fuse.")
+                || ["overlay", "squashfs", "tmpfs"].contains(&kind.as_ref())
+            {
                 continue;
             }
             let total = d.total_space();
@@ -2136,7 +2281,12 @@ impl PcAnalyzer {
 
         let battery = Self::probe_battery();
         // The list also holds every thread, each with the memory of its program.
-        let all_procs: Vec<&sysinfo::Process> = guard.sys.processes().values().filter(|p| p.thread_kind().is_none()).collect();
+        let all_procs: Vec<&sysinfo::Process> = guard
+            .sys
+            .processes()
+            .values()
+            .filter(|p| p.thread_kind().is_none())
+            .collect();
         let process_count = all_procs.len();
         let boot_secs = System::boot_time();
         let boot_time_utc = if boot_secs > 0 {
@@ -2260,7 +2410,11 @@ impl PcAnalyzer {
                 let nvidia = vendor.to_lowercase().contains("nvidia");
                 Some(GpuAdapterDetail {
                     index: 0,
-                    driver_version: version.as_deref().filter(|_| nvidia).and_then(readings::nvidia_version).or(version),
+                    driver_version: version
+                        .as_deref()
+                        .filter(|_| nvidia)
+                        .and_then(readings::nvidia_version)
+                        .or(version),
                     driver_date: ask("DriverDate"),
                     vram_total_mb: ask("HardwareInformation.qwMemorySize")
                         .or_else(|| ask("HardwareInformation.MemorySize"))
@@ -2287,14 +2441,26 @@ impl PcAnalyzer {
     #[cfg(target_os = "linux")]
     fn other_cards() -> Vec<GpuAdapterDetail> {
         let mut cards = Vec::new();
-        for entry in std::fs::read_dir("/sys/class/drm").into_iter().flatten().flatten() {
+        for entry in std::fs::read_dir("/sys/class/drm")
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
             let name = entry.file_name().to_string_lossy().into_owned();
             if !name.starts_with("card") || name.contains('-') {
                 continue;
             }
             let dir = entry.path().join("device");
-            let read = |file: &str| std::fs::read_to_string(dir.join(file)).ok().map(|s| s.trim().to_string());
-            let mb = |file: &str| read(file).and_then(|s| s.parse::<u64>().ok()).map(|b| b >> 20);
+            let read = |file: &str| {
+                std::fs::read_to_string(dir.join(file))
+                    .ok()
+                    .map(|s| s.trim().to_string())
+            };
+            let mb = |file: &str| {
+                read(file)
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .map(|b| b >> 20)
+            };
             let vendor = match read("vendor").as_deref() {
                 Some("0x10de") => "NVIDIA",
                 Some("0x1002" | "0x1022") => "AMD",
@@ -2303,14 +2469,19 @@ impl PcAnalyzer {
                 Some("0x15ad") => "VMware",
                 _ => "",
             };
-            let driver = read("uevent").and_then(|u| u.lines().find_map(|l| l.strip_prefix("DRIVER=").map(str::to_string)));
+            let driver = read("uevent").and_then(|u| {
+                u.lines()
+                    .find_map(|l| l.strip_prefix("DRIVER=").map(str::to_string))
+            });
             cards.push(GpuAdapterDetail {
                 index: 0,
                 model: format!("{vendor} graphics").trim().to_string(),
                 vendor: vendor.into(),
-                driver_version: driver.map(|d| match std::fs::read_to_string(format!("/sys/module/{d}/version")) {
-                    Ok(v) => format!("{d} {}", v.trim()),
-                    Err(_) => d,
+                driver_version: driver.map(|d| {
+                    match std::fs::read_to_string(format!("/sys/module/{d}/version")) {
+                        Ok(v) => format!("{d} {}", v.trim()),
+                        Err(_) => d,
+                    }
                 }),
                 driver_date: None,
                 vram_total_mb: mb("mem_info_vram_total"),
@@ -2339,7 +2510,11 @@ impl PcAnalyzer {
     fn probe_gpu() -> GpuTelemetry {
         let mut cards = Self::nvidia_cards();
         for other in Self::other_cards() {
-            let same = |c: &&mut GpuAdapterDetail| c.model.contains(&other.model) || other.model.contains(&c.model) || (c.vendor == "NVIDIA" && other.vendor.to_uppercase().contains("NVIDIA"));
+            let same = |c: &&mut GpuAdapterDetail| {
+                c.model.contains(&other.model)
+                    || other.model.contains(&c.model)
+                    || (c.vendor == "NVIDIA" && other.vendor.to_uppercase().contains("NVIDIA"))
+            };
             match cards.iter_mut().find(same) {
                 Some(known) => known.driver_date = other.driver_date,
                 None => cards.push(other),
@@ -2349,7 +2524,12 @@ impl PcAnalyzer {
             c.integrated = crate::gpu_counter::is_integrated(&c.vendor, &c.model);
         }
         // The card first, the graphics of the processor after it.
-        cards.sort_by_key(|c| (c.integrated, std::cmp::Reverse(c.vram_total_mb.unwrap_or(0))));
+        cards.sort_by_key(|c| {
+            (
+                c.integrated,
+                std::cmp::Reverse(c.vram_total_mb.unwrap_or(0)),
+            )
+        });
         for (i, c) in cards.iter_mut().enumerate() {
             c.index = i;
         }
@@ -2430,30 +2610,59 @@ impl PcAnalyzer {
             // of their own. Only one of the four used to be read, so programs
             // that were off were shown as on.
             let off = |hive: &str, list: &str| {
-                let notes = win32_ffi::enum_reg_binary_first_byte(&format!("{hive}\\{STARTUP_NOTES}\\{list}"));
+                let notes = win32_ffi::enum_reg_binary_first_byte(&format!(
+                    "{hive}\\{STARTUP_NOTES}\\{list}"
+                ));
                 move |name: &str| notes.get(name).is_some_and(|b| b & 1 == 1)
             };
             for (id, hive, key, list, yours) in [
-                ("hkcu_run", "HKCU", r"Software\Microsoft\Windows\CurrentVersion\Run", "Run", true),
-                ("hklm_run", "HKLM", r"Software\Microsoft\Windows\CurrentVersion\Run", "Run", false),
-                ("hklm_run32", "HKLM", r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Run32", false),
+                (
+                    "hkcu_run",
+                    "HKCU",
+                    r"Software\Microsoft\Windows\CurrentVersion\Run",
+                    "Run",
+                    true,
+                ),
+                (
+                    "hklm_run",
+                    "HKLM",
+                    r"Software\Microsoft\Windows\CurrentVersion\Run",
+                    "Run",
+                    false,
+                ),
+                (
+                    "hklm_run32",
+                    "HKLM",
+                    r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run",
+                    "Run32",
+                    false,
+                ),
             ] {
                 let is_off = off(hive, list);
-                for (name, command) in win32_ffi::enum_reg_string_values(&format!("{hive}\\{key}")) {
+                for (name, command) in win32_ffi::enum_reg_string_values(&format!("{hive}\\{key}"))
+                {
                     items.push(StartupAppEntry {
                         id: format!("{id}:{name}"),
                         enabled: !is_off(&name),
                         missing: leads_nowhere(&command),
                         name,
                         command,
-                        location: if yours { "For you" } else { "For everyone on this computer" }.into(),
+                        location: if yours {
+                            "For you"
+                        } else {
+                            "For everyone on this computer"
+                        }
+                        .into(),
                         user_modifiable: yours,
                     });
                 }
             }
             for (base, hive, yours) in [("APPDATA", "HKCU", true), ("ProgramData", "HKLM", false)] {
-                let Ok(base) = std::env::var(base) else { continue };
-                let dir = PathBuf::from(base).join(r"Microsoft\Windows\Start Menu\Programs\Startup");
+                let Ok(base) = std::env::var(base) else {
+                    continue;
+                };
+                let dir =
+                    PathBuf::from(base).join(r"Microsoft\Windows\Start Menu\Programs\Startup");
                 let is_off = off(hive, "StartupFolder");
                 for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
                     let file = entry.file_name().to_string_lossy().into_owned();
@@ -2464,10 +2673,18 @@ impl PcAnalyzer {
                         id: format!("{}:{file}", if yours { "folder" } else { "common_folder" }),
                         // Older NEXUS versions renamed the shortcut instead.
                         enabled: !file.ends_with(".nexus_disabled") && !is_off(&file),
-                        name: file.trim_end_matches(".nexus_disabled").trim_end_matches(".lnk").to_string(),
+                        name: file
+                            .trim_end_matches(".nexus_disabled")
+                            .trim_end_matches(".lnk")
+                            .to_string(),
                         missing: false,
                         command: entry.path().to_string_lossy().into_owned(),
-                        location: if yours { "For you" } else { "For everyone on this computer" }.into(),
+                        location: if yours {
+                            "For you"
+                        } else {
+                            "For everyone on this computer"
+                        }
+                        .into(),
                         user_modifiable: yours,
                     });
                 }
@@ -2611,7 +2828,8 @@ impl PcAnalyzer {
                 return Ok(());
             }
             Err(NexusError::Validation(
-                "This one belongs to the whole computer. Only the Task Manager can switch it off.".into(),
+                "This one belongs to the whole computer. Only the Task Manager can switch it off."
+                    .into(),
             ))
         }
 
@@ -2628,8 +2846,24 @@ impl PcAnalyzer {
     #[cfg(target_os = "windows")]
     fn note_startup(list: &str, name: &str, enabled: bool) -> NexusResult<()> {
         let key = format!("HKCU\\{STARTUP_NOTES}\\{list}");
-        let data = if enabled { "020000000000000000000000" } else { "030000000000000000000000" };
-        let done = crate::std_cmd_no_window("reg").args(["add", &key, "/v", name, "/t", "REG_BINARY", "/d", data, "/f"]).status()?;
+        let data = if enabled {
+            "020000000000000000000000"
+        } else {
+            "030000000000000000000000"
+        };
+        let done = crate::std_cmd_no_window("reg")
+            .args([
+                "add",
+                &key,
+                "/v",
+                name,
+                "/t",
+                "REG_BINARY",
+                "/d",
+                data,
+                "/f",
+            ])
+            .status()?;
         if done.success() {
             Ok(())
         } else {
@@ -2747,18 +2981,27 @@ impl PcAnalyzer {
             std::hint::black_box(Sha256::digest(&block));
             hashed += block.len();
         }
-        let sha256_mb_per_sec = round(hashed as f64 / (1024.0 * 1024.0) / start.elapsed().as_secs_f64());
+        let sha256_mb_per_sec =
+            round(hashed as f64 / (1024.0 * 1024.0) / start.elapsed().as_secs_f64());
 
         let threads = logical_cores.clamp(1, 256);
         let multi = round(std::thread::scope(|s| {
-            let all: Vec<_> = (0..threads).map(|id| s.spawn(move || work(id as u64 + 2, 900))).collect();
-            all.into_iter().map(|h| h.join().unwrap_or(0.0)).sum::<f64>()
+            let all: Vec<_> = (0..threads)
+                .map(|id| s.spawn(move || work(id as u64 + 2, 900)))
+                .collect();
+            all.into_iter()
+                .map(|h| h.join().unwrap_or(0.0))
+                .sum::<f64>()
         }));
         CpuBenchmarkResult {
             single_thread_mops: single,
             multi_thread_mops: multi,
             sha256_mb_per_sec,
-            scaling_ratio: if single > 0.0 { (multi / single * 100.0).round() / 100.0 } else { 1.0 },
+            scaling_ratio: if single > 0.0 {
+                (multi / single * 100.0).round() / 100.0
+            } else {
+                1.0
+            },
             threads_used: threads,
             duration_ms: t0.elapsed().as_millis() as u64,
         }
@@ -2826,7 +3069,11 @@ impl PcAnalyzer {
         #[cfg(target_os = "linux")]
         {
             use std::os::unix::fs::OpenOptionsExt;
-            o.custom_flags(if cfg!(any(target_arch = "aarch64", target_arch = "arm")) { 0x1_0000 } else { 0x4000 }); // O_DIRECT
+            o.custom_flags(if cfg!(any(target_arch = "aarch64", target_arch = "arm")) {
+                0x1_0000
+            } else {
+                0x4000
+            }); // O_DIRECT
         }
         o.open(path)
     }
@@ -2850,7 +3097,9 @@ impl PcAnalyzer {
             seed ^= seed << 17;
             b.copy_from_slice(&seed.to_le_bytes());
         }
-        let per_second = |mb: usize, t: &Instant| (mb as f64 / t.elapsed().as_secs_f64().max(1e-6) * 10.0).round() / 10.0;
+        let per_second = |mb: usize, t: &Instant| {
+            (mb as f64 / t.elapsed().as_secs_f64().max(1e-6) * 10.0).round() / 10.0
+        };
 
         let start = Instant::now();
         let mut written = 0usize;
@@ -2869,7 +3118,8 @@ impl PcAnalyzer {
         if let Ok(mut f) = Self::open_past_memory(&path) {
             let start = Instant::now();
             let mut done = 0usize;
-            while done < written && start.elapsed().as_millis() < 2500 && f.read_exact(room).is_ok() {
+            while done < written && start.elapsed().as_millis() < 2500 && f.read_exact(room).is_ok()
+            {
                 done += 4;
             }
             if done > 0 {
@@ -2898,7 +3148,8 @@ impl PcAnalyzer {
 
     /// What the speed test is doing right now.
     pub fn benchmark_phase(&self) -> &'static str {
-        ["", "cpu", "memory", "storage"][usize::from(self.phase.load(std::sync::atomic::Ordering::Relaxed).min(3))]
+        ["", "cpu", "memory", "storage"]
+            [usize::from(self.phase.load(std::sync::atomic::Ordering::Relaxed).min(3))]
     }
 
     pub async fn run_benchmark(
@@ -3038,13 +3289,22 @@ impl PcAnalyzer {
     pub fn diagnose_system(&self) -> NexusResult<SystemDiagnosticsReport> {
         let snap = self.snapshot()?;
         let startups = Self::list_startup_apps().unwrap_or_default();
-        Ok(Self::judge(&snap, startups.iter().filter(|s| s.enabled).count()))
+        Ok(Self::judge(
+            &snap,
+            startups.iter().filter(|s| s.enabled).count(),
+        ))
     }
 
     fn judge(snap: &FullSystemSnapshot, starting: usize) -> SystemDiagnosticsReport {
         let size = Self::fmt_bytes_human;
         let mut findings: Vec<SystemDiagnosticFinding> = Vec::new();
-        let mut say = |id: &str, category: &str, severity: &str, title: String, evidence: String, explanation: &str, recommendation: &str| {
+        let mut say = |id: &str,
+                       category: &str,
+                       severity: &str,
+                       title: String,
+                       evidence: String,
+                       explanation: &str,
+                       recommendation: &str| {
             findings.push(SystemDiagnosticFinding {
                 id: id.into(),
                 category: category.into(),
@@ -3057,72 +3317,218 @@ impl PcAnalyzer {
         };
 
         let n = snap.history.len();
-        let load = if n == 0 { snap.cpu.global_usage_pct } else { snap.history.iter().map(|p| p.cpu_pct).sum::<f32>() / n as f32 };
+        let load = if n == 0 {
+            snap.cpu.global_usage_pct
+        } else {
+            snap.history.iter().map(|p| p.cpu_pct).sum::<f32>() / n as f32
+        };
         let evidence = format!("{load:.0}% busy on average while NEXUS was watching");
         if load >= 85.0 {
-            say("cpu_load", "Processor", "warning", "The processor works at its limit".into(), evidence, "Everything waits for its turn, and fans get loud.", "Look at the busiest programs in the overview and close what you do not need.");
+            say(
+                "cpu_load",
+                "Processor",
+                "warning",
+                "The processor works at its limit".into(),
+                evidence,
+                "Everything waits for its turn, and fans get loud.",
+                "Look at the busiest programs in the overview and close what you do not need.",
+            );
         } else {
-            say("cpu_load", "Processor", "healthy", "The processor has room".into(), evidence, "", "");
+            say(
+                "cpu_load",
+                "Processor",
+                "healthy",
+                "The processor has room".into(),
+                evidence,
+                "",
+                "",
+            );
         }
         if let Some(t) = snap.cpu.temperature_celsius {
             let evidence = format!("{t:.0} °C");
             if t >= 90.0 {
-                say("cpu_heat", "Processor", "warning", "The processor is very hot".into(), evidence, "From about 90 °C on it slows itself down to cool off.", "Clean the fans and keep the air vents free.");
+                say(
+                    "cpu_heat",
+                    "Processor",
+                    "warning",
+                    "The processor is very hot".into(),
+                    evidence,
+                    "From about 90 °C on it slows itself down to cool off.",
+                    "Clean the fans and keep the air vents free.",
+                );
             } else {
-                say("cpu_heat", "Processor", "healthy", "The processor is cool enough".into(), evidence, "", "");
+                say(
+                    "cpu_heat",
+                    "Processor",
+                    "healthy",
+                    "The processor is cool enough".into(),
+                    evidence,
+                    "",
+                    "",
+                );
             }
         }
 
         let m = &snap.memory;
-        let evidence = format!("{} of {} free", size(m.available_bytes), size(m.total_bytes));
+        let evidence = format!(
+            "{} of {} free",
+            size(m.available_bytes),
+            size(m.total_bytes)
+        );
         if m.usage_pct >= 90.0 || m.available_bytes < 700 * 1024 * 1024 {
-            say("memory", "Memory", "warning", "The memory is almost full".into(), evidence, "Windows then moves programs to the disk, and everything feels slow.", "Close programs and browser tabs you do not use.");
+            say(
+                "memory",
+                "Memory",
+                "warning",
+                "The memory is almost full".into(),
+                evidence,
+                "Windows then moves programs to the disk, and everything feels slow.",
+                "Close programs and browser tabs you do not use.",
+            );
         } else if m.usage_pct >= 80.0 {
-            say("memory", "Memory", "advisory", "The memory is getting full".into(), evidence, "There is still some room, but not for another large program.", "Close something before you start a game or a large file.");
+            say(
+                "memory",
+                "Memory",
+                "advisory",
+                "The memory is getting full".into(),
+                evidence,
+                "There is still some room, but not for another large program.",
+                "Close something before you start a game or a large file.",
+            );
         } else {
-            say("memory", "Memory", "healthy", "There is enough memory".into(), evidence, "", "");
+            say(
+                "memory",
+                "Memory",
+                "healthy",
+                "There is enough memory".into(),
+                evidence,
+                "",
+                "",
+            );
         }
 
         const GB: u64 = 1024 * 1024 * 1024;
         // Sticks and network folders may be as full as they like.
-        let fixed: Vec<&DriveInfo> = snap.drives.iter().filter(|d| !d.is_removable && d.media_type != "Network" && d.total_bytes > 16 * GB).collect();
+        let fixed: Vec<&DriveInfo> = snap
+            .drives
+            .iter()
+            .filter(|d| !d.is_removable && d.media_type != "Network" && d.total_bytes > 16 * GB)
+            .collect();
         let mut tight = false;
         for d in &fixed {
             let name = d.mount_point.trim_end_matches('\\');
-            let evidence = format!("{} of {} free", size(d.available_bytes), size(d.total_bytes));
+            let evidence = format!(
+                "{} of {} free",
+                size(d.available_bytes),
+                size(d.total_bytes)
+            );
             if d.available_bytes < 5 * GB || (d.usage_pct >= 95.0 && d.available_bytes < 20 * GB) {
                 tight = true;
-                say(&format!("storage:{name}"), "Storage", "critical", format!("{name} is full"), evidence, "Updates, downloads and saving can fail without room.", "Open the System Cleaner, or move large files to another drive.");
+                say(
+                    &format!("storage:{name}"),
+                    "Storage",
+                    "critical",
+                    format!("{name} is full"),
+                    evidence,
+                    "Updates, downloads and saving can fail without room.",
+                    "Open the System Cleaner, or move large files to another drive.",
+                );
             } else if d.usage_pct >= 88.0 && d.available_bytes < 60 * GB {
                 tight = true;
-                say(&format!("storage:{name}"), "Storage", "advisory", format!("{name} is filling up"), evidence, "SSDs get slower when little is free.", "Open the System Cleaner to see what can go.");
+                say(
+                    &format!("storage:{name}"),
+                    "Storage",
+                    "advisory",
+                    format!("{name} is filling up"),
+                    evidence,
+                    "SSDs get slower when little is free.",
+                    "Open the System Cleaner to see what can go.",
+                );
             }
         }
         if !tight && !fixed.is_empty() {
             let most = fixed.iter().map(|d| d.available_bytes).min().unwrap_or(0);
-            let what = if fixed.len() == 1 { "There is enough room on the drive" } else { "There is enough room on every drive" };
-            say("storage", "Storage", "healthy", what.into(), format!("at least {} free", size(most)), "", "");
+            let what = if fixed.len() == 1 {
+                "There is enough room on the drive"
+            } else {
+                "There is enough room on every drive"
+            };
+            say(
+                "storage",
+                "Storage",
+                "healthy",
+                what.into(),
+                format!("at least {} free", size(most)),
+                "",
+                "",
+            );
         }
 
-        let programs = if starting == 1 { "1 program starts with the computer".to_string() } else { format!("{starting} programs start with the computer") };
-        if starting >= 10 {
-            say("startup", "Start-up", "advisory", "Many programs start by themselves".into(), programs, "Each makes the start longer and keeps some memory.", "Switch off what you do not need right away, under Start-up.");
+        let programs = if starting == 1 {
+            "1 program starts with the computer".to_string()
         } else {
-            say("startup", "Start-up", "healthy", "Few programs start by themselves".into(), programs, "", "");
+            format!("{starting} programs start with the computer")
+        };
+        if starting >= 10 {
+            say(
+                "startup",
+                "Start-up",
+                "advisory",
+                "Many programs start by themselves".into(),
+                programs,
+                "Each makes the start longer and keeps some memory.",
+                "Switch off what you do not need right away, under Start-up.",
+            );
+        } else {
+            say(
+                "startup",
+                "Start-up",
+                "healthy",
+                "Few programs start by themselves".into(),
+                programs,
+                "",
+                "",
+            );
         }
 
         let days = snap.specs.uptime_secs / 86_400;
         if days >= 14 {
-            say("uptime", "System", "advisory", format!("On for {days} days without a restart"), String::new(), "Updates wait for a restart, and programs collect memory over time.", "Restart when it suits you.");
+            say(
+                "uptime",
+                "System",
+                "advisory",
+                format!("On for {days} days without a restart"),
+                String::new(),
+                "Updates wait for a restart, and programs collect memory over time.",
+                "Restart when it suits you.",
+            );
         }
-        if let Some(left) = snap.battery.health_pct.filter(|h| snap.battery.available && *h < 60.0) {
-            say("battery", "Battery", "advisory", "The battery has aged".into(), format!("It holds {left:.0}% of what it held when it was new"), "It is empty sooner than it used to be.", "A new battery helps if you often work without the charger.");
+        if let Some(left) = snap
+            .battery
+            .health_pct
+            .filter(|h| snap.battery.available && *h < 60.0)
+        {
+            say(
+                "battery",
+                "Battery",
+                "advisory",
+                "The battery has aged".into(),
+                format!("It holds {left:.0}% of what it held when it was new"),
+                "It is empty sooner than it used to be.",
+                "A new battery helps if you often work without the charger.",
+            );
         }
 
-        let rank = |s: &str| ["critical", "warning", "advisory"].iter().position(|x| *x == s).unwrap_or(3);
+        let rank = |s: &str| {
+            ["critical", "warning", "advisory"]
+                .iter()
+                .position(|x| *x == s)
+                .unwrap_or(3)
+        };
         findings.sort_by_key(|f| rank(&f.severity));
         let count = |s: &str| findings.iter().filter(|f| f.severity == s).count();
-        let (critical_count, warning_count, advisory_count) = (count("critical"), count("warning"), count("advisory"));
+        let (critical_count, warning_count, advisory_count) =
+            (count("critical"), count("warning"), count("advisory"));
         SystemDiagnosticsReport {
             generated_at: Utc::now().to_rfc3339(),
             overall_status: match critical_count + warning_count {
@@ -3232,18 +3638,44 @@ impl PcAnalyzer {
 
     /// One page about this computer, to keep, print or send to somebody who
     /// helps. No addresses of network cards, no names of files.
-    fn render_report_html(snap: &FullSystemSnapshot, diag: &SystemDiagnosticsReport, bench: Option<&BenchmarkRunRecord>) -> String {
+    fn render_report_html(
+        snap: &FullSystemSnapshot,
+        diag: &SystemDiagnosticsReport,
+        bench: Option<&BenchmarkRunRecord>,
+    ) -> String {
         let esc = Self::html_escape;
         let size = Self::fmt_bytes_human;
-        let row = |name: &str, value: Option<String>| value.filter(|v| !v.trim().is_empty()).map_or(String::new(), |v| format!("<tr><th>{name}</th><td>{}</td></tr>", esc(&v)));
-        let join = |parts: &[Option<&str>]| Some(parts.iter().flatten().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(" ")).filter(|s| !s.is_empty());
+        let row = |name: &str, value: Option<String>| {
+            value
+                .filter(|v| !v.trim().is_empty())
+                .map_or(String::new(), |v| {
+                    format!("<tr><th>{name}</th><td>{}</td></tr>", esc(&v))
+                })
+        };
+        let join = |parts: &[Option<&str>]| {
+            Some(
+                parts
+                    .iter()
+                    .flatten()
+                    .filter(|p| !p.is_empty())
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            )
+            .filter(|s| !s.is_empty())
+        };
         let b = &snap.motherboard;
         let mut parts = String::new();
         parts += &row("Processor", Some(snap.cpu.model.clone()));
-        parts += &row("Cores", Some(match snap.cpu.physical_cores {
-            Some(c) if c != snap.cpu.logical_cores => format!("{c}, {} threads", snap.cpu.logical_cores),
-            _ => snap.cpu.logical_cores.to_string(),
-        }));
+        parts += &row(
+            "Cores",
+            Some(match snap.cpu.physical_cores {
+                Some(c) if c != snap.cpu.logical_cores => {
+                    format!("{c}, {} threads", snap.cpu.logical_cores)
+                }
+                _ => snap.cpu.logical_cores.to_string(),
+            }),
+        );
         parts += &row("Memory", Some(size(snap.memory.total_bytes)));
         for a in &snap.gpu.adapters {
             parts += &row("Graphics", Some(a.model.clone()));
@@ -3252,36 +3684,98 @@ impl PcAnalyzer {
         if snap.gpu.adapters.is_empty() {
             parts += &row("Graphics", snap.gpu.model.clone());
         }
-        parts += &row("Computer", join(&[b.system_vendor.as_deref(), b.system_product.as_deref()]));
-        parts += &row("Motherboard", join(&[b.board_vendor.as_deref(), b.board_model.as_deref()]));
-        parts += &row("BIOS", join(&[b.bios_version.as_deref(), b.bios_release_date.as_deref()]));
+        parts += &row(
+            "Computer",
+            join(&[b.system_vendor.as_deref(), b.system_product.as_deref()]),
+        );
+        parts += &row(
+            "Motherboard",
+            join(&[b.board_vendor.as_deref(), b.board_model.as_deref()]),
+        );
+        parts += &row(
+            "BIOS",
+            join(&[b.bios_version.as_deref(), b.bios_release_date.as_deref()]),
+        );
         parts += &row("System", Some(snap.specs.long_os_version.clone()));
         let drives: String = snap
             .drives
             .iter()
-            .map(|d| format!("<tr><th>{}</th><td>{}</td><td>{} free of {}</td></tr>", esc(&d.mount_point), esc(&[d.name.as_str(), d.media_type.as_str(), d.file_system.as_str()].iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(", ")), size(d.available_bytes), size(d.total_bytes)))
+            .map(|d| {
+                format!(
+                    "<tr><th>{}</th><td>{}</td><td>{} free of {}</td></tr>",
+                    esc(&d.mount_point),
+                    esc(&[
+                        d.name.as_str(),
+                        d.media_type.as_str(),
+                        d.file_system.as_str()
+                    ]
+                    .iter()
+                    .filter(|p| !p.is_empty())
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(", ")),
+                    size(d.available_bytes),
+                    size(d.total_bytes)
+                )
+            })
             .collect();
         let health: String = diag
             .findings
             .iter()
             .map(|f| {
-                let advice = [f.explanation.as_str(), f.recommendation.as_str()].iter().filter(|t| !t.is_empty()).copied().collect::<Vec<_>>().join(" ");
-                format!("<li class=\"{}\"><strong>{}</strong> <span>{}</span>{}</li>", esc(&f.severity), esc(&f.title), esc(&f.evidence), if advice.is_empty() { String::new() } else { format!("<p>{}</p>", esc(&advice)) })
+                let advice = [f.explanation.as_str(), f.recommendation.as_str()]
+                    .iter()
+                    .filter(|t| !t.is_empty())
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                format!(
+                    "<li class=\"{}\"><strong>{}</strong> <span>{}</span>{}</li>",
+                    esc(&f.severity),
+                    esc(&f.title),
+                    esc(&f.evidence),
+                    if advice.is_empty() {
+                        String::new()
+                    } else {
+                        format!("<p>{}</p>", esc(&advice))
+                    }
+                )
             })
             .collect();
         let speed = bench.map_or(String::new(), |b| {
             let mut rows = String::new();
             if let Some(c) = &b.cpu {
-                rows += &row("Processor, one core", Some(format!("{:.0} points", c.single_thread_mops)));
-                rows += &row("Processor, all cores", Some(format!("{:.0} points", c.multi_thread_mops)));
+                rows += &row(
+                    "Processor, one core",
+                    Some(format!("{:.0} points", c.single_thread_mops)),
+                );
+                rows += &row(
+                    "Processor, all cores",
+                    Some(format!("{:.0} points", c.multi_thread_mops)),
+                );
             }
             if let Some(m) = &b.memory {
-                rows += &row("Memory", Some(format!("{:.1} GB per second, {:.0} ns until it answers", m.sequential_gb_per_sec, m.random_latency_ns)));
+                rows += &row(
+                    "Memory",
+                    Some(format!(
+                        "{:.1} GB per second, {:.0} ns until it answers",
+                        m.sequential_gb_per_sec, m.random_latency_ns
+                    )),
+                );
             }
             if let Some(d) = &b.storage {
-                rows += &row("Drive, writing", Some(format!("{:.0} MB per second", d.seq_write_mb_per_sec)));
+                rows += &row(
+                    "Drive, writing",
+                    Some(format!("{:.0} MB per second", d.seq_write_mb_per_sec)),
+                );
                 if d.seq_read_mb_per_sec > 0.0 {
-                    rows += &row("Drive, reading", Some(format!("{:.0} MB per second, {:.0} small pieces per second", d.seq_read_mb_per_sec, d.random_4k_iops)));
+                    rows += &row(
+                        "Drive, reading",
+                        Some(format!(
+                            "{:.0} MB per second, {:.0} small pieces per second",
+                            d.seq_read_mb_per_sec, d.random_4k_iops
+                        )),
+                    );
                 }
             }
             if let Some(g) = b.gpu.as_ref().and_then(|g| g.shader_mpixels_per_sec) {
@@ -3418,7 +3912,12 @@ mod tests {
             .unwrap();
         assert!(dna.content.contains("What is inside") && dna.content.contains("Speed test"));
         for n in &analyzer.snapshot().unwrap().networks {
-            assert!(n.mac_address.as_deref().is_none_or(|m| !dna.content.contains(m)), "no address of a network card");
+            assert!(
+                n.mac_address
+                    .as_deref()
+                    .is_none_or(|m| !dna.content.contains(m)),
+                "no address of a network card"
+            );
         }
         assert!(Path::new(&dna.output_path).is_file());
     }
@@ -3430,16 +3929,32 @@ mod tests {
         std::fs::create_dir_all(app.parent().unwrap()).unwrap();
         std::fs::write(&app, b"x").unwrap();
         let path = app.to_string_lossy().into_owned();
-        for command in [format!("\"{path}\" --hidden"), format!("{path} --hidden"), path.clone()] {
-            assert_eq!(program_in(&command).as_deref(), Some(app.as_path()), "{command}");
+        for command in [
+            format!("\"{path}\" --hidden"),
+            format!("{path} --hidden"),
+            path.clone(),
+        ] {
+            assert_eq!(
+                program_in(&command).as_deref(),
+                Some(app.as_path()),
+                "{command}"
+            );
             assert!(!leads_nowhere(&command));
         }
         std::env::set_var("NEXUS_TEST_PROGRAMS", dir.path());
         assert!(!leads_nowhere("%NEXUS_TEST_PROGRAMS%/My App/app.exe -x"));
         assert!(leads_nowhere("\"%NEXUS_TEST_PROGRAMS%/Gone/app.exe\" -x"));
-        assert!(leads_nowhere(&format!("{}/Gone App/app.exe /background", dir.path().display())));
+        assert!(leads_nowhere(&format!(
+            "{}/Gone App/app.exe /background",
+            dir.path().display()
+        )));
         // Without a full path nobody can tell.
-        for unsure in ["rundll32.exe shell32.dll,Run", "nexus --start", "%NOT_SET_ANYWHERE%/x.exe", ""] {
+        for unsure in [
+            "rundll32.exe shell32.dll,Run",
+            "nexus --start",
+            "%NOT_SET_ANYWHERE%/x.exe",
+            "",
+        ] {
             assert!(!leads_nowhere(unsure), "{unsure}");
         }
     }
@@ -3447,39 +3962,92 @@ mod tests {
     #[test]
     fn a_laptop_with_two_cards() {
         use crate::gpu_counter::CardReading;
-        let card = |model: &str, vendor: &str, integrated: bool, mb: Option<u64>| GpuAdapterDetail {
-            index: 0,
-            model: model.into(),
-            vendor: vendor.into(),
-            driver_version: None,
-            driver_date: None,
-            vram_total_mb: mb,
-            vram_used_mb: None,
-            usage_pct: None,
-            temperature_celsius: Some(40.0),
-            bus_info: None,
-            integrated,
-            shared_total_mb: None,
-            shared_used_mb: None,
-            engines: Vec::new(),
-            programs: Vec::new(),
-            processes: Vec::new(),
-        };
+        let card =
+            |model: &str, vendor: &str, integrated: bool, mb: Option<u64>| GpuAdapterDetail {
+                index: 0,
+                model: model.into(),
+                vendor: vendor.into(),
+                driver_version: None,
+                driver_date: None,
+                vram_total_mb: mb,
+                vram_used_mb: None,
+                usage_pct: None,
+                temperature_celsius: Some(40.0),
+                bus_info: None,
+                integrated,
+                shared_total_mb: None,
+                shared_used_mb: None,
+                engines: Vec::new(),
+                programs: Vec::new(),
+                processes: Vec::new(),
+            };
         let mut gpu = GpuTelemetry::nothing("");
-        gpu.adapters = vec![card("NVIDIA GeForce RTX 5050 Laptop GPU", "NVIDIA", false, Some(8151)), card("Intel(R) UHD Graphics", "Intel Corporation", true, Some(128))];
-        let read = |name: &str, luid: u64, pct: f32, heat: Option<f32>| CardReading { luids: vec![luid], name: name.into(), usage_pct: Some(pct), temperature_celsius: heat, own_used_mb: Some(10), ..Default::default() };
+        gpu.adapters = vec![
+            card(
+                "NVIDIA GeForce RTX 5050 Laptop GPU",
+                "NVIDIA",
+                false,
+                Some(8151),
+            ),
+            card(
+                "Intel(R) UHD Graphics",
+                "Intel Corporation",
+                true,
+                Some(128),
+            ),
+        ];
+        let read = |name: &str, luid: u64, pct: f32, heat: Option<f32>| CardReading {
+            luids: vec![luid],
+            name: name.into(),
+            usage_pct: Some(pct),
+            temperature_celsius: heat,
+            own_used_mb: Some(10),
+            ..Default::default()
+        };
         // Windows lists the Intel first, and the NVIDIA twice.
-        join_readings(&mut gpu, vec![read("Intel(R) UHD Graphics", 1, 79.0, None), read("NVIDIA GeForce RTX 5050 Laptop GPU", 2, 0.0, Some(55.0)), read("NVIDIA GeForce RTX 5050 Laptop GPU", 3, 0.0, None)]);
-        assert_eq!((gpu.usage_pct, gpu.temperature_celsius), (Some(0.0), Some(55.0)), "the RTX keeps its own numbers");
+        join_readings(
+            &mut gpu,
+            vec![
+                read("Intel(R) UHD Graphics", 1, 79.0, None),
+                read("NVIDIA GeForce RTX 5050 Laptop GPU", 2, 0.0, Some(55.0)),
+                read("NVIDIA GeForce RTX 5050 Laptop GPU", 3, 0.0, None),
+            ],
+        );
+        assert_eq!(
+            (gpu.usage_pct, gpu.temperature_celsius),
+            (Some(0.0), Some(55.0)),
+            "the RTX keeps its own numbers"
+        );
         assert_eq!(gpu.adapters[1].usage_pct, Some(79.0));
-        assert_eq!(gpu.adapters[1].temperature_celsius, None, "no heat of another card");
+        assert_eq!(
+            gpu.adapters[1].temperature_celsius, None,
+            "no heat of another card"
+        );
         // Without names from the registry the cards of Windows are used.
         let mut bare = GpuTelemetry::nothing("Looking");
-        join_readings(&mut bare, vec![read("Intel(R) UHD Graphics", 1, 79.0, None), read("NVIDIA GeForce RTX 5050 Laptop GPU", 2, 3.0, None)]);
-        assert_eq!((bare.model.as_deref(), bare.usage_pct, bare.adapters.len()), (Some("NVIDIA GeForce RTX 5050 Laptop GPU"), Some(3.0), 2));
-        let names = std::collections::HashMap::from([(1, "dwm.exe".to_string()), (2, "game.exe".to_string()), (3, "game.exe".to_string())]);
+        join_readings(
+            &mut bare,
+            vec![
+                read("Intel(R) UHD Graphics", 1, 79.0, None),
+                read("NVIDIA GeForce RTX 5050 Laptop GPU", 2, 3.0, None),
+            ],
+        );
+        assert_eq!(
+            (bare.model.as_deref(), bare.usage_pct, bare.adapters.len()),
+            (Some("NVIDIA GeForce RTX 5050 Laptop GPU"), Some(3.0), 2)
+        );
+        let names = std::collections::HashMap::from([
+            (1, "dwm.exe".to_string()),
+            (2, "game.exe".to_string()),
+            (3, "game.exe".to_string()),
+        ]);
         let list = programs_of(&[(1, 5.0), (2, 20.0), (3, 2.5), (9, 1.0)], &names);
-        assert_eq!(list.iter().map(|p| (p.kind.as_str(), p.pct)).collect::<Vec<_>>(), [("game", 22.5), ("dwm", 5.0)]);
+        assert_eq!(
+            list.iter()
+                .map(|p| (p.kind.as_str(), p.pct))
+                .collect::<Vec<_>>(),
+            [("game", 22.5), ("dwm", 5.0)]
+        );
     }
 
     #[test]
@@ -3498,7 +4066,12 @@ mod tests {
             is_removable: removable,
             health_status: None,
         };
-        snap.memory = MemoryTelemetry { total_bytes: 16 * GB, available_bytes: 8 * GB, usage_pct: 50.0, ..snap.memory };
+        snap.memory = MemoryTelemetry {
+            total_bytes: 16 * GB,
+            available_bytes: 8 * GB,
+            usage_pct: 50.0,
+            ..snap.memory
+        };
         snap.cpu.temperature_celsius = Some(50.0);
         snap.history.clear();
         snap.cpu.global_usage_pct = 5.0;
@@ -3506,14 +4079,28 @@ mod tests {
         snap.battery.available = false;
         snap.drives = vec![drive("C:\\", 500, 200, false), drive("E:\\", 32, 0, true)];
         let fine = PcAnalyzer::judge(&snap, 3);
-        assert_eq!(fine.overall_status, "Everything looks good", "{:?}", fine.findings);
-        assert!(fine.findings.iter().all(|f| f.severity == "healthy"), "a full stick is nobody's illness");
+        assert_eq!(
+            fine.overall_status, "Everything looks good",
+            "{:?}",
+            fine.findings
+        );
+        assert!(
+            fine.findings.iter().all(|f| f.severity == "healthy"),
+            "a full stick is nobody's illness"
+        );
 
         snap.drives.push(drive("D:\\", 1000, 3, false));
         snap.memory.usage_pct = 95.0;
         let bad = PcAnalyzer::judge(&snap, 12);
-        assert_eq!((bad.critical_count, bad.warning_count, bad.advisory_count), (1, 1, 1));
+        assert_eq!(
+            (bad.critical_count, bad.warning_count, bad.advisory_count),
+            (1, 1, 1)
+        );
         assert_eq!(bad.findings[0].title, "D: is full");
-        assert!(bad.findings.iter().filter(|f| f.severity != "healthy").all(|f| !f.recommendation.is_empty()));
+        assert!(bad
+            .findings
+            .iter()
+            .filter(|f| f.severity != "healthy")
+            .all(|f| !f.recommendation.is_empty()));
     }
 }

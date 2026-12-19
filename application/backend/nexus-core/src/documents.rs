@@ -17,7 +17,11 @@ impl Content {
     pub fn to_text(&self) -> String {
         match self {
             Content::Text(t) => t.clone(),
-            Content::Table(rows) => rows.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n"),
+            Content::Table(rows) => rows
+                .iter()
+                .map(|r| r.join("\t"))
+                .collect::<Vec<_>>()
+                .join("\n"),
         }
     }
 }
@@ -30,7 +34,10 @@ fn bad(e: impl std::fmt::Display) -> NexusError {
 /// ones ("ANSI") or as "Unicode" used to be refused.
 pub fn decode(bytes: &[u8]) -> String {
     if let Some((enc, skip)) = encoding_rs::Encoding::for_bom(bytes) {
-        return enc.decode_without_bom_handling(&bytes[skip..]).0.into_owned();
+        return enc
+            .decode_without_bom_handling(&bytes[skip..])
+            .0
+            .into_owned();
     }
     if let Ok(s) = std::str::from_utf8(bytes) {
         return s.to_string();
@@ -40,7 +47,11 @@ pub fn decode(bytes: &[u8]) -> String {
 
 /// The sign between the columns: Italian and German Excel write semicolons.
 fn separator(text: &str) -> u8 {
-    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).take(12).collect();
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .take(12)
+        .collect();
     let count = |l: &str, sep: char| {
         let mut quoted = false;
         l.chars()
@@ -54,7 +65,13 @@ fn separator(text: &str) -> u8 {
     };
     [';', '\t', ',', '|']
         .into_iter()
-        .map(|s| (lines.iter().map(|l| count(l, s)).min().unwrap_or(0), lines.iter().map(|l| count(l, s)).sum::<usize>(), s))
+        .map(|s| {
+            (
+                lines.iter().map(|l| count(l, s)).min().unwrap_or(0),
+                lines.iter().map(|l| count(l, s)).sum::<usize>(),
+                s,
+            )
+        })
         .max_by_key(|(least, total, _)| (*least, *total))
         .filter(|(_, total, _)| *total > 0)
         .map(|(_, _, s)| s as u8)
@@ -84,12 +101,14 @@ pub fn read(path: &Path, format: &str) -> NexusResult<Content> {
             let doc = lopdf::Document::load(path)
                 .map_err(|e| NexusError::Conversion(format!("This PDF cannot be read: {e}")))?;
             if doc.is_encrypted() {
-                return Err(NexusError::Conversion("This PDF is protected with a password.".into()));
+                return Err(NexusError::Conversion(
+                    "This PDF is protected with a password.".into(),
+                ));
             }
             let pages: Vec<u32> = doc.get_pages().keys().copied().collect();
-            let text = doc
-                .extract_text(&pages)
-                .map_err(|e| NexusError::Conversion(format!("The text of this PDF cannot be read: {e}")))?;
+            let text = doc.extract_text(&pages).map_err(|e| {
+                NexusError::Conversion(format!("The text of this PDF cannot be read: {e}"))
+            })?;
             // An empty file would look like a success.
             if text.trim().is_empty() {
                 return Err(NexusError::Conversion(
@@ -98,19 +117,30 @@ pub fn read(path: &Path, format: &str) -> NexusResult<Content> {
             }
             Ok(Content::Text(text))
         }
-        other => Err(NexusError::Conversion(format!("Unsupported document: {other}"))),
+        other => Err(NexusError::Conversion(format!(
+            "Unsupported document: {other}"
+        ))),
     }
 }
 
 /// Writes the document. The answer is a remark for the person, when something
 /// could not be carried over.
-pub fn write(content: &Content, title: &str, format: &str, dst: &Path) -> NexusResult<Option<String>> {
+pub fn write(
+    content: &Content,
+    title: &str,
+    format: &str,
+    dst: &Path,
+) -> NexusResult<Option<String>> {
     match format {
         "txt" => std::fs::write(dst, content.to_text())?,
         "csv" => write_csv(content, dst)?,
         "docx" => write_docx(content, dst)?,
         "pdf" => return write_pdf(content, title, dst),
-        other => return Err(NexusError::Conversion(format!("Unsupported document: {other}"))),
+        other => {
+            return Err(NexusError::Conversion(format!(
+                "Unsupported document: {other}"
+            )))
+        }
     }
     Ok(None)
 }
@@ -125,10 +155,15 @@ fn write_csv(content: &Content, dst: &Path) -> NexusResult<()> {
             let full: Vec<&&str> = lines.iter().filter(|l| !l.trim().is_empty()).collect();
             let sep = ['\t', ';', ','].into_iter().find(|s| {
                 let n = full.first().map(|l| l.matches(*s).count()).unwrap_or(0);
-                n > 0 && (full.len() > 1 || *s == '\t') && full.iter().all(|l| l.matches(*s).count() == n)
+                n > 0
+                    && (full.len() > 1 || *s == '\t')
+                    && full.iter().all(|l| l.matches(*s).count() == n)
             });
             match sep {
-                Some(s) => lines.iter().map(|l| l.split(s).map(|c| c.trim().to_string()).collect()).collect(),
+                Some(s) => lines
+                    .iter()
+                    .map(|l| l.split(s).map(|c| c.trim().to_string()).collect())
+                    .collect(),
                 None => lines.iter().map(|l| vec![l.to_string()]).collect(),
             }
         }
@@ -201,7 +236,11 @@ fn docx_text(xml: &str) -> NexusResult<String> {
                 _ => {}
             },
             Ok(Event::Eof) => break,
-            Err(e) => return Err(NexusError::Conversion(format!("This Word document is damaged: {e}"))),
+            Err(e) => {
+                return Err(NexusError::Conversion(format!(
+                    "This Word document is damaged: {e}"
+                )))
+            }
             _ => {}
         }
     }
@@ -217,7 +256,9 @@ fn xml_text(s: &str) -> String {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
-            '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}' => out.push(c),
+            '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}' => {
+                out.push(c)
+            }
             _ => {}
         }
     }
@@ -249,7 +290,9 @@ fn write_docx(content: &Content, dst: &Path) -> NexusResult<()> {
         Content::Table(rows) => {
             let cols = rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
             let edge = ["top", "left", "bottom", "right", "insideH", "insideV"]
-                .map(|s| format!("<w:{s} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"BFBFBF\"/>"))
+                .map(|s| {
+                    format!("<w:{s} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"BFBFBF\"/>")
+                })
                 .concat();
             body.push_str(&format!(
                 "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{edge}</w:tblBorders></w:tblPr><w:tblGrid>{}</w:tblGrid>",
@@ -302,11 +345,12 @@ fn needs_shaping(c: char) -> bool {
 /// Width of a Helvetica glyph in thousandths of the size.
 fn helvetica(c: char) -> f32 {
     const ASCII: [u16; 95] = [
-        278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556,
-        556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667,
-        556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556,
-        556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722,
-        500, 500, 500, 334, 260, 334, 584,
+        278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556,
+        556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722,
+        722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722,
+        667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556,
+        556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500,
+        500, 334, 260, 334, 584,
     ];
     let w = match c {
         ' '..='~' => ASCII[c as usize - 32],
@@ -339,9 +383,24 @@ fn system_font(text: &str) -> Option<Face> {
     need.dedup();
     let mut db = fontdb::Database::new();
     db.load_system_fonts();
-    let names = ["Segoe UI", "Arial", "Calibri", "Noto Sans", "DejaVu Sans", "Liberation Sans", "Helvetica", "Arial Unicode MS", "Microsoft YaHei", "Yu Gothic", "Malgun Gothic"];
+    let names = [
+        "Segoe UI",
+        "Arial",
+        "Calibri",
+        "Noto Sans",
+        "DejaVu Sans",
+        "Liberation Sans",
+        "Helvetica",
+        "Arial Unicode MS",
+        "Microsoft YaHei",
+        "Yu Gothic",
+        "Malgun Gothic",
+    ];
     for n in names {
-        let q = fontdb::Query { families: &[fontdb::Family::Name(n)], ..Default::default() };
+        let q = fontdb::Query {
+            families: &[fontdb::Family::Name(n)],
+            ..Default::default()
+        };
         let Some(id) = db.query(&q) else { continue };
         let found = db.with_face_data(id, |data, index| {
             let face = ttf_parser::Face::parse(data, index).ok()?;
@@ -352,7 +411,10 @@ fn system_font(text: &str) -> Option<Face> {
                 width.insert(*c, face.glyph_hor_advance(g).unwrap_or(500) as f32 * unit);
             }
             // The PDF writer takes single fonts, not collections.
-            (index == 0 && !data.starts_with(b"ttcf")).then(|| Face { data: data.to_vec(), width })
+            (index == 0 && !data.starts_with(b"ttcf")).then(|| Face {
+                data: data.to_vec(),
+                width,
+            })
         });
         if let Some(Some(f)) = found {
             return Some(f);
@@ -403,7 +465,10 @@ fn wrap(line: &str, room_mm: f32, width: &dyn Fn(char) -> f32) -> Vec<String> {
 fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<String>> {
     let mut remark = None;
     let clean = |s: &str| -> String {
-        s.chars().map(|c| if c == '\t' { ' ' } else { c }).filter(|c| !c.is_control()).collect()
+        s.chars()
+            .map(|c| if c == '\t' { ' ' } else { c })
+            .filter(|c| !c.is_control())
+            .collect()
     };
     let mut all = content.to_text();
     if all.chars().any(needs_shaping) {
@@ -413,8 +478,15 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
     }
     // Emoji are pictures in a colour font. Better without them than no file.
     let is_picture = |c: char| matches!(c as u32, 0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0xFE00..=0xFE0F | 0x200D | 0x20E3 | 0xE0000..=0xE007F);
-    let pictures = all.chars().filter(|c| !built_in(*c) && is_picture(*c)).count();
-    let drop_pictures = |s: &str| -> String { s.chars().filter(|c| built_in(*c) || !is_picture(*c) || c.is_control()).collect() };
+    let pictures = all
+        .chars()
+        .filter(|c| !built_in(*c) && is_picture(*c))
+        .count();
+    let drop_pictures = |s: &str| -> String {
+        s.chars()
+            .filter(|c| built_in(*c) || !is_picture(*c) || c.is_control())
+            .collect()
+    };
     if pictures > 0 {
         all = drop_pictures(&all);
         remark = Some("Emoji were left out: the PDF writer has no colour font.".to_string());
@@ -423,14 +495,21 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
     let (doc, page, layer) = PdfDocument::new(title, Mm(PAGE.0), Mm(PAGE.1), "Text");
     let plain = all.chars().all(|c| c.is_control() || built_in(c));
     let (font, face): (IndirectFontRef, Option<Face>) = if plain {
-        (doc.add_builtin_font(BuiltinFont::Helvetica).map_err(bad)?, None)
+        (
+            doc.add_builtin_font(BuiltinFont::Helvetica).map_err(bad)?,
+            None,
+        )
     } else {
         let f = system_font(&all).ok_or_else(|| {
             NexusError::Conversion(
                 "No font on this computer has every letter of this text. Convert it to DOCX instead.".into(),
             )
         })?;
-        (doc.add_external_font(std::io::Cursor::new(f.data.clone())).map_err(bad)?, Some(f))
+        (
+            doc.add_external_font(std::io::Cursor::new(f.data.clone()))
+                .map_err(bad)?,
+            Some(f),
+        )
     };
     let width = move |c: char| match &face {
         Some(f) => f.width.get(&c).copied().unwrap_or(500.0),
@@ -453,10 +532,23 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
             }
         }
         Content::Table(rows) => {
-            let rows: Vec<Vec<String>> = rows.iter().map(|r| r.iter().map(|c| drop_pictures(&clean(&c.replace('\n', " ")))).collect()).collect();
+            let rows: Vec<Vec<String>> = rows
+                .iter()
+                .map(|r| {
+                    r.iter()
+                        .map(|c| drop_pictures(&clean(&c.replace('\n', " "))))
+                        .collect()
+                })
+                .collect();
             let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
             let widths: Vec<f32> = (0..cols)
-                .map(|c| rows.iter().filter_map(|r| r.get(c)).map(|t| mm(t)).fold(0.0, f32::max) + 5.0)
+                .map(|c| {
+                    rows.iter()
+                        .filter_map(|r| r.get(c))
+                        .map(|t| mm(t))
+                        .fold(0.0, f32::max)
+                        + 5.0
+                })
                 .collect();
             if widths.iter().sum::<f32>() <= room + 5.0 {
                 for r in &rows {
@@ -485,7 +577,11 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
     let empty = vec![vec![(0.0, String::new())]];
     let source = if lines.is_empty() { &empty } else { &lines };
     for (i, chunk) in source.chunks(per_page).enumerate() {
-        let (p, l) = if i == 0 { (page, layer) } else { doc.add_page(Mm(PAGE.0), Mm(PAGE.1), "Text") };
+        let (p, l) = if i == 0 {
+            (page, layer)
+        } else {
+            doc.add_page(Mm(PAGE.0), Mm(PAGE.1), "Text")
+        };
         let on = doc.get_page(p).get_layer(l);
         for (n, line) in chunk.iter().enumerate() {
             let y = PAGE.1 - MARGIN - 4.0 - n as f32 * LEADING_MM;
@@ -496,7 +592,8 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
             }
         }
     }
-    doc.save(&mut BufWriter::new(std::fs::File::create(dst)?)).map_err(bad)?;
+    doc.save(&mut BufWriter::new(std::fs::File::create(dst)?))
+        .map_err(bad)?;
     Ok(remark)
 }
 
@@ -506,7 +603,10 @@ mod tests {
 
     #[test]
     fn old_windows_files_are_read() {
-        assert_eq!(decode(b"Perch\xe9 \xe8 cos\xec: 25 \x80, l\x92et\xe0"), "Perché è così: 25 €, l’età");
+        assert_eq!(
+            decode(b"Perch\xe9 \xe8 cos\xec: 25 \x80, l\x92et\xe0"),
+            "Perché è così: 25 €, l’età"
+        );
         let mut u = vec![0xFF, 0xFE];
         u.extend("Città".encode_utf16().flat_map(|x| x.to_le_bytes()));
         assert_eq!(decode(&u), "Città");
@@ -534,7 +634,11 @@ mod tests {
     fn a_word_file_survives_the_round_trip() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("a.docx");
-        write_docx(&Content::Text("Prima & <riga>\u{0B}\nSeconda\tcolonna".into()), &p).unwrap();
+        write_docx(
+            &Content::Text("Prima & <riga>\u{0B}\nSeconda\tcolonna".into()),
+            &p,
+        )
+        .unwrap();
         assert_eq!(read_docx(&p).unwrap(), "Prima & <riga>\nSeconda\tcolonna\n");
     }
 
@@ -548,16 +652,26 @@ mod tests {
         for x in &out {
             assert!(x.chars().map(helvetica).sum::<f32>() / 1000.0 * SIZE * PT_TO_MM <= 174.0);
         }
-        assert!(wrap(&"x".repeat(400), 174.0, &helvetica).len() > 1, "a very long word still fits the page");
+        assert!(
+            wrap(&"x".repeat(400), 174.0, &helvetica).len() > 1,
+            "a very long word still fits the page"
+        );
     }
 
     #[test]
     fn a_pdf_says_what_it_cannot_draw() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("a.pdf");
-        assert!(write_pdf(&Content::Text("25 € “ok” – è".into()), "t", &p).unwrap().is_none());
-        assert!(write_pdf(&Content::Text("ciao 😀".into()), "t", &p).unwrap().is_some());
-        assert!(write_pdf(&Content::Text("മലയാളം".into()), "t", &p).is_err(), "never a page of question marks");
+        assert!(write_pdf(&Content::Text("25 € “ok” – è".into()), "t", &p)
+            .unwrap()
+            .is_none());
+        assert!(write_pdf(&Content::Text("ciao 😀".into()), "t", &p)
+            .unwrap()
+            .is_some());
+        assert!(
+            write_pdf(&Content::Text("മലയാളം".into()), "t", &p).is_err(),
+            "never a page of question marks"
+        );
     }
 
     #[test]
@@ -565,7 +679,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("a.csv");
         write_csv(&Content::Text("Ciao, come va\nBene".into()), &p).unwrap();
-        assert_eq!(decode(&std::fs::read(&p).unwrap()), "\"Ciao, come va\"\nBene\n");
+        assert_eq!(
+            decode(&std::fs::read(&p).unwrap()),
+            "\"Ciao, come va\"\nBene\n"
+        );
         write_csv(&Content::Text("a;b\nc;d".into()), &p).unwrap();
         assert_eq!(decode(&std::fs::read(&p).unwrap()), "a,b\nc,d\n");
     }

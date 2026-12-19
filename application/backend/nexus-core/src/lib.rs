@@ -16,7 +16,9 @@ mod documents;
 pub mod downloader;
 pub mod error;
 mod ffmpeg;
+mod gallery;
 pub mod gpu_counter;
+mod humanizer;
 pub mod live;
 pub mod logging;
 mod many;
@@ -24,6 +26,9 @@ pub mod media;
 pub mod media_engine;
 pub mod media_jobs;
 pub mod media_runner;
+mod ocr_layer;
+mod omnibrain_chemistry;
+mod omnibrain_network;
 pub mod omnibrain_policy;
 pub mod omnibrain_router;
 pub mod omnibrain_tools;
@@ -33,18 +38,13 @@ pub mod phone;
 mod pictures;
 pub mod qr;
 pub mod readings;
-pub mod settings;
-mod humanizer;
-mod omnibrain_chemistry;
-mod omnibrain_network;
 mod science;
-pub mod agents;
-mod ocr_layer;
+pub mod services;
+pub mod settings;
 mod sponsorblock;
-mod gallery;
-mod transfers;
 pub mod tempmail;
 pub mod tempnumber;
+mod transfers;
 pub mod vault;
 
 use ai::{AiManager, AiRuntimeConfig, AiStreamChatRequest};
@@ -71,9 +71,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tempmail::{
-    models::{
-        CreateMailboxRequest, DeleteMailboxRequest, DownloadAttachmentRequest,
-    },
+    models::{CreateMailboxRequest, DeleteMailboxRequest, DownloadAttachmentRequest},
     TempMailEngine,
 };
 use tempnumber::TempNumberManager;
@@ -84,11 +82,16 @@ use vault::{PasswordGenOptions, VaultItemInput, VaultManager};
 /// photo was called "187f3c…_0001_Foto al mare.png".
 pub(crate) fn given_name(path: &Path) -> String {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
-    let staged = path.parent().and_then(|p| p.file_name()).is_some_and(|d| d == "Staging");
+    let staged = path
+        .parent()
+        .and_then(|p| p.file_name())
+        .is_some_and(|d| d == "Staging");
     let hex = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
     let mut parts = name.splitn(3, '_');
     match (parts.next(), parts.next(), parts.next()) {
-        (Some(a), Some(b), Some(rest)) if staged && hex(a, 16) && hex(b, 4) && !rest.is_empty() => rest.into(),
+        (Some(a), Some(b), Some(rest)) if staged && hex(a, 16) && hex(b, 4) && !rest.is_empty() => {
+            rest.into()
+        }
         (Some(a), Some(b), _) if staged && hex(a, 8) && !b.is_empty() => name[9..].into(),
         _ => name.into(),
     }
@@ -98,7 +101,11 @@ pub(crate) fn given_name(path: &Path) -> String {
 pub(crate) fn free_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
     let mut n = 1;
     loop {
-        let p = dir.join(if n == 1 { format!("{stem}.{ext}") } else { format!("{stem} ({n}).{ext}") });
+        let p = dir.join(if n == 1 {
+            format!("{stem}.{ext}")
+        } else {
+            format!("{stem} ({n}).{ext}")
+        });
         if !p.exists() {
             return p;
         }
@@ -263,8 +270,8 @@ pub struct NexusEngine {
     humanizer: humanizer::Humanizer,
     pub tempmail: TempMailEngine,
     transfers: transfers::jobs::Jobs,
-    /// NEXUS Agents: your AI services, teams of agents, GitHub (`agents/`).
-    pub agents: agents::Agents,
+    /// Your own AI services for NEXUS AI (`services.rs`).
+    pub services: services::Services,
     pub tempnumber: TempNumberManager,
     /// A link the browser handed over, until a window shows it.
     offered_link: Arc<std::sync::Mutex<Option<(String, std::time::Instant)>>>,
@@ -500,9 +507,10 @@ impl NexusEngine {
         if tempmail.keyring.has_secret("addy_api_key") {
             let _ = tempmail.keyring.delete_secret("addy_api_key");
         }
-        let transfers = transfers::jobs::Jobs::new(db.clone(), tempmail.keyring.clone(), settings.clone())?;
-        let agents = agents::Agents::new(db.clone(), tempmail.keyring.clone())?;
-        ai.set_agents(agents.clone());
+        let transfers =
+            transfers::jobs::Jobs::new(db.clone(), tempmail.keyring.clone(), settings.clone())?;
+        let services = services::Services::new(db.clone(), tempmail.keyring.clone())?;
+        ai.set_services(services.clone());
         let tempnumber = TempNumberManager::new(db.clone(), logger.clone(), data_dir)?;
         tempnumber.spawn_public_sms_poller();
 
@@ -529,7 +537,6 @@ impl NexusEngine {
         );
 
         Ok(Self {
-
             data_dir: data_dir.to_path_buf(),
             portable_mode,
             db,
@@ -550,7 +557,7 @@ impl NexusEngine {
             humanizer: Default::default(),
             tempmail,
             transfers,
-            agents,
+            services,
             tempnumber,
             offered_link: Arc::default(),
         })
@@ -627,7 +634,10 @@ impl NexusEngine {
                             path: out_p.clone(),
                             source_module: format!("Media Downloader ({})", m.platform),
                             size_bytes,
-                            completed_at: m.completed_at.clone().unwrap_or_else(|| m.created_at.clone()),
+                            completed_at: m
+                                .completed_at
+                                .clone()
+                                .unwrap_or_else(|| m.created_at.clone()),
                             exists: true,
                             cover_path: m.cover_path.clone(),
                         });
@@ -982,7 +992,8 @@ impl NexusEngine {
                 Ok(self.phone.status(self.settings.get()?.phone_access))
             }
             "phone_forget" => {
-                self.phone.forget(args.get("id").and_then(|v| v.as_str()).unwrap_or(""));
+                self.phone
+                    .forget(args.get("id").and_then(|v| v.as_str()).unwrap_or(""));
                 Ok(self.phone.status(self.settings.get()?.phone_access))
             }
             "settings_save" => {
@@ -1118,54 +1129,79 @@ impl NexusEngine {
             }
             "live_playlist_update" => Ok(self.live.update_playlist(&args)?),
             "live_playlist_set_enabled" => {
-                let id = args.get("id").and_then(|v| v.as_str())
+                let id = args
+                    .get("id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Playlist id is required.".into()))?;
-                let enabled = args.get("enabled").and_then(|v| v.as_bool())
+                let enabled = args
+                    .get("enabled")
+                    .and_then(|v| v.as_bool())
                     .ok_or_else(|| NexusError::Validation("enabled is required.".into()))?;
                 Ok(self.live.set_playlist_enabled(id, enabled)?)
             }
             "live_playlist_refresh" => {
-                let id = args.get("id").and_then(|v| v.as_str())
+                let id = args
+                    .get("id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Playlist id is required.".into()))?;
                 Ok(self.live.refresh_playlist(id).await?)
             }
             "live_playlist_remove" => {
-                let id = args.get("id").and_then(|v| v.as_str())
+                let id = args
+                    .get("id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Playlist id is required.".into()))?;
-                let confirm = args.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
+                let confirm = args
+                    .get("confirm")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
                 Ok(self.live.remove_playlist(id, confirm)?)
             }
             "live_refresh_due" => Ok(self.live.refresh_due().await?),
             "live_channels" => Ok(self.live.list_channels(&args)?),
             "live_channel_favorite" => {
-                let id = args.get("id").and_then(|v| v.as_str())
+                let id = args
+                    .get("id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Channel id is required.".into()))?;
-                let favorite = args.get("favorite").and_then(|v| v.as_bool())
+                let favorite = args
+                    .get("favorite")
+                    .and_then(|v| v.as_bool())
                     .ok_or_else(|| NexusError::Validation("favorite is required.".into()))?;
                 Ok(self.live.set_favorite(id, favorite)?)
             }
             "live_channel_played" => {
-                let id = args.get("id").and_then(|v| v.as_str())
+                let id = args
+                    .get("id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Channel id is required.".into()))?;
                 Ok(self.live.record_play(id)?)
             }
             "live_channel_resolve" => {
-                let id = args.get("id").and_then(|v| v.as_str())
+                let id = args
+                    .get("id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Channel id is required.".into()))?;
                 Ok(self.live.resolve_channel_url(id)?)
             }
             "live_channel_check" => {
-                let id = args.get("id").and_then(|v| v.as_str())
+                let id = args
+                    .get("id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Channel id is required.".into()))?;
                 Ok(self.live.check_channel(id).await?)
             }
             "live_channel_diag" => {
-                let id = args.get("id").and_then(|v| v.as_str())
+                let id = args
+                    .get("id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Channel id is required.".into()))?;
                 Ok(self.live.diag_channel(id).await?)
             }
             "live_playlist_health_report" => {
-                let id = args.get("id").and_then(|v| v.as_str())
+                let id = args
+                    .get("id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Playlist id is required.".into()))?;
                 Ok(self.live.playlist_health_report(id)?)
             }
@@ -1178,31 +1214,44 @@ impl NexusEngine {
                 Ok(self.live.list_facets(pid)?)
             }
             "live_group_set_hidden" => {
-                let pid = args.get("playlist_id").and_then(|v| v.as_str())
+                let pid = args
+                    .get("playlist_id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("playlist_id is required.".into()))?;
-                let group = args.get("group").and_then(|v| v.as_str())
+                let group = args
+                    .get("group")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("group is required.".into()))?;
-                let hidden = args.get("hidden").and_then(|v| v.as_bool())
+                let hidden = args
+                    .get("hidden")
+                    .and_then(|v| v.as_bool())
                     .ok_or_else(|| NexusError::Validation("hidden is required.".into()))?;
                 Ok(self.live.set_group_hidden(pid, group, hidden)?)
             }
             "live_epg_import" => {
-                let pid = args.get("playlist_id").and_then(|v| v.as_str())
+                let pid = args
+                    .get("playlist_id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("playlist_id is required.".into()))?;
                 let url = args.get("url").and_then(|v| v.as_str());
                 let file_path = args.get("file_path").and_then(|v| v.as_str());
                 Ok(self.live.import_epg(pid, url, file_path).await?)
             }
             "live_epg_now" => {
-                let pid = args.get("playlist_id").and_then(|v| v.as_str())
+                let pid = args
+                    .get("playlist_id")
+                    .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("playlist_id is required.".into()))?;
-                let ids = args.get("channel_ids").and_then(|v| {
-                    serde_json::from_value::<Vec<String>>(v.clone()).ok()
-                });
+                let ids = args
+                    .get("channel_ids")
+                    .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok());
                 Ok(self.live.epg_now(pid, ids)?)
             }
             "live_reset_all" => {
-                let confirm = args.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
+                let confirm = args
+                    .get("confirm")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
                 if !confirm {
                     return Err(NexusError::Validation("confirm=true is required.".into()));
                 }
@@ -1237,7 +1286,9 @@ impl NexusEngine {
                 self.media.cancel(required_id(&args)?)?;
                 Ok(json!({ "cancelled": 1 }))
             }
-            "media_retry" => Ok(serde_json::to_value(self.media.retry(required_id(&args)?)?)?),
+            "media_retry" => Ok(serde_json::to_value(
+                self.media.retry(required_id(&args)?)?,
+            )?),
             "media_remove" => {
                 let delete_file = args
                     .get("delete_file")
@@ -1279,9 +1330,9 @@ impl NexusEngine {
                 }
                 Ok(serde_json::to_value(self.converter.enqueue_all(requests)?)?)
             }
-            "converter_retry" => {
-                Ok(serde_json::to_value(self.converter.retry(required_id(&args)?)?)?)
-            }
+            "converter_retry" => Ok(serde_json::to_value(
+                self.converter.retry(required_id(&args)?)?,
+            )?),
             "converter_cancel" => {
                 let id = args
                     .get("id")
@@ -1291,7 +1342,10 @@ impl NexusEngine {
             }
             "converter_delete" => {
                 let id = required_id(&args)?;
-                let file = args.get("delete_file").and_then(|v| v.as_bool()).unwrap_or(false);
+                let file = args
+                    .get("delete_file")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
                 let path = self
                     .converter
                     .get_job(id)?
@@ -1328,7 +1382,13 @@ impl NexusEngine {
                 // Only what a file system refuses is replaced.
                 let safe_name: String = filename
                     .chars()
-                    .map(|c| if c.is_control() || "/\\:*?\"<>|%".contains(c) { '_' } else { c })
+                    .map(|c| {
+                        if c.is_control() || "/\\:*?\"<>|%".contains(c) {
+                            '_'
+                        } else {
+                            c
+                        }
+                    })
                     .collect();
                 let staged_dir = self.data_dir.join("Staging");
                 std::fs::create_dir_all(&staged_dir)?;
@@ -1365,15 +1425,17 @@ impl NexusEngine {
                         "Add at least one file to compress.".into(),
                     ));
                 }
-                Ok(serde_json::to_value(self.compressor.enqueue_all(requests)?)?)
+                Ok(serde_json::to_value(
+                    self.compressor.enqueue_all(requests)?,
+                )?)
             }
             "compressor_cancel" => {
                 self.compressor.cancel(required_id(&args)?)?;
                 Ok(json!({ "ok": true }))
             }
-            "compressor_retry" => {
-                Ok(serde_json::to_value(self.compressor.retry(required_id(&args)?)?)?)
-            }
+            "compressor_retry" => Ok(serde_json::to_value(
+                self.compressor.retry(required_id(&args)?)?,
+            )?),
             "compressor_zip_bundle" => {
                 let req: CompressZipBundleRequest = serde_json::from_value(args)?;
                 Ok(serde_json::to_value(
@@ -1382,7 +1444,10 @@ impl NexusEngine {
             }
             "compressor_delete" => {
                 let id = required_id(&args)?;
-                let file = args.get("delete_file").and_then(|v| v.as_bool()).unwrap_or(false);
+                let file = args
+                    .get("delete_file")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
                 let path = self
                     .compressor
                     .get_job(id)?
@@ -1440,24 +1505,12 @@ impl NexusEngine {
                 let res = self.pdf_studio.watermark_and_clean(req).await?;
                 Ok(serde_json::to_value(res)?)
             }
-            c if c.starts_with("agents_") || c.starts_with("github_") => {
-                // Where Agent AI saves: chosen here, never by the page, inside the folders
-                // NEXUS may open (videos next to the downloaded videos, pages in Downloads).
-                let mut args = args;
-                if matches!(c, "agents_build_save" | "agents_video_finish") {
-                    let s = self.settings.get()?;
-                    let dir = if c == "agents_video_finish" {
-                        s.effective_media_dir().join("Agent AI")
-                    } else {
-                        PathBuf::from(&s.download_dir).join("NEXUS Agent AI")
-                    };
-                    args["out_dir"] = json!(dir.to_string_lossy());
-                }
-                self.agents.handle(c, &args).await
-            }
+            c if c.starts_with("myai_") => self.services.handle(c, &args).await,
             "pdf_ocr_layer" => {
                 let req: crate::ocr_layer::OcrLayerRequest = serde_json::from_value(args)?;
-                Ok(serde_json::to_value(self.pdf_studio.searchable(req).await?)?)
+                Ok(serde_json::to_value(
+                    self.pdf_studio.searchable(req).await?,
+                )?)
             }
             "pdf_studio_history" => Ok(serde_json::to_value(self.pdf_studio.list_history()?)?),
             "pdf_studio_clear_history" => {
@@ -1525,7 +1578,7 @@ impl NexusEngine {
                     .get("favorites_only")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
-                                let search = args.get("search").and_then(|v| v.as_str());
+                let search = args.get("search").and_then(|v| v.as_str());
                 let qr_type = args.get("qr_type").and_then(|v| v.as_str());
                 Ok(serde_json::to_value(
                     self.qr.list_history(fav, search, qr_type)?,
@@ -1576,10 +1629,9 @@ impl NexusEngine {
                 Ok(serde_json::to_value(self.vault.unlock(pw)?)?)
             }
             "vault_initialize_method" => {
-                let method = args
-                    .get("method")
-                    .and_then(|v| v.as_str())
-                    .ok_or_else(|| NexusError::Validation("Authentication method is required.".into()))?;
+                let method = args.get("method").and_then(|v| v.as_str()).ok_or_else(|| {
+                    NexusError::Validation("Authentication method is required.".into())
+                })?;
                 let email = args.get("email").and_then(|v| v.as_str());
                 let password = args.get("password").and_then(|v| v.as_str());
                 let pin = args.get("pin").and_then(|v| v.as_str());
@@ -1593,10 +1645,9 @@ impl NexusEngine {
                 let password = args.get("password").and_then(|v| v.as_str());
                 let pin = args.get("pin").and_then(|v| v.as_str());
                 let access_key = args.get("access_key").and_then(|v| v.as_str());
-                Ok(serde_json::to_value(
-                    self.vault
-                        .unlock_with_credentials(email, password, pin, access_key)?,
-                )?)
+                Ok(serde_json::to_value(self.vault.unlock_with_credentials(
+                    email, password, pin, access_key,
+                )?)?)
             }
             "vault_change_auth_method" => {
                 let method = args
@@ -1744,11 +1795,15 @@ impl NexusEngine {
             }
             "vault_touch" => Ok(serde_json::to_value(self.vault.touch()?)?),
             "vault_new_recovery_key" => {
-                let pw = args.get("master_password").and_then(|v| v.as_str()).unwrap_or("");
+                let pw = args
+                    .get("master_password")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
                 Ok(serde_json::to_value(self.vault.new_recovery_key(pw)?)?)
             }
             "vault_import_items" => {
-                let items: Vec<VaultItemInput> = serde_json::from_value(args.get("items").cloned().unwrap_or_default())?;
+                let items: Vec<VaultItemInput> =
+                    serde_json::from_value(args.get("items").cloned().unwrap_or_default())?;
                 let (added, same) = self.vault.import_items(items)?;
                 Ok(json!({ "added": added, "already_there": same }))
             }
@@ -1757,7 +1812,9 @@ impl NexusEngine {
             "analyzer_snapshot" => {
                 // Asking drivers and waiting for a fair difference takes time: not on this thread.
                 let a = self.analyzer.clone();
-                let snap = tokio::task::spawn_blocking(move || a.snapshot()).await.map_err(|e| NexusError::Internal(e.to_string()))??;
+                let snap = tokio::task::spawn_blocking(move || a.snapshot())
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))??;
                 Ok(serde_json::to_value(snap)?)
             }
             "analyzer_startup_apps" => Ok(serde_json::to_value(PcAnalyzer::list_startup_apps()?)?),
@@ -1765,7 +1822,9 @@ impl NexusEngine {
             "analyzer_open_task_manager" => {
                 #[cfg(target_os = "windows")]
                 {
-                    std_cmd_no_window("cmd").args(["/C", "start", "", "taskmgr.exe", "/0", "/startup"]).spawn()?;
+                    std_cmd_no_window("cmd")
+                        .args(["/C", "start", "", "taskmgr.exe", "/0", "/startup"])
+                        .spawn()?;
                     Ok(json!({ "opened": true }))
                 }
                 #[cfg(not(target_os = "windows"))]
@@ -1813,7 +1872,9 @@ impl NexusEngine {
                 let cleaner = self.cleaner.clone();
                 let calc = tokio::task::spawn_blocking(move || cleaner.calculate_selection(&paths))
                     .await
-                    .map_err(|e| NexusError::Internal(format!("Selection worker panicked: {}", e)))?;
+                    .map_err(|e| {
+                        NexusError::Internal(format!("Selection worker panicked: {}", e))
+                    })?;
                 Ok(serde_json::to_value(calc)?)
             }
             "cleaner_execute_trash" => {
@@ -1821,7 +1882,9 @@ impl NexusEngine {
                 let res = self.cleaner.execute_trash_cleanup_async(req).await?;
                 Ok(serde_json::to_value(res)?)
             }
-            "cleaner_execute_progress" => Ok(serde_json::to_value(self.cleaner.execute_progress())?),
+            "cleaner_execute_progress" => {
+                Ok(serde_json::to_value(self.cleaner.execute_progress())?)
+            }
             "cleaner_cancel_execute" => Ok(self.cleaner.cancel_execute()),
             "cleaner_history" => {
                 let limit = args
@@ -1853,16 +1916,24 @@ impl NexusEngine {
             "cleaner_show" => {
                 let path = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
                 if !self.cleaner.knows(path) {
-                    return Err(NexusError::Validation("Scan again first: this file is not in the last list.".into()));
+                    return Err(NexusError::Validation(
+                        "Scan again first: this file is not in the last list.".into(),
+                    ));
                 }
                 let p = Path::new(path);
                 let dir = if p.is_dir() { Some(p) } else { p.parent() };
-                let dir = dir.filter(|d| d.is_dir()).ok_or_else(|| NexusError::NotFound("The folder is not there any more.".into()))?;
+                let dir = dir.filter(|d| d.is_dir()).ok_or_else(|| {
+                    NexusError::NotFound("The folder is not there any more.".into())
+                })?;
                 self.open_directory_in_file_manager(dir)?;
                 Ok(json!({ "opened": true }))
             }
             "cleaner_restore_batch" => {
-                let id = args.get("batch_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let id = args
+                    .get("batch_id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
                 let cleaner = self.cleaner.clone();
                 let (back, left) = tokio::task::spawn_blocking(move || cleaner.restore_batch(&id))
                     .await
@@ -1874,10 +1945,16 @@ impl NexusEngine {
                 let size = tokio::task::spawn_blocking(move || cleaner.bin_size())
                     .await
                     .map_err(|e| NexusError::Internal(e.to_string()))?;
-                Ok(size.map_or(Value::Null, |(items, bytes)| json!({ "items": items, "bytes": bytes })))
+                Ok(size.map_or(
+                    Value::Null,
+                    |(items, bytes)| json!({ "items": items, "bytes": bytes }),
+                ))
             }
             "cleaner_empty_bin" => {
-                let sure = args.get("confirmed_by_user").and_then(|v| v.as_bool()).unwrap_or(false);
+                let sure = args
+                    .get("confirmed_by_user")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
                 let cleaner = self.cleaner.clone();
                 let freed = tokio::task::spawn_blocking(move || cleaner.empty_bin(sure))
                     .await
@@ -1923,7 +2000,11 @@ impl NexusEngine {
                 if args.get("show").and_then(|v| v.as_bool()).unwrap_or(false) {
                     // The page opens in the browser, the data file in its folder.
                     let path = Path::new(&res.output_path);
-                    self.open_directory_in_file_manager(if fmt == "json" { &out_dir } else { path })?;
+                    self.open_directory_in_file_manager(if fmt == "json" {
+                        &out_dir
+                    } else {
+                        path
+                    })?;
                 }
                 Ok(serde_json::to_value(res)?)
             }
@@ -2187,23 +2268,57 @@ impl NexusEngine {
             // TEMP MAIL (Disposable Multi-Provider & Private Catch-All IMAP)
             // -----------------------------------------------------------------
             "humanize" => {
-                let req = serde_json::from_value(args).map_err(|_| NexusError::Validation("Invalid editorial request.".into()))?;
-                self.humanizer.run(self.ai.get_config()?, req).await
+                let req = serde_json::from_value(args)
+                    .map_err(|_| NexusError::Validation("Invalid editorial request.".into()))?;
+                let cfg = self.ai.get_config()?;
+                // The model of NEXUS AI edits: one of your AIs when it is chosen there, else local.
+                let manual = cfg.routing_mode == "manual";
+                let target = match cfg
+                    .selected_model
+                    .strip_prefix("api:")
+                    .and_then(|r| r.split_once(':'))
+                    .filter(|_| manual)
+                {
+                    Some((pid, model)) => {
+                        let (p, key) = self.services.chat_target(pid)?;
+                        humanizer::Target::Api {
+                            base: p.base_url,
+                            key,
+                            model: model.to_string(),
+                            name: p.name,
+                        }
+                    }
+                    None => humanizer::Target::Local,
+                };
+                self.humanizer.run(cfg, target, req).await
             }
             "humanize_progress" | "humanize_cancel" => {
-                let id = uuid::Uuid::parse_str(required_id(&args)?).map_err(|_| NexusError::Validation("Invalid edit ID.".into()))?;
-                Ok(if cmd == "humanize_cancel" { json!(self.humanizer.cancel(id)) } else { self.humanizer.progress(id) })
+                let id = uuid::Uuid::parse_str(required_id(&args)?)
+                    .map_err(|_| NexusError::Validation("Invalid edit ID.".into()))?;
+                Ok(if cmd == "humanize_cancel" {
+                    json!(self.humanizer.cancel(id))
+                } else {
+                    self.humanizer.progress(id)
+                })
             }
             "media_sponsor_get" | "media_sponsor_set" => {
                 let ffmpeg = ConverterManager::find_binary("ffmpeg").is_some();
                 let choice = if cmd == "media_sponsor_set" {
-                    let choice: sponsorblock::Choice = serde_json::from_value(args).map_err(|_| NexusError::Validation("Invalid SponsorBlock choice.".into()))?;
-                    choice.save(&self.db, ffmpeg)?; choice
-                } else {sponsorblock::Choice::get(&self.db)?};
+                    let choice: sponsorblock::Choice =
+                        serde_json::from_value(args).map_err(|_| {
+                            NexusError::Validation("Invalid SponsorBlock choice.".into())
+                        })?;
+                    choice.save(&self.db, ffmpeg)?;
+                    choice
+                } else {
+                    sponsorblock::Choice::get(&self.db)?
+                };
                 Ok(json!({"choice":choice,"ffmpeg":ffmpeg}))
             }
             "transfers_send" => {
-                let raw = args["path"].as_str().ok_or_else(|| NexusError::Validation("Choose a file.".into()))?;
+                let raw = args["path"]
+                    .as_str()
+                    .ok_or_else(|| NexusError::Validation("Choose a file.".into()))?;
                 let path = self.validate_permitted_path(Path::new(raw))?;
                 // The UI stages picked files. Other paths must be the recorded output of
                 // a finished download, not an arbitrary file inside the NEXUS data root.
@@ -2212,22 +2327,42 @@ impl NexusEngine {
                     let known: bool = self.db.with_conn(|c| Ok(c.query_row(
                         "SELECT EXISTS(SELECT 1 FROM downloads WHERE final_path=?1 AND status='completed' UNION ALL SELECT 1 FROM media_history WHERE output_path=?1 AND status='completed')",
                         [raw], |r| r.get(0))?))?;
-                    if !known { return Err(NexusError::Validation("Choose a file or select a finished download.".into())); }
+                    if !known {
+                        return Err(NexusError::Validation(
+                            "Choose a file or select a finished download.".into(),
+                        ));
+                    }
                 }
                 let opt = |k: &str, fallback: &'static str| match args.get(k) {
                     None | Some(Value::Null) => Ok(fallback),
-                    Some(v) => v.as_str().ok_or_else(||NexusError::Validation("Invalid transfer option.".into())),
+                    Some(v) => v
+                        .as_str()
+                        .ok_or_else(|| NexusError::Validation("Invalid transfer option.".into())),
                 };
-                let id = self.transfers.send(&path,opt("service","auto")?,opt("expiry","24h")?).await?;
+                let id = self
+                    .transfers
+                    .send(&path, opt("service", "auto")?, opt("expiry", "24h")?)
+                    .await?;
                 Ok(json!({"id":id}))
             }
-            "transfers_cancel" => { self.transfers.cancel(required_id(&args)?)?; Ok(Value::Null) }
+            "transfers_cancel" => {
+                self.transfers.cancel(required_id(&args)?)?;
+                Ok(Value::Null)
+            }
             "transfers_list" => Ok(json!(self.transfers.list()?)),
             "transfers_delete" => self.transfers.delete(required_id(&args)?).await,
             "transfers_qr" => self.transfers.qr(required_id(&args)?),
-            "transfers_set_key" => self.transfers.set_key(args["key"].as_str().unwrap_or("")).await,
+            "transfers_set_key" => {
+                self.transfers
+                    .set_key(args["key"].as_str().unwrap_or(""))
+                    .await
+            }
             "transfers_forget_key" => self.transfers.forget_key(),
-            "transfers_status" => self.transfers.status(args["probe"].as_bool().unwrap_or(true)).await,
+            "transfers_status" => {
+                self.transfers
+                    .status(args["probe"].as_bool().unwrap_or(true))
+                    .await
+            }
             "tempmail_get_state" => {
                 let refresh = args
                     .get("refresh_providers")
@@ -2238,12 +2373,8 @@ impl NexusEngine {
                 )?)
             }
             // ── TEMP NUMBER (free public-SMS aggregator — no rentals, no keys) ──
-            "tempnumber_get_state" => {
-                Ok(serde_json::to_value(self.tempnumber.get_state()?)?)
-            }
-            "tempnumber_auto_pick" => {
-                Ok(serde_json::to_value(self.tempnumber.auto_pick()?)?)
-            }
+            "tempnumber_get_state" => Ok(serde_json::to_value(self.tempnumber.get_state()?)?),
+            "tempnumber_auto_pick" => Ok(serde_json::to_value(self.tempnumber.auto_pick()?)?),
             "tempnumber_countries" => {
                 let source_id = args.get("source_id").and_then(|v| v.as_str());
                 let refresh = args
@@ -2265,7 +2396,9 @@ impl NexusEngine {
                     .ok_or_else(|| NexusError::Validation("Missing country_code.".into()))?;
                 let page = args.get("page").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
                 Ok(serde_json::to_value(
-                    self.tempnumber.browse_numbers(source_id, country_code, page).await?,
+                    self.tempnumber
+                        .browse_numbers(source_id, country_code, page)
+                        .await?,
                 )?)
             }
             "tempnumber_messages" => {
@@ -2278,7 +2411,9 @@ impl NexusEngine {
                     .get("refresh")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
-                self.tempnumber.fetch_messages(e164, source_id, refresh).await
+                self.tempnumber
+                    .fetch_messages(e164, source_id, refresh)
+                    .await
             }
             "tempnumber_toggle_favorite" => {
                 let e164 = args
@@ -2297,7 +2432,9 @@ impl NexusEngine {
                     .get("query")
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Missing query.".into()))?;
-                Ok(serde_json::to_value(self.tempnumber.search_messages(query)?)?)
+                Ok(serde_json::to_value(
+                    self.tempnumber.search_messages(query)?,
+                )?)
             }
             "tempnumber_delete_cached_messages" => {
                 let e164 = args
@@ -2329,15 +2466,10 @@ impl NexusEngine {
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Missing api_key.".into()))?
                     .to_string();
-                Ok(self
-                    .tempmail
-                    .set_provider_api_key(&provider_id, &api_key)?)
+                Ok(self.tempmail.set_provider_api_key(&provider_id, &api_key)?)
             }
             "tempmail_refresh_blocklist" => {
-                let force = args
-                    .get("force")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(false);
+                let force = args.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
                 Ok(self.tempmail.refresh_blocklist_radar(force).await?)
             }
             "tempmail_create_mailbox" => {
@@ -2414,7 +2546,10 @@ mod tests {
     #[test]
     fn the_staging_prefix_never_reaches_a_name() {
         let g = |p: &str| given_name(Path::new(p));
-        assert_eq!(g("/d/Staging/187f3cab01020304_0001_Foto al mare.png"), "Foto al mare.png");
+        assert_eq!(
+            g("/d/Staging/187f3cab01020304_0001_Foto al mare.png"),
+            "Foto al mare.png"
+        );
         assert_eq!(g("/d/Staging/a1b2c3d4_a_b.txt"), "a_b.txt");
         assert_eq!(g("/d/Staging/note_di_classe.txt"), "note_di_classe.txt");
         // Somebody's own file may look the same: it keeps its name.
@@ -2427,7 +2562,17 @@ mod tests {
         for ok in ["a.mp4", "b.PDF", "c.zip", "d e.m4a"] {
             assert!(opens_without_running_code(Path::new(ok)), "{ok}");
         }
-        for no in ["a.exe", "b.bat", "c.ps1", "d.lnk", "e.html", "f.js", "g", "h.mp4.exe", "i.msi"] {
+        for no in [
+            "a.exe",
+            "b.bat",
+            "c.ps1",
+            "d.lnk",
+            "e.html",
+            "f.js",
+            "g",
+            "h.mp4.exe",
+            "i.msi",
+        ] {
             assert!(!opens_without_running_code(Path::new(no)), "{no}");
         }
     }

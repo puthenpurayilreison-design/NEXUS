@@ -89,7 +89,9 @@ fn zip_time(d: zip::DateTime) -> Option<SystemTime> {
 
 pub fn zip_options(path: &Path) -> SimpleFileOptions {
     let mut o = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    let Ok(m) = std::fs::metadata(path) else { return o };
+    let Ok(m) = std::fs::metadata(path) else {
+        return o;
+    };
     // Without this flag a file over 4 GB stops the whole archive at the end.
     o = o.large_file(m.len() >= 0xFFFF_0000);
     if let Ok(t) = m.modified() {
@@ -123,7 +125,10 @@ pub fn unpack(src: &Path, format: &str, to: &Path, m: &mut Meter) -> NexusResult
         "zip" => {
             let mut z = zip::ZipArchive::new(BufReader::new(File::open(src)?))
                 .map_err(|e| NexusError::Conversion(format!("This ZIP cannot be opened: {e}")))?;
-            m.total = 2 * (0..z.len()).filter_map(|i| z.by_index_raw(i).ok().map(|f| f.size())).sum::<u64>();
+            m.total = 2
+                * (0..z.len())
+                    .filter_map(|i| z.by_index_raw(i).ok().map(|f| f.size()))
+                    .sum::<u64>();
             for i in 0..z.len() {
                 let mut e = z.by_index(i).map_err(|e| match e {
                     zip::result::ZipError::UnsupportedArchive(t) if t.contains("assword") => {
@@ -136,7 +141,10 @@ pub fn unpack(src: &Path, format: &str, to: &Path, m: &mut Meter) -> NexusResult
                     continue;
                 }
                 let name = e.enclosed_name().ok_or_else(|| {
-                    NexusError::Conversion("This archive tries to write outside its own folder. It was not opened.".into())
+                    NexusError::Conversion(
+                        "This archive tries to write outside its own folder. It was not opened."
+                            .into(),
+                    )
                 })?;
                 let out = inside(to, &name)?;
                 if e.is_dir() {
@@ -214,7 +222,11 @@ pub fn unpack(src: &Path, format: &str, to: &Path, m: &mut Meter) -> NexusResult
                 }
             })?;
         }
-        other => return Err(NexusError::Conversion(format!("Unsupported archive: {other}"))),
+        other => {
+            return Err(NexusError::Conversion(format!(
+                "Unsupported archive: {other}"
+            )))
+        }
     }
     Ok(links)
 }
@@ -237,9 +249,20 @@ pub fn list(base: &Path, cur: &Path, out: &mut Vec<(PathBuf, PathBuf, bool)>) ->
     Ok(())
 }
 
-fn pack(files: &[(PathBuf, PathBuf, bool)], folder: &Path, format: &str, dst: &Path, m: &mut Meter) -> NexusResult<()> {
+fn pack(
+    files: &[(PathBuf, PathBuf, bool)],
+    folder: &Path,
+    format: &str,
+    dst: &Path,
+    m: &mut Meter,
+) -> NexusResult<()> {
     // A folder has a size of its own on disk that never passes through here.
-    let size: u64 = files.iter().filter(|f| !f.2).filter_map(|f| std::fs::metadata(&f.0).ok()).map(|x| x.len()).sum();
+    let size: u64 = files
+        .iter()
+        .filter(|f| !f.2)
+        .filter_map(|f| std::fs::metadata(&f.0).ok())
+        .map(|x| x.len())
+        .sum();
     // The second half of the bar belongs to this step.
     if m.done > 0 {
         m.total = m.done + size;
@@ -252,7 +275,8 @@ fn pack(files: &[(PathBuf, PathBuf, bool)], folder: &Path, format: &str, dst: &P
             let mut z = zip::ZipWriter::new(BufWriter::new(File::create(dst)?));
             for (full, rel, dir) in files {
                 if *dir {
-                    z.add_directory(format!("{}/", name(rel)), zip_options(full)).map_err(bad)?;
+                    z.add_directory(format!("{}/", name(rel)), zip_options(full))
+                        .map_err(bad)?;
                 } else {
                     z.start_file(name(rel), zip_options(full)).map_err(bad)?;
                     m.copy(&mut BufReader::new(File::open(full)?), &mut z)?;
@@ -280,17 +304,35 @@ fn pack(files: &[(PathBuf, PathBuf, bool)], folder: &Path, format: &str, dst: &P
         }
         "7z" => sevenz_rust::compress_to_path(folder, dst)
             .map_err(|e| NexusError::Conversion(format!("The 7Z could not be written: {e}")))?,
-        other => return Err(NexusError::Conversion(format!("Unsupported archive: {other}"))),
+        other => {
+            return Err(NexusError::Conversion(format!(
+                "Unsupported archive: {other}"
+            )))
+        }
     }
     Ok(())
 }
 
 /// Archive to archive, or one plain file into an archive.
-pub fn convert(src: &Path, from: &str, to: &str, dst: &Path, m: &mut Meter) -> NexusResult<Option<String>> {
+pub fn convert(
+    src: &Path,
+    from: &str,
+    to: &str,
+    dst: &Path,
+    m: &mut Meter,
+) -> NexusResult<Option<String>> {
     if !matches!(from, "zip" | "tar" | "7z") {
-        let name = src.file_name().ok_or_else(|| NexusError::Validation("This file has no name.".into()))?;
+        let name = src
+            .file_name()
+            .ok_or_else(|| NexusError::Validation("This file has no name.".into()))?;
         // Straight from where it is: no second copy of a large film on disk.
-        pack(&[(src.to_path_buf(), PathBuf::from(name), false)], src, to, dst, m)?;
+        pack(
+            &[(src.to_path_buf(), PathBuf::from(name), false)],
+            src,
+            to,
+            dst,
+            m,
+        )?;
         return Ok(None);
     }
     let room = tempfile::Builder::new().prefix("nexus_arc_").tempdir()?;
@@ -299,7 +341,11 @@ pub fn convert(src: &Path, from: &str, to: &str, dst: &Path, m: &mut Meter) -> N
     list(room.path(), room.path(), &mut files)?;
     pack(&files, room.path(), to, dst, m)?;
     Ok((links > 0).then(|| {
-        format!("{links} link{} to other files {} left out.", if links == 1 { "" } else { "s" }, if links == 1 { "was" } else { "were" })
+        format!(
+            "{links} link{} to other files {} left out.",
+            if links == 1 { "" } else { "s" },
+            if links == 1 { "was" } else { "were" }
+        )
     }))
 }
 
@@ -310,7 +356,12 @@ mod tests {
     fn run(src: &Path, from: &str, to: &str, dst: &Path) -> NexusResult<(Option<String>, f64)> {
         let mut top = 0.0f64;
         let mut rep = |p: f64| top = top.max(p);
-        let mut m = Meter { total: 0, done: 0, report: &mut rep, cancelled: &|| false };
+        let mut m = Meter {
+            total: 0,
+            done: 0,
+            report: &mut rep,
+            cancelled: &|| false,
+        };
         let r = convert(src, from, to, dst, &mut m)?;
         Ok((r, top))
     }
@@ -327,7 +378,19 @@ mod tests {
         let mut files = Vec::new();
         list(&box_, &box_, &mut files).unwrap();
         let tar = d.path().join("a.tar");
-        pack(&files, &box_, "tar", &tar, &mut Meter { total: 0, done: 0, report: &mut |_| {}, cancelled: &|| false }).unwrap();
+        pack(
+            &files,
+            &box_,
+            "tar",
+            &tar,
+            &mut Meter {
+                total: 0,
+                done: 0,
+                report: &mut |_| {},
+                cancelled: &|| false,
+            },
+        )
+        .unwrap();
         let zip = d.path().join("a.zip");
         let (note, top) = run(&tar, "tar", "zip", &zip).unwrap();
         assert_eq!(note, None);
@@ -337,12 +400,19 @@ mod tests {
         let back = d.path().join("b.zip");
         run(&seven, "7z", "zip", &back).unwrap();
         let mut z = zip::ZipArchive::new(File::open(&back).unwrap()).unwrap();
-        let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().to_string()).collect();
+        let names: Vec<String> = (0..z.len())
+            .map(|i| z.by_index(i).unwrap().name().to_string())
+            .collect();
         assert!(names.contains(&"città/già.txt".to_string()), "{names:?}");
         let mut z = zip::ZipArchive::new(File::open(&zip).unwrap()).unwrap();
         assert!(z.by_name("vuota/").is_ok(), "empty folders stay");
         let t = zip_time(z.by_name("città/già.txt").unwrap().last_modified().unwrap()).unwrap();
-        assert!(t.duration_since(old).map(|x| x.as_secs()).unwrap_or_else(|e| e.duration().as_secs()) <= 2);
+        assert!(
+            t.duration_since(old)
+                .map(|x| x.as_secs())
+                .unwrap_or_else(|e| e.duration().as_secs())
+                <= 2
+        );
     }
 
     #[cfg(unix)]

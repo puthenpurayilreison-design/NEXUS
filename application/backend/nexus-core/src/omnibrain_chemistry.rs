@@ -163,7 +163,7 @@ pub(crate) fn run(prompt: &str) -> Option<OmniToolOutput> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn reference_is_complete() {
         let t = reference();

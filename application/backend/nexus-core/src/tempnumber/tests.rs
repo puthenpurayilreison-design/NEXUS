@@ -32,9 +32,15 @@ async fn start_mock_sources() -> SocketAddr {
     let app = axum::Router::new()
         // Wildcard dispatch reproduces the real URL families (params appear
         // mid-segment on both sites, which matchit cannot express directly).
-        .route("/smstome/api/countries", axum::routing::get(smstome_countries))
+        .route(
+            "/smstome/api/countries",
+            axum::routing::get(smstome_countries),
+        )
         .route("/smstome/*rest", axum::routing::get(smstome_dispatch))
-        .route("/receivesms/available-countries/", axum::routing::get(rsms_countries))
+        .route(
+            "/receivesms/available-countries/",
+            axum::routing::get(rsms_countries),
+        )
         .route("/receivesms/*rest", axum::routing::get(rsms_dispatch))
         .fallback(|| async { axum::http::StatusCode::NOT_FOUND });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -89,7 +95,9 @@ async fn rsms_dispatch(
         let parts: Vec<&str> = path.trim_end_matches('/').split('-').collect();
         let cc = parts.last().copied().unwrap_or("x").to_string();
         let adj = parts.first().copied().unwrap_or("x").to_string();
-        rsms_listing(axum::extract::Path((adj, cc))).await.into_response()
+        rsms_listing(axum::extract::Path((adj, cc)))
+            .await
+            .into_response()
     } else if path.contains("-phone-number/") {
         // "{cc}-phone-number/{id}/"
         let parts: Vec<&str> = path.trim_end_matches('/').split('-').collect();
@@ -126,7 +134,11 @@ async fn smstome_country(
              Please <a href=\"/sign-up\">sign up</a> first.</p>",
         ));
     }
-    let digits = if slug.contains("sweden") { "46791460232" } else { "447194958757" };
+    let digits = if slug.contains("sweden") {
+        "46791460232"
+    } else {
+        "447194958757"
+    };
     axum::response::Html(html_wrap(&format!(
         r#"<a href="/{slug}/phone/{digits}/sms/18879">+{digits}</a>
            <a href="/{slug}/phone/{digits}9/sms/18880">+{digits}9</a>"#
@@ -246,7 +258,10 @@ fn test_rel_time_parser() {
     let five_min = rel_time_to_rfc3339("5 minutes ago").unwrap();
     let parsed = chrono::DateTime::parse_from_rfc3339(&five_min).unwrap();
     let delta = now.signed_duration_since(parsed.with_timezone(&chrono::Utc));
-    assert!(delta.num_minutes() >= 4 && delta.num_minutes() <= 6, "delta={delta}");
+    assert!(
+        delta.num_minutes() >= 4 && delta.num_minutes() <= 6,
+        "delta={delta}"
+    );
 
     let just = rel_time_to_rfc3339("just now").unwrap();
     let jp = chrono::DateTime::parse_from_rfc3339(&just).unwrap();
@@ -282,9 +297,7 @@ async fn test_smstome_countries_listing_and_inbox_with_otp() -> NexusResult<()> 
     assert_eq!(se.flag, "\u{1F1F8}\u{1F1EE}");
 
     // Numbers (live from mock SSR listing)
-    let numbers = mgr
-        .browse_numbers("smstome", "SE", 1)
-        .await?;
+    let numbers = mgr.browse_numbers("smstome", "SE", 1).await?;
     assert_eq!(numbers.len(), 2);
     assert!(numbers.iter().all(|n| n.e164.starts_with("+46")));
     assert!(numbers.iter().all(|n| n.ref_path.contains("/phone/")));
@@ -304,7 +317,11 @@ async fn test_smstome_countries_listing_and_inbox_with_otp() -> NexusResult<()> 
         .find(|m| m["body"].as_str().unwrap().contains("foodora"))
         .unwrap();
     assert!(
-        otp_msg["otp_candidates"].as_array().unwrap().iter().any(|c| c["code"] == "1249"),
+        otp_msg["otp_candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["code"] == "1249"),
         "OTP 1249 must be extracted"
     );
 
@@ -319,10 +336,11 @@ async fn test_smstome_countries_listing_and_inbox_with_otp() -> NexusResult<()> 
         .iter()
         .find(|m| m["body"].as_str().unwrap().contains("Tinder"))
         .unwrap();
-    assert!(tinder_msg["links"].as_array().unwrap().iter().any(|l| l["url"]
-        .as_str()
+    assert!(tinder_msg["links"]
+        .as_array()
         .unwrap()
-        .contains("gotinder.example")));
+        .iter()
+        .any(|l| l["url"].as_str().unwrap().contains("gotinder.example")));
 
     // False-positive probe: order number / date / phone-like digits must NOT be OTPs
     let noise = msgs
@@ -342,7 +360,9 @@ async fn test_smstome_countries_listing_and_inbox_with_otp() -> NexusResult<()> 
     let before = msgs.len();
     mgr.fetch_messages(&target.e164, Some("smstome"), true)
         .await?;
-    let res2 = mgr.fetch_messages(&target.e164, Some("smstome"), true).await?;
+    let res2 = mgr
+        .fetch_messages(&target.e164, Some("smstome"), true)
+        .await?;
     assert_eq!(res2["messages"].as_array().unwrap().len(), before);
     Ok(())
 }
@@ -370,7 +390,11 @@ async fn test_receivesms_co_full_flow() -> NexusResult<()> {
     assert_eq!(res["source_used"], "receivesms_co");
     let msgs = res["messages"].as_array().unwrap();
     assert_eq!(msgs.len(), 2);
-    assert!(msgs.iter().any(|m| m["otp_candidates"].as_array().unwrap().iter().any(|c| c["code"] == "881773")));
+    assert!(msgs.iter().any(|m| m["otp_candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["code"] == "881773")));
     Ok(())
 }
 
@@ -386,10 +410,12 @@ async fn test_favorites_history_and_persistence_across_restart() -> NexusResult<
         receivesms_base: format!("http://{addr}/receivesms"),
     };
     {
-        let mgr = TempNumberManager::with_endpoints(db.clone(), logger.clone(), &dir, endpoints.clone())?;
+        let mgr =
+            TempNumberManager::with_endpoints(db.clone(), logger.clone(), &dir, endpoints.clone())?;
         mgr.countries(Some("smstome"), false).await?;
         mgr.browse_numbers("smstome", "SE", 1).await?;
-        mgr.fetch_messages("+46791460232", Some("smstome"), true).await?;
+        mgr.fetch_messages("+46791460232", Some("smstome"), true)
+            .await?;
         let fav = mgr
             .toggle_favorite("+46791460232", Some("SE"), Some("Sweden"))
             .await?;
@@ -442,16 +468,25 @@ async fn test_fallback_to_second_source_on_primary_failure() -> NexusResult<()> 
         )?;
         Ok(())
     })?;
-    let res = mgr
-        .fetch_messages("+447264019290", None, true)
-        .await?;
-    assert_eq!(res["source_used"], "receivesms_co", "fallback must serve the inbox");
+    let res = mgr.fetch_messages("+447264019290", None, true).await?;
+    assert_eq!(
+        res["source_used"], "receivesms_co",
+        "fallback must serve the inbox"
+    );
     assert_eq!(res["messages"].as_array().unwrap().len(), 2);
     // health must reflect the outage honestly
     let state = mgr.get_state()?;
-    let smstome = state.sources.iter().find(|s| s.source_id == "smstome").unwrap();
+    let smstome = state
+        .sources
+        .iter()
+        .find(|s| s.source_id == "smstome")
+        .unwrap();
     assert_eq!(smstome.health, "unreachable");
-    let rsms = state.sources.iter().find(|s| s.source_id == "receivesms_co").unwrap();
+    let rsms = state
+        .sources
+        .iter()
+        .find(|s| s.source_id == "receivesms_co")
+        .unwrap();
     assert_eq!(rsms.health, "healthy");
     Ok(())
 }
@@ -461,15 +496,14 @@ async fn test_unknown_number_rejected_honestly_and_privacy_erasure() -> NexusRes
     let addr = start_mock_sources().await;
     let mgr = make_manager(addr)?;
     // Never browsed: honest refusal (no invented inbox)
-    let res = mgr
-        .fetch_messages("+12025550111", None, true)
-        .await;
+    let res = mgr.fetch_messages("+12025550111", None, true).await;
     assert!(res.is_err());
 
     // Seed + ingest, then privacy-erase
     mgr.countries(Some("smstome"), false).await?;
     mgr.browse_numbers("smstome", "SE", 1).await?;
-    mgr.fetch_messages("+46791460232", Some("smstome"), true).await?;
+    mgr.fetch_messages("+46791460232", Some("smstome"), true)
+        .await?;
     let erased = mgr.delete_cached_messages("+46791460232")?;
     assert_eq!(erased["deleted_messages"].as_i64().unwrap(), 3);
     let cached_after = mgr
@@ -487,7 +521,8 @@ async fn test_message_search_and_history_clear() -> NexusResult<()> {
     let mgr = make_manager(addr)?;
     mgr.countries(Some("smstome"), false).await?;
     mgr.browse_numbers("smstome", "SE", 1).await?;
-    mgr.fetch_messages("+46791460232", Some("smstome"), true).await?;
+    mgr.fetch_messages("+46791460232", Some("smstome"), true)
+        .await?;
 
     let hits = mgr.search_messages("foodora")?;
     assert_eq!(hits.len(), 1);
@@ -561,7 +596,12 @@ async fn test_legacy_rental_tables_and_credentials_purged() -> NexusResult<()> {
         smstome_base: format!("http://{addr}/smstome"),
         receivesms_base: format!("http://{addr}/receivesms"),
     };
-    let _mgr = TempNumberManager::with_endpoints(db.clone(), crate::logging::StructuredLogger::new(), &dir, endpoints)?;
+    let _mgr = TempNumberManager::with_endpoints(
+        db.clone(),
+        crate::logging::StructuredLogger::new(),
+        &dir,
+        endpoints,
+    )?;
 
     // Old-schema tables must be gone (replaced by the new aggregator schema)
     let old_numbers_gone: i64 = db.with_conn(|conn| {
@@ -582,8 +622,14 @@ async fn test_legacy_rental_tables_and_credentials_purged() -> NexusResult<()> {
             )
             .unwrap_or(1))
     })?;
-    assert_eq!(old_numbers_gone, 0, "legacy rental numbers table must be dropped");
-    assert_eq!(old_messages_gone, 0, "legacy rental messages table must be dropped");
+    assert_eq!(
+        old_numbers_gone, 0,
+        "legacy rental numbers table must be dropped"
+    );
+    assert_eq!(
+        old_messages_gone, 0,
+        "legacy rental messages table must be dropped"
+    );
 
     // Legacy vault keys must be erased
     assert!(!vault.has_secret("tempnumber:twilio:auth_token"));
@@ -593,13 +639,17 @@ async fn test_legacy_rental_tables_and_credentials_purged() -> NexusResult<()> {
 
 #[tokio::test]
 async fn test_engine_dispatch_wiring_and_public_notice() -> NexusResult<()> {
-    let dir = std::env::temp_dir().join(format!("nexus-tempnumber-engine-{}", uuid::Uuid::new_v4()));
+    let dir =
+        std::env::temp_dir().join(format!("nexus-tempnumber-engine-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     let engine = NexusEngine::init_at(&dir, true)?;
     let state = engine.dispatch("tempnumber_get_state", json!({})).await?;
     let sources = state["sources"].as_array().unwrap();
     assert_eq!(sources.len(), 2);
-    let ids: Vec<&str> = sources.iter().map(|s| s["source_id"].as_str().unwrap()).collect();
+    let ids: Vec<&str> = sources
+        .iter()
+        .map(|s| s["source_id"].as_str().unwrap())
+        .collect();
     assert!(ids.contains(&"smstome") && ids.contains(&"receivesms_co"));
     // Access modes must be honest: no key_required, no rental fields anywhere
     let text = state.to_string();
@@ -607,7 +657,10 @@ async fn test_engine_dispatch_wiring_and_public_notice() -> NexusResult<()> {
     assert!(!text.contains("key_required"));
     assert!(!text.contains("webhook_required"));
     // The public-inbox notice must be present (privacy by design)
-    assert!(state["public_inbox_notice"].as_str().unwrap().contains("PUBLIC"));
+    assert!(state["public_inbox_notice"]
+        .as_str()
+        .unwrap()
+        .contains("PUBLIC"));
     // Unknown-number fetch through dispatch fails honestly
     let bad = engine
         .dispatch("tempnumber_messages", json!({ "e164": "+12025559999" }))
@@ -633,7 +686,8 @@ async fn test_auto_pick_ranks_by_real_evidence_and_refuses_without_evidence() ->
     let numbers = mgr.browse_numbers("smstome", "SE", 1).await?;
     assert!(numbers.len() >= 2, "mock SE listing yields 2 numbers");
     let verified = &numbers[0];
-    mgr.fetch_messages(&verified.e164, Some("smstome"), true).await?;
+    mgr.fetch_messages(&verified.e164, Some("smstome"), true)
+        .await?;
 
     // Favourite the OTHER number: user preference alone must not beat a
     // verified inbox with OTP evidence.
@@ -654,7 +708,10 @@ async fn test_auto_pick_ranks_by_real_evidence_and_refuses_without_evidence() ->
         "signals: {sig:?}"
     );
     assert!(decision["headline"].as_str().unwrap().contains("verified"));
-    assert!(decision["disclaimer"].as_str().unwrap().contains("NOT acceptance"));
+    assert!(decision["disclaimer"]
+        .as_str()
+        .unwrap()
+        .contains("NOT acceptance"));
     // Every signal must be marked as verified evidence (none estimated-only here)
     assert!(sig.iter().all(|s| s["verified"] == true));
     Ok(())
@@ -711,8 +768,14 @@ async fn test_smstome_uk_account_gate_correction_and_auto_exclusion() -> NexusRe
     // Advertised state before first gate detection: GB shows the source's own count
     let countries = mgr.countries(Some("smstome"), false).await?;
     let gb = countries.iter().find(|c| c.code == "GB").unwrap();
-    assert_eq!(gb.numbers_count, 3446, "advertised count before gate detection");
-    assert!(gb.restriction.is_none(), "no restriction before any detection");
+    assert_eq!(
+        gb.numbers_count, 3446,
+        "advertised count before gate detection"
+    );
+    assert!(
+        gb.restriction.is_none(),
+        "no restriction before any detection"
+    );
 
     // SE evidence for contrast
     mgr.browse_numbers("smstome", "SE", 1).await?;
@@ -786,13 +849,18 @@ async fn test_smstome_uk_gate_auto_restore_when_anonymous_access_returns() -> Ne
     let restored = mgr.countries(Some("smstome"), false).await?;
     let gb_restored = restored.iter().find(|c| c.code == "GB").unwrap();
     assert_eq!(gb_restored.numbers_count, 3446, "advertised count restored");
-    assert!(gb_restored.restriction.is_none(), "restriction auto-cleared");
+    assert!(
+        gb_restored.restriction.is_none(),
+        "restriction auto-cleared"
+    );
 
     let decision = mgr.auto_pick()?;
-    assert_eq!(decision["picked"]["country_code"], "GB", "UK eligible again after recovery");
+    assert_eq!(
+        decision["picked"]["country_code"], "GB",
+        "UK eligible again after recovery"
+    );
     Ok(())
 }
-
 
 // ── r17 Phase 5: deep functional verification (disappearance, Unicode, races,
 //    rate-limit taxonomy) — all fault injections on isolated ids/flags. ──────
@@ -893,7 +961,10 @@ async fn test_unicode_and_long_sms_bodies_preserved_and_searchable() -> NexusRes
 
     // Long body: byte-exact preservation, no truncation, NOT an OTP false positive.
     // cell_text collapses the visible text (trailing space is insignificant).
-    let long_expected = "Testo lungo di verifica continuo ".repeat(28).trim_end().to_string();
+    let long_expected = "Testo lungo di verifica continuo "
+        .repeat(28)
+        .trim_end()
+        .to_string();
     let long_msg = msgs
         .iter()
         .find(|m| m["body"].as_str().unwrap().starts_with("Testo lungo"))
@@ -933,10 +1004,8 @@ async fn test_concurrent_inbox_fetches_dedupe_correctly() -> NexusResult<()> {
     let res = mgr.fetch_messages(&se_e164, Some("smstome"), false).await?;
     let msgs = res["messages"].as_array().unwrap();
     assert_eq!(msgs.len(), 3, "dedup keeps exactly the 3 real messages");
-    let senders: std::collections::HashSet<&str> = msgs
-        .iter()
-        .map(|m| m["sender"].as_str().unwrap())
-        .collect();
+    let senders: std::collections::HashSet<&str> =
+        msgs.iter().map(|m| m["sender"].as_str().unwrap()).collect();
     assert_eq!(senders.len(), 3, "no cross-message contamination");
     Ok(())
 }
@@ -966,7 +1035,10 @@ async fn test_rate_limit_is_classified_as_rate_limit_not_account_gate() -> Nexus
         err.contains("rate_limit") && err.contains("429"),
         "429 must classify as rate_limit, got: {err}"
     );
-    assert!(!err.contains("account_gate"), "rate limit must NOT be misclassified as account gate");
+    assert!(
+        !err.contains("account_gate"),
+        "rate limit must NOT be misclassified as account gate"
+    );
 
     // A rate limit is a temporary condition: NO country restriction is recorded.
     let restricted = mgr.db.with_conn(|conn| {
@@ -1008,8 +1080,15 @@ async fn test_measured_source_latency_recorded_and_used_by_auto() -> NexusResult
     assert!(lat.is_some(), "latency recorded on success");
     assert!(*lat.as_ref().unwrap() >= 0, "never negative");
     let state = mgr.get_state()?;
-    let smstome = state.sources.iter().find(|s| s.source_id == "smstome").unwrap();
-    assert_eq!(smstome.last_latency_ms, lat, "state exposes measured latency");
+    let smstome = state
+        .sources
+        .iter()
+        .find(|s| s.source_id == "smstome")
+        .unwrap();
+    assert_eq!(
+        smstome.last_latency_ms, lat,
+        "state exposes measured latency"
+    );
 
     // Auto surfaces the responsiveness signal with real evidence.
     let numbers = mgr.browse_numbers("smstome", "SE", 1).await?;
@@ -1023,6 +1102,9 @@ async fn test_measured_source_latency_recorded_and_used_by_auto() -> NexusResult
         .find(|s| s["signal"] == "source_responsive")
         .expect("responsiveness signal present with real latency evidence");
     assert_eq!(responsive["verified"], true);
-    assert!(responsive["detail"].as_str().unwrap().contains("round-trip ("));
+    assert!(responsive["detail"]
+        .as_str()
+        .unwrap()
+        .contains("round-trip ("));
     Ok(())
 }

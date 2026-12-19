@@ -159,7 +159,7 @@ export function HumanizeDialog({
         )}
         {notice && (
           <p role="status">
-            {notice} {notice.includes('AI settings') && <GlassButton onClick={settings}>Open AI settings</GlassButton>}
+            {notice} {/NEXUS AI|Ollama|model/.test(notice) && <GlassButton testId="humanizer-settings" onClick={settings}>Open NEXUS AI settings</GlassButton>}
           </p>
         )}
         {result && (

@@ -1,13 +1,14 @@
 /** NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HumanizeDialog } from './HumanizeDialog';
-import { handOff, useHandoff } from '../utils/handoff';
+import { useHandoff } from '../utils/handoff';
+import { MyAis, useMyAiModels } from './MyAis';
 import { AiOrb } from '../components/AiOrb';
 import { Showcase } from '../components/Showcase';
 import { BinaryScene, CalcScene, CodeScene, WavesScene } from '../components/showcaseScenes';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowUp, Bot, Check, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, LoaderCircle, PanelLeft, PenLine, Pencil, Pin, Plus, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, Brain, X, Zap,
+  ArrowUp, Bot, Check, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, LoaderCircle, PanelLeft, PenLine, Pencil, Pin, Plus, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, X, Zap, KeyRound,
 } from 'lucide-react';
 import {
   AiAttachment,
@@ -107,7 +108,7 @@ const Proof: React.FC<{ metadata?: OmniMessageMetadata | null; live?: LiveOmniEx
   );
 };
 
-type Page = 'model' | 'memory' | 'tools';
+type Page = 'model' | 'myai' | 'memory' | 'tools';
 
 export const AiAssistant: React.FC<Props> = ({ notify }) => {
   const ai = useNexusAiStore();
@@ -275,8 +276,10 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     return ai.status.models.find((m) => m.name === target) || ai.status.models[0] || null;
   }, [ai.status, ai.config.selected_model, isAutoRouting]);
 
-  // No online help any more: only the model on this computer answers.
-  const hasEnabledFallback = false;
+  // Your own AI services answer too when one of their models is chosen.
+  const apiModels = useMyAiModels();
+  const apiChoice = !isAutoRouting ? apiModels.find((m) => m.id === ai.config.selected_model) ?? null : null;
+  const hasEnabledFallback = apiChoice !== null;
 
   const supportsVision = useMemo(() => {
     if (!isAutoRouting) {
@@ -423,7 +426,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   const fail = (e: unknown) => notify(e instanceof Error ? e.message : String(e), 'error');
   const set = (patch: Parameters<typeof nexusAiStore.updateConfig>[0]) => { nexusAiStore.updateConfig(patch).catch(fail); };
   const conv = ai.activeConversation;
-  const noModel = !ai.status || ai.status.models.length === 0;
+  const noModel = (!ai.status || ai.status.models.length === 0) && apiModels.length === 0;
   const copyMsg = (m: AiChatMessage) => { navigator.clipboard.writeText(m.content).then(() => flashCopiedMsg(m.id)).catch(() => notify('The text was not copied.', 'error')); };
   const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const tool = (label: string, icon: React.ReactNode, run: () => void, testId?: string) => <button type="button" className="nx-icon-btn" aria-label={label} title={label} data-testid={testId} onClick={run}>{icon}</button>;
@@ -484,17 +487,18 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
             <div className="ai-title">
               <h2>{conv && messages.length ? conv.title : 'NEXUS AI'}</h2>
               <div>
-                <span className="ai-state" data-testid="ai-connection-badge" data-on={ready} title={state}><i /><b>{ready ? 'On this computer' : state}</b></span>
+                <span className="ai-state" data-testid="ai-connection-badge" data-on={ready || !!apiChoice} title={apiChoice ? `${apiChoice.model} · ${apiChoice.provider_name}` : state}><i /><b>{apiChoice ? apiChoice.provider_name : ready ? 'On this computer' : state}</b></span>
                 {!noModel && (
                   <Pick
                     testId="ai-model-select"
                     className="ai-model"
                     aria-label="Model"
-                    value={isAutoRouting ? 'auto' : !ai.status?.models.length ? 'auto' : selectedModel?.name ?? ''}
+                    value={isAutoRouting ? 'auto' : apiChoice ? apiChoice.id : !ai.status?.models.length ? 'auto' : selectedModel?.name ?? ''}
                     onChange={(e) => { if (e.target.value) nexusAiStore.selectModel(e.target.value).catch(fail); }}
                   >
                     <option value="auto">Best for each question</option>
                     {(ai.status?.models ?? []).length > 0 && <optgroup label="On this computer">{(ai.status?.models ?? []).map((m) => <option key={m.name} value={m.name}>{MODELS.find((x) => x.id === m.name)?.name ?? m.name}</option>)}</optgroup>}
+                    {apiModels.length > 0 && <optgroup label="My AIs">{apiModels.map((m) => <option key={m.id} value={m.id}>{m.model.split('/').pop()} · {m.provider_name}</option>)}</optgroup>}
                   </Pick>
                 )}
               </div>
@@ -505,6 +509,8 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
               testId="ai-more"
               actions={[
                 { id: 'settings', label: 'Settings', icon: SlidersHorizontal, run: () => setConfigOpen(true) },
+                { id: 'myai', label: 'My AIs', icon: KeyRound, run: () => { setConfigTab('myai'); setConfigOpen(true); } },
+                { id: 'humanize', label: 'Humanize text', icon: PenLine, run: () => setHumanize(ai.composerText) },
                 { id: 'get', label: 'Get a model', icon: HardDriveDownload, run: () => setPullModalOpen(true) },
                 { id: 'look', label: 'Look for Ollama again', icon: RotateCcw, run: () => void nexusAiStore.refreshStatus() },
                 ...(selectedModel && !ai.generating ? [selectedModel.loaded
@@ -646,7 +652,6 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                 ]}
               />
               <textarea ref={composerRef} data-testid="ai-composer-input" rows={1} value={ai.composerText} aria-label="Your message" placeholder={selectedModel || hasEnabledFallback ? 'Ask something' : 'Write a calculation'} onChange={(e) => nexusAiStore.setComposerText(e.target.value)} onPaste={handleComposerPaste} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }} />
-              <button type="button" className="nx-icon-btn" data-testid="ai-agents" aria-label="Ask Agent AI" title="Ask Agent AI: in Nexus Workflow a team of AIs with your services splits the work and checks it" onClick={()=>{handOff({module:'agents',text:ai.composerText.trim()});location.hash='agents';}}><Brain size={17}/></button>
             <button type="button" className="nx-icon-btn" data-testid="ai-humanize" aria-label="Humanize" title="Humanize" onClick={()=>setHumanize(ai.composerText)}><PenLine size={17}/></button>
               {ai.generating
                 ? <button type="button" className="ai-send" data-testid="ai-stop-btn" aria-label="Stop" title="Stop" onClick={() => nexusAiStore.stopGeneration()}><Square size={14} fill="currentColor" /></button>
@@ -657,9 +662,16 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
       </section>
 
       {humanize!==null && <HumanizeDialog initial={humanize} close={()=>setHumanize(null)} useText={s=>{nexusAiStore.setComposerText(s);setHumanize(null);composerRef.current?.focus();}} settings={()=>{setHumanize(null);setConfigOpen(true);}}/>}
-      <GlassModal open={configOpen} title="Settings of NEXUS AI" onClose={() => setConfigOpen(false)} maxWidth="max-w-2xl" testId="ai-config-panel">
-        <SegmentedGlassBar<Page> ariaLabel="Part" size="sm" value={configTab} onChange={setConfigTab} options={[{ id: 'model', label: 'Answers', testId: 'ai-config-tab-runtime' }, { id: 'memory', label: 'Memory', testId: 'ai-config-tab-memory' }, { id: 'tools', label: 'Exact tools', testId: 'ai-config-tab-tools' }]} />
-        <div className="ai-settings">
+      <GlassModal open={configOpen} title="Settings of NEXUS AI" onClose={() => setConfigOpen(false)} maxWidth="max-w-3xl" testId="ai-config-panel">
+        <div className="ai-prefs">
+        <nav className="ai-prefs-nav" aria-label="Part">
+          {([['model', 'Answers', 'ai-config-tab-runtime', SlidersHorizontal, '#0a84ff'], ['myai', 'My AIs', 'ai-config-tab-myai', KeyRound, '#ff9f0a'], ['memory', 'Memory', 'ai-config-tab-memory', Bot, '#30d158'], ['tools', 'Exact tools', 'ai-config-tab-tools', Zap, '#bf5af2']] as const).map(([id, label, testId, Icon, tint]) => (
+            <button key={id} type="button" data-testid={testId} aria-current={configTab === id ? 'page' : undefined} onClick={() => setConfigTab(id)}>
+              <span className="ai-prefs-ico" style={{ background: tint }}><Icon size={13} strokeWidth={2.4} /></span>{label}
+            </button>
+          ))}
+        </nav>
+        <div className="ai-settings" key={configTab}>
           {configTab === 'model' && (
             <>
               <Group>
@@ -699,6 +711,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
               </Group>
             </>
           )}
+          {configTab === 'myai' && <MyAis fail={fail} />}
           {configTab === 'memory' && (
             <Group note="Kept only on this computer.">
               <SwitchRow title="Use what is written here" note="NEXUS AI knows it in every conversation." on={ai.config.memory_enabled !== false} onChange={(memory_enabled) => set({ memory_enabled })} />
@@ -726,6 +739,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
               )}
             </Group>
           )}
+        </div>
         </div>
       </GlassModal>
 

@@ -28,15 +28,29 @@ fn broken(e: impl std::fmt::Display) -> NexusError {
 /// Any picture NEXUS knows, drawings and AVIF included.
 pub fn open(path: &Path) -> NexusResult<Picture> {
     let mut head = Vec::new();
-    std::fs::File::open(path)?.take(512).read_to_end(&mut head)?;
-    let named = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    std::fs::File::open(path)?
+        .take(512)
+        .read_to_end(&mut head)?;
+    let named = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
     if named == "svg" || head.windows(4).any(|w| w == b"<svg") {
-        return Ok(Picture { image: draw_svg(path)?, exif: None });
+        return Ok(Picture {
+            image: draw_svg(path)?,
+            exif: None,
+        });
     }
     if head.len() > 12 && &head[4..8] == b"ftyp" && matches!(&head[8..12], b"avif" | b"avis") {
-        let bin = crate::converter::ConverterManager::find_binary("ffmpeg")
-            .ok_or_else(|| NexusError::Conversion("FFmpeg is needed to read AVIF pictures.".into()))?;
-        let png = tempfile::Builder::new().prefix("nexus_").suffix(".png").tempfile()?.into_temp_path();
+        let bin = crate::converter::ConverterManager::find_binary("ffmpeg").ok_or_else(|| {
+            NexusError::Conversion("FFmpeg is needed to read AVIF pictures.".into())
+        })?;
+        let png = tempfile::Builder::new()
+            .prefix("nexus_")
+            .suffix(".png")
+            .tempfile()?
+            .into_temp_path();
         let run = crate::std_cmd_no_window(bin)
             .args(["-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-i"])
             .arg(path)
@@ -45,7 +59,9 @@ pub fn open(path: &Path) -> NexusResult<Picture> {
             .stdin(std::process::Stdio::null())
             .output()?;
         if !run.status.success() {
-            return Err(broken(crate::ffmpeg::reason(&String::from_utf8_lossy(&run.stderr))));
+            return Err(broken(crate::ffmpeg::reason(&String::from_utf8_lossy(
+                &run.stderr,
+            ))));
         }
         return decode(std::io::BufReader::new(std::fs::File::open(&png)?));
     }
@@ -59,15 +75,23 @@ pub fn open_page(path: &Path, page: usize) -> NexusResult<Picture> {
         return open(path);
     }
     let (little, starts) = tiff_starts(path).unwrap_or_default();
-    let at = *starts.get(page).ok_or_else(|| broken("this page does not exist"))?;
+    let at = *starts
+        .get(page)
+        .ok_or_else(|| broken("this page does not exist"))?;
     let mut all = std::fs::read(path)?;
-    all[4..8].copy_from_slice(&if little { at.to_le_bytes() } else { at.to_be_bytes() });
+    all[4..8].copy_from_slice(&if little {
+        at.to_le_bytes()
+    } else {
+        at.to_be_bytes()
+    });
     decode(std::io::Cursor::new(all))
 }
 
 fn decode(from: impl BufRead + Seek) -> NexusResult<Picture> {
     // By content, not by name: a JPEG called ".png" is common on the web.
-    let reader = ImageReader::new(from).with_guessed_format().map_err(broken)?;
+    let reader = ImageReader::new(from)
+        .with_guessed_format()
+        .map_err(broken)?;
     let mut dec = reader.into_decoder().map_err(broken)?;
     let turn = dec.orientation().unwrap_or(Orientation::NoTransforms);
     let icc = dec.icc_profile().ok().flatten();
@@ -87,7 +111,9 @@ fn decode(from: impl BufRead + Seek) -> NexusResult<Picture> {
 /// program assumes when a file says nothing. Anything unusual is left alone.
 fn to_srgb(img: &mut DynamicImage, icc: &[u8]) {
     use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
-    let Ok(from) = ColorProfile::new_from_slice(icc) else { return };
+    let Ok(from) = ColorProfile::new_from_slice(icc) else {
+        return;
+    };
     if from.color_space != DataColorSpace::Rgb {
         return;
     }
@@ -168,11 +194,17 @@ pub(crate) fn ssim(a: &image::RgbImage, b: &image::RgbImage) -> f64 {
     let lb = DynamicImage::ImageRgb8(b.clone()).to_luma8();
     let (c1, c2) = ((0.01f64 * 255.0).powi(2), (0.03f64 * 255.0).powi(2));
     // Big pictures: every other window is enough for a stable mean.
-    let step = if la.width() as u64 * la.height() as u64 > 4_000_000 { 16 } else { 8 };
+    let step = if la.width() as u64 * la.height() as u64 > 4_000_000 {
+        16
+    } else {
+        8
+    };
     let (mut sum, mut n) = (0.0, 0.0);
     for y in (0..la.height() - 8).step_by(step) {
         for x in (0..la.width() - 8).step_by(step) {
-            let px = |img: &image::GrayImage, i: u32, j: u32| f64::from(img.get_pixel(x + i, y + j).0[0]);
+            let px = |img: &image::GrayImage, i: u32, j: u32| {
+                f64::from(img.get_pixel(x + i, y + j).0[0])
+            };
             let (mut ma, mut mb) = (0.0, 0.0);
             for j in 0..8 {
                 for i in 0..8 {
@@ -193,7 +225,8 @@ pub(crate) fn ssim(a: &image::RgbImage, b: &image::RgbImage) -> f64 {
                 }
             }
             let (va, vb, cov) = (va / 63.0, vb / 63.0, cov / 63.0);
-            sum += ((2.0 * ma * mb + c1) * (2.0 * cov + c2)) / ((ma * ma + mb * mb + c1) * (va + vb + c2));
+            sum += ((2.0 * ma * mb + c1) * (2.0 * cov + c2))
+                / ((ma * ma + mb * mb + c1) * (va + vb + c2));
             n += 1.0;
         }
     }
@@ -208,12 +241,20 @@ pub fn encode_jpeg(rgb: &image::RgbImage, quality: u8) -> NexusResult<Vec<u8>> {
     JpegEncoder::new_with_quality(&mut plain, quality)
         .encode_image(rgb)
         .map_err(|e| NexusError::Conversion(e.to_string()))?;
-    let decode = |b: &[u8]| image::load_from_memory_with_format(b, image::ImageFormat::Jpeg).ok().map(|d| d.to_rgb8());
-    let Some(plain_img) = decode(&plain) else { return Ok(plain) };
+    let decode = |b: &[u8]| {
+        image::load_from_memory_with_format(b, image::ImageFormat::Jpeg)
+            .ok()
+            .map(|d| d.to_rgb8())
+    };
+    let Some(plain_img) = decode(&plain) else {
+        return Ok(plain);
+    };
     let target = ssim(rgb, &plain_img) - 0.002;
     // mozjpeg's tables are tuned for the eye: start a little higher and step up.
     for bump in [4u8, 9, 14, 20] {
-        let Some(moz) = mozjpeg_bytes(rgb, quality.saturating_add(bump)) else { break };
+        let Some(moz) = mozjpeg_bytes(rgb, quality.saturating_add(bump)) else {
+            break;
+        };
         if moz.len() >= plain.len() {
             break;
         }
@@ -250,16 +291,34 @@ pub fn write_jpeg(
 }
 
 /// `small`: the PNG is a final file, so it also goes through oxipng.
-pub fn write_png(img: &DynamicImage, exif: Option<&[u8]>, small: bool, dst: &Path) -> NexusResult<()> {
+pub fn write_png(
+    img: &DynamicImage,
+    exif: Option<&[u8]>,
+    small: bool,
+    dst: &Path,
+) -> NexusResult<()> {
     let mut buf = Vec::new();
-    let level = if small { CompressionType::Best } else { CompressionType::Default };
+    let level = if small {
+        CompressionType::Best
+    } else {
+        CompressionType::Default
+    };
     let mut enc = PngEncoder::new_with_quality(&mut buf, level, FilterType::Adaptive);
     if let Some(x) = exif {
         let _ = enc.set_exif_metadata(x.to_vec());
     }
-    enc.write_image(img.as_bytes(), img.width(), img.height(), img.color().into())
-        .map_err(|e| NexusError::Conversion(e.to_string()))?;
-    let bytes = if small && exif.is_none() { optimize_png(buf) } else { buf };
+    enc.write_image(
+        img.as_bytes(),
+        img.width(),
+        img.height(),
+        img.color().into(),
+    )
+    .map_err(|e| NexusError::Conversion(e.to_string()))?;
+    let bytes = if small && exif.is_none() {
+        optimize_png(buf)
+    } else {
+        buf
+    };
     let mut w = BufWriter::new(std::fs::File::create(dst)?);
     w.write_all(&bytes)?;
     w.flush()?;
@@ -298,7 +357,8 @@ pub fn plain_jpeg(path: &Path) -> Option<PlainJpeg> {
     }
     if let Some(icc) = dec.icc_profile().ok().flatten() {
         let p = moxcms::ColorProfile::new_from_slice(&icc).ok()?;
-        let near = (p.red_colorant.x - moxcms::ColorProfile::new_srgb().red_colorant.x).abs() < 0.003;
+        let near =
+            (p.red_colorant.x - moxcms::ColorProfile::new_srgb().red_colorant.x).abs() < 0.003;
         if p.color_space != moxcms::DataColorSpace::Rgb || !near {
             return None;
         }
@@ -349,7 +409,11 @@ fn tiff_starts(path: &Path) -> Option<(bool, Vec<u32>)> {
     };
     let u32_ = |b: &[u8]| {
         let a = [b[0], b[1], b[2], b[3]];
-        if little { u32::from_le_bytes(a) } else { u32::from_be_bytes(a) }
+        if little {
+            u32::from_le_bytes(a)
+        } else {
+            u32::from_be_bytes(a)
+        }
     };
     let mut at = u32_(&h[4..]);
     let mut starts = Vec::new();
@@ -358,7 +422,11 @@ fn tiff_starts(path: &Path) -> Option<(bool, Vec<u32>)> {
         f.seek(SeekFrom::Start(at as u64)).ok()?;
         let mut c = [0u8; 2];
         f.read_exact(&mut c).ok()?;
-        let entries = if little { u16::from_le_bytes(c) } else { u16::from_be_bytes(c) };
+        let entries = if little {
+            u16::from_le_bytes(c)
+        } else {
+            u16::from_be_bytes(c)
+        };
         f.seek(SeekFrom::Current(entries as i64 * 12)).ok()?;
         let mut next = [0u8; 4];
         f.read_exact(&mut next).ok()?;
@@ -404,7 +472,9 @@ pub fn draw_words(text: &str, rgb: (f32, f32, f32)) -> NexusResult<DynamicImage>
         }
     }
     if x0 > x1 {
-        return Err(NexusError::Validation("No font on this computer can write this text.".into()));
+        return Err(NexusError::Validation(
+            "No font on this computer can write this text.".into(),
+        ));
     }
     Ok(DynamicImage::ImageRgba8(
         image::imageops::crop_imm(&img, x0, y0, x1 - x0 + 1, y1 - y0 + 1).to_image(),
@@ -414,10 +484,16 @@ pub fn draw_words(text: &str, rgb: (f32, f32, f32)) -> NexusResult<DynamicImage>
 /// Draws a square plan of `units` fields on a picture of exactly `px` pixels.
 /// Every field gets a whole number of pixels, so straight edges stay sharp;
 /// what is left over widens the border.
-pub fn draw_grid(svg: &str, units: u32, px: u32, paper: Option<[u8; 4]>) -> NexusResult<image::RgbaImage> {
+pub fn draw_grid(
+    svg: &str,
+    units: u32,
+    px: u32,
+    paper: Option<[u8; 4]>,
+) -> NexusResult<image::RgbaImage> {
     let tree = resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default())
         .map_err(|e| NexusError::Internal(format!("drawing: {e}")))?;
-    let mut map = resvg::tiny_skia::Pixmap::new(px, px).ok_or_else(|| NexusError::Internal("drawing size".into()))?;
+    let mut map = resvg::tiny_skia::Pixmap::new(px, px)
+        .ok_or_else(|| NexusError::Internal("drawing size".into()))?;
     if let Some([r, g, b, _]) = paper {
         map.fill(resvg::tiny_skia::Color::from_rgba8(r, g, b, 255));
     }
@@ -425,7 +501,11 @@ pub fn draw_grid(svg: &str, units: u32, px: u32, paper: Option<[u8; 4]>) -> Nexu
     let border = (px.saturating_sub(units * field) / 2) as f32;
     // The drawing says how wide it is in pixels; its fields are counted in units.
     let k = (units * field) as f32 / tree.size().width();
-    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(k, k).post_translate(border, border), &mut map.as_mut());
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(k, k).post_translate(border, border),
+        &mut map.as_mut(),
+    );
     Ok(plain_pixels(&map))
 }
 
@@ -452,7 +532,10 @@ fn draw_svg_data(bytes: &[u8], folder: Option<&Path>) -> NexusResult<DynamicImag
     let (w, h) = (tree.size().width(), tree.size().height());
     let long = w.max(h).max(1.0);
     let k = long.clamp(1024.0, 4096.0) / long;
-    let (pw, ph) = ((w * k).round().max(1.0) as u32, (h * k).round().max(1.0) as u32);
+    let (pw, ph) = (
+        (w * k).round().max(1.0) as u32,
+        (h * k).round().max(1.0) as u32,
+    );
     let mut map = resvg::tiny_skia::Pixmap::new(pw, ph)
         .ok_or_else(|| NexusError::Conversion("This drawing is too large.".into()))?;
     resvg::render(
@@ -471,7 +554,9 @@ pub(crate) mod tests {
     /// A tiny EXIF block that only says how the camera was held.
     pub(crate) fn exif_turned(value: u8) -> Vec<u8> {
         let mut x = b"II*\0\x08\0\0\0\x01\0".to_vec();
-        x.extend_from_slice(&[0x12, 0x01, 0x03, 0x00, 1, 0, 0, 0, value, 0, 0, 0, 0, 0, 0, 0]);
+        x.extend_from_slice(&[
+            0x12, 0x01, 0x03, 0x00, 1, 0, 0, 0, value, 0, 0, 0, 0, 0, 0, 0,
+        ]);
         x
     }
 
@@ -492,9 +577,16 @@ pub(crate) mod tests {
         drop(w);
 
         let pic = open(&p).unwrap();
-        assert_eq!((pic.image.width(), pic.image.height()), (60, 80), "turned by 90 degrees");
+        assert_eq!(
+            (pic.image.width(), pic.image.height()),
+            (60, 80),
+            "turned by 90 degrees"
+        );
         let rgb = pic.image.to_rgb8();
-        assert!(rgb.get_pixel(55, 40).0[1] < 90, "the red band is on the right");
+        assert!(
+            rgb.get_pixel(55, 40).0[1] < 90,
+            "the red band is on the right"
+        );
         assert!(rgb.get_pixel(5, 40).0[1] > 200);
 
         // Saved again with its metadata, it must not be turned a second time.
@@ -548,12 +640,17 @@ pub(crate) mod tests {
     #[test]
     fn wide_gamut_colours_are_translated() {
         let p3 = moxcms::ColorProfile::new_display_p3().encode().unwrap();
-        let mut img = DynamicImage::ImageRgb8(RgbImage::from_pixel(2, 2, image::Rgb([200, 100, 100])));
+        let mut img =
+            DynamicImage::ImageRgb8(RgbImage::from_pixel(2, 2, image::Rgb([200, 100, 100])));
         to_srgb(&mut img, &p3);
         let c = img.to_rgb8().get_pixel(0, 0).0;
-        assert!(c[0] > 205, "a P3 red is stronger than the same numbers in sRGB: {c:?}");
+        assert!(
+            c[0] > 205,
+            "a P3 red is stronger than the same numbers in sRGB: {c:?}"
+        );
         let srgb = moxcms::ColorProfile::new_srgb().encode().unwrap();
-        let mut img = DynamicImage::ImageRgb8(RgbImage::from_pixel(2, 2, image::Rgb([200, 100, 100])));
+        let mut img =
+            DynamicImage::ImageRgb8(RgbImage::from_pixel(2, 2, image::Rgb([200, 100, 100])));
         to_srgb(&mut img, &srgb);
         assert_eq!(img.to_rgb8().get_pixel(0, 0).0, [200, 100, 100]);
     }
@@ -571,8 +668,16 @@ pub(crate) mod tests {
             f.extend(vec![shade; (w * h) as usize]);
             let ifd = f.len() as u32;
             f[hole..hole + 4].copy_from_slice(&ifd.to_le_bytes());
-            let tags: [(u16, u16, u32); 8] =
-                [(256, 4, w), (257, 4, h), (258, 3, 8), (259, 3, 1), (262, 3, 1), (273, 4, data), (278, 4, h), (279, 4, w * h)];
+            let tags: [(u16, u16, u32); 8] = [
+                (256, 4, w),
+                (257, 4, h),
+                (258, 3, 8),
+                (259, 3, 1),
+                (262, 3, 1),
+                (273, 4, data),
+                (278, 4, h),
+                (279, 4, w * h),
+            ];
             f.extend((tags.len() as u16).to_le_bytes());
             for (tag, kind, v) in tags {
                 f.extend(tag.to_le_bytes());
@@ -586,7 +691,10 @@ pub(crate) mod tests {
         std::fs::write(&p, f).unwrap();
         assert_eq!(tiff_pages(&p), 3);
         for (i, shade) in [10u8, 120, 240].iter().enumerate() {
-            assert_eq!(open_page(&p, i).unwrap().image.to_luma8().get_pixel(1, 1).0[0], *shade);
+            assert_eq!(
+                open_page(&p, i).unwrap().image.to_luma8().get_pixel(1, 1).0[0],
+                *shade
+            );
         }
         assert!(open_page(&p, 3).is_err());
     }
@@ -599,15 +707,31 @@ pub(crate) mod tests {
             let r = 120.0 + 80.0 * ((x as f32) / 90.0).sin() + n;
             let g = 100.0 + 60.0 * ((y as f32) / 70.0).cos() + n;
             let b = 140.0 + 50.0 * (((x + y) as f32) / 120.0).sin();
-            image::Rgb([r.clamp(0.0, 255.0) as u8, g.clamp(0.0, 255.0) as u8, b.clamp(0.0, 255.0) as u8])
+            image::Rgb([
+                r.clamp(0.0, 255.0) as u8,
+                g.clamp(0.0, 255.0) as u8,
+                b.clamp(0.0, 255.0) as u8,
+            ])
         });
         let shot = image::RgbImage::from_fn(800, 500, |x, y| {
             let text = (y % 18 < 11) && (x % 9 < 6) && (x / 90 % 3 != 2) && y > 60;
-            if y < 48 { image::Rgb([30, 110, 230]) } else if text { image::Rgb([30, 30, 34]) } else { image::Rgb([248, 248, 250]) }
+            if y < 48 {
+                image::Rgb([30, 110, 230])
+            } else if text {
+                image::Rgb([30, 30, 34])
+            } else {
+                image::Rgb([248, 248, 250])
+            }
         });
         let drawing = image::RgbImage::from_fn(500, 500, |x, y| {
             let d = (((x as i32 - 250).pow(2) + (y as i32 - 250).pow(2)) as f32).sqrt();
-            if (d - 150.0).abs() < 6.0 { image::Rgb([220, 40, 60]) } else if x.abs_diff(y) < 4 { image::Rgb([20, 20, 20]) } else { image::Rgb([255, 255, 255]) }
+            if (d - 150.0).abs() < 6.0 {
+                image::Rgb([220, 40, 60])
+            } else if x.abs_diff(y) < 4 {
+                image::Rgb([20, 20, 20])
+            } else {
+                image::Rgb([255, 255, 255])
+            }
         });
         vec![("photo", photo), ("screenshot", shot), ("drawing", drawing)]
     }
@@ -617,11 +741,18 @@ pub(crate) mod tests {
         for (name, img) in samples() {
             for q in [50u8, 68, 84] {
                 let mut old = Vec::new();
-                JpegEncoder::new_with_quality(&mut old, q).encode_image(&img).unwrap();
+                JpegEncoder::new_with_quality(&mut old, q)
+                    .encode_image(&img)
+                    .unwrap();
                 let new = encode_jpeg(&img, q).unwrap();
                 let decode = |b: &[u8]| image::load_from_memory(b).unwrap().to_rgb8();
                 let (so, sn) = (ssim(&img, &decode(&old)), ssim(&img, &decode(&new)));
-                println!("{name} q{q}: {} → {} bytes ({:.1}% smaller), SSIM {so:.4} → {sn:.4}", old.len(), new.len(), 100.0 * (1.0 - new.len() as f64 / old.len() as f64));
+                println!(
+                    "{name} q{q}: {} → {} bytes ({:.1}% smaller), SSIM {so:.4} → {sn:.4}",
+                    old.len(),
+                    new.len(),
+                    100.0 * (1.0 - new.len() as f64 / old.len() as f64)
+                );
                 assert!(new.len() <= old.len(), "{name} q{q}: bigger than before");
                 assert!(sn >= so - 0.01, "{name} q{q}: quality dropped");
             }
@@ -633,12 +764,21 @@ pub(crate) mod tests {
         for (name, img) in samples() {
             let mut old = Vec::new();
             PngEncoder::new_with_quality(&mut old, CompressionType::Best, FilterType::Adaptive)
-                .write_image(img.as_raw(), img.width(), img.height(), image::ExtendedColorType::Rgb8)
+                .write_image(
+                    img.as_raw(),
+                    img.width(),
+                    img.height(),
+                    image::ExtendedColorType::Rgb8,
+                )
                 .unwrap();
             let new = optimize_png(old.clone());
             println!("{name} png: {} → {} bytes", old.len(), new.len());
             assert!(new.len() <= old.len());
-            assert_eq!(image::load_from_memory(&new).unwrap().to_rgb8(), img, "{name}: pixels changed");
+            assert_eq!(
+                image::load_from_memory(&new).unwrap().to_rgb8(),
+                img,
+                "{name}: pixels changed"
+            );
         }
         assert_eq!(optimize_png(b"not a png".to_vec()), b"not a png".to_vec());
     }

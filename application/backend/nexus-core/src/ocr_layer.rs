@@ -46,10 +46,11 @@ pub struct OcrLayerResult {
 
 /// Helvetica advance widths (Adobe AFM, 1/1000 em) for 32..=126.
 const HELV: [u16; 95] = [
-    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584,
-    556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278,
-    278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334,
-    260, 334, 584,
+    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556,
+    556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667,
+    611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667,
+    667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500,
+    222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
 ];
 
 /// The character in Windows-1252 (the WinAnsi encoding of the base fonts), or '?'.
@@ -123,12 +124,18 @@ fn geometry(doc: &Document, page: ObjectId) -> ([f64; 4], i64) {
     let (mut boxed, mut rot) = (None, None);
     for _ in 0..32 {
         let Some(id) = node else { break };
-        let Ok(dict) = doc.get_dictionary(id) else { break };
+        let Ok(dict) = doc.get_dictionary(id) else {
+            break;
+        };
         if boxed.is_none() {
-            if let Ok(arr) = dict.get(b"MediaBox").and_then(|o| match o {
-                Object::Reference(r) => doc.get_object(*r),
-                other => Ok(other),
-            }).and_then(Object::as_array) {
+            if let Ok(arr) = dict
+                .get(b"MediaBox")
+                .and_then(|o| match o {
+                    Object::Reference(r) => doc.get_object(*r),
+                    other => Ok(other),
+                })
+                .and_then(Object::as_array)
+            {
                 let v: Vec<f64> = arr.iter().filter_map(|o| number(Some(o))).collect();
                 if v.len() == 4 {
                     boxed = Some([v[0], v[1], v[2], v[3]]);
@@ -140,7 +147,10 @@ fn geometry(doc: &Document, page: ObjectId) -> ([f64; 4], i64) {
         }
         node = dict.get(b"Parent").ok().and_then(|o| o.as_reference().ok());
     }
-    (boxed.unwrap_or([0.0, 0.0, 612.0, 792.0]), rot.unwrap_or(0).rem_euclid(360))
+    (
+        boxed.unwrap_or([0.0, 0.0, 612.0, 792.0]),
+        rot.unwrap_or(0).rem_euclid(360),
+    )
 }
 
 /// The content stream with the invisible words of one page.
@@ -148,7 +158,11 @@ pub fn text_layer(page: &OcrPage, media: [f64; 4], rotate: i64, font: &str) -> (
     let (x0, y0) = (media[0], media[1]);
     let (pw, ph) = (media[2] - media[0], media[3] - media[1]);
     // Size of the page as it is seen (after /Rotate), in points.
-    let (vw, vh) = if rotate % 180 == 0 { (pw, ph) } else { (ph, pw) };
+    let (vw, vh) = if rotate % 180 == 0 {
+        (pw, ph)
+    } else {
+        (ph, pw)
+    };
     let (sx, sy) = (vw / page.w.max(1.0), vh / page.h.max(1.0));
     // Seen point (u right, v down, in points) → user space.
     let to_user = |u: f64, v: f64| -> (f64, f64) {
@@ -178,7 +192,11 @@ pub fn text_layer(page: &OcrPage, media: [f64; 4], rotate: i64, font: &str) -> (
         let size = ((by1 - by0) * sy).max(1.0);
         let box_w = (bx1 - bx0) * sx;
         let natural = bytes.iter().map(|b| width_of(*b)).sum::<f64>() / 1000.0 * size;
-        let scale = if natural > 0.0 { (box_w / natural * 100.0).clamp(10.0, 400.0) } else { 100.0 };
+        let scale = if natural > 0.0 {
+            (box_w / natural * 100.0).clamp(10.0, 400.0)
+        } else {
+            100.0
+        };
         // Baseline a little above the bottom of the box (descenders).
         let (ox, oy) = to_user(bx0 * sx, by1 * sy - size * 0.2);
         out.push_str(&format!(
@@ -196,10 +214,16 @@ pub fn text_layer(page: &OcrPage, media: [f64; 4], rotate: i64, font: &str) -> (
 }
 
 fn add_font(doc: &mut Document, page: ObjectId, name: &str, font: ObjectId) -> NexusResult<()> {
-    let res = doc.get_or_create_resources(page).map_err(|e| NexusError::Conversion(e.to_string()))?;
+    let res = doc
+        .get_or_create_resources(page)
+        .map_err(|e| NexusError::Conversion(e.to_string()))?;
     let res_dict = match res {
         Object::Dictionary(d) => d,
-        _ => return Err(NexusError::Conversion("The page resources are not readable.".into())),
+        _ => {
+            return Err(NexusError::Conversion(
+                "The page resources are not readable.".into(),
+            ))
+        }
     };
     let fonts = res_dict.get(b"Font").ok().cloned();
     let mut dict = match fonts {
@@ -208,7 +232,9 @@ fn add_font(doc: &mut Document, page: ObjectId, name: &str, font: ObjectId) -> N
         _ => lopdf::Dictionary::new(),
     };
     dict.set(name, Object::Reference(font));
-    let res = doc.get_or_create_resources(page).map_err(|e| NexusError::Conversion(e.to_string()))?;
+    let res = doc
+        .get_or_create_resources(page)
+        .map_err(|e| NexusError::Conversion(e.to_string()))?;
     if let Object::Dictionary(d) = res {
         d.set("Font", Object::Dictionary(dict));
     }
@@ -216,10 +242,17 @@ fn add_font(doc: &mut Document, page: ObjectId, name: &str, font: ObjectId) -> N
 }
 
 /// Writes `dst`: the source PDF with the words of `pages` under the pages as invisible text.
-pub fn write_searchable(src: &Path, pages: &[OcrPage], dst: &Path) -> NexusResult<(usize, usize, usize)> {
-    let mut doc = Document::load(src).map_err(|e| NexusError::Validation(format!("This PDF could not be read: {e}")))?;
+pub fn write_searchable(
+    src: &Path,
+    pages: &[OcrPage],
+    dst: &Path,
+) -> NexusResult<(usize, usize, usize)> {
+    let mut doc = Document::load(src)
+        .map_err(|e| NexusError::Validation(format!("This PDF could not be read: {e}")))?;
     if doc.is_encrypted() {
-        return Err(NexusError::Validation("This PDF is locked with a password.".into()));
+        return Err(NexusError::Validation(
+            "This PDF is locked with a password.".into(),
+        ));
     }
     let map = doc.get_pages();
     let font = doc.add_object(dictionary! {
@@ -232,7 +265,10 @@ pub fn write_searchable(src: &Path, pages: &[OcrPage], dst: &Path) -> NexusResul
     let (mut touched, mut words) = (0, 0);
     for p in pages {
         let Some(&id) = map.get(&p.page) else {
-            return Err(NexusError::Validation(format!("Page {} is not in this PDF.", p.page)));
+            return Err(NexusError::Validation(format!(
+                "Page {} is not in this PDF.",
+                p.page
+            )));
         };
         let (media, rotate) = geometry(&doc, id);
         let (content, n) = text_layer(p, media, rotate, name);
@@ -240,12 +276,14 @@ pub fn write_searchable(src: &Path, pages: &[OcrPage], dst: &Path) -> NexusResul
             continue;
         }
         add_font(&mut doc, id, name, font)?;
-        doc.add_page_contents(id, content).map_err(|e| NexusError::Conversion(e.to_string()))?;
+        doc.add_page_contents(id, content)
+            .map_err(|e| NexusError::Conversion(e.to_string()))?;
         touched += 1;
         words += n;
     }
     doc.compress();
-    doc.save(dst).map_err(|e| NexusError::Conversion(e.to_string()))?;
+    doc.save(dst)
+        .map_err(|e| NexusError::Conversion(e.to_string()))?;
     Ok((map.len(), touched, words))
 }
 
@@ -258,7 +296,12 @@ mod tests {
     fn blank_pdf(path: &Path, rotate: i64) {
         let mut doc = Document::with_version("1.5");
         let pages_id = doc.new_object_id();
-        let content = Content { operations: vec![Operation::new("re", vec![10.into(), 10.into(), 50.into(), 50.into()]), Operation::new("S", vec![])] };
+        let content = Content {
+            operations: vec![
+                Operation::new("re", vec![10.into(), 10.into(), 50.into(), 50.into()]),
+                Operation::new("S", vec![]),
+            ],
+        };
         let c = doc.add_object(Stream::new(dictionary! {}, content.encode().unwrap()));
         let page = doc.add_object(dictionary! {"Type" => "Page", "Parent" => pages_id, "Contents" => c, "Rotate" => rotate});
         doc.objects.insert(pages_id, Object::Dictionary(dictionary! {"Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1, "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()]}));
@@ -268,7 +311,25 @@ mod tests {
     }
 
     fn words() -> OcrPage {
-        OcrPage { page: 1, w: 1190.0, h: 1684.0, words: vec![OcrWord { t: "Perché".into(), b: [100.0, 100.0, 260.0, 140.0] }, OcrWord { t: "città".into(), b: [280.0, 100.0, 400.0, 140.0] }, OcrWord { t: "(1+1)".into(), b: [420.0, 100.0, 520.0, 140.0] }] }
+        OcrPage {
+            page: 1,
+            w: 1190.0,
+            h: 1684.0,
+            words: vec![
+                OcrWord {
+                    t: "Perché".into(),
+                    b: [100.0, 100.0, 260.0, 140.0],
+                },
+                OcrWord {
+                    t: "città".into(),
+                    b: [280.0, 100.0, 400.0, 140.0],
+                },
+                OcrWord {
+                    t: "(1+1)".into(),
+                    b: [420.0, 100.0, 520.0, 140.0],
+                },
+            ],
+        }
     }
 
     #[test]
@@ -280,9 +341,14 @@ mod tests {
         assert_eq!((pages, touched, n), (1, 1, 3));
         let doc = Document::load(&dst).unwrap();
         let text = doc.extract_text(&[1]).unwrap();
-        assert!(text.contains("Perch") && text.contains("citt") && text.contains("(1+1)"), "{text}");
+        assert!(
+            text.contains("Perch") && text.contains("citt") && text.contains("(1+1)"),
+            "{text}"
+        );
         // The original drawing is still there, first.
-        let content = doc.get_page_content(*doc.get_pages().get(&1).unwrap()).unwrap();
+        let content = doc
+            .get_page_content(*doc.get_pages().get(&1).unwrap())
+            .unwrap();
         let s = String::from_utf8_lossy(&content);
         assert!(s.find(" re").unwrap() < s.find("3 Tr").unwrap());
     }
@@ -293,7 +359,10 @@ mod tests {
             let (c, n) = text_layer(&words(), [0.0, 0.0, 595.0, 842.0], rot, "F");
             let s = String::from_utf8(c).unwrap();
             assert_eq!(n, 3);
-            assert!(s.contains("3 Tr") && s.contains("\\351") && s.contains("\\340"), "rotation {rot}: accents as WinAnsi");
+            assert!(
+                s.contains("3 Tr") && s.contains("\\351") && s.contains("\\340"),
+                "rotation {rot}: accents as WinAnsi"
+            );
         }
         let (c, _) = text_layer(&words(), [0.0, 0.0, 595.0, 842.0], 0, "F");
         let s = String::from_utf8(c).unwrap();
@@ -309,7 +378,15 @@ mod tests {
         let mut p = words();
         p.page = 7;
         assert!(write_searchable(&src, &[p], &dst).is_err());
-        let empty = OcrPage { page: 1, w: 10.0, h: 10.0, words: vec![OcrWord { t: " ".into(), b: [0.0, 0.0, 1.0, 1.0] }] };
+        let empty = OcrPage {
+            page: 1,
+            w: 10.0,
+            h: 10.0,
+            words: vec![OcrWord {
+                t: " ".into(),
+                b: [0.0, 0.0, 1.0, 1.0],
+            }],
+        };
         assert_eq!(write_searchable(&src, &[empty], &dst).unwrap().1, 0);
     }
 }

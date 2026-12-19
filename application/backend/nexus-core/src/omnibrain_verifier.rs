@@ -261,10 +261,27 @@ pub fn verify_and_reconcile_response(
         report.checks_run += 1;
 
         let represented = match t.tool.as_str() {
-            "subnet" | "unix_mode" => t.structured.as_object().is_some_and(|o| o.iter().filter(|(k,v)|k.as_str()!="source"&&!v.is_null()).all(|(_,v)|v.as_str().map(|s| reconciled.contains(s)).unwrap_or_else(||says_number(&reconciled,&v.to_string())))),
+            "subnet" | "unix_mode" => t.structured.as_object().is_some_and(|o| {
+                o.iter()
+                    .filter(|(k, v)| k.as_str() != "source" && !v.is_null())
+                    .all(|(_, v)| {
+                        v.as_str()
+                            .map(|s| reconciled.contains(s))
+                            .unwrap_or_else(|| says_number(&reconciled, &v.to_string()))
+                    })
+            }),
             "molar_mass" => t.structured["value"].as_str().is_some_and(|expected| {
                 // The number and unit must belong to the same quantity.
-                reconciled.split("g/mol").take(reconciled.matches("g/mol").count()).any(|before|before.trim_end().split_whitespace().last().is_some_and(|word|says_number(word.trim_matches('*'),expected)))
+                reconciled
+                    .split("g/mol")
+                    .take(reconciled.matches("g/mol").count())
+                    .any(|before| {
+                        before
+                            .trim_end()
+                            .split_whitespace()
+                            .last()
+                            .is_some_and(|word| says_number(word.trim_matches('*'), expected))
+                    })
             }),
             "calculator" => t
                 .structured
@@ -276,13 +293,28 @@ pub fn verify_and_reconcile_response(
                 let low = reconciled.to_lowercase();
                 let count = t.structured.get("count").and_then(|v| v.as_u64());
                 let reversed = t.structured.get("reversed").and_then(|v| v.as_str());
-                count.is_none_or(|n| low.contains(&n.to_string())) && reversed.is_none_or(|w| low.replace('-', "").contains(&w.to_lowercase()))
+                count.is_none_or(|n| low.contains(&n.to_string()))
+                    && reversed.is_none_or(|w| low.replace('-', "").contains(&w.to_lowercase()))
             }
             "day_calculator" => {
                 let low = reconciled.to_lowercase();
-                let part = |k: &str| t.structured.get(k).and_then(|v| v.as_str()).unwrap_or_default().to_lowercase();
-                let day = t.structured.get("day").and_then(|v| v.as_u64()).unwrap_or(0).to_string();
-                low.contains(&part("result")) || (low.contains(&day) && (low.contains(&part("month_it")) || low.contains(&part("month_en"))) && (low.contains(&part("weekday_it")) || low.contains(&part("weekday_en"))))
+                let part = |k: &str| {
+                    t.structured
+                        .get(k)
+                        .and_then(|v| v.as_str())
+                        .unwrap_or_default()
+                        .to_lowercase()
+                };
+                let day = t
+                    .structured
+                    .get("day")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0)
+                    .to_string();
+                low.contains(&part("result"))
+                    || (low.contains(&day)
+                        && (low.contains(&part("month_it")) || low.contains(&part("month_en")))
+                        && (low.contains(&part("weekday_it")) || low.contains(&part("weekday_en"))))
             }
             "binary_ascii_decoder" => t
                 .structured
@@ -395,8 +427,10 @@ pub fn verify_and_reconcile_response(
                 {
                     report.dual_method_verified = true;
                 }
-                let energy_ok = if let Some(eb) =
-                    t.structured.get("energy_budget").and_then(|v| v.as_object())
+                let energy_ok = if let Some(eb) = t
+                    .structured
+                    .get("energy_budget")
+                    .and_then(|v| v.as_object())
                 {
                     let usable_s = eb
                         .get("usable_wh")
@@ -531,7 +565,9 @@ pub fn verify_and_reconcile_response(
                     }
                 }
             }
-            name if crate::science::TOOL_NAMES.contains(&name) => crate::science::answer_states(&reconciled, t),
+            name if crate::science::TOOL_NAMES.contains(&name) => {
+                crate::science::answer_states(&reconciled, t)
+            }
             "code_syntax_checker" => {
                 let confirmed_cnt = t
                     .structured
@@ -671,12 +707,21 @@ fn readings(token: &str) -> Vec<String> {
             None => (token, ""),
         };
         let groups: Vec<&str> = whole.split(thousands).collect();
-        let fits = groups.len() == 1 || ((1..=3).contains(&groups[0].len()) && groups[1..].iter().all(|g| g.len() == 3));
-        if !fits || !groups.iter().all(|g| !g.is_empty() && g.chars().all(|c| c.is_ascii_digit())) {
+        let fits = groups.len() == 1
+            || ((1..=3).contains(&groups[0].len()) && groups[1..].iter().all(|g| g.len() == 3));
+        if !fits
+            || !groups
+                .iter()
+                .all(|g| !g.is_empty() && g.chars().all(|c| c.is_ascii_digit()))
+        {
             return None;
         }
         let part = part.trim_end_matches('0');
-        Some(if part.is_empty() { groups.concat() } else { format!("{}.{part}", groups.concat()) })
+        Some(if part.is_empty() {
+            groups.concat()
+        } else {
+            format!("{}.{part}", groups.concat())
+        })
     };
     let spaces = ['\'', '’', ' ', '\u{a0}', '\u{202f}'];
     let mut out: Vec<String> = [
@@ -700,7 +745,11 @@ pub(crate) fn says_number(answer: &str, wanted: &str) -> bool {
     if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit() || c == '.') {
         return answer.replace(',', "").contains(&wanted);
     }
-    let digits = if digits.contains('.') { digits.trim_end_matches('0').trim_end_matches('.') } else { digits };
+    let digits = if digits.contains('.') {
+        digits.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        digits
+    };
     let text: Vec<char> = answer.chars().collect();
     let digit = |i: usize| text.get(i).is_some_and(|c| c.is_ascii_digit());
     let mut i = 0;
@@ -711,21 +760,35 @@ pub(crate) fn says_number(answer: &str, wanted: &str) -> bool {
         }
         let start = i;
         let mut ends = vec![];
-        while digit(i) || (text.get(i).is_some_and(|c| ".,'’ \u{a0}\u{202f}".contains(*c)) && digit(i + 1)) {
+        while digit(i)
+            || (text
+                .get(i)
+                .is_some_and(|c| ".,'’ \u{a0}\u{202f}".contains(*c))
+                && digit(i + 1))
+        {
             if !digit(i) {
                 ends.push(i);
             }
             i += 1;
         }
         ends.push(i);
-        let signed = start > 0 && "-−–".contains(text[start - 1]) && (start < 2 || !text[start - 2].is_alphanumeric());
+        let signed = start > 0
+            && "-−–".contains(text[start - 1])
+            && (start < 2 || !text[start - 2].is_alphanumeric());
         if signed != minus {
             continue;
         }
         // "1. 225" is a list number and then the number: each start and end is tried.
-        let starts = std::iter::once(start).chain((start..i).filter(|&k| text[k].is_whitespace()).map(|k| k + 1));
+        let starts = std::iter::once(start).chain(
+            (start..i)
+                .filter(|&k| text[k].is_whitespace())
+                .map(|k| k + 1),
+        );
         for from in starts {
-            for &to in ends.iter().filter(|&&e| e > from && (e == i || text[e].is_whitespace())) {
+            for &to in ends
+                .iter()
+                .filter(|&&e| e > from && (e == i || text[e].is_whitespace()))
+            {
                 let token: String = text[from..to].iter().collect();
                 if readings(&token).iter().any(|r| r == digits) {
                     return true;
@@ -742,7 +805,12 @@ mod number_tests {
 
     #[test]
     fn a_number_is_known_however_it_is_written() {
-        for said in ["−1534952971", "**-1.534.952.971**", "fa –1 534 952 971.", "-1,534,952,971"] {
+        for said in [
+            "−1534952971",
+            "**-1.534.952.971**",
+            "fa –1 534 952 971.",
+            "-1,534,952,971",
+        ] {
             assert!(says_number(said, "-1534952971"), "{said}");
         }
         for said in ["sono 225 €", "225,00 €", "1. 225", "225.", "= 225.00"] {

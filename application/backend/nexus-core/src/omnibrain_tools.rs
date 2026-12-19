@@ -249,8 +249,21 @@ pub fn tool_registry_definitions() -> Vec<OmniToolDefinition> {
             output_schema: json!({"type": "object", "properties": {"cpu_temp_available": {"type": "boolean"}, "cpu_temp_celsius": {"type": ["number", "null"]}}}),
         },
     ];
-    for (name,title) in [("subnet","IPv4 / IPv6 subnet"),("unix_mode","Unix permissions")] {
-        defs.push(OmniToolDefinition{name:name.into(),title:title.into(),category:"systems".into(),description:"Local deterministic translation; no host or filesystem access.".into(),deterministic:true,timeout_ms:100,permission_scope:"pure_compute".into(),input_schema:json!({"type":"string"}),output_schema:json!({"type":"object"})});
+    for (name, title) in [
+        ("subnet", "IPv4 / IPv6 subnet"),
+        ("unix_mode", "Unix permissions"),
+    ] {
+        defs.push(OmniToolDefinition {
+            name: name.into(),
+            title: title.into(),
+            category: "systems".into(),
+            description: "Local deterministic translation; no host or filesystem access.".into(),
+            deterministic: true,
+            timeout_ms: 100,
+            permission_scope: "pure_compute".into(),
+            input_schema: json!({"type":"string"}),
+            output_schema: json!({"type":"object"}),
+        });
     }
     defs
 }
@@ -262,7 +275,10 @@ pub fn tool_registry_definitions() -> Vec<OmniToolDefinition> {
 pub fn run_calculator_on_prompt(prompt: &str) -> Option<OmniToolOutput> {
     let t0 = Instant::now();
     // The signs people write and paste, not only those of a keyboard.
-    let plain = prompt.replace(['×', '·', '⋅'], "*").replace('÷', "/").replace(['−', '–'], "-");
+    let plain = prompt
+        .replace(['×', '·', '⋅'], "*")
+        .replace('÷', "/")
+        .replace(['−', '–'], "-");
     let prompt = plain.as_str();
 
     // Check modular exponentiation pattern first: `a^b mod m` or `pow(a, b, m)`
@@ -1085,19 +1101,40 @@ fn extract_json_candidate(prompt: &str) -> Option<String> {
     // Not every bracket is JSON. `visti=[]` in a piece of Python next to the word
     // "JSON" was taken for it, and its "error" was given to the model as a fact.
     let low = prompt.to_lowercase();
-    let asked = ["valid", "check", "fix", "repair", "format", "pretty", "parse", "wrong", "error", "controlla", "corregg", "sistema", "errore", "sbagliat", "indenta"]
-        .iter()
-        .any(|w| low.contains(w));
+    let asked = [
+        "valid",
+        "check",
+        "fix",
+        "repair",
+        "format",
+        "pretty",
+        "parse",
+        "wrong",
+        "error",
+        "controlla",
+        "corregg",
+        "sistema",
+        "errore",
+        "sbagliat",
+        "indenta",
+    ]
+    .iter()
+    .any(|w| low.contains(w));
     let bytes = prompt.as_bytes();
     let mut from = 0;
     while let Some(at) = prompt[from..].find(['{', '[']).map(|i| i + from) {
         from = at + 1;
         // Part of code: a call, an index, a default value.
         let before = prompt[..at].trim_end().chars().last();
-        if before.is_some_and(|c| c.is_alphanumeric() || matches!(c, '=' | '(' | '_' | ']' | ')')) && bytes[at.saturating_sub(1)] != b' ' && bytes[at.saturating_sub(1)] != b'\n' {
+        if before.is_some_and(|c| c.is_alphanumeric() || matches!(c, '=' | '(' | '_' | ']' | ')'))
+            && bytes[at.saturating_sub(1)] != b' '
+            && bytes[at.saturating_sub(1)] != b'\n'
+        {
             continue;
         }
-        let Some(end) = matching_bracket(prompt, at) else { continue };
+        let Some(end) = matching_bracket(prompt, at) else {
+            continue;
+        };
         let piece = &prompt[at..=end];
         let object = bytes[at] == b'{' && piece.contains('"') && piece.contains(':');
         let list = bytes[at] == b'[' && asked && piece.len() > 4;
@@ -1146,7 +1183,12 @@ pub fn run_word_tool(prompt: &str) -> Vec<OmniToolOutput> {
     static WORD_RE: OnceLock<Regex> = OnceLock::new();
     static LETTER_RE: OnceLock<Regex> = OnceLock::new();
     let t0 = Instant::now();
-    let word_re = WORD_RE.get_or_init(|| Regex::new(r#"(?i)\b(?:word|parola|termine)\b[^"“”«»'’\n]{0,24}["“«'‘]([\p{L}]{2,60})["”»'’]"#).expect("word re"));
+    let word_re = WORD_RE.get_or_init(|| {
+        Regex::new(
+            r#"(?i)\b(?:word|parola|termine)\b[^"“”«»'’\n]{0,24}["“«'‘]([\p{L}]{2,60})["”»'’]"#,
+        )
+        .expect("word re")
+    });
     let letter_re = LETTER_RE.get_or_init(|| Regex::new(r#"(?i)(?:quant[ei]|how many)\s+(?:volte\s+|letter[ae]?\s+|times\s+)?["“«'‘]?(\p{L})["”»'’]?(?:['’]?s)?(?:\s|\?|$)"#).expect("letter re"));
     prompt
         .lines()
@@ -1185,8 +1227,29 @@ pub fn run_word_tool(prompt: &str) -> Vec<OmniToolOutput> {
 
 /// "17 dicembre 2026 ... 100 giorni dopo", in Italian and English.
 pub fn run_day_after_tool(prompt: &str) -> Vec<OmniToolOutput> {
-    const MONTHS: [(&str, &str); 12] = [("gennaio", "january"), ("febbraio", "february"), ("marzo", "march"), ("aprile", "april"), ("maggio", "may"), ("giugno", "june"), ("luglio", "july"), ("agosto", "august"), ("settembre", "september"), ("ottobre", "october"), ("novembre", "november"), ("dicembre", "december")];
-    const DAYS_IT: [&str; 7] = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
+    const MONTHS: [(&str, &str); 12] = [
+        ("gennaio", "january"),
+        ("febbraio", "february"),
+        ("marzo", "march"),
+        ("aprile", "april"),
+        ("maggio", "may"),
+        ("giugno", "june"),
+        ("luglio", "july"),
+        ("agosto", "august"),
+        ("settembre", "september"),
+        ("ottobre", "october"),
+        ("novembre", "november"),
+        ("dicembre", "december"),
+    ];
+    const DAYS_IT: [&str; 7] = [
+        "lunedì",
+        "martedì",
+        "mercoledì",
+        "giovedì",
+        "venerdì",
+        "sabato",
+        "domenica",
+    ];
     static DATE_RE: OnceLock<Regex> = OnceLock::new();
     static SHIFT_RE: OnceLock<Regex> = OnceLock::new();
     let t0 = Instant::now();
@@ -1234,7 +1297,17 @@ pub fn run_calculators(prompt: &str) -> Vec<OmniToolOutput> {
     if crate::omnibrain_policy::numbered_tasks(prompt) == 0 {
         return run_calculator_on_prompt(prompt).into_iter().collect();
     }
-    let asks = ["calcola", "calculate", "compute", "quanto fa", "quanto è", "what is", "evaluate", "risolvi", "solve"];
+    let asks = [
+        "calcola",
+        "calculate",
+        "compute",
+        "quanto fa",
+        "quanto è",
+        "what is",
+        "evaluate",
+        "risolvi",
+        "solve",
+    ];
     let mut seen = std::collections::HashSet::new();
     prompt
         .lines()
@@ -1244,7 +1317,9 @@ pub fn run_calculators(prompt: &str) -> Vec<OmniToolOutput> {
         })
         .filter_map(|l| {
             let text = l.trim_start();
-            let text = text.trim_start_matches(|c: char| c.is_ascii_digit()).trim_start_matches(['.', ')']);
+            let text = text
+                .trim_start_matches(|c: char| c.is_ascii_digit())
+                .trim_start_matches(['.', ')']);
             run_calculator_on_prompt(text)
         })
         .filter(|o| seen.insert(o.summary.clone()))
@@ -1414,14 +1489,11 @@ pub fn audit_code_snippet(code: &str, lang: &str) -> (bool, Vec<CodeAuditIssue>)
         )
         .expect("obo c re")
     });
-    let obo_rs_re = OFF_BY_ONE_RS_RE.get_or_init(|| {
-        Regex::new(r"\.\.=\s*[A-Za-z_][\w.]*\.len\(\)").expect("obo rs re")
-    });
+    let obo_rs_re = OFF_BY_ONE_RS_RE
+        .get_or_init(|| Regex::new(r"\.\.=\s*[A-Za-z_][\w.]*\.len\(\)").expect("obo rs re"));
     let obo_py_re = OFF_BY_ONE_PY_RE.get_or_init(|| {
-        Regex::new(
-            r"for\s+[A-Za-z_][\w]*\s+in\s+range\(\s*(?:0\s*,\s*)?len\([^)]+\)\s*\+\s*1\s*\)",
-        )
-        .expect("obo py re")
+        Regex::new(r"for\s+[A-Za-z_][\w]*\s+in\s+range\(\s*(?:0\s*,\s*)?len\([^)]+\)\s*\+\s*1\s*\)")
+            .expect("obo py re")
     });
     // Detects assigning Wh / W directly into a *_min / *_minutes / *_sec / *_seconds variable without * 60 / * 3600
     let unit_wh_min_re = UNIT_WH_TO_MIN_RE.get_or_init(|| {
@@ -1487,7 +1559,9 @@ pub fn audit_code_snippet(code: &str, lang: &str) -> (bool, Vec<CodeAuditIssue>)
             issues.push(CodeAuditIssue {
                 severity: "confirmed_error".into(),
                 line: idx + 1,
-                message: "Dimensional energy-scaling bug: `1 Wh = 3600 J` (`60 min * 60 s`), not `60 J`.".into(),
+                message:
+                    "Dimensional energy-scaling bug: `1 Wh = 3600 J` (`60 min * 60 s`), not `60 J`."
+                        .into(),
             });
         }
         if clean_line.contains(".length")
@@ -2243,7 +2317,8 @@ pub fn run_unit_converter_tool(prompt: &str) -> Option<OmniToolOutput> {
         let exact_bytes_str = format_number_clean(exact_bytes);
         let mb_str = format_number_clean(mb_si);
         let mib_str = format_number_clean(mib_iec);
-        let wants_blocks = low.contains("block") || low.contains("sector") || low.contains("cluster");
+        let wants_blocks =
+            low.contains("block") || low.contains("sector") || low.contains("cluster");
 
         let mut extra_block_md = String::new();
         let mut block_json = json!(null);
@@ -2747,26 +2822,25 @@ pub fn run_dimensional_physics_tool(prompt: &str) -> Option<OmniToolOutput> {
     static DATA_SIZE_RE: OnceLock<Regex> = OnceLock::new();
     static DATA_RATE_RE: OnceLock<Regex> = OnceLock::new();
 
-    let energy_re = ENERGY_RE.get_or_init(|| {
-        Regex::new(r"(?i)\b(\d+(?:\.\d+)?)\s*(kwh|mwh|wh)\b").expect("energy re")
-    });
+    let energy_re = ENERGY_RE
+        .get_or_init(|| Regex::new(r"(?i)\b(\d+(?:\.\d+)?)\s*(kwh|mwh|wh)\b").expect("energy re"));
     let power_re = POWER_RE.get_or_init(|| {
         Regex::new(r"(?i)\b(\d+(?:\.\d+)?)\s*(kw|mw|w|watts?)\b").expect("power re")
     });
     let pct_re = PCT_RE.get_or_init(|| {
-        Regex::new(r"(?i)\b(\d+(?:\.\d+)?)\s*%\s*(?:usable|reserve|soc|available|capacity|dod|depth)?")
-            .expect("pct re")
+        Regex::new(
+            r"(?i)\b(\d+(?:\.\d+)?)\s*%\s*(?:usable|reserve|soc|available|capacity|dod|depth)?",
+        )
+        .expect("pct re")
     });
     let dur_re = DURATION_RE.get_or_init(|| {
         Regex::new(r"(?i)\b(\d+(?:\.\d+)?)\s*[-\s]*(minutes?|mins?|hours?|hrs?)\s*(?:eclipse|outage|holdover|burn|window|mission|shadow|duration)?")
             .expect("dur re")
     });
-    let alt_re = ALTITUDE_RE.get_or_init(|| {
-        Regex::new(r"(?i)\b(\d+(?:\.\d+)?)\s*km\b").expect("alt re")
-    });
+    let alt_re =
+        ALTITUDE_RE.get_or_init(|| Regex::new(r"(?i)\b(\d+(?:\.\d+)?)\s*km\b").expect("alt re"));
     let data_size_re = DATA_SIZE_RE.get_or_init(|| {
-        Regex::new(r"(?i)\b(\d+(?:\.\d+)?)\s*(tib|gib|mib|kib|tb|gb|mb)\b")
-            .expect("data size re")
+        Regex::new(r"(?i)\b(\d+(?:\.\d+)?)\s*(tib|gib|mib|kib|tb|gb|mb)\b").expect("data size re")
     });
     let data_rate_re = DATA_RATE_RE.get_or_init(|| {
         Regex::new(r"(?i)\b(\d+(?:\.\d+)?)\s*(gbps|mbps|kbps)\b").expect("data rate re")
@@ -2982,8 +3056,10 @@ pub fn run_dimensional_physics_tool(prompt: &str) -> Option<OmniToolOutput> {
     // -------------------------------------------------------------------------
     // B. Two-Body Circular Orbital Mechanics & Shadow Geometry Plausibility
     // -------------------------------------------------------------------------
-    let mentions_orbit =
-        low.contains("orbit") || low.contains("satellite") || low.contains("leo") || low.contains("altitude");
+    let mentions_orbit = low.contains("orbit")
+        || low.contains("satellite")
+        || low.contains("leo")
+        || low.contains("altitude");
     if mentions_orbit {
         if let Some(alt_cap) = alt_re.captures(&prose) {
             if let Ok(alt_km) = alt_cap[1].parse::<f64>() {
@@ -3242,10 +3318,22 @@ pub fn run_dimensional_physics_tool(prompt: &str) -> Option<OmniToolOutput> {
             let mut ej = serde_json::Map::new();
             ej.insert("nominal_wh".into(), json!(nominal_wh));
             ej.insert("usable_wh".into(), json!((starting_wh * 1e6).round() / 1e6));
-            ej.insert("consumed_wh".into(), json!((consumed_wh * 1e6).round() / 1e6));
-            ej.insert("remaining_wh".into(), json!((remaining_wh * 1e6).round() / 1e6));
-            ej.insert("remaining_pct_of_nominal".into(), json!((rem_pct_nominal * 1e4).round() / 1e4));
-            ej.insert("remaining_pct_of_usable".into(), json!((rem_pct_starting * 1e4).round() / 1e4));
+            ej.insert(
+                "consumed_wh".into(),
+                json!((consumed_wh * 1e6).round() / 1e6),
+            );
+            ej.insert(
+                "remaining_wh".into(),
+                json!((remaining_wh * 1e6).round() / 1e6),
+            );
+            ej.insert(
+                "remaining_pct_of_nominal".into(),
+                json!((rem_pct_nominal * 1e4).round() / 1e4),
+            );
+            ej.insert(
+                "remaining_pct_of_usable".into(),
+                json!((rem_pct_starting * 1e4).round() / 1e4),
+            );
             ej.insert(
                 "visual_chart".into(),
                 json!([
@@ -3333,7 +3421,10 @@ pub fn run_dimensional_physics_tool(prompt: &str) -> Option<OmniToolOutput> {
                     format_number_clean((total_cost * 1e6).round() / 1e6)
                 ));
                 ej.insert("rate_per_kwh".into(), json!(rate));
-                ej.insert("total_cost_usd".into(), json!((total_cost * 100.0).round() / 100.0));
+                ej.insert(
+                    "total_cost_usd".into(),
+                    json!((total_cost * 100.0).round() / 100.0),
+                );
             }
             md_sections.push(lines.join("\n"));
             energy_json = Value::Object(ej);
@@ -3423,9 +3514,7 @@ pub fn run_dimensional_physics_tool(prompt: &str) -> Option<OmniToolOutput> {
             o.get("period_minutes_1dp")
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.0),
-            o.get("altitude_km")
-                .and_then(|v| v.as_f64())
-                .unwrap_or(0.0)
+            o.get("altitude_km").and_then(|v| v.as_f64()).unwrap_or(0.0)
         ),
         _ => "Dual-method dimensional transfer calculation verified".into(),
     };
@@ -3583,7 +3672,16 @@ fn audit_dimensional_equation(prose: &str) -> Option<(String, Value, bool)> {
             - **LHS Dimensions (`{}`)**: **`{}`**\n\
             - **RHS Dimensions (`{} {} {}`)**: **`{}`**\n\
             - **Verdict**: **DIMENSIONALLY VALID** (`LHS == RHS`)",
-            lhs_name, r1_name, op_sym, r2_name, lhs_name, lhs_fmt, r1_name, op_sym, r2_name, rhs_fmt
+            lhs_name,
+            r1_name,
+            op_sym,
+            r2_name,
+            lhs_name,
+            lhs_fmt,
+            r1_name,
+            op_sym,
+            r2_name,
+            rhs_fmt
         )
     } else {
         format!(
@@ -3786,11 +3884,26 @@ pub fn run_statistics_analyzer_tool(prompt: &str) -> Option<OmniToolOutput> {
     st_map.insert("min".into(), json!(min_val));
     st_map.insert("max".into(), json!(max_val));
     st_map.insert("range".into(), json!((range * 1e9).round() / 1e9));
-    st_map.insert("sum_squared_deviations".into(), json!((ss_dev * 1e9).round() / 1e9));
-    st_map.insert("population_variance".into(), json!((pop_var * 1e6).round() / 1e6));
-    st_map.insert("population_std_dev".into(), json!((pop_sd * 1e6).round() / 1e6));
-    st_map.insert("sample_variance".into(), json!((sample_var * 1e6).round() / 1e6));
-    st_map.insert("sample_std_dev".into(), json!((sample_sd * 1e6).round() / 1e6));
+    st_map.insert(
+        "sum_squared_deviations".into(),
+        json!((ss_dev * 1e9).round() / 1e9),
+    );
+    st_map.insert(
+        "population_variance".into(),
+        json!((pop_var * 1e6).round() / 1e6),
+    );
+    st_map.insert(
+        "population_std_dev".into(),
+        json!((pop_sd * 1e6).round() / 1e6),
+    );
+    st_map.insert(
+        "sample_variance".into(),
+        json!((sample_var * 1e6).round() / 1e6),
+    );
+    st_map.insert(
+        "sample_std_dev".into(),
+        json!((sample_sd * 1e6).round() / 1e6),
+    );
     st_map.insert("q1".into(), json!(q1));
     st_map.insert("q3".into(), json!(q3));
     st_map.insert("iqr".into(), json!(iqr));
@@ -3859,8 +3972,18 @@ pub fn run_statistics_analyzer_tool(prompt: &str) -> Option<OmniToolOutput> {
 
 pub fn run_hardware_sensor_tool(prompt: &str) -> Option<OmniToolOutput> {
     let low = prompt.to_ascii_lowercase();
-    let asks_live_temp = (low.contains("cpu") || low.contains("processor") || low.contains("core") || low.contains("my ") || low.contains("current") || low.contains("host") || low.contains("system"))
-        && (low.contains("temp") || low.contains("thermal") || low.contains("celsius") || low.contains("°c") || low.contains("sensor"));
+    let asks_live_temp = (low.contains("cpu")
+        || low.contains("processor")
+        || low.contains("core")
+        || low.contains("my ")
+        || low.contains("current")
+        || low.contains("host")
+        || low.contains("system"))
+        && (low.contains("temp")
+            || low.contains("thermal")
+            || low.contains("celsius")
+            || low.contains("°c")
+            || low.contains("sensor"));
     if !asks_live_temp {
         return None;
     }
@@ -3958,7 +4081,10 @@ fn probe_live_cpu_thermal_sensor() -> Option<(String, f32)> {
     let raw_tenths_kelvin: f32 = String::from_utf8_lossy(&out.stdout).trim().parse().ok()?;
     let celsius = (raw_tenths_kelvin / 10.0) - 273.15;
     if celsius.is_finite() && celsius > 0.0 && celsius < 130.0 {
-        Some(("Windows ACPI MSAcpi_ThermalZoneTemperature".to_string(), celsius))
+        Some((
+            "Windows ACPI MSAcpi_ThermalZoneTemperature".to_string(),
+            celsius,
+        ))
     } else {
         None
     }
@@ -3975,7 +4101,9 @@ mod tests {
     #[test]
     fn test_precision_calculator_and_modular_pow() {
         assert_eq!(tool_registry_definitions().len(), 21);
-        assert!(tool_registry_definitions().iter().any(|d| d.name=="molar_mass" && d.deterministic));
+        assert!(tool_registry_definitions()
+            .iter()
+            .any(|d| d.name == "molar_mass" && d.deterministic));
         let c1 = run_calculator_on_prompt(
             "Calculate ((37 * 43) + sqrt(1764) - (2^10 / 16)) * 3 exactly.",
         )
@@ -4008,12 +4136,22 @@ mod tests {
         assert!((st.structured["mean"].as_f64().unwrap() - 25.0).abs() < 1e-9);
         assert!((st.structured["median"].as_f64().unwrap() - 15.5).abs() < 1e-9);
         assert!((st.structured["range"].as_f64().unwrap() - 78.0).abs() < 1e-9);
-        assert_eq!(st.structured["modes"].as_array().unwrap()[0].as_f64().unwrap(), 15.0);
+        assert_eq!(
+            st.structured["modes"].as_array().unwrap()[0]
+                .as_f64()
+                .unwrap(),
+            15.0
+        );
         // True sum of squared deviations from mean 25 is 4870 -> pop_var = 608.75, pop_sd = 24.672860, sample_sd = 26.376396
         assert!((st.structured["sum_squared_deviations"].as_f64().unwrap() - 4870.0).abs() < 1e-6);
         assert!((st.structured["population_std_dev"].as_f64().unwrap() - 24.67286).abs() < 1e-4);
         assert!((st.structured["sample_std_dev"].as_f64().unwrap() - 26.376396).abs() < 1e-4);
-        assert_eq!(st.structured["outliers"].as_array().unwrap()[0].as_f64().unwrap(), 90.0);
+        assert_eq!(
+            st.structured["outliers"].as_array().unwrap()[0]
+                .as_f64()
+                .unwrap(),
+            90.0
+        );
 
         // 3. Dimensional analysis: velocity = distance * time -> INVALID (L/T != L*T)
         let dim = run_dimensional_physics_tool(
@@ -4169,21 +4307,53 @@ fn check_holdover(usable_wh: f64, load_w: f64, samples: &[f64]) -> (f64, f64) {
     fn brackets_in_code_are_not_json() {
         let exam = "6. Questa funzione deve restituire la media degli ultimi n valori:\ndef ultimi(valori, n, visti=[]):\n    visti.append(valori[i])\nTrova tutti gli errori. Cosa restituisce ultimi([1,2,3,4], 2)?\n8. Trasforma in JSON valido, con le chiavi nome, eta: \"Ieri ho visto Luca\"";
         assert!(run_json_validator_tool(exam).is_none());
-        assert_eq!(run_json_validator_tool("Is this JSON? {\"a\": [1, 2]}").unwrap().structured["valid"], true);
-        assert_eq!(run_json_validator_tool("Controlla questo JSON: {\"a\": 1,}").unwrap().structured["valid"], false);
+        assert_eq!(
+            run_json_validator_tool("Is this JSON? {\"a\": [1, 2]}")
+                .unwrap()
+                .structured["valid"],
+            true
+        );
+        assert_eq!(
+            run_json_validator_tool("Controlla questo JSON: {\"a\": 1,}")
+                .unwrap()
+                .structured["valid"],
+            false
+        );
     }
 
     #[test]
     fn letters_days_and_sums_of_a_list_of_questions() {
-        let w = run_word_tool("5. Nella parola \"arrotolerebbero\": quante \"r\" ci sono? Poi scrivila al contrario.");
-        assert_eq!((w[0].structured["count"].as_u64(), w[0].structured["reversed"].as_str()), (Some(4), Some("orebberelotorra")));
-        assert_eq!(run_word_tool("How many r's are in the word \"strawberry\"?")[0].structured["count"], 3);
+        let w = run_word_tool(
+            "5. Nella parola \"arrotolerebbero\": quante \"r\" ci sono? Poi scrivila al contrario.",
+        );
+        assert_eq!(
+            (
+                w[0].structured["count"].as_u64(),
+                w[0].structured["reversed"].as_str()
+            ),
+            (Some(4), Some("orebberelotorra"))
+        );
+        assert_eq!(
+            run_word_tool("How many r's are in the word \"strawberry\"?")[0].structured["count"],
+            3
+        );
         assert!(run_word_tool("Che significa la parola \"casa\"?").is_empty());
         let d = run_day_after_tool("13. Il 17 dicembre 2026 è giovedì. Che data è 100 giorni dopo, e che giorno della settimana?");
-        assert_eq!((d[0].structured["result"].as_str(), d[0].structured["weekday_it"].as_str()), (Some("2027-03-27"), Some("sabato")));
+        assert_eq!(
+            (
+                d[0].structured["result"].as_str(),
+                d[0].structured["weekday_it"].as_str()
+            ),
+            (Some("2027-03-27"), Some("sabato"))
+        );
         assert!(run_day_after_tool("Il 17 dicembre 2026 è giovedì.").is_empty());
         let c = run_calculators("Rispondi:\n1. Calcola esattamente: 48273 × 9164 − 7^11\n2. Un prezzo di 240 € aumenta del 25%.\n3. Quanto fa 12 ÷ 4?");
-        assert_eq!(c.iter().map(|o| o.structured["result"].as_str().unwrap().to_string()).collect::<Vec<_>>(), ["-1534952971", "3"]);
+        assert_eq!(
+            c.iter()
+                .map(|o| o.structured["result"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>(),
+            ["-1534952971", "3"]
+        );
     }
 
     #[test]

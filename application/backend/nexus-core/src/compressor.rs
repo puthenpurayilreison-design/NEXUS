@@ -21,11 +21,11 @@ use lopdf::{dictionary, Document, Object, Stream};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tokio::sync::watch;
@@ -171,8 +171,14 @@ struct Entry {
 /// One file as a little archive of its own, whose packed bytes can be moved over.
 fn pack_one(e: &Entry, level: i64) -> NexusResult<Vec<u8>> {
     let say = |x: zip::result::ZipError| NexusError::Conversion(x.to_string());
-    let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::with_capacity((e.size / 2) as usize + 256)));
-    w.start_file(&e.name, archives::zip_options(&e.full).compression_level(Some(level))).map_err(say)?;
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::with_capacity(
+        (e.size / 2) as usize + 256,
+    )));
+    w.start_file(
+        &e.name,
+        archives::zip_options(&e.full).compression_level(Some(level)),
+    )
+    .map_err(say)?;
     w.write_all(&std::fs::read(&e.full)?)?;
     Ok(w.finish().map_err(say)?.into_inner())
 }
@@ -225,14 +231,18 @@ impl CompressorManager {
         match ext.trim().trim_start_matches('.').to_lowercase().as_str() {
             "pdf" => Some("pdf"),
             "jpg" | "jpeg" | "png" | "webp" | "bmp" | "gif" | "tiff" | "tif" => Some("image"),
-            "mp4" | "mov" | "webm" | "mkv" | "avi" | "m4v" | "wmv" | "flv" | "mpg" | "mpeg" | "3gp" | "ts" => Some("video"),
+            "mp4" | "mov" | "webm" | "mkv" | "avi" | "m4v" | "wmv" | "flv" | "mpg" | "mpeg"
+            | "3gp" | "ts" => Some("video"),
             "zip" | "tar" => Some("archive"),
             _ => None,
         }
     }
 
     fn clean_stem(raw_name: &str) -> String {
-        let stem = Path::new(raw_name).file_stem().and_then(|s| s.to_str()).unwrap_or("compressed");
+        let stem = Path::new(raw_name)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("compressed");
         file_stem_from_title(stem)
     }
 
@@ -245,7 +255,11 @@ impl CompressorManager {
         })?;
         let mut n = 1;
         loop {
-            let name = if n == 1 { format!("{stem}.{ext}") } else { format!("{stem} ({n}).{ext}") };
+            let name = if n == 1 {
+                format!("{stem}.{ext}")
+            } else {
+                format!("{stem} ({n}).{ext}")
+            };
             let p = dir.join(name);
             if !p.exists() && !taken.iter().any(|t| Path::new(t) == p) {
                 return Ok(p);
@@ -362,7 +376,13 @@ impl CompressorManager {
         });
     }
 
-    fn new_job(name: String, category: &str, preset: &str, bytes: u64, out: &Path) -> CompressionJob {
+    fn new_job(
+        name: String,
+        category: &str,
+        preset: &str,
+        bytes: u64,
+        out: &Path,
+    ) -> CompressionJob {
         CompressionJob {
             id: Uuid::new_v4().to_string(),
             source_name: name,
@@ -387,18 +407,27 @@ impl CompressorManager {
     pub fn enqueue_file(&self, req: CompressFileRequest) -> NexusResult<CompressionJob> {
         let src = PathBuf::from(req.source_path.trim());
         if !src.is_file() {
-            return Err(NexusError::NotFound(format!("There is no file at {}", src.display())));
+            return Err(NexusError::NotFound(format!(
+                "There is no file at {}",
+                src.display()
+            )));
         }
         let bytes = std::fs::metadata(&src)?.len();
         if bytes == 0 {
             return Err(NexusError::Validation("This file is empty.".into()));
         }
-        let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        let ext = src
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
         let category = Self::classify_extension(&ext).ok_or_else(|| {
             NexusError::Validation(if ext.is_empty() {
                 "This file has no known format. Pack it into a ZIP instead.".into()
             } else {
-                format!("A .{ext} file cannot be made smaller by itself. Pack it into a ZIP instead.")
+                format!(
+                    "A .{ext} file cannot be made smaller by itself. Pack it into a ZIP instead."
+                )
             })
         })?;
         let preset = Self::normalize_preset(&req.preset).to_string();
@@ -418,7 +447,11 @@ impl CompressorManager {
         .to_string();
         let job = {
             let _one = self.naming.lock();
-            let out = self.free_output(&self.output_dir("Compressed")?, &format!("{} small", Self::clean_stem(&name)), &out_ext)?;
+            let out = self.free_output(
+                &self.output_dir("Compressed")?,
+                &format!("{} small", Self::clean_stem(&name)),
+                &out_ext,
+            )?;
             let job = Self::new_job(name, category, &preset, bytes, &out);
             self.insert_job(&job, &Work::File(src.clone()))?;
             job
@@ -429,23 +462,35 @@ impl CompressorManager {
 
     pub fn enqueue_zip_bundle(&self, req: CompressZipBundleRequest) -> NexusResult<CompressionJob> {
         if req.items.is_empty() {
-            return Err(NexusError::Validation("Choose at least one file to pack.".into()));
+            return Err(NexusError::Validation(
+                "Choose at least one file to pack.".into(),
+            ));
         }
         let mut bytes: u64 = 0;
         for item in &req.items {
             let p = Path::new(&item.staged_path);
             if !p.is_file() {
-                return Err(NexusError::NotFound(format!("{} is not there any more.", item.relative_path)));
+                return Err(NexusError::NotFound(format!(
+                    "{} is not there any more.",
+                    item.relative_path
+                )));
             }
             bytes += std::fs::metadata(p)?.len();
         }
         let work = Work::Bundle(req.items);
         let preset = Self::normalize_preset(&req.preset).to_string();
-        let stem = Self::clean_stem(&format!("{}.zip", req.archive_name.trim().trim_end_matches(".zip")));
+        let stem = Self::clean_stem(&format!(
+            "{}.zip",
+            req.archive_name.trim().trim_end_matches(".zip")
+        ));
         let job = {
             let _one = self.naming.lock();
             let out = self.free_output(&self.output_dir("Compressed")?, &stem, "zip")?;
-            let name = out.file_name().and_then(|n| n.to_str()).unwrap_or("archive.zip").to_string();
+            let name = out
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("archive.zip")
+                .to_string();
             let job = Self::new_job(name, "archive", &preset, bytes, &out);
             self.insert_job(&job, &work)?;
             job
@@ -465,7 +510,13 @@ impl CompressorManager {
                     let src = PathBuf::from(req.source_path.trim());
                     let name = req.display_name.unwrap_or_else(|| crate::given_name(&src));
                     let bytes = std::fs::metadata(&src).map(|m| m.len()).unwrap_or(0);
-                    let mut j = Self::new_job(name, "file", Self::normalize_preset(&req.preset), bytes, Path::new(""));
+                    let mut j = Self::new_job(
+                        name,
+                        "file",
+                        Self::normalize_preset(&req.preset),
+                        bytes,
+                        Path::new(""),
+                    );
                     self.insert_job(&j, &Work::File(src))?;
                     self.fail(&j.id, 0, &e)?;
                     j.status = "failed".into();
@@ -483,11 +534,19 @@ impl CompressorManager {
             .get_job(id)?
             .ok_or_else(|| NexusError::NotFound("This file is no longer in the list.".into()))?;
         let work: Option<String> = self.db.with_conn(|c| {
-            Ok(c.query_row("SELECT work_json FROM compression_jobs WHERE id = ?1", params![id], |r| r.get(0))?)
+            Ok(c.query_row(
+                "SELECT work_json FROM compression_jobs WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            )?)
         })?;
         let work: Work = work
             .and_then(|w| serde_json::from_str(&w).ok())
-            .ok_or_else(|| NexusError::NotFound("Add the file again: this entry is from an older version.".into()))?;
+            .ok_or_else(|| {
+                NexusError::NotFound(
+                    "Add the file again: this entry is from an older version.".into(),
+                )
+            })?;
         let new = match work {
             Work::File(p) => self.enqueue_file(CompressFileRequest {
                 source_path: p.to_string_lossy().into_owned(),
@@ -558,10 +617,19 @@ impl CompressorManager {
     }
 
     /// Writes next to the result under a hidden name and renames at the end.
-    async fn run(&self, job: &CompressionJob, work: Work, mut rx: watch::Receiver<bool>) -> NexusResult<(PathBuf, Option<String>)> {
+    async fn run(
+        &self,
+        job: &CompressionJob,
+        work: Work,
+        mut rx: watch::Receiver<bool>,
+    ) -> NexusResult<(PathBuf, Option<String>)> {
         let target = PathBuf::from(&job.output_path);
         let dir = target.parent().map(Path::to_path_buf).unwrap_or_default();
-        let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("bin").to_string();
+        let ext = target
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("bin")
+            .to_string();
         let part = dir.join(format!(".nexus-{}.{ext}", &job.id[..8]));
         let mut last = 0.0;
         let me = self.clone();
@@ -577,16 +645,22 @@ impl CompressorManager {
                 Self::compress_video(&src, &part, &job.preset, &mut rx, &mut report).await
             }
             work => {
-                let (p, preset, category) = (part.clone(), job.preset.clone(), job.category.clone());
+                let (p, preset, category) =
+                    (part.clone(), job.preset.clone(), job.category.clone());
                 let watch = rx.clone();
                 tokio::task::spawn_blocking(move || {
                     let cancelled = || *watch.borrow();
                     match work {
-                        Work::Bundle(items) => Self::pack_items(&items, &p, &preset, &mut report, &cancelled).map(|_| None),
+                        Work::Bundle(items) => {
+                            Self::pack_items(&items, &p, &preset, &mut report, &cancelled)
+                                .map(|_| None)
+                        }
                         Work::File(src) => match category.as_str() {
                             "pdf" => Self::compress_pdf_blocking(&src, &p, &preset).map(|_| None),
                             "image" => Self::compress_picture(&src, &p, &preset),
-                            _ => Self::recompress_archive(&src, &p, &preset, &mut report, &cancelled),
+                            _ => {
+                                Self::recompress_archive(&src, &p, &preset, &mut report, &cancelled)
+                            }
                         },
                     }
                 })
@@ -595,11 +669,21 @@ impl CompressorManager {
                 .and_then(|r| r)
             }
         };
-        let made = made.and_then(|n| if *rx.borrow() { Err(NexusError::Cancelled) } else { Ok(n) });
+        let made = made.and_then(|n| {
+            if *rx.borrow() {
+                Err(NexusError::Cancelled)
+            } else {
+                Ok(n)
+            }
+        });
         let done = made.and_then(|note| {
             let _one = self.naming.lock();
             let end = if target.exists() {
-                let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("compressed").to_string();
+                let stem = target
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("compressed")
+                    .to_string();
                 self.free_output(&dir, &stem, &ext)?
             } else {
                 target.clone()
@@ -613,11 +697,18 @@ impl CompressorManager {
         done
     }
 
-    fn finalize_job(&self, job: &CompressionJob, duration_ms: u64, result: NexusResult<(PathBuf, Option<String>)>) {
+    fn finalize_job(
+        &self,
+        job: &CompressionJob,
+        duration_ms: u64,
+        result: NexusResult<(PathBuf, Option<String>)>,
+    ) {
         let now = Utc::now().to_rfc3339();
         match result {
             Ok((path, note)) => {
-                let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(job.original_bytes);
+                let size = std::fs::metadata(&path)
+                    .map(|m| m.len())
+                    .unwrap_or(job.original_bytes);
                 let saved = job.original_bytes as i64 - size as i64;
                 let pct = if job.original_bytes > 0 {
                     (saved as f64 / job.original_bytes as f64 * 1000.0).round() / 10.0
@@ -663,7 +754,8 @@ impl CompressorManager {
 
     fn fail(&self, id: &str, duration_ms: u64, e: &NexusError) -> NexusResult<()> {
         let text = said(e);
-        self.logger.error("compressor", &format!("Compression failed: {text}"));
+        self.logger
+            .error("compressor", &format!("Compression failed: {text}"));
         self.db.with_conn(|conn| {
             conn.execute(
                 "UPDATE compression_jobs SET status = 'failed', duration_ms = ?1, error_msg = ?2, completed_at = ?3 WHERE id = ?4",
@@ -688,7 +780,9 @@ impl CompressorManager {
         let mut doc = Document::load(src)
             .map_err(|e| NexusError::Conversion(format!("This PDF cannot be read: {e}")))?;
         if doc.is_encrypted() {
-            return Err(NexusError::Conversion("This PDF is protected with a password.".into()));
+            return Err(NexusError::Conversion(
+                "This PDF is protected with a password.".into(),
+            ));
         }
 
         // Strip bulky XMP Metadata stream references on Catalog if not high_quality
@@ -699,13 +793,25 @@ impl CompressorManager {
         }
 
         // Every picture stands for itself, so every core takes one after the other.
-        let streams: Vec<&mut lopdf::Stream> = doc.objects.values_mut().filter_map(|o| if let Object::Stream(s) = o { Some(s) } else { None }).collect();
+        let streams: Vec<&mut lopdf::Stream> = doc
+            .objects
+            .values_mut()
+            .filter_map(|o| {
+                if let Object::Stream(s) = o {
+                    Some(s)
+                } else {
+                    None
+                }
+            })
+            .collect();
         let workers = bounded_worker_count(8).min(streams.len().max(1));
         let queue = Mutex::new(streams.into_iter());
         std::thread::scope(|scope| {
             for _ in 0..workers {
                 scope.spawn(|| loop {
-                    let Some(stream) = queue.lock().ok().and_then(|mut q| q.next()) else { return };
+                    let Some(stream) = queue.lock().ok().and_then(|mut q| q.next()) else {
+                        return;
+                    };
                     Self::shrink_stream(stream, max_dim, jpeg_q);
                 });
             }
@@ -729,7 +835,6 @@ impl CompressorManager {
 
     /// One stream of a PDF: a picture is made smaller, anything else is packed.
     fn shrink_stream(stream: &mut lopdf::Stream, max_dim: u32, jpeg_q: u8) {
-
         let is_image = stream
             .dict
             .get(b"Subtype")
@@ -743,7 +848,9 @@ impl CompressorManager {
             // Printing colours (CMYK), spot colours and pictures with their
             // own value map come out wrong when they are written again.
             let plain = match stream.dict.get(b"ColorSpace") {
-                Ok(Object::Name(n)) => matches!(n.as_slice(), b"DeviceRGB" | b"DeviceGray" | b"RGB" | b"G"),
+                Ok(Object::Name(n)) => {
+                    matches!(n.as_slice(), b"DeviceRGB" | b"DeviceGray" | b"RGB" | b"G")
+                }
                 Ok(Object::Array(a)) => a
                     .first()
                     .and_then(|f| f.as_name().ok())
@@ -808,9 +915,7 @@ impl CompressorManager {
                             if let Some(rgb) = RgbImage::from_raw(w, h, raw) {
                                 decoded_img = Some(DynamicImage::ImageRgb8(rgb));
                             }
-                        } else if cs == b"DeviceGray"
-                            && raw.len() == (w as usize) * (h as usize)
-                        {
+                        } else if cs == b"DeviceGray" && raw.len() == (w as usize) * (h as usize) {
                             if let Some(gray) = image::GrayImage::from_raw(w, h, raw) {
                                 decoded_img = Some(DynamicImage::ImageLuma8(gray));
                             }
@@ -830,7 +935,10 @@ impl CompressorManager {
                 let (raw, kind) = if grey {
                     (img.to_luma8().into_raw(), image::ExtendedColorType::L8)
                 } else {
-                    (pictures::on_white(&img).into_raw(), image::ExtendedColorType::Rgb8)
+                    (
+                        pictures::on_white(&img).into_raw(),
+                        image::ExtendedColorType::Rgb8,
+                    )
                 };
                 let mut jpg_buf = Vec::new();
                 if JpegEncoder::new_with_quality(&mut jpg_buf, jpeg_q)
@@ -878,7 +986,11 @@ impl CompressorManager {
             return Self::compress_gif(src, dst, preset);
         }
         // "VP8X" with the animation bit.
-        if head.len() > 20 && &head[8..12] == b"WEBP" && &head[12..16] == b"VP8X" && head[20] & 0x02 != 0 {
+        if head.len() > 20
+            && &head[8..12] == b"WEBP"
+            && &head[12..16] == b"VP8X"
+            && head[20] & 0x02 != 0
+        {
             std::fs::copy(src, dst)?;
             return Ok(Some("This WebP moves. It was kept as it is.".into()));
         }
@@ -917,7 +1029,9 @@ impl CompressorManager {
             .stdin(std::process::Stdio::null())
             .output()?;
         if !out.status.success() {
-            return Err(NexusError::Conversion(ffmpeg::reason(&String::from_utf8_lossy(&out.stderr))));
+            return Err(NexusError::Conversion(ffmpeg::reason(
+                &String::from_utf8_lossy(&out.stderr),
+            )));
         }
         if std::fs::metadata(dst)?.len() >= std::fs::metadata(src)?.len() {
             std::fs::copy(src, dst)?;
@@ -933,7 +1047,12 @@ impl CompressorManager {
     ///   stops at the first one below a fifth of the original. It used to take
     ///   the smallest of the list, which was always the last and worst one.
     pub fn compress_image_blocking(src: &Path, dst: &Path, preset: &str) -> NexusResult<()> {
-        let ext = |p: &Path| p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        let ext = |p: &Path| {
+            p.extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("")
+                .to_lowercase()
+        };
         let plain = |e: String| if e == "jpeg" { "jpg".to_string() } else { e };
         let before = std::fs::metadata(src)?.len();
         let to = plain(ext(dst));
@@ -966,13 +1085,19 @@ impl CompressorManager {
                 let mut best = match preset {
                     "high_quality" => encode(0, 84)?,
                     "smallest_size" => first_small_enough(
-                        [(1600, 46), (1280, 38), (1024, 32)].iter().map(|(s, q)| encode(*s, *q)),
+                        [(1600, 46), (1280, 38), (1024, 32)]
+                            .iter()
+                            .map(|(s, q)| encode(*s, *q)),
                         enough,
                     )?,
                     _ => {
                         let first = encode(2560, 68)?;
                         // Compressed before: one step further, still fine to look at.
-                        if first.len() as u64 >= before { encode(2560, 50)? } else { first }
+                        if first.len() as u64 >= before {
+                            encode(2560, 50)?
+                        } else {
+                            first
+                        }
                     }
                 };
                 // Date, place and camera weigh a few kilobytes and sort the album.
@@ -987,7 +1112,11 @@ impl CompressorManager {
                     "smallest_size" => 1600,
                     _ => 2560,
                 });
-                let tmp = tempfile::Builder::new().prefix("nexus_").suffix(".png").tempfile()?.into_temp_path();
+                let tmp = tempfile::Builder::new()
+                    .prefix("nexus_")
+                    .suffix(".png")
+                    .tempfile()?
+                    .into_temp_path();
                 pictures::write_png(&img, exif.as_deref(), true, &tmp)?;
                 let mut best = std::fs::read(&tmp)?;
                 if preset != "high_quality" {
@@ -1007,8 +1136,16 @@ impl CompressorManager {
                     return finish(out.into_inner());
                 };
                 let encode = |side: u32, q: &str| -> NexusResult<Vec<u8>> {
-                    let scratch = |ext: &str| tempfile::Builder::new().prefix("nexus_").suffix(ext).tempfile();
-                    let (from, out) = (scratch(".png")?.into_temp_path(), scratch(".webp")?.into_temp_path());
+                    let scratch = |ext: &str| {
+                        tempfile::Builder::new()
+                            .prefix("nexus_")
+                            .suffix(ext)
+                            .tempfile()
+                    };
+                    let (from, out) = (
+                        scratch(".png")?.into_temp_path(),
+                        scratch(".webp")?.into_temp_path(),
+                    );
                     pictures::write_png(&within(side), None, false, &from)?;
                     let run = crate::std_cmd_no_window(&ffmpeg)
                         .args(["-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-i"])
@@ -1018,19 +1155,26 @@ impl CompressorManager {
                         .stdin(std::process::Stdio::null())
                         .output()?;
                     if !run.status.success() {
-                        return Err(NexusError::Conversion(ffmpeg::reason(&String::from_utf8_lossy(&run.stderr))));
+                        return Err(NexusError::Conversion(ffmpeg::reason(
+                            &String::from_utf8_lossy(&run.stderr),
+                        )));
                     }
                     Ok(std::fs::read(&out)?)
                 };
                 finish(match preset {
                     "high_quality" => encode(0, "84")?,
-                    "smallest_size" => {
-                        first_small_enough([(1600, "42"), (1280, "34")].iter().map(|(s, q)| encode(*s, q)), enough)?
-                    }
+                    "smallest_size" => first_small_enough(
+                        [(1600, "42"), (1280, "34")]
+                            .iter()
+                            .map(|(s, q)| encode(*s, q)),
+                        enough,
+                    )?,
                     _ => encode(2560, "68")?,
                 })
             }
-            other => Err(NexusError::Conversion(format!("NEXUS cannot make a .{other} picture smaller."))),
+            other => Err(NexusError::Conversion(format!(
+                "NEXUS cannot make a .{other} picture smaller."
+            ))),
         }
     }
 
@@ -1045,12 +1189,21 @@ impl CompressorManager {
         report: &mut (dyn FnMut(f64) + Send),
     ) -> NexusResult<Option<String>> {
         let before = std::fs::metadata(src)?.len();
-        let to = dst.extension().and_then(|e| e.to_str()).unwrap_or("mp4").to_lowercase();
+        let to = dst
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("mp4")
+            .to_lowercase();
         let probe = ffmpeg::probe(src).await.unwrap_or_default();
         if !probe.streams.is_empty() && probe.first(Kind::Video).is_none() {
-            return Err(NexusError::Conversion("There is no picture in this file.".into()));
+            return Err(NexusError::Conversion(
+                "There is no picture in this file.".into(),
+            ));
         }
-        let long = probe.first(Kind::Video).map(|v| v.width.max(v.height)).unwrap_or(0);
+        let long = probe
+            .first(Kind::Video)
+            .map(|v| v.width.max(v.height))
+            .unwrap_or(0);
         let limit = match preset {
             "high_quality" => 0,
             "smallest_size" => 1280,
@@ -1059,7 +1212,12 @@ impl CompressorManager {
         let mut a: Vec<String> = vec!["-i".into(), src.to_string_lossy().into_owned()];
         let mut add = |l: &[&str]| a.extend(l.iter().map(|s| s.to_string()));
         if !probe.streams.is_empty() {
-            add(&["-map", "0:V:0", "-map", if to == "webm" { "0:a:0?" } else { "0:a?" }]);
+            add(&[
+                "-map",
+                "0:V:0",
+                "-map",
+                if to == "webm" { "0:a:0?" } else { "0:a?" },
+            ]);
             // Subtitles weigh nothing: losing them would be a bad surprise.
             let words = ["subrip", "ass", "ssa", "webvtt", "mov_text", "text"];
             let subs: Vec<String> = probe
@@ -1087,14 +1245,34 @@ impl CompressorManager {
                 "smallest_size" => ("40", "64k"),
                 _ => ("34", "96k"),
             };
-            add(&["-c:v", "libvpx-vp9", "-crf", crf, "-b:v", "0", "-row-mt", "1", "-cpu-used", "4", "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", ab]);
+            add(&[
+                "-c:v",
+                "libvpx-vp9",
+                "-crf",
+                crf,
+                "-b:v",
+                "0",
+                "-row-mt",
+                "1",
+                "-cpu-used",
+                "4",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "libopus",
+                "-b:a",
+                ab,
+            ]);
         } else {
             let (crf, ab) = match preset {
                 "high_quality" => ("23", "160k"),
                 "smallest_size" => ("32", "96k"),
                 _ => ("27", "128k"),
             };
-            add(&["-c:v", "libx264", "-preset", "fast", "-crf", crf, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", ab]);
+            add(&[
+                "-c:v", "libx264", "-preset", "fast", "-crf", crf, "-pix_fmt", "yuv420p", "-c:a",
+                "aac", "-b:a", ab,
+            ]);
             if to != "mkv" {
                 add(&["-movflags", "+faststart"]);
             }
@@ -1105,7 +1283,10 @@ impl CompressorManager {
 
         if std::fs::metadata(dst)?.len() >= before {
             // The original is better and smaller: never hand over a worse file.
-            let same = src.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(&to));
+            let same = src
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case(&to));
             if same {
                 std::fs::copy(src, dst)?;
             } else {
@@ -1127,11 +1308,20 @@ impl CompressorManager {
         cancelled: &dyn Fn() -> bool,
     ) -> NexusResult<Option<String>> {
         let before = std::fs::metadata(src)?.len();
-        let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("zip").to_lowercase();
+        let ext = src
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("zip")
+            .to_lowercase();
         let room = tempfile::Builder::new().prefix("nexus_arc_").tempdir()?;
         let links = {
             // `unpack` counts to one half: the other half is packing.
-            let mut m = Meter { total: 0, done: 0, report: &mut *report, cancelled };
+            let mut m = Meter {
+                total: 0,
+                done: 0,
+                report: &mut *report,
+                cancelled,
+            };
             archives::unpack(src, &ext, room.path(), &mut m)?
         };
         let mut files = Vec::new();
@@ -1143,7 +1333,13 @@ impl CompressorManager {
                 relative_path: format!("{}{}", rel.to_string_lossy(), if dir { "/" } else { "" }),
             })
             .collect();
-        Self::pack_items(&items, dst, preset, &mut |p| report(50.0 + p / 2.0), cancelled)?;
+        Self::pack_items(
+            &items,
+            dst,
+            preset,
+            &mut |p| report(50.0 + p / 2.0),
+            cancelled,
+        )?;
         if ext == "zip" && links == 0 && std::fs::metadata(dst)?.len() >= before {
             std::fs::copy(src, dst)?;
         }
@@ -1169,7 +1365,12 @@ impl CompressorManager {
             .filter(|m| m.is_file())
             .map(|m| m.len())
             .sum();
-        let mut meter = Meter { total, done: 0, report, cancelled };
+        let mut meter = Meter {
+            total,
+            done: 0,
+            report,
+            cancelled,
+        };
         let mut writer = zip::ZipWriter::new(BufWriter::with_capacity(1 << 20, File::create(dst)?));
         let mut used = std::collections::HashSet::new();
         let mut list: Vec<Entry> = Vec::new();
@@ -1180,14 +1381,22 @@ impl CompressorManager {
             }
             let full = PathBuf::from(&item.staged_path);
             if full.is_dir() {
-                list.push(Entry { name: format!("{rel}/"), full, size: 0, kind: EntryKind::Folder });
+                list.push(Entry {
+                    name: format!("{rel}/"),
+                    full,
+                    size: 0,
+                    kind: EntryKind::Folder,
+                });
                 continue;
             }
             // Two files of the same name from different folders.
             let mut name = rel.clone();
             let mut n = 2;
             while !used.insert(name.to_lowercase()) {
-                let (head, file) = rel.rsplit_once('/').map(|(h, f)| (format!("{h}/"), f)).unwrap_or((String::new(), &rel));
+                let (head, file) = rel
+                    .rsplit_once('/')
+                    .map(|(h, f)| (format!("{h}/"), f))
+                    .unwrap_or((String::new(), &rel));
                 name = match file.rsplit_once('.').filter(|(s, _)| !s.is_empty()) {
                     Some((s, e)) => format!("{head}{s} ({n}).{e}"),
                     None => format!("{head}{file} ({n})"),
@@ -1204,16 +1413,30 @@ impl CompressorManager {
             } else {
                 EntryKind::Here
             };
-            list.push(Entry { name, full, size, kind });
+            list.push(Entry {
+                name,
+                full,
+                size,
+                kind,
+            });
         }
 
         // Every core packs files of its own; they are put into the archive in order.
         // A bound on what lies ready keeps the memory small with any folder.
         let ready: Mutex<HashMap<usize, NexusResult<Vec<u8>>>> = Mutex::new(HashMap::new());
         let news = std::sync::Condvar::new();
-        let (next, held, stop) = (AtomicUsize::new(0), AtomicU64::new(0), AtomicBool::new(false));
+        let (next, held, stop) = (
+            AtomicUsize::new(0),
+            AtomicU64::new(0),
+            AtomicBool::new(false),
+        );
         let wanted = AtomicUsize::new(usize::MAX);
-        let aside: Vec<usize> = list.iter().enumerate().filter(|(_, e)| e.kind == EntryKind::Aside).map(|(i, _)| i).collect();
+        let aside: Vec<usize> = list
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.kind == EntryKind::Aside)
+            .map(|(i, _)| i)
+            .collect();
         let workers = bounded_worker_count(8).min(aside.len());
         std::thread::scope(|scope| -> NexusResult<()> {
             struct Stop<'a>(&'a AtomicBool);
@@ -1230,11 +1453,17 @@ impl CompressorManager {
                         let turn = next.fetch_add(1, Ordering::SeqCst);
                         let Some(&i) = aside.get(turn) else { return };
                         // The one that is waited for is never held back.
-                        while held.load(Ordering::Relaxed) > PACK_READY_MAX && !stop.load(Ordering::Relaxed) && wanted.load(Ordering::Relaxed) != i {
+                        while held.load(Ordering::Relaxed) > PACK_READY_MAX
+                            && !stop.load(Ordering::Relaxed)
+                            && wanted.load(Ordering::Relaxed) != i
+                        {
                             std::thread::sleep(std::time::Duration::from_millis(4));
                         }
                         let one = pack_one(&list[i], level);
-                        held.fetch_add(one.as_ref().map(|v| v.len() as u64).unwrap_or(0), Ordering::Relaxed);
+                        held.fetch_add(
+                            one.as_ref().map(|v| v.len() as u64).unwrap_or(0),
+                            Ordering::Relaxed,
+                        );
                         if let Ok(mut r) = ready.lock() {
                             r.insert(i, one);
                         }
@@ -1248,16 +1477,26 @@ impl CompressorManager {
                 }
                 let options = archives::zip_options(&e.full);
                 match e.kind {
-                    EntryKind::Folder => writer.add_directory(&e.name, options).map_err(|x| NexusError::Conversion(x.to_string()))?,
+                    EntryKind::Folder => writer
+                        .add_directory(&e.name, options)
+                        .map_err(|x| NexusError::Conversion(x.to_string()))?,
                     EntryKind::AsIs | EntryKind::Here => {
-                        let options = if e.kind == EntryKind::AsIs { options.compression_method(zip::CompressionMethod::Stored) } else { options.compression_level(Some(level)) };
-                        writer.start_file(&e.name, options).map_err(|x| NexusError::Conversion(x.to_string()))?;
+                        let options = if e.kind == EntryKind::AsIs {
+                            options.compression_method(zip::CompressionMethod::Stored)
+                        } else {
+                            options.compression_level(Some(level))
+                        };
+                        writer
+                            .start_file(&e.name, options)
+                            .map_err(|x| NexusError::Conversion(x.to_string()))?;
                         meter.copy(&mut File::open(&e.full)?, &mut writer)?;
                     }
                     EntryKind::Aside => {
                         wanted.store(i, Ordering::Relaxed);
                         let one = {
-                            let mut r = ready.lock().map_err(|_| NexusError::Internal("pack".into()))?;
+                            let mut r = ready
+                                .lock()
+                                .map_err(|_| NexusError::Internal("pack".into()))?;
                             loop {
                                 if let Some(x) = r.remove(&i) {
                                     break x?;
@@ -1265,13 +1504,21 @@ impl CompressorManager {
                                 if cancelled() {
                                     return Err(NexusError::Cancelled);
                                 }
-                                r = news.wait_timeout(r, std::time::Duration::from_millis(60)).map_err(|_| NexusError::Internal("pack".into()))?.0;
+                                r = news
+                                    .wait_timeout(r, std::time::Duration::from_millis(60))
+                                    .map_err(|_| NexusError::Internal("pack".into()))?
+                                    .0;
                             }
                         };
                         held.fetch_sub(one.len() as u64, Ordering::Relaxed);
-                        let mut small = zip::ZipArchive::new(std::io::Cursor::new(one)).map_err(|x| NexusError::Conversion(x.to_string()))?;
-                        let file = small.by_index_raw(0).map_err(|x| NexusError::Conversion(x.to_string()))?;
-                        writer.raw_copy_file(file).map_err(|x| NexusError::Conversion(x.to_string()))?;
+                        let mut small = zip::ZipArchive::new(std::io::Cursor::new(one))
+                            .map_err(|x| NexusError::Conversion(x.to_string()))?;
+                        let file = small
+                            .by_index_raw(0)
+                            .map_err(|x| NexusError::Conversion(x.to_string()))?;
+                        writer
+                            .raw_copy_file(file)
+                            .map_err(|x| NexusError::Conversion(x.to_string()))?;
                         meter.add(e.size);
                     }
                 }
@@ -1305,7 +1552,11 @@ impl CompressorManager {
         // A title the person typed: "Report v1.2" is no file with an ending.
         let stem = file_stem_from_title(raw_name.trim().trim_end_matches(".pdf"));
         let out_path = crate::free_path(&out_dir, &stem, "pdf");
-        let filename = out_path.file_name().and_then(|n| n.to_str()).unwrap_or("images.pdf").to_string();
+        let filename = out_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("images.pdf")
+            .to_string();
 
         let req_clone = req.clone();
         let out_clone = out_path.clone();
@@ -1445,7 +1696,10 @@ impl CompressorManager {
         for item in &req.images {
             let p = Path::new(&item.path);
             if !p.is_file() {
-                return Err(NexusError::NotFound(format!("{} is not there any more.", crate::given_name(p))));
+                return Err(NexusError::NotFound(format!(
+                    "{} is not there any more.",
+                    crate::given_name(p)
+                )));
             }
             total_input_bytes += std::fs::metadata(p)?.len();
             sheets.extend((0..pictures::tiff_pages(p)).map(|n| (item, n)));
@@ -1462,7 +1716,11 @@ impl CompressorManager {
                 None
             };
             let mut img = pictures::open_page(p, sheet)
-                .map_err(|e| NexusError::Conversion(format!("{shown}: {e}").replace("Conversion error: ", "")))?
+                .map_err(|e| {
+                    NexusError::Conversion(
+                        format!("{shown}: {e}").replace("Conversion error: ", ""),
+                    )
+                })?
                 .image;
 
             // Apply requested user rotation (90 / 180 / 270 deg)
@@ -1646,7 +1904,11 @@ fn first_small_enough(
 fn palette_png(img: &image::RgbaImage, colors: usize) -> Option<Vec<u8>> {
     let (w, h) = img.dimensions();
     let wide = w as usize;
-    let sample = if w as u64 * h as u64 > 1_000_000 { 15 } else { 10 };
+    let sample = if w as u64 * h as u64 > 1_000_000 {
+        15
+    } else {
+        10
+    };
     let nq = NeuQuant::new(sample, colors, img.as_raw());
     let map = nq.color_map_rgba();
     let colour = |i: usize| [map[i * 4], map[i * 4 + 1], map[i * 4 + 2]];
@@ -1658,13 +1920,17 @@ fn palette_png(img: &image::RgbaImage, colors: usize) -> Option<Vec<u8>> {
             let p = p.0;
             let near = nq.index_of(&p);
             let c = colour(near);
-            let off = (0..3).map(|k| (p[k] as i32 - c[k] as i32).abs()).max().unwrap_or(0);
+            let off = (0..3)
+                .map(|k| (p[k] as i32 - c[k] as i32).abs())
+                .max()
+                .unwrap_or(0);
             if p[3] == 0 || off <= 3 {
                 out.push(near as u8);
                 continue;
             }
             let carried = row[x + 1];
-            let want: [f32; 3] = std::array::from_fn(|k| (p[k] as f32 + carried[k] * 0.8).clamp(0.0, 255.0));
+            let want: [f32; 3] =
+                std::array::from_fn(|k| (p[k] as f32 + carried[k] * 0.8).clamp(0.0, 255.0));
             let i = nq.index_of(&[want[0] as u8, want[1] as u8, want[2] as u8, p[3]]);
             out.push(i as u8);
             let got = colour(i);
@@ -1684,7 +1950,13 @@ fn palette_png(img: &image::RgbaImage, colors: usize) -> Option<Vec<u8>> {
     enc.set_color(png::ColorType::Indexed);
     enc.set_depth(png::BitDepth::Eight);
     enc.set_compression(png::Compression::Best);
-    enc.set_palette(map.as_chunks::<4>().0.iter().flat_map(|c| [c[0], c[1], c[2]]).collect::<Vec<u8>>());
+    enc.set_palette(
+        map.as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|c| [c[0], c[1], c[2]])
+            .collect::<Vec<u8>>(),
+    );
     let alpha: Vec<u8> = map.as_chunks::<4>().0.iter().map(|c| c[3]).collect();
     if alpha.iter().any(|a| *a < 255) {
         enc.set_trns(alpha);
@@ -1697,7 +1969,10 @@ fn palette_png(img: &image::RgbaImage, colors: usize) -> Option<Vec<u8>> {
 
 fn said(e: &NexusError) -> String {
     match e {
-        NexusError::Conversion(m) | NexusError::Validation(m) | NexusError::NotFound(m) | NexusError::Io(m) => m.clone(),
+        NexusError::Conversion(m)
+        | NexusError::Validation(m)
+        | NexusError::NotFound(m)
+        | NexusError::Io(m) => m.clone(),
         other => other.to_string(),
     }
 }
@@ -1706,8 +1981,35 @@ fn is_packed_already(name: &str) -> bool {
     let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
     matches!(
         ext.as_str(),
-        "jpg" | "jpeg" | "png" | "webp" | "avif" | "heic" | "gif" | "mp4" | "m4v" | "mov" | "mkv" | "webm" | "mp3" | "m4a"
-            | "aac" | "ogg" | "opus" | "flac" | "zip" | "7z" | "rar" | "gz" | "xz" | "zst" | "docx" | "xlsx" | "pptx" | "apk" | "jar"
+        "jpg"
+            | "jpeg"
+            | "png"
+            | "webp"
+            | "avif"
+            | "heic"
+            | "gif"
+            | "mp4"
+            | "m4v"
+            | "mov"
+            | "mkv"
+            | "webm"
+            | "mp3"
+            | "m4a"
+            | "aac"
+            | "ogg"
+            | "opus"
+            | "flac"
+            | "zip"
+            | "7z"
+            | "rar"
+            | "gz"
+            | "xz"
+            | "zst"
+            | "docx"
+            | "xlsx"
+            | "pptx"
+            | "apk"
+            | "jar"
     )
 }
 
@@ -1778,27 +2080,51 @@ mod tests {
         let mut items = Vec::new();
         let mut want: Vec<(String, Vec<u8>)> = Vec::new();
         for i in 0..300usize {
-            let data: Vec<u8> = (0..(i * 997) % 60_000).map(|k| b"nexus vision "[(k * (i + 3) / 7) % 13]).collect();
+            let data: Vec<u8> = (0..(i * 997) % 60_000)
+                .map(|k| b"nexus vision "[(k * (i + 3) / 7) % 13])
+                .collect();
             let p = dir.path().join(format!("f{i}"));
             std::fs::write(&p, &data).unwrap();
-            let name = if i % 50 == 49 { "a/same.txt".to_string() } else { format!("a/{}/{i}.{}", i % 7, if i % 9 == 0 { "jpg" } else { "txt" }) };
-            items.push(ZipBundleItem { staged_path: p.to_string_lossy().into_owned(), relative_path: name.clone() });
+            let name = if i % 50 == 49 {
+                "a/same.txt".to_string()
+            } else {
+                format!("a/{}/{i}.{}", i % 7, if i % 9 == 0 { "jpg" } else { "txt" })
+            };
+            items.push(ZipBundleItem {
+                staged_path: p.to_string_lossy().into_owned(),
+                relative_path: name.clone(),
+            });
             want.push((name, data));
         }
         let out = dir.path().join("out.zip");
         let mut last = 0.0;
-        CompressorManager::pack_items(&items, &out, "balanced", &mut |p| { assert!(p >= last); last = p; }, &|| false).unwrap();
+        CompressorManager::pack_items(
+            &items,
+            &out,
+            "balanced",
+            &mut |p| {
+                assert!(p >= last);
+                last = p;
+            },
+            &|| false,
+        )
+        .unwrap();
         assert!(last > 99.0);
         let mut z = zip::ZipArchive::new(File::open(&out).unwrap()).unwrap();
         assert_eq!(z.len(), 300);
         for (i, (name, data)) in want.iter().enumerate() {
             let mut f = z.by_index(i).unwrap();
-            assert!(f.name() == name || f.name().starts_with("a/same"), "{}", f.name());
+            assert!(
+                f.name() == name || f.name().starts_with("a/same"),
+                "{}",
+                f.name()
+            );
             let mut got = Vec::new();
             f.read_to_end(&mut got).unwrap();
             assert_eq!(&got, data);
         }
-        let stopped = CompressorManager::pack_items(&items, &out, "balanced", &mut |_| {}, &|| true);
+        let stopped =
+            CompressorManager::pack_items(&items, &out, "balanced", &mut |_| {}, &|| true);
         assert!(matches!(stopped, Err(NexusError::Cancelled)));
     }
 
@@ -1810,32 +2136,70 @@ mod tests {
         let mut x = 7u64;
         let mut items = Vec::new();
         for i in 0..240 {
-            let text: String = (0..45_000).map(|_| { x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); ["uno ", "nexus ", "vision ", "ravenna ", "{\"id\":", "42,", "\n", "fine "][(x >> 40) as usize % 8] }).collect();
+            let text: String = (0..45_000)
+                .map(|_| {
+                    x = x
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
+                    [
+                        "uno ", "nexus ", "vision ", "ravenna ", "{\"id\":", "42,", "\n", "fine ",
+                    ][(x >> 40) as usize % 8]
+                })
+                .collect();
             let p = dir.path().join(format!("{i}.json"));
             std::fs::write(&p, text).unwrap();
-            items.push(ZipBundleItem { staged_path: p.to_string_lossy().into_owned(), relative_path: format!("{i}.json") });
+            items.push(ZipBundleItem {
+                staged_path: p.to_string_lossy().into_owned(),
+                relative_path: format!("{i}.json"),
+            });
         }
         let t = Instant::now();
-        CompressorManager::pack_items(&items, &dir.path().join("o.zip"), "balanced", &mut |_| {}, &|| false).unwrap();
-        println!("ZIP of 240 files: {:.2} s on {} cores", t.elapsed().as_secs_f64(), bounded_worker_count(8));
+        CompressorManager::pack_items(
+            &items,
+            &dir.path().join("o.zip"),
+            "balanced",
+            &mut |_| {},
+            &|| false,
+        )
+        .unwrap();
+        println!(
+            "ZIP of 240 files: {:.2} s on {} cores",
+            t.elapsed().as_secs_f64(),
+            bounded_worker_count(8)
+        );
         let mut doc = Document::with_version("1.5");
         let pages = doc.new_object_id();
         let mut kids = Vec::new();
         for n in 0..14u32 {
-            let img = RgbImage::from_fn(3000, 2200, |a, b| image::Rgb([((a * (n + 2)) % 251) as u8, ((b + a / 3) % 255) as u8, ((a ^ b) % 200) as u8]));
+            let img = RgbImage::from_fn(3000, 2200, |a, b| {
+                image::Rgb([
+                    ((a * (n + 2)) % 251) as u8,
+                    ((b + a / 3) % 255) as u8,
+                    ((a ^ b) % 200) as u8,
+                ])
+            });
             let mut jpg = Vec::new();
-            JpegEncoder::new_with_quality(&mut jpg, 95).write_image(&img, 3000, 2200, image::ExtendedColorType::Rgb8).unwrap();
+            JpegEncoder::new_with_quality(&mut jpg, 95)
+                .write_image(&img, 3000, 2200, image::ExtendedColorType::Rgb8)
+                .unwrap();
             let im = doc.add_object(Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 3000, "Height" => 2200, "ColorSpace" => "DeviceRGB", "BitsPerComponent" => 8, "Filter" => "DCTDecode" }, jpg));
-            let c = doc.add_object(Stream::new(dictionary! {}, b"q 600 0 0 440 0 0 cm /I Do Q".to_vec()));
+            let c = doc.add_object(Stream::new(
+                dictionary! {},
+                b"q 600 0 0 440 0 0 cm /I Do Q".to_vec(),
+            ));
             kids.push(Object::Reference(doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![0.into(), 0.into(), 600.into(), 440.into()], "Contents" => c, "Resources" => dictionary! { "XObject" => dictionary! { "I" => im } } })));
         }
-        doc.objects.insert(pages, Object::Dictionary(dictionary! { "Type" => "Pages", "Count" => 14, "Kids" => kids }));
+        doc.objects.insert(
+            pages,
+            Object::Dictionary(dictionary! { "Type" => "Pages", "Count" => 14, "Kids" => kids }),
+        );
         let cat = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
         doc.trailer.set("Root", cat);
         let src = dir.path().join("s.pdf");
         doc.save(&src).unwrap();
         let t = Instant::now();
-        CompressorManager::compress_pdf_blocking(&src, &dir.path().join("o.pdf"), "balanced").unwrap();
+        CompressorManager::compress_pdf_blocking(&src, &dir.path().join("o.pdf"), "balanced")
+            .unwrap();
         println!("PDF of 14 photographs: {:.2} s", t.elapsed().as_secs_f64());
     }
 
@@ -1857,23 +2221,43 @@ mod tests {
             // integrity: each output must decode
             image::open(&dst).unwrap();
             sizes.push((preset.to_string(), sz));
-            println!("[r20-bench] {:>13}: {} bytes ({:.1}% of source)",
-                preset, sz, sz as f64 / original as f64 * 100.0);
+            println!(
+                "[r20-bench] {:>13}: {} bytes ({:.1}% of source)",
+                preset,
+                sz,
+                sz as f64 / original as f64 * 100.0
+            );
         }
         // Strict ordering: high_quality >= balanced >= smallest_size
         assert!(sizes[0].1 >= sizes[1].1, "high_quality must be >= balanced");
-        assert!(sizes[1].1 >= sizes[2].1, "balanced must be >= smallest_size");
+        assert!(
+            sizes[1].1 >= sizes[2].1,
+            "balanced must be >= smallest_size"
+        );
         // smallest_size must actually compress meaningfully (>=55% reduction on photo-like)
         let reduction = 1.0 - (sizes[2].1 as f64 / original as f64);
-        println!("[r20-bench] smallest_size reduction: {:.1}%", reduction * 100.0);
-        assert!(reduction >= 0.55, "smallest_size must reduce a photo-like JPEG by >=55%, got {:.1}%", reduction * 100.0);
+        println!(
+            "[r20-bench] smallest_size reduction: {:.1}%",
+            reduction * 100.0
+        );
+        assert!(
+            reduction >= 0.55,
+            "smallest_size must reduce a photo-like JPEG by >=55%, got {:.1}%",
+            reduction * 100.0
+        );
         // 200KB→40KB class check: the source is deterministic (~208KB), so the
         // ladder outcome is deterministic too — assert the target is achieved
         // with the documented floors (never claimed as a universal guarantee).
         if original >= 180_000 && original <= 260_000 {
             let hit = sizes[2].1 <= 45_000;
-            println!("[r20-bench] 200KB→40KB target hit: {} (out={} B)", hit, sizes[2].1);
-            assert!(hit, "smallest_size must reach the ~40KB class on the deterministic ~200KB source");
+            println!(
+                "[r20-bench] 200KB→40KB target hit: {} (out={} B)",
+                hit, sizes[2].1
+            );
+            assert!(
+                hit,
+                "smallest_size must reach the ~40KB class on the deterministic ~200KB source"
+            );
         }
         // Original untouched
         assert_eq!(std::fs::metadata(&src).unwrap().len(), original);
@@ -1932,7 +2316,14 @@ mod tests {
                 lopdf::content::Operation::new("Tf", vec![]),
                 lopdf::content::Operation::new(
                     "Tm",
-                    vec![Object::Integer(1), Object::Integer(0), Object::Integer(0), Object::Integer(1), Object::Integer(72), Object::Integer(720)],
+                    vec![
+                        Object::Integer(1),
+                        Object::Integer(0),
+                        Object::Integer(0),
+                        Object::Integer(1),
+                        Object::Integer(72),
+                        Object::Integer(720),
+                    ],
                 ),
                 lopdf::content::Operation::new(
                     "Tj",
@@ -1965,7 +2356,10 @@ mod tests {
             },
         };
         if let Object::Dictionary(ref mut res) = page1_dict.get_mut(b"Resources").unwrap() {
-            res.set("XObject", dictionary! { "Im1" => Object::Reference(image_id) });
+            res.set(
+                "XObject",
+                dictionary! { "Im1" => Object::Reference(image_id) },
+            );
         }
         let page1_id = doc.add_object(page1_dict);
 
@@ -2027,11 +2421,24 @@ mod tests {
             );
             assert!(text_intact, "{}: fonts lost — text not searchable", preset);
         }
-        assert!(results[0].1 >= results[1].1, "high_quality must be >= balanced");
-        assert!(results[1].1 >= results[2].1, "balanced must be >= smallest_size");
+        assert!(
+            results[0].1 >= results[1].1,
+            "high_quality must be >= balanced"
+        );
+        assert!(
+            results[1].1 >= results[2].1,
+            "balanced must be >= smallest_size"
+        );
         let reduction = 1.0 - (results[2].1 as f64 / src_size as f64);
-        println!("[r20-pdfbench] smallest_size PDF reduction: {:.1}%", reduction * 100.0);
-        assert!(reduction >= 0.35, "smallest_size must cut an image-heavy PDF by >=35%, got {:.1}%", reduction * 100.0);
+        println!(
+            "[r20-pdfbench] smallest_size PDF reduction: {:.1}%",
+            reduction * 100.0
+        );
+        assert!(
+            reduction >= 0.35,
+            "smallest_size must cut an image-heavy PDF by >=35%, got {:.1}%",
+            reduction * 100.0
+        );
         if src_size >= 180_000 {
             println!(
                 "[r20-pdfbench] 200KB→40KB class hit: {} (out={} B)",
@@ -2073,7 +2480,10 @@ mod tests {
             // center opaque
             assert_eq!(img.get_pixel(256, 256).0[3], 255, "{}: fill lost", preset);
             let sz = std::fs::metadata(&dst).unwrap().len();
-            println!("[r20-bench] logo {:>13}: {} B (src {} B)", preset, sz, original);
+            println!(
+                "[r20-bench] logo {:>13}: {} B (src {} B)",
+                preset, sz, original
+            );
             assert!(sz <= original, "{} must not grow the logo", preset);
         }
     }
@@ -2228,7 +2638,12 @@ mod tests {
         let mut s = settings.get().unwrap();
         s.conversion_output_dir = tmp.path().join("out").to_string_lossy().into_owned();
         settings.save(&s).unwrap();
-        CompressorManager::new(db, settings, StructuredLogger::new(), tmp.path().to_path_buf())
+        CompressorManager::new(
+            db,
+            settings,
+            StructuredLogger::new(),
+            tmp.path().to_path_buf(),
+        )
     }
 
     async fn settle(m: &CompressorManager, id: &str) -> CompressionJob {
@@ -2261,18 +2676,36 @@ mod tests {
         make_noisy_image(200, 300).save(&two).unwrap();
         let odd = tmp.path().join("notes.xyz");
         std::fs::write(&odd, b"x").unwrap();
-        let jobs = m.enqueue_all(vec![file(&one), file(&odd), file(&two)]).unwrap();
+        let jobs = m
+            .enqueue_all(vec![file(&one), file(&odd), file(&two)])
+            .unwrap();
         assert_eq!(jobs[1].status, "failed");
         assert!(jobs[1].error_msg.as_deref().unwrap().contains("ZIP"));
         let a = settle(&m, &jobs[0].id).await;
         let b = settle(&m, &jobs[2].id).await;
-        assert_eq!((a.status.as_str(), b.status.as_str()), ("completed", "completed"));
+        assert_eq!(
+            (a.status.as_str(), b.status.as_str()),
+            ("completed", "completed")
+        );
         assert_ne!(a.output_path, b.output_path);
-        assert!(a.output_path.ends_with("Foto al mare small.png"), "{}", a.output_path);
-        assert_eq!(image::open(&b.output_path).unwrap().dimensions(), (200, 300));
+        assert!(
+            a.output_path.ends_with("Foto al mare small.png"),
+            "{}",
+            a.output_path
+        );
+        assert_eq!(
+            image::open(&b.output_path).unwrap().dimensions(),
+            (200, 300)
+        );
         let left: Vec<_> = std::fs::read_dir(Path::new(&a.output_path).parent().unwrap())
             .unwrap()
-            .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with(".nexus-"))
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".nexus-")
+            })
             .collect();
         assert!(left.is_empty());
     }
@@ -2287,9 +2720,34 @@ mod tests {
         // 321 x 241: both sides odd, two languages, upright note in the file.
         let src = tmp.path().join("film.mkv");
         let ok = std::process::Command::new(ConverterManager::find_binary("ffmpeg").unwrap())
-            .args(["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=321x241:d=20:r=25", "-f", "lavfi", "-i", "sine=d=20"])
-            .args(["-f", "lavfi", "-i", "sine=f=900:d=20", "-map", "0", "-map", "1", "-map", "2"])
-            .args(["-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv444p", "-c:a", "aac"])
+            .args([
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=s=321x241:d=20:r=25",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=d=20",
+            ])
+            .args([
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=f=900:d=20",
+                "-map",
+                "0",
+                "-map",
+                "1",
+                "-map",
+                "2",
+            ])
+            .args([
+                "-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv444p", "-c:a", "aac",
+            ])
             .arg(&src)
             .status()
             .unwrap()
@@ -2300,7 +2758,10 @@ mod tests {
         m.cancel(&job.id).unwrap();
         assert_eq!(m.get_job(&job.id).unwrap().unwrap().status, "cancelled");
         let again = m.retry(&job.id).unwrap();
-        assert!(m.get_job(&job.id).unwrap().is_none(), "the stopped entry is replaced");
+        assert!(
+            m.get_job(&job.id).unwrap().is_none(),
+            "the stopped entry is replaced"
+        );
         let done = settle(&m, &again.id).await;
         assert_eq!(done.status, "completed", "{:?}", done.error_msg);
         let p = ffmpeg::probe(Path::new(&done.output_path)).await.unwrap();
@@ -2311,11 +2772,21 @@ mod tests {
 
     #[test]
     fn a_moving_gif_keeps_moving() {
-        let Some(ff) = ConverterManager::find_binary("ffmpeg") else { return };
+        let Some(ff) = ConverterManager::find_binary("ffmpeg") else {
+            return;
+        };
         let tmp = TempDir::new().unwrap();
         let src = tmp.path().join("a.gif");
         let ok = std::process::Command::new(&ff)
-            .args(["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=900x500:d=1.2:r=10"])
+            .args([
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=s=900x500:d=1.2:r=10",
+            ])
             .arg(&src)
             .status()
             .unwrap()
@@ -2338,14 +2809,21 @@ mod tests {
     fn files_of_the_same_name_both_reach_the_zip() {
         let tmp = TempDir::new().unwrap();
         let mut items = Vec::new();
-        for (i, rel) in ["a.txt", "a.txt", "x/.DS_Store", "x/b.txt", "../../evil.txt"].iter().enumerate() {
+        for (i, rel) in ["a.txt", "a.txt", "x/.DS_Store", "x/b.txt", "../../evil.txt"]
+            .iter()
+            .enumerate()
+        {
             let p = tmp.path().join(format!("{i}"));
             std::fs::write(&p, format!("{i}").repeat(2000)).unwrap();
-            items.push(ZipBundleItem { staged_path: p.to_string_lossy().into_owned(), relative_path: rel.to_string() });
+            items.push(ZipBundleItem {
+                staged_path: p.to_string_lossy().into_owned(),
+                relative_path: rel.to_string(),
+            });
         }
         let dst = tmp.path().join("o.zip");
         let mut top = 0.0;
-        CompressorManager::pack_items(&items, &dst, "balanced", &mut |p| top = p, &|| false).unwrap();
+        CompressorManager::pack_items(&items, &dst, "balanced", &mut |p| top = p, &|| false)
+            .unwrap();
         let z = zip::ZipArchive::new(File::open(&dst).unwrap()).unwrap();
         let mut names: Vec<&str> = z.file_names().collect();
         names.sort();
@@ -2362,17 +2840,33 @@ mod tests {
                 image::Rgba([24, 26, 32, 255])
             } else {
                 let t = y as f32 / 360.0 + (x as f32 / 600.0) * 0.3;
-                image::Rgba([(40.0 + t * 130.0) as u8, (90.0 + t * 110.0) as u8, (170.0 + t * 60.0) as u8, 255])
+                image::Rgba([
+                    (40.0 + t * 130.0) as u8,
+                    (90.0 + t * 110.0) as u8,
+                    (170.0 + t * 60.0) as u8,
+                    255,
+                ])
             };
         }
-        let made = image::load_from_memory(&palette_png(&img, 32).unwrap()).unwrap().to_rgba8();
+        let made = image::load_from_memory(&palette_png(&img, 32).unwrap())
+            .unwrap()
+            .to_rgba8();
         // Averaged over a small tile, the colour is right everywhere.
         for (bx, by) in [(40, 30), (300, 180), (520, 320)] {
             let mean = |i: &image::RgbaImage, k: usize| {
-                (0..16).flat_map(|x| (0..16).map(move |y| (x, y))).map(|(x, y)| i.get_pixel(bx + x, by + y).0[k] as f32).sum::<f32>() / 256.0
+                (0..16)
+                    .flat_map(|x| (0..16).map(move |y| (x, y)))
+                    .map(|(x, y)| i.get_pixel(bx + x, by + y).0[k] as f32)
+                    .sum::<f32>()
+                    / 256.0
             };
             for k in 0..3 {
-                assert!((mean(&img, k) - mean(&made, k)).abs() < 5.0, "{bx},{by}: {} {}", mean(&img, k), mean(&made, k));
+                assert!(
+                    (mean(&img, k) - mean(&made, k)).abs() < 5.0,
+                    "{bx},{by}: {} {}",
+                    mean(&img, k),
+                    mean(&made, k)
+                );
             }
         }
         let bar = made.get_pixel(5, 380);
@@ -2386,14 +2880,23 @@ mod tests {
         let src = make_photo_like_jpeg(&dir, 3600, 2400);
         let dst = dir.path().join("s.jpg");
         CompressorManager::compress_image_blocking(&src, &dst, "smallest_size").unwrap();
-        let (a, b) = (std::fs::metadata(&src).unwrap().len(), std::fs::metadata(&dst).unwrap().len());
+        let (a, b) = (
+            std::fs::metadata(&src).unwrap().len(),
+            std::fs::metadata(&dst).unwrap().len(),
+        );
         assert!(b * 5 <= a, "{a} -> {b}");
         assert_eq!(image::open(&dst).unwrap().dimensions(), (1600, 1067));
         CompressorManager::compress_image_blocking(&src, &dst, "high_quality").unwrap();
-        assert_eq!(image::open(&dst).unwrap().dimensions(), (3600, 2400), "every pixel stays");
+        assert_eq!(
+            image::open(&dst).unwrap().dimensions(),
+            (3600, 2400),
+            "every pixel stays"
+        );
         // A scan becomes a PNG, whatever its size.
         let tif = dir.path().join("t.tif");
-        image::RgbImage::from_pixel(3, 3, image::Rgb([1, 2, 3])).save(&tif).unwrap();
+        image::RgbImage::from_pixel(3, 3, image::Rgb([1, 2, 3]))
+            .save(&tif)
+            .unwrap();
         let png = dir.path().join("t.png");
         CompressorManager::compress_image_blocking(&tif, &png, "balanced").unwrap();
         assert!(std::fs::read(&png).unwrap().starts_with(b"\x89PNG"));

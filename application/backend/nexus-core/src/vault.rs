@@ -421,11 +421,7 @@ impl VaultManager {
         OsRng.fill_bytes(throwaway.as_mut());
         let mut salt = [0u8; 16];
         OsRng.fill_bytes(&mut salt);
-        let (wrapped, nonce) = Self::encrypt_aead(
-            &throwaway,
-            dek,
-            b"nexus-vault-dek-master-v1",
-        )?;
+        let (wrapped, nonce) = Self::encrypt_aead(&throwaway, dek, b"nexus-vault-dek-master-v1")?;
         Ok((B64.encode(salt), B64.encode(wrapped), B64.encode(nonce)))
     }
 
@@ -439,7 +435,13 @@ impl VaultManager {
     ) -> NexusResult<(String, String, String)> {
         let mut salt = [0u8; 16];
         OsRng.fill_bytes(&mut salt);
-        let kek = Self::derive_kek(secret, &salt, self.argon2_m_cost, ARGON2_T_COST, ARGON2_P_COST)?;
+        let kek = Self::derive_kek(
+            secret,
+            &salt,
+            self.argon2_m_cost,
+            ARGON2_T_COST,
+            ARGON2_P_COST,
+        )?;
         let (wrapped, nonce) = Self::encrypt_aead(&kek, dek, aad)?;
         Ok((B64.encode(salt), B64.encode(wrapped), B64.encode(nonce)))
     }
@@ -455,7 +457,9 @@ impl VaultManager {
             return 0;
         }
         let exp = failed_count - THROTTLE_BASE_DELAY_FAILURES;
-        let raw = 1u64.checked_shl(exp.min(31)).unwrap_or(THROTTLE_MAX_PENALTY_SECS);
+        let raw = 1u64
+            .checked_shl(exp.min(31))
+            .unwrap_or(THROTTLE_MAX_PENALTY_SECS);
         raw.min(THROTTLE_MAX_PENALTY_SECS)
     }
 
@@ -740,58 +744,58 @@ impl VaultManager {
         OsRng.fill_bytes(dek.as_mut());
 
         // Primary method wrapper(s) + per-method columns.
-        let (master_salt_b64, master_wrapped_b64, master_nonce_b64, pinpw_cols, access_cols, generated_access_key) =
-            match m {
-                VaultAuthMethod::Password | VaultAuthMethod::EmailPassword => {
-                    let pw = password.unwrap();
-                    let (s, w, n) = self.wrap_dek_under_secret(
-                        pw.as_bytes(),
-                        &dek,
-                        b"nexus-vault-dek-master-v1"
-                    )?;
-                    (s, w, n, (None, None, None), (None, None, None), None)
-                }
-                VaultAuthMethod::PinPassword => {
-                    let (s, w, n) = Self::unusable_master_wrapper(&dek)?;
-                    let secret = Self::compose_pinpw_secret(pin.unwrap(), password.unwrap());
-                    let (ps, pw2, pn) = self.wrap_dek_under_secret(
-                        &secret,
-                        &dek,
-                        b"nexus-vault-dek-pin-password-v1"
-                    )?;
-                    (
-                        s,
-                        w,
-                        n,
-                        (Some(ps), Some(pw2), Some(pn)),
-                        (None, None, None),
-                        None,
-                    )
-                }
-                VaultAuthMethod::AccessKey => {
-                    let (s, w, n) = Self::unusable_master_wrapper(&dek)?;
-                    let key_final = match access_key.map(str::trim).filter(|k| !k.is_empty()) {
-                        Some(k) => (k.to_string(), None),
-                        None => {
-                            let g = Self::generate_access_key();
-                            (g.clone(), Some(g))
-                        }
-                    };
-                    let (ks, kw, kn) = self.wrap_dek_under_secret(
-                        key_final.0.as_bytes(),
-                        &dek,
-                        b"nexus-vault-dek-access-key-v1"
-                    )?;
-                    (
-                        s,
-                        w,
-                        n,
-                        (None, None, None),
-                        (Some(ks), Some(kw), Some(kn)),
-                        key_final.1,
-                    )
-                }
-            };
+        let (
+            master_salt_b64,
+            master_wrapped_b64,
+            master_nonce_b64,
+            pinpw_cols,
+            access_cols,
+            generated_access_key,
+        ) = match m {
+            VaultAuthMethod::Password | VaultAuthMethod::EmailPassword => {
+                let pw = password.unwrap();
+                let (s, w, n) =
+                    self.wrap_dek_under_secret(pw.as_bytes(), &dek, b"nexus-vault-dek-master-v1")?;
+                (s, w, n, (None, None, None), (None, None, None), None)
+            }
+            VaultAuthMethod::PinPassword => {
+                let (s, w, n) = Self::unusable_master_wrapper(&dek)?;
+                let secret = Self::compose_pinpw_secret(pin.unwrap(), password.unwrap());
+                let (ps, pw2, pn) =
+                    self.wrap_dek_under_secret(&secret, &dek, b"nexus-vault-dek-pin-password-v1")?;
+                (
+                    s,
+                    w,
+                    n,
+                    (Some(ps), Some(pw2), Some(pn)),
+                    (None, None, None),
+                    None,
+                )
+            }
+            VaultAuthMethod::AccessKey => {
+                let (s, w, n) = Self::unusable_master_wrapper(&dek)?;
+                let key_final = match access_key.map(str::trim).filter(|k| !k.is_empty()) {
+                    Some(k) => (k.to_string(), None),
+                    None => {
+                        let g = Self::generate_access_key();
+                        (g.clone(), Some(g))
+                    }
+                };
+                let (ks, kw, kn) = self.wrap_dek_under_secret(
+                    key_final.0.as_bytes(),
+                    &dek,
+                    b"nexus-vault-dek-access-key-v1",
+                )?;
+                (
+                    s,
+                    w,
+                    n,
+                    (None, None, None),
+                    (Some(ks), Some(kw), Some(kn)),
+                    key_final.1,
+                )
+            }
+        };
 
         // Recovery wrapper: always created as the backup factor (existing design).
         let recovery_key = Self::generate_recovery_key();
@@ -919,7 +923,10 @@ impl VaultManager {
         if retry_after > 0 {
             self.logger.warn(
                 "vault",
-                &format!("Unlock throttled: too many failed attempts (retry in {}s).", retry_after),
+                &format!(
+                    "Unlock throttled: too many failed attempts (retry in {}s).",
+                    retry_after
+                ),
             );
             return Err(NexusError::Auth(format!(
                 "Too many wrong attempts. Try again in {} seconds.",
@@ -928,7 +935,8 @@ impl VaultManager {
         }
 
         let kek = Self::derive_kek(master_password.as_bytes(), &salt, m_cost, t_cost, p_cost)?;
-        let dek_vec = match Self::decrypt_aead(&kek, &wrapped, &nonce, b"nexus-vault-dek-master-v1") {
+        let dek_vec = match Self::decrypt_aead(&kek, &wrapped, &nonce, b"nexus-vault-dek-master-v1")
+        {
             Ok(v) => v,
             Err(_) => {
                 let fails = self.throttle_record_failure("master")?;
@@ -989,7 +997,11 @@ impl VaultManager {
             })
         })?;
         self.logger.info("vault", "The recovery key was replaced.");
-        Ok(VaultInitResponse { recovery_key: key, status: self.status()?, access_key: None })
+        Ok(VaultInitResponse {
+            recovery_key: key,
+            status: self.status()?,
+            access_key: None,
+        })
     }
 
     pub fn lock(&self) -> NexusResult<VaultStatus> {
@@ -1147,7 +1159,9 @@ impl VaultManager {
                 }
                 VaultAuthMethod::AccessKey => {
                     let k = access_key.ok_or_else(|| {
-                        NexusError::Validation("Access key is required for this Vault method.".into())
+                        NexusError::Validation(
+                            "Access key is required for this Vault method.".into(),
+                        )
                     })?;
                     let w = access_w.as_ref().ok_or_else(|| {
                         NexusError::Crypto("Vault is missing its access-key wrapper.".into())
@@ -1259,9 +1273,8 @@ impl VaultManager {
         // Validate the new credentials with the same rules as setup.
         match m {
             VaultAuthMethod::Password => {
-                let pw = new_password.ok_or_else(|| {
-                    NexusError::Validation("New password is required.".into())
-                })?;
+                let pw = new_password
+                    .ok_or_else(|| NexusError::Validation("New password is required.".into()))?;
                 if pw.chars().count() < 10 {
                     return Err(NexusError::Validation(
                         "New master password must be at least 10 characters long.".into(),
@@ -1279,9 +1292,8 @@ impl VaultManager {
                         "Enter a valid email address.".into(),
                     ));
                 }
-                let pw = new_password.ok_or_else(|| {
-                    NexusError::Validation("New password is required.".into())
-                })?;
+                let pw = new_password
+                    .ok_or_else(|| NexusError::Validation("New password is required.".into()))?;
                 if pw.chars().count() < 10 {
                     return Err(NexusError::Validation(
                         "New master password must be at least 10 characters long.".into(),
@@ -1289,12 +1301,11 @@ impl VaultManager {
                 }
             }
             VaultAuthMethod::PinPassword => {
-                let p = new_pin
-                    .ok_or_else(|| NexusError::Validation("New PIN is required.".into()))?;
+                let p =
+                    new_pin.ok_or_else(|| NexusError::Validation("New PIN is required.".into()))?;
                 Self::validate_pin(p)?;
-                let pw = new_password.ok_or_else(|| {
-                    NexusError::Validation("New password is required.".into())
-                })?;
+                let pw = new_password
+                    .ok_or_else(|| NexusError::Validation("New password is required.".into()))?;
                 if pw.chars().count() < 10 {
                     return Err(NexusError::Validation(
                         "New master password must be at least 10 characters long.".into(),
@@ -1316,7 +1327,7 @@ impl VaultManager {
                     let (s, w, n) = self.wrap_dek_under_secret(
                         pw.as_bytes(),
                         &dek,
-                        b"nexus-vault-dek-master-v1"
+                        b"nexus-vault-dek-master-v1",
                     )?;
                     (s, w, n, (None, None, None), (None, None, None), None)
                 }
@@ -1327,7 +1338,7 @@ impl VaultManager {
                     let (ps, pw2, pn) = self.wrap_dek_under_secret(
                         &secret,
                         &dek,
-                        b"nexus-vault-dek-pin-password-v1"
+                        b"nexus-vault-dek-pin-password-v1",
                     )?;
                     (
                         s,
@@ -1350,7 +1361,7 @@ impl VaultManager {
                     let (ks, kw, kn) = self.wrap_dek_under_secret(
                         key_final.0.as_bytes(),
                         &dek,
-                        b"nexus-vault-dek-access-key-v1"
+                        b"nexus-vault-dek-access-key-v1",
                     )?;
                     (
                         s,
@@ -1584,7 +1595,10 @@ impl VaultManager {
         if rec_retry_after > 0 {
             self.logger.warn(
                 "vault",
-                &format!("Recovery throttled: too many failed attempts (retry in {}s).", rec_retry_after),
+                &format!(
+                    "Recovery throttled: too many failed attempts (retry in {}s).",
+                    rec_retry_after
+                ),
             );
             return Err(NexusError::Auth(format!(
                 "Too many wrong attempts. Try again in {} seconds.",
@@ -1742,7 +1756,11 @@ impl VaultManager {
     }
 
     /// `dates` are the ones of a copy that is being restored.
-    fn write_item(&self, input: VaultItemInput, dates: Option<(String, String)>) -> NexusResult<VaultItem> {
+    fn write_item(
+        &self,
+        input: VaultItemInput,
+        dates: Option<(String, String)>,
+    ) -> NexusResult<VaultItem> {
         if input.data.title.trim().is_empty() {
             return Err(NexusError::Validation("Give the entry a name.".into()));
         }
@@ -2103,8 +2121,10 @@ impl VaultManager {
             ));
         }
         let raw_bytes = std::fs::read(backup_path)?;
-        let envelope: EncryptedBackupEnvelope = serde_json::from_slice(&raw_bytes)
-            .map_err(|_| NexusError::Validation("This file is not a copy of a NEXUS vault.".into()))?;
+        let envelope: EncryptedBackupEnvelope =
+            serde_json::from_slice(&raw_bytes).map_err(|_| {
+                NexusError::Validation("This file is not a copy of a NEXUS vault.".into())
+            })?;
 
         if envelope.magic != "NEXUS-VAULT-BACKUP-V1" {
             return Err(NexusError::Validation(
@@ -2170,7 +2190,10 @@ impl VaultManager {
             )?;
             restored += 1;
         }
-        self.logger.info("vault", &format!("Restored {restored} entries from a copy, {kept} were already up to date."));
+        self.logger.info(
+            "vault",
+            &format!("Restored {restored} entries from a copy, {kept} were already up to date."),
+        );
         Ok((restored, kept))
     }
 
@@ -2178,13 +2201,29 @@ impl VaultManager {
     /// is already there is not added a second time.
     pub fn import_items(&self, inputs: Vec<VaultItemInput>) -> NexusResult<(usize, usize)> {
         let key = |d: &VaultSecretPayload| {
-            let site = d.url.trim_start_matches("https://").trim_start_matches("http://").trim_start_matches("www.");
+            let site = d
+                .url
+                .trim_start_matches("https://")
+                .trim_start_matches("http://")
+                .trim_start_matches("www.");
             let site = site.split('/').next().unwrap_or("").to_lowercase();
-            let site = if site.is_empty() { d.title.trim().to_lowercase() } else { site };
-            (site, d.username.trim().to_lowercase(), d.email.trim().to_lowercase(), Zeroizing::new(d.password.clone()).to_string())
+            let site = if site.is_empty() {
+                d.title.trim().to_lowercase()
+            } else {
+                site
+            };
+            (
+                site,
+                d.username.trim().to_lowercase(),
+                d.email.trim().to_lowercase(),
+                Zeroizing::new(d.password.clone()).to_string(),
+            )
         };
-        let mut known: std::collections::HashSet<_> =
-            self.list_items(None, None, None, false)?.iter().map(|i| key(&i.data)).collect();
+        let mut known: std::collections::HashSet<_> = self
+            .list_items(None, None, None, false)?
+            .iter()
+            .map(|i| key(&i.data))
+            .collect();
         let (mut added, mut same) = (0usize, 0usize);
         for mut input in inputs {
             if !known.insert(key(&input.data)) {
@@ -2195,7 +2234,10 @@ impl VaultManager {
             self.upsert_item(input)?;
             added += 1;
         }
-        self.logger.info("vault", &format!("Added {added} entries from a file, {same} were already there."));
+        self.logger.info(
+            "vault",
+            &format!("Added {added} entries from a file, {same} were already there."),
+        );
         Ok((added, same))
     }
 }
@@ -2245,7 +2287,7 @@ mod tests {
                     password: "Ultra$ecretPassword77!".into(),
                     url: "https://github.com".into(),
                     notes: "SSH key fingerprint SHA256:xyz".into(),
-                credential_type: String::new(),
+                    credential_type: String::new(),
                     custom_fields: HashMap::new(),
                 },
             })
@@ -2320,7 +2362,13 @@ mod tests {
             Ok(())
         })
         .unwrap();
-        assert!(vault.list_items(None, None, None, false).unwrap().is_empty(), "a changed entry is never shown");
+        assert!(
+            vault
+                .list_items(None, None, None, false)
+                .unwrap()
+                .is_empty(),
+            "a changed entry is never shown"
+        );
         assert_eq!(vault.status().unwrap().damaged_count, 1);
 
         // Restore into clean DB
@@ -2398,7 +2446,9 @@ mod tests {
 
         // 3 failed RECOVERY attempts → recovery path throttled…
         for _ in 0..3 {
-            assert!(mgr.recover_with_key("NEXUS-WRONG-WRNG-WRNG-WRNG", "another-pass-123").is_err());
+            assert!(mgr
+                .recover_with_key("NEXUS-WRONG-WRNG-WRNG-WRNG", "another-pass-123")
+                .is_err());
         }
         let err = mgr.recover_with_key(&rk, "another-pass-123").unwrap_err();
         assert!(err.to_string().contains("Too many wrong attempts"));
@@ -2423,7 +2473,13 @@ mod tests {
     fn nex6_email_password_method_lifecycle() {
         let (_dir, mgr) = test_vault(15);
         let res = mgr
-            .initialize_with_method("email_password", Some("User@Example.com "), Some("master-pass-123"), None, None)
+            .initialize_with_method(
+                "email_password",
+                Some("User@Example.com "),
+                Some("master-pass-123"),
+                None,
+                None,
+            )
             .expect("email init");
         assert!(res.access_key.is_none());
 
@@ -2434,15 +2490,35 @@ mod tests {
         mgr.lock().unwrap();
 
         // Wrong email (identity mismatch) must fail even with correct password.
-        assert!(mgr.unlock_with_credentials(Some("other@example.com"), Some("master-pass-123"), None, None).is_err());
+        assert!(mgr
+            .unlock_with_credentials(
+                Some("other@example.com"),
+                Some("master-pass-123"),
+                None,
+                None
+            )
+            .is_err());
         // Correct email + password unlocks.
-        let st = mgr.unlock_with_credentials(Some("user@example.com"), Some("master-pass-123"), None, None).unwrap();
+        let st = mgr
+            .unlock_with_credentials(
+                Some("user@example.com"),
+                Some("master-pass-123"),
+                None,
+                None,
+            )
+            .unwrap();
         assert!(st.unlocked);
 
         // Invalid email at setup must be rejected.
         let (_d2, mgr2) = test_vault(15);
         assert!(mgr2
-            .initialize_with_method("email_password", Some("not-an-email"), Some("master-pass-123"), None, None)
+            .initialize_with_method(
+                "email_password",
+                Some("not-an-email"),
+                Some("master-pass-123"),
+                None,
+                None
+            )
             .is_err());
     }
 
@@ -2450,28 +2526,57 @@ mod tests {
     fn nex6_pin_password_requires_both_factors() {
         let (_dir, mgr) = test_vault(15);
         let res = mgr
-            .initialize_with_method("pin_password", None, Some("strong-password-9"), Some("4821"), None)
+            .initialize_with_method(
+                "pin_password",
+                None,
+                Some("strong-password-9"),
+                Some("4821"),
+                None,
+            )
             .expect("pin init");
         assert!(res.access_key.is_none());
 
         mgr.lock().unwrap();
 
         // Password alone must NOT unlock (true two-factor at rest).
-        assert!(mgr.unlock_with_credentials(None, Some("strong-password-9"), None, None).is_err());
+        assert!(mgr
+            .unlock_with_credentials(None, Some("strong-password-9"), None, None)
+            .is_err());
         // PIN alone must NOT unlock (PIN is never a standalone key).
-        assert!(mgr.unlock_with_credentials(None, None, Some("4821"), None).is_err());
+        assert!(mgr
+            .unlock_with_credentials(None, None, Some("4821"), None)
+            .is_err());
         // Wrong PIN + correct password must fail (3rd consecutive failure ->
         // 2s throttle penalty starts, exactly like production behavior).
-        assert!(mgr.unlock_with_credentials(None, Some("strong-password-9"), Some("9999"), None).is_err());
+        assert!(mgr
+            .unlock_with_credentials(None, Some("strong-password-9"), Some("9999"), None)
+            .is_err());
         // Simulate the user waiting out the 2s penalty before retrying.
         mgr.throttle_reset("pinpw").unwrap();
         // Correct PIN + password unlocks.
-        mgr.unlock_with_credentials(None, Some("strong-password-9"), Some("4821"), None).unwrap();
+        mgr.unlock_with_credentials(None, Some("strong-password-9"), Some("4821"), None)
+            .unwrap();
 
         // PIN validation bounds.
         let (_d2, mgr2) = test_vault(15);
-        assert!(mgr2.initialize_with_method("pin_password", None, Some("strong-password-9"), Some("123"), None).is_err());
-        assert!(mgr2.initialize_with_method("pin_password", None, Some("strong-password-9"), Some("123456789"), None).is_err());
+        assert!(mgr2
+            .initialize_with_method(
+                "pin_password",
+                None,
+                Some("strong-password-9"),
+                Some("123"),
+                None
+            )
+            .is_err());
+        assert!(mgr2
+            .initialize_with_method(
+                "pin_password",
+                None,
+                Some("strong-password-9"),
+                Some("123456789"),
+                None
+            )
+            .is_err());
     }
 
     #[test]
@@ -2480,36 +2585,54 @@ mod tests {
         let res = mgr
             .initialize_with_method("access_key", None, None, None, None)
             .expect("access-key init with generated key");
-        let key = res.access_key.expect("generated access key returned exactly once");
+        let key = res
+            .access_key
+            .expect("generated access key returned exactly once");
         // 30 symbols in 6 dash-separated groups, confusion-free alphabet.
         let compact: String = key.chars().filter(|c| *c != '-').collect();
         assert_eq!(compact.len(), 30);
-        assert!(key.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-'));
+        assert!(key
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-'));
 
         // Legacy password unlock must be refused on this vault.
         mgr.lock().unwrap();
         assert!(mgr.unlock("any-master-password").is_err());
         // Wrong key fails.
-        assert!(mgr.unlock_with_credentials(None, None, None, Some("WRONG-KEY-123456")).is_err());
+        assert!(mgr
+            .unlock_with_credentials(None, None, None, Some("WRONG-KEY-123456"))
+            .is_err());
         // Correct generated key unlocks.
-        mgr.unlock_with_credentials(None, None, None, Some(&key)).unwrap();
+        mgr.unlock_with_credentials(None, None, None, Some(&key))
+            .unwrap();
 
         // User-supplied keys below the entropy floor are rejected.
         let (_d2, mgr2) = test_vault(15);
-        assert!(mgr2.initialize_with_method("access_key", None, None, None, Some("short")).is_err());
+        assert!(mgr2
+            .initialize_with_method("access_key", None, None, None, Some("short"))
+            .is_err());
         // Supplied key >= 16 chars works and is NOT echoed back.
         let res2 = mgr2
-            .initialize_with_method("access_key", None, None, None, Some("my-own-long-access-key"))
+            .initialize_with_method(
+                "access_key",
+                None,
+                None,
+                None,
+                Some("my-own-long-access-key"),
+            )
             .unwrap();
         assert!(res2.access_key.is_none());
         mgr2.lock().unwrap();
-        mgr2.unlock_with_credentials(None, None, None, Some("my-own-long-access-key")).unwrap();
+        mgr2.unlock_with_credentials(None, None, None, Some("my-own-long-access-key"))
+            .unwrap();
     }
 
     #[test]
     fn nex6_change_method_preserves_data_and_recovery() {
         let (_dir, mgr) = test_vault(15);
-        let init = mgr.initialize_with_method("access_key", None, None, None, None).unwrap();
+        let init = mgr
+            .initialize_with_method("access_key", None, None, None, None)
+            .unwrap();
         let key = init.access_key.clone().unwrap();
 
         // Store an item so we can prove data survives the migration.
@@ -2527,7 +2650,7 @@ mod tests {
                     password: "s3cr3t-value".into(),
                     url: "".into(),
                     notes: "must survive".into(),
-                credential_type: String::new(),
+                    credential_type: String::new(),
                     custom_fields: HashMap::new(),
                 },
             })
@@ -2536,16 +2659,30 @@ mod tests {
         // Wrong current credentials must NOT change anything.
         assert!(mgr
             .change_auth_method(
-                None, None, None, Some("wrong-current-key"),
-                "pin_password", None, Some("strong-password-9"), Some("2468"), None
+                None,
+                None,
+                None,
+                Some("wrong-current-key"),
+                "pin_password",
+                None,
+                Some("strong-password-9"),
+                Some("2468"),
+                None
             )
             .is_err());
 
         // Migrate access-key -> PIN+password with correct authorization.
         let changed = mgr
             .change_auth_method(
-                None, None, None, Some(&key),
-                "pin_password", None, Some("strong-password-9"), Some("2468"), None,
+                None,
+                None,
+                None,
+                Some(&key),
+                "pin_password",
+                None,
+                Some("strong-password-9"),
+                Some("2468"),
+                None,
             )
             .expect("method migration");
         assert_eq!(changed.status.auth_method, "pin_password");
@@ -2553,22 +2690,35 @@ mod tests {
 
         // Old key must no longer unlock; new factors unlock with intact data.
         mgr.lock().unwrap();
-        assert!(mgr.unlock_with_credentials(None, None, None, Some(&key)).is_err());
-        mgr.unlock_with_credentials(None, Some("strong-password-9"), Some("2468"), None).unwrap();
-        let listed = mgr.list_items(Some("Migration"), None, None, false).unwrap();
+        assert!(mgr
+            .unlock_with_credentials(None, None, None, Some(&key))
+            .is_err());
+        mgr.unlock_with_credentials(None, Some("strong-password-9"), Some("2468"), None)
+            .unwrap();
+        let listed = mgr
+            .list_items(Some("Migration"), None, None, false)
+            .unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].data.password, "s3cr3t-value");
         assert_eq!(listed[0].id, item.id);
 
         // Legacy master-password rotation must be refused on this vault.
-        assert!(mgr.change_master_password("strong-password-9", "another-pass-123").is_err());
+        assert!(mgr
+            .change_master_password("strong-password-9", "another-pass-123")
+            .is_err());
     }
 
     #[test]
     fn nex6_recovery_resets_method_and_data_survives() {
         let (_dir, mgr) = test_vault(15);
         let init = mgr
-            .initialize_with_method("pin_password", None, Some("strong-password-9"), Some("1357"), None)
+            .initialize_with_method(
+                "pin_password",
+                None,
+                Some("strong-password-9"),
+                Some("1357"),
+                None,
+            )
             .unwrap();
         let item = mgr
             .upsert_item(VaultItemInput {
@@ -2584,18 +2734,22 @@ mod tests {
                     password: "".into(),
                     url: "".into(),
                     notes: "sealed data".into(),
-                credential_type: String::new(),
+                    credential_type: String::new(),
                     custom_fields: HashMap::new(),
                 },
             })
             .unwrap();
         mgr.lock().unwrap();
 
-        let rec = mgr.recover_with_key(&init.recovery_key, "recovered-pass-1").unwrap();
+        let rec = mgr
+            .recover_with_key(&init.recovery_key, "recovered-pass-1")
+            .unwrap();
         assert_eq!(rec.status.auth_method, "password");
         // New master password unlocks; old PIN+password no longer applies.
         mgr.unlock("recovered-pass-1").unwrap();
-        let listed = mgr.list_items(Some("Recovery proof"), None, None, false).unwrap();
+        let listed = mgr
+            .list_items(Some("Recovery proof"), None, None, false)
+            .unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].id, item.id);
     }
@@ -2654,7 +2808,13 @@ mod tests {
             ))
             .unwrap();
         let b = mgr
-            .upsert_item(mk("Bank Portal", "code_password", "4821", "", "bank-pass-2"))
+            .upsert_item(mk(
+                "Bank Portal",
+                "code_password",
+                "4821",
+                "",
+                "bank-pass-2",
+            ))
             .unwrap();
         let c = mgr
             .upsert_item(mk("CI Token", "access_key", "", "", "ghp_16charkey_min"))
@@ -2686,10 +2846,10 @@ mod tests {
         assert_eq!(mail.data.email, "user@example.com");
     }
 
-
     fn entry(title: &str, url: &str, user: &str, password: &str) -> VaultItemInput {
         let mut data = VaultSecretPayload::default();
-        (data.title, data.url, data.username, data.password) = (title.into(), url.into(), user.into(), password.into());
+        (data.title, data.url, data.username, data.password) =
+            (title.into(), url.into(), user.into(), password.into());
         VaultItemInput {
             id: None,
             category: "Website Logins".into(),
@@ -2704,32 +2864,53 @@ mod tests {
     fn an_old_copy_does_not_undo_newer_changes() {
         let (dir, vault) = test_vault(5);
         vault.initialize("correct-horse-battery").unwrap();
-        let a = vault.upsert_item(entry("Posta", "https://mail.example", "anna", "vecchia-1")).unwrap();
-        let b = vault.upsert_item(entry("Banca", "https://bank.example", "anna", "banca-1")).unwrap();
+        let a = vault
+            .upsert_item(entry("Posta", "https://mail.example", "anna", "vecchia-1"))
+            .unwrap();
+        let b = vault
+            .upsert_item(entry("Banca", "https://bank.example", "anna", "banca-1"))
+            .unwrap();
         let file = dir.path().join("c.nxvault");
-        vault.export_encrypted_backup("password della copia", &file).unwrap();
+        vault
+            .export_encrypted_backup("password della copia", &file)
+            .unwrap();
         let mut changed = entry("Posta", "https://mail.example", "anna", "nuova-2");
         changed.id = Some(a.id.clone());
         vault.upsert_item(changed).unwrap();
         vault.delete_item(&b.id).unwrap();
-        assert_eq!(vault.restore_encrypted_backup("password della copia", &file).unwrap(), (1, 1));
+        assert_eq!(
+            vault
+                .restore_encrypted_backup("password della copia", &file)
+                .unwrap(),
+            (1, 1)
+        );
         let all = vault.list_items(None, None, None, false).unwrap();
         let get = |id: &str| all.iter().find(|i| i.id == id).unwrap();
         assert_eq!(get(&a.id).data.password, "nuova-2");
         assert_eq!(get(&b.id).data.password, "banca-1");
-        assert_eq!((&get(&b.id).created_at, &get(&b.id).updated_at), (&b.created_at, &b.updated_at));
+        assert_eq!(
+            (&get(&b.id).created_at, &get(&b.id).updated_at),
+            (&b.created_at, &b.updated_at)
+        );
     }
 
     #[test]
     fn one_damaged_entry_does_not_hide_the_others() {
         let (_dir, vault) = test_vault(5);
         vault.initialize("correct-horse-battery").unwrap();
-        let a = vault.upsert_item(entry("Posta", "", "anna", "uno")).unwrap();
-        vault.upsert_item(entry("Banca", "", "anna", "due")).unwrap();
+        let a = vault
+            .upsert_item(entry("Posta", "", "anna", "uno"))
+            .unwrap();
+        vault
+            .upsert_item(entry("Banca", "", "anna", "due"))
+            .unwrap();
         vault
             .db
             .with_conn(|c| {
-                c.execute("UPDATE vault_items SET ciphertext_b64 = 'AAAA' WHERE id = ?1", params![a.id])?;
+                c.execute(
+                    "UPDATE vault_items SET ciphertext_b64 = 'AAAA' WHERE id = ?1",
+                    params![a.id],
+                )?;
                 Ok(())
             })
             .unwrap();
@@ -2745,11 +2926,23 @@ mod tests {
     #[test]
     fn the_recovery_key_can_be_replaced_and_files_are_added_once() {
         let (_dir, vault) = test_vault(5);
-        let first = vault.initialize("correct-horse-battery").unwrap().recovery_key;
+        let first = vault
+            .initialize("correct-horse-battery")
+            .unwrap()
+            .recovery_key;
         assert!(vault.new_recovery_key("wrong-password").is_err());
-        let second = vault.new_recovery_key("correct-horse-battery").unwrap().recovery_key;
+        let second = vault
+            .new_recovery_key("correct-horse-battery")
+            .unwrap()
+            .recovery_key;
         assert_ne!(first, second);
-        let list = || vec![entry("Sito", "https://www.sito.example/login", "anna", "x1"), entry("sito.example", "https://sito.example", "Anna", "x1"), entry("Altro", "", "anna", "x1")];
+        let list = || {
+            vec![
+                entry("Sito", "https://www.sito.example/login", "anna", "x1"),
+                entry("sito.example", "https://sito.example", "Anna", "x1"),
+                entry("Altro", "", "anna", "x1"),
+            ]
+        };
         assert_eq!(vault.import_items(list()).unwrap(), (2, 1));
         assert_eq!(vault.import_items(list()).unwrap(), (0, 3));
         vault.lock().unwrap();

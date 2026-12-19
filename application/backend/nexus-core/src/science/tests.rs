@@ -221,4 +221,3 @@ fn the_checker_reads_the_result_in_the_answer() {
         "a wrong number gets the verified working appended"
     );
 }
-

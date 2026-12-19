@@ -23,7 +23,62 @@ fn invalid(s: &str) -> NexusError {
     NexusError::Validation(s.into())
 }
 fn setup() -> NexusError {
-    NexusError::Validation("Open AI settings and choose a running local Ollama model.".into())
+    NexusError::Validation(
+        "Ollama is not running on this computer. Start it, or choose one of your AIs in NEXUS AI."
+            .into(),
+    )
+}
+
+/// Who edits: the model on this computer (Ollama) or one of your own AI services.
+pub(crate) enum Target {
+    Local,
+    Api {
+        base: String,
+        key: Option<String>,
+        model: String,
+        name: String,
+    },
+}
+
+/// The edit inside a reply, also when the model wraps it in fences or thinking, names the
+/// text field differently, or sends the plain text.
+fn edited_in(content: &str) -> Option<Edited> {
+    let mut t = content.to_string();
+    while let (Some(a), Some(b)) = (t.find("<think>"), t.find("</think>")) {
+        if b < a {
+            break;
+        }
+        t.replace_range(a..b + "</think>".len(), "");
+    }
+    let t = t.trim();
+    if let (Some(a), Some(b)) = (t.find('{'), t.rfind('}')) {
+        if b > a {
+            if let Ok(v) = serde_json::from_str::<Value>(&t[a..=b]) {
+                let text = ["text", "rewritten", "output", "result", "edited"]
+                    .iter()
+                    .find_map(|k| v[*k].as_str())
+                    .unwrap_or_default()
+                    .to_string();
+                let changes = v["changes"]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|c| serde_json::from_value::<Change>(c.clone()).ok())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if !text.trim().is_empty() {
+                    return Some(Edited { text, changes });
+                }
+            }
+        }
+    }
+    // Plain prose back: that is the edit, without the list of changes.
+    let plain = t.trim_start_matches("```").trim_end_matches("```").trim();
+    (!plain.is_empty() && !plain.starts_with('{')).then(|| Edited {
+        text: plain.to_string(),
+        changes: Vec::new(),
+    })
 }
 
 #[derive(Deserialize)]
@@ -34,7 +89,7 @@ pub(crate) struct Request {
     voice_sample: Option<String>,
     run_id: Option<Uuid>,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 struct Change {
     before: String,
     after: String,
@@ -176,17 +231,58 @@ impl Humanizer {
             .and_then(|mut jobs| jobs.get_mut(&id)?.stop.take())
             .is_some_and(|tx| tx.send(()).is_ok())
     }
-    pub(crate) async fn run(&self, cfg: AiRuntimeConfig, req: Request) -> NexusResult<Value> {
-        let endpoint = url::Url::parse(&cfg.endpoint_url).map_err(|_| setup())?;
-        if cfg.selected_model.trim().is_empty()
-            || !matches!(
+    pub(crate) async fn run(
+        &self,
+        cfg: AiRuntimeConfig,
+        target: Target,
+        req: Request,
+    ) -> NexusResult<Value> {
+        let http = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(300))
+            .build()?;
+        // The local model: the one chosen in NEXUS AI, or with Auto the first one installed.
+        let local_model = if matches!(target, Target::Local) {
+            let endpoint = url::Url::parse(&cfg.endpoint_url).map_err(|_| setup())?;
+            if !matches!(
                 endpoint.host_str(),
                 Some("127.0.0.1" | "localhost" | "[::1]")
-            )
-            || !matches!(endpoint.scheme(), "http" | "https")
-        {
-            return Err(setup());
-        }
+            ) || !matches!(endpoint.scheme(), "http" | "https")
+            {
+                return Err(setup());
+            }
+            let chosen = cfg.selected_model.trim();
+            if !chosen.is_empty()
+                && !chosen.eq_ignore_ascii_case("auto")
+                && !chosen.starts_with("api:")
+            {
+                chosen.to_string()
+            } else {
+                let tags: Value = http
+                    .get(format!(
+                        "{}/api/tags",
+                        cfg.endpoint_url.trim_end_matches('/')
+                    ))
+                    .timeout(Duration::from_secs(8))
+                    .send()
+                    .await
+                    .map_err(|_| setup())?
+                    .json()
+                    .await
+                    .map_err(|_| setup())?;
+                tags["models"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|m| m["name"].as_str())
+                    .find(|n| !n.contains("embed"))
+                    .map(str::to_string)
+                    .ok_or_else(|| invalid("No model is installed in Ollama yet. Download one in NEXUS AI › Settings."))?
+            }
+        } else {
+            String::new()
+        };
         let text = req.text.trim();
         if text.is_empty() || text.len() > 160000 {
             return Err(invalid("Enter text of up to 160 KB."));
@@ -220,11 +316,6 @@ impl Humanizer {
             );
         }
         let _cleanup = Cleanup(self.clone(), id);
-        let http = reqwest::Client::builder()
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(180))
-            .build()?;
         let system=format!("{SKILL}\n\n{RULES}\nLanguage: {lang}. Strength: {strength}. Return only the required JSON object.");
         let work = async {
             let mut output = Vec::new();
@@ -235,28 +326,81 @@ impl Humanizer {
                 for attempt in 0..2 {
                     let input =
                         json!({"text":original,"voice_sample":sample,"check_these_literals":check});
-                    let body = json!({"model":cfg.selected_model,"stream":false,"think":false,"format":"json","keep_alive":cfg.keep_alive,"options":{"num_ctx":cfg.num_ctx,"temperature":0.2},"messages":[{"role":"system","content":system},{"role":"user","content":input.to_string()}]});
-                    let res = http
-                        .post(format!(
-                            "{}/api/chat",
-                            cfg.endpoint_url.trim_end_matches('/')
-                        ))
-                        .json(&body)
-                        .send()
-                        .await
-                        .map_err(|_| setup())?;
-                    if !res.status().is_success() {
-                        return Err(setup());
-                    }
-                    let data: Value = res
-                        .json()
-                        .await
-                        .map_err(|_| invalid("The local model returned an unreadable reply."))?;
-                    let edited: Edited =
-                        serde_json::from_str(data["message"]["content"].as_str().unwrap_or(""))
-                            .map_err(|_| {
-                                invalid("The local model did not return an edit. Try again.")
+                    let content = match &target {
+                        Target::Local => {
+                            let body = json!({"model":local_model,"stream":false,"think":false,"format":"json","keep_alive":cfg.keep_alive,"options":{"num_ctx":cfg.num_ctx,"temperature":0.2},"messages":[{"role":"system","content":system},{"role":"user","content":input.to_string()}]});
+                            let res = http
+                                .post(format!("{}/api/chat", cfg.endpoint_url.trim_end_matches('/')))
+                                .json(&body)
+                                .send()
+                                .await
+                                .map_err(|e| if e.is_timeout() { invalid("The local model took more than 5 minutes for one part. Try Light, or a smaller model.") } else { setup() })?;
+                            let code = res.status().as_u16();
+                            if code == 404 {
+                                return Err(invalid(&format!("The model “{local_model}” is not installed in Ollama. Download it or choose another in NEXUS AI.")));
+                            }
+                            if !res.status().is_success() {
+                                return Err(invalid(&format!("Ollama answered {code}. Try again, or choose another model in NEXUS AI.")));
+                            }
+                            let data: Value = res.json().await.map_err(|_| {
+                                invalid("The local model returned an unreadable reply.")
                             })?;
+                            data["message"]["content"]
+                                .as_str()
+                                .unwrap_or("")
+                                .to_string()
+                        }
+                        Target::Api {
+                            base,
+                            key,
+                            model,
+                            name,
+                        } => {
+                            let body = json!({"model":model,"stream":false,"temperature":0.2,"max_tokens":8000,"messages":[{"role":"system","content":format!("{system}\nAnswer with the JSON object only.")},{"role":"user","content":input.to_string()}]});
+                            let mut r = http
+                                .post(format!("{}/chat/completions", base.trim_end_matches('/')))
+                                .json(&body);
+                            if let Some(k) = key {
+                                r = r.bearer_auth(k);
+                            }
+                            let res = r.send().await.map_err(|e| {
+                                if e.is_timeout() {
+                                    invalid(&format!(
+                                        "{name} took more than 5 minutes for one part. Try again."
+                                    ))
+                                } else {
+                                    invalid(&format!(
+                                        "{name} did not answer. Check the connection."
+                                    ))
+                                }
+                            })?;
+                            let code = res.status().as_u16();
+                            if code == 401 || code == 403 {
+                                return Err(invalid(&format!(
+                                    "{name} did not accept the key. Check it in NEXUS AI › My AIs."
+                                )));
+                            }
+                            if !res.status().is_success() {
+                                return Err(invalid(&format!(
+                                    "{name} answered {code}. Try again or choose another model."
+                                )));
+                            }
+                            let data: Value = res
+                                .json()
+                                .await
+                                .map_err(|_| invalid("The model returned an unreadable reply."))?;
+                            data["choices"][0]["message"]["content"]
+                                .as_str()
+                                .unwrap_or("")
+                                .to_string()
+                        }
+                    };
+                    let Some(edited) = edited_in(&content) else {
+                        if attempt == 0 {
+                            continue;
+                        }
+                        return Err(invalid("The model did not return an edit twice. Try again, or choose another model."));
+                    };
                     if edited.text.trim().is_empty() {
                         return Err(invalid(
                             "The model returned empty text. Your original was not changed.",
@@ -351,17 +495,21 @@ mod tests {
         let h = Humanizer::default();
         let id = Uuid::new_v4();
         assert_eq!(
-            h.run(cfg.clone(), request("A total of 12", id))
+            h.run(cfg.clone(), Target::Local, request("A total of 12", id))
                 .await
                 .unwrap()["kept_ok"],
             true
         );
         assert_eq!(calls.load(Ordering::Relaxed), 2);
-        let r = h.run(cfg.clone(), request("Always 12", id)).await.unwrap();
+        let r = h
+            .run(cfg.clone(), Target::Local, request("Always 12", id))
+            .await
+            .unwrap();
         assert_eq!(r["kept_ok"], false);
         assert_eq!(calls.load(Ordering::Relaxed), 4);
         let worker = h.clone();
-        let wait = tokio::spawn(async move { worker.run(cfg, request("Wait", id)).await });
+        let wait =
+            tokio::spawn(async move { worker.run(cfg, Target::Local, request("Wait", id)).await });
         entered.notified().await;
         assert_eq!(h.progress(id)["total"], 1);
         assert!(h.cancel(id));
