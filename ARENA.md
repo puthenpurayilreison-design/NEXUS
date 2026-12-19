@@ -1,6 +1,6 @@
 # ARENA: parti da qui
 
-Aggiornata alla **1.0.0.54**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
+Aggiornata alla **1.0.0.55**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
 
 Per capire il progetto intero c'è **[documentation/CODE_MAP.md](documentation/CODE_MAP.md)**, in inglese: come parlano pagina e motore, il percorso di ogni azione dal clic al disco, e l'elenco di **tutti i file** e di **tutti i comandi del motore**, rifatto dal codice a ogni `./nexus check`. Se fai così, una modifica piccola prende **10 minuti**, non ore.
 
@@ -22,7 +22,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.55` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.56` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -34,7 +34,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.55
+./nexus new 1.0.0.56
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -98,8 +98,8 @@ Percorsi da `application/frontend/src/`.
 | PDF Studio › Searchable (OCR offline, italiano e inglese) | `modules/pdf/SearchTab.tsx`, `utils/ocr.ts`, `public/ocr/` (copiati da `scripts/ocr-assets.mjs`) | `ocr_layer.rs`, `pdf_studio.rs` (`searchable`) |
 | Foto più leggere (mozjpeg, oxipng) | — | `pictures.rs` (`encode_jpeg`, `optimize_png`), `compressor.rs` |
 | NEXUS Transfers | `modules/Transfers.tsx`, `modules/settings/PixelAccount.tsx`, `share/index.html` | `transfers.rs`, `transfers/jobs.rs` |
-| Agent AI: le schede, servizi AI (API), squadra di agenti (Nexus Workflow), Multibrain automatico, GitHub | `modules/Agents.tsx`, `styles/agents.css` | `agents/mod.rs` (servizi, chiavi, comandi), `agents/run.rs` (piano, passi, revisori), `agents/multibrain.rs` (squadra automatica), `agents/github.rs` |
-| Agent AI › Chat | `modules/agentai/ChatTab.tsx`, `styles/agentai.css` | `agents/build.rs` (`chat_answer`) |
+| Agent AI: le schede, servizi AI (API), squadra di agenti (Nexus Workflow), Multibrain automatico, GitHub | `modules/Agents.tsx`, `styles/agents.css` | `agents/mod.rs` (servizi, chiavi, comandi), `agents/run.rs` (piano, passi, revisori), `agents/multibrain.rs` (squadra automatica, lavori scelti a mano: `JOBS`, `apply_pins`), `agents/github.rs` |
+| Agent AI › Chat (parola per parola) | `modules/agentai/ChatTab.tsx`, `styles/agentai.css` | `agents/chat.rs` (`chat_stream`), `POST /api/agents/chat/stream` in `nexus-host/src/main.rs` |
 | Agent AI › Agent: app, siti, interfacce, video 2D; controlli, revisore, MP4; Send to / Open from GitHub | `modules/agentai/BuildTab.tsx`, `modules/agentai/GitHubSheets.tsx`, `modules/agentai/Stage.tsx`, `public/stage.html` (pagina isolata: errori a runtime, fotogrammi), `styles/agentai.css` | `agents/build.rs` (istruzioni, `problems`, revisione, `video_*` con FFmpeg); cartelle scelte in `lib.rs` (`dispatch`) |
 | Temp Mail, Temp Number | `modules/TempMail.tsx`, `modules/TempNumber.tsx` | `tempmail/`, `tempnumber/` |
 

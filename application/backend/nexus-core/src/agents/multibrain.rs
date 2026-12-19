@@ -8,13 +8,65 @@ use super::run::{Member, Team};
 use super::Agents;
 use crate::error::{NexusError, NexusResult};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AutoTeam {
     pub team: Team,
     /// Why each role got its model, in plain words.
     pub why: Vec<String>,
+    /// The job of each member of `team.members`, in the same order (see `JOBS`).
+    pub slots: Vec<String>,
+    /// Agent AI › Agent: the builder and the design reviewer.
+    pub agent: Vec<Member>,
+    /// The jobs you gave to a model yourself: job → `api:<service>:<model>`.
+    pub pins: Value,
+}
+
+/// Every job a model can be given, with its role and its name for the person.
+pub(crate) const JOBS: &[(&str, &str, &str)] = &[
+    ("planner", "planner", "Planner"),
+    ("researcher", "researcher", "Researcher"),
+    ("coder", "coder", "Coder"),
+    ("writer", "writer", "Writer"),
+    ("reviewer", "reviewer", "Reviewer"),
+    ("reviewer2", "reviewer", "Second reviewer"),
+    ("check_researcher", "researcher", "Double check: researcher"),
+    ("check_coder", "coder", "Double check: coder"),
+    ("builder", "coder", "Agent: builder"),
+    ("design_reviewer", "reviewer", "Agent: design reviewer"),
+];
+
+/// Your choices win over the automatic ones. A job that the automatic team leaves out
+/// (a second reviewer, the double check) is added when you give it a model.
+pub(crate) fn apply_pins(auto: &mut AutoTeam, pins: &Value, providers: &[String]) {
+    let Some(map) = pins.as_object() else { return };
+    for (slot, role, name) in JOBS {
+        let Some((p, m)) = map
+            .get(*slot)
+            .and_then(|v| v.as_str())
+            .and_then(|v| v.strip_prefix("api:"))
+            .and_then(|r| r.split_once(':'))
+            .filter(|(p, m)| providers.iter().any(|x| x == p) && !m.trim().is_empty())
+        else {
+            continue;
+        };
+        let chosen = Member { role: (*role).into(), provider: p.into(), model: m.into() };
+        if let Some(a) = ["builder", "design_reviewer"].iter().position(|x| x == slot) {
+            if let Some(x) = auto.agent.get_mut(a) {
+                *x = chosen;
+            }
+        } else if let Some(i) = auto.slots.iter().position(|x| x == slot) {
+            auto.team.members[i] = chosen;
+        } else {
+            auto.team.members.push(chosen);
+            auto.slots.push((*slot).into());
+            if slot.starts_with("check_") {
+                auto.team.double_check = true;
+            }
+        }
+        auto.why.push(format!("{name}: {m}, chosen by you."));
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -188,11 +240,13 @@ pub(crate) fn build(mut list: Vec<Candidate>) -> NexusResult<AutoTeam> {
         member("writer", &researcher),
         member("reviewer", &reviewer),
     ];
+    let mut slots: Vec<String> = ["planner", "researcher", "coder", "writer", "reviewer"].map(String::from).to_vec();
     // A second reviewer of yet another family, when there is one.
     if let Some(second) = list.iter().find(|c| {
         c.family != reviewer.family && !workers.contains(&c.family) && c.model != reviewer.model
     }) {
         members.push(member("reviewer", second));
+        slots.push("reviewer2".into());
         why.push(format!(
             "Second reviewer: {}. Both must agree before a result counts.",
             second.model
@@ -206,17 +260,21 @@ pub(crate) fn build(mut list: Vec<Candidate>) -> NexusResult<AutoTeam> {
     let double_check = other.is_some();
     if let Some(o) = &other {
         members.push(member("researcher", o));
+        slots.push("check_researcher".into());
         let other_coder = list
             .iter()
             .find(|c| c.model != coder.model && (c.coder || c.strength >= coder.strength - 2.0))
             .cloned()
             .unwrap_or_else(|| o.clone());
         members.push(member("coder", &other_coder));
+        slots.push("check_coder".into());
         why.push(format!("Double check: {} and {} also do each step on their own; the reviewers keep the better result.", o.model, other_coder.model));
     } else {
         why.push("Double check is off: it needs a second good model.".into());
     }
     members.truncate(8);
+    slots.truncate(8);
+    let agent = vec![member("coder", &coder), member("reviewer", &reviewer)];
     Ok(AutoTeam {
         team: Team {
             members,
@@ -224,6 +282,9 @@ pub(crate) fn build(mut list: Vec<Candidate>) -> NexusResult<AutoTeam> {
             parallel: 3,
         },
         why,
+        slots,
+        agent,
+        pins: Value::Object(Default::default()),
     })
 }
 
@@ -278,6 +339,77 @@ impl Agents {
                 }
             }
         }
-        build(list)
+        let mut auto = build(list)?;
+        let pins = self.get_kv("team_pins")?.unwrap_or_else(|| json!({}));
+        let ids: Vec<String> = providers.iter().map(|p| p.id.clone()).collect();
+        apply_pins(&mut auto, &pins, &ids);
+        auto.pins = pins;
+        Ok(auto)
+    }
+
+    /// Gives a job to a model (`api:<service>:<model>`), or back to the automatic choice (null).
+    pub fn pin_job(&self, slot: &str, model: Option<&str>) -> NexusResult<Value> {
+        if !JOBS.iter().any(|(s, _, _)| *s == slot) {
+            return Err(NexusError::Validation("That job does not exist.".into()));
+        }
+        let mut pins = self.get_kv("team_pins")?.unwrap_or_else(|| json!({}));
+        if !pins.is_object() {
+            pins = json!({});
+        }
+        match model.map(str::trim).filter(|m| !m.is_empty() && *m != "auto") {
+            Some(m) => {
+                let ok = m
+                    .strip_prefix("api:")
+                    .and_then(|r| r.split_once(':'))
+                    .is_some_and(|(p, model)| self.provider(p).is_ok() && !model.trim().is_empty() && model.len() <= 200);
+                if !ok {
+                    return Err(NexusError::Validation("Choose a model of one of your AI services.".into()));
+                }
+                pins[slot] = json!(m);
+            }
+            None => {
+                if let Some(o) = pins.as_object_mut() {
+                    o.remove(slot);
+                }
+            }
+        }
+        self.set_kv("team_pins", &pins)?;
+        Ok(pins)
+    }
+}
+
+#[cfg(test)]
+mod pin_tests {
+    use super::*;
+
+    fn one_family() -> AutoTeam {
+        // Only one model: no second reviewer, no double check.
+        build(vec![candidate("nv", "nvidia/nemotron-3-ultra-550b")]).unwrap()
+    }
+
+    #[test]
+    fn your_choice_wins_and_missing_jobs_are_added() {
+        let mut auto = one_family();
+        assert_eq!(auto.slots, ["planner", "researcher", "coder", "writer", "reviewer"]);
+        assert_eq!(auto.agent.len(), 2);
+        assert!(!auto.team.double_check);
+        let pins = json!({
+            "coder": "api:groq:qwen3-coder-480b",
+            "reviewer2": "api:groq:kimi-k3",
+            "check_coder": "api:nv:glm-5",
+            "builder": "api:groq:qwen3-coder-480b",
+            "design_reviewer": "api:gone:x",
+        });
+        apply_pins(&mut auto, &pins, &["nv".into(), "groq".into()]);
+        let at = |slot: &str| &auto.team.members[auto.slots.iter().position(|s| s == slot).unwrap()];
+        assert_eq!(at("coder").model, "qwen3-coder-480b");
+        assert_eq!(at("coder").provider, "groq");
+        assert_eq!(at("reviewer2").role, "reviewer");
+        assert_eq!(at("check_coder").role, "coder");
+        assert!(auto.team.double_check, "a double check job turns it on");
+        assert_eq!(auto.agent[0].model, "qwen3-coder-480b");
+        assert_eq!(auto.agent[1].model, "nvidia/nemotron-3-ultra-550b", "a removed service is ignored");
+        assert_eq!(auto.team.members.len(), auto.slots.len());
+        assert!(auto.why.iter().any(|w| w.contains("chosen by you")));
     }
 }

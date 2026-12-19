@@ -4,7 +4,19 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.54 (attuale)
+## 1.0.0.55 (attuale)
+
+### Novità
+
+- **Chat di Agent AI parola per parola.** La risposta compare mentre il modello la scrive, con un cursore alla fine, come in NEXUS AI. Il ragionamento del modello (`<think>` o reasoning a parte) resta nascosto. **Stop** tiene quello che era già scritto e chiude subito la richiesta al servizio. Un servizio che non manda a pezzi dà la risposta tutta insieme, come prima.
+- **Scegli tu quale AI fa quale lavoro.** In Agent AI › Team, con Multibrain acceso, ogni lavoro ha il suo menu: **Automatic** (la scelta di NEXUS) oppure un modello che scegli tu, tra i tuoi modelli della Chat e quelli già nella squadra. I lavori sono: Planner, Researcher, Coder, Writer, Reviewer, Second reviewer, Double check (researcher e coder) e, per l'Agent, **Builder** e **Design reviewer**. Un lavoro spento (per esempio il secondo revisore) si accende scegliendogli un modello. Accanto c'è "Chosen by you", e **All automatic** rimette tutto com'era. Le scelte valgono per Nexus Workflow e per l'Agent.
+
+### Progetto
+
+- Nuovo `agents/chat.rs` (`chat_stream`, `chat_messages`) e `POST /api/agents/chat/stream` nel programma (NDJSON come NEXUS AI). Multibrain: `JOBS`, `apply_pins`, `pin_job`, comando `agents_team_pin`, `AutoTeam` con `slots`, `agent` e `pins`. L'Agent prende builder e revisore da lì.
+- Test: motore (le scelte vincono, un lavoro mancante si aggiunge, un servizio tolto si ignora; ultimi 24 messaggi della chat) e `agents` (parole che arrivano una per volta, ragionamento nascosto, Stop che chiude anche il servizio, lavori scelti a mano e All automatic).
+
+## 1.0.0.54
 
 ### Novità
 

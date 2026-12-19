@@ -607,3 +607,54 @@ html[data-user-motion-off='true'] :is(.aa-msg, .aa-live, .aa-log li, .aa-result,
 .aa-gh-list small {
   color: var(--text-muted);
 }
+
+/* The answer being written: a soft caret after the last word. */
+.aa-live-msg {
+  position: relative;
+}
+.aa-live-msg > :first-child > :last-child {
+  display: inline;
+}
+.aa-caret {
+  display: inline-block;
+  width: 8px;
+  height: 17px;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  border-radius: 2px;
+  background: var(--nexus-accent);
+  animation: aa-caret 1s steps(2, start) infinite;
+}
+@keyframes aa-caret {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aa-caret {
+    animation: none;
+  }
+}
+html[data-user-motion-off='true'] .aa-caret {
+  animation: none;
+}
+
+/* Team: a job you gave to a model yourself. */
+.ag-mine {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nexus-accent) 18%, transparent);
+  color: var(--nexus-accent-ink);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 620;
+  vertical-align: 1px;
+}
+.ag-body[data-tab='team'] .rw-end select {
+  max-width: 230px;
+}
+.ag-bar-end {
+  display: inline-flex;
+  gap: 8px;
+}

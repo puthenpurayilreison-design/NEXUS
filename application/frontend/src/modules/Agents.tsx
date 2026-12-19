@@ -1006,7 +1006,32 @@ const DEFAULT_ROLES: Role[] = ['planner', 'researcher', 'coder', 'reviewer'];
 interface AutoTeam {
   team: Team;
   why: string[];
+  /** The job of each member, in the same order. */
+  slots: string[];
+  /** Agent AI › Agent: builder and design reviewer. */
+  agent: Member[];
+  /** Jobs you gave to a model: job → api:<service>:<model>. */
+  pins: Record<string, string>;
 }
+interface ChatModelItem {
+  id: string;
+  model: string;
+  provider: string;
+  provider_name: string;
+}
+/** Every job, with its role (for the icon) and what it does. */
+const JOBS: { slot: string; role: Role; name: string; job: string; agent?: boolean }[] = [
+  { slot: 'planner', role: 'planner', name: 'Planner', job: 'Splits the goal into steps' },
+  { slot: 'researcher', role: 'researcher', name: 'Researcher', job: 'Finds facts, reads files' },
+  { slot: 'coder', role: 'coder', name: 'Coder', job: 'Writes the files' },
+  { slot: 'writer', role: 'writer', name: 'Writer', job: 'Writes text for people' },
+  { slot: 'reviewer', role: 'reviewer', name: 'Reviewer', job: 'Checks every result' },
+  { slot: 'reviewer2', role: 'reviewer', name: 'Second reviewer', job: 'Must agree with the first' },
+  { slot: 'check_researcher', role: 'researcher', name: 'Double check: researcher', job: 'Does each step again on its own' },
+  { slot: 'check_coder', role: 'coder', name: 'Double check: coder', job: 'Writes each file again on its own' },
+  { slot: 'builder', role: 'coder', name: 'Builder', job: 'Builds apps, websites and videos', agent: true },
+  { slot: 'design_reviewer', role: 'reviewer', name: 'Design reviewer', job: 'Checks what the builder made', agent: true },
+];
 
 function TeamTab(props: {
   providers: Provider[];
@@ -1054,47 +1079,135 @@ function TeamTab(props: {
   );
 }
 
+/** The team Multibrain builds, and for every job a menu: Automatic, or the model you choose. */
 function AutoPreview({ providers }: { providers: Provider[] }) {
   const [auto, setAuto] = useState<AutoTeam | null>(null);
+  const [models, setModels] = useState<ChatModelItem[]>([]);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState('');
   const load = useCallback(() => {
     setError('');
     setAuto(null);
     nexusRpc<AutoTeam>('agents_auto_team')
       .then(setAuto)
       .catch((e) => setError(say(e)));
+    nexusRpc<ChatModelItem[]>('agents_chat_models')
+      .then(setModels)
+      .catch(() => setModels([]));
   }, []);
   useEffect(load, [load]);
   const name = (id: string) => providers.find((p) => p.id === id)?.name ?? '';
+  const pin = async (slot: string, model: string | null) => {
+    setSaving(slot);
+    setError('');
+    try {
+      setAuto(await nexusRpc<AutoTeam>('agents_team_pin', { slot, model }));
+    } catch (e) {
+      setError(say(e));
+    } finally {
+      setSaving('');
+    }
+  };
+  // What a job can be given: your chat models and every model already in the team.
+  const choices = useMemo(() => {
+    const out = new Map<string, string>();
+    for (const m of models) out.set(m.id, `${shortModel(m.model)} · ${m.provider_name}`);
+    for (const m of [...(auto?.team.members ?? []), ...(auto?.agent ?? [])]) {
+      const id = `api:${m.provider}:${m.model}`;
+      if (!out.has(id)) out.set(id, `${shortModel(m.model)} · ${name(m.provider)}`);
+    }
+    for (const id of Object.values(auto?.pins ?? {})) {
+      if (!out.has(id)) out.set(id, `${shortModel(id.split(':').slice(2).join(':'))} · ${name(id.split(':')[1])}`);
+    }
+    return [...out.entries()];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [models, auto, providers]);
+  const memberOf = (slot: string): Member | undefined => {
+    if (!auto) return undefined;
+    if (slot === 'builder') return auto.agent[0];
+    if (slot === 'design_reviewer') return auto.agent[1];
+    const i = auto.slots.indexOf(slot);
+    return i >= 0 ? auto.team.members[i] : undefined;
+  };
+  const pinned = Object.keys(auto?.pins ?? {}).length;
+  const row = (j: (typeof JOBS)[number]) => {
+    const m = memberOf(j.slot);
+    const mine = auto?.pins[j.slot];
+    const I = ROLE[j.role].icon;
+    return (
+      <Row
+        key={j.slot}
+        title={
+          <>
+            {j.name}
+            {mine && <em className="ag-mine">Chosen by you</em>}
+          </>
+        }
+        note={m ? `${shortModel(m.model)} · ${name(m.provider)}` : `Off now: choose a model to add this job`}
+        icon={
+          <i className="ag-avatar" data-role={j.role}>
+            <I size={16} />
+          </i>
+        }
+      >
+        <Pick
+          testId={`agents-job-${j.slot}`}
+          aria-label={`Model for ${j.name}`}
+          value={mine ?? 'auto'}
+          disabled={saving === j.slot || !auto}
+          onChange={(e) => void pin(j.slot, e.target.value === 'auto' ? null : e.target.value)}
+        >
+          <option value="auto">Automatic</option>
+          {choices.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </Pick>
+      </Row>
+    );
+  };
   return (
-    <Group
-      title="The team Multibrain would build now"
-      testId="agents-auto-team"
-      end={
-        <button className="rw-btn" onClick={load}>
-          Check again
-        </button>
-      }
-      note={auto ? auto.why.join(' ') : undefined}
-    >
-      {!auto && !error && <Row title="Looking at your models…" />}
-      {error && <Row title={error} />}
-      {auto?.team.members.map((m, i) => {
-        const I = ROLE[m.role].icon;
-        return (
-          <Row
-            key={i}
-            title={ROLE[m.role].name}
-            note={`${shortModel(m.model)} · ${name(m.provider)}`}
-            icon={
-              <i className="ag-avatar" data-role={m.role}>
-                <I size={16} />
-              </i>
-            }
-          />
-        );
-      })}
-    </Group>
+    <>
+      <Group
+        title="Who does which job"
+        testId="agents-auto-team"
+        end={
+          <span className="ag-bar-end">
+            {pinned > 0 && (
+              <button
+                type="button"
+                className="rw-btn"
+                data-testid="agents-jobs-reset"
+                title={`${pinned} ${pinned === 1 ? 'job' : 'jobs'} chosen by you`}
+                onClick={async () => {
+                  for (const slot of Object.keys(auto?.pins ?? {})) await pin(slot, null);
+                }}
+              >
+                All automatic
+              </button>
+            )}
+            <button className="rw-btn" onClick={load}>
+              Check again
+            </button>
+          </span>
+        }
+        note={
+          auto
+            ? `${auto.why.join(' ')}${choices.length <= 1 ? ' More models here: in APIs, open a service and press “Use in Chat” on the ones you want.' : ''}`
+            : undefined
+        }
+      >
+        {!auto && !error && <Row title="Looking at your models…" />}
+        {error && <Row title={error} />}
+        {auto && JOBS.filter((j) => !j.agent).map(row)}
+      </Group>
+      {auto && (
+        <Group title="Agent AI › Agent" note="The builder makes apps, websites, interfaces and videos; the design reviewer, better from another model family, checks them.">
+          {JOBS.filter((j) => j.agent).map(row)}
+        </Group>
+      )}
+    </>
   );
 }
 

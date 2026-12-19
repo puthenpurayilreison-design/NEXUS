@@ -111,10 +111,17 @@ async function openai(req, res, path, send) {
     // NEXUS AI chat: an answer streamed as Server-Sent Events, word by word.
     gh.chats = (gh.chats || 0) + 1;
     res.writeHead(200, { 'content-type': 'text/event-stream' });
-    const words = ['Ciao! ', 'Sono ', 'il ', 'servizio ', 'finto, ', 'collegato ', 'con ', 'la ', 'tua ', 'chiave.'];
+    // Agent AI › Chat: slower, so the test sees the words arrive; "Scrivi tanto" goes on until Stop.
+    const agentChat = system.includes('You are Agent AI chat');
+    const long = agentChat && String(b.messages.filter((m) => m.role === 'user').at(-1)?.content).includes('Scrivi tanto');
+    const words = long ? Array.from({ length: 200 }, (_, i) => `parola${i} `) : ['Ciao! ', 'Sono ', 'il ', 'servizio ', 'finto, ', 'collegato ', 'con ', 'la ', 'tua ', 'chiave.'];
+    let closed = false;
+    res.on('close', () => { closed = true; if (long) gh.streamStopped = (gh.streamStopped || 0) + 1; });
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: 'The person greets me.' } }] })}\n\n`);
+    if (agentChat) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: '<think>hidden reasoning</think>' } }] })}\n\n`);
     for (const w of words) {
-      await wait(60);
+      await wait(agentChat ? 150 : 60);
+      if (closed) return;
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: w } }] })}\n\n`);
     }
     res.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 120, completion_tokens: 10 } })}\n\n`);

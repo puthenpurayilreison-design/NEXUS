@@ -256,6 +256,28 @@ async fn handle_ai_chat_stream(
     }
 }
 
+/// Agent AI › Chat, word by word (see `agents/chat.rs` in the engine).
+async fn handle_agents_chat_stream(State(engine): State<NexusEngine>, Json(req): Json<Value>) -> Response {
+    record_client_activity();
+    match engine.agents.chat_stream(req).await {
+        Ok(rx) => {
+            let byte_stream = futures_util::stream::unfold(rx, |mut rx| async move {
+                let line = rx.recv().await?;
+                record_client_activity();
+                Some((Ok::<Bytes, std::convert::Infallible>(Bytes::from(line)), rx))
+            });
+            Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, "application/x-ndjson; charset=utf-8")
+                .header(header::CACHE_CONTROL, "no-cache, no-transform")
+                .header("X-Accel-Buffering", "no")
+                .body(Body::from_stream(byte_stream))
+                .unwrap()
+        }
+        Err(err) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": err.to_payload()}))).into_response(),
+    }
+}
+
 async fn handle_ai_pull_stream(
     State(engine): State<NexusEngine>,
     Json(req): Json<AiPullModelRequest>,
@@ -1220,6 +1242,7 @@ async fn main() {
         .route("/api/rpc", post(handle_rpc))
         .route("/api/ai/chat/stream", post(handle_ai_chat_stream))
         .route("/api/ai/pull/stream", post(handle_ai_pull_stream))
+        .route("/api/agents/chat/stream", post(handle_agents_chat_stream))
         .route("/api/upload", post(handle_binary_upload))
         .route("/api/ws", get(handle_ws_presence))
         .route("/api/browser-capture", post(handle_browser_capture))

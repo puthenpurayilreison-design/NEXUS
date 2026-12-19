@@ -81,6 +81,25 @@ try {
   await t('agents-multibrain').setChecked(true, { force: true });
   await t('agents-auto-team').getByText('Reviewer', { exact: true }).first().waitFor();
   ok((await t('agents-auto-team').innerText()).includes('kimi-k3.1-pro'), 'reviewer from another family');
+  // 2b. Every job can be given to a model by hand; Automatic gives it back.
+  const kimi = await t('agents-job-builder').locator('option').evaluateAll((o) => o.map((x) => x.value).find((v) => v.includes('kimi')));
+  ok(!!kimi, 'the models of the team can be chosen');
+  await t('agents-job-builder').selectOption(kimi);
+  await p.getByText('Chosen by you').first().waitFor();
+  let auto2 = await rpc('agents_auto_team');
+  ok(auto2.agent[0].model === 'moonshotai/kimi-k3.1-pro' && auto2.pins.builder === kimi, 'the Agent builder is the chosen model');
+  ok(await t('agents-job-reviewer2').isEnabled(), 'a job that is off can be given a model');
+  await t('agents-job-check_coder').selectOption(kimi);
+  await until(async () => (await rpc('agents_auto_team')).slots.includes('check_coder'), 5000, 'pinned job');
+  auto2 = await rpc('agents_auto_team');
+  const i2 = auto2.slots.indexOf('check_coder');
+  ok(auto2.team.members[i2].model === 'moonshotai/kimi-k3.1-pro' && auto2.team.double_check, 'a job in the team, given by hand');
+  await assert.rejects(rpc('agents_team_pin', { slot: 'boss', model: kimi }), /does not exist/);
+  await assert.rejects(rpc('agents_team_pin', { slot: 'coder', model: 'api:nope:x' }), /one of your AI services/);
+  n += 2;
+  await t('agents-jobs-reset').click();
+  await until(async () => Object.keys((await rpc('agents_auto_team')).pins).length === 0, 8000, 'all automatic');
+  ok((await p.getByText('Chosen by you').count()) === 0, 'all automatic again');
 
   // 3. GitHub: connect, browse, an issue only after Create.
   await p.getByRole('radio', { name: 'GitHub' }).or(p.getByRole('tab', { name: 'GitHub' })).or(p.getByRole('button', { name: 'GitHub', exact: true })).first().click();
@@ -181,8 +200,23 @@ try {
   const calls = (await state()).calls;
   await t('agentai-input').fill('Ciao');
   await t('agentai-send').click();
+  // Word by word: part of the answer shows while the rest is still coming.
+  await t('agentai-writing').waitFor({ timeout: 10000 });
+  ok(await until(async () => {
+    const w = await t('agentai-writing').innerText().catch(() => '');
+    return w.includes('Ciao!') && !w.includes('chiave.');
+  }, 5000, 'a part of the answer'), 'the words appear while they are written');
   await until(async () => (await t('agentai-answer').last().innerText().catch(() => '')).includes('collegato con la tua chiave'), 15000, 'chat answer');
+  const answer = await t('agentai-answer').last().innerText();
+  ok(!answer.includes('hidden reasoning') && !answer.includes('greets me'), 'the reasoning stays hidden');
   ok((await state()).calls === calls + 1, 'one call to the service');
+  // Stop keeps what was written and closes the request to the service.
+  await t('agentai-input').fill('Scrivi tanto');
+  await t('agentai-send').click();
+  await until(async () => (await t('agentai-writing').innerText().catch(() => '')).includes('parola3'), 10000, 'long answer started');
+  await p.getByRole('button', { name: 'Stop', exact: true }).click();
+  await until(async () => (await t('agentai-answer').last().innerText().catch(() => '')).includes('(stopped)'), 5000, 'stopped answer kept');
+  ok(await until(async () => (await state()).streamStopped >= 1, 5000, 'request closed'), 'Stop also stops the service');
   ok((await t('agentai-chats').locator('li button').count()) >= 1, 'chat kept in the list');
 
   // 9. Agent AI › Agent: an app built, sent back by NEXUS (outside script) and by the reviewer, then shown.

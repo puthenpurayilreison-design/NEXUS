@@ -11,6 +11,7 @@
 //!   the person's "Approve".
 
 pub(crate) mod build;
+pub(crate) mod chat;
 pub(crate) mod github;
 pub(crate) mod multibrain;
 pub(crate) mod run;
@@ -706,6 +707,11 @@ impl Agents {
             "agents_chat_models" => json!(self.chat_models()?),
             "agents_chat_models_set" => json!(self.set_chat_models(&args["models"])?),
             "agents_auto_team" => serde_json::to_value(self.auto_team().await?).unwrap_or(Value::Null),
+            // A job given to a model by hand (null: back to the automatic choice).
+            "agents_team_pin" => {
+                self.pin_job(s("slot")?, args["model"].as_str())?;
+                serde_json::to_value(self.auto_team().await?).unwrap_or(Value::Null)
+            }
             "agents_team_get" => self.get_kv("team")?.unwrap_or(Value::Null),
             "agents_team_save" => {
                 let team: run::Team = serde_json::from_value(args["team"].clone()).map_err(|e| invalid(format!("The team is not complete: {e}")))?;

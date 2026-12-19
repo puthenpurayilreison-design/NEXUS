@@ -219,21 +219,13 @@ fn short(s: &str, n: usize) -> String {
 }
 
 impl Agents {
-    /// Builder and reviewer, from the same choice Multibrain makes: the coder builds and a
-    /// reviewer of another family checks.
+    /// Builder and reviewer: the jobs "Agent: builder" and "Agent: design reviewer" of the
+    /// team (automatic: the coder builds and a reviewer of another family checks).
     async fn build_pair(&self) -> NexusResult<((String, String), (String, String))> {
         let auto = self.auto_team().await?;
-        let pick = |role: &str| {
-            auto.team
-                .members
-                .iter()
-                .find(|m| m.role == role)
-                .map(|m| (m.provider.clone(), m.model.clone()))
-        };
-        let builder = pick("coder")
-            .or_else(|| pick("planner"))
-            .ok_or_else(|| invalid("Add an AI service and choose a model first."))?;
-        let reviewer = pick("reviewer").unwrap_or_else(|| builder.clone());
+        let take = |i: usize| auto.agent.get(i).map(|m| (m.provider.clone(), m.model.clone()));
+        let builder = take(0).ok_or_else(|| invalid("Add an AI service and choose a model first."))?;
+        let reviewer = take(1).unwrap_or_else(|| builder.clone());
         Ok((builder, reviewer))
     }
 
@@ -459,16 +451,7 @@ impl Agents {
             .filter(|(p, m)| !p.is_empty() && !m.trim().is_empty())
             .ok_or_else(|| invalid("Choose a model."))?;
         let p = self.provider(pid).map_err(|_| invalid("That AI service was removed. Choose another model."))?;
-        let mut messages = vec![json!({"role": "system", "content": "You are Agent AI chat inside NEXUS. Answer clearly and correctly, in the language of the person. Use Markdown. Say when you are not sure; never invent facts, numbers or links."})];
-        let list = args["messages"].as_array().cloned().unwrap_or_default();
-        if list.is_empty() {
-            return Err(invalid("Write a message."));
-        }
-        for m in list.iter().rev().take(24).rev() {
-            let role = if m["role"] == "assistant" { "assistant" } else { "user" };
-            let content = short(m["content"].as_str().unwrap_or_default(), 24_000);
-            messages.push(json!({"role": role, "content": content}));
-        }
+        let messages = super::chat::chat_messages(args)?;
         let stop = Stop::default();
         let reply = self.chat(pid, model, &messages, 4_000, &stop).await?;
         let think = regex::Regex::new(r"(?s)<think>.*?</think>").unwrap();

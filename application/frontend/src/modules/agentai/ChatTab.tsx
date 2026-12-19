@@ -21,6 +21,15 @@ interface Chat {
 }
 const KEY = 'nexus.agentai.chats';
 
+/** What the person sees: the model's own reasoning between <think> tags stays hidden,
+ *  also while it is still being written. */
+export function visible(text: string): string {
+  let out = text.replace(/<think>[\s\S]*?<\/think>/g, '');
+  const open = out.indexOf('<think>');
+  if (open >= 0) out = out.slice(0, open);
+  return out.replace(/^\s+/, '');
+}
+
 export function ChatTab({
   goApis,
   toAgent,
@@ -43,6 +52,9 @@ export function ChatTab({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // The answer being written: shown word by word, at most every 40 ms.
+  const [live, setLive] = useState<{ text: string; thinking: boolean } | null>(null);
+  const abort = useRef<AbortController | null>(null);
   const ask = useRef(0);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -65,7 +77,8 @@ export function ChatTab({
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
-  }, [chat?.messages.length, busy]);
+  }, [chat?.messages.length, busy, live?.text.length]);
+  useEffect(() => () => abort.current?.abort(), []);
 
   const store = (next: Chat[]) => setChats(saveList(KEY, next.slice(0, 30)));
   const pickModel = (id: string) => {
@@ -90,25 +103,111 @@ export function ChatTab({
     setText('');
     setBusy(true);
     const mine = ++ask.current;
-    try {
-      const r = await nexusRpc<{ text: string; model: string; provider_name: string }>('agents_chat_send', {
-        model: chosen.id,
-        messages: asked.messages.filter((m) => !m.error).map(({ role, content }) => ({ role, content })),
-      });
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    let got = '';
+    let shown = 0;
+    let timer = 0;
+    const paint = () => {
+      timer = 0;
       if (mine !== ask.current) return;
-      const answered = { ...asked, messages: [...asked.messages, { role: 'assistant' as const, content: r.text, model: `${shortModel(r.model)} · ${r.provider_name}` }] };
+      shown = got.length;
+      setLive({ text: visible(got), thinking: !visible(got).trim() });
+    };
+    const finish = (answer: string, model: string) => {
+      if (mine !== ask.current) return;
+      const answered = { ...asked, messages: [...asked.messages, { role: 'assistant' as const, content: answer, model }] };
       list = [answered, ...list.filter((c) => c.id !== answered.id)];
       store(list);
+    };
+    setLive({ text: '', thinking: true });
+    try {
+      const resp = await fetch('./api/agents/chat/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: chosen.id, messages: asked.messages.filter((m) => !m.error).map(({ role, content }) => ({ role, content })) }),
+        signal: ctrl.signal,
+      });
+      if (resp.status === 404) {
+        // An older engine: the whole answer at once.
+        const r = await nexusRpc<{ text: string; model: string; provider_name: string }>('agents_chat_send', {
+          model: chosen.id,
+          messages: asked.messages.filter((m) => !m.error).map(({ role, content }) => ({ role, content })),
+        });
+        finish(r.text, `${shortModel(r.model)} · ${r.provider_name}`);
+        return;
+      }
+      if (!resp.ok || !resp.body) {
+        const e = await resp.json().catch(() => null);
+        throw new Error(e?.error?.message || `The answer did not start (HTTP ${resp.status}).`);
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let label = `${shortModel(chosen.model)} · ${chosen.provider_name}`;
+      let ended = false;
+      while (!ended) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let nl: number;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const raw = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!raw) continue;
+          let ev: { type: string; text?: string; message?: string; model?: string; provider_name?: string; cut?: boolean };
+          try {
+            ev = JSON.parse(raw);
+          } catch {
+            continue;
+          }
+          if (ev.type === 'start' && ev.model) label = `${shortModel(ev.model)} · ${ev.provider_name}`;
+          else if (ev.type === 'delta' && ev.text) {
+            got += ev.text;
+            if (!timer && got.length !== shown) timer = window.setTimeout(paint, 40);
+          } else if (ev.type === 'error') {
+            if (visible(got).trim()) finish(visible(got).trim() + '\n\n_(stopped: ' + (ev.message || 'an error') + ')_', label);
+            throw new Error(ev.message || 'The answer stopped.');
+          } else if (ev.type === 'done') {
+            ended = true;
+            const answer = visible(got).trim() + (ev.cut ? '\n\n_(the model reached its length limit)_' : '');
+            if (!answer.trim()) throw new Error('The model sent an empty answer.');
+            finish(answer, label);
+          }
+        }
+      }
+      if (!ended && mine === ask.current) {
+        if (visible(got).trim()) finish(visible(got).trim(), label);
+        else throw new Error('The answer stopped before it started.');
+      }
     } catch (e) {
-      if (mine !== ask.current) return;
+      if (mine !== ask.current || ctrl.signal.aborted) return;
       setError(say(e));
     } finally {
-      if (mine === ask.current) setBusy(false);
+      clearTimeout(timer);
+      if (mine === ask.current) {
+        setBusy(false);
+        setLive(null);
+        abort.current = null;
+      }
     }
   };
+  // Stop keeps what was already written.
   const stop = () => {
+    const ctrl = abort.current;
+    const sofar = live?.text.trim();
     ask.current++;
+    ctrl?.abort();
+    abort.current = null;
     setBusy(false);
+    setLive(null);
+    if (sofar && chat) {
+      const id = chat.id;
+      setChats((cur) => {
+        const next = cur.map((c) => (c.id === id ? { ...c, messages: [...c.messages, { role: 'assistant' as const, content: `${sofar}\n\n_(stopped)_`, model: chosen ? `${shortModel(chosen.model)} · ${chosen.provider_name}` : undefined }] } : c));
+        return saveList(KEY, next.slice(0, 30));
+      });
+    }
   };
 
   return (
@@ -208,7 +307,13 @@ export function ChatTab({
                   )}
                 </div>
               ))}
-              {busy && (
+              {busy && live && !live.thinking && (
+                <div className="aa-msg aa-live-msg" data-role="assistant" data-testid="agentai-writing">
+                  <Md content={live.text} />
+                  <span className="aa-caret" aria-hidden="true" />
+                </div>
+              )}
+              {busy && (!live || live.thinking) && (
                 <div className="aa-msg" data-role="assistant" data-testid="agentai-thinking">
                   <span className="aa-typing" aria-label="Writing">
                     <i />
