@@ -319,7 +319,7 @@ export function Agents() {
               }}
             />
           )}
-          {tab === 'agent' && <BuildTab seed={agentSeed} ready={providers.length > 0} goApis={() => setTab('apis')} />}
+          {tab === 'agent' && <BuildTab seed={agentSeed} ready={providers.length > 0} goApis={() => setTab('apis')} goGithub={() => setTab('github')} />}
           {tab === 'run' && (
             <RunTab providers={providers} team={team} auto={auto} seed={seed} gh={gh} repo={repo} setRepo={setRepo} go={setTab} />
           )}

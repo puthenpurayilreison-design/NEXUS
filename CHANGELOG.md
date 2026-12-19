@@ -4,7 +4,27 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.53 (attuale)
+## 1.0.0.54 (attuale)
+
+### Novità
+
+- **Agent ↔ GitHub.** In Agent AI › Agent, sotto quello che l'agente ha costruito c'è **Send to GitHub**: scegli il repository (solo quelli dove il token può scrivere), il branch e il nome del file, vedi l'elenco dei file e solo quando premi **Open pull request** parte una pull request (il file e un README accanto, in un solo commit). Con **Open from GitHub** prendi un file HTML di un tuo repository, lo vedi girare, lo cambi con l'agente e con **Send back to GitHub** torna allo stesso file, senza README. NEXUS si ricorda l'ultimo repository.
+
+### Correzioni
+
+- **Pull request più veloci e sicure** (anche per Nexus Workflow): un solo commit per tutti i file, con circa 6 chiamate a GitHub invece di 2 per file. Se qualcosa si ferma a metà non resta un branch con metà dei file.
+- **GitHub che si inceppa**: quando GitHub risponde 502, 503, 504 o 429, chiede di rallentare, o la rete salta un attimo, NEXUS riprova da solo (due volte, aspettando quanto dice GitHub). Se la pull request era già aperta, la riprende invece di dare errore.
+- **Servizi AI che rifiutano la richiesta** (Agent, Chat e Nexus Workflow): con un limite di token troppo alto (per esempio Groq) NEXUS riprova con il limite che il servizio dice. Con i modelli di ragionamento di OpenAI usa `max_completion_tokens` e toglie `temperature`. Prima la costruzione si fermava con un errore.
+- **Pagine lunghe tagliate**: se il modello si ferma a metà file per il suo limite di lunghezza, NEXUS chiede il resto (fino a tre volte) e lo unisce. Prima chiedeva di rimandare tutto e si tagliava di nuovo.
+- **MP4 più veloce**: mentre un gruppo di fotogrammi va al motore, la pagina disegna già il successivo.
+- Il test `agents` su GitHub falliva perché toccava l'app costruita mentre il riquadro stava ancora entrando: ora aspetta che sia caricata (l'anteprima lo dice) e riprova il tocco.
+
+### Progetto
+
+- `agents/github.rs`: `call` riprova da solo, `open_pull_request` usa la Git data API, `open_one` ritrova una pull request già aperta. `agents/build.rs`: `build_to_github`, `slug`, risposte tagliate. `agents/mod.rs`: `refusal_fix`. Nuovo `modules/agentai/GitHubSheets.tsx`.
+- Test: motore (un 502 sull'albero viene riprovato, richieste rifiutate sistemate) e `agents` (Send to GitHub con un 502 riprovato, Open from GitHub e Send back allo stesso file, pagina tagliata e unita).
+
+## 1.0.0.53
 
 ### Novità
 

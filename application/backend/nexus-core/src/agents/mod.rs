@@ -121,6 +121,33 @@ pub(crate) struct Reply {
     pub tokens_in: u64,
     pub tokens_out: u64,
     pub ms: u64,
+    /// The model stopped because the answer reached its length limit.
+    pub cut: bool,
+}
+
+/// A request a service refused, made acceptable: true when something was changed.
+pub(crate) fn refusal_fix(detail: &str, max: &mut u32, completion_key: &mut bool, temperature: &mut bool) -> bool {
+    let d = detail.to_lowercase();
+    if d.contains("max_completion_tokens") && !*completion_key {
+        *completion_key = true;
+        return true;
+    }
+    if d.contains("temperature") && *temperature {
+        *temperature = false;
+        return true;
+    }
+    let about_length = ["max_tokens", "max_completion_tokens", "maximum", "too large", "context length", "context_length", "tokens"]
+        .iter()
+        .any(|w| d.contains(w));
+    if about_length && *max > 2_048 {
+        // The limit the service names, when it names one below what was asked.
+        let named = regex::Regex::new(r"(\d{3,6})")
+            .ok()
+            .and_then(|re| re.captures_iter(&d).filter_map(|c| c[1].parse::<u32>().ok()).filter(|n| *n >= 1_024 && *n < *max).min());
+        *max = named.unwrap_or(*max / 2).max(2_048);
+        return true;
+    }
+    false
 }
 
 #[derive(Clone)]
@@ -394,11 +421,22 @@ impl Agents {
     ) -> NexusResult<Reply> {
         let p = self.provider(provider)?;
         let key = self.key_of(provider)?;
-        let body = json!({ "model": model, "messages": messages, "temperature": 0.2, "max_tokens": max_tokens, "stream": false });
         let started = Instant::now();
         let mut last = String::new();
-        for attempt in 0..3u32 {
+        // What a service refuses is fixed and tried again at once: a smaller length limit,
+        // `max_completion_tokens` (OpenAI reasoning models), no temperature.
+        let mut max = max_tokens;
+        let mut completion_key = false;
+        let mut temperature = true;
+        let mut fixes = 0u32;
+        let mut attempt = 0u32;
+        while attempt < 3 {
             stop.check()?;
+            let mut body = json!({ "model": model, "messages": messages, "stream": false });
+            body[if completion_key { "max_completion_tokens" } else { "max_tokens" }] = json!(max);
+            if temperature {
+                body["temperature"] = json!(0.2);
+            }
             let mut req = self
                 .http
                 .post(format!("{}/chat/completions", p.base_url))
@@ -426,6 +464,7 @@ impl Agents {
                             tokens_in: v["usage"]["prompt_tokens"].as_u64().unwrap_or(0),
                             tokens_out: v["usage"]["completion_tokens"].as_u64().unwrap_or(0),
                             ms: started.elapsed().as_millis() as u64,
+                            cut: v["choices"][0]["finish_reason"] == "length",
                         });
                     }
                 }
@@ -458,6 +497,11 @@ impl Agents {
                                 p.name
                             )))
                         }
+                        400 | 422 if fixes < 4 && refusal_fix(&detail, &mut max, &mut completion_key, &mut temperature) => {
+                            fixes += 1;
+                            last = format!("{} refused the request: {detail}", p.name);
+                            continue;
+                        }
                         400 | 422 => {
                             return Err(invalid(format!(
                                 "{} refused the request: {detail}",
@@ -485,7 +529,8 @@ impl Agents {
                     Duration::from_secs(if attempt == 0 { 2 } else { 6 })
                 }
             };
-            if attempt < 2 {
+            attempt += 1;
+            if attempt < 3 {
                 tokio::select! {
                     _ = tokio::time::sleep(wait) => {}
                     _ = stop.wait() => return Err(run::stopped()),
@@ -703,6 +748,7 @@ impl Agents {
                 json!({"ok": true})
             }
             "agents_build_save" => self.save_html(args)?,
+            "agents_build_github" => self.build_to_github(args).await?,
             "agents_video_ready" => Self::video_ready(),
             "agents_video_begin" => self.video_begin(args)?,
             "agents_video_frames" => self.video_frames(args)?,

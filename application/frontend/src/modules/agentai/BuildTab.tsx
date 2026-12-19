@@ -27,6 +27,7 @@ import { ConfirmDialog, GlassButton, SegmentedGlassBar, isMotionDisabled } from 
 import { Pick, Row } from '../../components/Rows';
 import { island } from '../../island';
 import { installComponent } from '../media/mediaStore';
+import { GitHubIcon, OpenFromGitHub, SendToGitHub, Source } from './GitHubSheets';
 import { Scene, Stage, StageHandle } from './Stage';
 import { loadList, newId, notify, saveList, say, shortModel, when } from './shared';
 
@@ -42,6 +43,8 @@ interface Creation {
   shape?: string;
   /** How many times in a row errors when it ran were sent back on their own. */
   autoFixes?: number;
+  /** The file came from GitHub: sending it back updates it there. */
+  source?: Source;
 }
 interface BuildView {
   id: string;
@@ -113,7 +116,17 @@ const SHAPES = [
   { id: '1:1', label: 'Square 1:1' },
 ];
 
-export function BuildTab({ seed, goApis, ready }: { seed: { text: string; at: number } | null; goApis: () => void; ready: boolean }) {
+export function BuildTab({
+  seed,
+  goApis,
+  goGithub,
+  ready,
+}: {
+  seed: { text: string; at: number } | null;
+  goApis: () => void;
+  goGithub: () => void;
+  ready: boolean;
+}) {
   const [kind, setKind] = useState<Kind>('app');
   const [prompt, setPrompt] = useState('');
   const [seconds, setSeconds] = useState(10);
@@ -125,6 +138,7 @@ export function BuildTab({ seed, goApis, ready }: { seed: { text: string; at: nu
   const [error, setError] = useState('');
   const [change, setChange] = useState('');
   const [remove, setRemove] = useState<Creation | null>(null);
+  const [importing, setImporting] = useState(false);
   const reduced = isMotionDisabled();
 
   useEffect(() => {
@@ -269,6 +283,7 @@ export function BuildTab({ seed, goApis, ready }: { seed: { text: string; at: nu
               void start({ text, previous: current });
             }}
             onRunErrors={(problems) => void start({ text: 'Fix the errors that showed up when it ran.', previous: current, problems, auto: true })}
+            goGithub={goGithub}
           />
         ) : (
           <motion.div
@@ -311,6 +326,9 @@ export function BuildTab({ seed, goApis, ready }: { seed: { text: string; at: nu
               ))}
             </div>
             <div className="ag-compose-bar">
+              <GlassButton variant="ghost" size="sm" testId="agentai-gh-import" icon={<GitHubIcon size={14} />} onClick={() => setImporting(true)}>
+                Open from GitHub
+              </GlassButton>
               {kind === 'video' && (
                 <>
                   <Pick testId="agentai-shape" aria-label="Shape" value={shape} onChange={(e) => setShape(e.target.value)}>
@@ -350,6 +368,30 @@ export function BuildTab({ seed, goApis, ready }: { seed: { text: string; at: nu
           </motion.div>
         )}
       </section>
+      <OpenFromGitHub
+        open={importing}
+        onClose={() => setImporting(false)}
+        goGithub={() => {
+          setImporting(false);
+          goGithub();
+        }}
+        onPick={(f) => {
+          setImporting(false);
+          const name = f.path.split('/').pop() || f.path;
+          const made: Creation = {
+            id: newId(),
+            kind: 'site',
+            title: `${name} · ${f.repo}`,
+            prompt: `${f.path} from ${f.repo} (${f.branch})`,
+            html: f.content,
+            at: Date.now(),
+            source: { repo: f.repo, path: f.path, branch: f.branch },
+          };
+          store([made, ...creations]);
+          setBuild(null);
+          setOpenId(made.id);
+        }}
+      />
       <ConfirmDialog
         open={!!remove}
         title="Delete this creation?"
@@ -429,6 +471,7 @@ function Result({
   setChange,
   onChange,
   onRunErrors,
+  goGithub,
 }: {
   creation: Creation;
   busy: boolean;
@@ -436,6 +479,7 @@ function Result({
   setChange: (s: string) => void;
   onChange: (text: string) => void;
   onRunErrors: (problems: string[]) => void;
+  goGithub: () => void;
 }) {
   const video = creation.kind === 'video';
   const stage = useRef<StageHandle>(null);
@@ -451,6 +495,7 @@ function Result({
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [sending, setSending] = useState(false);
   // Errors when it runs are sent back once on their own; after that you decide.
   const autoFixed = useRef(false);
   const seen = useRef(new Set<string>());
@@ -537,6 +582,9 @@ function Result({
           )}
           <GlassButton variant="secondary" size="sm" testId="agentai-save" icon={<Download size={14} />} onClick={save}>
             Save HTML
+          </GlassButton>
+          <GlassButton variant="secondary" size="sm" testId="agentai-gh" icon={<GitHubIcon size={14} />} disabled={busy} onClick={() => setSending(true)}>
+            {creation.source ? 'Send back to GitHub' : 'Send to GitHub'}
           </GlassButton>
           {saved && (
             <GlassButton variant="ghost" size="sm" icon={<FolderOpen size={14} />} onClick={() => void revealOutputFile(saved)}>
@@ -671,6 +719,15 @@ function Result({
         </p>
       )}
 
+      <SendToGitHub
+        open={sending}
+        onClose={() => setSending(false)}
+        goGithub={() => {
+          setSending(false);
+          goGithub();
+        }}
+        creation={creation}
+      />
       <form
         className="aa-composer aa-change"
         onSubmit={(e) => {

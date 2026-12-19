@@ -38,10 +38,15 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage(
   const token = useMemo(() => `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`, [html, mode]);
   const cb = useRef({ onError, onLoaded, onScene, onTime });
   cb.current = { onError, onLoaded, onScene, onTime };
+  // While a group of frames travels to the engine, the next one is drawn: at most two
+  // groups on the way, sent in order.
   const job = useRef<{
     onFrames: (start: number, total: number, frames: string[]) => Promise<void>;
     done: (n: number) => void;
     fail: (e: Error) => void;
+    chain: Promise<void>;
+    flying: number;
+    waiting: boolean;
   } | null>(null);
 
   const post = (m: Record<string, unknown>) => frame.current?.contentWindow?.postMessage({ ...m, token }, '*');
@@ -76,22 +81,38 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage(
         case 'frames': {
           const j = job.current;
           if (!j) break;
-          j.onFrames(Number(d.start), Number(d.total), (d.frames as string[]) || [])
+          const start = Number(d.start);
+          const total = Number(d.total);
+          const frames = (d.frames as string[]) || [];
+          j.flying++;
+          j.chain = j.chain
+            .then(() => (job.current === j ? j.onFrames(start, total, frames) : undefined))
             .then(() => {
-              if (job.current === j) post({ kind: 'more' });
-            })
-            .catch((err: unknown) => {
-              if (job.current !== j) return;
-              job.current = null;
-              post({ kind: 'cancel' });
-              j.fail(err instanceof Error ? err : new Error(String(err)));
+              j.flying--;
+              if (job.current === j && j.waiting) {
+                j.waiting = false;
+                post({ kind: 'more' });
+              }
             });
+          j.chain.catch((err: unknown) => {
+            if (job.current !== j) return;
+            job.current = null;
+            post({ kind: 'cancel' });
+            j.fail(err instanceof Error ? err : new Error(String(err)));
+          });
+          if (j.flying < 2) post({ kind: 'more' });
+          else j.waiting = true;
           break;
         }
         case 'rendered': {
           const j = job.current;
-          job.current = null;
-          j?.done(Number(d.total));
+          if (!j) break;
+          // Done only when the last group has arrived too.
+          j.chain.then(() => {
+            if (job.current !== j) return;
+            job.current = null;
+            j.done(Number(d.total));
+          }, () => {});
           break;
         }
       }
@@ -109,7 +130,7 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage(
       seek: (t: number) => post({ kind: 'seek', t }),
       render: (onFrames) =>
         new Promise<number>((done, fail) => {
-          job.current = { onFrames, done, fail };
+          job.current = { onFrames, done, fail, chain: Promise.resolve(), flying: 0, waiting: false };
           post({ kind: 'render', quality: 0.92 });
         }),
       cancel: () => {

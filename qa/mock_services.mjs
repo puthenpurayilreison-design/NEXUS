@@ -129,6 +129,13 @@ async function openai(req, res, path, send) {
   if (system.includes('You are the NEXUS builder')) {
     gh.builds = (gh.builds || 0) + 1;
     await wait(120);
+    // A long page: the first answer stops at the length limit, the rest comes after asking.
+    if (all.includes('A long landing page')) {
+      const page = '<!DOCTYPE html><html><head><title>Long</title><style>body{margin:0;font-family:-apple-system,sans-serif}section{padding:40px}button:focus-visible{outline:2px solid #0a84ff}</style></head><body>' + Array.from({ length: 6 }, (_, i) => `<section><h2>Part ${i + 1}</h2><p>Real words for part ${i + 1} of the long landing page, so the file is long enough.</p></section>`).join('') + '<footer><p>The end of the long page</p></footer></body></html>';
+      if (last.includes('Your answer was cut off')) return say(page.slice(page.indexOf('<section><h2>Part 4')));
+      gh.cuts = (gh.cuts || 0) + 1;
+      return send(200, { choices: [{ message: { role: 'assistant', content: '```html\n' + page.slice(0, page.indexOf('<section><h2>Part 4')) }, finish_reason: 'length' }], usage: { prompt_tokens: 420, completion_tokens: 16000 } });
+    }
     if (system.includes('motion designer')) {
       const random = last.includes('NEXUS checked the file') ? 'nexus.random(7)()' : 'Math.random()';
       return say('Here is the video.\n```html\n<!DOCTYPE html><html><head><title>Intro</title></head><body><canvas id="stage" width="640" height="360"></canvas><script>\nconst r = ' + random + ';\nwindow.NEXUS_SCENE = { width: 640, height: 360, fps: 30, duration: 2, draw(ctx, t) {\n  ctx.fillStyle = "#0a0f1e"; ctx.fillRect(0, 0, 640, 360);\n  const p = nexus.spring(nexus.progress(t, 0, 1));\n  ctx.globalAlpha = p; ctx.fillStyle = "#fff"; ctx.font = "700 72px -apple-system, sans-serif";\n  ctx.fillText(String(3 - Math.min(2, Math.floor(t * 1.5))), 290, 205); ctx.globalAlpha = 1;\n} };\n</script><p>An intro that counts down from three with a spring, on a dark blue background, for the test of NEXUS.</p></body></html>\n```');
@@ -176,6 +183,8 @@ async function openai(req, res, path, send) {
 async function github(req, res, path, send) {
   const p = path.slice(3);
   if (p === '/_state') return send(200, gh);
+  // The next N tree saves answer 502 once each: NEXUS must try again by itself.
+  if (p === '/_flaky') { gh.flaky = 1; return send(200, { ok: true }); }
   if (req.headers.authorization !== 'Bearer github_pat_fixture_0123456789abcdef') return send(401, { message: 'Bad credentials' });
   const R = '/repos/demo/hello';
   if (p === '/user') return send(200, { login: 'demo', name: 'Demo Person', avatar_url: '' });
@@ -185,20 +194,35 @@ async function github(req, res, path, send) {
   ]);
   if (p === R) return send(200, { full_name: 'demo/hello', default_branch: 'main', description: 'A tiny project that greets.' });
   if (p === R + '/branches') return send(200, [{ name: 'main' }, { name: 'dev' }]);
-  if (p.startsWith(R + '/git/trees/')) return send(200, { tree: [{ path: 'README.md', type: 'blob', size: 40 }, { path: 'docs', type: 'tree' }, { path: 'docs/guide.md', type: 'blob', size: 12 }] });
+  if (p.startsWith(R + '/git/trees/')) return send(200, { tree: [{ path: 'README.md', type: 'blob', size: 40 }, { path: 'docs', type: 'tree' }, { path: 'docs/guide.md', type: 'blob', size: 12 }, { path: 'site/index.html', type: 'blob', size: 420 }] });
+  if (p.startsWith(R + '/contents/site/index.html')) return send(200, { type: 'file', size: 420, sha: 'site-sha', content: Buffer.from('<!DOCTYPE html><html><head><title>Hello site</title></head><body><main><h1>Hello from the repository</h1><p>A small page that lives on GitHub and comes into the Agent to be changed and sent back as a pull request.</p></main></body></html>').toString('base64') });
+  // One commit with every file (Git data API).
+  if (p === R + '/git/commits/base123') return send(200, { sha: 'base123', tree: { sha: 'tree-base' } });
+  if (p === R + '/git/trees' && req.method === 'POST') {
+    if (gh.flaky > 0) { gh.flaky--; gh.failed = (gh.failed || 0) + 1; return send(502, { message: 'Server Error' }); }
+    const b = await body(req);
+    gh.trees = gh.trees || {};
+    const sha = 'tree' + Object.keys(gh.trees).length;
+    gh.trees[sha] = b.tree;
+    return send(201, { sha });
+  }
+  if (p === R + '/git/commits' && req.method === 'POST') {
+    const b = await body(req);
+    gh.commits = gh.commits || {};
+    const sha = 'commit' + Object.keys(gh.commits).length;
+    gh.commits[sha] = b.tree;
+    return send(201, { sha });
+  }
   if (p === R + '/contents/README.md') return send(200, { type: 'file', size: 40, sha: 'readme-sha', content: Buffer.from('# Hello\nA tiny project that greets.\n').toString('base64') });
   if (p === R + '/contents/docs/guide.md') return send(200, { type: 'file', size: 12, sha: 'guide-sha', content: Buffer.from('Read me.\n').toString('base64') });
-  if (p.startsWith(R + '/contents/')) {
-    if (req.method === 'PUT') {
-      const b = await body(req);
-      gh.puts.push({ path: p.slice((R + '/contents/').length), branch: b.branch, content: Buffer.from(b.content, 'base64').toString() });
-      return send(201, { content: {} });
-    }
-    return send(404, { message: 'Not Found' });
-  }
+  if (p.startsWith(R + '/contents/')) return send(404, { message: 'Not Found' });
   if (p === R + '/git/ref/heads/main') return send(200, { object: { sha: 'base123' } });
   if (p === R + '/git/refs' && req.method === 'POST') {
-    gh.refs.push((await body(req)).ref);
+    const b = await body(req);
+    gh.refs.push(b.ref);
+    // What a branch holds: every file of the commit it points to.
+    for (const f of (gh.trees || {})[(gh.commits || {})[b.sha]] || []) gh.puts.push({ path: f.path, branch: b.ref.replace('refs/heads/', ''), content: f.content });
+    gh.commitsMade = (gh.commitsMade || 0) + 1;
     return send(201, { ref: 'ok' });
   }
   if (p === R + '/pulls' && req.method === 'POST') {

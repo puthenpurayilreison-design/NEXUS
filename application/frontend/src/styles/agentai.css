@@ -508,3 +508,102 @@ html[data-user-motion-off='true'] :is(.aa-msg, .aa-live, .aa-log li, .aa-result,
     width: max-content;
   }
 }
+
+/* ── GitHub sheets ── */
+.aa-gh {
+  display: grid;
+  gap: 12px;
+}
+.aa-field {
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.aa-field select {
+  width: 100%;
+}
+.aa-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--solid-card-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+}
+.aa-input:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 1px;
+}
+.aa-gh-files {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--mat-active-pill-bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+}
+.aa-gh-files span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.aa-gh-bar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.aa-gh-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  animation: aa-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.aa-gh-done > div {
+  flex: 1;
+  min-width: 200px;
+}
+.aa-gh-done p {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.aa-gh-done svg {
+  color: #22b35c;
+}
+.aa-gh-list {
+  display: grid;
+  gap: 2px;
+  max-height: 320px;
+  overflow: auto;
+}
+.aa-gh-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 13.5px;
+}
+.aa-gh-list button:hover:not(:disabled) {
+  background: var(--mat-active-pill-bg);
+}
+.aa-gh-list button:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+}
+.aa-gh-list span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.aa-gh-list small {
+  color: var(--text-muted);
+}

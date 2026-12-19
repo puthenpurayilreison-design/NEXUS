@@ -188,6 +188,27 @@ pub(crate) fn problems(kind: &str, html: &str) -> Vec<String> {
 
 // ───────────────────────────── the work ─────────────────────────────
 
+/// A safe folder name: lower case letters, digits and dashes.
+pub(crate) fn slug(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars().flat_map(char::to_lowercase) {
+        if c.is_ascii_alphanumeric() {
+            out.push(c);
+        } else if !out.ends_with('-') && !out.is_empty() {
+            out.push('-');
+        }
+        if out.len() >= 40 {
+            break;
+        }
+    }
+    let out = out.trim_end_matches('-').to_string();
+    if out.is_empty() {
+        "creation".into()
+    } else {
+        out
+    }
+}
+
 fn short(s: &str, n: usize) -> String {
     let t: String = s.chars().take(n).collect();
     if t.len() < s.len() {
@@ -380,11 +401,31 @@ impl Agents {
     async fn builder_turn(&self, b: &Build, provider: &str, model: &str, messages: &mut Vec<Value>) -> NexusResult<String> {
         for attempt in 0..2 {
             let reply = self.chat(provider, model, messages, 16_000, &b.stop).await?;
+            let mut used = reply.tokens_in + reply.tokens_out;
+            let mut text = reply.text;
+            // A long page can hit the model's length limit: ask for the rest, three times at most.
+            let mut cut = reply.cut;
+            let mut more = 0;
+            while cut && more < 3 {
+                more += 1;
+                b.log("NEXUS", "The answer was cut by the model's length limit: asking for the rest.");
+                let mut ask = messages.clone();
+                ask.push(json!({"role": "assistant", "content": text}));
+                ask.push(json!({"role": "user", "content": "Your answer was cut off. Continue exactly from the last character, with no repetition, no explanation and no new ``` fence."}));
+                let r = self.chat(provider, model, &ask, 16_000, &b.stop).await?;
+                used += r.tokens_in + r.tokens_out;
+                let mut rest = r.text;
+                if rest.trim_start().starts_with("```") {
+                    rest = rest.trim_start().splitn(2, '\n').nth(1).unwrap_or_default().to_string();
+                }
+                text.push_str(&rest);
+                cut = r.cut;
+            }
             b.with(|v| {
-                v["tokens"] = json!(v["tokens"].as_u64().unwrap_or(0) + reply.tokens_in + reply.tokens_out);
+                v["tokens"] = json!(v["tokens"].as_u64().unwrap_or(0) + used);
             });
-            messages.push(json!({"role": "assistant", "content": short(&reply.text, 60_000)}));
-            if let Some(html) = html_in(&reply.text) {
+            messages.push(json!({"role": "assistant", "content": short(&text, 60_000)}));
+            if let Some(html) = html_in(&text) {
                 return Ok(html);
             }
             if attempt == 0 {
@@ -436,6 +477,64 @@ impl Agents {
             "model": model, "provider_name": p.name,
             "ms": reply.ms, "tokens": reply.tokens_in + reply.tokens_out,
         }))
+    }
+
+    // ───────────────────────────── GitHub ─────────────────────────────
+
+    /// What the agent built goes to GitHub as a pull request, only from the sheet where the
+    /// person sees the repository, the branch and the files and presses the button.
+    pub(crate) async fn build_to_github(&self, args: &Value) -> NexusResult<Value> {
+        if args["confirmed"] != true {
+            return Err(invalid("Press “Open pull request” to send it."));
+        }
+        let repo = args["repo"].as_str().map(str::trim).unwrap_or_default();
+        super::github::check_repo(repo)?;
+        let html = args["html"].as_str().unwrap_or_default();
+        if html.trim().is_empty() {
+            return Err(invalid("There is nothing to send yet."));
+        }
+        if html.len() > 900_000 {
+            return Err(invalid("The file is too large to send."));
+        }
+        let title = short(args["title"].as_str().map(str::trim).filter(|t| !t.is_empty()).unwrap_or("Creation"), 90);
+        let path = match args["path"].as_str().map(str::trim).filter(|p| !p.is_empty()) {
+            Some(p) => p.trim_start_matches('/').to_string(),
+            None => format!("agent-ai/{}/index.html", slug(&title)),
+        };
+        super::github::check_path(&path)?;
+        let gh = super::github::GitHub::new(self.vault(), &self.http)?;
+        let base = match args["base"].as_str().map(str::trim).filter(|b| !b.is_empty()) {
+            Some(b) => b.to_string(),
+            None => gh.repo(repo).await?["default_branch"].as_str().unwrap_or("main").to_string(),
+        };
+        super::github::check_branch(&base)?;
+        let kind = args["kind"].as_str().unwrap_or("app");
+        let prompt = short(args["prompt"].as_str().unwrap_or_default().trim(), 2_000);
+        let mut files = vec![(path.clone(), html.to_string())];
+        // A new creation gets a short README beside it; a file from the repository is only updated.
+        if args["update"] != true {
+            if let Some((dir, _)) = path.rsplit_once('/') {
+                let what = match kind {
+                    "video" => "a 2D animated video (open the page to watch it; NEXUS makes the MP4)",
+                    "site" => "a website",
+                    "interface" => "an interface",
+                    _ => "an app",
+                };
+                files.push((
+                    format!("{dir}/README.md"),
+                    format!("# {title}\n\nMade with NEXUS Agent AI: {what}, in one HTML file that works offline. Open `{}` in a browser.\n\n## Request\n\n{prompt}\n", path.rsplit('/').next().unwrap_or("index.html")),
+                ));
+            }
+        }
+        let branch = format!("nexus-agents/agent-{}-{}", slug(&title), &uuid::Uuid::new_v4().to_string()[..6]);
+        let body = format!(
+            "Built by **NEXUS Agent AI** ({kind}), checked by NEXUS and by a reviewer, and run in NEXUS without errors.\n\n**Request**\n\n{prompt}\n\nFiles:\n{}",
+            files.iter().map(|(p, _)| format!("- `{p}`")).collect::<Vec<_>>().join("\n")
+        );
+        let url = gh
+            .open_pull_request(repo, &base, &branch, &format!("Agent AI: {title}"), &body, &files)
+            .await?;
+        Ok(json!({"url": url, "branch": branch, "base": base, "files": files.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>()}))
     }
 
     // ───────────────────────────── files and video ─────────────────────────────
@@ -622,6 +721,29 @@ mod tests {
         assert_eq!(html_in("Here:\n```html\n<html>x</html>\n```\nDone").as_deref(), Some("<html>x</html>"));
         assert_eq!(html_in("<think>a</think><!DOCTYPE html><html>y</html> thanks").as_deref(), Some("<!DOCTYPE html><html>y</html>"));
         assert_eq!(html_in("no page"), None);
+    }
+
+    #[test]
+    fn a_refused_request_is_made_acceptable() {
+        use crate::agents::refusal_fix;
+        let (mut max, mut key, mut temp) = (16_000u32, false, true);
+        assert!(refusal_fix("max_tokens must be less than or equal to `8192`", &mut max, &mut key, &mut temp));
+        assert_eq!(max, 8_192);
+        assert!(refusal_fix("Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.", &mut max, &mut key, &mut temp));
+        assert!(key);
+        assert!(refusal_fix("Unsupported value: 'temperature' does not support 0.2", &mut max, &mut key, &mut temp));
+        assert!(!temp);
+        assert!(refusal_fix("This model's maximum context length is exceeded", &mut max, &mut key, &mut temp));
+        assert_eq!(max, 4_096);
+        assert!(!refusal_fix("Invalid model name", &mut max, &mut key, &mut temp));
+    }
+
+    #[test]
+    fn folder_names_are_safe() {
+        assert_eq!(slug("A Habit Tracker — with streaks!"), "a-habit-tracker-with-streaks");
+        assert_eq!(slug("../../.."), "creation");
+        assert_eq!(slug("Caffè è"), "caff");
+        assert!(slug(&"x".repeat(200)).len() <= 40);
     }
 
     #[test]

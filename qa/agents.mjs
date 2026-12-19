@@ -198,9 +198,12 @@ try {
   ok((await state()).reviews >= 2, 'reviewer checked it again');
   await p.locator('.aa-preview[data-loaded="true"]').waitFor({ timeout: 15000 });
   const frame = p.frameLocator('[data-testid="agentai-preview"]');
-  await frame.getByRole('button', { name: 'Add habit' }).click();
-  await frame.getByText('Read 10 pages').waitFor();
-  ok(true, 'the built app works in the stage');
+  // The stage is its own process: on a slow machine the first click can land while the
+  // panel still moves in, so it is tried again until the app answers.
+  ok(await until(async () => {
+    await frame.getByRole('button', { name: 'Add habit' }).click({ timeout: 5000 }).catch(() => {});
+    return frame.getByText('Read 10 pages').first().isVisible().catch(() => false);
+  }, 20000, 'the app answers'), 'the built app works in the stage');
   ok(await p.evaluate(() => {
     const f = document.querySelector('[data-testid="agentai-preview"]');
     try { return !f.contentWindow.document; } catch { return true; }
@@ -208,6 +211,49 @@ try {
   await t('agentai-save').click();
   await p.getByRole('button', { name: 'Show', exact: true }).waitFor();
   ok(true, 'saved as HTML');
+
+  // 9b. Agent → GitHub: one commit, a pull request, only after the button; a 502 is tried again.
+  const prsBefore = (await state()).prs.length;
+  await t('agentai-gh').click();
+  await t('agentai-gh-repo').waitFor();
+  ok((await t('agentai-gh-repo').locator('option').count()) === 1, 'only repositories it can write to');
+  ok((await t('agentai-gh-path').inputValue()) === 'agent-ai/a-habit-tracker-with-streaks/index.html', 'a clean folder name');
+  ok((await state()).prs.length === prsBefore, 'nothing sent before the button');
+  await fetch(FAKE + '/gh/_flaky');
+  await t('agentai-gh-approve').click();
+  await t('agentai-gh-done').waitFor({ timeout: 20000 });
+  let g = await state();
+  ok(g.prs.length === prsBefore + 1 && g.prs.at(-1).title === 'Agent AI: A habit tracker with streaks' && g.prs.at(-1).base === 'main', 'pull request opened');
+  const sent = g.puts.filter((f) => f.branch === g.prs.at(-1).head);
+  ok(sent.length === 2 && sent.some((f) => f.path.endsWith('/index.html') && f.content.includes('Add habit')) && sent.some((f) => f.path.endsWith('/README.md')), 'page and README in one commit');
+  ok(g.failed >= 1, 'a 502 from GitHub was tried again');
+  await p.keyboard.press('Escape');
+
+  // 9c. Open from GitHub, change it, send it back to the same file.
+  await p.locator('.ag-new').click();
+  await t('agentai-gh-import').click();
+  await t('agentai-gh-files').getByText('site/index.html').click();
+  await t('agentai-result').waitFor();
+  await p.locator('.aa-preview[data-loaded="true"]').waitFor({ timeout: 15000 });
+  ok(await p.frameLocator('[data-testid="agentai-preview"]').getByText('Hello from the repository').isVisible(), 'the file from GitHub runs here');
+  await t('agentai-gh').click();
+  ok((await t('agentai-gh-path').inputValue()) === 'site/index.html', 'it goes back to the same file');
+  await t('agentai-gh-approve').click();
+  await t('agentai-gh-done').waitFor({ timeout: 20000 });
+  g = await state();
+  const back = g.puts.filter((f) => f.branch === g.prs.at(-1).head);
+  ok(back.length === 1 && back[0].path === 'site/index.html', 'only that file is updated, no README');
+  await p.keyboard.press('Escape');
+
+  // 9d. A page longer than the model's limit: NEXUS asks for the rest and joins it.
+  await p.locator('.ag-new').click();
+  await t('agentai-kind-site').click();
+  await t('agentai-prompt').fill('A long landing page in six parts');
+  await t('agentai-build').click();
+  await t('agentai-result').waitFor({ timeout: 30000 });
+  await p.locator('.aa-preview[data-loaded="true"]').waitFor({ timeout: 15000 });
+  ok((await state()).cuts >= 1, 'the first answer was cut');
+  ok(await p.frameLocator('[data-testid="agentai-preview"]').getByText('The end of the long page').count() === 1, 'the whole page, joined');
 
   // 10. An error that shows only when it runs is sent back on its own and fixed.
   await p.locator('.ag-new').click();

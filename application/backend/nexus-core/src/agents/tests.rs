@@ -84,6 +84,7 @@ async fn serve(f: Fake) -> String {
     let readme = b64("# Hello\nA tiny project that greets.\n");
     let pr_store = f.prs.clone();
     let puts = f.puts.clone();
+    let trees: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let app = Router::new()
         .route("/v1/chat/completions", post(chat))
         .route("/v1/models", get(|| async { Json(json!({"data": [{"id": "nvidia/nemotron-3-ultra", "owned_by": "nvidia"}, {"id": "moonshotai/kimi-k3.1-pro", "owned_by": "moonshotai"}]})) }))
@@ -92,9 +93,26 @@ async fn serve(f: Fake) -> String {
         .route("/gh/repos/reison/hello", get(|| async { Json(json!({"default_branch": "main", "description": "demo"})) }))
         .route("/gh/repos/reison/hello/git/trees/main", get(|| async { Json(json!({"tree": [{"path": "README.md", "type": "blob", "size": 40}, {"path": "src", "type": "tree"}]})) }))
         .route("/gh/repos/reison/hello/contents/README.md", get(move || { let r = readme.clone(); async move { Json(json!({"type": "file", "size": 40, "sha": "abc", "content": r})) } }))
-        .route("/gh/repos/reison/hello/contents/hello.txt", get(|| async { (axum::http::StatusCode::NOT_FOUND, Json(json!({"message": "Not Found"}))) }).put(move |Json(b): Json<Value>| { let p = puts.clone(); async move { p.lock().unwrap().push(b["branch"].as_str().unwrap_or_default().to_string()); Json(json!({"content": {}})) } }))
+        .route("/gh/repos/reison/hello/contents/hello.txt", get(|| async { (axum::http::StatusCode::NOT_FOUND, Json(json!({"message": "Not Found"}))) }))
         .route("/gh/repos/reison/hello/git/ref/heads/main", get(|| async { Json(json!({"object": {"sha": "base123"}})) }))
-        .route("/gh/repos/reison/hello/git/refs", post(|| async { Json(json!({"ref": "ok"})) }))
+        // One commit with every file; the first try of the tree gets a 502 and is tried again.
+        .route("/gh/repos/reison/hello/git/commits/base123", get(|| async { Json(json!({"sha": "base123", "tree": {"sha": "tree0"}})) }))
+        .route("/gh/repos/reison/hello/git/trees", post(move |Json(b): Json<Value>| { let t = trees.clone(); async move {
+            let mut t = t.lock().unwrap();
+            t.push(b);
+            if t.len() == 1 { return (axum::http::StatusCode::BAD_GATEWAY, Json(json!({"message": "Server Error"}))); }
+            (axum::http::StatusCode::CREATED, Json(json!({"sha": "tree1"})))
+        } }))
+        .route("/gh/repos/reison/hello/git/commits", post(|Json(b): Json<Value>| async move {
+            assert_eq!(b["parents"][0], "base123");
+            assert_eq!(b["tree"], "tree1");
+            Json(json!({"sha": "commit1"}))
+        }))
+        .route("/gh/repos/reison/hello/git/refs", post(move |Json(b): Json<Value>| { let p = puts.clone(); async move {
+            assert_eq!(b["sha"], "commit1");
+            p.lock().unwrap().push(b["ref"].as_str().unwrap_or_default().trim_start_matches("refs/heads/").to_string());
+            Json(json!({"ref": "ok"}))
+        } }))
         .route("/gh/repos/reison/hello/pulls", post(move |Json(b): Json<Value>| { let s = pr_store.clone(); async move { s.lock().unwrap().push(b); Json(json!({"html_url": "https://github.com/reison/hello/pull/1"})) } }))
         .with_state(f);
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
