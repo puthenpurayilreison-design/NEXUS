@@ -1,6 +1,6 @@
 /** The pages of NEXUS as they ship: the sidebar, search and the phone bar read this list.
  *  Your own order and names (Settings › Sidebar) are applied on top: types/sidebar.ts. */
-import { ArrowDownToLine, Bot, Cpu, Globe, Home, Layers, Lock, Mail, Minimize2, QrCode, RefreshCw, Send, Settings, ShieldCheck, Smartphone, Sparkles, Tv } from 'lucide-react';
+import { ArrowDownToLine, Bot, Cpu, Globe, Home, Layers, Lock, Mail, Minimize2, QrCode, RefreshCw, Send, Settings, WandSparkles, ShieldCheck, Smartphone, Sparkles, Tv } from 'lucide-react';
 import type { NavGroupKey, SidebarNavItemSpec } from './components/SidebarNav';
 
 // Definitive sidebar hierarchy (user-mandated): 10 primary modules always
@@ -14,6 +14,7 @@ export const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   { id: 'analyzer', label: 'PC Analyzer', subtitle: 'Hardware and performance', group: 'Core & Intelligence', icon: Cpu },
   { id: 'media', label: 'Media Downloader', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
   { id: 'transfers', label: 'NEXUS Transfers', subtitle: 'Send a file with a link that expires', group: 'Media & Transfers', icon: Send },
+  { id: 'imgworkshop', label: 'NEXUS ImgWorkshop', subtitle: 'Cut out backgrounds, design posters', group: 'Media & Transfers', icon: WandSparkles },
   { id: 'converter', label: 'File Converter', subtitle: 'Change the format', group: 'File & Document Studio', icon: RefreshCw },
   { id: 'compressor', label: 'Compressor', subtitle: 'Smaller files', group: 'File & Document Studio', icon: Minimize2 },
   { id: 'images-pdf', label: 'PDF Studio', subtitle: 'Everything for PDFs', group: 'File & Document Studio', icon: Layers },

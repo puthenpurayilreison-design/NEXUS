@@ -33,6 +33,7 @@ pub mod omnibrain_policy;
 pub mod omnibrain_router;
 pub mod omnibrain_tools;
 pub mod omnibrain_verifier;
+pub(crate) mod oneshot;
 pub mod pdf_studio;
 pub mod phone;
 mod pictures;
@@ -280,6 +281,39 @@ pub struct NexusEngine {
 }
 
 impl NexusEngine {
+    /// The model chosen in NEXUS AI first, then your other chosen AIs as backups; local otherwise.
+    fn ai_targets(&self, cfg: &ai::AiRuntimeConfig) -> NexusResult<Vec<humanizer::Target>> {
+        let manual = cfg.routing_mode == "manual";
+        let mut targets = Vec::new();
+        if let Some((pid, model)) = cfg
+            .selected_model
+            .strip_prefix("api:")
+            .and_then(|r| r.split_once(':'))
+            .filter(|_| manual)
+        {
+            let mut picks = vec![(pid.to_string(), model.to_string())];
+            for m in self.services.chat_models().unwrap_or_default() {
+                if let (Some(p), Some(md)) = (m["provider"].as_str(), m["model"].as_str()) {
+                    if !(p == pid && md == model) {
+                        picks.push((p.to_string(), md.to_string()));
+                    }
+                }
+            }
+            for (p, md) in picks {
+                let (prov, key) = self.services.chat_target(&p)?;
+                targets.push(humanizer::Target::Api {
+                    base: prov.base_url,
+                    key,
+                    model: md,
+                    name: prov.name,
+                });
+            }
+        }
+        if targets.is_empty() {
+            targets.push(humanizer::Target::Local);
+        }
+        Ok(targets)
+    }
     /// Keeps a link for the next window that asks. Nothing is opened, read or
     /// downloaded: any web site can send one, so the person decides.
     pub fn offer_link(&self, raw: &str) -> NexusResult<String> {
@@ -2272,39 +2306,55 @@ impl NexusEngine {
             // -----------------------------------------------------------------
             // TEMP MAIL (Disposable Multi-Provider & Private Catch-All IMAP)
             // -----------------------------------------------------------------
+            "ai_style" => {
+                let cfg = self.ai.get_config()?;
+                let prompt = args["prompt"].as_str().unwrap_or("").trim().to_string();
+                if prompt.is_empty() {
+                    return Err(NexusError::Validation(
+                        "Describe the style you want.".into(),
+                    ));
+                }
+                let fonts: Vec<String> = args["fonts"]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|f| f.as_str().map(String::from))
+                            .take(80)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let text = args["text"]
+                    .as_str()
+                    .unwrap_or("")
+                    .chars()
+                    .take(200)
+                    .collect::<String>();
+                let system = oneshot::style_system(&fonts);
+                let user = format!(
+                    "Style: {}\nTitle text: {}",
+                    prompt.chars().take(400).collect::<String>(),
+                    text
+                );
+                let mut first_err = None;
+                for target in self.ai_targets(&cfg)? {
+                    match oneshot::ask(&cfg, &target, &system, &user, 0.7).await {
+                        Ok(v) => return Ok(v),
+                        Err(NexusError::Validation(m))
+                            if m.contains("out of service")
+                                || m.contains("did not answer")
+                                || m.contains(" answered ") =>
+                        {
+                            first_err.get_or_insert(NexusError::Validation(m));
+                        }
+                        Err(e) => return Err(e),
+                    }
+                }
+                Err(first_err
+                    .unwrap_or_else(|| NexusError::Validation("No model answered.".into())))
+            }
             "humanize" => {
                 let cfg = self.ai.get_config()?;
-                // The model of NEXUS AI edits: one of your AIs when it is chosen there, else local.
-                // If that one is out of service, your other chosen models try in turn.
-                let manual = cfg.routing_mode == "manual";
-                let mut targets = Vec::new();
-                if let Some((pid, model)) = cfg
-                    .selected_model
-                    .strip_prefix("api:")
-                    .and_then(|r| r.split_once(':'))
-                    .filter(|_| manual)
-                {
-                    let mut picks = vec![(pid.to_string(), model.to_string())];
-                    for m in self.services.chat_models().unwrap_or_default() {
-                        if let (Some(p), Some(md)) = (m["provider"].as_str(), m["model"].as_str()) {
-                            if !(p == pid && md == model) {
-                                picks.push((p.to_string(), md.to_string()));
-                            }
-                        }
-                    }
-                    for (p, md) in picks {
-                        let (prov, key) = self.services.chat_target(&p)?;
-                        targets.push(humanizer::Target::Api {
-                            base: prov.base_url,
-                            key,
-                            model: md,
-                            name: prov.name,
-                        });
-                    }
-                }
-                if targets.is_empty() {
-                    targets.push(humanizer::Target::Local);
-                }
+                let targets = self.ai_targets(&cfg)?;
                 let mut first_err = None;
                 for target in targets {
                     let req = serde_json::from_value(args.clone())

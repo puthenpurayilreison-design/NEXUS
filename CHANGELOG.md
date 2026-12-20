@@ -4,7 +4,38 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.60 (attuale)
+## 1.0.0.61 (attuale)
+
+### Novità
+
+- **NEXUS ImgWorkshop**, nella barra laterale sotto NEXUS Transfers. Due schede:
+  - **BG Remover.** Trascini o incolli una foto e lo sfondo sparisce sul computer, in un Web Worker, quindi la finestra non si blocca. Usa il modello IMG.LY (medio) con ONNX Runtime, **dentro l'app**: niente viene scaricato da internet.
+    - Cursore prima/dopo come in Foto. Puoi vedere il risultato su trasparente, bianco, nero o un colore.
+    - Bottoni **Export PNG**, **Copy** e **Send to Poster Studio**, che mette il ritaglio sulla tela.
+  - **Poster Studio**, come Canva ma in stile Mac.
+    - Testi, foto, rettangoli e cerchi. Trascini, ridimensioni e ruoti, con **guide magnetiche** che si agganciano ai bordi, al centro e agli altri livelli.
+    - Pannello **Livelli** con nascondi e blocca, in avanti / indietro, duplica, allinea. **Annulla/Ripeti** (Ctrl+Z / Ctrl+Shift+Z).
+    - Formati 1:1 post, 4:5, 9:16 storia, 16:9 miniatura, A4 poster e misure tue. Esporti in **PNG, JPG o PDF** alla misura piena, oppure copi negli appunti.
+    - Su una foto della tela c'è **Remove its background**.
+  - **Studio tipografico.** Descrivi lo stile ("bold 3D neon synthwave title") e **NEXUS AI** sceglie font, peso, spaziatura, gradiente, contorno, ombra, effetto e sfondo. Usa il modello locale o una delle tue AI, con le altre come riserva.
+    - 12 stili pronti senza AI: Neon, Synthwave, 3D Pop, Chrome, Luxury, Editorial, Minimal, Brutal, Glitch, Script, Comic, Emboss.
+    - Gli effetti (neon, 3D estruso, cromato, contorno, retro, glitch, rilievo) restano sul **testo modificabile**. **Make it a graphic layer** lo trasforma in un'immagine trasparente con tutti gli effetti.
+    - 35 font gratuiti dentro l'app, solo 1,9 MB: niente Google, niente internet.
+- **NEXUS Motion: tutta l'app si muove su molle vere**, come su Mac e iPhone. Le curve sono calcolate da una molla fisica e usate ovunque: cambio pagina (dal lato della barra laterale, con un filo di profondità), selezione della barra laterale, menu, fogli, pulsanti, icone.
+- **Barra laterale stile Finder.** Righe più compatte, titoli delle sezioni come nel Finder, la selezione colorata con il tuo accento che scorre e si allunga un attimo mentre si sposta, icone che si sollevano al passaggio e fanno un piccolo rimbalzo quando le scegli.
+- **Anelli tipo Attività sulla Home.** Processore, scheda grafica, memoria e disco hanno un anello colorato che si riempie con la molla al posto della barretta.
+
+### GitHub
+
+- **`main` è di nuovo l'ultima versione** (1.0.0.61). Le versioni vecchie sono diventate **tag** (`v1.0.0.42` … `v1.0.0.60`, i vecchi branch di Arena `archive/…`) e i branch vecchi sono stati tolti: restano `main`, `ci-reports` e quello della versione in corso.
+- **AGENTS.md e ARENA.md** spiegano ad Arena come non perdersi:
+  - lavorare sul branch della sessione e portarlo in pari con `main`;
+  - tenere la memoria in `.arena/PROGRESS.md`;
+  - usare `gh api` (REST), perché GraphQL è bloccato;
+  - usare le molle di NEXUS Motion;
+  - dove sono ImgWorkshop e Security.
+
+## 1.0.0.60
 
 ### Novità
 

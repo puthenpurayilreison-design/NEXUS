@@ -447,6 +447,10 @@ impl Security {
     }
 
     fn out_dir(&self, sub: &str) -> NexusResult<PathBuf> {
+        self.out_dir_in("NEXUS Security", sub)
+    }
+
+    fn out_dir_in(&self, top: &str, sub: &str) -> NexusResult<PathBuf> {
         let base = self
             .settings
             .get()
@@ -454,7 +458,7 @@ impl Security {
             .map(|s| PathBuf::from(s.conversion_output_dir))
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or_else(|| self.data_dir.join("Converted"));
-        let dir = base.join("NEXUS Security").join(sub);
+        let dir = if sub.is_empty() { base.join(top) } else { base.join(top).join(sub) };
         std::fs::create_dir_all(&dir)?;
         Ok(dir)
     }
@@ -588,13 +592,14 @@ impl Security {
     }
 
     /// Keeps a hidden (redacted) picture or PDF made in the page.
-    pub fn keep(&self, staged: &Path, name: &str) -> NexusResult<Value> {
+    pub fn keep(&self, staged: &Path, name: &str, place: &str) -> NexusResult<Value> {
         if !staged.is_file() {
             return Err(NexusError::NotFound(
                 "The edited file is not there any more.".into(),
             ));
         }
-        let dir = self.out_dir("Hidden")?;
+        // Poster Studio and the background remover keep theirs apart.
+        let dir = if place == "imgworkshop" { self.out_dir_in("NEXUS ImgWorkshop", "")? } else { self.out_dir("Hidden")? };
         let name = clean(name);
         let (stem, ext) = name
             .rsplit_once('.')
@@ -651,6 +656,7 @@ impl Security {
             "security_keep" => s.keep(
                 &path("staged_path").ok_or_else(|| invalid("Nothing to keep."))?,
                 args["name"].as_str().unwrap_or("Hidden.png"),
+                args["place"].as_str().unwrap_or(""),
             ),
             _ => Err(NexusError::NotFound(format!("Unknown command {cmd}"))),
         }

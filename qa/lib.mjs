@@ -2,7 +2,7 @@ import { createRequire } from 'module';
 const require = createRequire('/opt/npm-tools/node_modules/');
 export const { chromium } = require('playwright');
 export const BASE = process.env.BASE || 'http://127.0.0.1:4173';
-export const MODULES = ['home','ai','analyzer','media','transfers','converter','compressor','images-pdf','security','vault','cleaner','settings','live','tempmail','tempnumber','qr','downloads'];
+export const MODULES = ['home','ai','analyzer','media','transfers','converter','compressor','images-pdf','security','imgworkshop','vault','cleaner','settings','live','tempmail','tempnumber','qr','downloads'];
 export async function rpc(cmd, args = {}) {
   const r = await fetch(BASE + '/api/rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cmd, args }) });
   const j = await r.json();

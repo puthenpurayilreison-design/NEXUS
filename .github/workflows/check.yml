@@ -53,7 +53,7 @@ jobs:
           set -o pipefail
           {
             (cd application/frontend && npm ci --no-audit --no-fund) &&
-            (cd application/frontend && npx tsc -b && npx vite build)
+            (cd application/frontend && node scripts/imgly-assets.mjs && npx tsc -b && npx vite build)
           } 2>&1 | tee /tmp/report/pages.txt
           NO_BADGE=1 setsid nohup node scripts/demo.mjs > /tmp/demo.log 2>&1 < /dev/null &
           sleep 2; cd "$(bash scripts/ci/qa_copy.sh)"

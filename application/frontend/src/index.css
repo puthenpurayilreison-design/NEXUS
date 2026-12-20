@@ -32,7 +32,16 @@
 
   /* Motion Timing Tokens */
   --nexus-ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --nexus-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Everything that used the old ease now moves on the NEXUS spring (below). */
+  --nexus-ease-spring: var(--nx-spring);
+  /* NEXUS Motion: real springs (damped oscillator sampled into linear()), one family for
+     the whole app. --nx-spring settles with ~3% overshoot in its duration (use ~560ms),
+     --nx-snap lands without overshoot (~420ms), --nx-bounce is for small playful pops. */
+  --nx-spring: linear(0, 0.0251, 0.0888, 0.1768, 0.2777, 0.3829, 0.4861, 0.5831, 0.671, 0.7485, 0.8149, 0.8704, 0.9156, 0.9514, 0.9788, 0.9992, 1.0135, 1.023, 1.0286, 1.0311, 1.0314, 1.0302, 1.0279, 1.0249, 1.0217, 1.0184, 1.0152, 1.0122, 1.0095, 1.0072, 1.0052, 1.0036, 1.0023, 1.0012, 1.0004, 0.9999, 0.9995, 0.9992, 0.9991, 0.999, 1);
+  --nx-snap: linear(0, 0.0315, 0.1057, 0.2002, 0.301, 0.3995, 0.4911, 0.5733, 0.6454, 0.7075, 0.7603, 0.8046, 0.8414, 0.8718, 0.8968, 0.9172, 0.9337, 0.9471, 0.9579, 0.9665, 0.9734, 0.979, 0.9834, 0.9869, 0.9897, 0.9919, 0.9936, 0.995, 0.9961, 0.9969, 0.9976, 0.9981, 0.9985, 0.9988, 0.9991, 0.9993, 0.9995, 0.9996, 0.9997, 0.9997, 1);
+  --nx-bounce: linear(0, 0.0341, 0.1219, 0.2437, 0.3828, 0.5256, 0.6619, 0.7845, 0.8891, 0.9736, 1.0377, 1.0827, 1.1106, 1.124, 1.1258, 1.1191, 1.1063, 1.09, 1.0722, 1.0543, 1.0375, 1.0227, 1.0103, 1.0005, 0.9932, 0.9882, 0.9853, 0.9841, 0.9843, 0.9854, 0.9872, 0.9893, 0.9916, 0.9938, 0.9959, 0.9977, 0.9991, 1.0003, 1.0011, 1.0016, 1);
+  --nx-dur-spring: 560ms;
+  --nx-dur-snap: 420ms;
   --nexus-duration-instant: 90ms;
   --nexus-duration-fast: 150ms;
   --nexus-duration-base: 220ms;

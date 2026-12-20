@@ -3,7 +3,7 @@
    ========================================================================== */
 :root {
   /* Goes a little too far and comes back. */
-  --nx-bounce: cubic-bezier(0.3, 1.55, 0.5, 1);
+  /* --nx-bounce now lives in index.css: a real spring (NEXUS Motion). */
 }
 
 /* ---- the page slides under the top bar ---- */

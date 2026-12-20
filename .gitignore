@@ -59,3 +59,7 @@ qa/cover.jpg
 qa/xvfb.pid
 qa/wine/*.pid
 qa/wine/*.log
+
+# Background-removal model: copied from node_modules at build (application/frontend/scripts/imgly-assets.mjs)
+application/frontend/public/imgly/
+application/frontend/web-bundle/imgly/

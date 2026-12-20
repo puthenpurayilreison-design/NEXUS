@@ -103,7 +103,7 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries]
 }
 
 # File and AI services are fakes on loopback, in this process tree.
-if [ -z "$ONLY" ] || [[ " $ONLY " == *" transfers "* || " $ONLY " == *" humanizer "* || " $ONLY " == *" myai "* ]]; then
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" transfers "* || " $ONLY " == *" humanizer "* || " $ONLY " == *" myai "* || " $ONLY " == *" imgworkshop "* ]]; then
   export NEXUS_ADDY_URL="http://127.0.0.1:8897"
   export NEXUS_LITTERBOX_URL="$NEXUS_ADDY_URL/litter" NEXUS_PIXELDRAIN_URL="$NEXUS_ADDY_URL/pixel" NEXUS_TEST_LITTER_LIMIT=4096
   node mock_services.mjs & MOCK_PID=$!
@@ -115,6 +115,8 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" transfers "* || " $ONLY " == *" humanize
   run_suite humanizer 240
   start_host 4173 "$QA/d-myai"
   run_suite myai 240
+  start_host 4173 "$QA/d-imgworkshop"
+  run_suite imgworkshop 600
   NEXT=""
 fi
 

@@ -6,6 +6,7 @@ import { formatBytes, formatSpeed } from '../../api/client';
 import { SegmentedGlassBar } from '../../components/GlassUI';
 import { LiveChart, LiveSeries } from '../../components/LiveChart';
 import { AnimatedNumber } from '../../components/motionKit';
+import { ActivityRing } from '../../components/ActivityRing';
 import { cardsOf } from '../../state/graphics';
 import { shortCard, tidyModel } from '../../utils/hardware';
 import { isMotionDisabled } from '../../utils/motion';
@@ -233,6 +234,7 @@ export const PerformancePanel: React.FC<{
               <i />
               {m.label}
             </span>
+            <span className="home-tile-ring"><ActivityRing value={m.value} color={m.color} /></span>
             <AnimatedNumber value={m.value} format={(v) => `${Math.round(v)}%`} className="home-tile-value" />
             <span className="home-tile-note">{m.note}</span>
             <span className="home-tile-meter" aria-hidden="true">

@@ -89,6 +89,7 @@ const MODULE_LOADERS = {
   'images-pdf': () =>
     import('./modules/PdfStudio').then((m) => ({ default: m.PdfStudio })),
   security: () => import('./modules/Security').then((m) => ({ default: m.Security })),
+  imgworkshop: () => import('./modules/ImgWorkshop').then((m) => ({ default: m.ImgWorkshop })),
   qr: () => import('./modules/QrStudio').then((m) => ({ default: m.QrStudio })),
   vault: () =>
     import('./modules/PrivateVault').then((m) => ({ default: m.PrivateVault })),
@@ -113,6 +114,7 @@ const FileConverter = React.lazy(MODULE_LOADERS.converter);
 const UniversalCompressor = React.lazy(MODULE_LOADERS.compressor);
 const PdfStudio = React.lazy(MODULE_LOADERS['images-pdf']);
 const Security = React.lazy(MODULE_LOADERS.security);
+const ImgWorkshop = React.lazy(MODULE_LOADERS.imgworkshop);
 const QrStudio = React.lazy(MODULE_LOADERS.qr);
 const PrivateVault = React.lazy(MODULE_LOADERS.vault);
 const TempMail = React.lazy(MODULE_LOADERS.tempmail);
@@ -188,6 +190,9 @@ function resolveRouteFromHash(rawHash: string): {
   }
   if (clean === 'live' || clean === 'nexus-live' || clean === 'iptv') {
     return { moduleId: 'live' };
+  }
+  if (['imgworkshop', 'img-workshop', 'poster', 'poster-studio', 'bg-remover', 'remove-background', 'cutout'].includes(clean)) {
+    return { moduleId: 'imgworkshop' };
   }
   if (['security', 'nexus-security', 'redact', 'blur', 'encrypt', 'lock'].includes(clean)) {
     return { moduleId: 'security' };
@@ -1345,6 +1350,7 @@ export const App: React.FC = () => {
                   />
                 )}
                 {activeModule === 'security' && <Security notify={notify} />}
+                {activeModule === 'imgworkshop' && <ImgWorkshop notify={notify} />}
                 {activeModule === 'qr' && <QrStudio notify={notify} />}
                 {activeModule === 'vault' && (
                   <PrivateVault

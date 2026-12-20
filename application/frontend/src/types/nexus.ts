@@ -10,6 +10,7 @@ export type ModuleId =
   | 'compressor'
   | 'images-pdf'
   | 'security'
+  | 'imgworkshop'
   | 'qr'
   | 'vault'
   | 'tempmail'

@@ -12,7 +12,7 @@ import { AnimatePresence, motion, PresenceContext } from 'framer-motion';
 import { AlertTriangle, Check, ChevronDown, Copy, RefreshCw, X } from 'lucide-react';
 import { NEXUS_MARK_DATA_URI } from '../assets/nexusLogo';
 import { formatBytes as clientFormatBytes } from '../api/client';
-import { isMotionDisabled } from '../utils/motion';
+import { isMotionDisabled, NX_SNAP, NX_SPRING } from '../utils/motion';
 import { lastPress } from '../utils/pointerLight';
 import { LiveChart } from './LiveChart';
 
@@ -243,12 +243,13 @@ export const ToolCascadeStage: React.FC<{
   useLayoutEffect(() => {
     const el = stageRef.current;
     if (reduced || !el || typeof el.animate !== 'function') return undefined;
-    const far = (subtle ? 10 : 34) * wayRef.current;
+    // The page comes from where it sits in the sidebar, on a spring, rising a little toward you.
+    const far = (subtle ? 10 : 30) * wayRef.current;
     const slide = el.animate(
-      [{ transform: `translate3d(0, ${far}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
-      { duration: subtle ? 260 : 460, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+      [{ transform: `translate3d(0, ${far}px, 0) scale(${subtle ? 1 : 0.988})` }, { transform: 'translate3d(0, 0, 0) scale(1)' }],
+      { duration: subtle ? 300 : 560, easing: subtle ? NX_SNAP : NX_SPRING }
     );
-    const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: subtle ? 160 : 220, easing: 'ease-out' });
+    const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: subtle ? 160 : 240, easing: 'ease-out' });
     return () => {
       slide.cancel();
       fade.cancel();

@@ -1,8 +1,20 @@
 # ARENA: parti da qui
 
-Aggiornata alla **1.0.0.56**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
+Aggiornata alla **1.0.0.61**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
 
 Per capire il progetto intero c'è **[documentation/CODE_MAP.md](documentation/CODE_MAP.md)**, in inglese: come parlano pagina e motore, il percorso di ogni azione dal clic al disco, e l'elenco di **tutti i file** e di **tutti i comandi del motore**, rifatto dal codice a ogni `./nexus check`. Se fai così, una modifica piccola prende **10 minuti**, non ore.
+
+## 0. Branch, versioni e memoria (leggi per primo)
+
+- **`main` è sempre l'ultima versione buona** (adesso la 1.0.0.61). Le versioni vecchie non sono più branch: sono **tag** (`v1.0.0.42` … `v1.0.0.60`, e `archive/…` per i vecchi branch di Arena). Non si è perso niente: `git checkout v1.0.0.55` le riapre.
+- **Lavora sul branch che ti dà la sessione** (per esempio `arena/…`). Non crearne un altro e non cambiarlo. Come prima cosa portalo in pari:
+  ```bash
+  git fetch origin && git merge --no-edit origin/main
+  ```
+- **La memoria del lavoro sta in `.arena/PROGRESS.md`** nel tuo branch. A inizio sessione leggila; dopo ogni passo scrivi cosa hai fatto, cosa manca, e il branch. Una chat nuova riparte da lì senza perdere niente.
+- **Niente push su `main` e niente `--force`.** `main` si aggiorna solo quando una versione è verde su GitHub: lo fa Reison, o Claude quando Reison lo chiede.
+- **GitHub dalla riga di comando:** `gh` funziona solo con l'API REST (`gh api repos/puthenpurayilreison-design/NEXUS/...`). GraphQL è bloccato, quindi `gh pr list` / `gh pr create` falliscono: per una pull request usa `gh api repos/puthenpurayilreison-design/NEXUS/pulls -f title=… -f head=<branch> -f base=main -F draft=true`.
+- **Branch fissi:** `main` (ultima versione), `ci-reports` (dove GitHub scrive i risultati per `./nexus wait`: non toccarlo), e il branch della versione in corso.
 
 ## 1. Il tuo computer non ha tutto, ed è normale
 
@@ -22,7 +34,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.61` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.62` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -34,7 +46,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.61
+./nexus new 1.0.0.62
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -92,6 +104,8 @@ Percorsi da `application/frontend/src/`.
 | Settings › Sidebar (ordine, nomi, sottotitoli, sezioni) | `modules/settings/SidebarEditor.tsx`, `types/sidebar.ts` (`applyLayout`), `navItems.ts` (le pagine come escono), `styles/sidebar-editor.css` | `settings.rs` (`sidebar_layout`) |
 | NEXUS Security › Hide (sfocatura, pixel, nero, frecce, note, OCR) | `modules/Security.tsx`, `modules/security/Redact.tsx` (`paint`, `privateWords`), `styles/security.css` | `security.rs` (`security_keep`), `pdf_images_merge` per i PDF piatti |
 | NEXUS Security › Lock (.nxsafe) | `modules/security/LockTab.tsx` (`strength`) | `security.rs` (formato descritto in cima al file; `security_lock`, `security_unlock`, `security_inspect`, `security_password`) |
+| NEXUS ImgWorkshop › BG Remover (modello IMG.LY dentro l'app, Web Worker) | `modules/ImgWorkshop.tsx`, `modules/imgworkshop/BgRemover.tsx`, `cutout.ts`, `cutout.worker.ts`, `scripts/imgly-assets.mjs` (copia il modello in `public/imgly/`, fuori da git) | `security.rs` (`security_keep` con `place: "imgworkshop"`) |
+| NEXUS ImgWorkshop › Poster Studio (Fabric.js, livelli, guide, undo, export) | `modules/imgworkshop/PosterStudio.tsx`, `fx.ts` (testo con effetti `FxText`, preset, `applyStyle`), `fonts.ts` + `fonts.css` (35 font dentro l'app), `styles/imgworkshop.css` | `oneshot.rs` (`ai_style`: NEXUS AI risponde con uno stile JSON), `pdf_images_merge` per il PDF |
 | NEXUS LIVE | `modules/NexusLive.tsx` | `live.rs` |
 | Album pubblici | `modules/media/EngineDialog.tsx`, `ResultCard.tsx` | `gallery.rs`, `media_engine.rs`, `media_runner.rs` |
 | SponsorBlock | `modules/media/SponsorOptions.tsx`, Settings › Downloads | `sponsorblock.rs`, `media_runner.rs` |
@@ -160,6 +174,8 @@ Dalla 1.0.0.48 tutta l'app segue lo stesso disegno, in stile Apple. Per una cosa
 | un menu con i tre puntini | `ActionMenu` |
 | una finestra sopra la pagina | `GlassModal` o `ConfirmDialog` |
 | un messaggio | `notify('testo', 'success')`, oppure l'isola qui sotto |
+| un movimento | le molle di **NEXUS Motion** in `index.css`: `var(--nx-spring)` (~560 ms, un filo oltre e torna), `var(--nx-snap)` (~420 ms, senza oltre), `var(--nx-bounce)` (piccoli rimbalzi). In JS `NX_SPRING` / `NX_SNAP` da `utils/motion.ts`. Niente `cubic-bezier` nuovi |
+| una percentuale da far vedere | `<ActivityRing value color />` da `components/ActivityRing.tsx` (come gli anelli di Attività) |
 
 **Un messaggio nell'isola**
 

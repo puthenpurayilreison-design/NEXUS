@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  // The background remover's worker loads ONNX Runtime with dynamic imports: ES modules.
+  worker: { format: 'es' },
   base: './',
   build: {
     outDir: 'web-bundle',

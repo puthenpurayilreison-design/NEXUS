@@ -13,8 +13,13 @@ const server = http.createServer(async (req, res) => {
   if (path === '/ollama/api/chat') {
     let raw = '';
     for await (const chunk of req) raw += chunk;
-    const prompt = JSON.parse(raw),
-      input = JSON.parse(prompt.messages[1].content),
+    const prompt = JSON.parse(raw);
+    if (prompt.messages[0].content.includes('type designer')) {
+      // Poster Studio's typography studio: a neon style, as a model would answer.
+      gh.styles = (gh.styles || 0) + 1;
+      return send(200, { message: { content: JSON.stringify({ font: 'Monoton', weight: 400, case: 'upper', letter_spacing: 0.1, fill: { type: 'solid', colors: ['#fff0fb'] }, effect: 'neon', effect_color: '#ff2d95', background: { type: 'linear', colors: ['#0b0520', '#1d0b3a'] }, why: 'Thin tubes of light on a night sky.' }) } });
+    }
+    const input = JSON.parse(prompt.messages[1].content),
       original = input.text;
     const text = original.startsWith('Wrong number')
       ? 'Wrong number 24'
