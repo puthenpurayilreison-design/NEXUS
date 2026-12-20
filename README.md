@@ -26,6 +26,7 @@
 | **File** | File Converter | Video, audio, immagini, documenti e archivi in un altro formato |
 | | Compressor | Foto, video e PDF più leggeri, cartelle in uno ZIP |
 | | PDF Studio | Unisci, dividi, filigrana, da immagini e in immagini, rende cercabili le scansioni (OCR offline) |
+| | NEXUS Security | **Hide**: sfoca, pixela o copre di nero dati privati in foto e PDF (anche trovandoli da solo con l'OCR), frecce e note, copia negli appunti; i PDF tornano piatti. **Lock**: file e cartelle in un `.nxsafe` con password (e file chiave facoltativo), XChaCha20-Poly1305 + Argon2id 256 MB |
 | **Sistema** | Private Vault | Password e note cifrate, apribili solo con la tua password |
 | | System Cleaner | Trova lo spazio sprecato e lo sposta nel cestino |
 | | Settings | Temi, colori, animazioni, limiti |
@@ -56,13 +57,13 @@ Tutte le pagine: [screenshots](documentation/screenshots/current).
 
 | File | Per chi |
 |---|---|
-| `NEXUS-Setup-1.0.0.59.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
-| `NEXUS-Portable-1.0.0.59.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
-| `NEXUS-Linux-1.0.0.59.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
+| `NEXUS-Setup-1.0.0.60.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
+| `NEXUS-Portable-1.0.0.60.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
+| `NEXUS-Linux-1.0.0.60.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
 
 Sono nella pagina [Releases](https://github.com/puthenpurayilreison-design/NEXUS/releases/latest) e in [`installers/`](installers).
 
-**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.59.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
+**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.60.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
 
 Alcune funzioni usano programmi esterni gratuiti: **FFmpeg** per video e audio, **yt-dlp** per i siti video, **Ollama** per l'AI. Il resto funziona da solo.
 
@@ -96,7 +97,7 @@ archive/          materiale vecchio
 
 ## Cosa sapere
 
-- La finestra della 1.0.0.59 è stata provata con Wine, non su un PC Windows vero.
+- La finestra della 1.0.0.60 è stata provata con Wine, non su un PC Windows vero.
 - Alcuni siti, YouTube compreso, a volte bloccano i download: non dipende da NEXUS.
 - Processore e scheda video mostrano solo i dati che il tuo hardware comunica.
 

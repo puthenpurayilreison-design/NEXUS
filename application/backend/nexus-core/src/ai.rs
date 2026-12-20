@@ -2318,24 +2318,34 @@ impl AiManager {
                         },
                     );
                     // The other models you chose answer if this one is down (as NVIDIA's DEGRADED).
-                    for (n, m) in services.chat_models().unwrap_or_default().iter().enumerate() {
-                        let (Some(opid), Some(om)) = (m["provider"].as_str(), m["model"].as_str()) else { continue };
+                    for (n, m) in services
+                        .chat_models()
+                        .unwrap_or_default()
+                        .iter()
+                        .enumerate()
+                    {
+                        let (Some(opid), Some(om)) = (m["provider"].as_str(), m["model"].as_str())
+                        else {
+                            continue;
+                        };
                         if opid == pid && om == model.trim() {
                             continue;
                         }
                         if let Ok((op, okey)) = services.chat_target(opid) {
-                            cfg_raw.fallback_providers.push(crate::omnibrain_router::OmniSecondaryProvider {
-                                id: format!("api-{opid}-{n}"),
-                                name: op.name.clone(),
-                                kind: "openai_compatible".into(),
-                                base_url: op.base_url.clone(),
-                                api_key: okey.unwrap_or_default(),
-                                default_model: om.to_string(),
-                                supports_vision: false,
-                                enabled: true,
-                                cost_per_1k_input_usd: 0.0,
-                                cost_per_1k_output_usd: 0.0,
-                            });
+                            cfg_raw.fallback_providers.push(
+                                crate::omnibrain_router::OmniSecondaryProvider {
+                                    id: format!("api-{opid}-{n}"),
+                                    name: op.name.clone(),
+                                    kind: "openai_compatible".into(),
+                                    base_url: op.base_url.clone(),
+                                    api_key: okey.unwrap_or_default(),
+                                    default_model: om.to_string(),
+                                    supports_vision: false,
+                                    enabled: true,
+                                    cost_per_1k_input_usd: 0.0,
+                                    cost_per_1k_output_usd: 0.0,
+                                },
+                            );
                         }
                     }
                     Some((id, model.trim().to_string()))
@@ -3732,7 +3742,10 @@ impl AiManager {
                         Err(sec_err) => {
                             failed.push(sec_err.clone());
                             last_error_str = if failed.len() > 1 {
-                                format!("None of your chosen models answered. {}", failed.join(" · "))
+                                format!(
+                                    "None of your chosen models answered. {}",
+                                    failed.join(" · ")
+                                )
                             } else {
                                 sec_err
                             };
@@ -4564,9 +4577,21 @@ async fn stream_openai_compatible(
                             .and_then(|v| v["detail"].as_str().map(String::from))
                             .unwrap_or_else(|| msg.clone());
                         let low = detail.to_ascii_lowercase();
-                        let short = provider.default_model.rsplit('/').next().unwrap_or(&provider.default_model).to_string();
-                        if low.contains("degraded") || low.contains("cannot be invoked") || low.contains("unavailable") || code == 503 {
-                            format!("{short} is out of service at {} right now. Choose another model.", provider.name)
+                        let short = provider
+                            .default_model
+                            .rsplit('/')
+                            .next()
+                            .unwrap_or(&provider.default_model)
+                            .to_string();
+                        if low.contains("degraded")
+                            || low.contains("cannot be invoked")
+                            || low.contains("unavailable")
+                            || code == 503
+                        {
+                            format!(
+                                "{short} is out of service at {} right now. Choose another model.",
+                                provider.name
+                            )
                         } else if low.contains("context") && low.contains("length") {
                             format!("The chat is too long for {short}. Start a new chat or choose a model with more room.")
                         } else {

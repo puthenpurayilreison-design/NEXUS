@@ -9,6 +9,7 @@ export type ModuleId =
   | 'converter'
   | 'compressor'
   | 'images-pdf'
+  | 'security'
   | 'qr'
   | 'vault'
   | 'tempmail'
@@ -213,6 +214,8 @@ export interface AppSettings {
   phone_access?: boolean;
   sidebar_collapsed: boolean;
   sidebar_altro_open: boolean;
+  /** Your own order, names, subtitles and sections of the sidebar; null = as shipped. */
+  sidebar_layout?: import('./sidebar').SidebarLayout | null;
 
   download_dir: string;
   max_simultaneous_downloads: number;

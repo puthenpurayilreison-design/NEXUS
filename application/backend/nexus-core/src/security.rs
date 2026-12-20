@@ -1,0 +1,795 @@
+//! NEXUS Security › Lock: files and folders sealed with a password (and, if you want, a key
+//! file) into one `.nxsafe` file. Nothing about the content can be read without the password,
+//! not even its name.
+//!
+//! Format, version 1 (all integers little-endian, except the chunk counter):
+//!   header (52 bytes): "NXSAFE\x01\0" · Argon2id memory KiB u32 · passes u32 · lanes u32 ·
+//!                      flags u8 (1 = key file) · salt 16 · nonce prefix 15
+//!   then records: u32 length · XChaCha20-Poly1305 ciphertext
+//!   record 0 is the description (name, file or folder, size); then the content in 1 MiB parts.
+//!   Nonce of record i = prefix · i as u64 big-endian · kind (2 description, 0 part, 1 last part).
+//!   Every record has the whole header as associated data, so nothing can be changed, cut short,
+//!   reordered or moved to another file without the password check failing.
+//!
+//! The key is Argon2id(password, salt, secret = SHA-256 of the key file) with 256 MiB and 4
+//! passes: each guess costs an attacker a quarter of a gigabyte and about a second.
+
+use crate::error::{NexusError, NexusResult};
+use crate::settings::SettingsManager;
+use argon2::{Algorithm, Argon2, Params, Version};
+use chacha20poly1305::aead::{Aead, KeyInit, Payload};
+use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
+use rand::rngs::OsRng;
+use rand::RngCore;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::fs::File;
+use std::io::{BufReader, BufWriter, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use zeroize::Zeroizing;
+
+const MAGIC: &[u8; 8] = b"NXSAFE\x01\0";
+const HEADER: usize = 52;
+const PART: usize = 1 << 20;
+pub const EXT: &str = "nxsafe";
+
+/// Strength of the key derivation. Tests use a light one; files always say which they used.
+#[derive(Clone, Copy, Debug)]
+pub struct Cost {
+    pub memory_kib: u32,
+    pub passes: u32,
+    pub lanes: u32,
+}
+pub const MAX: Cost = Cost {
+    memory_kib: 256 * 1024,
+    passes: 4,
+    lanes: 4,
+};
+
+fn invalid(m: &str) -> NexusError {
+    NexusError::Validation(m.into())
+}
+
+#[derive(Deserialize)]
+pub struct Item {
+    pub staged_path: String,
+    pub relative_path: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct About {
+    name: String,
+    kind: String,
+    size: u64,
+    files: usize,
+}
+
+fn derive(
+    password: &str,
+    key_file: Option<&Path>,
+    salt: &[u8],
+    cost: Cost,
+) -> NexusResult<Zeroizing<[u8; 32]>> {
+    // A file is too heavy to hold in memory only if it is huge: the key file is read in parts.
+    let secret = match key_file {
+        Some(p) => {
+            let mut h = Sha256::new();
+            let mut f = BufReader::new(
+                File::open(p).map_err(|_| invalid("The key file is not there any more."))?,
+            );
+            let mut buf = vec![0u8; 64 * 1024];
+            loop {
+                let n = f.read(&mut buf)?;
+                if n == 0 {
+                    break;
+                }
+                h.update(&buf[..n]);
+            }
+            Some(h.finalize().to_vec())
+        }
+        None => None,
+    };
+    let params = Params::new(cost.memory_kib, cost.passes, cost.lanes, Some(32))
+        .map_err(|e| NexusError::Crypto(format!("Argon2id: {e}")))?;
+    let argon = match &secret {
+        Some(s) => Argon2::new_with_secret(s, Algorithm::Argon2id, Version::V0x13, params)
+            .map_err(|e| NexusError::Crypto(format!("Argon2id: {e}")))?,
+        None => Argon2::new(Algorithm::Argon2id, Version::V0x13, params),
+    };
+    let mut out = Zeroizing::new([0u8; 32]);
+    argon
+        .hash_password_into(password.as_bytes(), salt, out.as_mut())
+        .map_err(|e| NexusError::Crypto(format!("Argon2id: {e}")))?;
+    Ok(out)
+}
+
+fn nonce(prefix: &[u8], i: u64, kind: u8) -> [u8; 24] {
+    let mut n = [0u8; 24];
+    n[..15].copy_from_slice(prefix);
+    n[15..23].copy_from_slice(&i.to_be_bytes());
+    n[23] = kind;
+    n
+}
+
+fn write_record(
+    out: &mut impl Write,
+    c: &XChaCha20Poly1305,
+    header: &[u8],
+    i: u64,
+    kind: u8,
+    msg: &[u8],
+) -> NexusResult<()> {
+    let n = nonce(&header[37..52], i, kind);
+    let ct = c
+        .encrypt(XNonce::from_slice(&n), Payload { msg, aad: header })
+        .map_err(|_| NexusError::Crypto("Encryption failed".into()))?;
+    out.write_all(&(ct.len() as u32).to_le_bytes())?;
+    out.write_all(&ct)?;
+    Ok(())
+}
+
+fn read_record(
+    inp: &mut impl Read,
+    c: &XChaCha20Poly1305,
+    header: &[u8],
+    i: u64,
+    kind: u8,
+) -> NexusResult<Option<Zeroizing<Vec<u8>>>> {
+    let mut len = [0u8; 4];
+    match inp.read_exact(&mut len) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+        Err(e) => return Err(e.into()),
+    }
+    let len = u32::from_le_bytes(len) as usize;
+    if len < 16 || len > PART + 16 {
+        return Err(invalid("This file is damaged."));
+    }
+    let mut ct = vec![0u8; len];
+    inp.read_exact(&mut ct)
+        .map_err(|_| invalid("This file is damaged or cut short."))?;
+    let n = nonce(&header[37..52], i, kind);
+    Ok(c.decrypt(
+        XNonce::from_slice(&n),
+        Payload {
+            msg: &ct,
+            aad: header,
+        },
+    )
+    .ok()
+    .map(Zeroizing::new))
+}
+
+/// Seals `source` (one file) into `out`, with `about` inside the first record.
+fn seal(
+    source: &Path,
+    out: &Path,
+    about: &About,
+    password: &str,
+    key_file: Option<&Path>,
+    cost: Cost,
+) -> NexusResult<()> {
+    let mut header = Vec::with_capacity(HEADER);
+    header.extend_from_slice(MAGIC);
+    header.extend_from_slice(&cost.memory_kib.to_le_bytes());
+    header.extend_from_slice(&cost.passes.to_le_bytes());
+    header.extend_from_slice(&cost.lanes.to_le_bytes());
+    header.push(u8::from(key_file.is_some()));
+    let mut salt = [0u8; 16];
+    let mut prefix = [0u8; 15];
+    OsRng.fill_bytes(&mut salt);
+    OsRng.fill_bytes(&mut prefix);
+    header.extend_from_slice(&salt);
+    header.extend_from_slice(&prefix);
+    let key = derive(password, key_file, &salt, cost)?;
+    let c = XChaCha20Poly1305::new(Key::from_slice(key.as_ref()));
+    let tmp = out.with_extension("nxsafe-part");
+    let result = (|| -> NexusResult<()> {
+        let mut w = BufWriter::new(File::create(&tmp)?);
+        w.write_all(&header)?;
+        write_record(&mut w, &c, &header, 0, 2, &serde_json::to_vec(about)?)?;
+        let mut r = BufReader::new(File::open(source)?);
+        let mut buf = Zeroizing::new(vec![0u8; PART]);
+        let mut next = Zeroizing::new(vec![0u8; PART]);
+        let mut have = fill(&mut r, &mut buf)?;
+        let mut i = 1u64;
+        loop {
+            let more = if have == PART {
+                fill(&mut r, &mut next)?
+            } else {
+                0
+            };
+            let last = more == 0;
+            write_record(&mut w, &c, &header, i, u8::from(last), &buf[..have])?;
+            if last {
+                break;
+            }
+            std::mem::swap(&mut buf, &mut next);
+            have = more;
+            i += 1;
+        }
+        w.flush()?;
+        w.get_ref().sync_all()?;
+        Ok(())
+    })();
+    match result {
+        Ok(()) => {
+            std::fs::rename(&tmp, out)?;
+            Ok(())
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
+}
+
+fn fill(r: &mut impl Read, buf: &mut [u8]) -> NexusResult<usize> {
+    let mut n = 0;
+    while n < buf.len() {
+        let k = r.read(&mut buf[n..])?;
+        if k == 0 {
+            break;
+        }
+        n += k;
+    }
+    Ok(n)
+}
+
+fn read_header(inp: &mut impl Read) -> NexusResult<(Vec<u8>, Cost, bool)> {
+    let mut header = vec![0u8; HEADER];
+    inp.read_exact(&mut header)
+        .map_err(|_| invalid("This is not a file locked by NEXUS Security."))?;
+    if &header[..8] != MAGIC {
+        return Err(invalid("This is not a file locked by NEXUS Security."));
+    }
+    let u = |a: usize| u32::from_le_bytes(header[a..a + 4].try_into().unwrap());
+    let cost = Cost {
+        memory_kib: u(8),
+        passes: u(12),
+        lanes: u(16),
+    };
+    // A made-up file must not make this computer spend gigabytes or minutes.
+    if cost.memory_kib > 2 * 1024 * 1024 || cost.passes > 16 || cost.lanes == 0 || cost.lanes > 16 {
+        return Err(invalid(
+            "This file asks for an unsafe amount of work. It was not opened.",
+        ));
+    }
+    Ok((header.clone(), cost, header[20] == 1))
+}
+
+/// Opens `source` into `out_file`; returns what the first record says.
+fn open_sealed(
+    source: &Path,
+    out_file: &Path,
+    password: &str,
+    key_file: Option<&Path>,
+) -> NexusResult<About> {
+    let mut r = BufReader::new(File::open(source)?);
+    let (header, cost, wants_key) = read_header(&mut r)?;
+    if wants_key && key_file.is_none() {
+        return Err(invalid(
+            "This file was locked with a key file too. Choose it and try again.",
+        ));
+    }
+    let key = derive(
+        password,
+        key_file.filter(|_| wants_key),
+        &header[21..37],
+        cost,
+    )?;
+    let c = XChaCha20Poly1305::new(Key::from_slice(key.as_ref()));
+    let about = read_record(&mut r, &c, &header, 0, 2)?
+        .ok_or_else(|| invalid("Wrong password (or key file)."))?;
+    let about: About =
+        serde_json::from_slice(&about).map_err(|_| invalid("This file is damaged."))?;
+    let tmp = out_file.with_extension("nxsafe-open");
+    let result = (|| -> NexusResult<()> {
+        let mut w = BufWriter::new(File::create(&tmp)?);
+        let mut i = 1u64;
+        loop {
+            // Each part is tried as an ordinary and as the last one: only the right one opens.
+            let pos_len = {
+                let mut len = [0u8; 4];
+                if r.read_exact(&mut len).is_err() {
+                    return Err(invalid("This file is cut short: part of it is missing."));
+                }
+                u32::from_le_bytes(len) as usize
+            };
+            if !(16..=PART + 16).contains(&pos_len) {
+                return Err(invalid("This file is damaged."));
+            }
+            let mut ct = vec![0u8; pos_len];
+            r.read_exact(&mut ct)
+                .map_err(|_| invalid("This file is cut short: part of it is missing."))?;
+            let mut done = None;
+            for kind in [0u8, 1u8] {
+                let n = nonce(&header[37..52], i, kind);
+                if let Ok(pt) = c.decrypt(
+                    XNonce::from_slice(&n),
+                    Payload {
+                        msg: &ct,
+                        aad: &header,
+                    },
+                ) {
+                    let pt = Zeroizing::new(pt);
+                    w.write_all(&pt)?;
+                    done = Some(kind == 1);
+                    break;
+                }
+            }
+            match done {
+                None => {
+                    return Err(invalid(
+                        "This file was changed after it was locked. It was not opened.",
+                    ))
+                }
+                Some(true) => break,
+                Some(false) => i += 1,
+            }
+        }
+        let mut extra = [0u8; 1];
+        if r.read(&mut extra)? != 0 {
+            return Err(invalid(
+                "This file has something added after its end. It was not opened.",
+            ));
+        }
+        w.flush()?;
+        Ok(())
+    })();
+    match result {
+        Ok(()) => {
+            std::fs::rename(&tmp, out_file)?;
+            Ok(about)
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
+}
+
+fn first_check(source: &Path, password: &str, key_file: Option<&Path>) -> NexusResult<()> {
+    let mut r = BufReader::new(File::open(source)?);
+    let (header, cost, wants_key) = read_header(&mut r)?;
+    if wants_key && key_file.is_none() {
+        return Err(invalid(
+            "This file was locked with a key file too. Choose it and try again.",
+        ));
+    }
+    let key = derive(
+        password,
+        key_file.filter(|_| wants_key),
+        &header[21..37],
+        cost,
+    )?;
+    let c = XChaCha20Poly1305::new(Key::from_slice(key.as_ref()));
+    match read_record(&mut r, &c, &header, 0, 2)? {
+        Some(_) => Ok(()),
+        None => Err(NexusError::InvalidCredentials),
+    }
+}
+
+/// A name that is safe as a file name on Windows, macOS and Linux.
+fn clean(name: &str) -> String {
+    let s: String = name
+        .chars()
+        .map(|c| {
+            if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let s = s.trim().trim_matches('.').to_string();
+    if s.is_empty() {
+        "Locked".into()
+    } else {
+        s.chars().take(120).collect()
+    }
+}
+
+fn free(dir: &Path, stem: &str, ext: Option<&str>) -> PathBuf {
+    for n in 1.. {
+        let name = match (n, ext) {
+            (1, Some(e)) => format!("{stem}.{e}"),
+            (1, None) => stem.to_string(),
+            (_, Some(e)) => format!("{stem} ({n}).{e}"),
+            (_, None) => format!("{stem} ({n})"),
+        };
+        let p = dir.join(name);
+        if !p.exists() {
+            return p;
+        }
+    }
+    unreachable!()
+}
+
+/// Random password of 24 letters, digits and signs: about 150 bits.
+pub fn strong_password() -> String {
+    const A: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_.!@#%+=";
+    let mut b = [0u8; 24];
+    OsRng.fill_bytes(&mut b);
+    // Rejection keeps every sign equally likely.
+    let mut out = String::new();
+    let mut pool = b.to_vec();
+    while out.len() < 24 {
+        if pool.is_empty() {
+            let mut more = [0u8; 24];
+            OsRng.fill_bytes(&mut more);
+            pool.extend_from_slice(&more);
+        }
+        let v = pool.remove(0) as usize;
+        if v < 256 - 256 % A.len() {
+            out.push(A[v % A.len()] as char);
+        }
+    }
+    out
+}
+
+#[derive(Clone)]
+pub struct Security {
+    settings: Arc<SettingsManager>,
+    data_dir: PathBuf,
+    cost: Cost,
+}
+
+impl Security {
+    pub fn new(settings: Arc<SettingsManager>, data_dir: PathBuf) -> Self {
+        Self {
+            settings,
+            data_dir,
+            cost: MAX,
+        }
+    }
+
+    fn out_dir(&self, sub: &str) -> NexusResult<PathBuf> {
+        let base = self
+            .settings
+            .get()
+            .ok()
+            .map(|s| PathBuf::from(s.conversion_output_dir))
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| self.data_dir.join("Converted"));
+        let dir = base.join("NEXUS Security").join(sub);
+        std::fs::create_dir_all(&dir)?;
+        Ok(dir)
+    }
+
+    pub fn lock(
+        &self,
+        items: &[Item],
+        name: &str,
+        password: &str,
+        key_file: Option<&Path>,
+    ) -> NexusResult<Value> {
+        if items.is_empty() {
+            return Err(invalid("Choose what to lock."));
+        }
+        if password.chars().count() < 8 && key_file.is_none() {
+            return Err(invalid("Use a password of at least 8 characters."));
+        }
+        for it in items {
+            if !Path::new(&it.staged_path).is_file() {
+                return Err(NexusError::NotFound(format!(
+                    "{} is not there any more.",
+                    it.relative_path
+                )));
+            }
+        }
+        let folder = items.len() > 1 || items[0].relative_path.contains(['/', '\\']);
+        let dir = self.out_dir("Locked")?;
+        let stem = clean(if name.trim().is_empty() {
+            &items[0].relative_path
+        } else {
+            name
+        });
+        let stem = stem.rsplit(['/', '\\']).next().unwrap_or(&stem).to_string();
+        let out = free(&dir, &stem, Some(EXT));
+        let size: u64 = items
+            .iter()
+            .filter_map(|i| std::fs::metadata(&i.staged_path).ok())
+            .map(|m| m.len())
+            .sum();
+        if folder {
+            // Packed first, so the names and the shape of the folder are locked too.
+            let tar_path = dir.join(format!(".{}.tar-part", uuid::Uuid::new_v4()));
+            let result = (|| -> NexusResult<()> {
+                let mut t = tar::Builder::new(BufWriter::new(File::create(&tar_path)?));
+                for it in items {
+                    let rel: PathBuf = it
+                        .relative_path
+                        .split(['/', '\\'])
+                        .filter(|p| !p.is_empty() && *p != "." && *p != "..")
+                        .collect();
+                    t.append_path_with_name(&it.staged_path, rel)?;
+                }
+                t.into_inner()?.flush()?;
+                let about = About {
+                    name: stem.clone(),
+                    kind: "folder".into(),
+                    size,
+                    files: items.len(),
+                };
+                seal(&tar_path, &out, &about, password, key_file, self.cost)
+            })();
+            let _ = std::fs::remove_file(&tar_path);
+            result?;
+        } else {
+            let original = Path::new(&items[0].relative_path)
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| stem.clone());
+            let about = About {
+                name: clean(&original),
+                kind: "file".into(),
+                size,
+                files: 1,
+            };
+            seal(
+                Path::new(&items[0].staged_path),
+                &out,
+                &about,
+                password,
+                key_file,
+                self.cost,
+            )?;
+        }
+        let bytes = std::fs::metadata(&out)?.len();
+        Ok(
+            json!({"path": out.to_string_lossy(), "name": out.file_name().map(|n| n.to_string_lossy()), "size": bytes, "files": items.len(), "folder": folder}),
+        )
+    }
+
+    pub fn unlock(
+        &self,
+        source: &Path,
+        password: &str,
+        key_file: Option<&Path>,
+    ) -> NexusResult<Value> {
+        // Wrong password: said at once, before anything is written.
+        first_check(source, password, key_file).map_err(|e| match e {
+            NexusError::InvalidCredentials => invalid("Wrong password (or key file)."),
+            e => e,
+        })?;
+        let dir = self.out_dir("Unlocked")?;
+        let tmp = dir.join(format!(".{}.open", uuid::Uuid::new_v4()));
+        let about = open_sealed(source, &tmp, password, key_file)?;
+        let result = (|| -> NexusResult<PathBuf> {
+            if about.kind == "folder" {
+                let target = free(&dir, &clean(&about.name), None);
+                std::fs::create_dir_all(&target)?;
+                let mut a = tar::Archive::new(BufReader::new(File::open(&tmp)?));
+                for entry in a.entries()? {
+                    let mut e = entry?;
+                    // `unpack_in` refuses any path that would leave the folder.
+                    e.unpack_in(&target)?;
+                }
+                Ok(target)
+            } else {
+                let name = clean(&about.name);
+                let (stem, ext) = match name.rsplit_once('.') {
+                    Some((s, e)) if !s.is_empty() => (s.to_string(), Some(e.to_string())),
+                    _ => (name.clone(), None),
+                };
+                let target = free(&dir, &stem, ext.as_deref());
+                std::fs::rename(&tmp, &target)?;
+                Ok(target)
+            }
+        })();
+        let _ = std::fs::remove_file(&tmp);
+        let target = result?;
+        Ok(
+            json!({"path": target.to_string_lossy(), "name": about.name, "kind": about.kind, "size": about.size, "files": about.files}),
+        )
+    }
+
+    /// Keeps a hidden (redacted) picture or PDF made in the page.
+    pub fn keep(&self, staged: &Path, name: &str) -> NexusResult<Value> {
+        if !staged.is_file() {
+            return Err(NexusError::NotFound(
+                "The edited file is not there any more.".into(),
+            ));
+        }
+        let dir = self.out_dir("Hidden")?;
+        let name = clean(name);
+        let (stem, ext) = name
+            .rsplit_once('.')
+            .map(|(s, e)| (s.to_string(), e.to_string()))
+            .unwrap_or((name.clone(), "png".into()));
+        let out = free(&dir, &stem, Some(&ext));
+        std::fs::copy(staged, &out)?;
+        Ok(
+            json!({"path": out.to_string_lossy(), "name": out.file_name().map(|n| n.to_string_lossy()), "size": std::fs::metadata(&out)?.len()}),
+        )
+    }
+
+    pub fn inspect(&self, source: &Path) -> NexusResult<Value> {
+        let mut r = BufReader::new(File::open(source)?);
+        let (_, cost, key) = read_header(&mut r)?;
+        Ok(
+            json!({"locked": true, "key_file": key, "memory_mib": cost.memory_kib / 1024, "passes": cost.passes}),
+        )
+    }
+
+    pub async fn handle(&self, cmd: &str, args: &Value) -> NexusResult<Value> {
+        let s = self.clone();
+        let args = args.clone();
+        let cmd = cmd.to_string();
+        let path = |k: &str| {
+            args[k]
+                .as_str()
+                .filter(|p| !p.is_empty())
+                .map(PathBuf::from)
+        };
+        let password = Zeroizing::new(args["password"].as_str().unwrap_or("").to_string());
+        let key_file = path("key_file");
+        match cmd.as_str() {
+            "security_password" => Ok(json!({"password": strong_password()})),
+            "security_lock" => {
+                let items: Vec<Item> = serde_json::from_value(args["items"].clone())
+                    .map_err(|_| invalid("Choose what to lock."))?;
+                let name = args["name"].as_str().unwrap_or("").to_string();
+                tokio::task::spawn_blocking(move || {
+                    s.lock(&items, &name, &password, key_file.as_deref())
+                })
+                .await
+                .map_err(|e| NexusError::Internal(e.to_string()))?
+            }
+            "security_unlock" => {
+                let src = path("staged_path").ok_or_else(|| invalid("Choose a locked file."))?;
+                tokio::task::spawn_blocking(move || s.unlock(&src, &password, key_file.as_deref()))
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))?
+            }
+            "security_inspect" => {
+                s.inspect(&path("staged_path").ok_or_else(|| invalid("Choose a file."))?)
+            }
+            "security_keep" => s.keep(
+                &path("staged_path").ok_or_else(|| invalid("Nothing to keep."))?,
+                args["name"].as_str().unwrap_or("Hidden.png"),
+            ),
+            _ => Err(NexusError::NotFound(format!("Unknown command {cmd}"))),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const LIGHT: Cost = Cost {
+        memory_kib: 1024,
+        passes: 1,
+        lanes: 1,
+    };
+
+    fn sec(dir: &Path) -> Security {
+        let db = crate::db::Database::open(&dir.join("t.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db, dir.to_path_buf()));
+        let mut s = Security::new(settings, dir.to_path_buf());
+        s.cost = LIGHT;
+        let mut cfg = s.settings.get().unwrap();
+        cfg.conversion_output_dir = dir.join("out").to_string_lossy().into_owned();
+        let _ = s.settings.save(&cfg);
+        s
+    }
+
+    #[test]
+    fn a_file_comes_back_only_with_its_password_and_untouched() {
+        let d = tempfile::tempdir().unwrap();
+        let s = sec(d.path());
+        let src = d.path().join("Bank statement.pdf");
+        // Bigger than two parts, not a multiple of one: every border is crossed.
+        let data: Vec<u8> = (0..(2 * PART + 12345))
+            .map(|i| (i * 31 % 251) as u8)
+            .collect();
+        std::fs::write(&src, &data).unwrap();
+        let r = s
+            .lock(
+                &[Item {
+                    staged_path: src.to_string_lossy().into(),
+                    relative_path: "Bank statement.pdf".into(),
+                }],
+                "",
+                "correct horse battery",
+                None,
+            )
+            .unwrap();
+        let locked = PathBuf::from(r["path"].as_str().unwrap());
+        assert!(locked.extension().unwrap() == EXT);
+        let raw = std::fs::read(&locked).unwrap();
+        assert!(
+            !raw.windows(14).any(|w| w == b"Bank statement"),
+            "the name is not readable"
+        );
+        assert!(
+            !raw.windows(64).any(|w| w == &data[1000..1064]),
+            "the content is not readable"
+        );
+        assert!(s
+            .unlock(&locked, "wrong password", None)
+            .unwrap_err()
+            .to_string()
+            .contains("Wrong password"));
+        let o = s.unlock(&locked, "correct horse battery", None).unwrap();
+        assert_eq!(o["name"], "Bank statement.pdf");
+        assert_eq!(std::fs::read(o["path"].as_str().unwrap()).unwrap(), data);
+        // One changed byte, one part cut off, or something added: never opened.
+        let mut bad = raw.clone();
+        let mid = bad.len() / 2;
+        bad[mid] ^= 1;
+        let p = d.path().join("bad.nxsafe");
+        std::fs::write(&p, &bad).unwrap();
+        assert!(s.unlock(&p, "correct horse battery", None).is_err());
+        std::fs::write(&p, &raw[..raw.len() - PART / 2]).unwrap();
+        assert!(s.unlock(&p, "correct horse battery", None).is_err());
+        let mut more = raw.clone();
+        more.push(0);
+        std::fs::write(&p, &more).unwrap();
+        assert!(s.unlock(&p, "correct horse battery", None).is_err());
+        assert!(s
+            .lock(
+                &[Item {
+                    staged_path: src.to_string_lossy().into(),
+                    relative_path: "x".into()
+                }],
+                "",
+                "short",
+                None
+            )
+            .is_err());
+    }
+
+    #[test]
+    fn a_folder_with_a_key_file_and_empty_files() {
+        let d = tempfile::tempdir().unwrap();
+        let s = sec(d.path());
+        let a = d.path().join("a.txt");
+        let b = d.path().join("b.jpg");
+        let empty = d.path().join("empty");
+        std::fs::write(&a, b"segreto").unwrap();
+        std::fs::write(&b, vec![7u8; 5000]).unwrap();
+        std::fs::write(&empty, b"").unwrap();
+        let key = d.path().join("key.png");
+        std::fs::write(&key, b"any file can be a key").unwrap();
+        let items = vec![
+            Item {
+                staged_path: a.to_string_lossy().into(),
+                relative_path: "Docs/a.txt".into(),
+            },
+            Item {
+                staged_path: b.to_string_lossy().into(),
+                relative_path: "Docs/photos/b.jpg".into(),
+            },
+            Item {
+                staged_path: empty.to_string_lossy().into(),
+                relative_path: "Docs/../../escape".into(),
+            },
+        ];
+        let r = s.lock(&items, "Docs", "pw", Some(&key)).unwrap();
+        let locked = PathBuf::from(r["path"].as_str().unwrap());
+        assert!(s
+            .unlock(&locked, "pw", None)
+            .unwrap_err()
+            .to_string()
+            .contains("key file"));
+        let other = d.path().join("other");
+        std::fs::write(&other, b"not the key").unwrap();
+        assert!(s.unlock(&locked, "pw", Some(&other)).is_err());
+        let o = s.unlock(&locked, "pw", Some(&key)).unwrap();
+        let root = PathBuf::from(o["path"].as_str().unwrap());
+        assert_eq!(std::fs::read(root.join("Docs/a.txt")).unwrap(), b"segreto");
+        assert_eq!(
+            std::fs::read(root.join("Docs/photos/b.jpg")).unwrap().len(),
+            5000
+        );
+        assert!(root.join("Docs/escape").is_file(), "'..' stays inside");
+        assert_eq!(o["files"], 3);
+        let p = strong_password();
+        assert_eq!(p.len(), 24);
+        assert_ne!(p, strong_password());
+    }
+}

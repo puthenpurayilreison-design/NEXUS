@@ -1,4 +1,4 @@
-; NEXUS Setup 1.0.0.59
+; NEXUS Setup 1.0.0.60
 ; NOTE (r30): the original ad-hoc .nsi used for <=.29 lived in /var/tmp and was
 ; lost across sandbox cycles ("scripts in /var/tmp are lost" lesson). This file
 ; is the PERSISTENT, reconstructed installer script. Faithful to the .29
@@ -9,7 +9,7 @@
 ;   NSISDIR=/path/to/nsis makensis nexus_setup.nsi
 
 !define APP_NAME "NEXUS"
-!define APP_VERSION "1.0.0.59"
+!define APP_VERSION "1.0.0.60"
 !define APP_PUBLISHER "NEXUS Engineering"
 !define APP_DESC "NEXUS - Ultimate PC Toolbox Final-r37"
 
@@ -24,7 +24,7 @@ InstallDirRegKey HKLM "Software\NEXUS" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
-VIProductVersion 1.0.0.59
+VIProductVersion 1.0.0.60
 VIAddVersionKey "ProductName" "${APP_NAME} - Ultimate PC Toolbox"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
 VIAddVersionKey "FileDescription" "${APP_DESC}"

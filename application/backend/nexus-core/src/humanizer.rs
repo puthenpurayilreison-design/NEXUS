@@ -496,12 +496,18 @@ impl Humanizer {
                                 )));
                             }
                             if !res.status().is_success() {
-                                let body = res.text().await.unwrap_or_default().to_ascii_lowercase();
+                                let body =
+                                    res.text().await.unwrap_or_default().to_ascii_lowercase();
                                 let short = model.rsplit('/').next().unwrap_or(model);
-                                if body.contains("degraded") || body.contains("cannot be invoked") || code == 503 {
+                                if body.contains("degraded")
+                                    || body.contains("cannot be invoked")
+                                    || code == 503
+                                {
                                     return Err(invalid(&format!("{short} is out of service at {name} right now. Choose another model.")));
                                 }
-                                return Err(invalid(&format!("{name} answered {code}. Try again or choose another model.")));
+                                return Err(invalid(&format!(
+                                    "{name} answered {code}. Try again or choose another model."
+                                )));
                             }
                             let data: Value = res
                                 .json()

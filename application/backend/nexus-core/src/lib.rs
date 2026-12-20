@@ -39,6 +39,7 @@ mod pictures;
 pub mod qr;
 pub mod readings;
 mod science;
+pub mod security;
 pub mod services;
 pub mod settings;
 mod sponsorblock;
@@ -272,6 +273,7 @@ pub struct NexusEngine {
     transfers: transfers::jobs::Jobs,
     /// Your own AI services for NEXUS AI (`services.rs`).
     pub services: services::Services,
+    pub security: security::Security,
     pub tempnumber: TempNumberManager,
     /// A link the browser handed over, until a window shows it.
     offered_link: Arc<std::sync::Mutex<Option<(String, std::time::Instant)>>>,
@@ -510,6 +512,7 @@ impl NexusEngine {
         let transfers =
             transfers::jobs::Jobs::new(db.clone(), tempmail.keyring.clone(), settings.clone())?;
         let services = services::Services::new(db.clone(), tempmail.keyring.clone())?;
+        let security = security::Security::new(settings.clone(), data_dir.to_path_buf());
         ai.set_services(services.clone());
         let tempnumber = TempNumberManager::new(db.clone(), logger.clone(), data_dir)?;
         tempnumber.spawn_public_sms_poller();
@@ -558,6 +561,7 @@ impl NexusEngine {
             tempmail,
             transfers,
             services,
+            security,
             tempnumber,
             offered_link: Arc::default(),
         })
@@ -1506,6 +1510,7 @@ impl NexusEngine {
                 Ok(serde_json::to_value(res)?)
             }
             c if c.starts_with("myai_") => self.services.handle(c, &args).await,
+            c if c.starts_with("security_") => self.security.handle(c, &args).await,
             "pdf_ocr_layer" => {
                 let req: crate::ocr_layer::OcrLayerRequest = serde_json::from_value(args)?;
                 Ok(serde_json::to_value(
@@ -2273,7 +2278,12 @@ impl NexusEngine {
                 // If that one is out of service, your other chosen models try in turn.
                 let manual = cfg.routing_mode == "manual";
                 let mut targets = Vec::new();
-                if let Some((pid, model)) = cfg.selected_model.strip_prefix("api:").and_then(|r| r.split_once(':')).filter(|_| manual) {
+                if let Some((pid, model)) = cfg
+                    .selected_model
+                    .strip_prefix("api:")
+                    .and_then(|r| r.split_once(':'))
+                    .filter(|_| manual)
+                {
                     let mut picks = vec![(pid.to_string(), model.to_string())];
                     for m in self.services.chat_models().unwrap_or_default() {
                         if let (Some(p), Some(md)) = (m["provider"].as_str(), m["model"].as_str()) {
@@ -2284,7 +2294,12 @@ impl NexusEngine {
                     }
                     for (p, md) in picks {
                         let (prov, key) = self.services.chat_target(&p)?;
-                        targets.push(humanizer::Target::Api { base: prov.base_url, key, model: md, name: prov.name });
+                        targets.push(humanizer::Target::Api {
+                            base: prov.base_url,
+                            key,
+                            model: md,
+                            name: prov.name,
+                        });
                     }
                 }
                 if targets.is_empty() {
@@ -2296,14 +2311,17 @@ impl NexusEngine {
                         .map_err(|_| NexusError::Validation("Invalid editorial request.".into()))?;
                     match self.humanizer.run(cfg.clone(), target, req).await {
                         Err(NexusError::Validation(m))
-                            if m.contains("out of service") || m.contains("did not answer") || m.contains(" answered ") =>
+                            if m.contains("out of service")
+                                || m.contains("did not answer")
+                                || m.contains(" answered ") =>
                         {
                             first_err.get_or_insert(NexusError::Validation(m));
                         }
                         r => return r,
                     }
                 }
-                Err(first_err.unwrap_or_else(|| NexusError::Validation("No model answered.".into())))
+                Err(first_err
+                    .unwrap_or_else(|| NexusError::Validation("No model answered.".into())))
             }
             "humanize_progress" | "humanize_cancel" => {
                 let id = uuid::Uuid::parse_str(required_id(&args)?)

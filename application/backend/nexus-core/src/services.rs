@@ -138,6 +138,12 @@ pub(crate) fn check_url(raw: &str) -> NexusResult<String> {
     Ok(u.as_str().trim_end_matches('/').to_string())
 }
 
+/// Omni models that think before answering take minutes: not offered, and dropped if chosen.
+pub fn too_slow(model: &str) -> bool {
+    let m = model.to_ascii_lowercase();
+    m.contains("omni") && ["think", "reason"].iter().any(|w| m.contains(w))
+}
+
 impl Services {
     pub fn new(db: Database, vault: CredentialVault) -> NexusResult<Self> {
         db.with_conn(|c| {
@@ -253,6 +259,7 @@ impl Services {
             .unwrap_or_default();
         Ok(list
             .into_iter()
+            .filter(|m| !m["model"].as_str().is_some_and(too_slow))
             .filter_map(|m| {
                 let p = providers.iter().find(|p| Some(p.id.as_str()) == m["provider"].as_str())?;
                 Some(json!({"provider": p.id, "provider_name": p.name, "model": m["model"], "id": format!("api:{}:{}", p.id, m["model"].as_str()?)}))
@@ -325,6 +332,9 @@ impl Services {
             .into_iter()
             .filter_map(|m| {
                 let id = m["id"].as_str().or_else(|| m["name"].as_str())?.trim_start_matches("models/").to_string();
+                if too_slow(&id) {
+                    return None;
+                }
                 Some(json!({ "id": id, "owner": m["owned_by"].as_str().unwrap_or_else(|| id.split('/').next().unwrap_or("")), "context": m["context_length"] }))
             })
             .collect();
@@ -454,6 +464,14 @@ mod tests {
             s.handle("agents_run_start", &json!({})).await.is_err(),
             "Agent AI is gone"
         );
+    }
+
+    #[test]
+    fn slow_omni_thinking_models_are_left_out() {
+        assert!(too_slow("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"));
+        assert!(too_slow("openrouter/qwen3-omni-thinking"));
+        assert!(!too_slow("qwen/qwen3-omni-flash"));
+        assert!(!too_slow("moonshotai/kimi-k2-thinking"));
     }
 
     #[test]

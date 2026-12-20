@@ -4,7 +4,30 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.59 (attuale)
+## 1.0.0.60 (attuale)
+
+### Novità
+
+- **NEXUS Security**, nella barra laterale subito sotto PDF Studio. Due parti:
+  - **Hide** (come Flameshot). Apri una foto o un PDF, trascina sopra quello che vuoi nascondere.
+    - Strumenti: **Blur**, **Pixelate**, **Black out**, frecce, note colorate. Ci sono tre intensità, annulla e ripeti, sposta e ridimensiona, e le scorciatoie V B P X A T, Ctrl+Z, Ctrl+C, Ctrl+S e Canc.
+    - **Find private details** legge la pagina sul computer e copre da solo e-mail, numeri di telefono e di carta, IBAN e codici fiscali. **Hide a word everywhere** copre una parola in tutte le pagine.
+    - Il blur non si può togliere: la zona viene prima ridotta a pochi blocchi e poi sfocata.
+    - **Copy** mette l'immagine negli appunti; **Save** crea una copia nuova. I PDF tornano **piatti**: ogni pagina diventa un'immagine, quindi il testo nascosto non si può più selezionare né copiare.
+  - **Lock** (come Cryptomator, ma senza vault). Un file, tanti file o una cartella intera diventano un solo file `.nxsafe` che si apre solo con la password.
+    - Dentro il file sono cifrati anche il nome e la forma della cartella.
+    - Crittografia XChaCha20-Poly1305 a blocchi da 1 MB, con l'intestazione autenticata: se un byte viene cambiato, se manca un pezzo o se qualcuno aggiunge dati, il file non si apre.
+    - Chiave da Argon2id con 256 MB e 4 passaggi: ogni tentativo costa a chi prova a indovinare un quarto di GB e circa un secondo.
+    - Indicatore di forza della password, **Suggest a strong password** (24 caratteri, circa 150 bit, copiata subito) e un **file chiave** facoltativo come seconda chiave.
+    - Trascina di nuovo il `.nxsafe` nella pagina per aprirlo. Una password sbagliata viene detta subito.
+- **Impostazioni › Sidebar.** Trascina le pagine nell'ordine che vuoi, cambia il loro nome e sottotitolo, spostale in un'altra sezione, rinomina e riordina le sezioni. «Back to how NEXUS ships it» rimette tutto com'era.
+- **Crediti nuovi.** Il finale è come la finestra «Informazioni» di un'app del Mac: icona, nome, versione, chi ha fatto cosa, e le librerie open source dentro NEXUS con a cosa servono e la loro licenza.
+
+### Correzioni
+
+- **Modelli Omni che «pensano» tolti.** I modelli Omni con thinking/reasoning impiegavano minuti a rispondere: non compaiono più nella lista di My AIs e, se li avevi scelti, spariscono dal menu dei modelli.
+
+## 1.0.0.59
 
 ### Novità
 

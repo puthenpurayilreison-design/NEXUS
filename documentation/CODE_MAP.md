@@ -90,9 +90,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `App.tsx` | 1766 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `App.tsx` | 1727 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
 | `index.css` | 2181 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
 | `main.tsx` | 34 | Start of the page: reads the theme before the first paint and mounts App. |
+| `navItems.ts` | 41 | The pages of NEXUS as they ship: the sidebar, search and the phone bar read this list. |
 | `platform.ts` | 67 | NEX-6 — Platform auto-recognition (site / iOS / PC). |
 
 ### Page: talking to the engine
@@ -193,9 +194,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `qr/read.ts` | 106 | What a scanned code says, in lines a person can read. |
 | `qr/shape.ts` | 49 | The same outlines the engine draws, for the small pictures of the looks. |
 | `QrStudio.tsx` | 836 | QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. |
+| `security/LockTab.tsx` | 257 | NEXUS Security › Lock: a file, many files or a folder sealed with a password (and, if you want, a key file) into one .nxsafe file; a .nxsafe dropped here opens again. |
+| `security/Redact.tsx` | 643 | NEXUS Security › Hide: blur, pixelate or cover what is private in pictures and PDFs, add arrows and notes, then copy or save. |
+| `Security.tsx` | 45 | NEXUS Security: hide what is private in pictures and PDFs, and lock files and folders with a password. |
 | `settings/PhonePanel.tsx` | 104 | Settings, Phone: switch on the door for phones, show the QR to pair one, list and remove phones. |
 | `settings/PixelAccount.tsx` | 80 | Pixeldrain credentials belong in the host's sealed account vault. |
-| `SettingsCenter.tsx` | 386 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
+| `settings/SidebarEditor.tsx` | 139 | Settings › Sidebar: drag pages into the order you like, rename them and their subtitles, move them to another section, rename and reorder the sections. |
+| `SettingsCenter.tsx` | 389 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
 | `SystemCleaner.tsx` | 223 | System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. |
 | `TempMail.tsx` | 1338 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 716 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
@@ -222,7 +227,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `CountryFlag.tsx` | 91 | Bundled country-flag assets (user-provided, ). |
 | `CreditsDots.tsx` | 73 | For computers without WebGL: the film of CreditsShow with fewer points. |
 | `CreditsFace.tsx` | 103 | The icons of the credits answer the hand: they grow when it comes near, like a Dock, lean towards it, give way when pressed and turn over when let go. |
-| `CreditsShow.tsx` | 22 | One credit at a time. |
+| `CreditsShow.tsx` | 41 | One credit at a time. |
 | `GlassLights.tsx` | 28 | The soft lights behind the glass theme. |
 | `GlassUI.tsx` | 2091 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
 | `LiveChart.tsx` | 599 | Live chart of one or more measurements over time. |
@@ -236,7 +241,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `Rows.tsx` | 125 | Rows in one rounded box, with a title above and a remark below. |
 | `Showcase.tsx` | 91 | What a tool can do, shown instead of told: one small scene for each thing. |
 | `showcaseScenes.tsx` | 278 | The small scenes of Showcase. |
-| `SidebarNav.tsx` | 137 | The pages of the app. |
+| `SidebarNav.tsx` | 139 | The pages of the app. |
 | `Spotlight.tsx` | 224 | Ctrl+K. Everything is reachable without the mouse: arrows move, Enter opens. |
 | `Tips.tsx` | 90 | One small label for every element with a `title`. |
 | `Win.tsx` | 18 | A page that is one window, like Mail or Passwords on a Mac: a bar with the controls, then the panes. |
@@ -284,7 +289,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ai.css` | 222 | NEXUS AI: one window, from the bar above to the bottom edge. |
 | `analyzer.css` | 258 | the drawing of the computer |
 | `cleaner.css` | 190 | System Cleaner |
-| `credits.css` | 141 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
+| `credits.css` | 166 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
 | `files.css` | 208 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 105 | Glassmorphism. |
@@ -296,9 +301,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `pages.css` | 526 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
 | `pdf.css` | 157 | PDF Studio: pages on the left, one column of choices on the right |
 | `phone.css` | 43 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
+| `security.css` | 123 | NEXUS Security (modules/Security.tsx): Hide, an editor like Preview's markup bar, and Lock, a sheet like the password fields of macOS. |
 | `shared.css` | 158 | shared parts: live chart, rings, activity pill, search, dialogs |
-| `shell.css` | 181 | The frame: the bar on the left, the bar above, the colour of each page. |
+| `shell.css` | 182 | The frame: the bar on the left, the bar above, the colour of each page. |
 | `showcase.css` | 174 | Small scenes that show what a tool can do (components/Showcase.tsx). |
+| `sidebar-editor.css` | 25 | Settings › Sidebar: rows like the list editors of iOS |
 | `tools.css` | 141 | Kinds, the form, the code: three panes of one window. |
 | `transfers.css` | 101 | Transfers window: a quiet send form, followed by real transfer receipts. |
 | `vault.css` | 200 | Private Vault |
@@ -310,7 +317,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `credits.ts` | 69 | CREDITS: everything you can read or see there is in this file. |
+| `credits.ts` | 86 | CREDITS: everything you can read or see there is in this file. |
 
 ### Page: types of what the engine sends
 
@@ -318,7 +325,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `nexus.ts` | 1638 | Types of everything the engine sends to the page. |
+| `nexus.ts` | 1641 | Types of everything the engine sends to the page. |
+| `sidebar.ts` | 68 | Your own sidebar: the order of the pages, their names and subtitles, the sections and their titles. |
 
 ### Page: small helpers
 
@@ -379,7 +387,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `activity.rs` | 300 | everything NEXUS is working on right now, in one list. |
-| `ai.rs` | 5141 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
+| `ai.rs` | 5166 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `analyzer.rs` | 4107 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 462 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
 | `cleaner.rs` | 6237 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
@@ -393,8 +401,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ffmpeg.rs` | 497 | one way to look into media files and to run FFmpeg. |
 | `gallery.rs` | 235 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 757 | Load of every graphics card on Windows, each one on its own. |
-| `humanizer.rs` | 733 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2689 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `humanizer.rs` | 739 | Local prose editing with a literal preservation check. |
+| `lib.rs` | 2707 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2837 | NEXUS LIVE — Part B. |
 | `logging.rs` | 123 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 442 | One file over several connections. |
@@ -423,8 +431,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `science/phys.rs` | 1061 | Physics, electrical, mechanics, logistics, Earth science and astronomy formulas. |
 | `science/review.rs` | 241 | Senior review: after a technical answer, the same local model reads its draft again as a senior reviewer, against the verified tool results. |
 | `science/tests.rs` | 224 |  |
-| `services.rs` | 467 | Your own AI services for NEXUS AI ("My AIs"): any OpenAI-compatible API — NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address. |
-| `settings.rs` | 641 | Settings: the saved choices of the user, with their limits checked. |
+| `security.rs` | 796 | NEXUS Security › Lock: files and folders sealed with a password (and, if you want, a key file) into one `.nxsafe` file. |
+| `services.rs` | 485 | Your own AI services for NEXUS AI ("My AIs"): any OpenAI-compatible API — NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address. |
+| `settings.rs` | 650 | Settings: the saved choices of the user, with their limits checked. |
 | `sponsorblock.rs` | 192 | User-controlled yt-dlp chapter marking or removal, restricted to YouTube video jobs. |
 | `tempmail/blocklist.rs` | 224 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
 | `tempmail/imap.rs` | 811 | Native Async IMAP4rev1 + Implicit TLS / Explicit STARTTLS + RFC 2177 IDLE Engine. |
@@ -509,6 +518,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `rest_look.mjs` | 6 | Helper of the tests |
 | `rpc.py` | 20 | Helper of the tests |
 | `scenes.mjs` | 12 | Helper of the tests |
+| `security.mjs` | 123 | NEXUS Security through the real host: Hide (blur, black out, arrow, undo, hide a word read by OCR, save) and Lock (weak password refused, strong one suggested, a folder locked, the .nxsafe dropped bac |
 | `seed.mjs` | 5 | Helper of the tests |
 | `share_page.mjs` | 81 | Static receiver on touch and desktop devices, without requests to any real file service. |
 | `sheet.py` | 8 | Helper of the tests |
@@ -531,8 +541,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `ai_exam.py` | 271 | ── math (≥12) |
-| `ci/browser_e2e.sh` | 189 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 37 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/browser_e2e.sh` | 191 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 39 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 100 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
@@ -688,7 +698,7 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `open_file` | `api/client.ts` |
 | `open_media_folder` | not called by name: built at run time, or for tests and other programs |
 | `open_external_url` | not called by name: built at run time, or for tests and other programs |
-| `pdf_images_merge` | `modules/pdf/PicturesTab.tsx`, `modules/pdf/SearchTab.tsx` |
+| `pdf_images_merge` | `modules/pdf/PicturesTab.tsx`, `modules/pdf/SearchTab.tsx`, `modules/security/Redact.tsx` |
 | `pdf_images_history` | `modules/PdfStudio.tsx` |
 | `pdf_inspect` | `modules/pdf/doc.ts` |
 | `pdf_compress_direct` | `modules/pdf/SmallerTab.tsx` |
@@ -764,4 +774,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-353 files, 141,376 lines. Made from the code of version 1.0.0.59.
+363 files, 143,747 lines. Made from the code of version 1.0.0.60.

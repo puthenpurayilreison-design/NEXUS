@@ -31,6 +31,8 @@ interface Props {
   onNavigate: (id: ModuleId) => void;
   moreOpen: boolean;
   onToggleMore: () => void;
+  /** Your own names of the sections (Settings › Sidebar). */
+  titles?: Partial<Record<NavGroupKey, string>>;
 }
 
 const TITLE: Partial<Record<NavGroupKey, string>> = {
@@ -45,7 +47,7 @@ const TITLE: Partial<Record<NavGroupKey, string>> = {
  * the icons are in styles/shell.css, under [data-tool], and the title of each page
  * wears the same one.
  */
-export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingModule, railed, vaultInitialized, vaultUnlocked, aiGenerating, onPreload, onNavigate, moreOpen, onToggleMore }) => {
+export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingModule, railed, vaultInitialized, vaultUnlocked, aiGenerating, onPreload, onNavigate, moreOpen, onToggleMore, titles }) => {
   const list = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ top: number; height: number; slide: boolean } | null>(null);
 
@@ -114,7 +116,7 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
           if (g !== 'Altro') {
             return (
               <React.Fragment key={g}>
-                <h3 className="nx-nav-title"><span>{TITLE[g] ?? g}</span></h3>
+                <h3 className="nx-nav-title"><span>{titles?.[g] ?? TITLE[g] ?? g}</span></h3>
                 {rows.map(row)}
               </React.Fragment>
             );
@@ -122,7 +124,7 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
           return (
             <React.Fragment key={g}>
               <button type="button" className="nx-nav-title nx-nav-more" data-testid="nav-altro-toggle" aria-expanded={moreOpen} aria-controls="nav-altro-items" aria-label="More tools" title={railed ? 'More tools' : undefined} onClick={onToggleMore}>
-                <span>More tools</span> <ChevronDown />
+                <span>{titles?.Altro ?? 'More tools'}</span> <ChevronDown />
               </button>
               <div id="nav-altro-items" className="nx-nav-fold" data-open={moreOpen} {...(moreOpen ? {} : { inert: '' })}><div>{rows.map(row)}</div></div>
             </React.Fragment>

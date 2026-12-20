@@ -48,6 +48,9 @@ pub struct AppSettings {
     /// r31 Part A: open/closed state of the sidebar "Altro" section.
     #[serde(default)]
     pub sidebar_altro_open: bool,
+    /// Your own sidebar: order, names, subtitles and sections (empty = as NEXUS ships it).
+    #[serde(default)]
+    pub sidebar_layout: serde_json::Value,
 
     #[serde(default = "default_share_base")]
     pub transfers_share_base: String,
@@ -100,6 +103,7 @@ impl AppSettings {
             phone_access: false,
             sidebar_collapsed: false,
             sidebar_altro_open: false,
+            sidebar_layout: serde_json::Value::Null,
 
             transfers_share_base: default_share_base(),
             download_dir: dl_dir.to_string_lossy().into_owned(),
@@ -219,6 +223,11 @@ impl AppSettings {
     }
 
     pub fn validate(&self) -> NexusResult<()> {
+        if self.sidebar_layout.to_string().len() > 32_000 {
+            return Err(NexusError::Validation(
+                "The sidebar layout is too large.".into(),
+            ));
+        }
         if !REGISTERED_THEMES.contains(&self.theme_id.as_str()) {
             return Err(NexusError::Validation(
                 "Theme ID must be 'nexus', 'glassmorphism', or 'gold'.".into(),

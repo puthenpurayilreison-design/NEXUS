@@ -4,39 +4,24 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowDownToLine,
   Bell,
-  Bot,
   Check,
-  Cpu,
-  Globe,
-  Home,
   Info,
   PanelLeft,
-  Layers,
   LayoutGrid,
-  Lock,
-  Mail,
-  Minimize2,
   Moon,
   Palette,
-  QrCode,
-  RefreshCw,
   Search,
-  Send,
-  Settings,
   ShieldAlert,
-  Sparkles,
   Sun,
-  Tv,
   Unlock,
   X,
-  Smartphone,
 
 } from 'lucide-react';
 import {
@@ -81,10 +66,9 @@ import { detectMediaPlatform } from './utils/platformDetect';
 import { handOff } from './utils/handoff';
 import { watchCalm } from './utils/motion';
 import {
-  NavGroupKey,
   SidebarNav,
-  SidebarNavItemSpec,
 } from './components/SidebarNav';
+import { applyLayout } from './types/sidebar';
 import { nexusAiStore, useNexusAiStore } from './api/aiService';
 
 const MODULE_LOADERS = {
@@ -104,6 +88,7 @@ const MODULE_LOADERS = {
     })),
   'images-pdf': () =>
     import('./modules/PdfStudio').then((m) => ({ default: m.PdfStudio })),
+  security: () => import('./modules/Security').then((m) => ({ default: m.Security })),
   qr: () => import('./modules/QrStudio').then((m) => ({ default: m.QrStudio })),
   vault: () =>
     import('./modules/PrivateVault').then((m) => ({ default: m.PrivateVault })),
@@ -127,6 +112,7 @@ const DownloadManager = React.lazy(MODULE_LOADERS.downloads);
 const FileConverter = React.lazy(MODULE_LOADERS.converter);
 const UniversalCompressor = React.lazy(MODULE_LOADERS.compressor);
 const PdfStudio = React.lazy(MODULE_LOADERS['images-pdf']);
+const Security = React.lazy(MODULE_LOADERS.security);
 const QrStudio = React.lazy(MODULE_LOADERS.qr);
 const PrivateVault = React.lazy(MODULE_LOADERS.vault);
 const TempMail = React.lazy(MODULE_LOADERS.tempmail);
@@ -155,39 +141,7 @@ interface UiToast {
   read: boolean;
 }
 
-// Definitive sidebar hierarchy (user-mandated): 10 primary modules always
-// visible, 4 secondary modules inside the expandable OTHER section.
-// HOME keeps its route/id but is presented by the brand button (group
-// r37: HOME is rendered as the very first navigation item (top of the
-// sidebar, below the brand header) via SidebarNav's homeItem prop).
-const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
-  { id: 'home', label: 'Home', subtitle: 'Overview', group: 'Home', icon: Home },
-  { id: 'ai', label: 'NEXUS AI', subtitle: 'Runs on this computer', group: 'Core & Intelligence', icon: Bot },
-  { id: 'analyzer', label: 'PC Analyzer', subtitle: 'Hardware and performance', group: 'Core & Intelligence', icon: Cpu },
-  { id: 'media', label: 'Media Downloader', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
-  { id: 'transfers', label: 'NEXUS Transfers', subtitle: 'Send a file with a link that expires', group: 'Media & Transfers', icon: Send },
-  { id: 'converter', label: 'File Converter', subtitle: 'Change the format', group: 'File & Document Studio', icon: RefreshCw },
-  { id: 'compressor', label: 'Compressor', subtitle: 'Smaller files', group: 'File & Document Studio', icon: Minimize2 },
-  { id: 'images-pdf', label: 'PDF Studio', subtitle: 'Everything for PDFs', group: 'File & Document Studio', icon: Layers },
-  { id: 'vault', label: 'Private Vault', subtitle: 'Passwords and notes', group: 'System & Security', icon: Lock },
-  { id: 'cleaner', label: 'System Cleaner', subtitle: 'Free up space', group: 'System & Security', icon: Sparkles },
-  { id: 'settings', label: 'Settings', subtitle: 'Preferences', group: 'System & Security', icon: Settings },
-  // r37: NEXUS LIVE moved from the main sidebar into the collapsible OTHER
-  // section (user requirement) — same module id/route, first OTHER entry.
-  { id: 'live', label: 'NEXUS LIVE', subtitle: 'Your TV playlists', group: 'Altro', icon: Tv },
-  { id: 'tempmail', label: 'Temp Mail', subtitle: 'Throwaway inbox', group: 'Altro', icon: Mail },
-  { id: 'tempnumber', label: 'Temp Number', subtitle: 'Public SMS numbers', group: 'Altro', icon: Smartphone },
-  { id: 'qr', label: 'QR Studio', subtitle: 'Create and read codes', group: 'Altro', icon: QrCode },
-  { id: 'downloads', label: 'Download Manager', subtitle: 'Files from any link', group: 'Altro', icon: ArrowDownToLine },
-];
-
-const NAV_GROUPS: NavGroupKey[] = [
-  'Core & Intelligence',
-  'Media & Transfers',
-  'File & Document Studio',
-  'System & Security',
-  'Altro',
-];
+import { NAV_GROUPS, NAV_ITEMS } from './navItems';
 
 /** Names that fit under an icon on a phone. */
 const SHORT_LABEL: Partial<Record<ModuleId, string>> = { media: 'Media', downloads: 'Downloads', vault: 'Vault', cleaner: 'Cleaner', converter: 'Converter' };
@@ -234,6 +188,9 @@ function resolveRouteFromHash(rawHash: string): {
   }
   if (clean === 'live' || clean === 'nexus-live' || clean === 'iptv') {
     return { moduleId: 'live' };
+  }
+  if (['security', 'nexus-security', 'redact', 'blur', 'encrypt', 'lock'].includes(clean)) {
+    return { moduleId: 'security' };
   }
   if (clean === 'pdf' || clean === 'pdf-studio') {
     return { moduleId: 'images-pdf', pdfTab: 'compress' };
@@ -1029,7 +986,9 @@ export const App: React.FC = () => {
   const activeThemeDef = THEME_REGISTRY[activeThemeId];
   const vaultStatus = overview?.vault ?? null;
   const vaultUnlocked = Boolean(vaultStatus?.unlocked);
-  const currentNav = NAV_ITEMS.find((n) => n.id === pendingModule) || NAV_ITEMS[0];
+  // Your own sidebar (Settings › Sidebar): order, names, subtitles, sections.
+  const nav = useMemo(() => applyLayout(NAV_ITEMS, NAV_GROUPS, settings.sidebar_layout), [settings.sidebar_layout]);
+  const currentNav = nav.items.find((n) => n.id === pendingModule) || nav.items[0];
   const ActiveNavIcon =
     currentNav.id === 'vault' && vaultUnlocked ? Unlock : currentNav.icon;
 
@@ -1095,8 +1054,9 @@ export const App: React.FC = () => {
           )}
         </header>
         <SidebarNav
-          items={NAV_ITEMS}
-          groups={NAV_GROUPS}
+          items={nav.items}
+          groups={nav.groups}
+          titles={nav.titles}
           pendingModule={pendingModule}
           railed={railed}
           vaultInitialized={Boolean(vaultStatus?.initialized)}
@@ -1384,6 +1344,7 @@ export const App: React.FC = () => {
                     initialTab={pdfInitialTab}
                   />
                 )}
+                {activeModule === 'security' && <Security notify={notify} />}
                 {activeModule === 'qr' && <QrStudio notify={notify} />}
                 {activeModule === 'vault' && (
                   <PrivateVault
@@ -1435,7 +1396,7 @@ export const App: React.FC = () => {
       <Spotlight
         open={searchOpen}
         onClose={closeSearch}
-        pages={NAV_ITEMS}
+        pages={nav.items}
         onOpenPage={navigateToModule}
         onOpenLink={(url, module) => {
           handOff({ module, url });
@@ -1497,7 +1458,7 @@ export const App: React.FC = () => {
             {(
               ['home', 'ai', 'media', 'downloads', 'vault'] as const
             ).map((id) => {
-              const item = NAV_ITEMS.find((n) => n.id === id);
+              const item = nav.items.find((n) => n.id === id);
               if (!item) return null;
               const Icon = item.icon;
               const active = currentNav.id === id;
@@ -1555,9 +1516,9 @@ export const App: React.FC = () => {
         maxWidth="max-w-md"
       >
         <div className="grid grid-cols-3 gap-2.5" data-testid="mobile-more-grid">
-          {NAV_GROUPS.map((group) => (
+          {nav.groups.map((group) => (
             <React.Fragment key={group}>
-              {NAV_ITEMS.filter((n) => n.group === group).map((item) => {
+              {nav.items.filter((n) => n.group === group).map((item) => {
                 const Icon = item.icon;
                 const active = currentNav.id === item.id;
                 return (

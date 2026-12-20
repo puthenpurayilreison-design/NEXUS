@@ -1,7 +1,8 @@
 /** Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, RefreshCw, Smartphone, Sun } from 'lucide-react';
+import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, PanelLeft, RefreshCw, Smartphone, Sun } from 'lucide-react';
+import { SidebarEditor } from './settings/SidebarEditor';
 import { SponsorOptions } from './media/SponsorOptions';
 import { PixelAccount } from './settings/PixelAccount';
 import { PhonePanel } from './settings/PhonePanel';
@@ -32,6 +33,7 @@ const SCENES: { id: LaSceneChoice; label: string }[] = [
 
 const SECTIONS = [
   { id: 'look', label: 'Appearance', icon: Palette },
+  { id: 'sidebar', label: 'Sidebar', icon: PanelLeft },
   { id: 'art', label: 'Living Art', icon: Orbit },
   { id: 'downloads', label: 'Downloads', icon: ArrowDownToLine },
   { id: 'files', label: 'Conversions', icon: RefreshCw },
@@ -166,6 +168,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
 
   const pages: Record<SectionId, React.ReactNode> = {
     accounts: <PixelAccount/>,
+    sidebar: <SidebarEditor layout={settings.sidebar_layout} onChange={(sidebar_layout) => change({ sidebar_layout })} />,
     look: (
       <>
         <Group title="Theme">

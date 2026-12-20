@@ -20,6 +20,8 @@ while read -r f; do
     qa/mock_services.mjs) add "transfers ai" "transfers humanizer myai";;
     */services.rs|*/humanizer.rs) RUST=yes; add ai "humanizer myai";;
     *MyAis.tsx|qa/myai.mjs) add ai myai;;
+    */security.rs) RUST=yes; add security security;;
+    *modules/security/*|*Security.tsx|*/security.css|*sidebar-editor.css|*SidebarEditor.tsx|*types/sidebar.ts|*navItems.ts|*Credits*|*/credits.css|qa/security.mjs) add security "security pages credits";;
     application/backend/*) RUST=yes; case "$f" in
       */media*) add media "media_api media_real";; */downloader*) add downloads dl_real;; */converter*|*/compressor*) add converter files_real;;
       */pdf*) add images-pdf pdf_real;; */qr*) add qr qr_real;; */vault*) add vault vault_real;; */cleaner*) add cleaner clean_real;; */analyzer*) add analyzer "";; *) add "home settings" pages;; esac;;

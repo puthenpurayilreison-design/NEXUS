@@ -28,10 +28,27 @@ export const ROLES: { role: string; who: Who[]; together?: boolean }[] = [
 export const TEXT = {
   title: 'NEXUS',
   madeBy: 'Made by Reison',
+  copyright: '© 2026 Reison. All rights reserved.',
   pair: 'Arena × Claude',
   pairNote: 'They built NEXUS together, with Reison directing.',
   thanks: 'Built with open source: yt-dlp, FFmpeg, gallery-dl, Tesseract OCR, Humanizer by Siqi Chen, oxipng and mozjpeg. Thank you.',
 };
+
+/** Open source inside NEXUS: shown at the end of the credits, with what each one does. */
+export const OPEN_SOURCE: { name: string; does: string; license: string }[] = [
+  { name: 'yt-dlp', does: 'Video and audio from websites', license: 'Unlicense' },
+  { name: 'FFmpeg', does: 'Converts films and music', license: 'LGPL / GPL' },
+  { name: 'gallery-dl', does: 'Pictures from galleries', license: 'GPL-2.0' },
+  { name: 'Tesseract OCR', does: 'Reads text in pictures', license: 'Apache-2.0' },
+  { name: 'PDF.js', does: 'Shows and reads PDFs', license: 'Apache-2.0' },
+  { name: 'Humanizer', does: 'Rules by Siqi Chen', license: 'MIT' },
+  { name: 'oxipng', does: 'Smaller PNG pictures', license: 'MIT' },
+  { name: 'mozjpeg', does: 'Smaller JPEG pictures', license: 'BSD' },
+  { name: 'RustCrypto', does: 'Argon2id and XChaCha20 for Vault and Security', license: 'MIT / Apache-2.0' },
+  { name: 'React', does: 'The window you are looking at', license: 'MIT' },
+  { name: 'Tokio and axum', does: 'The engine underneath', license: 'MIT' },
+  { name: 'Lucide', does: 'The icons', license: 'ISC' },
+];
 
 // Generated optical placements (scripts/credits-logos.mjs).
 export const LOGOS = {

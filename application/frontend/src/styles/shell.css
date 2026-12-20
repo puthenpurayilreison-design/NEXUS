@@ -8,6 +8,7 @@
 [data-tool='converter'] { --tile-a: #ffab4a; --tile-b: #dc6c06; }
 [data-tool='compressor'] { --tile-a: #ffc93a; --tile-b: #d18f00; }
 [data-tool='images-pdf'] { --tile-a: #ff79ab; --tile-b: #d12c6c; }
+[data-tool='security'] { --tile-a: #5fd0a4; --tile-b: #0f8f6a; }
 [data-tool='vault'] { --tile-a: #8289f7; --tile-b: #4a45c6; }
 [data-tool='cleaner'] { --tile-a: #45cee2; --tile-b: #0c8bab; }
 [data-tool='settings'] { --tile-a: #a3a9b5; --tile-b: #626976; }
