@@ -9,9 +9,9 @@ use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::tempmail::keyring::CredentialVault;
 use chrono::Utc;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::Duration;
 
 /// Ready-made services: id, name, address, needs a key, where to get one.
@@ -129,7 +129,7 @@ pub(crate) fn check_url(raw: &str) -> NexusResult<String> {
         _ => {
             return Err(invalid(
                 "Use an https address (http only for this computer or the home network).",
-            ))
+            ));
         }
     }
     if !u.username().is_empty() || u.password().is_some() {
@@ -408,7 +408,7 @@ pub(crate) fn short_err(e: &reqwest::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::{routing::get, Json, Router};
+    use axum::{Json, Router, routing::get};
 
     fn services() -> (Services, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();

@@ -2,11 +2,11 @@
 
 use crate::error::{NexusError, NexusResult};
 use printpdf::{
-    BuiltinFont, Mm, Op, ParsedFont, PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point, Pt,
-    TextItem,
+    BuiltinFont, Mm, Op, ParsedFont, PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point,
+    Pt, TextItem,
 };
-use quick_xml::events::Event;
 use quick_xml::Reader as XmlReader;
+use quick_xml::events::Event;
 
 use std::io::{BufWriter, Read, Write};
 use std::path::Path;
@@ -155,7 +155,7 @@ pub fn write(
         other => {
             return Err(NexusError::Conversion(format!(
                 "Unsupported document: {other}"
-            )))
+            )));
         }
     }
     Ok(None)
@@ -252,7 +252,7 @@ fn docx_text(xml: &str) -> NexusResult<String> {
             Err(e) => {
                 return Err(NexusError::Conversion(format!(
                     "This Word document is damaged: {e}"
-                )))
+                )));
             }
             _ => {}
         }
@@ -515,8 +515,9 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
                 "No font on this computer has every letter of this text. Convert it to DOCX instead.".into(),
             )
         })?;
-        let parsed = ParsedFont::from_bytes(&f.data, 0, &mut Vec::new())
-            .ok_or_else(|| NexusError::Conversion("The font of this text cannot be read.".into()))?;
+        let parsed = ParsedFont::from_bytes(&f.data, 0, &mut Vec::new()).ok_or_else(|| {
+            NexusError::Conversion("The font of this text cannot be read.".into())
+        })?;
         (PdfFontHandle::External(doc.add_font(&parsed)), Some(f))
     };
     let width = move |c: char| match &face {
@@ -588,7 +589,10 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
     for chunk in source.chunks(per_page) {
         let mut ops = vec![
             Op::StartTextSection,
-            Op::SetFont { font: font.clone(), size: Pt(SIZE) },
+            Op::SetFont {
+                font: font.clone(),
+                size: Pt(SIZE),
+            },
         ];
         let mut at = (0.0f32, 0.0f32);
         for (n, line) in chunk.iter().enumerate() {
@@ -597,8 +601,12 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
                 if !t.is_empty() {
                     // `Td` moves from the start of the line before, so the step is relative.
                     let to = (MARGIN + x, y);
-                    ops.push(Op::SetTextCursor { pos: Point::new(Mm(to.0 - at.0), Mm(to.1 - at.1)) });
-                    ops.push(Op::ShowText { items: vec![TextItem::Text(t.clone())] });
+                    ops.push(Op::SetTextCursor {
+                        pos: Point::new(Mm(to.0 - at.0), Mm(to.1 - at.1)),
+                    });
+                    ops.push(Op::ShowText {
+                        items: vec![TextItem::Text(t.clone())],
+                    });
                     at = to;
                 }
             }
@@ -679,12 +687,16 @@ mod tests {
     fn a_pdf_says_what_it_cannot_draw() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("a.pdf");
-        assert!(write_pdf(&Content::Text("25 € “ok” – è".into()), "t", &p)
-            .unwrap()
-            .is_none());
-        assert!(write_pdf(&Content::Text("ciao 😀".into()), "t", &p)
-            .unwrap()
-            .is_some());
+        assert!(
+            write_pdf(&Content::Text("25 € “ok” – è".into()), "t", &p)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            write_pdf(&Content::Text("ciao 😀".into()), "t", &p)
+                .unwrap()
+                .is_some()
+        );
         assert!(
             write_pdf(&Content::Text("മലയാളം".into()), "t", &p).is_err(),
             "never a page of question marks"

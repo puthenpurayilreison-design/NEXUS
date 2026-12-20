@@ -1,5 +1,6 @@
 #![cfg(target_os = "windows")]
 #![allow(dead_code)]
+#![allow(unsafe_op_in_unsafe_fn)] // Rust 2024: the Win32 calls inside these unsafe fns are the reason they are unsafe.
 
 //! Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11.
 //! Eliminates `msedge.exe --app=...` browser chrome and Edge right-click context menus
@@ -195,7 +196,8 @@ struct COREWEBVIEW2_COLOR {
 
 #[repr(C)]
 struct IUnknownVtbl {
-    query_interface: unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> HRESULT,
+    query_interface:
+        unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> HRESULT,
     add_ref: unsafe extern "system" fn(*mut c_void) -> u32,
     release: unsafe extern "system" fn(*mut c_void) -> u32,
 }
@@ -382,7 +384,7 @@ struct NOTIFYICONDATAW {
 }
 
 #[cfg(not(target_env = "gnu"))]
-extern "system" {
+unsafe extern "system" {
     fn CreateCoreWebView2EnvironmentWithOptions(
         browser_executable_folder: LPCWSTR,
         user_data_folder: LPCWSTR,
@@ -392,13 +394,14 @@ extern "system" {
 }
 
 #[cfg(target_env = "gnu")]
-type CreateEnvironment = unsafe extern "system" fn(LPCWSTR, LPCWSTR, *mut c_void, *mut c_void) -> HRESULT;
+type CreateEnvironment =
+    unsafe extern "system" fn(LPCWSTR, LPCWSTR, *mut c_void, *mut c_void) -> HRESULT;
 
 /// Microsoft's loader, from the folder of NEXUS or else from the copy inside
 /// this program.
 #[cfg(target_env = "gnu")]
 fn loader(into: &Path) -> Option<CreateEnvironment> {
-    extern "system" {
+    unsafe extern "system" {
         fn LoadLibraryW(name: LPCWSTR) -> HINSTANCE;
         fn GetProcAddress(module: HINSTANCE, name: *const u8) -> *mut c_void;
     }
@@ -408,10 +411,16 @@ fn loader(into: &Path) -> Option<CreateEnvironment> {
         if module.is_null() {
             return None;
         }
-        let f = GetProcAddress(module, c"CreateCoreWebView2EnvironmentWithOptions".as_ptr().cast());
+        let f = GetProcAddress(
+            module,
+            c"CreateCoreWebView2EnvironmentWithOptions".as_ptr().cast(),
+        );
         (!f.is_null()).then(|| std::mem::transmute::<*mut c_void, CreateEnvironment>(f))
     };
-    let beside = std::env::current_exe().ok().map(|e| e.with_file_name("WebView2Loader.dll")).filter(|p| p.is_file());
+    let beside = std::env::current_exe()
+        .ok()
+        .map(|e| e.with_file_name("WebView2Loader.dll"))
+        .filter(|p| p.is_file());
     if let Some(f) = beside.and_then(|p| open(&p)) {
         return Some(f);
     }
@@ -423,7 +432,7 @@ fn loader(into: &Path) -> Option<CreateEnvironment> {
     open(&own)
 }
 
-extern "system" {
+unsafe extern "system" {
     fn GetWindowPlacement(h_wnd: HWND, placement: *mut WINDOWPLACEMENT) -> BOOL;
     fn SetWindowPlacement(h_wnd: HWND, placement: *const WINDOWPLACEMENT) -> BOOL;
     fn MonitorFromRect(rect: *const RECT, flags: DWORD) -> *mut c_void;
@@ -436,11 +445,30 @@ extern "system" {
     fn CreatePopupMenu() -> HMENU;
     fn AppendMenuW(menu: HMENU, flags: UINT, id: usize, text: LPCWSTR) -> BOOL;
     fn SetMenuDefaultItem(menu: HMENU, item: UINT, by_position: UINT) -> BOOL;
-    fn TrackPopupMenu(menu: HMENU, flags: UINT, x: i32, y: i32, reserved: i32, h_wnd: HWND, rect: *const RECT) -> BOOL;
+    fn TrackPopupMenu(
+        menu: HMENU,
+        flags: UINT,
+        x: i32,
+        y: i32,
+        reserved: i32,
+        h_wnd: HWND,
+        rect: *const RECT,
+    ) -> BOOL;
     fn DestroyMenu(menu: HMENU) -> BOOL;
     fn Shell_NotifyIconW(message: DWORD, data: *const NOTIFYICONDATAW) -> BOOL;
-    fn SHCreateItemFromParsingName(path: LPCWSTR, bind: *mut c_void, iid: *const GUID, out: *mut *mut c_void) -> HRESULT;
-    fn CoCreateInstance(class: *const GUID, outer: *mut c_void, context: DWORD, iid: *const GUID, out: *mut *mut c_void) -> HRESULT;
+    fn SHCreateItemFromParsingName(
+        path: LPCWSTR,
+        bind: *mut c_void,
+        iid: *const GUID,
+        out: *mut *mut c_void,
+    ) -> HRESULT;
+    fn CoCreateInstance(
+        class: *const GUID,
+        outer: *mut c_void,
+        context: DWORD,
+        iid: *const GUID,
+        out: *mut *mut c_void,
+    ) -> HRESULT;
     fn InvalidateRect(h_wnd: HWND, rect: *const RECT, erase: BOOL) -> BOOL;
     fn SetClassLongPtrW(h_wnd: HWND, index: i32, value: isize) -> usize;
 
@@ -509,8 +537,12 @@ extern "system" {
     fn PostMessageW(h_wnd: HWND, msg: UINT, w_param: WPARAM, l_param: LPARAM) -> BOOL;
     fn PostQuitMessage(n_exit_code: i32);
     fn DefWindowProcW(h_wnd: HWND, msg: UINT, w_param: WPARAM, l_param: LPARAM) -> LRESULT;
-    fn GetMessageW(lp_msg: *mut MSG, h_wnd: HWND, w_msg_filter_min: UINT, w_msg_filter_max: UINT)
-        -> BOOL;
+    fn GetMessageW(
+        lp_msg: *mut MSG,
+        h_wnd: HWND,
+        w_msg_filter_min: UINT,
+        w_msg_filter_max: UINT,
+    ) -> BOOL;
     fn TranslateMessage(lp_msg: *const MSG) -> BOOL;
     fn DispatchMessageW(lp_msg: *const MSG) -> LRESULT;
 
@@ -611,13 +643,23 @@ pub struct Kept {
 
 impl Default for Kept {
     fn default() -> Self {
-        Self { place: None, maximized: false, dark: true, bar: 0x050B1A, text: 0xF8FAFC, zoom: 100 }
+        Self {
+            place: None,
+            maximized: false,
+            dark: true,
+            bar: 0x050B1A,
+            text: 0xF8FAFC,
+            zoom: 100,
+        }
     }
 }
 
 impl Kept {
     fn read(file: &Path) -> Self {
-        std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+        std::fs::read(file)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
     }
     fn write(&self, file: &Path) {
         if let Ok(text) = serde_json::to_vec(self) {
@@ -634,7 +676,12 @@ fn colorref(rgb: u32) -> DWORD {
 unsafe fn colour_title_bar(hwnd: HWND, kept: &Kept) {
     let dark = i32::from(kept.dark);
     let (bar, text) = (colorref(kept.bar), colorref(kept.text));
-    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&dark as *const i32).cast(), 4);
+    DwmSetWindowAttribute(
+        hwnd,
+        DWMWA_USE_IMMERSIVE_DARK_MODE,
+        (&dark as *const i32).cast(),
+        4,
+    );
     DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, (&bar as *const DWORD).cast(), 4);
     DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, (&text as *const DWORD).cast(), 4);
 }
@@ -648,7 +695,9 @@ static OUT_OF_SIGHT: AtomicBool = AtomicBool::new(false);
 static ZOOM: AtomicU32 = AtomicU32::new(100);
 
 fn window() -> Option<HWND> {
-    Some(WINDOW.load(Ordering::SeqCst)).filter(|h| *h != 0).map(|h| h as HWND)
+    Some(WINDOW.load(Ordering::SeqCst))
+        .filter(|h| *h != 0)
+        .map(|h| h as HWND)
 }
 
 /// Minimised, or only the icon beside the clock.
@@ -670,7 +719,14 @@ pub fn set_zoom(percent: u32) {
 /// Gives the title bar the colours of the page.
 pub fn set_colours(dark: bool, bar: u32, text: u32) {
     if let Some(hwnd) = window() {
-        unsafe { PostMessageW(hwnd, WM_APP_COLOURS, (bar as usize) | usize::from(dark) << 24, text as LPARAM) };
+        unsafe {
+            PostMessageW(
+                hwnd,
+                WM_APP_COLOURS,
+                (bar as usize) | usize::from(dark) << 24,
+                text as LPARAM,
+            )
+        };
     }
 }
 
@@ -700,14 +756,25 @@ pub fn pick_folder(title: &str, start: &str) -> Result<Option<String>, String> {
         let mut dialog: *mut c_void = null_mut();
         let hr = CoCreateInstance(&CLASS, null_mut(), IN_PROCESS, &DIALOG, &mut dialog);
         let answer = if hr < 0 || dialog.is_null() {
-            Err(format!("Windows could not open the folder window (0x{:08X}).", hr as u32))
+            Err(format!(
+                "Windows could not open the folder window (0x{:08X}).",
+                hr as u32
+            ))
         } else {
-            let options: unsafe extern "system" fn(*mut c_void, DWORD) -> HRESULT = std::mem::transmute(f(dialog, SET_OPTIONS));
+            let options: unsafe extern "system" fn(*mut c_void, DWORD) -> HRESULT =
+                std::mem::transmute(f(dialog, SET_OPTIONS));
             options(dialog, FOLDERS_ON_DISK);
             let name: One = std::mem::transmute(f(dialog, SET_TITLE));
             name(dialog, to_wide(title).as_ptr() as *mut c_void);
             let mut here: *mut c_void = null_mut();
-            if Path::new(start).is_dir() && SHCreateItemFromParsingName(to_wide(start).as_ptr(), null_mut(), &ITEM, &mut here) >= 0 {
+            if Path::new(start).is_dir()
+                && SHCreateItemFromParsingName(
+                    to_wide(start).as_ptr(),
+                    null_mut(),
+                    &ITEM,
+                    &mut here,
+                ) >= 0
+            {
                 let folder: One = std::mem::transmute(f(dialog, SET_FOLDER));
                 folder(dialog, here);
                 com_release(here);
@@ -717,15 +784,20 @@ pub fn pick_folder(title: &str, start: &str) -> Result<Option<String>, String> {
             if shown == CHANGED_MIND {
                 Ok(None)
             } else if shown < 0 {
-                Err(format!("Windows closed the folder window (0x{:08X}).", shown as u32))
+                Err(format!(
+                    "Windows closed the folder window (0x{:08X}).",
+                    shown as u32
+                ))
             } else {
                 let mut item: *mut c_void = null_mut();
-                let result: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> HRESULT = std::mem::transmute(f(dialog, GET_RESULT));
+                let result: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> HRESULT =
+                    std::mem::transmute(f(dialog, GET_RESULT));
                 if result(dialog, &mut item) < 0 || item.is_null() {
                     Ok(None)
                 } else {
                     let mut path: LPWSTR = null_mut();
-                    let of: unsafe extern "system" fn(*mut c_void, u32, *mut LPWSTR) -> HRESULT = std::mem::transmute(f(item, ITEM_NAME));
+                    let of: unsafe extern "system" fn(*mut c_void, u32, *mut LPWSTR) -> HRESULT =
+                        std::mem::transmute(f(item, ITEM_NAME));
                     let named = of(item, FILE_SYSTEM_PATH, &mut path);
                     com_release(item);
                     if named < 0 {
@@ -789,12 +861,16 @@ struct WindowShellState {
 
 impl WindowShellState {
     unsafe fn remember_place(&mut self) {
-        let mut p = WINDOWPLACEMENT { length: core::mem::size_of::<WINDOWPLACEMENT>() as UINT, ..Default::default() };
+        let mut p = WINDOWPLACEMENT {
+            length: core::mem::size_of::<WINDOWPLACEMENT>() as UINT,
+            ..Default::default()
+        };
         if GetWindowPlacement(self.hwnd, &mut p) != 0 {
             let r = p.rc_normal_position;
             self.kept.place = Some([r.left, r.top, r.right, r.bottom]);
             const WAS_MAXIMIZED: UINT = 0x2;
-            self.kept.maximized = p.show_cmd == SW_SHOWMAXIMIZED as UINT || (p.show_cmd == 2 && p.flags & WAS_MAXIMIZED != 0);
+            self.kept.maximized = p.show_cmd == SW_SHOWMAXIMIZED as UINT
+                || (p.show_cmd == 2 && p.flags & WAS_MAXIMIZED != 0);
             self.kept.write(&self.kept_file);
         }
     }
@@ -861,8 +937,14 @@ impl WindowShellState {
         ShowWindow(self.hwnd, SW_HIDE);
         self.show_page(false);
         let say = match why {
-            Stay::Working => Some(("NEXUS finishes its work", "It closes by itself when everything is done.")),
-            _ if !self.told => Some(("NEXUS stays here", "Click the icon to open it again. The right button quits it.")),
+            Stay::Working => Some((
+                "NEXUS finishes its work",
+                "It closes by itself when everything is done.",
+            )),
+            _ if !self.told => Some((
+                "NEXUS stays here",
+                "Click the icon to open it again. The right button quits it.",
+            )),
             _ => None,
         };
         self.told = true;
@@ -875,7 +957,14 @@ impl WindowShellState {
         if self.in_tray {
             self.tray(false, None);
         }
-        ShowWindow(self.hwnd, if IsIconic(self.hwnd) != 0 { SW_RESTORE } else { SW_SHOW });
+        ShowWindow(
+            self.hwnd,
+            if IsIconic(self.hwnd) != 0 {
+                SW_RESTORE
+            } else {
+                SW_SHOW
+            },
+        );
         self.show_page(true);
         self.sync_bounds();
         SetForegroundWindow(self.hwnd);
@@ -897,7 +986,15 @@ impl WindowShellState {
         GetCursorPos(&mut at);
         // Without this the menu stays open when somebody clicks elsewhere.
         SetForegroundWindow(self.hwnd);
-        let choice = TrackPopupMenu(menu, RETURN_CHOICE | RIGHT_BUTTON, at.x, at.y, 0, self.hwnd, null());
+        let choice = TrackPopupMenu(
+            menu,
+            RETURN_CHOICE | RIGHT_BUTTON,
+            at.x,
+            at.y,
+            0,
+            self.hwnd,
+            null(),
+        );
         PostMessageW(self.hwnd, WM_NULL, 0, 0);
         DestroyMenu(menu);
         match choice as usize {
@@ -1163,11 +1260,8 @@ unsafe extern "system" fn ctrl_invoke(
         local_port: (*st).local_port,
     }));
     let mut tok_nw: i64 = 0;
-    let _ = ((*wv_vtbl).add_new_window_requested)(
-        webview,
-        new_win_handler as *mut c_void,
-        &mut tok_nw,
-    );
+    let _ =
+        ((*wv_vtbl).add_new_window_requested)(webview, new_win_handler as *mut c_void, &mut tok_nw);
     new_win_release(new_win_handler as *mut c_void);
 
     // Intercept top-level external navigations -> open in user's OS default browser (Firefox)
@@ -1374,7 +1468,10 @@ unsafe extern "system" fn nexus_wnd_proc(
             0
         }
         WM_TIMER => {
-            if w_param == TIMER_STILL_NEEDED && !state_ptr.is_null() && ((*state_ptr).stays)() == Stay::No {
+            if w_param == TIMER_STILL_NEEDED
+                && !state_ptr.is_null()
+                && ((*state_ptr).stays)() == Stay::No
+            {
                 KillTimer(hwnd, TIMER_STILL_NEEDED);
                 DestroyWindow(hwnd);
             }
@@ -1399,9 +1496,18 @@ unsafe extern "system" fn nexus_wnd_proc(
         WM_APP_COLOURS => {
             if !state_ptr.is_null() {
                 let st = &mut *state_ptr;
-                let (bar, text, dark) = (w_param as u32 & 0xFF_FFFF, l_param as u32 & 0xFF_FFFF, w_param >> 24 & 1 == 1);
+                let (bar, text, dark) = (
+                    w_param as u32 & 0xFF_FFFF,
+                    l_param as u32 & 0xFF_FFFF,
+                    w_param >> 24 & 1 == 1,
+                );
                 if (st.kept.bar, st.kept.text, st.kept.dark) != (bar, text, dark) {
-                    st.kept = Kept { bar, text, dark, ..st.kept };
+                    st.kept = Kept {
+                        bar,
+                        text,
+                        dark,
+                        ..st.kept
+                    };
                     st.kept.write(&st.kept_file);
                     colour_title_bar(hwnd, &st.kept);
                     const BACKGROUND: i32 = -10;
@@ -1573,7 +1679,12 @@ pub fn run_native_desktop_window(
         }
 
         let corner_pref: i32 = DWMWCP_ROUND;
-        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&corner_pref as *const i32).cast(), 4);
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&corner_pref as *const i32).cast(),
+            4,
+        );
         colour_title_bar(hwnd, &kept);
 
         let mut shell_state = Box::new(WindowShellState {
@@ -1601,9 +1712,19 @@ pub fn run_native_desktop_window(
 
         // Where it was last time, if that screen is still there.
         if let Some([left, top, right, bottom]) = kept.place {
-            let rect = RECT { left, top, right, bottom };
+            let rect = RECT {
+                left,
+                top,
+                right,
+                bottom,
+            };
             if right - left >= 600 && bottom - top >= 400 && !MonitorFromRect(&rect, 0).is_null() {
-                let p = WINDOWPLACEMENT { length: core::mem::size_of::<WINDOWPLACEMENT>() as UINT, show_cmd: SW_HIDE as UINT, rc_normal_position: rect, ..Default::default() };
+                let p = WINDOWPLACEMENT {
+                    length: core::mem::size_of::<WINDOWPLACEMENT>() as UINT,
+                    show_cmd: SW_HIDE as UINT,
+                    rc_normal_position: rect,
+                    ..Default::default()
+                };
                 SetWindowPlacement(hwnd, &p);
             }
         }
@@ -1636,7 +1757,12 @@ pub fn run_native_desktop_window(
 
         #[cfg(target_env = "gnu")]
         let hr = match loader(&wv_profile_dir) {
-            Some(create) => create(null(), user_data_wide.as_ptr(), null_mut(), env_handler as *mut c_void),
+            Some(create) => create(
+                null(),
+                user_data_wide.as_ptr(),
+                null_mut(),
+                env_handler as *mut c_void,
+            ),
             None => E_POINTER,
         };
         #[cfg(not(target_env = "gnu"))]

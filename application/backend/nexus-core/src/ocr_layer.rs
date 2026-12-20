@@ -4,7 +4,7 @@
 //! by the page; this file only writes what it is given.
 
 use crate::error::{NexusError, NexusResult};
-use lopdf::{dictionary, Document, Object, ObjectId};
+use lopdf::{Document, Object, ObjectId, dictionary};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -222,7 +222,7 @@ fn add_font(doc: &mut Document, page: ObjectId, name: &str, font: ObjectId) -> N
         _ => {
             return Err(NexusError::Conversion(
                 "The page resources are not readable.".into(),
-            ))
+            ));
         }
     };
     let fonts = res_dict.get(b"Font").ok().cloned();
@@ -290,8 +290,8 @@ pub fn write_searchable(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lopdf::content::{Content, Operation};
     use lopdf::Stream;
+    use lopdf::content::{Content, Operation};
 
     fn blank_pdf(path: &Path, rotate: i64) {
         let mut doc = Document::with_version("1.5");
@@ -346,8 +346,7 @@ mod tests {
             "{text}"
         );
         // The original drawing is still there, first.
-        let content = doc
-            .get_page_content(*doc.get_pages().get(&1).unwrap());
+        let content = doc.get_page_content(*doc.get_pages().get(&1).unwrap());
         let s = String::from_utf8_lossy(&content);
         assert!(s.find(" re").unwrap() < s.find("3 Tr").unwrap());
     }

@@ -5,36 +5,36 @@ use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
 use crate::omnibrain_policy::{
-    compute_policy, goes_in_circles, num_predict_for, numbered_tasks, policy_enabled,
-    repeats_endlessly, think_budget_for, PolicyInput,
+    PolicyInput, compute_policy, goes_in_circles, num_predict_for, numbered_tasks, policy_enabled,
+    repeats_endlessly, think_budget_for,
 };
 use crate::omnibrain_router::{
-    classify_task, epistemic_protocol_for_category, list_memories, load_recent_model_perf,
-    record_routing_telemetry, select_optimal_route, select_pruned_message_indices,
-    OmniSecondaryProvider, REDACTED_SECRET_MASK,
+    OmniSecondaryProvider, REDACTED_SECRET_MASK, classify_task, epistemic_protocol_for_category,
+    list_memories, load_recent_model_perf, record_routing_telemetry, select_optimal_route,
+    select_pruned_message_indices,
 };
 use crate::omnibrain_tools::{
-    run_base64_tool, run_binary_ascii_tool, run_calculators, run_code_tools_on_prompt,
-    run_datetime_tool, run_day_after_tool, run_dimensional_physics_tool,
+    OmniToolOutput, run_base64_tool, run_binary_ascii_tool, run_calculators,
+    run_code_tools_on_prompt, run_datetime_tool, run_day_after_tool, run_dimensional_physics_tool,
     run_document_and_file_tools, run_hardware_sensor_tool, run_hex_converter_tool,
     run_json_validator_tool, run_statistics_analyzer_tool, run_text_comparison_tool,
     run_unit_converter_tool, run_vision_inspector_tool, run_web_research_tool, run_word_tool,
-    run_workspace_search_tool, OmniToolOutput,
+    run_workspace_search_tool,
 };
 use crate::omnibrain_verifier::{
     run_contradiction_and_claim_auditor, verify_and_reconcile_response,
 };
 use crate::settings::SettingsManager;
-use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use chrono::Utc;
 use futures_util::StreamExt;
 use image::ImageFormat;
-use quick_xml::events::Event;
 use quick_xml::Reader;
+use quick_xml::events::Event;
 use regex::Regex;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
@@ -2399,7 +2399,7 @@ impl AiManager {
                 }
                 "edit" => {
                     if req.attachments.is_empty() {
-                        if let (Some(ref c), Some(tid)) =
+                        if let (Some(c), Some(tid)) =
                             (&existing_conv_opt, req.target_message_id.as_deref())
                         {
                             let prev_atts = c
@@ -2962,7 +2962,8 @@ impl AiManager {
                 let exec_summary = format!(
                     "Mode: DETERMINISTIC_TOOL | Executed {} tool(s) locally in {:.2}ms; {} returned verified results.",
                     tool_outputs.len(),
-                    total_ms, tool_outputs.iter().filter(|t|t.ok && t.verified).count()
+                    total_ms,
+                    tool_outputs.iter().filter(|t| t.ok && t.verified).count()
                 );
                 let _ = manager.update_assistant_message_with_meta(
                     &assistant_msg_id,
@@ -3799,11 +3800,24 @@ impl AiManager {
 
             // 8. Post-Generation Self-Verification & Bounded Deterministic Reconciliation
             let final_state: (&str, Option<&str>) = if full_content.trim().is_empty() {
-                ("error", Some("The model stopped without writing an answer. Ask again, split the question, or pick another model."))
+                (
+                    "error",
+                    Some(
+                        "The model stopped without writing an answer. Ask again, split the question, or pick another model.",
+                    ),
+                )
             } else {
                 match cut_short {
-                    Some("repeating its answer") => ("interrupted", Some("The model started repeating itself, so it was stopped.")),
-                    Some(_) => ("interrupted", Some("The answer reached its length limit. Press “Go on from here” for the rest.")),
+                    Some("repeating its answer") => (
+                        "interrupted",
+                        Some("The model started repeating itself, so it was stopped."),
+                    ),
+                    Some(_) => (
+                        "interrupted",
+                        Some(
+                            "The answer reached its length limit. Press “Go on from here” for the rest.",
+                        ),
+                    ),
                     None => ("completed", None),
                 }
             };
@@ -4266,7 +4280,9 @@ fn with_own_notes(messages: &[Value], thinking: &str) -> Vec<Value> {
         "Write the final answer to the user's last message now, complete, every point in order. No reasoning out loud. If you are unsure of a fact, say that you do not know it.",
     );
     if !notes.trim().is_empty() {
-        order = format!("[YOUR_WORKING_NOTES]\nThese are your own notes so far. Use what is settled in them; they may contain mistakes and stop early.\n{notes}\n[/YOUR_WORKING_NOTES]\n\n{order}");
+        order = format!(
+            "[YOUR_WORKING_NOTES]\nThese are your own notes so far. Use what is settled in them; they may contain mistakes and stop early.\n{notes}\n[/YOUR_WORKING_NOTES]\n\n{order}"
+        );
     }
     let mut out = messages.to_vec();
     match out.first_mut().filter(|m| m["role"] == "system") {
@@ -4590,7 +4606,9 @@ async fn stream_openai_compatible(
                                 provider.name
                             )
                         } else if low.contains("context") && low.contains("length") {
-                            format!("The chat is too long for {short}. Start a new chat or choose a model with more room.")
+                            format!(
+                                "The chat is too long for {short}. Start a new chat or choose a model with more room."
+                            )
                         } else {
                             let d: String = detail.chars().take(140).collect();
                             format!("{} answered {code}: {d}", provider.name)
@@ -4681,14 +4699,14 @@ async fn stream_openai_compatible(
                 return Err(format!(
                     "The answer from {} was cut off: {e}",
                     provider.name
-                ))
+                ));
             }
             Ok(None) => break,
             Err(_) => {
                 return Err(format!(
                     "{} stopped sending for two minutes.",
                     provider.name
-                ))
+                ));
             }
         };
         buf.extend_from_slice(&next);
@@ -4754,10 +4772,10 @@ async fn stream_openai_compatible(
 mod tests {
     use super::*;
     use axum::{
+        Json, Router,
         body::Body,
         extract::State,
         routing::{get, post},
-        Json, Router,
     };
     use std::sync::Arc;
     use tempfile::tempdir;
@@ -5046,8 +5064,8 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_model_stuck_in_its_thinking_still_answers() {
         use axum::{
-            routing::{get, post},
             Json, Router,
+            routing::{get, post},
         };
         use std::sync::{Arc, Mutex};
         let dir = tempfile::tempdir().unwrap();
@@ -5138,10 +5156,12 @@ mod tests {
                 sent[0]["options"]["num_predict"].as_i64()
                     > sent[1]["options"]["num_predict"].as_i64()
             );
-            assert!(sent[1]["messages"][0]["content"]
-                .as_str()
-                .unwrap()
-                .contains("Question one gives -1534952971"));
+            assert!(
+                sent[1]["messages"][0]["content"]
+                    .as_str()
+                    .unwrap()
+                    .contains("Question one gives -1534952971")
+            );
         }
 
         // An answer cut by its length limit says so and can be continued.
@@ -5154,9 +5174,11 @@ mod tests {
             .unwrap();
         while rx.recv().await.is_some() {}
         let all: Vec<_> = (0..2).map(detail).collect();
-        assert!(all.iter().any(|m| m.status == "interrupted"
-            && m.error_msg
-                .as_deref()
-                .is_some_and(|e| e.contains("length limit"))));
+        assert!(all.iter().any(|m| {
+            m.status == "interrupted"
+                && m.error_msg
+                    .as_deref()
+                    .is_some_and(|e| e.contains("length limit"))
+        }));
     }
 }

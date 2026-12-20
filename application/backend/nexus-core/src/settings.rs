@@ -3,7 +3,7 @@
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use chrono::Utc;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 

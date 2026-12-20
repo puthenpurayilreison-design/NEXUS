@@ -1,7 +1,7 @@
 //! Biology: DNA and RNA sequences — complement, transcription, translation with the
 //! standard genetic code (NCBI translation table 1), GC content.
 
-use super::{fmt, Ask, Work};
+use super::{Ask, Work, fmt};
 use serde_json::json;
 
 const BASES: &str = "TCAG";

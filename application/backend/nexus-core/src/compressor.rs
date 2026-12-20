@@ -1,8 +1,8 @@
 //! Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core.
 
 use crate::archives::{self, Meter};
-use crate::converter::bounded_worker_count;
 use crate::converter::ConverterManager;
+use crate::converter::bounded_worker_count;
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::ffmpeg::{self, Kind};
@@ -12,12 +12,12 @@ use crate::pictures;
 use crate::settings::SettingsManager;
 use chrono::Utc;
 use color_quant::NeuQuant;
-use flate2::write::ZlibEncoder;
 use flate2::Compression;
+use flate2::write::ZlibEncoder;
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
 use image::{DynamicImage, GenericImageView, ImageEncoder, RgbImage};
-use lopdf::{dictionary, Document, Object, Stream};
+use lopdf::{Document, Object, Stream, dictionary};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -808,11 +808,13 @@ impl CompressorManager {
         let queue = Mutex::new(streams.into_iter());
         std::thread::scope(|scope| {
             for _ in 0..workers {
-                scope.spawn(|| loop {
-                    let Some(stream) = queue.lock().ok().and_then(|mut q| q.next()) else {
-                        return;
-                    };
-                    Self::shrink_stream(stream, max_dim, jpeg_q);
+                scope.spawn(|| {
+                    loop {
+                        let Some(stream) = queue.lock().ok().and_then(|mut q| q.next()) else {
+                            return;
+                        };
+                        Self::shrink_stream(stream, max_dim, jpeg_q);
+                    }
                 });
             }
         });
@@ -1014,7 +1016,9 @@ impl CompressorManager {
             _ => (128, 800),
         };
         let size = if side > 0 {
-            format!("scale='if(gte(iw,ih),min({side},iw),-1)':'if(gte(iw,ih),-1,min({side},ih))':flags=lanczos,")
+            format!(
+                "scale='if(gte(iw,ih),min({side},iw),-1)':'if(gte(iw,ih),-1,min({side},ih))':flags=lanczos,"
+            )
         } else {
             String::new()
         };
@@ -2270,7 +2274,7 @@ mod tests {
     fn r20_pdf_preset_ladder_measurable_text_intact() {
         // Text page (searchable) + image-heavy page, built directly with lopdf.
         use lopdf::content::Content;
-        use lopdf::{dictionary, Document, Object, Stream};
+        use lopdf::{Document, Object, Stream, dictionary};
         let tmp = TempDir::new().unwrap();
 
         // Big photo-like JPEG for page 2 (~350KB class, quality 94).
@@ -2355,7 +2359,7 @@ mod tests {
                 "Font" => dictionary! { "F1" => Object::Reference(font_id) },
             },
         };
-        if let Object::Dictionary(ref mut res) = page1_dict.get_mut(b"Resources").unwrap() {
+        if let Object::Dictionary(res) = page1_dict.get_mut(b"Resources").unwrap() {
             res.set(
                 "XObject",
                 dictionary! { "Im1" => Object::Reference(image_id) },

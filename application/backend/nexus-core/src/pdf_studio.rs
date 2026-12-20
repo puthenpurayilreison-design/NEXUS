@@ -9,10 +9,10 @@ use crate::media_jobs::file_stem_from_title;
 use crate::pictures;
 use crate::settings::SettingsManager;
 use chrono::Utc;
-use flate2::write::ZlibEncoder;
 use flate2::Compression;
+use flate2::write::ZlibEncoder;
 use image::GenericImageView;
-use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream};
+use lopdf::{Dictionary, Document, Object, ObjectId, Stream, dictionary};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -2803,16 +2803,17 @@ mod tests {
         let out = Document::load(&r.primary_output_path).unwrap();
         let pages = out.get_pages();
         let two = out.get_dictionary(pages[&2]).unwrap();
-        assert!(two
-            .get(b"Resources")
-            .unwrap()
-            .as_dict()
-            .unwrap()
-            .get(b"Font")
-            .unwrap()
-            .as_dict()
-            .unwrap()
-            .has(b"P"));
+        assert!(
+            two.get(b"Resources")
+                .unwrap()
+                .as_dict()
+                .unwrap()
+                .get(b"Font")
+                .unwrap()
+                .as_dict()
+                .unwrap()
+                .has(b"P")
+        );
         let notes = two.get(b"Annots").unwrap().as_array().unwrap();
         let link = out
             .get_dictionary(notes[1].as_reference().unwrap())

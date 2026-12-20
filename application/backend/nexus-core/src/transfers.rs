@@ -6,14 +6,14 @@ pub(crate) mod jobs;
 use crate::error::{NexusError, NexusResult};
 use chrono::{DateTime, Utc};
 use futures_util::stream;
-use reqwest::{multipart, Client, Response};
+use reqwest::{Client, Response, multipart};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
     path::Path,
     sync::{
-        atomic::{AtomicU64, Ordering},
         Arc,
+        atomic::{AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -66,7 +66,7 @@ impl Service {
             "litterbox" => {
                 return Err(invalid(
                     "This file is too large for Litterbox. Choose Pixeldrain.",
-                ))
+                ));
             }
             _ => return Err(invalid("Choose Automatic, Litterbox or Pixeldrain.")),
         };
@@ -147,7 +147,7 @@ async fn response_bytes(mut response: Response) -> NexusResult<Vec<u8>> {
         401 | 403 => {
             return Err(invalid(
                 "The service refused access. Check the account and API key.",
-            ))
+            ));
         }
         413 => return Err(invalid("The file exceeds this account’s upload limit.")),
         429 => return Err(invalid("Too many requests. Try again later.")),
@@ -375,12 +375,12 @@ impl Transport {
 mod tests {
     use super::*;
     use axum::{
+        Json, Router,
         body::Bytes,
         extract::OriginalUri,
         http::{HeaderMap, Method, StatusCode},
         response::{IntoResponse, Response},
         routing::any,
-        Json, Router,
     };
     use serde_json::json;
 

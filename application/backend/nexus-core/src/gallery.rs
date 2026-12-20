@@ -214,11 +214,13 @@ mod tests {
         assert_eq!(site(&u), Some("Instagram"));
         assert!(site(&Url::parse("https://instagram.com.invalid/p/a").unwrap()).is_none());
         assert!(site(&Url::parse("https://user@instagram.com/p/a").unwrap()).is_none());
-        assert!(inspect(&u, "Instagram", None)
-            .await
-            .unwrap_err()
-            .to_string()
-            .contains(MISSING));
+        assert!(
+            inspect(&u, "Instagram", None)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains(MISSING)
+        );
         assert!(args().contains(&"--config-ignore"));
         assert!(args().contains(&"--no-download"));
         let r=list(br#"[[2,{}],[6,"https://imgur.com/a/private",{}],[3,"https://i.imgur.com/x.jpg",{"extension":"jpg"}],[3,"https://localhost/x.jpg",{"extension":"jpg"}],[3,"https://i.imgur.com/y.mp4",{"extension":"mp4"}]]"#,&u,"Imgur").unwrap();

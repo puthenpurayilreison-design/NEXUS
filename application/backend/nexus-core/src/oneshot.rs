@@ -4,7 +4,7 @@
 use crate::ai::AiRuntimeConfig;
 use crate::error::{NexusError, NexusResult};
 use crate::humanizer::Target;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::Duration;
 
 fn invalid(m: &str) -> NexusError {
@@ -28,7 +28,9 @@ pub(crate) fn json_in(content: &str) -> Option<Value> {
 
 async fn local_model(http: &reqwest::Client, cfg: &AiRuntimeConfig) -> NexusResult<String> {
     let setup = || {
-        invalid("Ollama is not running on this computer. Start it, or choose one of your AIs in NEXUS AI.")
+        invalid(
+            "Ollama is not running on this computer. Start it, or choose one of your AIs in NEXUS AI.",
+        )
     };
     let endpoint = url::Url::parse(&cfg.endpoint_url).map_err(|_| setup())?;
     if !matches!(
@@ -168,7 +170,11 @@ Answer with ONE JSON object and nothing else, with these keys:\n\
 Neon: bright fill, effect neon, effect_color the glow colour, dark background. 3D or extruded: effect extrude, depth around 0.12, effect_color darker than the fill. \
 Chrome or metal: effect chrome, light greys in a linear fill. Luxury: a serif such as Playfair Display, Bodoni Moda or Cinzel, gold colours, wide letter spacing. \
 Minimal: a clean sans, few colours. Match the mood precisely and make it look professional.",
-        fonts.iter().map(|f| format!("\"{f}\"")).collect::<Vec<_>>().join(", ")
+        fonts
+            .iter()
+            .map(|f| format!("\"{f}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
     )
 }
 

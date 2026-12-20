@@ -5,6 +5,7 @@
 //! have two cards, and adding them up showed the load of one under the name of
 //! the other. No program is started here: asking `nvidia-smi` every few seconds
 //! kept a sleeping card awake.
+#![allow(unsafe_op_in_unsafe_fn)] // Rust 2024: the Win32 calls inside these unsafe fns are why they are unsafe.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -167,7 +168,7 @@ pub fn is_integrated(vendor: &str, model: &str) -> bool {
 
 #[cfg(target_os = "windows")]
 mod win {
-    use super::{fill_load, memory_of, CardReading};
+    use super::{CardReading, fill_load, memory_of};
     use std::ffi::c_void;
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
@@ -175,7 +176,7 @@ mod win {
     type Handle = *mut c_void;
 
     #[link(name = "pdh")]
-    extern "system" {
+    unsafe extern "system" {
         fn PdhOpenQueryW(source: *const u16, user: usize, query: *mut Handle) -> u32;
         fn PdhAddEnglishCounterW(
             query: Handle,
@@ -193,7 +194,7 @@ mod win {
         ) -> u32;
     }
     #[link(name = "kernel32")]
-    extern "system" {
+    unsafe extern "system" {
         fn LoadLibraryW(name: *const u16) -> Handle;
         fn GetProcAddress(module: Handle, name: *const u8) -> Handle;
     }

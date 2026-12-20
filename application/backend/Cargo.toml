@@ -12,7 +12,7 @@ default-members = [
 
 [workspace.package]
 version = "1.0.62"
-edition = "2021"
+edition = "2024"
 authors = ["NEXUS Engineering Team"]
 license = "MIT"
 

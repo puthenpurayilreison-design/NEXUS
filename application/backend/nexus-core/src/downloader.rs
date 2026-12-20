@@ -9,7 +9,7 @@ use crate::settings::SettingsManager;
 use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
 use reqwest::header::{ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, RANGE};
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
@@ -178,16 +178,19 @@ impl DownloadManager {
         }
         let mgr = self.clone();
         // Spawn only if inside a Tokio runtime
-        if let Ok(handle) = tokio::runtime::Handle::try_current() {
-            handle.spawn(async move {
-                let mut interval = tokio::time::interval(Duration::from_millis(800));
-                loop {
-                    interval.tick().await;
-                    mgr.tick_scheduler().await;
-                }
-            });
-        } else {
-            self.scheduler_running.store(false, Ordering::SeqCst);
+        match tokio::runtime::Handle::try_current() {
+            Ok(handle) => {
+                handle.spawn(async move {
+                    let mut interval = tokio::time::interval(Duration::from_millis(800));
+                    loop {
+                        interval.tick().await;
+                        mgr.tick_scheduler().await;
+                    }
+                });
+            }
+            _ => {
+                self.scheduler_running.store(false, Ordering::SeqCst);
+            }
         }
     }
 
@@ -1211,12 +1214,12 @@ impl DownloadManager {
 mod tests {
     use super::*;
     use axum::{
+        Router,
         body::Body,
         extract::State,
         http::{HeaderMap, StatusCode},
         response::Response,
         routing::get,
-        Router,
     };
     use tempfile::tempdir;
 

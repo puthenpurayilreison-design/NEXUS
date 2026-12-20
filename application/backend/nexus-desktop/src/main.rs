@@ -1,8 +1,8 @@
 #![deny(warnings)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use nexus_core::error::ApiErrorPayload;
 use nexus_core::NexusEngine;
+use nexus_core::error::ApiErrorPayload;
 use serde_json::Value;
 use tauri::State;
 

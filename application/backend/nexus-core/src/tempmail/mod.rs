@@ -29,14 +29,14 @@ use crate::tempmail::providers::{
 use crate::tempmail::security::sanitize_email_html;
 use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::sync::{broadcast, watch, Mutex as AsyncMutex};
+use tokio::sync::{Mutex as AsyncMutex, broadcast, watch};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -260,7 +260,7 @@ impl TempMailEngine {
                 return Err(NexusError::Validation(format!(
                     "Provider '{}' does not use a user-supplied API key.",
                     other
-                )))
+                )));
             }
         };
         let trimmed = api_key.trim();
@@ -1545,12 +1545,14 @@ mod tests {
         // Remote banner image MUST be blocked in default view, and 1x1 tracker stripped in BOTH views!
         assert!(!res.html_blocked.contains("https://cdn.legit.io/banner.png"));
         assert!(res.html_blocked.contains("nexus-blocked-img"));
-        assert!(res
-            .html_images_allowed
-            .contains("https://cdn.legit.io/banner.png"));
-        assert!(!res
-            .html_images_allowed
-            .contains("https://tracker.evil.example/open"));
+        assert!(
+            res.html_images_allowed
+                .contains("https://cdn.legit.io/banner.png")
+        );
+        assert!(
+            !res.html_images_allowed
+                .contains("https://tracker.evil.example/open")
+        );
 
         assert_eq!(res.report.stripped_scripts_count, 1);
         assert!(res.report.stripped_event_handlers_count >= 3);
@@ -1589,10 +1591,12 @@ mod tests {
         assert_eq!(parsed.from_address, "noreply@github.com");
         assert_eq!(parsed.subject, "[GitHub] Verification code: 610492");
         assert!(parsed.text_body.contains("610492"));
-        assert!(parsed
-            .to_addresses
-            .iter()
-            .any(|a| a == "nx-alias99@customdomain.dev"));
+        assert!(
+            parsed
+                .to_addresses
+                .iter()
+                .any(|a| a == "nx-alias99@customdomain.dev")
+        );
         assert_eq!(parsed.attachments.len(), 1);
         assert_eq!(parsed.attachments[0].filename, "Payload.exe");
         assert!(!parsed.attachments[0].filename.contains(".."));
@@ -1852,20 +1856,18 @@ mod tests {
         );
 
         // Cross-origin or downgrade URL must be rejected before sending Bearer token
-        assert!(resolve_pinned_provider_url(
-            "https://api.mail.tm",
-            "https://attacker.example/steal"
-        )
-        .is_err());
+        assert!(
+            resolve_pinned_provider_url("https://api.mail.tm", "https://attacker.example/steal")
+                .is_err()
+        );
         assert!(
             resolve_pinned_provider_url("https://api.mail.tm", "http://api.mail.tm/downgrade")
                 .is_err()
         );
-        assert!(resolve_pinned_provider_url(
-            "https://api.mail.tm",
-            "http://127.0.0.1:4173/api/file"
-        )
-        .is_err());
+        assert!(
+            resolve_pinned_provider_url("https://api.mail.tm", "http://127.0.0.1:4173/api/file")
+                .is_err()
+        );
 
         // Verify 5-minute domain catalog TTL cache does not re-hit upstream on non-forced refresh
         let hits = Arc::new(Mutex::new(0usize));
@@ -2118,11 +2120,7 @@ mod tests {
             tempmail_lol_api: "http://127.0.0.1:1".into(),
         };
         let make_registry = || {
-            ProviderRegistry::with_endpoints(
-                crate::http_client(),
-                vault.clone(),
-                endpoints.clone(),
-            )
+            ProviderRegistry::with_endpoints(crate::http_client(), vault.clone(), endpoints.clone())
         };
 
         // (1) no evidence anywhere: radar-clean fresh pool sorts first
@@ -2616,8 +2614,8 @@ mod deep_tests {
     /// Minimal mail.tm-compatible stub with a mutable "session expired" flag.
     async fn spawn_mailtm_stub() -> (String, std::sync::Arc<std::sync::atomic::AtomicBool>) {
         use axum::response::IntoResponse;
-        use std::sync::atomic::AtomicBool;
         use std::sync::Arc;
+        use std::sync::atomic::AtomicBool;
         let flag = Arc::new(AtomicBool::new(false));
         let app = axum::Router::new()
                 .route(

@@ -13,8 +13,8 @@ use crate::{NexusEngine, NexusResult};
 use axum::response::IntoResponse;
 use serde_json::json;
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// r17: when true, the mock SMSToMe serves the real account-gate page for the
 /// United Kingdom (default), reproducing the live behaviour the Explorer bug
@@ -326,21 +326,25 @@ async fn test_smstome_countries_listing_and_inbox_with_otp() -> NexusResult<()> 
     );
 
     // Original text preserved (Unicode intact)
-    assert!(otp_msg["body"]
-        .as_str()
-        .unwrap()
-        .contains("Din foodora verifieringskod är: 1249"));
+    assert!(
+        otp_msg["body"]
+            .as_str()
+            .unwrap()
+            .contains("Din foodora verifieringskod är: 1249")
+    );
 
     // Link transparency: verification-style + plain links both surfaced
     let tinder_msg = msgs
         .iter()
         .find(|m| m["body"].as_str().unwrap().contains("Tinder"))
         .unwrap();
-    assert!(tinder_msg["links"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|l| l["url"].as_str().unwrap().contains("gotinder.example")));
+    assert!(
+        tinder_msg["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|l| l["url"].as_str().unwrap().contains("gotinder.example"))
+    );
 
     // False-positive probe: order number / date / phone-like digits must NOT be OTPs
     let noise = msgs
@@ -390,11 +394,13 @@ async fn test_receivesms_co_full_flow() -> NexusResult<()> {
     assert_eq!(res["source_used"], "receivesms_co");
     let msgs = res["messages"].as_array().unwrap();
     assert_eq!(msgs.len(), 2);
-    assert!(msgs.iter().any(|m| m["otp_candidates"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|c| c["code"] == "881773")));
+    assert!(msgs.iter().any(|m| {
+        m["otp_candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["code"] == "881773")
+    }));
     Ok(())
 }
 
@@ -657,10 +663,12 @@ async fn test_engine_dispatch_wiring_and_public_notice() -> NexusResult<()> {
     assert!(!text.contains("key_required"));
     assert!(!text.contains("webhook_required"));
     // The public-inbox notice must be present (privacy by design)
-    assert!(state["public_inbox_notice"]
-        .as_str()
-        .unwrap()
-        .contains("PUBLIC"));
+    assert!(
+        state["public_inbox_notice"]
+            .as_str()
+            .unwrap()
+            .contains("PUBLIC")
+    );
     // Unknown-number fetch through dispatch fails honestly
     let bad = engine
         .dispatch("tempnumber_messages", json!({ "e164": "+12025559999" }))
@@ -708,10 +716,12 @@ async fn test_auto_pick_ranks_by_real_evidence_and_refuses_without_evidence() ->
         "signals: {sig:?}"
     );
     assert!(decision["headline"].as_str().unwrap().contains("verified"));
-    assert!(decision["disclaimer"]
-        .as_str()
-        .unwrap()
-        .contains("NOT acceptance"));
+    assert!(
+        decision["disclaimer"]
+            .as_str()
+            .unwrap()
+            .contains("NOT acceptance")
+    );
     // Every signal must be marked as verified evidence (none estimated-only here)
     assert!(sig.iter().all(|s| s["verified"] == true));
     Ok(())
@@ -1102,9 +1112,11 @@ async fn test_measured_source_latency_recorded_and_used_by_auto() -> NexusResult
         .find(|s| s["signal"] == "source_responsive")
         .expect("responsiveness signal present with real latency evidence");
     assert_eq!(responsive["verified"], true);
-    assert!(responsive["detail"]
-        .as_str()
-        .unwrap()
-        .contains("round-trip ("));
+    assert!(
+        responsive["detail"]
+            .as_str()
+            .unwrap()
+            .contains("round-trip (")
+    );
     Ok(())
 }

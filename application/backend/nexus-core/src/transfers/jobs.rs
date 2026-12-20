@@ -1,10 +1,10 @@
 //! Persistent transfer jobs; live counters and cancellation handles are process-local.
 use super::*;
 use crate::{db::Database, settings::SettingsManager, tempmail::keyring::CredentialVault};
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rusqlite::params;
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Mutex, time::Instant};
 use tokio::sync::oneshot;
 use uuid::Uuid;
@@ -330,9 +330,10 @@ mod tests {
         )
         .unwrap();
         let rows = jobs.list().unwrap();
-        assert!(rows
-            .iter()
-            .any(|r| r.status == "failed" && r.error.as_deref() == Some("Interrupted")));
+        assert!(
+            rows.iter()
+                .any(|r| r.status == "failed" && r.error.as_deref() == Some("Interrupted"))
+        );
         assert!(rows.iter().any(|r| r.status == "expired"));
         assert!(jobs.cancel("a").is_err());
         assert!(jobs.qr("b").is_err());

@@ -665,9 +665,5 @@ fn extract_received_for_address(received_header: &str) -> Option<String> {
     let tail = &received_header[idx + 5..];
     let first_clause = tail.split(';').next().unwrap_or(tail).trim();
     let (_, addr) = parse_single_mailbox(first_clause);
-    if addr.contains('@') {
-        Some(addr)
-    } else {
-        None
-    }
+    if addr.contains('@') { Some(addr) } else { None }
 }

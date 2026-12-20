@@ -1,7 +1,7 @@
 //! Maths: equations of degree 1-4, linear systems up to 4×4, symbolic derivatives,
 //! integrals of polynomials and basic functions, exact fractions.
 
-use super::{fmt, Ask, Work};
+use super::{Ask, Work, fmt};
 use serde_json::json;
 use std::fmt::Write as _;
 
@@ -523,11 +523,7 @@ fn show_poly(p: &[f64], x: char) -> String {
             s.push_str(&term);
         }
     }
-    if s.is_empty() {
-        "0".into()
-    } else {
-        s
-    }
+    if s.is_empty() { "0".into() } else { s }
 }
 
 fn horner(p: &[f64], x: f64) -> f64 {
@@ -603,11 +599,7 @@ fn surd(n: i64) -> (i64, i64) {
 }
 
 fn gcd(a: i128, b: i128) -> i128 {
-    if b == 0 {
-        a.abs()
-    } else {
-        gcd(b, a % b)
-    }
+    if b == 0 { a.abs() } else { gcd(b, a % b) }
 }
 
 fn frac(num: i128, den: i128) -> String {
@@ -1297,11 +1289,7 @@ fn qeval(e: &E) -> Option<Q> {
             }
             let k = y.0.unsigned_abs() as u32;
             let r = Q(x.0.checked_pow(k)?, x.1.checked_pow(k)?);
-            if y.0 < 0 {
-                Q(r.1, r.0).norm()?
-            } else {
-                r
-            }
+            if y.0 < 0 { Q(r.1, r.0).norm()? } else { r }
         }
         Neg(a) => {
             let x = qeval(a)?;

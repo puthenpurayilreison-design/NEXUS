@@ -1957,7 +1957,7 @@ impl CleanerManager {
         // O(N) zero-syscall in-memory report reconciliation (< 1ms for 15,000+ items!)
         let updated_report = {
             let mut guard = self.last_report.lock().ok();
-            if let Some(Some(ref mut rep)) = guard.as_deref_mut() {
+            if let Some(Some(rep)) = guard.as_deref_mut() {
                 reconcile_report_with_batch_records(rep, &all_records);
                 Some(rep.clone())
             } else {
@@ -2531,7 +2531,7 @@ struct ShQueryRbInfo {
 
 #[cfg(target_os = "windows")]
 #[link(name = "shell32")]
-extern "system" {
+unsafe extern "system" {
     fn SHQueryRecycleBinW(root: *const u16, info: *mut ShQueryRbInfo) -> i32;
     fn SHEmptyRecycleBinW(window: isize, root: *const u16, flags: u32) -> i32;
 }
@@ -4698,7 +4698,7 @@ struct WindowsComStaGuard {
 impl WindowsComStaGuard {
     fn init() -> Self {
         #[link(name = "ole32")]
-        extern "system" {
+        unsafe extern "system" {
             fn CoInitializeEx(pv_reserved: *const std::ffi::c_void, dw_co_init: u32) -> i32;
         }
         // COINIT_APARTMENTTHREADED (0x2) | COINIT_DISABLE_OLE1DDE (0x4) — required by MSDN for SHFileOperationW Recycle Bin Shell handler!
@@ -4715,7 +4715,7 @@ impl Drop for WindowsComStaGuard {
     fn drop(&mut self) {
         if self.should_uninit {
             #[link(name = "ole32")]
-            extern "system" {
+            unsafe extern "system" {
                 fn CoUninitialize();
             }
             unsafe {
@@ -4749,7 +4749,7 @@ fn windows_move_batch_to_recycle_bin(
     }
 
     #[link(name = "shell32")]
-    extern "system" {
+    unsafe extern "system" {
         fn SHFileOperationW(lp_file_op: *mut SHFILEOPSTRUCTW) -> i32;
     }
 
@@ -4909,7 +4909,7 @@ fn is_file_open_or_locked(path: &Path, open_paths: &HashSet<PathBuf>) -> bool {
     {
         use std::os::windows::ffi::OsStrExt;
         #[link(name = "kernel32")]
-        extern "system" {
+        unsafe extern "system" {
             fn CreateFileW(
                 lp_file_name: *const u16,
                 dw_desired_access: u32,
@@ -5093,7 +5093,7 @@ fn physical_allocated_bytes(path: &Path, meta: &Metadata) -> u64 {
         if (meta.file_attributes() & (FILE_ATTRIBUTE_SPARSE_FILE | FILE_ATTRIBUTE_COMPRESSED)) != 0
         {
             #[link(name = "kernel32")]
-            extern "system" {
+            unsafe extern "system" {
                 fn GetCompressedFileSizeW(
                     lp_file_name: *const u16,
                     lp_file_size_high: *mut u32,
@@ -5155,7 +5155,7 @@ fn hardlink_identity(path: &Path, meta: &Metadata) -> Option<(u64, u64)> {
         }
 
         #[link(name = "kernel32")]
-        extern "system" {
+        unsafe extern "system" {
             fn CreateFileW(
                 lp_file_name: *const u16,
                 dw_desired_access: u32,
@@ -5326,7 +5326,9 @@ fn collect_drive_snapshots() -> Vec<DriveSpaceSnapshot> {
     let mut out = Vec::new();
     #[cfg(not(target_os = "windows"))]
     {
-        let Ok(disks) = Disks::new_with_refreshed_list() else { return out };
+        let Ok(disks) = Disks::new_with_refreshed_list() else {
+            return out;
+        };
         let mut seen = HashSet::new();
         for d in disks.iter() {
             let total = d.total_space();
@@ -5354,7 +5356,7 @@ fn collect_drive_snapshots() -> Vec<DriveSpaceSnapshot> {
     {
         use std::os::windows::ffi::OsStrExt;
         #[link(name = "kernel32")]
-        extern "system" {
+        unsafe extern "system" {
             fn GetLogicalDrives() -> u32;
             fn GetVolumeInformationW(
                 root: *const u16,
@@ -5453,7 +5455,8 @@ mod tests {
         assert!(is_critical_os_root(Path::new("C:\\Program Files\\App")));
 
         let (tmp, mgr, trash_dir) = make_test_cleaner();
-        std::env::set_var("NEXUS_TRASH_DIR", &trash_dir);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
 
         let ws = tmp.path().join("user_workspace");
         fs::create_dir_all(ws.join(".git").join("objects")).unwrap();
@@ -5486,14 +5489,18 @@ mod tests {
         assert!(!report.trash_backend_label.contains("SHFileOperationW"));
         assert!(!report.trash_backend_label.contains("FOF_ALLOWUNDO"));
 
-        assert!(!report
-            .candidates
-            .iter()
-            .any(|c| c.name.contains("Q4_temp_financial_model") && c.risk_tier == "GREEN"));
-        assert!(!report
-            .candidates
-            .iter()
-            .any(|c| c.name.contains("cache_architecture_design") && c.risk_tier == "GREEN"));
+        assert!(
+            !report
+                .candidates
+                .iter()
+                .any(|c| c.name.contains("Q4_temp_financial_model") && c.risk_tier == "GREEN")
+        );
+        assert!(
+            !report
+                .candidates
+                .iter()
+                .any(|c| c.name.contains("cache_architecture_design") && c.risk_tier == "GREEN")
+        );
 
         for protected_name in [".git", ".env", "accounts.sqlite", "Cookies"] {
             let item = report
@@ -5517,7 +5524,8 @@ mod tests {
     #[test]
     fn test_symlink_guard_zero_double_counting_duplicates_toctou_and_trash_restore() {
         let (tmp, mgr, trash_dir) = make_test_cleaner();
-        std::env::set_var("NEXUS_TRASH_DIR", &trash_dir);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
 
         let (kept, pruned) = prune_nested_descendant_paths(&[
             "/home/u/cache".into(),
@@ -5616,11 +5624,13 @@ mod tests {
             })
             .unwrap();
         assert_eq!(toctou_exec.moved_count, 0);
-        assert!(toctou_exec.records[0]
-            .error_msg
-            .as_deref()
-            .unwrap_or("")
-            .contains("changed after the scan"));
+        assert!(
+            toctou_exec.records[0]
+                .error_msg
+                .as_deref()
+                .unwrap_or("")
+                .contains("changed after the scan")
+        );
         assert!(dup_b.exists());
 
         let green_cand = report
@@ -5652,10 +5662,12 @@ mod tests {
             .updated_report
             .as_ref()
             .expect("reconciled report");
-        assert!(!reconciled
-            .candidates
-            .iter()
-            .any(|c| c.name == "tarball_cache.bin"));
+        assert!(
+            !reconciled
+                .candidates
+                .iter()
+                .any(|c| c.name == "tarball_cache.bin")
+        );
 
         let moved_rec = &clean_exec.records[0];
         let restored = mgr.restore_item(&moved_rec.id).unwrap();
@@ -5667,7 +5679,8 @@ mod tests {
     #[test]
     fn test_open_in_use_file_blocking_path_traversal_and_cancel() {
         let (tmp, mgr, trash_dir) = make_test_cleaner();
-        std::env::set_var("NEXUS_TRASH_DIR", &trash_dir);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
 
         let cache_dir = tmp.path().join("app_box/.cache/thumbnails");
         fs::create_dir_all(&cache_dir).unwrap();
@@ -5713,17 +5726,20 @@ mod tests {
             })
             .unwrap();
         assert_eq!(trav.moved_count, 0);
-        assert!(trav.records[0]
-            .error_msg
-            .as_deref()
-            .unwrap_or("")
-            .contains(".."));
+        assert!(
+            trav.records[0]
+                .error_msg
+                .as_deref()
+                .unwrap_or("")
+                .contains("..")
+        );
     }
 
     #[test]
     fn test_large_1499_item_batch_scan_reconcile_idempotency_and_partial_failure() {
         let (tmp, mgr, trash_dir) = make_test_cleaner();
-        std::env::set_var("NEXUS_TRASH_DIR", &trash_dir);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
 
         let batch_root = tmp.path().join("massive_cache_scope");
         let chrome_cache = batch_root.join("Google/Chrome/User Data/Default/Cache/Cache_Data");
@@ -5867,7 +5883,8 @@ mod tests {
     #[test]
     fn test_5000_firefox_cache_cleanup_speed_progress_and_live_green_drift() {
         let (tmp, mgr, trash_dir) = make_test_cleaner();
-        std::env::set_var("NEXUS_TRASH_DIR", &trash_dir);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
 
         let ff_cache = tmp
             .path()
@@ -5928,7 +5945,8 @@ mod tests {
     #[test]
     fn test_scan_never_resurrects_trash_or_recycle_staging_internals() {
         let (tmp, mgr, trash_dir) = make_test_cleaner();
-        std::env::set_var("NEXUS_TRASH_DIR", &trash_dir);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
 
         let scan_root = tmp.path().join("resurrect_box");
         let real_cache = scan_root.join(".npm/_cacache/content-v2");
@@ -6132,7 +6150,8 @@ mod tests {
     #[test]
     fn fresh_temporary_files_wait_and_a_wrong_folder_is_told() {
         let (tmp, mgr, trash_dir) = make_test_cleaner();
-        std::env::set_var("NEXUS_TRASH_DIR", &trash_dir);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
         let ask = |dir: &Path| {
             mgr.run_scan_blocking(CleanerScanRequest {
                 custom_roots: vec![dir.to_string_lossy().to_string()],
@@ -6186,7 +6205,8 @@ mod tests {
     #[test]
     fn a_whole_clean_up_can_be_undone_and_the_bin_emptied() {
         let (tmp, mgr, trash_dir) = make_test_cleaner();
-        std::env::set_var("NEXUS_TRASH_DIR", &trash_dir);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
         let dir = tmp.path().join("lavoro");
         fs::create_dir_all(&dir).unwrap();
         let item = |name: &str| {

@@ -81,10 +81,9 @@ impl StructuredLogger {
     }
 
     pub fn recent(&self, limit: usize) -> Vec<LogEntry> {
-        if let Ok(guard) = self.entries.lock() {
-            guard.iter().rev().take(limit).cloned().collect()
-        } else {
-            Vec::new()
+        match self.entries.lock() {
+            Ok(guard) => guard.iter().rev().take(limit).cloned().collect(),
+            _ => Vec::new(),
         }
     }
 }

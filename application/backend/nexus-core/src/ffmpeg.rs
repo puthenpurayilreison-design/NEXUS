@@ -389,7 +389,9 @@ mod tests {
     #[test]
     fn the_card_takes_over_only_the_encoder() {
         let words = |t: &str| t.split(' ').map(String::from).collect::<Vec<_>>();
-        let cpu = words("-i a.mkv -map 0:V:0 -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -vf scale=2 -c:a copy out.mp4");
+        let cpu = words(
+            "-i a.mkv -map 0:V:0 -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -vf scale=2 -c:a copy out.mp4",
+        );
         let nv = on_card(&cpu, CardEncoder::Nvidia).unwrap().join(" ");
         assert!(
             nv.starts_with("-i a.mkv -map 0:V:0 -c:v h264_nvenc ")
@@ -426,7 +428,12 @@ mod tests {
 
     #[test]
     fn reasons_are_readable() {
-        assert_eq!(reason("x\n[mov @ 1] moov atom not found\nfile.mp4: Invalid data found when processing input\n"), "This file is damaged, or it is not what its name says.");
+        assert_eq!(
+            reason(
+                "x\n[mov @ 1] moov atom not found\nfile.mp4: Invalid data found when processing input\n"
+            ),
+            "This file is damaged, or it is not what its name says."
+        );
         assert_eq!(
             reason("[libx264] width not divisible by 2 (321x241)\nConversion failed!\n"),
             "FFmpeg stopped: [libx264] width not divisible by 2 (321x241)"

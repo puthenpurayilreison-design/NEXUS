@@ -6,12 +6,12 @@ use crate::{
 };
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, HashMap},
     sync::{
-        atomic::{AtomicUsize, Ordering},
         Arc, Mutex, OnceLock,
+        atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
 };
@@ -309,7 +309,7 @@ pub(crate) struct Humanizer(Arc<Mutex<HashMap<Uuid, Running>>>);
 struct Cleanup(Humanizer, Uuid);
 impl Drop for Cleanup {
     fn drop(&mut self) {
-        if let Ok(mut jobs) = self.0 .0.lock() {
+        if let Ok(mut jobs) = self.0.0.lock() {
             jobs.remove(&self.1);
         }
     }
@@ -419,9 +419,13 @@ impl Humanizer {
         }
         let _cleanup = Cleanup(self.clone(), id);
         let system = if human {
-            format!("{SKILL}\n\n{RULES}\n\n{HUMAN}\nLanguage: {lang}. Strength: Human. Return only the required JSON object.")
+            format!(
+                "{SKILL}\n\n{RULES}\n\n{HUMAN}\nLanguage: {lang}. Strength: Human. Return only the required JSON object."
+            )
         } else {
-            format!("{SKILL}\n\n{RULES}\nLanguage: {lang}. Strength: {strength}. Return only the required JSON object.")
+            format!(
+                "{SKILL}\n\n{RULES}\nLanguage: {lang}. Strength: {strength}. Return only the required JSON object."
+            )
         };
         let (temperature, top_p) = if human { (0.9, 0.95) } else { (0.2, 0.9) };
         let before_score = ai_signals(text).0;
@@ -452,10 +456,14 @@ impl Humanizer {
                                 .map_err(|e| if e.is_timeout() { invalid("The local model took more than 5 minutes for one part. Try Light, or a smaller model.") } else { setup() })?;
                             let code = res.status().as_u16();
                             if code == 404 {
-                                return Err(invalid(&format!("The model “{local_model}” is not installed in Ollama. Download it or choose another in NEXUS AI.")));
+                                return Err(invalid(&format!(
+                                    "The model “{local_model}” is not installed in Ollama. Download it or choose another in NEXUS AI."
+                                )));
                             }
                             if !res.status().is_success() {
-                                return Err(invalid(&format!("Ollama answered {code}. Try again, or choose another model in NEXUS AI.")));
+                                return Err(invalid(&format!(
+                                    "Ollama answered {code}. Try again, or choose another model in NEXUS AI."
+                                )));
                             }
                             let data: Value = res.json().await.map_err(|_| {
                                 invalid("The local model returned an unreadable reply.")
@@ -503,7 +511,9 @@ impl Humanizer {
                                     || body.contains("cannot be invoked")
                                     || code == 503
                                 {
-                                    return Err(invalid(&format!("{short} is out of service at {name} right now. Choose another model.")));
+                                    return Err(invalid(&format!(
+                                        "{short} is out of service at {name} right now. Choose another model."
+                                    )));
                                 }
                                 return Err(invalid(&format!(
                                     "{name} answered {code}. Try again or choose another model."
@@ -523,7 +533,9 @@ impl Humanizer {
                         if attempt == 0 {
                             continue;
                         }
-                        return Err(invalid("The model did not return an edit twice. Try again, or choose another model."));
+                        return Err(invalid(
+                            "The model did not return an edit twice. Try again, or choose another model.",
+                        ));
                     };
                     if edited.text.trim().is_empty() {
                         return Err(invalid(
@@ -600,7 +612,7 @@ impl Humanizer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::{routing::post, Json, Router};
+    use axum::{Json, Router, routing::post};
     #[test]
     fn signals_tell_machine_rhythm_from_a_person() {
         let ai = "L'intelligenza artificiale è fondamentale nella società moderna. Inoltre svolge un ruolo cruciale in molti settori diversi. È importante sottolineare che porta vantaggi concreti alle persone. In conclusione rappresenta una grande opportunità per tutti noi.";
@@ -624,9 +636,11 @@ mod tests {
         ] {
             assert!(!differences(a, &a.replace(old, new)).is_empty());
         }
-        assert!(blocks(a, 8)
-            .iter()
-            .any(|s| s.contains("```rs\n\nlet x=12;\n```")));
+        assert!(
+            blocks(a, 8)
+                .iter()
+                .any(|s| s.contains("```rs\n\nlet x=12;\n```"))
+        );
         assert_eq!(language("auto", a).unwrap(), "Italian");
         assert_eq!(language("auto", "The data is clear").unwrap(), "English");
     }
@@ -702,10 +716,12 @@ mod tests {
                     let text = if calls.fetch_add(1, Ordering::Relaxed) == 0 {
                         AI
                     } else {
-                        assert!(input["still_machine_like"]
-                            .as_str()
-                            .unwrap()
-                            .contains("stock"));
+                        assert!(
+                            input["still_machine_like"]
+                                .as_str()
+                                .unwrap()
+                                .contains("stock")
+                        );
                         PERSON
                     };
                     Json(json!({"message":{"content":json!({"text":text}).to_string()}}))

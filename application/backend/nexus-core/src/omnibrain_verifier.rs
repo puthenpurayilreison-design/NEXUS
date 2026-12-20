@@ -7,7 +7,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::omnibrain_tools::{audit_code_snippet, format_number_clean, OmniToolOutput};
+use crate::omnibrain_tools::{OmniToolOutput, audit_code_snippet, format_number_clean};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OmniVerificationReport {

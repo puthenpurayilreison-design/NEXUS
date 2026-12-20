@@ -59,7 +59,7 @@ fn inside(base: &Path, name: &Path) -> NexusResult<PathBuf> {
             _ => {
                 return Err(NexusError::Conversion(
                     "This archive tries to write outside its own folder. It was not opened.".into(),
-                ))
+                ));
             }
         }
     }
@@ -225,7 +225,7 @@ pub fn unpack(src: &Path, format: &str, to: &Path, m: &mut Meter) -> NexusResult
         other => {
             return Err(NexusError::Conversion(format!(
                 "Unsupported archive: {other}"
-            )))
+            )));
         }
     }
     Ok(links)
@@ -307,7 +307,7 @@ fn pack(
         other => {
             return Err(NexusError::Conversion(format!(
                 "Unsupported archive: {other}"
-            )))
+            )));
         }
     }
     Ok(())

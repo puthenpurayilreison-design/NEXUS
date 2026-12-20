@@ -1,7 +1,7 @@
+use sha2::{Digest, Sha256};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-use sha2::{Digest, Sha256};
 use std::process::Command;
 
 fn collect_files(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
@@ -63,12 +63,24 @@ fn b64_encode_std(data: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in data.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
         out.push(TABLE[(n >> 18) as usize & 63] as char);
         out.push(TABLE[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { TABLE[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { TABLE[n as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            TABLE[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -121,7 +133,10 @@ fn main() {
             let mut rest: &str = html.as_str();
             while let Some(rel) = rest.find("<script") {
                 let seg = &rest[rel..];
-                let tag_end = match seg.find('>') { Some(i) => i, None => break };
+                let tag_end = match seg.find('>') {
+                    Some(i) => i,
+                    None => break,
+                };
                 let tag = &seg[..=tag_end];
                 let after_tag = &seg[tag_end + 1..];
                 if tag.contains("src=") {
@@ -149,7 +164,10 @@ fn main() {
             if hashes.is_empty() {
                 format!("script-src 'self' 'unsafe-eval'; {base_csp}")
             } else {
-                format!("script-src 'self' {} 'unsafe-eval'; {base_csp}", hashes.join(" "))
+                format!(
+                    "script-src 'self' {} 'unsafe-eval'; {base_csp}",
+                    hashes.join(" ")
+                )
             }
         }
         Err(_) => format!("script-src 'self' 'unsafe-eval'; {base_csp}"),
@@ -163,7 +181,13 @@ fn main() {
         println!("cargo:rerun-if-changed={}", ico_path.display());
 
         let rc_path = out_dir.join("nexus.rc");
-        let res_path = out_dir.join(if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") { "nexus_res.o" } else { "nexus.res" });
+        let res_path = out_dir.join(
+            if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
+                "nexus_res.o"
+            } else {
+                "nexus.res"
+            },
+        );
         let ico_escaped = ico_path.to_string_lossy().replace('\\', "/");
 
         // Cargo says 1.0.44, Windows shows 1.0.0.44.
@@ -203,13 +227,30 @@ END
         // The GNU linker wants the icon and the version as an object file.
         let gnu = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default() == "gnu";
         let (tool, args) = if gnu {
-            ("x86_64-w64-mingw32-windres", vec!["-O", "coff", "-c", "65001", "-i", rc_path.to_str().unwrap(), "-o", res_path.to_str().unwrap()])
+            (
+                "x86_64-w64-mingw32-windres",
+                vec![
+                    "-O",
+                    "coff",
+                    "-c",
+                    "65001",
+                    "-i",
+                    rc_path.to_str().unwrap(),
+                    "-o",
+                    res_path.to_str().unwrap(),
+                ],
+            )
         } else {
-            ("llvm-rc", vec!["/FO", res_path.to_str().unwrap(), rc_path.to_str().unwrap()])
+            (
+                "llvm-rc",
+                vec!["/FO", res_path.to_str().unwrap(), rc_path.to_str().unwrap()],
+            )
         };
         let tool = env::var("RC").unwrap_or_else(|_| tool.to_string());
         match Command::new(&tool).args(&args).status() {
-            Ok(st) if st.success() && res_path.exists() => println!("cargo:rustc-link-arg-bins={}", res_path.display()),
+            Ok(st) if st.success() && res_path.exists() => {
+                println!("cargo:rustc-link-arg-bins={}", res_path.display())
+            }
             other => println!("cargo:warning=NEXUS.exe gets no icon: {tool} said {other:?}"),
         }
 
