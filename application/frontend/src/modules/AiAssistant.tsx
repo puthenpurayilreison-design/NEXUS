@@ -441,7 +441,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
       onDrop={(e) => { e.preventDefault(); setDragActive(false); if (e.dataTransfer.files?.length) void handleAttachFiles(e.dataTransfer.files); }}
     >
       <section className="nx-card ai-work" data-list={listOpen} data-over={dragActive || undefined}>
-        <aside className="ai-list" data-testid="ai-history-panel" {...(listOpen ? {} : { inert: '' })}>
+        <aside className="ai-list" data-testid="ai-history-panel" inert={!listOpen}>
           <div>
             <label className="nx-field"><Search size={16} /><input data-testid="ai-conv-search-input" value={convSearch} onChange={(e) => setConvSearch(e.target.value)} placeholder="Search" aria-label="Search the conversations" /></label>
             <ul data-testid="ai-conv-list">

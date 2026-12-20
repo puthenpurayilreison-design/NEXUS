@@ -62,12 +62,23 @@ async function clean(blob: Blob): Promise<Blob> {
 self.onmessage = async (e: MessageEvent<{ id: number; image: Blob; publicPath: string }>) => {
   const { id, image, publicPath } = e.data;
   try {
-    const raw = await removeBackground(image, {
-      publicPath,
-      model: 'small',
-      output: { format: 'image/png', quality: 1 },
-      progress: (key: string, current: number, total: number) => self.postMessage({ id, progress: [key, current, total] }),
-    });
+    const run = (device: 'gpu' | 'cpu') =>
+      removeBackground(image, {
+        publicPath,
+        model: 'isnet_quint8',
+        device,
+        output: { format: 'image/png', quality: 1 },
+        progress: (key: string, current: number, total: number) => self.postMessage({ id, progress: [key, current, total] }),
+      });
+    // The graphics card when the computer has one (about a second), else the processor.
+    const gpu = 'gpu' in navigator;
+    let raw: Blob;
+    try {
+      raw = await run(gpu ? 'gpu' : 'cpu');
+    } catch (err) {
+      if (!gpu) throw err;
+      raw = await run('cpu');
+    }
     let blob = raw;
     try {
       blob = await clean(raw);

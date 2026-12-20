@@ -11,11 +11,14 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'es2022',
     chunkSizeWarningLimit: 900,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          'pdf-engine': ['pdfjs-dist'],
-          'motion-ui': ['framer-motion', 'lucide-react'],
+        // Big libraries in their own files, so the first screen loads only what it needs.
+        codeSplitting: {
+          groups: [
+            { name: 'pdf-engine', test: /node_modules[\\/]pdfjs-dist/ },
+            { name: 'motion-ui', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils|lucide-react)/ },
+          ],
         },
       },
     },

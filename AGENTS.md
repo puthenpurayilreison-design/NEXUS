@@ -20,7 +20,7 @@ To find something: `./nexus find <word>` searches the guide, the map and the cod
 
 ## How to work
 
-- The loop: `./nexus setup`, `./nexus new 1.0.0.62`, edit, `./nexus check`, `./nexus ship "message"`, `./nexus wait`. The exe only at the end: `./nexus release "message"`.
+- The loop: `./nexus setup`, `./nexus new 1.0.0.63`, edit, `./nexus check`, `./nexus ship "message"`, `./nexus wait`. The exe only at the end: `./nexus release "message"`.
 - Live preview with made-up data: `./nexus demo` (port 4173).
 - Rust, Wine, NSIS and a browser are probably missing here. That is expected: **do not look for them**. GitHub compiles, tests, takes pictures and makes the exe; `./nexus wait` brings the result back with git alone. GitHub Actions logs cannot be opened from here.
 - With Rust and Chrome: `./nexus test <suite>` and `cd application/backend && cargo test -p nexus-core --lib`.

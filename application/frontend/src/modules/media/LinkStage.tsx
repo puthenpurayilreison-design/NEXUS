@@ -47,7 +47,7 @@ export interface LinkStageProps {
   onClear: () => void;
   engine: MediaEngineStatus | null;
   onEngine: () => void;
-  inputRef: React.RefObject<HTMLInputElement>;
+  inputRef: React.RefObject<HTMLInputElement | null>;
   notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
 }
 

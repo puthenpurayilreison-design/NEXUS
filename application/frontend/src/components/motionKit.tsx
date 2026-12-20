@@ -35,7 +35,7 @@ export function useElementSize<T extends HTMLElement>(): [
  * scrolled away costs nothing.
  */
 export function useFrameLoop(
-  target: React.RefObject<Element>,
+  target: React.RefObject<Element | null>,
   frame: (now: number) => void,
   options: { fps?: number | (() => number); enabled?: boolean } = {}
 ): void {

@@ -1,7 +1,7 @@
 {
   "name": "nexus-frontend",
   "private": true,
-  "version": "1.0.61",
+  "version": "1.0.62",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
@@ -47,30 +47,30 @@
     "@fontsource/press-start-2p": "^5.3.1",
     "@fontsource/righteous": "^5.3.1",
     "@fontsource/shrikhand": "^5.3.1",
-    "@imgly/background-removal": "^1.4.5",
+    "@imgly/background-removal": "^1.7.0",
     "@tauri-apps/api": "^2.2.0",
     "fabric": "^7.4.0",
-    "framer-motion": "^11.15.0",
-    "hls.js": "^1.5.13",
-    "lucide-react": "^0.468.0",
+    "framer-motion": "^15.0.3",
+    "hls.js": "^1.7.5",
+    "lucide-react": "^1.94.0",
     "pdfjs-dist": "^4.10.38",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tesseract.js": "^7.0.0",
-    "three": "0.180.0"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@imgly/background-removal-data": "^1.4.5",
-    "@tauri-apps/cli": "^2.2.0",
-    "@types/react": "^18.3.17",
-    "@types/react-dom": "^18.3.5",
-    "@types/three": "0.180.0",
-    "@vitejs/plugin-react": "^4.3.4",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.4.20",
-    "playwright": "^1.66.0",
-    "postcss": "^8.4.49",
+    "playwright": "^1.66.1",
+    "postcss": "^8.5.35",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.5"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
   }
 }
