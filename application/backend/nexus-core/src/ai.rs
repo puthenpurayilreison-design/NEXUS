@@ -789,11 +789,11 @@ impl AiManager {
         data_dir: PathBuf,
     ) -> Self {
         let _ = std::fs::create_dir_all(data_dir.join("AI-Attachments"));
-        let http_no_proxy = reqwest::Client::builder()
+        let http_no_proxy = crate::http()
             .no_proxy()
             .connect_timeout(Duration::from_secs(4))
             .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
+            .unwrap_or_else(|_| crate::http_client());
 
         Self {
             db,
@@ -4462,21 +4462,18 @@ fn extract_docx_text(bytes: &[u8]) -> NexusResult<String> {
     let mut out = String::new();
     loop {
         match reader.read_event() {
-            Ok(Event::Text(e)) => {
-                if let Ok(txt) = e.unescape() {
-                    out.push_str(&txt);
-                }
-            }
+            Ok(Event::Text(e)) => out.push_str(&e.xml10_content()),
+            Ok(Event::GeneralRef(r)) => out.push_str(&crate::documents::xml_entity(&r)),
             Ok(Event::Empty(e)) => {
                 let name = e.name();
-                if name.as_ref().ends_with(b"tab") {
+                if name.as_ref().ends_with("tab") {
                     out.push('\t');
-                } else if name.as_ref().ends_with(b"br") || name.as_ref().ends_with(b"cr") {
+                } else if name.as_ref().ends_with("br") || name.as_ref().ends_with("cr") {
                     out.push('\n');
                 }
             }
             Ok(Event::End(e)) => {
-                if e.name().as_ref().ends_with(b"p") {
+                if e.name().as_ref().ends_with("p") {
                     out.push('\n');
                 }
             }
@@ -4520,7 +4517,7 @@ async fn stream_openai_compatible(
                 .map(|h| matches!(h, "127.0.0.1" | "localhost" | "[::1]"))
         })
         .unwrap_or(false);
-    let mut builder = reqwest::Client::builder().connect_timeout(Duration::from_secs(10));
+    let mut builder = crate::http().connect_timeout(Duration::from_secs(10));
     if local {
         builder = builder.no_proxy();
     }

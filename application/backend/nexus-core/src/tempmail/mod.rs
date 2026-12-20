@@ -81,7 +81,7 @@ impl TempMailEngine {
         data_dir: &Path,
         endpoints: ProviderEndpoints,
     ) -> NexusResult<Self> {
-        let http = reqwest::Client::builder()
+        let http = crate::http()
             .user_agent("NEXUS-Desktop-Suite/1.0")
             .connect_timeout(Duration::from_secs(10))
             .build()
@@ -310,7 +310,7 @@ impl TempMailEngine {
                 }
             }
         }
-        let http = reqwest::Client::builder()
+        let http = crate::http()
             .user_agent("NEXUS-Desktop-Suite/1.0")
             .connect_timeout(Duration::from_secs(8))
             .timeout(Duration::from_secs(15))
@@ -1903,7 +1903,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let vault = CredentialVault::new(dir.path()).unwrap();
         let registry = ProviderRegistry::with_endpoints(
-            reqwest::Client::new(),
+            crate::http_client(),
             vault,
             ProviderEndpoints {
                 mail_tm_api: base.clone(),
@@ -2012,7 +2012,7 @@ mod tests {
         .await;
 
         let registry = ProviderRegistry::with_endpoints(
-            reqwest::Client::new(),
+            crate::http_client(),
             vault,
             ProviderEndpoints {
                 mail_tm_api: base.clone(),
@@ -2119,7 +2119,7 @@ mod tests {
         };
         let make_registry = || {
             ProviderRegistry::with_endpoints(
-                reqwest::Client::new(),
+                crate::http_client(),
                 vault.clone(),
                 endpoints.clone(),
             )
@@ -2230,7 +2230,7 @@ mod tests {
         .await;
 
         let registry = ProviderRegistry::with_endpoints(
-            reqwest::Client::new(),
+            crate::http_client(),
             vault,
             ProviderEndpoints {
                 temp_mail_io_api: base.clone(),
@@ -2314,7 +2314,7 @@ mod tests {
         .await;
 
         let registry = ProviderRegistry::with_endpoints(
-            reqwest::Client::new(),
+            crate::http_client(),
             vault,
             ProviderEndpoints {
                 tempmail_plus_api: base.clone(),
@@ -2381,7 +2381,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let vault = CredentialVault::new(dir.path()).unwrap();
         let registry = ProviderRegistry::with_endpoints(
-            reqwest::Client::new(),
+            crate::http_client(),
             vault,
             ProviderEndpoints::default(),
         );
@@ -2552,7 +2552,7 @@ mod tests {
         .await;
 
         let registry = ProviderRegistry::with_endpoints(
-            reqwest::Client::new(),
+            crate::http_client(),
             vault,
             ProviderEndpoints {
                 tempmail_lol_api: base.clone(),
@@ -2731,7 +2731,7 @@ mod deep_tests {
         let vault = CredentialVault::new(dir.path()).unwrap();
         let (base, _flag) = spawn_mailtm_stub().await;
         let registry = std::sync::Arc::new(ProviderRegistry::with_endpoints(
-            reqwest::Client::new(),
+            crate::http_client(),
             vault,
             engine_endpoints(&base),
         ));

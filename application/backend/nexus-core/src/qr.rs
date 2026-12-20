@@ -1323,7 +1323,7 @@ fn a4_sheet(picture: &image::RgbImage, caption: &str) -> NexusResult<Vec<u8>> {
     let content = doc.add_object(Stream::new(dictionary! {}, ops));
     let page = doc.add_object(dictionary! {
         "Type" => "Page", "Parent" => pages, "Contents" => content,
-        "MediaBox" => vec![0.into(), 0.into(), Object::Real(W), Object::Real(H)],
+        "MediaBox" => vec![0.into(), 0.into(), Object::Real(W as f64), Object::Real(H as f64)],
         "Resources" => dictionary! { "XObject" => things, "Font" => dictionary! { "F1" => font } },
     });
     doc.objects.insert(
@@ -1809,7 +1809,7 @@ mod tests {
         // The whole code lies on the page, whatever its size on the screen.
         let doc = lopdf::Document::load(dir.path().join("x.pdf")).unwrap();
         let page = *doc.get_pages().values().next().unwrap();
-        let text = String::from_utf8(doc.get_page_content(page).unwrap()).unwrap();
+        let text = String::from_utf8(doc.get_page_content(page)).unwrap();
         let n: Vec<f32> = text
             .split_whitespace()
             .skip(1)

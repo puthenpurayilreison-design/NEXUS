@@ -73,7 +73,7 @@ pub(crate) async fn ask(
     user: &str,
     temperature: f32,
 ) -> NexusResult<Value> {
-    let http = reqwest::Client::builder()
+    let http = crate::http()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(120))

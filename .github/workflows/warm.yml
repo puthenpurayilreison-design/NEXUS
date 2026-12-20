@@ -13,14 +13,14 @@ jobs:
   engine:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: engine
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/engine
           key: engine-${{ hashFiles('application/backend/**/*.rs', 'application/backend/**/Cargo.*', 'application/frontend/index.html') }}
       - id: libs
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry

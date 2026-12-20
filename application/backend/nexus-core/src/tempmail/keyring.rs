@@ -13,8 +13,7 @@
 use crate::error::{NexusError, NexusResult};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
-use rand::rngs::OsRng;
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt;
@@ -184,7 +183,7 @@ impl CredentialVault {
             }
         }
         let mut key = Zeroizing::new([0u8; 32]);
-        OsRng.fill_bytes(&mut *key);
+        crate::os_rng().fill_bytes(&mut *key);
         write_restricted_file(&self.master_key_path, &*key)?;
         Ok(key)
     }
@@ -198,8 +197,8 @@ impl CredentialVault {
             return Ok(HashMap::new());
         }
         let key_bytes = self.load_or_create_master_key()?;
-        let cipher = XChaCha20Poly1305::new(Key::from_slice(&*key_bytes));
-        let nonce = XNonce::from_slice(&raw[..24]);
+        let cipher = XChaCha20Poly1305::new(&Key::try_from(&(&*key_bytes)[..]).expect("32 bytes"));
+        let nonce = &XNonce::try_from(&(&raw[..24])[..]).expect("24 bytes");
         let plaintext = Zeroizing::new(
             cipher
                 .decrypt(nonce, &raw[24..])
@@ -212,12 +211,12 @@ impl CredentialVault {
 
     fn save_sealed_map(&self, map: &HashMap<String, String>) -> NexusResult<()> {
         let key_bytes = self.load_or_create_master_key()?;
-        let cipher = XChaCha20Poly1305::new(Key::from_slice(&*key_bytes));
+        let cipher = XChaCha20Poly1305::new(&Key::try_from(&(&*key_bytes)[..]).expect("32 bytes"));
         let mut nonce_bytes = [0u8; 24];
-        OsRng.fill_bytes(&mut nonce_bytes);
+        crate::os_rng().fill_bytes(&mut nonce_bytes);
         let plaintext = Zeroizing::new(serde_json::to_vec(map)?);
         let ciphertext = cipher
-            .encrypt(XNonce::from_slice(&nonce_bytes), plaintext.as_slice())
+            .encrypt(&XNonce::try_from(&(&nonce_bytes)[..]).expect("24 bytes"), plaintext.as_slice())
             .map_err(|_| NexusError::Crypto("Failed to seal TempMail keyring".into()))?;
         let mut out = Vec::with_capacity(24 + ciphertext.len());
         out.extend_from_slice(&nonce_bytes);

@@ -186,7 +186,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_slow_or_missing_model_never_blocks() {
-        let client = reqwest::Client::new();
+        let client = crate::http_client();
         let started = std::time::Instant::now();
         let r = review(
             &client,
@@ -216,7 +216,7 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await.ok() });
-        let client = reqwest::Client::new();
+        let client = crate::http_client();
         let r = review(
             &client,
             &format!("http://{addr}"),

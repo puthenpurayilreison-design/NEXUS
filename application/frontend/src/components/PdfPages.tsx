@@ -30,7 +30,7 @@ const Page: React.FC<{ doc: PDFDocumentProxy; n: number; guess: number }> = ({ d
       c.height = Math.round(view.height);
       const ctx = c.getContext('2d', { alpha: false });
       if (!ctx) return;
-      task = page.render({ canvasContext: ctx, viewport: view, background: 'rgb(255,255,255)' });
+      task = page.render({ canvas: c, canvasContext: ctx, viewport: view, background: 'rgb(255,255,255)' });
       await task.promise.catch(() => undefined);
     })().catch(() => undefined);
     return () => {
@@ -65,7 +65,7 @@ export const PdfPages: React.FC<{ src: string; onFailed: () => void }> = ({ src,
         ]);
         mine = await loadPdfDocument(data);
         if (gone) {
-          void mine.destroy();
+          void mine.loadingTask.destroy();
           return;
         }
         const v = (await mine.getPage(1)).getViewport({ scale: 1 });
@@ -78,7 +78,7 @@ export const PdfPages: React.FC<{ src: string; onFailed: () => void }> = ({ src,
     })();
     return () => {
       gone = true;
-      void mine?.destroy();
+      void mine?.loadingTask.destroy();
     };
   }, [src]);
   return (

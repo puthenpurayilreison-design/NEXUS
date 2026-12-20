@@ -5326,9 +5326,9 @@ fn collect_drive_snapshots() -> Vec<DriveSpaceSnapshot> {
     let mut out = Vec::new();
     #[cfg(not(target_os = "windows"))]
     {
-        let disks = Disks::new_with_refreshed_list();
+        let Ok(disks) = Disks::new_with_refreshed_list() else { return out };
         let mut seen = HashSet::new();
-        for d in disks.list() {
+        for d in disks.iter() {
             let total = d.total_space();
             if total == 0 {
                 continue;

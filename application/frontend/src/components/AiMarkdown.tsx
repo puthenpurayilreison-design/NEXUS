@@ -350,7 +350,7 @@ const CodeBlockView: React.FC<
     <div
       data-testid="ai-code-block"
       data-material-role="solid-fallback"
-      className="my-3 rounded-xl overflow-hidden nexus-code-surface shadow-sm"
+      className="my-3 rounded-xl overflow-hidden nexus-code-surface shadow-xs"
     >
       <div className="flex items-center justify-between gap-2 px-3.5 py-2 nexus-code-header">
         <div className="flex items-center gap-2 min-w-0">
@@ -371,7 +371,7 @@ const CodeBlockView: React.FC<
               {displayLang}
             </span>
           </button>
-          <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--solid-card-subtle)] text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+          <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-sm bg-[var(--solid-card-subtle)] text-[var(--text-muted)] tabular-nums whitespace-nowrap">
             {lineCount} {lineCount === 1 ? 'line' : 'lines'}
           </span>
           {incomplete && <StatusBadge label="Streaming…" tone="accent" pulse />}
@@ -582,7 +582,7 @@ function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[
       nodes.push(
         <span
           key={key}
-          className="px-1.5 py-0.5 rounded bg-[var(--solid-card-elevated)] border border-[var(--solid-card-border)] font-serif italic text-[13px] text-[var(--text-primary)]"
+          className="px-1.5 py-0.5 rounded-sm bg-[var(--solid-card-elevated)] border border-[var(--solid-card-border)] font-serif italic text-[13px] text-[var(--text-primary)]"
         >
           {formatMathExpression(rawMath)}
         </span>

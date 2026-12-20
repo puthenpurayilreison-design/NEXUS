@@ -161,7 +161,7 @@ impl Services {
             )?;
             Ok(())
         })?;
-        let http = reqwest::Client::builder()
+        let http = crate::http()
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(60))
             .build()?;

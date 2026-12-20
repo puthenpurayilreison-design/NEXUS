@@ -401,7 +401,7 @@ mod tests {
         run(&seven, "7z", "zip", &back).unwrap();
         let mut z = zip::ZipArchive::new(File::open(&back).unwrap()).unwrap();
         let names: Vec<String> = (0..z.len())
-            .map(|i| z.by_index(i).unwrap().name().to_string())
+            .map(|i| z.by_index(i).unwrap().name().unwrap().to_string())
             .collect();
         assert!(names.contains(&"città/già.txt".to_string()), "{names:?}");
         let mut z = zip::ZipArchive::new(File::open(&zip).unwrap()).unwrap();

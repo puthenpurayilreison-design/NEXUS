@@ -2609,7 +2609,7 @@ impl MediaDownloaderManager {
         converter: ConverterManager,
         logger: StructuredLogger,
     ) -> Self {
-        let client = reqwest::Client::builder()
+        let client = crate::http()
             .user_agent("NEXUS-Desktop-Toolbox/1.0")
             .connect_timeout(Duration::from_secs(12))
             .timeout(Duration::from_secs(25))

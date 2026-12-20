@@ -347,8 +347,7 @@ mod tests {
         );
         // The original drawing is still there, first.
         let content = doc
-            .get_page_content(*doc.get_pages().get(&1).unwrap())
-            .unwrap();
+            .get_page_content(*doc.get_pages().get(&1).unwrap());
         let s = String::from_utf8_lossy(&content);
         assert!(s.find(" re").unwrap() < s.find("3 Tr").unwrap());
     }

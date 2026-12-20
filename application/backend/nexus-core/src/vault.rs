@@ -11,7 +11,7 @@ use chacha20poly1305::{
     Key, XChaCha20Poly1305, XNonce,
 };
 use chrono::Utc;
-use rand::{rngs::OsRng, seq::SliceRandom, RngCore};
+use rand::{seq::{IndexedRandom, SliceRandom}, Rng};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -278,12 +278,12 @@ impl VaultManager {
         plaintext: &[u8],
         aad: &[u8],
     ) -> NexusResult<(Vec<u8>, [u8; 24])> {
-        let cipher = XChaCha20Poly1305::new(Key::from_slice(key_bytes));
+        let cipher = XChaCha20Poly1305::new(&Key::try_from(&(key_bytes)[..]).expect("32 bytes"));
         let mut nonce = [0u8; 24];
-        OsRng.fill_bytes(&mut nonce);
+        crate::os_rng().fill_bytes(&mut nonce);
         let ct = cipher
             .encrypt(
-                XNonce::from_slice(&nonce),
+                &XNonce::try_from(&(&nonce)[..]).expect("24 bytes"),
                 Payload {
                     msg: plaintext,
                     aad,
@@ -302,10 +302,10 @@ impl VaultManager {
         if nonce.len() != 24 {
             return Err(NexusError::Crypto("Invalid XChaCha20 nonce length".into()));
         }
-        let cipher = XChaCha20Poly1305::new(Key::from_slice(key_bytes));
+        let cipher = XChaCha20Poly1305::new(&Key::try_from(&(key_bytes)[..]).expect("32 bytes"));
         let pt = cipher
             .decrypt(
-                XNonce::from_slice(nonce),
+                &XNonce::try_from(&(nonce)[..]).expect("24 bytes"),
                 Payload {
                     msg: ciphertext,
                     aad,
@@ -321,7 +321,7 @@ impl VaultManager {
         for _ in 0..8 {
             let mut g = String::with_capacity(4);
             for _ in 0..4 {
-                let ch = *ALPHABET.choose(&mut OsRng).expect("non-empty alphabet") as char;
+                let ch = *ALPHABET.choose(&mut crate::os_rng()).expect("non-empty alphabet") as char;
                 g.push(ch);
             }
             groups.push(g);
@@ -401,7 +401,7 @@ impl VaultManager {
         const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         let mut raw = String::with_capacity(35);
         for i in 0..30 {
-            let idx = (OsRng.next_u32() as usize) % ALPHABET.len();
+            let idx = (crate::os_rng().next_u32() as usize) % ALPHABET.len();
             raw.push(ALPHABET[idx] as char);
             if (i + 1) % 5 == 0 && i + 1 < 30 {
                 raw.push('-');
@@ -416,11 +416,11 @@ impl VaultManager {
     /// so no password can ever derive that KEK: schema-compatible, strength
     /// preserved, no decoy secrets.
     fn unusable_master_wrapper(dek: &[u8; 32]) -> NexusResult<(String, String, String)> {
-        use rand::RngCore;
+        use rand::Rng;
         let mut throwaway = Zeroizing::new([0u8; 32]);
-        OsRng.fill_bytes(throwaway.as_mut());
+        crate::os_rng().fill_bytes(throwaway.as_mut());
         let mut salt = [0u8; 16];
-        OsRng.fill_bytes(&mut salt);
+        crate::os_rng().fill_bytes(&mut salt);
         let (wrapped, nonce) = Self::encrypt_aead(&throwaway, dek, b"nexus-vault-dek-master-v1")?;
         Ok((B64.encode(salt), B64.encode(wrapped), B64.encode(nonce)))
     }
@@ -434,7 +434,7 @@ impl VaultManager {
         aad: &[u8],
     ) -> NexusResult<(String, String, String)> {
         let mut salt = [0u8; 16];
-        OsRng.fill_bytes(&mut salt);
+        crate::os_rng().fill_bytes(&mut salt);
         let kek = Self::derive_kek(
             secret,
             &salt,
@@ -741,7 +741,7 @@ impl VaultManager {
         }
 
         let mut dek = Zeroizing::new([0u8; 32]);
-        OsRng.fill_bytes(dek.as_mut());
+        crate::os_rng().fill_bytes(dek.as_mut());
 
         // Primary method wrapper(s) + per-method columns.
         let (
@@ -985,7 +985,7 @@ impl VaultManager {
                 })?)
             })?;
             let mut salt = [0u8; 16];
-            OsRng.fill_bytes(&mut salt);
+            crate::os_rng().fill_bytes(&mut salt);
             let kek = Self::derive_kek(Self::normalize_recovery_key(&key).as_bytes(), &salt, m, t, p)?;
             let (wrapped, nonce) = Self::encrypt_aead(&kek, dek, b"nexus-vault-dek-recovery-v1")?;
             self.db.with_conn(|conn| {
@@ -1500,7 +1500,7 @@ impl VaultManager {
         dek.copy_from_slice(&dek_vec);
 
         let mut new_salt = [0u8; 16];
-        OsRng.fill_bytes(&mut new_salt);
+        crate::os_rng().fill_bytes(&mut new_salt);
         let new_kek = Self::derive_kek(
             new_master_password.as_bytes(),
             &new_salt,
@@ -1642,7 +1642,7 @@ impl VaultManager {
 
         // Re-wrap DEK under new master password AND rotate recovery key
         let mut new_salt_master = [0u8; 16];
-        OsRng.fill_bytes(&mut new_salt_master);
+        crate::os_rng().fill_bytes(&mut new_salt_master);
         let new_kek_master = Self::derive_kek(
             new_master_password.as_bytes(),
             &new_salt_master,
@@ -1656,7 +1656,7 @@ impl VaultManager {
         let next_recovery_key = Self::generate_recovery_key();
         let norm_next_recovery = Self::normalize_recovery_key(&next_recovery_key);
         let mut new_salt_rec = [0u8; 16];
-        OsRng.fill_bytes(&mut new_salt_rec);
+        crate::os_rng().fill_bytes(&mut new_salt_rec);
         let new_kek_rec = Self::derive_kek(
             norm_next_recovery.as_bytes(),
             &new_salt_rec,
@@ -2020,14 +2020,14 @@ impl VaultManager {
         for cls in &classes {
             pool.extend_from_slice(cls);
             if chars.len() < opts.length {
-                chars.push(*cls.choose(&mut OsRng).expect("non-empty class"));
+                chars.push(*cls.choose(&mut crate::os_rng()).expect("non-empty class"));
             }
         }
 
         while chars.len() < opts.length {
-            chars.push(*pool.choose(&mut OsRng).expect("non-empty pool"));
+            chars.push(*pool.choose(&mut crate::os_rng()).expect("non-empty pool"));
         }
-        chars.shuffle(&mut OsRng);
+        chars.shuffle(&mut crate::os_rng());
 
         let entropy_bits = (opts.length as f64) * (pool.len() as f64).log2();
         let strength = if entropy_bits >= 100.0 {
@@ -2077,7 +2077,7 @@ impl VaultManager {
         let plaintext = Zeroizing::new(serde_json::to_vec(&bundle)?);
 
         let mut salt = [0u8; 16];
-        OsRng.fill_bytes(&mut salt);
+        crate::os_rng().fill_bytes(&mut salt);
         let kek = Self::derive_kek(
             backup_password.as_bytes(),
             &salt,

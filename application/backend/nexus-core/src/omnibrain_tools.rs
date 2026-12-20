@@ -2093,7 +2093,7 @@ pub async fn run_web_research_tool(
     }
 
     let t0 = Instant::now();
-    let client = reqwest::Client::builder()
+    let client = crate::http()
         .no_proxy()
         .timeout(Duration::from_secs(5))
         .redirect(reqwest::redirect::Policy::limited(3))
@@ -4041,7 +4041,7 @@ pub fn run_hardware_sensor_tool(prompt: &str) -> Option<OmniToolOutput> {
 
 #[cfg(not(target_os = "windows"))]
 fn probe_live_cpu_thermal_sensor() -> Option<(String, f32)> {
-    let components = sysinfo::Components::new_with_refreshed_list();
+    let components = sysinfo::Components::new_with_refreshed_list().ok()?;
     for comp in &components {
         let lbl = comp.label().to_ascii_lowercase();
         if lbl.contains("cpu")
@@ -4052,7 +4052,7 @@ fn probe_live_cpu_thermal_sensor() -> Option<(String, f32)> {
             || lbl.contains("k10temp")
             || lbl.contains("coretemp")
         {
-            let t = comp.temperature();
+            let Some(t) = comp.temperature() else { continue };
             if t.is_finite() && t > 0.0 && t < 130.0 {
                 return Some((comp.label().to_string(), t));
             }

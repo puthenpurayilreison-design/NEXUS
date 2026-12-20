@@ -29,7 +29,7 @@ export class PageArt {
   }
 
   close(): void {
-    this.doc.then((d) => d.destroy()).catch(() => undefined);
+    this.doc.then((d) => d.loadingTask.destroy()).catch(() => undefined);
   }
 }
 

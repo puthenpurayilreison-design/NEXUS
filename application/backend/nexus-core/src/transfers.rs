@@ -215,7 +215,7 @@ impl Transport {
             GIB
         };
         Ok(Self {
-            http: Client::builder()
+            http: crate::http()
                 .redirect(reqwest::redirect::Policy::none())
                 .connect_timeout(Duration::from_secs(20))
                 .build()?,

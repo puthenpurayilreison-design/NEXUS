@@ -53,7 +53,7 @@
     "framer-motion": "^15.0.3",
     "hls.js": "^1.7.5",
     "lucide-react": "^1.94.0",
-    "pdfjs-dist": "^4.10.38",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tesseract.js": "^7.0.0",
@@ -61,15 +61,14 @@
   },
   "devDependencies": {
     "@imgly/background-removal-data": "^1.4.5",
+    "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "autoprefixer": "^10.4.20",
     "playwright": "^1.66.1",
-    "postcss": "^8.5.35",
-    "tailwindcss": "^3.4.17",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
   }
