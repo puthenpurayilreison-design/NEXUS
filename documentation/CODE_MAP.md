@@ -154,8 +154,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `HomeDashboard.tsx` | 230 | Home: how this computer is doing, what NEXUS is working on, and the shortest way into every tool. |
 | `HumanizeDialog.tsx` | 225 | A private editing sheet. |
 | `imgworkshop/BgRemover.tsx` | 225 | NEXUS ImgWorkshop › Remove background: drop a picture, the background goes on this computer, a slider shows before and after, then save, copy or send it to Poster Studio. |
-| `imgworkshop/cutout.ts` | 46 | Background removal on this computer: IMG.LY's model (medium) and ONNX Runtime, both shipped inside NEXUS under /imgly/ (scripts/imgly-assets.mjs), run in a Web Worker so the window never freezes. |
-| `imgworkshop/cutout.worker.ts` | 19 | <reference lib="webworker" /> |
+| `imgworkshop/cutout.ts` | 46 | Background removal on this computer: IMG.LY's model (small, 8-bit) and ONNX Runtime, both shipped inside NEXUS under /imgly/ (scripts/imgly-assets.mjs), run in a Web Worker so the window never freezes. |
+| `imgworkshop/cutout.worker.ts` | 82 | <reference lib="webworker" /> |
 | `imgworkshop/fonts.css` | 547 | Fonts of Poster Studio: latin and latin-ext only, bundled (no Google, no internet). |
 | `imgworkshop/fonts.ts` | 56 | The fonts of Poster Studio, all inside the app (fonts.css). |
 | `imgworkshop/fx.ts` | 194 | Text that stays editable while it glows, stands out in 3D or shines like chrome: a Fabric Textbox that draws its effect under itself. |
@@ -787,4 +787,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-375 files, 146,131 lines. Made from the code of version 1.0.0.61.
+375 files, 146,194 lines. Made from the code of version 1.0.0.61.

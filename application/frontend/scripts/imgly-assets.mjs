@@ -1,5 +1,6 @@
-// Copies the background-removal model (medium, ~88 MB) and the two runtime files the
-// WebView uses from node_modules into public/imgly/, so NEXUS ImgWorkshop never downloads
+// Copies the background-removal model (small, 8-bit, ~42 MB) and the one runtime file the
+// WebView uses (SIMD: every WebView2 and WebKitGTK NEXUS runs on has it). Kept small on
+// purpose: GitHub refuses files over 100 MB, so the zips must stay under it. from node_modules into public/imgly/, so NEXUS ImgWorkshop never downloads
 // anything. Not tracked by git: made again by every `npm run build` (prebuild).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'node_modules/@imgly/background-removal-data/dist');
 const out = path.join(root, 'public/imgly');
-const keep = ['/models/medium', '/onnxruntime-web/ort-wasm-simd.wasm', '/onnxruntime-web/ort-wasm.wasm'];
+const keep = ['/models/small', '/onnxruntime-web/ort-wasm-simd.wasm'];
 if (!fs.existsSync(src)) {
   console.error('imgly-assets: @imgly/background-removal-data is missing: run npm install');
   process.exit(1);

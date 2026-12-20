@@ -9,7 +9,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 ### Novità
 
 - **NEXUS ImgWorkshop**, nella barra laterale sotto NEXUS Transfers. Due schede:
-  - **BG Remover.** Trascini o incolli una foto e lo sfondo sparisce sul computer, in un Web Worker, quindi la finestra non si blocca. Usa il modello IMG.LY (medio) con ONNX Runtime, **dentro l'app**: niente viene scaricato da internet.
+  - **BG Remover.** Trascini o incolli una foto e lo sfondo sparisce sul computer, in un Web Worker, quindi la finestra non si blocca. Usa il modello IMG.LY (small, 8 bit, 42 MB: quello medio faceva superare i 100 MB che GitHub accetta per file) con ONNX Runtime, **dentro l'app**: niente viene scaricato da internet.
     - Cursore prima/dopo come in Foto. Puoi vedere il risultato su trasparente, bianco, nero o un colore.
     - Bottoni **Export PNG**, **Copy** e **Send to Poster Studio**, che mette il ritaglio sulla tela.
   - **Poster Studio**, come Canva ma in stile Mac.
