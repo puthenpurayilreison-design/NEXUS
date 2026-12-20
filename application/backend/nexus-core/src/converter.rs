@@ -11,7 +11,7 @@ use crate::pictures;
 use crate::settings::SettingsManager;
 use chrono::Utc;
 use image::DynamicImage;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::File;
@@ -709,7 +709,7 @@ impl ConverterManager {
                 .await;
                 match done {
                     Err(e) if i + 1 == count || matches!(e, NexusError::Cancelled) => {
-                        return Err(e)
+                        return Err(e);
                     }
                     Err(_) => continue,
                     Ok(()) => break,
@@ -1167,16 +1167,19 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
             run_tool(&args)
         }
         "svg" => {
-            use base64::{engine::general_purpose::STANDARD, Engine};
+            use base64::{Engine, engine::general_purpose::STANDARD};
             let mut png = std::io::Cursor::new(Vec::new());
             pic.image
                 .write_to(&mut png, image::ImageFormat::Png)
                 .map_err(|e| NexusError::Conversion(e.to_string()))?;
             let (w, h) = (pic.image.width(), pic.image.height());
-            std::fs::write(dst, format!(
-                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"><image width=\"{w}\" height=\"{h}\" href=\"data:image/png;base64,{}\"/></svg>\n",
-                STANDARD.encode(png.into_inner())
-            ))?;
+            std::fs::write(
+                dst,
+                format!(
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"><image width=\"{w}\" height=\"{h}\" href=\"data:image/png;base64,{}\"/></svg>\n",
+                    STANDARD.encode(png.into_inner())
+                ),
+            )?;
             Ok(())
         }
         other => Err(NexusError::Conversion(format!(

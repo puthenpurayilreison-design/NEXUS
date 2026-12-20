@@ -10,32 +10,32 @@
 #[cfg(target_os = "windows")]
 mod win32_webview;
 
+use axum::middleware::{self, Next};
 use axum::{
+    Json, Router,
     body::{Body, Bytes},
     extract::{
-        ws::{Message, WebSocket, WebSocketUpgrade},
         ConnectInfo, DefaultBodyLimit, Query, State,
+        ws::{Message, WebSocket, WebSocketUpgrade},
     },
-    http::{header, HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode, Uri},
+    http::{HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode, Uri, header},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
 use futures_util::StreamExt;
 use nexus_core::{
+    NexusEngine,
     ai::{AiPullModelRequest, AiStreamChatRequest},
     downloader::EnqueueDownloadRequest,
     live::{LiveProxyPayload, ProxyFetchResult},
-    NexusEngine,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use axum::middleware::{self, Next};
 use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
     services::{ServeDir, ServeFile},
@@ -123,7 +123,12 @@ struct RpcResponse {
 /// engine's business and answers `None` here.
 async fn window_command(cmd: &str, args: &Value) -> Option<nexus_core::error::NexusResult<Value>> {
     use nexus_core::error::NexusError;
-    let text = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let text = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     Some(match cmd {
         "window_info" => {
             #[cfg(target_os = "windows")]
@@ -143,13 +148,21 @@ async fn window_command(cmd: &str, args: &Value) -> Option<nexus_core::error::Ne
         }
         #[cfg(target_os = "windows")]
         "window_zoom" => {
-            win32_webview::set_zoom(args.get("percent").and_then(|v| v.as_u64()).unwrap_or(100) as u32);
+            win32_webview::set_zoom(
+                args.get("percent").and_then(|v| v.as_u64()).unwrap_or(100) as u32
+            );
             Ok(json!({ "ok": true }))
         }
         #[cfg(target_os = "windows")]
         "window_colours" => {
-            let rgb = |k: &str| u32::from_str_radix(text(k).trim_start_matches('#'), 16).unwrap_or(0) & 0xFF_FFFF;
-            win32_webview::set_colours(args.get("dark").and_then(|v| v.as_bool()).unwrap_or(true), rgb("bar"), rgb("text"));
+            let rgb = |k: &str| {
+                u32::from_str_radix(text(k).trim_start_matches('#'), 16).unwrap_or(0) & 0xFF_FFFF
+            };
+            win32_webview::set_colours(
+                args.get("dark").and_then(|v| v.as_bool()).unwrap_or(true),
+                rgb("bar"),
+                rgb("text"),
+            );
             Ok(json!({ "ok": true }))
         }
         #[cfg(not(target_os = "windows"))]
@@ -170,12 +183,15 @@ fn folder_program() -> Option<&'static str> {
         return None;
     }
     let path = std::env::var_os("PATH")?;
-    ["zenity", "kdialog"].into_iter().find(|p| std::env::split_paths(&path).any(|d| d.join(p).is_file()))
+    ["zenity", "kdialog"]
+        .into_iter()
+        .find(|p| std::env::split_paths(&path).any(|d| d.join(p).is_file()))
 }
 
 #[cfg(not(target_os = "windows"))]
 fn pick_folder(title: &str, start: &str) -> Result<Option<String>, String> {
-    let program = folder_program().ok_or("This desktop has no folder window. Type the path instead.")?;
+    let program =
+        folder_program().ok_or("This desktop has no folder window. Type the path instead.")?;
     let mut cmd = std::process::Command::new(program);
     if program == "zenity" {
         cmd.args(["--file-selection", "--directory", "--title", title]);
@@ -198,7 +214,9 @@ async fn handle_rpc(
     record_client_activity();
     // Phones are paired and removed from the computer only.
     let answer = if phone.is_some() && req.cmd.starts_with("phone_") {
-        Err(nexus_core::error::NexusError::Validation("Phones are managed on the computer, in Settings.".into()))
+        Err(nexus_core::error::NexusError::Validation(
+            "Phones are managed on the computer, in Settings.".into(),
+        ))
     } else {
         match window_command(&req.cmd, &req.args).await {
             Some(a) => a,
@@ -327,7 +345,10 @@ async fn handle_capture(
     Query(q): Query<CaptureQuery>,
 ) -> Response {
     // A picture, a frame or a script of another page is not a person clicking.
-    let dest = headers.get("sec-fetch-dest").and_then(|v| v.to_str().ok()).unwrap_or("document");
+    let dest = headers
+        .get("sec-fetch-dest")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("document");
     if dest != "document" {
         return StatusCode::FORBIDDEN.into_response();
     }
@@ -357,7 +378,10 @@ async fn handle_capture(
         .status(status)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
         .header(header::CACHE_CONTROL, "no-store")
-        .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+        .header(
+            "content-security-policy",
+            "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+        )
         .header("x-content-type-options", "nosniff")
         .body(Body::from(page))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
@@ -366,7 +390,9 @@ async fn handle_capture(
 fn url_component(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
             _ => format!("%{b:02X}"),
         })
         .collect()
@@ -392,7 +418,11 @@ fn upload_file_name(raw: &str) -> String {
         Some((s, e)) if !s.is_empty() && e.len() <= 12 => (s, format!(".{e}")),
         _ => (t, String::new()),
     };
-    format!("{}{}", stem.chars().take(120).collect::<String>().trim_end(), ext)
+    format!(
+        "{}{}",
+        stem.chars().take(120).collect::<String>().trim_end(),
+        ext
+    )
 }
 
 /// Writes the body to disk while it arrives. It used to be collected in memory
@@ -411,7 +441,10 @@ async fn handle_binary_upload(
         )
             .into_response()
     };
-    let raw_name = params.get("filename").map(String::as_str).unwrap_or("upload.bin");
+    let raw_name = params
+        .get("filename")
+        .map(String::as_str)
+        .unwrap_or("upload.bin");
     let safe_name = upload_file_name(raw_name);
     let staged_dir = engine.data_dir.join("Staging");
     if let Err(e) = std::fs::create_dir_all(&staged_dir) {
@@ -427,7 +460,9 @@ async fn handle_binary_upload(
     let target = staged_dir.join(format!("{}_{}", unique_prefix, safe_name));
 
     let written: Result<u64, String> = async {
-        let mut file = tokio::fs::File::create(&target).await.map_err(|e| e.to_string())?;
+        let mut file = tokio::fs::File::create(&target)
+            .await
+            .map_err(|e| e.to_string())?;
         let mut stream = body.into_data_stream();
         let mut total = 0u64;
         while let Some(chunk) = stream.next().await {
@@ -511,7 +546,10 @@ async fn handle_live_hls(
             (StatusCode::BAD_REQUEST, msg).into_response()
         }
         Err(e) => (StatusCode::BAD_GATEWAY, format!("Live proxy error: {e}")).into_response(),
-        Ok(ProxyFetchResult { payload, content_type }) => {
+        Ok(ProxyFetchResult {
+            payload,
+            content_type,
+        }) => {
             let ct = HeaderValue::from_str(&content_type)
                 .unwrap_or(HeaderValue::from_static("application/octet-stream"));
             match payload {
@@ -557,9 +595,7 @@ async fn handle_live_hls(
                             res
                         }
                     } else {
-                        let upstream = resp
-                            .bytes_stream()
-                            .map(|r| r.map_err(axum::Error::new));
+                        let upstream = resp.bytes_stream().map(|r| r.map_err(axum::Error::new));
                         let first = futures_util::stream::once(async move {
                             Ok::<Bytes, axum::Error>(Bytes::from(peeked))
                         });
@@ -587,7 +623,12 @@ async fn handle_live_logo(
     State(engine): State<NexusEngine>,
     Query(params): Query<HashMap<String, String>>,
 ) -> Response {
-    let Some(url) = params.get("url").map(String::as_str).map(str::trim).filter(|s| !s.is_empty()) else {
+    let Some(url) = params
+        .get("url")
+        .map(String::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    else {
         return (StatusCode::BAD_REQUEST, "Missing url parameter.").into_response();
     };
     match engine.live.logo_fetch(url).await {
@@ -653,7 +694,10 @@ fn file_body(file: tokio::fs::File, len: u64) -> Body {
             Ok(0) => None,
             Ok(n) => {
                 buf.truncate(n);
-                Some((Ok::<Bytes, std::io::Error>(Bytes::from(buf)), (file, left - n as u64)))
+                Some((
+                    Ok::<Bytes, std::io::Error>(Bytes::from(buf)),
+                    (file, left - n as u64),
+                ))
             }
             Err(e) => Some((Err(e), (file, 0))),
         }
@@ -676,10 +720,14 @@ async fn handle_file_download(
     let canonical = match engine.validate_permitted_path(Path::new(raw_path)) {
         Ok(p) => p,
         Err(nexus_core::error::NexusError::NotFound(_)) => {
-            return (StatusCode::NOT_FOUND, "File not found").into_response()
+            return (StatusCode::NOT_FOUND, "File not found").into_response();
         }
         Err(_) => {
-            return (StatusCode::FORBIDDEN, "File outside permitted NEXUS directories").into_response()
+            return (
+                StatusCode::FORBIDDEN,
+                "File outside permitted NEXUS directories",
+            )
+                .into_response();
         }
     };
     let Ok(mut file) = tokio::fs::File::open(&canonical).await else {
@@ -709,8 +757,7 @@ async fn handle_file_download(
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "download.bin".into());
     // Security: NEVER allow inline browser rendering of untrusted email attachments!
-    let inline = !is_tempmail_attachment
-        && params.get("inline").map(|v| v == "1").unwrap_or(false);
+    let inline = !is_tempmail_attachment && params.get("inline").map(|v| v == "1").unwrap_or(false);
     let disp = content_disposition(if inline { "inline" } else { "attachment" }, &filename);
     let stamp = meta
         .modified()
@@ -731,9 +778,15 @@ async fn handle_file_download(
 
     let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
     if range.is_none()
-        && headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok()) == Some(etag.as_str())
+        && headers
+            .get(header::IF_NONE_MATCH)
+            .and_then(|v| v.to_str().ok())
+            == Some(etag.as_str())
     {
-        return base.status(StatusCode::NOT_MODIFIED).body(Body::empty()).unwrap();
+        return base
+            .status(StatusCode::NOT_MODIFIED)
+            .body(Body::empty())
+            .unwrap();
     }
     // HTTP Range support (r28): browser media elements scrub via byte-range
     // requests. Without 206 responses every seek resets playback to 0.
@@ -744,7 +797,10 @@ async fn handle_file_download(
         }
         return base
             .status(StatusCode::PARTIAL_CONTENT)
-            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))
+            .header(
+                header::CONTENT_RANGE,
+                format!("bytes {start}-{end}/{total}"),
+            )
             .header(header::CONTENT_LENGTH, len)
             .body(file_body(file, len))
             .unwrap();
@@ -877,17 +933,41 @@ fn phone_page(status: StatusCode, title: &str, text: &str) -> Response {
     let html = format!(
         r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>NEXUS</title><style>body{{margin:0;min-height:100dvh;display:grid;place-items:center;font:17px/1.45 -apple-system,system-ui,sans-serif;background:#0b1020;color:#eef2ff;text-align:center;padding:24px;box-sizing:border-box}}main{{max-width:340px}}b{{display:block;font-size:22px;margin:16px 0 8px}}p{{margin:0;color:#aab4cf}}i{{display:inline-block;width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,#3b82f6,#8b5cf6)}}</style></head><body><main><i></i><b>{title}</b><p>{text}</p></main></body></html>"#
     );
-    (status, [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], html).into_response()
+    (
+        status,
+        [
+            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        html,
+    )
+        .into_response()
 }
 
-async fn phone_guard_layer(State(engine): State<NexusEngine>, mut req: Request<Body>, next: Next) -> Response {
+async fn phone_guard_layer(
+    State(engine): State<NexusEngine>,
+    mut req: Request<Body>,
+    next: Next,
+) -> Response {
     let path = req.uri().path().to_string();
     if !engine.phone.is_open() {
-        return phone_page(StatusCode::SERVICE_UNAVAILABLE, "NEXUS is not open to phones", "On the computer, open Settings, Phone, and switch it on.");
+        return phone_page(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "NEXUS is not open to phones",
+            "On the computer, open Settings, Phone, and switch it on.",
+        );
     }
     // Read before any await: a body is not shared between threads, so no borrow of it may live on.
-    let head = |h: &HeaderMap, name: HeaderName| h.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
-    let (agent, cookies) = (head(req.headers(), header::USER_AGENT), head(req.headers(), header::COOKIE));
+    let head = |h: &HeaderMap, name: HeaderName| {
+        h.get(name)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_string()
+    };
+    let (agent, cookies) = (
+        head(req.headers(), header::USER_AGENT),
+        head(req.headers(), header::COOKIE),
+    );
     if path == "/pair" {
         let code = req
             .uri()
@@ -900,21 +980,42 @@ async fn phone_guard_layer(State(engine): State<NexusEngine>, mut req: Request<B
                 .status(StatusCode::SEE_OTHER)
                 .header(header::LOCATION, "/")
                 .header(header::CACHE_CONTROL, "no-store")
-                .header(header::SET_COOKIE, format!("{PHONE_COOKIE}={key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict"))
+                .header(
+                    header::SET_COOKIE,
+                    format!(
+                        "{PHONE_COOKIE}={key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict"
+                    ),
+                )
                 .body(Body::empty())
                 .unwrap_or_default(),
-            None => phone_page(StatusCode::FORBIDDEN, "This code no longer works", "Codes work once and for ten minutes. On the computer, open Settings, Phone, and scan the new code."),
+            None => phone_page(
+                StatusCode::FORBIDDEN,
+                "This code no longer works",
+                "Codes work once and for ten minutes. On the computer, open Settings, Phone, and scan the new code.",
+            ),
         };
     }
     let key = cookies
         .split(';')
-        .find_map(|c| c.trim().strip_prefix(&format!("{PHONE_COOKIE}=")).map(str::to_string))
+        .find_map(|c| {
+            c.trim()
+                .strip_prefix(&format!("{PHONE_COOKIE}="))
+                .map(str::to_string)
+        })
         .unwrap_or_default();
     if !engine.phone.allows(&key) {
         return if path.starts_with("/api/") {
-            (StatusCode::UNAUTHORIZED, Json(json!({ "ok": false, "error": "PHONE_NOT_PAIRED" }))).into_response()
+            (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({ "ok": false, "error": "PHONE_NOT_PAIRED" })),
+            )
+                .into_response()
         } else {
-            phone_page(StatusCode::UNAUTHORIZED, "Pair this phone first", "On the computer, open NEXUS, Settings, Phone. Switch it on and scan the code with the camera of this phone.")
+            phone_page(
+                StatusCode::UNAUTHORIZED,
+                "Pair this phone first",
+                "On the computer, open NEXUS, Settings, Phone. Switch it on and scan the code with the camera of this phone.",
+            )
         };
     }
     req.extensions_mut().insert(ViaPhone);
@@ -926,31 +1027,50 @@ async fn phone_guard_layer(State(engine): State<NexusEngine>, mut req: Request<B
 fn lan_address() -> Option<IpAddr> {
     let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     s.connect("8.8.8.8:80").ok()?;
-    s.local_addr().ok().map(|a| a.ip()).filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
+    s.local_addr()
+        .ok()
+        .map(|a| a.ip())
+        .filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
 }
 
 /// Opens and closes the phone door when the setting changes.
 fn watch_phone_door(engine: NexusEngine, app: Router) {
     tokio::spawn(async move {
-        let first: u16 = std::env::var("NEXUS_PHONE_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(4777);
-        let mut open: Option<(tokio::task::JoinHandle<()>, tokio::sync::oneshot::Sender<()>)> = None;
+        let first: u16 = std::env::var("NEXUS_PHONE_PORT")
+            .ok()
+            .and_then(|p| p.parse().ok())
+            .unwrap_or(4777);
+        let mut open: Option<(
+            tokio::task::JoinHandle<()>,
+            tokio::sync::oneshot::Sender<()>,
+        )> = None;
         loop {
-            let want = engine.settings.get().map(|s| s.phone_access).unwrap_or(false);
+            let want = engine
+                .settings
+                .get()
+                .map(|s| s.phone_access)
+                .unwrap_or(false);
             if open.as_ref().is_some_and(|(h, _)| h.is_finished()) {
                 open = None;
             }
             if want && open.is_none() {
                 let mut bound = None;
                 for port in first..first.saturating_add(10) {
-                    if let Ok(l) = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await {
+                    if let Ok(l) =
+                        tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await
+                    {
                         bound = Some((l, port));
                         break;
                     }
                 }
                 match (bound, lan_address()) {
                     (Some((listener, port)), Some(ip)) => {
-                        engine.phone.set_address(Some(format!("http://{ip}:{port}")), None);
-                        let service = app.clone().into_make_service_with_connect_info::<SocketAddr>();
+                        engine
+                            .phone
+                            .set_address(Some(format!("http://{ip}:{port}")), None);
+                        let service = app
+                            .clone()
+                            .into_make_service_with_connect_info::<SocketAddr>();
                         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
                         let serving = tokio::spawn(async move {
                             let _ = axum::serve(listener, service)
@@ -961,8 +1081,17 @@ fn watch_phone_door(engine: NexusEngine, app: Router) {
                         });
                         open = Some((serving, stop));
                     }
-                    (None, _) => engine.phone.set_address(None, Some(format!("Ports {first} to {} are all in use by other programs.", first + 9))),
-                    (_, None) => engine.phone.set_address(None, Some("This computer is not connected to a network.".into())),
+                    (None, _) => engine.phone.set_address(
+                        None,
+                        Some(format!(
+                            "Ports {first} to {} are all in use by other programs.",
+                            first + 9
+                        )),
+                    ),
+                    (_, None) => engine.phone.set_address(
+                        None,
+                        Some("This computer is not connected to a network.".into()),
+                    ),
                 }
             } else if !want {
                 // Refused at once by the guard; idle connections are closed, and
@@ -987,15 +1116,28 @@ struct ClientGuardState {
 }
 
 /// Why a request must not be served, or `None` when it is fine.
-fn refusal(method: &Method, path: &str, headers: &HeaderMap, via_phone: bool) -> Option<&'static str> {
+fn refusal(
+    method: &Method,
+    path: &str,
+    headers: &HeaderMap,
+    via_phone: bool,
+) -> Option<&'static str> {
     let text = |name: HeaderName| {
-        headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string()
+        headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_string()
     };
     // DNS rebinding: a hostile page can point its own domain at 127.0.0.1. The
     // browser then treats NEXUS as that page's origin, so the name matters.
     let host = text(header::HOST);
     // A paired phone reaches NEXUS by the computer's address on the Wi-Fi.
-    let phone_host = via_phone && host_of(&host).trim_matches(['[', ']']).parse::<IpAddr>().is_ok();
+    let phone_host = via_phone
+        && host_of(&host)
+            .trim_matches(['[', ']'])
+            .parse::<IpAddr>()
+            .is_ok();
     if !is_permitted_host(&host) && !phone_host {
         return Some("FORBIDDEN_HOST");
     }
@@ -1024,7 +1166,11 @@ async fn client_guard_layer(
 ) -> Response {
     let via_phone = req.extensions().get::<ViaPhone>().is_some();
     if let Some(why) = refusal(req.method(), req.uri().path(), req.headers(), via_phone) {
-        return (StatusCode::FORBIDDEN, Json(json!({ "ok": false, "error": why }))).into_response();
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "ok": false, "error": why })),
+        )
+            .into_response();
     }
     // Per-IP fixed-window rate limit (60s), global + stricter on /api/rpc.
     // NB: tutta la manipolazione della mappa avviene in una fn sincrona —
@@ -1291,7 +1437,11 @@ async fn main() {
     .with_state(engine.clone());
 
     // The same app behind the phone door, which lets only paired phones in.
-    watch_phone_door(engine.clone(), app.clone().layer(middleware::from_fn_with_state(engine, phone_guard_layer)));
+    watch_phone_door(
+        engine.clone(),
+        app.clone()
+            .layer(middleware::from_fn_with_state(engine, phone_guard_layer)),
+    );
 
     let default_host = bind_host();
 
@@ -1312,10 +1462,7 @@ async fn main() {
         let headless = std::env::var("NEXUS_HEADLESS").ok().as_deref() == Some("1");
         if !headless {
             let local_port = bound_addr.port();
-            let ui_url = format!(
-                "http://127.0.0.1:{}/?v={}",
-                local_port, NEXUS_BUILD_STAMP
-            );
+            let ui_url = format!("http://127.0.0.1:{}/?v={}", local_port, NEXUS_BUILD_STAMP);
             let ui_data_dir = data_dir.clone();
             let win_engine = lifecycle_engine.clone();
             let native_fallback_mode = std::sync::Arc::new(AtomicBool::new(false));
@@ -1328,7 +1475,12 @@ async fn main() {
                 .spawn(move || {
                     let asked = win_engine.clone();
                     let stays = move || {
-                        if asked.settings.get().map(|s| s.minimize_to_tray).unwrap_or(false) {
+                        if asked
+                            .settings
+                            .get()
+                            .map(|s| s.minimize_to_tray)
+                            .unwrap_or(false)
+                        {
                             win32_webview::Stay::Always
                         } else if has_active_background_work(&asked) {
                             win32_webview::Stay::Working
@@ -1336,7 +1488,13 @@ async fn main() {
                             win32_webview::Stay::No
                         }
                     };
-                    if !win32_webview::run_native_desktop_window(&ui_url, local_port, &ui_data_dir, start_minimized_arg, Box::new(stays)) {
+                    if !win32_webview::run_native_desktop_window(
+                        &ui_url,
+                        local_port,
+                        &ui_data_dir,
+                        start_minimized_arg,
+                        Box::new(stays),
+                    ) {
                         fallback_flag_ui.store(true, Ordering::SeqCst);
                         return;
                     }
@@ -1402,7 +1560,7 @@ async fn main() {
 async fn stop_requested() {
     #[cfg(unix)]
     {
-        use tokio::signal::unix::{signal, SignalKind};
+        use tokio::signal::unix::{SignalKind, signal};
         if let Ok(mut term) = signal(SignalKind::terminate()) {
             tokio::select! {
                 _ = term.recv() => {}
@@ -1445,14 +1603,20 @@ fn host_in(list: &[String], host: &str) -> bool {
 fn host_of(authority: &str) -> String {
     let a = authority.trim().to_ascii_lowercase();
     if a.starts_with('[') {
-        a.split(']').next().map(|h| format!("{h}]")).unwrap_or_default()
+        a.split(']')
+            .next()
+            .map(|h| format!("{h}]"))
+            .unwrap_or_default()
     } else {
         a.split(':').next().unwrap_or("").to_string()
     }
 }
 
 fn is_loopback_name(host: &str) -> bool {
-    matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "tauri.localhost")
+    matches!(
+        host,
+        "127.0.0.1" | "localhost" | "[::1]" | "tauri.localhost"
+    )
 }
 
 fn is_permitted_host(host_hdr: &str) -> bool {
@@ -1511,12 +1675,18 @@ mod tests {
         assert!(!ok("https://evil.example"));
         assert!(!ok("http://127.0.0.1.evil.example"));
         assert!(!ok("null"));
-        assert!(!ok("https://4173-sandbox.e2b.app"), "remote previews are opt-in");
+        assert!(
+            !ok("https://4173-sandbox.e2b.app"),
+            "remote previews are opt-in"
+        );
     }
 
     #[test]
     fn extensions_may_only_hand_over_links() {
-        for o in ["chrome-extension://abcdefghijklmnop", "moz-extension://1234"] {
+        for o in [
+            "chrome-extension://abcdefghijklmnop",
+            "moz-extension://1234",
+        ] {
             assert!(is_permitted_cors_origin(o, "/api/browser-capture"));
             assert!(!is_permitted_cors_origin(o, "/api/rpc"));
             assert!(!is_permitted_cors_origin(o, "/api/ws"));
@@ -1549,32 +1719,69 @@ mod tests {
             refusal(&method, path, &m, false)
         };
         let me = ("host", "127.0.0.1:4173");
-        assert_eq!(ask(Method::POST, "/api/rpc", &[me, ("origin", "http://127.0.0.1:4173")]), None);
-        assert_eq!(ask(Method::POST, "/api/rpc", &[me]), None, "local tools send no origin");
         assert_eq!(
-            ask(Method::POST, "/api/rpc", &[me, ("origin", "https://evil.example")]),
+            ask(
+                Method::POST,
+                "/api/rpc",
+                &[me, ("origin", "http://127.0.0.1:4173")]
+            ),
+            None
+        );
+        assert_eq!(
+            ask(Method::POST, "/api/rpc", &[me]),
+            None,
+            "local tools send no origin"
+        );
+        assert_eq!(
+            ask(
+                Method::POST,
+                "/api/rpc",
+                &[me, ("origin", "https://evil.example")]
+            ),
             Some("FORBIDDEN_ORIGIN")
         );
         assert_eq!(
-            ask(Method::GET, "/api/ws", &[me, ("origin", "https://evil.example")]),
+            ask(
+                Method::GET,
+                "/api/ws",
+                &[me, ("origin", "https://evil.example")]
+            ),
             Some("FORBIDDEN_ORIGIN")
         );
         assert_eq!(
-            ask(Method::GET, "/api/file", &[me, ("sec-fetch-site", "cross-site")]),
+            ask(
+                Method::GET,
+                "/api/file",
+                &[me, ("sec-fetch-site", "cross-site")]
+            ),
             Some("FORBIDDEN_SITE")
         );
-        assert_eq!(ask(Method::GET, "/api/file", &[me, ("sec-fetch-site", "same-origin")]), None);
+        assert_eq!(
+            ask(
+                Method::GET,
+                "/api/file",
+                &[me, ("sec-fetch-site", "same-origin")]
+            ),
+            None
+        );
         assert_eq!(
             ask(Method::GET, "/", &[("host", "rebind.example:4173")]),
             Some("FORBIDDEN_HOST")
         );
         // A link on a web page may open NEXUS itself.
-        assert_eq!(ask(Method::GET, "/", &[me, ("sec-fetch-site", "cross-site")]), None);
+        assert_eq!(
+            ask(Method::GET, "/", &[me, ("sec-fetch-site", "cross-site")]),
+            None
+        );
         assert_eq!(
             ask(
                 Method::POST,
                 "/api/browser-capture",
-                &[me, ("origin", "chrome-extension://abc"), ("sec-fetch-site", "cross-site")]
+                &[
+                    me,
+                    ("origin", "chrome-extension://abc"),
+                    ("sec-fetch-site", "cross-site")
+                ]
             ),
             None
         );
@@ -1582,13 +1789,19 @@ mod tests {
 
     #[test]
     fn saved_files_keep_their_name() {
-        assert_eq!(content_disposition("attachment", "a b.mp4"), "attachment; filename=\"a b.mp4\"");
+        assert_eq!(
+            content_disposition("attachment", "a b.mp4"),
+            "attachment; filename=\"a b.mp4\""
+        );
         assert_eq!(
             content_disposition("inline", "perché.mp4"),
             "inline; filename=\"perch_.mp4\"; filename*=UTF-8''perch%C3%A9.mp4"
         );
         assert!(!content_disposition("inline", "a\"\r\nX: y.txt").contains('\n'));
-        assert_eq!(upload_file_name("Foto estate (2).jpg"), "Foto estate (2).jpg");
+        assert_eq!(
+            upload_file_name("Foto estate (2).jpg"),
+            "Foto estate (2).jpg"
+        );
         assert_eq!(upload_file_name("../../etc/passwd"), "_.._etc_passwd");
         assert_eq!(upload_file_name("  ..  "), "upload.bin");
         assert_eq!(upload_file_name("a:b?.txt "), "a_b_.txt");

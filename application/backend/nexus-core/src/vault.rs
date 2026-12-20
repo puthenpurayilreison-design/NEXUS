@@ -5,14 +5,17 @@ use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
 use argon2::{Algorithm, Argon2, Params, Version};
-use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use chacha20poly1305::{
-    aead::{Aead, KeyInit, Payload},
     Key, XChaCha20Poly1305, XNonce,
+    aead::{Aead, KeyInit, Payload},
 };
 use chrono::Utc;
-use rand::{seq::{IndexedRandom, SliceRandom}, Rng};
-use rusqlite::{params, OptionalExtension};
+use rand::{
+    Rng,
+    seq::{IndexedRandom, SliceRandom},
+};
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -321,7 +324,9 @@ impl VaultManager {
         for _ in 0..8 {
             let mut g = String::with_capacity(4);
             for _ in 0..4 {
-                let ch = *ALPHABET.choose(&mut crate::os_rng()).expect("non-empty alphabet") as char;
+                let ch = *ALPHABET
+                    .choose(&mut crate::os_rng())
+                    .expect("non-empty alphabet") as char;
                 g.push(ch);
             }
             groups.push(g);
@@ -1774,7 +1779,7 @@ impl VaultManager {
             other => {
                 return Err(NexusError::Validation(format!(
                     "Unsupported credential_type \"{other}\". Use \"\" (generic), \"email_password\", \"code_password\" or \"access_key\"."
-                )))
+                )));
             }
         }
 
@@ -2321,9 +2326,11 @@ mod tests {
         assert_eq!(items[0].data.password, "Ultra$ecretPassword77!");
 
         // Rotate Master Password while unlocked & verify old rejected / new works
-        assert!(vault
-            .change_master_password("WrongCurrentPass!99", "RotatedMasterPass!2026")
-            .is_err());
+        assert!(
+            vault
+                .change_master_password("WrongCurrentPass!99", "RotatedMasterPass!2026")
+                .is_err()
+        );
         vault
             .change_master_password("CorrectHorseBatteryStaple!99", "RotatedMasterPass!2026")
             .unwrap();
@@ -2392,9 +2399,11 @@ mod tests {
             serde_json::from_slice(&std::fs::read(&backup_file).unwrap()).unwrap();
         raw_val["argon2_m_cost"] = serde_json::json!(4_194_304u32); // 4 GiB DoS attempt
         std::fs::write(&dos_backup, serde_json::to_vec(&raw_val).unwrap()).unwrap();
-        assert!(vault2
-            .restore_encrypted_backup("BackupPassphrase#2026", &dos_backup)
-            .is_err());
+        assert!(
+            vault2
+                .restore_encrypted_backup("BackupPassphrase#2026", &dos_backup)
+                .is_err()
+        );
     }
     #[test]
     fn r20_unlock_bruteforce_throttle_persists_and_resets() {
@@ -2446,9 +2455,10 @@ mod tests {
 
         // 3 failed RECOVERY attempts → recovery path throttled…
         for _ in 0..3 {
-            assert!(mgr
-                .recover_with_key("NEXUS-WRONG-WRNG-WRNG-WRNG", "another-pass-123")
-                .is_err());
+            assert!(
+                mgr.recover_with_key("NEXUS-WRONG-WRNG-WRNG-WRNG", "another-pass-123")
+                    .is_err()
+            );
         }
         let err = mgr.recover_with_key(&rk, "another-pass-123").unwrap_err();
         assert!(err.to_string().contains("Too many wrong attempts"));
@@ -2490,14 +2500,15 @@ mod tests {
         mgr.lock().unwrap();
 
         // Wrong email (identity mismatch) must fail even with correct password.
-        assert!(mgr
-            .unlock_with_credentials(
+        assert!(
+            mgr.unlock_with_credentials(
                 Some("other@example.com"),
                 Some("master-pass-123"),
                 None,
                 None
             )
-            .is_err());
+            .is_err()
+        );
         // Correct email + password unlocks.
         let st = mgr
             .unlock_with_credentials(
@@ -2511,15 +2522,16 @@ mod tests {
 
         // Invalid email at setup must be rejected.
         let (_d2, mgr2) = test_vault(15);
-        assert!(mgr2
-            .initialize_with_method(
+        assert!(
+            mgr2.initialize_with_method(
                 "email_password",
                 Some("not-an-email"),
                 Some("master-pass-123"),
                 None,
                 None
             )
-            .is_err());
+            .is_err()
+        );
     }
 
     #[test]
@@ -2539,18 +2551,21 @@ mod tests {
         mgr.lock().unwrap();
 
         // Password alone must NOT unlock (true two-factor at rest).
-        assert!(mgr
-            .unlock_with_credentials(None, Some("strong-password-9"), None, None)
-            .is_err());
+        assert!(
+            mgr.unlock_with_credentials(None, Some("strong-password-9"), None, None)
+                .is_err()
+        );
         // PIN alone must NOT unlock (PIN is never a standalone key).
-        assert!(mgr
-            .unlock_with_credentials(None, None, Some("4821"), None)
-            .is_err());
+        assert!(
+            mgr.unlock_with_credentials(None, None, Some("4821"), None)
+                .is_err()
+        );
         // Wrong PIN + correct password must fail (3rd consecutive failure ->
         // 2s throttle penalty starts, exactly like production behavior).
-        assert!(mgr
-            .unlock_with_credentials(None, Some("strong-password-9"), Some("9999"), None)
-            .is_err());
+        assert!(
+            mgr.unlock_with_credentials(None, Some("strong-password-9"), Some("9999"), None)
+                .is_err()
+        );
         // Simulate the user waiting out the 2s penalty before retrying.
         mgr.throttle_reset("pinpw").unwrap();
         // Correct PIN + password unlocks.
@@ -2559,24 +2574,26 @@ mod tests {
 
         // PIN validation bounds.
         let (_d2, mgr2) = test_vault(15);
-        assert!(mgr2
-            .initialize_with_method(
+        assert!(
+            mgr2.initialize_with_method(
                 "pin_password",
                 None,
                 Some("strong-password-9"),
                 Some("123"),
                 None
             )
-            .is_err());
-        assert!(mgr2
-            .initialize_with_method(
+            .is_err()
+        );
+        assert!(
+            mgr2.initialize_with_method(
                 "pin_password",
                 None,
                 Some("strong-password-9"),
                 Some("123456789"),
                 None
             )
-            .is_err());
+            .is_err()
+        );
     }
 
     #[test]
@@ -2591,26 +2608,29 @@ mod tests {
         // 30 symbols in 6 dash-separated groups, confusion-free alphabet.
         let compact: String = key.chars().filter(|c| *c != '-').collect();
         assert_eq!(compact.len(), 30);
-        assert!(key
-            .chars()
-            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-'));
+        assert!(
+            key.chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-')
+        );
 
         // Legacy password unlock must be refused on this vault.
         mgr.lock().unwrap();
         assert!(mgr.unlock("any-master-password").is_err());
         // Wrong key fails.
-        assert!(mgr
-            .unlock_with_credentials(None, None, None, Some("WRONG-KEY-123456"))
-            .is_err());
+        assert!(
+            mgr.unlock_with_credentials(None, None, None, Some("WRONG-KEY-123456"))
+                .is_err()
+        );
         // Correct generated key unlocks.
         mgr.unlock_with_credentials(None, None, None, Some(&key))
             .unwrap();
 
         // User-supplied keys below the entropy floor are rejected.
         let (_d2, mgr2) = test_vault(15);
-        assert!(mgr2
-            .initialize_with_method("access_key", None, None, None, Some("short"))
-            .is_err());
+        assert!(
+            mgr2.initialize_with_method("access_key", None, None, None, Some("short"))
+                .is_err()
+        );
         // Supplied key >= 16 chars works and is NOT echoed back.
         let res2 = mgr2
             .initialize_with_method(
@@ -2657,8 +2677,8 @@ mod tests {
             .unwrap();
 
         // Wrong current credentials must NOT change anything.
-        assert!(mgr
-            .change_auth_method(
+        assert!(
+            mgr.change_auth_method(
                 None,
                 None,
                 None,
@@ -2669,7 +2689,8 @@ mod tests {
                 Some("2468"),
                 None
             )
-            .is_err());
+            .is_err()
+        );
 
         // Migrate access-key -> PIN+password with correct authorization.
         let changed = mgr
@@ -2690,9 +2711,10 @@ mod tests {
 
         // Old key must no longer unlock; new factors unlock with intact data.
         mgr.lock().unwrap();
-        assert!(mgr
-            .unlock_with_credentials(None, None, None, Some(&key))
-            .is_err());
+        assert!(
+            mgr.unlock_with_credentials(None, None, None, Some(&key))
+                .is_err()
+        );
         mgr.unlock_with_credentials(None, Some("strong-password-9"), Some("2468"), None)
             .unwrap();
         let listed = mgr
@@ -2703,9 +2725,10 @@ mod tests {
         assert_eq!(listed[0].id, item.id);
 
         // Legacy master-password rotation must be refused on this vault.
-        assert!(mgr
-            .change_master_password("strong-password-9", "another-pass-123")
-            .is_err());
+        assert!(
+            mgr.change_master_password("strong-password-9", "another-pass-123")
+                .is_err()
+        );
     }
 
     #[test]

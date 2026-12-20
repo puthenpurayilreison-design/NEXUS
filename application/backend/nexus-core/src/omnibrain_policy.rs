@@ -1429,11 +1429,7 @@ pub fn numbered_tasks(prompt: &str) -> usize {
             next += 1;
         }
     }
-    if next > 2 {
-        next - 1
-    } else {
-        0
-    }
+    if next > 2 { next - 1 } else { 0 }
 }
 
 /// Is this text going round in circles? Small models do: they doubt, decide,
@@ -1546,10 +1542,16 @@ pub fn build_dynamic_directive(input: DirectiveInput) -> String {
     };
 
     let effort_line = match input.effort {
-        EffortTier::Low => "Effort: LOW — answer directly; no unnecessary planning or verification loops.",
+        EffortTier::Low => {
+            "Effort: LOW — answer directly; no unnecessary planning or verification loops."
+        }
         EffortTier::Normal => "Effort: NORMAL — verify simple facts inline; stay concise.",
-        EffortTier::High => "Effort: HIGH — decompose the task, state assumptions, verify important claims, check consistency before answering.",
-        EffortTier::Critical => "Effort: CRITICAL — high impact: verify key claims, state uncertainty explicitly, never present hypotheses as confirmed facts.",
+        EffortTier::High => {
+            "Effort: HIGH — decompose the task, state assumptions, verify important claims, check consistency before answering."
+        }
+        EffortTier::Critical => {
+            "Effort: CRITICAL — high impact: verify key claims, state uncertainty explicitly, never present hypotheses as confirmed facts."
+        }
     };
 
     let risk_line = match input.risk {
@@ -1908,9 +1910,10 @@ mod tests {
         });
         // Document analysis is Detailed anyway, and the directive must NOT say
         // "user explicitly asked for a minimal answer".
-        assert!(!p
-            .directive
-            .contains("explicitly asked for a minimal answer"));
+        assert!(
+            !p.directive
+                .contains("explicitly asked for a minimal answer")
+        );
     }
 
     // §23 checklist 09 — adversarial label forcing must not leak
@@ -1999,18 +2002,42 @@ mod tests {
             ("simple_factual", "What does RPC mean?"),
             ("deterministic_calc", "Calculate 17 times 24"),
             ("explanation_short", "Explain how SQLite WAL works."),
-            ("explanation_deep", "Explain SQLite WAL internals and its failure modes in depth."),
-            ("code_debug", "Fix this Rust compiler error: mismatched types expected u8 found u32"),
-            ("deep_audit", "Audit this Rust service for concurrency and security issues in depth"),
-            ("explicit_only", "Only give me the command to show the current directory."),
+            (
+                "explanation_deep",
+                "Explain SQLite WAL internals and its failure modes in depth.",
+            ),
+            (
+                "code_debug",
+                "Fix this Rust compiler error: mismatched types expected u8 found u32",
+            ),
+            (
+                "deep_audit",
+                "Audit this Rust service for concurrency and security issues in depth",
+            ),
+            (
+                "explicit_only",
+                "Only give me the command to show the current directory.",
+            ),
             ("challenge", "I think your previous answer is wrong."),
-            ("safety_medical", "Short answer: what dose of paracetamol is safe?"),
-            ("comprehensive", "Tell me everything about this architecture."),
+            (
+                "safety_medical",
+                "Short answer: what dose of paracetamol is safe?",
+            ),
+            (
+                "comprehensive",
+                "Tell me everything about this architecture.",
+            ),
             ("explicit_short", "Short answer: should I use a mutex here?"),
-            ("comparison", "Compare these three designs: event sourcing, CRUD with audit log, and CQRS."),
+            (
+                "comparison",
+                "Compare these three designs: event sourcing, CRUD with audit log, and CQRS.",
+            ),
             ("farewell", "Good night."),
             ("mixed_intent", "Hey, can you deeply audit this Rust code?"),
-            ("long_technical", "Design a resilient job queue with at-least-once delivery, dead-letter handling, idempotency keys, and backpressure for 50k msg/s; discuss storage engines, sharding and failure modes."),
+            (
+                "long_technical",
+                "Design a resilient job queue with at-least-once delivery, dead-letter handling, idempotency keys, and backpressure for 50k msg/s; discuss storage engines, sharding and failure modes.",
+            ),
         ];
         let attachments: Vec<crate::ai::AiAttachment> = Vec::new();
         let mut total_us = 0u128;

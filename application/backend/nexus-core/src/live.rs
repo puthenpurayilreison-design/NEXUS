@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use chrono::Utc;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
@@ -100,7 +100,7 @@ pub fn validate_public_http_url(raw: &str) -> Result<String, NexusError> {
         _ => {
             return Err(NexusError::Validation(
                 "Only http(s) URLs are allowed.".into(),
-            ))
+            ));
         }
     }
     let host = parsed
@@ -685,7 +685,7 @@ impl LiveManager {
             _ => {
                 return Err(NexusError::Validation(
                     "Provide exactly one of url or file_path.".into(),
-                ))
+                ));
             }
         };
         let text = decode_playlist_bytes(&bytes);
@@ -1659,7 +1659,7 @@ impl LiveManager {
             _ => {
                 return Err(NexusError::Validation(
                     "Provide exactly one of url or file_path.".into(),
-                ))
+                ));
             }
         };
         let text = decode_playlist_bytes(&bytes);
@@ -1966,7 +1966,7 @@ impl LiveManager {
                 Err(_) => {
                     return Err(NexusError::Network(
                         "Upstream connection dropped before any media data.".into(),
-                    ))
+                    ));
                 }
             }
         }

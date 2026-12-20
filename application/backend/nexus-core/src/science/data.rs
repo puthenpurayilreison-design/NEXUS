@@ -1,8 +1,8 @@
 //! Reference data (data/science/*.json) and the lookup tool for constants, materials,
 //! planets, the Mohs scale and the layers of the Earth.
 
-use super::{fmt, Ask, Work};
-use serde_json::{json, Value};
+use super::{Ask, Work, fmt};
+use serde_json::{Value, json};
 use std::sync::OnceLock;
 
 macro_rules! dataset {

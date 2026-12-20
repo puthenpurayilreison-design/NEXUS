@@ -4,9 +4,9 @@
 //! Manager only: a video being saved, a conversion or a compression was
 //! invisible unless its own page was open.
 
-use crate::error::NexusResult;
 use crate::NexusEngine;
-use rusqlite::{params, OptionalExtension};
+use crate::error::NexusResult;
+use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -214,11 +214,26 @@ impl NexusEngine {
     /// running are left out.
     pub fn settled(&self, ids: &[String]) -> NexusResult<Vec<SettledItem>> {
         const SOURCES: [(&str, &str); 5] = [
-            ("transfers", "SELECT name, CASE status WHEN 'ready' THEN 'completed' ELSE status END, error FROM transfers WHERE id=?1"),
-            ("media", "SELECT title, status, error_msg FROM media_history WHERE id = ?1"),
-            ("downloads", "SELECT filename, status, error_msg FROM downloads WHERE id = ?1"),
-            ("converter", "SELECT source_name, status, error_msg FROM conversions WHERE id = ?1"),
-            ("compressor", "SELECT source_name, status, error_msg FROM compression_jobs WHERE id = ?1"),
+            (
+                "transfers",
+                "SELECT name, CASE status WHEN 'ready' THEN 'completed' ELSE status END, error FROM transfers WHERE id=?1",
+            ),
+            (
+                "media",
+                "SELECT title, status, error_msg FROM media_history WHERE id = ?1",
+            ),
+            (
+                "downloads",
+                "SELECT filename, status, error_msg FROM downloads WHERE id = ?1",
+            ),
+            (
+                "converter",
+                "SELECT source_name, status, error_msg FROM conversions WHERE id = ?1",
+            ),
+            (
+                "compressor",
+                "SELECT source_name, status, error_msg FROM compression_jobs WHERE id = ?1",
+            ),
         ];
         self.db.with_conn(|c| {
             let mut out = Vec::new();

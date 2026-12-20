@@ -12,7 +12,7 @@ use chrono::{Datelike, NaiveDate, TimeZone, Utc};
 use image::GenericImageView;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::ai::AiAttachment;
@@ -749,7 +749,12 @@ pub fn run_binary_ascii_tool(prompt: &str) -> Option<OmniToolOutput> {
             decoded,
             bytes.len(),
             roundtrip_ok,
-            table_rows.iter().take(24).cloned().collect::<Vec<_>>().join("\n")
+            table_rows
+                .iter()
+                .take(24)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("\n")
         );
         if table_rows.len() > 24 {
             md.push_str(&format!(
@@ -2141,7 +2146,11 @@ pub async fn run_web_research_tool(
         markdown_block: format!(
             "### Verified Source Excerpt\n- **Source URL**: {}\n- **Document Title**: **{}**\n- **Extracted Content**:\n> {}",
             raw_url,
-            if title.is_empty() { "Untitled Document" } else { &title },
+            if title.is_empty() {
+                "Untitled Document"
+            } else {
+                &title
+            },
             excerpt.replace('\n', " ")
         ),
         structured: json!({
@@ -2369,7 +2378,10 @@ pub fn run_unit_converter_tool(prompt: &str) -> Option<OmniToolOutput> {
             ok: true,
             verified: true,
             duration_ms: dur,
-            summary: format!("{} {} = {} bytes | {} MB (SI) | {} MiB (IEC)", amount, unit, exact_bytes_str, mb_str, mib_str),
+            summary: format!(
+                "{} {} = {} bytes | {} MB (SI) | {} MiB (IEC)",
+                amount, unit, exact_bytes_str, mb_str, mib_str
+            ),
             markdown_block: format!(
                 "### Verified IEC / SI Storage Unit Conversion\n- **Input**: `{} {}`\n- **Exact Bytes**: **`{}` bytes**\n- **Decimal SI ($10^6$ / $10^9$)**: **`{} MB`** (`{} GB`)\n- **Binary IEC ($2^{{20}}$ / $2^{{30}}$)**: **`{} MiB`** (`{} GiB`){}",
                 format_number_clean(amount),
@@ -2660,7 +2672,14 @@ pub fn run_vision_inspector_tool(attachments: &[AiAttachment]) -> Option<OmniToo
 
         let mut md = format!(
             "#### Image `{}` (`{}×{}` px, `{}` bytes)\n- **Global Luminance & Contrast**: Mean luminance `{:.3}`, dynamic contrast `{:.2}:1`\n- **Exposure Clipping**: Highlight saturation `{:.2}%`, Shadow crush `{:.2}%`",
-            att.filename, w, h, bytes.len(), mean_lum, global_contrast, clipped_white_pct, crushed_black_pct
+            att.filename,
+            w,
+            h,
+            bytes.len(),
+            mean_lum,
+            global_contrast,
+            clipped_white_pct,
+            crushed_black_pct
         );
         if !decoded_qrs.is_empty() {
             md.push_str(&format!(
@@ -4052,7 +4071,9 @@ fn probe_live_cpu_thermal_sensor() -> Option<(String, f32)> {
             || lbl.contains("k10temp")
             || lbl.contains("coretemp")
         {
-            let Some(t) = comp.temperature() else { continue };
+            let Some(t) = comp.temperature() else {
+                continue;
+            };
             if t.is_finite() && t > 0.0 && t < 130.0 {
                 return Some((comp.label().to_string(), t));
             }
@@ -4101,9 +4122,11 @@ mod tests {
     #[test]
     fn test_precision_calculator_and_modular_pow() {
         assert_eq!(tool_registry_definitions().len(), 21);
-        assert!(tool_registry_definitions()
-            .iter()
-            .any(|d| d.name == "molar_mass" && d.deterministic));
+        assert!(
+            tool_registry_definitions()
+                .iter()
+                .any(|d| d.name == "molar_mass" && d.deterministic)
+        );
         let c1 = run_calculator_on_prompt(
             "Calculate ((37 * 43) + sqrt(1764) - (2^10 / 16)) * 3 exactly.",
         )
@@ -4286,9 +4309,11 @@ fn check_holdover(usable_wh: f64, load_w: f64, samples: &[f64]) -> (f64, f64) {
             "js",
         );
         assert!(!ok);
-        assert!(issues
-            .iter()
-            .any(|i| i.line == 3 && i.severity == "confirmed_error"));
+        assert!(
+            issues
+                .iter()
+                .any(|i| i.line == 3 && i.severity == "confirmed_error")
+        );
 
         let buggy_audit = run_contradiction_and_claim_auditor(
             "Audit this report: North America generated $420k, Europe generated $310k, and APAC generated $190k, bringing total Q4 revenue to $980k. Zero critical outages occurred in Q4, although the November 14 database outage caused 3 hours of total downtime.",
@@ -4338,7 +4363,9 @@ fn check_holdover(usable_wh: f64, load_w: f64, samples: &[f64]) -> (f64, f64) {
             3
         );
         assert!(run_word_tool("Che significa la parola \"casa\"?").is_empty());
-        let d = run_day_after_tool("13. Il 17 dicembre 2026 è giovedì. Che data è 100 giorni dopo, e che giorno della settimana?");
+        let d = run_day_after_tool(
+            "13. Il 17 dicembre 2026 è giovedì. Che data è 100 giorni dopo, e che giorno della settimana?",
+        );
         assert_eq!(
             (
                 d[0].structured["result"].as_str(),
@@ -4347,7 +4374,9 @@ fn check_holdover(usable_wh: f64, load_w: f64, samples: &[f64]) -> (f64, f64) {
             (Some("2027-03-27"), Some("sabato"))
         );
         assert!(run_day_after_tool("Il 17 dicembre 2026 è giovedì.").is_empty());
-        let c = run_calculators("Rispondi:\n1. Calcola esattamente: 48273 × 9164 − 7^11\n2. Un prezzo di 240 € aumenta del 25%.\n3. Quanto fa 12 ÷ 4?");
+        let c = run_calculators(
+            "Rispondi:\n1. Calcola esattamente: 48273 × 9164 − 7^11\n2. Un prezzo di 240 € aumenta del 25%.\n3. Quanto fa 12 ÷ 4?",
+        );
         assert_eq!(
             c.iter()
                 .map(|o| o.structured["result"].as_str().unwrap().to_string())

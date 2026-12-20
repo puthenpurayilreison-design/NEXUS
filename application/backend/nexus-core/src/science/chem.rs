@@ -1,8 +1,8 @@
 //! Chemistry: balancing, moles and grams, ideal gas, pH of strong acids and bases,
 //! dilution, element facts. Atomic weights: CIAAW 2021 (data/science/elements.json).
 
-use super::{fmt, Ask, Work};
-use crate::omnibrain_chemistry::{mass, Counts};
+use super::{Ask, Work, fmt};
+use crate::omnibrain_chemistry::{Counts, mass};
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::json;
@@ -158,11 +158,7 @@ fn formulas(raw: &str) -> Vec<(String, f64, Counts)> {
 // ───────────────────────────── balancing ─────────────────────────────
 
 fn gcd(a: i128, b: i128) -> i128 {
-    if b == 0 {
-        a.abs()
-    } else {
-        gcd(b, a % b)
-    }
+    if b == 0 { a.abs() } else { gcd(b, a % b) }
 }
 
 /// Smallest positive integer coefficients, or None when not uniquely balanceable.

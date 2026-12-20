@@ -2,7 +2,7 @@
 //! Every input is converted to SI units first; the result is given with its unit.
 
 use super::data::{body, computing, material, planets, road_friction};
-use super::{fmt, Ask, Work};
+use super::{Ask, Work, fmt};
 use serde_json::json;
 
 const G0: f64 = 9.80665; // m/s², standard gravity (exact)

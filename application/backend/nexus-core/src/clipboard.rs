@@ -57,7 +57,7 @@ mod native {
     const GMEM_MOVEABLE: u32 = 0x0002;
 
     #[link(name = "user32")]
-    extern "system" {
+    unsafe extern "system" {
         fn OpenClipboard(owner: Handle) -> i32;
         fn CloseClipboard() -> i32;
         fn EmptyClipboard() -> i32;
@@ -66,7 +66,7 @@ mod native {
         fn RegisterClipboardFormatW(name: *const u16) -> u32;
     }
     #[link(name = "kernel32")]
-    extern "system" {
+    unsafe extern "system" {
         fn GlobalAlloc(flags: u32, bytes: usize) -> Handle;
         fn GlobalFree(mem: Handle) -> Handle;
         fn GlobalLock(mem: Handle) -> *mut c_void;

@@ -1,7 +1,7 @@
 //! Purely local network arithmetic and POSIX mode translation. Never probes a host.
 use crate::omnibrain_tools::OmniToolOutput;
 use regex::Regex;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     net::{IpAddr, Ipv4Addr, Ipv6Addr},
     sync::OnceLock,

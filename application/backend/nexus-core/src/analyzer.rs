@@ -754,7 +754,7 @@ mod win32_ffi {
     }
 
     #[link(name = "kernel32")]
-    extern "system" {
+    unsafe extern "system" {
         fn GetSystemTimes(
             lp_idle_time: *mut FileTime,
             lp_kernel_time: *mut FileTime,
@@ -805,7 +805,7 @@ mod win32_ffi {
     }
 
     #[link(name = "ntdll")]
-    extern "system" {
+    unsafe extern "system" {
         fn NtQuerySystemInformation(
             system_information_class: u32,
             system_information: *mut core::ffi::c_void,
@@ -815,7 +815,7 @@ mod win32_ffi {
     }
 
     #[link(name = "advapi32")]
-    extern "system" {
+    unsafe extern "system" {
         fn RegOpenKeyExW(
             h_key: usize,
             lp_sub_key: *const u16,
@@ -1277,11 +1277,7 @@ mod win32_ffi {
                     let u16_len = (size as usize) / 2;
                     let wslice = std::slice::from_raw_parts(buf.as_ptr() as *const u16, u16_len);
                     let s = from_wide_nul(wslice);
-                    if s.is_empty() {
-                        None
-                    } else {
-                        Some(s)
-                    }
+                    if s.is_empty() { None } else { Some(s) }
                 }
                 REG_DWORD if size >= 4 => {
                     let n = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]);
@@ -2058,7 +2054,9 @@ impl PcAnalyzer {
         guard.sys.refresh_cpu_all();
         guard.sys.refresh_memory();
         if include_processes {
-            guard.sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+            guard
+                .sys
+                .refresh_processes(sysinfo::ProcessesToUpdate::All, true);
         }
         guard.disks.refresh(true);
         guard.networks.refresh(true);
@@ -3164,7 +3162,7 @@ impl PcAnalyzer {
             _ => {
                 return Err(NexusError::Validation(
                     "suite_mode must be one of: full, cpu, memory, storage, gpu".into(),
-                ))
+                ));
             }
         };
 
@@ -3872,15 +3870,19 @@ mod tests {
         .unwrap();
         PcAnalyzer::set_xdg_startup_enabled_in_dir(&autostart, "xdg:nexus-helper.desktop", false)
             .unwrap();
-        assert!(std::fs::read_to_string(&valid_desktop)
-            .unwrap()
-            .contains("Hidden=true"));
+        assert!(
+            std::fs::read_to_string(&valid_desktop)
+                .unwrap()
+                .contains("Hidden=true")
+        );
 
         PcAnalyzer::set_xdg_startup_enabled_in_dir(&autostart, "xdg:nexus-helper.desktop", true)
             .unwrap();
-        assert!(!std::fs::read_to_string(&valid_desktop)
-            .unwrap()
-            .contains("Hidden=true"));
+        assert!(
+            !std::fs::read_to_string(&valid_desktop)
+                .unwrap()
+                .contains("Hidden=true")
+        );
     }
 
     #[tokio::test]
@@ -3943,7 +3945,8 @@ mod tests {
             );
             assert!(!leads_nowhere(&command));
         }
-        std::env::set_var("NEXUS_TEST_PROGRAMS", dir.path());
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("NEXUS_TEST_PROGRAMS", dir.path()) };
         assert!(!leads_nowhere("%NEXUS_TEST_PROGRAMS%/My App/app.exe -x"));
         assert!(leads_nowhere("\"%NEXUS_TEST_PROGRAMS%/Gone/app.exe\" -x"));
         assert!(leads_nowhere(&format!(
@@ -4099,10 +4102,11 @@ mod tests {
             (1, 1, 1)
         );
         assert_eq!(bad.findings[0].title, "D: is full");
-        assert!(bad
-            .findings
-            .iter()
-            .filter(|f| f.severity != "healthy")
-            .all(|f| !f.recommendation.is_empty()));
+        assert!(
+            bad.findings
+                .iter()
+                .filter(|f| f.severity != "healthy")
+                .all(|f| !f.recommendation.is_empty())
+        );
     }
 }

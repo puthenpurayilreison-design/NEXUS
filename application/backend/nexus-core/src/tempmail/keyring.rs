@@ -216,7 +216,10 @@ impl CredentialVault {
         crate::os_rng().fill_bytes(&mut nonce_bytes);
         let plaintext = Zeroizing::new(serde_json::to_vec(map)?);
         let ciphertext = cipher
-            .encrypt(&XNonce::try_from(&(&nonce_bytes)[..]).expect("24 bytes"), plaintext.as_slice())
+            .encrypt(
+                &XNonce::try_from(&(&nonce_bytes)[..]).expect("24 bytes"),
+                plaintext.as_slice(),
+            )
             .map_err(|_| NexusError::Crypto("Failed to seal TempMail keyring".into()))?;
         let mut out = Vec::with_capacity(24 + ciphertext.len());
         out.extend_from_slice(&nonce_bytes);
@@ -282,7 +285,7 @@ mod win32_cred {
     }
 
     #[link(name = "advapi32")]
-    extern "system" {
+    unsafe extern "system" {
         fn CredWriteW(credential: *const CREDENTIALW, flags: u32) -> i32;
         fn CredReadW(
             target_name: *const u16,
@@ -295,7 +298,7 @@ mod win32_cred {
     }
 
     #[link(name = "kernel32")]
-    extern "system" {
+    unsafe extern "system" {
         fn GetLastError() -> u32;
     }
 

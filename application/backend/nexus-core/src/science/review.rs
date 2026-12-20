@@ -4,7 +4,7 @@
 //! the draft as it is, marked "not reviewed". It never blocks the answer.
 
 use crate::omnibrain_tools::OmniToolOutput;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::Duration;
 
 pub(crate) enum Review {
@@ -206,7 +206,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_fake_model_corrects_a_wrong_draft() {
-        use axum::{routing::post, Json, Router};
+        use axum::{Json, Router, routing::post};
         let app = Router::new().route(
             "/api/chat",
             post(|Json(_b): Json<Value>| async move {

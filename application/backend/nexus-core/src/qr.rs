@@ -3,11 +3,11 @@
 
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
-use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use chrono::Utc;
 use image::RgbaImage;
 use qrcode::{Color as QrColor, EcLevel, QrCode, Version};
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::io::Cursor;
 use std::path::Path;
@@ -659,7 +659,10 @@ impl QrStudioManager {
         };
         let block = |x: f64, y: f64, side: f64, r: f64| {
             let s = side - 2.0 * r;
-            format!("M{} {y}h{s}a{r} {r} 0 0 1 {r} {r}v{s}a{r} {r} 0 0 1-{r} {r}h-{s}a{r} {r} 0 0 1-{r}-{r}v-{s}a{r} {r} 0 0 1 {r}-{r}z", x + r)
+            format!(
+                "M{} {y}h{s}a{r} {r} 0 0 1 {r} {r}v{s}a{r} {r} 0 0 1-{r} {r}h-{s}a{r} {r} 0 0 1-{r}-{r}v-{s}a{r} {r} 0 0 1 {r}-{r}z",
+                x + r
+            )
         };
         for (ex, ey) in [(0, 0), (n - 7, 0), (0, n - 7)] {
             let (x, y) = ((ex + q) as f64, (ey + q) as f64);
@@ -1055,7 +1058,7 @@ impl QrStudioManager {
             other => {
                 return Err(NexusError::Validation(format!(
                     "A code cannot be saved as {other}."
-                )))
+                )));
             }
         };
         if let Some(p) = output_path.parent() {
@@ -1244,8 +1247,8 @@ fn url_encode_simple(s: &str) -> String {
 
 fn read_like_a_phone(luma: &image::GrayImage) -> Vec<String> {
     use rxing::{
-        common::HybridBinarizer, multi::MultipleBarcodeReader, BinaryBitmap, DecodeHints,
-        Luma8LuminanceSource,
+        BinaryBitmap, DecodeHints, Luma8LuminanceSource, common::HybridBinarizer,
+        multi::MultipleBarcodeReader,
     };
     let Ok(source) = Luma8LuminanceSource::new(luma.as_raw().clone(), luma.width(), luma.height())
     else {
@@ -1265,7 +1268,7 @@ fn read_like_a_phone(luma: &image::GrayImage) -> Vec<String> {
 /// The old page had a fixed scale: the largest size ran over the paper.
 fn a4_sheet(picture: &image::RgbImage, caption: &str) -> NexusResult<Vec<u8>> {
     use crate::pdf_studio::{helvetica_bold_width, winansi};
-    use lopdf::{dictionary, Document, Object, Stream};
+    use lopdf::{Document, Object, Stream, dictionary};
     const W: f32 = 595.276;
     const H: f32 = 841.89;
     const SIDE: f32 = 354.33; // 12.5 cm
@@ -1416,12 +1419,12 @@ mod tests {
         req.label = Some("Office WiFi".into());
         req.save_to_history = true;
 
-        let gen = studio.generate(req.clone()).unwrap();
-        assert!(gen.verified_scannable);
-        assert!(gen.payload.starts_with("WIFI:T:WPA;S:NEXUS-5G;"));
-        assert_eq!(gen.validation.status, "verified");
-        assert!(gen.validation.payload_match);
-        assert_eq!(gen.validation.quiet_zone_units, 4);
+        let r#gen = studio.generate(req.clone()).unwrap();
+        assert!(r#gen.verified_scannable);
+        assert!(r#gen.payload.starts_with("WIFI:T:WPA;S:NEXUS-5G;"));
+        assert_eq!(r#gen.validation.status, "verified");
+        assert!(r#gen.validation.payload_match);
+        assert_eq!(r#gen.validation.quiet_zone_units, 4);
 
         let png_path = dir.path().join("wifi.png");
         let svg_path = dir.path().join("wifi.svg");
@@ -1439,9 +1442,9 @@ mod tests {
         assert_eq!(vpdf.status, "verified");
 
         let scanned = QrStudioManager::scan_image_file(&png_path).unwrap();
-        assert_eq!(scanned.payload, gen.payload);
+        assert_eq!(scanned.payload, r#gen.payload);
         assert_eq!(scanned.qr_type, "wifi");
-        assert!(scanned.all_payloads.contains(&gen.payload));
+        assert!(scanned.all_payloads.contains(&r#gen.payload));
 
         // Unsafe URL warning check
         let unsafe_rep = QrStudioManager::evaluate_safety("http://admin:secret@192.168.1.50/login");
@@ -1822,9 +1825,11 @@ mod tests {
         );
         // Writing the fonts of a PDF do not have is drawn.
         r.wifi_ssid = Some("海の家".into());
-        assert!(studio
-            .export_to_file(r, "pdf", &dir.path().join("y.pdf"))
-            .is_ok());
+        assert!(
+            studio
+                .export_to_file(r, "pdf", &dir.path().join("y.pdf"))
+                .is_ok()
+        );
     }
 
     #[test]
@@ -1876,11 +1881,13 @@ mod tests {
         let mut r = base_req("text");
         r.text = Some("ciao".into());
         r.logo_data_url = Some("data:image/png;base64,AAAA".into());
-        assert!(studio
-            .generate(r)
-            .unwrap_err()
-            .to_string()
-            .contains("logo cannot be opened"));
+        assert!(
+            studio
+                .generate(r)
+                .unwrap_err()
+                .to_string()
+                .contains("logo cannot be opened")
+        );
     }
 
     #[test]
@@ -1893,7 +1900,9 @@ mod tests {
         assert!(now < before, "{now} {before}");
         // Long texts use the level with less repair data before giving up.
         assert!(QrStudioManager::encode(&"parola ".repeat(400), false).is_ok());
-        assert!(QrStudioManager::encode(&"parola ".repeat(500), false)
-            .is_err_and(|e| e.to_string().contains("too long")));
+        assert!(
+            QrStudioManager::encode(&"parola ".repeat(500), false)
+                .is_err_and(|e| e.to_string().contains("too long"))
+        );
     }
 }

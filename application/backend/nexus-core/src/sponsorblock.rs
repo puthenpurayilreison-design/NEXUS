@@ -3,7 +3,7 @@ use crate::{
     db::Database,
     error::{NexusError, NexusResult},
 };
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

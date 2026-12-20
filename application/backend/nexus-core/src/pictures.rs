@@ -495,7 +495,7 @@ pub fn draw_grid(
         &resvg::usvg::Options::default(),
         &resvg::usvg::Resolvers::default(),
     )
-        .map_err(|e| NexusError::Internal(format!("drawing: {e}")))?;
+    .map_err(|e| NexusError::Internal(format!("drawing: {e}")))?;
     let mut map = resvg::tiny_skia::Pixmap::new(px, px)
         .ok_or_else(|| NexusError::Internal("drawing size".into()))?;
     if let Some([r, g, b, _]) = paper {

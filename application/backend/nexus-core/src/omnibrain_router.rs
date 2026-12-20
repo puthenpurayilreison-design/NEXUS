@@ -7,7 +7,7 @@ use std::time::Duration;
 use chrono::Utc;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 #[cfg(not(target_os = "windows"))]
 use sysinfo::{MemoryRefreshKind, RefreshKind, System};
 use uuid::Uuid;
@@ -104,9 +104,9 @@ pub struct ModelPerfStat {
 /// Inspects live host RAM headroom in <0.5ms so we avoid swapping huge models on low-memory systems.
 #[cfg(not(target_os = "windows"))]
 pub fn available_system_ram_gb() -> f64 {
-    let Ok(sys) =
-        System::new_with_specifics(RefreshKind::nothing().with_memory(MemoryRefreshKind::everything()))
-    else {
+    let Ok(sys) = System::new_with_specifics(
+        RefreshKind::nothing().with_memory(MemoryRefreshKind::everything()),
+    ) else {
         return 0.0;
     };
     let avail = sys.available_memory();
@@ -132,7 +132,7 @@ pub fn available_system_ram_gb() -> f64 {
         ull_avail_extended_virtual: u64,
     }
     #[link(name = "kernel32")]
-    extern "system" {
+    unsafe extern "system" {
         fn GlobalMemoryStatusEx(lp_buffer: *mut MemoryStatusEx) -> i32;
     }
     let mut mem = MemoryStatusEx {

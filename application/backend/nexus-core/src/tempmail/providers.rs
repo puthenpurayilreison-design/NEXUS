@@ -6,14 +6,14 @@ use crate::error::{NexusError, NexusResult};
 use crate::tempmail::blocklist;
 use crate::tempmail::keyring::{CredentialVault, MailboxSecret};
 use crate::tempmail::mime::{
-    decode_rfc2047, parse_single_mailbox, sanitize_attachment_filename, ParsedAttachment,
+    ParsedAttachment, decode_rfc2047, parse_single_mailbox, sanitize_attachment_filename,
 };
 use crate::tempmail::models::{DomainOption, ProviderCapabilities, ProviderHealthSnapshot};
 use base64::Engine;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use futures_util::StreamExt;
 use rand::RngExt;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

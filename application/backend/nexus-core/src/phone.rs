@@ -3,13 +3,13 @@
 //! then keeps a random key in a cookie. Only a SHA-256 of each key is saved, in
 //! `phones.json` beside the database, so the file alone opens nothing.
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use rand::Rng;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::qr::{QrRenderOptions, QrStudioManager};

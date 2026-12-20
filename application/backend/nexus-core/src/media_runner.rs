@@ -12,16 +12,15 @@ use crate::converter::ConverterManager;
 use crate::downloader::EnqueueDownloadRequest;
 use crate::error::{NexusError, NexusResult};
 use crate::media::{
-    apply_progress_sample, candidate_media_files, classify_staging_artifacts, file_nonempty,
-    parse_ytdlp_progress_line, probe_media_file, push_stream_lines, redact_url_for_log,
-    staging_dir_for, unique_destination, LiveMediaProgress, MediaCollectionItem,
-    MediaDownloadRequest, MediaDownloaderManager, MediaFormatOption, MediaHistoryEntry,
-    MediaMetadata,
+    LiveMediaProgress, MediaCollectionItem, MediaDownloadRequest, MediaDownloaderManager,
+    MediaFormatOption, MediaHistoryEntry, MediaMetadata, apply_progress_sample,
+    candidate_media_files, classify_staging_artifacts, file_nonempty, parse_ytdlp_progress_line,
+    probe_media_file, push_stream_lines, redact_url_for_log, staging_dir_for, unique_destination,
 };
 use crate::media_jobs::{self as jobs, CancelSignal, PictureLimit};
 use chrono::Utc;
 use futures_util::FutureExt;
-use rusqlite::{params, OptionalExtension, Row};
+use rusqlite::{OptionalExtension, Row, params};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -575,13 +574,8 @@ impl MediaDownloaderManager {
                 expected_bytes: None,
             }
         } else {
-            let ext = extension_in_url(&item.media_url).unwrap_or_else(|| {
-                if is_image {
-                    "jpg".into()
-                } else {
-                    "mp4".into()
-                }
-            });
+            let ext = extension_in_url(&item.media_url)
+                .unwrap_or_else(|| if is_image { "jpg".into() } else { "mp4".into() });
             let already_sound = item.media_type == "audio" || !is_video_ext(&ext);
             JobSource::Direct {
                 url: item.media_url.clone(),
@@ -1542,7 +1536,7 @@ impl MediaDownloaderManager {
                         return Err(JobError::Failed(
                             cur.error_msg
                                 .unwrap_or_else(|| "The transfer failed.".into()),
-                        ))
+                        ));
                     }
                     "cancelled" => return Err(JobError::Cancelled),
                     "paused" => self.set_live(id, |l| l.phase = "paused".into()),
@@ -1614,7 +1608,7 @@ impl MediaDownloaderManager {
                         return Err(JobError::Failed(
                             j.error_msg
                                 .unwrap_or_else(|| "The audio could not be extracted.".into()),
-                        ))
+                        ));
                     }
                     "cancelled" => return Err(JobError::Cancelled),
                     _ => {}

@@ -890,8 +890,13 @@ mod otp_pr_dataset_tests {
         };
         eprintln!(
             "PR CAMPAIGN: tp={} fn={} fp={} recall={:.3} precision={:.3}\nmisses:\n{}\nfalse-alarms:\n{}",
-            tp, fn_, fp, recall, precision,
-            misses.join("\n"), false_alarms.join("\n")
+            tp,
+            fn_,
+            fp,
+            recall,
+            precision,
+            misses.join("\n"),
+            false_alarms.join("\n")
         );
         assert!(
             recall >= 0.9,

@@ -5,6 +5,7 @@
 //! program used 0 % of the processor, network traffic was counted once for each
 //! filter above the card (four to six times the real number), and counters of
 //! 32 bits jumped every four gigabytes.
+#![allow(unsafe_op_in_unsafe_fn)] // Rust 2024: the Win32 calls inside these unsafe fns are why they are unsafe.
 
 use crate::analyzer::ProcessSummary;
 use serde::{Deserialize, Serialize};
@@ -173,13 +174,13 @@ mod win {
     use std::ffi::c_void;
 
     #[link(name = "kernel32")]
-    extern "system" {
+    unsafe extern "system" {
         fn GetSystemFirmwareTable(provider: u32, table: u32, buffer: *mut u8, size: u32) -> u32;
         fn GetFirmwareType(kind: *mut u32) -> i32;
         fn GetLogicalProcessorInformation(buffer: *mut u8, size: *mut u32) -> i32;
     }
     #[link(name = "ntdll")]
-    extern "system" {
+    unsafe extern "system" {
         fn NtQuerySystemInformation(
             class: u32,
             buffer: *mut c_void,
@@ -188,7 +189,7 @@ mod win {
         ) -> i32;
     }
     #[link(name = "iphlpapi")]
-    extern "system" {
+    unsafe extern "system" {
         fn GetIfTable2(table: *mut *mut u8) -> u32;
         fn FreeMibTable(table: *mut c_void);
         fn GetAdaptersAddresses(
@@ -200,7 +201,7 @@ mod win {
         ) -> u32;
     }
     #[link(name = "setupapi")]
-    extern "system" {
+    unsafe extern "system" {
         fn SetupDiGetClassDevsW(
             class: *const [u8; 16],
             enumerator: *const u16,

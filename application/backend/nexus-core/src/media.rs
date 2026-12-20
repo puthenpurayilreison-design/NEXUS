@@ -1849,7 +1849,7 @@ async fn inspect_opengraph_platform(
             if !(local_host && page_exposes_files(&html_body)) {
                 match inspect_with_ytdlp(platform, url, tool).await {
                     Ok(meta) if !meta.formats.is_empty() || !meta.collection_items.is_empty() => {
-                        return Ok(meta)
+                        return Ok(meta);
                     }
                     Ok(_) => {}
                     Err(e @ NexusError::MediaRestricted(_)) => return Err(e),

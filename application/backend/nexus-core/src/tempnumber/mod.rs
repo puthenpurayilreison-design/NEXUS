@@ -25,11 +25,11 @@ use crate::tempmail::keyring::CredentialVault;
 use crate::tempmail::otp::analyze_message_intelligence;
 use crate::tempnumber::models::*;
 use crate::tempnumber::sources::{
-    content_hash, normalize_e164, rel_time_to_rfc3339, PublicSmsSource, ReceivesmsCoSource,
-    SmstomeSource, SourceErrorKind, SourceFailure,
+    PublicSmsSource, ReceivesmsCoSource, SmstomeSource, SourceErrorKind, SourceFailure,
+    content_hash, normalize_e164, rel_time_to_rfc3339,
 };
 use chrono::Utc;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

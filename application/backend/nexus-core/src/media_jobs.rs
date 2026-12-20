@@ -15,7 +15,7 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::sync::{watch, Notify};
+use tokio::sync::{Notify, watch};
 
 // ---------------------------------------------------------------------------
 // Admission gate
@@ -990,15 +990,21 @@ mod tests {
     #[test]
     fn extractor_errors_become_one_plain_sentence() {
         assert_eq!(
-            short_extractor_error("WARNING: x\nERROR: [youtube] dQw4w9WgXcQ: Video unavailable. This video is private"),
+            short_extractor_error(
+                "WARNING: x\nERROR: [youtube] dQw4w9WgXcQ: Video unavailable. This video is private"
+            ),
             "Video unavailable. This video is private."
         );
         assert_eq!(
-            short_extractor_error("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/x"),
+            short_extractor_error(
+                "ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/x"
+            ),
             "Sign in to confirm you’re not a bot."
         );
         assert_eq!(
-            short_extractor_error("ERROR: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404>)"),
+            short_extractor_error(
+                "ERROR: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404>)"
+            ),
             "Unable to download webpage: HTTP Error 404: Not Found."
         );
         assert_eq!(short_extractor_error(""), "The source did not explain why.");

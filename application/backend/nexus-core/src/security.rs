@@ -21,7 +21,7 @@ use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Write};
@@ -122,7 +122,10 @@ fn write_record(
 ) -> NexusResult<()> {
     let n = nonce(&header[37..52], i, kind);
     let ct = c
-        .encrypt(&XNonce::try_from(&(&n)[..]).expect("24 bytes"), Payload { msg, aad: header })
+        .encrypt(
+            &XNonce::try_from(&(&n)[..]).expect("24 bytes"),
+            Payload { msg, aad: header },
+        )
         .map_err(|_| NexusError::Crypto("Encryption failed".into()))?;
     out.write_all(&(ct.len() as u32).to_le_bytes())?;
     out.write_all(&ct)?;
@@ -323,7 +326,7 @@ fn open_sealed(
                 None => {
                     return Err(invalid(
                         "This file was changed after it was locked. It was not opened.",
-                    ))
+                    ));
                 }
                 Some(true) => break,
                 Some(false) => i += 1,
@@ -457,7 +460,11 @@ impl Security {
             .map(|s| PathBuf::from(s.conversion_output_dir))
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or_else(|| self.data_dir.join("Converted"));
-        let dir = if sub.is_empty() { base.join(top) } else { base.join(top).join(sub) };
+        let dir = if sub.is_empty() {
+            base.join(top)
+        } else {
+            base.join(top).join(sub)
+        };
         std::fs::create_dir_all(&dir)?;
         Ok(dir)
     }
@@ -598,7 +605,11 @@ impl Security {
             ));
         }
         // Poster Studio and the background remover keep theirs apart.
-        let dir = if place == "imgworkshop" { self.out_dir_in("NEXUS ImgWorkshop", "")? } else { self.out_dir("Hidden")? };
+        let dir = if place == "imgworkshop" {
+            self.out_dir_in("NEXUS ImgWorkshop", "")?
+        } else {
+            self.out_dir("Hidden")?
+        };
         let name = clean(name);
         let (stem, ext) = name
             .rsplit_once('.')
@@ -714,11 +725,12 @@ mod tests {
             !raw.windows(64).any(|w| w == &data[1000..1064]),
             "the content is not readable"
         );
-        assert!(s
-            .unlock(&locked, "wrong password", None)
-            .unwrap_err()
-            .to_string()
-            .contains("Wrong password"));
+        assert!(
+            s.unlock(&locked, "wrong password", None)
+                .unwrap_err()
+                .to_string()
+                .contains("Wrong password")
+        );
         let o = s.unlock(&locked, "correct horse battery", None).unwrap();
         assert_eq!(o["name"], "Bank statement.pdf");
         assert_eq!(std::fs::read(o["path"].as_str().unwrap()).unwrap(), data);
@@ -735,8 +747,8 @@ mod tests {
         more.push(0);
         std::fs::write(&p, &more).unwrap();
         assert!(s.unlock(&p, "correct horse battery", None).is_err());
-        assert!(s
-            .lock(
+        assert!(
+            s.lock(
                 &[Item {
                     staged_path: src.to_string_lossy().into(),
                     relative_path: "x".into()
@@ -745,7 +757,8 @@ mod tests {
                 "short",
                 None
             )
-            .is_err());
+            .is_err()
+        );
     }
 
     #[test]
@@ -776,11 +789,12 @@ mod tests {
         ];
         let r = s.lock(&items, "Docs", "pw", Some(&key)).unwrap();
         let locked = PathBuf::from(r["path"].as_str().unwrap());
-        assert!(s
-            .unlock(&locked, "pw", None)
-            .unwrap_err()
-            .to_string()
-            .contains("key file"));
+        assert!(
+            s.unlock(&locked, "pw", None)
+                .unwrap_err()
+                .to_string()
+                .contains("key file")
+        );
         let other = d.path().join("other");
         std::fs::write(&other, b"not the key").unwrap();
         assert!(s.unlock(&locked, "pw", Some(&other)).is_err());

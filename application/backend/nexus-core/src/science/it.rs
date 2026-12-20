@@ -3,9 +3,9 @@
 //! CVSS v3.1 base scores and regular expressions. Nothing here attacks anything.
 
 use super::data::computing;
-use super::{fmt, Ask, Work};
+use super::{Ask, Work, fmt};
 use base64::Engine as _;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// Text between quotes or backticks, in order.
 fn quoted(raw: &str) -> Vec<String> {
@@ -626,7 +626,7 @@ pub(crate) fn regex_test(ask: &Ask) -> Option<Work> {
             return Some(w.fail(format!(
                 "{}: {e}",
                 ask.t("Pattern non valido", "Invalid pattern")
-            )))
+            )));
         }
     };
     let found: Vec<&str> = re.find_iter(text).map(|m| m.as_str()).take(20).collect();

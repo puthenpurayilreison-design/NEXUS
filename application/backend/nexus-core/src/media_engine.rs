@@ -159,7 +159,7 @@ fn source_for(c: Component) -> NexusResult<Source> {
                 _ => {
                     return Err(NexusError::Validation(
                         "Install gallery-dl for your system and put it on PATH.".into(),
-                    ))
+                    ));
                 }
             };
             Source {
@@ -246,7 +246,10 @@ fn unpack_members(archive: &Path, members: &[&str], dest: &Path) -> NexusResult<
         let index = (0..zip.len()).find(|i| {
             zip.by_index(*i)
                 .map(|f| {
-                    let name = f.name().map(|n| n.rsplit('/').next().unwrap_or("").to_string()).unwrap_or_default();
+                    let name = f
+                        .name()
+                        .map(|n| n.rsplit('/').next().unwrap_or("").to_string())
+                        .unwrap_or_default();
                     f.is_file() && wanted.contains(&name)
                 })
                 .unwrap_or(false)

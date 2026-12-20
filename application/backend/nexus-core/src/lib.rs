@@ -67,14 +67,14 @@ use pdf_studio::{
 };
 use qr::{QrGenerateRequest, QrStudioManager};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use settings::{AppSettings, SettingsManager};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tempmail::{
-    models::{CreateMailboxRequest, DeleteMailboxRequest, DownloadAttachmentRequest},
     TempMailEngine,
+    models::{CreateMailboxRequest, DeleteMailboxRequest, DownloadAttachmentRequest},
 };
 use tempnumber::TempNumberManager;
 use vault::{PasswordGenOptions, VaultItemInput, VaultManager};
@@ -761,22 +761,86 @@ impl NexusEngine {
 
         // 1. Built-in modules & actions
         let modules = [
-            ("home", "Home Dashboard", "System telemetry, download speed & quick widgets"),
-            ("ai", "NEXUS AI (Qwen 3.5 / Ollama)", "Local Qwen 3.5 assistant, streaming reasoning, vision & code studio"),
-            ("media", "Universal Media Downloader", "YouTube, TikTok, Instagram, Facebook, X, Vimeo, SoundCloud and other sites"),
-            ("transfers", "NEXUS Transfers", "Send a file with a link that expires"),
-            ("live", "NEXUS Live", "Your own M3U and Xtream playlists, TV guide and favourites"),
-            ("downloads", "Advanced Download Manager", "Multi-thread queue, HTTP Range pause/resume, speed limits"),
-            ("converter", "Universal File Converter", "Video, Audio, Image, Document & Archive conversion suite"),
-            ("compressor", "Universal Compressor (Everything Compression)", "Compress PDFs, JPG/PNG/WebP images, MP4/MOV/WebM videos & ZIP folders"),
-            ("images-pdf", "PDF Studio Suite", "Compress PDFs, Images to PDF, Merge & Split, PDF to Images, Watermark & Metadata Cleaner"),
-            ("qr", "QR Studio", "Generate, style, validate & scan QR codes (PNG, SVG, PDF)"),
-            ("vault", "Private Vault (PC Vault)", "Argon2id + XChaCha20-Poly1305 encrypted password, login & notes manager"),
-            ("tempmail", "Temp Mail (Disposable & Catch-All Inbox)", "Multi-provider temporary email, smart OTP & link extraction, Private Custom-Domain IMAP"),
-            ("tempnumber", "Temp Number", "Public numbers that receive SMS codes"),
-            ("analyzer", "PC Analyzer", "Live CPU, GPU, RAM, Drives, Network, Startup & Storage diagnostics"),
-            ("cleaner", "Smart System Cleaner & Storage X-Ray", "Evidence-based GREEN/YELLOW/RED safe cleanup, SHA-256 duplicates, Storage X-Ray & Trash recovery"),
-            ("settings", "Settings & Personalization", "NEXUS Signature, Glassmorphism & Gold Sovereign themes, motion, limits & backups"),
+            (
+                "home",
+                "Home Dashboard",
+                "System telemetry, download speed & quick widgets",
+            ),
+            (
+                "ai",
+                "NEXUS AI (Qwen 3.5 / Ollama)",
+                "Local Qwen 3.5 assistant, streaming reasoning, vision & code studio",
+            ),
+            (
+                "media",
+                "Universal Media Downloader",
+                "YouTube, TikTok, Instagram, Facebook, X, Vimeo, SoundCloud and other sites",
+            ),
+            (
+                "transfers",
+                "NEXUS Transfers",
+                "Send a file with a link that expires",
+            ),
+            (
+                "live",
+                "NEXUS Live",
+                "Your own M3U and Xtream playlists, TV guide and favourites",
+            ),
+            (
+                "downloads",
+                "Advanced Download Manager",
+                "Multi-thread queue, HTTP Range pause/resume, speed limits",
+            ),
+            (
+                "converter",
+                "Universal File Converter",
+                "Video, Audio, Image, Document & Archive conversion suite",
+            ),
+            (
+                "compressor",
+                "Universal Compressor (Everything Compression)",
+                "Compress PDFs, JPG/PNG/WebP images, MP4/MOV/WebM videos & ZIP folders",
+            ),
+            (
+                "images-pdf",
+                "PDF Studio Suite",
+                "Compress PDFs, Images to PDF, Merge & Split, PDF to Images, Watermark & Metadata Cleaner",
+            ),
+            (
+                "qr",
+                "QR Studio",
+                "Generate, style, validate & scan QR codes (PNG, SVG, PDF)",
+            ),
+            (
+                "vault",
+                "Private Vault (PC Vault)",
+                "Argon2id + XChaCha20-Poly1305 encrypted password, login & notes manager",
+            ),
+            (
+                "tempmail",
+                "Temp Mail (Disposable & Catch-All Inbox)",
+                "Multi-provider temporary email, smart OTP & link extraction, Private Custom-Domain IMAP",
+            ),
+            (
+                "tempnumber",
+                "Temp Number",
+                "Public numbers that receive SMS codes",
+            ),
+            (
+                "analyzer",
+                "PC Analyzer",
+                "Live CPU, GPU, RAM, Drives, Network, Startup & Storage diagnostics",
+            ),
+            (
+                "cleaner",
+                "Smart System Cleaner & Storage X-Ray",
+                "Evidence-based GREEN/YELLOW/RED safe cleanup, SHA-256 duplicates, Storage X-Ray & Trash recovery",
+            ),
+            (
+                "settings",
+                "Settings & Personalization",
+                "NEXUS Signature, Glassmorphism & Gold Sovereign themes, motion, limits & backups",
+            ),
         ];
         for (id, title, sub) in modules {
             if title.to_lowercase().contains(&q) || sub.to_lowercase().contains(&q) {
@@ -1401,7 +1465,7 @@ impl NexusEngine {
                 Ok(json!({ "removed": n }))
             }
             "converter_stage_base64_file" => {
-                use base64::{engine::general_purpose::STANDARD as B64, Engine};
+                use base64::{Engine, engine::general_purpose::STANDARD as B64};
                 let filename = args
                     .get("filename")
                     .and_then(|v| v.as_str())
@@ -1593,7 +1657,7 @@ impl NexusEngine {
                 }))
             }
             "qr_scan_base64" => {
-                use base64::{engine::general_purpose::STANDARD as B64, Engine};
+                use base64::{Engine, engine::general_purpose::STANDARD as B64};
                 let data = args
                     .get("image_b64")
                     .and_then(|v| v.as_str())
@@ -2714,10 +2778,12 @@ mod tests {
             )
             .await
             .unwrap();
-        assert!(ok_prev["content"]
-            .as_str()
-            .unwrap()
-            .contains("Hello NEXUS Sandbox"));
+        assert!(
+            ok_prev["content"]
+                .as_str()
+                .unwrap()
+                .contains("Hello NEXUS Sandbox")
+        );
 
         // 5. Global search emits kind == "ai_conversation" AND target_id for AI deep-linking
         let created = engine

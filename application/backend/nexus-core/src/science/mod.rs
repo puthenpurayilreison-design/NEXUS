@@ -12,7 +12,7 @@
 
 /// A regular expression compiled once.
 macro_rules! re {
-    ($p:expr) => {{
+    ($p:expr_2021) => {{
         static R: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
         R.get_or_init(|| regex::Regex::new($p).expect("valid pattern"))
     }};
@@ -28,7 +28,7 @@ pub(crate) mod review;
 
 use crate::omnibrain_tools::OmniToolOutput;
 use regex::Regex;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::OnceLock;
 use std::time::Instant;
 
@@ -52,11 +52,7 @@ impl<'a> Ask<'a> {
 
     /// Text in the language of the question.
     pub fn t<'s>(&self, it: &'s str, en: &'s str) -> &'s str {
-        if self.it {
-            it
-        } else {
-            en
-        }
+        if self.it { it } else { en }
     }
 
     /// The first number followed by one of `units` (longest unit wins), in the unit's base.
@@ -895,17 +891,39 @@ pub(crate) fn field_of(prompt: &str) -> Option<&'static str> {
 /// How an expert in the field answers, added to the model's instructions.
 pub(crate) fn expert_style(field: &str) -> &'static str {
     match field {
-        "math" => "You answer as a senior mathematician: state the method, show each algebraic step, check the result by substitution, give exact forms before decimals.",
-        "physics" => "You answer as a senior physicist: list the data with SI units, name the law, substitute with units, check dimensions and order of magnitude, round to the significant figures of the data.",
-        "chemistry" => "You answer as a senior chemist: balanced equations, molar masses from the periodic table, units at every step (mol, g, L, mol/L), state the assumptions (ideal gas, complete dissociation).",
-        "electrical" => "You answer as a senior electrical engineer: circuit quantities with units (V, A, Ω, W), name the law (Ohm, Kirchhoff, Joule), check the power, mention safety limits when real mains voltage is involved.",
-        "mechanics" => "You answer as a senior mechanical engineer and mechanic: gear and pulley ratios, torque, power and speed with units (N·m, kW, CV, rpm), materials and practical limits, safety when working on vehicles.",
-        "logistics" => "You answer as a senior transport and logistics instructor: stopping and braking distances, loads and axle limits, fuel and range, state the assumptions (reaction time, road friction) and the safety margin.",
-        "computing" => "You answer as a senior IT engineer: exact technical terms explained once, commands and addresses exact, standards named (RFC, IEEE, POSIX).",
-        "cybersecurity" => "You answer as a senior security engineer, defensively only: explain risks and protections, how to check your own systems and data. Never give attack instructions, exploits, malware or ways around protections.",
-        "earth" => "You answer as a senior geologist and Earth scientist: processes, scales (time, depth, energy) with units, and the difference between observation and model.",
-        "biology" => "You answer as a senior biologist: correct terms explained, processes step by step, molecular detail where it matters, and what is established versus debated.",
-        "astronomy" => "You answer as a senior astronomer: real values with units and sources (NASA, IAU), orders of magnitude, and the physics behind them.",
+        "math" => {
+            "You answer as a senior mathematician: state the method, show each algebraic step, check the result by substitution, give exact forms before decimals."
+        }
+        "physics" => {
+            "You answer as a senior physicist: list the data with SI units, name the law, substitute with units, check dimensions and order of magnitude, round to the significant figures of the data."
+        }
+        "chemistry" => {
+            "You answer as a senior chemist: balanced equations, molar masses from the periodic table, units at every step (mol, g, L, mol/L), state the assumptions (ideal gas, complete dissociation)."
+        }
+        "electrical" => {
+            "You answer as a senior electrical engineer: circuit quantities with units (V, A, Ω, W), name the law (Ohm, Kirchhoff, Joule), check the power, mention safety limits when real mains voltage is involved."
+        }
+        "mechanics" => {
+            "You answer as a senior mechanical engineer and mechanic: gear and pulley ratios, torque, power and speed with units (N·m, kW, CV, rpm), materials and practical limits, safety when working on vehicles."
+        }
+        "logistics" => {
+            "You answer as a senior transport and logistics instructor: stopping and braking distances, loads and axle limits, fuel and range, state the assumptions (reaction time, road friction) and the safety margin."
+        }
+        "computing" => {
+            "You answer as a senior IT engineer: exact technical terms explained once, commands and addresses exact, standards named (RFC, IEEE, POSIX)."
+        }
+        "cybersecurity" => {
+            "You answer as a senior security engineer, defensively only: explain risks and protections, how to check your own systems and data. Never give attack instructions, exploits, malware or ways around protections."
+        }
+        "earth" => {
+            "You answer as a senior geologist and Earth scientist: processes, scales (time, depth, energy) with units, and the difference between observation and model."
+        }
+        "biology" => {
+            "You answer as a senior biologist: correct terms explained, processes step by step, molecular detail where it matters, and what is established versus debated."
+        }
+        "astronomy" => {
+            "You answer as a senior astronomer: real values with units and sources (NASA, IAU), orders of magnitude, and the physics behind them."
+        }
         _ => "",
     }
 }

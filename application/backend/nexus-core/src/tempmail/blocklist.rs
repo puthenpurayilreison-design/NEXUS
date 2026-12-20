@@ -28,8 +28,7 @@ pub const RUNTIME_FILENAME: &str = "tempmail_blocklist.txt";
 pub const RUNTIME_REFRESH_INTERVAL_SECS: u64 = 7 * 24 * 3600;
 
 /// Canonical upstream source for the runtime refresh.
-pub const UPSTREAM_URL: &str =
-    "https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf";
+pub const UPSTREAM_URL: &str = "https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf";
 
 fn embedded_set() -> &'static HashSet<String> {
     static SET: OnceLock<HashSet<String>> = OnceLock::new();
@@ -129,11 +128,7 @@ pub fn is_disposable_domain(domain: &str) -> bool {
 
 /// Truthful advisory label: `"clean"` | `"listed"`.
 pub fn radar_label_for(listed: bool) -> &'static str {
-    if listed {
-        "listed"
-    } else {
-        "clean"
-    }
+    if listed { "listed" } else { "clean" }
 }
 
 /// Aggregate advisory status for a set of radar flags:
