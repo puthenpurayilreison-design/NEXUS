@@ -136,7 +136,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `files/DropCard.tsx` | 94 | The empty bench: what goes in, and the buttons for who does not drag. |
 | `files/FileNav.tsx` | 27 | The three file tools are one step apart from each other. |
 | `files/FileThumb.tsx` | 33 | A small picture of a file: the picture itself, or a sheet with its format. |
-| `files/FormatPicker.tsx` | 141 | The button that says what a file becomes, and the sheet it opens. |
+| `files/FormatPicker.tsx` | 142 | The button that says what a file becomes, and the sheet it opens. |
 | `files/formats.ts` | 103 | What a format is good for, in a few words. |
 | `files/HeldRow.tsx` | 52 | A chosen file before the work starts. |
 | `files/JobList.tsx` | 234 | A finished or running job, the same for every tool. |
@@ -234,7 +234,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `PdfPages.tsx` | 94 | One page, drawn when it comes near the visible part of the list. |
 | `QuickLook.tsx` | 109 | Look at a finished file without leaving the page. |
 | `Rows.tsx` | 125 | Rows in one rounded box, with a title above and a remark below. |
-| `Showcase.tsx` | 70 | What a tool can do, shown instead of told: one small scene for each thing. |
+| `Showcase.tsx` | 91 | What a tool can do, shown instead of told: one small scene for each thing. |
 | `showcaseScenes.tsx` | 278 | The small scenes of Showcase. |
 | `SidebarNav.tsx` | 137 | The pages of the app. |
 | `Spotlight.tsx` | 224 | Ctrl+K. Everything is reachable without the mouse: arrows move, Enter opens. |
@@ -285,7 +285,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `analyzer.css` | 258 | the drawing of the computer |
 | `cleaner.css` | 190 | System Cleaner |
 | `credits.css` | 141 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
-| `files.css` | 163 | Converter and Compressor: one bench for both |
+| `files.css` | 208 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 105 | Glassmorphism. |
 | `home.css` | 276 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
@@ -294,11 +294,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media.css` | 432 | Media Downloader. |
 | `micro.css` | 125 | Small answers of the interface, the same on every page and in every theme. |
 | `pages.css` | 526 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
-| `pdf.css` | 153 | PDF Studio: pages on the left, one column of choices on the right |
+| `pdf.css` | 157 | PDF Studio: pages on the left, one column of choices on the right |
 | `phone.css` | 43 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
 | `shared.css` | 158 | shared parts: live chart, rings, activity pill, search, dialogs |
 | `shell.css` | 181 | The frame: the bar on the left, the bar above, the colour of each page. |
-| `showcase.css` | 160 | Small scenes that show what a tool can do (components/Showcase.tsx). |
+| `showcase.css` | 174 | Small scenes that show what a tool can do (components/Showcase.tsx). |
 | `tools.css` | 141 | Kinds, the form, the code: three panes of one window. |
 | `transfers.css` | 101 | Transfers window: a quiet send form, followed by real transfer receipts. |
 | `vault.css` | 200 | Private Vault |
@@ -379,7 +379,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `activity.rs` | 300 | everything NEXUS is working on right now, in one list. |
-| `ai.rs` | 5093 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
+| `ai.rs` | 5141 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `analyzer.rs` | 4107 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 462 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
 | `cleaner.rs` | 6237 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
@@ -393,8 +393,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ffmpeg.rs` | 497 | one way to look into media files and to run FFmpeg. |
 | `gallery.rs` | 235 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 757 | Load of every graphics card on Windows, each one on its own. |
-| `humanizer.rs` | 730 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2676 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `humanizer.rs` | 733 | Local prose editing with a literal preservation check. |
+| `lib.rs` | 2689 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2837 | NEXUS LIVE — Part B. |
 | `logging.rs` | 123 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 442 | One file over several connections. |
@@ -489,10 +489,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
 | `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
-| `mock_services.mjs` | 119 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
+| `mock_services.mjs` | 122 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
-| `myai.mjs` | 110 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
+| `myai.mjs` | 125 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
 | `ocr.mjs` | 91 | PDF Studio › Searchable: a photo of a page with Italian text becomes a searchable PDF, read in the page by the bundled OCR (no network). |
 | `ov.mjs` | 6 | Helper of the tests |
 | `overlays.mjs` | 26 | Pictures of everything that opens over a page: menus, panels, windows. |
@@ -764,4 +764,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-353 files, 141,209 lines. Made from the code of version 1.0.0.58.
+353 files, 141,376 lines. Made from the code of version 1.0.0.59.

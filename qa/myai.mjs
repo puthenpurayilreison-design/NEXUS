@@ -72,6 +72,21 @@ try {
   await p.getByText('collegato con la tua chiave.').last().waitFor({ timeout: 30000 });
   ok((await stats()).chats >= 1, 'answered by your service');
 
+  // 3b. A model that its service took out of service: another chosen one answers.
+  await rpc('myai_choose', { models: [{ provider: chosen[0].provider, model: 'nvidia/nemotron-3-ultra' }, { provider: chosen[0].provider, model: chosen[0].model }] });
+  await p.evaluate(() => window.dispatchEvent(new Event('nexus-myai-changed')));
+  const down = `api:${chosen[0].provider}:nvidia/nemotron-3-ultra`;
+  await p.waitForSelector(`[data-testid="ai-model-select"] option[value="${down}"]`, { state: 'attached' });
+  await t('ai-model-select').selectOption(down);
+  await t('ai-new-chat-btn').click();
+  const chatsBefore = (await stats()).chats;
+  await t('ai-composer-input').fill('Ciao di nuovo');
+  await t('ai-send-btn').click();
+  await p.getByText('collegato con la tua chiave.').last().waitFor({ timeout: 30000 });
+  ok((await stats()).chats === chatsBefore + 1, 'a model out of service: the next chosen one answers');
+  ok(!(await p.getByText('DEGRADED').count()), 'no raw error on screen');
+  await t('ai-model-select').selectOption(id);
+
   // 4. Humanizer with your AI (the edit arrives in a code fence).
   const edit = async (text) => {
     await t('humanizer-text').fill(text);

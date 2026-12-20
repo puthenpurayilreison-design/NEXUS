@@ -160,3 +160,48 @@
   .fw-way { order: 5; flex: 1 0 100%; }
   .fw-all { order: 5; flex: 1 0 100%; justify-content: space-between; }
 }
+
+/* ---- r58: how the file pages move ---------------------------------------------------------- */
+/* The page comes in in layers, as on a Mac when a window opens. */
+html:not([data-user-motion-off='true']) :is(.fw, .pd) > * { animation: fw-in 560ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+html:not([data-user-motion-off='true']) :is(.fw, .pd) > :nth-child(2) { animation-delay: 60ms; }
+html:not([data-user-motion-off='true']) :is(.fw, .pd) > :nth-child(3) { animation-delay: 120ms; }
+html:not([data-user-motion-off='true']) :is(.fw, .pd) > :nth-child(n + 4) { animation-delay: 170ms; }
+@keyframes fw-in { from { opacity: 0; transform: translateY(14px); filter: blur(4px); } }
+[data-nexus-theme='gold'] :is(.fw, .pd) > * { animation-name: fw-in-flat; }
+@keyframes fw-in-flat { from { opacity: 0; transform: translateY(14px); } }
+
+/* The empty bench: the drawing floats; when files come over it, it lifts to meet them. */
+html:not([data-user-motion-off='true']) .fw-drop .fw-scene { animation: fw-float 5.5s ease-in-out infinite; }
+@keyframes fw-float { 50% { transform: translateY(-5px); } }
+.fw-scene { transition: transform 420ms var(--nexus-ease-spring); }
+.fw-drop[data-over='true'] .fw-scene { animation: none; transform: translateY(-8px) scale(1.06); }
+.fw-drop { position: relative; }
+.fw-drop::after { content: ''; position: absolute; inset: 8px; border-radius: calc(var(--radius-card, 22px) - 6px); border: 2px dashed var(--nexus-accent-ink); opacity: 0; transform: scale(0.985); transition: opacity 200ms, transform 320ms var(--nexus-ease-spring); pointer-events: none; }
+.fw-drop[data-over='true']::after { opacity: 0.7; transform: none; }
+html:not([data-user-motion-off='true']) .fw-drop[data-over='true']::after { animation: fw-dash 900ms ease-in-out infinite alternate; }
+@keyframes fw-dash { to { opacity: 0.35; } }
+.fw-drop-do > * { transition: transform 260ms var(--nexus-ease-spring); }
+.fw-drop-do > *:hover { transform: translateY(-1px); }
+.fw-drop-do > *:active { transform: scale(0.96); }
+
+/* Work in progress: a light runs over the row; when it is done the row glows once. */
+.fw-jobs .dl-row { position: relative; overflow: hidden; }
+html:not([data-user-motion-off='true']) .fw-jobs .dl-row[data-status='running']::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--nexus-accent) 12%, transparent) 50%, transparent 70%); background-size: 220% 100%; animation: fw-run 1.6s linear infinite; }
+@keyframes fw-run { from { background-position: 130% 0; } to { background-position: -90% 0; } }
+html:not([data-user-motion-off='true']) .fw-jobs .dl-row[data-status='done'] { animation: fw-done 1100ms ease-out; }
+@keyframes fw-done { 0% { background: color-mix(in srgb, var(--status-success-text, #30d158) 16%, transparent); } 100% { background: transparent; } }
+html:not([data-user-motion-off='true']) .fw-jobs .dl-row[data-status='done'] .md-open { animation: fw-pop 520ms cubic-bezier(0.2, 1.6, 0.35, 1); }
+@keyframes fw-pop { from { transform: scale(0.6); opacity: 0; } }
+.fw-thumb { transition: transform 320ms var(--nexus-ease-spring); }
+.dl-row:hover .fw-thumb { transform: scale(1.06) rotate(-2deg); }
+
+/* The space saved arrives with a little bounce. */
+html:not([data-user-motion-off='true']) .fw-won { animation: fw-won 700ms cubic-bezier(0.2, 1.3, 0.35, 1) both; }
+@keyframes fw-won { from { opacity: 0; transform: translateY(18px) scale(0.97); } }
+
+/* Formats sheet opens from where it was asked, its tiles one after the other. */
+html:not([data-user-motion-off='true']) .fw-format-grid button { animation: fw-tile 380ms calc(var(--n, 0) * 18ms) cubic-bezier(0.2, 1, 0.3, 1) both; }
+@keyframes fw-tile { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
+.fw-format-grid button { transition: background-color 160ms, transform 220ms var(--nexus-ease-spring); }
+.fw-format-grid button:hover { transform: translateY(-1px); }

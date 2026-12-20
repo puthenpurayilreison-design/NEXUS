@@ -46,16 +46,37 @@ export const Showcase: React.FC<{ items: Shown[]; label: string; testId?: string
       window.clearTimeout(timer);
     };
   }, [items.length, still]);
+  const loop = useRef(0);
+  useEffect(() => () => window.clearInterval(loop.current), []);
   const again = (i: number) => {
     if (still) return;
     touched.current = true;
     setPlay((p) => ({ at: i, n: p.n + 1 }));
+    // Keeps playing while the pointer stays, like a Live Photo under the finger.
+    window.clearInterval(loop.current);
+    loop.current = window.setInterval(() => setPlay((p) => ({ at: i, n: p.n + 1 })), TURN_MS + 400);
+  };
+  const leave = (e: React.PointerEvent<HTMLButtonElement>) => {
+    window.clearInterval(loop.current);
+    e.currentTarget.style.removeProperty('--rx');
+    e.currentTarget.style.removeProperty('--ry');
+  };
+  // The tile leans toward the pointer and a light slides over its glass.
+  const tilt = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (still || e.pointerType !== 'mouse') return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    const st = e.currentTarget.style;
+    st.setProperty('--rx', `${((0.5 - y) * 7).toFixed(2)}deg`);
+    st.setProperty('--ry', `${((x - 0.5) * 9).toFixed(2)}deg`);
+    st.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+    st.setProperty('--my', `${(y * 100).toFixed(1)}%`);
   };
   return (
     <ul ref={box} className="sc" aria-label={label} data-testid={testId} style={{ '--sc-n': items.length } as React.CSSProperties}>
       {items.map((x, i) => (
         <li key={x.id} style={{ '--i': i } as React.CSSProperties}>
-          <button type="button" className="nx-card sc-tile" data-testid={x.testId} onClick={x.run} onPointerEnter={() => again(i)} onFocus={(e) => e.currentTarget.matches(':focus-visible') && again(i)}>
+          <button type="button" className="nx-card sc-tile" data-testid={x.testId} onClick={x.run} onPointerEnter={() => again(i)} onPointerMove={tilt} onPointerLeave={leave} onFocus={(e) => e.currentTarget.matches(':focus-visible') && again(i)}>
             <span className="sc-stage" data-play={play.at === i} key={play.at === i ? play.n : 'rest'} aria-hidden="true">
               {x.scene}
             </span>

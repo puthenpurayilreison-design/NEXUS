@@ -107,9 +107,10 @@ export const FormatPicker: React.FC<{
                 <div key={g.kind} role="radiogroup" aria-label={KIND_NAME[g.kind]}>
                   <h4>{KIND_NAME[g.kind]}</h4>
                   <div className="fw-format-grid">
-                    {g.formats.map((f) => (
+                    {g.formats.map((f, n) => (
                       <button
                         key={f}
+                        style={{ '--n': n } as React.CSSProperties}
                         type="button"
                         role="radio"
                         aria-checked={f === value}

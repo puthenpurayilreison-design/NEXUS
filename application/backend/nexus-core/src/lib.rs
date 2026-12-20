@@ -2268,29 +2268,42 @@ impl NexusEngine {
             // TEMP MAIL (Disposable Multi-Provider & Private Catch-All IMAP)
             // -----------------------------------------------------------------
             "humanize" => {
-                let req = serde_json::from_value(args)
-                    .map_err(|_| NexusError::Validation("Invalid editorial request.".into()))?;
                 let cfg = self.ai.get_config()?;
                 // The model of NEXUS AI edits: one of your AIs when it is chosen there, else local.
+                // If that one is out of service, your other chosen models try in turn.
                 let manual = cfg.routing_mode == "manual";
-                let target = match cfg
-                    .selected_model
-                    .strip_prefix("api:")
-                    .and_then(|r| r.split_once(':'))
-                    .filter(|_| manual)
-                {
-                    Some((pid, model)) => {
-                        let (p, key) = self.services.chat_target(pid)?;
-                        humanizer::Target::Api {
-                            base: p.base_url,
-                            key,
-                            model: model.to_string(),
-                            name: p.name,
+                let mut targets = Vec::new();
+                if let Some((pid, model)) = cfg.selected_model.strip_prefix("api:").and_then(|r| r.split_once(':')).filter(|_| manual) {
+                    let mut picks = vec![(pid.to_string(), model.to_string())];
+                    for m in self.services.chat_models().unwrap_or_default() {
+                        if let (Some(p), Some(md)) = (m["provider"].as_str(), m["model"].as_str()) {
+                            if !(p == pid && md == model) {
+                                picks.push((p.to_string(), md.to_string()));
+                            }
                         }
                     }
-                    None => humanizer::Target::Local,
-                };
-                self.humanizer.run(cfg, target, req).await
+                    for (p, md) in picks {
+                        let (prov, key) = self.services.chat_target(&p)?;
+                        targets.push(humanizer::Target::Api { base: prov.base_url, key, model: md, name: prov.name });
+                    }
+                }
+                if targets.is_empty() {
+                    targets.push(humanizer::Target::Local);
+                }
+                let mut first_err = None;
+                for target in targets {
+                    let req = serde_json::from_value(args.clone())
+                        .map_err(|_| NexusError::Validation("Invalid editorial request.".into()))?;
+                    match self.humanizer.run(cfg.clone(), target, req).await {
+                        Err(NexusError::Validation(m))
+                            if m.contains("out of service") || m.contains("did not answer") || m.contains(" answered ") =>
+                        {
+                            first_err.get_or_insert(NexusError::Validation(m));
+                        }
+                        r => return r,
+                    }
+                }
+                Err(first_err.unwrap_or_else(|| NexusError::Validation("No model answered.".into())))
             }
             "humanize_progress" | "humanize_cancel" => {
                 let id = uuid::Uuid::parse_str(required_id(&args)?)

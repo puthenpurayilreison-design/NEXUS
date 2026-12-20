@@ -2317,6 +2317,27 @@ impl AiManager {
                             cost_per_1k_output_usd: 0.0,
                         },
                     );
+                    // The other models you chose answer if this one is down (as NVIDIA's DEGRADED).
+                    for (n, m) in services.chat_models().unwrap_or_default().iter().enumerate() {
+                        let (Some(opid), Some(om)) = (m["provider"].as_str(), m["model"].as_str()) else { continue };
+                        if opid == pid && om == model.trim() {
+                            continue;
+                        }
+                        if let Ok((op, okey)) = services.chat_target(opid) {
+                            cfg_raw.fallback_providers.push(crate::omnibrain_router::OmniSecondaryProvider {
+                                id: format!("api-{opid}-{n}"),
+                                name: op.name.clone(),
+                                kind: "openai_compatible".into(),
+                                base_url: op.base_url.clone(),
+                                api_key: okey.unwrap_or_default(),
+                                default_model: om.to_string(),
+                                supports_vision: false,
+                                enabled: true,
+                                cost_per_1k_input_usd: 0.0,
+                                cost_per_1k_output_usd: 0.0,
+                            });
+                        }
+                    }
                     Some((id, model.trim().to_string()))
                 }
                 None => None,
@@ -3588,26 +3609,33 @@ impl AiManager {
             // 7B. Secondary OpenAI-Compatible Provider Failover (when primary Ollama failed or secondary was selected)
             let mut estimated_cost_usd = 0.0_f64;
             if !stream_succeeded {
-                let sec_candidate = if active_provider.starts_with("openai_compatible:") {
-                    let pid = active_provider.trim_start_matches("openai_compatible:");
-                    cfg_raw
-                        .fallback_providers
-                        .iter()
-                        .find(|p| p.enabled && p.id == pid)
-                        .cloned()
-                } else {
-                    cfg_raw
-                        .fallback_providers
-                        .iter()
-                        .find(|p| {
-                            p.enabled
-                                && !p.base_url.trim().is_empty()
-                                && (!task_profile.requires_vision || p.supports_vision)
-                        })
-                        .cloned()
-                };
-
-                if let Some(sec) = sec_candidate {
+                // The chosen service first, then your other chosen models while nothing is written.
+                let chosen_pid = active_provider
+                    .strip_prefix("openai_compatible:")
+                    .map(str::to_string);
+                let mut candidates: Vec<_> = cfg_raw
+                    .fallback_providers
+                    .iter()
+                    .filter(|p| {
+                        p.enabled
+                            && !p.base_url.trim().is_empty()
+                            && (!task_profile.requires_vision || p.supports_vision)
+                    })
+                    .cloned()
+                    .collect();
+                if let Some(pid) = &chosen_pid {
+                    candidates.sort_by_key(|p| &p.id != pid);
+                }
+                let mut failed: Vec<String> = Vec::new();
+                for sec in candidates {
+                    if stream_succeeded || !full_content.is_empty() {
+                        break;
+                    }
+                    if !failed.is_empty() {
+                        let _ = tx
+                            .send(json!({"type":"notice","message":format!("{} — trying {} · {}", failed.last().unwrap(), sec.default_model.rsplit('/').next().unwrap_or(&sec.default_model), sec.name)}).to_string() + "\n")
+                            .await;
+                    }
                     if active_provider == "ollama" {
                         escalated_from = Some(active_model.clone());
                     }
@@ -3702,7 +3730,12 @@ impl AiManager {
                             return;
                         }
                         Err(sec_err) => {
-                            last_error_str = sec_err;
+                            failed.push(sec_err.clone());
+                            last_error_str = if failed.len() > 1 {
+                                format!("None of your chosen models answered. {}", failed.join(" · "))
+                            } else {
+                                sec_err
+                            };
                         }
                     }
                 }
@@ -4525,7 +4558,22 @@ async fn stream_openai_compatible(
                         "{} says too many requests right now. Try again in a moment.",
                         provider.name
                     ),
-                    _ => format!("{} answered {code}: {msg}", provider.name),
+                    _ => {
+                        let detail = serde_json::from_str::<Value>(&body)
+                            .ok()
+                            .and_then(|v| v["detail"].as_str().map(String::from))
+                            .unwrap_or_else(|| msg.clone());
+                        let low = detail.to_ascii_lowercase();
+                        let short = provider.default_model.rsplit('/').next().unwrap_or(&provider.default_model).to_string();
+                        if low.contains("degraded") || low.contains("cannot be invoked") || low.contains("unavailable") || code == 503 {
+                            format!("{short} is out of service at {} right now. Choose another model.", provider.name)
+                        } else if low.contains("context") && low.contains("length") {
+                            format!("The chat is too long for {short}. Start a new chat or choose a model with more room.")
+                        } else {
+                            let d: String = detail.chars().take(140).collect();
+                            format!("{} answered {code}: {d}", provider.name)
+                        }
+                    }
                 };
                 if matches!(code, 429 | 500 | 502 | 503 | 504) && attempt < 2 {
                     tokio::time::sleep(Duration::from_secs(

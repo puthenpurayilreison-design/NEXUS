@@ -4,7 +4,25 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.58 (attuale)
+## 1.0.0.59 (attuale)
+
+### Novità
+
+- **Animazioni in Converter, Compressor e PDF Studio.**
+  - La pagina entra a strati, come una finestra del Mac.
+  - Le schede «Cosa si può fare» si inclinano in 3D verso il mouse, con un riflesso sul vetro, e la loro scena continua a muoversi finché ci stai sopra. A riposo i disegni fluttuano piano.
+  - Quando trascini file sulla pagina, il disegno si alza e compare un bordo tratteggiato che pulsa.
+  - Sulle righe in lavorazione scorre una luce; quando un file è pronto la riga si illumina e «Open» compare con un piccolo rimbalzo.
+  - I formati si aprono uno dopo l'altro. Lo spazio risparmiato arriva con un rimbalzo. Le schede di PDF Studio cambiano scorrendo.
+  - Con le animazioni spente nell'app resta tutto fermo; il tema Gold resta senza sfocatura.
+
+### Correzioni
+
+- **«NVIDIA2 answered 400 … DEGRADED function cannot be invoked».** NVIDIA aveva messo fuori servizio il modello scelto (nemotron-3-ultra-550b). Ora:
+  - se il modello scelto non risponde prima di scrivere, rispondono gli altri modelli che hai scelto in My AIs, uno dopo l'altro (anche in Humanizer);
+  - al posto del JSON grezzo appare «nemotron-3-ultra-550b is out of service at NVIDIA2 right now. Choose another model.».
+
+## 1.0.0.58
 
 ### Novità
 

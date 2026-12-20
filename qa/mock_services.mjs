@@ -95,6 +95,9 @@ async function openai(req, res, path, send) {
   if (path !== '/openai/v1/chat/completions') return send(404);
   const b = await body(req);
   gh.calls++;
+  if (b.model === 'nvidia/nemotron-3-ultra')
+    // As NVIDIA answers for a model it has taken out of service.
+    return send(400, { status: 400, title: 'Bad Request', detail: "Function id '948fe171': DEGRADED function cannot be invoked" });
   if (b.stream) {
     // NEXUS AI chat with one of your AIs: an answer streamed as Server-Sent Events, word by word.
     gh.chats = (gh.chats || 0) + 1;
