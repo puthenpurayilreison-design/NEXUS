@@ -164,6 +164,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/actions.tsx` | 65 | Everything that can be done with one entry, in the order of use. |
 | `media/BatchPanel.tsx` | 278 | Media Downloader, Several links: many links pasted at once, each read and saved. |
 | `media/Cover.tsx` | 84 | A picture that never leaves a broken frame. |
+| `media/DownloadFlow.tsx` | 305 | The file on its way, drawn in the colours and shapes of where it comes from. |
 | `media/EngineDialog.tsx` | 129 | The programs behind the downloader: what they are for and how old they are. |
 | `media/GetButton.tsx` | 166 | One answer for one or many files asked for together. |
 | `media/Library.tsx` | 225 | The last things saved, in one row, under an empty link field. |
@@ -172,10 +173,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/model.ts` | 266 | Media Downloader helpers: names of formats and qualities, the last choice, and errors of sites in plain words. |
 | `media/PlatformShow.tsx` | 240 | One world per platform, drawn behind the link. |
 | `media/PlaylistPicker.tsx` | 132 | Every item of a playlist, or every picture of a page. |
-| `media/QueuePanel.tsx` | 199 | Finished since NEXUS was opened: older ones live in the library. |
-| `media/ResultCard.tsx` | 439 | Media Downloader: what was found at a link, with the choice of format and quality. |
+| `media/QueuePanel.tsx` | 207 | The ring of a download in the colour of where it comes from. |
+| `media/ResultCard.tsx` | 449 | Media Downloader: what was found at a link, with the choice of format and quality. |
 | `media/SponsorOptions.tsx` | 99 | One saved YouTube chapter preference shared by the media card and Settings. |
-| `media/stage3d.ts` | 358 | The worlds behind a link, in three dimensions. |
+| `media/stage3d.ts` | 387 | The worlds behind a link, in three dimensions. |
 | `media/StageScene.tsx` | 354 | The signature scenes of the link stage (, ), moved here unchanged in their choreography. |
 | `media/stageThemes.ts` | 188 | The look of the link stage per platform. |
 | `MediaDownloader.tsx` | 396 | Media Downloader page: the link, the world of its platform, the options, the queue and the library. |
@@ -308,7 +309,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `humanizer.css` | 49 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `imgworkshop.css` | 145 | NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right. |
 | `island.css` | 86 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
-| `media.css` | 432 | Media Downloader. |
+| `media.css` | 437 | Media Downloader. |
 | `micro.css` | 125 | Small answers of the interface, the same on every page and in every theme. |
 | `pages.css` | 526 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
 | `pdf.css` | 157 | PDF Studio: pages on the left, one column of choices on the right |
@@ -788,4 +789,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-376 files, 146,764 lines. Made from the code of version 1.0.0.62.
+377 files, 147,121 lines. Made from the code of version 1.0.0.62.
