@@ -179,6 +179,8 @@ Dalla 1.0.0.48 tutta l'app segue lo stesso disegno, in stile Apple. Per una cosa
 | un movimento | le molle di **NEXUS Motion** in `index.css`: `var(--nx-spring)` (~560 ms, un filo oltre e torna), `var(--nx-snap)` (~420 ms, senza oltre), `var(--nx-bounce)` (piccoli rimbalzi). In JS `NX_SPRING` / `NX_SNAP` da `utils/motion.ts`. Niente `cubic-bezier` nuovi |
 | una percentuale da far vedere | `<ActivityRing value color />` da `components/ActivityRing.tsx` (come gli anelli di Attività) |
 | il carico di ogni core nel tempo | `<CoreGraph values columns />` da `components/CoreGraph.tsx` (come la Cronologia CPU di Monitoraggio Attività; la storia viene da `modules/analyzer/coreLog.ts`) |
+| far vedere cosa fa uno strumento (schermata vuota) | `<Showcase items />` da `components/Showcase.tsx` con le scene di `components/showcaseScenes.tsx` e `components/showcaseTools.tsx` (SVG 240 × 132, i movimenti sono classi di `styles/showcase.css`; niente animazioni infinite) |
+| un download che arriva, nello stile della piattaforma | `<DownloadFlow platform pct speed done />` da `modules/media/DownloadFlow.tsx` |
 
 **Un messaggio nell'isola**
 

@@ -16,6 +16,22 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 - **BG Remover usa la scheda grafica.** Con ONNX Runtime Web 1.21 e IMG.LY 1.7 il ritaglio va su WebGPU quando il computer ce l'ha, quindi dovrebbe metterci pochi secondi invece di 15 (qui l'ho potuto provare solo senza scheda grafica). Senza scheda grafica usa il processore, come prima.
 - **Core del processore come su Mac.** Su Home e in PC Analyzer ogni core ha il suo piccolo grafico dell'ultimo minuto, come la Cronologia CPU di Monitoraggio Attività: barre che salgono dal basso, righe guida, il valore di adesso nell'angolo e il dettaglio passandoci sopra. Prima erano rettangoli pieni.
 - **NEXUS Transfers** ha il titolo al centro della barra, come le altre pagine a finestra.
+- **Ogni strumento ha la sua presentazione animata.** Le scene che si muovono una volta all'apertura e di nuovo quando ci passi sopra (prima solo in Convertitore, Compressore, PDF Studio, Media Downloader e NEXUS AI) adesso ci sono anche in:
+  - **NEXUS Security**: Hide (sfocatura a quadretti, ricerca dei dati privati, PDF appiattito) e Lock (sigillo, Argon2id, file chiave);
+  - **ImgWorkshop**: ritaglio, poster, titoli con l'AI, livelli;
+  - **Transfers**: link, codice QR, scadenza;
+  - **Download Manager**: pausa e ripresa, limite di velocità, pulsante del browser;
+  - **Temp Mail**, **Temp Number** e **NEXUS LIVE**.
+  Cliccare una scena fa la cosa che mostra. A riposo è tutto fermo, come vuole il test "quiet".
+- **Media Downloader: il download ha l'aspetto della piattaforma.**
+  - Sotto il pulsante c'è una barra che si riempie con la percentuale vera, e lungo la barra viaggiano oggetti della piattaforma: fotogrammi con il tasto play per YouTube, note sdoppiate ciano e rosso per TikTok, anelli delle storie per Instagram, fumetti per Facebook, righe di post per X, pacchetti per gli altri siti.
+  - Vanno più veloci quando il download è più veloce. Se la dimensione non si conosce ancora seguono una luce che scorre. All'arrivo c'è un piccolo scoppio.
+  - L'animazione si ferma da sola appena non c'è più niente da mostrare.
+  - Anche gli anelli della coda prendono il colore della piattaforma.
+- **Mondi 3D di YouTube e TikTok più ricchi.**
+  - YouTube: dietro i video ora scorre un arco di miniature "a seguire".
+  - TikTok: ai bordi salgono due colonne di feed, e dai telefoni volano cuori come nelle dirette.
+  - Il centro resta libero per il testo.
 
 ### Correzioni
 
