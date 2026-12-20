@@ -246,7 +246,7 @@ fn unpack_members(archive: &Path, members: &[&str], dest: &Path) -> NexusResult<
         let index = (0..zip.len()).find(|i| {
             zip.by_index(*i)
                 .map(|f| {
-                    let name = f.name().rsplit('/').next().unwrap_or("").to_string();
+                    let name = f.name().map(|n| n.rsplit('/').next().unwrap_or("").to_string()).unwrap_or_default();
                     f.is_file() && wanted.contains(&name)
                 })
                 .unwrap_or(false)
@@ -474,7 +474,7 @@ impl MediaEngine {
     ) -> NexusResult<PathBuf> {
         let dir = managed_dir();
         std::fs::create_dir_all(&dir)?;
-        let client = reqwest::Client::builder()
+        let client = crate::http()
             .user_agent("NEXUS-Desktop-Toolbox/1.0")
             .connect_timeout(Duration::from_secs(15))
             .build()

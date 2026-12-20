@@ -35,7 +35,6 @@ export async function loadPdfDocument(source: File | ArrayBuffer | Uint8Array) {
 
   const loadingTask = pdfjsLib.getDocument({
     data: bytes,
-    isEvalSupported: false,
     useSystemFonts: true,
   });
   return await loadingTask.promise;
@@ -66,6 +65,7 @@ export async function renderPdfPageThumbnail(
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   await page.render({
+    canvas,
     canvasContext: ctx,
     viewport,
     background: 'rgb(255,255,255)',
@@ -120,6 +120,7 @@ export async function renderPdfPageHighDpi(
   ctx.fillRect(0, 0, widthPx, heightPx);
 
   await page.render({
+    canvas,
     canvasContext: ctx,
     viewport,
     background: 'rgb(255,255,255)',

@@ -136,7 +136,7 @@ impl TempNumberManager {
         let mgr = Self {
             db,
             logger,
-            http: reqwest::Client::builder()
+            http: crate::http()
                 .timeout(Duration::from_secs(30))
                 .user_agent(concat!(
                     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 ",

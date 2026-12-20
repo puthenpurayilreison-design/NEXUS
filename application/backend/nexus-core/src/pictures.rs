@@ -490,7 +490,11 @@ pub fn draw_grid(
     px: u32,
     paper: Option<[u8; 4]>,
 ) -> NexusResult<image::RgbaImage> {
-    let tree = resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default())
+    let tree = resvg::usvg::Tree::from_data(
+        svg.as_bytes(),
+        &resvg::usvg::Options::default(),
+        &resvg::usvg::Resolvers::default(),
+    )
         .map_err(|e| NexusError::Internal(format!("drawing: {e}")))?;
     let mut map = resvg::tiny_skia::Pixmap::new(px, px)
         .ok_or_else(|| NexusError::Internal("drawing size".into()))?;
@@ -519,15 +523,18 @@ fn plain_pixels(map: &resvg::tiny_skia::Pixmap) -> image::RgbaImage {
 }
 
 fn draw_svg_data(bytes: &[u8], folder: Option<&Path>) -> NexusResult<DynamicImage> {
-    let mut opt = resvg::usvg::Options {
+    let opt = resvg::usvg::Options {
         resources_dir: folder.map(Path::to_path_buf),
         ..Default::default()
     };
-    // Without fonts every word in the drawing disappears.
+    // Without fonts every word in the drawing disappears. The computer's fonts are read once.
+    static FONTS: std::sync::LazyLock<resvg::usvg::FontdbResolver> =
+        std::sync::LazyLock::new(resvg::usvg::FontdbResolver::system);
+    let mut res = resvg::usvg::Resolvers::default();
     if bytes.windows(5).any(|w| w == b"<text") {
-        opt.fontdb_mut().load_system_fonts();
+        res.font = &*FONTS;
     }
-    let tree = resvg::usvg::Tree::from_data(bytes, &opt)
+    let tree = resvg::usvg::Tree::from_data(bytes, &opt, &res)
         .map_err(|e| NexusError::Conversion(format!("This drawing cannot be read: {e}")))?;
     let (w, h) = (tree.size().width(), tree.size().height());
     let long = w.max(h).max(1.0);

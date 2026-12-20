@@ -338,7 +338,7 @@ impl Humanizer {
         target: Target,
         req: Request,
     ) -> NexusResult<Value> {
-        let http = reqwest::Client::builder()
+        let http = crate::http()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(300))

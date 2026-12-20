@@ -1,12 +1,28 @@
 //! r43 - text, tables, Word files and simple PDF pages for the converter.
 
 use crate::error::{NexusError, NexusResult};
-use printpdf::{BuiltinFont, IndirectFontRef, Mm, PdfDocument};
+use printpdf::{
+    BuiltinFont, Mm, Op, ParsedFont, PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point, Pt,
+    TextItem,
+};
 use quick_xml::events::Event;
 use quick_xml::Reader as XmlReader;
+
 use std::io::{BufWriter, Read, Write};
 use std::path::Path;
 use zip::write::SimpleFileOptions;
+
+/// The text an entity like `&amp;` or `&#233;` stands for. Since quick-xml 0.38 they come as
+/// their own event, after and before the plain text around them.
+pub(crate) fn xml_entity(r: &quick_xml::events::BytesRef<'_>) -> String {
+    if let Ok(Some(c)) = r.resolve_char_ref() {
+        return c.to_string();
+    }
+    let name: &str = r.as_ref();
+    quick_xml::escape::resolve_predefined_entity(name)
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("&{name};"))
+}
 
 pub enum Content {
     Text(String),
@@ -201,33 +217,30 @@ fn docx_text(xml: &str) -> NexusResult<String> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) => match e.name().as_ref() {
-                b"w:t" => shown = true,
-                b"w:tc" => cell += 1,
+                "w:t" => shown = true,
+                "w:tc" => cell += 1,
                 _ => {}
             },
-            Ok(Event::Text(t)) if shown => {
-                if let Ok(s) = t.unescape() {
-                    out.push_str(&s);
-                }
-            }
+            Ok(Event::Text(t)) if shown => out.push_str(&t.xml10_content()),
+            Ok(Event::GeneralRef(r)) if shown => out.push_str(&xml_entity(&r)),
             Ok(Event::Empty(e)) => match e.name().as_ref() {
-                b"w:tab" => out.push('\t'),
-                b"w:br" | b"w:cr" => out.push('\n'),
-                b"w:noBreakHyphen" => out.push('-'),
-                b"w:p" if cell == 0 => out.push('\n'),
+                "w:tab" => out.push('\t'),
+                "w:br" | "w:cr" => out.push('\n'),
+                "w:noBreakHyphen" => out.push('-'),
+                "w:p" if cell == 0 => out.push('\n'),
                 _ => {}
             },
             Ok(Event::End(e)) => match e.name().as_ref() {
-                b"w:t" => shown = false,
-                b"w:p" => out.push(if cell > 0 { ' ' } else { '\n' }),
-                b"w:tc" => {
+                "w:t" => shown = false,
+                "w:p" => out.push(if cell > 0 { ' ' } else { '\n' }),
+                "w:tc" => {
                     cell = cell.saturating_sub(1);
                     while out.ends_with(' ') {
                         out.pop();
                     }
                     out.push('\t');
                 }
-                b"w:tr" => {
+                "w:tr" => {
                     if out.ends_with('\t') {
                         out.pop();
                     }
@@ -492,24 +505,19 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
         remark = Some("Emoji were left out: the PDF writer has no colour font.".to_string());
     }
 
-    let (doc, page, layer) = PdfDocument::new(title, Mm(PAGE.0), Mm(PAGE.1), "Text");
+    let mut doc = PdfDocument::new(title);
     let plain = all.chars().all(|c| c.is_control() || built_in(c));
-    let (font, face): (IndirectFontRef, Option<Face>) = if plain {
-        (
-            doc.add_builtin_font(BuiltinFont::Helvetica).map_err(bad)?,
-            None,
-        )
+    let (font, face): (PdfFontHandle, Option<Face>) = if plain {
+        (PdfFontHandle::Builtin(BuiltinFont::Helvetica), None)
     } else {
         let f = system_font(&all).ok_or_else(|| {
             NexusError::Conversion(
                 "No font on this computer has every letter of this text. Convert it to DOCX instead.".into(),
             )
         })?;
-        (
-            doc.add_external_font(std::io::Cursor::new(f.data.clone()))
-                .map_err(bad)?,
-            Some(f),
-        )
+        let parsed = ParsedFont::from_bytes(&f.data, 0, &mut Vec::new())
+            .ok_or_else(|| NexusError::Conversion("The font of this text cannot be read.".into()))?;
+        (PdfFontHandle::External(doc.add_font(&parsed)), Some(f))
     };
     let width = move |c: char| match &face {
         Some(f) => f.width.get(&c).copied().unwrap_or(500.0),
@@ -576,24 +584,33 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
     let per_page = ((PAGE.1 - 2.0 * MARGIN) / LEADING_MM) as usize;
     let empty = vec![vec![(0.0, String::new())]];
     let source = if lines.is_empty() { &empty } else { &lines };
-    for (i, chunk) in source.chunks(per_page).enumerate() {
-        let (p, l) = if i == 0 {
-            (page, layer)
-        } else {
-            doc.add_page(Mm(PAGE.0), Mm(PAGE.1), "Text")
-        };
-        let on = doc.get_page(p).get_layer(l);
+    let mut pages = Vec::new();
+    for chunk in source.chunks(per_page) {
+        let mut ops = vec![
+            Op::StartTextSection,
+            Op::SetFont { font: font.clone(), size: Pt(SIZE) },
+        ];
+        let mut at = (0.0f32, 0.0f32);
         for (n, line) in chunk.iter().enumerate() {
             let y = PAGE.1 - MARGIN - 4.0 - n as f32 * LEADING_MM;
             for (x, t) in line {
                 if !t.is_empty() {
-                    on.use_text(t.as_str(), SIZE, Mm(MARGIN + x), Mm(y), &font);
+                    // `Td` moves from the start of the line before, so the step is relative.
+                    let to = (MARGIN + x, y);
+                    ops.push(Op::SetTextCursor { pos: Point::new(Mm(to.0 - at.0), Mm(to.1 - at.1)) });
+                    ops.push(Op::ShowText { items: vec![TextItem::Text(t.clone())] });
+                    at = to;
                 }
             }
         }
+        ops.push(Op::EndTextSection);
+        pages.push(PdfPage::new(Mm(PAGE.0), Mm(PAGE.1), ops));
     }
-    doc.save(&mut BufWriter::new(std::fs::File::create(dst)?))
-        .map_err(bad)?;
+    doc.with_pages(pages);
+    let bytes = doc.save(&PdfSaveOptions::default(), &mut Vec::new());
+    let mut out = BufWriter::new(std::fs::File::create(dst)?);
+    out.write_all(&bytes)?;
+    out.flush()?;
     Ok(remark)
 }
 

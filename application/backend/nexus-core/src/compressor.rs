@@ -1838,7 +1838,7 @@ impl CompressorManager {
             let page_dict = dictionary! {
                 "Type" => "Page",
                 "Parent" => pages_id,
-                "MediaBox" => vec![0.into(), 0.into(), Object::Real(page_w), Object::Real(page_h)],
+                "MediaBox" => vec![0.into(), 0.into(), Object::Real(page_w as f64), Object::Real(page_h as f64)],
                 "Resources" => resources,
                 "Contents" => content_id,
             };
@@ -1949,7 +1949,7 @@ fn palette_png(img: &image::RgbaImage, colors: usize) -> Option<Vec<u8>> {
     let mut enc = png::Encoder::new(&mut made, w, h);
     enc.set_color(png::ColorType::Indexed);
     enc.set_depth(png::BitDepth::Eight);
-    enc.set_compression(png::Compression::Best);
+    enc.set_compression(png::Compression::High);
     enc.set_palette(
         map.as_chunks::<4>()
             .0
@@ -2115,9 +2115,9 @@ mod tests {
         for (i, (name, data)) in want.iter().enumerate() {
             let mut f = z.by_index(i).unwrap();
             assert!(
-                f.name() == name || f.name().starts_with("a/same"),
+                f.name().unwrap() == *name || f.name().unwrap().starts_with("a/same"),
                 "{}",
-                f.name()
+                f.name().unwrap()
             );
             let mut got = Vec::new();
             f.read_to_end(&mut got).unwrap();
@@ -2825,7 +2825,7 @@ mod tests {
         CompressorManager::pack_items(&items, &dst, "balanced", &mut |p| top = p, &|| false)
             .unwrap();
         let z = zip::ZipArchive::new(File::open(&dst).unwrap()).unwrap();
-        let mut names: Vec<&str> = z.file_names().collect();
+        let mut names: Vec<String> = z.file_names().map(|n| n.unwrap().into_owned()).collect();
         names.sort();
         assert_eq!(names, ["a (2).txt", "a.txt", "evil.txt", "x/b.txt"]);
         assert!(top > 70.0);

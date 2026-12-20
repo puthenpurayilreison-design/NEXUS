@@ -1962,7 +1962,7 @@ export const GlassModal: React.FC<{
         initial={still ? false : { opacity: 0, scale: 0.8, ...from.current }}
         animate={open ? { opacity: 1, scale: 1, x: 0, y: 0 } : { opacity: 0, scale: 0.9, x: from.current.x * 0.4, y: from.current.y * 0.4 }}
         transition={still ? { duration: 0 } : open ? { type: 'spring', stiffness: 400, damping: 34, opacity: { duration: 0.16 } } : { duration: 0.2, ease: [0.4, 0, 1, 1] }}
-        className={`nx-modal nexus-floating-surface rounded-2xl w-full ${shown.maxWidth} outline-none`}
+        className={`nx-modal nexus-floating-surface rounded-2xl w-full ${shown.maxWidth} outline-hidden`}
         onClick={(e) => e.stopPropagation()}
         onInput={(e) => {
           if ((e.target as HTMLElement).matches(WRITTEN)) written.current = true;

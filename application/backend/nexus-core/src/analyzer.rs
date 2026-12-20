@@ -1737,11 +1737,12 @@ impl PcAnalyzer {
 
     #[cfg(not(target_os = "windows"))]
     pub fn new() -> Self {
-        let mut sys = System::new_all();
+        // sysinfo 0.40 says when a part cannot be read; on Linux and macOS they all can.
+        let mut sys = System::new_all().expect("sysinfo: system");
         sys.refresh_cpu_all();
-        let disks = Disks::new_with_refreshed_list();
-        let networks = Networks::new_with_refreshed_list();
-        let components = Components::new_with_refreshed_list();
+        let disks = Disks::new_with_refreshed_list().expect("sysinfo: disks");
+        let networks = Networks::new_with_refreshed_list().expect("sysinfo: networks");
+        let components = Components::new_with_refreshed_list().expect("sysinfo: components");
 
         Self {
             state: Arc::new(Mutex::new(AnalyzerState {
@@ -2057,11 +2058,11 @@ impl PcAnalyzer {
         guard.sys.refresh_cpu_all();
         guard.sys.refresh_memory();
         if include_processes {
-            guard.sys.refresh_processes(sysinfo::ProcessesToUpdate::All);
+            guard.sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
         }
-        guard.disks.refresh_list();
-        guard.networks.refresh();
-        guard.components.refresh();
+        guard.disks.refresh(true);
+        guard.networks.refresh(true);
+        guard.components.refresh(true);
         guard.last_net_sample = Instant::now();
 
         let cpus = guard.sys.cpus();
@@ -2078,7 +2079,7 @@ impl PcAnalyzer {
         let freq_mhz = cpus.first().map(|c| c.frequency()).unwrap_or(0);
         let per_core: Vec<f32> = cpus
             .iter()
-            .map(|c| (c.cpu_usage() * 10.0).round() / 10.0)
+            .map(|c| (c.usage() * 10.0).round() / 10.0)
             .collect();
         let global_cpu = (guard.sys.global_cpu_usage() * 10.0).round() / 10.0;
 
@@ -2095,14 +2096,14 @@ impl PcAnalyzer {
                     || l.contains("coretemp")
                     || l.contains("k10temp")
             })
-            .map(|c| c.temperature())
+            .and_then(|c| c.temperature())
             .filter(|t| t.is_finite() && *t > 0.0 && *t < 150.0);
 
         let cpu = CpuTelemetry {
             model: cpu_model,
             vendor: cpu_vendor,
             architecture: std::env::consts::ARCH.to_string(),
-            physical_cores: guard.sys.physical_core_count(),
+            physical_cores: System::physical_core_count().ok(),
             logical_cores: logical_cpus_len,
             frequency_mhz: freq_mhz,
             max_frequency_mhz: guard.static_cpu.max_frequency_mhz,
@@ -2146,7 +2147,7 @@ impl PcAnalyzer {
 
         // Drives
         let mut drives = Vec::new();
-        for d in guard.disks.list() {
+        for d in guard.disks.iter() {
             let kind = d.file_system().to_string_lossy();
             let seen = drives
                 .iter()
@@ -2196,6 +2197,7 @@ impl PcAnalyzer {
         let mut total_rx_bps = 0u64;
         let mut total_tx_bps = 0u64;
         for (iface, data) in guard.networks.iter() {
+            let iface = iface.to_string_lossy().into_owned();
             let lower = iface.to_lowercase();
             let is_loopback = iface == "lo" || lower.contains("loopback");
             if is_loopback {
@@ -2206,7 +2208,7 @@ impl PcAnalyzer {
             total_rx_bps += rx_bps;
             total_tx_bps += tx_bps;
 
-            let sys_net = Path::new("/sys/class/net").join(iface);
+            let sys_net = Path::new("/sys/class/net").join(&iface);
             let oper_state = std::fs::read_to_string(sys_net.join("operstate"))
                 .ok()
                 .map(|s| {
@@ -2288,7 +2290,7 @@ impl PcAnalyzer {
             .filter(|p| p.thread_kind().is_none())
             .collect();
         let process_count = all_procs.len();
-        let boot_secs = System::boot_time();
+        let boot_secs = System::boot_time().unwrap_or(0);
         let boot_time_utc = if boot_secs > 0 {
             Utc.timestamp_opt(boot_secs as i64, 0)
                 .single()
@@ -2298,14 +2300,14 @@ impl PcAnalyzer {
         };
 
         let specs = SystemSpecs {
-            os_name: System::name().unwrap_or_else(|| std::env::consts::OS.to_string()),
-            os_version: System::os_version().unwrap_or_else(|| "Unknown".into()),
+            os_name: System::name().unwrap_or_else(|_| std::env::consts::OS.to_string()),
+            os_version: System::os_version().unwrap_or_else(|_| "Unknown".into()),
             long_os_version: System::long_os_version()
-                .unwrap_or_else(|| std::env::consts::OS.to_string()),
-            kernel_version: System::kernel_version().unwrap_or_else(|| "Unknown".into()),
-            hostname: System::host_name().unwrap_or_else(|| "localhost".into()),
+                .unwrap_or_else(|_| std::env::consts::OS.to_string()),
+            kernel_version: System::kernel_version().unwrap_or_else(|_| "Unknown".into()),
+            hostname: System::host_name().unwrap_or_else(|_| "localhost".into()),
             arch: std::env::consts::ARCH.to_string(),
-            uptime_secs: System::uptime(),
+            uptime_secs: System::uptime().unwrap_or(0),
             boot_time_utc,
             timezone: Local::now().format("%Z (UTC%:z)").to_string(),
             logical_cpus: logical_cpus_len,

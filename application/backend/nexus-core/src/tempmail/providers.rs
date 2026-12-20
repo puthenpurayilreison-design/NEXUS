@@ -12,8 +12,7 @@ use crate::tempmail::models::{DomainOption, ProviderCapabilities, ProviderHealth
 use base64::Engine;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use futures_util::StreamExt;
-use rand::rngs::OsRng;
-use rand::Rng;
+use rand::RngExt;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -79,21 +78,21 @@ pub struct RemoteAttachmentDescriptor {
 pub fn generate_csprng_username(len: usize) -> String {
     const FIRST: &[u8] = b"abcdefghjkmnpqrstuvwxyz";
     const REST: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
-    let mut rng = OsRng;
+    let mut rng = crate::os_rng();
     let target_len = len.clamp(8, 24);
     let mut out = String::with_capacity(target_len);
-    out.push(FIRST[rng.gen_range(0..FIRST.len())] as char);
+    out.push(FIRST[rng.random_range(0..FIRST.len())] as char);
     for _ in 1..target_len {
-        out.push(REST[rng.gen_range(0..REST.len())] as char);
+        out.push(REST[rng.random_range(0..REST.len())] as char);
     }
     out
 }
 
 pub fn generate_csprng_password() -> String {
     const CHARSET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
-    let mut rng = OsRng;
+    let mut rng = crate::os_rng();
     (0..24)
-        .map(|_| CHARSET[rng.gen_range(0..CHARSET.len())] as char)
+        .map(|_| CHARSET[rng.random_range(0..CHARSET.len())] as char)
         .collect()
 }
 
@@ -3907,7 +3906,7 @@ mod best_domain_tests {
         // Registry construction is not needed for the pure ranking helper;
         // build via the standard constructor used across tests.
         ProviderRegistry::new(
-            reqwest::Client::new(),
+            crate::http_client(),
             CredentialVault::new(&std::env::temp_dir().join("nexus_r18_domtest")).expect("vault"),
         )
     }

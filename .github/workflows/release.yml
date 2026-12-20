@@ -23,14 +23,14 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: mkdir -p /tmp/report && echo "Still running." > /tmp/report/report.md && bash scripts/ci/report.sh /tmp/report running
 
   engine-tests-linux:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: cargo test -p nexus-core
         working-directory: application/backend
         shell: bash
@@ -69,7 +69,7 @@ jobs:
             MSG=$({ grep -h -A8 "^failures:" "$RUNNER_TEMP"/*.txt 2>/dev/null; grep -h -B2 -A6 "panicked at" "$RUNNER_TEMP"/*.txt 2>/dev/null; grep -h "^test .* FAILED\|FAILED\|^error\[" "$RUNNER_TEMP"/*.txt 2>/dev/null; } | head -n 90 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
             echo "::error title=engine-tests-linux failed::$MSG"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: engine-tests-linux
@@ -83,7 +83,7 @@ jobs:
       TEMP: 'C:\Users\runneradmin\AppData\Local\Temp\nexus-ci-longpath-tests'
       TMP: 'C:\Users\runneradmin\AppData\Local\Temp\nexus-ci-longpath-tests'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: cargo test -p nexus-core (release, long TEMP)
         working-directory: application/backend
         shell: bash
@@ -121,7 +121,7 @@ jobs:
           fi
           ERR=$(grep -m1 -E "^error(\[|:)" "$RUNNER_TEMP"/*.txt 2>/dev/null | head -c 1500 || true)
           if [ -n "$ERR" ]; then echo "::error title=engine-tests-windows compile::$ERR"; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: engine-tests-windows
@@ -132,7 +132,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: install wine, xvfb, mingw-w64
         run: |
           sudo apt-get update
@@ -167,7 +167,7 @@ jobs:
             echo "::notice title=wine protocol result::$MSG"
           fi
           exit "$EC"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: wine-protocol
@@ -178,10 +178,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - name: install system deps
         run: |
           sudo apt-get update
@@ -229,7 +229,7 @@ jobs:
             echo "::notice title=browser-e2e suites::$MSG"
           fi
           exit "$EC"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: browser-e2e
@@ -243,10 +243,10 @@ jobs:
     needs: [engine-tests-linux, wine-shutdown]
     runs-on: ubuntu-24.04 # decides the oldest glibc the program starts on
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - name: frontend build
         working-directory: application/frontend
         shell: bash
@@ -277,7 +277,7 @@ jobs:
           (cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/installers/NEXUS-Linux-${{ env.V }}.zip" NEXUS-Linux)
           unzip -l installers/NEXUS-Linux-${{ env.V }}.zip
           sha256sum installers/NEXUS-Linux-${{ env.V }}.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: NEXUS-Linux-${{ env.V }}
           path: installers/NEXUS-Linux-${{ env.V }}.zip
@@ -294,10 +294,10 @@ jobs:
     steps:
       - name: keep LF line endings
         run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - name: frontend build
         working-directory: application/frontend
         shell: bash
@@ -338,7 +338,7 @@ jobs:
           cd scripts
           "$MAKENSIS" nexus_setup.nsi
           ls -la ../installers/NEXUS-Setup-${{ env.V }}.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: NEXUS-Windows-${{ env.V }}
           path: |
@@ -349,10 +349,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - name: frontend deps + playwright chromium
         working-directory: application/frontend
         shell: bash
@@ -416,7 +416,7 @@ jobs:
             echo '--- proxy log tail ---'
             tail -n 20 /tmp/shots-proxy.log 2>/dev/null || true
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: official-shots
@@ -427,8 +427,8 @@ jobs:
     needs: [build-linux, build-windows, official-shots]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: /tmp/artifacts
       - name: place artifacts
@@ -457,12 +457,12 @@ jobs:
     needs: [build-windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: install wine, xvfb, mingw-w64
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends wine64 xvfb mingw-w64 procps
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: NEXUS-Windows-${{ env.V }}
           path: installers
@@ -498,7 +498,7 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/wine-final-protocol.txt" || EC=$?
           MSG=$(tail -n 40 "$RUNNER_TEMP/wine-final-protocol.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 5000)
           echo "::notice title=final-exe wine protocol (exit ${EC:-0})::${MSG:-no output}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: wine-final
@@ -511,7 +511,7 @@ jobs:
     if: "!contains(github.event.head_commit.message, '[dry]')" # a trial: everything but the public page
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
       - name: put the packages on the Releases page
@@ -540,7 +540,7 @@ jobs:
       RESULTS: ${{ toJSON(needs) }}
       DRY: ${{ contains(github.event.head_commit.message, '[dry]') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: write the result
         run: |
           mkdir -p /tmp/report; STATE=green

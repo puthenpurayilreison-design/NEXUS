@@ -408,17 +408,17 @@ pub fn parse_xmltv_text(text: &str) -> (Vec<EpgEntry>, usize) {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
                 let name = e.name().as_ref().to_ascii_lowercase();
-                match name.as_slice() {
-                    b"programme" => {
+                match name.as_str() {
+                    "programme" => {
                         let mut tvg = String::new();
                         let mut start = String::new();
                         let mut stop = String::new();
                         for a in e.attributes().flatten() {
                             let k = a.key.as_ref().to_ascii_lowercase();
-                            match k.as_slice() {
-                                b"channel" => tvg = String::from_utf8_lossy(&a.value).into_owned(),
-                                b"start" => start = String::from_utf8_lossy(&a.value).into_owned(),
-                                b"stop" => stop = String::from_utf8_lossy(&a.value).into_owned(),
+                            match k.as_str() {
+                                "channel" => tvg = a.value.clone().into_owned(),
+                                "start" => start = a.value.clone().into_owned(),
+                                "stop" => stop = a.value.clone().into_owned(),
                                 _ => {}
                             }
                         }
@@ -426,13 +426,17 @@ pub fn parse_xmltv_text(text: &str) -> (Vec<EpgEntry>, usize) {
                         title.clear();
                         desc.clear();
                     }
-                    b"title" => in_title = true,
-                    b"desc" => in_desc = true,
+                    "title" => in_title = true,
+                    "desc" => in_desc = true,
                     _ => {}
                 }
             }
-            Ok(Event::Text(t)) => {
-                let txt = t.unescape().unwrap_or_default().into_owned();
+            ev @ (Ok(Event::Text(_)) | Ok(Event::GeneralRef(_))) => {
+                let txt = match ev {
+                    Ok(Event::Text(t)) => t.xml10_content().into_owned(),
+                    Ok(Event::GeneralRef(r)) => crate::documents::xml_entity(&r),
+                    _ => String::new(),
+                };
                 if in_title {
                     title.push_str(&txt);
                 } else if in_desc {
@@ -441,10 +445,10 @@ pub fn parse_xmltv_text(text: &str) -> (Vec<EpgEntry>, usize) {
             }
             Ok(Event::End(e)) => {
                 let name = e.name().as_ref().to_ascii_lowercase();
-                match name.as_slice() {
-                    b"title" => in_title = false,
-                    b"desc" => in_desc = false,
-                    b"programme" => {
+                match name.as_str() {
+                    "title" => in_title = false,
+                    "desc" => in_desc = false,
+                    "programme" => {
                         if let Some((tvg, start, stop)) = cur.take() {
                             let title_trim = title.trim().to_string();
                             if tvg.is_empty() || title_trim.is_empty() {
@@ -580,14 +584,14 @@ pub struct LiveManager {
 
 impl LiveManager {
     pub fn new(db: Database, data_dir: &Path) -> NexusResult<Self> {
-        let http = reqwest::Client::builder()
+        let http = crate::http()
             .user_agent("NEXUS-Desktop-Suite/1.0")
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(FETCH_TIMEOUT_SECS))
             .redirect(redirect_policy())
             .build()
             .map_err(|e| NexusError::Internal(format!("Live HTTP init error: {}", e)))?;
-        let proxy_http = reqwest::Client::builder()
+        let proxy_http = crate::http()
             .user_agent("NEXUS-Desktop-Suite/1.0")
             .connect_timeout(Duration::from_secs(10))
             // No total request timeout: proxied media must stream indefinitely.

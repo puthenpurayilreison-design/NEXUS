@@ -104,8 +104,11 @@ pub struct ModelPerfStat {
 /// Inspects live host RAM headroom in <0.5ms so we avoid swapping huge models on low-memory systems.
 #[cfg(not(target_os = "windows"))]
 pub fn available_system_ram_gb() -> f64 {
-    let sys =
-        System::new_with_specifics(RefreshKind::new().with_memory(MemoryRefreshKind::everything()));
+    let Ok(sys) =
+        System::new_with_specifics(RefreshKind::nothing().with_memory(MemoryRefreshKind::everything()))
+    else {
+        return 0.0;
+    };
     let avail = sys.available_memory();
     if avail > 0 {
         (avail as f64) / 1_073_741_824.0
@@ -1019,7 +1022,7 @@ pub async fn call_openai_compatible_provider(
         format!("{}/chat/completions", base)
     };
 
-    let client = reqwest::Client::builder()
+    let client = crate::http()
         .no_proxy()
         .connect_timeout(Duration::from_secs(4))
         .timeout(Duration::from_secs(35))

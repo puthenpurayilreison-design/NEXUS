@@ -51,19 +51,13 @@ panic = "unwind"
 
 # What packs, resizes, encrypts and reads pictures is built for speed, the rest for size.
 # Measured on a 12 megapixel photograph: resizing 1554 -> 244 ms, PNG 477 -> 116 ms.
-[profile.release.package."image@0.24.9"]
+[profile.release.package.image]
 opt-level = 3
-[profile.release.package."image@0.25.8"]
-opt-level = 3
-[profile.release.package."png@0.17.16"]
-opt-level = 3
-[profile.release.package."png@0.18.1"]
+[profile.release.package.png]
 opt-level = 3
 [profile.release.package.fdeflate]
 opt-level = 3
-[profile.release.package."miniz_oxide@0.8.9"]
-opt-level = 3
-[profile.release.package."miniz_oxide@0.9.1"]
+[profile.release.package.miniz_oxide]
 opt-level = 3
 [profile.release.package.zlib-rs]
 opt-level = 3
@@ -79,13 +73,9 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.weezl]
 opt-level = 3
-[profile.release.package."tiff@0.9.1"]
+[profile.release.package.tiff]
 opt-level = 3
-[profile.release.package."tiff@0.10.3"]
-opt-level = 3
-[profile.release.package."sha2@0.10.9"]
-opt-level = 3
-[profile.release.package."sha2@0.11.3"]
+[profile.release.package.sha2]
 opt-level = 3
 [profile.release.package.cipher]
 opt-level = 3
@@ -99,9 +89,7 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.argon2]
 opt-level = 3
-[profile.release.package."lopdf@0.31.0"]
-opt-level = 3
-[profile.release.package."lopdf@0.34.0"]
+[profile.release.package.lopdf]
 opt-level = 3
 [profile.release.package.flate2]
 opt-level = 3
@@ -134,8 +122,6 @@ opt-level = 3
 [profile.release.package.memchr]
 opt-level = 3
 [profile.release.package.fax]
-opt-level = 3
-[profile.release.package.jpeg-decoder]
 opt-level = 3
 [profile.release.package.moxcms]
 opt-level = 3

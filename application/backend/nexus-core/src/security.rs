@@ -19,8 +19,7 @@ use crate::settings::SettingsManager;
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
-use rand::rngs::OsRng;
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -123,7 +122,7 @@ fn write_record(
 ) -> NexusResult<()> {
     let n = nonce(&header[37..52], i, kind);
     let ct = c
-        .encrypt(XNonce::from_slice(&n), Payload { msg, aad: header })
+        .encrypt(&XNonce::try_from(&(&n)[..]).expect("24 bytes"), Payload { msg, aad: header })
         .map_err(|_| NexusError::Crypto("Encryption failed".into()))?;
     out.write_all(&(ct.len() as u32).to_le_bytes())?;
     out.write_all(&ct)?;
@@ -152,7 +151,7 @@ fn read_record(
         .map_err(|_| invalid("This file is damaged or cut short."))?;
     let n = nonce(&header[37..52], i, kind);
     Ok(c.decrypt(
-        XNonce::from_slice(&n),
+        &XNonce::try_from(&(&n)[..]).expect("24 bytes"),
         Payload {
             msg: &ct,
             aad: header,
@@ -179,12 +178,12 @@ fn seal(
     header.push(u8::from(key_file.is_some()));
     let mut salt = [0u8; 16];
     let mut prefix = [0u8; 15];
-    OsRng.fill_bytes(&mut salt);
-    OsRng.fill_bytes(&mut prefix);
+    crate::os_rng().fill_bytes(&mut salt);
+    crate::os_rng().fill_bytes(&mut prefix);
     header.extend_from_slice(&salt);
     header.extend_from_slice(&prefix);
     let key = derive(password, key_file, &salt, cost)?;
-    let c = XChaCha20Poly1305::new(Key::from_slice(key.as_ref()));
+    let c = XChaCha20Poly1305::new(&Key::try_from(&(key.as_ref())[..]).expect("32 bytes"));
     let tmp = out.with_extension("nxsafe-part");
     let result = (|| -> NexusResult<()> {
         let mut w = BufWriter::new(File::create(&tmp)?);
@@ -280,7 +279,7 @@ fn open_sealed(
         &header[21..37],
         cost,
     )?;
-    let c = XChaCha20Poly1305::new(Key::from_slice(key.as_ref()));
+    let c = XChaCha20Poly1305::new(&Key::try_from(&(key.as_ref())[..]).expect("32 bytes"));
     let about = read_record(&mut r, &c, &header, 0, 2)?
         .ok_or_else(|| invalid("Wrong password (or key file)."))?;
     let about: About =
@@ -308,7 +307,7 @@ fn open_sealed(
             for kind in [0u8, 1u8] {
                 let n = nonce(&header[37..52], i, kind);
                 if let Ok(pt) = c.decrypt(
-                    XNonce::from_slice(&n),
+                    &XNonce::try_from(&(&n)[..]).expect("24 bytes"),
                     Payload {
                         msg: &ct,
                         aad: &header,
@@ -365,7 +364,7 @@ fn first_check(source: &Path, password: &str, key_file: Option<&Path>) -> NexusR
         &header[21..37],
         cost,
     )?;
-    let c = XChaCha20Poly1305::new(Key::from_slice(key.as_ref()));
+    let c = XChaCha20Poly1305::new(&Key::try_from(&(key.as_ref())[..]).expect("32 bytes"));
     match read_record(&mut r, &c, &header, 0, 2)? {
         Some(_) => Ok(()),
         None => Err(NexusError::InvalidCredentials),
@@ -412,14 +411,14 @@ fn free(dir: &Path, stem: &str, ext: Option<&str>) -> PathBuf {
 pub fn strong_password() -> String {
     const A: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_.!@#%+=";
     let mut b = [0u8; 24];
-    OsRng.fill_bytes(&mut b);
+    crate::os_rng().fill_bytes(&mut b);
     // Rejection keeps every sign equally likely.
     let mut out = String::new();
     let mut pool = b.to_vec();
     while out.len() < 24 {
         if pool.is_empty() {
             let mut more = [0u8; 24];
-            OsRng.fill_bytes(&mut more);
+            crate::os_rng().fill_bytes(&mut more);
             pool.extend_from_slice(&more);
         }
         let v = pool.remove(0) as usize;

@@ -1066,8 +1066,8 @@ impl PdfStudioManager {
             // Shared ExtGState for smooth PDF alpha blending
             let gs_id = doc.add_object(dictionary! {
                 "Type" => "ExtGState",
-                "ca" => Object::Real(opacity),
-                "CA" => Object::Real(opacity),
+                "ca" => Object::Real(opacity as f64),
+                "CA" => Object::Real(opacity as f64),
                 "AIS" => false,
                 "BM" => "Normal",
             });
@@ -1483,7 +1483,7 @@ fn page_frame(doc: &Document, page_id: ObjectId) -> Frame {
 
 fn obj_as_f32(o: &Object) -> Option<f32> {
     match o {
-        Object::Real(r) => Some(*r),
+        Object::Real(r) => Some(*r as f32),
         Object::Integer(i) => Some(*i as f32),
         _ => None,
     }
@@ -2691,7 +2691,7 @@ mod tests {
         let doc = Document::load(path).unwrap();
         let mut all = String::new();
         for id in doc.get_pages().values() {
-            all += &String::from_utf8_lossy(&doc.get_page_content(*id).unwrap());
+            all += &String::from_utf8_lossy(&doc.get_page_content(*id));
         }
         all
     }

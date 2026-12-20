@@ -23,7 +23,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       BEFORE: ${{ github.event.before }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: say that it has started
         run: |
           mkdir -p /tmp/report; echo "Still running." > /tmp/report/report.md
@@ -36,10 +36,10 @@ jobs:
           git diff --name-only FETCH_HEAD HEAD > /tmp/files.txt
           bash scripts/ci/changed.sh /tmp/files.txt | tee -a "$GITHUB_OUTPUT"
           echo "DOCS=$(grep -qE '^(application|qa|scripts|nexus|\.github)' /tmp/files.txt && echo no || echo yes)" | tee -a "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.what.outputs.DOCS == 'no'
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: application/frontend/package-lock.json
       - name: types, build, every page, pictures
@@ -76,13 +76,13 @@ jobs:
       - name: the engine of before
         id: engine
         if: steps.pages.outcome != 'failure' && (steps.what.outputs.SUITES != '' || steps.what.outputs.RUST == 'yes')
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/engine
           key: engine-${{ hashFiles('application/backend/**/*.rs', 'application/backend/nexus-core/data/**', 'application/backend/**/Cargo.*', 'application/frontend/index.html') }}
       - name: libraries of the engine
         if: steps.pages.outcome != 'failure' && ((steps.what.outputs.SUITES != '' && steps.engine.outputs.cache-hit != 'true') || steps.what.outputs.RUST == 'yes')
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry

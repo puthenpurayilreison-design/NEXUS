@@ -2754,3 +2754,25 @@ mod tests {
         );
     }
 }
+
+/// The operating system's random numbers, for keys, salts, nonces and passwords.
+pub(crate) fn os_rng() -> rand::rand_core::UnwrapErr<rand::rngs::SysRng> {
+    rand::rand_core::UnwrapErr(rand::rngs::SysRng)
+}
+
+/// Every HTTP client of NEXUS starts here: TLS is rustls with ring, set up once.
+pub fn http() -> reqwest::ClientBuilder {
+    static TLS: std::sync::Once = std::sync::Once::new();
+    TLS.call_once(|| {
+        // ring, not aws-lc-rs: it cross-compiles to Windows with plain mingw. rustls marks it
+        // deprecated only because it lacks post-quantum key exchange; TLS 1.3 is still used.
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+    reqwest::Client::builder()
+}
+
+/// A client with the default settings.
+pub fn http_client() -> reqwest::Client {
+    http().build().expect("HTTP client")
+}

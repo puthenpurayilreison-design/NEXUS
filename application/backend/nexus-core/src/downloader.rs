@@ -129,7 +129,7 @@ fn ssrf_guarded_redirects(attempt: reqwest::redirect::Attempt) -> reqwest::redir
 
 impl DownloadManager {
     pub fn new(db: Database, settings: Arc<SettingsManager>, logger: StructuredLogger) -> Self {
-        let client = reqwest::Client::builder()
+        let client = crate::http()
             .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
             .connect_timeout(Duration::from_secs(15))
             .redirect(reqwest::redirect::Policy::custom(ssrf_guarded_redirects))
