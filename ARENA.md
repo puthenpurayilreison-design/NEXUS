@@ -6,7 +6,7 @@ Per capire il progetto intero c'è **[documentation/CODE_MAP.md](documentation/C
 
 ## 0. Branch, versioni e memoria (leggi per primo)
 
-- **`main` è sempre l'ultima versione buona** (adesso la 1.0.0.61). Le versioni vecchie non sono più branch: sono **tag** (`v1.0.0.42` … `v1.0.0.60`, e `archive/…` per i vecchi branch di Arena). Non si è perso niente: `git checkout v1.0.0.55` le riapre.
+- **`main` è sempre l'ultima versione buona** (adesso la 1.0.0.61). Ogni versione pubblicata ha un **tag** (`v1.0.0.45` … `v1.0.0.61`): `git checkout v1.0.0.55` la riapre. I vecchi branch `claude-1.0.0.xx` e `arena-…` sono solo storia: non partire da lì.
 - **Lavora sul branch che ti dà la sessione** (per esempio `arena/…`). Non crearne un altro e non cambiarlo. Come prima cosa portalo in pari:
   ```bash
   git fetch origin && git merge --no-edit origin/main

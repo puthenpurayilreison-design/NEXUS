@@ -12,7 +12,7 @@ To find something: `./nexus find <word>` searches the guide, the map and the cod
 
 ## Branches, versions, memory (first)
 
-- `main` is always the latest good version (now 1.0.0.61). Older versions are tags (`v1.0.0.42` … `v1.0.0.60`; old Arena branches as `archive/…`).
+- `main` is always the latest good version (now 1.0.0.61). Every released version has a tag (`v1.0.0.45` … `v1.0.0.61`); old `claude-1.0.0.xx` / `arena-…` branches are history only, never start from them.
 - Work on the branch your session gives you; do not create or switch branches. First: `git fetch origin && git merge --no-edit origin/main`.
 - Keep the memory of the work in `.arena/PROGRESS.md` on that branch: read it at the start, update it after each step.
 - `gh` works only through the REST API (`gh api repos/puthenpurayilreison-design/NEXUS/...`); GraphQL (`gh pr list/create`) is blocked here.

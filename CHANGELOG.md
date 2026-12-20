@@ -27,7 +27,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### GitHub
 
-- **`main` è di nuovo l'ultima versione** (1.0.0.61). Le versioni vecchie sono diventate **tag** (`v1.0.0.42` … `v1.0.0.60`, i vecchi branch di Arena `archive/…`) e i branch vecchi sono stati tolti: restano `main`, `ci-reports` e quello della versione in corso.
+- **`main` è di nuovo l'ultima versione** (1.0.0.61). Ogni versione pubblicata ha anche il suo tag (`v1.0.0.45` … `v1.0.0.61`, creati dalla release su GitHub), quindi i vecchi branch `claude-1.0.0.4x/5x`, `arena-…` e `claude-arena-guide` non servono più e si possono togliere.
 - **AGENTS.md e ARENA.md** spiegano ad Arena come non perdersi:
   - lavorare sul branch della sessione e portarlo in pari con `main`;
   - tenere la memoria in `.arena/PROGRESS.md`;
