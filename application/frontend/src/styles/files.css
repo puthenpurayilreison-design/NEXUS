@@ -172,7 +172,7 @@ html:not([data-user-motion-off='true']) :is(.fw, .pd) > :nth-child(n + 4) { anim
 @keyframes fw-in-flat { from { opacity: 0; transform: translateY(14px); } }
 
 /* The empty bench: the drawing floats; when files come over it, it lifts to meet them. */
-html:not([data-user-motion-off='true']) .fw-drop .fw-scene { animation: fw-float 5.5s ease-in-out infinite; }
+html:not([data-user-motion-off='true']) .fw-drop .fw-scene { animation: fw-float 5.5s 0.6s ease-in-out 2; }
 @keyframes fw-float { 50% { transform: translateY(-5px); } }
 .fw-scene { transition: transform 420ms var(--nexus-ease-spring); }
 .fw-drop[data-over='true'] .fw-scene { animation: none; transform: translateY(-8px) scale(1.06); }

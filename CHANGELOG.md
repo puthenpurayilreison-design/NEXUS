@@ -10,7 +10,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 - **Animazioni in Converter, Compressor e PDF Studio.**
   - La pagina entra a strati, come una finestra del Mac.
-  - Le schede «Cosa si può fare» si inclinano in 3D verso il mouse, con un riflesso sul vetro, e la loro scena continua a muoversi finché ci stai sopra. A riposo i disegni fluttuano piano.
+  - Le schede «Cosa si può fare» si inclinano in 3D verso il mouse, con un riflesso sul vetro, e la loro scena continua a muoversi finché ci stai sopra. Appena si apre la pagina i disegni fluttuano piano per qualche secondo, poi stanno fermi.
   - Quando trascini file sulla pagina, il disegno si alza e compare un bordo tratteggiato che pulsa.
   - Sulle righe in lavorazione scorre una luce; quando un file è pronto la riga si illumina e «Open» compare con un piccolo rimbalzo.
   - I formati si aprono uno dopo l'altro. Lo spazio risparmiato arriva con un rimbalzo. Le schede di PDF Studio cambiano scorrendo.

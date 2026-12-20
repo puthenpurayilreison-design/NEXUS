@@ -168,6 +168,6 @@ html[data-user-motion-off='true'] .sc-tile::after { display: none; }
 .sc-tile .sc-stage { transform: translateZ(18px); transition: transform 420ms var(--nexus-ease-spring); }
 .sc-tile:hover .sc-stage { transform: translateZ(28px) scale(1.015); }
 .sc-tile > strong, .sc-tile > small { transform: translateZ(10px); }
-/* At rest the drawing floats a little, each tile out of step with the next. */
-html:not([data-user-motion-off='true']) .sc-stage[data-play='false'] svg { animation: sc-float 6s calc(var(--i, 0) * -1.4s) ease-in-out infinite; }
+/* After it opens the drawing floats a little (twice, then it rests: nothing moves without a reason). */
+html:not([data-user-motion-off='true']) .sc-stage[data-play='false'] svg { animation: sc-float 6s calc(1.2s + var(--i, 0) * 0.5s) ease-in-out 2; }
 @keyframes sc-float { 50% { transform: translateY(-3px); } }
