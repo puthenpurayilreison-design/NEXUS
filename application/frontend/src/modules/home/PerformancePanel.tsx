@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { CoreGraph } from '../../components/CoreGraph';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';
 import type { FullSystemSnapshot, ModuleId } from '../../types/nexus';
@@ -45,13 +46,7 @@ const Parts: React.FC<{
 );
 
 const CoreBars: React.FC<{ values: number[] }> = ({ values }) => (
-  <div className="home-cores" style={{ ['--n' as string]: values.length }} role="img" aria-label={`Load of ${values.length} logical cores`}>
-    {values.map((v, i) => (
-      <span key={i} title={`Core ${i + 1}: ${Math.round(v)}%`}>
-        <i style={{ transform: `scaleY(${Math.max(0.03, Math.min(1, v / 100))})` }} />
-      </span>
-    ))}
-  </div>
+  <CoreGraph className="home-cores" values={values} columns={Math.min(values.length, 16)} height={values.length > 16 ? 64 : 46} />
 );
 
 const Detail: React.FC<{ id: MetricId; s: FullSystemSnapshot; card: number; onCard: (i: number) => void; onNavigate: (m: ModuleId) => void }> = ({ id, s, card, onCard, onNavigate }) => {

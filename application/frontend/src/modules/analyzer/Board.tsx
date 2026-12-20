@@ -3,6 +3,7 @@ import type { FullSystemSnapshot } from '../../types/nexus';
 import { AnimatedNumber } from '../../components/motionKit';
 import { cardsOf } from '../../state/graphics';
 import { shortCard } from '../../utils/hardware';
+import { CoreGraph } from '../../components/CoreGraph';
 
 export type PartId = 'cpu' | 'gpu' | 'ram' | 'disk';
 export const PART_IDS: PartId[] = ['cpu', 'ram', 'gpu', 'disk'];
@@ -34,12 +35,8 @@ const Head: React.FC<{ label: string; value: number | null; none?: string }> = (
   </span>
 );
 
-const Cells: React.FC<{ cores: { v: number; i: number }[]; columns: number }> = ({ cores, columns }) => (
-  <span className="pc-cells" style={{ ['--n' as string]: columns }} role="img" aria-label={`Load of ${cores.length} threads`}>
-    {cores.map(({ v, i }) => (
-      <i key={i} title={`Thread ${i + 1}: ${Math.round(v)}%`} style={{ ['--v' as string]: Math.min(1, v / 100) }} />
-    ))}
-  </span>
+const Cells: React.FC<{ cores: { v: number; i: number }[]; columns: number; all: number[]; small?: boolean }> = ({ cores, columns, all, small }) => (
+  <CoreGraph className="pc-cells" values={all} only={cores.map((c) => c.i)} columns={columns} height={small ? 34 : undefined} label={`Load of ${cores.length} threads over the last minute`} />
 );
 
 /** A card has fans; the graphics inside the processor is a chip. */
@@ -107,13 +104,13 @@ export const Board: React.FC<{ s: FullSystemSnapshot; part: PartId; onPart: (p: 
               return (
                 <span key={String(kind)} data-slow={kind} style={{ flexGrow: Math.ceil(mine.length / 4) * (kind ? 0.72 : 1) }}>
                   <small>{kind ? 'Economical cores' : 'Fast cores'}</small>
-                  <Cells cores={mine} columns={Math.min(4, mine.length)} />
+                  <Cells cores={mine} all={cores} columns={Math.min(4, mine.length)} small />
                 </span>
               );
             })}
           </span>
         ) : (
-          <Cells cores={cores.map((v, i) => ({ v, i }))} columns={cellColumns(cores.length)} />
+          <Cells cores={cores.map((v, i) => ({ v, i }))} all={cores} columns={cellColumns(cores.length)} />
         )}
       </button>
 

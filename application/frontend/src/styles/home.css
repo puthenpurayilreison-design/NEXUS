@@ -138,9 +138,7 @@
 .home-more:hover svg { transform: translateX(3px); }
 .home-more:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 3px; }
 
-.home-cores { display: grid; grid-template-columns: repeat(var(--n), minmax(2px, 72px)); gap: clamp(2px, 0.5cqi, 5px); height: 42px; }
-.home-cores span { display: block; border-radius: 5px; background: var(--nx-track); overflow: hidden; }
-.home-cores i { display: block; width: 100%; height: 100%; border-radius: 4px 4px 0 0; background: var(--viz-cpu); transform-origin: bottom; transition: transform 900ms var(--nexus-ease-spring); }
+.home-cores { width: 100%; }
 
 .home-parts { display: grid; gap: 10px; }
 .home-parts-bar { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; }
@@ -272,7 +270,6 @@
 html[data-user-motion-off='true'] .home-app-icon,
 html[data-user-motion-off='true'] .home-core-arc,
 html[data-user-motion-off='true'] .home-tile-meter i,
-html[data-user-motion-off='true'] .home-cores i { transition: none; }
 
 /* ---- Activity rings on the tiles (components/ActivityRing.tsx) ----
    The ring takes the place of the thin bar: it fills on a NEXUS spring, the tile gives it

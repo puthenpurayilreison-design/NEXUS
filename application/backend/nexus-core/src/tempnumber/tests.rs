@@ -36,12 +36,12 @@ async fn start_mock_sources() -> SocketAddr {
             "/smstome/api/countries",
             axum::routing::get(smstome_countries),
         )
-        .route("/smstome/*rest", axum::routing::get(smstome_dispatch))
+        .route("/smstome/{*rest}", axum::routing::get(smstome_dispatch))
         .route(
             "/receivesms/available-countries/",
             axum::routing::get(rsms_countries),
         )
-        .route("/receivesms/*rest", axum::routing::get(rsms_dispatch))
+        .route("/receivesms/{*rest}", axum::routing::get(rsms_dispatch))
         .fallback(|| async { axum::http::StatusCode::NOT_FOUND });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
