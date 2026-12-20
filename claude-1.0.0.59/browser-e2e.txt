@@ -1,0 +1,235 @@
+Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+  ok   sun: moves again after another page 2696 ms
+jellyfish {"state":"running","r":"nvt3d","frames":65,"gl":"ready","tier":"high","err":0}
+  ok   jellyfish: it moves, also with Windows animations off 29 frames in 2.5 seconds
+  ok   jellyfish: no jumps normal 1.20, worst {"alone":1.23,"pointer":1.5,"click":1.16,"size":1.22,"phase":1.49,"theme":1.43}, frames 216
+  ok   jellyfish: never goes black 0.79
+  ok   jellyfish: no errors 
+  ok   jellyfish: moves again after another page 2323 ms
+planets {"state":"running","r":"nvt3d","frames":59,"gl":"ready","tier":"high","err":0}
+  ok   planets: it moves, also with Windows animations off 26 frames in 2.5 seconds
+  ok   planets: no jumps normal 0.17, worst {"alone":0.19,"pointer":1.44,"click":0.96,"size":0.4,"phase":0.41,"theme":0.23}, frames 212
+  ok   planets: never goes black 0.99
+  ok   planets: no errors 
+  ok   planets: moves again after another page 2360 ms
+butterflies {"state":"running","r":"nvt2d","frames":45,"gl":"unavailable","tier":"high","err":0}
+  ok   butterflies: it moves, also with Windows animations off 19 frames in 2.5 seconds
+  ok   butterflies: no jumps normal 4.74, worst {"alone":4.95,"pointer":5.21,"click":6.29,"size":4.61,"phase":6.53,"theme":5.16}, frames 207
+  ok   butterflies: never goes black 0.95
+  ok   butterflies: no errors 
+  ok   butterflies: moves again after another page 1495 ms
+lifeforms {"state":"running","r":"nvt2d","frames":55,"gl":"unavailable","tier":"high","err":0}
+  ok   lifeforms: it moves, also with Windows animations off 23 frames in 2.5 seconds
+  ok   lifeforms: no jumps normal 1.10, worst {"alone":1.22,"pointer":1.18,"click":0.95,"size":2.24,"phase":1.56,"theme":0.94}, frames 210
+  ok   lifeforms: never goes black 0.98
+  ok   lifeforms: no errors 
+  ok   lifeforms: moves again after another page 1461 ms
+aurora {"state":"running","r":"nvt2d","frames":65,"gl":"unavailable","tier":"high","err":0}
+  ok   aurora: it moves, also with Windows animations off 31 frames in 2.5 seconds
+  ok   aurora: no jumps normal 0.38, worst {"alone":0.39,"pointer":0.4,"click":1.39,"size":1.94,"phase":1.29,"theme":0.33}, frames 203
+  ok   aurora: never goes black 0.98
+  ok   aurora: no errors 
+  ok   aurora: moves again after another page 1967 ms
+nebula {"state":"running","r":"nvt2d","frames":54,"gl":"unavailable","tier":"high","err":0}
+  ok   nebula: it moves, also with Windows animations off 19 frames in 2.5 seconds
+  ok   nebula: no jumps normal 0.24, worst {"alone":0.25,"pointer":0.31,"click":6.71,"size":1.87,"phase":2.5,"theme":0.39}, frames 195
+  ok   nebula: never goes black 0.98
+  ok   nebula: no errors 
+  ok   nebula: moves again after another page 1727 ms
+  ok   Still picture: it stands still nvt3d
+
+41 ok, 0 failed
+
+# The engine
+  ok   one is shown, the other waits 
+  ok   then the next 
+  ok   and nothing is left running 
+  ok   the important one comes first 
+  ok   an urgent one does not wait 
+  ok   the same id changes what is shown 
+  ok   a hundred steps in a row are one drawing 
+  ok   a number that makes no sense does no harm 
+  ok   the end is said 
+  ok   and the other goes on 
+  ok   six mails are one message 
+  ok   100,000 different messages taken in 71 ms 
+  ok   one drawing, none lost 
+  ok   the important one is not buried 
+  ok   the rest becomes one line 
+  ok   and it is over 
+  ok   time stands still under the hand 
+  ok   and goes on after 
+  ok   what is put away does not come back 
+  ok   20,000 random steps: never two clocks, always back to rest 
+# The page
+  FAIL a message comes down and opens [4512,172.1331787109375,82.13286018371582,-6.680000305175781]
+  ok   with a little swing 
+  ok   without a jump in width 
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.evaluate: TypeError: Cannot read properties of null (reading 'getBoundingClientRect')
+    at eval (eval at evaluate (:377:30), <anonymous>:1:53)
+    at UtilityScript.evaluate (<anonymous>:379:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:47)
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/island.mjs:28:23 {
+  log: []
+}
+
+Node.js v22.24.0
+
+7 ok, 0 failed
+
+    window still after 11 frames in 2879 ms
+
+35 ok, 0 failed
+
+  ok   empty state
+  ok   four links
+     clip360.mp4:downloading missing.zip:failed canzone.mp3:completed clip720.mp4:downloading
+  ok   four rows, two at once
+     clip360.mp4 | 80.0 KB of 680.3 KB, 31.2 KB/s, 19 s left  //  missing.zip | Network error: Server returned HTTP 404 Not Found  //  canzone.mp3 | 156.8 KB, 127.0.0.1  //  clip720.mp4 | 6.7 MB of 10.8 MB, 1.9 MB/s, 2 s left
+  ok   pause
+  ok   resume goes on from there
+  ok   a wrong link says why
+  ok   stop
+  ok   a stopped one starts again
+  ok   finished
+  ok   fingerprint matches
+  ok   and a wrong one is refused
+  ok   delete sends it to the bin
+  ok   button says Schedule
+  ok   scheduled
+  ok   start now
+     javascript:void(window.open('http://127.0.0.1:4173/capture?url='+encodeURIComponent(location.href),'_blank','noopener'))
+  ok   bookmark address
+  ok   page of the button
+  ok   the open window shows the link
+  ok   and waits for a click
+  ok   other addresses are refused
+  ok   a picture of another page cannot send links
+
+21 ok, 0 failed
+
+
+24 ok, 0 failed
+
+  ok safe files are chosen by themselves
+  ok the explanation is there
+  ok one file less
+  ok a whole kind off
+  ok moved and honest about the space
+  ok the caches are empty
+  ok nothing else was touched
+  ok undo brings every file back
+  ok own files are named
+  ok installers are gone
+  ok two groups
+  ok one of each cannot be ticked
+  ok the oldest stays
+  ok no duplicates left
+  ok folders are drawn by size
+  ok a way back
+  ok a wrong folder is told
+  ok system folders are refused
+  ok three clean-ups listed
+  ok a single file comes back
+  ok the bin is empty
+  ok the list says what is gone
+
+22 ok, 0 failed
+
+  ok   fast and economical cores apart 
+  ok   core by core: a point says which core and how much 
+  ok   the RTX by default NVIDIA GeForce RTX 5050 Laptop GPU
+  ok   its kinds of work 
+  ok   its temperature 
+  ok   the Intel with its own numbers, not the heat of the other 
+  ok   the memory it borrows 
+  ok   two loads, one for each card 31% and 9%
+  ok   arrow keys go through both cards 
+  ok   the memory map fills its space exactly 1.000
+  ok   Home shows the card you chose 
+  ok   and you can choose it there 
+  ok   pointing at the rings moves nothing on the page 1 positions, words: Processor, Graphics, Memory, MY-COMPUTER, Storage
+  ok   and every ring answers 
+  ok   no errors 
+
+15 ok, 0 failed
+
+96 ok, 0 failed
+
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed)
+humanizer: PASS (7 ok, 0 failed)
+myai: PASS (19 ok, 0 failed)
+share_page: PASS (70 ok, 0 failed)
+files_real: PASS (35 ok, 0 failed)
+pdf_real: PASS (26 ok, 0 failed)
+ocr: PASS (13 ok, 0 failed)
+ai_widgets: PASS (96 ok, 0 failed)
+qr_real: FAIL (30 ok, 1 failed)
+!!   FAILED a broken link shows no code and no "it works" 
+!!   FAIL a message comes down and opens [4512,172.1331787109375,82.13286018371582,-6.680000305175781]
+!!   FAIL a message comes down and opens [4512,172.1331787109375,82.13286018371582,-6.680000305175781]
+=== suite: phone (timeout 120s) ===
+  ok   the computer lists it as an iPhone
+  ok   the paired phone uses the engine
+  ok   but cannot pair other phones
+  ok   Settings is marked under More
+  ok   removed on the computer: shut out at once
+  ok   switched off: nobody gets in (closed)
+  ok   and a moment later the door is closed
+  ok   and this computer goes on as before
+  ok   no errors in the page 
+18 ok, 0 failed
+host 4180 (/home/runner/work/NEXUS/NEXUS/.run/qa/h2/d): HEALTH OK
+=== suite: vault_real (timeout 900s) ===
+  ok F5
+  ok Ctrl+R
+  ok scrolling
+  ok Cancel closes it
+  ok an empty one closes with Escape
+  ok typing and scrolling keep it open
+  ok without use it locks itself
+  ok the open window is gone, too
+
+49 ok, 0 failed
+=== suite: clean_real (timeout 900s) ===
+  ok folders are drawn by size
+  ok a way back
+  ok a wrong folder is told
+  ok system folders are refused
+  ok three clean-ups listed
+  ok a single file comes back
+  ok the bin is empty
+  ok the list says what is gone
+
+22 ok, 0 failed
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed)
+humanizer: PASS (7 ok, 0 failed)
+myai: PASS (19 ok, 0 failed)
+share_page: PASS (70 ok, 0 failed)
+files_real: PASS (35 ok, 0 failed)
+pdf_real: PASS (26 ok, 0 failed)
+ocr: PASS (13 ok, 0 failed)
+ai_widgets: PASS (96 ok, 0 failed)
+qr_real: FAIL (30 ok, 1 failed)
+media_real: PASS (42 ok, 0 failed)
+media_extras: PASS (3 ok, 0 failed)
+media_api: PASS (48 ok, 0 failed)
+dl_real: PASS (21 ok, 0 failed)
+pages: PASS (54 ok, 0 failed)
+credits: PASS (24 ok, 0 failed)
+living: PASS (41 ok, 0 failed)
+analyzer: PASS (15 ok, 0 failed)
+quiet: PASS (20 ok, 0 failed)
+island: attempts=2
+island: CRASH exit=1
+phone: PASS (18 ok, 0 failed)
+vault_real: PASS (49 ok, 0 failed)
+clean_real: PASS (22 ok, 0 failed)
+E2E_FAIL_TOTAL=2
+
