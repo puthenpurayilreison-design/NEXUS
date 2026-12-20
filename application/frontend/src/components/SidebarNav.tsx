@@ -126,7 +126,7 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
               <button type="button" className="nx-nav-title nx-nav-more" data-testid="nav-altro-toggle" aria-expanded={moreOpen} aria-controls="nav-altro-items" aria-label="More tools" title={railed ? 'More tools' : undefined} onClick={onToggleMore}>
                 <span>{titles?.Altro ?? 'More tools'}</span> <ChevronDown />
               </button>
-              <div id="nav-altro-items" className="nx-nav-fold" data-open={moreOpen} {...(moreOpen ? {} : { inert: '' })}><div>{rows.map(row)}</div></div>
+              <div id="nav-altro-items" className="nx-nav-fold" data-open={moreOpen} inert={!moreOpen}><div>{rows.map(row)}</div></div>
             </React.Fragment>
           );
         })}

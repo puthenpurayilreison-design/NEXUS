@@ -25,7 +25,7 @@ const go = (s: Spring, to: number, stiff: number, damp: number, dt: number) => {
 };
 
 /** Moves every `.cr-face` inside `box`. Sleeps as soon as all of them are still. */
-export function useDock(box: React.RefObject<HTMLElement>, call: React.MutableRefObject<Call>, on: boolean, key: string): void {
+export function useDock(box: React.RefObject<HTMLElement | null>, call: React.MutableRefObject<Call>, on: boolean, key: string): void {
   const last = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const el = box.current;

@@ -1,4 +1,4 @@
-/** Background removal on this computer: IMG.LY's model (small, 8-bit) and ONNX Runtime, both
+/** Background removal on this computer: IMG.LY's model (isnet_quint8) and ONNX Runtime Web (WebGPU or CPU), both
  *  shipped inside NEXUS under /imgly/ (scripts/imgly-assets.mjs), run in a Web Worker so the
  *  window never freezes. Nothing is downloaded. */
 type Reply = { id: number; blob?: Blob; error?: string; progress?: [string, number, number] };

@@ -89,7 +89,7 @@ const Card: React.FC<{ kind: string; title?: string; children: React.ReactNode; 
 // ───────────────────────────── chart ─────────────────────────────
 
 /** The drawing is as wide as its card, so 11 px text stays 11 px on a phone. */
-function useWidth(): [React.RefObject<HTMLDivElement>, number] {
+function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(640);
   useEffect(() => {

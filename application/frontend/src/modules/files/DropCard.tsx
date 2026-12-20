@@ -52,8 +52,7 @@ export const DropCard: React.FC<{
           multiple
           hidden
           data-testid={`${testId}-folder`}
-          // @ts-expect-error every browser engine NEXUS runs in knows it
-          webkitdirectory=""
+          webkitdirectory="true"
           onChange={take}
         />
       )}
