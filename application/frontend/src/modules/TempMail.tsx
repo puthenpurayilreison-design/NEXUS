@@ -1,5 +1,7 @@
 /** Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Showcase } from '../components/Showcase';
+import { AliasScene, CodeMailScene, InboxScene } from '../components/showcaseTools';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight, AtSign, Check, ChevronLeft, CircleAlert, Copy, Download, FileText, Globe, Image as ImageIcon, Inbox, KeyRound, Link2,
@@ -1066,6 +1068,17 @@ ${htmlPayload}
           <div>
             <GlassButton variant="primary" size="lg" loading={creatingMailbox} onClick={() => handleCreateMailbox(true)} testId="tempmail-quick-create-btn">Get an address</GlassButton>
             <GlassButton size="lg" onClick={() => setGeneratorOpen(true)} testId="tempmail-customize-toggle-btn">Choose it yourself</GlassButton>
+          </div>
+          <div className="tm-show">
+            <Showcase
+              label="What Temp Mail does"
+              testId="tempmail-showcase"
+              items={[
+                { id: 'alias', title: 'An address in a second', text: 'Yours, working, not your real one.', scene: <AliasScene />, run: () => void handleCreateMailbox(true) },
+                { id: 'inbox', title: 'Mail arrives here', text: 'Newest first, read on this computer.', scene: <InboxScene />, run: () => void handleCreateMailbox(true) },
+                { id: 'code', title: 'Codes ready to copy', text: 'The login code is picked out for you.', scene: <CodeMailScene />, run: () => void handleCreateMailbox(true) },
+              ]}
+            />
           </div>
         </section>
         ) : (

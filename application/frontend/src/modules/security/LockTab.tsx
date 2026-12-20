@@ -1,7 +1,9 @@
 /** NEXUS Security › Lock: a file, many files or a folder sealed with a password (and, if you
  *  want, a key file) into one .nxsafe file; a .nxsafe dropped here opens again. */
+import { Showcase } from '../../components/Showcase';
+import { GuessScene, KeyFileScene, SealScene } from '../../components/showcaseTools';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Eye, EyeOff, FileKey2, FolderOpen, KeyRound, Loader2, LockKeyhole, LockOpen, Sparkles, X } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, FileKey2, FolderOpen, Loader2, LockKeyhole, LockOpen, Sparkles, X } from 'lucide-react';
 import { formatBytes, nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { DropCard } from '../files/DropCard';
@@ -153,6 +155,7 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean }> = ({ notify,
   }
 
   if (!held.length) {
+    const pick = () => document.querySelector<HTMLInputElement>('[data-testid="security-lock-drop-input"]')?.click();
     return (
       <>
         <DropCard
@@ -164,11 +167,15 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean }> = ({ notify,
           onFiles={add}
           testId="security-lock-drop"
         />
-        <ul className="sx-facts" aria-label="How Lock protects">
-          <li><LockKeyhole size={18} /><b>XChaCha20-Poly1305</b><span>Modern authenticated encryption: a single changed byte and the file refuses to open.</span></li>
-          <li><KeyRound size={18} /><b>Argon2id, 256 MB per try</b><span>Each guess of your password costs an attacker a quarter of a gigabyte and about a second.</span></li>
-          <li><FileKey2 size={18} /><b>Optional key file</b><span>Add any file as a second key: password and file are both needed.</span></li>
-        </ul>
+        <Showcase
+          label="How Lock protects"
+          testId="security-lock-showcase"
+          items={[
+            { id: 'seal', title: 'XChaCha20-Poly1305', text: 'One changed byte and the file refuses to open.', scene: <SealScene />, run: pick },
+            { id: 'guess', title: 'Argon2id, 256 MB per try', text: 'Each guess of your password costs about a second.', scene: <GuessScene />, run: pick },
+            { id: 'key', title: 'Optional key file', text: 'Any file as a second key: both are needed.', scene: <KeyFileScene />, run: pick },
+          ]}
+        />
       </>
     );
   }

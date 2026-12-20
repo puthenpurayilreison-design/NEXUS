@@ -39,7 +39,7 @@ export const ImgWorkshop: React.FC<{ notify: Notify }> = ({ notify }) => {
         />
       </div>
       {/* Both stay alive: the poster you are making is there when you come back. */}
-      <div hidden={part !== 'cut'} className="iw-view"><BgRemover notify={notify} active={part === 'cut'} onSend={send} /></div>
+      <div hidden={part !== 'cut'} className="iw-view"><BgRemover notify={notify} active={part === 'cut'} onSend={send} onPoster={() => setPart('poster')} /></div>
       <div hidden={part !== 'poster'} className="iw-view iw-view-poster"><PosterStudio notify={notify} active={part === 'poster'} incoming={incoming} /></div>
     </div>
   );

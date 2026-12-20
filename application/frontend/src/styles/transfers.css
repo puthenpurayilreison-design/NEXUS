@@ -99,3 +99,5 @@ html[data-nexus-theme='gold'] .tr-progress progress::-moz-progress-bar {
   }
 }
 .tr-bar-note { padding-right: 6px; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.tr-show { margin-top: 16px; }
+.tr-show .sc { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }

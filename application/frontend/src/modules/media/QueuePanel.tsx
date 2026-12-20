@@ -9,10 +9,18 @@ import { LiveChart } from '../../components/LiveChart';
 import { ProgressRing } from '../../components/motionKit';
 import { phaseLabel } from '../../state/activity';
 import { isMotionDisabled } from '../../utils/motion';
+import { detectMediaPlatform } from '../../utils/platformDetect';
 import { again, entryActions, type Notify } from './actions';
 import { Cover } from './Cover';
 import { amount, entryKind, explain, isActive, measured, siteOf, type Fix } from './model';
 import { removeMedia, stopAllMedia, stopMedia, type MediaSnapshot } from './mediaStore';
+
+/** The ring of a download in the colour of where it comes from. */
+const RING: Record<string, string> = { youtube: '#ff3b3b', tiktok: '#fe2c55', instagram: '#d62976', facebook: '#1877f2', x: 'var(--text-primary)' };
+const ringColor = (url: string): string | undefined => {
+  const p = detectMediaPlatform(url);
+  return p ? RING[p] : undefined;
+};
 
 /** Finished since NEXUS was opened: older ones live in the library. */
 export const OPENED_AT = Date.now();
@@ -73,7 +81,7 @@ export const JobRow: React.FC<{
       <div className="md-job-do">
         {active && (
           <button type="button" className="md-stop" aria-label={`Stop ${e.title}`} title="Stop" onClick={() => void stopMedia(e.id)}>
-            <ProgressRing value={e.status === 'queued' ? 0 : pct} size={36} stroke={3}>
+            <ProgressRing value={e.status === 'queued' ? 0 : pct} size={36} stroke={3} color={ringColor(e.source_url)}>
               <Square className="w-2.5 h-2.5" fill="currentColor" strokeWidth={0} />
             </ProgressRing>
           </button>

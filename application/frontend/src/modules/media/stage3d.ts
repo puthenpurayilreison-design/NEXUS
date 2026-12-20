@@ -149,6 +149,18 @@ const WORLDS: Record<WorldId, World> = {
         0.14 + 0.1 * i,
       );
     }
+    // Behind them, the videos that come next: a wide arc of small thumbnails that drifts by
+    // slowly, faster while a link is read. The shader keeps the middle quiet for the words.
+    const drift = travel(t, 1.2, 0.05, busy * 0.35);
+    for (let i = 0; i < 18; i += 1) {
+      const u = mod(i / 18 + drift * 0.12, 1); // 0 left .. 1 right
+      const a = (u - 0.5) * 2.3;
+      const z = -4.4 - Math.cos(a) * 1.2;
+      const x = Math.sin(a) * 6.9 * Math.min(1.3, aspect / 2.6);
+      const y = -0.55 + Math.cos(a) * 0.55 + Math.sin(t * 0.4 + i) * 0.04;
+      const fade = Math.sin(u * Math.PI) ** 0.6;
+      put(x, y, z, -0.08, -a * 0.6, 0, 0.7, 0.39, 0.03, 0.05, RED[(i * 3) % 6], G.play + 0.02 + 0.46 * mod(t * 0.07 + at(i), 1), 0.3 + 0.03 * i, 0.85 * fade);
+    }
   },
   // Four tall videos, like phones held up, two on each side of the words. They sway a
   // little; now and then one is swiped: it turns over upwards on a spring and comes
@@ -180,6 +192,23 @@ const WORLDS: Record<WorldId, World> = {
         mod(i + shown, 2) ? G.heart : G.note,
         0.14 + 0.1 * i,
       );
+    }
+    // Far behind on both sides, the feed: two columns of tall videos that keep scrolling up.
+    const scroll = travel(t, 1.6, 0.18, busy * 0.9);
+    for (let side = -1; side <= 1; side += 2) for (let j = 0; j < 6; j += 1) {
+      const y = mod(j * 1.62 + scroll * (side > 0 ? 1 : 0.85), 9.72) - 4.86; // one card after the other, never on top
+      const x = (side * 0.9 * aspect * (6 + 5.2)) / 2.15; // near the edge of the stage, outside the phones
+      const fade = Math.sin(((y + 4.86) / 9.72) * Math.PI);
+      put(x, y, -5.2, 0, side * -0.45, 0, 0.42, 0.74, 0.03, 0.08, TT[mod(j + (side > 0 ? 1 : 0), 4)], j % 2 ? G.note : G.play, 0.35 + 0.04 * j, 0.8 * fade);
+    }
+    // Hearts that leave the near phones and float up, like likes on a live video.
+    for (let i = 0; i < 10; i += 1) {
+      const from = i % 2; // the two near phones, there in every size
+      const [share, , z] = SLOTS[from];
+      const x0 = (share * aspect * (6 - z)) / 2.15;
+      const u = mod(t * 0.32 + busy * 0.5 + at(i + 40), 1);
+      const s2 = 0.15 + 0.07 * at(i + 9);
+      put(x0 + Math.sin(u * 7 + i) * 0.35 + (share < 0 ? 0.55 : -0.55) * k, -0.6 + u * 3.2, z + 0.4, 0, 0, Math.sin(u * 5 + i) * 0.3, s2, s2, 0.03, s2, i % 2 ? TT[0] : TT[1], G.heart, 0.9 + 0.05 * i, Math.sin(u * Math.PI));
     }
   },
   // Pictures, films and hearts on three tilted rings.

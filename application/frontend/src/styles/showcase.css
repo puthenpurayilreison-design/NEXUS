@@ -171,3 +171,4 @@ html[data-user-motion-off='true'] .sc-tile::after { display: none; }
 /* After it opens the drawing floats a little (twice, then it rests: nothing moves without a reason). */
 html:not([data-user-motion-off='true']) .sc-stage[data-play='false'] svg { animation: sc-float 6s calc(1.2s + var(--i, 0) * 0.5s) ease-in-out 2; }
 @keyframes sc-float { 50% { transform: translateY(-3px); } }
+.sc-digit-small { font-size: 21px; fill: var(--text-primary); font-weight: 680; }

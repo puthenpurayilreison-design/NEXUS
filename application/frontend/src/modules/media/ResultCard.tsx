@@ -8,6 +8,7 @@ import { formatClock, formatSpeed, nexusRpc, openExternalUrl, revealOutputFile }
 import { GlassButton, SegmentedGlassBar } from '../../components/GlassUI';
 import { LiveChart } from '../../components/LiveChart';
 import { detectMediaPlatform } from '../../utils/platformDetect';
+import { DownloadFlow } from './DownloadFlow';
 import { isMotionDisabled } from '../../utils/motion';
 import { Cover } from './Cover';
 import { GetButton, track } from './GetButton';
@@ -371,6 +372,15 @@ export const ResultCard = React.forwardRef<
 
         {canTake && (
           <div className="md-take">
+            {(starting || state.step === 'busy' || (state.step === 'done' && jobs.length > 0)) && (
+              <DownloadFlow
+                platform={platform}
+                pct={starting && state.step !== 'busy' ? null : state.pct}
+                speed={store.speed[store.speed.length - 1] ?? 0}
+                done={state.step === 'done'}
+                light={light}
+              />
+            )}
             {album && known.length>0 && <small role="status">{known.filter(j=>j.status==='completed').length} / {known.length} files saved</small>}
             <GetButton
               state={state}
