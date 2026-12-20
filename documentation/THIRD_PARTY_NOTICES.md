@@ -3,23 +3,30 @@
 NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
 
 ## Frontend Packages (`application/frontend/package.json`)
-- **React & React DOM** (`18.3.x`) — MIT License, Meta Platforms, Inc.
-- **Framer Motion** (`11.x`) — MIT License, Framer B.V.
-- **Lucide React** (`0.468.x`) — ISC License, Lucide Contributors
-- **Tailwind CSS, PostCSS & Autoprefixer** — MIT License, Tailwind Labs, Inc.
+- **React & React DOM** (`19.x`) — MIT License, Meta Platforms, Inc.
+- **Framer Motion** (`15.x`) — MIT License, Framer B.V.
+- **Lucide React** (`1.x`) — ISC License, Lucide Contributors
+- **Tailwind CSS** (`4.x`) — MIT License, Tailwind Labs, Inc.
+- **PDF.js** (`pdfjs-dist` 6.x) — Apache-2.0 License, Mozilla Foundation
+- **Fabric.js** (`7.x`, NEXUS ImgWorkshop › Poster Studio) — MIT License
+- **IMG.LY Background Removal** (`@imgly/background-removal` 1.7, `@imgly/background-removal-data`) — **AGPL-3.0** License, img.ly GmbH. NEXUS is a personal, non-commercial app; a public or commercial release would need IMG.LY's commercial licence or another model.
+- **ONNX Runtime Web** (`onnxruntime-web` 1.21) — MIT License, Microsoft
+- **Fonts of Poster Studio** (`@fontsource/*`, 35 families) — SIL Open Font License 1.1 (each family's own authors)
+- **Three.js** (`0.187`) — MIT License
+- **hls.js** — Apache-2.0 License
 - **Tauri JS API (`@tauri-apps/api`)** (`2.x`) — Apache-2.0 OR MIT License, Tauri Programme within The Commons Conservancy
 - **Inter** (`@fontsource-variable/inter`) — SIL Open Font License 1.1, The Inter Project Authors
-- **Vite & TypeScript** — MIT / Apache-2.0 Licenses
+- **Vite (8, Rolldown) & TypeScript (7)** — MIT / Apache-2.0 Licenses
 
 ## Rust Crates (`application/backend/Cargo.toml`)
 - **Tauri (`tauri`, `tauri-build`, `wry`, `tao`)** (`2.x`) — Apache-2.0 OR MIT License
 - **Tokio & Axum (`tokio`, `axum`, `tower-http`)** — MIT License, Tokio Contributors
-- **Reqwest (`reqwest`, `rustls`)** — MIT OR Apache-2.0 License
+- **Reqwest (`reqwest`, `rustls`, `ring`)** — MIT OR Apache-2.0 License (`ring`: ISC-style)
 - **Rusqlite & Bundled SQLite (`rusqlite`, `libsqlite3-sys`)** — MIT License (SQLite is Public Domain)
 - **RustCrypto (`argon2`, `chacha20poly1305`, `sha2`, `zeroize`, `subtle`)** — MIT OR Apache-2.0 License
 - **Randomness (`rand`)** — MIT OR Apache-2.0 License
 - **QR Encoding & Decoding (`qrcode`, `rqrr`, `rxing`)** — MIT OR Apache-2.0 License (`rxing`, a port of ZXing: Apache-2.0)
-- **Image, SVG & PDF Processing (`image`, `resvg`, `tiny-skia`, `printpdf`)** — MIT / MPL-2.0 Licenses
+- **Image, SVG & PDF Processing (`image`, `resvg`, `tiny-skia`, `printpdf`, `lopdf`, `oxipng`, `mozjpeg`)** — MIT / MPL-2.0 Licenses
 - **Archive Processing (`zip`, `tar`, `flate2`, `sevenz-rust`)** — MIT / Apache-2.0 Licenses
 - **HTML & XML Parsing (`scraper`, `quick-xml`)** — MIT / MPL-2.0 Licenses
 - **System Telemetry (`sysinfo`, `winreg`)** — MIT License

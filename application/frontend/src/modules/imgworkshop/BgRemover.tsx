@@ -1,5 +1,7 @@
 /** NEXUS ImgWorkshop › Remove background: drop a picture, the background goes on this
  *  computer, a slider shows before and after, then save, copy or send it to Poster Studio. */
+import { Showcase } from '../../components/Showcase';
+import { CutoutScene, LayersScene, PosterScene, TypeScene } from '../../components/showcaseTools';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, FolderOpen, ImageDown, LayoutTemplate, Loader2, RotateCcw, X } from 'lucide-react';
 import { formatBytes, nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
@@ -14,7 +16,7 @@ type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
 type Backdrop = 'grid' | 'white' | 'black' | 'color';
 const PICTURE = /\.(png|jpe?g|jfif|webp|bmp|gif|avif)$/i;
 
-export const BgRemover: React.FC<{ notify: Notify; active: boolean; onSend: (blob: Blob, name: string) => void }> = ({ notify, active, onSend }) => {
+export const BgRemover: React.FC<{ notify: Notify; active: boolean; onSend: (blob: Blob, name: string) => void; onPoster?: () => void }> = ({ notify, active, onSend, onPoster }) => {
   const [src, setSrc] = useState<{ url: string; name: string; file: File } | null>(null);
   const [out, setOut] = useState<{ url: string; blob: Blob } | null>(null);
   const [busy, setBusy] = useState<{ what: string; part: number } | null>(null);
@@ -133,6 +135,16 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; onSend: (blo
           accept="image/*"
           button="Choose a picture"
           testId="imgw-bg-drop"
+        />
+        <Showcase
+          label="What ImgWorkshop does"
+          testId="imgw-showcase"
+          items={[
+            { id: 'cut', title: 'Cut out anything', text: 'People, pets, products: the background goes, on this computer.', scene: <CutoutScene />, run: () => document.querySelector<HTMLInputElement>('[data-testid="imgw-bg-drop-input"]')?.click() },
+            { id: 'poster', title: 'Posters like Canva', text: 'Layers, magnetic guides, sizes for posts, stories and A4.', scene: <PosterScene />, run: () => onPoster?.() },
+            { id: 'type', title: 'Titles by NEXUS AI', text: 'Describe the style: font, colours and effects are chosen.', scene: <TypeScene />, run: () => onPoster?.() },
+            { id: 'layers', title: 'Every layer stays editable', text: 'Move, hide, lock, undo. Export PNG, JPG or PDF.', scene: <LayersScene />, run: () => onPoster?.() },
+          ]}
         />
       </>
     );

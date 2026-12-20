@@ -6,6 +6,8 @@ import { copyTextToClipboard, formatBytes, formatEta, formatSpeed, nexusRpc, sta
 import { ActionMenu } from '../components/ActionMenu';
 import { GlassButton, ConfirmDialog, GlassModal, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
 import { Win } from '../components/Win';
+import { Showcase } from '../components/Showcase';
+import { ExpireScene, LinkScene, ShareQrScene } from '../components/showcaseTools';
 import { Group, Pick, Row } from '../components/Rows';
 import { island } from '../island';
 import { pokeActivity } from '../state/activity';
@@ -319,6 +321,19 @@ export function Transfers() {
                 </div>
               ))}
             </Group>
+            {status && !jobs.length && (
+              <div className="tr-show">
+                <Showcase
+                  label="What Transfers does"
+                  testId="transfers-showcase"
+                  items={[
+                    { id: 'link', title: 'One link', text: 'A file becomes a link anyone can open.', scene: <LinkScene />, run: () => input.current?.click() },
+                    { id: 'qr', title: 'And a QR code', text: 'For a phone in the same room.', scene: <ShareQrScene />, run: () => input.current?.click() },
+                    { id: 'expire', title: 'Gone on its own', text: 'After 1 hour to 3 days, you choose.', scene: <ExpireScene />, run: () => input.current?.click() },
+                  ]}
+                />
+              </div>
+            )}
             {error && (
               <p role="alert">
                 {error}{' '}

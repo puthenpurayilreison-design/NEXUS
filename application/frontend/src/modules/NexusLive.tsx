@@ -9,6 +9,8 @@
  * the UI never stores or logs them.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Showcase } from '../components/Showcase';
+import { ChannelsScene, GuideScene, TvScene } from '../components/showcaseTools';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity, CalendarClock, CircleAlert, Clock, Eye, FolderMinus, Globe, Heart, Languages, LoaderCircle, Maximize2, Pause, PictureInPicture2, Play, Plus, RefreshCw, Search, Settings2, Trash2, Tv, Volume2, VolumeX, X,
@@ -1434,6 +1436,17 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
             <GlassButton size="lg" loading={importBusy} onClick={() => void importPublicTest()} testId="live-import-iptvorg">{t.tryPublicTest}</GlassButton>
           </div>
           <small className="lv-small">{t.tryPublicTestNote}</small>
+          <div className="tm-show">
+            <Showcase
+              label="What NEXUS LIVE does"
+              testId="live-showcase"
+              items={[
+                { id: 'tv', title: 'Your TV in a window', text: 'Plays M3U and HLS streams right in NEXUS.', scene: <TvScene />, run: () => openImport('m3uUrl') },
+                { id: 'channels', title: 'Every channel in order', text: 'Search, favourites, categories, recently played.', scene: <ChannelsScene />, run: () => openImport('m3uUrl') },
+                { id: 'guide', title: 'What is on now', text: 'The programme guide from your provider.', scene: <GuideScene />, run: () => openImport('m3uUrl') },
+              ]}
+            />
+          </div>
         </section>
       ) : (
         <>

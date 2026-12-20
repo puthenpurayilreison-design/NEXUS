@@ -1,5 +1,7 @@
 /** Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Showcase } from '../components/Showcase';
+import { BrowserScene, ResumeScene, SpeedScene } from '../components/showcaseTools';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AppWindow,
@@ -357,6 +359,19 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
               <GlassButton variant="primary" onClick={() => setAdding(true)}>
                 <Plus className="w-4 h-4" /> New download
               </GlassButton>
+            )}
+            {!items.length && (
+              <div className="tm-show">
+                <Showcase
+                  label="What the Download Manager does"
+                  testId="dl-showcase"
+                  items={[
+                    { id: 'resume', title: 'Pause and go on', text: 'A stopped download goes on from where it was.', scene: <ResumeScene />, run: () => setAdding(true) },
+                    { id: 'speed', title: 'Your speed, your limit', text: 'Leave room for the rest of the house.', scene: <SpeedScene />, run: () => setAdding(true) },
+                    { id: 'browser', title: 'From the browser', text: 'One button in the browser sends the file here.', scene: <BrowserScene />, run: () => setAdding(true) },
+                  ]}
+                />
+              </div>
             )}
           </div>
         ) : (

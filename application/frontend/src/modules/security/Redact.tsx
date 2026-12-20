@@ -2,6 +2,8 @@
  *  add arrows and notes, then copy or save. What is hidden is really gone: the picture is
  *  made smaller before it is blurred, and a PDF comes back as flat pages without text. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Showcase } from '../../components/Showcase';
+import { BlurScene, FindScene, FlatScene } from '../../components/showcaseTools';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, Droplets, FolderOpen, Grid3x3, Loader2, MousePointer2, Redo2, Save, ScanSearch, Search, Square, Trash2, Type, Undo2, X } from 'lucide-react';
 import { nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
@@ -523,6 +525,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean }> = ({ notify, 
   const total = useMemo(() => doc?.pages.reduce((a, p) => a + p.marks.length, 0) ?? 0, [doc, at, sel, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!doc) {
+    const pick = () => document.querySelector<HTMLInputElement>('[data-testid="security-hide-drop-input"]')?.click();
     return (
       <>
         <DropCard
@@ -535,11 +538,15 @@ export const Redact: React.FC<{ notify: Notify; active: boolean }> = ({ notify, 
           button="Choose a picture or PDF"
           testId="security-hide-drop"
         />
-        <ul className="sx-facts" aria-label="What Hide does">
-          <li><Droplets size={18} /><b>Blur that cannot be undone</b><span>The area is made coarse before it is blurred: no tool can sharpen it back.</span></li>
-          <li><ScanSearch size={18} /><b>Finds private details</b><span>E-mails, phone and card numbers, IBANs and tax codes, read on this computer.</span></li>
-          <li><Square size={18} fill="currentColor" /><b>PDFs come back flat</b><span>Every page becomes a picture: hidden text cannot be selected or copied.</span></li>
-        </ul>
+        <Showcase
+          label="What Hide does"
+          testId="security-showcase"
+          items={[
+            { id: 'blur', title: 'Blur that cannot be undone', text: 'The area is made coarse first: no tool can sharpen it back.', scene: <BlurScene />, run: pick },
+            { id: 'find', title: 'Finds private details', text: 'E-mails, phone and card numbers, IBANs and tax codes, read here.', scene: <FindScene />, run: pick },
+            { id: 'flat', title: 'PDFs come back flat', text: 'Every page becomes a picture: hidden text cannot be copied.', scene: <FlatScene />, run: pick },
+          ]}
+        />
       </>
     );
   }

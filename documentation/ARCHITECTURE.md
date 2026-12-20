@@ -10,12 +10,12 @@ NEXUS is engineered around **strict separation of concerns** and **1:1 dual-shel
    Wraps `NexusEngine` inside `tauri::State<NexusEngine>` and exposes a single typed command (`nexus_rpc(cmd, args)`), rendering the embedded `web-bundle` via native WebView2 on Windows (and WKWebView when compiled on macOS).
 3. **`nexus-host` (Axum Local Loopback & Preview Host):**
    Wraps the exact same `NexusEngine::dispatch(&cmd, args)` router over `/api/rpc`, plus sandboxed `/api/file` and `/api/browser-capture`, enabling headless Chromium E2E testing and browser-based Live Preview without duplicating or mocking a single line of backend code.
-4. **`frontend` (React 18 + TypeScript + Tailwind CSS + Framer Motion):**
+4. **`frontend` (React 19 + TypeScript 7 + Vite 8 + Tailwind CSS 4 + Framer Motion):**
    Communicates exclusively through `nexusRpc<T>(cmd, args)` (`src/api/client.ts`), which auto-detects `window.__TAURI_INTERNALS__` at runtime and seamlessly switches between native Tauri IPC and relative HTTP `./api/rpc`.
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
-│             React 18 + TypeScript "Liquid Glass" Frontend               │
+│             React 19 + TypeScript "Liquid Glass" Frontend               │
 │  Home │ Media │ Downloads │ Converter │ QR │ Vault │ Analyzer │ Settings│
 └───────────────────────────────┬─────────────────────────────────────────┘
                                 │ nexusRpc(cmd, args)

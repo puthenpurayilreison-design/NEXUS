@@ -429,3 +429,8 @@ html[data-user-motion-off='true'] .md-batch-meter b { transition: none; }
   .dl-row { gap: 12px; }
   .dl-row + .dl-row::before { left: 58px; }
 }
+
+/* The file on its way (media/DownloadFlow.tsx): the bar and the things of the platform. */
+.md-flow { position: relative; margin: -2px 0 2px; border-radius: 14px; overflow: hidden; }
+html:not([data-user-motion-off='true']) .md-flow { animation: md-flow-in 420ms var(--nx-snap, cubic-bezier(0.2, 0.9, 0.3, 1)) both; }
+@keyframes md-flow-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }

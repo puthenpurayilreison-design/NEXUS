@@ -4,16 +4,16 @@ import React from 'react';
    carry a class; styles/showcase.css moves them from somewhere to where they
    stand here. No numbers are shown that would look like a measurement. */
 
-const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <svg viewBox="0 0 240 132" focusable="false">
     {children}
   </svg>
 );
 
-const at = (x: number, y: number, r = 0) => `translate(${x} ${y})${r ? ` rotate(${r})` : ''}`;
-const d = (ms: number) => ({ '--d': `${ms}ms` }) as React.CSSProperties;
+export const at = (x: number, y: number, r = 0) => `translate(${x} ${y})${r ? ` rotate(${r})` : ''}`;
+export const d = (ms: number) => ({ '--d': `${ms}ms` }) as React.CSSProperties;
 
-const Page: React.FC<{ tone: string; w?: number; h?: number; lines?: number }> = ({ tone, w = 56, h = 74, lines = 4 }) => (
+export const Page: React.FC<{ tone: string; w?: number; h?: number; lines?: number }> = ({ tone, w = 56, h = 74, lines = 4 }) => (
   <g>
     <rect className="sc-shade" x={-w / 2} y={-h / 2 + 3} width={w} height={h} rx="7" />
     <rect className="sc-paper" x={-w / 2} y={-h / 2} width={w} height={h} rx="7" />
@@ -24,7 +24,7 @@ const Page: React.FC<{ tone: string; w?: number; h?: number; lines?: number }> =
   </g>
 );
 
-const Photo: React.FC<{ w?: number; h?: number; id: string; warm?: boolean }> = ({ w = 62, h = 46, id, warm }) => (
+export const Photo: React.FC<{ w?: number; h?: number; id: string; warm?: boolean }> = ({ w = 62, h = 46, id, warm }) => (
   <g>
     <rect className="sc-shade" x={-w / 2} y={-h / 2 + 3} width={w} height={h} rx="6" />
     <clipPath id={`sc-${id}`}><rect x={-w / 2} y={-h / 2} width={w} height={h} rx="6" /></clipPath>
@@ -38,14 +38,14 @@ const Photo: React.FC<{ w?: number; h?: number; id: string; warm?: boolean }> = 
   </g>
 );
 
-const Chip: React.FC<{ text: string; tone: string; w?: number }> = ({ text, tone, w = 44 }) => (
+export const Chip: React.FC<{ text: string; tone: string; w?: number }> = ({ text, tone, w = 44 }) => (
   <g>
     <rect x={-w / 2} y="-10" width={w} height="20" rx="10" fill={tone} />
     <text textAnchor="middle" y="4" className="sc-chip">{text}</text>
   </g>
 );
 
-const BLUE = 'var(--fk-document)', GREEN = 'var(--fk-image)', VIOLET = 'var(--fk-video)', PINK = 'var(--fk-audio)', AMBER = 'var(--fk-archive)';
+export const BLUE = 'var(--fk-document)', GREEN = 'var(--fk-image)', VIOLET = 'var(--fk-video)', PINK = 'var(--fk-audio)', AMBER = 'var(--fk-archive)';
 
 /* ---- PDF Studio ---- */
 export const JoinScene = () => (
@@ -140,7 +140,7 @@ export const FolderScene = () => (
 );
 
 /* ---- Converter ---- */
-const Turn: React.FC<{ from: string; to: string; tone: string; x: number; y: number }> = ({ from, to, tone, x, y }) => (
+export const Turn: React.FC<{ from: string; to: string; tone: string; x: number; y: number }> = ({ from, to, tone, x, y }) => (
   <g transform={at(x, y)}>
     <g className="sc-a sc-old" style={d(760)} data-old="true"><Chip text={from} tone="var(--fk-other)" w={48} /></g>
     <g className="sc-a sc-new" style={d(760)}><Chip text={to} tone={tone} w={48} /></g>

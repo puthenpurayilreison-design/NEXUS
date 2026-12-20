@@ -1,5 +1,7 @@
 /** Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Showcase } from '../components/Showcase';
+import { CountriesScene, OtpScene, PhoneScene } from '../components/showcaseTools';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Globe, Link2, LoaderCircle, MessageCircle, RefreshCw, Search, Star, Trash2, Wand2, X,
 } from 'lucide-react';
@@ -526,6 +528,17 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
           <div>
             <GlassButton variant="primary" size="lg" loading={autoLoading} onClick={() => void runAutoPick()}>Pick one for me</GlassButton>
             <GlassButton size="lg" onClick={() => setActiveTab('explorer')} testId="tempnumber-open-explorer">Choose a country</GlassButton>
+          </div>
+          <div className="tm-show">
+            <Showcase
+              label="What Temp Number does"
+              testId="tempnumber-showcase"
+              items={[
+                { id: 'phone', title: 'Messages, not your number', text: 'Public numbers where texts really arrive.', scene: <PhoneScene />, run: () => void runAutoPick() },
+                { id: 'otp', title: 'The code, picked out', text: 'Verification codes shown big, one click to copy.', scene: <OtpScene />, run: () => void runAutoPick() },
+                { id: 'world', title: 'Many countries', text: 'Choose where, or let NEXUS find one that works.', scene: <CountriesScene />, run: () => setActiveTab('explorer') },
+              ]}
+            />
           </div>
         </section>
       )}

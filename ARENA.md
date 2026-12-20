@@ -163,6 +163,8 @@ Percorsi da `application/frontend/src/`.
 
 ## 5. L'aspetto: usa i pezzi pronti
 
+**Versioni (dalla 1.0.0.62):** React 19, Vite 8 (Rolldown), TypeScript 7, Tailwind CSS 4, Rust edizione 2024. Con Tailwind 4 non c'è più `tailwind.config.js`: il tema sta in `src/index.css` dentro `@theme`, e alcune classi hanno cambiato nome (`shadow-sm` → `shadow-xs`, `rounded` → `rounded-sm`, `outline-none` → `outline-hidden`, `ring` → `ring-3`). Con React 19 `inert` è un booleano (`inert={!open}`) e i `useRef` degli elementi sono `RefObject<T | null>`. Con axum 0.8 i percorsi sono `/{id}` e `/{*rest}`, non `/:id`. Ogni client HTTP nasce da `crate::http()` (TLS rustls con ring già pronto).
+
 Dalla 1.0.0.48 tutta l'app segue lo stesso disegno, in stile Apple. Per una cosa nuova **non inventare un altro stile**: prendi il pezzo che c'è.
 
 | Ti serve | Usa |
@@ -176,6 +178,7 @@ Dalla 1.0.0.48 tutta l'app segue lo stesso disegno, in stile Apple. Per una cosa
 | un messaggio | `notify('testo', 'success')`, oppure l'isola qui sotto |
 | un movimento | le molle di **NEXUS Motion** in `index.css`: `var(--nx-spring)` (~560 ms, un filo oltre e torna), `var(--nx-snap)` (~420 ms, senza oltre), `var(--nx-bounce)` (piccoli rimbalzi). In JS `NX_SPRING` / `NX_SNAP` da `utils/motion.ts`. Niente `cubic-bezier` nuovi |
 | una percentuale da far vedere | `<ActivityRing value color />` da `components/ActivityRing.tsx` (come gli anelli di Attività) |
+| il carico di ogni core nel tempo | `<CoreGraph values columns />` da `components/CoreGraph.tsx` (come la Cronologia CPU di Monitoraggio Attività; la storia viene da `modules/analyzer/coreLog.ts`) |
 
 **Un messaggio nell'isola**
 

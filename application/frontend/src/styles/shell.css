@@ -212,3 +212,7 @@ html[data-user-motion-off='true'] :is(.nx-nav-row .nx-tile, .nx-nav-more svg) { 
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
 .nx-coregraph-tip b { margin-left: 4px; font-weight: 700; }
+
+/* Scenes under the empty start of a tool (Temp Mail, Temp Number, NEXUS LIVE, Downloads). */
+.tm-show, .tm-start > .tm-show { display: block; width: min(100%, 760px); margin: 26px auto 0; text-align: left; }
+.tm-show .sc { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }

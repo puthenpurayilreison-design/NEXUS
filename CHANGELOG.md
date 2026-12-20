@@ -8,7 +8,18 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### Novità
 
-- 
+- **Tutto aggiornato all'ultima versione stabile.**
+  - Interfaccia: React 19, Vite 8 (con Rolldown: la build passa da decine di secondi a circa 3), TypeScript 7 (il controllo dei tipi in poco più di 1 secondo), Tailwind CSS 4, pdf.js 6, framer-motion 15, lucide 1, three.js 0.187.
+  - Motore: Rust edizione 2024, axum 0.8, reqwest 0.13 con rustls 0.23, rusqlite 0.44, sysinfo 0.40, zip 9, printpdf 0.14, lopdf 0.48, resvg 0.51, png 0.18, oxipng 10, quick-xml 0.43, i pacchetti di crittografia RustCrypto della nuova serie e rand 0.10.
+  - GitHub: le azioni all'ultima versione e Node 24.
+  - **La cassaforte e i file `.nxsafe` fatti prima si aprono come sempre**: stesso Argon2id e XChaCha20-Poly1305, con gli stessi parametri.
+- **BG Remover usa la scheda grafica.** Con ONNX Runtime Web 1.21 e IMG.LY 1.7 il ritaglio va su WebGPU quando il computer ce l'ha, quindi dovrebbe metterci pochi secondi invece di 15 (qui l'ho potuto provare solo senza scheda grafica). Senza scheda grafica usa il processore, come prima.
+- **Core del processore come su Mac.** Su Home e in PC Analyzer ogni core ha il suo piccolo grafico dell'ultimo minuto, come la Cronologia CPU di Monitoraggio Attività: barre che salgono dal basso, righe guida, il valore di adesso nell'angolo e il dettaglio passandoci sopra. Prima erano rettangoli pieni.
+- **NEXUS Transfers** ha il titolo al centro della barra, come le altre pagine a finestra.
+
+### Correzioni
+
+- I messaggi di errore di rete dicono di nuovo il motivo vero (per esempio "refusing to follow redirect into a private address"), non solo "error following redirect".
 
 ## 1.0.0.61
 
