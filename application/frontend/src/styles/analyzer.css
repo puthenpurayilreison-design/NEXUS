@@ -32,9 +32,7 @@
 .pc-head > span:first-child { font-size: 14px; font-weight: 620; color: var(--text-secondary); }
 .pc-head > span:last-child { font-size: 23px; font-weight: 680; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text-primary); }
 .pc-head > small { font-size: 13px; color: var(--text-muted); }
-.pc-cells { flex: 1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(3px, 1.1cqi, 7px); min-height: 120px; }
-.pc-cells i { position: relative; border-radius: 7px; background: var(--nx-track); overflow: hidden; }
-.pc-cells i::after { content: ''; position: absolute; inset: 0; background: var(--c); opacity: calc(0.06 + 0.94 * var(--v)); transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pc-cells { flex: 1; min-width: 0; min-height: 120px; }
 .pc-sticks { flex: 1; display: flex; justify-content: center; gap: 9px; min-height: 120px; }
 .pc-sticks i { position: relative; flex: 0 1 26px; min-width: 9px; border-radius: 6px; background: var(--nx-track); overflow: hidden; }
 .pc-sticks b { position: absolute; inset: 0; background: var(--c); transform: scaleY(var(--l)); transform-origin: bottom; transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1); }
@@ -92,7 +90,6 @@
 .pc-kinds { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .pc-kinds > span { display: flex; flex-direction: column; gap: 5px; flex-basis: 0; }
 .pc-kinds small { font-size: 12px; color: var(--text-muted); }
-.pc-kinds .pc-cells { min-height: 26px; }
 .pc-view { display: flex; justify-content: flex-end; margin: -58px 0 4px auto; width: max-content; }
 @container fw (max-width: 1080px) { .pc-view { margin: 0 0 -8px; width: auto; } }
 .pc-legend { margin-bottom: -8px; }

@@ -2669,7 +2669,7 @@ mod deep_tests {
                     }),
                 )
                 .route(
-                    "/messages/:id",
+                    "/messages/{id}",
                     axum::routing::get(|axum::extract::Path(id): axum::extract::Path<String>| async move {
                         let (subject, text, from_addr, from_name, created) = match id.as_str() {
                             "msg-a" => ("Your code", "Your verification code is 300111.",

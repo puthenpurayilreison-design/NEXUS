@@ -178,7 +178,7 @@ export function Transfers() {
   };
   return (
     <div className="fw">
-      <Win left={<h2>NEXUS Transfers</h2>}>
+      <Win middle={<h2>NEXUS Transfers</h2>} right={<span className="tr-bar-note">Links expire on their own</span>}>
         <div className="tr-layout">
           <section className="tr-send">
             <Group title="Send">

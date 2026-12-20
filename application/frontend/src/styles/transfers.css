@@ -98,3 +98,4 @@ html[data-nexus-theme='gold'] .tr-progress progress::-moz-progress-bar {
     overflow: visible;
   }
 }
+.tr-bar-note { padding-right: 6px; font-size: 12px; color: var(--text-muted); white-space: nowrap; }

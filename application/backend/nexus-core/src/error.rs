@@ -118,7 +118,19 @@ impl From<std::io::Error> for NexusError {
 
 impl From<reqwest::Error> for NexusError {
     fn from(err: reqwest::Error) -> Self {
-        NexusError::Network(err.to_string())
+        // Since reqwest 0.12 the message of an error leaves out its cause ("error following
+        // redirect" without the reason): the whole chain is said, each part once.
+        let mut text = err.to_string();
+        let mut cause = std::error::Error::source(&err);
+        while let Some(c) = cause {
+            let part = c.to_string();
+            if !part.is_empty() && !text.contains(&part) {
+                text.push_str(": ");
+                text.push_str(&part);
+            }
+            cause = c.source();
+        }
+        NexusError::Network(text)
     }
 }
 

@@ -200,3 +200,15 @@ html:not([data-user-motion-off='true']) .nx-nav-row[aria-current] .nx-tile { ani
 .nx-nav-fold { transition: grid-template-rows 420ms var(--nx-snap); }
 .nx-nav-more svg { transition: rotate 420ms var(--nx-spring); }
 html[data-user-motion-off='true'] :is(.nx-nav-row .nx-tile, .nx-nav-more svg) { transition: none; animation: none; }
+
+/* ---- CoreGraph (components/CoreGraph.tsx): one small history per core ---- */
+.nx-coregraph { position: relative; width: 100%; touch-action: none; }
+.nx-coregraph canvas { display: block; }
+.nx-coregraph[data-fill] { min-height: 40px; }
+.nx-coregraph-tip {
+  position: absolute; transform: translate(-50%, calc(-100% - 10px)); pointer-events: none; white-space: nowrap;
+  padding: 4px 8px; border-radius: 7px; font-size: 11.5px; font-variant-numeric: tabular-nums;
+  color: var(--text-primary); background: var(--solid-card-elevated); border: 1px solid var(--border-subtle);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.nx-coregraph-tip b { margin-left: 4px; font-weight: 700; }
