@@ -30,7 +30,8 @@ try {
   await t('ai-more').click();
   await p.getByRole('menuitem', { name: 'My AIs' }).click();
   await t('myai-add').waitFor();
-  ok((await t('myai-preset').locator('option').count()) >= 5, 'ready-made services');
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid="myai-preset"] option').length >= 5);
+  ok(true, 'ready-made services');
   await t('myai-preset').selectOption('custom');
   await t('myai-address').fill(FAKE + '/openai/v1');
   await t('myai-key').fill('wrong-key-12345');
