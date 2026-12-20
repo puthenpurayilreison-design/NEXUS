@@ -19,6 +19,107 @@ use tokio::sync::oneshot;
 use uuid::Uuid;
 const SKILL: &str = include_str!("../data/humanizer/SKILL.md");
 const RULES: &str = include_str!("../data/humanizer/nexus.md");
+const HUMAN: &str = include_str!("../data/humanizer/human.md");
+
+/// NEXUS's own estimate (0–100) of how machine-like a text reads: even sentence lengths,
+/// stock AI phrases, dashes and triplets, the same sentence starts. Not any website's score.
+pub(crate) fn ai_signals(text: &str) -> (u8, Vec<String>) {
+    static STOCK: &[&str] = &[
+        "delve",
+        "crucial",
+        "pivotal",
+        "tapestry",
+        "landscape",
+        "realm",
+        "robust",
+        "seamless",
+        "leverage",
+        "foster",
+        "underscore",
+        "showcase",
+        "it is important to note",
+        "in today's",
+        "in conclusion",
+        "not only",
+        "plays a key role",
+        "furthermore",
+        "moreover",
+        "additionally",
+        "overall,",
+        "fondamentale",
+        "cruciale",
+        "svolge un ruolo",
+        "è importante sottolineare",
+        "in un mondo in cui",
+        "in conclusione",
+        "non solo",
+        "un vero e proprio",
+        "al giorno d'oggi",
+        "rappresenta",
+        "inoltre",
+        "in definitiva",
+        "risulta essere",
+        "di fondamentale importanza",
+        "nel complesso",
+    ];
+    let lower = text.to_lowercase();
+    let words = text.split_whitespace().count().max(1) as f32;
+    let sentences: Vec<&str> = text
+        .split(|c| matches!(c, '.' | '!' | '?' | '\n'))
+        .map(str::trim)
+        .filter(|s| s.split_whitespace().count() >= 2)
+        .collect();
+    let lens: Vec<f32> = sentences
+        .iter()
+        .map(|s| s.split_whitespace().count() as f32)
+        .collect();
+    let mut why = Vec::new();
+    let even = if lens.len() >= 3 {
+        let mean = lens.iter().sum::<f32>() / lens.len() as f32;
+        let sd = (lens.iter().map(|l| (l - mean).powi(2)).sum::<f32>() / lens.len() as f32).sqrt();
+        let cv = sd / mean.max(1.0);
+        if cv < 0.45 {
+            why.push("sentences of similar length".to_string());
+        }
+        ((0.65 - cv) / 0.4).clamp(0.0, 1.0)
+    } else {
+        0.3
+    };
+    let hits: Vec<&str> = STOCK
+        .iter()
+        .copied()
+        .filter(|p| lower.contains(p))
+        .collect();
+    if !hits.is_empty() {
+        why.push(format!("stock phrases: {}", hits.join(", ")));
+    }
+    let stock = (hits.len() as f32 * 100.0 / words / 1.5).clamp(0.0, 1.0);
+    let dashes = text.matches('—').count() + text.matches(';').count();
+    let triads = Regex::new(r"\w+, \w+,? (?:e|and|ed|o|or) \w+")
+        .map(|r| r.find_iter(text).count())
+        .unwrap_or(0);
+    if dashes + triads > 1 {
+        why.push("dashes or lists of three".to_string());
+    }
+    let shape = ((dashes + triads) as f32 * 100.0 / words / 1.2).clamp(0.0, 1.0);
+    let mut starts = BTreeMap::new();
+    for s in &sentences {
+        if let Some(w) = s.split_whitespace().next() {
+            *starts.entry(w.to_lowercase()).or_insert(0usize) += 1;
+        }
+    }
+    let same = starts
+        .values()
+        .filter(|n| **n > 1)
+        .map(|n| n - 1)
+        .sum::<usize>() as f32
+        / sentences.len().max(1) as f32;
+    if same > 0.25 {
+        why.push("sentences starting the same way".to_string());
+    }
+    let score = 100.0 * (0.5 * even + 0.3 * stock + 0.1 * shape + 0.1 * (same * 2.0).min(1.0));
+    (score.round().clamp(0.0, 100.0) as u8, why)
+}
 fn invalid(s: &str) -> NexusError {
     NexusError::Validation(s.into())
 }
@@ -293,9 +394,10 @@ impl Humanizer {
         }
         let lang = language(req.language.as_deref().unwrap_or("auto"), text)?;
         let strength = req.strength.as_deref().unwrap_or("full");
-        if !matches!(strength, "light" | "full") {
-            return Err(invalid("Choose Light or Full."));
+        if !matches!(strength, "light" | "full" | "human") {
+            return Err(invalid("Choose Light, Full or Human."));
         }
+        let human = strength == "human";
         let parts = blocks(text, 2400);
         let total = parts.len();
         let done = Arc::new(AtomicUsize::new(0));
@@ -316,19 +418,32 @@ impl Humanizer {
             );
         }
         let _cleanup = Cleanup(self.clone(), id);
-        let system=format!("{SKILL}\n\n{RULES}\nLanguage: {lang}. Strength: {strength}. Return only the required JSON object.");
+        let system = if human {
+            format!("{SKILL}\n\n{RULES}\n\n{HUMAN}\nLanguage: {lang}. Strength: Human. Return only the required JSON object.")
+        } else {
+            format!("{SKILL}\n\n{RULES}\nLanguage: {lang}. Strength: {strength}. Return only the required JSON object.")
+        };
+        let (temperature, top_p) = if human { (0.9, 0.95) } else { (0.2, 0.9) };
+        let before_score = ai_signals(text).0;
         let work = async {
             let mut output = Vec::new();
             let mut changes = Vec::new();
             let mut warnings = Vec::new();
             for original in parts {
                 let mut check = Vec::new();
-                for attempt in 0..2 {
-                    let input =
-                        json!({"text":original,"voice_sample":sample,"check_these_literals":check});
+                // Human: a second pass on the best draft when it still reads machine-like.
+                let mut best: Option<(u8, bool, String)> = None;
+                let mut source = original.clone();
+                let mut feedback = String::new();
+                for attempt in 0..(if human { 3 } else { 2 }) {
+                    let input = if human {
+                        json!({"text":source,"voice_sample":sample,"check_these_literals":check,"still_machine_like":feedback})
+                    } else {
+                        json!({"text":original,"voice_sample":sample,"check_these_literals":check})
+                    };
                     let content = match &target {
                         Target::Local => {
-                            let body = json!({"model":local_model,"stream":false,"think":false,"format":"json","keep_alive":cfg.keep_alive,"options":{"num_ctx":cfg.num_ctx,"temperature":0.2},"messages":[{"role":"system","content":system},{"role":"user","content":input.to_string()}]});
+                            let body = json!({"model":local_model,"stream":false,"think":false,"format":"json","keep_alive":cfg.keep_alive,"options":{"num_ctx":cfg.num_ctx,"temperature":temperature,"top_p":top_p,"repeat_penalty":if human {1.15} else {1.0}},"messages":[{"role":"system","content":system},{"role":"user","content":input.to_string()}]});
                             let res = http
                                 .post(format!("{}/api/chat", cfg.endpoint_url.trim_end_matches('/')))
                                 .json(&body)
@@ -356,7 +471,7 @@ impl Humanizer {
                             model,
                             name,
                         } => {
-                            let body = json!({"model":model,"stream":false,"temperature":0.2,"max_tokens":8000,"messages":[{"role":"system","content":format!("{system}\nAnswer with the JSON object only.")},{"role":"user","content":input.to_string()}]});
+                            let body = json!({"model":model,"stream":false,"temperature":temperature,"top_p":top_p,"max_tokens":8000,"messages":[{"role":"system","content":format!("{system}\nAnswer with the JSON object only.")},{"role":"user","content":input.to_string()}]});
                             let mut r = http
                                 .post(format!("{}/chat/completions", base.trim_end_matches('/')))
                                 .json(&body);
@@ -407,6 +522,36 @@ impl Humanizer {
                         ));
                     }
                     check = differences(&original, &edited.text);
+                    if human {
+                        let (score, why) = ai_signals(&edited.text);
+                        let kept = check.is_empty();
+                        let better = match &best {
+                            None => true,
+                            Some((s, k, _)) => (kept && !k) || (kept == *k && score < *s),
+                        };
+                        if better {
+                            best = Some((score, kept, edited.text.clone()));
+                        }
+                        let (s, k, t) = best.clone().unwrap();
+                        if (s > 15 || !k) && attempt < 2 {
+                            source = t;
+                            feedback = if why.is_empty() {
+                                "Make it less predictable.".into()
+                            } else {
+                                why.join("; ")
+                            };
+                            continue;
+                        }
+                        check = differences(&original, &t);
+                        changes.push(Change {
+                            before: original.clone(),
+                            after: t.clone(),
+                            reason: format!("Rewritten (signals {s}%)"),
+                        });
+                        warnings.extend(check);
+                        output.push(t);
+                        break;
+                    }
                     if !check.is_empty() && attempt == 0 {
                         continue;
                     }
@@ -433,8 +578,10 @@ impl Humanizer {
                 }
                 done.fetch_add(1, Ordering::Relaxed);
             }
+            let text = output.join("\n\n");
+            let after_score = ai_signals(&text).0;
             Ok(
-                json!({"text":output.join("\n\n"),"changes":changes,"kept_ok":warnings.is_empty(),"warnings":warnings}),
+                json!({"text":text,"changes":changes,"kept_ok":warnings.is_empty(),"warnings":warnings,"signals_before":before_score,"signals_after":after_score}),
             )
         };
         tokio::select! {r=work=>r,_=rx=>Err(NexusError::Cancelled)}
@@ -445,6 +592,16 @@ impl Humanizer {
 mod tests {
     use super::*;
     use axum::{routing::post, Json, Router};
+    #[test]
+    fn signals_tell_machine_rhythm_from_a_person() {
+        let ai = "L'intelligenza artificiale è fondamentale nella società moderna. Inoltre svolge un ruolo cruciale in molti settori diversi. È importante sottolineare che porta vantaggi concreti alle persone. In conclusione rappresenta una grande opportunità per tutti noi.";
+        let person = "Ieri ho provato. Niente da fare: il programma si bloccava sempre allo stesso punto, proprio quando stavo per salvare il lavoro di tutta la mattina, e allora ho chiamato mio cugino. Lui ha riso. Poi mi ha mostrato un trucco che non conoscevo.";
+        let (a, why) = ai_signals(ai);
+        let (p, _) = ai_signals(person);
+        assert!(a >= 45 && p <= 20, "ai {a} person {p}");
+        assert!(why.iter().any(|w| w.contains("stock")));
+    }
+
     #[test]
     fn exact_literals_and_paragraph_boundaries() {
         let a =
@@ -515,6 +672,58 @@ mod tests {
         assert!(h.cancel(id));
         assert!(matches!(wait.await.unwrap(), Err(NexusError::Cancelled)));
         assert!(h.progress(id).is_null());
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn human_rewrites_again_while_it_still_reads_machine_like() {
+        const AI: &str = "La scuola è fondamentale per i 30 ragazzi della classe. Inoltre svolge un ruolo cruciale nella loro crescita personale. È importante sottolineare che offre molte opportunità diverse. In conclusione rappresenta una risorsa per tutti.";
+        const PERSON: &str = "Per i 30 ragazzi della classe la scuola conta. Tanto. Lì crescono, sbagliano, ci riprovano e alla fine (quasi sempre) trovano qualcosa che non sapevano di cercare, magari in una materia che a settembre odiavano. Non è poco.";
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = calls.clone();
+        let app = Router::new().route(
+            "/api/chat",
+            post(move |Json(body): Json<Value>| {
+                let calls = counted.clone();
+                async move {
+                    assert_eq!(body["options"]["temperature"], 0.9);
+                    let input: Value =
+                        serde_json::from_str(body["messages"][1]["content"].as_str().unwrap())
+                            .unwrap();
+                    let text = if calls.fetch_add(1, Ordering::Relaxed) == 0 {
+                        AI
+                    } else {
+                        assert!(input["still_machine_like"]
+                            .as_str()
+                            .unwrap()
+                            .contains("stock"));
+                        PERSON
+                    };
+                    Json(json!({"message":{"content":json!({"text":text}).to_string()}}))
+                }
+            }),
+        );
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let cfg = AiRuntimeConfig {
+            endpoint_url: format!("http://{}", server.local_addr().unwrap()),
+            selected_model: "my-model".into(),
+            ..Default::default()
+        };
+        let task = tokio::spawn(async move { axum::serve(server, app).await.unwrap() });
+        let mut req = request(AI, Uuid::new_v4());
+        req.strength = Some("human".into());
+        let r = Humanizer::default()
+            .run(cfg, Target::Local, req)
+            .await
+            .unwrap();
+        assert_eq!(r["text"], PERSON);
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+        assert!(
+            r["signals_before"].as_u64().unwrap() > 40
+                && r["signals_after"].as_u64().unwrap() <= 15,
+            "{r}"
+        );
+        assert_eq!(r["kept_ok"], true);
         task.abort();
     }
 }

@@ -151,7 +151,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `home/RecentShelf.tsx` | 132 | The last finished files, with a picture where there is one. |
 | `home/VaultPanel.tsx` | 64 | Is the vault open, and for how long still. |
 | `HomeDashboard.tsx` | 230 | Home: how this computer is doing, what NEXUS is working on, and the shortest way into every tool. |
-| `HumanizeDialog.tsx` | 213 | A private editing sheet. |
+| `HumanizeDialog.tsx` | 225 | A private editing sheet. |
 | `media/actions.tsx` | 65 | Everything that can be done with one entry, in the order of use. |
 | `media/BatchPanel.tsx` | 278 | Media Downloader, Several links: many links pasted at once, each read and saved. |
 | `media/Cover.tsx` | 84 | A picture that never leaves a broken frame. |
@@ -289,7 +289,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 105 | Glassmorphism. |
 | `home.css` | 276 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
-| `humanizer.css` | 43 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
+| `humanizer.css` | 49 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `island.css` | 86 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
 | `media.css` | 432 | Media Downloader. |
 | `micro.css` | 125 | Small answers of the interface, the same on every page and in every theme. |
@@ -393,7 +393,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ffmpeg.rs` | 497 | one way to look into media files and to run FFmpeg. |
 | `gallery.rs` | 235 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 757 | Load of every graphics card on Windows, each one on its own. |
-| `humanizer.rs` | 521 | Local prose editing with a literal preservation check. |
+| `humanizer.rs` | 730 | Local prose editing with a literal preservation check. |
 | `lib.rs` | 2676 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2837 | NEXUS LIVE — Part B. |
 | `logging.rs` | 123 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
@@ -492,7 +492,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mock_services.mjs` | 119 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
-| `myai.mjs` | 108 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
+| `myai.mjs` | 110 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
 | `ocr.mjs` | 91 | PDF Studio › Searchable: a photo of a page with Italian text becomes a searchable PDF, read in the page by the bundled OCR (no network). |
 | `ov.mjs` | 6 | Helper of the tests |
 | `overlays.mjs` | 26 | Pictures of everything that opens over a page: menus, panels, windows. |
@@ -764,4 +764,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-353 files, 140,980 lines. Made from the code of version 1.0.0.57.
+353 files, 141,209 lines. Made from the code of version 1.0.0.58.

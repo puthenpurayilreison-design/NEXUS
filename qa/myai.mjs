@@ -81,6 +81,7 @@ try {
   await edit('It is important to note that 12 people joined.');
   await t('humanizer-result').waitFor();
   ok((await t('humanizer-result').innerText()) === '12 people joined.', 'Humanizer with one of your AIs');
+  ok(/\d+%/.test(await t('humanizer-signals').innerText()), 'AI signals before and after');
   ok((await stats()).humanized >= 1, 'edited by your service');
   await p.getByRole('dialog', { name: 'Humanize', exact: true }).getByRole('button', { name: 'Close dialog' }).click();
 

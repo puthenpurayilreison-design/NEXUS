@@ -4,7 +4,18 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.57 (attuale)
+## 1.0.0.58 (attuale)
+
+### Novità
+
+- **Humanizer › Human** (ora è la scelta di default). Riscrive tutto il testo con parole nuove, come lo scriverebbe a mano una persona, per i siti che cercano testo scritto da AI.
+  - Frasi di lunghezza molto diversa, paragrafi irregolari, parole meno scontate, niente frasi fatte («fondamentale», «svolge un ruolo», «in conclusione»…), niente trattini lunghi né liste di tre.
+  - Modello più creativo (temperatura 0.9 invece di 0.2).
+  - Dopo ogni parte NEXUS misura quanto sembra ancora scritta da una macchina. Se serve, la riscrive ancora (fino a 3 passaggi) dicendo al modello cosa non va, e tiene la versione migliore che lascia intatti numeri, nomi, link e citazioni.
+  - Nel risultato vedi **AI signals prima → dopo**: è una stima di NEXUS (ritmo e frasi fatte), non il punteggio di un sito, che può essere diverso.
+- Full e Light restano per correggere senza riscrivere.
+
+## 1.0.0.57
 
 ### Novità
 

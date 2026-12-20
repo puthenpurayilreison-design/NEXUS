@@ -40,3 +40,9 @@
   display: grid;
   gap: 10px;
 }
+.hu-signals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #ff9f0a 14%, transparent); }
+.hu-signals[data-low] { background: color-mix(in srgb, #30d158 16%, transparent); }
+.hu-signals span { font-size: 13px; font-weight: 600; }
+.hu-signals b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.hu-signals i { font-style: normal; color: var(--text-secondary); }
+.hu-signals small { flex-basis: 100%; font-size: 11.5px; color: var(--text-secondary); }

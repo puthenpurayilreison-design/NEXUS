@@ -10,6 +10,8 @@ interface Result {
   changes: { before: string; after: string; reason: string }[];
   kept_ok: boolean;
   warnings: string[];
+  signals_before?: number;
+  signals_after?: number;
 }
 function editId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -31,7 +33,7 @@ export function HumanizeDialog({
 }) {
   const [text, setText] = useState(initial),
     [language, setLanguage] = useState('auto'),
-    [strength, setStrength] = useState('full'),
+    [strength, setStrength] = useState('human'),
     [sample, setSample] = useState('');
   const [result, setResult] = useState<Result | null>(null),
     [tab, setTab] = useState<'result' | 'changes'>('result'),
@@ -131,8 +133,9 @@ export function HumanizeDialog({
             <label>
               Strength
               <Pick disabled={!!job} value={strength} onChange={(e) => setStrength(e.target.value)}>
-                <option value="light">Light</option>
-                <option value="full">Full</option>
+                <option value="human">Human: rewrite for AI detectors</option>
+                <option value="full">Full: edit, keep my wording</option>
+                <option value="light">Light: remove filler only</option>
               </Pick>
             </label>
             <label>
@@ -174,6 +177,15 @@ export function HumanizeDialog({
                 { id: 'changes', label: 'Changes', testId: 'humanizer-changes' },
               ]}
             />
+            {result.signals_after !== undefined && (
+              <div className="hu-signals" data-testid="humanizer-signals" data-low={result.signals_after <= 15 || undefined}>
+                <span>AI signals</span>
+                <b>{result.signals_before}%</b>
+                <i aria-hidden>→</i>
+                <b>{result.signals_after}%</b>
+                <small>NEXUS estimate from rhythm and stock phrases, not a detector site's score</small>
+              </div>
+            )}
             {!result.kept_ok && (
               <div role="alert" data-testid="humanizer-warning">
                 <strong>Review these details before using the edit.</strong>
