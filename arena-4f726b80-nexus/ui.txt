@@ -1,0 +1,7 @@
+analyzer OVER "10 (16 threads)" / "All together" dd.   [8 times, e.g. 1440/nexus-dark]
+imgworkshop EDGE main is 33px too wide   [8 times, e.g. 390/nexus-dark]
+security EDGE main is 26px too wide   [8 times, e.g. 390/nexus-dark]
+tempmail SMALL button.md-link "Powered by Mail.tm" 119x18   [8 times, e.g. 1440/nexus-dark]
+tempmail SMALL button.md-link "Rules of the service" 119x18   [8 times, e.g. 1440/nexus-dark]
+
+5 things to look at, 631 pictures
