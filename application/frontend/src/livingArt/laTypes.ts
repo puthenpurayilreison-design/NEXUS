@@ -74,7 +74,7 @@ export interface LaSettings {
 
 export interface LaThemeSnapshot {
   appearance: 'dark' | 'light';
-  themeId: 'nexus' | 'glassmorphism' | 'gold';
+  themeId: 'nexus' | 'glassmorphism' | 'gold' | 'classic';
   accentHex: string;
   motionReduced: boolean;
 }

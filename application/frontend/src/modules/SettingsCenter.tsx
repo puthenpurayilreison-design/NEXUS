@@ -155,9 +155,11 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
   const mode = normalizeAppearance(settings.theme);
   const gold = themeId === 'gold';
   const accent = settings.accent_color.toUpperCase();
-  const native = gold && accent === DEFAULT_ACCENT_HEX;
-  const goldHex = mode === 'dark' ? '#D4A853' : '#9A6B12';
-  const accents = gold ? [{ name: 'Gold', hex: DEFAULT_ACCENT_HEX, show: goldHex }, ...ACCENTS.filter((a) => a.hex !== DEFAULT_ACCENT_HEX)] : ACCENTS;
+  // Gold and Apple Classic have a colour of their own, shown first: gold, and the blue of macOS.
+  const classic = themeId === 'classic';
+  const native = (gold || classic) && accent === DEFAULT_ACCENT_HEX;
+  const goldHex = gold ? (mode === 'dark' ? '#D4A853' : '#9A6B12') : mode === 'dark' ? '#0A84FF' : '#007AFF';
+  const accents = gold || classic ? [{ name: gold ? 'Gold' : 'Blue', hex: DEFAULT_ACCENT_HEX, show: goldHex }, ...ACCENTS.filter((a) => a.hex !== DEFAULT_ACCENT_HEX)] : ACCENTS;
   const own = !accents.some((a) => a.hex === accent);
   const colourTimer = useRef<number | null>(null);
   const colour = (hex: string) => {

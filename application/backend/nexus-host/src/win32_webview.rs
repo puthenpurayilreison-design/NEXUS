@@ -535,6 +535,7 @@ unsafe extern "system" {
     fn SetWindowLongPtrW(h_wnd: HWND, n_index: i32, dw_new_long: isize) -> isize;
     fn GetWindowLongPtrW(h_wnd: HWND, n_index: i32) -> isize;
     fn PostMessageW(h_wnd: HWND, msg: UINT, w_param: WPARAM, l_param: LPARAM) -> BOOL;
+    fn IsZoomed(h_wnd: HWND) -> BOOL;
     fn PostQuitMessage(n_exit_code: i32);
     fn DefWindowProcW(h_wnd: HWND, msg: UINT, w_param: WPARAM, l_param: LPARAM) -> LRESULT;
     fn GetMessageW(
@@ -713,6 +714,27 @@ pub fn zoom() -> Option<u32> {
 pub fn set_zoom(percent: u32) {
     if let Some(hwnd) = window() {
         unsafe { PostMessageW(hwnd, WM_APP_ZOOM, percent as WPARAM, 0) };
+    }
+}
+
+/// The three round buttons of the Apple Classic theme: close, minimize, and zoom (which
+/// fills the screen, or gives the window its size back). Close goes the usual way, so
+/// "Keep running when I close the window" still holds.
+pub fn act(what: &str) {
+    const WM_SYSCOMMAND: UINT = 0x0112;
+    const SC_CLOSE: WPARAM = 0xF060;
+    const SC_MINIMIZE: WPARAM = 0xF020;
+    const SC_MAXIMIZE: WPARAM = 0xF030;
+    const SC_RESTORE: WPARAM = 0xF120;
+    if let Some(hwnd) = window() {
+        let cmd = match what {
+            "close" => SC_CLOSE,
+            "minimize" => SC_MINIMIZE,
+            "zoom" if unsafe { IsZoomed(hwnd) } != 0 => SC_RESTORE,
+            "zoom" => SC_MAXIMIZE,
+            _ => return,
+        };
+        unsafe { PostMessageW(hwnd, WM_SYSCOMMAND, cmd, 0) };
     }
 }
 

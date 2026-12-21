@@ -1,0 +1,54 @@
+/* Apple Classic: the look of a Mac app. The colours come from theme/themeRegistry.ts;
+   here is what only this theme does: line icons in the sidebar, a grey selection with a
+   blue icon, the three window buttons, flat buttons with a hairline, no glows. */
+
+/* ---- sidebar ---- */
+html[data-nexus-theme='classic'] .nx-side { border-color: var(--glass-border); box-shadow: 0 0 0 0.5px var(--glass-border), 0 10px 30px -18px rgba(0, 0, 0, 0.45); }
+html[data-nexus-theme='classic'] .nx-tile {
+  width: 22px; height: 22px; border-radius: 0; background: none; box-shadow: none;
+  color: var(--text-muted);
+}
+html[data-nexus-theme='classic'] .nx-tile svg { width: 16px; height: 16px; stroke-width: 1.75; }
+html[data-nexus-theme='classic'] .nx-nav .nx-nav-row { min-height: 30px; font-weight: 450; gap: 9px; }
+html[data-nexus-theme='classic'] .nx-nav-row[aria-current] { font-weight: 550; }
+html[data-nexus-theme='classic'] .nx-nav-row[aria-current] .nx-tile { color: var(--nexus-accent); }
+html[data-nexus-theme='classic'] .nx-nav-pill { border-radius: 8px; box-shadow: none; background: rgba(255, 255, 255, 0.1); }
+html[data-nexus-theme='classic'][data-theme='light'] .nx-nav-pill { background: rgba(0, 0, 0, 0.075); }
+html[data-nexus-theme='classic'] .nx-nav-title { font-size: 11px; font-weight: 650; color: var(--text-muted); letter-spacing: 0; text-transform: none; }
+
+/* The three window buttons above the name, the button that folds the menu on their right. */
+html[data-nexus-theme='classic'] .nx-side > header:has(.nx-lights) {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 12px; padding-top: 14px;
+}
+html[data-nexus-theme='classic'] .nx-side > header:has(.nx-lights) .nx-lights { grid-row: 1; grid-column: 1; }
+html[data-nexus-theme='classic'] .nx-side > header:has(.nx-lights) .nx-icon-btn { grid-row: 1; grid-column: 2; }
+html[data-nexus-theme='classic'] .nx-side > header:has(.nx-lights) .nx-brand { grid-row: 2; grid-column: 1 / -1; }
+.nx-lights { display: flex; gap: 8px; padding-left: 2px; }
+.nx-light {
+  display: grid; place-items: center; width: 12px; height: 12px; padding: 0; border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.22); color: rgba(0, 0, 0, 0.55);
+}
+.nx-light[data-light='close'] { background: #ff5f57; }
+.nx-light[data-light='minimize'] { background: #febc2e; }
+.nx-light[data-light='zoom'] { background: #28c840; }
+.nx-light svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; opacity: 0; transition: opacity 120ms; }
+.nx-lights:hover .nx-light svg, .nx-light:focus-visible svg { opacity: 1; }
+.nx-light:active { filter: brightness(0.85); }
+.nx-light:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+
+/* ---- top bar ---- */
+html[data-nexus-theme='classic'] .nx-bar-group { background: var(--solid-card-bg); box-shadow: 0 0 0 0.5px var(--solid-border), 0 1px 2px rgba(0, 0, 0, 0.08); }
+
+/* ---- buttons: flat, a hairline, a small shadow; tinted ones are blue words ---- */
+html[data-nexus-theme='classic'] .nx-btn[data-variant='secondary'] {
+  background: var(--solid-card-bg); border: 0; box-shadow: 0 0 0 0.5px var(--solid-border), 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+html[data-nexus-theme='classic'] .nx-btn[data-variant='secondary']:hover { background: var(--solid-card-hover-bg, var(--solid-card-bg)); filter: brightness(0.98); }
+html[data-nexus-theme='classic'][data-theme='dark'] .nx-btn[data-variant='secondary']:hover { filter: brightness(1.12); }
+html[data-nexus-theme='classic'] .nx-btn[data-variant='primary'] { background: var(--nexus-accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+html[data-nexus-theme='classic'] .nx-btn[data-variant='primary']:hover { filter: brightness(1.08); }
+
+/* ---- no glows ---- */
+html[data-nexus-theme='classic'] .nx-aring-arc { filter: none; }
+html[data-nexus-theme='classic'] .liquid-glass-elevated::before,
+html[data-nexus-theme='classic'] .liquid-glass-elevated::after { display: none; }
