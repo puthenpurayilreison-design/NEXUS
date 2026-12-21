@@ -1,6 +1,6 @@
 # NEXUS Security & Cryptographic Architecture
 
-Up to date with **1.0.0.64**.
+Up to date with **1.0.0.65**.
 
 ## 1. Core Security Principles
 

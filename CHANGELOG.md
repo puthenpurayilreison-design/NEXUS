@@ -4,7 +4,17 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.64 (attuale)
+## 1.0.0.65 (attuale)
+
+### Correzioni
+
+- **Home:** la data sotto Living Art può occupare due righe quando il nome del giorno o del mese non entra, senza tagliare il testo.
+- **Barra dei temi:** il menu è ancorato al bordo del gruppo di pulsanti e resta utilizzabile anche sui telefoni stretti.
+- **Media Downloader:** il raggio degli angoli non riduce più le dimensioni dei pannelli sottili nei mondi 3D di YouTube e TikTok.
+- **Demo › Crediti:** la versione mostrata proviene dal pacchetto in esecuzione, non dalla vecchia registrazione dei dati.
+- **Demo › Settings:** il pulsante di ripristino recupera i valori iniziali invece di restituire quelli appena modificati.
+
+## 1.0.0.64
 
 ### Novità
 

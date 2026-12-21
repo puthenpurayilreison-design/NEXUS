@@ -1121,8 +1121,8 @@ export const App: React.FC = () => {
               </button>
             )}
 
-            <div className="nx-bar-group">
-            <div ref={themeMenuRef} className="relative">
+            <div className="nx-bar-group relative">
+            <div ref={themeMenuRef}>
               <motion.button
                 type="button"
                 data-testid="topbar-theme-picker-btn"

@@ -1,6 +1,6 @@
 # Prompt per Arena
 
-Aggiornati alla 1.0.0.64. Da copiare e incollare. Una richiesta per volta: con sette compiti in un solo messaggio Arena si perde.
+Aggiornati alla 1.0.0.65. Da copiare e incollare. Una richiesta per volta: con sette compiti in un solo messaggio Arena si perde.
 
 ## Prima volta dopo una versione nuova
 
