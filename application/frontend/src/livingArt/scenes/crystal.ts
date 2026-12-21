@@ -74,6 +74,7 @@ export class CrystalScene implements LaScene {
   }
 
   click(): void {
+    if (this.fold < 1) return; // already folding: one change at a time, never a jump
     this.was = this.shape;
     this.shape = (this.shape + 1) % SHAPES.length;
     this.fold = 0;
@@ -86,7 +87,7 @@ export class CrystalScene implements LaScene {
     const m = Math.min(w, h);
     const dark = theme.appearance === 'dark';
     const accent = hexToRgb(theme.accentHex);
-    this.fold = Math.min(1, this.fold + dt * 1.4);
+    this.fold = Math.min(1, this.fold + dt * 0.65); // about a second and a half, so no frame jumps
 
     const bg = g.createRadialGradient(w / 2, h * 0.45, m * 0.05, w / 2, h / 2, m * 0.8);
     bg.addColorStop(0, dark ? '#1c1a3c' : '#e7ecfb');
@@ -107,8 +108,8 @@ export class CrystalScene implements LaScene {
       return [x, p[1] * cp - z * sp, p[1] * sp + z * cp];
     };
     // A click: the old shape fades and shrinks a little while the new one grows on a spring.
-    const f = this.fold;
-    const grow = f >= 1 ? 1 : 0.7 + 0.3 * (1 - Math.exp(-5 * f) * Math.cos(7 * f));
+    const f = this.fold * this.fold * (3 - 2 * this.fold); // eased in and out
+    const grow = f >= 1 ? 1 : 0.85 + 0.15 * f;
     const base = m * 0.3 * (1 + Math.sin(t * 1.2) * 0.015);
     const cxs = w / 2, cys = h / 2 + Math.sin(t * 0.8) * m * 0.015;
     const projAt = (size: number) => (p: V3): [number, number, number] => {
@@ -153,7 +154,7 @@ export class CrystalScene implements LaScene {
     // Light caught on the corners that face us.
     g.globalCompositeOperation = 'lighter';
     V.forEach((v, i) => {
-      if (v[2] > 0.35 && i % 2 === 0) stampGlow(g, '#ffffff', P[i][0], P[i][1], m * 0.018, (v[2] - 0.35) * 0.9);
+      if (v[2] > 0.35 && i % 2 === 0) stampGlow(g, '#ffffff', P[i][0], P[i][1], m * 0.018, (v[2] - 0.35) * 0.9 * f);
     });
     g.globalCompositeOperation = 'source-over';
 

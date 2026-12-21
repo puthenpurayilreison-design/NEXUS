@@ -17,6 +17,7 @@ export class ForestScene implements LaScene {
   private stars: ReturnType<typeof makeStars> = [];
   private t = 0;
   private flash = 0;
+  private flashAim = 0;
   private alert = 0;
   private rnd = mulberry32(0xf0e5);
 
@@ -36,7 +37,7 @@ export class ForestScene implements LaScene {
   }
 
   click(): void {
-    this.flash = 1;
+    this.flashAim = 1;
     this.alert = 1;
   }
 
@@ -46,7 +47,9 @@ export class ForestScene implements LaScene {
     const t = this.t;
     const m = Math.min(w, h);
     const dark = theme.appearance === 'dark';
-    this.flash = Math.max(0, this.flash - dt * 0.9);
+    // The flash swells in about a third of a second and dies slowly: no frame jumps.
+    this.flashAim = Math.max(0, this.flashAim - dt * 0.9);
+    this.flash += (this.flashAim - this.flash) * (1 - Math.exp(-dt * 7));
     this.alert = Math.max(0, this.alert - dt * 0.25);
 
     const sky = g.createLinearGradient(0, 0, 0, h);
