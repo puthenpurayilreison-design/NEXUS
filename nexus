@@ -30,7 +30,7 @@ g() { git -C "$ROOT" "$@"; }
 # On Windows this file edits, checks the page, shows the demo and sends. The engine and the browser tests are
 # written for Linux: GitHub does them.
 WINDOWS=; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WINDOWS=1 ;; esac
-command -v setsid >/dev/null || setsid() { "$@"; }
+command -v setsid >/dev/null || setsid() { exec "$@"; }   # always used with &: the pid stays the one of the program
 
 rust() { [ -z "$WINDOWS" ] || return 1; [ -n "${NEXUS_ENGINE:-}" ] || command -v cargo >/dev/null; }
 browser() {
@@ -52,6 +52,8 @@ engine() { [ -n "${NEXUS_ENGINE:-}" ] && return 0; say "Engine (Rust)"; (cd "$BA
 stop() {
   local f
   for f in "$RUN"/host.pid "$RUN"/vite.pid; do
+    # Git Bash has its own numbers for the programs: Windows closes them by theirs.
+    if [ -f "$f" ] && [ -n "$WINDOWS" ]; then taskkill //F //T //PID "$(cat "/proc/$(cat "$f")/winpid" 2>/dev/null)" >/dev/null 2>&1 || true; fi
     [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null || true
     rm -f "$f"
   done
