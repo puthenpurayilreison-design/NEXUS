@@ -20,7 +20,6 @@ export type LaSceneId =
   | 'starlings'
   | 'forest'
   | 'crystal'
-  /** ambient companion field — selectable only by the ambient engine */
   | 'stardust';
 
 export const LA_SCENE_IDS: readonly LaSceneId[] = [
@@ -37,6 +36,7 @@ export const LA_SCENE_IDS: readonly LaSceneId[] = [
   'starlings',
   'forest',
   'crystal',
+  'stardust',
 ] as const;
 
 /** r42: compact artwork footprint (px side, CSS) */

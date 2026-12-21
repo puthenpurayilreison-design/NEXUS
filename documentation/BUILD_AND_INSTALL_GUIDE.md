@@ -1,80 +1,70 @@
-# NEXUS Build, Installation & User Guide
+# NEXUS: build and install
 
-## Part 1 — Windows 11 / Windows 10 End-User Guide
+Up to date with **1.0.0.64**. GitHub builds every release by itself (`.github/workflows/release.yml`); this page is for building by hand.
 
-### Option A: Standard Windows Installer (`NEXUS-Setup-v1.0.0-x64.exe`)
-1. Locate `installers/windows/NEXUS-Setup-v1.0.0-x64.exe` and verify its SHA-256 hash against `installers/windows/SHA256SUMS.txt`:
-   ```powershell
-   Get-FileHash .\NEXUS-Setup-v1.0.0-x64.exe -Algorithm SHA256
-   ```
-2. Double-click `NEXUS-Setup-v1.0.0-x64.exe`.
-   - Note: Because this build is not signed with a paid Microsoft Authenticode EV certificate, Windows SmartScreen may display *"Windows protected your PC"*. Click **More info → Run anyway** after verifying the SHA-256 checksum.
-3. Follow the Modern UI setup wizard:
-   - Installs per-user by default into `%LOCALAPPDATA%\Programs\NEXUS` (no Administrator prompt required).
-   - Verifies Microsoft Edge **WebView2 Runtime** (built into Windows 11 and up-to-date Windows 10; automatically invokes Microsoft's Evergreen WebView2 bootstrapper if absent).
-   - Creates Start Menu and Desktop shortcuts and registers clean uninstallation under **Windows Settings → Apps → Installed apps → NEXUS**.
-4. **Uninstalling:** Open **Settings → Apps → Installed apps → NEXUS → Uninstall** (or run `%LOCALAPPDATA%\Programs\NEXUS\Uninstall.exe`). Your `%LOCALAPPDATA%\NEXUS` Vault database and downloaded files are preserved safely unless you manually delete them.
+## Part 1: installing
 
-### Option B: Zero-Install Portable Edition (`installers/portable/`)
-1. Extract `NEXUS-v1.0.0-Windows-x64-Portable.zip` (or copy the `NEXUS-Portable/` folder) to any folder or USB SSD.
-2. Keep the `portable.marker` file next to `NEXUS.exe`.
-3. Double-click `NEXUS.exe` (or `Launch-NEXUS-Portable.bat`).
-4. All SQLite databases, settings, downloads, conversions, and encrypted Vault backups will be stored strictly inside `.\NEXUS-Data\` next to `NEXUS.exe`.
+The files are on the [Releases](https://github.com/puthenpurayilreison-design/NEXUS/releases/latest) page and in [`installers/`](../installers).
 
-### Enabling Optional Companion Media Binaries (`FFmpeg` & `yt-dlp`)
-- Image (`PNG, JPG, JPEG, WEBP, BMP, TIFF, SVG`), Document (`PDF, DOCX, TXT, CSV`), Archive (`ZIP, TAR, 7Z`), QR Studio, Private Vault, Download Manager, and PC Analyzer work **100% out-of-the-box with zero external dependencies**.
-- For **Video/Audio/AVIF transcoding** and **FFmpeg audio extraction**, place `ffmpeg.exe` and `ffprobe.exe` inside the `bin\` folder next to `NEXUS.exe` (or install via `winget install Gyan.FFmpeg` so they are on your Windows `PATH`).
-- For extended public stream format extraction on social video platforms, place `yt-dlp.exe` inside `bin\` (or install via `winget install yt-dlp.yt-dlp`).
+| File | For |
+|---|---|
+| `NEXUS-Setup-<version>.exe` | Windows 10 (1809 or later) and 11, installed |
+| `NEXUS-Portable-<version>.zip` | Windows 10 and 11, no install |
+| `NEXUS-Linux-<version>.zip` | Linux with glibc 2.39 or newer (Ubuntu 24.04) |
+| `SHA256SUMS-<version>.txt` | the fingerprints of the three files |
 
----
+**Check the file first:** `Get-FileHash .\NEXUS-Setup-<version>.exe -Algorithm SHA256` (PowerShell) or `sha256sum -c installers/SHA256SUMS-<version>.txt`, and compare with `SHA256SUMS`.
+The exe has no paid signature, so SmartScreen may say "Windows protected your PC": **More info → Run anyway**.
 
-## Part 2 — Developer Build Guide
+- **Installer:** installs for your user only, in `%LOCALAPPDATA%\Programs\NEXUS`, without asking for administrator rights. It checks the WebView2 Runtime (built into Windows 11 and recent Windows 10) and makes Start menu and desktop shortcuts. Uninstall from **Settings → Apps → Installed apps → NEXUS**. Each installer and zip also carries a short `README-FIRST-RUN.txt` (from `scripts/first-run/`). Your data in `%LOCALAPPDATA%\NEXUS` stays unless you delete it.
+- **Portable:** extract the zip anywhere (a USB disk too) and open `Launch-NEXUS-Portable.bat` or `NEXUS.exe`. Keep `portable.marker` next to `NEXUS.exe`: with it, everything is kept in `NEXUS-Data\` beside the exe and nothing goes into `%LOCALAPPDATA%` or the registry.
+- **Linux:** extract the zip, run `./nexus-host` and open the address it prints (`http://127.0.0.1:…`) in your browser. It answers this computer only.
 
-### Prerequisites
-- **Node.js** 20+ & `npm`
-- **Rust** `1.88+` (`rustup update stable`)
-- **Native Windows Build:** Visual Studio 2022 Build Tools (Desktop development with C++), WebView2 Runtime, NSIS 3.x
-- **Linux Cross-Compile to Windows (`x86_64-pc-windows-msvc`):** `cargo-xwin`, LLVM/Clang (`clang-cl`, `lld-link`, `llvm-lib`, `llvm-rc`), `makensis` (NSIS 3.x)
+**Optional free tools.** Pictures, documents, archives, PDF Studio, QR Studio, Vault, Security, ImgWorkshop, Download Manager and PC Analyzer need nothing else. Video and audio need **FFmpeg** (`ffmpeg.exe` and `ffprobe.exe` in `bin\` next to the exe, or `winget install Gyan.FFmpeg`); video sites need **yt-dlp** (NEXUS can install it from the Media Downloader); the local AI needs **Ollama**.
 
-### 1. Build the Production Frontend (`web-bundle`)
+## Part 2: building
+
+### What you need
+
+- **Node.js 24** and npm (the page)
+- **Rust stable**, edition 2024 (the engine)
+- For the Windows exe: Windows with Visual Studio 2022 Build Tools (C++), and NSIS 3 for the installer
+
+Without Rust you can still change and check the page: `./nexus setup`, `./nexus demo`, `./nexus check`. GitHub compiles and tests the engine.
+
+### 1. The page (`web-bundle`)
+
 ```bash
 cd application/frontend
-npm install
-npm run build
+npm ci
+npm run build          # tsc, then vite build into application/frontend/web-bundle/
 ```
-This runs `tsc -b && vite build` and outputs static assets to `application/frontend/web-bundle/`.
 
-### 2. Run Backend Unit & Integration Tests
+`web-bundle/` goes into the commit: the engine serves it.
+
+### 2. The engine and its tests
+
 ```bash
 cd application/backend
-cargo test -p nexus-core
+cargo test -p nexus-core --lib
+cargo test -p nexus-host
 ```
 
-### 3. Build Native Windows Desktop `.exe`
-- **On Windows (MSVC):**
-  ```powershell
-  cd application\backend
-  cargo build --release -p nexus-desktop
-  ```
-- **Cross-Compiling from Linux via `cargo-xwin`:**
-  ```bash
-  rustup target add x86_64-pc-windows-msvc
-  cd application/backend
-  cargo xwin build --release --target x86_64-pc-windows-msvc -p nexus-desktop
-  ```
+### 3. The program
 
-### 4. Package Windows NSIS Installer (`NEXUS-Setup-v1.0.0-x64.exe`)
+The released program is **`nexus-host`**: it serves the page on this computer only and, on Windows, opens it in its own WebView2 window (`nexus-host/src/win32_webview.rs`).
+
 ```bash
-makensis \
-  -DBIN_EXE="/path/to/x86_64-pc-windows-msvc/release/nexus-desktop.exe" \
-  -DASSETS_DIR="application/assets" \
-  -DLICENSE_FILE="LICENSE" \
-  -DFIRST_RUN_README="application/backend/nexus-desktop/installer/README-FIRST-RUN.txt" \
-  -DOUT_EXE="installers/windows/NEXUS-Setup-v1.0.0-x64.exe" \
-  application/backend/nexus-desktop/installer/nexus-installer.nsi
+cd application/backend
+cargo build --release -p nexus-host     # target/release/nexus-host(.exe)
 ```
 
-### 5. Run Full Automated Test Suite (Backend + Build + Playwright E2E)
-```bash
-./tests/run_all_tests.sh
-```
+Run it with the page you built: `NEXUS_WEB_DIR=../frontend/web-bundle target/release/nexus-host --port 4173`, or simply `./nexus run`.
+
+### 4. The Windows installer
+
+On Windows, after step 3, `scripts/nexus_setup.nsi` with `makensis` makes `NEXUS-Setup-<version>.exe`. The exact command, with every `-D` value, is in the `windows` job of `.github/workflows/release.yml`.
+
+### 5. All the tests
+
+`./nexus test` runs every browser suite against the real engine (it needs Rust and Chrome); `./nexus test <name>` runs one. The list is in [ARENA.md](../ARENA.md), section 6.

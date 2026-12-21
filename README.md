@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">NEXUS</h1>
 <p align="center">
-  Quindici strumenti per il PC in un'app sola. Gratis, senza account, e i tuoi file restano sul tuo computer.
+  Sedici strumenti per il PC in un'app sola. Gratis, senza account, e i tuoi file restano sul tuo computer.
 </p>
 <p align="center">
   <a href="https://github.com/puthenpurayilreison-design/NEXUS/releases/latest"><b>Scarica per Windows e Linux</b></a>
@@ -19,7 +19,7 @@
 
 | | Pagina | Cosa fa |
 |---|---|---|
-| **Essenziali** | Home | Processore, memoria e disco dal vivo, lavori in corso, file recenti |
+| **Essenziali** | Home | Processore, memoria e disco dal vivo, lavori in corso, file recenti, orologio, e 14 scene animate che rispondono al puntatore (carpe koi, megattera, storni, bosco di notte, galassia…) |
 | | NEXUS AI | Chat che gira sul tuo computer con [Ollama](https://ollama.com), o con i modelli dei tuoi servizi AI: calcoli esatti di scienze e tecnica, revisore senior, grafici e widget nelle risposte |
 | | PC Analyzer | Cosa c'è nel PC, quanto va veloce, cosa parte all'avvio |
 | **Media** | Media Downloader | Video, playlist e audio da pagine pubbliche |
@@ -29,7 +29,7 @@
 | | NEXUS Security | **Hide**: sfoca, pixela o copre di nero dati privati in foto e PDF (anche trovandoli da solo con l'OCR), frecce e note, copia negli appunti; i PDF tornano piatti. **Lock**: file e cartelle in un `.nxsafe` con password (e file chiave facoltativo), XChaCha20-Poly1305 + Argon2id 256 MB |
 | **Sistema** | Private Vault | Password e note cifrate, apribili solo con la tua password |
 | | System Cleaner | Trova lo spazio sprecato e lo sposta nel cestino |
-| | Settings | Temi, colori, animazioni, limiti |
+| | Settings | Quattro temi chiari e scuri, colori, animazioni, barra laterale, limiti |
 | **Altri strumenti** | NEXUS LIVE | Le tue playlist TV |
 | | Album pubblici | Il Media Downloader elenca foto e video con gallery-dl e salva solo i file scelti |
 | | SponsorBlock | Segna gli sponsor come capitoli o li rimuove dai video YouTube con FFmpeg |
@@ -58,13 +58,13 @@ Tutte le pagine: [screenshots](documentation/screenshots/current).
 
 | File | Per chi |
 |---|---|
-| `NEXUS-Setup-1.0.0.63.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
-| `NEXUS-Portable-1.0.0.63.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
-| `NEXUS-Linux-1.0.0.63.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
+| `NEXUS-Setup-1.0.0.64.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
+| `NEXUS-Portable-1.0.0.64.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
+| `NEXUS-Linux-1.0.0.64.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
 
 Sono nella pagina [Releases](https://github.com/puthenpurayilreison-design/NEXUS/releases/latest) e in [`installers/`](installers).
 
-**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.63.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
+**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.64.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
 
 Alcune funzioni usano programmi esterni gratuiti: **FFmpeg** per video e audio, **yt-dlp** per i siti video, **Ollama** per l'AI. Il resto funziona da solo.
 
@@ -93,12 +93,13 @@ qa/               i test
 scripts/          installer e script usati da GitHub
 installers/       i pacchetti
 documentation/    guide e screenshot
+share/            la pagina pubblica dei link di NEXUS Transfers
 archive/          materiale vecchio
 ```
 
 ## Cosa sapere
 
-- La finestra della 1.0.0.63 è stata provata con Wine, non su un PC Windows vero.
+- La finestra della 1.0.0.64 è stata provata con Wine, non su un PC Windows vero.
 - Alcuni siti, YouTube compreso, a volte bloccano i download: non dipende da NEXUS.
 - Processore e scheda video mostrano solo i dati che il tuo hardware comunica.
 

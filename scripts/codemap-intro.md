@@ -60,7 +60,7 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 1. The page asks, the engine does. No file or network access from the page.
 2. Never invent numbers: percentages, speeds, qualities and formats shown are the ones the engine measured or the source offers.
 3. Motion follows only the NEXUS setting: `isMotionDisabled()` in TypeScript, `html[data-user-motion-off='true']` in CSS. Nothing moves forever at rest (test `quiet`).
-4. Gold theme: no blur anywhere. Glass effects only for `[data-nexus-theme='glassmorphism']`.
+4. Gold theme: no blur anywhere. Glass effects only for `[data-nexus-theme='glassmorphism']`. Every page must look right in all four themes (NEXUS, Glassmorphism, Gold, Apple Classic), light and dark. With Tailwind 4 our style sheets sit in the same `utilities` layer as the Tailwind classes (`nexusLayer` in `vite.config.ts`), so the more precise rule wins.
 5. Use the ready pieces for the look (`ARENA.md` section 5): `Win`, `GlassButton`, `GlassModal`, `SegmentedGlassBar`, `ActionMenu`, `.nx-tile`, `island`. Colours from the CSS variables, not written by hand.
 6. Deleted files go to the Recycle Bin; nothing is deleted for good as a fallback.
 7. NEXUS answers this computer only, unless the owner switches on Settings › Phone; then only paired phones get in (`phone.rs`). Never open it to the network any other way.
@@ -74,7 +74,7 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 | `./nexus check` | types, build of the page, this map | Node |
 | `./nexus demo` | the app with made-up data on port 4173 | Node |
 | `./nexus test <name>` | one browser test against the real engine (names in `ARENA.md` section 6) | Rust and Chrome |
-| `cd application/backend && cargo test -p nexus-core --lib` | the engine tests (about 280) | Rust |
+| `cd application/backend && cargo test -p nexus-core --lib` | the engine tests (about 330) | Rust |
 | `./nexus ship "msg"` then `./nexus wait` | GitHub compiles, tests, takes pictures and sends the result back | git |
 | `./nexus release "msg"` then `./nexus wait` | the exe, the installers and the Releases page | git |
 

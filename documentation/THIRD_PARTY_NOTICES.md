@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices
 
-NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
+Up to date with 1.0.0.64. NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
 
 ## Frontend Packages (`application/frontend/package.json`)
 - **React & React DOM** (`19.x`) — MIT License, Meta Platforms, Inc.
@@ -71,7 +71,7 @@ No conventional weight is substituted for elements without one.
 ### OCR: tesseract.js and Tesseract data
 
 PDF Studio › Searchable runs [tesseract.js](https://github.com/naptha/tesseract.js) 7 and
-[tesseract.js-core](https://github.com/naptha/tesseract.js-core) 6 (Apache License 2.0), a
+[tesseract.js-core](https://github.com/naptha/tesseract.js-core) 7 (Apache License 2.0), a
 WebAssembly build of [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) (Apache
 License 2.0), in the page. The Italian and English models are the integer `tessdata_best`
 models (Apache License 2.0), packaged by `@tesseract.js-data/ita` and `@tesseract.js-data/eng`

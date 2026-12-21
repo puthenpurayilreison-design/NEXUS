@@ -107,6 +107,7 @@ export const NexusCore: React.FC<{
         </div>
       </div>
 
+      <Clock />
       <div className="home-core-read">
         {over && shown ? (
           <>
@@ -117,7 +118,6 @@ export const NexusCore: React.FC<{
           </>
         ) : (
           <>
-            <Clock />
             <strong title={specs.hostname}>{specs.hostname}</strong>
             <span title={specs.kernel_version}>
               {specs.long_os_version}, on for {uptime(specs.uptime_secs)}

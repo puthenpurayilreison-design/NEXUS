@@ -839,15 +839,28 @@ export const NVT_PHASE_GRAPHS: Record<LaSceneId, NvtSceneGraph> = {
       next: [{ to: 'calm', weight: 5, style: 'dissolve', transition: [2.6, 4.0] }],
     },
   }),
-  stardust: g('ambient', {
-    ambient: {
-      id: 'ambient',
-      label: 'Ambient drift',
+  stardust: g('calm', {
+    calm: {
+      id: 'calm',
+      label: 'Calm',
       mood: 'deep-cosmos',
       intensity: 'ambient',
-      duration: [3600, 3600],
+      duration: [24, 40],
+      speedMul: 0.85,
+      envMul: 0.85,
       fusion: null,
-      next: [],
+      next: [{ to: 'lively', weight: 5, style: 'dissolve', transition: [2.4, 3.8] }],
+    },
+    lively: {
+      id: 'lively',
+      label: 'Lively',
+      mood: 'deep-cosmos',
+      intensity: 'expressive',
+      duration: [18, 30],
+      speedMul: 1.15,
+      envMul: 1.2,
+      fusion: null,
+      next: [{ to: 'calm', weight: 5, style: 'dissolve', transition: [2.6, 4.0] }],
     },
   }),
 };

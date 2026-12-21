@@ -6,7 +6,7 @@ name: release
 # The version is the one line V below: change it with  ./nexus bump X.
 
 env:
-  V: 1.0.0.63
+  V: 1.0.0.64
 
 on:
   push:
@@ -272,8 +272,7 @@ jobs:
           STAGE="$(mktemp -d)"
           mkdir -p "$STAGE/NEXUS-Linux"
           cp application/backend/target/release/nexus-host "$STAGE/NEXUS-Linux/nexus-host"
-          unzip -o -j installers/old/NEXUS-Linux-1.0.0.41.zip 'NEXUS-Linux/README-FIRST-RUN.txt' -d "$STAGE/NEXUS-Linux"
-          sed -i 's/v1\.0\.0\.41/v${{ env.V }}/' "$STAGE/NEXUS-Linux/README-FIRST-RUN.txt"
+          sed 's/@VERSION@/${{ env.V }}/' scripts/first-run/README-FIRST-RUN-linux.txt > "$STAGE/NEXUS-Linux/README-FIRST-RUN.txt"
           (cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/installers/NEXUS-Linux-${{ env.V }}.zip" NEXUS-Linux)
           unzip -l installers/NEXUS-Linux-${{ env.V }}.zip
           sha256sum installers/NEXUS-Linux-${{ env.V }}.zip
@@ -322,7 +321,7 @@ jobs:
           "$SEVENZIP" x -y -opack installers/old/NEXUS-Portable-1.0.0.41.zip
           cp -f application/backend/target/release/nexus-host.exe pack/NEXUS-Portable/NEXUS.exe
           : > pack/NEXUS-Portable/portable.marker
-          sed -b -i 's/v1\.0\.0\.41/v${{ env.V }}/' pack/NEXUS-Portable/README-FIRST-RUN.txt
+          sed -b 's/@VERSION@/${{ env.V }}/' scripts/first-run/README-FIRST-RUN-windows.txt > pack/NEXUS-Portable/README-FIRST-RUN.txt
           rm -f installers/NEXUS-Portable-${{ env.V }}.zip
           (cd pack && "$SEVENZIP" a -tzip -y "$GITHUB_WORKSPACE/installers/NEXUS-Portable-${{ env.V }}.zip" NEXUS-Portable)
           "$SEVENZIP" l installers/NEXUS-Portable-${{ env.V }}.zip
@@ -395,7 +394,7 @@ jobs:
             exit 1
           fi
           echo "host+proxy up"
-      - name: shoot the official 21 (via sanitize proxy)
+      - name: shoot the official pictures (via sanitize proxy)
         shell: bash
         run: |
           set -euo pipefail
@@ -403,7 +402,7 @@ jobs:
           node /tmp/r42_shots.mjs
           COUNT=$(ls documentation/screenshots/current/*.png | wc -l)
           echo "png count: $COUNT"
-          test "$COUNT" -ge 21
+          test "$COUNT" -ge 26
       - name: shot list to step summary
         if: always()
         shell: bash

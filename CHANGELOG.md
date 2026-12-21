@@ -4,7 +4,23 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.63 (attuale)
+## 1.0.0.64 (attuale)
+
+### Novità
+
+- **Living Art › Stardust è una galassia a spirale.** Prima era un cerchio quasi nero con pochi puntini. Ora:
+  - due bracci fatti di migliaia di granelli, che girano intorno a un nucleo dorato (quelli vicini al centro più in fretta, come in una galassia vera);
+  - stelle giovani azzurre lungo i bracci, nubi rosa dove nascono stelle, una nebbia tenue fra i bracci, stelle lontane e qualche stella cadente;
+  - il puntatore attira la polvere come la gravità; un clic accende una supernova che si gonfia e si spegne.
+  - Stardust si sceglie come le altre scene ed è nella prova `living` (niente scatti, mai nera).
+- **Documentazione aggiornata alla versione attuale**, ogni pagina: AGENTS.md, ARENA.md (temi, Apple Classic, menu dei temi, layer di Tailwind, come si aggiunge una scena, orologio, test `security` e `imgworkshop`), README, ARCHITECTURE, la guida per costruire e installare (riscritta: era ferma alla 1.0.0), la mappa del codice e `.arena/PROGRESS.md` (la memoria di Arena, ferma alla 1.0.0.51).
+- **Il foglio "README-FIRST-RUN" dentro i pacchetti** Windows e Linux è nuovo: elenca le 18 pagine e i quattro temi. Prima veniva copiato da un pacchetto della 1.0.0.41 e parlava ancora di tre temi. Ora sta in `scripts/first-run/`.
+
+### Correzioni
+
+- **Home: l'orologio non viene più tagliato.** L'ora andava a capo ("06:09" e sotto "PM" a metà) e copriva il nome del PC. Ora l'ora sta su una riga, la data sotto, e il nome del PC e il sistema si vedono di nuovo.
+
+## 1.0.0.63
 
 ### Novità
 

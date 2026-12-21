@@ -1,12 +1,12 @@
 # ARENA: parti da qui
 
-Aggiornata alla **1.0.0.61**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
+Aggiornata alla **1.0.0.64**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
 
 Per capire il progetto intero c'è **[documentation/CODE_MAP.md](documentation/CODE_MAP.md)**, in inglese: come parlano pagina e motore, il percorso di ogni azione dal clic al disco, e l'elenco di **tutti i file** e di **tutti i comandi del motore**, rifatto dal codice a ogni `./nexus check`. Se fai così, una modifica piccola prende **10 minuti**, non ore.
 
 ## 0. Branch, versioni e memoria (leggi per primo)
 
-- **`main` è sempre l'ultima versione buona** (adesso la 1.0.0.61). Ogni versione pubblicata ha un **tag** (`v1.0.0.45` … `v1.0.0.61`): `git checkout v1.0.0.55` la riapre. I vecchi branch `claude-1.0.0.xx` e `arena-…` sono solo storia: non partire da lì.
+- **`main` è sempre l'ultima versione buona** (adesso la 1.0.0.64). Ogni versione pubblicata ha un **tag** (`v1.0.0.45` … `v1.0.0.64`) e la sua pagina Releases: `git checkout v1.0.0.55` la riapre. I vecchi branch `claude-1.0.0.xx` e `arena-…` sono solo storia: non partire da lì.
 - **Lavora sul branch che ti dà la sessione** (per esempio `arena/…`). Non crearne un altro e non cambiarlo. Come prima cosa portalo in pari:
   ```bash
   git fetch origin && git merge --no-edit origin/main
@@ -34,7 +34,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.64` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.65` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -46,7 +46,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.64
+./nexus new 1.0.0.65
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -126,7 +126,10 @@ Percorsi da `application/frontend/src/`.
 | **Dynamic Island** (messaggi e lavori in alto) | `island/`: `index.ts` (come si usa), `kinds.ts` (icone, colori, priorità), `engine.ts` (la coda), `sources.ts` (chi la riempie), `Face.tsx` e `styles/island.css` (come appare), `spring.ts` (le molle), `TestBar.tsx` |
 | **Sfera di NEXUS AI** | l'immagine è `application/frontend/public/ai/sphere.webp`, il movimento `components/AiOrb.tsx` e `styles/showcase.css` (`.ai-orb`) |
 | Finestra di una pagina: barra col nome e colonne (AI, Vault, Temp Mail, Temp Number, QR) | `components/Win.tsx`, `styles/shell.css` (`.nx-win`) |
-| Colori, trasparenza e sfocatura dei 3 temi | `theme/themeRegistry.ts` |
+| Colori, trasparenza e sfocatura dei 4 temi (NEXUS, Glassmorphism, Gold, Apple Classic), chiari e scuri, e i colori dei grafici | `theme/themeRegistry.ts`; nel motore `settings.rs` (`REGISTERED_THEMES`: un tema nuovo va anche lì) |
+| **Apple Classic**: aspetto del Mac (grigi di sistema, blu di macOS, icone a linea, niente bagliori) | `styles/classic.css`; i tre pallini della finestra `components/WindowLights.tsx`, che chiedono `window_act` al motore (`nexus-host/src/main.rs`, `win32_webview.rs` `act`). Si vedono solo nella finestra vera di Windows |
+| Menu dei temi in alto (anteprime, posizione) | `App.tsx` (`nx-theme-menu`, `nx-theme-thumb`), `styles/shell.css`; in Settings › Appearance `modules/SettingsCenter.tsx` e `.st-themes` in `styles/pages.css` |
+| Ordine fra classi Tailwind e nostri CSS | `vite.config.ts`, plugin `nexusLayer` (vedi punto 7.3) |
 | Vetro: bordo, luce sotto il puntatore, luci dietro | `styles/glass.css`, `components/GlassLights.tsx` |
 | Micro-interazioni (icone, messaggi, etichette) | `styles/micro.css` |
 | Etichette delle icone: basta scrivere `title="…"` | `components/Tips.tsx` |
@@ -134,7 +137,7 @@ Percorsi da `application/frontend/src/`.
 | Righe, interruttori, numeri delle impostazioni | `components/Rows.tsx` |
 | Menu a sinistra, piastrelle colorate, barra in alto | `components/SidebarNav.tsx`, `styles/shell.css` |
 | Nomi e ordine delle pagine (lista `NAV_ITEMS`), barra in alto, messaggi | `App.tsx` |
-| Mondo in 3D di ogni piattaforma (YouTube, TikTok…) | `modules/media/stage3d.ts` (le forme e la luce, in WebGL2), `modules/media/PlatformShow.tsx` (quando parte, e il disegno piatto per chi non ha WebGL) |
+| Mondo in 3D di ogni piattaforma (YouTube, TikTok…) | `modules/media/stage3d.ts` (le forme e la luce, in WebGL2; YouTube e TikTok hanno il battito e il colore `vivid`), `modules/media/PlatformShow.tsx` (quando parte, e il disegno piatto per chi non ha WebGL). Nei pezzi arrotondati la rotondità non deve superare metà dello spessore, se no il pezzo diventa un puntino |
 | Volo del logo quando incolli un link | `modules/media/StageScene.tsx` |
 | **Crediti: nomi, ruoli, frasi, loghi** | `content/credits.ts`, un file solo. Le immagini sono in `application/frontend/public/credits/` |
 | Crediti: movimento | `components/AboutModal.tsx` (testi e loghi), `components/CreditsFace.tsx` (le icone che rispondono al puntatore), `components/CreditsShow.tsx` (le luci, in GLSL), `components/CreditsDots.tsx` (per chi non ha WebGL) |
@@ -143,7 +146,8 @@ Percorsi da `application/frontend/src/`.
 | Disegni di PC Analyzer | `modules/analyzer/`: `Board` (il PC), `CoreHeat`, `MemoryMap`, `Dial` |
 | Quando le decorazioni si fermano | `utils/motion.ts`, `isCalm()` |
 | Stile di una pagina | `styles/<pagina>.css`; Settings, LIVE, Temp e Crediti in `styles/pages.css` |
-| Scene tonde della Home | `livingArt/` (si prova con `./nexus test living`) |
+| Scene tonde della Home (14: Jellyfish, Sun, Moon, Planets, Butterflies, Lifeforms, Aurora, Nebula, Koi pond, Humpback, Starlings, Night forest, Crystal, Stardust) | `livingArt/scenes/<scena>.ts`. Una scena nuova va scritta in quattro posti: `laTypes.ts` (`LaSceneId` e `LA_SCENE_IDS`), `scenes/index.ts` (nome), `nvt/nvtPhaseGraphs.ts` (fasi calma/vivace), e la lista di `qa/living.mjs` e `qa/scenes.mjs`. Si prova con `./nexus test living`: niente scatti, mai nera, nessun errore |
+| Orologio sotto la scena della Home | `modules/home/NexusCore.tsx` (`Clock`), `.home-core-clock` in `styles/home.css` |
 
 ### Motore, finestra, pacchetti
 
@@ -217,10 +221,12 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `transfers`, `share_page` | Invio, annullamento, servizi finti; pagina pubblica bilingue |
 | `myai` | NEXUS AI › Le mie AI con un servizio finto: chiave sbagliata detta chiara, modelli scelti, risposta parola per parola, chiave mai restituita; Humanizer con una tua AI, con Auto e con un modello che manca |
 | `ocr` | PDF Studio › Searchable: foto di una pagina italiana → PDF cercabile, anteprima, Copy text con accenti, niente scaricato da fuori |
-| `ai_widgets` | Tutti i widget delle risposte, JSON rotto mostrato come codice, "checked", tre temi, desktop e iPhone |
+| `ai_widgets` | Tutti i widget delle risposte, JSON rotto mostrato come codice, "checked", nei temi, desktop e iPhone |
+| `security` | NEXUS Security: Hide (sfocatura, pixel, nero, OCR) e Lock (.nxsafe, password sbagliata, file chiave) |
+| `imgworkshop` | NEXUS ImgWorkshop: BG Remover sul modello vero e Poster Studio (livelli, testi, export) |
 | `pages` | Settings, Temp Mail, Temp Number, LIVE, AI, con dati finti |
 | `credits` | Crediti |
-| `living` | scene tonde della Home |
+| `living` | le 14 scene tonde della Home: partono, non scattano, non diventano nere |
 | `analyzer` | PC Analyzer e Home su un portatile con due schede grafiche finte |
 | `quiet` | quanto lavora l'app quando nessuno la tocca |
 | `island` | Dynamic Island: coda, priorità, raffiche, fotogrammi |
