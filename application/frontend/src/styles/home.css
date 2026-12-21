@@ -285,3 +285,8 @@ html[data-user-motion-off='true'] .home-tile-meter i,
 [data-nexus-theme='gold'] .nx-aring-arc { filter: none; }
 html[data-user-motion-off='true'] :is(.nx-aring-arc, .home-tile-ring) { transition: none; }
 @container (max-width: 560px) { .home-tile { padding-right: 14px; } .home-tile-ring { display: none; } .home-tile-meter { display: block; } }
+
+/* The clock under the art (NexusCore.tsx). */
+.home-core-clock { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-bottom: 6px; color: var(--text-secondary); }
+.home-core-clock b { font-size: 26px; font-weight: 300; letter-spacing: -0.02em; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.home-core-clock span { font-size: 12.5px; text-transform: capitalize; }

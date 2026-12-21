@@ -117,6 +117,7 @@ export const NexusCore: React.FC<{
           </>
         ) : (
           <>
+            <Clock />
             <strong title={specs.hostname}>{specs.hostname}</strong>
             <span title={specs.kernel_version}>
               {specs.long_os_version}, on for {uptime(specs.uptime_secs)}
@@ -125,5 +126,27 @@ export const NexusCore: React.FC<{
         )}
       </div>
     </div>
+  );
+};
+
+/** The time and the date under the art, like the clock of a Mac widget. Changes once a minute. */
+const Clock: React.FC = () => {
+  const [now, setNow] = React.useState(() => new Date());
+  React.useEffect(() => {
+    let timer = 0;
+    const next = () => {
+      const d = new Date();
+      setNow(d);
+      timer = window.setTimeout(next, 60_000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 50);
+    };
+    timer = window.setTimeout(next, 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <time className="home-core-clock" dateTime={now.toISOString()} data-testid="home-clock">
+      <b>{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</b>
+      <span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+    </time>
   );
 };

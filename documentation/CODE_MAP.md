@@ -90,9 +90,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `App.tsx` | 1733 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
-| `index.css` | 2227 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
-| `main.tsx` | 34 | Start of the page: reads the theme before the first paint and mounts App. |
+| `App.tsx` | 1742 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `index.css` | 42 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
+| `main.tsx` | 36 | Start of the page: reads the theme before the first paint and mounts App. |
 | `navItems.ts` | 42 | The pages of NEXUS as they ship: the sidebar, search and the phone bar read this list. |
 | `platform.ts` | 67 | NEX-6 — Platform auto-recognition (site / iOS / PC). |
 
@@ -147,7 +147,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `home/Launchpad.tsx` | 121 | All pages as a dock. |
 | `home/LayoutEditor.tsx` | 97 | Names as Home shows them; the stored titles come from older versions. |
 | `home/model.ts` | 190 | The sentence at the top of Home. |
-| `home/NexusCore.tsx` | 130 | The heart of Home: the living artwork with this computer's four loads around it. |
+| `home/NexusCore.tsx` | 153 | The heart of Home: the living artwork with this computer's four loads around it. |
 | `home/PerformancePanel.tsx` | 313 | Tiles, chart and detail of one resource. |
 | `home/RecentShelf.tsx` | 132 | The last finished files, with a picture where there is one. |
 | `home/VaultPanel.tsx` | 64 | Is the vault open, and for how long still. |
@@ -176,7 +176,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/QueuePanel.tsx` | 207 | The ring of a download in the colour of where it comes from. |
 | `media/ResultCard.tsx` | 449 | Media Downloader: what was found at a link, with the choice of format and quality. |
 | `media/SponsorOptions.tsx` | 99 | One saved YouTube chapter preference shared by the media card and Settings. |
-| `media/stage3d.ts` | 387 | The worlds behind a link, in three dimensions. |
+| `media/stage3d.ts` | 415 | The worlds behind a link, in three dimensions. |
 | `media/StageScene.tsx` | 354 | The signature scenes of the link stage (, ), moved here unchanged in their choreography. |
 | `media/stageThemes.ts` | 188 | The look of the link stage per platform. |
 | `MediaDownloader.tsx` | 396 | Media Downloader page: the link, the world of its platform, the options, the queue and the library. |
@@ -209,7 +209,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `settings/PhonePanel.tsx` | 104 | Settings, Phone: switch on the door for phones, show the QR to pair one, list and remove phones. |
 | `settings/PixelAccount.tsx` | 80 | Pixeldrain credentials belong in the host's sealed account vault. |
 | `settings/SidebarEditor.tsx` | 139 | Settings › Sidebar: drag pages into the order you like, rename them and their subtitles, move them to another section, rename and reorder the sections. |
-| `SettingsCenter.tsx` | 389 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
+| `SettingsCenter.tsx` | 391 | Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. |
 | `SystemCleaner.tsx` | 223 | System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. |
 | `TempMail.tsx` | 1351 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 729 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
@@ -257,6 +257,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `Spotlight.tsx` | 224 | Ctrl+K. Everything is reachable without the mouse: arrows move, Enter opens. |
 | `Tips.tsx` | 90 | One small label for every element with a `title`. |
 | `Win.tsx` | 18 | A page that is one window, like Mail or Passwords on a Mac: a bar with the controls, then the panes. |
+| `WindowLights.tsx` | 42 | True in the NEXUS window of Windows, where the buttons can move the window. |
 
 ### Page: Dynamic Island
 
@@ -290,7 +291,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `themeRegistry.ts` | 1455 | The three themes (NEXUS, Glassmorphism, Gold), light and dark: every colour and surface as CSS variables. |
+| `themeRegistry.ts` | 1653 | The four themes (NEXUS, Glassmorphism, Gold, Apple Classic), light and dark: every colour and surface as CSS variables. |
 
 ### Page: styles
 
@@ -300,12 +301,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `ai.css` | 222 | NEXUS AI: one window, from the bar above to the bottom edge. |
 | `analyzer.css` | 255 | the drawing of the computer |
+| `classic.css` | 55 | Apple Classic: the look of a Mac app. |
 | `cleaner.css` | 190 | System Cleaner |
 | `credits.css` | 166 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
 | `files.css` | 208 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 105 | Glassmorphism. |
-| `home.css` | 288 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
+| `home.css` | 293 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
 | `humanizer.css` | 49 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `imgworkshop.css` | 145 | NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right. |
 | `island.css` | 86 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
@@ -314,9 +316,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `pages.css` | 526 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
 | `pdf.css` | 157 | PDF Studio: pages on the left, one column of choices on the right |
 | `phone.css` | 43 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
+| `root.css` | 2187 | The theme variables and the shared surfaces (they were the second part of index.css). |
 | `security.css` | 123 | NEXUS Security (modules/Security.tsx): Hide, an editor like Preview's markup bar, and Lock, a sheet like the password fields of macOS. |
 | `shared.css` | 158 | shared parts: live chart, rings, activity pill, search, dialogs |
-| `shell.css` | 219 | The frame: the bar on the left, the bar above, the colour of each page. |
+| `shell.css` | 230 | The frame: the bar on the left, the bar above, the colour of each page. |
 | `showcase.css` | 175 | Small scenes that show what a tool can do (components/Showcase.tsx). |
 | `sidebar-editor.css` | 25 | Settings › Sidebar: rows like the list editors of iOS |
 | `tools.css` | 141 | Kinds, the form, the code: three panes of one window. |
@@ -366,7 +369,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `laEngine.ts` | 927 | Living Art engine (/core, NVT integration). |
 | `laSettings.ts` | 115 | Living Art preferences — persisted in localStorage (no backend schema change). |
-| `laTypes.ts` | 126 | NEXUS PROJECT HOMING — Living Art type contracts. |
+| `laTypes.ts` | 136 | NEXUS PROJECT HOMING — Living Art type contracts. |
 | `laUtils.ts` | 408 | Living Art shared procedural utilities — seeded RNG, value noise, glow sprites, starfields and theme-aware backdrop painting. |
 | `LivingArtStage.tsx` | 184 | Living Art — compact living signature (). |
 | `nvt/nvt3d/common.ts` | 185 | NVT-3D shared helpers () — starfields, sprite textures, disposal and camera-rig math used by every 3D scene. |
@@ -379,19 +382,24 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `nvt/nvtChoreo.ts` | 455 | NVT choreography engine () — the phase-based visual choreography state machine (§23.1). |
 | `nvt/nvtMoods.ts` | 145 | NVT mood system () — a small, expressive library of coordinated visual languages. |
 | `nvt/nvtMotion.ts` | 86 | NVT motion mathematics () — shared, bounded, frame-rate-independent primitives used by both the 2D and 3D scene adapters. |
-| `nvt/nvtPhaseGraphs.ts` | 746 | NVT phase graphs () — the authored per-scene choreography data (§24). |
+| `nvt/nvtPhaseGraphs.ts` | 866 | NVT phase graphs () — the authored per-scene choreography data (§24). |
 | `nvt/nvtTypes.ts` | 215 | NVT — NEXUS VISUAL TECHNOLOGY () — core type contracts. |
 | `scenes/aurora.ts` | 117 | Living Art — Aurora (hyperdetail edition). |
 | `scenes/butterflies.ts` | 305 | Living Art — Butterflies (hyperdetail edition). |
-| `scenes/index.ts` | 73 | Living Art scene registry — definitions for the PROJECT HOMING collection. |
+| `scenes/crystal.ts` | 177 | Living Art — Crystal. |
+| `scenes/forest.ts` | 229 | Living Art — Night forest. |
+| `scenes/index.ts` | 109 | Living Art scene registry — definitions for the PROJECT HOMING collection. |
 | `scenes/jellyfish.ts` | 436 | Living Art — Jellyfish (hyperdetail edition). |
+| `scenes/koi.ts` | 296 | Living Art — Koi pond. |
 | `scenes/lifeforms.ts` | 338 | Living Art — Lifeforms (hyperdetail edition). |
 | `scenes/moon.ts` | 183 | Living Art — Moon (hyperdetail edition). |
 | `scenes/nebula.ts` | 266 | Living Art — Nebula (hyperdetail edition). |
 | `scenes/planets.ts` | 393 | Living Art — Planets (hyperdetail edition). |
 | `scenes/stardust.ts` | 117 | Living Art — Stardust ambient companion field (hyperdetail edition). |
+| `scenes/starlings.ts` | 163 | Living Art — Starlings. |
 | `scenes/sun.ts` | 310 | Living Art — Sun (hyperdetail edition). |
 | `scenes/textureKit.ts` | 573 | Living Art texture kit — procedurally generated, horizontally-wrapping textures for celestial bodies and clouds. |
+| `scenes/whale.ts` | 251 | Living Art — Humpback. |
 
 ### Engine (Rust): all the work
 
@@ -447,7 +455,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `science/tests.rs` | 224 |  |
 | `security.rs` | 815 | NEXUS Security › Lock: files and folders sealed with a password (and, if you want, a key file) into one `.nxsafe` file. |
 | `services.rs` | 485 | Your own AI services for NEXUS AI ("My AIs"): any OpenAI-compatible API — NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address. |
-| `settings.rs` | 650 | Settings: the saved choices of the user, with their limits checked. |
+| `settings.rs` | 655 | Settings: the saved choices of the user, with their limits checked. |
 | `sponsorblock.rs` | 192 | User-controlled yt-dlp chapter marking or removal, restricted to YouTube video jobs. |
 | `tempmail/blocklist.rs` | 219 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
 | `tempmail/keyring.rs` | 382 | OS-Backed Secret & Session Credential Vault for TEMP MAIL. |
@@ -471,8 +479,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `main.rs` | 1822 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
-| `win32_webview.rs` | 1800 | Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11. |
+| `main.rs` | 1827 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
+| `win32_webview.rs` | 1822 | Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11. |
 
 ### Tests in a real browser
 
@@ -515,7 +523,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mock_services.mjs` | 127 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
-| `myai.mjs` | 125 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
+| `myai.mjs` | 133 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
 | `ocr.mjs` | 91 | PDF Studio › Searchable: a photo of a page with Italian text becomes a searchable PDF, read in the page by the bundled OCR (no network). |
 | `ov.mjs` | 6 | Helper of the tests |
 | `overlays.mjs` | 26 | Pictures of everything that opens over a page: menus, panels, windows. |
@@ -789,4 +797,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-377 files, 147,121 lines. Made from the code of version 1.0.0.62.
+385 files, 148,820 lines. Made from the code of version 1.0.0.63.
