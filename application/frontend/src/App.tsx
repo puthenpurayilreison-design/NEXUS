@@ -1151,7 +1151,7 @@ export const App: React.FC = () => {
                       ease: [0.22, 1, 0.36, 1],
                     }}
                     style={{ transformOrigin: 'top right' }}
-                    className="absolute right-0 mt-2 w-64 rounded-2xl nexus-floating-surface p-2 z-50 space-y-1"
+                    className="nx-theme-menu absolute right-0 top-full mt-2 w-72 rounded-2xl nexus-floating-surface p-1.5 z-50"
                   >
                     {REGISTERED_THEME_IDS.map((tid) => {
                       const def = THEME_REGISTRY[tid];
@@ -1171,15 +1171,22 @@ export const App: React.FC = () => {
                               : 'glass-hover text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {/* A tiny window in the colours of the theme: sidebar, card, accent. */}
                             <span
-                              className="w-4 h-4 rounded-md shrink-0 border"
+                              className="nx-theme-thumb"
+                              aria-hidden
                               style={{
-                                background: spec.materials.ambient.canvasBase,
-                                borderColor: spec.semantic.defaultAccentHex,
-                                boxShadow: `inset 0 0 0 3px ${spec.materials.standard.bg}`,
-                              }}
-                            />
+                                '--t-canvas': spec.materials.ambient.canvasBase,
+                                '--t-side': spec.materials.elevated.bg,
+                                '--t-card': spec.materials.solidFallback.bg,
+                                '--t-line': spec.materials.standard.border,
+                                '--t-accent': spec.semantic.defaultAccentHex,
+                                '--t-ink': spec.semantic.textPrimary,
+                              } as React.CSSProperties}
+                            >
+                              <i /><b /><em />
+                            </span>
                             <div className="min-w-0">
                               <div className="text-[13.5px] font-semibold truncate">{def.shortLabel}</div>
                               <div className="text-xs text-[var(--text-muted)] truncate">
