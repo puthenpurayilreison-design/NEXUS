@@ -14,6 +14,11 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 - **Demo › Crediti:** la versione mostrata proviene dal pacchetto in esecuzione, non dalla vecchia registrazione dei dati.
 - **Demo › Settings:** il pulsante di ripristino recupera i valori iniziali invece di restituire quelli appena modificati.
 
+### Per chi lavora al progetto
+
+- **`./nexus deliver`**, comando nuovo: dopo una release verde porta qui il commit degli installer, controlla che la pagina Releases abbia i 4 file e porta `main` alla nuova versione, solo in avanti.
+- **Il branch della sessione va sempre avanti.** `./nexus new` porta su `main` anche un branch vecchio, e `./nexus ship` non fa più il rebase su un branch che non parte da `main`: prima copiava i commit di `main` e `main` non poteva più andare avanti (è successo alla 1.0.0.65). ARENA.md, punto 2, spiega la release passo per passo.
+
 ## 1.0.0.64
 
 ### Novità

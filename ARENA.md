@@ -6,13 +6,11 @@ Per capire il progetto intero c'è **[documentation/CODE_MAP.md](documentation/C
 
 ## 0. Branch, versioni e memoria (leggi per primo)
 
-- **`main` è sempre l'ultima versione buona** (adesso la 1.0.0.64). Ogni versione pubblicata ha un **tag** (`v1.0.0.45` … `v1.0.0.64`) e la sua pagina Releases: `git checkout v1.0.0.55` la riapre. I vecchi branch `claude-1.0.0.xx` e `arena-…` sono solo storia: non partire da lì.
-- **Lavora sul branch che ti dà la sessione** (per esempio `arena/…`). Non crearne un altro e non cambiarlo. Come prima cosa portalo in pari:
-  ```bash
-  git fetch origin && git merge --no-edit origin/main
-  ```
+- **`main` è sempre l'ultima versione buona** (adesso la 1.0.0.65). Ogni versione pubblicata ha un **tag** (`v1.0.0.45` … `v1.0.0.65`) e la sua pagina Releases: `git checkout v1.0.0.55` la riapre. I vecchi branch `claude-1.0.0.xx` e `arena-…` sono solo storia: non partire da lì.
+- **Lavora sul branch che ti dà la sessione** (per esempio `arena/…`). Non crearne un altro e non cambiarlo. Come prima cosa: `./nexus new 1.0.0.XX` (il numero dopo quello di `main`). Lo porta su `main` da solo, anche se è un branch vecchio, e cambia il numero di versione dappertutto.
+- **Si va sempre avanti.** Il tuo branch deve partire da `main`, così alla fine `main` può andare avanti fino alla tua versione. Mai `git rebase` a mano, mai `git pull --rebase` su un branch vecchio, mai `--force`: `./nexus ship` e `./nexus release` fanno già il pull nel modo giusto.
 - **La memoria del lavoro sta in `.arena/PROGRESS.md`** nel tuo branch. A inizio sessione leggila; dopo ogni passo scrivi cosa hai fatto, cosa manca, e il branch. Una chat nuova riparte da lì senza perdere niente.
-- **Niente push su `main` e niente `--force`.** `main` si aggiorna solo quando una versione è verde su GitHub: lo fa Reison, o Claude quando Reison lo chiede.
+- **`main` si aggiorna solo con `./nexus deliver`**, e solo dopo una release verde su GitHub (Reison ha dato il permesso). Mai `git push` su `main` a mano, mai `--force`. Se `deliver` si rifiuta, fermati e scrivi il messaggio esatto.
 - **GitHub dalla riga di comando:** `gh` funziona solo con l'API REST (`gh api repos/puthenpurayilreison-design/NEXUS/...`). GraphQL è bloccato, quindi `gh pr list` / `gh pr create` falliscono: per una pull request usa `gh api repos/puthenpurayilreison-design/NEXUS/pulls -f title=… -f head=<branch> -f base=main -F draft=true`.
 - **Branch fissi:** `main` (ultima versione), `ci-reports` (dove GitHub scrive i risultati per `./nexus wait`: non toccarlo), e il branch della versione in corso.
 
@@ -41,6 +39,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 | mandare le modifiche | `./nexus ship "cosa ho cambiato"` | 1 minuto |
 | avere risultato e foto | `./nexus wait`, poi guarda `.run/report/` | 2–10 minuti |
 | far costruire l'exe, **solo alla fine** | `./nexus release "cosa c'è di nuovo"`, poi `./nexus wait` | 25 minuti |
+| consegnare: pagina Releases controllata e `main` alla nuova versione | `./nexus deliver`, quando `wait` è tutto verde | 1 minuto |
 
 Il giro completo:
 
@@ -50,9 +49,19 @@ Il giro completo:
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
-./nexus release "Crediti nuovi"               # solo quando Reison vuole l'exe
-./nexus wait
+./nexus release "Crediti nuovi"               # quando la versione è pronta
+./nexus wait                                  # ripeti finché TUTTI i passi sono verdi, compresi collect e publish
+./nexus deliver                               # pagina Releases con i 4 file controllata, poi main va avanti
 ```
+
+**Come si fa una release, senza sbagliare**
+
+1. `./nexus new 1.0.0.XX` all'inizio (una volta). Scrivi le novità in `CHANGELOG.md`, sotto la versione nuova, senza righe `- ` vuote.
+2. `./nexus ship "…"` e `./nexus wait` finché è verde.
+3. `./nexus release "…"`: il commit deve avere `[release]` nel messaggio, e `release` lo mette da solo. Un commit senza `[release]` fa solo il controllo: niente exe.
+4. `./nexus wait` finché dice tutto verde. Dopo 25 minuti di "Not finished yet" va bene: rilancialo.
+5. `./nexus deliver`: porta qui il commit degli installer che GitHub ha fatto, controlla che esista la pagina Releases `v1.0.0.XX` con 4 file (Setup, Portable, Linux, SHA256SUMS), poi porta `main` alla tua versione, solo in avanti.
+6. Mai due `release` di fila sullo stesso numero senza `wait` in mezzo: le due corse si pestano gli installer.
 
 Va bene anche restare sul branch della tua sessione (`arena/…`): `./nexus new` lo riconosce. Non serve crearne un altro.
 
@@ -240,7 +249,7 @@ Se un test cerca un testo che hai cambiato apposta, correggi il test.
 
 ## 7. Regole
 
-1. **Mai su `main`, mai `--force`.** Il merge lo decide Reison.
+1. **Mai lavorare su `main`, mai `--force`.** `main` va avanti solo con `./nexus deliver` dopo una release verde.
 2. **Il repository è pubblico**: niente password, chiavi, email, dati personali, link IPTV veri.
 3. **Gold resta opaco**: nessuna sfocatura. Il vetro vale solo per `[data-nexus-theme='glassmorphism']`.
    **Apple Classic** (`[data-nexus-theme='classic']`, `styles/classic.css`): grigi di sistema, blu di macOS, icone della barra laterale a linea, niente bagliori. Una cosa nuova deve stare bene in **tutti e quattro** i temi, chiaro e scuro: prova con il menu dei temi in alto.

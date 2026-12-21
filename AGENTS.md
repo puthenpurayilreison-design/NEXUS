@@ -12,15 +12,15 @@ To find something: `./nexus find <word>` searches the guide, the map and the cod
 
 ## Branches, versions, memory (first)
 
-- `main` is always the latest good version (base for the 1.0.0.65 fixes: 1.0.0.64). Every released version has a tag (`v1.0.0.45` … `v1.0.0.64`) and a Releases page; old `claude-1.0.0.xx` / `arena-…` branches are history only, never start from them.
-- Work on the branch your session gives you; do not create or switch branches. First: `git fetch origin && git merge --no-edit origin/main`.
+- `main` is always the latest good version (base for the 1.0.0.65 fixes: 1.0.0.64). Every released version has a tag (`v1.0.0.45` … `v1.0.0.65`) and a Releases page; old `claude-1.0.0.xx` / `arena-…` branches are history only, never start from them.
+- Work on the branch your session gives you; do not create or switch branches. First: `./nexus new 1.0.0.XX` (the number after main's): it moves that branch onto `main`, even an old one. Always forward: never rebase by hand, never `--force`.
 - Keep the memory of the work in `.arena/PROGRESS.md` on that branch: read it at the start, update it after each step.
 - `gh` works only through the REST API (`gh api repos/puthenpurayilreison-design/NEXUS/...`); GraphQL (`gh pr list/create`) is blocked here.
 - Fixed branches: `main`, `ci-reports` (written by GitHub for `./nexus wait`, never touch), and the branch of the version in progress.
 
 ## How to work
 
-- The loop: `./nexus setup`, `./nexus new 1.0.0.66`, edit, `./nexus check`, `./nexus ship "message"`, `./nexus wait`. The exe only at the end: `./nexus release "message"`.
+- The loop: `./nexus setup`, `./nexus new 1.0.0.66`, edit, `./nexus check`, `./nexus ship "message"`, `./nexus wait`. At the end: `./nexus release "message"`, `./nexus wait` until every step is green (collect and publish too), then `./nexus deliver` (checks the Releases page has its 4 files and moves `main` forward). ARENA.md section 2 has the release step by step.
 - Live preview with made-up data: `./nexus demo` (port 4173).
 - Rust, Wine, NSIS and a browser are probably missing here. That is expected: **do not look for them**. GitHub compiles, tests, takes pictures and makes the exe; `./nexus wait` brings the result back with git alone. GitHub Actions logs cannot be opened from here.
 - With Rust and Chrome: `./nexus test <suite>` and `cd application/backend && cargo test -p nexus-core --lib`.
@@ -28,7 +28,7 @@ To find something: `./nexus find <word>` searches the guide, the map and the cod
 ## Rules
 
 - Do only what was asked. One push with all the fixes. Two attempts for each problem, then stop and report what you tried and the exact error.
-- Never push to `main`, never use `--force`: `main` moves only when a version is green on GitHub (Reison, or Claude when Reison asks).
+- Never push to `main` by hand, never use `--force`: `main` moves only through `./nexus deliver`, after a green release (Reison's standing permission).
 - The repository is public: no secrets, no personal data, no real IPTV links.
 - The look has rules (ARENA.md section 5): use the ready pieces (`Win`, `GlassButton`, `GlassModal`, `SegmentedGlassBar`, `ActionMenu`, `island`), colours from CSS variables, Gold theme without blur, everything right in all four themes (NEXUS, Glassmorphism, Gold, Apple Classic) light and dark, motion only through `isMotionDisabled()`.
 - Never invent numbers (progress, speed, quality). Deleted files go to the Recycle Bin.

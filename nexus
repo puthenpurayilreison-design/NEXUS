@@ -12,6 +12,7 @@
 #   ./nexus ship "message"   check + commit + push
 #   ./nexus wait             waits for GitHub and prints the result, with the pictures
 #   ./nexus release "msg"    like ship, and GitHub makes the exe too (25 minutes)
+#   ./nexus deliver          after a green release: checks the Releases page, then moves main forward
 #
 #   With Rust and a browser also: run, dev, look <page>, test [suite], stop.
 #   Rare: bump 1.0.0.46 (only the number), demo-record.
@@ -74,7 +75,16 @@ send() { # send <message>
   # Everything is in commits already: they still have to be sent, with this message on top.
   if g diff --cached --quiet && [ "$(g rev-parse HEAD)" = "$(g ls-remote origin "refs/heads/$B" | cut -f1)" ]; then die "nothing has changed"; fi
   g commit -q --allow-empty -m "$1"
-  if g ls-remote --exit-code --heads origin "$B" >/dev/null; then g pull -q --rebase origin "$B"; fi
+  if g ls-remote --exit-code --heads origin "$B" >/dev/null; then
+    g fetch -q origin "$B" main
+    if g merge-base --is-ancestor FETCH_HEAD HEAD 2>/dev/null; then :  # nothing new there
+    elif ! g merge-base --is-ancestor origin/main "$(g rev-parse FETCH_HEAD)" 2>/dev/null && g merge-base --is-ancestor origin/main HEAD; then
+      # The branch on GitHub is an old session branch that does not start from main. Never
+      # rebase on it (that copies main's commits and main can no longer move forward): keep
+      # this work as it is and record the old branch as history only.
+      g merge -q -s ours --no-edit -m "Old history of $B kept as history; the work starts from main" FETCH_HEAD
+    else g pull -q --rebase origin "$B"; fi
+  fi
   g push -q -u origin "$B"
 }
 
@@ -97,7 +107,11 @@ case "${1:-help}" in
     [ -z "$(g status --porcelain)" ] || die "there are changes not sent yet: ./nexus ship \"...\" or git stash"
     g fetch -q origin main; NOW="$(g branch --show-current)"
     # A session branch that already starts from main stays as it is (Arena gives one to each session).
-    if [ -n "$NOW" ] && [ "$NOW" != main ] && [ "$(g rev-parse HEAD)" = "$(g rev-parse FETCH_HEAD)" ]; then say "Working on $NOW, which starts from main"
+    if [ -n "$NOW" ] && [ "$NOW" != main ]; then
+      # The session branch stays the same (Arena can push only there). It must start from main:
+      # if it does not (an old branch), it is moved onto main; the old commits stay on GitHub as history.
+      if g merge-base --is-ancestor FETCH_HEAD HEAD; then say "Working on $NOW, which starts from main"
+      else g reset -q --hard FETCH_HEAD; say "Working on $NOW, now moved onto main (the old history stays on GitHub)"; fi
     else g switch -q -c "${3:-arena}-$2" FETCH_HEAD; say "New branch ${3:-arena}-$2, from main"; fi
     exec "$ROOT/nexus" bump "$2" ;;
   find)
@@ -165,6 +179,18 @@ case "${1:-help}" in
     [ -n "${2:-}" ] || die './nexus release "what is in this version"'
     grep -qE '^- $' "$ROOT/CHANGELOG.md" && die "first write what is new in CHANGELOG.md"
     send "[release] $2"; say "Sent. GitHub makes the exe in about 25 minutes: ./nexus wait" ;;
+  deliver)
+    # After a green release: GitHub's installer commit comes here, the Releases page is checked, main moves forward.
+    B="$(g branch --show-current)"; V="$(grep -m1 '^  V:' "$ROOT/.github/workflows/release.yml" | awk '{print $2}')"
+    [ -n "$B" ] && [ "$B" != main ] || die "deliver from the branch of the version, not from main"
+    [ -z "$(g status --porcelain)" ] || die "there are changes not sent yet: ./nexus ship \"...\" first"
+    g pull -q --rebase origin "$B"
+    TAG="$(gh api "repos/puthenpurayilreison-design/NEXUS/releases/tags/v$V" --jq '.tag_name+" "+(.assets|length|tostring)' 2>/dev/null || true)"
+    [ "$TAG" = "v$V 4" ] || die "the Releases page v$V with 4 files is not there yet ($TAG). First ./nexus release, then ./nexus wait until publish is green"
+    ls "$ROOT/installers/NEXUS-Setup-$V.exe" >/dev/null 2>&1 || die "installers/NEXUS-Setup-$V.exe is missing here after the pull"
+    g fetch -q origin main
+    g merge-base --is-ancestor origin/main HEAD || die "this branch does not start from main: ./nexus new did not run. Tell Reison, do not force anything"
+    g push -q origin HEAD:main; say "Delivered: main is $V, Releases v$V has its 4 files" ;;
   wait)
     # The result is written by GitHub on the branch ci-reports: no log page and no login are needed.
     SHA="$(g log -1 --invert-grep --fixed-strings --grep='[skip ci] release' --format=%H)"; DIR="$(g branch --show-current | tr / -)"; END=$((SECONDS + ${2:-480}))
@@ -184,7 +210,7 @@ case "${1:-help}" in
     done
     rm -rf "$RUN/report"; mkdir -p "$RUN/report"; g archive FETCH_HEAD "$DIR" | tar -x -C "$RUN/report" --strip-components=1
     cat "$RUN/report/report.md"; say "Pictures and logs: .run/report/"; [ "$STATE" = green ] ;;
-  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
 }
 main "$@"; exit
