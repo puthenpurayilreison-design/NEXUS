@@ -4,7 +4,13 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.66 (attuale)
+## 1.0.0.67 (attuale)
+
+### Novità
+
+- 
+
+## 1.0.0.66
 
 Versione di sole correzioni: nessun comportamento nuovo, nessun cambio di stile. È stata ricontrollata tutta l'app a 1440, 1024 e 390 px nei quattro temi, chiaro e scuro.
 
