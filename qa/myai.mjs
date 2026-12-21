@@ -82,8 +82,16 @@ try {
   const chatsBefore = (await stats()).chats;
   await t('ai-composer-input').fill('Ciao di nuovo');
   await t('ai-send-btn').click();
+  // The words of the answer before can still be on screen while the old chat leaves:
+  // wait for the service to have answered, not for the words.
+  let answered = 0;
+  for (let k = 0; k < 120 && answered < chatsBefore + 1; k += 1) {
+    answered = (await stats()).chats;
+    if (answered < chatsBefore + 1) await p.waitForTimeout(250);
+  }
+  await p.getByText('Ciao di nuovo').last().waitFor({ timeout: 30000 });
   await p.getByText('collegato con la tua chiave.').last().waitFor({ timeout: 30000 });
-  ok((await stats()).chats === chatsBefore + 1, 'a model out of service: the next chosen one answers');
+  ok(answered === chatsBefore + 1, 'a model out of service: the next chosen one answers', `${answered - chatsBefore} answers`);
   ok(!(await p.getByText('DEGRADED').count()), 'no raw error on screen');
   await t('ai-model-select').selectOption(id);
 
