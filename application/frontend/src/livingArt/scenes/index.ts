@@ -13,6 +13,12 @@ import { LifeformsScene } from './lifeforms';
 import { AuroraScene } from './aurora';
 import { NebulaScene } from './nebula';
 import { StardustScene } from './stardust';
+import { KoiScene } from './koi';
+import { WhaleScene } from './whale';
+import { StarlingsScene } from './starlings';
+import { ForestScene } from './forest';
+import { CrystalScene } from './crystal';
+
 
 export const SCENE_DEFS: readonly LaSceneDef[] = [
   {
@@ -62,6 +68,36 @@ export const SCENE_DEFS: readonly LaSceneDef[] = [
     label: 'Nebula',
     subtitle: 'Stellar nursery',
     create: () => new NebulaScene(),
+  },
+  {
+    id: 'koi',
+    label: 'Koi pond',
+    subtitle: 'Carp among lily pads and lotus',
+    create: () => new KoiScene(),
+  },
+  {
+    id: 'whale',
+    label: 'Humpback',
+    subtitle: 'A whale and her calf in the open sea',
+    create: () => new WhaleScene(),
+  },
+  {
+    id: 'starlings',
+    label: 'Starlings',
+    subtitle: 'A murmuration at sunset',
+    create: () => new StarlingsScene(),
+  },
+  {
+    id: 'forest',
+    label: 'Night forest',
+    subtitle: 'A deer, pines and fireflies',
+    create: () => new ForestScene(),
+  },
+  {
+    id: 'crystal',
+    label: 'Crystal',
+    subtitle: 'Glass shapes in 3D that fold into each other',
+    create: () => new CrystalScene(),
   },
   {
     id: 'stardust',

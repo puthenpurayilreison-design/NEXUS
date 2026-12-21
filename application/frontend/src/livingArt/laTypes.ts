@@ -15,6 +15,11 @@ export type LaSceneId =
   | 'lifeforms'
   | 'aurora'
   | 'nebula'
+  | 'koi'
+  | 'whale'
+  | 'starlings'
+  | 'forest'
+  | 'crystal'
   /** ambient companion field — selectable only by the ambient engine */
   | 'stardust';
 
@@ -27,6 +32,11 @@ export const LA_SCENE_IDS: readonly LaSceneId[] = [
   'lifeforms',
   'aurora',
   'nebula',
+  'koi',
+  'whale',
+  'starlings',
+  'forest',
+  'crystal',
 ] as const;
 
 /** r42: compact artwork footprint (px side, CSS) */

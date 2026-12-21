@@ -2,7 +2,7 @@
 //   node living.mjs [scenes] [report|test]
 import fs from 'fs';
 import { launch, setTheme, rpc, BASE } from './lib.mjs';
-const scenes = (process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : 'moon,sun,jellyfish,planets,butterflies,lifeforms,aurora,nebula').split(',');
+const scenes = (process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : 'moon,sun,jellyfish,planets,butterflies,lifeforms,aurora,nebula,koi,whale,starlings,forest,crystal').split(',');
 let ok = 0; let bad = 0; const is = (c, m, x = '') => { if (c) { ok += 1; console.log('  ok  ', m, x); } else { bad += 1; console.log('  FAIL', m, x); } };
 fs.mkdirSync('living', { recursive: true });
 await rpc('settings_reset'); await setTheme('glassmorphism', 'light');

@@ -8,7 +8,34 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### Novità
 
-- 
+- **Nuovo tema "Apple Classic"**, chiaro e scuro, come un'app del Mac:
+  - grigi di sistema e il blu di macOS (#007AFF chiaro, #0A84FF scuro);
+  - icone della barra laterale a linea e monocromatiche, con la selezione grigia e l'icona blu;
+  - schede piatte con il bordo sottile, pulsanti con la riga sottile e un'ombra piccola, nessun bagliore;
+  - grafici e anelli nei colori di sistema (blu, arancio, verde, giallo);
+  - in Impostazioni › Aspetto ha il suo colore "Blu" come primo.
+  - **I tre pallini della finestra (chiudi, riduci, ingrandisci) funzionano davvero**: chiudi rispetta l'impostazione "Keep running when I close the window". Compaiono solo nella finestra di NEXUS, non nel browser.
+- **Media Downloader: YouTube e TikTok pieni di energia, senza esagerare.**
+  - Tutto va a tempo su un battito (120 al minuto, più veloce mentre legge un link).
+  - YouTube: rossi puliti invece del rosso mattone, la luce dello schermo dietro ogni video, un equalizzatore che salta sotto i video vicini, pulsanti play che girano intorno e altri che salgono come in una chat dal vivo.
+  - TikTok: dietro ogni telefono le due copie ciano e rossa del logo, che si aprono a ogni battito; un disco che gira nell'angolo, flussi di cuori, il feed ai bordi.
+  - Il motore 3D dà a questi due mondi colori più pieni e un bordo luminoso. L'arco di miniature della .62, che vicino alle scritte diventava una scia sbiadita, non c'è più.
+- **Living Art: cinque scene nuove.**
+  - **Koi pond**: lo stagno visto dall'alto, con cinque carpe (kohaku, showa, ogon, asagi, tancho) che piegano il corpo quando girano, ninfee e fiori di loto. Il puntatore attira i pesci; un clic butta il cibo e fa i cerchi nell'acqua.
+  - **Humpback**: una megattera e il suo piccolo nell'oceano, con raggi di luce, plancton e bolle. Un clic è il suo canto.
+  - **Starlings**: uno stormo di storni al tramonto che vola come una cosa sola. Il puntatore è un falco, un clic li spaventa tutti.
+  - **Night forest**: pini nella nebbia, la luna, un cervo che bruca e alza la testa, lucciole che lampeggiano.
+  - **Crystal**: forme di vetro in 3D (icosaedro, stella di Keplero, toro) con facce illuminate e piccoli cubi in orbita. Il puntatore le gira, un clic le trasforma nella prossima.
+- **Widget orologio** sotto il Living Art della Home: l'ora e la data, aggiornate ogni minuto.
+
+### Correzioni
+
+- **Il menu dei temi usciva dallo schermo** in alto e copriva "Clean up" e "Arrange".
+  - La causa era più grande del menu: con Tailwind 4 le sue classi stanno in un "layer" CSS, e ogni regola dell'app fuori dai layer le batteva tutte.
+  - Ora tutto lo stile dell'app sta nello stesso layer delle classi, così torna a decidere la regola più precisa, come con Tailwind 3. Ho confrontato tutte le pagine prima e dopo: sono uguali.
+  - Il menu ora ha uno sfondo pieno (non si legge più quello che c'è dietro) e una piccola anteprima di ogni tema.
+- **Il lucchetto della cassaforte era fuori centro**, e con lui il contenuto di ogni anello di avanzamento dell'app: l'anello delle schede della Home (1.0.0.61) usava lo stesso nome di classe e ne toglieva la centratura. Ora ha un nome suo.
+- In Impostazioni › Aspetto i quattro temi stanno su una riga.
 
 ## 1.0.0.62
 

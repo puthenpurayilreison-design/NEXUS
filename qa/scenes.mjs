@@ -1,7 +1,7 @@
 import { launch, BASE, setTheme } from './lib.mjs';
 const [tm='nexus-dark', out='s/scenes.png', ...list] = process.argv.slice(2);
 const [t,m]=tm.split('-'); await setTheme(t,m);
-const ids = list.length ? list : ['jellyfish','sun','moon','planets','butterflies','nebula','aurora','stardust','lifeforms'];
+const ids = list.length ? list : ['jellyfish','sun','moon','planets','butterflies','nebula','aurora','stardust','lifeforms','koi','whale','starlings','forest','crystal'];
 const b = await launch(); const shots=[];
 for (const id of ids) { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage(); const errs=[]; p.on('console', x=>{ if(x.type()==='error'||/THREE|shader|WebGLProgram/i.test(x.text())) errs.push(x.text().slice(0,300)); });
   await p.addInitScript((sc) => { localStorage.setItem('nexus.livingart.v1', JSON.stringify({ scene: sc })); }, id);
