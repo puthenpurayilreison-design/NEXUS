@@ -571,11 +571,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ci/report.sh` | 23 | report.sh <folder> <running/green/red>: puts the folder on the branch ci-reports, where ./nexus wait reads it with git alone. |
 | `ci/shots_proxy.mjs` | 102 | Proxy di sanitizzazione per screenshot ufficiali: ascolta :4177, inoltra a nexus-host reale su :4178 e riscrive i dati di sistema REALI (hostname, OS, kernel, CPU, RAM, storage, uptime, path) con valo |
 | `ci/wine_shutdown.sh` | 157 | wine_shutdown.sh <wine-qa-dir> <path-to-nexus-exe> Runs the README 1.0.0.42 point-1 protocol (window close / restart / tray / folder dialog) under Wine + Xvfb and prints a PASS/FAIL line per check. |
-| `codemap.mjs` | 112 | Writes documentation/CODE_MAP.md: every source file with its size and what it is, and every command of the engine with the files of the page that call it. |
+| `codemap.mjs` | 113 | Writes documentation/CODE_MAP.md: every source file with its size and what it is, and every command of the engine with the files of the page that call it. |
 | `credits-logos.mjs` | 26 | Measure alpha bounds with ImageMagick; update optical placement without touching source artwork. |
 | `demo.mjs` | 72 | ./nexus demo: the real pages with made-up answers. |
 | `nexus_setup.nsi` | 90 |  |
-| `ocr-assets.mjs` | 27 | Copies the OCR engine (tesseract.js, Apache-2.0) and the Italian and English data (tessdata best_int via @tesseract.js-data, Apache-2.0 data, MIT packaging) into application/frontend/public/ocr, so OC |
+| `ocr-assets.mjs` | 28 | Copies the OCR engine (tesseract.js, Apache-2.0) and the Italian and English data (tessdata best_int via @tesseract.js-data, Apache-2.0 data, MIT packaging) into application/frontend/public/ocr, so OC |
 
 ### GitHub: checks, exe, release
 
@@ -587,6 +587,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `pages.yml` | 28 | Publish only the recipient page; file metadata is never part of this site. |
 | `release.yml` | 567 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
+| `windows-tools.yml` | 57 | The commands that Antigravity uses on a Windows PC, tried on a real Windows from PowerShell: doctor, setup, find, check, demo. |
 
 ## 7. Every command of the engine
 
@@ -797,4 +798,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-385 files, 148,940 lines. Made from the code of version 1.0.0.65.
+386 files, 148,999 lines. Made from the code of version 1.0.0.65.

@@ -2,10 +2,10 @@
 
 | Documento | Cosa spiega |
 |---|---|
-| [AGENTS.md](../AGENTS.md) | Punto di partenza per qualsiasi AI: cosa leggere e in che ordine |
+| [AGENTS.md](../AGENTS.md) | Punto di partenza per Arena, Claude e Antigravity: chi lavora dove, cosa leggere, le regole |
 | [CODE_MAP.md](CODE_MAP.md) | Ogni file e ogni comando del motore, con il percorso di ogni azione. Rifatto dal codice da `./nexus check` |
 | [ARENA.md](../ARENA.md) | Come si lavora al progetto: file, comandi, test, regole |
-| [PROMPT_PER_ARENA.md](PROMPT_PER_ARENA.md) | Richieste pronte da copiare per Arena |
+| [PROMPT_PER_ARENA.md](PROMPT_PER_ARENA.md) | Richieste pronte da copiare per Arena, Claude e Antigravity |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Come sono fatti la pagina e il motore |
 | [SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md) | Come vengono protetti Vault e dati |
 | [BUILD_AND_INSTALL_GUIDE.md](BUILD_AND_INSTALL_GUIDE.md) | Installare, e costruire a mano pagina, motore e installer |

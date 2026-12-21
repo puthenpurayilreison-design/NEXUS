@@ -1,12 +1,32 @@
-# Prompt per Arena
+# Prompt per Arena, Claude e Antigravity
 
 Aggiornati alla 1.0.0.65. Da copiare e incollare. Una richiesta per volta: con sette compiti in un solo messaggio Arena si perde.
+
+Le richieste qui sotto valgono per tutti e tre. Con Antigravity i comandi sono `.\nexus.cmd …`: lo sa già da `AGENTS.md`.
+
+## Antigravity, la prima volta sul PC
+
+Prima installa [Git per Windows](https://git-scm.com/download/win) e [Node.js 24](https://nodejs.org). In Antigravity clona `https://github.com/puthenpurayilreison-design/NEXUS.git` e apri la cartella NEXUS. Poi:
+
+```
+Leggi AGENTS.md e .arena/PROGRESS.md. Sei su Windows: usa .\nexus.cmd nel terminale PowerShell.
+Lancia .\nexus.cmd doctor, .\nexus.cmd setup, .\nexus.cmd check e .\nexus.cmd demo, poi apri http://127.0.0.1:4173 nel tuo browser.
+Non cambiare niente. Dimmi in 4 righe: versione che vedi, se check è passato, se la demo si apre, se in "Chi ci sta lavorando" c'è un'altra AI al lavoro.
+```
+
+## Passare il lavoro da una AI all'altra
+
+```
+Repository NEXUS. Leggi AGENTS.md e .arena/PROGRESS.md: prima di te ci ha lavorato un'altra AI e ha consegnato.
+Parti da main con nexus new 1.0.0.XX, scrivi il tuo nome in "Chi ci sta lavorando", poi: [COSA VUOI].
+Alla fine segui "Come si fa una release" del punto 2 di ARENA.md, fino a deliver, e scrivi "nessuno" in "Chi ci sta lavorando".
+```
 
 ## Prima volta dopo una versione nuova
 
 ```
 Repository NEXUS. Il progetto è cambiato: ora main è alla versione più nuova.
-Resta sul branch della tua sessione e portalo in pari: git fetch origin && git merge --no-edit origin/main.
+Lancia git fetch origin e guarda la versione di origin/main.
 Leggi AGENTS.md, .arena/PROGRESS.md, poi documentation/CODE_MAP.md (punti 1-5), ARENA.md fino al punto 3 e il punto 5. Lancia ./nexus setup.
 Non cambiare niente. Dimmi in 3 righe: versione che vedi, se ./nexus check è verde, pronto o no.
 ```

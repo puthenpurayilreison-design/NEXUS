@@ -85,7 +85,7 @@ I dettagli sono in [SECURITY_ARCHITECTURE.md](documentation/SECURITY_ARCHITECTUR
 ./nexus check     # controlla che tutto funzioni
 ```
 
-Serve Linux con Node.js 22. Rust serve solo per il motore vero (`./nexus run`): se manca, compila e prova tutto GitHub. **[ARENA.md](ARENA.md)** dice quale file aprire per ogni cosa, come provarla e come mandarla. **[AGENTS.md](AGENTS.md)** è il punto di partenza per qualsiasi AI, e **[CODE_MAP.md](documentation/CODE_MAP.md)** descrive ogni file e ogni comando del motore.
+Su Windows si scrive `.\nexus.cmd` al posto di `./nexus` (servono Git per Windows e Node.js 24). Ci lavorano **Arena, Claude e Antigravity** con le stesse regole. Rust serve solo per il motore vero (`./nexus run`): se manca, compila e prova tutto GitHub. **[ARENA.md](ARENA.md)** dice quale file aprire per ogni cosa, come provarla e come mandarla. **[AGENTS.md](AGENTS.md)** è il punto di partenza per tutte le AI, e **[CODE_MAP.md](documentation/CODE_MAP.md)** descrive ogni file e ogni comando del motore.
 
 ```
 application/      il programma: frontend/ (React, TypeScript) e backend/ (Rust)

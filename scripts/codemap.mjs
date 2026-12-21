@@ -3,9 +3,10 @@
 // The first part of that file is written by hand in scripts/codemap-intro.md.
 // Run by `./nexus map`, and by `./nexus check`, so the map is never older than the code.
 import fs from 'fs';
+import { fileURLToPath } from 'node:url';
 import path from 'path';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/');
 const read = (p) => fs.readFileSync(p, 'utf8');
 

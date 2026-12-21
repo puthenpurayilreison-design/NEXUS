@@ -1,5 +1,6 @@
 #!/bin/bash
-# NEXUS: every job of the project in one command. Linux. Explained in ARENA.md.
+# NEXUS: every job of the project in one command. Explained in ARENA.md.
+# Linux: ./nexus <job>. Windows (Antigravity): .\nexus.cmd <job>, which runs this file with Git Bash.
 # Nothing here needs Rust, Windows, Wine or a browser: what is missing, GitHub does.
 #
 #   ./nexus doctor           what this computer has, and what GitHub does instead
@@ -26,9 +27,15 @@ say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 die() { echo "!! $*" >&2; exit 1; }
 g() { git -C "$ROOT" "$@"; }
 
-rust() { [ -n "${NEXUS_ENGINE:-}" ] || command -v cargo >/dev/null; }
+# On Windows this file edits, checks the page, shows the demo and sends. The engine and the browser tests are
+# written for Linux: GitHub does them.
+WINDOWS=; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WINDOWS=1 ;; esac
+command -v setsid >/dev/null || setsid() { "$@"; }
+
+rust() { [ -z "$WINDOWS" ] || return 1; [ -n "${NEXUS_ENGINE:-}" ] || command -v cargo >/dev/null; }
 browser() {
   local c
+  [ -z "$WINDOWS" ] || return 1
   for c in google-chrome chromium chromium-browser; do command -v "$c" 2>/dev/null && return 0; done
   c="$(cd "$FRONT" 2>/dev/null && node -e "console.log(require('playwright').chromium.executablePath())" 2>/dev/null || true)"
   [ -n "$c" ] && [ -x "$c" ] && echo "$c"
@@ -93,14 +100,14 @@ main() {
 case "${1:-help}" in
   doctor)
     say "This computer"
-    command -v node >/dev/null && echo "ok      Node $(node -v)" || echo "MISSING Node 22: without it nothing works"
+    command -v node >/dev/null && echo "ok      Node $(node -v)" || echo "MISSING Node 22 or newer: without it nothing works"
     [ -d "$FRONT/node_modules" ] && echo "ok      packages of the page" || echo "to do   ./nexus setup"
     rust && echo "ok      Rust: run, dev, test work here" || echo "no      Rust: normal. See the pages with ./nexus demo"
     [ -n "$(browser || true)" ] && echo "ok      browser: look and test work here" || echo "no      browser: normal. The pictures come from ./nexus ship + ./nexus wait"
     echo "GitHub  always does: tests, pictures, exe. Never install Rust, Wine, NSIS or a browser by hand." ;;
   setup)
     (cd "$FRONT" && npm ci --no-audit --no-fund)
-    if [ -z "$(browser || true)" ]; then (cd "$FRONT" && timeout 90 npx playwright install chromium >/dev/null 2>&1) || true; fi
+    if [ -z "$WINDOWS" ] && [ -z "$(browser || true)" ]; then (cd "$FRONT" && timeout 90 npx playwright install chromium >/dev/null 2>&1) || true; fi
     "$ROOT/nexus" doctor ;;
   new)
     [[ "${2:-}" =~ ^1\.0\.0\.[0-9]+$ ]] || die "./nexus new 1.0.0.46"
@@ -111,7 +118,11 @@ case "${1:-help}" in
       # The session branch stays the same (Arena can push only there). It must start from main:
       # if it does not (an old branch), it is moved onto main; the old commits stay on GitHub as history.
       if g merge-base --is-ancestor FETCH_HEAD HEAD; then say "Working on $NOW, which starts from main"
-      else g reset -q --hard FETCH_HEAD; say "Working on $NOW, now moved onto main (the old history stays on GitHub)"; fi
+      else
+        MAIN="$(g rev-parse FETCH_HEAD)"
+        # Commits that exist only on this computer would be lost: they have to be on GitHub first.
+        g merge-base --is-ancestor HEAD "$MAIN" || { g fetch -q origin "$NOW" 2>/dev/null && g merge-base --is-ancestor HEAD FETCH_HEAD; } || die "$NOW does not start from main and has commits that are not on GitHub. Keep them first: git push origin HEAD:refs/heads/$NOW-old, then git push -u origin $NOW, then again ./nexus new $2"
+        g reset -q --hard "$MAIN"; say "Working on $NOW, now moved onto main (the old history stays on GitHub)"; fi
     else g switch -q -c "${3:-arena}-$2" FETCH_HEAD; say "New branch ${3:-arena}-$2, from main"; fi
     exec "$ROOT/nexus" bump "$2" ;;
   find)
@@ -185,11 +196,14 @@ case "${1:-help}" in
     [ -n "$B" ] && [ "$B" != main ] || die "deliver from the branch of the version, not from main"
     [ -z "$(g status --porcelain)" ] || die "there are changes not sent yet: ./nexus ship \"...\" first"
     g pull -q --rebase origin "$B"
-    TAG="$(gh api "repos/puthenpurayilreison-design/NEXUS/releases/tags/v$V" --jq '.tag_name+" "+(.assets|length|tostring)' 2>/dev/null || true)"
+    API="repos/puthenpurayilreison-design/NEXUS/releases/tags/v$V"
+    TAG="$(gh api "$API" --jq '.tag_name+" "+(.assets|length|tostring)' 2>/dev/null || true)"
+    # Without gh (a normal PC) the public page of GitHub says the same.
+    [ "$TAG" = "v$V 4" ] || TAG="$(curl -fsSL "https://api.github.com/$API" 2>/dev/null | node -e 'let t="";process.stdin.on("data",(d)=>t+=d).on("end",()=>{const r=JSON.parse(t);console.log(r.tag_name+" "+r.assets.length)})' 2>/dev/null || true)"
     [ "$TAG" = "v$V 4" ] || die "the Releases page v$V with 4 files is not there yet ($TAG). First ./nexus release, then ./nexus wait until publish is green"
     ls "$ROOT/installers/NEXUS-Setup-$V.exe" >/dev/null 2>&1 || die "installers/NEXUS-Setup-$V.exe is missing here after the pull"
     g fetch -q origin main
-    g merge-base --is-ancestor origin/main HEAD || die "this branch does not start from main: ./nexus new did not run. Tell Reison, do not force anything"
+    g merge-base --is-ancestor origin/main HEAD || die "main has moved since this branch started (another AI delivered, or ./nexus new did not run). Tell Reison, do not force anything"
     g push -q origin HEAD:main; say "Delivered: main is $V, Releases v$V has its 4 files" ;;
   wait)
     # The result is written by GitHub on the branch ci-reports: no log page and no login are needed.
@@ -210,7 +224,7 @@ case "${1:-help}" in
     done
     rm -rf "$RUN/report"; mkdir -p "$RUN/report"; g archive FETCH_HEAD "$DIR" | tar -x -C "$RUN/report" --strip-components=1
     cat "$RUN/report/report.md"; say "Pictures and logs: .run/report/"; [ "$STATE" = green ] ;;
-  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
 }
 main "$@"; exit

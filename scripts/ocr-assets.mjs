@@ -3,10 +3,11 @@
 // application/frontend/public/ocr, so OCR works offline with nothing downloaded.
 // Run: node scripts/ocr-assets.mjs <folder with node_modules that has the data packages>
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const front = path.join(root, 'application/frontend');
 const data = process.argv[2] ? path.resolve(process.argv[2]) : front;
 const out = path.join(front, 'public/ocr');

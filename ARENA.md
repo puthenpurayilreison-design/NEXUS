@@ -2,6 +2,8 @@
 
 Aggiornata alla **1.0.0.65**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
 
+Questa pagina vale per **Arena, Claude e Antigravity**: chi lavora dove e come si passa il lavoro è in [AGENTS.md](AGENTS.md), "Who works here". Il punto 1 parla del computer di Arena; su Windows (Antigravity) al posto di `./nexus` si scrive `.\nexus.cmd`.
+
 Per capire il progetto intero c'è **[documentation/CODE_MAP.md](documentation/CODE_MAP.md)**, in inglese: come parlano pagina e motore, il percorso di ogni azione dal clic al disco, e l'elenco di **tutti i file** e di **tutti i comandi del motore**, rifatto dal codice a ogni `./nexus check`. Se fai così, una modifica piccola prende **10 minuti**, non ore.
 
 ## 0. Branch, versioni e memoria (leggi per primo)
@@ -9,7 +11,8 @@ Per capire il progetto intero c'è **[documentation/CODE_MAP.md](documentation/C
 - **`main` è sempre l'ultima versione buona** (adesso la 1.0.0.65). Ogni versione pubblicata ha un **tag** (`v1.0.0.45` … `v1.0.0.65`) e la sua pagina Releases: `git checkout v1.0.0.55` la riapre. I vecchi branch `claude-1.0.0.xx` e `arena-…` sono solo storia: non partire da lì.
 - **Lavora sul branch che ti dà la sessione** (per esempio `arena/…`). Non crearne un altro e non cambiarlo. Come prima cosa: `./nexus new 1.0.0.XX` (il numero dopo quello di `main`). Lo porta su `main` da solo, anche se è un branch vecchio, e cambia il numero di versione dappertutto.
 - **Si va sempre avanti.** Il tuo branch deve partire da `main`, così alla fine `main` può andare avanti fino alla tua versione. Mai `git rebase` a mano, mai `git pull --rebase` su un branch vecchio, mai `--force`: `./nexus ship` e `./nexus release` fanno già il pull nel modo giusto.
-- **La memoria del lavoro sta in `.arena/PROGRESS.md`** nel tuo branch. A inizio sessione leggila; dopo ogni passo scrivi cosa hai fatto, cosa manca, e il branch. Una chat nuova riparte da lì senza perdere niente.
+- **Una AI alla volta.** In `.arena/PROGRESS.md`, "Chi ci sta lavorando": se un'altra AI non ha ancora fatto `./nexus deliver`, fermati e chiedi a Reison. Due versioni insieme si bloccano a vicenda.
+- **La memoria del lavoro sta in `.arena/PROGRESS.md`** nel tuo branch, ed è di tutti e tre. A inizio sessione leggila; dopo ogni passo scrivi cosa hai fatto, cosa manca, e il branch. Una chat nuova riparte da lì senza perdere niente.
 - **`main` si aggiorna solo con `./nexus deliver`**, e solo dopo una release verde su GitHub (Reison ha dato il permesso). Mai `git push` su `main` a mano, mai `--force`. Se `deliver` si rifiuta, fermati e scrivi il messaggio esatto.
 - **GitHub dalla riga di comando:** `gh` funziona solo con l'API REST (`gh api repos/puthenpurayilreison-design/NEXUS/...`). GraphQL è bloccato, quindi `gh pr list` / `gh pr create` falliscono: per una pull request usa `gh api repos/puthenpurayilreison-design/NEXUS/pulls -f title=… -f head=<branch> -f base=main -F draft=true`.
 - **Branch fissi:** `main` (ultima versione), `ci-reports` (dove GitHub scrive i risultati per `./nexus wait`: non toccarlo), e il branch della versione in corso.

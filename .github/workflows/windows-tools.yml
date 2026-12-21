@@ -1,0 +1,56 @@
+name: windows-tools
+# The commands that Antigravity uses on a Windows PC, tried on a real Windows from PowerShell:
+# doctor, setup, find, check, demo. Only when those files change.
+on:
+  push:
+    branches-ignore: [main, ci-reports]
+    paths: [nexus, nexus.cmd, .gitattributes, scripts/codemap.mjs, scripts/ocr-assets.mjs, scripts/demo.mjs, .github/workflows/windows-tools.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Git as on a normal PC
+        run: git config --global core.autocrlf true
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: .\nexus.cmd setup
+      - run: .\nexus.cmd find clock
+      - run: .\nexus.cmd check
+      - name: the build leaves the map of the code right
+        run: |
+          git diff --stat -- documentation/CODE_MAP.md
+          $n = (git diff --numstat -- documentation/CODE_MAP.md)
+          if ($n) { throw "CODE_MAP.md changes on Windows: $n" }
+      - name: demo answers, then stops
+        run: |
+          .\nexus.cmd demo
+          if ($LASTEXITCODE) { throw "demo did not start" }
+          $r = Invoke-RestMethod http://127.0.0.1:4173/api/health
+          if ($r.status -ne 'ok') { throw "no answer" }
+          if ((Invoke-WebRequest http://127.0.0.1:4173/).Content -notmatch '<div id="root"') { throw "no page" }
+          .\nexus.cmd stop
+          Start-Sleep 2
+          $open = $true; try { Invoke-RestMethod http://127.0.0.1:4173/api/health -TimeoutSec 3 } catch { $open = $false }
+          if ($open) { throw "stop did not stop the demo" }
+      - name: a new version, and a wrong command
+        run: |
+          git restore .
+          .\nexus.cmd new 1.0.0.999
+          if ($LASTEXITCODE) { throw "new failed" }
+          if (-not (Select-String -Quiet '1.0.999' application/backend/Cargo.toml)) { throw "the number did not change" }
+          git diff --stat HEAD
+          .\nexus.cmd new sbagliato
+          if ($LASTEXITCODE -eq 0) { throw "errors do not reach PowerShell" }
+          exit 0

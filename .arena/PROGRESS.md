@@ -3,6 +3,12 @@
 Aggiornata alla **1.0.0.65** (21 dicembre 2026). Chi lavora a NEXUS, Arena o Claude, legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
+## Chi ci sta lavorando
+
+Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
+
+- **Adesso:** nessuno. (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
+
 ## Dove siamo
 
 - **Versione:** 1.0.0.65, branch `claude-1.0.0.65`, consegnata con `./nexus deliver`.
