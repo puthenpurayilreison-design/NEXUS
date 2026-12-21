@@ -12,7 +12,7 @@ To find something: `./nexus find <word>` searches the guide, the map and the cod
 
 ## Branches, versions, memory (first)
 
-- `main` is always the latest good version (now 1.0.0.61). Every released version has a tag (`v1.0.0.45` … `v1.0.0.61`); old `claude-1.0.0.xx` / `arena-…` branches are history only, never start from them.
+- `main` is always the latest good version (now 1.0.0.64). Every released version has a tag (`v1.0.0.45` … `v1.0.0.64`) and a Releases page; old `claude-1.0.0.xx` / `arena-…` branches are history only, never start from them.
 - Work on the branch your session gives you; do not create or switch branches. First: `git fetch origin && git merge --no-edit origin/main`.
 - Keep the memory of the work in `.arena/PROGRESS.md` on that branch: read it at the start, update it after each step.
 - `gh` works only through the REST API (`gh api repos/puthenpurayilreison-design/NEXUS/...`); GraphQL (`gh pr list/create`) is blocked here.
@@ -20,7 +20,7 @@ To find something: `./nexus find <word>` searches the guide, the map and the cod
 
 ## How to work
 
-- The loop: `./nexus setup`, `./nexus new 1.0.0.64`, edit, `./nexus check`, `./nexus ship "message"`, `./nexus wait`. The exe only at the end: `./nexus release "message"`.
+- The loop: `./nexus setup`, `./nexus new 1.0.0.65`, edit, `./nexus check`, `./nexus ship "message"`, `./nexus wait`. The exe only at the end: `./nexus release "message"`.
 - Live preview with made-up data: `./nexus demo` (port 4173).
 - Rust, Wine, NSIS and a browser are probably missing here. That is expected: **do not look for them**. GitHub compiles, tests, takes pictures and makes the exe; `./nexus wait` brings the result back with git alone. GitHub Actions logs cannot be opened from here.
 - With Rust and Chrome: `./nexus test <suite>` and `cd application/backend && cargo test -p nexus-core --lib`.

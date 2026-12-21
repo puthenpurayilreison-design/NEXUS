@@ -1,5 +1,7 @@
 # NEXUS Security & Cryptographic Architecture
 
+Up to date with **1.0.0.64**.
+
 ## 1. Core Security Principles
 
 1. **Standard, Audited Primitives Only:** NEXUS never invents custom ciphers or ad-hoc hashing schemes. All cryptographic operations use audited RustCrypto crates (`argon2`, `chacha20poly1305`, `rand::rngs::OsRng`, `sha2`, `subtle`, `zeroize`).
@@ -46,3 +48,12 @@ NEXUS implements a two-tier **Envelope Encryption** architecture so users can ro
 - **File Serving Path Sandbox (`nexus-host`):** `/api/file` canonicalizes requested paths, blocks `nexus.db*` unconditionally, and verifies the canonical path resides strictly inside configured NEXUS data/download/conversion/backup directories (`HTTP 403 Forbidden` on `/etc/passwd` or `..` traversal).
 - **QR Unsafe URL Gate (`qr.rs` & `QrStudio.tsx`):** Scanned or generated URLs are inspected for cleartext `http://`, raw IPv4/IPv6 hosts, punycode (`xn--`) homograph domains, embedded `@` credentials, URL shorteners, and executableschemes (`javascript:`, `data:`), requiring explicit user confirmation before opening flagged URLs.
 - **DRM & Access-Control Compliance (`media.rs`):** Inspects manifests and pages for Widevine, PlayReady, FairPlay, W3C EME key systems, `<ContentProtection>` tags, and HTTP `401/402/403` barriers, refusing protected streams without any bypass attempt.
+
+## 4. Newer parts
+
+- **NEXUS Security › Lock (`security.rs`):** files and folders sealed into one `.nxsafe` file. The key is Argon2id (256 MiB, 4 passes) of the password, with the SHA-256 of an optional key file as secret. The content is XChaCha20-Poly1305 in 1 MiB records; each record's nonce carries its index and kind, and the whole header is associated data, so a record cannot be changed, cut, reordered or moved to another file without the check failing. Not even the file name can be read without the password. The format is described at the top of `security.rs`.
+- **NEXUS Security › Hide:** blur, pixelation and black boxes are burned into a new copy; PDFs come back flat (`pdf_images_merge`), so the hidden text is not left underneath.
+- **API keys of your AI services (`services.rs`) and of Transfers/Alias:** kept only in the system keyring (`CredentialVault`), never written to the database and never sent back to the page.
+- **Use from a phone (`phone.rs`, `nexus-host`):** off until the owner switches it on. A phone is paired once with a one-time code shown as a QR; it then holds a random key in a cookie, and only the SHA-256 of each key is saved in `phones.json`. `phone_guard_layer` lets in only those keys, and the `phone_*` commands are refused when they come from a phone.
+- **NEXUS ImgWorkshop › BG Remover:** the IMG.LY model runs inside the app (Web Worker); the picture never leaves the computer.
+- **Window buttons of Apple Classic (`window_act`):** only `close`, `minimize` and `zoom` of NEXUS's own window; nothing else can be asked.

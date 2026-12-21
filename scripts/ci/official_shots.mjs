@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * r41_final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub.
- * App reale servita dal binario pack41 (bundle EMBEDDED, no NEXUS_WEB_DIR).
- * 15 moduli (appearance di default) + 3 temi x 2 appearance su Home = 21 shot.
+ * Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release.
+ * App reale servita dal binario appena costruito.
+ * Le 18 pagine (appearance di default) + 4 temi x 2 appearance sulla Home = 26 shot.
  * Dati: profilo dati fresco e vuoto (nessun dato personale).
  */
 import { createRequire } from 'module';
@@ -19,14 +19,15 @@ fs.mkdirSync(OUT, { recursive: true });
 const MODULES = [
   ['home', 'home-living-art'],
   ['ai', 'ai-assistant'],
-  ['agents', 'nexus-agents'],
   ['analyzer', 'pc-analyzer'],
   ['media', 'media-downloader'],
   ['transfers', 'transfers'],
+  ['imgworkshop', 'imgworkshop'],
   ['live', 'nexus-live'],
   ['converter', 'file-converter'],
   ['compressor', 'compressor'],
   ['images-pdf', 'pdf-studio'],
+  ['security', 'nexus-security'],
   ['qr', 'qr-studio'],
   ['vault', 'private-vault'],
   ['cleaner', 'system-cleaner'],
@@ -62,7 +63,7 @@ async function gotoModule(id) {
   await page.waitForTimeout(1600);
 }
 
-// 15 moduli nell'appearance di default
+// le pagine nell'appearance di default
 for (const [id, name] of MODULES) {
   if (id === 'transfers') await page.route('**/api/rpc', r=>{const {cmd}=r.request().postDataJSON();return ['transfers_status','transfers_list'].includes(cmd)?r.fulfill({json:{ok:true,data:full[cmd]()}}):r.fallback();});
   await gotoModule(id);
@@ -83,7 +84,7 @@ async function setTheme(tid) {
   try { await page.click(sel, { timeout: 4000 }); } catch { console.log('theme card assente:', tid); }
   await page.waitForTimeout(900);
 }
-for (const tid of ['nexus', 'glassmorphism', 'gold']) {
+for (const tid of ['nexus', 'glassmorphism', 'gold', 'classic']) {
   await setTheme(tid);
   for (const mode of ['dark', 'light']) {
     await setAppearance(mode);

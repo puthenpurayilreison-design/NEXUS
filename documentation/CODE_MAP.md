@@ -60,7 +60,7 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 1. The page asks, the engine does. No file or network access from the page.
 2. Never invent numbers: percentages, speeds, qualities and formats shown are the ones the engine measured or the source offers.
 3. Motion follows only the NEXUS setting: `isMotionDisabled()` in TypeScript, `html[data-user-motion-off='true']` in CSS. Nothing moves forever at rest (test `quiet`).
-4. Gold theme: no blur anywhere. Glass effects only for `[data-nexus-theme='glassmorphism']`.
+4. Gold theme: no blur anywhere. Glass effects only for `[data-nexus-theme='glassmorphism']`. Every page must look right in all four themes (NEXUS, Glassmorphism, Gold, Apple Classic), light and dark. With Tailwind 4 our style sheets sit in the same `utilities` layer as the Tailwind classes (`nexusLayer` in `vite.config.ts`), so the more precise rule wins.
 5. Use the ready pieces for the look (`ARENA.md` section 5): `Win`, `GlassButton`, `GlassModal`, `SegmentedGlassBar`, `ActionMenu`, `.nx-tile`, `island`. Colours from the CSS variables, not written by hand.
 6. Deleted files go to the Recycle Bin; nothing is deleted for good as a fallback.
 7. NEXUS answers this computer only, unless the owner switches on Settings › Phone; then only paired phones get in (`phone.rs`). Never open it to the network any other way.
@@ -74,7 +74,7 @@ Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node
 | `./nexus check` | types, build of the page, this map | Node |
 | `./nexus demo` | the app with made-up data on port 4173 | Node |
 | `./nexus test <name>` | one browser test against the real engine (names in `ARENA.md` section 6) | Rust and Chrome |
-| `cd application/backend && cargo test -p nexus-core --lib` | the engine tests (about 280) | Rust |
+| `cd application/backend && cargo test -p nexus-core --lib` | the engine tests (about 330) | Rust |
 | `./nexus ship "msg"` then `./nexus wait` | GitHub compiles, tests, takes pictures and sends the result back | git |
 | `./nexus release "msg"` then `./nexus wait` | the exe, the installers and the Releases page | git |
 
@@ -382,12 +382,12 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `nvt/nvtChoreo.ts` | 455 | NVT choreography engine () — the phase-based visual choreography state machine (§23.1). |
 | `nvt/nvtMoods.ts` | 145 | NVT mood system () — a small, expressive library of coordinated visual languages. |
 | `nvt/nvtMotion.ts` | 86 | NVT motion mathematics () — shared, bounded, frame-rate-independent primitives used by both the 2D and 3D scene adapters. |
-| `nvt/nvtPhaseGraphs.ts` | 866 | NVT phase graphs () — the authored per-scene choreography data (§24). |
+| `nvt/nvtPhaseGraphs.ts` | 879 | NVT phase graphs () — the authored per-scene choreography data (§24). |
 | `nvt/nvtTypes.ts` | 215 | NVT — NEXUS VISUAL TECHNOLOGY () — core type contracts. |
 | `scenes/aurora.ts` | 117 | Living Art — Aurora (hyperdetail edition). |
 | `scenes/butterflies.ts` | 305 | Living Art — Butterflies (hyperdetail edition). |
-| `scenes/crystal.ts` | 185 | Living Art — Crystal. |
-| `scenes/forest.ts` | 229 | Living Art — Night forest. |
+| `scenes/crystal.ts` | 186 | Living Art — Crystal. |
+| `scenes/forest.ts` | 232 | Living Art — Night forest. |
 | `scenes/index.ts` | 109 | Living Art scene registry — definitions for the PROJECT HOMING collection. |
 | `scenes/jellyfish.ts` | 436 | Living Art — Jellyfish (hyperdetail edition). |
 | `scenes/koi.ts` | 296 | Living Art — Koi pond. |
@@ -395,7 +395,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `scenes/moon.ts` | 183 | Living Art — Moon (hyperdetail edition). |
 | `scenes/nebula.ts` | 266 | Living Art — Nebula (hyperdetail edition). |
 | `scenes/planets.ts` | 393 | Living Art — Planets (hyperdetail edition). |
-| `scenes/stardust.ts` | 117 | Living Art — Stardust ambient companion field (hyperdetail edition). |
+| `scenes/stardust.ts` | 179 | Living Art — Stardust. |
 | `scenes/starlings.ts` | 163 | Living Art — Starlings. |
 | `scenes/sun.ts` | 310 | Living Art — Sun (hyperdetail edition). |
 | `scenes/textureKit.ts` | 573 | Living Art texture kit — procedurally generated, horizontally-wrapping textures for celestial bodies and clouds. |
@@ -566,7 +566,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ci/browser_e2e.sh` | 193 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
 | `ci/changed.sh` | 41 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
-| `ci/official_shots.mjs` | 100 | _final_shots-adapted: screenshot ufficiali 1.0.0.41 per il repo GitHub. |
+| `ci/official_shots.mjs` | 101 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
 | `ci/report.sh` | 23 | report.sh <folder> <running/green/red>: puts the folder on the branch ci-reports, where ./nexus wait reads it with git alone. |
 | `ci/shots_proxy.mjs` | 102 | Proxy di sanitizzazione per screenshot ufficiali: ascolta :4177, inoltra a nexus-host reale su :4178 e riscrive i dati di sistema REALI (hostname, OS, kernel, CPU, RAM, storage, uptime, path) con valo |
@@ -585,7 +585,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `check.yml` | 162 | The quick control, on every push (a few minutes). |
 | `pages.yml` | 28 | Publish only the recipient page; file metadata is never part of this site. |
-| `release.yml` | 568 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
+| `release.yml` | 567 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
 
 ## 7. Every command of the engine
@@ -797,4 +797,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-385 files, 148,828 lines. Made from the code of version 1.0.0.63.
+385 files, 148,907 lines. Made from the code of version 1.0.0.64.

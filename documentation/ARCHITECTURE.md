@@ -1,5 +1,7 @@
 # NEXUS System Architecture
 
+Up to date with **1.0.0.64**. The program that is released is `nexus-host` (section 4); `nexus-desktop` (Tauri) is kept in the workspace but not shipped.
+
 ## 1. Architectural Principles
 
 NEXUS is engineered around **strict separation of concerns** and **1:1 dual-shell parity**:
@@ -48,7 +50,7 @@ On startup, `NexusEngine::init_default()` checks whether a `portable.marker` fil
 - **Installed Mode (Default on Windows 11/10):**
   Data is stored under `%LOCALAPPDATA%\NEXUS\` (`nexus.db`, `Downloads\`, `Converted\`, `Backups\`).
 - **Portable Mode (`portable.marker` present):**
-  All state, databases, downloads, conversions, and encrypted backups are stored self-contained inside `.\data\` next to `NEXUS.exe`, leaving zero footprint in `%LOCALAPPDATA%` or the Windows Registry.
+  All state, databases, downloads, conversions, and encrypted backups are stored self-contained inside `.\NEXUS-Data\` next to `NEXUS.exe`, leaving zero footprint in `%LOCALAPPDATA%` or the Windows Registry.
 
 ### SQLite Schema (`db.rs`)
 - `settings`: JSON-serialized `AppSettings` with schema validation and clamping.
@@ -71,7 +73,7 @@ Platform-specific operations in `nexus-core` are cleanly isolated behind `#[cfg(
 
 ---
 
-## 4. What the released program is (1.0.0.48)
+## 4. What the released program is (1.0.0.64)
 
 The installers contain **`nexus-host`**: it serves the page on this computer only and opens it in its own WebView2 window (`win32_webview.rs`). `nexus-desktop` (Tauri) is kept in the workspace but is not what is released.
 
@@ -82,6 +84,11 @@ The installers contain **`nexus-host`**: it serves the page on this computer onl
 | `many.rs` | One file over several connections: pieces, notes beside the `.part` file, resume, one speed limit for all of them. If the server refuses ranges it goes back to one connection |
 | `compressor.rs` | ZIP entries and the pictures of a PDF are worked on by every core, and written in order |
 | `media_runner.rs`, `media.rs` | What was read about a link is kept for ten minutes and given back to yt-dlp; if it has expired the link is read again |
+| `security.rs` | NEXUS Security: Lock writes `.nxsafe` files (XChaCha20-Poly1305, Argon2id 256 MB, optional key file; the format is described at the top of the file); Hide saves redacted copies |
+| `transfers.rs`, `transfers/jobs.rs` | NEXUS Transfers: streams a file to Litterbox or Pixeldrain with its SHA-256, keeps the history, cancels and resumes |
+| `services.rs` | NEXUS AI › My AIs: your own AI services; the API keys stay in the system keyring and never go back to the page |
+| `science/` | exact tools of NEXUS AI (maths, chemistry, physics, IT, biology) with their reference data in `data/science/` |
+| `settings.rs` | `REGISTERED_THEMES`: `nexus`, `glassmorphism`, `gold`, `classic` (Apple Classic). A theme the engine does not know is refused |
 | `ai.rs`, `omnibrain_*.rs` | The question goes to the model with exact results from local tools. Thinking has its own room and is stopped when it repeats itself; the answer is then written from its notes. The verifier compares the tools' results with the answer |
 
 ### Newer parts of the page (`frontend/src/`)
@@ -92,3 +99,8 @@ The installers contain **`nexus-host`**: it serves the page on this computer onl
 | `modules/media/stage3d.ts` | One WebGL2 program that draws rounded boxes for every platform. It stops by itself and falls back to a flat drawing |
 | `components/Win.tsx`, `styles/shell.css` | The window pattern shared by AI, Vault, Temp Mail, Temp Number and QR Studio |
 | `components/GlassUI.tsx` | `GlassModal` does not close by accident while it holds something written |
+| `theme/themeRegistry.ts` | The four themes (NEXUS, Glassmorphism, Gold, Apple Classic), each light and dark: colours, glass, blur and chart palettes. `styles/classic.css` adds the Apple Classic look (system greys, macOS blue, line icons, no glows) |
+| `vite.config.ts` (`nexusLayer`) | Tailwind 4 puts its classes in CSS layers; `nexusLayer` puts our own style sheets in the same `utilities` layer, so the more precise rule wins and a utility like `absolute` is never beaten by a loose selector of ours |
+| `livingArt/` | The round scenes of the Home (Canvas 2D, one class per scene in `scenes/`, registered in `laTypes.ts`, `scenes/index.ts` and `nvt/nvtPhaseGraphs.ts`): 14 scenes, from the Moon and jellyfish to the koi pond, humpback, starlings, night forest, crystal and the Stardust galaxy |
+| `modules/imgworkshop/` | BG Remover (IMG.LY model in a Web Worker, WebGPU when present) and Poster Studio (Fabric.js) |
+| `components/WindowLights.tsx` | The red/yellow/green window buttons of Apple Classic, only in the native Windows window; they ask the engine `window_act` (`close`, `minimize`, `zoom`) |

@@ -102,7 +102,7 @@ export const SCENE_DEFS: readonly LaSceneDef[] = [
   {
     id: 'stardust',
     label: 'Stardust',
-    subtitle: 'Ambient companion field',
+    subtitle: 'A spiral galaxy of dust',
     create: () => new StardustScene(),
   },
 ] as const;
