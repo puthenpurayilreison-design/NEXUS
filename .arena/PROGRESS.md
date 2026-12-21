@@ -1,11 +1,17 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata alla **1.0.0.65** (21 dicembre 2026). Chi lavora a NEXUS, Arena o Claude, legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata alla **1.0.0.66 in corso** (21 dicembre 2026). Chi lavora a NEXUS, Arena o Claude, legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Dove siamo
 
-- **Versione:** 1.0.0.65, branch `claude-1.0.0.65`, consegnata con `./nexus deliver`.
+- **Versione:** 1.0.0.66 in corso, branch `arena/4f726b80-nexus` (sessione Arena), portato su `main` (1.0.0.65, `b70ce44`) con `./nexus setup` + `./nexus new 1.0.0.66`. Obiettivo: solo correzioni visive e interne, niente funzioni nuove, niente cambi di stile. Audit: 18 pagine × 4 temi chiaro/scuro × 1440/1024/390, 14 scene Living Art, mondi 3D Media Downloader. Qui niente Rust/browser (normale): foto e test arrivano da GitHub con `ship`/`wait`.
+  - [x] Lettura AGENTS.md, questa pagina, ARENA.md punti 0–5, CODE_MAP 1–5.
+  - [x] `./nexus setup`, `./nexus new 1.0.0.66`.
+  - [ ] Audit visivo/interno (demo + foto GitHub in `.run/report/pictures/`).
+  - [ ] Correzioni + CHANGELOG 1.0.0.66 (sezioni "Correzioni visive" / "Correzioni interne").
+  - [ ] `./nexus ship` + `wait` verde, `./nexus release`, `wait` verde, `./nexus deliver`.
+- **Versione precedente:** 1.0.0.65, branch `claude-1.0.0.65`, consegnata con `./nexus deliver`.
 - **Come si fa una release:** ARENA.md punto 2, "Come si fa una release, senza sbagliare". Sempre avanti, mai rebase a mano, mai `--force`.
 - **Temi:** quattro, ognuno chiaro e scuro: NEXUS, Glassmorphism, Gold, Apple Classic. Ogni pagina deve stare bene in tutti e otto.
 - **Versioni degli strumenti (dalla 1.0.0.62):** React 19, Vite 8, TypeScript 7, Tailwind CSS 4, Node 24 su GitHub, Rust edizione 2024 (axum 0.8, reqwest 0.13 con rustls).
