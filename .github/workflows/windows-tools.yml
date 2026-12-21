@@ -46,7 +46,7 @@ jobs:
           if ($open) { throw "stop did not stop the demo" }
       - name: a new version, and a wrong command
         run: |
-          git restore .
+          git restore .; git clean -fdq
           .\nexus.cmd new 1.0.0.999
           if ($LASTEXITCODE) { throw "new failed" }
           if (-not (Select-String -Quiet '1.0.999' application/backend/Cargo.toml)) { throw "the number did not change" }
