@@ -54,10 +54,10 @@ void main() {
   // A soft box above, a floor that gives a little of the colour back, an edge that shines.
   float box = smoothstep(0.55, 0.95, r.y) * 0.75 + smoothstep(0.2, 0.28, r.y) * smoothstep(0.5, 0.42, r.y) * 0.22;
   vec3 c = tint * (0.34 + 0.2 * light + 0.78 * key) + box * mix(vec3(0.8, 0.88, 1.0), vec3(1.0), light) * 0.62;
-  c += glow * (pow(1.0 - nv, mix(3.0, 2.2, vivid)) * mix(0.85, 1.35, vivid) + max(-n.y, 0.0) * 0.16) * (1.0 - light * 0.55);
+  c += glow * (pow(1.0 - nv, mix(3.0, 2.6, vivid)) * mix(0.85, 1.1, vivid) + max(-n.y, 0.0) * 0.16) * (1.0 - light * 0.55);
   // The lively worlds: colour that glows from inside, and more of it.
-  c += tint * 0.3 * vivid * (1.0 - light * 0.5);
-  c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.0 + 0.4 * vivid);
+  c += tint * 0.16 * vivid * (1.0 - light * 0.5);
+  c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.0 + 0.18 * vivid);
   if (sign_ > 0.5 && spot.z > 0.0) {
     vec2 p = spot.xy / half_.y; float d = sign2(p), w = fwidth(d) + 0.004; float in_ = smoothstep(w, -w, d) * smoothstep(0.2, 0.6, abs(nv) + 0.25);
     c = mix(c, vec3(1.0) * (0.86 + 0.14 * key), in_ * 0.94);
@@ -115,9 +115,9 @@ type World = (put: Put, t: number, busy: number, light: boolean, wide: number, a
 const WARM = ['#fdc468', '#fa7e1e', '#e8386c', '#c22f9a', '#8a3ac8', '#5b52d8'].map(hex);
 const TT = ['#fe2c55', '#25f4ee', '#0b0d14', '#c8215a'].map(hex);
 /** The screens of TikTok: bright, as videos are. */
-const TT_SCREEN = ['#ff2d6f', '#18e0ff', '#ff4fa3', '#7a5cff', '#00f2c3', '#ff7a2e'].map(hex);
+const TT_SCREEN = ['#f0386e', '#2bcde6', '#e9579c', '#7a64ee', '#22d3b4', '#ef7a3c'].map(hex);
 /** The reds of YouTube, from the logo to a warm light: no brick or dark wine. */
-const YT = ['#ff0033', '#ff2d2d', '#ff4f45', '#ff1f5a', '#ff6a3d'].map(hex);
+const YT = ['#f2263a', '#e8332f', '#f0564b', '#e02a55', '#ee6440'].map(hex);
 const YT_WHITE = hex('#fff4f4');
 const BLUE = ['#1877f2', '#3f8cff', '#0f5fd0', '#6aa8ff'].map(hex);
 const SITE = ['#3a6df0', '#19a7c9', '#7b5cf0', '#2f8f6b', '#e08a2c', '#d8527c'].map(hex);
@@ -153,7 +153,7 @@ const WORLDS: Record<WorldId, World> = {
       const ry = face + Math.sin(t * 0.33 + i * 1.3) * 0.06 + (x < 0 ? turn : -turn);
       const w = 1.2 * k * pump, h = 0.675 * k * pump;
       // The light of the screen, behind it.
-      put(x, yy, z - 0.12, 0, ry, 0, w * 1.12, h * 1.16, 0.01, 0.16 * k, glowTone, 0, 0.14 + 0.1 * i, 0.32 + beat * 0.25);
+      put(x, yy, z - 0.12, 0, ry, 0, w * 1.1, h * 1.14, 0.01, 0.01, glowTone, 0, 0.14 + 0.1 * i, 0.2 + beat * 0.16);
       put(x, yy, z + hop * 0.5, -0.05 + Math.sin(t * 0.4 + i) * 0.03, ry, 0, w, h, 0.06, 0.09 * k, YT[mod(i * 2 + shown, YT.length)], G.play + 0.02 + 0.46 * (run - lap), 0.14 + 0.1 * i);
       if (!near) continue;
       // The equalizer under the video: bars that jump on the beat, red to white.
@@ -309,7 +309,7 @@ const WORLDS: Record<WorldId, World> = {
   },
 };
 
-const GLOW: Record<WorldId, Rgb> = { youtube: [1, 0.12, 0.16], tiktok: [0.2, 0.9, 1], instagram: [0.95, 0.35, 0.8], facebook: [0.3, 0.6, 1], x: [0.75, 0.85, 1], site: [0.35, 0.65, 1] };
+const GLOW: Record<WorldId, Rgb> = { youtube: [0.95, 0.16, 0.2], tiktok: [0.3, 0.82, 0.95], instagram: [0.95, 0.35, 0.8], facebook: [0.3, 0.6, 1], x: [0.75, 0.85, 1], site: [0.35, 0.65, 1] };
 
 export interface Stage3d {
   draw(v: { id: WorldId; w: number; h: number; dpr: number; t: number; busy: number; light: boolean; hand: { x: number; y: number; on: number } }): void;
