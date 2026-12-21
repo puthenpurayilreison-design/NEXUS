@@ -179,7 +179,7 @@ html.nexus-touch .nt-panel { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-
 .tm-work nav > button { min-height: 48px; }
 .vt-work nav .tm-count { display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 6px; border-radius: 11px; font-size: 12px; font-weight: 650; color: var(--control-checked-fg); background: var(--control-checked-bg); }
 .tm-about { display: grid; justify-items: start; gap: 9px; margin-top: auto; padding: 22px 12px 6px; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
-.vt-work nav .tm-about button { min-height: 0; padding: 0; font-size: 12.5px; background: none; color: var(--nexus-accent-ink); }
+.vt-work nav .tm-about button { min-height: 24px; padding: 0; font-size: 12.5px; background: none; color: var(--nexus-accent-ink); }
 .vt-work nav .tm-about .tm-red { color: var(--status-danger-text); }
 .tm-filters { display: flex; gap: 5px; padding: 0 12px 8px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
 .tm-filters button { display: inline-flex; gap: 6px; padding: 5px 11px; border-radius: 9px; font-size: 13px; font-weight: 580; color: var(--text-muted); white-space: nowrap; transition: background-color 160ms, color 160ms; }

@@ -6,9 +6,22 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ## 1.0.0.66 (attuale)
 
-### Novità
+Versione di sole correzioni: nessun comportamento nuovo, nessun cambio di stile. È stata ricontrollata tutta l'app a 1440, 1024 e 390 px nei quattro temi, chiaro e scuro.
 
-- 
+### Correzioni visive
+
+- **PC Analyzer › Overview:** "10 (16 threads)" non finisce più sotto il selettore "All together / Core by core". Il selettore stava sulla stessa riga delle statistiche con un margine negativo: ora ha la sua riga, sotto le statistiche.
+- **NEXUS ImgWorkshop a 390 px:** la card "Drop a picture" si impila come nelle pagine File (disegno sopra, testo e bottone sotto, centrati) invece di schiacciare il testo a una parola per riga sul bordo destro; la pagina non è più 33 px più larga dello schermo. La causa: la card condivisa si impila con le regole del contenitore `fw`, ma la radice di ImgWorkshop nominava il contenitore solo `iw`.
+- **NEXUS Security a 390 px:** stessa correzione per "Drop a picture or a PDF"; la pagina non è più 26 px più larga dello schermo.
+- **Temp Mail:** i link "Rules of the service" e "Powered by Mail.tm" sono alti 24 px come gli altri `.md-link` (erano 18: una regola della barra laterale azzerava la loro altezza minima).
+- **NEXUS Security › Hide:** i campioni colore sono bersagli da 24 px (il disco colorato resta di 20 px).
+- **Crediti:** il testo piccolo delle schede dei progetti open source è a 11 px, non più a 10,5 px.
+
+### Correzioni interne
+
+- **Menu a tendina:** un menu lungo non può più uscire dal bordo inferiore della finestra: ha un'altezza massima con scorrimento e la posizione è limitata dentro lo schermo.
+- **NEXUS AI:** l'errore dello strumento di calcolo mostra il messaggio vero, senza il nome interno dell'errore ("NexusRpcError: …").
+- Controllo completo senza errori: tipi e build puliti, nessuna riga di errore nella console in nessuna delle 18 pagine, motore Rust e suoi test verdi senza modifiche.
 
 ## 1.0.0.65
 

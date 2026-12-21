@@ -2,7 +2,10 @@
    NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a
    poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right.
    ========================================================================== */
-.iw { container: iw / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+/* Also named fw: the shared DropCard (files/) collapses under @container fw,
+   and every other page that hosts it has an fw root. As only iw it never
+   collapsed, so at phone width its text was squeezed against the right edge. */
+.iw { container: iw fw / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .iw .md-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .iw-view { display: grid; gap: 16px; }
 .iw-view[hidden] { display: none; }

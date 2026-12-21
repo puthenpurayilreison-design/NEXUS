@@ -8,7 +8,23 @@ La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive
 - **Versione:** 1.0.0.66 in corso, branch `arena/4f726b80-nexus` (sessione Arena), portato su `main` (1.0.0.65, `b70ce44`) con `./nexus setup` + `./nexus new 1.0.0.66`. Obiettivo: solo correzioni visive e interne, niente funzioni nuove, niente cambi di stile. Audit: 18 pagine × 4 temi chiaro/scuro × 1440/1024/390, 14 scene Living Art, mondi 3D Media Downloader. Qui niente Rust/browser (normale): foto e test arrivano da GitHub con `ship`/`wait`.
   - [x] Lettura AGENTS.md, questa pagina, ARENA.md punti 0–5, CODE_MAP 1–5.
   - [x] `./nexus setup`, `./nexus new 1.0.0.66`.
-  - [ ] Audit visivo/interno (demo + foto GitHub in `.run/report/pictures/`).
+  - [x] Baseline GitHub (`acde32c`): `./nexus wait` **verde** (tipi/build, motore, suite `pages` 54 ok). Smoke: 18 pagine, 0 errori console, 0 fuori bordo a 1280. Foto in `.run/report/pictures/` (448) guardate: 18 pagine a 1440 (4 temi a campione) e 390, mondi YouTube/TikTok, scene Living Art rotanti in Home (Sun, Moon, Butterflies, Night forest…). Difetti confermati dalle foto e dal report `ui` ("5 things to look at"):
+    1. **Analyzer OVER**: "10 (16 threads)" finisce sotto il toggle "All together/Core by core" (1440, tutti i temi).
+    2. **ImgWorkshop a 390**: `main` 33px troppo larga; la card "Drop a picture" non impila: testo a una parola per riga sul bordo destro, bottone tagliato.
+    3. **Security a 390**: `main` 26px troppo larga; stessa card "Drop a picture or a PDF" non impilata.
+    4. **Temp Mail SMALL**: link "Rules of the service" e "Powered by Mail.tm" alti 18px (< 24).
+    5. **`credits.css`**: `.cr-oss small` a 10,5px (< 11px, regola ARENA §5).
+    Verificati e NON difetti: titolo centrale delle pagine `Win` nascosto sotto 620px di contenitore (scelta già nel CSS, `:not(:has(.tm-url))`); righe con scroll orizzontale a 390 (QR kind, LIVE pills, tab PDF) sono strisce scrollabili volute.
+  - [x] Correzioni applicate (da ricontrollare con le foto del secondo `ship`):
+    1. Analyzer: `.pc-view` non più con margine negativo sopra le statistiche (`analyzer.css`).
+    2. ImgWorkshop/Security: contenitori radice nominati anche `fw` (`iw fw`, `sx fw`), così la `DropCard` condivisa si impila a 390 come nelle pagine File.
+    3. Temp Mail: `.tm-about button` torna a `min-height: 24px` (era `0`, annullava `.md-link`).
+    4. Crediti: `.cr-oss small` da 10,5px a 11px.
+    5. Security › Hide: campioni colore con zona tattile 24px e disco visivo 20px (bordo trasparente + `background-clip`).
+    6. Menu: `.nx-menu` con `max-height`+scroll; `ActionMenu.place` limita `top` dentro lo schermo.
+    7. AI: `notify(String(err))` → messaggio vero dell'errore in `handleRunOmniTool`.
+    Motore Rust: nessuna modifica (compilazione e test già verdi in baseline; nessuna segnalazione).
+  - [ ] Secondo `ship` + `wait`: verificare che `ui` non segnali più i 5 difetti e guardare le foto 390 di ImgWorkshop/Security e quella di Analyzer.
   - [ ] Correzioni + CHANGELOG 1.0.0.66 (sezioni "Correzioni visive" / "Correzioni interne").
   - [ ] `./nexus ship` + `wait` verde, `./nexus release`, `wait` verde, `./nexus deliver`.
 - **Versione precedente:** 1.0.0.65, branch `claude-1.0.0.65`, consegnata con `./nexus deliver`.

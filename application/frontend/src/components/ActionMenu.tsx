@@ -38,9 +38,11 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
     const w = list.current?.offsetWidth ?? 220;
     const h = list.current?.offsetHeight ?? 40 * actions.length + 16;
     const up = b.bottom + h + 12 > window.innerHeight && b.top > h + 12;
+    const wanted = up ? b.top - h - 6 : b.bottom + 6;
     setAt({
       left: Math.max(10, Math.min(b.right - w, window.innerWidth - w - 10)),
-      top: up ? b.top - h - 6 : b.bottom + 6,
+      // A menu almost as tall as the window would otherwise run off the bottom.
+      top: Math.max(10, Math.min(wanted, window.innerHeight - h - 10)),
       up,
     });
   }, [actions.length]);
