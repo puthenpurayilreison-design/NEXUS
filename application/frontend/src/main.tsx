@@ -5,6 +5,7 @@ import { App } from './App';
 import { applyPlatformAttributes } from './platform';
 import './styles/font.css';
 import './index.css';
+import './styles/root.css';
 import './styles/shared.css';
 import './styles/home.css';
 import './styles/media.css';
