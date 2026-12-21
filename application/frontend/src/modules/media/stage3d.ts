@@ -36,7 +36,7 @@ void main() {
 const FS = /* glsl */ `#version 300 es
 precision highp float;
 in vec3 N; in vec3 W; in vec3 tint; in vec3 spot; flat in float sign_; flat in float power; flat in vec2 half_;
-uniform vec4 view; uniform vec4 screen; uniform float light; uniform vec3 glow; out vec4 o;
+uniform vec4 view; uniform vec4 screen; uniform float light; uniform vec3 glow; uniform float vivid; out vec4 o;
 float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
 float rect(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 float sign2(vec2 p) {
@@ -54,7 +54,10 @@ void main() {
   // A soft box above, a floor that gives a little of the colour back, an edge that shines.
   float box = smoothstep(0.55, 0.95, r.y) * 0.75 + smoothstep(0.2, 0.28, r.y) * smoothstep(0.5, 0.42, r.y) * 0.22;
   vec3 c = tint * (0.34 + 0.2 * light + 0.78 * key) + box * mix(vec3(0.8, 0.88, 1.0), vec3(1.0), light) * 0.62;
-  c += glow * (pow(1.0 - nv, 3.0) * 0.85 + max(-n.y, 0.0) * 0.16) * (1.0 - light * 0.55);
+  c += glow * (pow(1.0 - nv, mix(3.0, 2.2, vivid)) * mix(0.85, 1.35, vivid) + max(-n.y, 0.0) * 0.16) * (1.0 - light * 0.55);
+  // The lively worlds: colour that glows from inside, and more of it.
+  c += tint * 0.3 * vivid * (1.0 - light * 0.5);
+  c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.0 + 0.4 * vivid);
   if (sign_ > 0.5 && spot.z > 0.0) {
     vec2 p = spot.xy / half_.y; float d = sign2(p), w = fwidth(d) + 0.004; float in_ = smoothstep(w, -w, d) * smoothstep(0.2, 0.6, abs(nv) + 0.25);
     c = mix(c, vec3(1.0) * (0.86 + 0.14 * key), in_ * 0.94);
@@ -104,31 +107,40 @@ const travel = (t: number, push: number, calm: number, busy: number) => push * (
 type Rgb = [number, number, number];
 const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 
-/** Puts one piece: middle, angles, half sizes, roundness, colour, sign, how late it comes. */
+/** Puts one piece: middle, angles, half sizes, roundness (never more than the smallest half
+ * size, or the piece becomes a small ball), colour, sign, how late it comes. */
 type Put = (x: number, y: number, z: number, rx: number, ry: number, rz: number, w: number, h: number, d: number, r: number, c: Rgb, sign?: number, late?: number, alpha?: number) => void;
 type World = (put: Put, t: number, busy: number, light: boolean, wide: number, aspect: number) => void;
 
-const RED = ['#ff4b4b', '#d5202c', '#9c1420', '#e86a5c', '#5a1a22', '#b9303a'].map(hex);
 const WARM = ['#fdc468', '#fa7e1e', '#e8386c', '#c22f9a', '#8a3ac8', '#5b52d8'].map(hex);
-const TT = ['#fe2c55', '#25f4ee', '#1d2230', '#c8215a'].map(hex);
+const TT = ['#fe2c55', '#25f4ee', '#0b0d14', '#c8215a'].map(hex);
+/** The screens of TikTok: bright, as videos are. */
+const TT_SCREEN = ['#ff2d6f', '#18e0ff', '#ff4fa3', '#7a5cff', '#00f2c3', '#ff7a2e'].map(hex);
+/** The reds of YouTube, from the logo to a warm light: no brick or dark wine. */
+const YT = ['#ff0033', '#ff2d2d', '#ff4f45', '#ff1f5a', '#ff6a3d'].map(hex);
+const YT_WHITE = hex('#fff4f4');
 const BLUE = ['#1877f2', '#3f8cff', '#0f5fd0', '#6aa8ff'].map(hex);
 const SITE = ['#3a6df0', '#19a7c9', '#7b5cf0', '#2f8f6b', '#e08a2c', '#d8527c'].map(hex);
 
 const WORLDS: Record<WorldId, World> = {
-  // Four videos, two on each side of the words, never in each other's way. Each one
-  // plays: its red line fills; at the end it turns round once on a spring and comes
-  // back as the next video. Reading a link makes them all play faster.
-  youtube(put, t, busy, _light, _wide, aspect) {
-    // Places are given as a share of the half width of the stage, so they fit any window:
-    // four when there is room, the two near ones when it is narrow.
+  // Four videos, two on each side of the words, never in each other's way, all on one
+  // beat (120 a minute, faster while a link is read). Each one plays: its red line fills;
+  // at the end it turns round once on a spring and comes back as the next video. Under the
+  // near ones an equalizer jumps to the beat, play buttons go round them, and each screen
+  // has a red light behind it.
+  youtube(put, t, busy, light, _wide, aspect) {
     const roomy = aspect >= 2.6;
     const k = Math.min(1, Math.max(0.62, aspect / 3.4)); // smaller videos in a small stage
     const SLOTS = roomy
-      ? [[-0.4, 0.1, -1.4, 0.4], [0.4, 0.1, -1.4, -0.4], [-0.8, 0.3, -4.2, 0.62], [0.8, 0.3, -4.2, -0.62]]
-      : [[-0.66, 0.35, -1.6, 0.45], [0.66, 0.35, -1.6, -0.45]];
+      ? [[-0.4, 0.12, -1.4, 0.4], [0.4, 0.12, -1.4, -0.4], [-0.8, 0.32, -4.2, 0.62], [0.8, 0.32, -4.2, -0.62]]
+      : [[-0.66, 0.36, -1.6, 0.45], [0.66, 0.36, -1.6, -0.45]];
+    const tempo = 2 + busy * 0.8;
+    const beat = (1 - mod(t * tempo, 1)) ** 3; // a kick on every beat that fades
+    const glowTone = light ? YT[1] : YT[0];
     for (let i = 0; i < SLOTS.length; i += 1) {
       const [share, y, z, face] = SLOTS[i];
       const x = (share * aspect * (6 - z)) / 2.15;
+      const near = i < 2;
       const pace = 0.13 + 0.025 * at(i + 3);
       const run = t * pace + 0.15 + 0.6 * at(i) + busy * 0.5;
       const lap = Math.floor(run);
@@ -136,79 +148,94 @@ const WORLDS: Record<WorldId, World> = {
       const turn = lap > 0 ? TAU * spring(since * 1.25) : 0;
       const hop = lap > 0 ? Math.exp(-3.2 * since) * Math.sin(Math.min(Math.PI, since * 4.2)) : 0;
       const shown = lap - (lap > 0 && since < 0.32 ? 1 : 0); // the new video appears while its back is turned
-      put(
-        x,
-        y + Math.sin(t * 0.55 + i * 2.1) * 0.06 + hop * 0.3,
-        z + hop * 0.5,
-        -0.05 + Math.sin(t * 0.4 + i) * 0.03,
-        face + Math.sin(t * 0.33 + i * 1.3) * 0.06 + (x < 0 ? turn : -turn),
-        0,
-        1.2 * k, 0.675 * k, 0.06, 0.09 * k,
-        RED[[0, 1, 5, 3, 2][mod(i * 2 + shown, 5)]],
-        G.play + 0.02 + 0.46 * (run - lap),
-        0.14 + 0.1 * i,
-      );
+      const pump = 1 + beat * (near ? 0.035 : 0.02);
+      const yy = y + Math.sin(t * 0.55 + i * 2.1) * 0.06 + hop * 0.3;
+      const ry = face + Math.sin(t * 0.33 + i * 1.3) * 0.06 + (x < 0 ? turn : -turn);
+      const w = 1.2 * k * pump, h = 0.675 * k * pump;
+      // The light of the screen, behind it.
+      put(x, yy, z - 0.12, 0, ry, 0, w * 1.12, h * 1.16, 0.01, 0.16 * k, glowTone, 0, 0.14 + 0.1 * i, 0.32 + beat * 0.25);
+      put(x, yy, z + hop * 0.5, -0.05 + Math.sin(t * 0.4 + i) * 0.03, ry, 0, w, h, 0.06, 0.09 * k, YT[mod(i * 2 + shown, YT.length)], G.play + 0.02 + 0.46 * (run - lap), 0.14 + 0.1 * i);
+      if (!near) continue;
+      // The equalizer under the video: bars that jump on the beat, red to white.
+      for (let j = 0; j < 14; j += 1) {
+        const level = 0.25 + 0.75 * Math.abs(Math.sin(t * (3.1 + at(j + i * 20) * 2.6) + j * 0.9)) * (0.55 + 0.45 * beat);
+        const bh = 0.05 + level * 0.2 * k;
+        put(x + (j - 6.5) * 0.085 * k, yy - h - 0.62 * k + bh, z + 0.05, 0, ry * 0.6, 0, 0.028 * k, bh, 0.02, 0.02, j % 4 === 0 ? YT_WHITE : YT[j % 3], 0, 0.5 + 0.02 * j);
+      }
+      // Three play buttons that go round the video.
+      for (let q = 0; q < 3; q += 1) {
+        const a = t * (0.7 + 0.15 * q) * (x < 0 ? 1 : -1) + (q * TAU) / 3 + i;
+        const s2 = (0.12 + 0.03 * q) * k * (1 + beat * 0.15);
+        put(x + Math.cos(a) * w * 1.25, yy + Math.sin(a) * h * 1.35, z + Math.sin(a) * 0.6, 0, 0, 0, s2 * 1.4, s2, 0.05, 0.05, q === 1 ? YT_WHITE : YT[0], G.play + 0.01, 0.7 + 0.12 * q);
+      }
     }
-    // Behind them, the videos that come next: a wide arc of small thumbnails that drifts by
-    // slowly, faster while a link is read. The shader keeps the middle quiet for the words.
-    const drift = travel(t, 1.2, 0.05, busy * 0.35);
-    for (let i = 0; i < 18; i += 1) {
-      const u = mod(i / 18 + drift * 0.12, 1); // 0 left .. 1 right
-      const a = (u - 0.5) * 2.3;
-      const z = -4.4 - Math.cos(a) * 1.2;
-      const x = Math.sin(a) * 6.9 * Math.min(1.3, aspect / 2.6);
-      const y = -0.55 + Math.cos(a) * 0.55 + Math.sin(t * 0.4 + i) * 0.04;
-      const fade = Math.sin(u * Math.PI) ** 0.6;
-      put(x, y, z, -0.08, -a * 0.6, 0, 0.7, 0.39, 0.03, 0.05, RED[(i * 3) % 6], G.play + 0.02 + 0.46 * mod(t * 0.07 + at(i), 1), 0.3 + 0.03 * i, 0.85 * fade);
+    // Small red play buttons that rise from below now and then, like a live chat.
+    for (let i = 0; i < 8; i += 1) {
+      const u = mod(t * 0.22 + busy * 0.4 + at(i + 60), 1);
+      const side = i % 2 ? 1 : -1;
+      const x = side * (0.25 + 0.5 * at(i + 70)) * aspect * 2.6;
+      const s2 = (0.09 + 0.05 * at(i + 80)) * k;
+      put(x, -1.9 + u * 3.6, -2.4, 0, 0, Math.sin(u * 6 + i) * 0.25, s2 * 1.4, s2, 0.04, 0.04, YT[i % 3], G.play + 0.01, 1 + 0.06 * i, Math.sin(u * Math.PI));
     }
   },
-  // Four tall videos, like phones held up, two on each side of the words. They sway a
-  // little; now and then one is swiped: it turns over upwards on a spring and comes
-  // back as the next video. Reading a link makes the swipes come sooner.
+  // Four tall videos, like phones held up, two on each side of the words, on one beat.
+  // Each phone has the cyan and red copies of the logo just behind it, that open wider on
+  // every beat; now and then one is swiped: it turns over upwards on a spring and comes back
+  // as the next video. A record turns by the near ones, hearts stream up, and far at the
+  // edges the feed keeps scrolling. Reading a link makes everything go faster.
   tiktok(put, t, busy, _light, _wide, aspect) {
     const roomy = aspect >= 2.6;
     const k = Math.min(1, Math.max(0.62, aspect / 3.4));
     const SLOTS = roomy
-      ? [[-0.36, 0.05, -1.4, 0.32], [0.36, 0.05, -1.4, -0.32], [-0.74, 0.2, -4.0, 0.5], [0.74, 0.2, -4.0, -0.5]]
-      : [[-0.62, 0.25, -1.6, 0.4], [0.62, 0.25, -1.6, -0.4]];
+      ? [[-0.36, 0.06, -1.4, 0.32], [0.36, 0.06, -1.4, -0.32], [-0.74, 0.22, -4.0, 0.5], [0.74, 0.22, -4.0, -0.5]]
+      : [[-0.62, 0.26, -1.6, 0.4], [0.62, 0.26, -1.6, -0.4]];
+    const tempo = 2.1 + busy * 0.9;
+    const beat = (1 - mod(t * tempo, 1)) ** 3;
     for (let i = 0; i < SLOTS.length; i += 1) {
       const [share, y, z, face] = SLOTS[i];
       const x = (share * aspect * (6 - z)) / 2.15;
+      const near = i < 2;
       const pace = 0.15 + 0.02 * at(i + 5);
       const run = t * pace + 0.2 + 0.55 * at(i + 11) + busy * 0.6;
       const lap = Math.floor(run);
       const since = (run - lap) / pace; // seconds since the last swipe
       const swipe = lap > 0 ? TAU * spring(since * 1.1) : 0;
       const shown = lap - (lap > 0 && since < 0.36 ? 1 : 0); // the next video appears while it faces away
-      put(
-        x,
-        y + Math.sin(t * 0.5 + i * 1.9) * 0.05,
-        z,
-        -0.04 + swipe,
-        face + Math.sin(t * 0.3 + i * 1.1) * 0.05,
-        Math.sin(t * 0.42 + i) * 0.02,
-        0.54 * k, 0.96 * k, 0.06, 0.12 * k,
-        TT[mod(i + shown, 4)],
-        mod(i + shown, 2) ? G.heart : G.note,
-        0.14 + 0.1 * i,
-      );
+      const pump = 1 + beat * (near ? 0.04 : 0.02);
+      const yy = y + Math.sin(t * 0.5 + i * 1.9) * 0.05 + beat * 0.03;
+      const rx = -0.04 + swipe;
+      const ry = face + Math.sin(t * 0.3 + i * 1.1) * 0.05;
+      const rz = Math.sin(t * 0.42 + i) * 0.02;
+      const w = 0.54 * k * pump, h = 0.96 * k * pump;
+      // The split of the logo: cyan up and left, red down and right, wider on the beat.
+      const split = (0.06 + beat * 0.06) * k;
+      put(x - split, yy + split * 0.6, z - 0.1, rx, ry, rz, w, h, 0.03, 0.12 * k, TT[1], 0, 0.14 + 0.1 * i, 0.9);
+      put(x + split, yy - split * 0.6, z - 0.06, rx, ry, rz, w, h, 0.03, 0.12 * k, TT[0], 0, 0.14 + 0.1 * i, 0.9);
+      put(x, yy, z, rx, ry, rz, w, h, 0.06, 0.12 * k, TT_SCREEN[mod(i + shown, TT_SCREEN.length)], mod(i + shown, 2) ? G.heart : G.note, 0.14 + 0.1 * i);
+      if (!near) continue;
+      // A record that turns by the phone, with a cyan and red edge.
+      const disc = 0.2 * k * (1 + beat * 0.08);
+      const dx = x + (share < 0 ? -1 : 1) * w * 0.72; // on the outer bottom corner, as in the app
+      put(dx, yy - h * 0.8, z + 0.5, 0, 0, t * 2.4 * (share < 0 ? -1 : 1), disc * 1.08, disc * 1.08, 0.05, 0.05, i ? TT[0] : TT[1], 0, 0.6);
+      put(dx, yy - h * 0.8, z + 0.53, 0, 0, t * 2.4 * (share < 0 ? -1 : 1), disc, disc, 0.07, 0.07, TT[2], G.note, 0.62);
     }
-    // Far behind on both sides, the feed: two columns of tall videos that keep scrolling up.
+    // Far at both edges, the feed: two columns of tall videos that keep scrolling up.
     const scroll = travel(t, 1.6, 0.18, busy * 0.9);
     for (let side = -1; side <= 1; side += 2) for (let j = 0; j < 6; j += 1) {
       const y = mod(j * 1.62 + scroll * (side > 0 ? 1 : 0.85), 9.72) - 4.86; // one card after the other, never on top
       const x = (side * 0.9 * aspect * (6 + 5.2)) / 2.15; // near the edge of the stage, outside the phones
       const fade = Math.sin(((y + 4.86) / 9.72) * Math.PI);
-      put(x, y, -5.2, 0, side * -0.45, 0, 0.42, 0.74, 0.03, 0.08, TT[mod(j + (side > 0 ? 1 : 0), 4)], j % 2 ? G.note : G.play, 0.35 + 0.04 * j, 0.8 * fade);
+      put(x, y, -5.2, 0, side * -0.45, 0, 0.42, 0.74, 0.03, 0.08, TT_SCREEN[mod(j + (side > 0 ? 1 : 0), TT_SCREEN.length)], j % 2 ? G.note : G.play, 0.35 + 0.04 * j, fade);
     }
-    // Hearts that leave the near phones and float up, like likes on a live video.
-    for (let i = 0; i < 10; i += 1) {
+    // Streams of hearts from the near phones, red, cyan and white, bigger on the beat.
+    for (let i = 0; i < 16; i += 1) {
       const from = i % 2; // the two near phones, there in every size
       const [share, , z] = SLOTS[from];
       const x0 = (share * aspect * (6 - z)) / 2.15;
-      const u = mod(t * 0.32 + busy * 0.5 + at(i + 40), 1);
-      const s2 = 0.15 + 0.07 * at(i + 9);
-      put(x0 + Math.sin(u * 7 + i) * 0.35 + (share < 0 ? 0.55 : -0.55) * k, -0.6 + u * 3.2, z + 0.4, 0, 0, Math.sin(u * 5 + i) * 0.3, s2, s2, 0.03, s2, i % 2 ? TT[0] : TT[1], G.heart, 0.9 + 0.05 * i, Math.sin(u * Math.PI));
+      const u = mod(t * (0.3 + 0.08 * at(i + 3)) + busy * 0.5 + at(i + 40), 1);
+      const s2 = (0.16 + 0.07 * at(i + 9)) * k * (1 + beat * 0.2);
+      const col = i % 3 === 0 ? TT_SCREEN[2] : i % 3 === 1 ? TT[0] : TT[1];
+      put(x0 + Math.sin(u * 7 + i) * 0.22 + (share < 0 ? -0.2 : 0.2) * k, -0.7 + u * 3.4, z + 0.45, 0, 0, Math.sin(u * 5 + i) * 0.35, s2, s2, 0.04, 0.04, col, G.heart, 0.9 + 0.05 * i, Math.sin(u * Math.PI));
     }
   },
   // Pictures, films and hearts on three tilted rings.
@@ -282,7 +309,7 @@ const WORLDS: Record<WorldId, World> = {
   },
 };
 
-const GLOW: Record<WorldId, Rgb> = { youtube: [1, 0.16, 0.2], tiktok: [0.35, 0.75, 0.95], instagram: [0.95, 0.35, 0.8], facebook: [0.3, 0.6, 1], x: [0.75, 0.85, 1], site: [0.35, 0.65, 1] };
+const GLOW: Record<WorldId, Rgb> = { youtube: [1, 0.12, 0.16], tiktok: [0.2, 0.9, 1], instagram: [0.95, 0.35, 0.8], facebook: [0.3, 0.6, 1], x: [0.75, 0.85, 1], site: [0.35, 0.65, 1] };
 
 export interface Stage3d {
   draw(v: { id: WorldId; w: number; h: number; dpr: number; t: number; busy: number; light: boolean; hand: { x: number; y: number; on: number } }): void;
@@ -302,7 +329,7 @@ export function open3d(canvas: HTMLCanvasElement): Stage3d | null {
   }
   g.linkProgram(p);
   if (!g.getProgramParameter(p, g.LINK_STATUS)) { console.warn('media stage', g.getProgramInfoLog(p)); return null; }
-  const u = Object.fromEntries(['view', 'screen', 'light', 'glow'].map((n) => [n, g.getUniformLocation(p, n)]));
+  const u = Object.fromEntries(['view', 'screen', 'light', 'glow', 'vivid'].map((n) => [n, g.getUniformLocation(p, n)]));
   const m = mesh();
   const vao = g.createVertexArray();
   g.bindVertexArray(vao);
@@ -379,6 +406,7 @@ export function open3d(canvas: HTMLCanvasElement): Stage3d | null {
       g.uniform4f(u.screen, W, H, 0, 0);
       g.uniform1f(u.light, light ? 1 : 0);
       g.uniform3f(u.glow, ...GLOW[id]);
+      g.uniform1f(u.vivid, id === 'youtube' || id === 'tiktok' ? 1 : 0);
       g.drawElementsInstanced(g.TRIANGLES, m.index.length, g.UNSIGNED_SHORT, 0, n);
     },
     end() { g.getExtension('WEBGL_lose_context')?.loseContext(); },
