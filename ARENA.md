@@ -1,6 +1,6 @@
 # ARENA: parti da qui
 
-Aggiornata alla **1.0.0.65**. Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
+Leggila fino al punto 3, poi usa il punto 4 come elenco. Se tocchi l'aspetto, leggi anche il punto 5.
 
 Questa pagina vale per **Arena, Claude e Antigravity**: chi lavora dove e come si passa il lavoro è in [AGENTS.md](AGENTS.md), "Who works here". Il punto 1 parla del computer di Arena; su Windows (Antigravity) al posto di `./nexus` si scrive `.\nexus.cmd`.
 
@@ -8,7 +8,7 @@ Per capire il progetto intero c'è **[documentation/CODE_MAP.md](documentation/C
 
 ## 0. Branch, versioni e memoria (leggi per primo)
 
-- **`main` è sempre l'ultima versione buona** (adesso la 1.0.0.65). Ogni versione pubblicata ha un **tag** (`v1.0.0.45` … `v1.0.0.65`) e la sua pagina Releases: `git checkout v1.0.0.55` la riapre. I vecchi branch `claude-1.0.0.xx` e `arena-…` sono solo storia: non partire da lì.
+- **`main` è sempre l'ultima versione buona** (il numero è in cima a `CHANGELOG.md`). Ogni versione pubblicata ha un **tag** (`v1.0.0.XX`) e la sua pagina Releases: `git checkout v1.0.0.55` la riapre. I vecchi branch `claude-1.0.0.xx` e `arena-…` sono solo storia: non partire da lì.
 - **Lavora sul branch che ti dà la sessione** (per esempio `arena/…`). Non crearne un altro e non cambiarlo. Come prima cosa: `./nexus new 1.0.0.XX` (il numero dopo quello di `main`). Lo porta su `main` da solo, anche se è un branch vecchio, e cambia il numero di versione dappertutto.
 - **Si va sempre avanti.** Il tuo branch deve partire da `main`, così alla fine `main` può andare avanti fino alla tua versione. Mai `git rebase` a mano, mai `git pull --rebase` su un branch vecchio, mai `--force`: `./nexus ship` e `./nexus release` fanno già il pull nel modo giusto.
 - **Una AI alla volta.** In `.arena/PROGRESS.md`, "Chi ci sta lavorando": se un'altra AI non ha ancora fatto `./nexus deliver`, fermati e chiedi a Reison. Due versioni insieme si bloccano a vicenda.
@@ -35,7 +35,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.66` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.67` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -48,7 +48,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.66
+./nexus new 1.0.0.67
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship

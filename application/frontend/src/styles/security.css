@@ -2,7 +2,10 @@
    NEXUS Security (modules/Security.tsx): Hide, an editor like Preview's markup bar,
    and Lock, a sheet like the password fields of macOS.
    ========================================================================== */
-.sx { container: sx / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+/* Also named fw: the shared DropCard (files/) collapses under @container fw,
+   and every other page that hosts it has an fw root. As only sx it never
+   collapsed, so at phone width its text was squeezed against the right edge. */
+.sx { container: sx fw / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .sx .md-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .sx-view { display: grid; gap: 16px; }
 .sx-view[hidden] { display: none; }
@@ -46,7 +49,9 @@ html:not([data-user-motion-off='true']) .sx-facts li { animation: fw-tile 480ms 
 .sx-power button[aria-checked='true'] { background: var(--solid-card-elevated, rgba(255, 255, 255, 0.14)); }
 .sx-power button[aria-checked='true'] i { background: var(--nexus-accent-ink); }
 .sx-colors { display: flex; gap: 6px; padding: 0 4px; }
-.sx-colors button { width: 20px; height: 20px; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); cursor: pointer; transition: transform 200ms var(--nexus-ease-spring); }
+/* 24px hit area, 20px visible disc: the transparent border holds the size
+   and background-clip keeps the colour where it was. */
+.sx-colors button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); cursor: pointer; transition: transform 200ms var(--nexus-ease-spring); }
 .sx-colors button:hover { transform: scale(1.15); }
 .sx-colors button[aria-checked='true'] { box-shadow: 0 0 0 2px var(--solid-card-bg, #111), 0 0 0 4px var(--nexus-accent-ink); }
 .sx-grow { flex: 1; }

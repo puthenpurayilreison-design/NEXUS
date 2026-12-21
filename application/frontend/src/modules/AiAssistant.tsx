@@ -227,7 +227,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
         notify('Nothing to work out here. Write numbers, units, JSON, hex or code.', 'info');
       }
     } catch (err) {
-      notify(String(err), 'error');
+      notify(err instanceof Error ? err.message : String(err), 'error');
     } finally {
       setRunningToolExec(false);
     }

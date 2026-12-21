@@ -90,7 +90,9 @@
 .pc-kinds { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .pc-kinds > span { display: flex; flex-direction: column; gap: 5px; flex-basis: 0; }
 .pc-kinds small { font-size: 12px; color: var(--text-muted); }
-.pc-view { display: flex; justify-content: flex-end; margin: -58px 0 4px auto; width: max-content; }
+/* On its own line, under the facts: pulled up over them (-58px) the toggle
+   ended up on top of the last fact ("10 (16 threads)") on wide panels. */
+.pc-view { display: flex; justify-content: flex-end; margin: 2px 0 4px auto; width: max-content; }
 @container fw (max-width: 1080px) { .pc-view { margin: 0 0 -8px; width: auto; } }
 .pc-legend { margin-bottom: -8px; }
 .pc-dials { display: flex; flex-wrap: wrap; gap: 14px 22px; }
