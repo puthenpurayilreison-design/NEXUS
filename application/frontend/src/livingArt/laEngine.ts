@@ -47,7 +47,7 @@ function readTheme(): LaThemeSnapshot {
   const appearance = root.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
   const themeAttr = (root.getAttribute('data-nexus-theme') || 'glassmorphism') as LaThemeSnapshot['themeId'];
   const themeId =
-    themeAttr === 'nexus' || themeAttr === 'gold' || themeAttr === 'glassmorphism' ? themeAttr : 'glassmorphism';
+    themeAttr === 'nexus' || themeAttr === 'gold' || themeAttr === 'glassmorphism' || themeAttr === 'classic' ? themeAttr : 'glassmorphism';
   const accent = getComputedStyle(root).getPropertyValue('--nexus-accent').trim() || '#38BDF8';
   // One rule for the whole app: only the NEXUS switch stops motion, never Windows' own.
   const motionReduced = isMotionDisabled();

@@ -199,7 +199,7 @@ export interface DashboardWidgetConfig {
   order: number;
 }
 
-export type ThemeId = 'nexus' | 'glassmorphism' | 'gold';
+export type ThemeId = 'nexus' | 'glassmorphism' | 'gold' | 'classic';
 export type AppearanceMode = 'dark' | 'light';
 
 export interface AppSettings {

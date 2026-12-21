@@ -1,10 +1,11 @@
-/** The three themes (NEXUS, Glassmorphism, Gold), light and dark: every colour and surface as CSS variables. */
+/** The four themes (NEXUS, Glassmorphism, Gold, Apple Classic), light and dark: every colour and surface as CSS variables. */
 import { AppSettings, AppearanceMode, ThemeId } from '../types/nexus';
 
 export const REGISTERED_THEME_IDS: readonly ThemeId[] = [
   'nexus',
   'glassmorphism',
   'gold',
+  'classic',
 ] as const;
 
 export const REGISTERED_APPEARANCES: readonly AppearanceMode[] = [
@@ -1130,6 +1131,198 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
       },
     },
   },
+  classic: {
+    id: 'classic',
+    label: 'Apple Classic',
+    shortLabel: 'Apple Classic',
+    materialBadge: 'Like a Mac app',
+    description:
+      'The look of a Mac app: system greys, the blue of macOS, line icons in the sidebar, the three window buttons, flat cards with hairline borders.',
+    appearances: {
+      dark: {
+        themeId: 'classic',
+        appearance: 'dark',
+        isGlassTheme: false,
+        materials: {
+          ambient: {
+            canvasBase: '#1C1C1E',
+            canvasSecondary: '#161618',
+            canvasElevated: '#232325',
+            gradient: 'linear-gradient(180deg, #1C1C1E 0%, #161618 100%)',
+          },
+          subtle: { bg: '#202022', border: 'rgba(255, 255, 255, 0.09)', blur: 'none', shadow: 'none' },
+          standard: {
+            bg: '#2A2A2C',
+            hoverBg: '#313133',
+            border: 'rgba(255, 255, 255, 0.09)',
+            hoverBorder: 'rgba(255, 255, 255, 0.09)',
+            blur: 'none',
+            shadow: '0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 24px -12px rgba(0, 0, 0, 0.55)',
+            hoverShadow: '0 2px 4px rgba(0, 0, 0, 0.36), 0 12px 30px -12px rgba(0, 0, 0, 0.6)',
+          },
+          elevated: { bg: 'rgba(40, 40, 42, 0.86)', border: 'rgba(255, 255, 255, 0.09)', blur: 'blur(30px) saturate(180%)', shadow: '0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 24px -12px rgba(0, 0, 0, 0.55)' },
+          floating: {
+            bg: '#2C2C2E',
+            border: 'rgba(255, 255, 255, 0.09)',
+            blur: 'none',
+            shadow: '0 0 0 0.5px rgba(255, 255, 255, 0.09), 0 22px 48px -12px rgba(0, 0, 0, 0.6)',
+            backdropScrim: 'rgba(0, 0, 0, 0.5)',
+          },
+          interactive: {
+            bg: 'rgba(255, 255, 255, 0.1)',
+            hoverBg: 'rgba(255, 255, 255, 0.07)',
+            activeBg: 'rgba(255, 255, 255, 0.12)',
+            border: 'rgba(255, 255, 255, 0.08)',
+            blur: 'none',
+            activePillBg: '#3A3A3C',
+            activePillBorder: 'rgba(255, 255, 255, 0.08)',
+            activePillShadow: '0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(255, 255, 255, 0.09)',
+          },
+          solidFallback: {
+            bg: '#2A2A2C',
+            elevatedBg: '#2C2C2E',
+            subtleBg: '#202022',
+            inputBg: '#1A1A1C',
+            codeBg: '#141416',
+            codeHeaderBg: '#222224',
+            border: 'rgba(255, 255, 255, 0.09)',
+            hoverBorder: 'rgba(10, 132, 255, 0.55)',
+            shadow: '0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 24px -12px rgba(0, 0, 0, 0.55)',
+            elevatedShadow: '0 2px 4px rgba(0, 0, 0, 0.36), 0 12px 30px -12px rgba(0, 0, 0, 0.6)',
+          },
+        },
+        semantic: {
+          textPrimary: '#F5F5F7',
+          textSecondary: '#C7C7CC',
+          textMuted: '#98989D',
+          textSubtle: '#636366',
+          textOnPrimary: '#FFFFFF',
+          textCode: '#F2F2F7',
+
+          royalHex: '#0A84FF',
+          royalRgb: '10, 132, 255',
+          defaultAccentHex: '#0A84FF',
+          defaultAccentRgb: '10, 132, 255',
+          useThemeNativeAccentByDefault: true,
+
+          ctaGradient: 'linear-gradient(180deg, #0A84FF 0%, #0A84FF 100%)',
+          ctaBorder: 'rgba(0, 0, 0, 0)',
+          ctaShadow: '0 1px 2px rgba(0, 0, 0, 0.3)',
+          ctaText: '#FFFFFF',
+
+          tintedCtaBg: 'rgba(10, 132, 255, 0.16)',
+          tintedCtaText: '#409CFF',
+          tintedCtaBorder: 'rgba(10, 132, 255, 0)',
+
+          accentPillBg: 'rgba(10, 132, 255, 0.16)',
+          accentPillText: '#409CFF',
+          accentPillBorder: 'rgba(10, 132, 255, 0)',
+
+          statusSuccess: { hex: '#30D158', rgb: '48, 209, 88', bg: 'rgba(48, 209, 88, 0.14)', text: '#30D158', border: 'rgba(48, 209, 88, 0.34)' },
+          statusWarning: { hex: '#FF9F0A', rgb: '255, 159, 10', bg: 'rgba(255, 159, 10, 0.14)', text: '#FFB340', border: 'rgba(255, 159, 10, 0.34)' },
+          statusDanger: { hex: '#FF453A', rgb: '255, 69, 58', bg: 'rgba(255, 69, 58, 0.14)', text: '#FF6961', border: 'rgba(255, 69, 58, 0.34)' },
+          statusInfo: { hex: '#0A84FF', rgb: '10, 132, 255', bg: 'rgba(10, 132, 255, 0.14)', text: '#409CFF', border: 'rgba(10, 132, 255, 0.34)' },
+
+          chartGrid: 'rgba(255, 255, 255, 0.07)',
+          chartAxis: '#8E8E93',
+          scrollbarThumb: 'rgba(255, 255, 255, 0.22)',
+          scrollbarThumbHover: 'rgba(255, 255, 255, 0.36)',
+          brandMarkShadow: 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4))',
+        },
+      },
+      light: {
+        themeId: 'classic',
+        appearance: 'light',
+        isGlassTheme: false,
+        materials: {
+          ambient: {
+            canvasBase: '#F5F5F7',
+            canvasSecondary: '#EFEFF2',
+            canvasElevated: '#FFFFFF',
+            gradient: 'linear-gradient(180deg, #F5F5F7 0%, #EFEFF2 100%)',
+          },
+          subtle: { bg: '#F0F0F3', border: 'rgba(0, 0, 0, 0.08)', blur: 'none', shadow: 'none' },
+          standard: {
+            bg: '#FFFFFF',
+            hoverBg: '#FAFAFC',
+            border: 'rgba(0, 0, 0, 0.08)',
+            hoverBorder: 'rgba(0, 0, 0, 0.08)',
+            blur: 'none',
+            shadow: '0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 18px -10px rgba(0, 0, 0, 0.12)',
+            hoverShadow: '0 2px 4px rgba(0, 0, 0, 0.06), 0 10px 26px -10px rgba(0, 0, 0, 0.16)',
+          },
+          elevated: { bg: 'rgba(236, 236, 240, 0.82)', border: 'rgba(0, 0, 0, 0.08)', blur: 'blur(30px) saturate(180%)', shadow: '0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 18px -10px rgba(0, 0, 0, 0.12)' },
+          floating: {
+            bg: '#FFFFFF',
+            border: 'rgba(0, 0, 0, 0.08)',
+            blur: 'none',
+            shadow: '0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 22px 48px -12px rgba(0, 0, 0, 0.22)',
+            backdropScrim: 'rgba(0, 0, 0, 0.22)',
+          },
+          interactive: {
+            bg: 'rgba(0, 0, 0, 0.07)',
+            hoverBg: 'rgba(0, 0, 0, 0.045)',
+            activeBg: 'rgba(0, 0, 0, 0.08)',
+            border: 'rgba(0, 0, 0, 0.05)',
+            blur: 'none',
+            activePillBg: '#FFFFFF',
+            activePillBorder: 'rgba(0, 0, 0, 0.05)',
+            activePillShadow: '0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.08)',
+          },
+          solidFallback: {
+            bg: '#FFFFFF',
+            elevatedBg: '#FFFFFF',
+            subtleBg: '#F0F0F3',
+            inputBg: '#FFFFFF',
+            codeBg: '#F5F5F7',
+            codeHeaderBg: '#EBEBEF',
+            border: 'rgba(0, 0, 0, 0.08)',
+            hoverBorder: 'rgba(0, 122, 255, 0.45)',
+            shadow: '0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 18px -10px rgba(0, 0, 0, 0.12)',
+            elevatedShadow: '0 2px 4px rgba(0, 0, 0, 0.06), 0 10px 26px -10px rgba(0, 0, 0, 0.16)',
+          },
+        },
+        semantic: {
+          textPrimary: '#1D1D1F',
+          textSecondary: '#3A3A3C',
+          textMuted: '#6E6E73',
+          textSubtle: '#AEAEB2',
+          textOnPrimary: '#FFFFFF',
+          textCode: '#1D1D1F',
+
+          royalHex: '#007AFF',
+          royalRgb: '0, 122, 255',
+          defaultAccentHex: '#007AFF',
+          defaultAccentRgb: '0, 122, 255',
+          useThemeNativeAccentByDefault: true,
+
+          ctaGradient: 'linear-gradient(180deg, #007AFF 0%, #007AFF 100%)',
+          ctaBorder: 'rgba(0, 0, 0, 0)',
+          ctaShadow: '0 1px 2px rgba(0, 0, 0, 0.12)',
+          ctaText: '#FFFFFF',
+
+          tintedCtaBg: 'rgba(0, 122, 255, 0.1)',
+          tintedCtaText: '#0062CC',
+          tintedCtaBorder: 'rgba(0, 122, 255, 0)',
+
+          accentPillBg: 'rgba(0, 122, 255, 0.1)',
+          accentPillText: '#0062CC',
+          accentPillBorder: 'rgba(0, 122, 255, 0)',
+
+          statusSuccess: { hex: '#28A745', rgb: '40, 167, 69', bg: 'rgba(40, 167, 69, 0.1)', text: '#1E8E3E', border: 'rgba(40, 167, 69, 0.28)' },
+          statusWarning: { hex: '#FF9500', rgb: '255, 149, 0', bg: 'rgba(255, 149, 0, 0.1)', text: '#C77700', border: 'rgba(255, 149, 0, 0.28)' },
+          statusDanger: { hex: '#FF3B30', rgb: '255, 59, 48', bg: 'rgba(255, 59, 48, 0.1)', text: '#D70015', border: 'rgba(255, 59, 48, 0.28)' },
+          statusInfo: { hex: '#007AFF', rgb: '0, 122, 255', bg: 'rgba(0, 122, 255, 0.1)', text: '#0062CC', border: 'rgba(0, 122, 255, 0.28)' },
+
+          chartGrid: 'rgba(0, 0, 0, 0.07)',
+          chartAxis: '#86868B',
+          scrollbarThumb: 'rgba(0, 0, 0, 0.2)',
+          scrollbarThumbHover: 'rgba(0, 0, 0, 0.34)',
+          brandMarkShadow: 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.14))',
+        },
+      },
+    },
+  },
 };
 
 /**
@@ -1150,6 +1343,11 @@ const VIZ_BLUE: Record<AppearanceMode, VizPalette> = {
   dark: { cpu: '#338ced', gpu: '#e76624', ram: '#00a888', disk: '#d28e05', down: '#338ced', up: '#e24d8b' },
   light: { cpu: '#1f74d8', gpu: '#d9571a', ram: '#008f73', disk: '#b87a00', down: '#1f74d8', up: '#c93a77' },
 };
+/** The system colours of macOS, for Apple Classic. */
+const VIZ_APPLE: Record<AppearanceMode, VizPalette> = {
+  dark: { cpu: '#0A84FF', gpu: '#FF9F0A', ram: '#30D158', disk: '#FFD60A', down: '#0A84FF', up: '#FF375F' },
+  light: { cpu: '#007AFF', gpu: '#FF9500', ram: '#28A745', disk: '#E6A800', down: '#007AFF', up: '#FF2D55' },
+};
 const VIZ_GOLD: Record<AppearanceMode, VizPalette> = {
   dark: { cpu: '#c08c28', gpu: '#7e97e6', ram: '#2fa37a', disk: '#d9704a', down: '#c08c28', up: '#7e97e6' },
   light: { cpu: '#9a6812', gpu: '#4f66c4', ram: '#0b7f5c', disk: '#c24a22', down: '#9a6812', up: '#4f66c4' },
@@ -1169,7 +1367,7 @@ export function resolveThemeVariables(
   const appearance = normalizeAppearance(settings.theme);
   const spec = THEME_REGISTRY[themeId].appearances[appearance];
   const { materials: m, semantic: s } = spec;
-  const viz = (themeId === 'gold' ? VIZ_GOLD : VIZ_BLUE)[appearance];
+  const viz = (themeId === 'gold' ? VIZ_GOLD : themeId === 'classic' ? VIZ_APPLE : VIZ_BLUE)[appearance];
 
   const userHex =
     typeof settings.accent_color === 'string' &&

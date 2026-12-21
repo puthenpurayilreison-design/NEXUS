@@ -1,4 +1,5 @@
 /** The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. The list of pages is NAV_ITEMS. */
+import { WindowLights } from './components/WindowLights';
 import React, {
   Suspense,
   useCallback,
@@ -1048,6 +1049,7 @@ export const App: React.FC = () => {
         className="nexus-sidebar-desktop nx-side liquid-glass-elevated z-20 shrink-0"
       >
         <header>
+          {activeThemeId === 'classic' && !railed && <WindowLights />}
           <button type="button" className="nx-brand" aria-label="NEXUS, Home" title={railed ? 'Home' : undefined} onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); navigateToModule('home'); }}>
             <NexusLogoMark size={34} />
             <span>NEXUS</span>

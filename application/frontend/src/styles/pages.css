@@ -66,7 +66,7 @@
 .st-page { position: relative; min-height: 60dvh; }
 .st-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: 100%; padding-bottom: 30px; }
 .st-section > h2 { padding-left: 4px; font-size: 27px; font-weight: 710; letter-spacing: -0.028em; line-height: 1.2; }
-.st-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 14px 12px 10px; }
+.st-themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; padding: 14px 12px 10px; }
 .st-themes + .rw-row::before { display: block; }
 .st-theme { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; min-width: 0; padding: 6px 6px 8px; border-radius: 17px; transition: transform 200ms var(--nexus-ease-spring); }
 .st-theme:active { transform: scale(0.97); }

@@ -165,8 +165,13 @@ async fn window_command(cmd: &str, args: &Value) -> Option<nexus_core::error::Ne
             );
             Ok(json!({ "ok": true }))
         }
+        #[cfg(target_os = "windows")]
+        "window_act" => {
+            win32_webview::act(&text("what"));
+            Ok(json!({ "ok": true }))
+        }
         #[cfg(not(target_os = "windows"))]
-        "window_zoom" | "window_colours" => Ok(json!({ "ok": false })),
+        "window_zoom" | "window_colours" | "window_act" => Ok(json!({ "ok": false })),
         _ => return None,
     })
 }

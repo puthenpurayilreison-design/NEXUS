@@ -7,7 +7,7 @@ use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-pub const REGISTERED_THEMES: &[&str] = &["nexus", "glassmorphism", "gold"];
+pub const REGISTERED_THEMES: &[&str] = &["nexus", "glassmorphism", "gold", "classic"];
 pub const REGISTERED_APPEARANCES: &[&str] = &["dark", "light"];
 
 fn default_true() -> bool {
@@ -230,7 +230,7 @@ impl AppSettings {
         }
         if !REGISTERED_THEMES.contains(&self.theme_id.as_str()) {
             return Err(NexusError::Validation(
-                "Theme ID must be 'nexus', 'glassmorphism', or 'gold'.".into(),
+                "Theme ID must be 'nexus', 'glassmorphism', 'gold' or 'classic'.".into(),
             ));
         }
         if !REGISTERED_APPEARANCES.contains(&self.theme.as_str()) {
@@ -597,6 +597,11 @@ mod tests {
         let mut invalid_mode = fallback;
         invalid_mode.theme = "solarized".into();
         assert!(mgr.save(&invalid_mode).is_err());
+    }
+
+    #[test]
+    fn apple_classic_is_a_theme() {
+        assert!(REGISTERED_THEMES.contains(&"classic"));
     }
 
     #[test]
