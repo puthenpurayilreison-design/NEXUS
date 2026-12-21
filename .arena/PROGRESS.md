@@ -27,7 +27,8 @@ La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive
   - [x] Secondo `ship` + `wait` (`008ae2e`): **verde**, `ui` a **0 cose da guardare** (i 5 difetti baseline sono spariti). Foto guardate: Analyzer 1440 (toggle sotto le statistiche, corretto), ImgWorkshop e Security a 390 (card impilate, corrette).
   - [x] CHANGELOG 1.0.0.66 scritto (sezioni "Correzioni visive" / "Correzioni interne").
   - [x] Difetto trovato guardando le foto del secondo `wait`: i Crediti in tema chiaro erano quasi invisibili (sfondo chiaro, ma testo quasi bianco: la regola `.cr` di `pages.css` vinceva sul colore di `credits.css`). Corretto in `credits.css`: in `[data-theme='light'] .cr` il colore è `--text-primary` e il focus non è più bianco. Aggiunta anche la riga nel CHANGELOG.
-  - [ ] Terzo `ship` + `wait`: verificare la foto `over-credits-*-nexus-light` leggibile, poi `./nexus release`, `wait` verde, `./nexus deliver`.
+  - [x] Terzo `ship` + `wait` (`fabe051`): **verde**, `ui` a 0 cose da guardare. Foto `over-credits-1440-nexus-light` e `over-about-1440-nexus-light` guardate: Crediti in tema chiaro di nuovo leggibili (titolo NEXUS, ruoli, schede open source).
+  - [ ] `./nexus release "1.0.0.66: correzioni visive e interne"`, `wait` verde (anche `collect` e publish), `./nexus deliver`.
 - **Versione precedente:** 1.0.0.65, branch `claude-1.0.0.65`, consegnata con `./nexus deliver`.
 - **Come si fa una release:** ARENA.md punto 2, "Come si fa una release, senza sbagliare". Sempre avanti, mai rebase a mano, mai `--force`.
 - **Temi:** quattro, ognuno chiaro e scuro: NEXUS, Glassmorphism, Gold, Apple Classic. Ogni pagina deve stare bene in tutti e otto.
