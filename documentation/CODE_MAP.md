@@ -303,7 +303,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `analyzer.css` | 257 | the drawing of the computer |
 | `classic.css` | 55 | Apple Classic: the look of a Mac app. |
 | `cleaner.css` | 190 | System Cleaner |
-| `credits.css` | 166 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
+| `credits.css` | 172 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
 | `files.css` | 208 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 105 | Glassmorphism. |
@@ -797,4 +797,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-385 files, 148,952 lines. Made from the code of version 1.0.0.66.
+385 files, 148,958 lines. Made from the code of version 1.0.0.66.

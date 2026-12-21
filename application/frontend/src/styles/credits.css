@@ -5,6 +5,12 @@
 }
 [data-theme='light'] .cr {
   background: #f5f6f9;
+  /* pages.css still carries the old near-white .cr colour; on this pale
+     background it must not win, or only the accent-ink labels stay readable. */
+  color: var(--text-primary);
+}
+[data-theme='light'] .cr button:focus-visible {
+  outline-color: var(--focus-ring-color);
 }
 .cr[data-gold] {
   background: var(--bg-base, #17130e);

@@ -16,6 +16,7 @@ Versione di sole correzioni: nessun comportamento nuovo, nessun cambio di stile.
 - **Temp Mail:** i link "Rules of the service" e "Powered by Mail.tm" sono alti 24 px come gli altri `.md-link` (erano 18: una regola della barra laterale azzerava la loro altezza minima).
 - **NEXUS Security › Hide:** i campioni colore sono bersagli da 24 px (il disco colorato resta di 20 px).
 - **Crediti:** il testo piccolo delle schede dei progetti open source è a 11 px, non più a 10,5 px.
+- **Crediti in tema chiaro:** testi e riquadri tornano leggibili. Sullo sfondo chiaro restava il colore quasi bianco della vecchia regola della pagina, e si vedevano solo le etichette delle licenze; ora il testo usa il colore del tema chiaro (e l'anello del focus non è più bianco su bianco).
 
 ### Correzioni interne
 
