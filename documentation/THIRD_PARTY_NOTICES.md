@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices
 
-Up to date with 1.0.0.64. NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
+Up to date with 1.0.0.65. NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
 
 ## Frontend Packages (`application/frontend/package.json`)
 - **React & React DOM** (`19.x`) — MIT License, Meta Platforms, Inc.

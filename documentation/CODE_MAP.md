@@ -176,7 +176,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/QueuePanel.tsx` | 207 | The ring of a download in the colour of where it comes from. |
 | `media/ResultCard.tsx` | 449 | Media Downloader: what was found at a link, with the choice of format and quality. |
 | `media/SponsorOptions.tsx` | 99 | One saved YouTube chapter preference shared by the media card and Settings. |
-| `media/stage3d.ts` | 415 | The worlds behind a link, in three dimensions. |
+| `media/stage3d.ts` | 416 | The worlds behind a link, in three dimensions. |
 | `media/StageScene.tsx` | 354 | The signature scenes of the link stage (, ), moved here unchanged in their choreography. |
 | `media/stageThemes.ts` | 188 | The look of the link stage per platform. |
 | `MediaDownloader.tsx` | 396 | Media Downloader page: the link, the world of its platform, the options, the queue and the library. |
@@ -315,7 +315,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `micro.css` | 125 | Small answers of the interface, the same on every page and in every theme. |
 | `pages.css` | 526 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
 | `pdf.css` | 157 | PDF Studio: pages on the left, one column of choices on the right |
-| `phone.css` | 43 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
+| `phone.css` | 46 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
 | `root.css` | 2187 | The theme variables and the shared surfaces (they were the second part of index.css). |
 | `security.css` | 123 | NEXUS Security (modules/Security.tsx): Hide, an editor like Preview's markup bar, and Lock, a sheet like the password fields of macOS. |
 | `shared.css` | 158 | shared parts: live chart, rings, activity pill, search, dialogs |
@@ -552,7 +552,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `start3.sh` | 4 | Helper of the tests |
 | `transfers.mjs` | 96 | Upload, byte progress, cancellation, expiry and deletion through the real host and local providers. |
 | `ui_contrast.py` | 26 | Text that is hard to read, measured on the pictures of ui.mjs (WCAG: 4.5, or 3 for big text). |
-| `ui.mjs` | 85 | Looks for mistakes of the interface on every page, theme and size, with made-up data. |
+| `ui.mjs` | 109 | Looks for mistakes of the interface on every page, theme and size, with made-up data. |
 | `vault_look.mjs` | 10 | Helper of the tests |
 | `vault_real.mjs` | 67 | The whole life of a vault, by hand: make, fill, check, lock, recover, copy, restore, import. |
 
@@ -573,7 +573,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ci/wine_shutdown.sh` | 157 | wine_shutdown.sh <wine-qa-dir> <path-to-nexus-exe> Runs the README 1.0.0.42 point-1 protocol (window close / restart / tray / folder dialog) under Wine + Xvfb and prints a PASS/FAIL line per check. |
 | `codemap.mjs` | 112 | Writes documentation/CODE_MAP.md: every source file with its size and what it is, and every command of the engine with the files of the page that call it. |
 | `credits-logos.mjs` | 26 | Measure alpha bounds with ImageMagick; update optical placement without touching source artwork. |
-| `demo.mjs` | 67 | ./nexus demo: the real pages with made-up answers. |
+| `demo.mjs` | 72 | ./nexus demo: the real pages with made-up answers. |
 | `nexus_setup.nsi` | 90 |  |
 | `ocr-assets.mjs` | 27 | Copies the OCR engine (tesseract.js, Apache-2.0) and the Italian and English data (tessdata best_int via @tesseract.js-data, Apache-2.0 data, MIT packaging) into application/frontend/public/ocr, so OC |
 
@@ -797,4 +797,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-385 files, 148,907 lines. Made from the code of version 1.0.0.64.
+385 files, 148,940 lines. Made from the code of version 1.0.0.65.

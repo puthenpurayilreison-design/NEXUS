@@ -289,4 +289,4 @@ html[data-user-motion-off='true'] :is(.nx-aring-arc, .home-tile-ring) { transiti
 /* The clock under the art (NexusCore.tsx). */
 .home-core-clock { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 0; min-width: 100%; margin: 2px 0 6px; color: var(--text-secondary); text-align: center; }
 .home-core-clock b { font-size: 24px; line-height: 1.1; font-weight: 300; letter-spacing: -0.01em; white-space: nowrap; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.home-core-clock span { font-size: 12.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.home-core-clock span { font-size: 12.5px; line-height: 1.3; text-wrap: balance; max-width: 100%; }

@@ -11,6 +11,11 @@ import { snapshot, startup, runs, health } from '../qa/fakepc.mjs';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const web = path.join(root, 'application/frontend/web-bundle');
 const kept = JSON.parse(fs.readFileSync(path.join(root, 'qa/demo_answers.json'), 'utf8'));
+// Cargo/npm use three fields, the desktop version has four. Never show the
+// version of the old recording in About when serving a newer bundle.
+const { version } = JSON.parse(fs.readFileSync(path.join(root, 'application/frontend/package.json'), 'utf8'));
+kept.app_info.version = version.replace(/^1\.0\./, '1.0.0.');
+const defaultSettings = structuredClone(kept.settings_get);
 const port = Number(process.env.PORT || 4173);
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', json: 'application/json', ico: 'image/x-icon' };
 const GB = 1024 ** 3;
@@ -19,7 +24,7 @@ const drives = [['C:\\', 931, 604], ['D:\\', 1863, 1402]].map(([m, t, u]) => ({ 
 const answers = {
   ...full,
   settings_save: (a) => (kept.settings_get = { ...kept.settings_get, ...(a.settings ?? a) }),
-  settings_reset: () => kept.settings_get,
+  settings_reset: () => (kept.settings_get = structuredClone(defaultSettings)),
   dashboard_overview: () => ({ ...kept.dashboard_overview, system: snapshot() }),
   analyzer_snapshot: () => snapshot(),
   analyzer_startup_apps: () => startup,

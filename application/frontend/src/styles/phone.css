@@ -17,6 +17,9 @@
   html.nexus-touch .nx-bar .nx-search :is(span, kbd) { display: none; }
   html.nexus-touch .nx-bar :is(button, a) { min-width: 40px; min-height: 40px; }
 
+  /* Anchor at the end of the whole toolbar, not the first of its three buttons. */
+  html.nexus-touch .nx-theme-menu { max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px)); overflow-y: auto; }
+
   /* NEXUS AI like Messages: the conversation scrolls, the box to write in stays above the bar */
   html.nexus-touch .ai-work { height: calc(100dvh - 72px - env(safe-area-inset-top, 0px) - var(--nexus-tabbar-h) - env(safe-area-inset-bottom, 0px)); min-height: 0; margin: -4px -14px 0; border-radius: 20px; }
   html.nexus-touch .ai-composer { margin-bottom: 10px; }

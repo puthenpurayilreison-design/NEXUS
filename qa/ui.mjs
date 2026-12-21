@@ -7,7 +7,7 @@ import fs from 'fs';
 import { launch, setTheme, rpc, MODULES, BASE } from './lib.mjs';
 import { mock, act } from './look.mjs';
 const sizes = (process.argv[2] || '1440x900,1024x700,390x844').split(',').map((x) => x.split('x').map(Number));
-const themes = (process.argv[3] || 'nexus-dark,nexus-light,glassmorphism-dark,glassmorphism-light,gold-dark,gold-light').split(',');
+const themes = (process.argv[3] || 'nexus-dark,nexus-light,glassmorphism-dark,glassmorphism-light,gold-dark,gold-light,classic-dark,classic-light').split(',');
 const pages = process.argv[4] ? process.argv[4].split(',') : [...MODULES];
 fs.rmSync('ui', { recursive: true, force: true }); fs.mkdirSync('ui');
 const look = () => {
@@ -63,8 +63,23 @@ for (const tm of themes) {
     p.on('pageerror', (e) => { (found[`ERROR ${e.message.slice(0, 120)}`] ??= new Set()).add(tm); });
     p.on('console', (x) => { if (x.type() === 'error' && !/accounts.google|ERR_|Failed to load|WebGL|GL /.test(x.text())) (found[`LOG ${x.text().slice(0, 160)}`] ??= new Set()).add(tm); });
     await mock(p);
+    await p.goto(`${BASE}/#home`);
+    await p.getByTestId('topbar-theme-picker-btn').click();
+    const menu = p.getByTestId('topbar-theme-popover');
+    const bounds = await menu.boundingBox();
+    if (!bounds || bounds.x < -1 || bounds.x + bounds.width > w + 1) throw Error(`Theme menu outside ${w}px (${tm})`);
+    await p.getByTestId(`topbar-select-theme-${t}`).click();
+    await menu.waitFor({state:'hidden'});
     for (const g of pages) {
       await p.goto(`${BASE}/?${g}#${g}`); await p.waitForTimeout(g === 'analyzer' ? 2500 : 900);
+      if (g === 'home') {
+        const clock = p.getByTestId('home-clock'); await clock.waitFor();
+        const clockFits = await clock.evaluate(el => {
+          const box=el.getBoundingClientRect(), time=el.querySelector('b').getBoundingClientRect(), read=el.parentElement.querySelector('.home-core-read').getBoundingClientRect();
+          return time.left >= box.left-1 && time.right <= box.right+1 && box.bottom <= read.top+1;
+        });
+        if (!clockFits) throw Error(`Clock overlaps or overflows at ${w}px (${tm})`);
+      }
       if (act[g]) { await act[g](p); await p.waitForTimeout(400); }
       const tall = await p.evaluate(() => { const x = document.querySelector('main'); return x.scrollHeight - x.clientHeight; });
       for (let k = 0; k <= (tall > 60 ? 1 : 0); k += 1) {
@@ -72,6 +87,15 @@ for (const tm of themes) {
         const r = await p.evaluate(look); const f = `ui/${g}-${w}-${tm}-${k}.png`;
         await p.screenshot({ path: f }); all.push({ f, g, w, tm, texts: r.texts });
         for (const x of r.out) (found[`${g} ${x}`] ??= new Set()).add(`${w}/${tm}`);
+      }
+    }
+    if (pages.includes('media') && w===1440) {
+      await p.goto(`${BASE}/#media`);
+      for (const [site,url] of [['youtube','https://www.youtube.com/watch?v=example'],['tiktok','https://www.tiktok.com/@example/video/12345']]) {
+        const field=p.getByTestId('media-url-input'); await field.fill('');
+        await field.focus(); await p.keyboard.insertText(url);
+        await p.getByTestId(`platform-stage-${site}`).waitFor(); await p.waitForTimeout(1000);
+        await p.screenshot({path:`ui/world-${site}-${w}-${tm}-0.png`});
       }
     }
     await p.context().close();

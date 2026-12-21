@@ -23,7 +23,8 @@ layout(location=5) in vec4 tone;  // colour, strength
 uniform vec4 view; // width/height, how far the middle is above the centre, camera x, y
 out vec3 N; out vec3 W; out vec3 tint; out vec3 spot; flat out float sign_; flat out float power; flat out vec2 half_;
 void main() {
-  vec3 p = s * max(box.xyz - box.w, 0.0) + n * min(box.w, min(box.x, min(box.y, box.z)));
+  float radius = min(box.w, min(box.x, min(box.y, box.z)));
+  vec3 p = s * (box.xyz - radius) + n * radius;
   spot = p; half_ = box.xy;
   vec3 c = cos(turn.xyz), d = sin(turn.xyz);
   mat3 Z = mat3(c.z, d.z, 0, -d.z, c.z, 0, 0, 0, 1), X = mat3(1, 0, 0, 0, c.x, d.x, 0, -d.x, c.x), Y = mat3(c.y, 0, -d.y, 0, 1, 0, d.y, 0, c.y);

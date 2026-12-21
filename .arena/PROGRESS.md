@@ -1,16 +1,23 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata alla **1.0.0.64** (21 dicembre 2026). Chi lavora a NEXUS, Arena o Claude, legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata alla **1.0.0.65**. Chi lavora a NEXUS, Arena o Claude, legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Dove siamo
 
-- **Versione:** 1.0.0.64, branch `claude-1.0.0.64`. Quando è verde su GitHub va su `main` (solo avanti, mai `--force`).
-- **`main`:** 1.0.0.63, pubblicata con exe, Portable, Linux e la pagina Releases `v1.0.0.63`.
+- **Versione in verifica:** 1.0.0.65, branch `arena/0dc71192-nexus`, allineato a `c3e2541` prima del bump.
+- **Base pubblicata:** `main` e release v1.0.0.64.
 - **Temi:** quattro, ognuno chiaro e scuro: NEXUS, Glassmorphism, Gold, Apple Classic. Ogni pagina deve stare bene in tutti e otto.
 - **Versioni degli strumenti (dalla 1.0.0.62):** React 19, Vite 8, TypeScript 7, Tailwind CSS 4, Node 24 su GitHub, Rust edizione 2024 (axum 0.8, reqwest 0.13 con rustls).
 - **Pagine:** 18 (Home, NEXUS AI, PC Analyzer, Media Downloader, NEXUS Transfers, NEXUS ImgWorkshop, File Converter, Compressor, PDF Studio, NEXUS Security, Private Vault, System Cleaner, Settings, NEXUS LIVE, Temp Mail, Temp Number, QR Studio, Download Manager).
 - **Living Art:** 14 scene (Jellyfish, Sun, Moon, Planets, Butterflies, Lifeforms, Aurora, Nebula, Koi pond, Humpback, Starlings, Night forest, Crystal, Stardust).
+
+## 1.0.0.65
+
+- [x] `setup`, `new`, demo locale. Nessun browser o Rust locale. Niente nuove funzioni.
+- [x] Primo intervento: data lunga, ancoraggio menu temi, geometria dei pannelli sottili; nella demo corretti versione mostrata e ripristino delle preferenze.
+- [ ] Verifica browser su GitHub: 18 pagine × 8 aspetti, tre larghezze, menu temi, orologio e foto dei mondi. Tutte le 14 scene nella suite `living` della release. Non equivale a una prova fisica.
+- [ ] Attendere risultati, guardare foto, verificare collect/publish e quattro asset prima di considerare consegnata la versione.
 
 ## 1.0.0.64
 

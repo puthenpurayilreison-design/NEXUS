@@ -1,6 +1,6 @@
 # NEXUS System Architecture
 
-Up to date with **1.0.0.64**. The program that is released is `nexus-host` (section 4); `nexus-desktop` (Tauri) is kept in the workspace but not shipped.
+Up to date with **1.0.0.65**. The program that is released is `nexus-host` (section 4); `nexus-desktop` (Tauri) is kept in the workspace but not shipped.
 
 ## 1. Architectural Principles
 
@@ -73,7 +73,7 @@ Platform-specific operations in `nexus-core` are cleanly isolated behind `#[cfg(
 
 ---
 
-## 4. What the released program is (1.0.0.64)
+## 4. What the released program is (1.0.0.65)
 
 The installers contain **`nexus-host`**: it serves the page on this computer only and opens it in its own WebView2 window (`win32_webview.rs`). `nexus-desktop` (Tauri) is kept in the workspace but is not what is released.
 

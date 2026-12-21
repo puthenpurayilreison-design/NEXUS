@@ -1,6 +1,6 @@
 # NEXUS: build and install
 
-Up to date with **1.0.0.64**. GitHub builds every release by itself (`.github/workflows/release.yml`); this page is for building by hand.
+Up to date with **1.0.0.65**. GitHub builds every release by itself (`.github/workflows/release.yml`); this page is for building by hand.
 
 ## Part 1: installing
 
