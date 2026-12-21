@@ -279,9 +279,9 @@ html[data-user-motion-off='true'] .home-tile-meter i,
 .home-tile:hover .home-tile-ring { scale: 1.06; }
 .home-tile:active .home-tile-ring { scale: 0.94; transition-duration: 120ms; }
 .home-tile-meter { display: none; }
-.nx-ring { display: block; overflow: visible; }
-.nx-ring-track { fill: none; stroke: color-mix(in srgb, var(--ring) 18%, transparent); }
-.nx-ring-arc { fill: none; stroke-linecap: round; transition: stroke-dashoffset 900ms var(--nx-spring); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ring) 45%, transparent)); }
-[data-nexus-theme='gold'] .nx-ring-arc { filter: none; }
-html[data-user-motion-off='true'] :is(.nx-ring-arc, .home-tile-ring) { transition: none; }
+.nx-aring { display: block; overflow: visible; }
+.nx-aring-track { fill: none; stroke: color-mix(in srgb, var(--ring) 18%, transparent); }
+.nx-aring-arc { fill: none; stroke-linecap: round; transition: stroke-dashoffset 900ms var(--nx-spring); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ring) 45%, transparent)); }
+[data-nexus-theme='gold'] .nx-aring-arc { filter: none; }
+html[data-user-motion-off='true'] :is(.nx-aring-arc, .home-tile-ring) { transition: none; }
 @container (max-width: 560px) { .home-tile { padding-right: 14px; } .home-tile-ring { display: none; } .home-tile-meter { display: block; } }
