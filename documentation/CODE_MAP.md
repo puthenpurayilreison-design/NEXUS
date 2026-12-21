@@ -386,7 +386,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `nvt/nvtTypes.ts` | 215 | NVT — NEXUS VISUAL TECHNOLOGY () — core type contracts. |
 | `scenes/aurora.ts` | 117 | Living Art — Aurora (hyperdetail edition). |
 | `scenes/butterflies.ts` | 305 | Living Art — Butterflies (hyperdetail edition). |
-| `scenes/crystal.ts` | 177 | Living Art — Crystal. |
+| `scenes/crystal.ts` | 185 | Living Art — Crystal. |
 | `scenes/forest.ts` | 229 | Living Art — Night forest. |
 | `scenes/index.ts` | 109 | Living Art scene registry — definitions for the PROJECT HOMING collection. |
 | `scenes/jellyfish.ts` | 436 | Living Art — Jellyfish (hyperdetail edition). |
@@ -797,4 +797,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-385 files, 148,820 lines. Made from the code of version 1.0.0.63.
+385 files, 148,828 lines. Made from the code of version 1.0.0.63.

@@ -237,6 +237,8 @@ Se un test cerca un testo che hai cambiato apposta, correggi il test.
 1. **Mai su `main`, mai `--force`.** Il merge lo decide Reison.
 2. **Il repository è pubblico**: niente password, chiavi, email, dati personali, link IPTV veri.
 3. **Gold resta opaco**: nessuna sfocatura. Il vetro vale solo per `[data-nexus-theme='glassmorphism']`.
+   **Apple Classic** (`[data-nexus-theme='classic']`, `styles/classic.css`): grigi di sistema, blu di macOS, icone della barra laterale a linea, niente bagliori. Una cosa nuova deve stare bene in **tutti e quattro** i temi, chiaro e scuro: prova con il menu dei temi in alto.
+   **Le classi Tailwind e i nostri fogli:** con Tailwind 4 stanno nello stesso layer `utilities` (lo fa `nexusLayer` in `vite.config.ts`), quindi vince la regola più precisa. Un nostro selettore come `:where(.x)` perde contro `absolute`, come deve.
 4. **Le animazioni si spengono**: in TypeScript `isMotionDisabled()`, in CSS `html[data-user-motion-off='true']`.
 5. **Ferma vuol dire ferma**: niente animazioni infinite (`infinite`) né `backdrop-filter` sulle schede. Le sfocature costano a ogni fotogramma e su un PC portatile occupavano tutta la grafica. Si usano solo dove sotto passa qualcosa: barra in alto, menu, finestre. Lo controlla il test `quiet`.
 6. **Mai numeri inventati**: percentuali, qualità e formati sono quelli che il motore ha misurato.

@@ -30,7 +30,7 @@ To find something: `./nexus find <word>` searches the guide, the map and the cod
 - Do only what was asked. One push with all the fixes. Two attempts for each problem, then stop and report what you tried and the exact error.
 - Never push to `main`, never use `--force`: `main` moves only when a version is green on GitHub (Reison, or Claude when Reison asks).
 - The repository is public: no secrets, no personal data, no real IPTV links.
-- The look has rules (ARENA.md section 5): use the ready pieces (`Win`, `GlassButton`, `GlassModal`, `SegmentedGlassBar`, `ActionMenu`, `island`), colours from CSS variables, Gold theme without blur, motion only through `isMotionDisabled()`.
+- The look has rules (ARENA.md section 5): use the ready pieces (`Win`, `GlassButton`, `GlassModal`, `SegmentedGlassBar`, `ActionMenu`, `island`), colours from CSS variables, Gold theme without blur, everything right in all four themes (NEXUS, Glassmorphism, Gold, Apple Classic) light and dark, motion only through `isMotionDisabled()`.
 - Never invent numbers (progress, speed, quality). Deleted files go to the Recycle Bin.
 - Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node_modules/`, `target/`.
 - Say only what you really tested. The Windows window is tested in Wine here, not on a real PC.

@@ -46,11 +46,11 @@ Si può usare anche **dall'iPhone**, sullo stesso Wi-Fi: Settings, Phone, poi in
 
 In alto c'è la **Dynamic Island**: download, conversioni, email e codici in una sola pillola che si apre. Si spegne nelle impostazioni.
 
-Tre temi (NEXUS, Glassmorphism, Gold), ognuno chiaro e scuro.
+Quattro temi (NEXUS, Glassmorphism, Gold, Apple Classic), ognuno chiaro e scuro.
 
-| NEXUS | Glassmorphism | Gold |
-|---|---|---|
-| ![Tema NEXUS chiaro](documentation/screenshots/current/home-theme-nexus-light.png) | ![Tema Glassmorphism chiaro](documentation/screenshots/current/home-theme-glassmorphism-light.png) | ![Tema Gold scuro](documentation/screenshots/current/home-theme-gold-dark.png) |
+| NEXUS | Glassmorphism | Gold | Apple Classic |
+|---|---|---|---|
+| ![Tema NEXUS chiaro](documentation/screenshots/current/home-theme-nexus-light.png) | ![Tema Glassmorphism chiaro](documentation/screenshots/current/home-theme-glassmorphism-light.png) | ![Tema Gold scuro](documentation/screenshots/current/home-theme-gold-dark.png) | ![Tema Apple Classic chiaro](documentation/screenshots/current/home-theme-classic-light.png) |
 
 Tutte le pagine: [screenshots](documentation/screenshots/current).
 
