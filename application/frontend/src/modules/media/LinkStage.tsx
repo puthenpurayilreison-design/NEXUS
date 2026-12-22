@@ -1,7 +1,8 @@
 /** Media Downloader: the link field, Paste, and the stage that recognises the platform. */
+import { Busy } from '../../components/sea';
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ClipboardPaste, CornerDownLeft, Loader2, Plus, X } from 'lucide-react';
+import { Check, ClipboardPaste, CornerDownLeft, Plus, X } from 'lucide-react';
 import type { MediaEngineStatus } from '../../types/nexus';
 import { SegmentedGlassBar } from '../../components/GlassUI';
 import { detectMediaPlatform, hasUrlSlashAfterHost, type SupportedPlatformLogoId } from '../../utils/platformDetect';
@@ -307,7 +308,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
           style={read || (!hasLink && reading === null) ? undefined : look}
           data-quiet={read}
         >
-          {reading !== null ? <Loader2 className="w-4 h-4 animate-spin" /> : !read && <CornerDownLeft className="w-4 h-4" />}
+          {reading !== null ? <Busy size={16} /> : !read && <CornerDownLeft className="w-4 h-4" />}
           <span>{reading !== null ? 'Reading' : read ? 'Read again' : 'Show options'}</span>
         </button>
       </form>

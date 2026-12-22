@@ -98,13 +98,16 @@ export const CleanTab: React.FC<{
   moved: Moved | null;
   chosen: Set<string>;
   setChosen: (s: Set<string>) => void;
+  /** Safe files go to the bin too, instead of for good. */
+  viaBin: boolean;
+  onViaBin: (on: boolean) => void;
   onMove: () => void;
   onStop: () => void;
   onUndo: () => void;
   onEmpty: () => void;
   onTwins: () => void;
   onLook: () => void;
-}> = ({ report, scan, move, moved, chosen, setChosen, onMove, onStop, onUndo, onEmpty, onTwins, onLook }) => {
+}> = ({ report, scan, move, moved, chosen, setChosen, viaBin, onViaBin, onMove, onStop, onUndo, onEmpty, onTwins, onLook }) => {
   const [guarded, setGuarded] = useState(false);
   const piles = useMemo(() => (report ? pilesOf(report) : []), [report]);
   const picked = useMemo(() => piles.map((p) => p.items.filter((i) => chosen.has(i.path))), [piles, chosen]);
@@ -157,12 +160,12 @@ export const CleanTab: React.FC<{
           ) : move ? (
             <>
               <strong>{Math.round(move.percent)} %</strong>
-              <small>moved</small>
+              <small>{move.phase === 'deleting' ? 'deleted' : 'done'}</small>
             </>
           ) : (
             <>
               <strong>
-                <AnimatedNumber value={bytes} format={(v) => formatBytes(v)} durationMs={420} />
+                <AnimatedNumber value={bytes} format={(v) => formatBytes(v)} />
               </strong>
               <small>{count ? 'chosen' : found ? 'nothing chosen' : 'to clean up'}</small>
             </>
@@ -193,7 +196,7 @@ export const CleanTab: React.FC<{
             </>
           ) : move ? (
             <>
-              <h3>Moving to the Recycle Bin</h3>
+              <h3>{move.phase === 'moving_to_trash' ? 'Moving to the Recycle Bin' : 'Cleaning up'}</h3>
               <p className="cl-path">{move.current_item || 'Checking every file once more'}</p>
               <dl>
                 <div>
@@ -208,25 +211,38 @@ export const CleanTab: React.FC<{
           ) : moved && moved.count > 0 ? (
             <>
               <h3>
-                <CircleCheck className="w-6 h-6" /> {formatBytes(moved.bytes)} in the Recycle Bin
+                <CircleCheck className="w-6 h-6" /> {moved.deleted ? `${formatBytes(moved.deletedBytes)} free again` : `${formatBytes(moved.bytes)} in the Recycle Bin`}
               </h3>
-              <p>
-                {files(moved.count)} left {moved.count === 1 ? 'its' : 'their'} place. The space is free once you empty the bin.
+              <p data-testid="cleaner-result">
+                {moved.deleted
+                  ? `${files(moved.deleted)} ${moved.deleted === 1 ? 'is' : 'are'} deleted for good.${moved.count > moved.deleted ? ` ${files(moved.count - moved.deleted)} of yours ${moved.count - moved.deleted === 1 ? 'lies' : 'lie'} in the Recycle Bin.` : ''}`
+                  : `${files(moved.count)} left ${moved.count === 1 ? 'its' : 'their'} place. The space is free once you empty the bin.`}
                 {moved.stayed.length > 0 && ` ${files(moved.stayed.length)} stayed: ${moved.stayed[0].why.toLowerCase() || 'in use.'}`}
+                {moved.cameBack > 0 && ` ${files(moved.cameBack)} ${moved.cameBack === 1 ? 'was' : 'were'} written again at once.`}
               </p>
+              {moved.open.length > 0 && (
+                <p className="cl-open" data-testid="cleaner-open-programs">
+                  <CircleAlert className="w-4 h-4" /> {moved.open.join(' and ')} {moved.open.length === 1 ? 'is' : 'are'} open. Close {moved.open.length === 1 ? 'it' : 'them'} and clean again to remove the rest.
+                </p>
+              )}
               <div className="cl-do">
-                <GlassButton variant="primary" onClick={onEmpty} testId="cleaner-empty-bin-btn">
-                  <Trash2 className="w-4 h-4" /> Empty the Recycle Bin
-                </GlassButton>
-                <GlassButton onClick={onUndo} testId="cleaner-undo-btn">
-                  <RotateCcw className="w-4 h-4" /> Undo
-                </GlassButton>
+                {moved.count > moved.deleted && (
+                  <>
+                    <GlassButton variant="primary" onClick={onEmpty} testId="cleaner-empty-bin-btn">
+                      <Trash2 className="w-4 h-4" /> Empty the Recycle Bin
+                    </GlassButton>
+                    <GlassButton onClick={onUndo} testId="cleaner-undo-btn">
+                      <RotateCcw className="w-4 h-4" /> {moved.deleted ? 'Bring mine back' : 'Undo'}
+                    </GlassButton>
+                  </>
+                )}
+                {(moved.deleted > 0 || moved.open.length > 0) && <GlassButton onClick={onLook} testId="cleaner-again-btn">Look again</GlassButton>}
               </div>
             </>
           ) : (
             <>
               <h3>{found > 0 ? `${formatBytes(found)} could go` : 'Nothing to clean up'}</h3>
-              <p>{found > 0 ? 'What is safe is already chosen. Everything goes to the Recycle Bin first, so you can bring it back.' : 'There is nothing left behind in the usual places.'}</p>
+              <p>{found > 0 ? `What is safe is already chosen. ${viaBin ? 'Everything goes to the Recycle Bin first.' : 'It is deleted at once, and your own files go to the Recycle Bin.'}` : 'There is nothing left behind in the usual places.'}</p>
               {drive && (
                 <div className="cl-drive">
                   <div className="cl-bar" role="img" aria-label={`${formatBytes(drive.available_bytes)} free of ${formatBytes(drive.total_bytes)}`}>
@@ -241,12 +257,17 @@ export const CleanTab: React.FC<{
               <div className="cl-do">
                 {found > 0 ? (
                   <GlassButton variant="primary" disabled={!count} onClick={onMove} testId="cleaner-review-trash-btn">
-                    <Trash2 className="w-4 h-4" /> {count ? `Move ${files(count)} to the Recycle Bin` : 'Choose something below'}
+                    <Trash2 className="w-4 h-4" /> {count ? (viaBin ? `Move ${files(count)} to the Recycle Bin` : `Delete ${files(count)}`) : 'Choose something below'}
                   </GlassButton>
                 ) : (
                   <GlassButton onClick={onLook}>Look again</GlassButton>
                 )}
               </div>
+              {found > 0 && (
+                <label className="cl-way">
+                  <input type="checkbox" checked={viaBin} onChange={(e) => onViaBin(e.target.checked)} data-testid="cleaner-via-bin" /> Move everything to the Recycle Bin first
+                </label>
+              )}
             </>
           )}
         </div>

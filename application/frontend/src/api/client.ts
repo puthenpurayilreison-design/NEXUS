@@ -1,4 +1,6 @@
 /** nexusRpc(): how the page asks the engine, over /api/rpc. Also links to files and small formatters of sizes and times. */
+import { endOf } from '../utils/finish';
+import { saidCopied } from '../utils/copied';
 import { invoke } from '@tauri-apps/api/core';
 import { onPhone } from '../utils/phone';
 
@@ -90,6 +92,12 @@ export async function nexusRpc<T = unknown>(
   cmd: string,
   args: Record<string, unknown> = {}
 ): Promise<T> {
+  const answer = await ask<T>(cmd, args);
+  endOf(cmd, answer, args);
+  return answer;
+}
+
+async function ask<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
   if (isTauriDesktop()) {
     try {
       return await invoke<T>('nexus_rpc', { cmd, args });
@@ -168,6 +176,11 @@ export async function nexusRpc<T = unknown>(
  * fallback that still works on most engines. Returns true on success.
  */
 export async function copyTextToClipboard(text: string): Promise<boolean> {
+  const ok = await toClipboard(text);
+  if (ok) saidCopied();
+  return ok;
+}
+async function toClipboard(text: string): Promise<boolean> {
   const value = String(text ?? '');
   try {
     if (navigator.clipboard && window.isSecureContext) {

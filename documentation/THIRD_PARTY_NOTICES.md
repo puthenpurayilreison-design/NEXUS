@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices
 
-Up to date with 1.0.0.68. NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
+Up to date with 1.0.0.70. NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
 
 ## Frontend Packages (`application/frontend/package.json`)
 - **React & React DOM** (`19.x`) — MIT License, Meta Platforms, Inc.
@@ -8,6 +8,8 @@ Up to date with 1.0.0.68. NEXUS is licensed under the **MIT License** (`LICENSE`
 - **Lucide React** (`1.x`) — ISC License, Lucide Contributors
 - **Tailwind CSS** (`4.x`) — MIT License, Tailwind Labs, Inc.
 - **PDF.js** (`pdfjs-dist` 6.x) — Apache-2.0 License, Mozilla Foundation
+- **hash-wasm** (`4.x`, Dani Biró; Argon2id in the page that opens a locked file anywhere) — MIT License
+- **noble-ciphers** (`2.x`, Paul Miller; XChaCha20-Poly1305 in the same page) — MIT License
 - **Fabric.js** (`7.x`, NEXUS ImgWorkshop › Poster Studio) — MIT License
 - **IMG.LY Background Removal** (`@imgly/background-removal` 1.7, `@imgly/background-removal-data`) — **AGPL-3.0** License, img.ly GmbH. NEXUS is a personal, non-commercial app; a public or commercial release would need IMG.LY's commercial licence or another model.
 - **ONNX Runtime Web** (`onnxruntime-web` 1.21) — MIT License, Microsoft
@@ -86,6 +88,15 @@ PNG files are optimised without loss by [oxipng](https://github.com/shssoichiro/
 (MIT). JPEG files are encoded by [mozjpeg](https://github.com/mozilla/mozjpeg) through the
 [mozjpeg crate](https://github.com/kornelski/mozjpeg-rust) (IJG, BSD-3-Clause and zlib
 licences), linked statically into the engine.
+
+### Film data in NX COUNT
+
+Titles, dates, posters and pictures of films come from [TMDB](https://www.themoviedb.org), through its official API and
+with a key of the user's own. This product uses the TMDB API but is not endorsed or certified by TMDB. Nothing of TMDB
+is in this repository; answers are kept on the user's computer for at most 150 days.
+
+Time zones: [chrono-tz](https://github.com/chronotope/chrono-tz) (MIT / Apache-2.0) with the IANA time zone database
+(public domain).
 
 ### Science reference data
 

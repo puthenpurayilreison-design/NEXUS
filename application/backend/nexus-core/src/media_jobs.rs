@@ -1066,7 +1066,10 @@ mod tests {
             h.await.unwrap();
         }
         assert_eq!(peak.load(Ordering::SeqCst), 2);
-        assert_eq!(*order.lock().unwrap_or_else(|p| p.into_inner()), vec![0, 1, 2, 3, 4, 5]);
+        assert_eq!(
+            *order.lock().unwrap_or_else(|p| p.into_inner()),
+            vec![0, 1, 2, 3, 4, 5]
+        );
         assert_eq!(gate.running(), 0);
     }
 

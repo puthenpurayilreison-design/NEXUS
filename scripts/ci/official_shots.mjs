@@ -2,7 +2,7 @@
 /**
  * Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release.
  * App reale servita dal binario appena costruito.
- * Le 18 pagine (appearance di default) + 4 temi x 2 appearance sulla Home = 26 shot.
+ * Le 19 pagine (appearance di default) + 4 temi x 2 appearance sulla Home = 27 shot.
  * Dati: profilo dati fresco e vuoto (nessun dato personale).
  */
 import { createRequire } from 'module';
@@ -20,6 +20,7 @@ const MODULES = [
   ['home', 'home-living-art'],
   ['ai', 'ai-assistant'],
   ['analyzer', 'pc-analyzer'],
+  ['count', 'nx-count'],
   ['media', 'media-downloader'],
   ['transfers', 'transfers'],
   ['imgworkshop', 'imgworkshop'],
@@ -66,6 +67,7 @@ async function gotoModule(id) {
 // le pagine nell'appearance di default
 for (const [id, name] of MODULES) {
   if (id === 'transfers') await page.route('**/api/rpc', r=>{const {cmd}=r.request().postDataJSON();return ['transfers_status','transfers_list'].includes(cmd)?r.fulfill({json:{ok:true,data:full[cmd]()}}):r.fallback();});
+  if (id === 'count') await page.route('**/api/rpc', (r) => (r.request().postDataJSON().cmd === 'count_list' ? r.fulfill({ json: { ok: true, data: full.count_list() } }) : r.fallback()));
   await gotoModule(id);
   if (id === 'analyzer') await page.waitForTimeout(3000);
   await shot(name);

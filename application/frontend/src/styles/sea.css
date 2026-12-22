@@ -1,0 +1,53 @@
+/* ---- the sea details (components/sea.tsx) ---- */
+.sea-compass { flex-shrink: 0; }
+.sea-needle { transform-origin: 12px 12px; animation: sea-seek 2.6s cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+/* It swings, stops, thinks again: that is how a needle looks for north. */
+@keyframes sea-seek { 0% { transform: rotate(0); } 18% { transform: rotate(118deg); } 30% { transform: rotate(84deg); } 52% { transform: rotate(236deg); } 64% { transform: rotate(204deg); } 86% { transform: rotate(374deg); } 94% { transform: rotate(353deg); } 100% { transform: rotate(360deg); } }
+.sea-arc { display: inline-block; flex-shrink: 0; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: spin 0.9s linear infinite; }
+
+.sea-tide { --water: var(--nexus-accent); position: relative; display: block; width: 100%; height: 8px; }
+.sea-bed { position: absolute; inset: 0; overflow: hidden; border-radius: var(--r-full); background: var(--nx-track); }
+.sea-bed b { position: absolute; inset: 0; border-radius: inherit; background: var(--water); transform-origin: 0 50%; transform: scaleX(var(--at)); transition: transform var(--d-4) var(--e-out), background-color var(--d-3); }
+.sea-tide[data-busy] .sea-bed b { width: 34%; transform: none; animation: sea-pass 1.5s ease-in-out infinite; }
+@keyframes sea-pass { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
+.sea-boat { position: absolute; left: 0; right: 0; bottom: 5px; height: 17px; pointer-events: none; transform: translateX(calc((var(--at) - 1) * 100%)); transition: transform var(--d-4) var(--e-out), opacity var(--d-3); }
+.sea-boat svg { position: absolute; right: -2px; bottom: 0; width: 19px; height: 17px; transform-origin: 50% 100%; animation: sea-rock 1.9s ease-in-out infinite alternate; }
+@keyframes sea-rock { from { transform: rotate(-5deg) translateY(0.4px); } to { transform: rotate(5deg) translateY(-0.8px); } }
+.sea-sail { fill: color-mix(in srgb, var(--text-primary) 88%, var(--water)); }
+.sea-hull { fill: color-mix(in srgb, var(--water) 72%, #1a1206); }
+/* A boat needs a little water before it leaves, and it stays in the harbour when it has arrived. */
+.sea-tide:is([data-busy], [data-full]) .sea-boat, [data-sea='off'] .sea-boat { opacity: 0; }
+
+.sea-flag { position: absolute; right: -8px; bottom: -7px; z-index: 2; width: 24px; height: 24px; overflow: visible; filter: drop-shadow(0 2px 3px rgba(2, 6, 20, 0.5)); animation: sea-gone 420ms 4.2s ease-in forwards; }
+.sea-isle { fill: #d9b678; }
+.sea-pole { fill: none; stroke: #f4efe4; stroke-width: 1.7; stroke-linecap: round; stroke-dasharray: 13; animation: sea-pole 340ms 120ms var(--e-out) backwards; }
+.sea-cloth { fill: var(--tone-emerald); transform-origin: 9.4px 6px; animation: sea-cloth 620ms 380ms var(--nx-bounce) backwards; }
+@keyframes sea-pole { from { stroke-dashoffset: 13; } }
+@keyframes sea-cloth { from { transform: scaleX(0) skewY(-14deg); } }
+@keyframes sea-gone { to { opacity: 0; transform: translateY(4px) scale(0.8); } }
+[data-sea='off'] .sea-flag { display: none; }
+
+/* Held over a card: the water comes up, and the card waits for it. */
+.sea-swell { position: absolute; inset: auto 0 0; height: 46%; overflow: hidden; border-radius: 0 0 var(--r-lg) var(--r-lg); pointer-events: none; opacity: 0; transform: translateY(40%); transition: opacity var(--d-3), transform var(--d-4) var(--e-out); }
+[data-over='true'] > .sea-swell { opacity: 1; transform: none; }
+.sea-swell svg { position: absolute; left: 0; bottom: 0; width: 200%; height: 100%; fill: color-mix(in srgb, var(--nexus-accent) 22%, transparent); }
+.sea-swell svg + svg { height: 78%; fill: color-mix(in srgb, var(--nexus-accent) 30%, transparent); }
+[data-over='true'] > .sea-swell svg { animation: sea-roll 5.2s linear infinite; }
+[data-over='true'] > .sea-swell svg + svg { animation: sea-roll 3.8s linear infinite reverse; }
+@keyframes sea-roll { to { transform: translateX(-50%); } }
+[data-sea='off'] .sea-swell { display: none; }
+.fw-drop, .home-intake { position: relative; }
+.fw-drop > :not(.sea-swell, input) { position: relative; z-index: 1; }
+
+html[data-user-motion-off='true'] :is(.sea-needle, .sea-boat svg, .sea-flag, .sea-flag *, .sea-swell svg) { animation: none !important; }
+html[data-user-motion-off='true'] .sea-tide * { transition: none; }
+
+/* The same boat on a ring: it goes round, and tilts with the water. */
+.sea-round { --water: var(--nexus-accent); position: absolute; inset: 0; pointer-events: none; transition: transform var(--d-4) var(--e-out); }
+.sea-round svg { position: absolute; left: 50%; top: -9px; width: 15px; height: 14px; margin-left: -7.5px; }
+[data-sea='off'] .sea-round { display: none; }
+.tr-reading { display: grid; gap: 14px; min-width: 200px; }
+.tr-progress .sea-tide { margin-top: 12px; }
+.md-job { position: relative; }
+.md-job > .sea-flag { right: auto; left: 74px; bottom: 4px; }
+.fw-thumb:has(> .sea-flag) { overflow: visible; }

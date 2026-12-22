@@ -10,12 +10,13 @@ import { useCard } from '../state/graphics';
 import { noteCores } from './analyzer/coreLog';
 import { Details } from './analyzer/Details';
 import { Health } from './analyzer/Health';
+import { Live } from './analyzer/Live';
 import { Overview } from './analyzer/Overview';
 import { Speed } from './analyzer/Speed';
 import { Startup } from './analyzer/Startup';
 import { said, type Notify } from './files/JobList';
 
-type Tab = 'overview' | 'details' | 'startup' | 'speed' | 'health';
+type Tab = 'overview' | 'live' | 'details' | 'startup' | 'speed' | 'health';
 const EVERY_MS = 1500;
 
 /** A new reading every one and a half seconds, while somebody can see it. */
@@ -101,6 +102,7 @@ export const PcAnalyzer: React.FC<{
             onChange={setTab}
             options={[
               { id: 'overview', label: 'Overview', testId: 'analyzer-tab-overview' },
+              { id: 'live', label: 'Live', testId: 'analyzer-tab-live' },
               { id: 'details', label: 'Details', testId: 'analyzer-tab-details' },
               { id: 'startup', label: 'Start-up', testId: 'analyzer-tab-startup' },
               { id: 'speed', label: 'Speed', testId: 'analyzer-tab-performance-lab' },
@@ -136,6 +138,8 @@ export const PcAnalyzer: React.FC<{
       ) : snap ? (
         tab === 'details' ? (
           <Details s={snap} notify={notify} />
+        ) : tab === 'live' ? (
+          <Live s={snap} />
         ) : (
           <Overview s={snap} part={part} onPart={setPart} card={card} onCard={choose} onNavigate={onNavigate} onDetails={() => setTab('details')} />
         )

@@ -1,13 +1,15 @@
 /** NEXUS ImgWorkshop › Remove background: drop a picture, the background goes on this
  *  computer, a slider shows before and after, then save, copy or send it to Poster Studio. */
+import { finish } from '../../utils/finish';
+import { Busy } from '../../components/sea';
 import { Showcase } from '../../components/Showcase';
 import { CutoutScene, LayersScene, PosterScene, TypeScene } from '../../components/showcaseTools';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Copy, FolderOpen, ImageDown, LayoutTemplate, Loader2, RotateCcw, X } from 'lucide-react';
+import { Copy, FolderOpen, ImageDown, LayoutTemplate, RotateCcw, X } from 'lucide-react';
 import { formatBytes, nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { DropCard } from '../files/DropCard';
-import { filesIn, usePageDrop, type Incoming } from '../files/bench';
+import { asList, filesIn, usePageDrop, type Incoming } from '../files/bench';
 import { said } from '../files/JobList';
 import { isMotionDisabled } from '../../utils/motion';
 import { cutout, warm } from './cutout';
@@ -16,7 +18,7 @@ type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
 type Backdrop = 'grid' | 'white' | 'black' | 'color';
 const PICTURE = /\.(png|jpe?g|jfif|webp|bmp|gif|avif)$/i;
 
-export const BgRemover: React.FC<{ notify: Notify; active: boolean; onSend: (blob: Blob, name: string) => void; onPoster?: () => void }> = ({ notify, active, onSend, onPoster }) => {
+export const BgRemover: React.FC<{ notify: Notify; active: boolean; given?: File[] | null; onSend: (blob: Blob, name: string) => void; onPoster?: () => void }> = ({ notify, active, given, onSend, onPoster }) => {
   const [src, setSrc] = useState<{ url: string; name: string; file: File } | null>(null);
   const [out, setOut] = useState<{ url: string; blob: Blob } | null>(null);
   const [busy, setBusy] = useState<{ what: string; part: number } | null>(null);
@@ -50,6 +52,7 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; onSend: (blo
       setAt(100);
       if (!still) window.setTimeout(() => setAt(50), 60);
       else setAt(50);
+      finish({ kind: 'image', title: 'Background removed', text: file.name });
       notify(`Background removed in ${((performance.now() - started) / 1000).toFixed(1)} s.`, 'success');
     } catch (e) {
       notify(said(e, 'The background could not be removed.'), 'error');
@@ -67,6 +70,7 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; onSend: (blo
     setSrc({ url: URL.createObjectURL(f), name: f.name, file: f });
     void run(f);
   }, [notify, run]);
+  useEffect(() => { if (given) take(asList(given)); }, [given]);
   usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list }) => take(list)); }, (t) => active && setOver(t));
 
   // A picture copied somewhere else can be pasted straight in.
@@ -162,6 +166,7 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; onSend: (blo
       >
         <img src={src.url} alt="Before" className="iw-before" draggable={false} />
         {out && <img src={out.url} alt="After" className="iw-after" draggable={false} data-testid="imgw-bg-after" />}
+        {out && <img key={`lift-${out.url}`} src={out.url} alt="" className="iw-lift" style={{ '--cut': `url("${out.url}")` } as React.CSSProperties} aria-hidden="true" draggable={false} />}
         {out && (
           <div
             className="iw-handle"
@@ -183,7 +188,7 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; onSend: (blo
         {busy && (
           <div className="iw-busy" role="status">
             <div className="iw-scan" aria-hidden />
-            <b><Loader2 size={16} className={still ? '' : 'animate-spin'} /> {busy.part > 0 && busy.part < 1 ? `${busy.what} · ${Math.round(busy.part * 100)}%` : 'Removing the background…'}</b>
+            <b><Busy size={16} /> {busy.part > 0 && busy.part < 1 ? `${busy.what} · ${Math.round(busy.part * 100)}%` : 'Removing the background…'}</b>
           </div>
         )}
       </div>

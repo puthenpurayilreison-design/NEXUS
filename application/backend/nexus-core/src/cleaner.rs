@@ -257,6 +257,9 @@ pub struct CleanerExecuteRequest {
     pub allow_yellow_items: bool,
     #[serde(default)]
     pub operation_id: Option<String>,
+    /// What programs make again is deleted for good, at once. Everything else still goes to the bin.
+    #[serde(default)]
+    pub for_good: bool,
     pub items: Vec<CleanerExecuteItemInput>,
 }
 
@@ -319,6 +322,17 @@ pub struct CleanerExecuteResult {
     pub reclaimed_bytes: u64,
     pub records: Vec<CleanerMovedRecord>,
     pub updated_report: Option<CleanerScanReport>,
+    /// Deleted for good; part of `moved_count`.
+    #[serde(default)]
+    pub deleted_count: usize,
+    #[serde(default)]
+    pub deleted_bytes: u64,
+    /// Written again by a running program before this answer was given.
+    #[serde(default)]
+    pub came_back: usize,
+    /// Running programs that hold files or write them again. Closing them makes the difference.
+    #[serde(default)]
+    pub open_programs: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1289,7 +1303,7 @@ impl CleanerManager {
 
     /// Executes user-confirmed Move-to-Recycle-Bin / Trash workflow:
     /// CONFIRM -> IDEMPOTENCY CHECK -> PRUNE NESTED -> REVALIDATE -> BATCHED MOVE TO TRASH -> VERIFY -> ATOMIC DB COMMIT -> RECONCILE UI/REPORT.
-    /// NEVER performs permanent deletion under any circumstances.
+    /// Permanent deletion only with `for_good`, and only of what the last look found safe (GREEN).
     pub fn execute_trash_cleanup(
         &self,
         req: CleanerExecuteRequest,
@@ -1318,7 +1332,29 @@ impl CleanerManager {
 
         let (trash_ok, trash_label, trash_root_opt) =
             resolve_platform_trash_info(&self.nexus_data_dir);
-        if !trash_ok {
+        // Only what the last look found to be safe may go for good: the page cannot decide that.
+        let for_good: HashSet<String> = if req.for_good {
+            self.last_report
+                .lock()
+                .ok()
+                .and_then(|g| {
+                    g.as_ref().map(|r| {
+                        r.candidates
+                            .iter()
+                            .filter(|c| c.risk_tier == "GREEN" && !c.is_dir)
+                            .map(|c| normalize_cmp_path(&c.path))
+                            .collect()
+                    })
+                })
+                .unwrap_or_default()
+        } else {
+            HashSet::new()
+        };
+        let all_for_good = req
+            .items
+            .iter()
+            .all(|i| for_good.contains(&normalize_cmp_path(&i.path)));
+        if !trash_ok && !all_for_good {
             return Err(NexusError::Validation(
                 "There is no Recycle Bin here. NEXUS does not delete for good, so nothing was touched.".into(),
             ));
@@ -1380,6 +1416,9 @@ impl CleanerManager {
         let mut no_longer_present_count = 0usize;
         let mut reclaimed_bytes = 0u64;
         let mut validated_idx = 0usize;
+        let mut deleted: Vec<PathBuf> = Vec::new();
+        let mut deleted_bytes = 0u64;
+        let mut held_paths: Vec<PathBuf> = Vec::new();
 
         for item in &req.items {
             if !kept_set.contains(&item.path) {
@@ -1564,6 +1603,97 @@ impl CleanerManager {
                         rule_id: item.rule_id.clone(),
                     });
                 }
+            }
+        }
+
+        let (safe, validated_batch): (Vec<_>, Vec<_>) =
+            validated_batch.into_iter().partition(|v| {
+                !v.is_dir && for_good.contains(&normalize_cmp_path(&v.canon_path.to_string_lossy()))
+            });
+        if !safe.is_empty() {
+            let total = safe.len();
+            let cursor = std::sync::atomic::AtomicUsize::new(0);
+            let freed = std::sync::atomic::AtomicU64::new(0);
+            let outcomes: Vec<(usize, Option<std::io::Result<()>>)> = std::thread::scope(|scope| {
+                let workers: Vec<_> = (0..total.min(8))
+                    .map(|_| {
+                        scope.spawn(|| {
+                            let mut out = Vec::new();
+                            while !self.exec_cancel_flag.load(AtomicOrdering::Relaxed) {
+                                let i = cursor.fetch_add(1, AtomicOrdering::Relaxed);
+                                let Some(v) = safe.get(i) else { break };
+                                let result = delete_for_good(&v.canon_path);
+                                if result.is_ok() {
+                                    freed.fetch_add(v.actual_bytes, AtomicOrdering::Relaxed);
+                                }
+                                out.push((i, Some(result)));
+                                if i % 32 == 0
+                                    && let Ok(mut ep) = self.exec_progress.try_lock()
+                                {
+                                    ep.phase = "deleting".into();
+                                    ep.processed_items = i;
+                                    ep.current_item = v.item_name.clone();
+                                    ep.reclaimed_bytes = freed.load(AtomicOrdering::Relaxed);
+                                    ep.percent = 18.0 + 72.0 * i as f32 / total as f32;
+                                    ep.elapsed_ms = started_instant.elapsed().as_millis() as u64;
+                                }
+                            }
+                            out
+                        })
+                    })
+                    .collect();
+                workers
+                    .into_iter()
+                    .filter_map(|w| w.join().ok())
+                    .flatten()
+                    .collect()
+            });
+            for (i, outcome) in outcomes {
+                let v = &safe[i];
+                let (status, state, error) = match outcome {
+                    Some(Ok(())) => {
+                        moved_count += 1;
+                        verified_count += 1;
+                        reclaimed_bytes = reclaimed_bytes.saturating_add(v.actual_bytes);
+                        deleted_bytes = deleted_bytes.saturating_add(v.actual_bytes);
+                        deleted.push(v.canon_path.clone());
+                        ("deleted", "Verified", None)
+                    }
+                    Some(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+                        no_longer_present_count += 1;
+                        ("no_longer_present", "NoLongerPresent", None)
+                    }
+                    _ => {
+                        skipped_count += 1;
+                        held_paths.push(v.canon_path.clone());
+                        (
+                            "skipped",
+                            "InUseSkipped",
+                            Some("A program is using it.".to_string()),
+                        )
+                    }
+                };
+                records_with_sidecar.push((
+                    CleanerMovedRecord {
+                        id: v.rec_id.clone(),
+                        batch_id: batch_id.clone(),
+                        item_name: v.item_name.clone(),
+                        original_path: v.canon_path.to_string_lossy().to_string(),
+                        trash_path: String::new(),
+                        is_dir: false,
+                        size_bytes: v.actual_bytes,
+                        risk_tier: v.risk_tier.clone(),
+                        category: v.category.clone(),
+                        rule_id: v.rule_id.clone(),
+                        status: status.into(),
+                        item_state: state.into(),
+                        error_msg: error,
+                        created_at: started_iso.clone(),
+                        restored_at: None,
+                        restorable: false,
+                    },
+                    None,
+                ));
             }
         }
 
@@ -1902,7 +2032,7 @@ impl CleanerManager {
                 for (rec, info_opt) in &records_with_sidecar {
                     // Always persist any item with a restorable local trash_info sidecar or non-trashed diagnostic,
                     // plus up to MAX_DB_HISTORY_ROWS_PER_BATCH total rows per batch.
-                    let must_persist = persist_all || info_opt.is_some() || rec.status != "trashed";
+                    let must_persist = persist_all || info_opt.is_some() || !matches!(rec.status.as_str(), "trashed" | "deleted");
                     if !must_persist && written >= MAX_DB_HISTORY_ROWS_PER_BATCH {
                         continue;
                     }
@@ -1973,7 +2103,9 @@ impl CleanerManager {
             let mut compact: Vec<CleanerMovedRecord> =
                 Vec::with_capacity(MAX_INLINE_RESULT_RECORDS);
             for r in &all_records {
-                if r.status != "trashed" && compact.len() < MAX_INLINE_RESULT_RECORDS {
+                if !matches!(r.status.as_str(), "trashed" | "deleted")
+                    && compact.len() < MAX_INLINE_RESULT_RECORDS
+                {
                     compact.push(r.clone());
                 }
             }
@@ -1981,22 +2113,56 @@ impl CleanerManager {
                 if compact.len() >= MAX_INLINE_RESULT_RECORDS {
                     break;
                 }
-                if r.status == "trashed" {
+                if matches!(r.status.as_str(), "trashed" | "deleted") {
                     compact.push(r);
                 }
             }
             compact
         };
 
-        if moved_count > 0 {
+        // Some programs write their files again at once. That is said, not hidden.
+        for (rec, why) in records
+            .iter()
+            .filter(|r| r.status == "skipped")
+            .map(|r| (r, r.item_state.as_str()))
+        {
+            if why == "InUseSkipped" {
+                held_paths.push(PathBuf::from(&rec.original_path));
+            }
+        }
+        let mut came_back = 0;
+        if !deleted.is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            for p in &deleted {
+                if fs::symlink_metadata(p).is_ok() {
+                    came_back += 1;
+                    held_paths.push(p.clone());
+                }
+            }
+        }
+        let open_programs = programs_behind(&held_paths);
+
+        if !deleted.is_empty() {
+            let _ = self.db.push_notification(
+                "success",
+                "cleaner",
+                "Cleaned up",
+                &format!(
+                    "{} are free again. {} files are deleted for good.",
+                    format_bytes_decimal(deleted_bytes),
+                    deleted.len()
+                ),
+            );
+        }
+        if moved_count > deleted.len() {
             let _ = self.db.push_notification(
                 "success",
                 "cleaner",
                 "System Cleaner — Moved to Recycle Bin / Trash",
                 &format!(
                     "Moved {} verified item(s) ({}) out of original folders into {}. Disk space is freed permanently when you empty Recycle Bin / Trash.",
-                    moved_count,
-                    format_bytes_decimal(reclaimed_bytes),
+                    moved_count - deleted.len(),
+                    format_bytes_decimal(reclaimed_bytes.saturating_sub(deleted_bytes)),
                     trash_label
                 ),
             );
@@ -2036,6 +2202,10 @@ impl CleanerManager {
             reclaimed_bytes,
             records,
             updated_report,
+            deleted_count: deleted.len(),
+            deleted_bytes,
+            came_back,
+            open_programs,
         })
     }
 
@@ -2153,6 +2323,10 @@ impl CleanerManager {
             reclaimed_bytes: rec_bytes,
             records,
             updated_report: self.latest_report(),
+            deleted_count: 0,
+            deleted_bytes: 0,
+            came_back: 0,
+            open_programs: Vec::new(),
         }))
     }
 
@@ -2267,8 +2441,8 @@ impl CleanerManager {
         let mut list: Vec<CleanerBatch> = self.db.with_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT b.id, b.created_at,
-                        (SELECT COUNT(*) FROM cleaner_history h WHERE h.batch_id = b.id AND h.status = 'trashed'),
-                        (SELECT COALESCE(SUM(size_bytes), 0) FROM cleaner_history h WHERE h.batch_id = b.id AND h.status = 'trashed'),
+                        (SELECT COUNT(*) FROM cleaner_history h WHERE h.batch_id = b.id AND h.status IN ('trashed', 'deleted')),
+                        (SELECT COALESCE(SUM(size_bytes), 0) FROM cleaner_history h WHERE h.batch_id = b.id AND h.status IN ('trashed', 'deleted')),
                         (SELECT COUNT(*) FROM cleaner_history h WHERE h.batch_id = b.id AND h.status = 'restored')
                  FROM cleaner_batches b WHERE b.moved_count > 0 ORDER BY b.created_at DESC LIMIT ?1",
             )?;
@@ -2286,7 +2460,7 @@ impl CleanerManager {
         })?;
         for b in &mut list {
             b.items = self
-                .records_where("batch_id = ?1 AND status IN ('trashed', 'restored') ORDER BY size_bytes DESC LIMIT 40", &b.id)?
+                .records_where("batch_id = ?1 AND status IN ('trashed', 'deleted', 'restored') ORDER BY size_bytes DESC LIMIT 40", &b.id)?
                 .into_iter()
                 .map(|(r, _)| r)
                 .collect();
@@ -2480,6 +2654,92 @@ impl CleanerManager {
     }
 }
 
+/// Deletes one file and looks that it is gone. A file marked read-only goes too; one that a program
+/// has only just let go of gets a second chance.
+fn delete_for_good(path: &Path) -> std::io::Result<()> {
+    let mut last = Ok(());
+    for wait in [0u64, 40, 160] {
+        std::thread::sleep(std::time::Duration::from_millis(wait));
+        last = fs::remove_file(path);
+        match &last {
+            Ok(()) => break,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return last,
+            #[cfg(target_os = "windows")]
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+                if let Ok(m) = fs::metadata(path) {
+                    let mut p = m.permissions();
+                    if p.readonly() {
+                        #[allow(clippy::permissions_set_readonly_false)]
+                        p.set_readonly(false);
+                        let _ = fs::set_permissions(path, p);
+                    }
+                }
+            }
+            Err(_) => {}
+        }
+    }
+    last?;
+    if fs::symlink_metadata(path).is_ok() {
+        return Err(std::io::Error::other("still there"));
+    }
+    Ok(())
+}
+
+/// Part of the path, name of the program, name of its process.
+const WRITERS: &[(&str, &str, &str)] = &[
+    ("google/chrome", "Chrome", "chrome"),
+    ("google-chrome", "Chrome", "chrome"),
+    ("microsoft/edge", "Edge", "msedge"),
+    ("bravesoftware", "Brave", "brave"),
+    ("vivaldi", "Vivaldi", "vivaldi"),
+    ("opera software", "Opera", "opera"),
+    ("mozilla", "Firefox", "firefox"),
+    ("discord", "Discord", "discord"),
+    ("slack", "Slack", "slack"),
+    ("microsoft/teams", "Teams", "teams"),
+    ("code/", "VS Code", "code"),
+    ("spotify", "Spotify", "spotify"),
+    ("steam", "Steam", "steam"),
+];
+
+/// Which running programs these files belong to.
+fn programs_behind(paths: &[PathBuf]) -> Vec<String> {
+    if paths.is_empty() {
+        return Vec::new();
+    }
+    let mut suspects: Vec<(&str, &str)> = Vec::new();
+    for p in paths {
+        let low = p.to_string_lossy().replace('\\', "/").to_lowercase();
+        for (part, name, process) in WRITERS {
+            if low.contains(part) && !suspects.contains(&(*name, *process)) {
+                suspects.push((name, process));
+            }
+        }
+    }
+    if suspects.is_empty() {
+        return Vec::new();
+    }
+    let Ok(sys) = sysinfo::System::new_all() else {
+        return Vec::new();
+    };
+    let running: HashSet<String> = sys
+        .processes()
+        .values()
+        .map(|p| {
+            p.name()
+                .to_string_lossy()
+                .to_lowercase()
+                .trim_end_matches(".exe")
+                .to_string()
+        })
+        .collect();
+    suspects
+        .into_iter()
+        .filter(|(_, process)| running.contains(*process))
+        .map(|(name, _)| name.to_string())
+        .collect()
+}
+
 /// On other systems no list of the Windows bin exists.
 #[cfg(target_os = "windows")]
 type BinList = BinEntry;
@@ -2637,7 +2897,10 @@ fn reconcile_report_with_batch_records(
 
     for rec in records {
         let key = normalize_cmp_path(&rec.original_path);
-        if rec.status == "trashed" || rec.status == "no_longer_present" {
+        if matches!(
+            rec.status.as_str(),
+            "trashed" | "deleted" | "no_longer_present"
+        ) {
             removed_keys.insert(key);
         } else if rec.item_state == "InUseSkipped" {
             in_use_keys.insert(key);
@@ -5583,6 +5846,7 @@ mod tests {
                     confirmed_by_user: true,
                     allow_yellow_items: true,
                     operation_id: None,
+                    for_good: false,
                     items: vec![CleanerExecuteItemInput {
                         path: scan_root
                             .join("sneaky_symlink.tmp")
@@ -5613,6 +5877,7 @@ mod tests {
                 confirmed_by_user: true,
                 allow_yellow_items: true,
                 operation_id: None,
+                for_good: false,
                 items: vec![CleanerExecuteItemInput {
                     path: dup_b_cand.path.clone(),
                     expected_size_bytes: dup_b_cand.logical_bytes,
@@ -5643,6 +5908,7 @@ mod tests {
                 confirmed_by_user: true,
                 allow_yellow_items: false,
                 operation_id: Some("op-single-green-1".into()),
+                for_good: false,
                 items: vec![CleanerExecuteItemInput {
                     path: green_cand.path.clone(),
                     expected_size_bytes: green_cand.logical_bytes,
@@ -5715,6 +5981,7 @@ mod tests {
                 confirmed_by_user: true,
                 allow_yellow_items: true,
                 operation_id: None,
+                for_good: false,
                 items: vec![CleanerExecuteItemInput {
                     path: format!("{}/../../outside.txt", cache_dir.display()),
                     expected_size_bytes: 10,
@@ -5805,6 +6072,7 @@ mod tests {
                 confirmed_by_user: true,
                 allow_yellow_items: false,
                 operation_id: Some("op-batch-1499".into()),
+                for_good: false,
                 items: exec_inputs.clone(),
             })
             .unwrap();
@@ -5843,6 +6111,7 @@ mod tests {
                 confirmed_by_user: true,
                 allow_yellow_items: false,
                 operation_id: Some("op-batch-1499".into()),
+                for_good: false,
                 items: exec_inputs,
             })
             .unwrap();
@@ -5909,6 +6178,7 @@ mod tests {
         let t0 = Instant::now();
         let res = mgr
             .execute_trash_cleanup(CleanerExecuteRequest {
+                for_good: false,
                 confirmed_by_user: true,
                 allow_yellow_items: false,
                 operation_id: Some("op-ff-5000".into()),
@@ -6009,6 +6279,73 @@ mod tests {
             bin_report.is_err() || bin_report.unwrap().candidates.is_empty(),
             "recycle bin root must never produce findings"
         );
+    }
+
+    #[test]
+    fn what_is_safe_goes_for_good_and_the_rest_to_the_bin() {
+        let (tmp, mgr, trash_dir) = make_test_cleaner();
+        // SAFETY: the tests of the cleaner run one after the other.
+        unsafe { std::env::set_var("NEXUS_TRASH_DIR", &trash_dir) };
+        let root = tmp.path().join("box");
+        let cache = root.join(".npm/_cacache/content-v2");
+        fs::create_dir_all(&cache).unwrap();
+        for i in 0..40 {
+            fs::write(cache.join(format!("{i}.bin")), vec![i as u8; 4096]).unwrap();
+        }
+        let own = root.join("holiday.bak");
+        fs::write(&own, vec![7u8; 9000]).unwrap();
+        let report = mgr
+            .run_scan_blocking(CleanerScanRequest {
+                custom_roots: vec![root.to_string_lossy().to_string()],
+                include_system_temp_and_caches: false,
+                include_downloads_review: false,
+                include_duplicates: false,
+                min_large_file_mb: Some(100),
+            })
+            .unwrap();
+        let item = |path: String, tier: &str, size: u64, at: u64| CleanerExecuteItemInput {
+            path,
+            expected_size_bytes: size,
+            expected_modified_unix_ms: at,
+            risk_tier: tier.into(),
+            category: "x".into(),
+            rule_id: "x".into(),
+        };
+        let mut items: Vec<_> = report
+            .candidates
+            .iter()
+            .filter(|c| c.risk_tier == "GREEN")
+            .map(|c| item(c.path.clone(), "GREEN", c.logical_bytes, c.modified_unix_ms))
+            .collect();
+        assert_eq!(items.len(), 40);
+        // The page says this one is safe. The engine knows better.
+        let at = fs::metadata(&own)
+            .unwrap()
+            .modified()
+            .unwrap()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
+        items.push(item(own.to_string_lossy().to_string(), "GREEN", 9000, at));
+        let r = mgr
+            .execute_trash_cleanup(CleanerExecuteRequest {
+                confirmed_by_user: true,
+                allow_yellow_items: true,
+                operation_id: None,
+                for_good: true,
+                items,
+            })
+            .unwrap();
+        assert_eq!((r.deleted_count, r.came_back), (40, 0));
+        assert_eq!(r.deleted_bytes, 40 * 4096);
+        assert_eq!(r.moved_count, 41);
+        assert_eq!(fs::read_dir(&cache).unwrap().count(), 0, "gone at once");
+        assert!(!own.exists());
+        let kept: Vec<_> = r.records.iter().filter(|x| x.status == "trashed").collect();
+        assert_eq!(kept.len(), 1, "only the person's own file lies in the bin");
+        assert_eq!(kept[0].item_name, "holiday.bak");
+        let batch = &mgr.list_batches(5).unwrap()[0];
+        assert_eq!(batch.count, 41);
     }
 
     /// The `$I…` file Windows 10 writes for a removed file.
@@ -6225,6 +6562,7 @@ mod tests {
                 confirmed_by_user: true,
                 allow_yellow_items: true,
                 operation_id: None,
+                for_good: false,
                 items: names.iter().map(|n| item(n)).collect(),
             })
             .unwrap()

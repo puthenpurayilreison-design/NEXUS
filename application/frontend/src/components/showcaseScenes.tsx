@@ -40,7 +40,7 @@ export const Photo: React.FC<{ w?: number; h?: number; id: string; warm?: boolea
 
 export const Chip: React.FC<{ text: string; tone: string; w?: number }> = ({ text, tone, w = 44 }) => (
   <g>
-    <rect x={-w / 2} y="-10" width={w} height="20" rx="10" fill={tone} />
+    <rect x={-w / 2} y="-10" width={w} height="20" rx="10" style={{ fill: `color-mix(in srgb, ${tone} 64%, #0b1020)` }} />
     <text textAnchor="middle" y="4" className="sc-chip">{text}</text>
   </g>
 );

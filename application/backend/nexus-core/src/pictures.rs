@@ -790,3 +790,32 @@ pub(crate) mod tests {
         assert_eq!(optimize_png(b"not a png".to_vec()), b"not a png".to_vec());
     }
 }
+
+/// A picture from memory, turned the right way up. Nothing touches the disk. `most` is the
+/// longest side that is accepted: a small file can unpack into an enormous picture.
+pub(crate) fn from_memory(
+    bytes: &[u8],
+    most: u32,
+) -> NexusResult<(DynamicImage, image::ImageFormat)> {
+    let no = |m: &str| NexusError::Validation(m.into());
+    let mut r = ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| no("This file is not a picture NEXUS can read."))?;
+    let format = r.format().ok_or_else(|| {
+        no("This file is not a picture NEXUS can read. Use JPG, PNG, WebP, GIF, BMP or TIFF.")
+    })?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(most);
+    limits.max_image_height = Some(most);
+    limits.max_alloc = Some(768 * 1024 * 1024);
+    r.limits(limits);
+    let bad = |e: image::ImageError| match e {
+        image::ImageError::Limits(_) => no("This picture has too many pixels."),
+        _ => no("This picture is damaged and cannot be read."),
+    };
+    let mut dec = r.into_decoder().map_err(bad)?;
+    let turn = dec.orientation().unwrap_or(Orientation::NoTransforms);
+    let mut image = DynamicImage::from_decoder(dec).map_err(bad)?;
+    image.apply_orientation(turn);
+    Ok((image, format))
+}

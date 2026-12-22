@@ -215,7 +215,9 @@ export class LivingArtEngine {
     if (!glCanvas) return;
     this.nvt3dInitStarted = true;
     this.init3dAt = performance.now();
-    void createNvt3dEngine(glCanvas, this.tier)
+    // The page arrives first: building a world at the same time made its movement stop.
+    void new Promise<void>((go) => window.setTimeout(() => window.requestIdleCallback(() => go(), { timeout: 400 }), 420))
+      .then(() => (this.disposed ? null : createNvt3dEngine(glCanvas, this.tier)))
       .then((host) => {
         if (this.disposed) {
           host?.dispose();

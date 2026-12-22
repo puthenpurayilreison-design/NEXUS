@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Flag, useLanded } from '../../components/sea';
+import { nextActions, NextSteps } from '../../components/NextSteps';
 import { SPRING } from '../../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CircleAlert, Download, Eye, FolderOpen, ListX, RotateCcw, Square, Trash2 } from 'lucide-react';
@@ -12,7 +14,8 @@ import { isMotionDisabled } from '../../utils/motion';
 import { FileThumb } from './FileThumb';
 import type { Kind } from './formats';
 
-export type Notify = (msg: string, tone?: 'success' | 'error' | 'info') => void;
+/** `as`: the sign and the title it has in the island, for what is not just "done". */
+export type Notify = (msg: string, tone?: 'success' | 'error' | 'info', as?: { kind: string; title: string; open?: () => void }) => void;
 
 export const said = (e: unknown, other: string): string => (e instanceof Error ? e.message.replace(/^\w+ error: /i, '') : other);
 
@@ -71,6 +74,8 @@ const FIRST = 24;
 const LOOKS = new Set(['video', 'audio', 'image', 'pdf']);
 const READS = new Set(['txt', 'csv', 'md', 'log', 'tsv']);
 
+const nameOf = (j: FileJob): string => j.path.split(/[\\/]/).pop() || j.title;
+
 export const JobList: React.FC<{
   jobs: FileJob[];
   /** "converter" or "compressor": the commands have the same endings. */
@@ -88,6 +93,8 @@ export const JobList: React.FC<{
   if (toDelete) shownDelete.current = toDelete;
   const [all, setAll] = useState(false);
   const still = isMotionDisabled();
+
+  const landed = useLanded(jobs.map((j) => ({ id: j.id, done: j.state === 'done' })));
 
   const send = async (cmd: string, args: Record<string, unknown>, wrong: string): Promise<boolean> => {
     try {
@@ -128,6 +135,7 @@ export const JobList: React.FC<{
       );
     }
     list.push({ id: 'remove', label: 'Remove from the list', icon: ListX, apart: j.state !== 'done' ? undefined : false, run: () => void remove(j, false) });
+    if (j.state === 'done') list.splice(-1, 0, ...nextActions({ path: j.path, name: nameOf(j), size: j.size }, tool, notify));
     if (j.state === 'done') list.push({ id: 'delete', label: 'Delete the file', icon: Trash2, danger: true, run: () => setToDelete(j) });
     return list;
   };
@@ -135,6 +143,7 @@ export const JobList: React.FC<{
   if (!jobs.length) return null;
   const active = jobs.filter((j) => j.state === 'running' || j.state === 'waiting').length;
   const ended = jobs.length - active;
+  const newest = jobs.find((j) => j.state === 'done');
   const shown = all ? jobs : jobs.slice(0, Math.max(FIRST, active));
   return (
     <section className="fw-jobs" data-testid={testId}>
@@ -175,6 +184,7 @@ export const JobList: React.FC<{
                 data-testid={rowTestId}
               >
                 <FileThumb kind={j.kind} ext={j.ext} src={j.picture}>
+                  {landed.has(j.id) && j.state === 'done' && <Flag />}
                   {j.state === 'failed' && (
                     <b className="fw-bad">
                       <CircleAlert className="w-3 h-3" strokeWidth={2.6} />
@@ -207,6 +217,7 @@ export const JobList: React.FC<{
                   )}
                   {!live && <ActionMenu label={`More for ${j.title}`} actions={actions(j)} />}
                 </span>
+                {j === newest && <NextSteps file={{ path: j.path, name: nameOf(j), size: j.size }} from={tool} notify={notify} />}
               </motion.li>
             );
           })}

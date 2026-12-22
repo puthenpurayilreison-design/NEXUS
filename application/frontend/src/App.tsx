@@ -3,6 +3,7 @@ import { WindowLights } from './components/WindowLights';
 import { SPRING } from './utils/motion';
 import React, {
   Suspense,
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -57,6 +58,7 @@ import { IslandView } from './island/IslandView';
 import { island } from './island';
 import { TestBar } from './island/TestBar';
 import { useIslandSources } from './island/sources';
+import { useCountReminders } from './modules/count/reminders';
 import { NotificationPanel } from './components/NotificationPanel';
 import { revealLook } from './utils/reveal';
 import { GlassLights } from './components/GlassLights';
@@ -66,6 +68,10 @@ import { Spotlight } from './components/Spotlight';
 import { subscribeLink, subscribeSettled } from './state/activity';
 import { detectMediaPlatform } from './utils/platformDetect';
 import { handOff } from './utils/handoff';
+import { opened } from './utils/ask';
+import { tellMoment } from './utils/settledMoment';
+import { Moments } from './components/Moment';
+import { saidCopied, watchCopies } from './utils/copied';
 import { watchCalm } from './utils/motion';
 import {
   SidebarNav,
@@ -95,6 +101,7 @@ const MODULE_LOADERS = {
   qr: () => import('./modules/QrStudio').then((m) => ({ default: m.QrStudio })),
   vault: () =>
     import('./modules/PrivateVault').then((m) => ({ default: m.PrivateVault })),
+  count: () => import('./modules/NxCount').then((m) => ({ default: m.NxCount })),
   tempmail: () =>
     import('./modules/TempMail').then((m) => ({ default: m.TempMail })),
   tempnumber: () =>
@@ -107,23 +114,24 @@ const MODULE_LOADERS = {
     import('./modules/SettingsCenter').then((m) => ({ default: m.SettingsCenter })),
 } as const;
 
-const Transfers = React.lazy(MODULE_LOADERS.transfers);
-const AiAssistant = React.lazy(MODULE_LOADERS.ai);
-const MediaDownloader = React.lazy(MODULE_LOADERS.media);
-const NexusLive = React.lazy(MODULE_LOADERS.live);
-const DownloadManager = React.lazy(MODULE_LOADERS.downloads);
-const FileConverter = React.lazy(MODULE_LOADERS.converter);
-const UniversalCompressor = React.lazy(MODULE_LOADERS.compressor);
-const PdfStudio = React.lazy(MODULE_LOADERS['images-pdf']);
-const Security = React.lazy(MODULE_LOADERS.security);
-const ImgWorkshop = React.lazy(MODULE_LOADERS.imgworkshop);
-const QrStudio = React.lazy(MODULE_LOADERS.qr);
-const PrivateVault = React.lazy(MODULE_LOADERS.vault);
-const TempMail = React.lazy(MODULE_LOADERS.tempmail);
-const TempNumber = React.lazy(MODULE_LOADERS.tempnumber);
-const PcAnalyzer = React.lazy(MODULE_LOADERS.analyzer);
-const SystemCleaner = React.lazy(MODULE_LOADERS.cleaner);
-const SettingsCenter = React.lazy(MODULE_LOADERS.settings);
+const Transfers = React.memo(React.lazy(MODULE_LOADERS.transfers));
+const AiAssistant = React.memo(React.lazy(MODULE_LOADERS.ai));
+const MediaDownloader = React.memo(React.lazy(MODULE_LOADERS.media));
+const NexusLive = React.memo(React.lazy(MODULE_LOADERS.live));
+const DownloadManager = React.memo(React.lazy(MODULE_LOADERS.downloads));
+const FileConverter = React.memo(React.lazy(MODULE_LOADERS.converter));
+const UniversalCompressor = React.memo(React.lazy(MODULE_LOADERS.compressor));
+const PdfStudio = React.memo(React.lazy(MODULE_LOADERS['images-pdf']));
+const Security = React.memo(React.lazy(MODULE_LOADERS.security));
+const ImgWorkshop = React.memo(React.lazy(MODULE_LOADERS.imgworkshop));
+const QrStudio = React.memo(React.lazy(MODULE_LOADERS.qr));
+const PrivateVault = React.memo(React.lazy(MODULE_LOADERS.vault));
+const NxCount = React.memo(React.lazy(MODULE_LOADERS.count));
+const TempMail = React.memo(React.lazy(MODULE_LOADERS.tempmail));
+const TempNumber = React.memo(React.lazy(MODULE_LOADERS.tempnumber));
+const PcAnalyzer = React.memo(React.lazy(MODULE_LOADERS.analyzer));
+const SystemCleaner = React.memo(React.lazy(MODULE_LOADERS.cleaner));
+const SettingsCenter = React.memo(React.lazy(MODULE_LOADERS.settings));
 
 function preloadModuleChunk(id: ModuleId) {
   if (id === 'home') return;
@@ -146,6 +154,9 @@ interface UiToast {
 }
 
 import { NAV_GROUPS, NAV_ITEMS } from './navItems';
+import { liquidRef } from './utils/liquid';
+
+const paneOfBar = liquidRef({ edge: 13, bend: 40, blur: 5 });
 
 /** Names that fit under an icon on a phone. */
 const SHORT_LABEL: Partial<Record<ModuleId, string>> = { media: 'Media', downloads: 'Downloads', vault: 'Vault', cleaner: 'Cleaner', converter: 'Converter' };
@@ -175,6 +186,9 @@ function resolveRouteFromHash(rawHash: string): {
   }
   if (clean === 'tempmail' || clean === 'tempalias' || clean === 'temp-alias' || clean === 'temp-mail' || clean === 'disposable-mail') {
     return { moduleId: 'tempmail' };
+  }
+  if (['count', 'nx-count', 'nxcount', 'countdown', 'countdowns'].includes(clean)) {
+    return { moduleId: 'count' };
   }
   if (clean === 'analyzer' || clean === 'pc-analyzer') {
     return { moduleId: 'analyzer' };
@@ -261,7 +275,8 @@ export const App: React.FC = () => {
     initialRoute.moduleId || 'home'
   );
   const [bellPulseSeq, setBellPulseSeq] = useState(0);
-  const navDelayTimerRef = useRef<number | null>(null);
+  const activeModuleRef = useRef(activeModule);
+  activeModuleRef.current = activeModule;
   /** 1 when the next page stands below in the sidebar, -1 when above. */
   const pageWay = useRef<1 | -1>(1);
   /** For effects that run before the function below exists. */
@@ -282,13 +297,12 @@ export const App: React.FC = () => {
         ensureAltroRevealed(target.moduleId);
       }
       if (target.moduleId) {
-        if (navDelayTimerRef.current !== null) {
-          window.clearTimeout(navDelayTimerRef.current);
-          navDelayTimerRef.current = null;
-        }
-        setPendingModule(target.moduleId);
-        setActiveModule(target.moduleId);
-        if (target.pdfTab) setPdfInitialTab(target.pdfTab);
+        const next = target.moduleId, tab = target.pdfTab;
+        setPendingModule(next);
+        startTransition(() => {
+          setActiveModule(next);
+          if (tab) setPdfInitialTab(tab);
+        });
       }
     };
     window.addEventListener('hashchange', onHashChange);
@@ -308,9 +322,6 @@ export const App: React.FC = () => {
     return () => {
       window.removeEventListener('hashchange', onHashChange);
       window.clearTimeout(warmTimer);
-      if (navDelayTimerRef.current !== null) {
-        window.clearTimeout(navDelayTimerRef.current);
-      }
     };
   }, []);
 
@@ -394,6 +405,7 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => startPointerLight(), []);
+  useEffect(() => watchCopies(), []);
 
   // Global Spotlight Search
   const [searchOpen, setSearchOpen] = useState(false);
@@ -421,7 +433,7 @@ export const App: React.FC = () => {
   }, [settings.notifications_enabled]);
 
   const notify = useCallback(
-    (message: string, tone: 'success' | 'error' | 'info' = 'info') => {
+    (message: string, tone: 'success' | 'error' | 'info' = 'info', as?: { kind: string; title: string; open?: () => void }) => {
       const entry: UiToast = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         title:
@@ -434,11 +446,12 @@ export const App: React.FC = () => {
       };
       setNotifications((prev) => [entry, ...prev].slice(0, 50));
       if (islandRef.current && (notificationsEnabledRef.current || tone === 'error')) {
-        const short = tone !== 'error' && message.length < 64;
+        const short = !as && tone !== 'error' && message.length < 64;
         island.alert({
           id: `note:${tone}:${message}`,
-          kind: tone === 'success' ? 'done' : tone === 'error' ? 'error' : 'note',
-          title: short ? message : entry.title,
+          open: as?.open,
+          kind: as ? as.kind : tone === 'success' ? 'done' : tone === 'error' ? 'error' : 'note',
+          title: as?.title ?? (short ? message : entry.title),
           text: short ? undefined : message,
           ttl: Math.min(9000, (tone === 'error' ? 5200 : 2800) + Math.max(0, message.length - 60) * 35),
         });
@@ -523,6 +536,8 @@ export const App: React.FC = () => {
     () => subscribeSettled(() => window.setTimeout(loadNotifications, 250)),
     [loadNotifications]
   );
+
+  useEffect(() => subscribeSettled((s) => void tellMoment(s)), []);
 
   // Load persisted settings, SQLite notifications & dashboard overview on startup
   useEffect(() => {
@@ -811,6 +826,7 @@ export const App: React.FC = () => {
         notify(`${label} could not be copied.`, 'error');
         return;
       }
+      saidCopied();
       secretRef.current = { text, native };
       stopClipboardClock();
       setClipboardDue(false);
@@ -841,6 +857,7 @@ export const App: React.FC = () => {
 
   const aiSnap = useNexusAiStore();
   useIslandSources({ on: islandOn, writing: aiSnap.generating, page: pendingModule, clipboard: clipboardRemaining > 0 ? clipboardClock : null, wipeClipboard: clearSensitiveClipboardNow, go: (m) => navigateRef.current(m) });
+  useCountReminders(settings.notifications_enabled, islandOn, (id) => { handOff({ module: 'count', intent: `show:${id}` }); navigateRef.current('count'); }, loadNotifications);
   const [islandTest, setIslandTest] = useState(false);
   useEffect(() => {
     const show = () => setIslandTest(true);
@@ -950,41 +967,44 @@ export const App: React.FC = () => {
 
   const navigateToModule = useCallback(
     (nextId: ModuleId) => {
+      opened(nextId);
       if (ALTRO_MODULE_IDS.includes(nextId)) {
         altroNavIntentRef.current = true;
         ensureAltroRevealed(nextId);
       }
       preloadModuleChunk(nextId);
       if (disableMotion) {
-        if (navDelayTimerRef.current !== null) {
-          window.clearTimeout(navDelayTimerRef.current);
-          navDelayTimerRef.current = null;
-        }
         setPendingModule(nextId);
         setActiveModule(nextId);
         mainScrollRef.current?.scrollTo({ top: 0 });
         return;
       }
-      pageWay.current = navIndex(nextId) >= navIndex(activeModule) ? 1 : -1;
+      pageWay.current = navIndex(nextId) >= navIndex(activeModuleRef.current) ? 1 : -1;
       setPendingModule(nextId);
-      if (nextId === activeModule) {
+      if (nextId === activeModuleRef.current) {
         mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-      if (navDelayTimerRef.current !== null) {
-        window.clearTimeout(navDelayTimerRef.current);
-      }
-      navDelayTimerRef.current = window.setTimeout(() => {
-        navDelayTimerRef.current = null;
-        setActiveModule(nextId);
-        mainScrollRef.current?.scrollTo({ top: 0 });
-      }, 0);
+      // The sidebar answers at once. The next page is built in small pieces, and the one you leave stays
+      // until it is ready: no empty moment, and nothing on the screen stops while it is built.
+      startTransition(() => setActiveModule(nextId));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeModule, disableMotion, ensureAltroRevealed]
+    [disableMotion, ensureAltroRevealed]
   );
+  // A new page begins at its top, in the same picture in which it appears.
+  useLayoutEffect(() => {
+    mainScrollRef.current?.scrollTo({ top: 0 });
+  }, [activeModule]);
 
+  const openAbout = useCallback(() => setAboutOpen(true), []);
   navigateRef.current = navigateToModule;
+  // The address follows the page. An old one stayed there, and then a tool that sends you to that same page
+  // ("Send with a link", "Make a PDF") changed nothing, because the address was already that.
+  useEffect(() => {
+    const { hash, pathname, search } = window.location;
+    if (hash && resolveRouteFromHash(hash).moduleId !== pendingModule) window.history.replaceState(null, '', `${pathname}${search}#${pendingModule}`);
+  }, [pendingModule]);
 
   // r31.1: modules living inside the collapsible OTHER section auto-expand it
   // whenever they become the target — user navigation AND deep links (#hash
@@ -1108,7 +1128,7 @@ export const App: React.FC = () => {
       <div className="flex-1 flex flex-col h-full min-w-0 relative z-10 nexus-tabbar-pad">
         <header data-surface="liquid-glass-topbar" className="nx-bar" data-over={under || undefined}>
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <button type="button" data-testid="global-search-trigger" aria-label="Search NEXUS" className="nx-search" onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setSearchOpen(true); }}>
+            <button type="button" data-testid="global-search-trigger" aria-label="Search NEXUS" ref={paneOfBar} className="nx-search" onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setSearchOpen(true); }}>
               <Search size={15} /><span>Search or paste a link</span><kbd>Ctrl K</kbd>
             </button>
             {/* The name of the page comes up here when its title has scrolled away. */}
@@ -1144,7 +1164,7 @@ export const App: React.FC = () => {
               </button>
             )}
 
-            <div className="nx-bar-group relative">
+            <div ref={paneOfBar} className="nx-bar-group relative">
             <div ref={themeMenuRef}>
               <motion.button
                 type="button"
@@ -1393,6 +1413,7 @@ export const App: React.FC = () => {
                     notify={notify}
                   />
                 )}
+                {activeModule === 'count' && <NxCount notify={notify} />}
                 {activeModule === 'tempmail' && (
                   <TempMail
                     settings={settings}
@@ -1420,7 +1441,7 @@ export const App: React.FC = () => {
                     settings={settings}
                     onSettingsUpdated={setSettings}
                     notify={notify}
-                    onOpenAbout={() => setAboutOpen(true)}
+                    onOpenAbout={openAbout}
                   />
                 )}
                 </ToolCascadeStage>
@@ -1436,6 +1457,10 @@ export const App: React.FC = () => {
         onClose={closeSearch}
         pages={nav.items}
         onOpenPage={navigateToModule}
+        onTheme={() => void quickToggleTheme()}
+        onAbout={openAbout}
+        onSecret={(text, label) => void handleSensitiveCopy(text, label)}
+        notify={notify}
         onOpenLink={(url, module) => {
           handOff({ module, url });
           navigateToModule(module);
@@ -1453,6 +1478,8 @@ export const App: React.FC = () => {
                 );
               })
               .catch(() => {});
+          } else if (r.kind === 'Countdown' || r.kind === 'Document') {
+            handOff({ module: r.kind === 'Document' ? 'vault' : 'count', intent: `show:${r.id}` });
           } else if (r.kind === 'Media') {
             handOff({ module: 'media', intent: `show:${r.id}` });
           }
@@ -1469,6 +1496,8 @@ export const App: React.FC = () => {
           nexusRpc('notifications_clear').catch(() => {});
         }}
       />
+
+      <Moments />
 
       {/* About NEXUS & Credits Modal */}
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />

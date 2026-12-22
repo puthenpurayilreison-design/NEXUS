@@ -1,4 +1,5 @@
 /** PDF Studio, To pictures: chosen pages become PNG, JPG or WEBP at the chosen sharpness. */
+import { Tide } from '../../components/sea';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import type { PdfImagesExportResult, RenderedPdfPageInput } from '../../types/nexus';
@@ -224,9 +225,7 @@ export const ExportTab: React.FC<TabProps> = ({ active, incoming, over, look, on
             <button type="button" className="md-link" onClick={() => (stop.current = true)}>
               Stop
             </button>
-            <i>
-              <b style={{ transform: `scaleX(${(done ?? 0) / Math.max(1, list.length)})` }} />
-            </i>
+            <Tide share={(done ?? 0) / Math.max(1, list.length)} />
           </div>
         ) : (
           <GlassButton variant="primary" size="lg" className="w-full" testId="run-pdf-to-images-btn" disabled={!picked.size || Boolean(bad)} onClick={() => void run()}>

@@ -1,4 +1,4 @@
-/** Private Vault page: the closed gate, then groups, list and detail of the entries. Parts in modules/vault/. */
+/** Private Vault page: the closed gate, then the passwords (groups, list, detail) or the DOCUMENTS. Parts in modules/vault/. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArchiveRestore, CircleAlert, Download, FileUp, FolderPlus, KeyRound, LifeBuoy, Lock, LockKeyhole, Plus, Search, ShieldAlert, Star, type LucideIcon } from 'lucide-react';
@@ -6,11 +6,14 @@ import type { AppSettings, VaultItem, VaultStatus } from '../types/nexus';
 import { nexusRpc } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
 import { Win } from '../components/Win';
-import { ConfirmDialog, GlassButton } from '../components/GlassUI';
+import { ConfirmDialog, GlassButton, SegmentedGlassBar } from '../components/GlassUI';
+import { useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
-import { said } from './files/JobList';
+import { said, type Notify } from './files/JobList';
 import { Avatar, Detail } from './vault/Detail';
 import { Editor } from './vault/Editor';
+import { Documents } from './vault/Documents';
+import { Doors } from './vault/Doors';
 import { Gate } from './vault/Gate';
 import { KeySheet, Sheets, type Sheet } from './vault/Sheets';
 import { healthOf, whoOf } from './vault/model';
@@ -20,7 +23,7 @@ interface Props {
   initialStatus?: VaultStatus | null;
   onCopySensitive: (text: string, label: string) => void;
   onVaultStateChanged: () => void;
-  notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
+  notify: Notify;
 }
 
 /** 'all', 'starred', 'check', or "c:" and "f:" with a category or a folder. */
@@ -47,6 +50,19 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
   const root = useRef<HTMLDivElement>(null);
   const still = isMotionDisabled();
   const open = Boolean(status?.unlocked);
+  // The door is seen opening only when it was closed in front of you.
+  const [doors, setDoors] = useState(false);
+  const [part, setPart] = useState<'passwords' | 'documents'>('passwords');
+  const [adding, setAdding] = useState(0);
+  // A copy that was restored may have brought documents: they are read again.
+  const [round, setRound] = useState(0);
+  const [showDoc, setShowDoc] = useState<string | null>(null);
+  useHandoff('vault', (h) => {
+    if (!h.intent?.startsWith('show:')) return;
+    setPart('documents');
+    setShowDoc(h.intent.slice(5));
+    setRound((n) => n + 1);
+  });
 
   const refresh = useCallback(async () => {
     try {
@@ -91,7 +107,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
         wipe();
         setStatus(now);
         onVaultStateChanged();
-        notify('The vault locked itself.', 'info');
+        notify('Nothing in it can be read now.', 'info', { kind: 'vault', title: 'The vault locked itself' });
       } catch {
         // The next look will tell.
       }
@@ -158,6 +174,12 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
       notify(said(e, 'The vault could not be locked.'), 'error');
     }
   };
+  /** The vault had locked itself while a document was open. */
+  const locked = async () => {
+    wipe();
+    await refresh();
+    onVaultStateChanged();
+  };
   const star = async (i: VaultItem) => {
     try {
       await nexusRpc('vault_upsert_item', { id: i.id, category: i.category, folder: i.folder, favorite: !i.favorite, tags: i.tags, data: i.data });
@@ -202,24 +224,39 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
   return (
     <div className="vt" ref={root}>
       <KeySheet issued={issued} onCopy={onCopySensitive} onDone={() => setIssued(null)} />
-      <Sheets sheet={sheet} notify={notify} onClose={() => setSheet(null)} onKey={setIssued} onChanged={refresh} />
+      <Sheets sheet={sheet} notify={notify} onClose={() => setSheet(null)} onKey={setIssued} onChanged={async () => { await refresh(); setRound((n) => n + 1); }} />
       {!open ? (
         <Gate
           status={status}
           onKey={setIssued}
           onOpened={async () => {
+            // A new vault shows its recovery key first: no door in front of that.
+            if (!still && status.initialized) setDoors(true);
             await refresh();
             onVaultStateChanged();
           }}
         />
       ) : (
-        <motion.div className="vt-open" data-testid="vault-unlocked-workspace" initial={still ? false : { opacity: 0, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: still ? 0 : 0.22 }}>
+        <motion.div className="vt-open" data-testid="vault-unlocked-workspace" initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: still ? 0 : 0.16 }}>
+          {doors && <Doors onGone={() => setDoors(false)} />}
           <Win
             left={<div><h2>Private Vault</h2><p>Locks itself after {status.auto_lock_minutes} {status.auto_lock_minutes === 1 ? 'minute' : 'minutes'} without use</p></div>}
+            middle={
+              <SegmentedGlassBar<'passwords' | 'documents'>
+                layoutId="vault-part"
+                size="sm"
+                ariaLabel="Part of the vault"
+                value={part}
+                onChange={(p) => (setShowDoc(null), setPart(p))}
+                options={[{ id: 'passwords', label: 'Passwords', testId: 'vault-part-passwords' }, { id: 'documents', label: 'DOCUMENTS', testId: 'vault-part-documents' }]}
+              />
+            }
             right={
               <>
-                <button type="button" className="nx-win-do" data-testid="vault-new-item-btn" onClick={() => setEditing({ item: null })}><Plus size={16} /> <span>New entry</span></button>
-                <button type="button" className="nx-win-do" data-quiet="true" data-testid="vault-lock-btn" onClick={() => void lock()}><Lock size={15} /> <span>Lock</span></button>
+                {part === 'documents'
+                  ? <button type="button" className="nx-win-do" aria-label="New document" data-testid="doc-new" onClick={() => setAdding((n) => n + 1)}><Plus size={16} /> <span>New document</span></button>
+                  : <button type="button" className="nx-win-do" aria-label="New entry" data-testid="vault-new-item-btn" onClick={() => setEditing({ item: null })}><Plus size={16} /> <span>New entry</span></button>}
+                <button type="button" className="nx-win-do" data-quiet="true" aria-label="Lock" data-testid="vault-lock-btn" onClick={() => void lock()}><Lock size={15} /> <span>Lock</span></button>
                 <ActionMenu
                   label="More for the vault"
                   testId="vault-more"
@@ -247,7 +284,9 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
             </div>
           )}
 
-          {items.length === 0 ? (
+          {part === 'documents' ? (
+            <Documents key={round} hidden={settings.redact_previews} notify={notify} adding={adding} onCopy={onCopySensitive} onLocked={() => void locked()} first={showDoc} />
+          ) : items.length === 0 ? (
             <div className="md-empty">
               <KeyRound className="w-9 h-9" strokeWidth={1.5} />
               <h3>Your vault is open and empty</h3>

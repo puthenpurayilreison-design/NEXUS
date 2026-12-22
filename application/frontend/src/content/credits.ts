@@ -45,6 +45,7 @@ export const OPEN_SOURCE: { name: string; does: string; license: string }[] = [
   { name: 'oxipng', does: 'Smaller PNG pictures', license: 'MIT' },
   { name: 'mozjpeg', does: 'Smaller JPEG pictures', license: 'BSD' },
   { name: 'RustCrypto', does: 'Argon2id and XChaCha20 for Vault and Security', license: 'MIT / Apache-2.0' },
+  { name: 'TMDB', does: 'Film data in NX COUNT. This product uses the TMDB API but is not endorsed or certified by TMDB.', license: 'API terms' },
   { name: 'React', does: 'The window you are looking at', license: 'MIT' },
   { name: 'Tokio and axum', does: 'The engine underneath', license: 'MIT' },
   { name: 'Lucide', does: 'The icons', license: 'ISC' },

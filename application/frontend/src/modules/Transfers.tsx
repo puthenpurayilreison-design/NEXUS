@@ -1,6 +1,7 @@
 /** Send a picked file or a completed download, then share its expiring link. */
+import { Tide } from '../components/sea';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Copy, Link2, QrCode, Send, Trash2, Upload } from 'lucide-react';
+import { Copy, FileCheck2, Link2, QrCode, Send, Trash2, Upload } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { copyTextToClipboard, formatBytes, formatEta, formatSpeed, nexusRpc, stageWorkspaceFile } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
@@ -45,6 +46,18 @@ async function copy(url: string) {
   const ok = await copyTextToClipboard(url);
   island.alert({ kind: ok ? 'clipboard' : 'error', title: ok ? 'Ready, link copied' : 'Could not copy the link' });
 }
+/** Rings that spread from the file, like a sonar: still while nothing goes out. The arc is what has really been sent. */
+const Sonar = ({ state, part }: { state: 'idle' | 'ready' | 'sending'; part: number | null }) => (
+  <span className="tr-sonar" data-state={state} aria-hidden="true">
+    <i /><i /><i />
+    <svg viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="38" />
+      {part !== null && <circle cx="60" cy="60" r="38" pathLength={100} strokeDasharray={`${Math.min(100, part * 100)} 100`} data-part="true" transform="rotate(-90 60 60)" />}
+    </svg>
+    <b key={state}>{state === 'ready' ? <FileCheck2 className="nx-draw" strokeWidth={1.7} /> : state === 'sending' ? <Send className="nx-draw" strokeWidth={1.7} /> : <Upload strokeWidth={1.7} />}</b>
+  </span>
+);
+
 export function Transfers() {
   const [status, setStatus] = useState<Status | null>(null),
     [jobs, setJobs] = useState<Transfer[]>([]),
@@ -128,6 +141,7 @@ export function Transfers() {
   }, [load, uploading]);
   useHandoff('transfers', (h) => {
     if (h.transfer) setPicked(h.transfer);
+    else choose(h.files?.[0]);
   });
   const choose = (f: File | undefined) => {
     if (f && !sending.current) {
@@ -178,6 +192,7 @@ export function Transfers() {
     setError('');
     void fn().catch((e) => setError(say(e)));
   };
+  const sendingNow = jobs.find((j) => j.status === 'uploading');
   return (
     <div className="fw">
       <Win middle={<h2>NEXUS Transfers</h2>} right={<span className="tr-bar-note">Links expire on their own</span>}>
@@ -193,7 +208,7 @@ export function Transfers() {
                 }}
               >
                 <div className="tr-pick">
-                  <Upload aria-hidden="true" />
+                  <Sonar state={sendingNow ? 'sending' : picked ? 'ready' : 'idle'} part={sendingNow ? sendingNow.sent / Math.max(1, sendingNow.size) : stage} />
                   <strong>{picked?.name || 'Drop a file here'}</strong>
                   <small>{picked ? formatBytes(picked.size) : 'Anyone with the link can open it.'}</small>
                   <input
@@ -238,9 +253,7 @@ export function Transfers() {
                 )}
                 {stage !== null && (
                   <>
-                    <label>
-                      Reading file <progress value={stage} max={1} />
-                    </label>
+                    <span className="tr-reading">Reading the file <Tide label="Reading the file" share={stage} /></span>
                     <GlassButton onClick={() => abort.current?.abort()}>Cancel</GlassButton>
                   </>
                 )}
@@ -295,7 +308,7 @@ export function Transfers() {
                   </Row>
                   {r.status === 'uploading' && (
                     <div className="tr-progress">
-                      <progress aria-label="Bytes sent" value={r.sent} max={r.size} data-testid="transfers-progress" />
+                      <Tide label="Bytes sent" share={r.size ? r.sent / r.size : null} testId="transfers-progress" />
                       <small>
                         {formatBytes(r.sent)} / {formatBytes(r.size)}
                         {r.speed_bps

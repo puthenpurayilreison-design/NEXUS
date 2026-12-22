@@ -1,1 +1,0 @@
-export{K as prepare}from"./procedural-animals-BGklZKXL.js";

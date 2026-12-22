@@ -65,8 +65,8 @@ export type Sheet = 'password' | 'key' | 'copy' | 'restore' | 'import' | 'catego
 const TITLES: Record<Sheet, [string, string]> = {
   password: ['Change the password', 'Your entries and the recovery key stay as they are.'],
   key: ['New recovery key', 'The old key stops working at once.'],
-  copy: ['Save a copy', 'One file with all your entries, locked with a password of its own.'],
-  restore: ['Restore a copy', 'Adds what is missing here. Entries you changed since then stay.'],
+  copy: ['Save a copy', 'One file with all your entries and documents, locked with a password of its own.'],
+  restore: ['Restore a copy', 'Adds the entries and documents missing here. What you changed since then stays.'],
   import: ['Import passwords', 'From the CSV file of Chrome, Edge, Firefox, Safari, Bitwarden and others.'],
   category: ['New category', 'It appears in the list beside your entries.'],
 };

@@ -1,7 +1,7 @@
 {
   "name": "nexus-frontend",
   "private": true,
-  "version": "1.0.69",
+  "version": "1.0.70",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
@@ -61,6 +61,7 @@
   },
   "devDependencies": {
     "@imgly/background-removal-data": "^1.4.5",
+    "@noble/ciphers": "^2.5.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
@@ -68,6 +69,7 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "esbuild": "^0.28.2",
+    "hash-wasm": "^4.13.0",
     "playwright": "^1.66.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",

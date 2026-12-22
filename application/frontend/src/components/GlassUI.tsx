@@ -1,4 +1,5 @@
 /** The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. */
+import { Busy } from './sea';
 import React, {
   useEffect,
   useId,
@@ -1254,7 +1255,7 @@ export const GlassButton: React.FC<
         />
       )}
       {loading ? (
-        <span className="relative z-10 h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0" />
+        <Busy size={16} className="relative z-10" />
       ) : (
         icon && <span className="relative z-10 inline-flex items-center justify-center shrink-0">{icon}</span>
       )}

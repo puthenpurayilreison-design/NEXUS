@@ -11,6 +11,7 @@
 [data-tool='imgworkshop'] { --tile-a: #ff8ad8; --tile-b: #8b5cf6; }
 [data-tool='security'] { --tile-a: #5fd0a4; --tile-b: #0f8f6a; }
 [data-tool='vault'] { --tile-a: #8289f7; --tile-b: #4a45c6; }
+[data-tool='count'] { --tile-a: #ff9a6b; --tile-b: #d2456a; }
 [data-tool='cleaner'] { --tile-a: #45cee2; --tile-b: #0c8bab; }
 [data-tool='settings'] { --tile-a: #a3a9b5; --tile-b: #626976; }
 [data-tool='live'] { --tile-a: #5d6480; --tile-b: #252a3d; }
@@ -145,14 +146,14 @@ main.nx-main :is(.st-nav, .pd-side) { top: 0; }
 .nx-win .tn-list > ul:not([data-testid='tempnumber-country-grid']) { flex: none; overflow: visible; }
 
 /* Eight colours for names, as in an address book. */
-.vt-avatar[data-tint] { --a: #6aa8ff; --b: #2767dc; color: #fff; background: linear-gradient(180deg, var(--a), var(--b)); box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.4); }
-.vt-avatar[data-tint='1'] { --a: #b98bff; --b: #7443d8; }
-.vt-avatar[data-tint='2'] { --a: #4fce90; --b: #16824d; }
-.vt-avatar[data-tint='3'] { --a: #ff8a7a; --b: #d13a37; }
-.vt-avatar[data-tint='4'] { --a: #ffae57; --b: #c96308; }
-.vt-avatar[data-tint='5'] { --a: #ff8abb; --b: #c9326f; }
-.vt-avatar[data-tint='6'] { --a: #52cfe0; --b: #0d7f9c; }
-.vt-avatar[data-tint='7'] { --a: #98a3bb; --b: #55617a; }
+.vt-avatar[data-tint] { --a: #5281c4; --b: #225bc2; color: #fff; background: linear-gradient(180deg, var(--a), var(--b)); box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.4); }
+.vt-avatar[data-tint='1'] { --a: #926ec9; --b: #6f40cf; }
+.vt-avatar[data-tint='2'] { --a: #379065; --b: #136e41; }
+.vt-avatar[data-tint='3'] { --a: #bf675b; --b: #b2312f; }
+.vt-avatar[data-tint='4'] { --a: #ab753a; --b: #994b06; }
+.vt-avatar[data-tint='5'] { --a: #ba6589; --b: #af2b61; }
+.vt-avatar[data-tint='6'] { --a: #378b96; --b: #0b6981; }
+.vt-avatar[data-tint='7'] { --a: #788194; --b: #55617a; }
 [data-nexus-theme='gold'] .vt-avatar[data-tint] { color: var(--accent-pill-text); background: var(--accent-pill-bg); box-shadow: inset 0 0 0 1px var(--accent-pill-border); }
 @container fw (max-width: 860px) {
   .nx-win-bar { grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto); }

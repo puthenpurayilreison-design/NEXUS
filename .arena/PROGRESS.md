@@ -1,15 +1,29 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 22 dicembre 2026: la 1.0.0.68 è consegnata, la 1.0.0.69 è in corso. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 22 dicembre 2026: la 1.0.0.69 è consegnata, la 1.0.0.70 è in corso (Reison non vuole numeri saltati: per qualche giorno si è chiamata 71, il branch `claude-1.0.0.71` è solo storia). Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.69, branch `claude-1.0.0.69`. (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
+- **Adesso:** Claude, 1.0.0.70, branch `claude-1.0.0.70`. (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
 
 ## Dove siamo
+
+- **1.0.0.70 (Claude): materiali nuovi e un disegno per ogni strumento al lavoro.** Reison ha dato una lista di repository (vetro, squircle, number-flow, uPlot, ECharts, Lottie, wavesurfer…). Scelta: idee prese, codice scritto qui, nessuna dipendenza nuova. ECharts e Lottie pesano troppo, uPlot è un doppione dei nostri grafici, Mica l'aveva già esclusa lui.
+  - **Dentro anche NX COUNT e Private Vault › DOCUMENTS** (prompt di Reison "la vera 1.0.0.70"). Motore: `count.rs`, `count/`, `vault/documents.rs`; pagine: `modules/count/`, `modules/vault/Doc*`. Prove: `qa/count.mjs` (con `qa/mock_tmdb.mjs` al posto di TMDB) e `qa/documents.mjs` (alla fine cerca parole e immagini in chiaro in tutta la cartella dati).
+  - Regole nate da qui: un documento non passa mai da `/api/upload` (scrive in chiaro su disco); l'unico orologio dei conti è `everySecond`; una data che si ripete si calcola sempre dalla prima, mai dall'ultima.
+  - **Aggiunto il 22 dicembre su richiesta di Reison:** scuola e scene 3D in NX COUNT, widget nella Home (`modules/home/Widgets.tsx`), nomi corti nella sidebar, crediti nello spazio (`tool3d/cosmos.ts`), isola con tre misure, file di Security che si aprono ovunque (`application/frontend/opener/`), Cleaner che cancella per sempre ciò che è GREEN, Temp Number che sceglie leggendo i siti (`pick_number`), Temp Mail senza testo lungo, porta del vault nuova, cambio pagina con `startTransition`, buco nero senza luccichio.
+  - Regole nate da qui: dopo una modifica a `opener/` va lanciato `node scripts/build-opener.mjs` e ricompilato il motore (`include_str!`); solo il motore decide cosa è sicuro da cancellare per sempre, mai la pagina; prima di un foglio di stile nuovo controllare che il nome non esista (`widgets.css` è dell'AI, `home-widgets.css` della Home); `qa/switch.mjs [quanto più lento]` misura il cambio di strumento.
+  - Non provato qui: i siti dei numeri dal motore (la rete di qui li blocca; le pagine sono state lette a mano e hanno la forma attesa), il Cleaner su un Windows vero, la fluidità su una scheda grafica vera.
+  - **Sera del 22 dicembre:** Home libera (`LayoutEditor` e la voce "Side" delle impostazioni non ci sono più), dettagli di mare al posto di rotelle e barre, "cosa fare dopo" sui file, Ctrl+K che capisce, indirizzo che segue la pagina, contrasto e impostazioni di accessibilità del sistema (`styles/access.css`, `qa/access.mjs`). Prove nuove: `qa/widgets.mjs`, `qa/next.mjs`, `qa/shaders.mjs`.
+  - **Ultimo giro:** `components/Moment.tsx` (la scena quando un lavoro finisce, `utils/finish.ts` dice quali comandi contano; fuochi d'artificio per un conto che arriva), PC Analyzer › Live (`modules/analyzer/liveMap.ts`), film in arrivo da TMDB, chiave TMDB anche in Settings › Accounts.
+  - Regola nata da qui: negli shader **mai `pow(x, 2.0)`** e mai una potenza di un numero che può andare sotto zero: su una scheda vera il punto sparisce, sulla grafica software dei test no. Il buco nero era senza disco su ogni PC vero. `qa/shaders.mjs` lo controlla a ogni compilazione.
+  - Regola nata da qui: personaggi, simboli e navi di serie o film non entrano nell'app; il mare di NEXUS è un disegno suo.
+  - Non provato: TMDB vero (qui non è raggiungibile), le notifiche di Windows, un PC vero. OCR dei documenti: non fatto, i dati si scrivono a mano.
+  - Non hanno ancora un disegno nuovo loro: Home, Compressor (ha la pressa 3D), QR Studio, NEXUS LIVE, Temp Mail, Temp Number, Settings. Dal piano della 1.0.0.67 restano 33 scene Living Art, icone e logo, foto 3D.
+  - Prove locali: robot `qa/monkey.mjs` su Glassmorphism scuro 1280 e Classic chiaro 1440 (0 difetti), NEXUS scuro 1024 e Gold chiaro 390 (solo il velo voluto della lista chat e i messaggi dell'isola sopra la barra).
 
 - **1.0.0.69 (Claude): Media Downloader rifatto pulito, player nuovo, Living Art più leggera.** Richiesta di Reison: i blocchi 3D dietro il link non gli piacevano ("perfect clean like Apple"); "lighter" per le scene vuol dire più leggere da far girare, non più chiare.
   - Tolti: `stage3d.ts`, `PlatformShow.tsx`, `DownloadFlow.tsx`, `tool3d/cover.ts`. Nuovi: `styles/media-stage.css`, `styles/player.css`, `utils/zoom.ts`, `qa/world_cost.mjs` (quanto costa ogni mondo: da lanciare prima e dopo ogni modifica a un mondo).

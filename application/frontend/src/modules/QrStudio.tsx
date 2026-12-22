@@ -37,6 +37,7 @@ import { ConfirmDialog, GlassButton, SegmentedGlassBar } from '../components/Gla
 import { NexusSlider } from '../components/NexusSlider';
 import { isMotionDisabled } from '../utils/motion';
 import { usePageDrop } from './files/bench';
+import { useHandoff } from '../utils/handoff';
 import { said, type Notify } from './files/JobList';
 import { fieldsOf, readCode, shortly } from './qr/read';
 import { logoOf, outline } from './qr/shape';
@@ -108,6 +109,13 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [find, setFind] = useState('');
   const [only, setOnly] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; label: string } | null>(null);
+  useHandoff('qr', (h) => {
+    if (!h.text) return;
+    const link = /^https?:\/\/\S+$/i.test(h.text);
+    setTab('create');
+    setKind(link ? 'url' : 'text');
+    setF({ ...EMPTY, [link ? 'url' : 'text']: h.text });
+  });
   const video = useRef<HTMLVideoElement>(null);
   const picture = useRef<HTMLInputElement>(null);
   const logoInput = useRef<HTMLInputElement>(null);

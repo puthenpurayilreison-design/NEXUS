@@ -1,3 +1,4 @@
+import { Tide } from '../../components/sea';
 import React, { useState } from 'react';
 import { Check } from 'lucide-react';
 import type { MediaEngineStatus } from '../../types/nexus';
@@ -104,9 +105,7 @@ export const EngineDialog: React.FC<{ open: boolean; onClose: () => void; engine
                       : (p.hint ?? 'Not installed')}
                 </small>
                 {mine && (
-                  <span className="md-engine-bar" data-busy={part === null || mine.phase !== 'downloading'}>
-                    <i style={{ transform: `scaleX(${part !== null && mine.phase === 'downloading' ? part : 1})` }} />
-                  </span>
+                  <Tide className="md-engine-bar" share={part !== null && mine.phase === 'downloading' ? part : null} />
                 )}
               </div>
               {p.action && (

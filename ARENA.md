@@ -35,7 +35,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.70` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.71` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -48,7 +48,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.70
+./nexus new 1.0.0.71
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -110,12 +110,20 @@ Percorsi da `application/frontend/src/`.
 | Converter, Compressor | `modules/FileConverter.tsx`, `modules/UniversalCompressor.tsx`, `modules/files/` | `converter.rs`, `compressor.rs`, `archives.rs` |
 | PDF Studio | `modules/PdfStudio.tsx`, `modules/pdf/` | `pdf_studio.rs` |
 | QR Studio | `modules/QrStudio.tsx`, `modules/qr/`, `styles/tools.css` | `qr.rs` |
+| NX COUNT | `modules/NxCount.tsx`, `modules/count/` (scene in `Scene.tsx`, l'orologio unico in `model.ts`), `styles/count.css` | `count.rs`, `count/when.rs` (fusi, ora legale, ricorrenze), `count/movies.rs` (TMDB) |
 | Private Vault | `modules/PrivateVault.tsx`, `modules/vault/` | `vault.rs` |
+| Private Vault › DOCUMENTS | `modules/vault/Documents.tsx`, `DocumentView.tsx`, `DocumentEditor.tsx`, `docs.ts`, `styles/documents.css` | `vault/documents.rs` |
 | System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` | `cleaner.rs` |
 | Settings | `modules/SettingsCenter.tsx` | `settings.rs` |
 | Settings › Sidebar (ordine, nomi, sottotitoli, sezioni) | `modules/settings/SidebarEditor.tsx`, `types/sidebar.ts` (`applyLayout`), `navItems.ts` (le pagine come escono), `styles/sidebar-editor.css` | `settings.rs` (`sidebar_layout`) |
 | NEXUS Security › Hide (sfocatura, pixel, nero, frecce, note, OCR) | `modules/Security.tsx`, `modules/security/Redact.tsx` (`paint`, `privateWords`), `styles/security.css` | `security.rs` (`security_keep`), `pdf_images_merge` per i PDF piatti |
 | NEXUS Security › Lock (.nxsafe) | `modules/security/LockTab.tsx` (`strength`) | `security.rs` (formato descritto in cima al file; `security_lock`, `security_unlock`, `security_inspect`, `security_password`) |
+| Security › Lock, "Opens anywhere" (una pagina che si apre in ogni browser) | `application/frontend/opener/` (`main.ts`, `page.html`): dopo ogni modifica `node scripts/build-opener.mjs` | `security.rs` (`wrap`, `content_of`), `security_opener.html` (generato) |
+| La Home: ogni blocco si sposta | `modules/home/Widgets.tsx` (griglia, tremolio, `PANELS`), `modules/home/grid.ts` (chi sta dove, chi fa posto). Un blocco nuovo: una riga in `PANELS`, un `case` in `HomeDashboard.tsx`, il nome in `count.rs` | `count.rs` (`Prefs.home`, `home_placed`) |
+| Ctrl+K che capisce, il passo dopo di un file | `utils/ask.ts` (conti, misure, altri nomi), `components/Spotlight.tsx`, `utils/next.ts` + `components/NextSteps.tsx` | `global_search` |
+| Bussola, acqua, barca, bandierina | `components/sea.tsx`, `utils/sea.ts`, `styles/sea.css`. Mai una rotella nuova: `<Busy />`; mai una barra nuova: `<Tide />` | |
+| Widget nella Home | `modules/home/Widgets.tsx` (spostare, misure, galleria), `modules/home/widgetKinds.tsx` (i tre widget), `styles/home-widgets.css` | `count.rs` (`Prefs.home`) |
+| Crediti nello spazio | `components/AboutModal.tsx`, `CreditsShow.tsx`, `tool3d/cosmos.ts`, `styles/credits.css` | |
 | NEXUS ImgWorkshop › BG Remover (modello IMG.LY dentro l'app, Web Worker) | `modules/ImgWorkshop.tsx`, `modules/imgworkshop/BgRemover.tsx`, `cutout.ts`, `cutout.worker.ts`, `scripts/imgly-assets.mjs` (copia il modello in `public/imgly/`, fuori da git) | `security.rs` (`security_keep` con `place: "imgworkshop"`) |
 | NEXUS ImgWorkshop › Poster Studio (Fabric.js, livelli, guide, undo, export) | `modules/imgworkshop/PosterStudio.tsx`, `fx.ts` (testo con effetti `FxText`, preset, `applyStyle`), `fonts.ts` + `fonts.css` (35 font dentro l'app), `styles/imgworkshop.css` | `oneshot.rs` (`ai_style`: NEXUS AI risponde con uno stile JSON), `pdf_images_merge` per il PDF |
 | NEXUS LIVE | `modules/NexusLive.tsx` | `live.rs` |
@@ -198,6 +206,10 @@ Dalla 1.0.0.48 tutta l'app segue lo stesso disegno, in stile Apple. Per una cosa
 | il carico di ogni core nel tempo | `<CoreGraph values columns />` da `components/CoreGraph.tsx` (come la Cronologia CPU di Monitoraggio Attività; la storia viene da `modules/analyzer/coreLog.ts`) |
 | far vedere cosa fa uno strumento (schermata vuota) | `<Showcase items />` da `components/Showcase.tsx` con le scene di `components/showcaseScenes.tsx` e `components/showcaseTools.tsx` (SVG 240 × 132, i movimenti sono classi di `styles/showcase.css`; niente animazioni infinite) |
 | un'icona che si disegna tratto dopo tratto | la classe `nx-draw` su un'icona di lucide (`styles/player.css`); le spunte lo fanno da sole |
+| vetro liquido su un pezzo piccolo che sta sopra qualcosa | `liquidRef()` o `liquid(el)` da `utils/liquid.ts`, e nel CSS `backdrop-filter: var(--liquid, blur(…))`. Mai su superfici grandi, mai nel tema Gold |
+| un numero che cambia | `<AnimatedNumber value format />` da `components/motionKit.tsx`: le cifre rotolano, il testo resta testo vero |
+| una luce fatta con uno shader | `<ShaderView body />` da `components/ShaderView.tsx`: si ferma da sola quando non si vede e non parte senza scheda grafica |
+| materiali e disegni degli strumenti al lavoro | `styles/materials.css`; `modules/files/MorphLive.tsx` (Converter), `modules/vault/Doors.tsx`, `components/Waveform.tsx`, `Sonar` in `modules/Transfers.tsx`, `SpeedDial` in `modules/DownloadManager.tsx`, `Vortex` in `modules/cleaner/Ring.tsx` |
 | una finestra che nasce da un'immagine e ci rientra | `zoomFrom(elemento)` da `utils/zoom.ts`, subito prima di aprire la `GlassModal` |
 
 **Un messaggio nell'isola**
@@ -214,6 +226,13 @@ Un tipo nuovo è una riga in `island/kinds.ts`. I lavori lunghi (download, conve
 - Si anima solo con `transform` e `opacity`: il resto fa ricalcolare la pagina e scatta.
 - Una cosa entra una volta e poi sta ferma. Risponde a chi la tocca, non si muove da sola.
 - Testi dell'app in inglese, corti, senza maiuscole a caso. Niente testi sotto gli 11 pixel.
+
+**Leggibile per tutti** (dalle linee guida di Apple, dalla 1.0.0.70; prova `qa/access.mjs`)
+
+- Contrasto del testo: almeno 4,5:1 sulla sua superficie, anche quando la riga è selezionata. Il blu `#007AFF` va bene per icone e anelli; sotto un testo bianco si usa `#0071EC`.
+- Il vetro sta solo su ciò che galleggia (barre, menu, comandi sopra un video), mai sulle schede con il contenuto. Meno trasparenza, più contrasto e colori di Windows: `styles/access.css`.
+- Mai un pulsante dentro un pulsante. Niente riga piccola sopra un titolo se non dice qualcosa di vero.
+- Pulsanti pieni: uno o due per pagina.
 
 **Telefono**: tutto quello che vale solo per il telefono sta in `styles/phone.css`, sotto `html.nexus-touch` e larghezza fino a 1023 px, così il computer non cambia. Nel codice, `onPhone` dice se la pagina è aperta da un telefono: lì "apri" e "mostra nella cartella" agiscono sul telefono (`openOutputFile`, `revealOutputFile` in `api/client.ts`). I comandi `phone_*` il programma li rifiuta se arrivano da un telefono: non toglierlo.
 
@@ -236,8 +255,10 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `myai` | NEXUS AI › Le mie AI con un servizio finto: chiave sbagliata detta chiara, modelli scelti, risposta parola per parola, chiave mai restituita; Humanizer con una tua AI, con Auto e con un modello che manca |
 | `ocr` | PDF Studio › Searchable: foto di una pagina italiana → PDF cercabile, anteprima, Copy text con accenti, niente scaricato da fuori |
 | `ai_widgets` | Tutti i widget delle risposte, JSON rotto mostrato come codice, "checked", nei temi, desktop e iPhone |
-| `security` | NEXUS Security: Hide (sfocatura, pixel, nero, OCR) e Lock (.nxsafe, password sbagliata, file chiave) |
+| `security` | NEXUS Security: Hide (sfocatura, pixel, nero, OCR) e Lock (.nxsafe, pagina che si apre ovunque, password sbagliata, file chiave) |
 | `imgworkshop` | NEXUS ImgWorkshop: BG Remover sul modello vero e Poster Studio (livelli, testi, export) |
+| `access` | meno trasparenza, più contrasto, colori di Windows, nessun pulsante dentro un altro, su ogni pagina |
+| `widgets` | widget nella Home: evento più vicino, galleria, trascinamento, misura, scelta, rimozione |
 | `pages` | Settings, Temp Mail, Temp Number, LIVE, AI, con dati finti |
 | `credits` | Crediti |
 | `living` | le 14 scene tonde della Home: partono, non scattano, non diventano nere |
@@ -247,7 +268,8 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `phone` | uso dal telefono: porta chiusa, abbinamento, aspetto iPhone, telefono rimosso, interruttore spento |
 | `vault_real` | Private Vault |
 | `ui` | errori dell'interfaccia in tutti i temi e grandezze: bordi, testi tagliati, sovrapposti o poco leggibili. `./nexus test ui 1440x900 gold-dark media` ne prova una parte |
-| `clean_real` | System Cleaner, con una cartella finta |
+| `clean_real` | System Cleaner, con una cartella finta: cestino, ritorno e cancellazione definitiva |
+| `switch` | quanto è fluido il cambio di strumento (misura, non passa e non fallisce) |
 | `engine` | il motore Rust, con l'esame di NEXUS AI (`science::tests::exam`: 202 domande, 11 campi più domande trabocchetto) |
 
 Se un test cerca un testo che hai cambiato apposta, correggi il test.

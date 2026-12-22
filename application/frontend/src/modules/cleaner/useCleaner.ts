@@ -18,6 +18,13 @@ export interface Moved {
   bytes: number;
   /** Files that stayed, with the reason. */
   stayed: { name: string; why: string }[];
+  /** Of these, deleted for good: their space is free now. */
+  deleted: number;
+  deletedBytes: number;
+  /** Written again at once by a running program. */
+  cameBack: number;
+  /** Programs that hold files or write them again. */
+  open: string[];
 }
 
 /** Takes what was moved out of a list, so the page needs no new scan. */
@@ -70,7 +77,7 @@ export function useCleaner(notify: Notify) {
 
   /** Moves files to the bin. Gives back the paths that are gone from their place. */
   const toBin = useCallback(
-    async (targets: Target[]): Promise<Set<string> | null> => {
+    async (targets: Target[], forGood = false): Promise<Set<string> | null> => {
       if (!targets.length) return null;
       const ask = () => void nexusRpc<CleanerExecuteProgress>('cleaner_execute_progress').then((p) => alive.current && p.running && setMove(p)).catch(() => undefined);
       setMoved(null);
@@ -81,17 +88,18 @@ export function useCleaner(notify: Notify) {
           confirmed_by_user: true,
           allow_yellow_items: targets.some((t) => t.tier !== 'GREEN'),
           operation_id: crypto.randomUUID(),
+          for_good: forGood,
           items: targets.map((t) => ({ path: t.path, expected_size_bytes: t.bytes, expected_modified_unix_ms: t.modified, risk_tier: t.tier, category: t.category, rule_id: t.rule })),
         });
         const stayed = r.records.filter((x) => x.status === 'skipped' || x.status === 'failed');
         const still = new Set(stayed.map((x) => x.original_path));
         const gone = new Set(targets.map((t) => t.path).filter((p) => !still.has(p)));
-        if (alive.current) setMoved({ batch: r.batch_id, count: r.moved_count, bytes: r.reclaimed_bytes, stayed: stayed.map((x) => ({ name: x.item_name, why: x.error_msg ?? '' })) });
+        if (alive.current) setMoved({ batch: r.batch_id, count: r.moved_count, bytes: r.reclaimed_bytes, stayed: stayed.map((x) => ({ name: x.item_name, why: x.error_msg ?? '' })), deleted: r.deleted_count ?? 0, deletedBytes: r.deleted_bytes ?? 0, cameBack: r.came_back ?? 0, open: r.open_programs ?? [] });
         await refreshBin();
         // Stopped half way: only a new look can tell what is still there.
         return r.moved_count + (r.no_longer_present_count ?? 0) + stayed.length < targets.length ? null : gone;
       } catch (e: unknown) {
-        notify(said(e, 'Nothing was moved.'), 'error');
+        notify(said(e, 'Nothing was removed.'), 'error');
         return new Set();
       } finally {
         window.clearInterval(timer);

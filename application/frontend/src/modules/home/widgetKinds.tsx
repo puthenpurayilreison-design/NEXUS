@@ -1,0 +1,146 @@
+/** The three widgets of NX COUNT for Home, each in the sizes it can have. They only show; Widgets.tsx moves them. */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CalendarHeart } from 'lucide-react';
+import { isMotionDisabled } from '../../utils/motion';
+import { Clock } from '../count/Clock';
+import { ICONS } from '../count/icons';
+import { dayText, everySecond, labelOf, left, pictureOf, turnText, type Count, type HomeWidget } from '../count/model';
+import { partOf, Scene } from '../count/Scene';
+
+export type Kind = 'next' | 'ring' | 'list';
+export type Size = HomeWidget['size'];
+export const KINDS: { id: Kind; label: string; text: string; sizes: Size[]; first: Size; picks: boolean }[] = [
+  { id: 'next', label: 'Next up', text: 'Always the nearest event, with its picture or poster. Scroll on it to look further ahead.', sizes: ['small', 'medium', 'large'], first: 'medium', picks: true },
+  { id: 'ring', label: 'Ring', text: 'The days left, and how much of the wait is over.', sizes: ['small', 'medium', 'large'], first: 'small', picks: true },
+  { id: 'list', label: 'Coming up', text: 'What comes next, one after the other.', sizes: ['medium', 'large'], first: 'large', picks: false },
+];
+
+/** Not over yet, the nearest first. What is happening now stays until it is over. */
+export const comingOf = (counts: Count[], now = Date.now()): Count[] => counts.filter((c) => c.until_ms > now).sort((a, b) => a.target_ms - b.target_ms);
+interface Shown { counts: Count[]; dir: string; size: Size; pick: string | null; onOpen?: (c: Count) => void }
+
+const Empty: React.FC = () => (
+  <div className="hw-empty"><CalendarHeart size={26} /><strong>Nothing to wait for</strong><small>Make a countdown in NX COUNT</small></div>
+);
+const chosen = (counts: Count[], pick: string | null): Count | undefined => (pick ? counts.find((c) => c.id === pick) : undefined) ?? comingOf(counts)[0];
+
+/** Smart: the nearest one by itself. The wheel, or a swipe, goes on to the ones after it, and it comes back. */
+const Next: React.FC<Shown> = ({ counts, dir, size, pick }) => {
+  const all = useMemo(() => (pick ? counts.filter((c) => c.id === pick) : []).concat(pick && counts.some((c) => c.id === pick) ? [] : comingOf(counts).slice(0, 6)), [counts, pick]);
+  const [at, setAt] = useState(0), [way, setWay] = useState(1);
+  const box = useRef<HTMLDivElement>(null), rest = useRef(0), still = isMotionDisabled();
+  const n = all.length;
+  useEffect(() => {
+    const el = box.current;
+    if (!el || n < 2) return undefined;
+    let back = 0;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 4 || (e.deltaY > 0 ? atRef.current >= n - 1 : atRef.current <= 0)) return;
+      e.preventDefault();
+      if (Date.now() - rest.current < 320) return;
+      rest.current = Date.now();
+      setWay(Math.sign(e.deltaY));
+      setAt((x) => Math.max(0, Math.min(n - 1, x + Math.sign(e.deltaY))));
+      window.clearTimeout(back);
+      back = window.setTimeout(() => (setWay(-1), setAt(0)), 20_000);
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      window.clearTimeout(back);
+      el.removeEventListener('wheel', wheel);
+    };
+  }, [n]);
+  const c = all[Math.min(at, n - 1)];
+  const atRef = useRef(at);
+  atRef.current = Math.min(at, n - 1);
+  if (!c) return <Empty />;
+  const Icon = ICONS[c.category];
+  return (
+    <div className="hw-next" ref={box}>
+      <AnimatePresence initial={false} custom={way}>
+        <motion.div
+          key={c.id}
+          className="hw-face"
+          data-cat={c.category}
+          data-look={c.look || undefined}
+          data-hw-count={c.id}
+          custom={way}
+          variants={{ in: (w: number) => ({ y: `${w * 100}%` }), on: { y: '0%' }, out: (w: number) => ({ y: `${w * -34}%`, opacity: 0.3 }) }}
+          initial={still ? false : 'in'}
+          animate="on"
+          exit={still ? undefined : 'out'}
+          transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 31 }}
+        >
+          <Scene c={c} dir={dir} large={size === 'large'} />
+          <div className="hw-text">
+            <p><Icon size={13} /> {at === 0 && !pick ? 'Next up' : labelOf(c.category)}</p>
+            <h4>{c.title}</h4>
+            {size !== 'small' && <small>{[dayText(c), turnText(c), c.place].filter(Boolean).join(' · ')}</small>}
+            <Clock c={c} />
+          </div>
+        </motion.div>
+      </AnimatePresence>
+      {n > 1 && <span className="hw-dots" aria-hidden="true">{all.map((x, i) => <i key={x.id} data-on={i === atRef.current || undefined} />)}</span>}
+    </div>
+  );
+};
+
+const RING = 2 * Math.PI * 43;
+const Ring: React.FC<Shown> = ({ counts, size, pick }) => {
+  const c = chosen(counts, pick), arc = useRef<SVGCircleElement>(null), text = useRef<HTMLElement>(null), unit = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!c) return undefined;
+    return everySecond((now) => {
+      const l = left(c.target_ms, now), here = now >= c.target_ms;
+      const [v, u] = here ? ['Now', ''] : l.d ? [String(l.d), l.d === 1 ? 'day' : 'days'] : l.h ? [`${l.h}:${String(l.m).padStart(2, '0')}`, 'hours'] : [`${l.m}:${String(l.s).padStart(2, '0')}`, 'minutes'];
+      if (text.current && text.current.textContent !== v) text.current.textContent = v;
+      if (unit.current && unit.current.textContent !== u) unit.current.textContent = u;
+      // The last hour has a ring of its own: it can be seen going down.
+      const part = here ? 1 : l.d || l.h ? partOf(c, now) : 1 - (c.target_ms - now) / 3_600_000;
+      arc.current?.style.setProperty('stroke-dashoffset', String(RING * (1 - part)));
+    });
+  }, [c?.id, c?.target_ms, c?.since_ms]);
+  if (!c) return <Empty />;
+  const Icon = ICONS[c.category];
+  return (
+    <div className="hw-ring" data-cat={c.category} data-look={c.look || undefined} data-hw-count={c.id}>
+      <div>
+        <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43" /><circle ref={arc} cx="50" cy="50" r="43" style={{ strokeDasharray: RING, strokeDashoffset: RING }} /></svg>
+        <span><b ref={text} /><small ref={unit} /></span>
+      </div>
+      <p><Icon size={14} /><strong>{c.title}</strong>{size !== 'small' && <small>{[dayText(c), turnText(c), c.place].filter(Boolean).join(' · ')}</small>}</p>
+    </div>
+  );
+};
+
+const List: React.FC<Shown> = ({ counts, dir, size, onOpen }) => {
+  const [, again] = useState(0), list = comingOf(counts).slice(0, size === 'large' ? 5 : 2);
+  useEffect(() => {
+    const t = window.setInterval(() => again((n) => n + 1), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
+  if (!list.length) return <Empty />;
+  return (
+    <div className="hw-list">
+      {size === 'large' && <h4>Coming up</h4>}
+      <ul>
+        {list.map((c) => {
+          const Icon = ICONS[c.category], l = left(c.target_ms, Date.now()), here = c.target_ms <= Date.now();
+          const picture = pictureOf(dir, c.image ?? (c.category === 'movie' ? c.film?.poster ?? c.film?.backdrop : null));
+          return (
+            <li key={c.id} data-cat={c.category} data-look={c.look || undefined} data-hw-count={c.id}>
+              <button type="button" tabIndex={onOpen ? 0 : -1} onClick={(e) => { if (!onOpen) return; e.stopPropagation(); onOpen(c); }}>
+                <i className="nc-dot">{picture ? <img src={picture} alt="" draggable={false} onError={(e) => (e.currentTarget.style.display = 'none')} /> : <Icon size={17} />}</i>
+                <span><strong>{c.title}</strong><small>{dayText(c)}</small></span>
+                <b>{here ? 'Now' : l.d ? l.d : `${l.h}:${String(l.m).padStart(2, '0')}`}<small>{here ? '' : l.d === 1 ? 'day' : l.d ? 'days' : 'hours'}</small></b>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};
+
+export const Face: React.FC<Shown & { kind: Kind }> = ({ kind, ...rest }) => (kind === 'ring' ? <Ring {...rest} /> : kind === 'list' ? <List {...rest} /> : <Next {...rest} />);

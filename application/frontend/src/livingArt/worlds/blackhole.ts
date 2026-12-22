@@ -13,13 +13,15 @@ varying vec2 vUv;
 uniform vec3 uEye; uniform mat3 uCam; uniform float uAspect, uTan, uTime;
 uniform vec4 uStar; // angle, radius, heat, stretch
 const float IN = 2.7, OUT = 10.5;
+// Never pow(x, 2.0): for x below zero a real graphics card answers "not a number", and the whole disc was gone.
+float sq(float x) { return x * x; }
 float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 uniform sampler2D uNoise; // one random number for each whole point: the card mixes four of them at once
 float n2(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return texture2D(uNoise, (i + f + 0.5) / 256.0).r; }
 float fb(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.07 + 3.7; a *= 0.5; } return s; }
 float fb3(vec2 p) { return 0.5 * n2(p) + 0.25 * n2(p * 2.07 + 3.7) + 0.156 * n2(p * 4.285 + 11.36); }
 vec3 heat(float t) { // from ember to white-blue
-  return vec3(smoothstep(0.0, 0.55, t), pow(smoothstep(0.12, 1.0, t), 1.25), pow(smoothstep(0.42, 1.5, t), 1.4)) * (0.35 + t * t * 1.9);
+  return vec3(smoothstep(0.0, 0.55, t), pow(smoothstep(0.12, 1.0, t), 1.25), pow(smoothstep(0.42, 1.5, t), 1.4)) * (0.32 + t * t * 0.95);
 }
 // Gas turning faster near the middle. Two copies of the pattern take turns, so the winding never shows.
 float gas(float r, float a) {
@@ -36,21 +38,24 @@ float gas(float r, float a) {
   }
   return s;
 }
-vec3 space(vec3 d) {
+vec3 space(vec3 d, float wide) {
   vec3 col = vec3(0.004, 0.005, 0.011);
-  float band = exp(-pow(dot(d, normalize(vec3(0.35, 1.0, 0.2))) * 2.6, 2.0));
+  float band = exp(-sq(dot(d, normalize(vec3(0.35, 1.0, 0.2))) * 2.6));
   float cl = fb(d.xy * 3.0 + d.z * 2.0);
   float du = fb(d.zy * 5.0 + 9.0 + d.x * 2.0);
   col += band * (vec3(0.10, 0.075, 0.13) * cl * cl * 2.2 + vec3(0.13, 0.06, 0.03) * smoothstep(0.5, 0.8, du) * cl);
   vec3 a = abs(d);
   vec2 uv = a.x > a.y && a.x > a.z ? d.yz / a.x + 3.0 : a.y > a.z ? d.xz / a.y + 9.0 : d.xy / a.z + 17.0;
+  // A star is never smaller than what one point of the picture covers there. Where the hole draws the
+  // sky together it grows dim instead of jumping from point to point: no glitter.
+  float foot = clamp(wide, 0.0004, 0.2);
   for (int k = 0; k < 2; k++) {
-    float sc = k == 0 ? 34.0 : 85.0;
+    float sc = k == 0 ? 17.0 : 42.0;
     vec2 g = uv * sc, c = floor(g); float r = h1(c + float(k) * 7.0);
-    vec2 o = vec2(h1(c + 11.0), h1(c + 27.0)) * 0.7 + 0.15;
-    float l = length(fract(g) - o);
-    float on = step(k == 0 ? 0.8 : 0.84 - band * 0.3, r);
-    col += on * (smoothstep(0.16, 0.0, l) * 0.8 + 0.006 / (l * l + 0.02) * (k == 0 ? 0.4 : 0.05)) * (0.3 + 1.3 * r * r) * mix(vec3(0.65, 0.78, 1.0), vec3(1.0, 0.8, 0.6), h1(c + 5.0));
+    vec2 o = vec2(h1(c + 11.0), h1(c + 27.0)) * 0.6 + 0.2;
+    float l = length(fract(g) - o), size = k == 0 ? 0.05 : 0.075, soft = max(size, foot * sc * 1.3);
+    float on = smoothstep(0.9, 1.0, r + band * 0.05);
+    col += on * exp(-l * l / (soft * soft)) * min(1.0, size * size / (soft * soft)) * (k == 0 ? 0.42 : 0.2) * mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.84, 0.68), h1(c + 5.0));
   }
   return col;
 }
@@ -73,7 +78,7 @@ void main() {
     if (r > 13.0 && dot(x, v) > 0.0) break;
     float dt = clamp(r * 0.13, 0.035, 1.4) * (i == 0 ? 0.35 + jit : 1.0);
     // steps get short near the plane of the disc, so its thickness is not missed
-    if (r < OUT + 1.0) dt = min(dt, max(0.06, abs(x.y) * 0.58 + 0.025 * r));
+    if (r < OUT + 1.0) dt = min(dt, max(0.05, abs(x.y) * 0.5 + 0.017 * r));
     float r2 = r * r; vec3 a1 = -1.5 * h2 / (r2 * r2 * r) * x;
     vec3 xm = x + v * dt * 0.5; vec3 vm = v + a1 * dt * 0.5; float m2 = dot(xm, xm);
     vec3 nx = x + vm * dt;
@@ -84,17 +89,17 @@ void main() {
       float a = atan(nx.z, nx.x);
       float edge = smoothstep(IN * 0.92, IN * 1.12, rr) * smoothstep(OUT, OUT * 0.55, rr);
       float dens = gas(rr, a);
-      dens = pow(smoothstep(0.34, 0.92, dens), 1.7) * edge * exp(-pow(nx.y / thick, 2.0));
+      dens = pow(smoothstep(0.34, 0.92, dens), 1.7) * edge * exp(-sq(nx.y / thick));
       // Speed of the gas: the side that comes toward us is brighter and whiter.
       float beta = 0.62 / sqrt(rr / IN) ;
       vec3 vel = normalize(vec3(nx.z, 0.0, -nx.x)) * beta;
       float dop = sqrt(1.0 - beta * beta) / (1.0 + dot(vel, normalize(v)));
       float grav = sqrt(max(0.05, 1.0 - 1.5 / rr));
       float temp = pow(IN / rr, 0.8) * dop * grav * 1.02;
-      vec3 e = heat(temp) * pow(dop, 1.7);
+      vec3 e = heat(min(temp, 1.12)) * pow(dop, 1.05);
       float da = atan(sin(a - uStar.x), cos(a - uStar.x));
       float tail = da > 0.0 ? exp(-da / uStar.w) : exp(-da * da * 60.0);
-      float st = uStar.z * tail * exp(-pow((rr - uStar.y - max(0.0, da) * 0.35) * 4.6, 2.0)) * exp(-pow(nx.y / thick * 1.4, 2.0));
+      float st = uStar.z * tail * exp(-sq((rr - uStar.y - max(0.0, da) * 0.35) * 4.6)) * exp(-sq(nx.y / thick * 1.4));
       e = mix(e, vec3(0.7, 0.87, 1.0) * (1.6 + 5.0 * tail), clamp(st * 1.6, 0.0, 1.0));
       dens = clamp(dens + st * 1.1, 0.0, 3.0);
       float al = 1.0 - exp(-dens * dt * 0.62 / thick);
@@ -104,9 +109,15 @@ void main() {
     }
     x = nx;
   }
-  if (!gone && through > 0.02) col += through * space(normalize(v));
+  vec3 out3 = normalize(v);
+  vec3 change = max(abs(dFdx(out3)), abs(dFdy(out3)));
+  float wide = max(change.x, max(change.y, change.z));
+  if (!gone && through > 0.02) col += through * space(out3, wide);
   // light that grazes the ring glows a little on the lens
-  col += vec3(1.0, 0.62, 0.3) * 0.012 / (0.06 + pow(abs(near - 1.5), 2.0)) * (gone ? 0.0 : 1.0);
+  col += vec3(1.0, 0.62, 0.3) * 0.007 / (0.06 + sq(near - 1.5)) * (gone ? 0.0 : 1.0);
+  // Very bright gas keeps its colour and its threads instead of turning into one white patch.
+  float most = max(col.r, max(col.g, col.b));
+  col *= 1.0 / (1.0 + max(0.0, most - 0.5) * 0.85);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -136,7 +147,7 @@ const blackhole: WorldBuilder = (kit): World => {
     new THREE.ShaderMaterial({
       depthTest: false,
       depthWrite: false,
-      defines: { STEPS: kit.tier === 'high' ? 130 : kit.tier === 'medium' ? 96 : 72 },
+      defines: { STEPS: kit.tier === 'high' ? 128 : kit.tier === 'medium' ? 100 : 72 },
       uniforms: u,
       vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: FRAG,
@@ -153,7 +164,7 @@ const blackhole: WorldBuilder = (kit): World => {
     scene,
     camera,
     exposure: 1,
-    maxPixels: kit.tier === 'high' ? 760_000 : kit.tier === 'medium' ? 400_000 : 160_000,
+    maxPixels: kit.tier === 'high' ? 560_000 : kit.tier === 'medium' ? 320_000 : 140_000,
     update(f) {
       u.uTime.value = f.t * (0.85 + 0.15 * f.pace);
       const k = follow(1.8, f.dt);

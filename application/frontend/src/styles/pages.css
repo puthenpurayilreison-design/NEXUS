@@ -148,7 +148,7 @@ html.nexus-touch .nt-panel { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-
 .nt-none { display: grid; justify-items: center; gap: 12px; padding: 90px 0; font-size: var(--t-4); color: var(--text-muted); }
 
 /* ---- from page to page ------------------------------------------------------------ */
-.nx-page[data-leaving] { opacity: 0; pointer-events: none; transition: opacity 90ms ease-in, transform 90ms ease-in; }
+.nx-page[data-leaving] { opacity: 0.45; pointer-events: none; transition: opacity 140ms ease-out, transform 220ms ease-out; }
 .nx-page[data-leaving='up'] { transform: translate3d(0, -12px, 0); }
 .nx-page[data-leaving='down'] { transform: translate3d(0, 12px, 0); }
 
@@ -178,9 +178,23 @@ html.nexus-touch .nt-panel { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-
 .tm-work nav button > span > small { display: block; font-size: var(--t-3); font-weight: 400; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
 .tm-work nav > button { min-height: 48px; }
 .vt-work nav .tm-count { display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 6px; border-radius: var(--r-sm); font-size: var(--t-2); font-weight: 600; color: var(--control-checked-fg); background: var(--control-checked-bg); }
-.tm-about { display: grid; justify-items: start; gap: 9px; margin-top: auto; padding: 22px 12px 6px; font-size: var(--t-3); line-height: 1.45; color: var(--text-muted); }
-.vt-work nav .tm-about button { min-height: 24px; padding: 0; font-size: var(--t-3); background: none; color: var(--nexus-accent-ink); }
-.vt-work nav .tm-about .tm-red { color: var(--status-danger-text); }
+.tm-now { display: grid; gap: 12px; margin-top: auto; padding-top: 18px; }
+.vt-work nav .tm-last { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: 100%; min-height: 0; padding: 13px 14px; border-radius: var(--r-md); text-align: left; background: color-mix(in srgb, var(--nexus-accent) 15%, var(--mat-interactive-hover-bg)); }
+.vt-work nav .tm-last:hover { background: color-mix(in srgb, var(--nexus-accent) 23%, var(--mat-interactive-hover-bg)); }
+.tm-last small { grid-column: 1 / -1; overflow: hidden; font-size: var(--t-2); color: var(--text-secondary); text-overflow: ellipsis; white-space: nowrap; }
+.tm-last strong { font-size: var(--t-7); font-weight: 700; letter-spacing: 0.05em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tm-last b { display: inline-flex; align-items: center; gap: 5px; font-size: var(--t-3); font-weight: 600; color: var(--text-primary); }
+.tm-now dl { display: grid; gap: 7px; padding: 0 12px; font-size: var(--t-3); }
+.tm-now dl > div { display: flex; justify-content: space-between; gap: 10px; }
+.tm-now dt { color: var(--text-muted); white-space: nowrap; }
+.tm-now dd { font-weight: 500; text-align: right; }
+.tm-now dd[data-tone='warn'] { color: var(--status-warning-text); }
+.vt-work nav .tm-from { display: inline-flex; align-items: center; gap: 4px; width: auto; justify-self: start; min-height: 28px; padding: 0 12px; font-size: var(--t-3); color: var(--text-muted); background: none; }
+.vt-work nav .tm-from:hover { color: var(--nexus-accent-ink); }
+.tm-idle { display: grid; align-content: center; justify-items: center; gap: 6px; min-height: 100%; margin: auto; padding: 30px; text-align: center; }
+.tm-idle h3 { margin-top: 12px; font-size: var(--t-7); font-weight: 700; letter-spacing: -0.02em; }
+.tm-idle p { font-size: var(--t-4); color: var(--text-secondary); overflow-wrap: anywhere; user-select: text; }
+.tm-idle > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 16px; }
 .tm-filters { display: flex; gap: 5px; padding: 0 12px 8px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
 .tm-filters button { display: inline-flex; gap: 6px; padding: 5px 11px; border-radius: var(--r-sm); font-size: var(--t-3); font-weight: 600; color: var(--text-muted); white-space: nowrap; transition: background-color var(--d-1), color var(--d-1); }
 .tm-filters button:hover { color: var(--text-primary); }
@@ -251,7 +265,7 @@ html[data-user-motion-off='true'] .tm-wait i::after { display: none; }
 .tm-host { display: flex; align-items: center; gap: 11px; font-size: var(--t-6); font-weight: 600; overflow-wrap: anywhere; }
 .tm-host svg { flex-shrink: 0; color: var(--nexus-accent-ink); }
 @container fw (max-width: 1000px) {
-  .tm-about { display: none; }
+  .tm-now { display: none; }
   .tm-work nav > button { flex-shrink: 0; max-width: 220px; }
 }
 @container fw (max-width: 620px) {
@@ -506,3 +520,16 @@ html[data-user-motion-off='true'] .cr-face > i { display: none; }
 .acct-form { display: grid; gap: 14px; padding: 18px; }
 .acct-form label { display: grid; gap: 4px; min-width: 0; }
 .acct-form input { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--r-sm); padding: 9px 12px; min-width: 0; width: 100%; }
+
+/* ---- Temp Number: the number is there to be copied ---- */
+.tn-list li { position: relative; }
+.tn-work .tn-list li > button.tn-copy { position: absolute; inset: 50% 6px auto auto; width: 36px; min-height: 36px; padding: 0; translate: 0 -50%; justify-content: center; }
+.tn-list li:has(> .tn-copy) > button:first-child { padding-right: 52px; }
+.tn-number { font: inherit; letter-spacing: inherit; color: inherit; border-radius: var(--r-xs, 6px); text-align: left; user-select: text; font-variant-numeric: tabular-nums; }
+.tn-number:hover { color: var(--nexus-accent-ink); }
+.tn-number:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 3px; }
+/* ---- Cleaner ---- */
+.cl-way { display: inline-flex; align-items: center; gap: 9px; margin-top: 12px; font-size: var(--t-3); color: var(--text-secondary); cursor: pointer; }
+.cl-way input { width: 17px; height: 17px; accent-color: var(--nexus-accent); }
+.cl-say .cl-open { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; color: var(--status-warning-text); }
+.cl-open svg { flex-shrink: 0; margin-top: 3px; }

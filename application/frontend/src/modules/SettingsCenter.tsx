@@ -1,5 +1,8 @@
 /** Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { setSea, useSea } from '../utils/sea';
+import { finishBig, finishesOn, setFinishes, tryFinish, watchFinishes } from '../utils/finish';
+import { TmdbAccount } from './settings/TmdbAccount';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, PanelLeft, RefreshCw, Smartphone, Sun } from 'lucide-react';
@@ -97,6 +100,8 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [askReset, setAskReset] = useState(false);
   const [la, setLa] = useLaSettings();
+  const sea = useSea();
+  const moments = useSyncExternalStore(watchFinishes, finishesOn);
   const still = isMotionDisabled();
 
   useEffect(() => {
@@ -170,7 +175,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
   };
 
   const pages: Record<SectionId, React.ReactNode> = {
-    accounts: <PixelAccount/>,
+    accounts: <><TmdbAccount notify={notify} /><PixelAccount/></>,
     sidebar: <SidebarEditor layout={settings.sidebar_layout} onChange={(sidebar_layout) => change({ sidebar_layout })} />,
     look: (
       <>
@@ -221,6 +226,12 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
             />
           </Row>
           <SwitchRow title="Reduce motion" note="Turns off everything that moves." on={settings.reduced_motion} onChange={(reduced_motion) => change({ reduced_motion })} testId="settings-reduced-motion" />
+          <SwitchRow title="Finish animations" note="A small scene when a download, a conversion or a clean-up ends, fireworks when a countdown arrives." on={moments} onChange={setFinishes} testId="settings-moments" />
+          <Row title="See them" off={!moments || isMotionDisabled()}>
+            <button type="button" className="rw-btn" data-testid="settings-moments-try" disabled={!moments || isMotionDisabled()} onClick={() => tryFinish()}>Play one</button>
+            <button type="button" className="rw-btn" data-testid="settings-moments-big" disabled={!moments || isMotionDisabled()} onClick={() => finishBig({ title: 'Summer holidays', text: 'The day has come' })}>Fireworks</button>
+          </Row>
+          <SwitchRow title="Sea details" note="A compass while NEXUS looks for something, water that rises while it works, a flag when it lands." on={sea} onChange={setSea} testId="settings-sea" />
         </Group>
         <Group title="Dynamic Island">
           <SwitchRow title="Show it at the top" note="Downloads, timers and messages in one pill. Off: small cards in the corner." on={settings.dynamic_island !== false} onChange={(dynamic_island) => change({ dynamic_island })} testId="settings-dynamic-island" />
@@ -246,9 +257,6 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
           <SwitchRow title="Changes over time" note="Colours and movement follow the minutes." on={la.autoEvolve} off={!la.enabled} onChange={(autoEvolve) => setLa({ autoEvolve })} testId="settings-la-evolution" />
         </Group>
         <Group title="Size and quality">
-          <Row title="Side" off={!la.enabled}>
-            <SegmentedGlassBar<'left' | 'right'> ariaLabel="Side" size="sm" value={la.side} onChange={(side) => setLa({ side })} options={[{ id: 'left', label: 'Left', testId: 'settings-la-side-left' }, { id: 'right', label: 'Right', testId: 'settings-la-side-right' }]} />
-          </Row>
           <Row title="Size" off={!la.enabled}>
             <SegmentedGlassBar<'small' | 'medium' | 'large'> ariaLabel="Size" size="sm" value={la.size} onChange={(size) => setLa({ size })} options={[{ id: 'small', label: 'Small', testId: 'settings-la-size-small' }, { id: 'medium', label: 'Medium', testId: 'settings-la-size-medium' }, { id: 'large', label: 'Large', testId: 'settings-la-size-large' }]} />
           </Row>

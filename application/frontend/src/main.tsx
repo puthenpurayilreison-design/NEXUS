@@ -16,6 +16,9 @@ import './styles/files.css';
 import './styles/pdf.css';
 import './styles/tools.css';
 import './styles/vault.css';
+import './styles/count.css';
+import './styles/documents.css';
+import './styles/home-widgets.css';
 import './styles/cleaner.css';
 import './styles/analyzer.css';
 import './styles/showcase.css';
@@ -28,6 +31,9 @@ import './styles/shell.css';
 import './styles/island.css';
 import './styles/phone.css';
 import './styles/classic.css';
+import './styles/materials.css';
+import './styles/sea.css';
+import './styles/access.css'; // last: what the system asks for wins
 
 // NEX-6 r24: auto-recognize platform (site / iOS / PC) before first paint
 applyPlatformAttributes();

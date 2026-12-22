@@ -7,6 +7,7 @@ import type { MenuAction } from '../../components/ActionMenu';
 import { removeMedia, retryMedia } from './mediaStore';
 import { onPhone } from '../../utils/phone';
 
+import { nextActions } from '../../components/NextSteps';
 import { offerTransfer } from '../../utils/handoff';
 
 export type Notify = (msg: string, tone?: 'success' | 'error' | 'info') => void;
@@ -30,6 +31,7 @@ export function entryActions(e: MediaHistoryEntry, notify: Notify, askDelete: (e
       ...(onPhone ? [] : [{ id: 'copy', label: 'Save a copy', icon: Download, run: () => void saveOutputFile(path, path.split(/[\\/]/).pop()).then((ok) => ok || notify('The file is not there any more.', 'error')) }])
     );
   }
+  if (here) list.push(...nextActions({ path, name: path.split(/[\\/]/).pop() || e.title, size: e.size_bytes }, 'media', notify, 2).filter((a) => a.id !== 'next-share'));
   list.push(
     { id: 'again', label: here ? 'Download again' : 'Try again', icon: RotateCcw, apart: Boolean(here), run: () => again(e, notify) },
     { id: 'page', label: 'Open the page', icon: ExternalLink, run: () => openExternalUrl(e.source_url) },

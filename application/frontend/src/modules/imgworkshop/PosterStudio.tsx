@@ -2,16 +2,16 @@
  *  Text that keeps its effects while you edit it, pictures, shapes, guides that snap, layers,
  *  undo, sizes for posts, stories, thumbnails and A4, export as PNG, JPG or PDF, and a
  *  typography studio that asks NEXUS AI for a style. */
+import { Busy } from '../../components/sea';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, Circle, FabricImage, FabricObject, Rect, Shadow, type TPointerEventInfo } from 'fabric';
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, Circle as CircleIcon, Copy, Eraser, Eye, EyeOff, FileDown, ImagePlus,
-  Italic, Layers3, Loader2, Lock, LockOpen, Maximize, Redo2, Sparkles, Square, Trash2, Type, Undo2, Wand2,
+  Italic, Layers3, Lock, LockOpen, Maximize, Redo2, Sparkles, Square, Trash2, Type, Undo2, Wand2,
 } from 'lucide-react';
 import { nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { said } from '../files/JobList';
-import { isMotionDisabled } from '../../utils/motion';
 import { applyStyle, EFFECTS, FxText, linear, PRESETS, type Effect, type TextStyle } from './fx';
 import { ensureFont, fontByName, FONTS, KINDS } from './fonts';
 import { cutout } from './cutout';
@@ -58,7 +58,6 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
   const [saved, setSaved] = useState<string | null>(null);
   const guides = useRef<{ x: number[]; y: number[] }>({ x: [], y: [] });
   const fileInput = useRef<HTMLInputElement>(null);
-  const still = isMotionDisabled();
 
   const c = () => cv.current!;
   const bg = () => cv.current?.getObjects().find(isBg) as Rect | undefined;
@@ -512,7 +511,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
           onDrop={(e) => { e.preventDefault(); e.stopPropagation(); [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')).forEach((f) => void addPicture(f, f.name.replace(/\.[^.]+$/, ''))); }}
         >
           <div className="iw-paper"><canvas ref={el} data-testid="iw-canvas" data-layers={layers.length} data-history={past.current.length} /></div>
-          {busy && <div className="iw-chip" role="status"><Loader2 size={15} className={still ? '' : 'animate-spin'} /> {busy}…</div>}
+          {busy && <div className="iw-chip" role="status"><Busy size={15} /> {busy}…</div>}
         </div>
 
         <aside className="iw-inspector" aria-label="Inspector">

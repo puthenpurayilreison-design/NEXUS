@@ -191,6 +191,21 @@ fn browser_ua() -> &'static str {
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 }
 
+/// The path of a link on the site itself, written in full or not. Links to other sites stay as they
+/// are and match nothing.
+fn own_path<'a>(href: &'a str, base: &str) -> &'a str {
+    match href.strip_prefix(base) {
+        Some(rest) if rest.starts_with('/') => rest,
+        _ => href,
+    }
+}
+
+fn wants_account(page: &str) -> bool {
+    page.contains("require a free account to access")
+        || page.contains("require an account to view")
+        || page.contains("Sign in or create an account to view")
+}
+
 async fn get_text(http: &reqwest::Client, url: &str) -> Result<String, SourceFailure> {
     let resp = http
         .get(url)
@@ -369,9 +384,7 @@ impl PublicSmsSource for SmstomeSource {
             // Honest gate detection: SMSToMe started account-gating some
             // countries (e.g. GB, US). NEXUS never integrates account-gated
             // access — report it transparently instead of an empty list.
-            if body.contains("require a free account to access")
-                || body.contains("require an account to view")
-            {
+            if wants_account(&body) {
                 return Err(SourceFailure::account_gate(format!(
                     "{}: the source now requires a free account for this country — \
                      NEXUS only integrates anonymous public access; try another \
@@ -382,14 +395,14 @@ impl PublicSmsSource for SmstomeSource {
             let doc = Html::parse_document(&body);
             static PHONE_RE: OnceLock<Regex> = OnceLock::new();
             let re = PHONE_RE.get_or_init(|| {
-                Regex::new(r"^/[a-z-]+/phone/(\d+)/sms/\d+$").expect("valid phone href regex")
+                Regex::new(r"^/[a-z0-9-]+/phone/(\d+)/sms/\d+/?$").expect("valid phone href regex")
             });
             let selector = Selector::parse("a[href*='/phone/']")
                 .map_err(|_| SourceFailure::parse("bad selector"))?;
             let mut out = Vec::new();
             let mut seen = std::collections::HashSet::new();
             for el in doc.select(&selector) {
-                let href = el.value().attr("href").unwrap_or("");
+                let href = own_path(el.value().attr("href").unwrap_or(""), base);
                 if let Some(caps) = re.captures(href) {
                     let digits = caps.get(1).map(|m| m.as_str()).unwrap_or("");
                     if let Some(e164) = normalize_e164(digits) {
@@ -426,6 +439,11 @@ impl PublicSmsSource for SmstomeSource {
                 .and_then(|m| normalize_e164(m.as_str()));
             let url = format!("{base}{ref_path}");
             let body = get_text(http, &url).await?;
+            if wants_account(&body) {
+                return Err(SourceFailure::account_gate(
+                    "The site now wants an account for this number. Choose another one.",
+                ));
+            }
             let doc = Html::parse_document(&body);
             let row_sel =
                 Selector::parse("table tr").map_err(|_| SourceFailure::parse("bad selector"))?;
@@ -495,7 +513,7 @@ impl PublicSmsSource for ReceivesmsCoSource {
             let mut out = Vec::new();
             let mut seen = std::collections::HashSet::new();
             for el in doc.select(&sel) {
-                let href = el.value().attr("href").unwrap_or("");
+                let href = own_path(el.value().attr("href").unwrap_or(""), base);
                 // href like /british-phone-numbers/gb/
                 static CC_RE: OnceLock<Regex> = OnceLock::new();
                 let re = CC_RE.get_or_init(|| {
@@ -560,7 +578,7 @@ impl PublicSmsSource for ReceivesmsCoSource {
             let mut out = Vec::new();
             let mut seen = std::collections::HashSet::new();
             for el in doc.select(&sel) {
-                let href = el.value().attr("href").unwrap_or("");
+                let href = own_path(el.value().attr("href").unwrap_or(""), base);
                 let text = cell_text(&el);
                 // Strip the relative-time phrase BEFORE the number match so
                 // "1 day ago" can never bleed into the digits.

@@ -186,7 +186,7 @@ html:not([data-user-motion-off='true']) .fw-drop[data-over='true']::after { anim
 .fw-drop-do > *:active { transform: scale(0.96); }
 
 /* Work in progress: a light runs over the row; when it is done the row glows once. */
-.fw-jobs .dl-row { position: relative; overflow: hidden; }
+.fw-jobs .dl-row { position: relative; overflow: hidden; border-radius: var(--r-md); }
 html:not([data-user-motion-off='true']) .fw-jobs .dl-row[data-status='running']::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--nexus-accent) 12%, transparent) 50%, transparent 70%); background-size: 220% 100%; animation: fw-run 1.6s linear infinite; }
 @keyframes fw-run { from { background-position: 130% 0; } to { background-position: -90% 0; } }
 html:not([data-user-motion-off='true']) .fw-jobs .dl-row[data-status='done'] { animation: fw-done 1100ms ease-out; }

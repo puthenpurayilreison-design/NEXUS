@@ -4,7 +4,140 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.69 (attuale)
+## 1.0.0.70 (attuale)
+
+L'aggiornamento più grande finora: un modulo nuovo, **NX COUNT**, i **DOCUMENTS** dentro il Private Vault, i **widget** nella Home, i file chiusi che si aprono **ovunque**, il Cleaner che libera spazio subito, crediti nello spazio e materiali nuovi in tutta l'app. La 1.0.0.70 non è uscita da sola: è tutta qui.
+
+### Home: metti tutto dove vuoi
+
+- **Ogni blocco si sposta,** non solo i widget: arte, prestazioni, download, vault, scorciatoie e file recenti. Tieni premuto (o *Arrange*) e tremano tutti; quello che prendi segue la mano, gli altri fanno posto.
+- Restano dove li lasci, anche con spazi vuoti. L'angolo cambia la misura, il meno toglie, *Widgets* li rimette. Anche da tastiera.
+- Le scorciatoie hanno tutti gli strumenti (mancavano Transfers, immagini e Security) e i nomi non sono più tagliati.
+
+### NEXUS capisce cosa vuoi
+
+- **Ctrl+K risponde:** "20% di 80", "10 km in miles", "verifica di storia 14 marzo 8:00" (e il conto alla rovescia è fatto), "nuova password", "blocca vault". Qualsiasi testo può diventare un codice QR.
+- Trova gli strumenti anche con altre parole, in italiano o in inglese ("posta", "youtube", "pulizia"), e se sbagli una lettera. Quelli usati da poco sono i primi.
+- **E adesso?** Un file finito propone il passo dopo: togliere lo sfondo, farne un PDF, renderlo più piccolo, chiuderlo con la password, inviarlo. Il file è già dentro lo strumento quando si apre. Lo stesso nella Home, quando lasci un file.
+
+### Quando qualcosa finisce
+
+- **Una piccola scena per ogni lavoro finito:** il ciak che si chiude per un video, la pressa che schiaccia il file quanto si è ridotto davvero, il foglio che si gira da PNG a JPG, il lucchetto che scatta, la polvere che sparisce. L'anello si chiude, una spunta, e vola nell'isola.
+- **Un conto alla rovescia che arriva** prende tutta la finestra, con i fuochi d'artificio.
+- Più cose insieme diventano una sola. Non blocca mai i clic. Si prova e si spegne in Settings › Appearance.
+
+### PC Analyzer › Live
+
+- **Il tuo PC come una mappa viva:** il processore al centro con due minuti di storia di ogni thread, i programmi che gli girano intorno (grandi se usano molta memoria, vicini se lavorano molto), memoria, scheda grafica, dischi e rete collegati da piste dove i dati scorrono quanto scorrono davvero.
+
+### Film da TMDB
+
+- Prima ancora di cercare vedi le **locandine dei prossimi film al cinema** nel tuo paese. La chiave si mette anche da Settings › Accounts.
+
+### Dettagli di mare
+
+- Dove prima girava una rotella ora c'è una **bussola** che cerca il nord; il progresso è **acqua con una barchetta** in cima; quando un file arriva, si alza una **bandierina** su un'isola. Se tieni un file sopra una pagina, l'acqua sale.
+- Mostrano solo quello che succede davvero. Si spengono in Settings › Appearance.
+
+### Piccole risposte ovunque
+
+- L'icona *Copia* diventa una spunta, in ogni strumento. Interruttori, caselle e schede cedono sotto il dito; un campo sbagliato scuote la testa, una volta.
+
+### Buco nero
+
+- **Il disco di luce ora si vede su un PC vero:** con le schede grafiche di Windows spariva (e con lui mezza nebulosa) per un calcolo che solo la grafica di prova perdonava. Lo stesso difetto è tolto da aurora, crediti e sfera dell'AI, e una prova nuova lo cerca a ogni compilazione.
+- Niente più puntini che brillano: poche stelle, calme, e il gas ha meno grana.
+
+### Widget nella Home
+
+- **Tre widget di NX COUNT, come su iPhone:** *Next up* (sceglie da solo l'evento più vicino, con la sua scena o la locandina; con la rotella vedi i successivi), *Ring* (i giorni che mancano dentro un anello) e *Coming up* (i prossimi in fila).
+- **Si mettono dove vuoi:** tieni premuto e tremano; trascina per spostare, tira l'angolo per la misura (piccola, media, grande), il meno per togliere, un tocco per scegliere quale conto mostrare. Anche da tastiera.
+- **Galleria** con l'anteprima fatta dai tuoi conti, dal pulsante Widgets.
+
+### NX COUNT
+
+- **Conti alla rovescia per i tuoi momenti:** compleanno, film, viaggio, anniversario, scuola, personale, personalizzato. Non è un calendario e non c'è niente di già scritto: solo le date che metti tu.
+- **Ogni categoria ha la sua scena:** torta e palloncini, proiettore o locandina, aereo che avanza sulla rotta quanto è passata l'attesa, fedi, un sole che sale man mano che il giorno si avvicina. Oppure una tua foto, e sette palette.
+- **Giorni, ore, minuti e secondi** letti dall'orologio vero: giusti anche dopo una sospensione, con ora legale, fusi orari, anni bisestili e fine mese.
+- **Si ripete** ogni settimana, mese o anno. Per i compleanni mostra l'età solo se lo chiedi tu; per gli anniversari conta gli anni.
+- **Viaggi** con partenza, ritorno e altre date.
+- **Film da TMDB** con locandina, sfondo, data e regista: serve una tua chiave gratuita, che resta nel portachiavi. Senza chiave il film si scrive a mano.
+- **Vista grande** a tutta finestra, con coriandoli per pochi secondi quando il momento arriva.
+- **Promemoria** dentro NEXUS mentre è aperto, o al prossimo avvio. Se vuoi, anche come notifica del sistema, se il sistema lo permette.
+- **Scuola:** vacanze, gite, verifiche e la prossima ricreazione, che torna ogni giorno di lezione; dice quanti giorni di lezione mancano (calendario dell'Emilia-Romagna 2026/27).
+- **Due scene in 3D vero:** una clessidra che si svuota davvero con il tempo che passa e un viaggio per mare verso un'isola, di giorno e di notte.
+- **Una riga sola:** scrivi "verifica di fisica venerdì alle 10" e il conto è pronto. Si trovano anche con Ctrl+K.
+- Cerca, filtra, fissa in alto, riordina trascinando, duplica, vista a schede o elenco, immagini ferme.
+
+### Private Vault › DOCUMENTS
+
+- **I tuoi documenti nella cassaforte:** carta d'identità, passaporto, patente, tessera sanitaria, certificati, viaggio, assicurazione, altri. Fronte, retro e fino a 40 pagine, da foto o da PDF.
+- **Cifrato tutto, anche i nomi:** titolo, tipo, persona, numero, date e immagini. Le immagini non passano mai da un file in chiaro e spariscono dalla finestra quando il vault si blocca.
+- **Zoom** con rotella, doppio clic o due dita; ordine delle pagine trascinando; sostituisci, aggiungi, togli.
+- **Gira il documento** come una tessera vera (F), ruotalo (R), ordinalo come preferisci.
+- **Per persona e per tipo**, ricerca anche per numero, elenco di ciò che sta per scadere.
+- **Scadenza in NX COUNT**, solo se confermi: passano solo un nome generico e la data. Se cambi la data il conto la segue; se elimini il documento sparisce.
+- **Esporta** le immagini solo dopo un avviso: il file esportato non è più protetto.
+- La copia del vault contiene anche i documenti. Le copie vecchie si ripristinano come prima.
+
+### NEXUS Security: file chiusi che si aprono ovunque
+
+- **"Opens anywhere":** il file chiuso è una sola pagina. Si apre in qualsiasi browser, su PC o telefono, senza NEXUS e senza internet: basta la password.
+- **Protetto allo stesso modo:** stessa cifratura dei `.nxsafe` (XChaCha20-Poly1305, Argon2id). La pagina non può inviare niente, non lascia copie e si richiude da sola dopo dieci minuti. Un file modificato non si apre.
+- Mostra foto, PDF, video e testo, salva i file e le cartelle in ZIP. NEXUS apre anche queste pagine.
+- "Only in NEXUS" resta, per i file oltre 250 MB o se vuoi il massimo.
+
+### System Cleaner
+
+- **Libera spazio subito:** ciò che i programmi rifanno da soli (cache, file temporanei) è cancellato per sempre, non passa dal Cestino e NEXUS controlla che sia sparito davvero.
+- **Dice perché qualcosa torna:** se Chrome o un altro programma è aperto e riscrive i suoi file, lo leggi, con il nome.
+- I tuoi file vanno sempre nel Cestino. Una spunta manda lì tutto, come prima.
+
+### Temp Mail e Temp Number
+
+- **Temp Mail:** via il muro di testo sotto gli indirizzi. Al suo posto l'ultimo codice, pronto da copiare, e tre righe chiare: quanto resta la posta, quanto l'indirizzo, chi può leggerla.
+- **Temp Number funziona dal primo clic:** "Pick one for me" dava errore finché non avevi aperto un paese a mano. Ora legge i siti e sceglie un numero dove i messaggi arrivano adesso; "Another number" ne dà sempre uno diverso.
+- **Copia del numero** in ogni elenco e accanto ai messaggi. Gli errori dicono cosa fare.
+
+### Dynamic Island e crediti
+
+- **L'isola cambia misura da sola:** solo anello e tempo quando non c'è niente di nuovo, il nome quando arriva qualcosa o ci passi sopra, grande nell'ultimo minuto. Movimento più morbido.
+- **Ora parla anche di** conti alla rovescia (ultima ora e momento), documenti che si cifrano, vault che si chiude, esportazioni.
+- **Crediti:** un volo in 3D tra una stella, due pianeti, un gigante con gli anelli e una galassia.
+
+### In tutta l'app
+
+- **Cambio di strumento più fluido:** la pagina che lasci resta finché la nuova è pronta, e l'arte 3D parte dopo. Niente più vuoto in mezzo.
+- **Arte 3D più leggera:** il dettaglio segue la grandezza a cui la vedi.
+- **Buco nero:** via le stelle che luccicavano e il bianco bruciato.
+- **Più leggibile, misurato su tutti e otto gli aspetti:** nel tema Classic il blu dei pulsanti, i testi grigi e i messaggi di stato arrivano almeno a 4,5:1; le iniziali dei mittenti in Temp Mail non sono più bianche su colori chiari.
+- **Rispetta le scelte di Windows:** meno trasparenza (superfici piene, nessuna sfocatura), più contrasto, colori a contrasto elevato.
+- **Nomi corti nella barra laterale:** AI, Security, IPTV, Transfers, Image Editor.
+
+- **Vetro liquido:** nel tema Glassmorphism la barra in alto e i menu piegano ai bordi ciò che passa dietro, come un vetro spesso. Anche i comandi del player sopra un video.
+- **Angoli come quelli di Apple:** la curva parte prima e non ha uno stacco con il lato. Schede, finestre, menu, icone.
+- **Numeri che rotolano:** ogni cifra scorre al suo posto, come un contachilometri (percentuali, velocità, spazio).
+- **Finestre nel tema Glassmorphism:** non si legge più il testo che sta dietro.
+
+### Strumento per strumento
+
+- **NEXUS AI:** nastri di luce girano intorno alla sfera nella chat vuota.
+- **PC Analyzer:** le ventole partono quando la scheda grafica lavora e girano più veloci con il carico; all'apertura, e quando ci passi sopra, la luce corre sulle piste.
+- **File Converter:** il file di partenza si svuota e quello nuovo si riempie, con la percentuale vera.
+- **NEXUS Transfers:** un sonar intorno al file; l'arco è quanto è stato davvero inviato.
+- **Download Manager:** un tachimetro per la velocità totale.
+- **Private Vault:** con la password giusta la ruota gira, i chiavistelli rientrano, passa la luce e le due ante si aprono.
+- **NEXUS Security:** una luce legge la pagina mentre cerca i dati privati.
+- **NEXUS ImgWorkshop:** a sfondo tolto, un riflesso corre solo sul soggetto ritagliato.
+- **System Cleaner:** la polvere gira verso il centro mentre i file vengono spostati.
+- **PDF Studio:** le pagine arrivano una dopo l'altra come carte, e si inclinano quando le trascini.
+- **Player:** la musica mostra la sua onda vera, letta dal file; cliccala per andare in quel punto.
+
+### Correzioni
+
+- **PC Analyzer sul telefono:** i core veloci erano righe schiacciate senza numero.
+
+## 1.0.0.69
 
 Grafica del Media Downloader rifatta da capo, player nuovo, e scene 3D più leggere.
 

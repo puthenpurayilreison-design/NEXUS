@@ -47,7 +47,19 @@ export function useLeft(until: number | undefined): number | null {
   }, [until]);
   return ms === null ? null : Math.ceil(ms / 1000);
 }
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+/** True in the last minute of something longer: it is worth looking at now. */
+export function useLastMinute(until: number | undefined, span: number | undefined): boolean {
+  const [, again] = useState(0);
+  const left = until === undefined || (span ?? 0) <= 90_000 ? Infinity : until - Date.now();
+  useEffect(() => {
+    if (left === Infinity || left <= 60_000) return undefined;
+    const t = window.setTimeout(() => again((n) => n + 1), Math.min(2 ** 31 - 1, left - 60_000 + 20));
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [until, span]);
+  return left > 0 && left <= 60_000;
+}
+const clock = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** A ring that fills up (or runs empty, for a countdown). */
 export const Ring: React.FC<{ m: Message; size: number }> = ({ m, size }) => {
@@ -69,12 +81,27 @@ const useValue = (m: Message): string | null => {
 };
 
 /** One thing that goes on, as small as it gets. */
-export const Small: React.FC<{ m: Message; room: number }> = ({ m, room }) => {
+export const Small: React.FC<{ m: Message; room: number; tiny?: boolean }> = ({ m, room, tiny }) => {
   const value = useValue(m);
   return (
     <div className="is-small">
       {m.image && safe(m.image) ? <Thumb m={m} size={24} /> : <Ring m={m} size={24} />}
-      {room > 190 && <strong style={{ maxWidth: room - 108 }}>{m.title}</strong>}
+      {room > 190 && !tiny && <strong style={{ maxWidth: room - 108 }}>{m.title}</strong>}
+      {value && <em>{value}</em>}
+    </div>
+  );
+};
+
+/** The same, with room for what it is doing. */
+export const Peek: React.FC<{ m: Message }> = ({ m }) => {
+  const value = useValue(m);
+  const left = useLeft(m.until);
+  // The last minute has the whole bar.
+  const share = left !== null ? (left * 1000) / (left <= 60 ? 60_000 : m.span ?? 60_000) : typeof m.progress === 'number' ? m.progress / 100 : null;
+  return (
+    <div className="is-peek is-small">
+      <Thumb m={m} size={38} />
+      <div><strong>{m.title}</strong><small>{m.text || m.value || 'Going on'}</small><i data-busy={share === null || undefined}><i style={{ transform: `scaleX(${share ?? 0.3})`, background: kindOf(m.kind).tint[0] }} /></i></div>
       {value && <em>{value}</em>}
     </div>
   );
@@ -111,7 +138,8 @@ export const Open: React.FC<{ lives: readonly Message[]; close: () => void }> = 
 const Line: React.FC<{ m: Message; close: () => void }> = ({ m, close }) => {
   const left = useLeft(m.until);
   const value = useValue(m);
-  const share = left !== null ? (left * 1000) / (m.span ?? 60_000) : typeof m.progress === 'number' ? m.progress / 100 : null;
+  // The last minute has the whole bar.
+  const share = left !== null ? (left * 1000) / (left <= 60 ? 60_000 : m.span ?? 60_000) : typeof m.progress === 'number' ? m.progress / 100 : null;
   const stop = m.actions?.[0];
   return (
     <li>

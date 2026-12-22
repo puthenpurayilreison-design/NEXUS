@@ -59,9 +59,7 @@ pub struct ApiErrorPayload {
 
 /// Runs a job so that a mistake inside it ends as a failed job with a reason, instead of a row
 /// that says "working" for ever.
-pub async fn guarded<T>(
-    job: impl std::future::Future<Output = NexusResult<T>>,
-) -> NexusResult<T> {
+pub async fn guarded<T>(job: impl std::future::Future<Output = NexusResult<T>>) -> NexusResult<T> {
     futures_util::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(job))
         .await
         .unwrap_or_else(|_| {

@@ -2,6 +2,8 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { stageWorkspaceFile } from '../../api/client';
 
 /** A file as it comes from a drop or a dialog, with its place in the folder. */
+/** Files handed over by another page, as if they were dropped here. */
+export const asList = (files: File[]): Incoming[] => files.map((file) => ({ file, rel: file.name }));
 export interface Incoming {
   file: File;
   rel: string;

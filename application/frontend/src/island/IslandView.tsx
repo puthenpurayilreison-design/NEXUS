@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSy
 import { AnimatePresence, motion } from 'framer-motion';
 import { isMotionDisabled } from '../utils/motion';
 import { island } from './index';
-import { Alert, Open, Ring, Small } from './Face';
+import { Alert, Open, Peek, Ring, Small, useLastMinute } from './Face';
+import { kindOf } from './kinds';
 import { shape, Shape } from './Shape';
 import { Motor, Spring } from './spring';
 
@@ -39,12 +40,35 @@ export const IslandView: React.FC = () => {
   const size = useRef({ w: SMALL, h: SMALL });
   const s = useRef({ y: new Spring(HIDDEN, 0.42, 0.72), w: new Spring(SMALL, 0.44, 0.74), h: new Spring(SMALL, 0.4, 0.76), r: new Spring(SMALL / 2, 0.4, 0.9), p: new Spring(1, 0.26, 0.6), q: new Spring(0, 0.5, 0.68), shown: false });
 
+  // Small has three sizes of its own. Nothing new for a while: only the ring and the number. Something
+  // new, or a hand on it: the name, too. The last minute of a countdown, or a hand that stays: all of it.
+  const [level, setLevel] = useState<'tiny' | 'small' | 'peek'>('small');
   const mode: Mode = view.mode === 'off' ? 'off' : open && view.mode === 'small' ? 'open' : view.mode;
   const modeNow = useRef<Mode>(mode);
   modeNow.current = mode;
   const main = view.main;
   // What was shown last stays written while it goes away.
   const kept = useRef(main);
+  const news = `${main?.id}|${main?.title}|${main?.text?.split(',')[0] ?? ''}`;
+  const lastMinute = useLastMinute(main?.live ? main.until : undefined, main?.span);
+  useEffect(() => {
+    if (view.mode !== 'small' || still) {
+      setLevel('small');
+      return undefined;
+    }
+    if (lastMinute) {
+      setLevel('peek');
+      return undefined;
+    }
+    if (hand) {
+      setLevel((l) => (l === 'tiny' ? 'small' : l));
+      const more = window.setTimeout(() => setLevel('peek'), 620);
+      return () => window.clearTimeout(more);
+    }
+    setLevel('small');
+    const less = window.setTimeout(() => setLevel('tiny'), 6500);
+    return () => window.clearTimeout(less);
+  }, [view.mode, news, hand, lastMinute, still]);
   if (main) kept.current = main;
   const sided = mode === 'small' ? view.side : null;
   const keptSide = useRef(sided);
@@ -55,7 +79,9 @@ export const IslandView: React.FC = () => {
     if (!body.current) return;
     // Falling and rising stretch it a little, like a drop.
     const pull = Math.max(-0.1, Math.min(0.16, Math.abs(y.speed) / 5200));
-    body.current.style.transform = `translate3d(0,${y.v.toFixed(2)}px,0) scale(${(p.v * (1 - pull * 0.55)).toFixed(4)},${(p.v * (1 + pull)).toFixed(4)})`;
+    // It is a drop of something thick: what it gains in one direction it lacks for a moment in the other.
+    const flow = Math.max(-0.07, Math.min(0.07, w.speed / 26000 - h.speed / 9000));
+    body.current.style.transform = `translate3d(0,${y.v.toFixed(2)}px,0) scale(${(p.v * (1 - pull * 0.55 + flow * 0.35)).toFixed(4)},${(p.v * (1 + pull - flow)).toFixed(4)})`;
     const W = Math.max(8, w.v);
     const H = Math.max(8, h.v);
     const out = Math.max(0, q.v);
@@ -94,9 +120,12 @@ export const IslandView: React.FC = () => {
     } else {
       const grows = w * h > t.w.to * t.h.to;
       // It opens with a swing and closes calmly, as on a phone.
-      t.w.tune(grows ? 0.46 : 0.38, grows ? 0.7 : 0.82).aim(w);
-      t.h.tune(grows ? 0.42 : 0.34, grows ? 0.74 : 0.86).aim(h);
-      t.r.aim(now === 'open' ? 32 : now === 'alert' ? Math.min(30, h / 2) : SMALL / 2);
+      // The longer the way, the more time it takes: a small change is quick, a large one has weight.
+      const far = Math.min(0.13, (Math.abs(w - t.w.v) + Math.abs(h - t.h.v) * 2) / 3400);
+      // Growing, the width leads and the height follows; closing, the other way round.
+      t.w.tune((grows ? 0.4 : 0.42) + far, grows ? 0.68 : 0.8).aim(w);
+      t.h.tune((grows ? 0.46 : 0.33) + far, grows ? 0.7 : 0.88).aim(h);
+      t.r.aim(now === 'open' ? 32 : Math.min(30, h / 2));
     }
     go();
   }, [draw, still]);
@@ -138,7 +167,7 @@ export const IslandView: React.FC = () => {
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [mode, main?.id, settle, on]);
+  }, [mode, main?.id, settle, on, level]);
 
   useLayoutEffect(() => {
     s.current.q.tune(sided ? 0.5 : 0.32, sided ? 0.66 : 0.95).aim(sided ? 1 : 0);
@@ -202,13 +231,15 @@ export const IslandView: React.FC = () => {
   const m = main ?? kept.current;
   const b = sided ?? keptSide.current;
   if (!m) return <div ref={root} className="is-root" />;
-  const faceKey = mode === 'open' ? 'open' : mode === 'alert' ? `a${m.id}` : `s${m.id}`;
+  const faceKey = mode === 'open' ? 'open' : mode === 'alert' ? `a${m.id}` : `${level}${m.id}`;
   return (
     <div
       ref={root}
       className="is-root"
       data-on={on || undefined}
       data-mode={mode}
+      data-level={mode === 'small' ? level : undefined}
+      style={{ '--tint': kindOf(m.kind).tint[0] } as React.CSSProperties}
       data-testid="island-root"
       onPointerEnter={() => { setHand(true); if (mode === 'small') press(1.045); }}
     >
@@ -241,12 +272,12 @@ export const IslandView: React.FC = () => {
                 className="is-face"
                 data-mode={mode}
                 data-testid={mode === 'alert' ? 'nexus-toast' : undefined}
-                initial={still ? false : { opacity: 0, scale: 0.8, filter: 'blur(7px)' }}
+                initial={still ? false : { opacity: 0, scale: 0.72, filter: 'blur(9px)' }}
                 animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
                 exit={still ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: 0.86, filter: 'blur(6px)', transition: { duration: 0.13 } }}
-                transition={still ? { duration: 0 } : { duration: 0.3, delay: 0.07, ease: [0.2, 0.9, 0.3, 1] }}
+                transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 24, delay: 0.05, opacity: { duration: 0.24, delay: 0.06 }, filter: { duration: 0.3, delay: 0.05 } }}
               >
-                {mode === 'open' ? <Open lives={view.lives} close={() => setOpen(false)} /> : mode === 'alert' ? <Alert m={m} waiting={view.waiting} done={() => island.dismiss(m.id)} /> : <Small m={m} room={room} />}
+                {mode === 'open' ? <Open lives={view.lives} close={() => setOpen(false)} /> : mode === 'alert' ? <Alert m={m} waiting={view.waiting} done={() => island.dismiss(m.id)} /> : level === 'peek' && room > 190 ? <Peek m={m} /> : <Small m={m} room={room} tiny={level === 'tiny'} />}
               </motion.div>
             )}
           </AnimatePresence>

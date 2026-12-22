@@ -8,12 +8,13 @@
  * imported by the user only. Secrets stay in the OS keyring (backend vault) —
  * the UI never stores or logs them.
  */
+import { Busy } from '../components/sea';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Showcase } from '../components/Showcase';
 import { ChannelsScene, GuideScene, TvScene } from '../components/showcaseTools';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Activity, CalendarClock, CircleAlert, Clock, Eye, FolderMinus, Globe, Heart, Languages, LoaderCircle, Maximize2, Pause, PictureInPicture2, Play, Plus, RefreshCw, Search, Settings2, Trash2, Tv, Volume2, VolumeX, X,
+  Activity, CalendarClock, CircleAlert, Clock, Eye, FolderMinus, Globe, Heart, Languages, Maximize2, Pause, PictureInPicture2, Play, Plus, RefreshCw, Search, Settings2, Trash2, Tv, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
 import { ActionMenu } from '../components/ActionMenu';
@@ -1394,7 +1395,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
             <AnimatePresence>
               {(playerStatus === 'connecting' || playerStatus === 'buffering') && (
                 <motion.div key="wait" className="lv-mid" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: still ? 0 : 0.2 } }} exit={{ opacity: 0 }}>
-                  <LoaderCircle size={34} className="animate-spin" /><span>{playerStatus === 'connecting' ? t.player.connecting : t.player.buffering}</span>
+                  <Busy size={34} /><span>{playerStatus === 'connecting' ? t.player.connecting : t.player.buffering}</span>
                 </motion.div>
               )}
               {playerStatus === 'error' && (
@@ -1403,7 +1404,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
                   <strong>{t.player.failed}</strong>
                   <span>{playerError}</span>
                   <GlassButton variant="primary" onClick={handleRetry} testId="live-player-retry">{t.player.retry}</GlassButton>
-                  <small data-testid="live-diag">{diagBusy ? <LoaderCircle size={14} className="animate-spin" /> : diag && diag.summary.includes(' ') ? diag.summary : null}</small>
+                  <small data-testid="live-diag">{diagBusy ? <Busy size={14} /> : diag && diag.summary.includes(' ') ? diag.summary : null}</small>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1495,7 +1496,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
             />
           </div>
           {(healthBusy || healthReport) && (
-            <p className="lv-health">{healthBusy ? <><LoaderCircle size={14} className="animate-spin" /> {t.health.checking}</> : it ? `${totals.ok} funzionano, ${totals.bad} no` : `${totals.ok} work, ${totals.bad} do not`}</p>
+            <p className="lv-health">{healthBusy ? <><Busy size={14} /> {t.health.checking}</> : it ? `${totals.ok} funzionano, ${totals.bad} no` : `${totals.ok} work, ${totals.bad} do not`}</p>
           )}
 
           {channels.length === 0 && !channelsLoading ? (
@@ -1517,14 +1518,14 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
                       <small title={now?.title}>{now?.title ?? [countryFlag(c.country), c.group].filter(Boolean).join(' ')}</small>
                     </div>
                     <button type="button" className="nx-icon-btn lv-heart" data-testid={`live-fav-${c.id}`} aria-pressed={c.favorite} aria-label={t.favorites} title={t.favorites} onClick={() => void toggleFavorite(c)}><Heart size={16} fill={c.favorite ? 'currentColor' : 'none'} /></button>
-                    <button type="button" className="nx-icon-btn lv-check" data-testid={`live-check-${c.id}`} disabled={checking} aria-label={t.checkVisible} title={t.checkVisible} onClick={() => void checkChannel(c)}>{checking ? <LoaderCircle size={15} className="animate-spin" /> : <Activity size={15} />}</button>
+                    <button type="button" className="nx-icon-btn lv-check" data-testid={`live-check-${c.id}`} disabled={checking} aria-label={t.checkVisible} title={t.checkVisible} onClick={() => void checkChannel(c)}>{checking ? <Busy size={15} /> : <Activity size={15} />}</button>
                   </article>
                 );
               })}
             </section>
           )}
           <div ref={sentinelRef} className="h-1" />
-          {channelsLoading && <p className="vt-none"><LoaderCircle size={22} className="animate-spin mx-auto" /></p>}
+          {channelsLoading && <p className="vt-none"><Busy size={22} className="mx-auto" /></p>}
           {channels.length > 0 && <p className="lv-health">{channels.length.toLocaleString(lang)} / {total.toLocaleString(lang)} {t.ofChannels}</p>}
         </>
       )}
@@ -1579,7 +1580,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
               <Row title={t.manage.epg} stack>
                 <div className="rw-path w-full">
                   <input aria-label={t.manage.epg} spellCheck={false} value={mgEpg} onChange={(e) => setMgEpg(e.target.value)} placeholder="https://" />
-                  <button type="button" className="rw-btn" disabled={epgBusy || !mgEpg.trim()} data-testid="live-manage-epg-import" onClick={() => void importEpg(managePlaylist.id, mgEpg.trim())}>{epgBusy ? <LoaderCircle size={15} className="animate-spin" /> : null} {it ? 'Leggi' : 'Read'}</button>
+                  <button type="button" className="rw-btn" disabled={epgBusy || !mgEpg.trim()} data-testid="live-manage-epg-import" onClick={() => void importEpg(managePlaylist.id, mgEpg.trim())}>{epgBusy ? <Busy size={15} /> : null} {it ? 'Leggi' : 'Read'}</button>
                 </div>
               </Row>
             </div>

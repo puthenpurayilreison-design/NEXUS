@@ -87,7 +87,8 @@ html.nexus-touch .pd-tools { opacity: 1; }
 .pd-parts .md-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .pd-parts small { flex-shrink: 0; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .pd-progress { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: baseline; min-height: 46px; font-size: var(--t-4); font-weight: 600; font-variant-numeric: tabular-nums; }
-.pd-progress i { grid-column: 1 / -1; height: 7px; border-radius: 4px; overflow: hidden; background: var(--nx-track); }
+.pd-progress .sea-tide { grid-column: 1 / -1; margin-top: 12px; }
+.pd-progress i:not(.sea-boat) { grid-column: 1 / -1; height: 7px; border-radius: 4px; overflow: hidden; background: var(--nx-track); }
 .pd-progress b { display: block; height: 100%; transform-origin: left; background: var(--nexus-accent); transition: transform var(--d-2) ease-out; }
 
 /* ---- watermark -------------------------------------------------------------------- */

@@ -125,3 +125,5 @@ html:not([data-user-motion-off='true']) .sx-done-card .sx-seal { animation: sx-s
   .sx-field > span { display: none; }
   .sx-meter span { min-width: 0; }
 }
+.sx-how { display: grid; gap: 8px; margin-bottom: 4px; }
+.sx-how p { padding: 0 4px; font-size: var(--t-3); line-height: 1.45; color: var(--text-secondary); }

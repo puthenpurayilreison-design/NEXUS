@@ -41,11 +41,12 @@ html[data-nexus-theme='classic'] .nx-bar-group { background: var(--solid-card-bg
 
 /* ---- buttons: flat, a hairline, a small shadow; tinted ones are blue words ---- */
 html[data-nexus-theme='classic'] .nx-btn[data-variant='secondary'] {
-  background: var(--solid-card-bg); border: 0; box-shadow: 0 0 0 0.5px var(--solid-border), 0 1px 2px rgba(0, 0, 0, 0.12);
+  /* White on a white card was a button nobody saw. */
+  background: color-mix(in srgb, var(--text-primary) 8%, var(--solid-card-bg)); border: 0; box-shadow: none;
 }
-html[data-nexus-theme='classic'] .nx-btn[data-variant='secondary']:hover { background: var(--solid-card-hover-bg, var(--solid-card-bg)); filter: brightness(0.98); }
+html[data-nexus-theme='classic'] .nx-btn[data-variant='secondary']:hover { background: color-mix(in srgb, var(--text-primary) 13%, var(--solid-card-bg)); }
 html[data-nexus-theme='classic'][data-theme='dark'] .nx-btn[data-variant='secondary']:hover { filter: brightness(1.12); }
-html[data-nexus-theme='classic'] .nx-btn[data-variant='primary'] { background: var(--nexus-accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+html[data-nexus-theme='classic'] .nx-btn[data-variant='primary']:not(:disabled) { background: var(--cta-gradient); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
 html[data-nexus-theme='classic'] .nx-btn[data-variant='primary']:hover { filter: brightness(1.08); }
 
 /* ---- no glows ---- */

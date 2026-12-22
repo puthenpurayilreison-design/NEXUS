@@ -1,4 +1,5 @@
 /** NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. */
+import { Busy } from '../components/sea';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SPRING } from '../utils/motion';
 import { HumanizeDialog } from './HumanizeDialog';
@@ -9,7 +10,7 @@ import { Showcase } from '../components/Showcase';
 import { BinaryScene, CalcScene, CodeScene, WavesScene } from '../components/showcaseScenes';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowUp, Bot, Check, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, LoaderCircle, PanelLeft, PenLine, Pencil, Pin, Plus, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, X, Zap, KeyRound,
+  ArrowUp, Bot, Check, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, PanelLeft, PenLine, Pencil, Pin, Plus, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, X, Zap, KeyRound,
 } from 'lucide-react';
 import {
   AiAttachment,
@@ -472,7 +473,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                     ) : (
                       <>
                         <button type="button" onClick={() => { nexusAiStore.selectConversation(c.id).catch(fail); if (listOver()) setListOpen(false); }}>
-                          <strong>{ai.generating && ai.generatingConversationId === c.id ? <LoaderCircle size={13} className="animate-spin" /> : c.pinned ? <Pin size={13} /> : null}{c.title}</strong>
+                          <strong>{ai.generating && ai.generatingConversationId === c.id ? <Busy size={13} /> : c.pinned ? <Pin size={13} /> : null}{c.title}</strong>
                           <small>{c.preview ? c.preview.replace(/[#*`>|]+/g, ' ').trim() : 'Empty'}</small>
                         </button>
                         <ActionMenu
@@ -658,7 +659,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                 testId="ai-attach-btn"
                 className="ai-plus"
                 off={ai.uploadingAttachment}
-                icon={ai.uploadingAttachment ? <LoaderCircle size={18} className="animate-spin" /> : <Plus size={20} />}
+                icon={ai.uploadingAttachment ? <Busy size={18} /> : <Plus size={20} />}
                 actions={[
                   { id: 'file', label: 'File', icon: FileText, run: () => fileInputRef.current?.click() },
                   ...(supportsVision ? [{ id: 'picture', label: 'Picture', icon: ImagePlus, run: () => imageInputRef.current?.click() }] : []),

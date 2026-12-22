@@ -151,7 +151,7 @@ const bellFrag = (octScale: number) => /* glsl */ `
   void main() {
     vec3 n = normalize(vNormal);
     vec3 v = normalize(vView);
-    float ndv = abs(dot(n, v));
+    float ndv = min(1.0, abs(dot(n, v)));
     float fres = pow(1.0 - ndv, 2.6);
     // radial canals — 12 channels with travelling bright packets
     float ang = atan(vPos.z, vPos.x);
@@ -353,7 +353,7 @@ export function buildJellyfish3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScen
       uniform float uAmount;
       void main() {
         float band = sin((vUv.y + nvtNoise(vec3(vUv.x * 3.0, uTime * 0.14, 2.0)) * 0.24) * 9.0);
-        float body = pow(0.5 + 0.5 * band, 3.0);
+        float body = pow(max(0.0, 0.5 + 0.5 * band), 3.0);
         float edge = smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.8, vUv.y);
         float horiz = smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.9, vUv.x);
         vec3 col = mix(vec3(0.15, 0.85, 0.6), vec3(0.4, 0.5, 1.0), vUv.x);

@@ -1,6 +1,7 @@
 /** PDF Studio, Searchable: scanned pages and photos of pages get their text read (OCR, in
  *  this page, offline) and put under the page, so the PDF can be searched and copied.
  *  "Copy text" gives only the text. Pages that already have text are left as they are. */
+import { Tide } from '../../components/sea';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import type { ImagesToPdfResult } from '../../types/nexus';
@@ -298,9 +299,7 @@ export const SearchTab: React.FC<TabProps> = ({ active, incoming, over, look, on
             <button type="button" className="md-link" onClick={() => (stop.current = true)}>
               Stop
             </button>
-            <i>
-              <b style={{ transform: `scaleX(${(step.page - 1 + step.share) / Math.max(1, step.of)})` }} />
-            </i>
+            <Tide share={(step.page - 1 + step.share) / Math.max(1, step.of)} />
           </div>
         ) : (
           <>

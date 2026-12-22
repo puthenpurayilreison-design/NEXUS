@@ -1,18 +1,18 @@
 /** NEXUS Security › Hide: blur, pixelate or cover what is private in pictures and PDFs,
  *  add arrows and notes, then copy or save. What is hidden is really gone: the picture is
  *  made smaller before it is blurred, and a PDF comes back as flat pages without text. */
+import { Busy } from '../../components/sea';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Showcase } from '../../components/Showcase';
 import { BlurScene, FindScene, FlatScene } from '../../components/showcaseTools';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, Droplets, FolderOpen, Grid3x3, Loader2, MousePointer2, Redo2, Save, ScanSearch, Search, Square, Trash2, Type, Undo2, X } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, Droplets, FolderOpen, Grid3x3, MousePointer2, Redo2, Save, ScanSearch, Search, Square, Trash2, Type, Undo2, X } from 'lucide-react';
 import { nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { DropCard } from '../files/DropCard';
-import { filesIn, usePageDrop, type Incoming } from '../files/bench';
+import { asList, filesIn, usePageDrop, type Incoming } from '../files/bench';
 import { said } from '../files/JobList';
 import { loadPdfDocument, renderPdfPageHighDpi } from '../../utils/pdfRenderer';
 import { readText } from '../../utils/ocr';
-import { isMotionDisabled } from '../../utils/motion';
 
 type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
 type Tool = 'select' | 'blur' | 'pixel' | 'black' | 'arrow' | 'text';
@@ -208,7 +208,7 @@ async function pictureOf(file: File): Promise<HTMLCanvasElement> {
 
 const blobOf = (c: HTMLCanvasElement, type: string, q?: number) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The picture could not be made.'))), type, q));
 
-export const Redact: React.FC<{ notify: Notify; active: boolean }> = ({ notify, active }) => {
+export const Redact: React.FC<{ notify: Notify; active: boolean; given?: File[] | null }> = ({ notify, active, given }) => {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [at, setAt] = useState(0);
   const [tool, setTool] = useState<Tool>('blur');
@@ -226,7 +226,6 @@ export const Redact: React.FC<{ notify: Notify; active: boolean }> = ({ notify, 
   const future = useRef<Mark[][][]>([]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ mode: 'new' | 'move' | 'size'; id: number; sx: number; sy: number; ox: number; oy: number; ow: number; oh: number } | null>(null);
-  const still = isMotionDisabled();
   const page = doc?.pages[at];
 
   const draw = useCallback(() => {
@@ -292,6 +291,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean }> = ({ notify, 
       setBusy('');
     }
   }, [notify]);
+  useEffect(() => { if (given) void open(asList(given)); }, [given]);
   usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list }) => open(list)); }, (t) => active && setOver(t));
 
   const point = (e: React.PointerEvent | PointerEvent) => {
@@ -588,7 +588,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean }> = ({ notify, 
           <Search size={15} aria-hidden />
           <input data-testid="sx-word" placeholder="Hide a word everywhere" aria-label="Hide a word everywhere" value={word} onChange={(e) => setWord(e.target.value)} />
         </form>
-        {busy && <span className="sx-busy" role="status"><Loader2 size={15} className={still ? '' : 'animate-spin'} />{busy}…</span>}
+        {busy && <span className="sx-busy" role="status"><Busy size={15} />{busy}…</span>}
       </div>
 
       <div className="sx-stage" data-tool={tool}>
@@ -602,6 +602,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean }> = ({ notify, 
           onPointerUp={up}
           onPointerCancel={up}
         />
+        {busy && <span className="sx-beam" aria-hidden="true" />}
         {note && (
           <form className="sx-note" style={{ left: note.sx, top: note.sy }} onSubmit={(e) => { e.preventDefault(); addNote(); }}>
             <input autoFocus data-testid="sx-note" placeholder="Write a note" value={noteText} onChange={(e) => setNoteText(e.target.value)} onBlur={addNote} onKeyDown={(e) => e.key === 'Escape' && setNote(null)} />

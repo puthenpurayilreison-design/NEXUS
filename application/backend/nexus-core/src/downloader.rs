@@ -1252,7 +1252,10 @@ fn continues(resp: &reqwest::Response, offset: u64, total: Option<u64>) -> bool 
         return true; // not said: as before
     };
     let (span, whole) = range.split_once('/').unwrap_or((range, "*"));
-    let starts = span.split('-').next().and_then(|s| s.trim().parse::<u64>().ok());
+    let starts = span
+        .split('-')
+        .next()
+        .and_then(|s| s.trim().parse::<u64>().ok());
     let whole = whole.trim().parse::<u64>().ok();
     starts.is_none_or(|s| s == offset)
         && !matches!((whole, total), (Some(now), Some(before)) if before > 0 && now != before)
@@ -1298,7 +1301,9 @@ mod tests {
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/f.bin", l.local_addr().unwrap());
         tokio::spawn(async move {
-            axum::serve(l, Router::new().route("/f.bin", get(answer))).await.unwrap()
+            axum::serve(l, Router::new().route("/f.bin", get(answer)))
+                .await
+                .unwrap()
         });
         url
     }
@@ -1344,8 +1349,14 @@ mod tests {
         m.run_download_task("a", rx).await.unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "mine");
         let now = m.get_item("a").unwrap().unwrap();
-        assert_eq!((now.filename.as_str(), now.status.as_str()), ("f (2).bin", "completed"));
-        assert_eq!(std::fs::read(dir.path().join("f (2).bin")).unwrap().len(), 60);
+        assert_eq!(
+            (now.filename.as_str(), now.status.as_str()),
+            ("f (2).bin", "completed")
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("f (2).bin")).unwrap().len(),
+            60
+        );
         m.cancel("a").unwrap();
         assert!(path.exists() && dir.path().join("f (2).bin").exists());
     }

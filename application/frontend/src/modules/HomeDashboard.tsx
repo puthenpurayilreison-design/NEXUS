@@ -1,8 +1,8 @@
 import { useCard } from '../state/graphics';
 import { noteCores } from './analyzer/coreLog';
 import React, { useEffect, useMemo, useState } from 'react';
-import { SlidersHorizontal, Sparkles } from 'lucide-react';
-import type { AppSettings, DashboardOverview, DashboardWidgetConfig, ModuleId } from '../types/nexus';
+import { LayoutGrid, SlidersHorizontal, Sparkles } from 'lucide-react';
+import type { AppSettings, DashboardOverview, ModuleId } from '../types/nexus';
 import { nexusRpc } from '../api/client';
 import { GlassButton } from '../components/GlassUI';
 import { useLaSettings } from '../livingArt/laSettings';
@@ -10,7 +10,8 @@ import { useActivity } from '../state/activity';
 import { ActivityPanel } from './home/ActivityPanel';
 import { IntakeBar } from './home/IntakeBar';
 import { Launchpad } from './home/Launchpad';
-import { LayoutEditor } from './home/LayoutEditor';
+import { HomeGrid, useHome } from './home/Widgets';
+import type { PanelKind } from './count/model';
 import { NexusCore } from './home/NexusCore';
 import { PerformancePanel } from './home/PerformancePanel';
 import { RecentShelf } from './home/RecentShelf';
@@ -35,7 +36,6 @@ export const HomeDashboard: React.FC<Props> = ({
   overview,
   settings,
   onNavigate,
-  onSettingsUpdated,
   onRefresh,
   notify,
 }) => {
@@ -43,8 +43,8 @@ export const HomeDashboard: React.FC<Props> = ({
   const { items } = useActivity();
   const [focus, setFocus] = useState<MetricId | null>('cpu');
   const [pointed, setPointed] = useState<MetricId | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<DashboardWidgetConfig[]>(settings.dashboard_widgets);
+
+  const home = useHome(notify, settings.dashboard_widgets, la.side === 'left');
 
   const { s: system, card, choose } = useCard(overview?.system);
   // PC Analyzer draws the last two minutes of every core: Home sees them, too.
@@ -75,10 +75,22 @@ export const HomeDashboard: React.FC<Props> = ({
   const { downloads, vault, recent_files } = overview;
 
   const pick = (id: MetricId) => setFocus((cur) => (cur === id ? null : id));
-  const shown = [...settings.dashboard_widgets].filter((w) => w.visible).sort((a, b) => a.order - b.order);
-
-  const render = (id: string): React.ReactNode => {
+  const render = (id: PanelKind): React.ReactNode => {
     switch (id) {
+      case 'art':
+        return (
+          <div className="home-duo-art" data-testid="home-duo-art" data-size={la.size}>
+            <NexusCore
+              metrics={metrics}
+              settings={settings}
+              artOn={la.enabled}
+              specs={system.specs}
+              focus={pointed}
+              onPoint={setPointed}
+              onPick={(m) => setFocus(m)}
+            />
+          </div>
+        );
       case 'telemetry':
         return (
           <PerformancePanel
@@ -132,21 +144,6 @@ export const HomeDashboard: React.FC<Props> = ({
     }
   };
 
-  // Two small neighbours share a row; the first block stands beside the core.
-  const blocks: React.ReactNode[] = [];
-  for (let i = 0; i < shown.length; i += 1) {
-    const pair = [shown[i].id, shown[i + 1]?.id].sort().join();
-    if (pair === 'downloads,vault' && i > 0) {
-      blocks.push(
-        <div key="pair" className="home-pair">
-          {render(shown[i].id)}
-          {render(shown[i + 1].id)}
-        </div>
-      );
-      i += 1;
-    } else blocks.push(render(shown[i].id));
-  }
-
   return (
     <div className="home">
       <header className="home-top" data-tone={insight.tone}>
@@ -167,63 +164,17 @@ export const HomeDashboard: React.FC<Props> = ({
           <GlassButton variant="secondary" testId="home-launch-cleaner-btn" onClick={() => onNavigate('cleaner')}>
             <Sparkles className="w-4 h-4" /> Clean up
           </GlassButton>
-          <GlassButton
-            variant="ghost"
-            testId="customize-dashboard-btn"
-            onClick={() => {
-              setDraft([...settings.dashboard_widgets].sort((a, b) => a.order - b.order));
-              setEditing(true);
-            }}
-          >
-            <SlidersHorizontal className="w-4 h-4" /> Arrange
+          <GlassButton variant="ghost" testId="home-widgets-btn" onClick={() => home.setGallery(true)}>
+            <LayoutGrid className="w-4 h-4" /> Widgets
+          </GlassButton>
+          <GlassButton variant="ghost" testId="customize-dashboard-btn" onClick={() => home.setEditing(!home.editing)}>
+            <SlidersHorizontal className="w-4 h-4" /> {home.editing ? 'Done' : 'Arrange'}
           </GlassButton>
         </div>
       </header>
 
       <IntakeBar onNavigate={onNavigate} />
-
-      {/* r42: the artwork on one side, the first block on the other. Settings,
-          Placement exchanges the two sides. */}
-      <div
-        className={`home-duo la-side-${la.side}${blocks.length === 0 ? ' home-duo-solo' : ''}`}
-        data-testid="home-duo-row"
-        data-la-side={la.side}
-      >
-        <div className="home-duo-art" data-testid="home-duo-art" data-size={la.size}>
-          <NexusCore
-            metrics={metrics}
-            settings={settings}
-            artOn={la.enabled}
-            specs={system.specs}
-            focus={pointed}
-            onPoint={setPointed}
-            onPick={(id) => setFocus(id)}
-          />
-        </div>
-        {blocks.length > 0 && (
-          <div className="home-duo-widgets" data-testid="home-duo-widgets">
-            {blocks[0]}
-          </div>
-        )}
-      </div>
-
-      {blocks.slice(1)}
-
-      <LayoutEditor
-        open={editing}
-        draft={draft}
-        onDraft={setDraft}
-        onClose={() => setEditing(false)}
-        onSave={() => {
-          nexusRpc<AppSettings>('settings_save', { ...settings, dashboard_widgets: draft })
-            .then((saved) => {
-              onSettingsUpdated(saved);
-              setEditing(false);
-              notify('Home is arranged.', 'success');
-            })
-            .catch((e: unknown) => notify(e instanceof Error ? e.message : 'The layout could not be saved.', 'error'));
-        }}
-      />
+      <HomeGrid api={home} panel={render} onNavigate={onNavigate} />
     </div>
   );
 };

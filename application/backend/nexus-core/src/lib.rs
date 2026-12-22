@@ -11,6 +11,7 @@ pub mod cleaner;
 pub mod clipboard;
 pub mod compressor;
 pub mod converter;
+pub mod count;
 pub mod db;
 mod documents;
 pub mod downloader;
@@ -276,8 +277,17 @@ pub struct NexusEngine {
     pub services: services::Services,
     pub security: security::Security,
     pub tempnumber: TempNumberManager,
+    /// Countdowns (`count.rs`).
+    pub counts: count::Counts,
     /// A link the browser handed over, until a window shows it.
     offered_link: Arc<std::sync::Mutex<Option<(String, std::time::Instant)>>>,
+}
+
+fn need<'a>(args: &'a Value, name: &str) -> NexusResult<&'a str> {
+    args[name]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| NexusError::Validation(format!("Missing: {name}")))
 }
 
 impl NexusEngine {
@@ -481,6 +491,18 @@ impl NexusEngine {
         Ok(canon)
     }
 
+    /// The countdown made from a document follows its expiry date.
+    fn document_date(&self, d: vault::documents::Document) -> NexusResult<Value> {
+        if let Some(c) = &d.count_id {
+            if !self.counts.follow_document(c, d.facts.expires.as_deref())?
+                || d.facts.expires.is_none()
+            {
+                return Ok(serde_json::to_value(self.vault.tie_document(&d.id, None)?)?);
+            }
+        }
+        Ok(serde_json::to_value(d)?)
+    }
+
     pub fn init_at(data_dir: &Path, portable_mode: bool) -> NexusResult<Self> {
         std::fs::create_dir_all(data_dir)?;
         let staging_dir = data_dir.join("Staging");
@@ -548,6 +570,7 @@ impl NexusEngine {
         let services = services::Services::new(db.clone(), tempmail.keyring.clone())?;
         let security = security::Security::new(settings.clone(), data_dir.to_path_buf());
         ai.set_services(services.clone());
+        let counts = count::Counts::new(db.clone(), tempmail.keyring.clone(), data_dir)?;
         let tempnumber = TempNumberManager::new(db.clone(), logger.clone(), data_dir)?;
         tempnumber.spawn_public_sms_poller();
 
@@ -597,6 +620,7 @@ impl NexusEngine {
             services,
             security,
             tempnumber,
+            counts,
             offered_link: Arc::default(),
         })
     }
@@ -814,7 +838,12 @@ impl NexusEngine {
             (
                 "vault",
                 "Private Vault (PC Vault)",
-                "Argon2id + XChaCha20-Poly1305 encrypted password, login & notes manager",
+                "Argon2id + XChaCha20-Poly1305 encrypted passwords, logins, notes & identity documents",
+            ),
+            (
+                "count",
+                "NX COUNT",
+                "Countdowns to birthdays, films, trips, anniversaries and your own dates",
             ),
             (
                 "tempmail",
@@ -957,6 +986,43 @@ impl NexusEngine {
                     kind: "Vault Record".into(),
                     target_id: None,
                 });
+            }
+        }
+
+        // Documents of the vault, only while it is open.
+        if let Ok((docs, _)) = self.vault.list_documents() {
+            for d in docs {
+                if d.facts.name.to_lowercase().contains(&q)
+                    || d.facts.category.to_lowercase().contains(&q)
+                    || d.facts.holder.to_lowercase().contains(&q)
+                {
+                    hits.push(GlobalSearchHit {
+                        id: d.id.clone(),
+                        title: d.facts.name,
+                        subtitle: d.facts.category,
+                        module: "vault".into(),
+                        kind: "Document".into(),
+                        target_id: Some(d.id),
+                    });
+                }
+            }
+        }
+
+        // Countdowns
+        if let Ok(counts) = self.counts.list() {
+            for c in counts {
+                if c.plan.title.to_lowercase().contains(&q)
+                    || c.plan.place.to_lowercase().contains(&q)
+                {
+                    hits.push(GlobalSearchHit {
+                        id: c.id.clone(),
+                        title: c.plan.title,
+                        subtitle: c.target_date,
+                        module: "count".into(),
+                        kind: "Countdown".into(),
+                        target_id: Some(c.id),
+                    });
+                }
             }
         }
 
@@ -1897,6 +1963,129 @@ impl NexusEngine {
                 let (restored, kept) = result?;
                 Ok(json!({ "restored_count": restored, "kept_count": kept }))
             }
+            // Private Vault › DOCUMENTS. Pictures travel in memory, never through a file.
+            "vault_documents_list" => {
+                let (mut documents, damaged) = self.vault.list_documents()?;
+                // A countdown deleted in NX COUNT is not there any more here either.
+                for d in &mut documents {
+                    if d.count_id
+                        .as_deref()
+                        .is_some_and(|c| !matches!(self.counts.get(c), Ok(Some(_))))
+                    {
+                        d.count_id = None;
+                    }
+                }
+                Ok(json!({ "documents": documents, "damaged": damaged }))
+            }
+            "vault_document_save" => {
+                let facts = serde_json::from_value(args.get("facts").cloned().unwrap_or_default())?;
+                let d = self.vault.save_document(args["id"].as_str(), facts)?;
+                self.document_date(d)
+            }
+            "vault_document_add_page" => {
+                let id = need(&args, "id")?;
+                let data = args["data_b64"].as_str().unwrap_or("");
+                if data.len() > 44 * 1024 * 1024 {
+                    return Err(NexusError::Validation(
+                        "This picture is larger than 30 MB.".into(),
+                    ));
+                }
+                let bytes = zeroize::Zeroizing::new(
+                    base64::Engine::decode(&base64::engine::general_purpose::STANDARD, data)
+                        .map_err(|_| {
+                            NexusError::Validation("This picture did not arrive whole.".into())
+                        })?,
+                );
+                let (v, id) = (self.vault.clone(), id.to_owned());
+                let side = args["side"].as_str().unwrap_or("").to_owned();
+                let old = args["instead_of"].as_str().map(str::to_owned);
+                let d = tokio::task::spawn_blocking(move || {
+                    v.add_document_page(&id, bytes, &side, old.as_deref())
+                })
+                .await
+                .map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(serde_json::to_value(d)?)
+            }
+            "vault_document_arrange" => {
+                let order: Vec<(String, String)> =
+                    serde_json::from_value(args.get("pages").cloned().unwrap_or_default())?;
+                Ok(serde_json::to_value(
+                    self.vault
+                        .arrange_document_pages(need(&args, "id")?, &order)?,
+                )?)
+            }
+            "vault_document_page" => {
+                let (mime, bytes) = self.vault.document_page(
+                    need(&args, "id")?,
+                    need(&args, "page")?,
+                    args["small"].as_bool().unwrap_or(false),
+                )?;
+                Ok(
+                    json!({ "mime": mime, "data_b64": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &*bytes) }),
+                )
+            }
+            "vault_document_delete" => {
+                if let Some(c) = self.vault.delete_document(need(&args, "id")?)? {
+                    self.counts.follow_document(&c, None)?;
+                }
+                Ok(json!({ "ok": true }))
+            }
+            "vault_document_export" => {
+                let dir = match args["dir"].as_str().filter(|d| !d.trim().is_empty()) {
+                    Some(d) => {
+                        settings::whole_path("The folder", d)?;
+                        PathBuf::from(d)
+                    }
+                    None => {
+                        PathBuf::from(self.settings.get()?.download_dir).join("NEXUS Documents")
+                    }
+                };
+                let files =
+                    self.vault
+                        .export_document(need(&args, "id")?, args["page"].as_str(), &dir)?;
+                Ok(json!({ "files": files, "dir": dir }))
+            }
+            // Only what the user confirmed goes to NX COUNT: a name written by hand and the date.
+            "vault_document_count" => {
+                let id = need(&args, "id")?;
+                let d = self
+                    .vault
+                    .list_documents()?
+                    .0
+                    .into_iter()
+                    .find(|d| d.id == id)
+                    .ok_or_else(|| {
+                        NexusError::NotFound("This document is not there any more.".into())
+                    })?;
+                if args["remove"].as_bool().unwrap_or(false) {
+                    if let Some(c) = &d.count_id {
+                        self.counts.follow_document(c, None)?;
+                    }
+                    return Ok(serde_json::to_value(self.vault.tie_document(id, None)?)?);
+                }
+                let Some(date) = d.facts.expires.clone() else {
+                    return Err(NexusError::Validation(
+                        "This document has no expiry date.".into(),
+                    ));
+                };
+                let plan = count::Plan {
+                    title: args["title"].as_str().unwrap_or("").to_owned(),
+                    category: "personal".into(),
+                    date,
+                    look: "slate".into(),
+                    reminders: vec![0, 7 * 1440, 30 * 1440, 90 * 1440],
+                    from_vault: true,
+                    ..count::Plan::default()
+                };
+                let there = d
+                    .count_id
+                    .as_deref()
+                    .filter(|c| matches!(self.counts.get(c), Ok(Some(_))));
+                let c = self.counts.save(there, plan)?;
+                Ok(serde_json::to_value(
+                    self.vault.tie_document(id, Some(c.id))?,
+                )?)
+            }
             "vault_touch" => Ok(serde_json::to_value(self.vault.touch()?)?),
             "vault_new_recovery_key" => {
                 let pw = args
@@ -1910,6 +2099,98 @@ impl NexusEngine {
                     serde_json::from_value(args.get("items").cloned().unwrap_or_default())?;
                 let (added, same) = self.vault.import_items(items)?;
                 Ok(json!({ "added": added, "already_there": same }))
+            }
+
+            // NX COUNT
+            "count_list" => Ok(json!({
+                "counts": self.counts.list()?,
+                "prefs": self.counts.prefs()?,
+                "dir": self.data_dir.join("Counts"),
+                "movies": self.counts.movies.has_key(),
+                "now_ms": chrono::Utc::now().timestamp_millis(),
+            })),
+            "count_save" => {
+                let plan = serde_json::from_value(args.get("plan").cloned().unwrap_or_default())?;
+                Ok(serde_json::to_value(
+                    self.counts.save(args["id"].as_str(), plan)?,
+                )?)
+            }
+            "count_delete" => {
+                self.counts.delete(need(&args, "id")?)?;
+                Ok(json!({ "ok": true }))
+            }
+            "count_duplicate" => Ok(serde_json::to_value(
+                self.counts.duplicate(need(&args, "id")?)?,
+            )?),
+            "count_pin" => {
+                self.counts
+                    .pin(need(&args, "id")?, args["on"].as_bool().unwrap_or(true))?;
+                Ok(json!({ "ok": true }))
+            }
+            "count_order" => {
+                self.counts.order(&serde_json::from_value::<Vec<String>>(
+                    args.get("ids").cloned().unwrap_or_default(),
+                )?)?;
+                Ok(json!({ "ok": true }))
+            }
+            "count_prefs" => Ok(serde_json::to_value(
+                self.counts.set_prefs(serde_json::from_value(args)?)?,
+            )?),
+            "count_tick" => self.counts.tick(),
+            "count_picture" => {
+                let from = self.validate_permitted_path(Path::new(need(&args, "path")?))?;
+                let c = self.counts.clone();
+                let at = from.clone();
+                let name = tokio::task::spawn_blocking(move || c.take_picture(&at))
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))?;
+                if from.starts_with(self.data_dir.join("Staging")) {
+                    let _ = std::fs::remove_file(from);
+                }
+                Ok(json!({ "name": name? }))
+            }
+            "count_movie_key" => {
+                match args["key"].as_str().filter(|k| !k.trim().is_empty()) {
+                    Some(k) => self.counts.movies.set_key(k).await?,
+                    None => self.counts.movies.forget_key()?,
+                }
+                Ok(json!({ "movies": self.counts.movies.has_key() }))
+            }
+            "count_movie_search" | "count_movies_coming" => {
+                let m = &self.counts.movies;
+                let language = args["language"].as_str().unwrap_or("");
+                let mut v = if cmd == "count_movies_coming" {
+                    m.coming(language).await?
+                } else {
+                    m.search(args["query"].as_str().unwrap_or(""), language)
+                        .await?
+                };
+                for f in v["films"].as_array_mut().into_iter().flatten() {
+                    f["small"] = json!(f["poster_path"].as_str().and_then(|p| m.small(p)));
+                }
+                Ok(v)
+            }
+            // The film with its pictures. A picture that does not come is not a reason to stop.
+            "count_movie" => {
+                let m = &self.counts.movies;
+                let id = args["id"]
+                    .as_u64()
+                    .ok_or_else(|| NexusError::Validation("Choose a film.".into()))?;
+                let mut f = m.film(id, args["language"].as_str().unwrap_or("")).await?;
+                let (p, b) = (
+                    f["poster_path"].as_str().map(str::to_owned),
+                    f["backdrop_path"].as_str().map(str::to_owned),
+                );
+                let get = |x: Option<String>, wide: bool| async move {
+                    match x {
+                        Some(x) => m.picture(&x, wide).await.ok(),
+                        None => None,
+                    }
+                };
+                let (poster, backdrop) = tokio::join!(get(p, false), get(b, true));
+                f["poster"] = json!(poster);
+                f["backdrop"] = json!(backdrop);
+                Ok(f)
             }
 
             // PC Analyzer
@@ -2520,7 +2801,11 @@ impl NexusEngine {
             }
             // ── TEMP NUMBER (free public-SMS aggregator — no rentals, no keys) ──
             "tempnumber_get_state" => Ok(serde_json::to_value(self.tempnumber.get_state()?)?),
-            "tempnumber_auto_pick" => Ok(serde_json::to_value(self.tempnumber.auto_pick()?)?),
+            "tempnumber_auto_pick" => {
+                let not: Vec<String> =
+                    serde_json::from_value(args["not"].clone()).unwrap_or_default();
+                self.tempnumber.pick_number(&not).await
+            }
             "tempnumber_countries" => {
                 let source_id = args.get("source_id").and_then(|v| v.as_str());
                 let refresh = args

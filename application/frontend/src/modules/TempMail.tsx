@@ -1,4 +1,5 @@
 /** Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. */
+import { Busy } from '../components/sea';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SPRING } from '../utils/motion';
 import { Showcase } from '../components/Showcase';
@@ -6,7 +7,7 @@ import { AliasScene, CodeMailScene, InboxScene } from '../components/showcaseToo
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight, AtSign, Check, ChevronLeft, CircleAlert, Copy, Download, FileText, Globe, Image as ImageIcon, Inbox, KeyRound, Link2,
-  ListChecks, LoaderCircle, Paperclip, Plus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Trash2, WifiOff, X,
+  ListChecks, Paperclip, Plus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Trash2, WifiOff, X,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -30,6 +31,18 @@ import { GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '..
 import { ActionMenu } from '../components/ActionMenu';
 import { Win, tint } from '../components/Win';
 import { Group, Pick, Row, SwitchRow } from '../components/Rows';
+
+/** How long things stay, as each service says on its own site (providers.rs has the sources). */
+const LIFE: Record<string, { mail: string; address: string }> = {
+  mailtm: { mail: '7 days', address: 'Always' },
+  mailgw: { mail: '7 days', address: 'Always' },
+  dropmail: { mail: 'While NEXUS runs', address: 'Can be opened again' },
+  guerrillamail: { mail: 'About 1 hour', address: 'Can be opened again' },
+  maildrop: { mail: '24 hours without use', address: 'Always' },
+  tempmailplus: { mail: '', address: 'Always' },
+  tempmaillol: { mail: '1 hour', address: '1 hour' },
+};
+const lifeOf = (id: string) => LIFE[id.replace(/[^a-z]/gi, '').toLowerCase()] ?? { mail: '', address: '' };
 
 type TempMailTabId = 'inbox' | 'providers';
 type InboxFilterId = 'all' | 'unread' | 'otp' | 'attachments';
@@ -928,6 +941,8 @@ ${htmlPayload}
   const codes = messages.filter((m) => m.top_otp || m.has_verification_link).length;
   const files = messages.filter((m) => m.has_attachments).length;
   const unread = messages.filter((m) => !m.is_read).length;
+  const lastCode = messages.find((m) => m.top_otp) ?? null;
+  const life = lifeOf(box?.provider_id ?? '');
   const filters = (
     [
       { id: 'all', label: 'All', n: messages.length },
@@ -986,7 +1001,7 @@ ${htmlPayload}
       right={!bootLoading && !bootError && mailboxes.length > 0 && (
         <>
           <button type="button" className="nx-win-do" data-testid="tempmail-new-random-btn" disabled={creatingMailbox} onClick={() => handleCreateMailbox(true)}>
-            {creatingMailbox ? <LoaderCircle size={16} className="animate-spin" /> : <Plus size={16} />} <span>New address</span>
+            {creatingMailbox ? <Busy size={16} /> : <Plus size={16} />} <span>New address</span>
           </button>
           <ActionMenu
             label="More for Temp Mail"
@@ -1018,7 +1033,7 @@ ${htmlPayload}
               <GlassButton variant="primary" onClick={() => { setBootLoading(true); void loadInitialState(true); }}>Try again</GlassButton>
             </>
           ) : (
-            <LoaderCircle size={26} className="animate-spin" />
+            <Busy size={26} />
           )}
         </section>
       </div>
@@ -1092,11 +1107,22 @@ ${htmlPayload}
                   {m.unread_count > 0 && <em className="tm-count">{m.unread_count}</em>}
                 </button>
               ))}
-              <div className="tm-about">
-                <p>{box.capabilities.retention_details || box.capabilities.retention_summary}</p>
-                {box.capabilities.extension_note && <p data-testid={box.capabilities.supports_official_extension ? 'tempmail-extension-note' : 'tempmail-extension-noop-note'}>{box.capabilities.extension_note}</p>}
-                {box.capabilities.retention_source_url && <button type="button" className="md-link" data-testid="tempmail-retention-source-link" onClick={() => openExternalUrl(box.capabilities.retention_source_url!)}>Rules of the service</button>}
-                {box.capabilities.attribution_label && box.capabilities.attribution_url && <button type="button" className="md-link" onClick={() => openExternalUrl(box.capabilities.attribution_url!)}>{box.capabilities.attribution_label}</button>}
+              <div className="tm-now">
+                {lastCode ? (
+                  <button type="button" className="tm-last" data-testid="tempmail-last-code" title="Copy the code" onClick={() => markCopied('last-code', lastCode.top_otp!.code, 'Code', true)}>
+                    <small>Last code, {lastCode.from_name || lastCode.from_address}</small>
+                    <strong>{lastCode.top_otp!.code}</strong>
+                    <b>{copyIcon('last-code', 14)} {copiedKey === 'last-code' ? 'Copied' : 'Copy'}</b>
+                  </button>
+                ) : null}
+                <dl>
+                  {life.mail && <div><dt>Mail stays</dt><dd>{life.mail}</dd></div>}
+                  {life.address && <div><dt>Address stays</dt><dd>{life.address}</dd></div>}
+                  <div><dt>Who can read</dt><dd data-tone={box.capabilities.is_public_inbox ? 'warn' : undefined}>{box.capabilities.is_public_inbox ? 'Everyone' : 'Only you'}</dd></div>
+                </dl>
+                {(box.capabilities.retention_source_url || box.capabilities.attribution_url) && (
+                  <button type="button" className="tm-from" data-testid="tempmail-retention-source-link" title={`Open the site of ${box.provider_name}`} onClick={() => openExternalUrl((box.capabilities.attribution_url || box.capabilities.retention_source_url)!)}>{box.capabilities.attribution_label ?? box.provider_name} <ArrowUpRight size={13} /></button>
+                )}
               </div>
             </nav>
 
@@ -1154,11 +1180,17 @@ ${htmlPayload}
             <div className="vt-side" data-testid="tempmail-reader-card">
               <AnimatePresence mode="wait" initial={false}>
                 {loadingDetail && !mail ? (
-                  <motion.p key="wait" className="vt-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.05 } }}><LoaderCircle size={22} className="animate-spin" /></motion.p>
+                  <motion.p key="wait" className="vt-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.05 } }}><Busy size={22} /></motion.p>
                 ) : !mail ? (
-                  <motion.p key="none" className="vt-none" initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.05 } }}>
-                    {messages.length ? 'Choose a mail to read it. Pictures that could follow you stay blocked.' : 'Nothing to read yet.'}
-                  </motion.p>
+                  <motion.div key="none" className="tm-idle" initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.05 } }} data-testid="tempmail-glance">
+                    <i className="tm-art"><AtSign size={32} /></i>
+                    <h3>{unread ? `${unread} ${unread === 1 ? 'mail' : 'mails'} to read` : messages.length ? 'All read' : 'Ready for mail'}</h3>
+                    <p>{box.address}</p>
+                    <div>
+                      <GlassButton variant="primary" onClick={() => markCopied('glance', box.address, 'Address')}>{copyIcon('glance', 15)} {copiedKey === 'glance' ? 'Copied' : 'Copy address'}</GlassButton>
+                      {messages.length > 0 && <GlassButton onClick={() => void handleSelectMessage((messages.find((m) => !m.is_read) ?? messages[0]).id)}>{unread ? 'Read the newest' : 'Open the last one'}</GlassButton>}
+                    </div>
+                  </motion.div>
                 ) : (
                   <motion.article key={mail.summary.id} className="vt-detail tm-mail" data-testid="tempmail-message-detail" initial={still ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={still ? undefined : { opacity: 0, transition: { duration: 0.07 } }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}>
                     <header>
@@ -1234,7 +1266,7 @@ ${htmlPayload}
                           <button key={a.id} type="button" className="tm-big" data-testid={`tempmail-download-att-${a.id}`} disabled={downloadingAttId !== null} onClick={() => void handleDownloadAttachment(a)}>
                             {a.is_dangerous_executable ? <ShieldAlert size={20} /> : <FileText size={20} />}
                             <span><strong>{a.filename}</strong><small data-tone={a.is_dangerous_executable ? 'warn' : undefined}>{formatBytes(a.size_bytes)}{a.is_dangerous_executable ? ', a program: open it only if you trust the sender' : ''}</small></span>
-                            <b>{downloadingAttId === a.id ? <LoaderCircle size={16} className="animate-spin" /> : <Download size={16} />} Save</b>
+                            <b>{downloadingAttId === a.id ? <Busy size={16} /> : <Download size={16} />} Save</b>
                           </button>
                         ))}
                       </div>

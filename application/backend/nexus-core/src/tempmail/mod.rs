@@ -925,7 +925,10 @@ impl TempMailEngine {
 
         // Stop realtime worker if it belonged to this mailbox
         {
-            let mut guard = self.realtime_worker.lock().unwrap_or_else(|p| p.into_inner());
+            let mut guard = self
+                .realtime_worker
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
             if guard
                 .as_ref()
                 .map(|w| w.mailbox_id == req.mailbox_id)
@@ -1070,7 +1073,10 @@ impl TempMailEngine {
     // =========================================================================
 
     fn stop_realtime_listener(&self) {
-        let mut guard = self.realtime_worker.lock().unwrap_or_else(|p| p.into_inner());
+        let mut guard = self
+            .realtime_worker
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         if let Some(handle) = guard.take() {
             let _ = handle.cancel_tx.send(true);
         }
@@ -1088,7 +1094,10 @@ impl TempMailEngine {
         }
 
         {
-            let mut guard = self.realtime_worker.lock().unwrap_or_else(|p| p.into_inner());
+            let mut guard = self
+                .realtime_worker
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
             if let Some(ref existing) = *guard {
                 if existing.mailbox_id == mbx.id && existing.mode == desired_mode {
                     return;

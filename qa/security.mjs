@@ -68,6 +68,7 @@ try {
   ok((await t('sx-password').inputValue()) === (await t('sx-password-again').inputValue()), 'suggested in both fields');
   const pw = await t('sx-password').inputValue();
   await p.screenshot({ path: 's43/security-lock-form.png' });
+  await t('sx-how-nexus').click();
   await t('sx-lock').click();
   await t('security-lock-done').waitFor({ timeout: 60000 });
   const locked = await t('security-lock-done').getAttribute('data-path');
@@ -86,6 +87,37 @@ try {
   const opened = await t('security-lock-done').getAttribute('data-path');
   ok(fs.readFileSync(`${opened}/note.txt`, 'utf8') === 'segreto 1234', 'the files come back as they were');
 
+  // ---- opens anywhere: the same content in a page that needs no NEXUS ----
+  await p.goto(BASE + '/?anywhere#security');
+  await t('security-tab-lock').click().catch(() => undefined);
+  await t('security-lock-drop-input').setInputFiles([{ name: 'diary.txt', mimeType: 'text/plain', buffer: Buffer.from('caro diario') }]);
+  await t('sx-password').fill('a long passphrase 42');
+  await t('sx-password-again').fill('a long passphrase 42');
+  await t('sx-lock').click();
+  await t('security-lock-done').waitFor({ timeout: 60000 });
+  const page = await t('security-lock-done').getAttribute('data-path');
+  ok(page.endsWith('.html') && !fs.readFileSync(page, 'utf8').includes('diario'), 'one page, and nothing of the file can be read in it');
+  const q = await (await b.newContext({ acceptDownloads: true })).newPage(), asked = [];
+  q.on('request', (r) => asked.push(r.url())); q.on('pageerror', (e) => ok(false, `the opener: ${e.message}`));
+  await q.goto(`file://${page}`);
+  await q.fill('#pw', 'not this one'); await q.click('#go');
+  await q.waitForFunction(() => /Wrong password/.test(document.getElementById('said').textContent), null, { timeout: 60000 });
+  await q.fill('#pw', 'a long passphrase 42'); await q.click('#go');
+  await q.waitForSelector('#inside:not([hidden])', { timeout: 60000 });
+  ok((await q.textContent('#look pre')) === 'caro diario', 'a plain browser opens it with the password alone');
+  const [kept] = await Promise.all([q.waitForEvent('download'), q.click('#all')]);
+  ok(kept.suggestedFilename() === 'diary.txt' && fs.readFileSync(await kept.path(), 'utf8') === 'caro diario', 'and saves it under its own name');
+  await q.click('#again');
+  ok((await q.isVisible('#gate')) && (await q.locator('#look > *').count()) === 0, 'locked again, nothing is left on the page');
+  ok(asked.every((u) => /^(file|blob|data):/.test(u)), 'nothing is asked of the network');
+  await t('security-lock-done').getByRole('button', { name: 'Done' }).click();
+  await t('security-lock-drop-input').setInputFiles(page);
+  await p.waitForSelector('[data-testid="security-lock-form"][data-mode="open"]');
+  await t('sx-password').fill('a long passphrase 42');
+  await t('sx-unlock').click();
+  await t('security-lock-done').waitFor({ timeout: 60000 });
+  ok(fs.readFileSync(await t('security-lock-done').getAttribute('data-path'), 'utf8') === 'caro diario', 'NEXUS opens the page too');
+
   // ---- Settings › Sidebar ----
   await p.goto(BASE + '/#settings');
   await t('settings-section-sidebar').click();
@@ -103,7 +135,7 @@ try {
   ok(saved?.items?.find((i) => i.id === 'security')?.label === 'Sicurezza', 'kept in the settings');
   await p.screenshot({ path: 's43/settings-sidebar.png' });
   await t('sb-reset').click();
-  await p.waitForFunction(() => document.querySelector('[data-testid="nav-security"]')?.innerText.includes('NEXUS Security'));
+  await p.waitForFunction(() => document.querySelector('[data-testid="nav-security"]')?.innerText.trim() === 'Security');
   ok(true, 'back to how it ships');
 
   // ---- Credits ----

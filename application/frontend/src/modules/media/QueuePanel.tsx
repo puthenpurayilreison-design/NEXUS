@@ -8,6 +8,7 @@ import { ActionMenu } from '../../components/ActionMenu';
 import { GlassButton } from '../../components/GlassUI';
 import { LiveChart } from '../../components/LiveChart';
 import { ProgressRing } from '../../components/motionKit';
+import { Flag, useLanded } from '../../components/sea';
 import { phaseLabel } from '../../state/activity';
 import { isMotionDisabled } from '../../utils/motion';
 import { detectMediaPlatform } from '../../utils/platformDetect';
@@ -50,6 +51,7 @@ export const JobRow: React.FC<{
   const pct = measured(e);
   const ready = e.status === 'completed' && !e.file_missing;
   const why = e.status === 'failed' ? explain(e.error_msg ?? '') : null;
+  const landed = useLanded([{ id: e.id, done: ready }]).has(e.id);
   return (
     <motion.li
       layout={still ? false : 'position'}
@@ -69,6 +71,7 @@ export const JobRow: React.FC<{
           </span>
         )}
       </button>
+      {landed && <Flag />}
       <div className="md-job-text">
         <strong title={e.title}>{e.title}</strong>
         <small>{why ? `${why.title}. ${why.text}` : subtitle(e)}</small>

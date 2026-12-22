@@ -233,7 +233,7 @@ export function buildMoon3d(THREE: THREE, tier: LaTier = 'high'): Nvt3dScene {
       varying vec3 vView;
       uniform float uAmount;
       void main() {
-        float fres = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 3.2);
+        float fres = pow(max(0.0, 1.0 - abs(dot(normalize(vNormal), normalize(vView)))), 3.2);
         gl_FragColor = vec4(0.55, 0.72, 1.0, fres * 0.5 * uAmount);
       }
     `,

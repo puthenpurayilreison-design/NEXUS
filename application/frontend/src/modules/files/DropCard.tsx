@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { FolderOpen, Plus } from 'lucide-react';
 import { GlassButton } from '../../components/GlassUI';
+import { Swell } from '../../components/sea';
 import { filesOf, type Incoming } from './bench';
 
 /** The empty bench: what goes in, and the buttons for who does not drag. */
@@ -28,6 +29,7 @@ export const DropCard: React.FC<{
   };
   return (
     <section className="nx-card fw-drop" data-over={over} data-testid={testId}>
+      <Swell />
       {scene}
       <div className="fw-drop-text">
         <h3>{over ? 'Let go anywhere' : title}</h3>

@@ -399,7 +399,9 @@ fn is_qwen_3_5_from_show_payload(show_json: &Value) -> bool {
         for line in mf.lines() {
             let trimmed = line.trim();
             // `get`: a licence in the same file can have any letters at that place.
-            if trimmed.get(..5).is_some_and(|h| h.eq_ignore_ascii_case("FROM "))
+            if trimmed
+                .get(..5)
+                .is_some_and(|h| h.eq_ignore_ascii_case("FROM "))
                 && is_qwen_3_5_identifier(&trimmed[5..])
             {
                 return true;
@@ -4196,7 +4198,9 @@ impl AiManager {
 fn normalize_pull_model_name(raw: &str) -> String {
     let mut s = raw.trim().to_string();
     for prefix in ["ollama pull ", "ollama run "] {
-        if s.get(..prefix.len()).is_some_and(|h| h.eq_ignore_ascii_case(prefix)) {
+        if s.get(..prefix.len())
+            .is_some_and(|h| h.eq_ignore_ascii_case(prefix))
+        {
             s = s[prefix.len()..].trim().to_string();
         }
     }

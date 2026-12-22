@@ -1,6 +1,7 @@
 /** Small shared helpers for motion: sizes that follow content, visibility, springs. */
+import { Boat } from './sea';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { easeOutCubic, isCalm, isMotionDisabled } from '../utils/motion';
+import { isCalm, isMotionDisabled } from '../utils/motion';
 
 /** Content box of an element, updated only when it really changes. */
 export function useElementSize<T extends HTMLElement>(): [
@@ -105,8 +106,37 @@ export function useFrameLoop(
   }, [target, enabled]);
 }
 
+/** Writes a number so that each digit rolls to its place, like on an odometer. The text stays real text. */
+export function roll(el: HTMLElement, text: string): void {
+  if (el.dataset.is === text) return;
+  el.dataset.is = text;
+  const old = [...el.children] as HTMLElement[];
+  const chars = [...text];
+  // Matched from the first sign that is not a digit (or the end), so the units stay the units.
+  const cut = (list: string[]) => { const i = list.findIndex((c) => !/\d/.test(c)); return i < 0 ? list.length : i; };
+  const shift = cut(chars) - cut(old.map((o) => o.textContent ?? ''));
+  const next = chars.map((c, i) => {
+    const digit = /\d/.test(c);
+    const have = old[i - shift];
+    const s = have && (have.className === 'nx-digit') === digit ? have : document.createElement('span');
+    if (s !== have) {
+      if (digit) {
+        s.className = 'nx-digit';
+        s.style.setProperty('--d', el.dataset.on ? '0' : c);
+      }
+    }
+    if (s.textContent !== c) s.textContent = c;
+    return s;
+  });
+  el.replaceChildren(...next);
+  el.dataset.on = '1';
+  // Read once, so that a digit that has just come starts from its old place.
+  void el.offsetWidth;
+  for (const s of next) if (s.className) s.style.setProperty('--d', s.textContent!);
+}
+
 /**
- * A number that glides to its next value. It writes to the DOM directly: a tile
+ * A number whose digits roll to their new place. It is written straight into the page: a number
  * that counts must not re-render the page sixty times a second.
  */
 export const AnimatedNumber: React.FC<{
@@ -114,45 +144,13 @@ export const AnimatedNumber: React.FC<{
   format?: (v: number) => string;
   placeholder?: string;
   className?: string;
-  durationMs?: number;
-}> = ({ value, format = (v) => String(Math.round(v)), placeholder = '—', className, durationMs = 700 }) => {
+}> = ({ value, format = (v) => String(Math.round(v)), placeholder = '—', className }) => {
   const ref = useRef<HTMLSpanElement>(null);
-  const shown = useRef<number | null>(null);
-  const formatRef = useRef(format);
-  formatRef.current = format;
+  const text = value === null || value === undefined || !Number.isFinite(value) ? placeholder : format(value);
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    if (value === null || value === undefined || !Number.isFinite(value)) {
-      shown.current = null;
-      el.textContent = placeholder;
-      return undefined;
-    }
-    const from = shown.current ?? (isMotionDisabled() ? value : 0);
-    const put = (v: number) => {
-      shown.current = v;
-      const t = formatRef.current(v);
-      if (el.textContent !== t) el.textContent = t;
-    };
-    if (isMotionDisabled() || document.hidden || Math.abs(value - from) < 1e-6) {
-      put(value);
-      return undefined;
-    }
-    let raf = 0;
-    const start = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / durationMs);
-      put(from + (value - from) * easeOutCubic(t));
-      if (t < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [value, placeholder, durationMs]);
-  return (
-    <span ref={ref} className={className}>
-      {value === null || value === undefined ? placeholder : undefined}
-    </span>
-  );
+    if (ref.current) roll(ref.current, text);
+  }, [text]);
+  return <span ref={ref} className={`nx-roll ${className ?? ''}`} />;
 };
 
 /** Circular progress. `null` means "working, but nothing measures it". */
@@ -194,6 +192,7 @@ export const ProgressRing: React.FC<{
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </svg>
+      {value !== null && size >= 34 && pct > 3 && pct < 99 && <i className="sea-round" aria-hidden="true" style={{ transform: `rotate(${pct * 3.6}deg)` }}><Boat /></i>}
       {children !== undefined && <span className="nx-ring-body">{children}</span>}
     </span>
   );

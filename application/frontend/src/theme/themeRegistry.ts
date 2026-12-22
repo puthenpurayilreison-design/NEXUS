@@ -1194,7 +1194,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         semantic: {
           textPrimary: '#F5F5F7',
           textSecondary: '#C7C7CC',
-          textMuted: '#98989D',
+          textMuted: '#B4B4BA',
           textSubtle: '#636366',
           textOnPrimary: '#FFFFFF',
           textCode: '#F2F2F7',
@@ -1205,7 +1205,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           defaultAccentRgb: '10, 132, 255',
           useThemeNativeAccentByDefault: true,
 
-          ctaGradient: 'linear-gradient(180deg, #0A84FF 0%, #0A84FF 100%)',
+          ctaGradient: 'linear-gradient(180deg, #0974DF 0%, #0872DB 100%)',
           ctaBorder: 'rgba(0, 0, 0, 0)',
           ctaShadow: '0 1px 2px rgba(0, 0, 0, 0.3)',
           ctaText: '#FFFFFF',
@@ -1285,7 +1285,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
         semantic: {
           textPrimary: '#1D1D1F',
           textSecondary: '#3A3A3C',
-          textMuted: '#6E6E73',
+          textMuted: '#5C5C61',
           textSubtle: '#AEAEB2',
           textOnPrimary: '#FFFFFF',
           textCode: '#1D1D1F',
@@ -1296,7 +1296,8 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           defaultAccentRgb: '0, 122, 255',
           useThemeNativeAccentByDefault: true,
 
-          ctaGradient: 'linear-gradient(180deg, #007AFF 0%, #007AFF 100%)',
+          // White text on it reads at 4.6:1 (the blue of the accent gives 4.0).
+          ctaGradient: 'linear-gradient(180deg, #0071EC 0%, #006FE8 100%)',
           ctaBorder: 'rgba(0, 0, 0, 0)',
           ctaShadow: '0 1px 2px rgba(0, 0, 0, 0.12)',
           ctaText: '#FFFFFF',
@@ -1309,13 +1310,13 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
           accentPillText: '#0062CC',
           accentPillBorder: 'rgba(0, 122, 255, 0)',
 
-          statusSuccess: { hex: '#28A745', rgb: '40, 167, 69', bg: 'rgba(40, 167, 69, 0.1)', text: '#1E8E3E', border: 'rgba(40, 167, 69, 0.28)' },
-          statusWarning: { hex: '#FF9500', rgb: '255, 149, 0', bg: 'rgba(255, 149, 0, 0.1)', text: '#C77700', border: 'rgba(255, 149, 0, 0.28)' },
+          statusSuccess: { hex: '#28A745', rgb: '40, 167, 69', bg: 'rgba(40, 167, 69, 0.1)', text: '#177032', border: 'rgba(40, 167, 69, 0.28)' },
+          statusWarning: { hex: '#FF9500', rgb: '255, 149, 0', bg: 'rgba(255, 149, 0, 0.1)', text: '#8F5400', border: 'rgba(255, 149, 0, 0.28)' },
           statusDanger: { hex: '#FF3B30', rgb: '255, 59, 48', bg: 'rgba(255, 59, 48, 0.1)', text: '#D70015', border: 'rgba(255, 59, 48, 0.28)' },
           statusInfo: { hex: '#007AFF', rgb: '0, 122, 255', bg: 'rgba(0, 122, 255, 0.1)', text: '#0062CC', border: 'rgba(0, 122, 255, 0.28)' },
 
           chartGrid: 'rgba(0, 0, 0, 0.07)',
-          chartAxis: '#86868B',
+          chartAxis: '#6E6E73',
           scrollbarThumb: 'rgba(0, 0, 0, 0.2)',
           scrollbarThumbHover: 'rgba(0, 0, 0, 0.34)',
           brandMarkShadow: 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.14))',

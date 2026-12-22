@@ -122,3 +122,47 @@ header[data-surface='liquid-glass-topbar']::before {
 @media (max-width: 480px) {
   .dl-form-two { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+/* ---- what comes next with a finished file ---- */
+.dl-row:has(> .nx-next) { flex-wrap: wrap; }
+.nx-next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; padding: 0 0 6px 68px; }
+.nx-next > span { font-size: var(--t-2); font-weight: 600; color: var(--text-muted); }
+.nx-next-do { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border-radius: var(--r-full); font-size: var(--t-3); font-weight: 550; color: var(--text-primary); background: var(--solid-card-subtle); border: 1px solid var(--solid-card-border); transition: background-color var(--d-1), transform var(--d-2) var(--nx-bounce); animation: nx-next 420ms var(--e-out) backwards; }
+.nx-next-do:nth-of-type(2) { animation-delay: 50ms; }
+.nx-next-do:nth-of-type(3) { animation-delay: 100ms; }
+.nx-next-do svg { color: var(--nexus-accent-ink); transition: transform var(--d-3) var(--nx-bounce); }
+.nx-next-do:hover { background: var(--mat-active-pill-bg); }
+.nx-next-do:hover svg { transform: scale(1.14) rotate(-6deg); }
+.nx-next-do:active { transform: scale(0.95); }
+.nx-next-do:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+@keyframes nx-next { from { opacity: 0; transform: translateX(-8px); } }
+@media (max-width: 640px) { .nx-next { padding-left: 2px; } }
+
+/* ---- copied: the icon itself says it (utils/copied.ts) ---- */
+[data-copied] svg.lucide-copy { color: var(--status-success-text); background: currentColor; -webkit-mask: var(--nx-check) center / 100% no-repeat; mask: var(--nx-check) center / 100% no-repeat; animation: nx-copied 420ms var(--nx-bounce); }
+[data-copied] svg.lucide-copy > * { opacity: 0; }
+:root { --nx-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
+@keyframes nx-copied { from { transform: scale(0.3) rotate(-30deg); } }
+
+/* ---- a switch gives way under the finger, a check springs in ---- */
+.nx-switch span { transition: transform var(--d-2) var(--nexus-ease-spring), width var(--d-2) var(--e-out); }
+.nx-switch:active span { width: 25px; }
+.nx-switch[aria-checked='true']:active span { transform: translateX(13px); }
+input[type='checkbox']:not([role='switch']):active { transform: scale(0.86); }
+input[type='checkbox']:not([role='switch']):checked { animation: nx-tick 320ms var(--nx-bounce); }
+@keyframes nx-tick { from { transform: scale(0.7); } }
+/* The chosen part of a strip is pressed, not only coloured. */
+.liquid-segmented-strip button:active > * { transform: scale(0.95); }
+.liquid-segmented-strip button > * { transition: transform var(--d-2) var(--nx-bounce); }
+
+/* ---- a field that is wrong shakes its head, once ---- */
+:is(input, textarea)[aria-invalid='true'] { animation: nx-no 380ms var(--e-out); }
+@keyframes nx-no { 20% { translate: -7px 0; } 45% { translate: 5px 0; } 70% { translate: -3px 0; } }
+
+/* ---- lines of a list arrive one after the other, the first time ---- */
+.nx-spot-row { animation: nx-line 260ms var(--e-out) backwards; }
+@keyframes nx-line { from { opacity: 0; transform: translateY(5px); } }
+.nx-spot-row .nx-spot-icon { transition: transform var(--d-3) var(--nx-bounce), background-color var(--d-1); }
+.nx-spot-row[aria-selected='true'] .nx-spot-icon { transform: scale(1.08); }
+[data-testid='spotlight-sum'] .nx-act-title, [data-testid='spotlight-measure'] .nx-act-title { font-size: var(--t-6); font-weight: 650; font-variant-numeric: tabular-nums; }
+html[data-user-motion-off='true'] :is(.nx-next-do, .nx-spot-row, [data-copied] svg, input) { animation: none !important; }

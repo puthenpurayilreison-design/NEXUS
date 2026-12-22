@@ -982,7 +982,7 @@ void main() {
     if (surf.w > 0.0) {
       // structural colour (crow / starling gloss): a thin-film tint of the specular lobe
       float nv = clamp(dot(Nw, V), 0.0, 1.0);
-      vec3 film = mix(vec3(0.42, 0.3, 1.0), vec3(0.12, 0.62, 0.72), pow(1.0 - nv, 1.4) + (S.id - 0.5) * 0.25);
+      vec3 film = mix(vec3(0.42, 0.3, 1.0), vec3(0.12, 0.62, 0.72), pow(max(0.0, 1.0 - nv), 1.4) + (S.id - 0.5) * 0.25);
       gF0 = mix(vec3(0.04), film * 0.14, surf.w);
     }
   } else {
@@ -1021,7 +1021,7 @@ void main() {
     gAniso = 0.45 * mix(0.12, 1.0, vTk); gRough = mix(0.8, 0.45, surf.x); gWrap = 0.2 * vTk; gSSS = alb * 0.6 + 0.004 * vTk; gTrans = 0.6 * vTk;
     if (surf.y > 0.0) {
       float nv = clamp(dot(Nw, V), 0.0, 1.0);
-      vec3 film = mix(vec3(0.42, 0.3, 1.0), vec3(0.12, 0.62, 0.72), clamp(pow(1.0 - nv, 1.4) + along * 0.15, 0.0, 1.0));
+      vec3 film = mix(vec3(0.42, 0.3, 1.0), vec3(0.12, 0.62, 0.72), clamp(pow(max(0.0, 1.0 - nv), 1.4) + along * 0.15, 0.0, 1.0));
       gF0 = mix(vec3(0.04), film * 0.09, surf.y);
     }
     aoAmb = 1.0 - 0.25 * edge - 0.2 * split * fd;
@@ -1042,7 +1042,7 @@ void main() {
 #endif
   }
   gN = N; gNc = normalize(mix(Nw, N, 0.25)); gT = T; gV = V; gAlb = alb; gH = h; gOccl = occl; gSv = sv;
-  gEdge = pow(1.0 - abs(dot(Nw, V)), 1.6);
+  gEdge = pow(max(0.0, 1.0 - abs(dot(Nw, V))), 1.6);
 #ifdef FUR_FIN
   gEdge = 1.0;
 #endif

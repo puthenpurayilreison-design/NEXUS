@@ -1,0 +1,30 @@
+/* What the system asks for on top of the theme (Apple: Reduce Transparency, Increase Contrast), and the
+   marks of the browser in the colours of the theme. The themes write their values on <html>, so !important. */
+
+::selection { color: var(--text-primary); background: color-mix(in srgb, var(--nexus-accent) 34%, transparent); }
+
+/* Less transparency: the same places, in one full colour. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --mat-subtle-blur: none !important; --mat-standard-blur: none !important; --mat-elevated-blur: none !important; --mat-floating-blur: none !important; --mat-interactive-blur: none !important;
+    --mat-elevated-bg: var(--solid-card-elevated) !important; --mat-floating-bg: var(--solid-card-elevated) !important; --mat-standard-bg: var(--solid-card-bg) !important;
+    --glass-surface: var(--solid-card-elevated) !important; --glass-surface-hover: var(--solid-card-elevated) !important;
+  }
+  *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .nx-side, .nx-bar .nx-search, .nx-bar-group, .nx-menu, .ai-list > div, .ai-main > header { background-color: var(--solid-card-elevated) !important; }
+}
+
+/* More contrast: quiet text becomes text, hairlines become lines. */
+@media (prefers-contrast: more) {
+  :root {
+    --text-muted: var(--text-primary) !important; --text-secondary: var(--text-primary) !important; --text-subtle: var(--text-primary) !important;
+    --border-subtle: color-mix(in srgb, var(--text-primary) 55%, transparent) !important; --glass-border: color-mix(in srgb, var(--text-primary) 55%, transparent) !important; --solid-card-border: color-mix(in srgb, var(--text-primary) 60%, transparent) !important;
+  }
+  :is(button, a, input, select, textarea, [role='button']):focus-visible { outline-width: 3px !important; }
+}
+
+/* The high-contrast colours of Windows: what a background said, a border says. */
+@media (forced-colors: active) {
+  :is(.nx-card, .hw-card, .nx-menu, [role='dialog']) { border: 1px solid CanvasText; }
+  :is([aria-pressed='true'], [aria-current], [aria-checked='true'], [aria-selected='true']) { outline: 2px solid Highlight; outline-offset: -2px; }
+}

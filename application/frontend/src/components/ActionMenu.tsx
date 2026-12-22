@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Ellipsis } from 'lucide-react';
 import { isMotionDisabled } from '../utils/motion';
+import { liquid } from '../utils/liquid';
 
 export interface MenuAction {
   id: string;
@@ -56,6 +57,7 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
   useLayoutEffect(() => {
     if (!open) return undefined;
     place();
+    const plain = liquid(list.current);
     list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
     const away = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -71,6 +73,7 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
     window.addEventListener('resize', gone);
     window.addEventListener('scroll', gone, true);
     return () => {
+      plain();
       window.removeEventListener('pointerdown', away, true);
       window.removeEventListener('resize', gone);
       window.removeEventListener('scroll', gone, true);

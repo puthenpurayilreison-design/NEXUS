@@ -13,10 +13,17 @@
 //!
 //! The key is Argon2id(password, salt, secret = SHA-256 of the key file) with 256 MiB and 4
 //! passes: each guess costs an attacker a quarter of a gigabyte and about a second.
+//!
+//! "Opens anywhere" writes the same content into one `.html` file together with a small page that
+//! opens it (application/frontend/opener/, built into security_opener.html): any browser and the
+//! password are enough, without NEXUS and without a connection. It uses 128 MiB, so that phones can
+//! open it too. NEXUS opens these files as well.
 
 use crate::error::{NexusError, NexusResult};
 use crate::settings::SettingsManager;
 use argon2::{Algorithm, Argon2, Params, Version};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
 use rand::Rng;
@@ -33,6 +40,11 @@ const MAGIC: &[u8; 8] = b"NXSAFE\x01\0";
 const HEADER: usize = 52;
 const PART: usize = 1 << 20;
 pub const EXT: &str = "nxsafe";
+const OPENER: &str = include_str!("security_opener.html");
+const OPENER_MARK: &str = "NEXUS-OPENS-ANYWHERE";
+const DATA_BEGINS: &str = r#"<script type="text/plain" id="d">"#;
+/// A browser holds the whole file in memory: above this only NEXUS opens it.
+pub const ANYWHERE_MOST: u64 = 250 * 1024 * 1024;
 
 /// Strength of the key derivation. Tests use a light one; files always say which they used.
 #[derive(Clone, Copy, Debug)]
@@ -43,6 +55,12 @@ pub struct Cost {
 }
 pub const MAX: Cost = Cost {
     memory_kib: 256 * 1024,
+    passes: 4,
+    lanes: 4,
+};
+
+pub const ANYWHERE: Cost = Cost {
+    memory_kib: 128 * 1024,
     passes: 4,
     lanes: 4,
 };
@@ -262,6 +280,70 @@ fn read_header(inp: &mut impl Read) -> NexusResult<(Vec<u8>, Cost, bool)> {
     Ok((header.clone(), cost, header[20] == 1))
 }
 
+/// Puts the locked content into the page that opens it.
+fn wrap(sealed: &Path, out: &Path) -> NexusResult<()> {
+    let (before, after) = OPENER
+        .split_once("%DATA%")
+        .ok_or_else(|| NexusError::Internal("The opener page is not complete.".into()))?;
+    let tmp = out.with_extension("html-part");
+    let result = (|| -> NexusResult<()> {
+        let mut w = BufWriter::new(File::create(&tmp)?);
+        w.write_all(before.as_bytes())?;
+        let mut r = BufReader::new(File::open(sealed)?);
+        // Whole groups of three bytes: the text of all parts together is one base64 text.
+        let mut buf = vec![0u8; 3 << 18];
+        loop {
+            let n = fill(&mut r, &mut buf)?;
+            w.write_all(B64.encode(&buf[..n]).as_bytes())?;
+            if n < buf.len() {
+                break;
+            }
+        }
+        w.write_all(after.as_bytes())?;
+        w.flush()?;
+        w.get_ref().sync_all()?;
+        Ok(())
+    })();
+    match result {
+        Ok(()) => Ok(std::fs::rename(&tmp, out)?),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
+}
+
+/// The locked content of `source`: the file itself, or what lies in a page that opens anywhere.
+/// The second one is a copy that goes away with the returned value.
+fn content_of(source: &Path, dir: &Path) -> NexusResult<(PathBuf, Option<tempfile::TempPath>)> {
+    let mut head = vec![0u8; 512];
+    let n = fill(&mut File::open(source)?, &mut head)?;
+    if !String::from_utf8_lossy(&head[..n]).contains(OPENER_MARK) {
+        return Ok((source.to_path_buf(), None));
+    }
+    let broken = || invalid("This file is damaged.");
+    if std::fs::metadata(source)?.len() > 2 * ANYWHERE_MOST {
+        return Err(broken());
+    }
+    let page = std::fs::read(source)?;
+    let find = |text: &[u8], what: &[u8]| text.windows(what.len()).position(|w| w == what);
+    let from = find(&page, DATA_BEGINS.as_bytes()).ok_or_else(broken)? + DATA_BEGINS.len();
+    let to = from
+        + page[from..]
+            .iter()
+            .position(|b| *b == b'<')
+            .ok_or_else(broken)?;
+    let data = B64
+        .decode(page[from..to].trim_ascii())
+        .map_err(|_| broken())?;
+    std::fs::create_dir_all(dir)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    tmp.write_all(&data)?;
+    tmp.flush()?;
+    let path = tmp.into_temp_path();
+    Ok((path.to_path_buf(), Some(path)))
+}
+
 /// Opens `source` into `out_file`; returns what the first record says.
 fn open_sealed(
     source: &Path,
@@ -475,6 +557,7 @@ impl Security {
         name: &str,
         password: &str,
         key_file: Option<&Path>,
+        anywhere: bool,
     ) -> NexusResult<Value> {
         if items.is_empty() {
             return Err(invalid("Choose what to lock."));
@@ -498,12 +581,27 @@ impl Security {
             name
         });
         let stem = stem.rsplit(['/', '\\']).next().unwrap_or(&stem).to_string();
-        let out = free(&dir, &stem, Some(EXT));
         let size: u64 = items
             .iter()
             .filter_map(|i| std::fs::metadata(&i.staged_path).ok())
             .map(|m| m.len())
             .sum();
+        if anywhere && size > ANYWHERE_MOST {
+            return Err(invalid(
+                "This is too large for a browser. Lock it so that NEXUS opens it.",
+            ));
+        }
+        let cost = if anywhere && self.cost.memory_kib == MAX.memory_kib {
+            ANYWHERE
+        } else {
+            self.cost
+        };
+        let target = free(&dir, &stem, Some(if anywhere { "html" } else { EXT }));
+        let out = if anywhere {
+            dir.join(format!(".{}.{EXT}", uuid::Uuid::new_v4()))
+        } else {
+            target.clone()
+        };
         if folder {
             // Packed first, so the names and the shape of the folder are locked too.
             let tar_path = dir.join(format!(".{}.tar-part", uuid::Uuid::new_v4()));
@@ -524,7 +622,7 @@ impl Security {
                     size,
                     files: items.len(),
                 };
-                seal(&tar_path, &out, &about, password, key_file, self.cost)
+                seal(&tar_path, &out, &about, password, key_file, cost)
             })();
             let _ = std::fs::remove_file(&tar_path);
             result?;
@@ -545,12 +643,18 @@ impl Security {
                 &about,
                 password,
                 key_file,
-                self.cost,
+                cost,
             )?;
         }
+        if anywhere {
+            let wrapped = wrap(&out, &target);
+            let _ = std::fs::remove_file(&out);
+            wrapped?;
+        }
+        let out = target;
         let bytes = std::fs::metadata(&out)?.len();
         Ok(
-            json!({"path": out.to_string_lossy(), "name": out.file_name().map(|n| n.to_string_lossy()), "size": bytes, "files": items.len(), "folder": folder}),
+            json!({"path": out.to_string_lossy(), "name": out.file_name().map(|n| n.to_string_lossy()), "size": bytes, "files": items.len(), "folder": folder, "anywhere": anywhere}),
         )
     }
 
@@ -560,6 +664,8 @@ impl Security {
         password: &str,
         key_file: Option<&Path>,
     ) -> NexusResult<Value> {
+        let (source, _copy) = content_of(source, &self.data_dir.join("staged_uploads"))?;
+        let source = source.as_path();
         // Wrong password: said at once, before anything is written.
         first_check(source, password, key_file).map_err(|e| match e {
             NexusError::InvalidCredentials => invalid("Wrong password (or key file)."),
@@ -623,10 +729,11 @@ impl Security {
     }
 
     pub fn inspect(&self, source: &Path) -> NexusResult<Value> {
+        let (source, copy) = content_of(source, &self.data_dir.join("staged_uploads"))?;
         let mut r = BufReader::new(File::open(source)?);
         let (_, cost, key) = read_header(&mut r)?;
         Ok(
-            json!({"locked": true, "key_file": key, "memory_mib": cost.memory_kib / 1024, "passes": cost.passes}),
+            json!({"locked": true, "key_file": key, "memory_mib": cost.memory_kib / 1024, "passes": cost.passes, "anywhere": copy.is_some()}),
         )
     }
 
@@ -648,8 +755,9 @@ impl Security {
                 let items: Vec<Item> = serde_json::from_value(args["items"].clone())
                     .map_err(|_| invalid("Choose what to lock."))?;
                 let name = args["name"].as_str().unwrap_or("").to_string();
+                let anywhere = args["anywhere"].as_bool().unwrap_or(false);
                 tokio::task::spawn_blocking(move || {
-                    s.lock(&items, &name, &password, key_file.as_deref())
+                    s.lock(&items, &name, &password, key_file.as_deref(), anywhere)
                 })
                 .await
                 .map_err(|e| NexusError::Internal(e.to_string()))?
@@ -712,6 +820,7 @@ mod tests {
                 "",
                 "correct horse battery",
                 None,
+                false,
             )
             .unwrap();
         let locked = PathBuf::from(r["path"].as_str().unwrap());
@@ -755,7 +864,8 @@ mod tests {
                 }],
                 "",
                 "short",
-                None
+                None,
+                false
             )
             .is_err()
         );
@@ -787,7 +897,7 @@ mod tests {
                 relative_path: "Docs/../../escape".into(),
             },
         ];
-        let r = s.lock(&items, "Docs", "pw", Some(&key)).unwrap();
+        let r = s.lock(&items, "Docs", "pw", Some(&key), false).unwrap();
         let locked = PathBuf::from(r["path"].as_str().unwrap());
         assert!(
             s.unlock(&locked, "pw", None)
@@ -810,5 +920,44 @@ mod tests {
         let p = strong_password();
         assert_eq!(p.len(), 24);
         assert_ne!(p, strong_password());
+    }
+
+    #[test]
+    fn the_page_that_opens_anywhere_holds_the_same_locked_content() {
+        let d = tempfile::tempdir().unwrap();
+        let s = sec(d.path());
+        let src = d.path().join("diary.txt");
+        let data = "caro diario ".repeat(90_000);
+        std::fs::write(&src, &data).unwrap();
+        let item = || {
+            vec![Item {
+                staged_path: src.to_string_lossy().into(),
+                relative_path: "diary.txt".into(),
+            }]
+        };
+        let r = s
+            .lock(&item(), "", "correct horse battery", None, true)
+            .unwrap();
+        let page = PathBuf::from(r["path"].as_str().unwrap());
+        assert_eq!(page.extension().unwrap(), "html");
+        let text = std::fs::read_to_string(&page).unwrap();
+        assert!(text.contains("default-src 'none'"), "it can send nothing");
+        assert!(!text.contains("caro diario") && !text.contains(&B64.encode("caro diario ")));
+        assert_eq!(s.inspect(&page).unwrap()["anywhere"], true);
+        assert!(s.unlock(&page, "wrong password", None).is_err());
+        let o = s.unlock(&page, "correct horse battery", None).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(o["path"].as_str().unwrap()).unwrap(),
+            data
+        );
+        // Nothing half done stays behind.
+        let left = std::fs::read_dir(page.parent().unwrap()).unwrap().count();
+        assert_eq!(left, 1);
+        let at = text.find(DATA_BEGINS).unwrap() + DATA_BEGINS.len() + 900_000;
+        let mut bad = text.into_bytes();
+        bad[at] = if bad[at] == b'A' { b'B' } else { b'A' };
+        std::fs::write(&page, bad).unwrap();
+        assert!(s.unlock(&page, "correct horse battery", None).is_err());
+        assert!(s.lock(&item(), "", "short", None, true).is_err());
     }
 }

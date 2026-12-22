@@ -1,0 +1,48 @@
+/**
+ * What makes sense next with a file, whichever tool it comes from: one list for Home, for finished jobs,
+ * for the library and for the search. The most useful comes first, from the kind and the size of the file.
+ */
+import { EyeOff, Eraser, Layers, LockKeyhole, Minimize2, Music, RefreshCw, ScanText, Send, type LucideIcon } from 'lucide-react';
+import type { ModuleId } from '../types/nexus';
+import { getFileUrl } from '../api/client';
+import { fileKind } from '../components/QuickLook';
+import { handOff } from './handoff';
+
+export interface Step { id: string; label: string; icon: LucideIcon; module: ModuleId; intent?: string }
+const MB = 1024 * 1024;
+/** Carried through the window: above this it would fill the memory. */
+const CARRY = 500 * MB;
+
+export function stepsFor(files: { name: string; size?: number | null }[], from?: ModuleId): Step[] {
+  if (!files.length) return [];
+  const kinds = new Set(files.map((f) => fileKind(f.name))), only = (...k: string[]) => [...kinds].every((x) => k.includes(x));
+  const total = files.reduce((n, f) => n + (f.size ?? 0), 0), one = files.length === 1;
+  const smaller: Step = { id: 'smaller', label: 'Make smaller', icon: Minimize2, module: 'compressor' }, convert: Step = { id: 'convert', label: 'Convert', icon: RefreshCw, module: 'converter' };
+  const lock: Step = { id: 'lock', label: 'Lock with a password', icon: LockKeyhole, module: 'security', intent: 'lock' }, zip: Step = { id: 'zip', label: 'Pack into a ZIP', icon: Minimize2, module: 'compressor', intent: 'zip' };
+  const share: Step[] = one ? [{ id: 'share', label: 'Send with a link', icon: Send, module: 'transfers' }] : [];
+  let list: Step[];
+  if (only('pdf')) list = [...(one ? [] : [{ id: 'merge', label: 'Merge', icon: Layers, module: 'images-pdf' as ModuleId, intent: 'merge-split' }]), { ...smaller, module: 'images-pdf', intent: 'compress' }, { id: 'find', label: 'Make searchable', icon: ScanText, module: 'images-pdf', intent: 'searchable' }, ...(one ? [{ id: 'hide', label: 'Hide private data', icon: EyeOff, module: 'security' as ModuleId, intent: 'hide' }] : [])];
+  else if (only('image')) list = [...(one ? [{ id: 'cut', label: 'Remove the background', icon: Eraser, module: 'imgworkshop' as ModuleId }] : []), convert, { id: 'pdf', label: 'Make a PDF', icon: Layers, module: 'images-pdf', intent: 'images-to-pdf' }, smaller, ...(one ? [{ id: 'hide', label: 'Hide private data', icon: EyeOff, module: 'security' as ModuleId, intent: 'hide' }] : [])];
+  else if (only('video')) list = [...(total > 40 * MB ? [smaller] : []), { id: 'sound', label: 'Take out the sound', icon: Music, module: 'converter', intent: 'mp3' }, convert, ...(total > 40 * MB ? [] : [smaller])];
+  else if (only('audio')) list = [convert, smaller];
+  else if (only('document')) list = [convert, zip];
+  else list = [zip];
+  // Heavy things are shared less gladly than made smaller first; a tool never proposes itself.
+  return [...list, ...share, lock].filter((s, i, all) => s.module !== from && all.findIndex((x) => x.id === s.id) === i);
+}
+
+/** Opens the tool with the file already in it. The page is the address: every page can do this. */
+export async function takeTo(step: Step, file: { path: string; name: string; size?: number | null }): Promise<boolean> {
+  const go = () => (window.location.hash = step.module);
+  if (step.module === 'transfers') {
+    handOff({ module: 'transfers', transfer: { path: file.path, name: file.name, size: file.size ?? null } });
+    go();
+    return true;
+  }
+  if ((file.size ?? 0) > CARRY) return false;
+  const r = await fetch(getFileUrl(file.path, true));
+  if (!r.ok) return false;
+  handOff({ module: step.module, intent: step.intent, files: [new File([await r.blob()], file.name)] });
+  go();
+  return true;
+}

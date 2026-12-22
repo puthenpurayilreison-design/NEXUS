@@ -19,16 +19,17 @@
 
 | | Pagina | Cosa fa |
 |---|---|---|
-| **Essenziali** | Home | Processore, memoria e disco dal vivo, lavori in corso, file recenti, orologio, e 14 scene animate che rispondono al puntatore (carpe koi, megattera, storni, bosco di notte, galassia…) |
+| **Essenziali** | Home | Processore, memoria e disco dal vivo, lavori in corso, file recenti, orologio, e 17 scene animate che rispondono al puntatore (lupo, buco nero, orologio meccanico, carpe koi, megattera, galassia…), anche a tutta finestra |
 | | NEXUS AI | Chat che gira sul tuo computer con [Ollama](https://ollama.com), o con i modelli dei tuoi servizi AI: calcoli esatti di scienze e tecnica, revisore senior, grafici e widget nelle risposte |
 | | PC Analyzer | Cosa c'è nel PC, quanto va veloce, cosa parte all'avvio |
-| **Media** | Media Downloader | Video, playlist e audio da pagine pubbliche |
+| | NX COUNT | Conti alla rovescia per i tuoi momenti: compleanni, film (con locandina da TMDB), viaggi, scuola, anniversari, date tue. Tre widget per la Home. Ognuno con la sua scena, vista grande, promemoria. Non è un calendario: c'è solo quello che scrivi tu |
+| **Media** | Media Downloader | Video, playlist e audio da pagine pubbliche, con libreria e player |
 | **File** | File Converter | Video, audio, immagini, documenti e archivi in un altro formato |
 | | Compressor | Foto, video e PDF più leggeri, cartelle in uno ZIP |
 | | PDF Studio | Unisci, dividi, filigrana, da immagini e in immagini, rende cercabili le scansioni (OCR offline) |
-| | NEXUS Security | **Hide**: sfoca, pixela o copre di nero dati privati in foto e PDF (anche trovandoli da solo con l'OCR), frecce e note, copia negli appunti; i PDF tornano piatti. **Lock**: file e cartelle in un `.nxsafe` con password (e file chiave facoltativo), XChaCha20-Poly1305 + Argon2id 256 MB |
-| **Sistema** | Private Vault | Password e note cifrate, apribili solo con la tua password |
-| | System Cleaner | Trova lo spazio sprecato e lo sposta nel cestino |
+| | NEXUS Security | **Hide**: sfoca, pixela o copre di nero dati privati in foto e PDF (anche trovandoli da solo con l'OCR), frecce e note, copia negli appunti; i PDF tornano piatti. **Lock**: file e cartelle in un solo file con password, che si apre in qualsiasi browser anche senza NEXUS, oppure un `.nxsafe` solo per NEXUS (e file chiave facoltativo), XChaCha20-Poly1305 + Argon2id 256 MB |
+| **Sistema** | Private Vault | Password e note cifrate, apribili solo con la tua password. **DOCUMENTS**: carta d'identità, passaporto, patente e altri documenti con foto fronte e retro, scadenze e zoom, cifrati anche nei nomi |
+| | System Cleaner | Trova lo spazio sprecato e lo libera subito; i tuoi file vanno nel cestino |
 | | Settings | Quattro temi chiari e scuri, colori, animazioni, barra laterale, limiti |
 | **Altri strumenti** | NEXUS LIVE | Le tue playlist TV |
 | | Album pubblici | Il Media Downloader elenca foto e video con gallery-dl e salva solo i file scelti |
@@ -38,7 +39,7 @@
 | | NEXUS Transfers | Condivide un file tramite Litterbox o Pixeldrain, con link e QR |
 | | NEXUS ImgWorkshop | **BG Remover**: toglie lo sfondo sul computer (modello IMG.LY dentro l'app, niente internet) con cursore prima/dopo. **Poster Studio**: poster come in Canva (testi con effetti neon/3D/cromato, 35 font, livelli, guide magnetiche, annulla, formati post/storia/miniatura/A4, export PNG/JPG/PDF) e stile del titolo chiesto a NEXUS AI |
 | | Temp Mail | Indirizzi email usa e getta con la loro casella |
-| | Temp Number | Numeri pubblici che ricevono SMS |
+| | Temp Number | Numeri pubblici che ricevono SMS: ne sceglie uno dove i messaggi arrivano adesso |
 | | QR Studio | Crea codici QR, li rilegge per controllo, legge quelli degli altri |
 | | Download Manager | Scarica da un link con più connessioni, pausa e ripresa |
 
@@ -46,7 +47,9 @@ Si può usare anche **dall'iPhone**, sullo stesso Wi-Fi: Settings, Phone, poi in
 
 In alto c'è la **Dynamic Island**: download, conversioni, email e codici in una sola pillola che si apre. Si spegne nelle impostazioni.
 
-Quattro temi (NEXUS, Glassmorphism, Gold, Apple Classic), ognuno chiaro e scuro.
+Quattro temi (NEXUS, Glassmorphism, Gold, Apple Classic), ognuno chiaro e scuro. Glassmorphism ha il vetro liquido, che piega ciò che passa dietro.
+
+Ogni strumento mostra il suo lavoro con un disegno che segue i numeri veri: la copertina che si schiarisce durante un download, il file che si svuota in quello nuovo, il sonar di un invio, la porta della cassaforte. Le animazioni si riducono o si spengono in Settings, Appearance.
 
 | NEXUS | Glassmorphism | Gold | Apple Classic |
 |---|---|---|---|
@@ -58,13 +61,13 @@ Tutte le pagine: [screenshots](documentation/screenshots/current).
 
 | File | Per chi |
 |---|---|
-| `NEXUS-Setup-1.0.0.69.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
-| `NEXUS-Portable-1.0.0.69.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
-| `NEXUS-Linux-1.0.0.69.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
+| `NEXUS-Setup-1.0.0.70.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
+| `NEXUS-Portable-1.0.0.70.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
+| `NEXUS-Linux-1.0.0.70.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
 
 Sono nella pagina [Releases](https://github.com/puthenpurayilreison-design/NEXUS/releases/latest) e in [`installers/`](installers).
 
-**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.69.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
+**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.70.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
 
 Alcune funzioni usano programmi esterni gratuiti: **FFmpeg** per video e audio, **yt-dlp** per i siti video, **Ollama** per l'AI. Il resto funziona da solo.
 

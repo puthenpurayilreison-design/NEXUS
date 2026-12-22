@@ -4,6 +4,7 @@ import {
   Bot,
   Cpu,
   Globe,
+  Hourglass,
   Layers,
   Lock,
   LockOpen,
@@ -11,10 +12,13 @@ import {
   Minimize2,
   QrCode,
   RefreshCw,
+  Send,
   Settings,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   Tv,
+  WandSparkles,
 } from 'lucide-react';
 import type { ModuleId } from '../../types/nexus';
 import { useActivity } from '../../state/activity';
@@ -31,17 +35,21 @@ const GROUPS: App[][] = [
   [
     { id: 'media', label: 'Media', hint: 'Save video and audio from a link', icon: Globe },
     { id: 'downloads', label: 'Downloads', hint: 'Files with pause and resume', icon: ArrowDownToLine },
-    { id: 'live', label: 'Live', hint: 'Your own TV playlists', icon: Tv },
+    { id: 'live', label: 'IPTV', hint: 'Your own TV playlists', icon: Tv },
+    { id: 'transfers', label: 'Send', hint: 'A file as a link that expires', icon: Send },
   ],
   [
     { id: 'converter', label: 'Convert', hint: 'Video, audio, pictures, documents', icon: RefreshCw },
     { id: 'compressor', label: 'Compress', hint: 'Smaller files and ZIP archives', icon: Minimize2 },
     { id: 'images-pdf', label: 'PDF', hint: 'Merge, split, shrink, clean', icon: Layers },
+    { id: 'imgworkshop', label: 'Images', hint: 'Cut out backgrounds, design posters', icon: WandSparkles },
     { id: 'qr', label: 'QR', hint: 'Create and scan codes', icon: QrCode },
   ],
   [
     { id: 'ai', label: 'AI', hint: 'A local assistant, offline', icon: Bot },
+    { id: 'count', label: 'Count', hint: 'Countdowns to your moments', icon: Hourglass },
     { id: 'vault', label: 'Vault', hint: 'Encrypted passwords and notes', icon: Lock },
+    { id: 'security', label: 'Security', hint: 'Hide what is private, lock your files', icon: ShieldCheck },
     { id: 'tempmail', label: 'Temp Mail', hint: 'Throwaway inbox', icon: Mail },
     { id: 'tempnumber', label: 'Temp SMS', hint: 'Public numbers for SMS', icon: Smartphone },
   ],

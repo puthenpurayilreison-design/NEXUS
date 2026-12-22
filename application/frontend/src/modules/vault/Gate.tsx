@@ -1,6 +1,7 @@
+import { Busy } from '../../components/sea';
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, LoaderCircle } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { VaultInitResponse, VaultStatus } from '../../types/nexus';
 import { nexusRpc } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
@@ -118,7 +119,7 @@ export const Gate: React.FC<{
             {making && <StrengthBar {...strength} />}
             {!making && (
               <button type="submit" aria-label="Open" title="Open" disabled={busy || !pw} data-testid="vault-unlock-btn">
-                {busy ? <LoaderCircle size={18} className="animate-spin" /> : <ArrowRight size={18} />}
+                {busy ? <Busy size={18} /> : <ArrowRight size={18} />}
               </button>
             )}
           </label>

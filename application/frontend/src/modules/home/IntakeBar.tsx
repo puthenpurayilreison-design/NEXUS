@@ -5,13 +5,10 @@ import {
   Film,
   FileText,
   Image as ImageIcon,
-  Layers,
   Link2,
-  Minimize2,
   Music,
   Package,
   Plus,
-  RefreshCw,
   X,
 } from 'lucide-react';
 import type { ModuleId } from '../../types/nexus';
@@ -20,6 +17,8 @@ import { GlassButton } from '../../components/GlassUI';
 import { fileKind } from '../../components/QuickLook';
 import { detectMediaPlatform, SUPPLIED_PLATFORM_LOGOS } from '../../utils/platformDetect';
 import { handOff } from '../../utils/handoff';
+import { stepsFor } from '../../utils/next';
+import { Swell } from '../../components/sea';
 import { isMotionDisabled } from '../../utils/motion';
 
 const KIND_ICON = {
@@ -42,34 +41,6 @@ function asLink(text: string): string | null {
   } catch {
     return null;
   }
-}
-
-interface Choice {
-  label: string;
-  module: ModuleId;
-  intent?: string;
-  icon: React.FC<{ className?: string }>;
-}
-
-/** What NEXUS can do with these files, the most likely first. */
-function choicesFor(files: File[]): Choice[] {
-  const kinds = new Set(files.map((f) => fileKind(f.name)));
-  const only = (...k: string[]) => [...kinds].every((x) => k.includes(x));
-  const convert: Choice = { label: 'Convert', module: 'converter', icon: RefreshCw };
-  const compress: Choice = { label: 'Compress', module: 'compressor', icon: Minimize2 };
-  if (only('pdf')) {
-    return [
-      { ...compress, label: 'Make smaller', module: 'images-pdf', intent: 'compress' },
-      ...(files.length > 1 ? [{ label: 'Merge', module: 'images-pdf' as ModuleId, intent: 'merge-split', icon: Layers }] : []),
-    ];
-  }
-  if (only('image')) {
-    return [convert, compress, { label: 'Make a PDF', module: 'images-pdf', intent: 'images-to-pdf', icon: Layers }];
-  }
-  if (only('video')) return [convert, compress];
-  if (only('audio')) return [convert];
-  if (only('document')) return [convert, { ...compress, label: 'Pack into a ZIP', intent: 'zip' }];
-  return [{ ...compress, label: 'Pack into a ZIP', intent: 'zip' }];
 }
 
 /**
@@ -137,11 +108,12 @@ export const IntakeBar: React.FC<{ onNavigate: (m: ModuleId) => void }> = ({ onN
     handOff({ module, ...extra });
     onNavigate(module);
   };
-  const choices = files.length ? choicesFor(files) : [];
+  const choices = stepsFor(files).slice(0, 4);
   const total = files.reduce((a, f) => a + f.size, 0);
 
   return (
     <section className="nx-card home-intake" data-over={over} data-testid="home-intake" aria-label="Start with a link or files">
+      <Swell />
       <AnimatePresence mode="popLayout" initial={false}>
         {files.length === 0 ? (
           <motion.form
@@ -217,7 +189,7 @@ export const IntakeBar: React.FC<{ onNavigate: (m: ModuleId) => void }> = ({ onN
             </button>
             {choices.map((c, i) => (
               <GlassButton
-                key={c.label}
+                key={c.id}
                 variant={i === 0 ? 'primary' : 'secondary'}
                 testId={`home-intake-${c.module}-${i}`}
                 onClick={() => send(c.module, { files, intent: c.intent })}

@@ -1,18 +1,20 @@
 /** NEXUS Security › Lock: a file, many files or a folder sealed with a password (and, if you
  *  want, a key file) into one .nxsafe file; a .nxsafe dropped here opens again. */
+import { Busy } from '../../components/sea';
 import { Showcase } from '../../components/Showcase';
 import { GuessScene, KeyFileScene, SealScene } from '../../components/showcaseTools';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Eye, EyeOff, FileKey2, FolderOpen, Loader2, LockKeyhole, LockOpen, Sparkles, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy, Eye, EyeOff, FileKey2, FolderOpen, LockKeyhole, LockOpen, Sparkles, X } from 'lucide-react';
 import { formatBytes, nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
-import { GlassButton } from '../../components/GlassUI';
+import { GlassButton, SegmentedGlassBar } from '../../components/GlassUI';
 import { DropCard } from '../files/DropCard';
-import { Bench, filesIn, useBench, usePageDrop, type Incoming } from '../files/bench';
+import { asList, Bench, filesIn, useBench, usePageDrop, type Incoming } from '../files/bench';
 import { said } from '../files/JobList';
-import { isMotionDisabled } from '../../utils/motion';
 
 type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
-interface Done { path: string; name: string; size: number; files: number; folder?: boolean; kind?: string; opened?: boolean }
+interface Done { path: string; name: string; size: number; files: number; folder?: boolean; kind?: string; opened?: boolean; anywhere?: boolean }
+/** A browser holds the file in memory: larger ones are for NEXUS alone. The engine has the same limit. */
+const ANYWHERE_MOST = 250 * 1024 * 1024;
 
 const bench = new Bench();
 
@@ -32,7 +34,7 @@ export function strength(pw: string): { bits: number; level: 0 | 1 | 2 | 3 | 4; 
   return { bits: Math.round(bits), level, label: ['', 'Weak', 'Fair', 'Strong', 'Excellent'][level] };
 }
 
-export const LockTab: React.FC<{ notify: Notify; active: boolean }> = ({ notify, active }) => {
+export const LockTab: React.FC<{ notify: Notify; active: boolean; given?: File[] | null }> = ({ notify, active, given }) => {
   const held = useBench(bench);
   const [over, setOver] = useState<string[] | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
@@ -42,14 +44,17 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean }> = ({ notify,
   const [show, setShow] = useState(false);
   const [key, setKey] = useState<{ name: string; path: string } | null>(null);
   const [needsKey, setNeedsKey] = useState(false);
+  const [how, setHow] = useState<'anywhere' | 'nexus'>('anywhere');
+  // A page is only a locked file when the engine finds one inside.
+  const [page, setPage] = useState(false);
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState<Done | null>(null);
   const keyInput = useRef<HTMLInputElement>(null);
-  const still = isMotionDisabled();
 
-  const opening = held.length > 0 && held.every((h) => h.ext === 'nxsafe');
+  const opening = held.length > 0 && (page || held.every((h) => h.ext === 'nxsafe'));
   const reading = held.some((h) => !h.path && !h.error);
   const total = held.reduce((a, h) => a + h.size, 0);
+  const anywhere = how === 'anywhere' && total <= ANYWHERE_MOST;
   const s = useMemo(() => strength(pw), [pw]);
 
   const add = useCallback((list: Incoming[], f: string | null) => {
@@ -61,15 +66,20 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean }> = ({ notify,
     setPw('');
     setAgain('');
     setNeedsKey(false);
+    setPage(false);
     bench.add(list);
     // A locked file tells, before the password, whether it also needs its key file.
-    if (list.length === 1 && /\.nxsafe$/i.test(list[0].file.name)) {
+    if (list.length === 1 && /\.(nxsafe|html?)$/i.test(list[0].file.name)) {
       void stageWorkspaceFile(list[0].file)
         .then((st) => nexusRpc<{ key_file: boolean }>('security_inspect', { staged_path: st.staged_path }))
-        .then((r) => setNeedsKey(r.key_file))
+        .then((r) => {
+          setPage(/\.html?$/i.test(list[0].file.name));
+          setNeedsKey(r.key_file);
+        })
         .catch(() => undefined);
     }
   }, []);
+  useEffect(() => { if (given) add(asList(given), null); }, [given]);
   usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list, folder: f }) => add(list, f)); }, (t) => active && setOver(t));
 
   const pickKey = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -109,6 +119,7 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean }> = ({ notify,
         name: name.trim(),
         password: pw,
         key_file: key?.path ?? null,
+        anywhere,
       });
       setDone(r);
       bench.clear();
@@ -144,7 +155,8 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean }> = ({ notify,
           <b>{done.name}</b>
           <span>{done.opened ? (done.kind === 'folder' ? `${done.files} files` : formatBytes(done.size)) : `${done.files === 1 ? '1 file' : `${done.files} files`} · ${formatBytes(done.size)}`}</span>
         </p>
-        {!done.opened && <small>XChaCha20-Poly1305 · Argon2id 256 MB · name and content hidden. Without the password nobody can open it, not even NEXUS.</small>}
+        {!done.opened && <small>{done.anywhere ? 'Open it in any browser, on a computer or a phone, and type the password. It needs no NEXUS and no internet.' : 'Drop it here again to open it.'} What is inside is encrypted: without the password nobody can open it, not even NEXUS.</small>}
+        {done.anywhere && <GlassButton size="sm" variant="ghost" testId="sx-try" onClick={() => void openOutputFile(done.path)}>Try it in the browser</GlassButton>}
         <div className="sx-done-do">
           {(done.opened && done.kind !== 'folder') && <GlassButton variant="secondary" onClick={() => void openOutputFile(done.path)}>Open</GlassButton>}
           <GlassButton variant="primary" testId="sx-lock-reveal" onClick={() => void revealOutputFile(done.path)}><FolderOpen className="w-4 h-4" /> Show in folder</GlassButton>
@@ -161,7 +173,7 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean }> = ({ notify,
         <DropCard
           scene={<LockScene />}
           title="Drop what you want to lock"
-          text="A file, many files or a whole folder become one .nxsafe file that only your password opens. Drop a .nxsafe here to open it again."
+          text="A file, many files or a whole folder become one file that only your password opens, here or in any browser. Drop a locked file here to open it again."
           over={over !== null}
           folders
           onFiles={add}
@@ -192,11 +204,17 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean }> = ({ notify,
       </header>
 
       <form className="sx-fields" onSubmit={(e) => { e.preventDefault(); void (opening ? open() : lock()); }}>
+        {!opening && (
+          <div className="sx-how" data-testid="sx-how">
+            <SegmentedGlassBar<'anywhere' | 'nexus'> layoutId="sx-how" size="sm" fullWidth ariaLabel="Where it opens" value={anywhere ? 'anywhere' : 'nexus'} onChange={setHow} options={[{ id: 'anywhere', label: 'Opens anywhere', testId: 'sx-how-anywhere', disabled: total > ANYWHERE_MOST }, { id: 'nexus', label: 'Only in NEXUS', testId: 'sx-how-nexus' }]} />
+            <p>{total > ANYWHERE_MOST ? 'Over 250 MB is too large for a browser, so NEXUS opens it.' : anywhere ? 'One file for any browser, also on a phone. The password is all it needs, and nothing is sent anywhere.' : 'One .nxsafe file. Each guess of the password costs twice as much work.'}</p>
+          </div>
+        )}
         {!opening && held.length > 1 && (
           <label className="sx-field">
             <span>Name</span>
             <input data-testid="sx-lock-name" value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} />
-            <em>.nxsafe</em>
+            <em>{anywhere ? '.html' : '.nxsafe'}</em>
           </label>
         )}
         <label className="sx-field">
@@ -235,7 +253,7 @@ export const LockTab: React.FC<{ notify: Notify; active: boolean }> = ({ notify,
         {!opening && <p className="sx-warn">If you forget the password{key ? ' or lose the key file' : ''}, nobody can open it, not even NEXUS. The originals stay as they are.</p>}
         <div className="sx-go">
           <GlassButton type="submit" variant="primary" testId={opening ? 'sx-unlock' : 'sx-lock'} disabled={(opening ? !canOpen : !canLock) || !!busy}>
-            {busy ? <Loader2 className={`w-4 h-4 ${still ? '' : 'animate-spin'}`} /> : opening ? <LockOpen className="w-4 h-4" /> : <LockKeyhole className="w-4 h-4" />}
+            {busy ? <Busy size={16} /> : opening ? <LockOpen className="w-4 h-4" /> : <LockKeyhole className="w-4 h-4" />}
             {busy ? `${busy}…` : opening ? 'Open' : 'Lock'}
           </GlassButton>
         </div>

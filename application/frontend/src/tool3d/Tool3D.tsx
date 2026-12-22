@@ -12,9 +12,17 @@ import { drawnByProcessor, webgl2Available } from '../livingArt/nvt/nvt3d/nvt3dE
  * stops when it is out of sight, when the window is hidden, and when nothing in it moves.
  */
 let owner: symbol | null = null;
+const opened: symbol[] = [];
 const waiting = new Set<() => void>();
 const claim = (me: symbol): void => {
+  opened.push(me);
   owner = me;
+  for (const f of waiting) f();
+};
+/** The one that was open before goes on. */
+const release = (me: symbol): void => {
+  opened.splice(opened.indexOf(me), 1);
+  owner = opened[opened.length - 1] ?? null;
   for (const f of waiting) f();
 };
 /** This computer was too slow for one: no more of them until NEXUS is opened again. */
@@ -28,6 +36,51 @@ const askedFor = (): boolean => {
     return false;
   }
 };
+/** One picture of a 3D scene, for places where it does not have to move. Made one after the other, and kept. */
+const shots = new Map<string, Promise<string>>();
+let line: Promise<unknown> = Promise.resolve();
+export function shotOf<K extends ToolId>(id: K, data: ToolData[K], w: number, h: number, key: string): Promise<string> {
+  const name = `${id}:${key}:${w}x${h}`;
+  let p = shots.get(name);
+  if (p) return p;
+  p = line.then(async () => {
+    const [THREE, { makeKit }, { default: build }] = await Promise.all([import('three'), import('../livingArt/worlds/kit'), TOOL_WORLDS[id]()]);
+    const canvas = document.createElement('canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    const kit = makeKit(THREE, renderer, 'medium', 11);
+    try {
+      const world = (await build(kit, data)) as ToolWorld<ToolData[K]>;
+      renderer.toneMappingExposure = world.exposure ?? 1;
+      renderer.setPixelRatio(1.5);
+      renderer.setSize(w, h, false);
+      world.camera.aspect = w / h;
+      world.camera.updateProjectionMatrix();
+      world.resize?.(w, h);
+      for (let i = 0; i < 20; i += 1) world.update({ dt: 0.05, t: 4 + i * 0.05, px: 0, py: 0, inside: false, light: false }, data);
+      renderer.render(world.scene, world.camera);
+      const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/webp', 0.9));
+      if (!blob) throw new Error('no picture');
+      return URL.createObjectURL(blob);
+    } finally {
+      kit.close();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    }
+  });
+  line = p.catch(() => undefined);
+  p.catch(() => shots.delete(name));
+  shots.set(name, p);
+  // Old ones go: one hour looks different from the next.
+  if (shots.size > 40) for (const [k, v] of shots) { shots.delete(k); void v.then(URL.revokeObjectURL, () => undefined); break; }
+  return p;
+}
+
+/** A picture that stands still is also for who has motion off, or a computer too slow for the moving one. */
+export const shotWorks = (): boolean => webgl2Available() && (!drawnByProcessor() || askedFor());
 export const tool3dWorks = (): boolean => !tooSlow && !isMotionDisabled() && webgl2Available() && (!drawnByProcessor() || askedFor());
 
 interface Props<K extends ToolId> {
@@ -63,6 +116,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
       const [THREE, { makeKit }, { default: build }] = await Promise.all([import('three'), import('../livingArt/worlds/kit'), TOOL_WORLDS[id]()]);
       if (over) return;
       const renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, powerPreference: 'low-power' });
+      renderer.debug.checkShaderErrors = import.meta.env.DEV;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -90,7 +144,8 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
       const fit = (): void => {
         const w = el.clientWidth, h = el.clientHeight;
         if (w < 8 || h < 8) return;
-        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+        const most = world.maxPixels ? Math.sqrt(world.maxPixels / (w * h)) : 2;
+        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1, most));
         renderer.setSize(w, h, false);
         world.camera.aspect = w / h;
         world.camera.updateProjectionMatrix();
@@ -101,7 +156,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
         if (over || owner !== me || !seen || document.hidden) return;
         const raw = last ? (now - last) / 1000 : 1 / 60;
         // A fast screen asks more often than the eye needs; a calm app half as often again.
-        if (last && raw < (isCalm() && live.current ? 1 / 32 : 1 / 64)) {
+        if (last && raw < 0.94 / Math.min(world.fps ?? 60, isCalm() ? 30 : 60)) {
           raf = requestAnimationFrame(frame);
           return;
         }
@@ -133,6 +188,8 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
         raf = requestAnimationFrame(frame);
       };
       wake.current = start;
+      // Where it lies behind words, what lies on top tells it where the pointer is.
+      const hand = el.closest<HTMLElement>('[data-hand]') ?? el;
       const move = (e: PointerEvent): void => {
         const r = el.getBoundingClientRect();
         p.tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
@@ -149,9 +206,9 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
         world.click?.(p.tx, p.ty);
         start();
       };
-      el.addEventListener('pointermove', move, { passive: true });
-      el.addEventListener('pointerleave', out);
-      el.addEventListener('pointerdown', press);
+      hand.addEventListener('pointermove', move, { passive: true });
+      hand.addEventListener('pointerleave', out);
+      hand.addEventListener('pointerdown', press);
       const ro = new ResizeObserver(() => {
         fit();
         start();
@@ -174,9 +231,9 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
         mo.disconnect();
         waiting.delete(start);
         document.removeEventListener('visibilitychange', start);
-        el.removeEventListener('pointermove', move);
-        el.removeEventListener('pointerleave', out);
-        el.removeEventListener('pointerdown', press);
+        hand.removeEventListener('pointermove', move);
+        hand.removeEventListener('pointerleave', out);
+        hand.removeEventListener('pointerdown', press);
         free();
       };
       fit();
@@ -196,7 +253,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
       over = true;
       wake.current = () => undefined;
       end();
-      if (owner === me) owner = null;
+      release(me);
     };
   }, [id, works]);
   useEffect(() => wake.current(), [data]);

@@ -95,6 +95,8 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
   } catch {
     return null;
   }
+  // Asking for errors makes the page wait until every shader is ready: only while working on them.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setClearColor(0x04070f, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -110,6 +112,10 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
     planets: buildPlanets3d,
   };
   let buildTier: LaTier = tier;
+  /** On a small picture nobody sees the finest detail, and it costs as much as on a large one. */
+  const isSmall = (): boolean => cssW * cssH * dpr * dpr < 420_000;
+  let builtSmall = false;
+  const useTier = (): LaTier => (isSmall() && buildTier === 'high' ? 'medium' : buildTier);
 
   let active: import('./common').Nvt3dScene | null = null;
   /** a world (worlds/list.ts) and what it owns; `active` and `world` are never both there */
@@ -154,7 +160,7 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
     try {
       const [{ makeKit }, { default: build }] = await Promise.all([import('../../worlds/kit'), WORLDS[id].load()]);
       if (disposed || mine !== turn) return;
-      const kit = makeKit(THREE, renderer, buildTier, 7 + id.length * 131);
+      const kit = makeKit(THREE, renderer, useTier(), 7 + id.length * 131);
       close = kit.close;
       const it = await build(kit);
       if (disposed || mine !== turn) {
@@ -184,6 +190,7 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
   };
   const open = (id: Nvt3dSceneId): void => {
     activeId = id;
+    builtSmall = isSmall();
     host.activeScene = id;
     if (isWorld(id)) {
       void openWorld(id);
@@ -194,7 +201,7 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
     clear();
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.shadowMap.enabled = false;
-    active = builders[id](THREE, buildTier);
+    active = builders[id](THREE, useTier());
     fit();
     renderer.render(active.scene, active.camera);
   };
@@ -235,7 +242,9 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
       // backdrop canvas: 1.5× is visually indistinguishable from 2× at stage
       // sizes and roughly halves the fragment work on software rasterizers
       dpr = Math.min(1.5, pixelRatio);
-      fit();
+      // Opened large: now the detail is seen, so it is made.
+      if (activeId && !isSmall() && builtSmall && buildTier === 'high') open(activeId);
+      else fit();
     },
     setScene(sceneId: LaSceneId) {
       if (disposed || !is3dNative(sceneId)) return;

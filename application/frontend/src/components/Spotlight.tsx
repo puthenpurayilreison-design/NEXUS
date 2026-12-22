@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, File, Globe, Link2, Search } from 'lucide-react';
+import { Calculator, CornerDownLeft, File, Globe, Hourglass, KeyRound, Link2, Lock, Moon, Orbit, QrCode, Ruler, Search, Sparkles, Trash2 } from 'lucide-react';
 import type { GlobalSearchHit, ModuleId } from '../types/nexus';
-import { nexusRpc } from '../api/client';
+import { copyTextToClipboard, nexusRpc } from '../api/client';
 import { handOff } from '../utils/handoff';
+import { fits, lately, measure, said, sum } from '../utils/ask';
+import { quick } from '../modules/count/quick';
+import { COUNTS_CHANGED, dayText, emptyPlan, type Count } from '../modules/count/model';
 import { GlassModal } from './GlassUI';
 import type { SidebarNavItemSpec } from './SidebarNav';
 
@@ -33,6 +36,8 @@ const KIND_LABEL: Record<string, string> = {
   Mailbox: 'Temp Mail',
   'QR Code': 'QR codes',
   'Vault Record': 'Vault',
+  Document: 'Documents',
+  Countdown: 'NX COUNT',
 };
 
 /**
@@ -46,7 +51,11 @@ export const Spotlight: React.FC<{
   onOpenPage: (id: ModuleId) => void;
   onOpenHit: (hit: GlobalSearchHit) => void;
   onOpenLink: (url: string, module: 'media' | 'downloads') => void;
-}> = ({ open, onClose, pages, onOpenPage, onOpenHit, onOpenLink }) => {
+  onTheme: () => void;
+  onAbout: () => void;
+  onSecret: (text: string, label: string) => void;
+  notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
+}> = ({ open, onClose, pages, onOpenPage, onOpenHit, onOpenLink, onTheme, onAbout, onSecret, notify }) => {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<GlobalSearchHit[]>([]);
   const [at, setAt] = useState(0);
@@ -105,17 +114,40 @@ export const Spotlight: React.FC<{
         run: done(() => onOpenLink(url, 'downloads')),
       });
     }
-    if (q && 'humanize text'.includes(q)) out.push({key:'humanize',title:'Humanize text',subtitle:'Edit with your local model',group:'Actions',icon:<File/>,run:done(()=>{handOff({module:'ai',intent:'humanize'});onOpenPage('ai');})});
+    const copy = (text: string) => done(() => void copyTextToClipboard(text).then((ok) => notify(ok ? `${text} copied.` : 'It could not be copied.', ok ? 'success' : 'error')));
+    const total = sum(query), other = measure(query), plan = url ? null : quick(query);
+    if (total !== null) out.push({ key: 'sum', title: said(total), subtitle: `${query.trim()}. Enter copies it`, group: 'Answer', icon: <Calculator className="w-4 h-4" />, run: copy(String(total)) });
+    if (other) out.push({ key: 'measure', title: `${said(other.value)} ${other.unit}`, subtitle: `${query.trim()}. Enter copies it`, group: 'Answer', icon: <Ruler className="w-4 h-4" />, run: copy(`${said(other.value)} ${other.unit}`) });
+    if (plan) {
+      const days = Math.round((new Date(`${plan.date}T12:00`).getTime() - new Date().setHours(12, 0, 0, 0)) / 86_400_000);
+      out.push({
+        key: 'count-new', title: `Count down to ${plan.title}`, subtitle: `${dayText({ target_date: plan.date, time: plan.time, zone: null }, true)}, ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : days < 0 ? 'already over' : `${days} days to go`}`, group: 'Answer', icon: <Hourglass className="w-4 h-4" />,
+        run: done(() => void nexusRpc<Count>('count_save', { id: null, plan: { ...emptyPlan(plan.category), ...plan } }).then((c) => {
+          window.dispatchEvent(new Event(COUNTS_CHANGED));
+          handOff({ module: 'count', intent: `show:${c.id}` });
+          onOpenPage('count');
+        }, (e: unknown) => notify(e instanceof Error ? e.message : 'It could not be saved.', 'error'))),
+      });
+    }
+    /** Things to do, found by any of their words, in English and in Italian. */
+    const act = (key: string, title: string, subtitle: string, words: string, icon: React.ReactNode, run: () => void) => {
+      const all = `${title.toLowerCase()} ${words}`.split(' ');
+      if (q.length > 1 && q.split(/\s+/).every((w) => all.some((x) => x.startsWith(w)))) out.push({ key, title, subtitle, group: 'Do it now', icon, run: done(run) });
+    };
+    act('password', 'New strong password', 'Made here, copied, and gone from the clipboard after a while', 'crea genera nuova generate make sicura', <KeyRound className="w-4 h-4" />, () => void nexusRpc<{ password: string }>('vault_generate_password', { length: 20, lowercase: true, uppercase: true, digits: true, symbols: true, exclude_ambiguous: true }).then((r) => onSecret(r.password, 'Password'), () => notify('No password could be made.', 'error')));
+    act('lock', 'Lock Private Vault', 'Closes it at once', 'blocca chiudi cassaforte close', <Lock className="w-4 h-4" />, () => void nexusRpc('vault_lock').then(() => notify('Private Vault is locked.', 'success'), () => notify('Private Vault could not be locked.', 'error')));
+    act('theme', 'Light or dark', 'Changes the look of the whole app', 'theme mode tema scuro chiaro modalità notte night switch', <Moon className="w-4 h-4" />, onTheme);
+    act('clean', 'Free up space', 'System Cleaner looks for what can go', 'clean pulisci libera spazio cache pulizia', <Trash2 className="w-4 h-4" />, () => onOpenPage('cleaner'));
+    act('humanize', 'Humanize text', 'Edit with your local model', 'umanizza riscrivi rewrite testo', <Sparkles className="w-4 h-4" />, () => { handOff({ module: 'ai', intent: 'humanize' }); onOpenPage('ai'); });
+    act('about', 'About NEXUS', 'The credits, in space', 'credits crediti versione version chi', <Orbit className="w-4 h-4" />, onAbout);
     // Titles first: "pdf" must bring PDF Studio before pages that mention PDF.
     const score = (p: SidebarNavItemSpec) => {
       const l = p.label.toLowerCase();
-      if (!q) return 1;
-      if (l.startsWith(q)) return 4;
-      if (l.split(' ').some((w) => w.startsWith(q))) return 3;
-      if (l.includes(q)) return 2;
-      return hits.some((h) => h.kind === 'Navigation' && h.module === p.id) ? 1 : 0;
+      const fit = fits(q, l, p.id);
+      return fit || (hits.some((h) => h.kind === 'Navigation' && h.module === p.id) ? 1 : 0);
     };
-    pages
+    const last = q ? [] : lately();
+    [...last.flatMap((id) => pages.filter((p) => p.id === id)), ...pages.filter((p) => !last.includes(p.id))]
       .map((p) => ({ p, s: score(p) }))
       .filter((x) => x.s > 0)
       .sort((a, b) => (q ? b.s - a.s : 0))
@@ -125,7 +157,7 @@ export const Spotlight: React.FC<{
           key: `page-${p.id}`,
           title: p.label,
           subtitle: hits.find((h) => h.kind === 'Navigation' && h.module === p.id)?.subtitle ?? p.subtitle,
-          group: 'Pages',
+          group: last.includes(p.id) ? 'Lately' : 'Pages',
           icon: <Icon className="w-4 h-4" />,
           run: done(() => onOpenPage(p.id)),
         });
@@ -144,8 +176,10 @@ export const Spotlight: React.FC<{
           run: done(() => onOpenHit(h)),
         });
       });
+    const plain = query.trim();
+    if (plain.length > 2 && total === null && !other) out.push({ key: 'qr', title: 'Make a QR code of it', subtitle: plain, group: 'With this text', icon: <QrCode className="w-4 h-4" />, run: done(() => { handOff({ module: 'qr', text: plain }); onOpenPage('qr'); }) });
     return out;
-  }, [query, hits, pages, onClose, onOpenPage, onOpenHit, onOpenLink]);
+  }, [query, hits, pages, onClose, onOpenPage, onOpenHit, onOpenLink, onTheme, onAbout, onSecret, notify]);
 
   const current = Math.min(at, Math.max(0, entries.length - 1));
 
@@ -173,7 +207,7 @@ export const Spotlight: React.FC<{
             aria-expanded="true"
             aria-controls="spotlight-list"
             aria-activedescendant={entries[current] ? `spot-${current}` : undefined}
-            aria-label="Search pages, files and chats, or paste a link"
+            aria-label="Search, or write what you need"
             autoFocus
             spellCheck={false}
             autoComplete="off"
@@ -183,7 +217,7 @@ export const Spotlight: React.FC<{
               setAt(0);
             }}
             onKeyDown={onKey}
-            placeholder="Search pages, files and chats, or paste a link"
+            placeholder="Search, paste a link, or write: 20% of 50"
           />
         </label>
         <div ref={list} id="spotlight-list" role="listbox" aria-label="Results" className="nx-spot-list">
