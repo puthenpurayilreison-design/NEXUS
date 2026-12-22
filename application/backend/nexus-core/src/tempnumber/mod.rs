@@ -50,7 +50,7 @@ pub use models::{
 /// failures, reset on success). Kept polite for the free public services.
 pub const SMS_POLL_INTERVAL_SECS: u64 = 75;
 const MIN_PER_NUMBER_POLL_SECS: i64 = 45;
-const MIN_SOURCE_REQUEST_GAP_MS: i64 = 2500;
+const MIN_SOURCE_REQUEST_GAP_MS: i64 = 1200;
 const BACKOFF_MAX_SECS: i64 = 1800;
 const COUNTRIES_CACHE_TTL_SECS: i64 = 1800;
 const INBOX_CACHE_TTL_SECS: i64 = 45;
@@ -626,440 +626,129 @@ impl TempNumberManager {
         })
     }
 
-    // ── Auto-pick (dynamic selection engine, r16) ────────────────────────────
+    /// Finds a number where messages arrive now, by reading the sites: it works the first time too.
+    /// `not` are the numbers the person has already tried.
+    pub async fn pick_number(&self, not: &[String]) -> NexusResult<Value> {
+        const NEW_ENOUGH_SECS: i64 = 24 * 3600;
+        const TRIES: usize = 9;
+        let skip: std::collections::HashSet<String> =
+            not.iter().filter_map(|n| normalize_e164(n)).collect();
+        let deadline = Instant::now() + Duration::from_secs(45);
+        let mut tries = 0usize;
+        let mut wrong: Vec<String> = Vec::new();
+        // The best so far: age of its newest message, and where it is.
+        let mut best: Option<(i64, SourceNumber, String)> = None;
 
-    /// Choose the best currently-known public number using ONLY real,
-    /// locally-observed evidence (cached rows, message retrievals, OTP
-    /// detections, favourites/history, live source health). No network call is
-    /// made here: Auto ranks what NEXUS has actually verified this session and
-    /// refuses honestly when no evidence exists. Being accessible does NOT
-    /// mean a third-party service will accept the number.
-    pub fn auto_pick(&self) -> NexusResult<Value> {
-        #[derive(Default)]
-        struct Cand {
-            source_id: String,
-            e164: String,
-            country_code: String,
-            country_name: String,
-            checked_at: Option<String>,
-            last_activity_rfc3339: Option<String>,
-            msg_count: i64,
-            last_fetch_at: Option<String>,
-            otp_count: i64,
-            last_otp_at: Option<String>,
-            favorite: bool,
-            view_count: i64,
-            health: String,
-            source_enabled: bool,
-            recent_source_error: bool,
-            last_latency_ms: Option<i64>,
-        }
-
-        let mut cands = self.db.with_conn(|conn| {
-            let mut out: Vec<Cand> = Vec::new();
-            let mut stmt = conn.prepare(
-                // r17: account-gated / restricted source-country pairs are never
-                // candidates — Auto must not surface numbers NEXUS cannot read.
-                r#"SELECT n.source_id, n.e164, n.country_code, n.checked_at, n.last_activity,
-                          COALESCE(s.health,'unknown'), COALESCE(s.enabled,1),
-                          COALESCE(c.name,''), s.last_error, s.last_latency_ms
-                   FROM tempnumber_numbers n
-                   LEFT JOIN tempnumber_sources s ON s.id = n.source_id
-                   LEFT JOIN tempnumber_countries c ON c.source_id = n.source_id AND c.code = n.country_code
-                   LEFT JOIN tempnumber_source_restrictions r ON r.source_id = n.source_id AND r.country_code = n.country_code
-                   WHERE r.source_id IS NULL"#,
-            )?;
-            let mapped = stmt.query_map([], |r| {
-                Ok(Cand {
-                    source_id: r.get(0)?,
-                    e164: r.get(1)?,
-                    country_code: r.get(2)?,
-                    checked_at: r.get(3)?,
-                    last_activity_rfc3339: r.get::<_, Option<String>>(4)?,
-                    health: r.get(5)?,
-                    source_enabled: r.get::<_, i64>(6)? != 0,
-                    country_name: r.get(7)?,
-                    recent_source_error: r.get::<_, Option<String>>(8)?.is_some(),
-                    last_latency_ms: r.get::<_, Option<i64>>(9)?,
-                    ..Cand::default()
-                })
-            })?;
-            for c in mapped {
-                out.push(c?);
+        'sources: for src in self.all_sources() {
+            let id = src.meta().id;
+            if !self.source_enabled(id) {
+                continue;
             }
-
-            // Message-count evidence per number (counts only; OTP evidence is
-            // judged separately by the real intelligence engine below).
-            let mut mstmt = conn.prepare(
-                "SELECT e164, COUNT(*), MAX(fetched_at) FROM tempnumber_messages GROUP BY e164",
-            )?;
-            let mapped = mstmt.query_map([], |r| {
-                Ok((
-                    r.get::<_, String>(0)?,
-                    r.get::<_, i64>(1)?,
-                    r.get::<_, Option<String>>(2)?,
-                ))
-            })?;
-            let mut stats: std::collections::HashMap<String, (i64, Option<String>)> =
-                std::collections::HashMap::new();
-            for row in mapped {
-                let (e164, cnt, last_fetch) = row?;
-                stats.insert(e164, (cnt, last_fetch));
-            }
-            for c in out.iter_mut() {
-                if let Some((cnt, lf)) = stats.get(&c.e164) {
-                    c.msg_count = *cnt;
-                    c.last_fetch_at = lf.clone();
+            let mut countries = match self.countries(Some(id), false).await {
+                Ok(c) => c,
+                Err(e) => {
+                    wrong.push(format!("{}: {e}", src.meta().display_name));
+                    continue;
                 }
-            }
-
-            // Favourites / history evidence.
-            let mut fstmt = conn.prepare("SELECT e164 FROM tempnumber_favorites")?;
-            let favs: std::collections::HashSet<String> = fstmt
-                .query_map([], |r| r.get::<_, String>(0))?
-                .filter_map(|r| r.ok())
-                .collect();
-            let mut hstmt = conn.prepare("SELECT e164, view_count FROM tempnumber_history")?;
-            let hist: std::collections::HashMap<String, i64> = hstmt
-                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
-                .filter_map(|r| r.ok())
-                .collect();
-            for c in out.iter_mut() {
-                c.favorite = favs.contains(&c.e164);
-                c.view_count = *hist.get(&c.e164).unwrap_or(&0);
-            }
-            Ok(out)
-        })?;
-
-        // OTP evidence is judged by the SAME intelligence engine used for
-        // Temp Mail OTP detection — no substring guessing.
-        let otp_stats: std::collections::HashMap<String, (i64, Option<String>)> =
-            self.db.with_conn(|conn| {
-                let mut stmt =
-                    conn.prepare("SELECT e164, sender, body, fetched_at FROM tempnumber_messages")?;
-                let mapped = stmt.query_map([], |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, String>(2)?,
-                        r.get::<_, String>(3)?,
-                    ))
-                })?;
-                let mut acc: std::collections::HashMap<String, (i64, i64, Option<String>)> =
-                    std::collections::HashMap::new();
-                for row in mapped {
-                    let (e164, sender, body, fetched) = row?;
-                    let intel = analyze_message_intelligence(&sender, &body, &[]);
-                    let e = acc.entry(e164).or_insert((0, 0, None));
-                    e.1 += 1;
-                    if !intel.otp_candidates.is_empty() {
-                        e.0 += 1;
-                        let is_newer = match e.2.as_ref() {
-                            Some(prev) => {
-                                match (
-                                    chrono::DateTime::parse_from_rfc3339(prev),
-                                    chrono::DateTime::parse_from_rfc3339(&fetched),
-                                ) {
-                                    (Ok(a), Ok(b)) => b > a,
-                                    _ => true,
-                                }
-                            }
-                            None => true,
-                        };
-                        if is_newer {
-                            e.2 = Some(fetched);
-                        }
-                    }
-                }
-                Ok(acc
-                    .into_iter()
-                    .map(|(k, (otp, _msgs, last))| (k, (otp, last)))
-                    .collect())
-            })?;
-        for c in cands.iter_mut() {
-            if let Some((otp, last)) = otp_stats.get(&c.e164) {
-                c.otp_count = *otp;
-                c.last_otp_at = last.clone();
-            }
-        }
-
-        if cands.is_empty() {
-            return Err(NexusError::Internal(
-                "No evidence yet: Auto ranks numbers NEXUS has actually observed. \
-                 Open any country in the Explorer once, then Auto will pick from \
-                 real observations."
-                    .into(),
-            ));
-        }
-
-        let now = Utc::now();
-        let age_secs = |ts: &Option<String>| -> Option<i64> {
-            ts.as_ref()
-                .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
-                .map(|t| (now - t.with_timezone(&chrono::Utc)).num_seconds().max(0))
-        };
-
-        // Signal weights (documented; every point grounded in local evidence):
-        //  - source health (live, from the last source probe)
-        //  - inbox-verified recency (a real successful retrieval of this inbox)
-        //  - OTP evidence recency (an OTP-like message actually received)
-        //  - data freshness (how recently the listing was checked)
-        //  - source-listed activity recency
-        //  - user preference (favourite) and consultation history
-        //  - recent source failures (explicit penalty)
-        let mut best: Option<(&Cand, i64, Vec<Value>)> = None;
-        let mut considered = 0usize;
-
-        for c in &cands {
-            if !c.source_enabled || c.health == "unreachable" {
-                continue; // never pick a disabled / known-dead source
-            }
-            considered += 1;
-            let mut score: i64 = 0;
-            let mut signals: Vec<Value> = Vec::new();
-            let mut push = |pts: i64, sig: &str, detail: String, verified: bool| {
-                score += pts;
-                signals.push(json!({
-                    "signal": sig, "points": pts, "detail": detail, "verified": verified
-                }));
             };
-
-            match c.health.as_str() {
-                "healthy" => push(
-                    25,
-                    "source_healthy",
-                    format!("{} is healthy", c.source_id),
-                    true,
-                ),
-                "unknown" => push(
-                    8,
-                    "source_unprobed",
-                    "source not checked yet — neutral".into(),
-                    false,
-                ),
-                "degraded" => push(
-                    2,
-                    "source_degraded",
-                    "source recently degraded".into(),
-                    true,
-                ),
-                _ => {}
+            countries.retain(|c| c.restriction.is_none());
+            // Many numbers mean a busy country; every new try begins somewhere else.
+            countries.sort_by_key(|c| std::cmp::Reverse(c.numbers_count));
+            if !countries.is_empty() {
+                let turn = skip.len() % countries.len().min(6);
+                countries.rotate_left(turn);
             }
-
-            // r17 responsiveness: real measured round-trip latency of the last
-            // successful source operation (never invented; recorded only when
-            // the source actually answered).
-            if c.health == "healthy" {
-                if let Some(ms) = c.last_latency_ms {
-                    // 0 ms is a real (sub-millisecond local) measurement — the
-                    // fastest possible; it is included, never skipped.
-                    if ms < 1500 {
-                        push(
-                            6,
-                            "source_responsive",
-                            format!("fast source round-trip ({} ms)", ms),
-                            true,
-                        );
-                    } else if ms < 4000 {
-                        push(
-                            3,
-                            "source_responsive",
-                            format!("acceptable source round-trip ({} ms)", ms),
-                            true,
-                        );
+            let mut read = 0;
+            for country in countries {
+                if read >= 3 || tries >= TRIES || Instant::now() > deadline {
+                    break;
+                }
+                let mut numbers = match self.browse_numbers(id, &country.code, 1).await {
+                    Ok(n) => n,
+                    Err(e) => {
+                        wrong.push(format!("{}: {e}", country.name));
+                        continue;
+                    }
+                };
+                read += 1;
+                numbers.retain(|n| !skip.contains(&n.e164));
+                let age = |rel: &Option<String>| {
+                    rel.as_deref()
+                        .and_then(rel_time_to_rfc3339)
+                        .and_then(|t| chrono::DateTime::parse_from_rfc3339(&t).ok())
+                        .map(|t| (Utc::now() - t.with_timezone(&Utc)).num_seconds().max(0))
+                };
+                // A site that says when the last message came is believed: silent ones are not opened.
+                numbers.retain(|n| age(&n.last_activity).is_none_or(|a| a <= 7 * 86_400));
+                numbers.sort_by_key(|n| age(&n.last_activity).unwrap_or(0));
+                for number in numbers.into_iter().take(3) {
+                    if tries >= TRIES || Instant::now() > deadline {
+                        break;
+                    }
+                    tries += 1;
+                    self.respect_source_gap(id).await;
+                    let Ok(inbox) = src
+                        .fetch_messages(&self.http, &self.source_base(id), &number.ref_path)
+                        .await
+                    else {
+                        continue;
+                    };
+                    let Some(newest) = inbox
+                        .messages
+                        .iter()
+                        .filter_map(|m| age(&m.received_rel))
+                        .min()
+                    else {
+                        continue;
+                    };
+                    self.store_messages(id, &number.e164, &inbox.messages)?;
+                    if best.as_ref().is_none_or(|b| newest < b.0) {
+                        best = Some((newest, number, country.name.clone()));
+                    }
+                    if newest <= 3600 {
+                        break 'sources;
                     }
                 }
-            }
-
-            if let Some(age) = age_secs(&c.last_fetch_at) {
-                if age < 600 {
-                    push(
-                        20,
-                        "inbox_verified",
-                        format!("inbox retrieved {}s ago", age),
-                        true,
-                    );
-                } else if age < 3600 {
-                    push(
-                        14,
-                        "inbox_verified",
-                        format!("inbox retrieved {}m ago", age / 60),
-                        true,
-                    );
-                } else if age < 21_600 {
-                    push(
-                        8,
-                        "inbox_verified",
-                        format!("inbox retrieved {}h ago", age / 3600),
-                        true,
-                    );
-                } else if c.msg_count > 0 {
-                    push(
-                        4,
-                        "inbox_cached",
-                        "older cached inbox — verify on open".into(),
-                        true,
-                    );
+                if best.as_ref().is_some_and(|b| b.0 <= NEW_ENOUGH_SECS) {
+                    break 'sources;
                 }
-            }
-
-            if let Some(age) = age_secs(&c.last_otp_at) {
-                if age < 7200 {
-                    push(
-                        18,
-                        "otp_evidence",
-                        format!("OTP-like message {}m ago", age / 60),
-                        true,
-                    );
-                } else if age < 86_400 {
-                    push(
-                        10,
-                        "otp_evidence",
-                        format!("OTP-like message {}h ago", age / 3600),
-                        true,
-                    );
-                } else if c.otp_count > 0 {
-                    push(
-                        4,
-                        "otp_evidence",
-                        "older OTP-like message in cache".into(),
-                        true,
-                    );
-                }
-            }
-
-            if c.msg_count > 5 {
-                push(
-                    6,
-                    "active_inbox",
-                    format!("{} cached messages", c.msg_count),
-                    true,
-                );
-            } else if c.msg_count > 0 {
-                push(
-                    3,
-                    "active_inbox",
-                    format!("{} cached message(s)", c.msg_count),
-                    true,
-                );
-            }
-
-            if let Some(age) = age_secs(&c.checked_at) {
-                if age < 1800 {
-                    push(
-                        12,
-                        "fresh_listing",
-                        format!("listing checked {}m ago", age / 60),
-                        true,
-                    );
-                } else if age < 7200 {
-                    push(
-                        8,
-                        "fresh_listing",
-                        format!("listing checked {}h ago", age / 3600),
-                        true,
-                    );
-                } else if age < 86_400 {
-                    push(
-                        4,
-                        "fresh_listing",
-                        "listing checked within 24h".into(),
-                        true,
-                    );
-                }
-            }
-
-            if let Some(age) = age_secs(&c.last_activity_rfc3339) {
-                if age < 3600 {
-                    push(
-                        10,
-                        "recent_activity",
-                        format!("source shows activity {}m ago", age / 60),
-                        true,
-                    );
-                } else if age < 86_400 {
-                    push(
-                        6,
-                        "recent_activity",
-                        "source shows activity within 24h".into(),
-                        true,
-                    );
-                } else {
-                    push(
-                        2,
-                        "recent_activity",
-                        "source-listed activity is older".into(),
-                        true,
-                    );
-                }
-            }
-
-            if c.favorite {
-                push(8, "favourite", "one of your favourites".into(), true);
-            }
-            if c.view_count > 0 {
-                push(
-                    4,
-                    "consulted_before",
-                    format!("consulted {}× before", c.view_count),
-                    true,
-                );
-            }
-            if c.recent_source_error {
-                push(
-                    -10,
-                    "recent_source_error",
-                    "source error recorded recently".into(),
-                    true,
-                );
-            }
-
-            match &best {
-                Some((_, s, _)) if *s >= score => {}
-                _ => best = Some((c, score, signals)),
             }
         }
 
-        let (c, score, mut signals) = best.ok_or_else(|| {
-            NexusError::Internal(
-                "No eligible number: every known source is disabled or unreachable. \
-                     Re-enable a source in Providers or browse the Explorer once it recovers."
-                    .into(),
-            )
-        })?;
-        signals.sort_by_key(|s| -(s["points"].as_i64().unwrap_or(0)));
-        // r17: top 5 (was 4) so the explicit responsiveness criterion remains
-        // visible alongside the stronger evidence signals.
-        signals.truncate(5);
-
-        let has_verified = signals.iter().any(|s| s["signal"] == "inbox_verified");
-        let has_otp = signals.iter().any(|s| s["signal"] == "otp_evidence");
-        let headline = if has_verified && has_otp {
-            "Recently verified inbox with OTP evidence — the strongest observation NEXUS has"
-                .to_string()
-        } else if has_verified {
-            "Recently verified inbox — strongest observation NEXUS has".to_string()
-        } else if has_otp {
-            "Recent OTP evidence observed on this number".to_string()
-        } else {
-            "Best currently accessible option from your observed data".to_string()
+        let Some((age, number, country_name)) = best else {
+            self.logger.warn(
+                "tempnumber",
+                &format!("no number with messages found: {}", wrong.join(" | ")),
+            );
+            return Err(NexusError::Network(if wrong.is_empty() {
+                "No number with new messages was found. Try again in a few minutes.".into()
+            } else {
+                format!(
+                    "The sites with the numbers did not answer as expected ({}). Try again in a few minutes.",
+                    wrong[0]
+                )
+            }));
         };
-
+        let mut signals = vec![
+            json!({"signal": "inbox_verified", "points": 20, "detail": "read a moment ago", "verified": true}),
+        ];
+        if age <= NEW_ENOUGH_SECS {
+            signals.push(json!({"signal": "recent_activity", "points": 10, "detail": format!("newest message {} minutes old", age / 60), "verified": true}));
+        }
         Ok(json!({
             "picked": {
-                "e164": c.e164,
-                "source_id": c.source_id,
-                "country_code": c.country_code,
-                "country_name": if c.country_name.is_empty() { c.country_code.clone() } else { c.country_name.clone() },
+                "e164": number.e164,
+                "source_id": number.source_id,
+                "country_code": number.country_code,
+                "country_name": country_name,
             },
-            "score": score,
-            "headline": headline,
+            "score": signals.iter().filter_map(|s| s["points"].as_i64()).sum::<i64>(),
+            "headline": "Messages arrive here",
             "signals": signals,
-            "considered": considered,
-            "disclaimer": "Accessibility is NOT acceptance: no guarantee any third-party \
-                           service will accept this number. Ranking uses only locally \
-                           observed evidence; nothing is simulated.",
-            "generated_at": now.to_rfc3339(),
+            "considered": tries,
+            "newest_secs": age,
+            "disclaimer": "Many services refuse shared numbers. That cannot be seen beforehand.",
+            "generated_at": Utc::now().to_rfc3339(),
         }))
     }
 

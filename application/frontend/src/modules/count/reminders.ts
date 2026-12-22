@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 import { nexusRpc } from '../../api/client';
 import { island } from '../../island';
-import { COUNTS_CHANGED, type Category } from './model';
+import { COUNTS_CHANGED, everySecond, labelOf, type Category, type Count } from './model';
 
 interface News {
   id: string;
@@ -32,7 +32,9 @@ export const tellSystem = (title: string, body: string): Promise<boolean> =>
     return undefined;
   });
 
-export function useCountReminders(on: boolean, open: () => void, stored: () => void): void {
+const HOUR = 3_600_000;
+
+export function useCountReminders(on: boolean, live: boolean, open: (id: string) => void, stored: () => void): void {
   useEffect(() => {
     let next: number | null = 0;
     let busy = false;
@@ -46,7 +48,7 @@ export function useCountReminders(on: boolean, open: () => void, stored: () => v
         if (gone || !r.news?.length) return;
         stored();
         if (!on) return;
-        for (const n of r.news.slice(0, 3)) island.alert({ id: `count:${n.id}`, kind: 'count', title: n.title, text: n.text, ttl: 9000, open });
+        for (const n of r.news.slice(0, 3)) island.alert({ id: `count:${n.id}`, kind: 'count', title: n.title, text: n.text, ttl: 9000, open: () => open(n.id), actions: [{ label: 'Open', run: () => open(n.id) }] });
         const prefs = (await nexusRpc<{ prefs: { system: boolean } }>('count_list')).prefs;
         if (prefs.system) for (const n of r.news.slice(0, 3)) void tellSystem(n.title, n.text);
       } catch {
@@ -70,4 +72,44 @@ export function useCountReminders(on: boolean, open: () => void, stored: () => v
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]);
+
+  // The last hour of a countdown goes on in the island, and grows in its last minute.
+  useEffect(() => {
+    if (!live) return undefined;
+    let gone = false;
+    let list: Count[] = [];
+    const shown = new Set<string>();
+    const show = () => {
+      const now = Date.now();
+      for (const c of list) {
+        const id = `count:live:${c.id}`, left = c.target_ms - now;
+        if (c.time && !c.from_vault && left > 0 && left <= HOUR) {
+          if (shown.has(id)) continue;
+          shown.add(id);
+          island.update({ id, kind: 'count', title: c.title, text: [labelOf(c.category), c.place].filter(Boolean).join(', '), until: c.target_ms, span: HOUR, open: () => open(c.id) });
+        } else if (shown.delete(id)) island.end(id, left <= 0 && left > -5000 ? { id: `count:${c.id}`, kind: 'count', title: c.title, text: 'It is now', ttl: 9000, open: () => open(c.id) } : undefined);
+      }
+      for (const id of [...shown]) if (!list.some((c) => `count:live:${c.id}` === id)) { shown.delete(id); island.end(id); }
+    };
+    const load = () => nexusRpc<{ counts: Count[] }>('count_list').then((r) => { if (!gone) { list = r.counts; show(); } }, () => undefined);
+    const changed = () => {
+      // The same countdown with another hour begins again.
+      for (const id of shown) island.end(id);
+      shown.clear();
+      void load();
+    };
+    void load();
+    const stop = everySecond(show);
+    // One that comes back has a new moment after each.
+    const again = window.setInterval(() => void load(), 60_000);
+    window.addEventListener(COUNTS_CHANGED, changed);
+    return () => {
+      gone = true;
+      stop();
+      window.clearInterval(again);
+      window.removeEventListener(COUNTS_CHANGED, changed);
+      for (const id of shown) island.end(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live]);
 }

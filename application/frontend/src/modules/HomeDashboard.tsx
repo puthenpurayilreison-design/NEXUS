@@ -1,7 +1,7 @@
 import { useCard } from '../state/graphics';
 import { noteCores } from './analyzer/coreLog';
 import React, { useEffect, useMemo, useState } from 'react';
-import { SlidersHorizontal, Sparkles } from 'lucide-react';
+import { LayoutGrid, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { AppSettings, DashboardOverview, DashboardWidgetConfig, ModuleId } from '../types/nexus';
 import { nexusRpc } from '../api/client';
 import { GlassButton } from '../components/GlassUI';
@@ -11,6 +11,7 @@ import { ActivityPanel } from './home/ActivityPanel';
 import { IntakeBar } from './home/IntakeBar';
 import { Launchpad } from './home/Launchpad';
 import { LayoutEditor } from './home/LayoutEditor';
+import { useHomeWidgets, Widgets } from './home/Widgets';
 import { NexusCore } from './home/NexusCore';
 import { PerformancePanel } from './home/PerformancePanel';
 import { RecentShelf } from './home/RecentShelf';
@@ -45,6 +46,8 @@ export const HomeDashboard: React.FC<Props> = ({
   const [pointed, setPointed] = useState<MetricId | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<DashboardWidgetConfig[]>(settings.dashboard_widgets);
+
+  const widgets = useHomeWidgets(notify);
 
   const { s: system, card, choose } = useCard(overview?.system);
   // PC Analyzer draws the last two minutes of every core: Home sees them, too.
@@ -167,6 +170,9 @@ export const HomeDashboard: React.FC<Props> = ({
           <GlassButton variant="secondary" testId="home-launch-cleaner-btn" onClick={() => onNavigate('cleaner')}>
             <Sparkles className="w-4 h-4" /> Clean up
           </GlassButton>
+          <GlassButton variant="ghost" testId="home-widgets-btn" onClick={() => widgets.setGallery(true)}>
+            <LayoutGrid className="w-4 h-4" /> Widgets
+          </GlassButton>
           <GlassButton
             variant="ghost"
             testId="customize-dashboard-btn"
@@ -181,6 +187,7 @@ export const HomeDashboard: React.FC<Props> = ({
       </header>
 
       <IntakeBar onNavigate={onNavigate} />
+      <Widgets api={widgets} onNavigate={onNavigate} />
 
       {/* r42: the artwork on one side, the first block on the other. Settings,
           Placement exchanges the two sides. */}

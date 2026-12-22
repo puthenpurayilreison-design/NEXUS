@@ -81,9 +81,25 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
   );
 
   const piles = useMemo(() => (report ? pilesOf(report) : []), [report]);
+  // What programs make again goes for good at once, unless you want a way back for that too.
+  const [viaBin, setViaBin] = useState(() => {
+    try {
+      return localStorage.getItem('nexus.cleaner.bin') === 'yes';
+    } catch {
+      return false;
+    }
+  });
+  const keepWay = (on: boolean) => {
+    setViaBin(on);
+    try {
+      localStorage.setItem('nexus.cleaner.bin', on ? 'yes' : 'no');
+    } catch {
+      // It counts for this visit.
+    }
+  };
   const run = async (targets: Target[]) => {
     setAsking(null);
-    const gone = await toBin(targets);
+    const gone = await toBin(targets, !viaBin && targets.some((t) => t.tier === 'GREEN'));
     if (gone === null) {
       await lookAround();
       return;
@@ -96,7 +112,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
   };
   const moveChosen = () => {
     const list = piles.flatMap((p) => p.items.filter((i) => chosen.has(i.path))).map((i) => ({ path: i.path, name: i.name, bytes: i.logical_bytes, modified: i.modified_unix_ms, tier: i.risk_tier, category: i.category, rule: i.rule_id }));
-    // What programs make again needs no second question: it can be undone.
+    // What programs make again needs no second question: nobody misses it.
     if (list.every((t) => t.tier === 'GREEN')) void run(list);
     else setAsking(list);
   };
@@ -127,7 +143,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
           </div>
           <div className="min-w-0">
             <h2 className="text-2xl font-bold tracking-tight">System Cleaner</h2>
-            <p className="text-sm text-[var(--text-muted)]">Free space, with a way back for everything</p>
+            <p className="text-sm text-[var(--text-muted)]">Free space at once. Your own files keep a way back</p>
           </div>
         </div>
         <div className="flex items-center gap-1 min-w-0">
@@ -163,6 +179,8 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
           moved={c.moved}
           chosen={chosen}
           setChosen={setChosen}
+          viaBin={viaBin}
+          onViaBin={keepWay}
           onMove={moveChosen}
           onStop={c.move ? c.stopMove : c.stopLook}
           onUndo={() => c.moved && void undo(c.moved.batch)}
@@ -175,7 +193,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
       {tab === 'duplicates' && <TwinsTab report={report} looking={job === 'clean'} chosen={twins} setChosen={setTwins} busy={c.move !== null} onMove={moveTwins} onLook={() => void lookAround()} />}
       {tab === 'history' && <BinTab bin={c.bin} batches={c.batches} notify={notify} onUndo={undo} onEmpty={() => setEmptying(true)} onChanged={refreshBin} />}
 
-      <GlassModal open={asking !== null} title={asked.length === 1 ? `Move ${asked[0].name} to the Recycle Bin?` : `Move ${asked.length.toLocaleString()} files to the Recycle Bin?`} subtitle="You can bring them back until the bin is emptied." onClose={() => setAsking(null)} testId="cleaner-confirm-modal">
+      <GlassModal open={asking !== null} title={own.length === 1 ? `Move ${own[0].name} to the Recycle Bin?` : `Move ${own.length.toLocaleString()} files to the Recycle Bin?`} subtitle={`You can bring ${own.length === 1 ? 'it' : 'them'} back until the bin is emptied.${!viaBin && asked.length > own.length ? ` The other ${(asked.length - own.length).toLocaleString()} are made again by programs and are deleted for good.` : ''}`} onClose={() => setAsking(null)} testId="cleaner-confirm-modal">
         <div className="vt-sheet">
           {asked.length > 1 && (
             <ul className="cl-files cl-asked">
@@ -199,7 +217,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
               Cancel
             </GlassButton>
             <GlassButton variant="primary" onClick={() => asking && void run(asking)} testId="cleaner-confirm-execute-btn">
-              <Trash2 className="w-4 h-4" /> Move
+              <Trash2 className="w-4 h-4" /> {!viaBin && asked.length > own.length ? 'Clean up' : 'Move'}
             </GlassButton>
           </footer>
         </div>

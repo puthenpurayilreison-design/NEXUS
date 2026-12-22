@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookUser, CalendarClock, CircleAlert, FileBadge, HeartPulse, IdCard, Files, Plus, Search, Shield, Star, Ticket, User, type LucideIcon, Car } from 'lucide-react';
 import { nexusRpc, revealOutputFile } from '../../api/client';
 import { ConfirmDialog, GlassButton, GlassModal } from '../../components/GlassUI';
+import { Pick } from '../../components/Rows';
 import { countsChanged } from '../count/model';
 import { usePageDrop } from '../files/bench';
 import { said, type Notify } from '../files/JobList';
@@ -47,12 +48,15 @@ export const Documents: React.FC<{
   onCopy: (text: string, label: string) => void;
   /** The vault did not answer because it is locked. */
   onLocked: () => void;
-}> = ({ hidden, notify, adding, onCopy, onLocked }) => {
+  /** The one to open at once, chosen in the search of NEXUS. */
+  first?: string | null;
+}> = ({ hidden, notify, adding, onCopy, onLocked, first = null }) => {
+  const [sort, setSort] = useState<'person' | 'expiry' | 'name'>('person');
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [damaged, setDamaged] = useState(0);
   const [find, setFind] = useState('');
   const [group, setGroup] = useState('all');
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(first);
   const [editing, setEditing] = useState<{ doc: Doc | null; files: File[] } | null>(null);
   const [drop, setDrop] = useState<Doc | null>(null);
   const [dropPage, setDropPage] = useState<{ page: Page; name: string } | null>(null);
@@ -114,12 +118,14 @@ export const Documents: React.FC<{
   }, [all, find, group, late]);
   // By person where there are several; one person by kind.
   const sections = useMemo(() => {
+    if (sort === 'name') return [{ name: '', list: [...visible].sort((a, b) => a.facts.name.localeCompare(b.facts.name)) }];
+    if (sort === 'expiry') return [{ name: '', list: [...visible].sort((a, b) => (a.facts.expires ?? '9999').localeCompare(b.facts.expires ?? '9999')) }];
     const by = group.startsWith('p:') && !find ? (d: Doc) => d.facts.category : people.length > 1 ? (d: Doc) => d.facts.holder || NOBODY : null;
     if (!by) return [{ name: '', list: visible }];
     const m = new Map<string, Doc[]>();
     for (const d of visible) m.set(by(d), [...(m.get(by(d)) ?? []), d]);
     return [...m].map(([name, list]) => ({ name, list })).sort((a, b) => Number(a.name === NOBODY) - Number(b.name === NOBODY) || a.name.localeCompare(b.name));
-  }, [visible, group, find, people.length]);
+  }, [visible, group, find, people.length, sort]);
 
   const swap = (d: Doc) => setDocs((l) => l?.map((x) => (x.id === d.id ? d : x)) ?? l);
   const run = async (work: () => Promise<void>, text: string) => {
@@ -220,7 +226,9 @@ export const Documents: React.FC<{
             {people.map((p) => chip(`p:${p}`, p, null, all.filter((d) => d.facts.holder === p).length))}
           </nav>
           <div className="dc-list">
-            <label className="nx-field"><Search className="w-4 h-4" /><input type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search names, numbers, notes" aria-label="Search in the documents" data-testid="doc-search" /></label>
+            <div className="dc-tools"><label className="nx-field"><Search className="w-4 h-4" /><input type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search names, numbers, notes" aria-label="Search in the documents" data-testid="doc-search" /></label>
+              <Pick value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Order" testId="doc-sort"><option value="person">By person</option><option value="expiry">What expires first</option><option value="name">By name</option></Pick>
+            </div>
             {visible.length === 0 && <p className="vt-none">Nothing found.</p>}
             {sections.map((s) => (
               <section key={s.name}>
@@ -288,7 +296,7 @@ export const Documents: React.FC<{
           if (!o) return;
           void run(async () => {
             const r = await nexusRpc<{ files: string[] }>('vault_document_export', { id: o.doc.id, page: o.page });
-            notify(`${r.files.length === 1 ? 'One picture is' : `${r.files.length} pictures are`} in “NEXUS Documents”, without protection.`, 'success');
+            notify(`${r.files.length === 1 ? 'One picture is' : `${r.files.length} pictures are`} in “NEXUS Documents”, without protection.`, 'success', { kind: 'warning', title: 'Exported' });
             if (r.files[0]) void revealOutputFile(r.files[0]);
           }, 'It could not be exported.');
         }}
@@ -304,7 +312,7 @@ export const Documents: React.FC<{
               swap(await nexusRpc<Doc>('vault_document_count', { id: d.id, title: title.trim() }));
               countsChanged();
               setCounting(null);
-              notify('The countdown is in NX COUNT.', 'success');
+              notify('It follows the date of the document.', 'success', { kind: 'count', title: 'The countdown is in NX COUNT' });
             }, 'The countdown could not be made.');
           }}
         >

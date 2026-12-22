@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Loader2, Plus, X } from 'lucide-react';
 import { nexusRpc } from '../../api/client';
 import { GlassButton, GlassModal } from '../../components/GlassUI';
+import { island } from '../../island';
 import { said, type Notify } from '../files/JobList';
 import { emptyFacts, KINDS, sendPage, takeFiles, TAKES, type Doc, type Facts, type Incoming, type Side } from './docs';
 
@@ -48,7 +49,10 @@ export const DocumentEditor: React.FC<{
     });
   };
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+      setF(null);
+      return undefined;
+    }
     const facts = doc ? doc.facts : emptyFacts(startIn.category || 'Identity card', startIn.holder);
     start.current = JSON.stringify(facts);
     made.current = null;
@@ -76,15 +80,20 @@ export const DocumentEditor: React.FC<{
       made.current = saved.id;
       for (let i = 0; i < more.length; i += 1) {
         setBusy(`Page ${i + 1} of ${more.length}`);
+        // No name here: the island can be seen from every page.
+        island.update({ id: 'vault:pages', kind: 'vault', title: 'Encrypting', text: `Page ${i + 1} of ${more.length}`, progress: (i / more.length) * 100 });
         await sendPage(saved.id, more[i]);
         URL.revokeObjectURL(more[i].url);
         setMore((l) => l.filter((p) => p.id !== more[i].id));
       }
+      island.end('vault:pages');
+      notify('Encrypted, the name too.', 'success', { kind: 'vault', title: 'Document saved' });
       await onSaved(saved.id);
       onClose();
     } catch (x: unknown) {
       notify(said(x, 'It could not be saved.'), 'error');
     } finally {
+      island.end('vault:pages');
       setBusy(null);
     }
   };

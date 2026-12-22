@@ -21,7 +21,7 @@ while read -r f; do
     */services.rs|*/humanizer.rs) RUST=yes; add ai "humanizer myai";;
     *MyAis.tsx|qa/myai.mjs) add ai myai;;
     */security.rs) RUST=yes; add security "security imgworkshop";;
-    */count.rs|*/count/*.rs|*modules/count/*|*NxCount.tsx|*/count.css|qa/count.mjs|qa/mock_tmdb.mjs) case "$f" in *.rs) RUST=yes;; esac; add count count;;
+    */count.rs|*/count/*.rs|*modules/count/*|*NxCount.tsx|*/count.css|*modules/home/*idget*|*/home-widgets.css|qa/widgets.mjs|qa/count.mjs|qa/mock_tmdb.mjs) case "$f" in *.rs) RUST=yes;; esac; add count "count widgets";;
     */vault/documents.rs|*modules/vault/Doc*|*modules/vault/docs.ts|*/documents.css|qa/documents.mjs) case "$f" in *.rs) RUST=yes;; esac; add vault "documents vault_real";;
     */oneshot.rs) RUST=yes; add imgworkshop imgworkshop;;
     *modules/imgworkshop/*|*ImgWorkshop.tsx|*/imgworkshop.css|*imgly-assets.mjs|qa/imgworkshop.mjs) add imgworkshop imgworkshop;;

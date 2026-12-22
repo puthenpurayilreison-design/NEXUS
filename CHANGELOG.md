@@ -6,11 +6,17 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ## 1.0.0.71 (attuale)
 
-Un modulo nuovo, **NX COUNT**, i **DOCUMENTS** dentro il Private Vault, e il grande aggiornamento visivo: materiali nuovi in tutta l'app e un disegno nuovo mentre gli strumenti lavorano. La 1.0.0.70 non è uscita da sola: è tutta qui.
+L'aggiornamento più grande finora: un modulo nuovo, **NX COUNT**, i **DOCUMENTS** dentro il Private Vault, i **widget** nella Home, i file chiusi che si aprono **ovunque**, il Cleaner che libera spazio subito, crediti nello spazio e materiali nuovi in tutta l'app. La 1.0.0.70 non è uscita da sola: è tutta qui.
+
+### Widget nella Home
+
+- **Tre widget di NX COUNT, come su iPhone:** *Next up* (sceglie da solo l'evento più vicino, con la sua scena o la locandina; con la rotella vedi i successivi), *Ring* (i giorni che mancano dentro un anello) e *Coming up* (i prossimi in fila).
+- **Si mettono dove vuoi:** tieni premuto e tremano; trascina per spostare, tira l'angolo per la misura (piccola, media, grande), il meno per togliere, un tocco per scegliere quale conto mostrare. Anche da tastiera.
+- **Galleria** con l'anteprima fatta dai tuoi conti, dal pulsante Widgets.
 
 ### NX COUNT
 
-- **Conti alla rovescia per i tuoi momenti:** compleanno, film, viaggio, anniversario, personale, personalizzato. Non è un calendario e non c'è niente di già scritto: solo le date che metti tu.
+- **Conti alla rovescia per i tuoi momenti:** compleanno, film, viaggio, anniversario, scuola, personale, personalizzato. Non è un calendario e non c'è niente di già scritto: solo le date che metti tu.
 - **Ogni categoria ha la sua scena:** torta e palloncini, proiettore o locandina, aereo che avanza sulla rotta quanto è passata l'attesa, fedi, un sole che sale man mano che il giorno si avvicina. Oppure una tua foto, e sette palette.
 - **Giorni, ore, minuti e secondi** letti dall'orologio vero: giusti anche dopo una sospensione, con ora legale, fusi orari, anni bisestili e fine mese.
 - **Si ripete** ogni settimana, mese o anno. Per i compleanni mostra l'età solo se lo chiedi tu; per gli anniversari conta gli anni.
@@ -18,6 +24,9 @@ Un modulo nuovo, **NX COUNT**, i **DOCUMENTS** dentro il Private Vault, e il gra
 - **Film da TMDB** con locandina, sfondo, data e regista: serve una tua chiave gratuita, che resta nel portachiavi. Senza chiave il film si scrive a mano.
 - **Vista grande** a tutta finestra, con coriandoli per pochi secondi quando il momento arriva.
 - **Promemoria** dentro NEXUS mentre è aperto, o al prossimo avvio. Se vuoi, anche come notifica del sistema, se il sistema lo permette.
+- **Scuola:** vacanze, gite, verifiche e la prossima ricreazione, che torna ogni giorno di lezione; dice quanti giorni di lezione mancano (calendario dell'Emilia-Romagna 2026/27).
+- **Due scene in 3D vero:** una clessidra che si svuota davvero con il tempo che passa e un viaggio per mare verso un'isola, di giorno e di notte.
+- **Una riga sola:** scrivi "verifica di fisica venerdì alle 10" e il conto è pronto. Si trovano anche con Ctrl+K.
 - Cerca, filtra, fissa in alto, riordina trascinando, duplica, vista a schede o elenco, immagini ferme.
 
 ### Private Vault › DOCUMENTS
@@ -25,12 +34,43 @@ Un modulo nuovo, **NX COUNT**, i **DOCUMENTS** dentro il Private Vault, e il gra
 - **I tuoi documenti nella cassaforte:** carta d'identità, passaporto, patente, tessera sanitaria, certificati, viaggio, assicurazione, altri. Fronte, retro e fino a 40 pagine, da foto o da PDF.
 - **Cifrato tutto, anche i nomi:** titolo, tipo, persona, numero, date e immagini. Le immagini non passano mai da un file in chiaro e spariscono dalla finestra quando il vault si blocca.
 - **Zoom** con rotella, doppio clic o due dita; ordine delle pagine trascinando; sostituisci, aggiungi, togli.
+- **Gira il documento** come una tessera vera (F), ruotalo (R), ordinalo come preferisci.
 - **Per persona e per tipo**, ricerca anche per numero, elenco di ciò che sta per scadere.
 - **Scadenza in NX COUNT**, solo se confermi: passano solo un nome generico e la data. Se cambi la data il conto la segue; se elimini il documento sparisce.
 - **Esporta** le immagini solo dopo un avviso: il file esportato non è più protetto.
 - La copia del vault contiene anche i documenti. Le copie vecchie si ripristinano come prima.
 
+### NEXUS Security: file chiusi che si aprono ovunque
+
+- **"Opens anywhere":** il file chiuso è una sola pagina. Si apre in qualsiasi browser, su PC o telefono, senza NEXUS e senza internet: basta la password.
+- **Protetto allo stesso modo:** stessa cifratura dei `.nxsafe` (XChaCha20-Poly1305, Argon2id). La pagina non può inviare niente, non lascia copie e si richiude da sola dopo dieci minuti. Un file modificato non si apre.
+- Mostra foto, PDF, video e testo, salva i file e le cartelle in ZIP. NEXUS apre anche queste pagine.
+- "Only in NEXUS" resta, per i file oltre 250 MB o se vuoi il massimo.
+
+### System Cleaner
+
+- **Libera spazio subito:** ciò che i programmi rifanno da soli (cache, file temporanei) è cancellato per sempre, non passa dal Cestino e NEXUS controlla che sia sparito davvero.
+- **Dice perché qualcosa torna:** se Chrome o un altro programma è aperto e riscrive i suoi file, lo leggi, con il nome.
+- I tuoi file vanno sempre nel Cestino. Una spunta manda lì tutto, come prima.
+
+### Temp Mail e Temp Number
+
+- **Temp Mail:** via il muro di testo sotto gli indirizzi. Al suo posto l'ultimo codice, pronto da copiare, e tre righe chiare: quanto resta la posta, quanto l'indirizzo, chi può leggerla.
+- **Temp Number funziona dal primo clic:** "Pick one for me" dava errore finché non avevi aperto un paese a mano. Ora legge i siti e sceglie un numero dove i messaggi arrivano adesso; "Another number" ne dà sempre uno diverso.
+- **Copia del numero** in ogni elenco e accanto ai messaggi. Gli errori dicono cosa fare.
+
+### Dynamic Island e crediti
+
+- **L'isola cambia misura da sola:** solo anello e tempo quando non c'è niente di nuovo, il nome quando arriva qualcosa o ci passi sopra, grande nell'ultimo minuto. Movimento più morbido.
+- **Ora parla anche di** conti alla rovescia (ultima ora e momento), documenti che si cifrano, vault che si chiude, esportazioni.
+- **Crediti:** un volo in 3D tra una stella, due pianeti, un gigante con gli anelli e una galassia.
+
 ### In tutta l'app
+
+- **Cambio di strumento più fluido:** la pagina che lasci resta finché la nuova è pronta, e l'arte 3D parte dopo. Niente più vuoto in mezzo.
+- **Arte 3D più leggera:** il dettaglio segue la grandezza a cui la vedi.
+- **Buco nero:** via le stelle che luccicavano e il bianco bruciato.
+- **Nomi corti nella barra laterale:** AI, Security, IPTV, Transfers, Image Editor.
 
 - **Vetro liquido:** nel tema Glassmorphism la barra in alto e i menu piegano ai bordi ciò che passa dietro, come un vetro spesso. Anche i comandi del player sopra un video.
 - **Angoli come quelli di Apple:** la curva parte prima e non ha uno stacco con il lato. Schede, finestre, menu, icone.
@@ -40,11 +80,11 @@ Un modulo nuovo, **NX COUNT**, i **DOCUMENTS** dentro il Private Vault, e il gra
 ### Strumento per strumento
 
 - **NEXUS AI:** nastri di luce girano intorno alla sfera nella chat vuota.
-- **PC Analyzer:** le ventole girano più veloci quando la scheda grafica lavora di più, impulsi di luce sulle piste, la memoria ha una superficie viva.
+- **PC Analyzer:** le ventole partono quando la scheda grafica lavora e girano più veloci con il carico; all'apertura, e quando ci passi sopra, la luce corre sulle piste.
 - **File Converter:** il file di partenza si svuota e quello nuovo si riempie, con la percentuale vera.
 - **NEXUS Transfers:** un sonar intorno al file; l'arco è quanto è stato davvero inviato.
 - **Download Manager:** un tachimetro per la velocità totale.
-- **Private Vault:** con la password giusta la porta si apre in due ante.
+- **Private Vault:** con la password giusta la ruota gira, i chiavistelli rientrano, passa la luce e le due ante si aprono.
 - **NEXUS Security:** una luce legge la pagina mentre cerca i dati privati.
 - **NEXUS ImgWorkshop:** a sfondo tolto, un riflesso corre solo sul soggetto ritagliato.
 - **System Cleaner:** la polvere gira verso il centro mentre i file vengono spostati.

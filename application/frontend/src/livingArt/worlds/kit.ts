@@ -450,6 +450,80 @@ export async function studioLight(kit: Kit, scene: T.Scene, strength = 1): Promi
   gen.dispose();
 }
 
+/**
+ * Everything in `group` that never moves by itself becomes one body for each material: a ship of
+ * two hundred pieces is drawn in ten strokes. Things in `keep` stay what they are.
+ */
+export async function weld(kit: Kit, group: T.Object3D, keep: T.Object3D[] = []): Promise<void> {
+  const { THREE } = kit;
+  const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js');
+  if (kit.gone()) return;
+  group.updateMatrixWorld(true);
+  const home = group.matrixWorld.clone().invert();
+  const byMat = new Map<T.Material, { g: T.BufferGeometry[]; m: T.Mesh[] }>();
+  const look = (o: T.Object3D): void => {
+    if (keep.includes(o)) return;
+    const m = o as T.Mesh;
+    if (m.isMesh && !(m as unknown as T.InstancedMesh).isInstancedMesh && !Array.isArray(m.material)) {
+      const e = byMat.get(m.material) ?? { g: [], m: [] };
+      const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      for (const k of Object.keys(src.attributes)) if (!['position', 'normal', 'uv'].includes(k)) src.deleteAttribute(k);
+      if (!src.attributes.uv) src.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(src.attributes.position.count * 2), 2));
+      e.g.push(src.applyMatrix4(new THREE.Matrix4().multiplyMatrices(home, m.matrixWorld)));
+      e.m.push(m);
+      byMat.set(m.material, e);
+    }
+    o.children.forEach(look);
+  };
+  look(group);
+  for (const [mat, { g, m }] of byMat) {
+    const one = m.length > 1 ? mergeGeometries(g) : null;
+    g.forEach((x) => x.dispose());
+    if (!one) continue;
+    const mesh = new THREE.Mesh(kit.own(one), mat);
+    mesh.castShadow = m.some((x) => x.castShadow);
+    mesh.receiveShadow = m.some((x) => x.receiveShadow);
+    m.forEach((x) => {
+      // A piece that carries something that moves only loses its own body.
+      if (x.children.length) x.geometry = new THREE.BufferGeometry();
+      else x.removeFromParent();
+    });
+    group.add(mesh);
+  }
+}
+
+/** Ripples that repeat without a seam: slope in red and green, height in blue. One picture instead of thousands of sums. */
+export function rippleMap(kit: Kit, size = 256): T.DataTexture {
+  const { THREE } = kit;
+  const cells = [6, 13, 27, 54], amp = [0.5, 0.27, 0.15, 0.08];
+  const grid = cells.map((c) => Float32Array.from({ length: c * c }, () => kit.rnd()));
+  const height = (x: number, y: number): number => {
+    let s = 0;
+    for (let k = 0; k < cells.length; k += 1) {
+      const c = cells[k], u = (x / size) * c, v = (y / size) * c, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
+      const at = (p: number, q: number) => grid[k][((p + c) % c) + ((q + c) % c) * c];
+      const f = a * a * (3 - 2 * a), g = b * b * (3 - 2 * b);
+      s += amp[k] * mix(mix(at(i, j), at(i + 1, j), f), mix(at(i, j + 1), at(i + 1, j + 1), f), g);
+    }
+    return s;
+  };
+  const h = new Float32Array(size * size), d = new Uint8Array(size * size * 4);
+  for (let y = 0, i = 0; y < size; y += 1) for (let x = 0; x < size; x += 1, i += 1) h[i] = height(x, y);
+  for (let y = 0, i = 0; y < size; y += 1)
+    for (let x = 0; x < size; x += 1, i += 1) {
+      const dx = h[y * size + ((x + 1) % size)] - h[y * size + ((x + size - 1) % size)], dy = h[((y + 1) % size) * size + x] - h[((y + size - 1) % size) * size + x];
+      d.set([128 - dx * 1400, 128 - dy * 1400, clamp01(h[i]) * 255, 255], i * 4);
+    }
+  const t = kit.own(new THREE.DataTexture(d, size, size));
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
 /* ------------------------------------------------------------------ animals */
 
 function coat(a: Animal, layers: number): void {

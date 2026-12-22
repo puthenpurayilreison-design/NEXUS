@@ -316,7 +316,11 @@ pub(crate) fn whole_path(label: &str, raw: &str) -> NexusResult<()> {
     }
     Err(NexusError::Validation(format!(
         "{label}: write the whole path, for example {}.",
-        if cfg!(windows) { "D:\\Downloads" } else { "/home/me/Downloads" }
+        if cfg!(windows) {
+            "D:\\Downloads"
+        } else {
+            "/home/me/Downloads"
+        }
     )))
 }
 

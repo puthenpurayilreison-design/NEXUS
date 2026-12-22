@@ -81,11 +81,22 @@ html[data-user-motion-off='true'] .nx-digit::before { transition: none; }
 [data-theme='light'] .vt-doors { --leaf-drop: rgba(40, 56, 96, 0.22); --leaf: #f4f7fc; --leaf-2: #dfe6f2; --leaf-line: rgba(255, 255, 255, 0.95); }
 [data-nexus-theme='gold'][data-theme='dark'] .vt-doors { --leaf: #261e11; --leaf-2: #17120a; --leaf-line: rgba(232, 197, 120, 0.4); }
 [data-nexus-theme='gold'][data-theme='light'] .vt-doors { --leaf: #fbf5e6; --leaf-2: #ebe0c6; }
-.vt-doors > i { position: absolute; inset: 0 50% 0 0; background: linear-gradient(98deg, var(--leaf-2), var(--leaf) 62%, var(--leaf-2)); box-shadow: inset -1px 0 0 var(--leaf-line), inset 0 0 0 1px var(--border-subtle), 0 0 46px var(--leaf-drop); }
-.vt-doors > i[data-side='right'] { inset: 0 0 0 50%; box-shadow: inset 1px 0 0 var(--leaf-line), inset 0 0 0 1px var(--border-subtle), 0 0 46px var(--leaf-drop); }
-.vt-doors > b { position: relative; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; color: var(--text-primary); background: var(--solid-card-elevated); box-shadow: 0 0 0 1px var(--border-subtle), 0 18px 40px -14px rgba(0, 0, 0, 0.6); }
-.vt-doors > b::before { content: ''; position: absolute; inset: -22px; border-radius: 50%; border: 1px solid var(--leaf-line); opacity: 0.6; }
-.vt-doors svg { width: 38px; height: 38px; }
+.vt-doors { perspective: 1500px; }
+/* Each leaf carries its half of the wheel. */
+.vt-doors > i { position: absolute; inset: 0 50% 0 0; overflow: hidden; transform-origin: 0 50%; will-change: transform; background: repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--leaf-line) 9%, transparent) 3px 4px), linear-gradient(98deg, var(--leaf-2), var(--leaf) 62%, var(--leaf-2)); box-shadow: inset -2px 0 0 var(--leaf-line), inset 0 0 0 1px var(--border-subtle); }
+.vt-doors > i[data-side='right'] { inset: 0 0 0 50%; transform-origin: 100% 50%; box-shadow: inset 2px 0 0 var(--leaf-line), inset 0 0 0 1px var(--border-subtle); }
+.vt-doors em { position: absolute; top: calc(50% - 116px); right: -116px; width: 232px; height: 232px; }
+.vt-doors i[data-side='right'] em { right: auto; left: -116px; }
+.vt-doors em svg { display: block; width: 100%; height: 100%; }
+.vt-wheel-rim { fill: none; stroke: var(--leaf-line); stroke-width: 5; }
+.vt-wheel-face { fill: var(--leaf-2); stroke: var(--leaf-line); stroke-width: 1.5; }
+.vt-wheel-arm { stroke: color-mix(in srgb, var(--text-primary) 62%, var(--leaf)); stroke-width: 9; stroke-linecap: round; }
+.vt-wheel-grip, .vt-wheel-hub { fill: color-mix(in srgb, var(--text-primary) 80%, var(--leaf)); }
+/* The bolts reach over the gap until the wheel has turned. */
+.vt-doors s { position: absolute; right: -14px; z-index: 1; width: 42px; height: 14px; border-radius: 5px; background: linear-gradient(color-mix(in srgb, var(--text-primary) 78%, var(--leaf)), color-mix(in srgb, var(--text-primary) 36%, var(--leaf))); }
+.vt-doors i[data-side='right'] s { right: auto; left: -14px; }
+/* The light behind the door. */
+.vt-doors > u { position: absolute; inset: 0; background: radial-gradient(ellipse 50% 78% at 50% 50%, color-mix(in srgb, var(--nexus-accent) 30%, #ffffff), color-mix(in srgb, var(--nexus-accent) 58%, transparent) 42%, transparent 72%); }
 
 /* ---- Security: the light that reads the page ---- */
 .sx-beam { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); position: absolute; inset: 18px; z-index: 2; overflow: hidden; pointer-events: none; }
@@ -128,11 +139,13 @@ html[data-user-motion-off='true'] .pd-tile { transition: none; }
 [data-nexus-theme='gold'] .ai-aura { display: none; }
 
 /* ---- PC Analyzer: the lanes carry something, and the memory has a surface ---- */
-html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-cpu::before { -webkit-mask: linear-gradient(90deg, rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 300% 100%; mask: linear-gradient(90deg, rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 300% 100%; animation: pc-lane-x calc(2.6s - var(--l) * 1.7s) linear infinite; }
-html:not([data-user-motion-off='true']):not([data-calm='true']) :is(.pc-cpu, .pc-gpu)::after { -webkit-mask: linear-gradient(rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 100% 300%; mask: linear-gradient(rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 100% 300%; animation: pc-lane-y calc(2.6s - var(--l) * 1.7s) linear infinite; }
+html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-cpu::before { -webkit-mask: linear-gradient(90deg, rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 300% 100%; mask: linear-gradient(90deg, rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 300% 100%; animation: pc-lane-x calc(2.6s - var(--l) * 1.7s) linear 2; }
+html:not([data-user-motion-off='true']):not([data-calm='true']) :is(.pc-cpu, .pc-gpu)::after { -webkit-mask: linear-gradient(rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 100% 300%; mask: linear-gradient(rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 100% 300%; animation: pc-lane-y calc(2.6s - var(--l) * 1.7s) linear 2; }
 @keyframes pc-lane-x { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 @keyframes pc-lane-y { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
-html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-sticks i:not([data-empty])::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 30%, rgba(255, 255, 255, 0.26) 50%, transparent 70%); transform: translateY(100%); clip-path: inset(0); animation: pc-rise calc(5.4s - var(--l) * 3.2s) linear infinite; }
+html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-sticks i:not([data-empty])::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 30%, rgba(255, 255, 255, 0.26) 50%, transparent 70%); transform: translateY(100%); clip-path: inset(0); animation: pc-rise calc(5.4s - var(--l) * 3.2s) linear 2; }
+/* Twice when the page opens, then only while the pointer is here: a mask that moves is drawn again at every frame. */
+html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-board:hover :is(.pc-cpu, .pc-gpu, .pc-sticks i)::after, html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-board:hover .pc-cpu::before { animation-iteration-count: infinite; }
 .pc-sticks i:nth-child(even)::after { animation-delay: -1.3s !important; }
 @keyframes pc-rise { from { transform: translateY(100%); } to { transform: translateY(-100%); } }
 html[data-calm='true'] :is(.tr-sonar > i, .fm-sheet svg) { animation-play-state: paused; }

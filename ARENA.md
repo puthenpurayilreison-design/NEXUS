@@ -118,6 +118,9 @@ Percorsi da `application/frontend/src/`.
 | Settings › Sidebar (ordine, nomi, sottotitoli, sezioni) | `modules/settings/SidebarEditor.tsx`, `types/sidebar.ts` (`applyLayout`), `navItems.ts` (le pagine come escono), `styles/sidebar-editor.css` | `settings.rs` (`sidebar_layout`) |
 | NEXUS Security › Hide (sfocatura, pixel, nero, frecce, note, OCR) | `modules/Security.tsx`, `modules/security/Redact.tsx` (`paint`, `privateWords`), `styles/security.css` | `security.rs` (`security_keep`), `pdf_images_merge` per i PDF piatti |
 | NEXUS Security › Lock (.nxsafe) | `modules/security/LockTab.tsx` (`strength`) | `security.rs` (formato descritto in cima al file; `security_lock`, `security_unlock`, `security_inspect`, `security_password`) |
+| Security › Lock, "Opens anywhere" (una pagina che si apre in ogni browser) | `application/frontend/opener/` (`main.ts`, `page.html`): dopo ogni modifica `node scripts/build-opener.mjs` | `security.rs` (`wrap`, `content_of`), `security_opener.html` (generato) |
+| Widget nella Home | `modules/home/Widgets.tsx` (spostare, misure, galleria), `modules/home/widgetKinds.tsx` (i tre widget), `styles/home-widgets.css` | `count.rs` (`Prefs.home`) |
+| Crediti nello spazio | `components/AboutModal.tsx`, `CreditsShow.tsx`, `tool3d/cosmos.ts`, `styles/credits.css` | |
 | NEXUS ImgWorkshop › BG Remover (modello IMG.LY dentro l'app, Web Worker) | `modules/ImgWorkshop.tsx`, `modules/imgworkshop/BgRemover.tsx`, `cutout.ts`, `cutout.worker.ts`, `scripts/imgly-assets.mjs` (copia il modello in `public/imgly/`, fuori da git) | `security.rs` (`security_keep` con `place: "imgworkshop"`) |
 | NEXUS ImgWorkshop › Poster Studio (Fabric.js, livelli, guide, undo, export) | `modules/imgworkshop/PosterStudio.tsx`, `fx.ts` (testo con effetti `FxText`, preset, `applyStyle`), `fonts.ts` + `fonts.css` (35 font dentro l'app), `styles/imgworkshop.css` | `oneshot.rs` (`ai_style`: NEXUS AI risponde con uno stile JSON), `pdf_images_merge` per il PDF |
 | NEXUS LIVE | `modules/NexusLive.tsx` | `live.rs` |
@@ -242,8 +245,9 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `myai` | NEXUS AI › Le mie AI con un servizio finto: chiave sbagliata detta chiara, modelli scelti, risposta parola per parola, chiave mai restituita; Humanizer con una tua AI, con Auto e con un modello che manca |
 | `ocr` | PDF Studio › Searchable: foto di una pagina italiana → PDF cercabile, anteprima, Copy text con accenti, niente scaricato da fuori |
 | `ai_widgets` | Tutti i widget delle risposte, JSON rotto mostrato come codice, "checked", nei temi, desktop e iPhone |
-| `security` | NEXUS Security: Hide (sfocatura, pixel, nero, OCR) e Lock (.nxsafe, password sbagliata, file chiave) |
+| `security` | NEXUS Security: Hide (sfocatura, pixel, nero, OCR) e Lock (.nxsafe, pagina che si apre ovunque, password sbagliata, file chiave) |
 | `imgworkshop` | NEXUS ImgWorkshop: BG Remover sul modello vero e Poster Studio (livelli, testi, export) |
+| `widgets` | widget nella Home: evento più vicino, galleria, trascinamento, misura, scelta, rimozione |
 | `pages` | Settings, Temp Mail, Temp Number, LIVE, AI, con dati finti |
 | `credits` | Crediti |
 | `living` | le 14 scene tonde della Home: partono, non scattano, non diventano nere |
@@ -253,7 +257,8 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `phone` | uso dal telefono: porta chiusa, abbinamento, aspetto iPhone, telefono rimosso, interruttore spento |
 | `vault_real` | Private Vault |
 | `ui` | errori dell'interfaccia in tutti i temi e grandezze: bordi, testi tagliati, sovrapposti o poco leggibili. `./nexus test ui 1440x900 gold-dark media` ne prova una parte |
-| `clean_real` | System Cleaner, con una cartella finta |
+| `clean_real` | System Cleaner, con una cartella finta: cestino, ritorno e cancellazione definitiva |
+| `switch` | quanto è fluido il cambio di strumento (misura, non passa e non fallisce) |
 | `engine` | il motore Rust, con l'esame di NEXUS AI (`science::tests::exam`: 202 domande, 11 campi più domande trabocchetto) |
 
 Se un test cerca un testo che hai cambiato apposta, correggi il test.

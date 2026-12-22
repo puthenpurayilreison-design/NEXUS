@@ -19,7 +19,15 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 use when::Repeat;
 
-pub const CATEGORIES: &[&str] = &["birthday", "movie", "travel", "anniversary", "personal", "custom"];
+pub const CATEGORIES: &[&str] = &[
+    "birthday",
+    "movie",
+    "travel",
+    "anniversary",
+    "school",
+    "personal",
+    "custom",
+];
 const MOST: usize = 500;
 const MOST_PICTURE: u64 = 40 * 1024 * 1024;
 /// A day without an hour is announced at nine in the morning, not at midnight.
@@ -81,6 +89,8 @@ pub struct Plan {
     pub film: Option<Film>,
     /// Minutes before; 0 is the moment itself.
     pub reminders: Vec<i64>,
+    /// Days of lessons in a week, 5 or 6, to count those that are left. 0: not counted.
+    pub school_week: u8,
     /// Made from a document of the vault. Nothing else about it is known here.
     pub from_vault: bool,
 }
@@ -114,10 +124,33 @@ pub struct Prefs {
     pub calm: bool,
     /// Also ask the system to show reminders. The page says whether it may.
     pub system: bool,
+    /// The widgets in Home, in their order.
+    pub home: Vec<Widget>,
+}
+/// One widget of Home: which kind, how large, and which countdown (none: the next one).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Widget {
+    pub id: String,
+    pub kind: String,
+    pub size: String,
+    #[serde(default)]
+    pub pick: Option<String>,
 }
 impl Default for Prefs {
     fn default() -> Self {
-        Self { near_days: 7, view: "cards".into(), sort: "soon".into(), calm: false, system: false }
+        Self {
+            near_days: 7,
+            view: "cards".into(),
+            sort: "soon".into(),
+            calm: false,
+            system: false,
+            home: vec![Widget {
+                id: "first".into(),
+                kind: "next".into(),
+                size: "medium".into(),
+                pick: None,
+            }],
+        }
     }
 }
 
@@ -183,12 +216,17 @@ impl Counts {
         p.born = p.born.filter(|b| !b.trim().is_empty());
         if let Some(b) = &p.born {
             if when::date(b)? > when::date(&p.date)? {
-                return Err(invalid("The date of birth is after the birthday to count to."));
+                return Err(invalid(
+                    "The date of birth is after the birthday to count to.",
+                ));
             }
         }
         p.note = cut(&p.note, 4000);
         p.place = cut(&p.place, 120);
         p.look = cut(&p.look, 24);
+        if ![0, 5, 6].contains(&p.school_week) {
+            p.school_week = 0;
+        }
         p.stops.truncate(12);
         for s in &mut p.stops {
             s.title = cut(&s.title, 80);
@@ -214,7 +252,12 @@ impl Counts {
     }
 
     fn own(&self, name: &str) -> Option<PathBuf> {
-        let plain = !name.is_empty() && name.len() < 120 && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)) && !name.starts_with('.');
+        let plain = !name.is_empty()
+            && name.len() < 120
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            && !name.starts_with('.');
         plain.then(|| self.dir.join(name)).filter(|p| p.is_file())
     }
 
@@ -225,15 +268,26 @@ impl Counts {
         let zone = p.zone.as_deref().and_then(|z| when::zone(z).ok());
         let repeat = Repeat::parse(&p.repeat).ok()?;
         let c = when::next(first, time, zone, repeat, now)?;
-        let made = chrono::DateTime::parse_from_rfc3339(&k.created_at).map_or(0, |d| d.timestamp_millis());
-        let before = (c.n > 0).then(|| when::nth(first, repeat, c.n - 1)).flatten().and_then(|d| when::at(zone, d, time));
+        let made =
+            chrono::DateTime::parse_from_rfc3339(&k.created_at).map_or(0, |d| d.timestamp_millis());
+        let before = (c.n > 0)
+            .then(|| when::nth(first, repeat, c.n - 1))
+            .flatten()
+            .and_then(|d| when::at(zone, d, time));
         let turns = match (&p.born, repeat) {
-            (Some(b), _) => when::date(b).ok().map(|b| i64::from(c.date.year() - b.year())),
+            (Some(b), _) => when::date(b)
+                .ok()
+                .map(|b| i64::from(c.date.year() - b.year())),
             (None, Repeat::Yearly) if p.category == "anniversary" => Some(i64::from(c.n)),
             _ => None,
         }
         .filter(|n| *n > 0);
-        let next_reminder_ms = p.reminders.iter().map(|m| bell(c.at, *m, time.is_none())).filter(|t| *t > now).min();
+        let next_reminder_ms = p
+            .reminders
+            .iter()
+            .map(|m| bell(c.at, *m, time.is_none()))
+            .filter(|t| *t > now)
+            .min();
         Some(Count {
             id: k.id,
             pinned: k.pinned,
@@ -270,7 +324,11 @@ impl Counts {
 
     pub fn list(&self) -> NexusResult<Vec<Count>> {
         let now = Utc::now().timestamp_millis();
-        Ok(self.kept()?.into_iter().filter_map(|k| Self::look_ahead(k, now)).collect())
+        Ok(self
+            .kept()?
+            .into_iter()
+            .filter_map(|k| Self::look_ahead(k, now))
+            .collect())
     }
 
     pub fn save(&self, id: Option<&str>, plan: Plan) -> NexusResult<Count> {
@@ -280,11 +338,17 @@ impl Counts {
         let old = self.kept()?;
         let id = match id.filter(|i| !i.is_empty()) {
             Some(i) => {
-                let was = old.iter().find(|k| k.id == i).ok_or_else(|| NexusError::NotFound("This countdown is not there any more.".into()))?;
+                let was = old.iter().find(|k| k.id == i).ok_or_else(|| {
+                    NexusError::NotFound("This countdown is not there any more.".into())
+                })?;
                 plan.from_vault = was.plan.from_vault;
                 i.to_owned()
             }
-            None if old.len() >= MOST => return Err(invalid(format!("There are already {MOST} countdowns. Delete one first."))),
+            None if old.len() >= MOST => {
+                return Err(invalid(format!(
+                    "There are already {MOST} countdowns. Delete one first."
+                )));
+            }
             None => Uuid::new_v4().to_string(),
         };
         let text = serde_json::to_string(&plan)?;
@@ -301,7 +365,8 @@ impl Counts {
         // What is already past today is not news.
         self.hush(&id, now.timestamp_millis())?;
         self.sweep()?;
-        self.get(&id)?.ok_or_else(|| invalid("This date is too far away."))
+        self.get(&id)?
+            .ok_or_else(|| invalid("This date is too far away."))
     }
 
     pub fn get(&self, id: &str) -> NexusResult<Option<Count>> {
@@ -309,29 +374,45 @@ impl Counts {
     }
 
     pub fn delete(&self, id: &str) -> NexusResult<()> {
-        let n = self.db.with_conn(|c| Ok(c.execute("DELETE FROM counts WHERE id = ?1", params![id])?))?;
+        let n = self
+            .db
+            .with_conn(|c| Ok(c.execute("DELETE FROM counts WHERE id = ?1", params![id])?))?;
         if n == 0 {
-            return Err(NexusError::NotFound("This countdown is not there any more.".into()));
+            return Err(NexusError::NotFound(
+                "This countdown is not there any more.".into(),
+            ));
         }
         self.sweep()
     }
 
     pub fn duplicate(&self, id: &str) -> NexusResult<Count> {
-        let mut c = self.get(id)?.ok_or_else(|| NexusError::NotFound("This countdown is not there any more.".into()))?;
+        let mut c = self
+            .get(id)?
+            .ok_or_else(|| NexusError::NotFound("This countdown is not there any more.".into()))?;
         c.plan.title = format!("{} (copy)", c.plan.title);
         c.plan.from_vault = false;
         self.save(None, c.plan)
     }
 
     pub fn pin(&self, id: &str, on: bool) -> NexusResult<()> {
-        self.db.with_conn(|c| Ok(c.execute("UPDATE counts SET pinned = ?2 WHERE id = ?1", params![id, on])?)).map(|_| ())
+        self.db
+            .with_conn(|c| {
+                Ok(c.execute(
+                    "UPDATE counts SET pinned = ?2 WHERE id = ?1",
+                    params![id, on],
+                )?)
+            })
+            .map(|_| ())
     }
 
     pub fn order(&self, ids: &[String]) -> NexusResult<()> {
         self.db.with_conn_mut(|c| {
             let t = c.transaction()?;
             for (i, id) in ids.iter().enumerate() {
-                t.execute("UPDATE counts SET place = ?2 WHERE id = ?1", params![id, i as i64])?;
+                t.execute(
+                    "UPDATE counts SET place = ?2 WHERE id = ?1",
+                    params![id, i as i64],
+                )?;
             }
             t.commit()?;
             Ok(())
@@ -340,13 +421,30 @@ impl Counts {
 
     pub fn prefs(&self) -> NexusResult<Prefs> {
         self.db.with_conn(|c| {
-            let raw: Option<String> = c.query_row("SELECT value_json FROM settings WHERE key = 'nx_count'", [], |r| r.get(0)).optional()?;
-            Ok(raw.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+            let raw: Option<String> = c
+                .query_row(
+                    "SELECT value_json FROM settings WHERE key = 'nx_count'",
+                    [],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            Ok(raw
+                .and_then(|s| serde_json::from_str(&s).ok())
+                .unwrap_or_default())
         })
     }
 
     pub fn set_prefs(&self, mut p: Prefs) -> NexusResult<Prefs> {
         p.near_days = p.near_days.clamp(1, 90);
+        p.home.truncate(12);
+        for w in &mut p.home {
+            if !["next", "ring", "list"].contains(&w.kind.as_str()) {
+                w.kind = "next".into();
+            }
+            if !["small", "medium", "large"].contains(&w.size.as_str()) {
+                w.size = "medium".into();
+            }
+        }
         if !["cards", "compact"].contains(&p.view.as_str()) {
             p.view = "cards".into();
         }
@@ -373,7 +471,11 @@ impl Counts {
             return Err(invalid("This picture is larger than 40 MB."));
         }
         let img = crate::pictures::from_memory(&std::fs::read(from)?, 16_000)?.0;
-        let img = if img.width().max(img.height()) > 2000 { img.resize(2000, 2000, image::imageops::FilterType::CatmullRom) } else { img };
+        let img = if img.width().max(img.height()) > 2000 {
+            img.resize(2000, 2000, image::imageops::FilterType::CatmullRom)
+        } else {
+            img
+        };
         let name = format!("own-{}.jpg", Uuid::new_v4().simple());
         let mut out = std::io::Cursor::new(Vec::new());
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88)
@@ -395,7 +497,12 @@ impl Counts {
             })
             .collect();
         for e in std::fs::read_dir(&self.dir)?.flatten() {
-            let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a.as_secs() > 3600);
+            let old = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|a| a.as_secs() > 3600);
             if old && !used.contains(e.file_name().to_string_lossy().as_ref()) {
                 let _ = std::fs::remove_file(e.path());
             }
@@ -407,17 +514,25 @@ impl Counts {
 
     fn due(k: &Kept, now: i64) -> Vec<(String, i64, when::Coming)> {
         let p = &k.plan;
-        let (Ok(first), Ok(repeat)) = (when::date(&p.date), Repeat::parse(&p.repeat)) else { return vec![] };
+        let (Ok(first), Ok(repeat)) = (when::date(&p.date), Repeat::parse(&p.repeat)) else {
+            return vec![];
+        };
         let time = p.time.as_deref().and_then(|t| when::time(t).ok());
         let zone = p.zone.as_deref().and_then(|z| when::zone(z).ok());
         // Also the one that has just ended: NEXUS may have been closed on the day.
         let mut out: Vec<(String, i64, when::Coming)> = Vec::new();
         for back in [now - LATE_MS, now] {
-            let Some(c) = when::next(first, time, zone, repeat, back) else { continue };
+            let Some(c) = when::next(first, time, zone, repeat, back) else {
+                continue;
+            };
             for m in &p.reminders {
                 let at = bell(c.at, *m, time.is_none());
                 let mark = format!("{}:{m}", c.at);
-                if at <= now && now - at < LATE_MS && !k.told.contains(&mark) && !out.iter().any(|(x, ..)| *x == mark) {
+                if at <= now
+                    && now - at < LATE_MS
+                    && !k.told.contains(&mark)
+                    && !out.iter().any(|(x, ..)| *x == mark)
+                {
                     out.push((mark, *m, c));
                 }
             }
@@ -429,7 +544,10 @@ impl Counts {
         let mut told: Vec<String> = k.told.iter().rev().take(24).rev().cloned().collect();
         told.extend(marks);
         self.db.with_conn(|c| {
-            c.execute("UPDATE counts SET told_json = ?2 WHERE id = ?1", params![k.id, serde_json::to_string(&told)?])?;
+            c.execute(
+                "UPDATE counts SET told_json = ?2 WHERE id = ?1",
+                params![k.id, serde_json::to_string(&told)?],
+            )?;
             Ok(())
         })
     }
@@ -456,9 +574,19 @@ impl Counts {
             }
             self.mark(&k, due.iter().map(|(m, ..)| m.clone()).collect())?;
             // Several at once after a long time away: the nearest one says it all.
-            let Some((_, _, c)) = due.iter().min_by_key(|(_, m, _)| *m) else { continue };
-            let title = if k.plan.from_vault { "A document expires".to_owned() } else { k.plan.title.clone() };
-            let text = if c.until <= now { "The moment has passed".to_owned() } else { left(c.at - now, k.plan.time.is_none()) };
+            let Some((_, _, c)) = due.iter().min_by_key(|(_, m, _)| *m) else {
+                continue;
+            };
+            let title = if k.plan.from_vault {
+                "A document expires".to_owned()
+            } else {
+                k.plan.title.clone()
+            };
+            let text = if c.until <= now {
+                "The moment has passed".to_owned()
+            } else {
+                left(c.at - now, k.plan.time.is_none())
+            };
             self.db.push_notification("info", "count", &title, &text)?;
             news.push(json!({ "id": k.id, "title": title, "text": text, "category": k.plan.category, "reached": c.at <= now && c.until > now }));
         }
@@ -470,7 +598,13 @@ impl Counts {
 
     /// A document of the vault changed its date, or lost it.
     pub fn follow_document(&self, count_id: &str, date: Option<&str>) -> NexusResult<bool> {
-        let Some(k) = self.kept()?.into_iter().find(|k| k.id == count_id && k.plan.from_vault) else { return Ok(false) };
+        let Some(k) = self
+            .kept()?
+            .into_iter()
+            .find(|k| k.id == count_id && k.plan.from_vault)
+        else {
+            return Ok(false);
+        };
         match date {
             Some(d) => {
                 let mut p = k.plan;
@@ -484,9 +618,19 @@ impl Counts {
 }
 
 fn left(ms: i64, day: bool) -> String {
-    let some = |n: i64, one: &str| if n == 1 { format!("In one {one}") } else { format!("In {n} {one}s") };
+    let some = |n: i64, one: &str| {
+        if n == 1 {
+            format!("In one {one}")
+        } else {
+            format!("In {n} {one}s")
+        }
+    };
     if ms <= 0 {
-        return if day { "It is today".into() } else { "It is now".into() };
+        return if day {
+            "It is today".into()
+        } else {
+            "It is now".into()
+        };
     }
     let minutes = (ms + 59_999) / 60_000;
     if day || minutes >= 48 * 60 {
@@ -513,7 +657,13 @@ mod tests {
         (d, c)
     }
     fn plan(title: &str, date: &str) -> Plan {
-        Plan { title: title.into(), category: "personal".into(), date: date.into(), zone: Some("Europe/Rome".into()), ..Plan::default() }
+        Plan {
+            title: title.into(),
+            category: "personal".into(),
+            date: date.into(),
+            zone: Some("Europe/Rome".into()),
+            ..Plan::default()
+        }
     }
 
     #[test]
@@ -530,9 +680,17 @@ mod tests {
         c.order(&[a.id.clone(), copy.id.clone()]).unwrap();
         c.pin(&copy.id, true).unwrap();
         // Still there after a restart.
-        let again = Counts::new(Database::open(&d.path().join("c.db")).unwrap(), CredentialVault::new(d.path()).unwrap(), d.path()).unwrap();
+        let again = Counts::new(
+            Database::open(&d.path().join("c.db")).unwrap(),
+            CredentialVault::new(d.path()).unwrap(),
+            d.path(),
+        )
+        .unwrap();
         let l = again.list().unwrap();
-        assert_eq!(l.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), [a.id.as_str(), copy.id.as_str()]);
+        assert_eq!(
+            l.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(),
+            [a.id.as_str(), copy.id.as_str()]
+        );
         assert!(l[1].pinned);
         c.delete(&a.id).unwrap();
         assert!(c.delete(&a.id).is_err());
@@ -546,12 +704,30 @@ mod tests {
         assert!(c.save(None, no_name.clone()).is_err());
         no_name.title = "x".into();
         for bad in [
-            Plan { date: "2099-02-30".into(), ..no_name.clone() },
-            Plan { time: Some("25:00".into()), ..no_name.clone() },
-            Plan { zone: Some("Mars/Base".into()), ..no_name.clone() },
-            Plan { category: "work".into(), ..no_name.clone() },
-            Plan { repeat: "sometimes".into(), ..no_name.clone() },
-            Plan { born: Some("2100-01-01".into()), ..no_name.clone() },
+            Plan {
+                date: "2099-02-30".into(),
+                ..no_name.clone()
+            },
+            Plan {
+                time: Some("25:00".into()),
+                ..no_name.clone()
+            },
+            Plan {
+                zone: Some("Mars/Base".into()),
+                ..no_name.clone()
+            },
+            Plan {
+                category: "work".into(),
+                ..no_name.clone()
+            },
+            Plan {
+                repeat: "sometimes".into(),
+                ..no_name.clone()
+            },
+            Plan {
+                born: Some("2100-01-01".into()),
+                ..no_name.clone()
+            },
         ] {
             assert!(c.save(None, bad).is_err());
         }
@@ -562,13 +738,27 @@ mod tests {
     #[test]
     fn age_and_anniversaries_count_the_years() {
         let (_d, c) = fresh();
-        let p = Plan { category: "birthday".into(), repeat: "yearly".into(), born: Some("2000-06-15".into()), ..plan("Anna", "2000-06-15") };
+        let p = Plan {
+            category: "birthday".into(),
+            repeat: "yearly".into(),
+            born: Some("2000-06-15".into()),
+            ..plan("Anna", "2000-06-15")
+        };
         let a = c.save(None, p).unwrap();
         let year: i64 = a.target_date[..4].parse().unwrap();
         assert_eq!(a.turns, Some(year - 2000));
         assert!(a.since_ms < a.target_ms && a.target_ms - a.since_ms < 367 * 86_400_000);
         // Without a date of birth no age is made up.
-        let b = c.save(None, Plan { category: "birthday".into(), repeat: "yearly".into(), ..plan("Luca", "2001-06-15") }).unwrap();
+        let b = c
+            .save(
+                None,
+                Plan {
+                    category: "birthday".into(),
+                    repeat: "yearly".into(),
+                    ..plan("Luca", "2001-06-15")
+                },
+            )
+            .unwrap();
         assert_eq!(b.turns, None);
     }
 
@@ -577,18 +767,43 @@ mod tests {
         let (_d, c) = fresh();
         let now = Utc::now().timestamp_millis();
         let at = chrono::DateTime::from_timestamp_millis(now + 30 * 60_000).unwrap();
-        let p = Plan { zone: Some("UTC".into()), time: Some(at.format("%H:%M").to_string()), reminders: vec![0, 60, 10], ..plan("Treno", &at.format("%Y-%m-%d").to_string()) };
+        let p = Plan {
+            zone: Some("UTC".into()),
+            time: Some(at.format("%H:%M").to_string()),
+            reminders: vec![0, 60, 10],
+            ..plan("Treno", &at.format("%Y-%m-%d").to_string())
+        };
         let a = c.save(None, p).unwrap();
-        assert!(c.tick().unwrap()["news"].as_array().unwrap().is_empty(), "the hour before was already gone when it was written");
+        assert!(
+            c.tick().unwrap()["news"].as_array().unwrap().is_empty(),
+            "the hour before was already gone when it was written"
+        );
         // As if it had been written yesterday.
-        c.db.with_conn(|x| Ok(x.execute("UPDATE counts SET told_json = '[]'", [])?)).unwrap();
+        c.db.with_conn(|x| Ok(x.execute("UPDATE counts SET told_json = '[]'", [])?))
+            .unwrap();
         let t = c.tick().unwrap();
         assert_eq!(t["news"].as_array().unwrap().len(), 1);
         assert_eq!(t["next_ms"].as_i64().unwrap(), a.target_ms - 10 * 60_000);
-        assert!(c.tick().unwrap()["news"].as_array().unwrap().is_empty(), "only once");
+        assert!(
+            c.tick().unwrap()["news"].as_array().unwrap().is_empty(),
+            "only once"
+        );
         assert_eq!(c.db.list_notifications(9).unwrap().len(), 1);
-        c.save(None, Plan { reminders: vec![0], ..plan("Vecchio", "2001-01-01") }).unwrap();
-        c.db.with_conn(|x| Ok(x.execute("UPDATE counts SET told_json = '[]' WHERE plan_json LIKE '%Vecchio%'", [])?)).unwrap();
+        c.save(
+            None,
+            Plan {
+                reminders: vec![0],
+                ..plan("Vecchio", "2001-01-01")
+            },
+        )
+        .unwrap();
+        c.db.with_conn(|x| {
+            Ok(x.execute(
+                "UPDATE counts SET told_json = '[]' WHERE plan_json LIKE '%Vecchio%'",
+                [],
+            )?)
+        })
+        .unwrap();
         assert!(c.tick().unwrap()["news"].as_array().unwrap().is_empty());
     }
 
@@ -596,11 +811,35 @@ mod tests {
     fn a_document_moves_or_removes_only_its_own_countdown() {
         let (_d, c) = fresh();
         let own = c.save(None, plan("Mia", "2099-01-01")).unwrap();
-        assert!(!c.follow_document(&own.id, Some("2098-01-01")).unwrap(), "not made from a document");
-        let day = c.save(None, Plan { reminders: vec![1440], ..plan("Giorno", "2099-01-02") }).unwrap();
-        assert_eq!(day.next_reminder_ms.unwrap(), day.target_ms - 15 * 3_600_000, "nine in the morning, the day before");
+        assert!(
+            !c.follow_document(&own.id, Some("2098-01-01")).unwrap(),
+            "not made from a document"
+        );
+        let day = c
+            .save(
+                None,
+                Plan {
+                    reminders: vec![1440],
+                    ..plan("Giorno", "2099-01-02")
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            day.next_reminder_ms.unwrap(),
+            day.target_ms - 15 * 3_600_000,
+            "nine in the morning, the day before"
+        );
         c.delete(&day.id).unwrap();
-        let doc = c.save(None, Plan { from_vault: true, reminders: vec![0], ..plan("Scadenza passaporto", "2099-01-01") }).unwrap();
+        let doc = c
+            .save(
+                None,
+                Plan {
+                    from_vault: true,
+                    reminders: vec![0],
+                    ..plan("Scadenza passaporto", "2099-01-01")
+                },
+            )
+            .unwrap();
         assert!(c.follow_document(&doc.id, Some("2097-05-05")).unwrap());
         assert_eq!(c.get(&doc.id).unwrap().unwrap().plan.date, "2097-05-05");
         assert!(c.follow_document(&doc.id, None).unwrap());
@@ -611,14 +850,35 @@ mod tests {
     fn pictures_are_checked_made_smaller_and_cleaned_up() {
         let (d, c) = fresh();
         let big = d.path().join("in.png");
-        image::RgbImage::from_pixel(3000, 1200, image::Rgb([9, 90, 200])).save(&big).unwrap();
+        image::RgbImage::from_pixel(3000, 1200, image::Rgb([9, 90, 200]))
+            .save(&big)
+            .unwrap();
         let name = c.take_picture(&big).unwrap();
-        assert_eq!(image::image_dimensions(c.dir.join(&name)).unwrap(), (2000, 800));
+        assert_eq!(
+            image::image_dimensions(c.dir.join(&name)).unwrap(),
+            (2000, 800)
+        );
         std::fs::write(d.path().join("bad.png"), b"not a picture").unwrap();
         assert!(c.take_picture(&d.path().join("bad.png")).is_err());
-        let a = c.save(None, Plan { image: Some(name.clone()), ..plan("Foto", "2099-01-01") }).unwrap();
+        let a = c
+            .save(
+                None,
+                Plan {
+                    image: Some(name.clone()),
+                    ..plan("Foto", "2099-01-01")
+                },
+            )
+            .unwrap();
         assert_eq!(a.plan.image.as_deref(), Some(name.as_str()));
-        let b = c.save(None, Plan { image: Some("../nexus.db".into()), ..plan("Furbo", "2099-01-01") }).unwrap();
+        let b = c
+            .save(
+                None,
+                Plan {
+                    image: Some("../nexus.db".into()),
+                    ..plan("Furbo", "2099-01-01")
+                },
+            )
+            .unwrap();
         assert_eq!(b.plan.image, None);
     }
 

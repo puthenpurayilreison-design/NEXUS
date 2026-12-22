@@ -146,6 +146,8 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" count "* ]]; then
   run_suite count 500 1
   kill "$TMDB_PID" 2>/dev/null || true
 fi
+start_host 4173 "$QA/d-home-widgets"
+run_suite widgets 200 1
 start_host 4173 "$QA/d-documents"
 export NEXUS_DATA_DIR="$QA/d-documents"
 run_suite documents 400 1

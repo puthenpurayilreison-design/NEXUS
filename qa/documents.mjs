@@ -88,6 +88,14 @@ try {
   await t('doc-stage').press('ArrowRight');
   ok((await p.locator('[data-testid="doc-page"]').nth(1).getAttribute('aria-pressed')) === 'true', 'arrows change the page');
 
+  await t('doc-flip').click();
+  ok((await p.locator('[data-testid="doc-page"]').nth(0).getAttribute('aria-pressed')) === 'true', 'the card turns over');
+  await t('doc-turn').click();
+  await p.waitForTimeout(450);
+  const inside = await p.locator('.dc-sheet').boundingBox(), room = await t('doc-stage').boundingBox();
+  ok(inside.height > inside.width && inside.height <= room.height + 1 && inside.width <= room.width + 1, 'on its side it still fits');
+  await p.screenshot({ path: 's43/doc-turn.png' });
+
   // ---- pages: a PDF, order, another picture, one less, wrong files ----
   await t('doc-more-input').setInputFiles({ name: 'polizza.pdf', mimeType: 'application/pdf', buffer: pdf });
   await p.locator('[data-testid="doc-page"]').nth(3).waitFor({ timeout: 30_000 });
@@ -152,6 +160,16 @@ try {
   await t('doc-search').fill('YA765');
   ok((await t('doc-card').count()) === 1, 'found by its number');
   await t('doc-search').fill('');
+
+  await p.locator('.dc nav [data-group="all"]').click();
+  await t('doc-sort').selectOption('expiry');
+  ok((await t('doc-card').first().innerText()).includes('Licence'), 'what expires first comes first');
+  await p.keyboard.press('Control+k');
+  await t('global-search-input').fill('licen');
+  await p.getByRole('option', { name: /Licence/ }).first().click();
+  await t('doc-view').waitFor();
+  ok((await t('doc-view').innerText()).includes('Licence'), 'found with Ctrl+K while the vault is open');
+  await t('doc-back').click();
 
   // ---- export ----
   await p.locator('.dc nav [data-group="all"]').click();

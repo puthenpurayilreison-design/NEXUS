@@ -18,6 +18,10 @@ export interface ToolWorld<D> {
   click?(x: number, y: number): void;
   resize?(w: number, h: number): void;
   exposure?: number;
+  /** most points worth drawing, for scenes that fill the window */
+  maxPixels?: number;
+  /** pictures a second that are enough; 60 where nothing is said */
+  fps?: number;
   /** colours as they are, for pictures of the user */
   plain?: boolean;
 }
@@ -32,11 +36,27 @@ export interface PressData {
   ext: string;
   color: string;
 }
+/** How far a wait has got, 0..1, and whether it is over. */
+export interface WaitData {
+  part: number;
+  here: boolean;
+}
+/** Which part of the credits, 0 to 3. */
+export interface CosmosData {
+  act: number;
+  gold: boolean;
+}
 export interface ToolData {
   press: PressData;
+  voyage: WaitData;
+  hourglass: WaitData;
+  cosmos: CosmosData;
 }
 export type ToolId = keyof ToolData;
 
 export const TOOL_WORLDS: { [K in ToolId]: () => Promise<{ default: ToolBuilder<ToolData[K]> }> } = {
   press: () => import('./press'),
+  voyage: () => import('./voyage'),
+  hourglass: () => import('./hourglass'),
+  cosmos: () => import('./cosmos'),
 };

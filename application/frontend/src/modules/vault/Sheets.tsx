@@ -148,7 +148,7 @@ export const Sheets: React.FC<{
         const staged = await stageWorkspaceFile(file);
         const r = await nexusRpc<{ restored_count: number; kept_count: number }>('vault_restore_backup', { backup_password: a, backup_path: staged.staged_path });
         await onChanged();
-        const entries = (n: number) => (n === 1 ? '1 thing' : `${n} things`);
+        const entries = (n: number) => (n === 1 ? '1 entry' : `${n} entries`);
         setDone(r.restored_count === 0 ? 'Everything in the copy is already here.' : `${entries(r.restored_count)} restored.${r.kept_count ? ` ${entries(r.kept_count)} here were the same or newer and stayed.` : ''}`);
       } else if (s === 'import' && logins) {
         const r = await nexusRpc<{ added: number; already_there: number }>('vault_import_items', {

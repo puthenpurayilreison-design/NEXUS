@@ -33,6 +33,8 @@ const KIND_LABEL: Record<string, string> = {
   Mailbox: 'Temp Mail',
   'QR Code': 'QR codes',
   'Vault Record': 'Vault',
+  Document: 'Documents',
+  Countdown: 'NX COUNT',
 };
 
 /**

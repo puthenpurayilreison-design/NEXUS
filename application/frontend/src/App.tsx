@@ -3,6 +3,7 @@ import { WindowLights } from './components/WindowLights';
 import { SPRING } from './utils/motion';
 import React, {
   Suspense,
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -109,24 +110,24 @@ const MODULE_LOADERS = {
     import('./modules/SettingsCenter').then((m) => ({ default: m.SettingsCenter })),
 } as const;
 
-const Transfers = React.lazy(MODULE_LOADERS.transfers);
-const AiAssistant = React.lazy(MODULE_LOADERS.ai);
-const MediaDownloader = React.lazy(MODULE_LOADERS.media);
-const NexusLive = React.lazy(MODULE_LOADERS.live);
-const DownloadManager = React.lazy(MODULE_LOADERS.downloads);
-const FileConverter = React.lazy(MODULE_LOADERS.converter);
-const UniversalCompressor = React.lazy(MODULE_LOADERS.compressor);
-const PdfStudio = React.lazy(MODULE_LOADERS['images-pdf']);
-const Security = React.lazy(MODULE_LOADERS.security);
-const ImgWorkshop = React.lazy(MODULE_LOADERS.imgworkshop);
-const QrStudio = React.lazy(MODULE_LOADERS.qr);
-const PrivateVault = React.lazy(MODULE_LOADERS.vault);
-const NxCount = React.lazy(MODULE_LOADERS.count);
-const TempMail = React.lazy(MODULE_LOADERS.tempmail);
-const TempNumber = React.lazy(MODULE_LOADERS.tempnumber);
-const PcAnalyzer = React.lazy(MODULE_LOADERS.analyzer);
-const SystemCleaner = React.lazy(MODULE_LOADERS.cleaner);
-const SettingsCenter = React.lazy(MODULE_LOADERS.settings);
+const Transfers = React.memo(React.lazy(MODULE_LOADERS.transfers));
+const AiAssistant = React.memo(React.lazy(MODULE_LOADERS.ai));
+const MediaDownloader = React.memo(React.lazy(MODULE_LOADERS.media));
+const NexusLive = React.memo(React.lazy(MODULE_LOADERS.live));
+const DownloadManager = React.memo(React.lazy(MODULE_LOADERS.downloads));
+const FileConverter = React.memo(React.lazy(MODULE_LOADERS.converter));
+const UniversalCompressor = React.memo(React.lazy(MODULE_LOADERS.compressor));
+const PdfStudio = React.memo(React.lazy(MODULE_LOADERS['images-pdf']));
+const Security = React.memo(React.lazy(MODULE_LOADERS.security));
+const ImgWorkshop = React.memo(React.lazy(MODULE_LOADERS.imgworkshop));
+const QrStudio = React.memo(React.lazy(MODULE_LOADERS.qr));
+const PrivateVault = React.memo(React.lazy(MODULE_LOADERS.vault));
+const NxCount = React.memo(React.lazy(MODULE_LOADERS.count));
+const TempMail = React.memo(React.lazy(MODULE_LOADERS.tempmail));
+const TempNumber = React.memo(React.lazy(MODULE_LOADERS.tempnumber));
+const PcAnalyzer = React.memo(React.lazy(MODULE_LOADERS.analyzer));
+const SystemCleaner = React.memo(React.lazy(MODULE_LOADERS.cleaner));
+const SettingsCenter = React.memo(React.lazy(MODULE_LOADERS.settings));
 
 function preloadModuleChunk(id: ModuleId) {
   if (id === 'home') return;
@@ -270,7 +271,8 @@ export const App: React.FC = () => {
     initialRoute.moduleId || 'home'
   );
   const [bellPulseSeq, setBellPulseSeq] = useState(0);
-  const navDelayTimerRef = useRef<number | null>(null);
+  const activeModuleRef = useRef(activeModule);
+  activeModuleRef.current = activeModule;
   /** 1 when the next page stands below in the sidebar, -1 when above. */
   const pageWay = useRef<1 | -1>(1);
   /** For effects that run before the function below exists. */
@@ -291,13 +293,12 @@ export const App: React.FC = () => {
         ensureAltroRevealed(target.moduleId);
       }
       if (target.moduleId) {
-        if (navDelayTimerRef.current !== null) {
-          window.clearTimeout(navDelayTimerRef.current);
-          navDelayTimerRef.current = null;
-        }
-        setPendingModule(target.moduleId);
-        setActiveModule(target.moduleId);
-        if (target.pdfTab) setPdfInitialTab(target.pdfTab);
+        const next = target.moduleId, tab = target.pdfTab;
+        setPendingModule(next);
+        startTransition(() => {
+          setActiveModule(next);
+          if (tab) setPdfInitialTab(tab);
+        });
       }
     };
     window.addEventListener('hashchange', onHashChange);
@@ -317,9 +318,6 @@ export const App: React.FC = () => {
     return () => {
       window.removeEventListener('hashchange', onHashChange);
       window.clearTimeout(warmTimer);
-      if (navDelayTimerRef.current !== null) {
-        window.clearTimeout(navDelayTimerRef.current);
-      }
     };
   }, []);
 
@@ -430,7 +428,7 @@ export const App: React.FC = () => {
   }, [settings.notifications_enabled]);
 
   const notify = useCallback(
-    (message: string, tone: 'success' | 'error' | 'info' = 'info') => {
+    (message: string, tone: 'success' | 'error' | 'info' = 'info', as?: { kind: string; title: string; open?: () => void }) => {
       const entry: UiToast = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         title:
@@ -443,11 +441,12 @@ export const App: React.FC = () => {
       };
       setNotifications((prev) => [entry, ...prev].slice(0, 50));
       if (islandRef.current && (notificationsEnabledRef.current || tone === 'error')) {
-        const short = tone !== 'error' && message.length < 64;
+        const short = !as && tone !== 'error' && message.length < 64;
         island.alert({
           id: `note:${tone}:${message}`,
-          kind: tone === 'success' ? 'done' : tone === 'error' ? 'error' : 'note',
-          title: short ? message : entry.title,
+          open: as?.open,
+          kind: as ? as.kind : tone === 'success' ? 'done' : tone === 'error' ? 'error' : 'note',
+          title: as?.title ?? (short ? message : entry.title),
           text: short ? undefined : message,
           ttl: Math.min(9000, (tone === 'error' ? 5200 : 2800) + Math.max(0, message.length - 60) * 35),
         });
@@ -850,7 +849,7 @@ export const App: React.FC = () => {
 
   const aiSnap = useNexusAiStore();
   useIslandSources({ on: islandOn, writing: aiSnap.generating, page: pendingModule, clipboard: clipboardRemaining > 0 ? clipboardClock : null, wipeClipboard: clearSensitiveClipboardNow, go: (m) => navigateRef.current(m) });
-  useCountReminders(settings.notifications_enabled, () => navigateRef.current('count'), loadNotifications);
+  useCountReminders(settings.notifications_enabled, islandOn, (id) => { handOff({ module: 'count', intent: `show:${id}` }); navigateRef.current('count'); }, loadNotifications);
   const [islandTest, setIslandTest] = useState(false);
   useEffect(() => {
     const show = () => setIslandTest(true);
@@ -966,34 +965,30 @@ export const App: React.FC = () => {
       }
       preloadModuleChunk(nextId);
       if (disableMotion) {
-        if (navDelayTimerRef.current !== null) {
-          window.clearTimeout(navDelayTimerRef.current);
-          navDelayTimerRef.current = null;
-        }
         setPendingModule(nextId);
         setActiveModule(nextId);
         mainScrollRef.current?.scrollTo({ top: 0 });
         return;
       }
-      pageWay.current = navIndex(nextId) >= navIndex(activeModule) ? 1 : -1;
+      pageWay.current = navIndex(nextId) >= navIndex(activeModuleRef.current) ? 1 : -1;
       setPendingModule(nextId);
-      if (nextId === activeModule) {
+      if (nextId === activeModuleRef.current) {
         mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-      if (navDelayTimerRef.current !== null) {
-        window.clearTimeout(navDelayTimerRef.current);
-      }
-      navDelayTimerRef.current = window.setTimeout(() => {
-        navDelayTimerRef.current = null;
-        setActiveModule(nextId);
-        mainScrollRef.current?.scrollTo({ top: 0 });
-      }, 0);
+      // The sidebar answers at once. The next page is built in small pieces, and the one you leave stays
+      // until it is ready: no empty moment, and nothing on the screen stops while it is built.
+      startTransition(() => setActiveModule(nextId));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeModule, disableMotion, ensureAltroRevealed]
+    [disableMotion, ensureAltroRevealed]
   );
+  // A new page begins at its top, in the same picture in which it appears.
+  useLayoutEffect(() => {
+    mainScrollRef.current?.scrollTo({ top: 0 });
+  }, [activeModule]);
 
+  const openAbout = useCallback(() => setAboutOpen(true), []);
   navigateRef.current = navigateToModule;
 
   // r31.1: modules living inside the collapsible OTHER section auto-expand it
@@ -1431,7 +1426,7 @@ export const App: React.FC = () => {
                     settings={settings}
                     onSettingsUpdated={setSettings}
                     notify={notify}
-                    onOpenAbout={() => setAboutOpen(true)}
+                    onOpenAbout={openAbout}
                   />
                 )}
                 </ToolCascadeStage>
@@ -1464,6 +1459,8 @@ export const App: React.FC = () => {
                 );
               })
               .catch(() => {});
+          } else if (r.kind === 'Countdown' || r.kind === 'Document') {
+            handOff({ module: r.kind === 'Document' ? 'vault' : 'count', intent: `show:${r.id}` });
           } else if (r.kind === 'Media') {
             handOff({ module: 'media', intent: `show:${r.id}` });
           }

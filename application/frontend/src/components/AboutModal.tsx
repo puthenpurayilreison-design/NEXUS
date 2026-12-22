@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { RotateCcw, X } from 'lucide-react';
@@ -7,10 +7,26 @@ import type { AppInfo } from '../types/nexus';
 import { isMotionDisabled } from './GlassUI';
 import { ACTS, CreditsShow, type Act } from './CreditsShow';
 import { noCall, useDock } from './CreditsFace';
+import { shotOf, shotWorks, Tool3D } from '../tool3d/Tool3D';
 // Names, roles, sentences and logos are in content/credits.ts
 import '../styles/credits.css';
 
-const LASTS: Partial<Record<Act, number>> = {name:2500,pair:3000,assistants:3000};
+/** The same places as standing pictures, for motion off or a computer too slow for the flight. */
+const Night: React.FC<{ act: number; gold: boolean }> = ({ act, gold }) => {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!shotWorks()) return undefined;
+    let gone = false;
+    const w = Math.min(1600, Math.round(window.innerWidth / 80) * 80), h = Math.min(1000, Math.round(window.innerHeight / 80) * 80);
+    shotOf('cosmos', { act, gold }, w, h, `${act}${gold}`).then((u) => !gone && setUrl(u), () => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [act, gold]);
+  return <><i className="cr-night" />{url && <img key={url} className="cr-still" src={url} alt="" draggable={false} />}</>;
+};
+
+const LASTS: Partial<Record<Act, number>> = {name:5600,pair:6200,assistants:6200};
 
 export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const still = isMotionDisabled();
@@ -22,7 +38,10 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
   close.current = onClose;
   const call = useRef(noCall());
   useDock(box, call, open && !still, `${act}${round}`);
+  const place = ACTS.indexOf(act);
   const gold = typeof document !== 'undefined' && document.documentElement.dataset.nexusTheme === 'gold';
+
+  const flight = useMemo(() => ({ act: place, gold }), [place, gold]);
 
   useEffect(() => {
     if (!open) return;
@@ -66,6 +85,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
           aria-label="Credits"
           tabIndex={-1}
           className="cr"
+          data-hand="true"
           data-testid="nexus-about-modal"
           data-act={act}
           data-gold={gold || undefined}
@@ -74,6 +94,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
           exit={{ opacity: 0, transition: { duration: still ? 0 : 0.26 } }}
           transition={{ duration: still ? 0 : 0.5 }}
         >
+          <div className="cr-space" aria-hidden="true">{still ? <Night act={3} gold={gold} /> : <Tool3D id="cosmos" data={flight} testId="credits-space"><Night act={place} gold={gold} /></Tool3D>}</div>
           <CreditsShow key={`${act}:${round}`} act={act} quiet={still} version={version}/>
 
           <button type="button" className="cr-close" aria-label="Close" title="Close" data-testid="nexus-about-close-btn" onClick={onClose}><X size={20} /></button>

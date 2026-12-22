@@ -40,14 +40,16 @@ const Cells: React.FC<{ cores: { v: number; i: number }[]; columns: number; all:
   <CoreGraph className="pc-cells" values={all} only={cores.map((c) => c.i)} columns={columns} label={`Load of ${cores.length} threads over the last minute`} />
 );
 
-/** A fan turns faster when the card has more to do, and rests when nobody looks. */
+/** Like on a real card: the fan stands still until there is work, then turns faster the more there is. It rests when nobody looks. */
 const Fan: React.FC<{ load: number | null }> = ({ load }) => {
   const el = useRef<HTMLElement>(null);
   const spin = useRef<Animation | null>(null);
+  const turns = useRef(false);
   useEffect(() => {
     if (isMotionDisabled() || !el.current?.animate) return undefined;
-    spin.current = el.current.animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 2400, iterations: Infinity });
-    const rest = () => (isCalm() || document.hidden ? spin.current?.pause() : spin.current?.play());
+    spin.current = el.current.animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 2400, iterations: Infinity, id: 'fan' });
+    spin.current.pause();
+    const rest = () => (!turns.current || isCalm() || document.hidden ? spin.current?.pause() : spin.current?.play());
     const t = window.setInterval(rest, 1000);
     return () => {
       window.clearInterval(t);
@@ -56,6 +58,7 @@ const Fan: React.FC<{ load: number | null }> = ({ load }) => {
     };
   }, []);
   useEffect(() => {
+    turns.current = (load ?? 0) >= (turns.current ? 25 : 35);
     spin.current?.updatePlaybackRate(load === null ? 0 : 0.12 + (load / 100) * 3.2);
   }, [load]);
   return <i ref={el} />;

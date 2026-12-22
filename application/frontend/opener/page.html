@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- NEXUS-OPENS-ANYWHERE 1
+     This file is locked. Open it in any browser and type its password: no program and no connection needed.
+     Inside: hash-wasm (MIT, Dani Biro) and noble-ciphers (MIT, Paul Miller). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '%HASH%' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src blob:; media-src blob:; frame-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Locked file</title>
+<style>
+:root { --bg: #f2f4f8; --card: #fff; --ink: #10131a; --soft: #5b6270; --line: #0f172a1f; --go: #0a6cff; --good: #119a68; --bad: #c7332b; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0a0d14; --card: #161b26; --ink: #f3f5fa; --soft: #a2abbc; --line: #ffffff1f; --go: #2f86ff; --good: #37c98f; --bad: #ff7a70; } }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: radial-gradient(90vmax 60vmax at 50% -20%, #2f86ff26, transparent 70%), var(--bg); }
+main { width: 100%; max-width: 420px; }
+body[data-open] main { max-width: 760px; }
+section { padding: 34px 28px 28px; border-radius: 26px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 24px 60px -24px #0006; text-align: center; }
+svg { width: 84px; height: 96px; margin-bottom: 14px; overflow: visible; }
+.shackle { fill: none; stroke: var(--soft); stroke-width: 9; stroke-linecap: round; transform-origin: 70px 46px; transition: transform .55s cubic-bezier(.3, 1.6, .5, 1); }
+.body { fill: var(--go); transition: fill .4s; }
+.hole { fill: #fff; }
+body[data-open] .shackle { transform: translateY(-9px) rotate(24deg); }
+body[data-open] .body { fill: var(--good); }
+body[data-busy] svg { animation: wait 1.1s ease-in-out infinite; }
+body[data-wrong] svg { animation: no .42s; }
+@keyframes wait { 50% { transform: scale(.94); } }
+@keyframes no { 20% { transform: translateX(-9px); } 45% { transform: translateX(8px); } 70% { transform: translateX(-5px); } }
+h1 { font-size: 25px; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; }
+p, small { color: var(--soft); }
+#gate p { margin: 6px 0 20px; }
+.field { display: flex; align-items: center; height: 52px; padding-left: 16px; border-radius: 15px; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); }
+.field:focus-within { box-shadow: inset 0 0 0 2px var(--go); }
+.field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; font: inherit; color: inherit; background: none; }
+button { min-height: 44px; border: 0; font: inherit; color: inherit; background: none; cursor: pointer; }
+#eye { padding: 0 16px; font-size: 14px; color: var(--soft); }
+#go, #all { width: 100%; height: 52px; margin-top: 12px; border-radius: 15px; font-weight: 600; color: #fff; background: var(--go); }
+#go:disabled { opacity: .6; }
+button:focus-visible, label:focus-within { outline: 3px solid color-mix(in srgb, var(--go) 60%, transparent); outline-offset: 2px; }
+#keyrow { display: block; margin-top: 10px; padding: 13px; border-radius: 15px; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; overflow-wrap: anywhere; }
+#keyrow input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#said { min-height: 24px; margin: 14px 0 0 !important; font-size: 14px; }
+body[data-wrong] #said { color: var(--bad); }
+#track { height: 3px; margin-top: 10px; border-radius: 3px; overflow: hidden; }
+#bar { height: 100%; background: var(--go); transform: scaleX(0); transform-origin: 0 50%; }
+#inside { text-align: left; padding: 24px; animation: in .5s cubic-bezier(.16, 1, .3, 1); }
+@keyframes in { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+#inside header { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+.do, #again { flex-shrink: 0; padding: 0 17px; border-radius: 13px; font-weight: 600; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+ul { padding: 0; list-style: none; max-height: 40vh; overflow: auto; }
+li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+li > button:first-child { flex: 1; min-width: 0; text-align: left; }
+li > button:disabled { cursor: default; color: inherit; }
+li b { display: block; font-weight: 560; overflow-wrap: anywhere; }
+#look { margin-top: 14px; }
+#look > * { display: block; width: 100%; max-height: 70vh; border: 0; border-radius: 15px; object-fit: contain; background: var(--bg); }
+#look iframe { height: 70vh; }
+#look pre { padding: 16px; overflow: auto; white-space: pre-wrap; font: 14px/1.55 ui-monospace, Consolas, monospace; }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="gate">
+    <svg viewBox="0 0 84 96" aria-hidden="true"><path class="shackle" d="M18 46V29a24 24 0 0 1 48 0v17"/><rect class="body" x="6" y="42" width="72" height="52" rx="16"/><circle class="hole" cx="42" cy="63" r="6.5"/><rect class="hole" x="39" y="65" width="6" height="14" rx="3"/></svg>
+    <h1>This file is locked</h1>
+    <p>Type its password. It opens here, on this device, and nothing is sent anywhere.</p>
+    <form id="form">
+      <div class="field"><input id="pw" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Password" placeholder="Password" required autofocus><button id="eye" type="button">Show</button></div>
+      <label id="keyrow" hidden><span id="keyname">Choose the key file</span><input id="key" type="file"></label>
+      <button id="go" type="submit">Open</button>
+    </form>
+    <p id="said" role="status"></p>
+    <div id="track"><div id="bar"></div></div>
+    <noscript><p>This browser does not run the opener. Save the file and open it with Chrome, Edge, Firefox or Safari.</p></noscript>
+  </section>
+  <section id="inside" hidden>
+    <header><div><h1 id="name"></h1><small id="sum"></small></div><button id="again" type="button">Lock again</button></header>
+    <ul id="files"></ul>
+    <button id="all" type="button" hidden>Save all as ZIP</button>
+    <div id="look"></div>
+  </section>
+</main>
+<script type="text/plain" id="d">%DATA%</script>
+<script>%CODE%</script>
+</body>
+</html>

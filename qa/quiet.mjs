@@ -16,7 +16,9 @@ for (const page of ['home', 'analyzer', 'media', 'settings', 'vault']) {
   await p.goto(`${BASE}/?q${page}#${page}`); await p.waitForTimeout(page === 'media' ? 40000 : 6000);
   const c0 = cpu(); await p.evaluate(() => { window.__draw = 0; window.__raf = 0; }); await p.waitForTimeout(6000); const load = (cpu() - c0) / 6;
   const r = await p.evaluate(() => {
-    const endless = document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity).map((a) => a.animationName ?? '?');
+    const endless = document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity)
+      // The fan of a graphics card has a reason to turn: the load written beside it.
+      .filter((a) => !(a.id === 'fan' && parseFloat(/(\d+)%/.exec(a.effect.target.closest('.pc-gpu')?.innerText ?? '')?.[1] ?? '0') >= 20)).map((a) => a.animationName ?? '?');
     let area = 0; for (const e of document.querySelectorAll('*')) { const f = getComputedStyle(e).backdropFilter; if (f && f !== 'none') { const q = e.getBoundingClientRect(); const w = Math.max(0, Math.min(q.right, innerWidth) - Math.max(q.left, 0)); const h = Math.max(0, Math.min(q.bottom, innerHeight) - Math.max(q.top, 0)); area += w * h; } }
     return { endless, blur: Math.round((area / (innerWidth * innerHeight)) * 100), draws: Math.round((window.__draw ?? 0) / 6), raf: Math.round((window.__raf ?? 0) / 6) };
   });

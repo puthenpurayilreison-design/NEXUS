@@ -12,7 +12,8 @@ import { isMotionDisabled } from '../../utils/motion';
 import { FileThumb } from './FileThumb';
 import type { Kind } from './formats';
 
-export type Notify = (msg: string, tone?: 'success' | 'error' | 'info') => void;
+/** `as`: the sign and the title it has in the island, for what is not just "done". */
+export type Notify = (msg: string, tone?: 'success' | 'error' | 'info', as?: { kind: string; title: string; open?: () => void }) => void;
 
 export const said = (e: unknown, other: string): string => (e instanceof Error ? e.message.replace(/^\w+ error: /i, '') : other);
 

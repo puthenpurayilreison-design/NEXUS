@@ -8,6 +8,8 @@ Up to date with 1.0.0.71. NEXUS is licensed under the **MIT License** (`LICENSE`
 - **Lucide React** (`1.x`) — ISC License, Lucide Contributors
 - **Tailwind CSS** (`4.x`) — MIT License, Tailwind Labs, Inc.
 - **PDF.js** (`pdfjs-dist` 6.x) — Apache-2.0 License, Mozilla Foundation
+- **hash-wasm** (`4.x`, Dani Biró; Argon2id in the page that opens a locked file anywhere) — MIT License
+- **noble-ciphers** (`2.x`, Paul Miller; XChaCha20-Poly1305 in the same page) — MIT License
 - **Fabric.js** (`7.x`, NEXUS ImgWorkshop › Poster Studio) — MIT License
 - **IMG.LY Background Removal** (`@imgly/background-removal` 1.7, `@imgly/background-removal-data`) — **AGPL-3.0** License, img.ly GmbH. NEXUS is a personal, non-commercial app; a public or commercial release would need IMG.LY's commercial licence or another model.
 - **ONNX Runtime Web** (`onnxruntime-web` 1.21) — MIT License, Microsoft

@@ -42,7 +42,7 @@ export const BinTab: React.FC<{
       <div className="nx-card cl-act" data-testid="cleaner-bin">
         <span>
           <strong>{bin ? (bin.items ? `${formatBytes(bin.bytes)} in the Recycle Bin` : 'The Recycle Bin is empty') : 'Recycle Bin'}</strong>
-          <small>{bin?.items ? `${bin.items === 1 ? 'One thing lies' : `${bin.items.toLocaleString()} things lie`} in it, also from other programs` : 'What you remove with NEXUS goes there first'}</small>
+          <small>{bin?.items ? `${bin.items === 1 ? 'One thing lies' : `${bin.items.toLocaleString()} things lie`} in it, also from other programs` : 'Your own files go there first when NEXUS removes them'}</small>
         </span>
         <GlassButton disabled={!bin?.items} onClick={onEmpty} testId="cleaner-empty-bin-btn">
           <Trash2 className="w-4 h-4" /> Empty it

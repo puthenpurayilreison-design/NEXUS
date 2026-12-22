@@ -169,3 +169,39 @@
 .cr-oss small { margin-top: 3px; font-size: var(--t-1); font-weight: 600; letter-spacing: 0.02em; color: var(--nexus-accent-ink, #6cb8ff); }
 .cr-copy { margin-top: 14px; max-width: 46ch; font-size: var(--t-1); line-height: 1.5; color: color-mix(in srgb, currentColor 46%, transparent); }
 @media (max-width: 560px) { .cr-list > div { grid-template-columns: 1fr; gap: 2px; text-align: center; } .cr-list dt { text-align: center; } }
+
+/* ---- space (tool3d/cosmos.ts): dark in every theme, the words in front of it ---- */
+.cr, [data-theme='light'] .cr, .cr[data-gold] { background: #04050c; color: #f4f6fc; --text-primary: #f4f6fc; --text-secondary: rgba(232, 238, 252, 0.74); --text-muted: rgba(232, 238, 252, 0.58); --nexus-accent-ink: #9cc9ff; }
+.cr[data-gold] { --nexus-accent-ink: #f0cf8a; }
+.cr::before { display: none; }
+.cr > .cr-space { position: fixed; inset: 0; z-index: 0; }
+.cr > :not(.cr-space) { z-index: 1; }
+.cr .t3 > canvas { transition-duration: 900ms; }
+.cr-night { position: absolute; inset: 0; background:
+  radial-gradient(1.4px 1.4px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 31% 66%, #cfe0ff, transparent), radial-gradient(1.6px 1.6px at 47% 14%, #fff, transparent), radial-gradient(1px 1px at 63% 81%, #ffe3c4, transparent), radial-gradient(1.3px 1.3px at 78% 34%, #fff, transparent), radial-gradient(1px 1px at 91% 58%, #cfe0ff, transparent), radial-gradient(1.2px 1.2px at 22% 88%, #fff, transparent), radial-gradient(1px 1px at 55% 47%, #fff, transparent),
+  radial-gradient(58vmax 36vmax at 78% 12%, rgba(86, 66, 170, 0.36), transparent 70%), radial-gradient(52vmax 38vmax at 14% 86%, rgba(26, 104, 140, 0.34), transparent 70%), #04050c; }
+.cr-sequence:not([data-final]):not(:has(.cr-finale)) { align-self: end; padding-bottom: clamp(76px, 11vh, 128px); text-shadow: 0 2px 26px rgba(0, 0, 0, 0.75); }
+.cr-sequence:not([data-final]) .cr-role { gap: 12px; perspective: 900px; }
+.cr-sequence:not([data-final]) .cr-role h2 { font-size: clamp(30px, 5.2vw, 66px); font-weight: 680; letter-spacing: -0.045em; line-height: 1.04; }
+.cr-note { font-size: var(--t-4); font-weight: 500; color: rgba(232, 238, 252, 0.72); white-space: nowrap; }
+.cr-people { margin-top: 12px; gap: clamp(14px, 4vw, 58px); }
+.cr-orbit { position: relative; display: grid; place-items: center; }
+.cr-orbit > svg { position: absolute; inset: -17%; width: 134%; height: 134%; overflow: visible; pointer-events: none; }
+.cr-orbit circle { fill: none; stroke: rgba(255, 255, 255, 0.34); stroke-width: 0.9; }
+.cr-orbit .cr-sat { fill: #fff; stroke: none; filter: drop-shadow(0 0 5px #9cc9ff); }
+.cr[data-gold] .cr-orbit .cr-sat { filter: drop-shadow(0 0 5px #ffcf7a); }
+.cr .cr-join { width: clamp(40px, 9vw, 120px); }
+.cr .cr-join i { height: 2px; background: linear-gradient(90deg, transparent, #7cc0ff 20%, #ffb27a 80%, transparent); box-shadow: 0 0 14px rgba(150, 190, 255, 0.5); }
+.cr .cr-join em { padding: 2px 9px; border-radius: 50%; background: rgba(8, 11, 24, 0.86); }
+.cr .cr-face[data-who] .cr-tile, [data-theme='light'] .cr .cr-face[data-who] .cr-tile { background: rgba(34, 42, 66, 0.86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 14px 40px -10px rgba(0, 0, 0, 0.8); }
+.cr-finale { text-shadow: 0 1px 18px rgba(0, 0, 0, 0.6); }
+.cr-finale h2 { font-size: clamp(42px, 7vw, 84px); }
+.cr-list, .cr-oss li { background: rgba(9, 12, 26, 0.86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.cr-oss li:hover { background: rgba(28, 36, 66, 0.8); }
+.cr-oss small { color: var(--nexus-accent-ink); }
+.cr-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: cr-still 900ms var(--e-out) both; }
+@keyframes cr-still { from { opacity: 0; transform: scale(1.12); } }
+/* Words stay readable whatever flies behind them. */
+.cr-space::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(3, 4, 12, 0.86), rgba(3, 4, 12, 0.6) 34%, transparent 56%); }
+.cr[data-act='cast'] .cr-space::after { background: linear-gradient(to top, rgba(3, 4, 12, 0.9), transparent 22%), radial-gradient(520px 78% at 50% 46%, rgba(3, 4, 12, 0.74), rgba(3, 4, 12, 0.5) 55%, transparent); }
+.cr .cr-note, .cr .cr-ver, .cr .cr-oss h3 { color: rgba(238, 242, 253, 0.88); }

@@ -4,18 +4,22 @@ import { motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, Copy, Hourglass, LayoutGrid, Maximize2, Pencil, Pin, PinOff, Plus, Rows3, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { nexusRpc } from '../api/client';
 import { ActionMenu, type MenuAction } from '../components/ActionMenu';
-import { ConfirmDialog, GlassButton, GlassModal } from '../components/GlassUI';
+import { ConfirmDialog, GlassButton, GlassModal, isDialogOpen } from '../components/GlassUI';
 import { Group, Pick, Row, Stepper, SwitchRow } from '../components/Rows';
 import { Win } from '../components/Win';
 import { isMotionDisabled } from '../utils/motion';
 import { said, type Notify } from './files/JobList';
 import { Clock } from './count/Clock';
-import { Editor, ICONS } from './count/Editor';
+import { Editor } from './count/Editor';
+import { ICONS } from './count/icons';
 import { TmdbSheet, TMDB_NOTICE } from './count/FilmPicker';
 import { Immersive } from './count/Immersive';
-import { CATEGORIES, countsChanged, dayText, everySecond, labelOf, stateOf, turnText, type Category, type Count, type Prefs, type Shelf } from './count/model';
+import { CATEGORIES, countsChanged, dayText, everySecond, labelOf, left, stateOf, turnText, emptyPlan, type Category, type Count, type Plan, type Prefs, type Shelf } from './count/model';
 import { systemState, tellSystem } from './count/reminders';
-import { Scene } from './count/Scene';
+import { quick } from './count/quick';
+import { partOf, Scene } from './count/Scene';
+import { useTilt } from './count/tilt';
+import { useHandoff } from '../utils/handoff';
 
 export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [shelf, setShelf] = useState<Shelf | null>(null);
@@ -29,6 +33,12 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [tmdb, setTmdb] = useState(false);
   const [system, setSystem] = useState(systemState);
   const [now, setNow] = useState(() => Date.now());
+  const [begin, setBegin] = useState<Partial<Plan> | null>(null);
+  const from = useRef<DOMRect | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  // A 3D scene on the first card moves only while the pointer is on it.
+  const [near, setNear] = useState<string | null>(null);
   const [held, setHeld] = useState<string | null>(null);
   const first = useRef<Category>('personal');
   const lastDrop = useRef<Count | null>(null);
@@ -54,6 +64,13 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const prefs = shelf?.prefs;
   const still = isMotionDisabled() || Boolean(prefs?.calm);
   const counts = useMemo(() => shelf?.counts ?? [], [shelf]);
+  useTilt(root, !still);
+  useHandoff('count', (h) => {
+    if (!h.intent?.startsWith('show:')) return;
+    from.current = null;
+    setFull(h.intent.slice(5));
+  });
+  const wish = useMemo(() => quick(find), [find]);
 
   // The page is drawn again only when one of them begins, ends or comes near.
   useEffect(() => {
@@ -71,13 +88,13 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   }, [counts, prefs, load]);
 
   const { up, past } = useMemo(() => {
-    const q = find.trim().toLowerCase();
+    const q = wish ? '' : find.trim().toLowerCase();
     const fits = counts.filter((c) => (!only || c.category === only) && (!q || [c.title, c.note, c.place, c.film?.director, labelOf(c.category)].join(' ').toLowerCase().includes(q)));
     const order = (a: Count, b: Count) =>
       Number(b.pinned) - Number(a.pinned) || (prefs?.sort === 'own' ? a.place_in_list - b.place_in_list : prefs?.sort === 'name' ? a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }) : a.target_ms - b.target_ms);
     const over = (c: Count) => stateOf(c, now, 7) === 'past';
     return { up: fits.filter((c) => !over(c)).sort(order), past: fits.filter(over).sort((a, b) => b.target_ms - a.target_ms) };
-  }, [counts, only, find, prefs?.sort, now]);
+  }, [counts, only, find, wish, prefs?.sort, now]);
   const all = useMemo(() => [...up, ...past], [up, past]);
   const shown = all.find((c) => c.id === full) ?? null;
   const used = CATEGORIES.filter((k) => counts.some((c) => c.category === k.id));
@@ -122,11 +139,49 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const leave = useCallback(() => setFull(null), []);
   const step = useCallback((by: number) => setFull((id) => all[(all.findIndex((c) => c.id === id) + by + all.length) % all.length]?.id ?? null), [all]);
 
+  const show = (id: string, el: Element | null) => {
+    from.current = el?.closest('.nc-card, .nc-line-row')?.getBoundingClientRect() ?? null;
+    setFull(id);
+  };
+  const addNew = (plan: Partial<Plan> | null = null) => {
+    setBegin(plan);
+    setEditing({ count: null });
+  };
+  /** The island says how long it is. */
+  const tell = (title: string, at: number) => {
+    const { d, h } = left(at, Date.now());
+    notify(at <= Date.now() ? 'It is today.' : d ? `${d} ${d === 1 ? 'day' : 'days'} to go.` : `${h} ${h === 1 ? 'hour' : 'hours'} to go.`, 'success', { kind: 'count', title });
+  };
+  const addWish = async () => {
+    if (!wish) return;
+    if (await run('count_save', { id: null, plan: { ...emptyPlan(wish.category), ...wish } }, 'It could not be saved.')) {
+      setFind('');
+      tell(wish.title, new Date(`${wish.date}T${wish.time ?? '00:00'}`).getTime());
+    }
+  };
+  // N for a new one, / for the search, V for the other view: only when nobody is writing.
+  const keys = useRef({ add: () => {}, view: () => {} });
+  keys.current = { add: () => addNew(), view: () => void setPrefs({ view: prefs?.view === 'compact' ? 'cards' : 'compact' }) };
+  const busyView = full !== null;
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      if (busyView || e.ctrlKey || e.metaKey || e.altKey || isDialogOpen() || (e.target as Element | null)?.closest?.('input, textarea, select, [role="menu"], [contenteditable]')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'n') keys.current.add();
+      else if (k === 'v') keys.current.view();
+      else if (k === '/') search.current?.focus();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, [busyView]);
+
   const menu = (c: Count): MenuAction[] => {
     const i = up.indexOf(c);
     const near = (n: number) => up[i + n] && up[i + n].pinned === c.pinned;
     return [
-      { id: 'full', label: 'Open large', icon: Maximize2, run: () => setFull(c.id) },
+      { id: 'full', label: 'Open large', icon: Maximize2, run: () => show(c.id, null) },
       { id: 'edit', label: 'Edit', icon: Pencil, run: () => setEditing({ count: c }) },
       { id: 'pin', label: c.pinned ? 'Unpin' : 'Pin to the top', icon: c.pinned ? PinOff : Pin, run: () => void run('count_pin', { id: c.id, on: !c.pinned }, 'It could not be pinned.') },
       { id: 'copy', label: 'Duplicate', icon: Copy, run: () => void run('count_duplicate', { id: c.id }, 'It could not be copied.') },
@@ -154,6 +209,9 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
       >
         <div
           className="nc-hit"
+          data-hand="true"
+          onPointerEnter={(e) => lead && !still && e.pointerType === 'mouse' && setNear(c.id)}
+          onPointerLeave={() => lead && setNear(null)}
           draggable={up.includes(c)}
           onDragStart={(e) => {
             const d = e as unknown as React.DragEvent;
@@ -169,8 +227,9 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
             setHeld(null);
           }}
         >
-          <Scene c={c} dir={shelf!.dir} large={lead} />
-          <button type="button" className="nc-open" aria-label={`Open ${c.title}`} onClick={() => setFull(c.id)} />
+          <Scene c={c} dir={shelf!.dir} large={lead} live={near === c.id} />
+          <button type="button" className="nc-open" aria-label={`Open ${c.title}`} onClick={(e) => show(c.id, e.currentTarget)} />
+          {stateOf(c, now, 7) !== 'past' && c.target_ms > now && <i className="nc-bar" style={{ '--part': partOf(c, now) } as React.CSSProperties} aria-hidden="true" />}
           <div className="nc-text">
             <p className="nc-kind"><Icon className="w-3.5 h-3.5" /> {labelOf(c.category)}{c.pinned && <Pin className="w-3 h-3" aria-label="Pinned" />}</p>
             <h3 title={c.title}>{c.title}</h3>
@@ -187,7 +246,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
     const Icon = ICONS[c.category];
     return (
       <li key={c.id} className="nc-line-row" data-cat={c.category} data-look={c.look || undefined} data-state={stateOf(c, now, prefs?.near_days ?? 7)} data-testid="count-row">
-        <button type="button" onClick={() => setFull(c.id)}>
+        <button type="button" onClick={(e) => show(c.id, e.currentTarget)}>
           <i className="nc-dot"><Icon className="w-[17px] h-[17px]" /></i>
           <span><strong>{c.title}</strong><small>{[dayText(c), turnText(c), c.place].filter(Boolean).join(' · ')}</small></span>
           {c.pinned && <Pin className="w-3.5 h-3.5" aria-label="Pinned" />}
@@ -201,21 +260,29 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const n = counts.filter((c) => stateOf(c, now, 7) !== 'past').length;
   const compact = prefs?.view === 'compact';
   return (
-    <div className="nc" data-still={still}>
+    <div className="nc" data-still={still} ref={root}>
       <Win
         testId="nx-count"
         left={<div><h2>NX COUNT</h2><p>{shelf ? (n ? `${n} ${n === 1 ? 'moment' : 'moments'} to wait for` : 'Your countdowns') : 'One moment'}</p></div>}
-        middle={counts.length > 0 && (
-          <label className="nx-field nc-search"><Search className="w-4 h-4" /><input type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search" aria-label="Search in the countdowns" data-testid="count-search" /></label>
+        middle={shelf && (
+          <label className="nx-field nc-search"><Search className="w-4 h-4" /><input ref={search} type="text" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && wish) void addWish(); else if (e.key === 'Escape') setFind(''); }} placeholder="Search, or write: Lisbon 14 Jan 7:40" aria-label="Search, or write a name and a date to add it" autoComplete="off" spellCheck={false} data-testid="count-search" /></label>
         )}
         right={
           <>
-            <button type="button" className="nx-win-do" data-testid="count-add" disabled={!shelf} onClick={() => setEditing({ count: null })}><Plus size={16} /> <span>Add countdown</span></button>
+            <button type="button" className="nx-win-do" aria-label="Add countdown" data-testid="count-add" disabled={!shelf} title="New countdown (N)" onClick={() => addNew()}><Plus size={16} /> <span>Add countdown</span></button>
             {counts.length > 0 && <button type="button" className="nx-icon-btn" aria-label={compact ? 'Show cards' : 'Show a list'} title={compact ? 'Show cards' : 'Show a list'} data-testid="count-view" onClick={() => void setPrefs({ view: compact ? 'cards' : 'compact' })}>{compact ? <LayoutGrid className="w-4 h-4" /> : <Rows3 className="w-4 h-4" />}</button>}
             <button type="button" className="nx-icon-btn" aria-label="Options" title="Options" disabled={!shelf} data-testid="count-options" onClick={() => (setSystem(systemState()), setOptions(true))}><SlidersHorizontal className="w-4 h-4" /></button>
           </>
         }
       >
+        {wish && (
+          <div className="nc-wish" data-cat={wish.category} data-testid="count-wish">
+            <i className="nc-dot">{React.createElement(ICONS[wish.category], { className: 'w-[17px] h-[17px]' })}</i>
+            <span><strong>{wish.title}</strong><small>{dayText({ target_date: wish.date, time: wish.time, zone: null }, true)}</small></span>
+            <GlassButton size="sm" variant="ghost" onClick={() => (addNew(wish), setFind(''))}>More</GlassButton>
+            <GlassButton size="sm" variant="primary" testId="count-wish-add" onClick={() => void addWish()}>Add</GlassButton>
+          </div>
+        )}
         {lost && !shelf ? (
           <div className="md-empty"><Hourglass className="w-9 h-9" strokeWidth={1.5} /><h3>The countdowns cannot be read</h3><p>{lost}</p><GlassButton variant="primary" onClick={() => void load()}>Try again</GlassButton></div>
         ) : !shelf ? <div className="md-empty" /> : counts.length === 0 ? (
@@ -224,8 +291,8 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
             <p>Choose a kind, write the day. NX COUNT does the rest.</p>
             <div>
               {CATEGORIES.map((k) => (
-                <button key={k.id} type="button" className="nc-card" data-cat={k.id} onClick={() => (setOnly(null), (first.current = k.id), setEditing({ count: null }))}>
-                  <Scene c={{ category: k.id, image: null, film: null, since_ms: 0, target_ms: Date.now() * 1.6 }} dir="" />
+                <button key={k.id} type="button" className="nc-card" data-cat={k.id} onClick={() => (setOnly(null), (first.current = k.id), addNew())}>
+                  <Scene c={{ look: '', category: k.id, image: null, film: null, since_ms: 0, target_ms: Date.now() * 1.6 }} dir="" />
                   <span className="nc-text"><strong>{k.label}</strong><small>{k.hint}</small></span>
                 </button>
               ))}
@@ -256,15 +323,19 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
           open={editing !== null}
           count={editing ? editing.count : lastEdit.current}
           startIn={first.current}
+          begin={begin}
           dir={shelf.dir}
           movies={shelf.movies}
           notify={notify}
-          onClose={() => (setEditing(null), (first.current = 'personal'))}
+          onClose={() => (setEditing(null), setBegin(null), (first.current = 'personal'))}
           onKey={() => setTmdb(true)}
-          onSaved={async () => changed()}
+          onSaved={async (c) => {
+            await changed();
+            tell(c.title, c.target_ms);
+          }}
         />
       )}
-      {shown && <Immersive c={shown} dir={shelf!.dir} still={still} more={all.length > 1} onStep={step} onEdit={() => (setFull(null), setEditing({ count: shown }))} onClose={leave} />}
+      {shown && <Immersive c={shown} dir={shelf!.dir} still={still} from={from.current} more={all.length > 1} onStep={step} onEdit={() => (setFull(null), setEditing({ count: shown }))} onClose={leave} />}
       <TmdbSheet open={tmdb} hasKey={Boolean(shelf?.movies)} notify={notify} onClose={() => setTmdb(false)} onChanged={() => void load()} />
       <ConfirmDialog
         open={drop !== null}

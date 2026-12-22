@@ -1,13 +1,14 @@
 /** NX COUNT: one countdown over the whole window, with everything that belongs to it. */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, PartyPopper, Pencil, X } from 'lucide-react';
 import { isDialogOpen } from '../../components/GlassUI';
 import { Clock } from './Clock';
-import { ICONS } from './Editor';
+import { ICONS } from './icons';
 import { dayText, everySecond, labelOf, left, turnText, type Count, type Stop } from './model';
 import { party } from './party';
-import { Scene } from './Scene';
+import { partOf, Scene } from './Scene';
+import { useTilt } from './tilt';
 
 const stopAt = (s: Stop): number => {
   const [y, m, d] = s.date.split('-').map(Number);
@@ -26,13 +27,33 @@ const stopLeft = (s: Stop, now: number): string => {
 /** Celebrated once per moment, also if the view is opened again. */
 const done = new Set<string>();
 
-export const Immersive: React.FC<{ c: Count; dir: string; still: boolean; more: boolean; onStep: (by: number) => void; onEdit: () => void; onClose: () => void }> = ({ c, dir, still, more, onStep, onEdit, onClose }) => {
+export const Immersive: React.FC<{ c: Count; dir: string; still: boolean; more: boolean; from: DOMRect | null; onStep: (by: number) => void; onEdit: () => void; onClose: () => void }> = ({ c, dir, still, more, from, onStep, onEdit, onClose: gone }) => {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [full, setFull] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [over, setOver] = useState(() => Date.now() >= c.target_ms && Date.now() < c.until_ms);
   const Icon = ICONS[c.category];
+  useTilt(root, !still);
+  // It grows out of the card that was pressed, and goes back into it.
+  const start = useRef(from);
+  const leaving = useRef(false);
+  const card = (r: DOMRect) => `inset(${Math.max(0, r.top)}px ${Math.max(0, window.innerWidth - r.right)}px ${Math.max(0, window.innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round 25px)`;
+  useLayoutEffect(() => {
+    if (start.current && !still) root.current?.animate([{ clipPath: card(start.current) }, { clipPath: 'inset(0px round 0px)' }], { duration: 460, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    // Only when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const onClose = useCallback(() => {
+    if (leaving.current) return;
+    const el = root.current;
+    if (still || !el) return gone();
+    leaving.current = true;
+    el.animate(start.current ? [{ clipPath: 'inset(0px round 0px)' }, { clipPath: card(start.current), opacity: 1, offset: 0.85 }, { clipPath: card(start.current), opacity: 0 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: start.current ? 340 : 160, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' });
+    // A clock takes it away, not the end of the animation: that can be missed.
+    window.setTimeout(gone, start.current ? 330 : 150);
+    return undefined;
+  }, [gone, still]);
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -100,15 +121,16 @@ export const Immersive: React.FC<{ c: Count; dir: string; still: boolean; more: 
   const facts = [turnText(c), c.place, c.film?.director && `Directed by ${c.film.director}`].filter(Boolean);
   const now = Date.now();
   return createPortal(
-    <div ref={root} tabIndex={-1} className="nc-full" role="dialog" aria-modal="true" aria-label={c.title} data-cat={c.category} data-look={c.look || undefined} data-quiet={quiet} data-still={still} data-testid="count-immersive">
+    <div ref={root} tabIndex={-1} className="nc-full" data-hand="true" role="dialog" aria-modal="true" aria-label={c.title} data-cat={c.category} data-look={c.look || undefined} data-quiet={quiet} data-still={still} data-grown={from !== null} data-testid="count-immersive">
       <div className="nc-full-in" key={c.id}>
-        <Scene c={c} dir={dir} large />
+        <Scene c={c} dir={dir} large live={!still} />
         <div className="nc-full-text">
           <p className="nc-kind"><Icon className="w-4 h-4" /> {labelOf(c.category)}</p>
           <h2>{c.title}</h2>
           <p className="nc-when">{dayText(c, true)}</p>
           {facts.length > 0 && <p className="nc-facts">{facts.join(' · ')}</p>}
           <Clock c={c} big />
+          {now < c.target_ms && partOf(c, now) >= 0.01 && <p className="nc-part" style={{ '--part': partOf(c, now) } as React.CSSProperties}><i /><span>{Math.floor(partOf(c, now) * 100)}% of the wait is behind you</span></p>}
           {c.stops.length > 0 && (
             <ul className="nc-steps">
               {[{ title: 'Departure', date: c.target_date, time: c.time }, ...c.stops].sort((a, b) => stopAt(a) - stopAt(b)).map((s, i) => (

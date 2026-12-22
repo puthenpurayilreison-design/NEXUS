@@ -793,14 +793,17 @@ pub(crate) mod tests {
 
 /// A picture from memory, turned the right way up. Nothing touches the disk. `most` is the
 /// longest side that is accepted: a small file can unpack into an enormous picture.
-pub(crate) fn from_memory(bytes: &[u8], most: u32) -> NexusResult<(DynamicImage, image::ImageFormat)> {
+pub(crate) fn from_memory(
+    bytes: &[u8],
+    most: u32,
+) -> NexusResult<(DynamicImage, image::ImageFormat)> {
     let no = |m: &str| NexusError::Validation(m.into());
     let mut r = ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|_| no("This file is not a picture NEXUS can read."))?;
-    let format = r
-        .format()
-        .ok_or_else(|| no("This file is not a picture NEXUS can read. Use JPG, PNG, WebP, GIF, BMP or TIFF."))?;
+    let format = r.format().ok_or_else(|| {
+        no("This file is not a picture NEXUS can read. Use JPG, PNG, WebP, GIF, BMP or TIFF.")
+    })?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(most);
     limits.max_image_height = Some(most);

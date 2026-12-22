@@ -16,7 +16,7 @@ export function makePines(kit: Kit, o: { count: number; place: (i: number) => Pi
   const green = new THREE.Color(o.green ?? '#16281f'), dark = new THREE.Color('#0a1410'), white = new THREE.Color('#e4edfb');
   const c = new THREE.Color();
   // trunk
-  const SEG = o.far ? 14 : kit.tier === 'low' ? 18 : 26;
+  const SEG = o.far ? (kit.tier === 'high' ? 14 : 10) : kit.tier === 'high' ? 26 : kit.tier === 'medium' ? 20 : 16;
   for (let i = 0; i <= 5; i += 1) {
     const a = (i / 5) * Math.PI * 2;
     pos.push(Math.cos(a) * 0.022, -0.05, Math.sin(a) * 0.022, 0, 0.9, 0);

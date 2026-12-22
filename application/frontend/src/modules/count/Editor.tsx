@@ -1,17 +1,17 @@
 /** NX COUNT: makes a countdown or changes one. What is written shows at once on the card above. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Cake, Clapperboard, Gem, ImagePlus, Palette, Plane, Plus, Target, X, type LucideIcon } from 'lucide-react';
+import { ImagePlus, Plus, X } from 'lucide-react';
 import { nexusRpc, stageWorkspaceFile } from '../../api/client';
 import { GlassButton, GlassModal } from '../../components/GlassUI';
 import { said, type Notify } from '../files/JobList';
 import { FilmPicker, type Picked } from './FilmPicker';
+import { ICONS } from './icons';
 import { Scene } from './Scene';
+import { coming, YEAR } from './school';
 import { CATEGORIES, dayText, emptyPlan, here, LOOKS, pictureOf, planOf, REMINDERS, type Category, type Count, type Plan } from './model';
 
-export const ICONS: Record<Category, LucideIcon> = { birthday: Cake, movie: Clapperboard, travel: Plane, anniversary: Gem, personal: Target, custom: Palette };
-
-const TITLE_HINT: Record<Category, string> = { birthday: 'Whose birthday is it?', movie: 'Title of the film', travel: 'Name of the trip', anniversary: 'What do you celebrate?', personal: 'What are you waiting for?', custom: 'What are you waiting for?' };
-const DATE_NAME: Record<Category, string> = { birthday: 'Birthday', movie: 'Day it is out', travel: 'Departure', anniversary: 'The first day', personal: 'Date', custom: 'Date' };
+const TITLE_HINT: Record<Category, string> = { birthday: 'Whose birthday is it?', movie: 'Title of the film', travel: 'Name of the trip', school: 'Test, holidays, last lesson…', anniversary: 'What do you celebrate?', personal: 'What are you waiting for?', custom: 'What are you waiting for?' };
+const DATE_NAME: Record<Category, string> = { birthday: 'Birthday', movie: 'Day it is out', travel: 'Departure', school: 'Day', anniversary: 'The first day', personal: 'Date', custom: 'Date' };
 
 const ZONES: string[] = (() => {
   try {
@@ -25,13 +25,15 @@ export const Editor: React.FC<{
   open: boolean;
   count: Count | null;
   startIn: Category;
+  /** Already written in the quick line. */
+  begin: Partial<Plan> | null;
   dir: string;
   movies: boolean;
   notify: Notify;
   onClose: () => void;
   onKey: () => void;
   onSaved: (c: Count) => Promise<void>;
-}> = ({ open, count, startIn, dir, movies, notify, onClose, onKey, onSaved }) => {
+}> = ({ open, count, startIn, begin, dir, movies, notify, onClose, onKey, onSaved }) => {
   const [p, setP] = useState<Plan | null>(null);
   const [age, setAge] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,9 +44,13 @@ export const Editor: React.FC<{
   const put = (part: Partial<Plan>) => setP((x) => (x ? { ...x, ...part } : x));
 
   useEffect(() => {
-    if (!open) return;
-    const plan = count ? planOf(count) : emptyPlan(startIn);
-    start.current = JSON.stringify(plan);
+    if (!open) {
+      // What was written before must not count as unsaved the next time.
+      setP(null);
+      return;
+    }
+    const plan = count ? planOf(count) : { ...emptyPlan(begin?.category ?? startIn), ...begin };
+    start.current = begin ? '' : JSON.stringify(plan);
     setP(plan);
     setAge(Boolean(count?.born));
     // Only a new opening fills the form again.
@@ -64,7 +70,7 @@ export const Editor: React.FC<{
       if (!x) return x;
       const yearly = category === 'birthday' || category === 'anniversary';
       const was = x.category === 'birthday' || x.category === 'anniversary';
-      return { ...x, category, repeat: yearly ? 'yearly' : was && x.repeat === 'yearly' ? 'none' : x.repeat };
+      return { ...x, category, school_week: category === 'school' ? x.school_week || 6 : 0, repeat: yearly ? 'yearly' : was && x.repeat === 'yearly' ? 'none' : x.repeat };
     });
 
   const picture = async (f: File | undefined) => {
@@ -138,6 +144,16 @@ export const Editor: React.FC<{
             <div className="nc-text"><h3>{v.title || TITLE_HINT[v.category]}</h3><p>{v.date ? dayText({ target_date: v.date, time: v.time, zone: v.zone }) : 'No date yet'}</p></div>
           </div>
 
+          {v.category === 'school' && (
+            <div className="pd-field" data-wide="true">
+              <span>Ready to choose</span>
+              <div className="nc-chips">
+                {coming().map((d) => <button key={d.label} type="button" aria-pressed={v.title === d.plan.title && v.date === d.plan.date} data-testid="count-school-date" onClick={() => put(d.plan)}>{d.label}</button>)}
+                {(['Next break', 'End of lessons'] as const).map((x) => <button key={x} type="button" aria-pressed={v.title === x} data-testid="count-school-day" onClick={() => put({ title: x, date: new Date().toLocaleDateString('sv-SE'), time: v.time ?? (x === 'Next break' ? '10:55' : '13:00'), repeat: v.school_week === 5 ? 'week5' : 'week6', reminders: [] })}>{x}, every day</button>)}
+              </div>
+              <small>Holidays of {YEAR}: your school can add days. For breaks and lessons set the time of your school below.</small>
+            </div>
+          )}
           {v.category === 'movie' && <div data-wide="true"><FilmPicker hasKey={movies} onKey={onKey} onPick={film} notify={notify} /></div>}
 
           <label className="pd-field" data-wide="true">
@@ -187,6 +203,9 @@ export const Editor: React.FC<{
             <span>Comes back</span>
             <select className="md-select" value={v.repeat} onChange={(e) => put({ repeat: e.target.value as Plan['repeat'] })} data-testid="count-repeat">
               <option value="none">Never</option>
+              <option value="daily">Every day</option>
+              <option value="week5">Monday to Friday</option>
+              <option value="week6">Monday to Saturday</option>
               <option value="weekly">Every week</option>
               <option value="monthly">Every month</option>
               <option value="yearly">Every year</option>
@@ -201,6 +220,16 @@ export const Editor: React.FC<{
               </select>
             </label>
           ) : <span />}
+          {v.category === 'school' && (
+            <label className="pd-field" data-wide="true">
+              <span>Lessons on</span>
+              <select className="md-select" value={v.school_week} onChange={(e) => { const w = Number(e.target.value); put({ school_week: w, ...(/^week/.test(v.repeat) && w ? { repeat: w === 5 ? 'week5' : 'week6' } : {}) }); }} data-testid="count-school-week">
+                <option value={6}>Monday to Saturday</option>
+                <option value={5}>Monday to Friday</option>
+                <option value={0}>Do not count the days of lessons</option>
+              </select>
+            </label>
+          )}
           <div className="pd-field" data-wide="true">
             <span>Remind me</span>
             <div className="nc-chips">
@@ -214,7 +243,7 @@ export const Editor: React.FC<{
           <div className="pd-field" data-wide="true">
             <span>Look</span>
             <div className="nc-looks">
-              {LOOKS.map((l) => <button key={l || 'own'} type="button" aria-pressed={v.look === l} aria-label={l || 'Colours of the category'} title={l ? l[0].toUpperCase() + l.slice(1) : 'Colours of the category'} data-cat={v.category} data-look={l || undefined} onClick={() => put({ look: l })} />)}
+              {LOOKS.map((l) => <button key={l || 'own'} type="button" aria-pressed={v.look === l} aria-label={l || 'Colours of the category'} title={l === 'voyage' ? 'Voyage: a ship in 3D that gets there with the day' : l ? l[0].toUpperCase() + l.slice(1) : 'Colours of the category'} data-cat={v.category} data-look={l || undefined} onClick={() => put({ look: l })} />)}
               <button type="button" className="nc-own" data-has={Boolean(v.image)} disabled={taking} onClick={() => file.current?.click()} data-testid="count-picture">
                 {v.image ? <img src={pictureOf(dir, v.image)!} alt="" /> : <ImagePlus className="w-4 h-4" />}
                 <span>{taking ? 'Reading it…' : v.image ? 'Another picture' : v.category === 'movie' ? 'Your own poster or picture' : 'Your own picture'}</span>

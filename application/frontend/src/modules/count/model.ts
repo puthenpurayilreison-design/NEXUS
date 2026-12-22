@@ -1,7 +1,8 @@
 /** NX COUNT: what a countdown is, how far away it is, and the one clock all of them share. */
 import { getFileUrl } from '../../api/client';
+import { lessonsLeft } from './school';
 
-export type Category = 'birthday' | 'movie' | 'travel' | 'anniversary' | 'personal' | 'custom';
+export type Category = 'birthday' | 'movie' | 'travel' | 'anniversary' | 'school' | 'personal' | 'custom';
 
 export interface Film {
   id: number | null;
@@ -24,7 +25,7 @@ export interface Plan {
   date: string;
   time: string | null;
   zone: string | null;
-  repeat: 'none' | 'weekly' | 'monthly' | 'yearly';
+  repeat: 'none' | 'daily' | 'week5' | 'week6' | 'weekly' | 'monthly' | 'yearly';
   note: string;
   place: string;
   born: string | null;
@@ -33,6 +34,7 @@ export interface Plan {
   image: string | null;
   film: Film | null;
   reminders: number[];
+  school_week: number;
   from_vault: boolean;
 }
 export interface Count extends Plan {
@@ -53,6 +55,14 @@ export interface Prefs {
   sort: 'soon' | 'own' | 'name';
   calm: boolean;
   system: boolean;
+  home: HomeWidget[];
+}
+/** A widget in Home. `pick` is one countdown; without it, the next one. */
+export interface HomeWidget {
+  id: string;
+  kind: 'next' | 'ring' | 'list';
+  size: 'small' | 'medium' | 'large';
+  pick: string | null;
 }
 export interface Shelf {
   counts: Count[];
@@ -66,13 +76,14 @@ export const CATEGORIES: { id: Category; label: string; hint: string }[] = [
   { id: 'movie', label: 'Movie', hint: 'The day it is out' },
   { id: 'travel', label: 'Travel', hint: 'Leaving, and coming back' },
   { id: 'anniversary', label: 'Anniversary', hint: 'Counts the years' },
+  { id: 'school', label: 'School', hint: 'Holidays, breaks, tests' },
   { id: 'personal', label: 'Personal', hint: 'Exams, deadlines, plans' },
   { id: 'custom', label: 'Custom', hint: 'Your own colours' },
 ];
 export const labelOf = (c: Category): string => CATEGORIES.find((x) => x.id === c)?.label ?? c;
 
 /** Colours to choose from. '' is the one of the category. */
-export const LOOKS = ['', 'ember', 'rose', 'violet', 'ocean', 'forest', 'sand', 'slate'] as const;
+export const LOOKS = ['', 'ember', 'rose', 'violet', 'ocean', 'forest', 'sand', 'slate', 'voyage'] as const;
 
 export const REMINDERS: { m: number; label: string }[] = [
   { m: 0, label: 'On the day' },
@@ -116,6 +127,10 @@ export const here = (): string => Intl.DateTimeFormat().resolvedOptions().timeZo
 
 export const ordinal = (n: number): string => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 export function turnText(c: Count): string | null {
+  if (c.category === 'school' && c.repeat === 'none') {
+    const n = lessonsLeft(c.target_date, c.school_week);
+    return n === null ? null : n === 0 ? 'No more lessons before' : `${n} ${n === 1 ? 'day' : 'days'} of lessons left`;
+  }
   if (!c.turns) return null;
   return c.category === 'anniversary' ? `${ordinal(c.turns)} anniversary` : c.category === 'birthday' ? `Turns ${c.turns}` : null;
 }
@@ -175,10 +190,11 @@ export const emptyPlan = (category: Category): Plan => ({
   image: null,
   film: null,
   reminders: [0, 1440],
+  school_week: category === 'school' ? 6 : 0,
   from_vault: false,
 });
 /** Only what the user writes, out of a countdown as the engine sends it. */
 export const planOf = (c: Count): Plan => ({
   title: c.title, category: c.category, date: c.date, time: c.time, zone: c.zone, repeat: c.repeat, note: c.note, place: c.place, born: c.born,
-  stops: c.stops, look: c.look, image: c.image, film: c.film, reminders: c.reminders, from_vault: c.from_vault,
+  stops: c.stops, look: c.look, image: c.image, film: c.film, reminders: c.reminders, school_week: c.school_week, from_vault: c.from_vault,
 });

@@ -18,6 +18,7 @@ import './styles/tools.css';
 import './styles/vault.css';
 import './styles/count.css';
 import './styles/documents.css';
+import './styles/home-widgets.css';
 import './styles/cleaner.css';
 import './styles/analyzer.css';
 import './styles/showcase.css';

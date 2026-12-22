@@ -45,6 +45,6 @@ To find something: `./nexus find <word>` searches the guide, the map and the cod
 - Never push to `main` by hand, never use `--force`: `main` moves only through `./nexus deliver`, after a green release (Reison's standing permission).
 - The repository is public: no secrets, no personal data, no real IPTV links.
 - The look has rules (ARENA.md section 5): use the ready pieces (`Win`, `GlassButton`, `GlassModal`, `SegmentedGlassBar`, `ActionMenu`, `island`), colours from CSS variables, Gold theme without blur, everything right in all four themes (NEXUS, Glassmorphism, Gold, Apple Classic) light and dark, motion only through `isMotionDisabled()`.
-- Never invent numbers (progress, speed, quality). Deleted files go to the Recycle Bin.
+- Never invent numbers (progress, speed, quality). Deleted files go to the Recycle Bin; only what System Cleaner's last look found safe (caches, temporary files: GREEN) is deleted for good, as Reison asked in 1.0.0.71.
 - Do not read `archive/`, `installers/`, `application/frontend/web-bundle/`, `node_modules/`, `target/`.
 - Say only what you really tested. The Windows window is tested in Wine here, not on a real PC.

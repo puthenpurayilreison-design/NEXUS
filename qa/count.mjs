@@ -23,7 +23,7 @@ try {
   await t('count-empty').waitFor();
   await p.waitForTimeout(900);
   await p.screenshot({ path: 's43/count-empty.png' });
-  ok((await p.locator('.nc-first .nc-card').count()) === 6, 'nothing is there before the user writes it');
+  ok((await p.locator('.nc-first .nc-card').count()) === 7, 'nothing is there before the user writes it');
 
   const add = async (kind, title, date, more) => {
     await t('count-add').click();
@@ -59,9 +59,67 @@ try {
   ok(await t('count-editor').isVisible(), 'a name of blanks is refused, the form stays');
   await p.getByRole('button', { name: 'Cancel' }).click();
 
+  // ---- one line ----
+  await t('count-search').fill('Esame di prova tra 9 giorni alle 8:15');
+  await t('count-wish').waitFor();
+  ok((await t('count-wish').innerText()).includes('08:15'), 'a line with a date is understood');
+  await p.waitForTimeout(350);
+  await p.screenshot({ path: 's43/count-wish.png' });
+  await t('count-search').press('Enter');
+  await p.waitForTimeout(700);
+  s = (await list()).find((c) => c.title === 'Esame di prova');
+  ok(s?.date === day(9) && s.time === '08:15' && (await t('count-search').inputValue()) === '', 'Enter adds it');
+  await rpc('count_delete', { id: s.id });
+  await p.locator('.nc-body').click({ position: { x: 5, y: 5 } });
+  await p.keyboard.press('n');
+  await t('count-editor').waitFor();
+  await p.keyboard.press('Escape');
+  await t('count-editor').waitFor({ state: 'detached' });
+  await p.keyboard.press('/');
+  ok(await t('count-search').evaluate((e) => e === document.activeElement), 'N makes a new one, / searches');
+  // Home and Ctrl+K
+  await p.goto(`${BASE}/#home`);
+  await t('home-widget-next').waitFor();
+  await p.waitForTimeout(900);
+  await p.screenshot({ path: 's43/count-home.png' });
+  await p.keyboard.press('Control+k');
+  await t('global-search-input').fill('lisb');
+  await p.getByRole('option', { name: /Lisbon/ }).click();
+  await t('count-immersive').waitFor();
+  ok((await t('count-immersive').getAttribute('aria-label')) === 'Lisbon', 'found with Ctrl+K and opened large');
+  await p.keyboard.press('Escape');
+  await t('count-immersive').waitFor({ state: 'detached' });
+  await p.locator('[data-nav-item][data-module-id="home"]').click();
+  await t('home-widget-next').click();
+  await t('count-immersive').waitFor();
+  ok(true, 'the next one in Home opens it');
+  await p.keyboard.press('Escape');
+  await t('count-immersive').waitFor({ state: 'detached' });
+
+  // ---- school ----
+  const now = new Date();
+  await t('count-add').click();
+  await t('count-kind-school').click();
+  const dates = t('count-school-date');
+  if (now.toLocaleDateString('sv-SE') < '2027-06-05') {
+    await dates.last().click();
+    ok((await t('count-title').inputValue()) === 'Summer holidays' && (await t('count-date').inputValue()) === '2027-06-06', 'the days of the school year are ready to choose');
+  } else ok((await dates.count()) === 0, 'dates that are past are not offered');
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: 's43/count-school-editor.png' });
+  await t('count-school-day').first().click();
+  await t('count-time').fill('10:55');
+  await t('count-save').click();
+  await t('count-editor').waitFor({ state: 'detached' });
+  s = (await list()).find((c) => c.title === 'Next break');
+  ok(s.repeat === 'week6' && new Date(s.target_ms).getDay() !== 0 && s.target_ms - Date.now() < 3 * 864e5, 'the next break comes every day of school');
+  await rpc('count_delete', { id: s.id });
+  await rpc('count_save', { plan: { title: 'Holidays', category: 'school', date: day(40), school_week: 6 } });
+  await rpc('count_save', { plan: { title: 'The island', category: 'custom', date: day(70), look: 'voyage' } });
+
   // ---- films ----
   if ((await rpc('count_list')).movies) await rpc('count_movie_key', { key: '' });
-  await p.reload();
+  await p.goto(`${BASE}/?again#count`);
   await t('count-add').click();
   await t('count-kind-movie').click();
   await t('count-tmdb-setup').click();
@@ -220,6 +278,9 @@ try {
   await p.waitForTimeout(500);
   await p.screenshot({ path: 's43/count-editor-390.png' });
   ok(errors.length === 0, `no errors on the page: ${errors.join(' | ')}`);
+} catch (e) {
+  await b.contexts()[0]?.pages()[0]?.screenshot({ path: 's43/count-failed.png' }).catch(() => undefined);
+  throw e;
 } finally {
   await b.close();
 }

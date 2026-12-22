@@ -61,6 +61,20 @@ const RESTRICTION_LABELS: Record<string, string> = {
   parse: 'cannot be read now',
 };
 
+/** What a person can do about it, not what the server said. */
+const plain = (e: string): string =>
+  /account_gate|requires a free account|wants an account/.test(e)
+    ? 'This site now wants an account for these numbers. Choose another country or another source.'
+    : /rate_limit/.test(e)
+      ? 'The site asks to slow down. Try again in a minute.'
+      : /HTTP (403|503)/.test(e)
+        ? 'The site does not let NEXUS in at the moment. Try the other source.'
+        : /HTTP 404/.test(e)
+          ? 'The site has taken this number away.'
+          : /network:|request failed|All known sources/.test(e)
+            ? 'The site does not answer. Check the connection, or try the other source.'
+            : e.replace(/^\w+: /, '');
+
 /** Only the reasons a person can use. The points stay inside. */
 const WHY: Record<string, string> = {
   source_healthy: 'its site works',
@@ -192,13 +206,16 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
     [loadInbox],
   );
 
+  // The ones it gave already: "another one" is really another one.
+  const triedRef = useRef<string[]>([]);
   const runAutoPick = useCallback(async () => {
     const seq = ++autoSeqRef.current;
     setAutoLoading(true);
     try {
-      const decision = await nexusRpc<TempNumberAutoPickDecision>('tempnumber_auto_pick', {});
+      const decision = await nexusRpc<TempNumberAutoPickDecision>('tempnumber_auto_pick', { not: triedRef.current });
       if (autoSeqRef.current !== seq) return;
       setAutoDecision(decision);
+      triedRef.current = [...triedRef.current, decision.picked.e164].slice(-40);
       const pickedCountry: TempNumberCountry = {
         source_id: decision.picked.source_id,
         code: decision.picked.country_code,
@@ -469,7 +486,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
       middle={<h2>Temp Number</h2>}
       right={!bootLoading && !bootError && (
         <button type="button" className="nx-win-do" data-testid="tempnumber-auto-pick-button" disabled={autoLoading} onClick={() => void runAutoPick()}>
-          {autoLoading ? <LoaderCircle size={16} className="animate-spin" /> : <Wand2 size={16} />} <span>Pick one for me</span>
+          {autoLoading ? <LoaderCircle size={16} className="animate-spin" /> : <Wand2 size={16} />} <span>{autoLoading ? 'Looking for one that works' : open ? 'Another number' : 'Pick one for me'}</span>
         </button>
       )}
       notices={
@@ -508,12 +525,16 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
       <Star size={17} fill={favoriteByE164.has(e164) ? 'currentColor' : 'none'} />
     </button>
   );
+  const copyNumber = (e164: string) => (
+    <button type="button" className="nx-icon-btn tn-copy" title="Copy the number" aria-label={`Copy ${e164}`} data-testid={`tempnumber-copy-${e164}`} onClick={() => handleCopy(e164, 'Number', `n-${e164}`)}>{copyIcon(`n-${e164}`, 16)}</button>
+  );
   const entry = (e164: string, code: string, name: string, note: string, testId?: string) => (
     <li key={e164}>
       <button type="button" aria-pressed={open?.e164 === e164} data-testid={testId} onClick={() => openInbox(e164, code ? ({ source_id: '', code, name, dial_code: '', flag: '', numbers_count: 0, listing_path: '' } as TempNumberCountry) : null)}>
         <span className="vt-avatar"><CountryFlag code={code} name={name} size="md" /></span>
         <span><strong>{e164}</strong><small>{note}</small></span>
       </button>
+      {copyNumber(e164)}
     </li>
   );
 
@@ -563,17 +584,22 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
           </div>
           <div className="vt-side tn-chat" data-testid="tempnumber-inbox">
             {!open ? (
-              <p className="vt-none">Choose a number to read its messages.</p>
+              <div className="tm-idle">
+                <i className="tm-art"><MessageCircle size={32} /></i>
+                <h3>Which number?</h3>
+                <p>Open one of yours, or get one where messages arrive now.</p>
+                <div><GlassButton variant="primary" loading={autoLoading} onClick={() => void runAutoPick()}>Pick one for me</GlassButton><GlassButton onClick={() => setActiveTab('explorer')}>Choose a country</GlassButton></div>
+              </div>
             ) : (
               <>
                 <header>
                   <button type="button" className="nx-icon-btn vt-back" aria-label="Back to the list" onClick={() => { setActiveInbox(null); setInbox(null); setInboxError(null); }}><ChevronLeft size={20} /></button>
                   {open.country && <CountryFlag code={open.country.code} name={open.country.name} size="lg" />}
                   <div>
-                    <h3 data-testid="tempnumber-inbox-e164">{open.e164}</h3>
+                    <h3><button type="button" className="tn-number" title="Copy the number" onClick={() => handleCopy(open.e164, 'Number', 'number')}><span data-testid="tempnumber-inbox-e164">{open.e164}</span></button></h3>
                     <p>{inbox ? `From ${names.get(inbox.source_used) ?? inbox.source_used}` : inboxLoading ? 'Reading the messages' : 'Public number'}</p>
                   </div>
-                  <button type="button" className="rw-btn" data-testid="tempnumber-copy-number" onClick={() => handleCopy(open.e164, 'Number', 'number')}>{copyIcon('number')} {copiedKey === 'number' ? 'Copied' : 'Copy'}</button>
+                  <button type="button" className="rw-btn" data-testid="tempnumber-copy-number" onClick={() => handleCopy(open.e164, 'Number', 'number')}>{copyIcon('number')} {copiedKey === 'number' ? 'Copied' : 'Copy number'}</button>
                   {star(open.e164, open.country)}
                   <button type="button" className="nx-icon-btn tm-sync tn-sync" data-busy={inboxLoading || undefined} disabled={inboxLoading} aria-label="Check now" title="Check now" data-testid="tempnumber-inbox-refresh" onClick={() => void loadInbox(open.e164, undefined, true)}><RefreshCw size={17} /></button>
                   <ActionMenu
@@ -595,7 +621,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
                   </label>
                 )}
                 {inboxError ? (
-                  <p className="vt-none" data-tone="bad" data-testid="tempnumber-inbox-error">{inboxError}</p>
+                  <div className="tm-wait" data-testid="tempnumber-inbox-error"><i><CircleAlert size={26} /></i><strong>This number cannot be read now</strong><p>{plain(inboxError)}</p><GlassButton variant="primary" loading={autoLoading} onClick={() => void runAutoPick()}>Find another one</GlassButton></div>
                 ) : inboxLoading && !inbox ? (
                   <p className="vt-none"><LoaderCircle size={22} className="animate-spin mx-auto" /></p>
                 ) : shown.length === 0 ? (
@@ -641,7 +667,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
               <Search size={16} />
               <input data-testid="tempnumber-country-search" value={countryQuery} onChange={(e) => setCountryQuery(e.target.value)} placeholder="Country" aria-label="Search a country" />
             </label>
-            {countriesError && <p className="vt-none" data-tone="bad">{countriesError}</p>}
+            {countriesError && <p className="vt-none" data-tone="bad">{plain(countriesError)}</p>}
             {countriesLoading && countries.length === 0 ? (
               <p className="vt-none"><LoaderCircle size={22} className="animate-spin mx-auto" /></p>
             ) : (
@@ -661,7 +687,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
           </div>
           <div className="vt-side tn-chat" data-testid="tempnumber-numbers-panel">
             {!selectedCountry ? (
-              <p className="vt-none"><span><Globe size={30} className="mx-auto mb-3" />Choose a country to see its numbers.</span></p>
+              <div className="tm-idle"><i className="tm-art"><Globe size={32} /></i><h3>Choose a country</h3><p>Its numbers appear here.</p></div>
             ) : (
               <>
                 <header>
@@ -670,7 +696,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
                   <div><h3>{selectedCountry.name}</h3><p>{names.get(selectedCountry.source_id) ?? selectedCountry.source_id}</p></div>
                   <button type="button" className="nx-icon-btn tm-sync tn-sync" data-busy={numbersLoading || undefined} disabled={numbersLoading} aria-label="Read the numbers again" title="Read the numbers again" data-testid="tempnumber-refresh-numbers" onClick={() => void browseNumbers(selectedCountry.source_id, selectedCountry)}><RefreshCw size={17} /></button>
                 </header>
-                {numbersError && <div className="md-notice"><CircleAlert className="w-4 h-4" /><span>{numbersError}</span></div>}
+                {numbersError && <div className="md-notice"><CircleAlert className="w-4 h-4" /><span>{plain(numbersError)}</span></div>}
                 {gateSuggestion && (
                   <div className="md-notice" data-testid={`tempnumber-gate-suggestion-${gateSuggestion.source_id}`}>
                     <Globe className="w-4 h-4" /><span>{gateSuggestion.source_name} shows this country without an account.</span>
@@ -689,6 +715,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
                           <span><strong>{n.display}</strong>{n.last_activity && <small>Last message {n.last_activity}</small>}</span>
                           <b>Messages</b>
                         </button>
+                        {copyNumber(n.e164)}
                         {star(n.e164, selectedCountry)}
                       </li>
                     ))}

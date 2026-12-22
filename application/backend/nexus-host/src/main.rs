@@ -232,7 +232,10 @@ async fn handle_rpc(
                 match futures_util::FutureExt::catch_unwind(run).await {
                     Ok(a) => a,
                     Err(_) => {
-                        engine.logger.error("engine", &format!("`{}` stopped with an internal error", req.cmd));
+                        engine.logger.error(
+                            "engine",
+                            &format!("`{}` stopped with an internal error", req.cmd),
+                        );
                         Err(nexus_core::error::NexusError::Internal(
                             "Something went wrong inside NEXUS. Nothing else was touched; try again.".into(),
                         ))

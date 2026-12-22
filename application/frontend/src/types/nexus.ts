@@ -1327,6 +1327,10 @@ export interface CleanerExecuteResult {
   reclaimed_bytes: number;
   records: CleanerMovedRecord[];
   updated_report?: CleanerScanReport | null;
+  deleted_count?: number;
+  deleted_bytes?: number;
+  came_back?: number;
+  open_programs?: string[];
 }
 
 export interface CleanerSelectionCalcResult {

@@ -1,6 +1,6 @@
 /** Private Vault › DOCUMENTS: one document. Its pages, large and with zoom, and beside them what is written on it. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarClock, ChevronLeft, CircleAlert, Copy, Download, Eye, EyeOff, FileImage, FlipHorizontal2, ImagePlus, Loader2, Minus, Pencil, Plus, Replace, Star, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarClock, ChevronLeft, CircleAlert, Copy, Download, Eye, EyeOff, FileImage, FlipHorizontal2, ImagePlus, Loader2, Minus, Pencil, Plus, Replace, RotateCw, Star, Trash2 } from 'lucide-react';
 import { ActionMenu, type MenuAction } from '../../components/ActionMenu';
 import { GlassButton } from '../../components/GlassUI';
 import { isMotionDisabled } from '../../utils/motion';
@@ -14,12 +14,16 @@ const Thumb: React.FC<{ doc: string; page: Page }> = ({ doc, page }) => {
 };
 
 const MOST = 8;
-const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) => void }> = ({ doc, page, at, onStep }) => {
+const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) => void; onFlip: () => void }> = ({ doc, page, at, onStep, onFlip }) => {
   const { url, wrong } = usePicture(doc.id, page.id, false);
   const small = usePicture(doc.id, page.id, true);
   const stage = useRef<HTMLDivElement>(null);
   const view = useRef({ k: 1, x: 0, y: 0 });
   const [k, setK] = useState(1);
+  /** Quarter turns: only how it is looked at, the picture stays as it is. */
+  const [turn, setTurn] = useState(0);
+  const turned = useRef(0);
+  turned.current = turn;
   const hold = useRef(new Map<number, { x: number; y: number }>());
 
   const draw = useCallback((smooth = false) => {
@@ -27,11 +31,15 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) 
     if (!el || !img) return;
     const v = view.current;
     // The page never leaves the window: half of what sticks out is as far as it goes.
-    const mx = Math.max(0, (img.offsetWidth * v.k - el.clientWidth) / 2), my = Math.max(0, (img.offsetHeight * v.k - el.clientHeight) / 2);
+    const across = turned.current % 2 !== 0;
+    // On its side it has to fit again.
+    const fit = across ? Math.min((el.clientWidth - 44) / img.offsetHeight, (el.clientHeight - 44) / img.offsetWidth) || 1 : 1;
+    const w = (across ? img.offsetHeight : img.offsetWidth) * fit, h = (across ? img.offsetWidth : img.offsetHeight) * fit;
+    const mx = Math.max(0, (w * v.k - el.clientWidth) / 2), my = Math.max(0, (h * v.k - el.clientHeight) / 2);
     v.x = Math.min(mx, Math.max(-mx, v.x));
     v.y = Math.min(my, Math.max(-my, v.y));
     img.style.transition = smooth && !isMotionDisabled() ? 'transform 260ms var(--e-out)' : 'none';
-    img.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
+    img.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k * fit}) rotate(${turned.current * 90}deg)`;
     setK(v.k);
   }, []);
   /** Zooms so that the point under the pointer stays where it is. */
@@ -45,8 +53,32 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) 
   }, [draw]);
   useEffect(() => {
     view.current = { k: 1, x: 0, y: 0 };
+    turned.current = 0;
+    setTurn(0);
     draw();
   }, [page.id, draw]);
+  const first = useRef(true);
+  useEffect(() => {
+    view.current = { k: 1, x: 0, y: 0 };
+    draw(true);
+  }, [turn, draw]);
+  // A card turns over between its two sides; other pages come in from the side they are on.
+  const was = useRef({ side: page.side, at });
+  useEffect(() => {
+    const b = was.current;
+    was.current = { side: page.side, at };
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const el = stage.current?.querySelector('.dc-turn');
+    if (!el || isMotionDisabled()) return;
+    const way = at >= b.at ? 1 : -1;
+    if (b.side && page.side && b.side !== page.side) el.animate([{ transform: `rotateY(${way * -88}deg) scale(0.94)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    else el.animate([{ transform: `translateX(${way * 46}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    // Only another page does this, not a new order of the same ones.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page.id]);
   const from = (x: number, y: number) => {
     const r = stage.current!.getBoundingClientRect();
     return [x - r.left - r.width / 2, y - r.top - r.height / 2] as const;
@@ -88,6 +120,8 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) 
     if (e.key === '+' || e.key === '=') zoom(v.k * 1.4, 0, 0, true);
     else if (e.key === '-') zoom(v.k / 1.4, 0, 0, true);
     else if (e.key === '0') zoom(1, 0, 0, true);
+    else if (e.key.toLowerCase() === 'r') setTurn((n) => n + 1);
+    else if (e.key.toLowerCase() === 'f') onFlip();
     else if (v.k > 1 && e.key.startsWith('Arrow')) {
       v.x += e.key === 'ArrowLeft' ? 60 : e.key === 'ArrowRight' ? -60 : 0;
       v.y += e.key === 'ArrowUp' ? 60 : e.key === 'ArrowDown' ? -60 : 0;
@@ -117,9 +151,10 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) 
         onDoubleClick={(e) => (k > 1 ? zoom(1, 0, 0, true) : zoom(2.6, ...from(e.clientX, e.clientY), true))}
         onKeyDown={key}
       >
-        {shown ? <img className="dc-sheet" key={page.id} src={shown} alt={`${doc.facts.name}, ${nameOf(page, at)}`} draggable={false} onLoad={() => draw()} style={{ aspectRatio: `${page.width} / ${page.height}` }} /> : wrong ? <p className="vt-none">{wrong}</p> : <Loader2 className="w-6 h-6 animate-spin" />}
+        <div className="dc-turn">{shown ? <img className="dc-sheet" key={page.id} src={shown} alt={`${doc.facts.name}, ${nameOf(page, at)}`} draggable={false} onLoad={() => draw()} style={{ aspectRatio: `${page.width} / ${page.height}` }} /> : wrong ? <p className="vt-none">{wrong}</p> : <Loader2 className="w-6 h-6 animate-spin" />}</div>
       </div>
       <div className="dc-zoom">
+        <button type="button" aria-label="Turn it" title="Turn it (R)" data-testid="doc-turn" onClick={() => setTurn((n) => n + 1)}><RotateCw size={15} /></button>
         <button type="button" aria-label="Smaller" title="Smaller" disabled={k <= 1} onClick={() => zoom(view.current.k / 1.5, 0, 0, true)}><Minus size={16} /></button>
         <button type="button" aria-label="Fit" title="Fit" onClick={() => zoom(1, 0, 0, true)}>{Math.round(k * 100)}%</button>
         <button type="button" aria-label="Larger" title="Larger" data-testid="doc-zoom-in" disabled={k >= MOST} onClick={() => zoom(view.current.k * 1.5, 0, 0, true)}><Plus size={16} /></button>
@@ -163,6 +198,7 @@ export const DocumentView: React.FC<{
   const at = Math.max(0, doc.pages.findIndex((p) => p.id === pick));
   const page = doc.pages[at];
   const expiry = expiryOf(f);
+  const other = page?.side ? doc.pages.find((p) => p.side && p.side !== page.side) : undefined;
 
   const order = (list: Page[]) => jobs.arrange(list.map((p) => [p.id, p.side]));
   const shift = (from: number, to: number) => {
@@ -213,7 +249,7 @@ export const DocumentView: React.FC<{
       </header>
       <div className="dc-both">
         <div className="dc-pages">
-          {page ? <Viewer doc={doc} page={page} at={at} onStep={(by) => setPick(doc.pages[(at + by + n) % n].id)} /> : (
+          {page ? <Viewer doc={doc} page={page} at={at} onStep={(by) => setPick(doc.pages[(at + by + n) % n].id)} onFlip={() => other && setPick(other.id)} /> : (
             <button type="button" className="dc-none" onClick={jobs.add} disabled={busy}><ImagePlus className="w-7 h-7" strokeWidth={1.5} /><strong>No picture yet</strong><span>Add photos of it, or a PDF.</span></button>
           )}
           {n > 0 && (
@@ -243,6 +279,7 @@ export const DocumentView: React.FC<{
                 </button>
               ))}
               <button type="button" onClick={jobs.add} disabled={busy || n >= 40} aria-label="Add pages" title="Add pages" data-testid="doc-add-pages">{busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}</button>
+              {other && <button type="button" className="nx-icon-btn dc-flip" aria-label="Turn it over" title="Turn it over (F)" data-testid="doc-flip" onClick={() => setPick(other.id)}><FlipHorizontal2 className="w-4 h-4" /></button>}
               {page && <ActionMenu label={`More for ${nameOf(page, at)}`} actions={pageMenu} testId="doc-page-more" />}
             </div>
           )}

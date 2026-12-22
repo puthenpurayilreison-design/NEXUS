@@ -53,8 +53,10 @@ impl Movies {
             db,
             keyring,
             dir,
-            api: stand_in("NEXUS_TMDB_API").unwrap_or_else(|| "https://api.themoviedb.org/3".into()),
-            pictures: stand_in("NEXUS_TMDB_IMAGES").unwrap_or_else(|| "https://image.tmdb.org/t/p".into()),
+            api: stand_in("NEXUS_TMDB_API")
+                .unwrap_or_else(|| "https://api.themoviedb.org/3".into()),
+            pictures: stand_in("NEXUS_TMDB_IMAGES")
+                .unwrap_or_else(|| "https://image.tmdb.org/t/p".into()),
         })
     }
 
@@ -64,8 +66,14 @@ impl Movies {
 
     pub async fn set_key(&self, key: &str) -> NexusResult<()> {
         let key = key.trim();
-        if !(20..=1024).contains(&key.len()) || !key.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)) {
-            return Err(invalid("This does not look like a TMDB key. Copy it whole from your TMDB account, under API."));
+        if !(20..=1024).contains(&key.len())
+            || !key
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        {
+            return Err(invalid(
+                "This does not look like a TMDB key. Copy it whole from your TMDB account, under API.",
+            ));
         }
         self.ask(key, "/configuration", &[]).await?;
         self.keyring.put_secret(KEY, key)
@@ -93,7 +101,12 @@ impl Movies {
         // Never the error's own words: they would hold the address, and with it the key.
         let answer = r.send().await.map_err(|e| {
             NexusError::Network(
-                if e.is_timeout() { "TMDB took too long to answer. Try again, or write the film by hand." } else { "TMDB cannot be reached. Check the connection, or write the film by hand." }.into(),
+                if e.is_timeout() {
+                    "TMDB took too long to answer. Try again, or write the film by hand."
+                } else {
+                    "TMDB cannot be reached. Check the connection, or write the film by hand."
+                }
+                .into(),
             )
         })?;
         match answer.status().as_u16() {
@@ -101,15 +114,25 @@ impl Movies {
             401 | 403 => return Err(NexusError::Auth("TMDB does not accept this key.".into())),
             404 => return Err(NexusError::NotFound("TMDB does not know this film.".into())),
             429 => {
-                let wait = answer.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u32>().ok());
+                let wait = answer
+                    .headers()
+                    .get("retry-after")
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|v| v.parse::<u32>().ok());
                 return Err(NexusError::Network(match wait {
                     Some(s) => format!("TMDB asks to wait {s} seconds before the next search."),
                     None => "TMDB asks to wait a moment before the next search.".into(),
                 }));
             }
-            s => return Err(NexusError::Network(format!("TMDB answered with error {s}. Try again later."))),
+            s => {
+                return Err(NexusError::Network(format!(
+                    "TMDB answered with error {s}. Try again later."
+                )));
+            }
         }
-        answer.json().await.map_err(|_| NexusError::Network("TMDB answered with something that cannot be read.".into()))
+        answer.json().await.map_err(|_| {
+            NexusError::Network("TMDB answered with something that cannot be read.".into())
+        })
     }
 
     fn kept(&self, ask: &str, hours: i64) -> NexusResult<Option<Value>> {
@@ -136,7 +159,9 @@ impl Movies {
     }
 
     fn key(&self) -> NexusResult<zeroize::Zeroizing<String>> {
-        self.keyring.get_secret(KEY)?.ok_or_else(|| invalid("Add your free TMDB key first, or write the film by hand."))
+        self.keyring
+            .get_secret(KEY)?
+            .ok_or_else(|| invalid("Add your free TMDB key first, or write the film by hand."))
     }
 
     pub async fn search(&self, words: &str, language: &str) -> NexusResult<Value> {
@@ -151,9 +176,23 @@ impl Movies {
         }
         let key = self.key()?;
         let raw = self
-            .ask(&key, "/search/movie", &[("query", words), ("language", language), ("include_adult", "false")])
+            .ask(
+                &key,
+                "/search/movie",
+                &[
+                    ("query", words),
+                    ("language", language),
+                    ("include_adult", "false"),
+                ],
+            )
             .await?;
-        let films: Vec<Value> = raw["results"].as_array().into_iter().flatten().take(20).filter_map(brief).collect();
+        let films: Vec<Value> = raw["results"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(20)
+            .filter_map(brief)
+            .collect();
         let v = json!({ "films": films, "total": raw["total_results"].as_u64().unwrap_or(films.len() as u64) });
         self.keep(&ask, &v)?;
         Ok(v)
@@ -166,12 +205,26 @@ impl Movies {
             return Ok(v);
         }
         let key = self.key()?;
-        let raw = self.ask(&key, &format!("/movie/{id}"), &[("language", language), ("append_to_response", "credits")]).await?;
-        let mut v = brief(&raw).ok_or_else(|| NexusError::NotFound("TMDB does not know this film.".into()))?;
+        let raw = self
+            .ask(
+                &key,
+                &format!("/movie/{id}"),
+                &[("language", language), ("append_to_response", "credits")],
+            )
+            .await?;
+        let mut v = brief(&raw)
+            .ok_or_else(|| NexusError::NotFound("TMDB does not know this film.".into()))?;
         let names = |list: &Value, f: &dyn Fn(&Value) -> bool, n: usize| -> Vec<String> {
-            list.as_array().into_iter().flatten().filter(|p| f(p)).filter_map(|p| p["name"].as_str().map(str::to_owned)).take(n).collect()
+            list.as_array()
+                .into_iter()
+                .flatten()
+                .filter(|p| f(p))
+                .filter_map(|p| p["name"].as_str().map(str::to_owned))
+                .take(n)
+                .collect()
         };
-        v["director"] = json!(names(&raw["credits"]["crew"], &|p| p["job"] == "Director", 2).join(", "));
+        v["director"] =
+            json!(names(&raw["credits"]["crew"], &|p| p["job"] == "Director", 2).join(", "));
         v["cast"] = json!(names(&raw["credits"]["cast"], &|_| true, 5));
         v["runtime"] = json!(raw["runtime"].as_u64().filter(|m| *m > 0));
         self.keep(&ask, &v)?;
@@ -191,14 +244,25 @@ impl Movies {
         if to.is_file() {
             return Ok(own);
         }
-        let away = || NexusError::Network("The poster could not be fetched. The countdown works without it.".into());
+        let away = || {
+            NexusError::Network(
+                "The poster could not be fetched. The countdown works without it.".into(),
+            )
+        };
         let r = crate::http_client()
-            .get(format!("{}/{}/{name}", self.pictures, if wide { "w1280" } else { "w500" }))
+            .get(format!(
+                "{}/{}/{name}",
+                self.pictures,
+                if wide { "w1280" } else { "w500" }
+            ))
             .timeout(Duration::from_secs(20))
             .send()
             .await
             .map_err(|_| away())?;
-        if !r.status().is_success() || r.content_length().is_some_and(|n| n as usize > MOST_PICTURE) {
+        if !r.status().is_success()
+            || r.content_length()
+                .is_some_and(|n| n as usize > MOST_PICTURE)
+        {
             return Err(away());
         }
         let bytes = r.bytes().await.map_err(|_| away())?;
@@ -213,19 +277,31 @@ impl Movies {
 }
 
 fn lang(s: &str) -> &str {
-    if (2..=5).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphabetic() || b == b'-') { s } else { "en-US" }
+    if (2..=5).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphabetic() || b == b'-') {
+        s
+    } else {
+        "en-US"
+    }
 }
 
 /// "/abc123.jpg" and nothing that could lead elsewhere.
 fn picture_name(p: &str) -> Option<&str> {
     let n = p.strip_prefix('/').unwrap_or(p);
     let (stem, ext) = n.rsplit_once('.')?;
-    (!stem.is_empty() && n.len() < 80 && stem.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b)) && ["jpg", "png", "webp"].contains(&ext)).then_some(n)
+    (!stem.is_empty()
+        && n.len() < 80
+        && stem
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+        && ["jpg", "png", "webp"].contains(&ext))
+    .then_some(n)
 }
 
 fn brief(f: &Value) -> Option<Value> {
     let title = f["title"].as_str().filter(|t| !t.is_empty())?;
-    let date = f["release_date"].as_str().filter(|d| super::when::date(d).is_ok());
+    let date = f["release_date"]
+        .as_str()
+        .filter(|d| super::when::date(d).is_ok());
     Some(json!({
         "id": f["id"].as_u64()?,
         "title": title,
@@ -244,15 +320,30 @@ mod tests {
 
     #[test]
     fn only_names_of_tmdb_pictures_pass() {
-        assert_eq!(picture_name("/1E5baAaEse26fej7uHcjOgEE2t2.jpg"), Some("1E5baAaEse26fej7uHcjOgEE2t2.jpg"));
-        for bad in ["", "/", "/../../nexus.db", "/a/b.jpg", "/a.exe", "http://x/y.jpg", "/a b.jpg", "/.jpg"] {
+        assert_eq!(
+            picture_name("/1E5baAaEse26fej7uHcjOgEE2t2.jpg"),
+            Some("1E5baAaEse26fej7uHcjOgEE2t2.jpg")
+        );
+        for bad in [
+            "",
+            "/",
+            "/../../nexus.db",
+            "/a/b.jpg",
+            "/a.exe",
+            "http://x/y.jpg",
+            "/a b.jpg",
+            "/.jpg",
+        ] {
             assert_eq!(picture_name(bad), None, "{bad}");
         }
     }
 
     #[test]
     fn a_film_without_poster_or_date_is_still_a_film() {
-        let v = brief(&json!({"id": 7, "title": "Senza data", "release_date": "", "poster_path": null})).unwrap();
+        let v = brief(
+            &json!({"id": 7, "title": "Senza data", "release_date": "", "poster_path": null}),
+        )
+        .unwrap();
         assert!(v["year"].is_null() && v["poster_path"].is_null());
         assert!(brief(&json!({"id": 7, "title": ""})).is_none());
     }

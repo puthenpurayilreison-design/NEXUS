@@ -680,96 +680,63 @@ async fn test_engine_dispatch_wiring_and_public_notice() -> NexusResult<()> {
 // ── Auto-pick engine (r16) ───────────────────────────────────────────────────
 
 #[tokio::test]
-async fn test_auto_pick_ranks_by_real_evidence_and_refuses_without_evidence() -> NexusResult<()> {
+async fn test_pick_works_at_once_and_gives_another_one() -> NexusResult<()> {
     let addr = start_mock_sources().await;
     let mgr = make_manager(addr)?;
-
-    // Honest refusal while the cache is empty: Auto ranks only what NEXUS
-    // actually observed — it never invents availability.
-    let err = mgr.auto_pick().unwrap_err().to_string();
-    assert!(err.to_lowercase().contains("no evidence"), "got: {err}");
-
-    // Gather REAL evidence: browse a listing + read one inbox (OTP messages).
-    mgr.countries(Some("smstome"), false).await?;
-    let numbers = mgr.browse_numbers("smstome", "SE", 1).await?;
-    assert!(numbers.len() >= 2, "mock SE listing yields 2 numbers");
-    let verified = &numbers[0];
-    mgr.fetch_messages(&verified.e164, Some("smstome"), true)
-        .await?;
-
-    // Favourite the OTHER number: user preference alone must not beat a
-    // verified inbox with OTP evidence.
-    mgr.toggle_favorite(&numbers[1].e164, Some("SE"), Some("Sweden"))
-        .await?;
-
-    let decision = mgr.auto_pick()?;
-    assert_eq!(decision["picked"]["e164"], verified.e164.as_str());
-    assert_eq!(decision["picked"]["source_id"], "smstome");
-    assert_eq!(decision["considered"], 2);
-    let sig = decision["signals"].as_array().unwrap();
-    assert!(
-        sig.iter().any(|s| s["signal"] == "inbox_verified"),
-        "signals: {sig:?}"
-    );
-    assert!(
-        sig.iter().any(|s| s["signal"] == "otp_evidence"),
-        "signals: {sig:?}"
-    );
-    assert!(decision["headline"].as_str().unwrap().contains("verified"));
-    assert!(
-        decision["disclaimer"]
-            .as_str()
-            .unwrap()
-            .contains("NOT acceptance")
-    );
-    // Every signal must be marked as verified evidence (none estimated-only here)
-    assert!(sig.iter().all(|s| s["verified"] == true));
+    // Nothing was opened before: this is how the page is on its first day.
+    let first = mgr.pick_number(&[]).await?;
+    let one = first["picked"]["e164"].as_str().unwrap().to_string();
+    assert!(first["newest_secs"].as_i64().unwrap() < 3600);
+    // Its messages are there, codes too.
+    let inbox = mgr.fetch_messages(&one, None, false).await?;
+    assert!(!inbox["messages"].as_array().unwrap().is_empty());
+    // "Another one" is never the same one.
+    let second = mgr.pick_number(std::slice::from_ref(&one)).await?;
+    assert_ne!(second["picked"]["e164"].as_str().unwrap(), one);
+    // One site off: the other one gives a number.
+    mgr.set_source_enabled("smstome", false)?;
+    let other = mgr.pick_number(&[]).await?;
+    assert_eq!(other["picked"]["source_id"], "receivesms_co");
+    mgr.set_source_enabled("receivesms_co", false)?;
+    assert!(mgr.pick_number(&[]).await.is_err(), "nothing is invented");
     Ok(())
 }
 
 #[tokio::test]
-async fn test_auto_pick_skips_disabled_and_unreachable_sources() -> NexusResult<()> {
-    let addr = start_mock_sources().await;
-    let mgr = make_manager(addr)?;
-    mgr.countries(Some("smstome"), false).await?;
-    mgr.browse_numbers("smstome", "SE", 1).await?;
-
-    // Disabled only source → honest refusal, never an invented pick
-    mgr.set_source_enabled("smstome", false)?;
-    let err = mgr.auto_pick().unwrap_err().to_string();
-    assert!(err.to_lowercase().contains("no eligible"), "got: {err}");
-
-    // Re-enabled but unreachable (as after a failed probe) → still refused
-    mgr.set_source_enabled("smstome", true)?;
-    mgr.db.with_conn(|conn| {
-        conn.execute(
-            "UPDATE tempnumber_sources SET health='unreachable' WHERE id='smstome'",
-            [],
-        )?;
-        Ok(())
-    })?;
-    let err2 = mgr.auto_pick().unwrap_err().to_string();
-    assert!(err2.to_lowercase().contains("no eligible"), "got: {err2}");
-
-    // Source recovers (health back to healthy) → Auto picks from real evidence
-    mgr.db.with_conn(|conn| {
-        conn.execute(
-            "UPDATE tempnumber_sources SET health='healthy' WHERE id='smstome'",
-            [],
-        )?;
-        Ok(())
-    })?;
-    let decision = mgr.auto_pick()?;
-    let picked = decision["picked"]["e164"].as_str().unwrap();
-    assert!(picked.starts_with("+46"), "picked: {picked}");
-    assert_eq!(decision["picked"]["country_code"], "SE");
+async fn test_links_written_in_full_are_read_too() -> NexusResult<()> {
+    let app = axum::Router::new().fallback(|req: axum::extract::Request| async move {
+        let host = req.headers()["host"].to_str().unwrap().to_string();
+        axum::response::Html(format!(
+            r#"<a href="http://{host}/sweden/phone/46791460232/sms/1">a</a><a href="https://elsewhere.example/sweden/phone/46791460233/sms/2">b</a>"#
+        ))
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let country = crate::tempnumber::models::SourceCountry {
+        source_id: "smstome".into(),
+        code: "SE".into(),
+        name: "Sweden".into(),
+        dial_code: String::new(),
+        flag: String::new(),
+        numbers_count: 1,
+        listing_path: "/country/sweden".into(),
+        restriction: None,
+    };
+    use crate::tempnumber::sources::PublicSmsSource;
+    let list = crate::tempnumber::sources::SmstomeSource
+        .list_numbers(&crate::http().build().unwrap(), &base, &country, 1)
+        .await
+        .unwrap();
+    assert_eq!(list.len(), 1, "links to other sites are not followed");
+    assert_eq!(list[0].ref_path, "/sweden/phone/46791460232/sms/1");
     Ok(())
 }
 
 // ── r17: SMSToMe UK account-gate — restriction lifecycle (adapter-level) ─────
 
 #[tokio::test]
-async fn test_smstome_uk_account_gate_correction_and_auto_exclusion() -> NexusResult<()> {
+async fn test_smstome_uk_account_gate_correction_and_exclusion() -> NexusResult<()> {
     let _guard = GATE_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     GB_GATE.store(true, Ordering::SeqCst);
     let addr = start_mock_sources().await;
@@ -825,11 +792,10 @@ async fn test_smstome_uk_account_gate_correction_and_auto_exclusion() -> NexusRe
 
     // Auto-pick must NOT surface UK numbers while restricted — even though they
     // carry the same cached evidence as the Swedish ones.
-    let decision = mgr.auto_pick()?;
-    let picked_cc = decision["picked"]["country_code"].as_str().unwrap();
-    let picked_e164 = decision["picked"]["e164"].as_str().unwrap();
-    assert_eq!(picked_cc, "SE", "gated GB must be excluded from Auto");
-    assert_eq!(picked_e164, &se_e164);
+    // It is not chosen either while the site wants an account for it.
+    let decision = mgr.pick_number(&[]).await?;
+    assert_eq!(decision["picked"]["country_code"], "SE");
+    let _ = &se_e164;
     Ok(())
 }
 
@@ -864,11 +830,6 @@ async fn test_smstome_uk_gate_auto_restore_when_anonymous_access_returns() -> Ne
         "restriction auto-cleared"
     );
 
-    let decision = mgr.auto_pick()?;
-    assert_eq!(
-        decision["picked"]["country_code"], "GB",
-        "UK eligible again after recovery"
-    );
     Ok(())
 }
 
@@ -1072,7 +1033,7 @@ async fn test_rate_limit_is_classified_as_rate_limit_not_account_gate() -> Nexus
 }
 
 #[tokio::test]
-async fn test_measured_source_latency_recorded_and_used_by_auto() -> NexusResult<()> {
+async fn test_measured_source_latency_recorded() -> NexusResult<()> {
     let addr = start_mock_sources().await;
     let mgr = make_manager(addr)?;
 
@@ -1100,23 +1061,5 @@ async fn test_measured_source_latency_recorded_and_used_by_auto() -> NexusResult
         "state exposes measured latency"
     );
 
-    // Auto surfaces the responsiveness signal with real evidence.
-    let numbers = mgr.browse_numbers("smstome", "SE", 1).await?;
-    let target = numbers[0].e164.clone();
-    mgr.fetch_messages(&target, Some("smstome"), true).await?;
-    let decision = mgr.auto_pick()?;
-    // signals are top-level in the decision payload (r16 contract)
-    let signals = decision["signals"].as_array().unwrap();
-    let responsive = signals
-        .iter()
-        .find(|s| s["signal"] == "source_responsive")
-        .expect("responsiveness signal present with real latency evidence");
-    assert_eq!(responsive["verified"], true);
-    assert!(
-        responsive["detail"]
-            .as_str()
-            .unwrap()
-            .contains("round-trip (")
-    );
     Ok(())
 }

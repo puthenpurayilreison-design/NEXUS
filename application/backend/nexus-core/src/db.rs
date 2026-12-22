@@ -52,10 +52,7 @@ impl Database {
     where
         F: FnOnce(&Connection) -> NexusResult<T>,
     {
-        let guard = self
-            .conn
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let guard = self.conn.lock().unwrap_or_else(|p| p.into_inner());
         f(&guard)
     }
 
@@ -63,10 +60,7 @@ impl Database {
     where
         F: FnOnce(&mut Connection) -> NexusResult<T>,
     {
-        let mut guard = self
-            .conn
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let mut guard = self.conn.lock().unwrap_or_else(|p| p.into_inner());
         f(&mut guard)
     }
 

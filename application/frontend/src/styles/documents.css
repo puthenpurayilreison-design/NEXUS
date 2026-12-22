@@ -89,3 +89,14 @@
   .dc-list { padding: 12px 12px 18px; }
 }
 html[data-user-motion-off='true'] .dc-face img { animation: none; }
+
+/* ---- turning ---- */
+.dc-pan { perspective: 1400px; }
+.dc-turn { grid-area: 1 / 1; display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; }
+.dc-card { perspective: 700px; }
+.dc-card:hover .dc-face { transform: rotateX(5deg); }
+.dc-face { transition: translate var(--d-3) var(--nx-bounce), transform var(--d-3) var(--e-out), box-shadow var(--d-2); }
+.dc-strip > .dc-flip { margin-left: auto; } .dc-strip > .dc-flip + .nx-icon-btn { margin-left: 0; }
+.dc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.dc-tools .nx-field { flex: 1 1 220px; margin: 0; }
+html[data-user-motion-off='true'] .dc-card:hover .dc-face { transform: none; translate: none; }
