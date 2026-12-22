@@ -7,9 +7,13 @@ La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.67, branch `claude-1.0.0.67`. (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
+- **Adesso:** Claude, 1.0.0.68, branch `claude-1.0.0.68`. (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
 
 ## Dove siamo
+
+- **1.0.0.68 (Claude): caccia ai bug, sopra il pezzo 1 della 1.0.0.67.** La 1.0.0.67 non è mai uscita da sola: i pezzi 2–5 del suo piano (sotto) restano da fare in una versione dopo.
+  - Prove nuove, da rifare quando si tocca il motore o una pagina: `qa/engine_fuzz.mjs` (ogni comando con dati cattivi), `qa/engine_known.mjs` (richieste giuste con una cosa sbagliata alla volta, più 171 file rotti in ogni strumento), `qa/monkey.mjs` (preme ogni pulsante della demo e cerca errori, testi tagliati, cose coperte, rifiuti che nessuno dice). Come si lanciano: prima riga di ogni file. Le prime due vogliono un motore con `NEXUS_PORT` e `NEXUS_DATA_DIR` usa e getta.
+  - Regola nata da qui: nel motore mai tagliare un testo con `&s[..n]` se `n` non viene da `find` sullo stesso testo; `s.get(..n)`. Per cercare in minuscolo e tagliare l'originale: `lower_same_length` o `to_ascii_lowercase`. Un lavoro in sottofondo gira dentro `error::guarded`.
 
 - **Versione:** 1.0.0.66 in corso, branch `arena/4f726b80-nexus` (sessione Arena), portato su `main` (1.0.0.65, `b70ce44`) con `./nexus setup` + `./nexus new 1.0.0.66`. Obiettivo: solo correzioni visive e interne, niente funzioni nuove, niente cambi di stile. Audit: 18 pagine × 4 temi chiaro/scuro × 1440/1024/390, 14 scene Living Art, mondi 3D Media Downloader. Qui niente Rust/browser (normale): foto e test arrivano da GitHub con `ship`/`wait`.
   - [x] Lettura AGENTS.md, questa pagina, ARENA.md punti 0–5, CODE_MAP 1–5.

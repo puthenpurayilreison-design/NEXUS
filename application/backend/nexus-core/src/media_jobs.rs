@@ -1055,7 +1055,7 @@ mod tests {
             let (g, p, o) = (gate.clone(), peak.clone(), order.clone());
             handles.push(tokio::spawn(async move {
                 let _permit = g.acquire(|| 2).await;
-                o.lock().unwrap().push(i);
+                o.lock().unwrap_or_else(|p| p.into_inner()).push(i);
                 p.fetch_max(g.running(), Ordering::SeqCst);
                 tokio::time::sleep(Duration::from_millis(25)).await;
             }));
@@ -1066,7 +1066,7 @@ mod tests {
             h.await.unwrap();
         }
         assert_eq!(peak.load(Ordering::SeqCst), 2);
-        assert_eq!(*order.lock().unwrap(), vec![0, 1, 2, 3, 4, 5]);
+        assert_eq!(*order.lock().unwrap_or_else(|p| p.into_inner()), vec![0, 1, 2, 3, 4, 5]);
         assert_eq!(gate.running(), 0);
     }
 

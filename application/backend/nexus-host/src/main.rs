@@ -225,7 +225,20 @@ async fn handle_rpc(
     } else {
         match window_command(&req.cmd, &req.args).await {
             Some(a) => a,
-            None => engine.dispatch(&req.cmd, req.args).await,
+            // A mistake in one command is told like any other error: the page gets an answer and
+            // the rest of the engine goes on.
+            None => {
+                let run = std::panic::AssertUnwindSafe(engine.dispatch(&req.cmd, req.args));
+                match futures_util::FutureExt::catch_unwind(run).await {
+                    Ok(a) => a,
+                    Err(_) => {
+                        engine.logger.error("engine", &format!("`{}` stopped with an internal error", req.cmd));
+                        Err(nexus_core::error::NexusError::Internal(
+                            "Something went wrong inside NEXUS. Nothing else was touched; try again.".into(),
+                        ))
+                    }
+                }
+            }
         }
     };
     match answer {

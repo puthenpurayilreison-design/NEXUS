@@ -1994,7 +1994,7 @@ fn build_lossless_assembled_pdf(
 
 fn parse_hex_rgb_f32(hex: &str) -> (f32, f32, f32) {
     let clean = hex.trim().trim_start_matches('#');
-    if clean.len() == 6 {
+    if clean.len() == 6 && clean.is_ascii() {
         let r = u8::from_str_radix(&clean[0..2], 16).unwrap_or(239) as f32 / 255.0;
         let g = u8::from_str_radix(&clean[2..4], 16).unwrap_or(68) as f32 / 255.0;
         let b = u8::from_str_radix(&clean[4..6], 16).unwrap_or(68) as f32 / 255.0;

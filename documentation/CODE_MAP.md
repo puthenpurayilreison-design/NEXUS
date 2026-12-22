@@ -90,7 +90,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `App.tsx` | 1743 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `App.tsx` | 1765 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
 | `index.css` | 57 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
 | `main.tsx` | 38 | Start of the page: reads the theme before the first paint and mounts App. |
 | `navItems.ts` | 42 | The pages of NEXUS as they ship: the sidebar, search and the phone bar read this list. |
@@ -111,7 +111,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `AiAssistant.tsx` | 781 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
+| `AiAssistant.tsx` | 793 | NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. |
 | `analyzer/Board.tsx` | 163 | Drives that belong to the computer, the fullest first only where there are too many. |
 | `analyzer/CoreHeat.tsx` | 102 | Every core over the last two minutes: one line for each, darker where it had more to do. |
 | `analyzer/coreLog.ts` | 17 | The last two minutes of every core, kept while the app is open. |
@@ -301,15 +301,15 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `ai.css` | 222 | NEXUS AI: one window, from the bar above to the bottom edge. |
-| `analyzer.css` | 257 | the drawing of the computer |
+| `ai.css` | 230 | NEXUS AI: one window, from the bar above to the bottom edge. |
+| `analyzer.css` | 259 | the drawing of the computer |
 | `classic.css` | 55 | Apple Classic: the look of a Mac app. |
 | `cleaner.css` | 190 | System Cleaner |
 | `credits.css` | 172 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
 | `files.css` | 208 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 105 | Glassmorphism. |
-| `home.css` | 293 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
+| `home.css` | 294 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
 | `humanizer.css` | 49 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `imgworkshop.css` | 148 | NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right. |
 | `island.css` | 86 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
@@ -327,7 +327,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `tokens.css` | 43 | The measures of NEXUS. |
 | `tool3d.css` | 29 | The 3D pictures of the tools (tool3d/). |
 | `tools.css` | 141 | Kinds, the form, the code: three panes of one window. |
-| `transfers.css` | 104 | Transfers window: a quiet send form, followed by real transfer receipts. |
+| `transfers.css` | 105 | Transfers window: a quiet send form, followed by real transfer receipts. |
 | `vault.css` | 200 | Private Vault |
 | `widgets.css` | 76 | Pictures inside NEXUS AI answers (components/AiWidgets.tsx). |
 
@@ -371,16 +371,16 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `laEngine.ts` | 946 | Living Art engine (/core, NVT integration). |
+| `laEngine.ts` | 947 | Living Art engine (/core, NVT integration). |
 | `laSettings.ts` | 115 | Living Art preferences — persisted in localStorage (no backend schema change). |
 | `laTypes.ts` | 140 | NEXUS PROJECT HOMING — Living Art type contracts. |
 | `laUtils.ts` | 408 | Living Art shared procedural utilities — seeded RNG, value noise, glow sprites, starfields and theme-aware backdrop painting. |
-| `LivingArtStage.tsx` | 269 | Living Art — compact living signature (). |
+| `LivingArtStage.tsx` | 276 | Living Art — compact living signature (). |
 | `nvt/nvt3d/common.ts` | 185 | NVT-3D shared helpers () — starfields, sprite textures, disposal and camera-rig math used by every 3D scene. |
 | `nvt/nvt3d/glsl.ts` | 81 | NVT-3D shared GLSL chunks () — compact, WebGL1-compatible GLSL used by the procedural scene shaders. |
 | `nvt/nvt3d/jellyfish3d.ts` | 472 | NVT-3D reference scene — Jellyfish (). |
 | `nvt/nvt3d/moon3d.ts` | 351 | NVT-3D scene — Moon (). |
-| `nvt/nvt3d/nvt3dEngine.ts` | 279 | NVT-3D engine owner () — the single WebGL2 renderer for the Home stage. |
+| `nvt/nvt3d/nvt3dEngine.ts` | 286 | NVT-3D engine owner () — the single WebGL2 renderer for the Home stage. |
 | `nvt/nvt3d/planets3d.ts` | 380 | NVT-3D scene — Planets (). |
 | `nvt/nvt3d/sun3d.ts` | 341 | NVT-3D scene — Sun (). |
 | `nvt/nvtChoreo.ts` | 455 | NVT choreography engine () — the phase-based visual choreography state machine (§23.1). |
@@ -401,7 +401,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `scenes/nebula.ts` | 266 | Living Art — Nebula (hyperdetail edition). |
 | `scenes/planets.ts` | 393 | Living Art — Planets (hyperdetail edition). |
 | `scenes/stardust.ts` | 179 | Living Art — Stardust. |
-| `scenes/starlings.ts` | 163 | Living Art — Starlings. |
+| `scenes/starlings.ts` | 166 | Living Art — Starlings. |
 | `scenes/sun.ts` | 310 | Living Art — Sun (hyperdetail edition). |
 | `scenes/textureKit.ts` | 573 | Living Art texture kit — procedurally generated, horizontally-wrapping textures for celestial bodies and clouds. |
 | `scenes/whale.ts` | 251 | Living Art — Humpback. |
@@ -419,22 +419,22 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `activity.rs` | 315 | everything NEXUS is working on right now, in one list. |
-| `ai.rs` | 5185 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
+| `ai.rs` | 5190 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `analyzer.rs` | 4113 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 462 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
 | `cleaner.rs` | 6257 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
 | `clipboard.rs` | 200 | passwords on the clipboard. |
 | `compressor.rs` | 2909 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
-| `converter.rs` | 1288 | File converter. |
+| `converter.rs` | 1289 | File converter. |
 | `db.rs` | 658 | The SQLite database: opening it, its tables, and the log of notifications. |
 | `documents.rs` | 719 | text, tables, Word files and simple PDF pages for the converter. |
-| `downloader.rs` | 1812 | Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256 of each file. |
-| `error.rs` | 144 | The one error type of the engine, and how it is sent to the page. |
+| `downloader.rs` | 1933 | Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256 of each file. |
+| `error.rs` | 175 | The one error type of the engine, and how it is sent to the page. |
 | `ffmpeg.rs` | 504 | one way to look into media files and to run FFmpeg. |
 | `gallery.rs` | 237 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 758 | Load of every graphics card on Windows, each one on its own. |
 | `humanizer.rs` | 755 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2845 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 2846 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2841 | NEXUS LIVE — Part B. |
 | `logging.rs` | 122 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 442 | One file over several connections. |
@@ -460,13 +460,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `science/data.rs` | 348 | Reference data (data/science/*.json) and the lookup tool for constants, materials, planets, the Mohs scale and the layers of the Earth. |
 | `science/it.rs` | 656 | Computing and defensive security: identify and compute hashes, decode a JWT (without trusting it), estimate the strength of your own password, ports, HTTP codes, CVSS v3.1 base scores and regular expressions. |
 | `science/math.rs` | 1362 | Maths: equations of degree 1-4, linear systems up to 4×4, symbolic derivatives, integrals of polynomials and basic functions, exact fractions. |
-| `science/mod.rs` | 933 | Exact science tools for NEXUS AI. |
+| `science/mod.rs` | 947 | Exact science tools for NEXUS AI. |
 | `science/phys.rs` | 1061 | Physics, electrical, mechanics, logistics, Earth science and astronomy formulas. |
 | `science/review.rs` | 241 | Senior review: after a technical answer, the same local model reads its draft again as a senior reviewer, against the verified tool results. |
 | `science/tests.rs` | 224 |  |
 | `security.rs` | 815 | NEXUS Security › Lock: files and folders sealed with a password (and, if you want, a key file) into one `.nxsafe` file. |
 | `services.rs` | 485 | Your own AI services for NEXUS AI ("My AIs"): any OpenAI-compatible API — NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address. |
-| `settings.rs` | 655 | Settings: the saved choices of the user, with their limits checked. |
+| `settings.rs` | 677 | Settings: the saved choices of the user, with their limits checked. |
 | `sponsorblock.rs` | 192 | User-controlled yt-dlp chapter marking or removal, restricted to YouTube video jobs. |
 | `tempmail/blocklist.rs` | 219 | Disposable-Domain Blocklist Radar Embeds a snapshot of the widely-replicated open-source disposable email domain blocklist (11,098 entries, snapshot of `disposable-email-domains/disposable-email-domai |
 | `tempmail/keyring.rs` | 382 | OS-Backed Secret & Session Credential Vault for TEMP MAIL. |
@@ -490,7 +490,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `main.rs` | 1827 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
+| `main.rs` | 1840 | The NEXUS program: starts the engine, serves the page and its addresses on 127.0.0.1, and on Windows opens the window (`win32_webview.rs`). |
 | `win32_webview.rs` | 1822 | Native Win32 + WebView2 COM Desktop Window for NEXUS on Windows 11. |
 
 ### Tests in a real browser
@@ -512,6 +512,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `demo_data.mjs` | 30 | Made-up answers for mail, numbers, TV and chat. |
 | `demo_record.mjs` | 27 | Writes demo_answers.json: what a fresh NEXUS answers to every page. |
 | `dl_real.mjs` | 31 | browser button |
+| `engine_fuzz.mjs` | 51 | Every command of the engine with bad values: letters that take more than one byte, huge and negative numbers, wrong kinds, files that are not there, broken files. |
+| `engine_known.mjs` | 54 | Second half of engine_fuzz: requests that work, then the same with one thing wrong at a time, at any depth; then broken files of every kind through every tool. |
 | `explain_test.mjs` | 17 | Helper of the tests |
 | `fakepc.mjs` | 47 | Answers the analyzer's questions the way a Windows gaming PC would. |
 | `files_look.mjs` | 23 | node files_look.mjs <theme-mode> <w>x<h> <outprefix> |
@@ -535,6 +537,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
 | `mock_services.mjs` | 127 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
+| `monkey.mjs` | 55 | Opens every page and presses every button, tab and menu that is there, one after the other. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
 | `myai.mjs` | 133 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
 | `ocr.mjs` | 91 | PDF Studio › Searchable: a photo of a page with Italian text becomes a searchable PDF, read in the page by the bundled OCR (no network). |
@@ -814,4 +817,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-402 files, 151,148 lines. Made from the code of version 1.0.0.67.
+405 files, 151,580 lines. Made from the code of version 1.0.0.68.

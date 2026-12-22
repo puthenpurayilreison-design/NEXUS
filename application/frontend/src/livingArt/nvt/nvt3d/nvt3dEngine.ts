@@ -39,6 +39,10 @@ export interface Nvt3dHost {
 
 /** Stable WebGL2 capability probe (cheap, cached per document). */
 let probeCache: boolean | null = null;
+let onProcessor = false;
+/** No graphics card, or no driver for it: the processor itself draws the 3D, and the page waits for it. */
+export const drawnByProcessor = (): boolean => webgl2Available() && onProcessor;
+
 export function webgl2Available(): boolean {
   if (probeCache !== null) return probeCache;
   try {
@@ -46,6 +50,9 @@ export function webgl2Available(): boolean {
     const gl = c.getContext('webgl2', { failIfMajorPerformanceCaveat: false });
     probeCache = !!gl;
     if (gl) {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      onProcessor = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
       const lose = gl.getExtension('WEBGL_lose_context');
       lose?.loseContext();
     }

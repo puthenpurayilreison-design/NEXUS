@@ -20,7 +20,7 @@ fn quoted(raw: &str) -> Vec<String> {
 }
 
 fn after(raw: &str, keys: &[&str]) -> Option<String> {
-    let low = raw.to_lowercase();
+    let low = super::lower_same_length(raw);
     for k in keys {
         if let Some(i) = low.find(k) {
             let s = raw[i + k.len()..]

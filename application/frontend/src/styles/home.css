@@ -275,6 +275,7 @@ html[data-user-motion-off='true'] .home-tile-meter i,
    The ring takes the place of the thin bar: it fills on a NEXUS spring, the tile gives it
    a little room on the right. */
 .home-tile { padding-right: 62px; }
+.home-tile-note { margin-right: -48px; } /* the ring is above it: this line has the whole width */
 .home-tile-ring { position: absolute; top: 12px; right: 12px; line-height: 0; transition: scale var(--d-3) var(--nx-bounce); }
 .home-tile:hover .home-tile-ring { scale: 1.06; }
 .home-tile:active .home-tile-ring { scale: 0.94; transition-duration: var(--d-1); }

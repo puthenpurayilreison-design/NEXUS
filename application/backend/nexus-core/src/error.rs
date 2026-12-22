@@ -57,6 +57,20 @@ pub struct ApiErrorPayload {
     pub message: String,
 }
 
+/// Runs a job so that a mistake inside it ends as a failed job with a reason, instead of a row
+/// that says "working" for ever.
+pub async fn guarded<T>(
+    job: impl std::future::Future<Output = NexusResult<T>>,
+) -> NexusResult<T> {
+    futures_util::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(job))
+        .await
+        .unwrap_or_else(|_| {
+            Err(NexusError::Internal(
+                "This stopped because of a mistake inside NEXUS. Try again.".into(),
+            ))
+        })
+}
+
 impl NexusError {
     pub fn code(&self) -> &'static str {
         match self {
@@ -141,3 +155,20 @@ impl From<serde_json::Error> for NexusError {
 }
 
 pub type NexusResult<T> = Result<T, NexusError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_mistake_in_a_job_becomes_an_error() {
+        let r: NexusResult<()> = guarded(async {
+            let word = String::from("è");
+            let _ = &word[..1];
+            Ok(())
+        })
+        .await;
+        assert!(matches!(r, Err(NexusError::Internal(_))));
+        assert_eq!(guarded(async { Ok(7) }).await.unwrap(), 7);
+    }
+}

@@ -34,7 +34,7 @@ import {
   PdfStudioTabId,
   ThemeId,
 } from './types/nexus';
-import { copyTextToClipboard, nexusRpc } from './api/client';
+import { copyTextToClipboard, nexusRpc, NexusRpcError } from './api/client';
 import {
   applyThemeToDocument,
   normalizeAppearance,
@@ -453,6 +453,28 @@ export const App: React.FC = () => {
     },
     []
   );
+
+  // Something asked by hand that did not work always says why, also where a page forgot to.
+  useEffect(() => {
+    let hand = 0;
+    const touch = () => {
+      hand = Date.now();
+    };
+    const lost = (e: PromiseRejectionEvent) => {
+      if (!(e.reason instanceof NexusRpcError)) return;
+      e.preventDefault();
+      if (Date.now() - hand < 12_000) notify(e.reason.message, 'error');
+      else console.warn('Not answered:', e.reason.message);
+    };
+    window.addEventListener('pointerdown', touch, true);
+    window.addEventListener('keydown', touch, true);
+    window.addEventListener('unhandledrejection', lost);
+    return () => {
+      window.removeEventListener('pointerdown', touch, true);
+      window.removeEventListener('keydown', touch, true);
+      window.removeEventListener('unhandledrejection', lost);
+    };
+  }, [notify]);
 
   // One question at a time: on a busy machine the answers used to pile up and
   // an old one could replace a newer one.

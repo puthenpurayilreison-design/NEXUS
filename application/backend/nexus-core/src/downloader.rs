@@ -538,7 +538,8 @@ impl DownloadManager {
 
             let mgr = self.clone();
             tokio::spawn(async move {
-                let res = mgr.run_download_task(&id, rx).await;
+                // Also after a mistake of ours the place in the queue is given back.
+                let res = crate::error::guarded(mgr.run_download_task(&id, rx)).await;
                 if let Ok(mut c) = mgr.controls.lock() {
                     c.remove(&id);
                 }
@@ -632,6 +633,17 @@ impl DownloadManager {
             {
                 // The partial file does not match the remote one any more (or is
                 // already complete): start over instead of failing for ever.
+                let _ = tokio::fs::remove_file(&part_path).await;
+                existing_offset = 0;
+                continue;
+            }
+            // The file on the server is not the one that was begun (another length), or the
+            // answer starts somewhere else: joined, the two halves would make a broken file.
+            if code == reqwest::StatusCode::PARTIAL_CONTENT
+                && existing_offset > 0
+                && attempt < 3
+                && !continues(&resp, existing_offset, item.total_bytes)
+            {
                 let _ = tokio::fs::remove_file(&part_path).await;
                 existing_offset = 0;
                 continue;
@@ -862,7 +874,9 @@ impl DownloadManager {
             .bytes_per_sec
             .store(self.speed_limit() * 1024, Ordering::Relaxed);
         let mut limit_read = Instant::now();
-        let mut written = Instant::now() - Duration::from_secs(1);
+        let mut written = Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .unwrap_or_else(Instant::now);
         let mut window: VecDeque<(Instant, u64)> = VecDeque::new();
         let tell = |got: u64| {
             if limit_read.elapsed() > Duration::from_secs(1) {
@@ -947,11 +961,34 @@ impl DownloadManager {
         .await
         .map_err(|e| NexusError::Internal(e.to_string()))??;
 
+        // Somebody may have put a file with this name there in the meantime: theirs stays.
+        let final_path = &if final_path.exists() {
+            let dir = final_path.parent().unwrap_or(Path::new(".")).to_path_buf();
+            let name = final_path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "file".into());
+            let free = self.free_path(&dir, &name, Some(id));
+            let shown = free
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or(name);
+            self.db.with_conn(|c| {
+                c.execute(
+                    "UPDATE downloads SET filename = ?1, final_path = ?2 WHERE id = ?3",
+                    params![shown, free.to_string_lossy(), id],
+                )?;
+                Ok(())
+            })?;
+            free
+        } else {
+            final_path.to_path_buf()
+        };
         tokio::fs::rename(&part_path, &final_path).await?;
         let now = Utc::now().to_rfc3339();
 
-        self.db.with_conn(|conn| {
-            conn.execute(
+        let kept = self.db.with_conn(|conn| {
+            Ok(conn.execute(
                 r#"
                 UPDATE downloads
                 SET status = 'completed',
@@ -964,9 +1001,13 @@ impl DownloadManager {
                 WHERE id = ?4 AND status NOT IN ('cancelled', 'failed')
                 "#,
                 params![downloaded as i64, sha256_hex, now, id],
-            )?;
-            Ok(())
+            )?)
         })?;
+        if kept == 0 {
+            // Cancelled while it was being finished: this file is ours, and nobody wants it.
+            let _ = tokio::fs::remove_file(&final_path).await;
+            return Err(NexusError::Cancelled);
+        }
 
         let _ = self.db.push_notification(
             "success",
@@ -1053,13 +1094,6 @@ impl DownloadManager {
                 let _ = tx.send(ControlSignal::Cancel);
             }
         }
-        // Only a transfer that was writing can have left a finished file behind
-        // (the worker renames `.part` at the very end). For a waiting or paused
-        // one, a file under that name belongs to somebody else.
-        let was_writing = self
-            .get_item(id)?
-            .map(|i| i.status == "downloading")
-            .unwrap_or(false);
         // Guarded transition (mirrors the pause() pattern): only in-flight items can be
         // cancelled. Never corrupt a completed/failed item's status — the last-writer-wins
         // race with the worker's finalize (sha256 → rename → completed) would otherwise
@@ -1074,11 +1108,8 @@ impl DownloadManager {
             if let Some(item) = self.get_item(id)? {
                 let _ = std::fs::remove_file(format!("{}.part", item.final_path));
                 let _ = std::fs::remove_file(format!("{}.part.map", item.final_path));
-                // Finalize race: the worker may have renamed .part → final_path between our
-                // status write and now. A cancelled download must not keep a complete file.
-                if was_writing {
-                    let _ = std::fs::remove_file(&item.final_path);
-                }
+                // A finished file is taken away by the worker itself (`finish`): from here a file
+                // under that name could belong to somebody else.
             }
         }
         self.get_item(id)?
@@ -1210,6 +1241,23 @@ impl DownloadManager {
     }
 }
 
+/// Does this partial answer go on exactly where the partial file ends, in the same file?
+fn continues(resp: &reqwest::Response, offset: u64, total: Option<u64>) -> bool {
+    let Some(range) = resp
+        .headers()
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().strip_prefix("bytes "))
+    else {
+        return true; // not said: as before
+    };
+    let (span, whole) = range.split_once('/').unwrap_or((range, "*"));
+    let starts = span.split('-').next().and_then(|s| s.trim().parse::<u64>().ok());
+    let whole = whole.trim().parse::<u64>().ok();
+    starts.is_none_or(|s| s == offset)
+        && !matches!((whole, total), (Some(now), Some(before)) if before > 0 && now != before)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1227,6 +1275,79 @@ mod tests {
         let db = Database::open(&dir.join("t.db")).unwrap();
         let settings = Arc::new(SettingsManager::new(db.clone(), dir.to_path_buf()));
         DownloadManager::new(db, settings, StructuredLogger::new())
+    }
+
+    /// A file of 60 bytes, `B` over and over: not the one that was begun, which had 50.
+    async fn changed_file() -> String {
+        async fn answer(h: HeaderMap) -> Response {
+            let from: usize = h
+                .get("range")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.strip_prefix("bytes="))
+                .and_then(|v| v.trim_end_matches('-').parse().ok())
+                .unwrap_or(0);
+            let r = Response::builder().header("content-length", 60 - from);
+            let r = if from > 0 {
+                r.status(StatusCode::PARTIAL_CONTENT)
+                    .header("content-range", format!("bytes {from}-59/60"))
+            } else {
+                r.status(StatusCode::OK)
+            };
+            r.body(Body::from(vec![b'B'; 60 - from])).unwrap()
+        }
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/f.bin", l.local_addr().unwrap());
+        tokio::spawn(async move {
+            axum::serve(l, Router::new().route("/f.bin", get(answer))).await.unwrap()
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn a_file_that_changed_is_not_joined_to_the_old_half() {
+        let dir = tempdir().unwrap();
+        let m = manager(dir.path());
+        let path = dir.path().join("f.bin");
+        let url = changed_file().await;
+        std::fs::write(dir.path().join("f.bin.part"), [b'A'; 20]).unwrap();
+        m.db.with_conn(|c| {
+            c.execute(
+                "INSERT INTO downloads (id, url, filename, destination_dir, final_path, category, total_bytes, downloaded_bytes, status, speed_bps, resumable, created_at) \
+                 VALUES ('a', ?1, 'f.bin', '', ?2, 'Other', 50, 20, 'paused', 0, 1, '2026-01-01T00:00:00Z')",
+                params![url, path.to_string_lossy()],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        let (_tx, rx) = watch::channel(ControlSignal::Run);
+        m.run_download_task("a", rx).await.unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), vec![b'B'; 60]);
+    }
+
+    #[tokio::test]
+    async fn a_file_that_appeared_in_the_meantime_is_kept() {
+        let dir = tempdir().unwrap();
+        let m = manager(dir.path());
+        let path = dir.path().join("f.bin");
+        let url = changed_file().await;
+        m.db.with_conn(|c| {
+            c.execute(
+                "INSERT INTO downloads (id, url, filename, destination_dir, final_path, category, downloaded_bytes, status, speed_bps, resumable, created_at) \
+                 VALUES ('a', ?1, 'f.bin', '', ?2, 'Other', 0, 'downloading', 0, 0, '2026-01-01T00:00:00Z')",
+                params![url, path.to_string_lossy()],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        std::fs::write(&path, "mine").unwrap();
+        let (_tx, rx) = watch::channel(ControlSignal::Run);
+        m.run_download_task("a", rx).await.unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "mine");
+        let now = m.get_item("a").unwrap().unwrap();
+        assert_eq!((now.filename.as_str(), now.status.as_str()), ("f (2).bin", "completed"));
+        assert_eq!(std::fs::read(dir.path().join("f (2).bin")).unwrap().len(), 60);
+        m.cancel("a").unwrap();
+        assert!(path.exists() && dir.path().join("f (2).bin").exists());
     }
 
     #[test]

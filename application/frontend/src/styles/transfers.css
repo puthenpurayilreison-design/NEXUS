@@ -101,3 +101,4 @@ html[data-nexus-theme='gold'] .tr-progress progress::-moz-progress-bar {
 .tr-bar-note { padding-right: 6px; font-size: var(--t-2); color: var(--text-muted); white-space: nowrap; }
 .tr-show { margin-top: 16px; }
 .tr-show .sc { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.tr-form label { font-size: var(--t-4); font-weight: 500; color: var(--text-secondary); }

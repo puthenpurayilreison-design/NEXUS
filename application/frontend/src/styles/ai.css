@@ -219,3 +219,11 @@ html[data-user-motion-off='true'] .ai-work { transition: none; }
 html[data-user-motion-off='true'] .ai-prefs > .ai-settings { animation: none; }
 [data-nexus-theme='gold'] :is(.ai-list > div, .ai-main > header) { backdrop-filter: none; -webkit-backdrop-filter: none; }
 html[data-user-motion-off='true'] :is(.myai-models, .myai-wait i) { animation: none; }
+
+/* The list over the chat: a press beside it closes it. */
+.ai-list-shade { display: none; }
+@container fw (max-width: 860px) {
+  .ai-list-shade { display: block; position: absolute; inset: 0; z-index: 3; cursor: default; background: rgba(2, 6, 20, 0.34); animation: ai-shade-in var(--d-2) ease; }
+}
+@keyframes ai-shade-in { from { opacity: 0; } }
+html[data-user-motion-off='true'] .ai-list-shade { animation: none; }

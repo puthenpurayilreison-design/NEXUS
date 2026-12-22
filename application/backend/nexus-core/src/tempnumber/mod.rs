@@ -516,7 +516,7 @@ impl TempNumberManager {
     async fn respect_source_gap(&self, source_id: &str) {
         loop {
             let wait_ms = {
-                let mut st = self.poll_state.lock().unwrap();
+                let mut st = self.poll_state.lock().unwrap_or_else(|p| p.into_inner());
                 let now_ms = Utc::now().timestamp_millis();
                 let last = st.last_source_request.get(source_id).copied().unwrap_or(0);
                 let wait = MIN_SOURCE_REQUEST_GAP_MS - (now_ms - last);
@@ -1884,7 +1884,7 @@ impl TempNumberManager {
 
     pub fn spawn_public_sms_poller(&self) {
         {
-            let mut started = self.poll_started.lock().unwrap();
+            let mut started = self.poll_started.lock().unwrap_or_else(|p| p.into_inner());
             if *started {
                 return;
             }
@@ -1910,7 +1910,7 @@ impl TempNumberManager {
         for fav in favorites {
             let now = Utc::now().timestamp();
             let (due, backoff) = {
-                let st = self.poll_state.lock().unwrap();
+                let st = self.poll_state.lock().unwrap_or_else(|p| p.into_inner());
                 let last = st.last_attempt.get(&fav.e164).copied().unwrap_or(0);
                 let bo = st.backoff_secs.get(&fav.e164).copied().unwrap_or(0);
                 let due = now - last >= MIN_PER_NUMBER_POLL_SECS + bo;
@@ -1920,7 +1920,7 @@ impl TempNumberManager {
                 continue;
             }
             {
-                let mut st = self.poll_state.lock().unwrap();
+                let mut st = self.poll_state.lock().unwrap_or_else(|p| p.into_inner());
                 st.last_attempt.insert(fav.e164.clone(), now);
             }
             let refs: Vec<(String, String)> = self.db.with_conn(|conn| {
@@ -1983,7 +1983,7 @@ impl TempNumberManager {
                         }
                         self.store_messages(sid, &fav.e164, &inbox.messages)?;
                         {
-                            let mut st = self.poll_state.lock().unwrap();
+                            let mut st = self.poll_state.lock().unwrap_or_else(|p| p.into_inner());
                             st.backoff_secs.insert(fav.e164.clone(), 0);
                         }
                         break;
@@ -2033,7 +2033,7 @@ impl TempNumberManager {
                 );
             } else {
                 // no new messages; grow backoff so we stay polite to the free service
-                let mut st = self.poll_state.lock().unwrap();
+                let mut st = self.poll_state.lock().unwrap_or_else(|p| p.into_inner());
                 let nb = (backoff * 2).max(60).min(BACKOFF_MAX_SECS);
                 st.backoff_secs.insert(fav.e164.clone(), nb);
             }

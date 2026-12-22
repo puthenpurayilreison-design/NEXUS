@@ -319,14 +319,14 @@ impl ProviderRegistry {
     }
 
     fn with_evidence(&self, pid: &str, f: impl FnOnce(&mut ProviderEvidence)) {
-        let mut map = self.evidence.lock().unwrap();
+        let mut map = self.evidence.lock().unwrap_or_else(|p| p.into_inner());
         f(map.entry(pid.to_string()).or_default());
     }
 
     /// Merge DB-derived history into the live evidence map. Never downgrades a
     /// fresher in-session signal (per-field: only newer timestamps win).
     pub fn seed_provider_evidence(&self, seed: HashMap<String, ProviderEvidence>) {
-        let mut map = self.evidence.lock().unwrap();
+        let mut map = self.evidence.lock().unwrap_or_else(|p| p.into_inner());
         for (pid, ev) in seed {
             let slot = map.entry(pid).or_default();
             fn newer(slot: &mut Option<DateTime<Utc>>, t: Option<DateTime<Utc>>) {
@@ -351,7 +351,7 @@ impl ProviderRegistry {
     /// r17 correction C.
     pub fn evidence_tier(&self, pid: &str) -> u8 {
         let now = Utc::now();
-        let map = self.evidence.lock().unwrap();
+        let map = self.evidence.lock().unwrap_or_else(|p| p.into_inner());
         match map.get(pid) {
             Some(ev) => match ev.health_score(now) {
                 s if s >= 6 => 0,
@@ -598,7 +598,7 @@ impl ProviderRegistry {
 
     async fn pace_provider(&self, provider_id: &str) {
         let wait_dur = {
-            let mut guard = self.circuits.lock().unwrap();
+            let mut guard = self.circuits.lock().unwrap_or_else(|p| p.into_inner());
             let entry = guard
                 .entry(provider_id.to_string())
                 .or_insert_with(|| CircuitTracker::new(200));
@@ -648,7 +648,7 @@ impl ProviderRegistry {
             "tempmail_plus",
             "tempmail_lol",
         ];
-        let guard = self.circuits.lock().unwrap();
+        let guard = self.circuits.lock().unwrap_or_else(|p| p.into_inner());
         let mut out = Vec::with_capacity(order.len());
         for pid in order {
             if let Some(t) = guard.get(pid) {
@@ -693,7 +693,7 @@ impl ProviderRegistry {
         let mut futs = Vec::new();
         for pid in providers {
             let need_fetch = {
-                let guard = self.circuits.lock().unwrap();
+                let guard = self.circuits.lock().unwrap_or_else(|p| p.into_inner());
                 if let Some(t) = guard.get(pid) {
                     if force {
                         true
@@ -737,7 +737,7 @@ impl ProviderRegistry {
             "tempmail_plus",
             "tempmail_lol",
         ];
-        let guard = self.circuits.lock().unwrap();
+        let guard = self.circuits.lock().unwrap_or_else(|p| p.into_inner());
         let mut out = Vec::new();
         for pid in order {
             if let Some(t) = guard.get(pid) {
@@ -900,7 +900,7 @@ impl ProviderRegistry {
         let mut errors = Vec::new();
         for (idx, pid) in candidates.iter().enumerate() {
             let circuit_ok = {
-                let guard = self.circuits.lock().unwrap();
+                let guard = self.circuits.lock().unwrap_or_else(|p| p.into_inner());
                 guard
                     .get(*pid)
                     .map(|t| t.is_available_for_auto())
@@ -3101,7 +3101,7 @@ impl ProviderRegistry {
     /// 1 = unknown (no domains cached yet — never demoted below listed-only),
     /// 2 = every cached domain is on public blocklists.
     pub fn radar_deliverability_group(&self, provider_id: &str) -> u8 {
-        let guard = self.circuits.lock().unwrap();
+        let guard = self.circuits.lock().unwrap_or_else(|p| p.into_inner());
         match guard.get(provider_id) {
             Some(t) if !t.cached_domains.is_empty() => {
                 if t.cached_domains.iter().any(|d| !d.radar_listed) {

@@ -607,7 +607,7 @@ impl CompressorManager {
             } else {
                 let _guard = ActiveJobGuard::new(me.active_jobs.clone());
                 me.set_progress(&job.id, 0.0);
-                me.run(&job, work, rx).await
+                crate::error::guarded(me.run(&job, work, rx)).await
             };
             me.finalize_job(&job, started.elapsed().as_millis() as u64, result);
             if let Ok(mut m) = me.cancels.lock() {

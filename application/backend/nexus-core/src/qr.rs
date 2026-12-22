@@ -363,7 +363,7 @@ impl QrStudioManager {
 
     pub fn parse_hex_color(hex_str: &str) -> NexusResult<[u8; 4]> {
         let s = hex_str.trim().trim_start_matches('#');
-        if s.len() != 6 {
+        if s.len() != 6 || !s.is_ascii() {
             return Err(NexusError::Validation(format!(
                 "Color '{}' must be in #RRGGBB format.",
                 hex_str

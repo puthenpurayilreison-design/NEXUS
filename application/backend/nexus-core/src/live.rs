@@ -374,7 +374,7 @@ fn parse_xmltv_time(raw: &str) -> Option<String> {
         // XMLTV uses "+0100" (no colon); tolerate "+01:00" as well.
         let (oh_str, om_str) = match rest.split_once(':') {
             Some((h, m)) => (h, Some(m)),
-            None if rest.len() >= 4 => (&rest[0..2], Some(&rest[2..4])),
+            None if rest.len() >= 4 => (rest.get(0..2)?, rest.get(2..4)),
             None => (rest, None),
         };
         let oh: i32 = oh_str.parse().ok()?;

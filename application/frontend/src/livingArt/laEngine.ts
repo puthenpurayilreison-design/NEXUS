@@ -26,7 +26,7 @@ import { isCalm, isMotionDisabled } from '../utils/motion';
 import { LA_SCENE_IDS } from './laTypes';
 import { NvtChoreographer } from './nvt/nvtChoreo';
 import type { NvtPhaseContext, NvtRendererKind } from './nvt/nvtTypes';
-import { createNvt3dEngine, is3dNative, webgl2Available, type Nvt3dHost } from './nvt/nvt3d/nvt3dEngine';
+import { createNvt3dEngine, drawnByProcessor, is3dNative, webgl2Available, type Nvt3dHost } from './nvt/nvt3d/nvt3dEngine';
 
 const DEBUG_KEY = '__NEXUS_LA_DEBUG';
 
@@ -151,6 +151,7 @@ export class LivingArtEngine {
     this.theme = readTheme();
     this.night = { ...this.theme, appearance: 'dark' };
     // ambient canvas never escalates past medium — it is a companion, not the star
+    if (drawnByProcessor()) autoTier = 'low';
     this.tier = opts.key === 'ambient' ? 'medium' : autoTier;
     this.sceneId = this.resolveScene();
 

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ToolData, ToolId, ToolWorld } from './list';
 import { TOOL_WORLDS } from './list';
 import { isCalm, isMotionDisabled } from '../utils/motion';
-import { webgl2Available } from '../livingArt/nvt/nvt3d/nvt3dEngine';
+import { drawnByProcessor, webgl2Available } from '../livingArt/nvt/nvt3d/nvt3dEngine';
 
 /**
  * A 3D picture that shows what a tool is doing, from its real numbers.
@@ -20,7 +20,15 @@ const claim = (me: symbol): void => {
 /** This computer was too slow for one: no more of them until NEXUS is opened again. */
 let tooSlow = false;
 
-export const tool3dWorks = (): boolean => !tooSlow && !isMotionDisabled() && webgl2Available();
+/** The tests have no graphics card and still want to see it. */
+const askedFor = (): boolean => {
+  try {
+    return localStorage.getItem('nexus.tool3d') === 'always';
+  } catch {
+    return false;
+  }
+};
+export const tool3dWorks = (): boolean => !tooSlow && !isMotionDisabled() && webgl2Available() && (!drawnByProcessor() || askedFor());
 
 interface Props<K extends ToolId> {
   id: K;

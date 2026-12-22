@@ -55,7 +55,7 @@ impl Database {
         let guard = self
             .conn
             .lock()
-            .map_err(|_| crate::error::NexusError::Database("Mutex poisoned".into()))?;
+            .unwrap_or_else(|p| p.into_inner());
         f(&guard)
     }
 
@@ -66,7 +66,7 @@ impl Database {
         let mut guard = self
             .conn
             .lock()
-            .map_err(|_| crate::error::NexusError::Database("Mutex poisoned".into()))?;
+            .unwrap_or_else(|p| p.into_inner());
         f(&mut guard)
     }
 

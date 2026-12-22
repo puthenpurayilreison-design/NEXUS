@@ -35,8 +35,8 @@ const Head: React.FC<{ label: string; value: number | null; none?: string }> = (
   </span>
 );
 
-const Cells: React.FC<{ cores: { v: number; i: number }[]; columns: number; all: number[]; small?: boolean }> = ({ cores, columns, all, small }) => (
-  <CoreGraph className="pc-cells" values={all} only={cores.map((c) => c.i)} columns={columns} height={small ? 34 : undefined} label={`Load of ${cores.length} threads over the last minute`} />
+const Cells: React.FC<{ cores: { v: number; i: number }[]; columns: number; all: number[] }> = ({ cores, columns, all }) => (
+  <CoreGraph className="pc-cells" values={all} only={cores.map((c) => c.i)} columns={columns} label={`Load of ${cores.length} threads over the last minute`} />
 );
 
 /** A card has fans; the graphics inside the processor is a chip. */
@@ -102,9 +102,9 @@ export const Board: React.FC<{ s: FullSystemSnapshot; part: PartId; onPart: (p: 
             {[false, true].map((kind) => {
               const mine = cores.map((v, i) => ({ v, i })).filter(({ i }) => Boolean(slow[i]) === kind);
               return (
-                <span key={String(kind)} data-slow={kind} style={{ flexGrow: Math.ceil(mine.length / 4) * (kind ? 0.72 : 1) }}>
+                <span key={String(kind)} data-slow={kind} style={{ flexGrow: Math.ceil(mine.length / 4) * (kind ? 0.72 : 1), '--rows': Math.ceil(mine.length / 4) } as React.CSSProperties}>
                   <small>{kind ? 'Economical cores' : 'Fast cores'}</small>
-                  <Cells cores={mine} all={cores} columns={Math.min(4, mine.length)} small />
+                  <Cells cores={mine} all={cores} columns={Math.min(4, mine.length)} />
                 </span>
               );
             })}

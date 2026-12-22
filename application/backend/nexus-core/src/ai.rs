@@ -182,7 +182,10 @@ fn is_valid_keep_alive(val: &str) -> bool {
     if val.len() < 2 || val.len() > 12 {
         return false;
     }
-    let (num_part, unit) = val.split_at(val.len() - 1);
+    // The unit is one letter; anything longer there is not a time.
+    let Some((num_part, unit)) = val.split_at_checked(val.len().saturating_sub(1)) else {
+        return false;
+    };
     matches!(unit, "s" | "m" | "h") && num_part.parse::<u32>().map(|n| n <= 720).unwrap_or(false)
 }
 
@@ -395,8 +398,8 @@ fn is_qwen_3_5_from_show_payload(show_json: &Value) -> bool {
     if let Some(mf) = show_json.get("modelfile").and_then(|v| v.as_str()) {
         for line in mf.lines() {
             let trimmed = line.trim();
-            if trimmed.len() > 5
-                && trimmed[..5].eq_ignore_ascii_case("FROM ")
+            // `get`: a licence in the same file can have any letters at that place.
+            if trimmed.get(..5).is_some_and(|h| h.eq_ignore_ascii_case("FROM "))
                 && is_qwen_3_5_identifier(&trimmed[5..])
             {
                 return true;
@@ -3854,13 +3857,15 @@ impl AiManager {
                 (full_content.clone(), Default::default())
             };
 
-            if verified_content.len() > full_content.len() {
-                let appended = &verified_content[full_content.len()..];
+            // Only what was added after the same text goes on; anything else comes whole at the end.
+            if let Some(appended) = verified_content.strip_prefix(full_content.as_str())
+                && !appended.is_empty()
+            {
                 let _ = tx
                     .send(json!({ "type": "token", "delta": appended }).to_string() + "\n")
                     .await;
-                full_content = verified_content;
             }
+            full_content = verified_content;
 
             let total_ms = turn_started.elapsed().as_secs_f64() * 1000.0;
             let final_ttft = ttft_ms.unwrap_or(total_ms);
@@ -4191,7 +4196,7 @@ impl AiManager {
 fn normalize_pull_model_name(raw: &str) -> String {
     let mut s = raw.trim().to_string();
     for prefix in ["ollama pull ", "ollama run "] {
-        if s.len() > prefix.len() && s[..prefix.len()].eq_ignore_ascii_case(prefix) {
+        if s.get(..prefix.len()).is_some_and(|h| h.eq_ignore_ascii_case(prefix)) {
             s = s[prefix.len()..].trim().to_string();
         }
     }
@@ -5085,7 +5090,7 @@ mod tests {
                 async move {
                     let thinks = body["think"] == true;
                     let cut = body["messages"].to_string().contains("CUT-ME");
-                    log.lock().unwrap().push(body);
+                    log.lock().unwrap_or_else(|p| p.into_inner()).push(body);
                     let mut lines: Vec<String> = Vec::new();
                     if thinks {
                         lines.push(json!({"message": {"thinking": "Question one gives -1534952971 and question five has four letters. "}, "done": false}).to_string());
@@ -5150,7 +5155,7 @@ mod tests {
             "{tools}"
         );
         {
-            let sent = seen.lock().unwrap();
+            let sent = seen.lock().unwrap_or_else(|p| p.into_inner());
             assert_eq!((sent.len(), &sent[1]["think"]), (2, &json!(false)));
             assert!(
                 sent[0]["options"]["num_predict"].as_i64()

@@ -1861,6 +1861,7 @@ impl NexusEngine {
                     .and_then(|v| v.as_str())
                     .filter(|s| !s.trim().is_empty())
                 {
+                    settings::whole_path("The copy", p)?;
                     PathBuf::from(p)
                 } else {
                     let s = self.settings.get()?;

@@ -210,7 +210,7 @@ impl TempMailEngine {
     }
 
     fn lock_for_mailbox(&self, mailbox_id: &str) -> Arc<AsyncMutex<()>> {
-        let mut guard = self.sync_locks.lock().unwrap();
+        let mut guard = self.sync_locks.lock().unwrap_or_else(|p| p.into_inner());
         guard
             .entry(mailbox_id.to_string())
             .or_insert_with(|| Arc::new(AsyncMutex::new(())))
@@ -925,7 +925,7 @@ impl TempMailEngine {
 
         // Stop realtime worker if it belonged to this mailbox
         {
-            let mut guard = self.realtime_worker.lock().unwrap();
+            let mut guard = self.realtime_worker.lock().unwrap_or_else(|p| p.into_inner());
             if guard
                 .as_ref()
                 .map(|w| w.mailbox_id == req.mailbox_id)
@@ -1070,7 +1070,7 @@ impl TempMailEngine {
     // =========================================================================
 
     fn stop_realtime_listener(&self) {
-        let mut guard = self.realtime_worker.lock().unwrap();
+        let mut guard = self.realtime_worker.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(handle) = guard.take() {
             let _ = handle.cancel_tx.send(true);
         }
@@ -1088,7 +1088,7 @@ impl TempMailEngine {
         }
 
         {
-            let mut guard = self.realtime_worker.lock().unwrap();
+            let mut guard = self.realtime_worker.lock().unwrap_or_else(|p| p.into_inner());
             if let Some(ref existing) = *guard {
                 if existing.mailbox_id == mbx.id && existing.mode == desired_mode {
                     return;
@@ -1707,7 +1707,7 @@ mod tests {
                                 json!({ "data": { "introduceSession": { "id": "sess_recovered" } } })
                             }
                         } else if q.contains("restoreAddress") {
-                            *rc.lock().unwrap() += 1;
+                            *rc.lock().unwrap_or_else(|p| p.into_inner()) += 1;
                             json!({
                                 "data": {
                                     "restoreAddress": {
@@ -1821,7 +1821,7 @@ mod tests {
             .unwrap();
 
         let synced = engine.sync_mailbox(&created.mailbox.id).await.unwrap();
-        assert_eq!(*restored_calls.lock().unwrap(), 1);
+        assert_eq!(*restored_calls.lock().unwrap_or_else(|p| p.into_inner()), 1);
         assert_eq!(synced.mailbox.address, "nxtest777@10mail.org");
         assert_eq!(synced.new_messages.len(), 1);
         assert_eq!(
@@ -1880,7 +1880,7 @@ mod tests {
                 tokio::spawn(async move {
                     let mut buf = [0u8; 2048];
                     let _ = sock.read(&mut buf).await;
-                    *h.lock().unwrap() += 1;
+                    *h.lock().unwrap_or_else(|p| p.into_inner()) += 1;
                     let body = serde_json::to_vec(&serde_json::json!({
                         "hydra:member": [{ "domain": "cached-tm.test", "isActive": true }]
                     }))
@@ -1923,20 +1923,20 @@ mod tests {
 
         let d1 = registry.refresh_catalog(false).await;
         assert!(d1.iter().any(|d| d.domain == "cached-tm.test"));
-        assert_eq!(*hits.lock().unwrap(), 1);
+        assert_eq!(*hits.lock().unwrap_or_else(|p| p.into_inner()), 1);
 
         // Second non-forced call within 5-minute TTL must serve from memory with 0 new HTTP hits!
         let d2 = registry.refresh_catalog(false).await;
         assert!(d2.iter().any(|d| d.domain == "cached-tm.test"));
         assert_eq!(
-            *hits.lock().unwrap(),
+            *hits.lock().unwrap_or_else(|p| p.into_inner()),
             1,
             "Cached domain catalog must not re-fetch within 5m TTL when force=false"
         );
 
         // Explicit force=true bypasses cache and re-fetches immediately
         let _ = registry.refresh_catalog(true).await;
-        assert_eq!(*hits.lock().unwrap(), 2);
+        assert_eq!(*hits.lock().unwrap_or_else(|p| p.into_inner()), 2);
     }
 
     /// Tiny path-prefix-routed HTTP stub shared by the fresh-pool adapter tests.
@@ -2424,7 +2424,7 @@ mod tests {
                             ]}
                         })
                     } else if q.contains("introduceSession") {
-                        *created_clone.lock().unwrap() += 1;
+                        *created_clone.lock().unwrap_or_else(|p| p.into_inner()) += 1;
                         json!({
                             "data": {
                                 "introduceSession": {

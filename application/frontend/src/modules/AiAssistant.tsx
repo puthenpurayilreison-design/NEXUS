@@ -116,6 +116,17 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
 
   const still = isMotionDisabled();
   const [listOpen, setListOpen] = useState(() => window.innerWidth > 1180);
+  const listRef = useRef<HTMLElement>(null);
+  /** In a narrow window the list lies over the chat, also over the button that opened it. */
+  const listOver = () => Boolean(listRef.current && getComputedStyle(listRef.current).position === 'absolute');
+  useEffect(() => {
+    if (!listOpen) return undefined;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && listOver() && !document.querySelector('[role="menu"], [role="dialog"]')) setListOpen(false);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [listOpen]);
   const [convSearch, setConvSearch] = useState('');
   const [humanize,setHumanize] = useState<string|null>(null);
   useHandoff('ai', h=>{if(h.intent==='humanize')setHumanize('');});
@@ -442,7 +453,8 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
       onDrop={(e) => { e.preventDefault(); setDragActive(false); if (e.dataTransfer.files?.length) void handleAttachFiles(e.dataTransfer.files); }}
     >
       <section className="nx-card ai-work" data-list={listOpen} data-over={dragActive || undefined}>
-        <aside className="ai-list" data-testid="ai-history-panel" inert={!listOpen}>
+        {listOpen && <button type="button" className="ai-list-shade" aria-label="Close the conversations" data-testid="ai-list-shade" onClick={() => setListOpen(false)} />}
+        <aside className="ai-list" ref={listRef} data-testid="ai-history-panel" inert={!listOpen}>
           <div>
             <label className="nx-field"><Search size={16} /><input data-testid="ai-conv-search-input" value={convSearch} onChange={(e) => setConvSearch(e.target.value)} placeholder="Search" aria-label="Search the conversations" /></label>
             <ul data-testid="ai-conv-list">
@@ -459,14 +471,14 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                       </form>
                     ) : (
                       <>
-                        <button type="button" onClick={() => { nexusAiStore.selectConversation(c.id); if (window.innerWidth < 900) setListOpen(false); }}>
+                        <button type="button" onClick={() => { nexusAiStore.selectConversation(c.id).catch(fail); if (listOver()) setListOpen(false); }}>
                           <strong>{ai.generating && ai.generatingConversationId === c.id ? <LoaderCircle size={13} className="animate-spin" /> : c.pinned ? <Pin size={13} /> : null}{c.title}</strong>
                           <small>{c.preview ? c.preview.replace(/[#*`>|]+/g, ' ').trim() : 'Empty'}</small>
                         </button>
                         <ActionMenu
                           label={`More for ${c.title}`}
                           actions={[
-                            { id: 'pin', label: c.pinned ? 'Do not keep on top' : 'Keep on top', icon: Pin, run: () => void nexusAiStore.renameConversation(c.id, c.title, !c.pinned) },
+                            { id: 'pin', label: c.pinned ? 'Do not keep on top' : 'Keep on top', icon: Pin, run: () => void nexusAiStore.renameConversation(c.id, c.title, !c.pinned).catch(fail) },
                             { id: 'name', label: 'Rename', icon: Pencil, run: () => { setRenamingConvId(c.id); setRenameDraft(c.title); } },
                             { id: 'delete', label: 'Delete', icon: Trash2, danger: true, apart: true, run: () => setDeleteConvTarget({ id: c.id, title: c.title }) },
                           ]}
@@ -580,7 +592,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                               {m.content.trim() && tool('Humanize', <PenLine size={15}/>, ()=>setHumanize(m.content), 'ai-msg-humanize')}
                           {tool('Copy', copiedMsgId === m.id ? <Check size={15} /> : <Copy size={15} />, () => copyMsg(m))}
                               {!ai.generating && tool('Change and ask again', <Pencil size={15} />, () => { setEditingMsgId(m.id); setEditMsgDraft(m.content); }, 'ai-msg-edit-btn')}
-                              {!ai.generating && tool('Delete', <Trash2 size={15} />, () => void nexusAiStore.deleteMessage(m.conversation_id, m.id), 'ai-msg-delete-btn')}
+                              {!ai.generating && tool('Delete', <Trash2 size={15} />, () => void nexusAiStore.deleteMessage(m.conversation_id, m.id).catch(fail), 'ai-msg-delete-btn')}
                             </footer>
                           </>
                         )}
@@ -603,7 +615,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                           {m.content.trim() && tool('Humanize', <PenLine size={15}/>, ()=>setHumanize(m.content), 'ai-msg-humanize')}
                           {tool('Copy', copiedMsgId === m.id ? <Check size={15} /> : <Copy size={15} />, () => copyMsg(m), 'ai-msg-copy-btn')}
                           {!ai.generating && tool('Answer again', <RotateCcw size={15} />, () => void nexusAiStore.regenerateMessage(m.id).catch(fail), 'ai-msg-regenerate-btn')}
-                          {!ai.generating && tool('Delete', <Trash2 size={15} />, () => void nexusAiStore.deleteMessage(m.conversation_id, m.id), 'ai-msg-delete-btn')}
+                          {!ai.generating && tool('Delete', <Trash2 size={15} />, () => void nexusAiStore.deleteMessage(m.conversation_id, m.id).catch(fail), 'ai-msg-delete-btn')}
                           {!ai.generating && (m.status === 'cancelled' || m.status === 'interrupted') && m.content.trim() && <button type="button" className="rw-btn" data-testid="ai-msg-continue-btn" onClick={() => void nexusAiStore.continueMessage(m.id).catch(fail)}>Go on from here</button>}
                           <small data-testid="ai-msg-model-label" title={m.stats?.tokens_per_sec ? `${m.stats.tokens_per_sec} tokens per second` : undefined}>{m.status === 'cancelled' ? 'Stopped. ' : m.status === 'interrupted' ? 'Not finished. ' : ''}{m.metadata?.model_used || m.model}</small>
                         </footer>
@@ -721,7 +733,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                 <input className="rw-input" data-testid="ai-memory-content-input" aria-label="What to know" placeholder="What to know" value={memContentDraft} onChange={(e) => setMemContentDraft(e.target.value)} />
                 <button type="submit" className="rw-btn" data-testid="ai-memory-add-btn" disabled={!memKeyDraft.trim() || !memContentDraft.trim()}>Add</button>
               </form>
-              {ai.memories.map((x) => <Row key={x.id} title={x.key} note={x.content}>{tool(`Forget ${x.key}`, <Trash2 size={16} />, () => void nexusAiStore.deleteMemory(x.id))}</Row>)}
+              {ai.memories.map((x) => <Row key={x.id} title={x.key} note={x.content}>{tool(`Forget ${x.key}`, <Trash2 size={16} />, () => void nexusAiStore.deleteMemory(x.id).catch(fail))}</Row>)}
               {ai.memories.length > 1 && <Row title="Forget everything"><button type="button" className="rw-btn tm-red" data-testid="ai-memory-clear-btn" onClick={() => nexusAiStore.clearMemories().catch(fail)}>Forget</button></Row>}
             </Group>
           )}

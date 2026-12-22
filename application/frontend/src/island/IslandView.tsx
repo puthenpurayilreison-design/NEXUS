@@ -224,7 +224,7 @@ export const IslandView: React.FC = () => {
           className="nx-island"
           data-testid="live-island"
           aria-expanded={open}
-          aria-label={view.mode === 'alert' ? `${m.title}. Put it away` : `Going on: ${m.title}`}
+          aria-label={view.mode === 'alert' ? `${m.title.replace(/[.!]$/, '')}. Put it away` : `Going on: ${m.title}`}
           tabIndex={mode === 'off' ? -1 : 0}
           onPointerDown={(e) => { from.current = { y: e.clientY }; press(0.95); }}
           onPointerUp={(e) => { press(1); if (from.current && from.current.y - e.clientY > 14) island.dismiss(); from.current = null; }}

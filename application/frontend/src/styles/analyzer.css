@@ -89,6 +89,8 @@
 .pc-chip em::after { content: ''; position: absolute; inset: 8px; border-radius: 3px; background: color-mix(in srgb, var(--c) 65%, transparent); }
 .pc-kinds { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .pc-kinds > span { display: flex; flex-direction: column; gap: 5px; flex-basis: 0; }
+/* Every row of cores keeps room for its number; the rest of the height is shared by rows. */
+.pc-kinds .pc-cells { min-height: calc(var(--rows) * 33px); }
 .pc-kinds small { font-size: var(--t-2); color: var(--text-muted); }
 /* On its own line, under the facts: pulled up over them (-58px) the toggle
    ended up on top of the last fact ("10 (16 threads)") on wide panels. */

@@ -4,9 +4,31 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.67 (attuale)
+## 1.0.0.68 (attuale)
 
-### Novità
+Caccia ai bug su tutta l'app. Contiene anche il primo pezzo della 1.0.0.67, che non è mai uscita da sola.
+
+### Correzioni del motore
+
+- **Un errore interno non rompe più il resto:** prima un solo crash poteva lasciare fermi Temp Mail, Temp Number o l'intero database fino al riavvio. Ora quel comando risponde con un messaggio e il resto continua.
+- **Lavori mai più bloccati:** conversioni, compressioni, download e invii che si fermano per un errore interno risultano falliti con il motivo, non "in corso" per sempre.
+- **Download ripreso:** se nel frattempo il file sul server è cambiato, si ricomincia da capo invece di unire due metà diverse in un file rotto.
+- **Download e file con lo stesso nome:** un file comparso durante il download non viene più sovrascritto, né cancellato se annulli.
+- **Cartelle:** nelle Impostazioni serve il percorso completo; `Musica` da solo veniva creata accanto al programma.
+- **NEXUS AI:** niente crash con lettere accentate nel tempo di memoria del modello, nei nomi dei modelli e nelle licenze; una risposta corretta dalla verifica arriva intera.
+- Corretti altri tagli di testo a metà di una lettera (NEXUS LIVE, link dei media, colori di QR e PDF, domande di scienze).
+
+### Correzioni visive
+
+- **PC Analyzer:** ogni core torna leggibile con la sua percentuale; prima i core veloci erano righe schiacciate.
+- **NEXUS AI:** in una finestra media l'elenco delle chat copriva il pulsante per chiuderlo. Ora si chiude con un clic fuori, con Esc o scegliendo una chat.
+- **Azioni che non riescono:** ogni azione fatta a mano che fallisce dice il motivo (fissare una chat o cancellare un messaggio restavano muti).
+- **Home:** la riga "10 cores, 4.0 GHz" non è più tagliata.
+- **Living Art:** niente cerchio vuoto mentre un mondo 3D si prepara; gli storni fermi sono uno stormo, non un quadrato.
+- **Transfers:** la scritta "Service" ha la misura delle altre.
+- **Senza scheda grafica:** le animazioni 3D degli strumenti non partono, così la pagina non si blocca durante un download.
+
+### Novità (primo pezzo della 1.0.0.67)
 
 - **Living Art, mondi in 3D:** tre scene nuove. Il **lupo** cammina sulla neve sotto la fase vera della Luna, segue il puntatore e ulula al clic; il **buco nero** piega davvero la luce e inghiotte le stelle lanciate col clic; l'**orologio** segna l'ora giusta con ingranaggi dai rapporti reali e si smonta al clic.
 - **Living Art a tutta finestra:** un clic sulla scena della Home la apre in grande; frecce per cambiare scena, Esc per tornare.

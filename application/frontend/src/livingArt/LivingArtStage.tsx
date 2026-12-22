@@ -66,6 +66,12 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
   });
   const [failed, setFailed] = useState(false);
   const [shown, setShown] = useState(false);
+  // A world that takes a moment to be made: its sky is there meanwhile, never an empty circle.
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setLate(true), 500);
+    return () => window.clearTimeout(t);
+  }, []);
 
   // The picture lives in a box of its own that is moved, not made again, between Home and
   // the full window: the same scene goes on, and the small circle grows into the page.
@@ -210,7 +216,7 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
       data-testid="living-art-section"
       aria-label={`Living Art — ${meta.label}`}
     >
-      <div className={`la-artwork ${sizeClass}`} data-shown={shown || undefined} ref={slot}>
+      <div className={`la-artwork ${sizeClass}`} data-shown={shown || late || undefined} ref={slot}>
         <button type="button" className="la-open" aria-label={`Open ${meta.label} in the whole window`} data-testid="la-open" onClick={() => show(true)} />
       </div>
       {createPortal(
@@ -224,6 +230,7 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
           role="img"
           aria-label={`${meta.label}: ${meta.subtitle}`}
           onClick={full ? undefined : () => show(true)}
+          style={isWorld(ui.sceneId) ? { background: `linear-gradient(${WORLDS[ui.sceneId].flat[0]}, ${WORLDS[ui.sceneId].flat[1]})` } : undefined}
         >
           <canvas ref={canvasRef} className="la-canvas" data-testid="living-art-canvas" aria-hidden="true" />
           <canvas ref={glCanvasRef} className="la-canvas la-gl-canvas" data-testid="nvt-gl-canvas" aria-hidden="true" />

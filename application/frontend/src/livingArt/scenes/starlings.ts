@@ -33,7 +33,10 @@ export class StarlingsScene implements LaScene {
     const n = particleBudget(260, s.tier, s.intensity);
     this.birds = Array.from({ length: n }, () => {
       const a = this.rnd() * TAU;
-      return { x: s.w * (0.42 + 0.16 * this.rnd()), y: s.h * (0.34 + 0.12 * this.rnd()), vx: Math.cos(a) * 40, vy: Math.sin(a) * 40, ph: this.rnd() * TAU };
+      // Already a flock when it opens (and in the still picture): a bent, thinning cloud, not a box.
+      const u = (this.rnd() + this.rnd() + this.rnd()) / 1.5 - 1;
+      const off = ((this.rnd() + this.rnd() + this.rnd()) / 1.5 - 1) * (1.15 - Math.abs(u));
+      return { x: s.w * (0.5 + 0.3 * u), y: s.h * (0.38 + 0.07 * Math.sin(u * 3.1 + 0.5) + 0.12 * off), vx: Math.cos(a) * 40, vy: Math.sin(a) * 40, ph: this.rnd() * TAU };
     });
   }
 

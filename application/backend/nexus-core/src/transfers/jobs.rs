@@ -190,7 +190,7 @@ impl Jobs {
         tokio::spawn(async move {
             let result = tokio::select! {
                 _ = rx => Err(NexusError::Cancelled),
-                res = t.upload(file,&name,size,service,&expiry,key.as_ref().map(|k| k.as_str()),sent) => res,
+                res = crate::error::guarded(t.upload(file,&name,size,service,&expiry,key.as_ref().map(|k| k.as_str()),sent)) => res,
             };
             match result {
                 Ok(receipt) => {

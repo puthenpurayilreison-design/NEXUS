@@ -1523,7 +1523,7 @@ fn embedded_source_platform(url: &Url) -> Option<&'static str> {
 /// Filename from a RFC 6266 `response-content-disposition` / `Content-Disposition`
 /// query/header value (`attachment; filename="Permafrost.2026....mkv"`).
 fn filename_from_disposition(value: &str) -> Option<String> {
-    let lower = value.to_lowercase();
+    let lower = value.to_ascii_lowercase(); // same length: the place found is used on `value`
     let idx = lower.find("filename")?;
     let rest = &value[idx..];
     let after_eq = rest.split_once('=').map(|(_, r)| r)?.trim();

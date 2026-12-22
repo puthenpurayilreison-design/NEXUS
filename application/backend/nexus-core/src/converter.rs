@@ -329,6 +329,7 @@ impl ConverterManager {
             .filter(|s| !s.trim().is_empty())
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(&settings.conversion_output_dir));
+        crate::settings::whole_path("Folder for the result", &dir.to_string_lossy())?;
         std::fs::create_dir_all(&dir)?;
         let name = crate::given_name(&src);
         let stem = Path::new(&name)
@@ -453,7 +454,7 @@ impl ConverterManager {
                 Err(NexusError::Cancelled)
             } else {
                 me.set_progress(&job.id, 0.0);
-                me.run(&job, rx).await
+                crate::error::guarded(me.run(&job, rx)).await
             };
             me.finish(&job, result);
             if let Ok(mut map) = me.cancel_tokens.lock() {

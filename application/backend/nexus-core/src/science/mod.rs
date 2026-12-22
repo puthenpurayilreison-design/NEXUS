@@ -41,7 +41,7 @@ pub(crate) struct Ask<'a> {
 
 impl<'a> Ask<'a> {
     pub fn new(raw: &'a str) -> Self {
-        let low = raw.to_lowercase();
+        let low = lower_same_length(raw);
         let it = is_italian(&low);
         Ask { raw, low, it }
     }
@@ -80,6 +80,20 @@ impl<'a> Ask<'a> {
     pub fn numbers(&self) -> Vec<f64> {
         numbers(&self.low)
     }
+}
+
+/// Small letters, each as long as it was: a place found here is the same place in the original.
+/// (`İ` or `ẞ` change length when made small, and a cut there would fall inside a letter.)
+pub(crate) fn lower_same_length(raw: &str) -> String {
+    raw.chars()
+        .map(|c| {
+            let mut small = c.to_lowercase();
+            match (small.next(), small.next()) {
+                (Some(l), None) if l.len_utf8() == c.len_utf8() => l,
+                _ => c,
+            }
+        })
+        .collect()
 }
 
 fn is_italian(low: &str) -> bool {

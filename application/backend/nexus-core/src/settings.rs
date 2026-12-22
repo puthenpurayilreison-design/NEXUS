@@ -309,6 +309,27 @@ impl AppSettings {
     }
 }
 
+/// `Musica` alone would be made next to the program, wherever that is, and nobody would find it.
+pub(crate) fn whole_path(label: &str, raw: &str) -> NexusResult<()> {
+    if Path::new(raw.trim()).is_absolute() {
+        return Ok(());
+    }
+    Err(NexusError::Validation(format!(
+        "{label}: write the whole path, for example {}.",
+        if cfg!(windows) { "D:\\Downloads" } else { "/home/me/Downloads" }
+    )))
+}
+
+fn settings_places(s: &AppSettings) -> NexusResult<()> {
+    whole_path("Download folder", &s.download_dir)?;
+    whole_path("Folder for conversions", &s.conversion_output_dir)?;
+    whole_path("Folder for copies", &s.backup_dir)?;
+    if !s.media_dir.trim().is_empty() {
+        whole_path("Media folder", &s.media_dir)?;
+    }
+    Ok(())
+}
+
 pub struct SettingsManager {
     db: Database,
     base_dir: PathBuf,
@@ -450,6 +471,7 @@ impl SettingsManager {
 
     pub fn save(&self, settings: &AppSettings) -> NexusResult<AppSettings> {
         settings.validate()?;
+        settings_places(&settings)?;
         std::fs::create_dir_all(&settings.download_dir).ok();
         std::fs::create_dir_all(settings.effective_media_dir()).ok();
         std::fs::create_dir_all(&settings.conversion_output_dir).ok();
