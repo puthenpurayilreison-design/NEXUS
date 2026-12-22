@@ -43,7 +43,8 @@ for (const sc of scenes) {
   const calm = [...by.alone].sort((x, y) => x - y)[Math.floor(by.alone.length * 0.9)];
   const top = Object.fromEntries(Object.entries(by).map(([m, v]) => [m, +Math.max(...v).toFixed(2)]));
   const few = by.alone.length < 45; // under 15 a second every step is big
-  const dark = Math.min(...all.map((x) => x[1])) / (all.map((x) => x[1]).sort((x, y) => x - y)[all.length >> 1] || 1);
+  // In the whole window the picture is wider and shows more of its dark background: that may be half as light, never black.
+  const dark = Math.min(...all.map((x) => (x[2] === 'full' ? x[1] / 0.65 : x[1]))) / (all.map((x) => x[1]).sort((x, y) => x - y)[all.length >> 1] || 1);
   is(Object.entries(top).every(([k, v]) => k === 'full' || few || v < Math.max(9, calm * 6)), `${sc}: no jumps${few ? ' (not judged here: too few pictures a second, see world_steps.mjs)' : ''}`, `normal ${calm.toFixed(2)}, worst ${JSON.stringify(top)}, frames ${all.length}`);
   is(dark > 0.6, `${sc}: never goes black`, dark.toFixed(2)); is(err.length === 0, `${sc}: no errors`, err[0] ?? '');
   // away and back, and from one scene to the next

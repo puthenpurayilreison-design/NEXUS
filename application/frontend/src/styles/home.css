@@ -286,3 +286,8 @@ html[data-user-motion-off='true'] :is(.nx-aring-arc, .home-tile-ring) { transiti
 @container home-panel (max-width: 1190px) { .home-dock { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); row-gap: 14px; } .home-dock-group { display: contents; } }
 @container home-panel (max-width: 620px) { .home-dock { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-inline: 8px; } }
 @container home-panel (max-width: 400px) { .home-dock { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Speeds get longer and shorter all the time: they never move what is around them. */
+.home-traffic { white-space: nowrap; }
+.home-activity .home-head { flex-wrap: nowrap; }
+@container home-panel (max-width: 330px) { .home-activity .home-traffic { font-size: var(--t-2); gap: 3px; } .home-activity .home-traffic svg + svg { margin-left: 4px; } .home-activity { padding-inline: 14px; } }

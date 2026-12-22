@@ -90,7 +90,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `App.tsx` | 1794 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `App.tsx` | 1795 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
 | `index.css` | 57 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
 | `main.tsx` | 46 | Start of the page: reads the theme before the first paint and mounts App. |
 | `navItems.ts` | 43 | The pages of NEXUS as they ship: the sidebar, search and the phone bar read this list. |
@@ -340,7 +340,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 102 | Glassmorphism. |
 | `home-widgets.css` | 120 | Widgets in Home (modules/home/Widgets.tsx): small is one square, medium two, large four. |
-| `home.css` | 289 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
+| `home.css` | 294 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
 | `humanizer.css` | 49 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `imgworkshop.css` | 148 | NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right. |
 | `island.css` | 96 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
@@ -467,7 +467,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ai.rs` | 5194 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `analyzer.rs` | 4113 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 462 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
-| `cleaner.rs` | 6595 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
+| `cleaner.rs` | 6596 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
 | `clipboard.rs` | 200 | passwords on the clipboard. |
 | `compressor.rs` | 2909 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
 | `converter.rs` | 1289 | File converter. |
@@ -576,7 +576,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `island.mjs` | 37 | The island: first its engine alone with a clock of our own, then the real page. |
 | `jelly.mjs` | 2 | Helper of the tests |
 | `lib.mjs` | 30 | Pictures are only for looking at: a slow machine must not fail the test because of one. |
-| `living.mjs` | 64 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
+| `living.mjs` | 65 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
 | `look.mjs` | 16 | Pages with made-up data. |
 | `media_anim.mjs` | 10 | What the stage does, frame by frame, when the address of a platform is typed. |
 | `media_api.mjs` | 65 | engine job through the throttled server |
@@ -897,4 +897,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-464 files, 160,845 lines. Made from the code of version 1.0.0.70.
+464 files, 160,853 lines. Made from the code of version 1.0.0.70.

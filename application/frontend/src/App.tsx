@@ -1003,7 +1003,8 @@ export const App: React.FC = () => {
   // ("Send with a link", "Make a PDF") changed nothing, because the address was already that.
   useEffect(() => {
     const { hash, pathname, search } = window.location;
-    if (hash && resolveRouteFromHash(hash).moduleId !== pendingModule) window.history.replaceState(null, '', `${pathname}${search}#${pendingModule}`);
+    const there = hash ? resolveRouteFromHash(hash).moduleId : null; // an address that is no page is left alone
+    if (there && there !== pendingModule) window.history.replaceState(null, '', `${pathname}${search}#${pendingModule}`);
   }, [pendingModule]);
 
   // r31.1: modules living inside the collapsible OTHER section auto-expand it

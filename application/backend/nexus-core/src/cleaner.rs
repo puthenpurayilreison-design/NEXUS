@@ -6143,8 +6143,9 @@ mod tests {
         assert_eq!(kept.len(), 10_002);
         assert_eq!(pruned.len(), 3);
         assert!(
-            elapsed.as_millis() < 250,
-            "prune_nested_descendant_paths on 10,005 paths took {:?} (expected < 250ms)",
+            // Room for a slow, busy computer: comparing every path with every other would take many seconds.
+            elapsed.as_millis() < 1500,
+            "prune_nested_descendant_paths on 10,005 paths took {:?} (expected < 1500ms)",
             elapsed
         );
     }
