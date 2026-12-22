@@ -1,0 +1,15 @@
+  ok it shows the nearest event by itself
+  ok a nearer one takes its place at once
+  ok the wheel goes on to the one after it
+  ok added and kept (next/medium ring/small ring/medium list/large)
+  ok in their order (Dentist,Physics test,Christmas holidays,Ferry,Trip to Lisbon)
+  ok holding one lifts it, and all can be moved
+  ok moved to the first place (ring/small next/medium ring/medium list/large)
+  ok it lies where it was let go
+  ok pulling the corner makes it large
+  ok a tap chooses another countdown
+  ok one taken away (next/large ring/medium list/large)
+  ok still there the next time
+  ok a tap opens it large
+  ok fits a phone
+14 ok, 0 failed

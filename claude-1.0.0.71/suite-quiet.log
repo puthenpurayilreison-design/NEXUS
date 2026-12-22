@@ -1,0 +1,27 @@
+home: drawing process 319% of a core, chart drawn 5/s, frames asked 4/s, endless none, blurred 1% of the window
+  ok   home: nothing moves without a reason 
+  ok   home: little blur 1%
+  ok   home: the window sleeps between two drawings 4/s
+  ok   home: the chart draws only what can be seen 5/s
+analyzer: drawing process 356% of a core, chart drawn 9/s, frames asked 5/s, endless none, blurred 1% of the window
+  ok   analyzer: nothing moves without a reason 
+  ok   analyzer: little blur 1%
+  ok   analyzer: the window sleeps between two drawings 5/s
+  ok   analyzer: the chart draws only what can be seen 9/s
+media: drawing process 0% of a core, chart drawn 0/s, frames asked 0/s, endless none, blurred 1% of the window
+  ok   media: nothing moves without a reason 
+  ok   media: little blur 1%
+  ok   media: the window sleeps between two drawings 0/s
+  ok   media: the chart draws only what can be seen 0/s
+settings: drawing process 0% of a core, chart drawn 0/s, frames asked 0/s, endless none, blurred 1% of the window
+  ok   settings: nothing moves without a reason 
+  ok   settings: little blur 1%
+  ok   settings: the window sleeps between two drawings 0/s
+  ok   settings: the chart draws only what can be seen 0/s
+vault: drawing process 27% of a core, chart drawn 0/s, frames asked 0/s, endless none, blurred 1% of the window
+  ok   vault: nothing moves without a reason 
+  ok   vault: little blur 1%
+  ok   vault: the window sleeps between two drawings 0/s
+  ok   vault: the chart draws only what can be seen 0/s
+
+20 ok, 0 failed
