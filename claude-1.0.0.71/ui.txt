@@ -1,0 +1,4 @@
+count NAME button.nx-win-do at 263,67   [8 times, e.g. 390/nexus-dark]
+count OVER "2" / "days" span.nx-digit   [16 times, e.g. 1440/nexus-dark]
+
+2 things to look at, 672 pictures
