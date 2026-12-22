@@ -1,3 +1,0 @@
-analyzer EDGE main is 16px too wide   [8 times, e.g. 390/nexus-dark]
-
-1 things to look at, 678 pictures
