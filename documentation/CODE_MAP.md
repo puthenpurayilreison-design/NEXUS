@@ -406,7 +406,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `scenes/textureKit.ts` | 573 | Living Art texture kit — procedurally generated, horizontally-wrapping textures for celestial bodies and clouds. |
 | `scenes/whale.ts` | 251 | Living Art — Humpback. |
 | `worlds/blackhole.ts` | 176 | Black hole: every pixel follows its own ray of light on the curved path that a mass bends (Schwarzschild, radius 1), so the ring, the far side of the disc seen above and below, and the brighter side t |
-| `worlds/clockwork.ts` | 452 | Clockwork: the works of a watch that is right. |
+| `worlds/clockwork.ts` | 462 | Clockwork: the works of a watch that is right. |
 | `worlds/kit.ts` | 563 | What every world of Living Art is built with: the contract, the real sky of this moment, ground, falling things, light, and an animal that lives in the scene. |
 | `worlds/list.ts` | 33 | The worlds of Living Art: scenes made in real 3D, each in its own file and loaded only when it is chosen. |
 | `worlds/plants.ts` | 69 | Trees shared by the worlds: pines, each a trunk and tiers of drooping boughs, drawn in one go. |
@@ -522,7 +522,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `island.mjs` | 37 | The island: first its engine alone with a clock of our own, then the real page. |
 | `jelly.mjs` | 2 | Helper of the tests |
 | `lib.mjs` | 30 | Pictures are only for looking at: a slow machine must not fail the test because of one. |
-| `living.mjs` | 63 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
+| `living.mjs` | 64 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
 | `look.mjs` | 16 | Pages with made-up data. |
 | `media_anim.mjs` | 10 | What the stage does, frame by frame, when the address of a platform is typed. |
 | `media_api.mjs` | 65 | engine job through the throttled server |
@@ -814,4 +814,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-402 files, 151,137 lines. Made from the code of version 1.0.0.67.
+402 files, 151,148 lines. Made from the code of version 1.0.0.67.

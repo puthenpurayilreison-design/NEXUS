@@ -10,6 +10,8 @@ import { castShadows, follow, studioLight, TAU } from './kit';
 
 const clockwork: WorldBuilder = async (kit): Promise<World> => {
   const { THREE } = kit;
+  // Without a graphics card: plain metal, corners with one cut, teeth with three points.
+  const lean = kit.tier === 'low';
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
   await studioLight(kit, scene, 0.8);
@@ -21,9 +23,12 @@ const clockwork: WorldBuilder = async (kit): Promise<World> => {
   castShadows(kit, key, 2.7);
   const rim = new THREE.PointLight('#7fb2ff', 14, 20);
   rim.position.set(4.5, -3, 3);
-  scene.add(rim);
+  if (!lean) scene.add(rim);
 
-  const metal = (color: string, rough: number, o: T.MeshPhysicalMaterialParameters = {}): T.MeshPhysicalMaterial => kit.own(new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: rough, ...o }));
+  const metal = (color: string, rough: number, o: T.MeshStandardMaterialParameters = {}): T.MeshStandardMaterial => {
+    const { bumpMap, bumpScale, ...rest } = o;
+    return kit.own(new THREE.MeshStandardMaterial({ color, metalness: 1, roughness: rough, ...(lean ? rest : o) }));
+  };
   const grain = kit.own(perlage(THREE));
   const stripes = kit.own(geneva(THREE));
   const brass = metal('#c8913a', 0.24), gold = metal('#eebb62', 0.16), steel = metal('#dfe4ec', 0.17);
@@ -46,7 +51,7 @@ const clockwork: WorldBuilder = async (kit): Promise<World> => {
     return o;
   };
   const ex = (s: T.Shape, depth: number, bevel = 0.012, curve = 10): T.ExtrudeGeometry => {
-    const g = kit.own(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: curve }));
+    const g = kit.own(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: lean ? 1 : 2, curveSegments: lean ? Math.ceil(curve / 3) : curve }));
     g.translate(0, 0, -depth / 2);
     return g;
   };
@@ -60,11 +65,16 @@ const clockwork: WorldBuilder = async (kit): Promise<World> => {
       const pt = (rr: number, k: number): [number, number] => [Math.cos(a + p * k) * rr, Math.sin(a + p * k) * rr];
       if (i === 0) s.moveTo(...pt(r - ded, -0.3));
       else s.lineTo(...pt(r - ded, -0.3));
-      s.lineTo(...pt(r, -0.24));
-      s.lineTo(...pt(r + add * 0.7, -0.13));
-      s.lineTo(...pt(r + add, 0));
-      s.lineTo(...pt(r + add * 0.7, 0.13));
-      s.lineTo(...pt(r, 0.24));
+      if (lean) {
+        s.lineTo(...pt(r + add * 0.9, -0.1));
+        s.lineTo(...pt(r + add * 0.9, 0.1));
+      } else {
+        s.lineTo(...pt(r, -0.24));
+        s.lineTo(...pt(r + add * 0.7, -0.13));
+        s.lineTo(...pt(r + add, 0));
+        s.lineTo(...pt(r + add * 0.7, 0.13));
+        s.lineTo(...pt(r, 0.24));
+      }
       s.lineTo(...pt(r - ded, 0.3));
     }
     s.closePath();

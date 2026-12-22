@@ -39,6 +39,7 @@ for (const sc of scenes) {
   await mark('theme'); await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.waitForTimeout(900); await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'light')); await p.waitForTimeout(900);
   const seen = await p.evaluate(() => window.__stop()); const all = seen; const by = {};
   for (const [d, light, m] of all) { (by[m] ??= []).push(d); }
+  is((by.alone ??= []).length > 0, `${sc}: draws while nobody touches it`); if (!by.alone.length) by.alone.push(0);
   const calm = [...by.alone].sort((x, y) => x - y)[Math.floor(by.alone.length * 0.9)];
   const top = Object.fromEntries(Object.entries(by).map(([m, v]) => [m, +Math.max(...v).toFixed(2)]));
   const few = by.alone.length < 45; // under 15 a second every step is big
