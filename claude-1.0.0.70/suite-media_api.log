@@ -1,0 +1,80 @@
+engine {"ffmpeg_available":true,"ffmpeg_installable":false,"ffmpeg_version":"8.0.1-3ubuntu2","gallery_available":false,"gallery_installable":true,"gallery_version":null,"installing":null,"js_runtime":"node","js_runtime_version":"24.24.0","ytdlp_age_days":10,"ytdlp_available":true,"ytdlp_managed":false,"ytdlp_path":"/home/runner/.local/bin/yt-dlp","ytdlp_version":"2026.12.12"}
+  ok  engine versions are read
+# DASH (picture and sound apart)
+    127.0.0.1 | man | best-mp4:Best (720p):1280 × 720:H.264: ; res-720:720p:1280 × 720:H.264: ; res-360:360p:640 × 360:H.264: ; audio-mp3:MP3 320 kbps:Plays everywhere:: ; audio-m4a:M4A (AAC):Original track, no re-encoding:: ; audio-wav:WAV (PCM):Uncompressed, for editing::
+  ok  real tiers 720 and 360 only
+  ok  no invented 1080p
+    downloading:connecting downloading:downloading downloading:downloading:100 downloading:merging:100 downloading:finalizing:100 downloading:verifying:100 completed: | 640 × 360, H.264, 30 fps | /home/runner/work/NEXUS/NEXUS/.run/qa/mdata/Nexus-Videos/man.mp4 1366794
+  ok  DASH 360p completes
+  ok  the saved picture is really 360p
+  ok  the merge step is visible
+  ok  library quality is the real one
+  ok  a cover exists even without a thumbnail
+  ok  duration read from the file
+  ok  best = 720p
+# page with one video (JSON-LD)
+    Direct / Web Media | Tramonto a Ravenna | 127.0.0.1 | null | og-video:Original ; og-image:Cover image
+  ok  the engine reads the page
+    downloading:downloading downloading:downloading:0 downloading:downloading:100 completed: /home/runner/work/NEXUS/NEXUS/.run/qa/mdata/Nexus-Videos/Tramonto a Ravenna.mp4
+  ok  readable file name
+# audio with tags and cover
+    downloading:connecting downloading:tagging downloading:extracting_audio:100 downloading:tagging:100 downloading:finalizing:100 downloading:verifying:100 completed: /home/runner/work/NEXUS/NEXUS/.run/qa/mdata/Nexus-Videos/Canzone- però - live.mp3 
+  ok  mp3 saved
+  ok  m4a saved
+  ok  wav saved
+# direct files
+  ok  decoded title
+    downloading:downloading downloading:downloading:0 downloading:downloading:100 completed: /home/runner/work/NEXUS/NEXUS/.run/qa/mdata/Nexus-Videos/Il mio video è qui.mp4
+  ok  direct file keeps its name
+    downloading:waiting downloading:downloading:0 downloading:downloading:100 downloading:extracting_audio completed: /home/runner/work/NEXUS/NEXUS/.run/qa/mdata/Nexus-Videos/Il mio video è qui.mp3
+  ok  sound extracted from a direct video
+    folder: Canzone- però - live.m4a | Canzone- però - live.mp3 | Canzone- però - live.wav | Il mio video è qui.mp3 | Il mio video è qui.mp4 | Tramonto a Ravenna.mp4 | man (2).mp4 | man.mp4
+  ok  the intermediate video is gone
+  ok  no staging folder left
+# og:video and player pages
+    Direct / Web Media Video con og og-video:Original ; og-image:Cover image
+  ok  og:video page offers the file
+  ok  an embedded player is not offered as a file
+    No media was found on this page. The engine says: Unsupported URL: http://127.0.0.1:8899/player.html.
+# list
+  ok  list items
+  ok  two rows
+  ok    Primo film /home/runner/work/NEXUS/NEXUS/.run/qa/mdata/Nexus-Videos/Primo film.mp4
+  ok    Secondo film /home/runner/work/NEXUS/NEXUS/.run/qa/mdata/Nexus-Videos/Secondo film.mp4
+# cancel, retry, queue
+    live: [["downloading",38,4341760,11297457,1931226,3]]
+  ok  measured speed and percentage
+  ok  activity shows the job once
+  ok  direct download cancelled
+  ok  no partial left
+    states: downloading:downloading:0 downloading:downloading:0 queued:waiting:0 queued:waiting:0
+  ok  only two run at once
+  ok  two engine processes
+  ok  running engine job cancelled
+  ok  the next one starts
+  ok  no orphan process
+  ok  cancel all stops every process
+  ok  nothing active
+  ok  retry answers at once
+  ok  a deleted file is noticed
+  ok  download again works
+# batch
+  ok  batch answers at once
+     completed | clip360.mp4 | 360p | /home/runner/work/NEXUS/NEXUS/.run/qa/mdata/Nexus-Videos/clip360 (2).mp4
+     failed | 127.0.0.1/missing.mp4 | Best available | 127.0.0.1 answered HTTP 404.
+     completed | Tramonto a Ravenna | 720p | /home/runner/work/NEXUS/NEXUS/.run/qa/mdata/Nexus-Videos/Tramonto a Ravenna (2).mp4
+  ok  a wrong link fails alone
+  ok  titles are filled in
+# remove and clear
+  ok  row, file and cover removed
+  ok  clear keeps the running one
+  ok  settled states
+# speed limit
+    speed 580 KB/s
+  ok  the limit reaches the engine
+# picture limits
+    1080p 1920 × 804, H.264, 30 fps
+  ok  a 1920x804 film is 1080p
+# failure text
+
+48 ok, 0 failed
