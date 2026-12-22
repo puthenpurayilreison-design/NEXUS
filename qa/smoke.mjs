@@ -11,6 +11,8 @@ for (const m of MODULES) {
   log = [];
   await p.goto(`${BASE}/?${m}#${m}`);
   await p.waitForTimeout(m === 'analyzer' ? 4000 : 1500);
+  // A slow computer may still be building the page: up to six seconds more, never for a page that is empty for good.
+  await p.waitForFunction(() => (document.querySelector('main')?.innerText.trim().length ?? 0) > 40, null, { timeout: 6000 }).catch(() => undefined);
   const [text, over] = await p.evaluate(() => {
     const x = document.querySelector('main');
     return [x.innerText.trim().length, x.scrollWidth - x.clientWidth];

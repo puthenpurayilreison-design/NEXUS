@@ -330,7 +330,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `access.css` | 31 | What the system asks for on top of the theme (Apple: Reduce Transparency, Increase Contrast), and the marks of the browser in the colours of the theme. |
 | `ai.css` | 230 | NEXUS AI: one window, from the bar above to the bottom edge. |
-| `analyzer.css` | 278 | the drawing of the computer |
+| `analyzer.css` | 284 | the drawing of the computer |
 | `classic.css` | 56 | Apple Classic: the look of a Mac app. |
 | `cleaner.css` | 190 | System Cleaner |
 | `count.css` | 316 | NX COUNT (modules/NxCount.tsx). |
@@ -617,7 +617,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `sheet.py` | 8 | Helper of the tests |
 | `shot.mjs` | 16 | node shot.mjs <module> <theme-mode> <w>x<h> <out> [js-file/-] [wait] |
 | `slow.py` | 43 | tiny range-capable server with a speed limit: /slow/<kbps>/<file> |
-| `smoke.mjs` | 39 | Opens every page: no errors, nothing outside the edges, not empty. |
+| `smoke.mjs` | 41 | Opens every page: no errors, nothing outside the edges, not empty. |
 | `speed.mjs` | 8 | How long from a click to a page that can be used, and which questions to the engine are slow. |
 | `start.sh` | 10 | start.sh <port> <datadir> [webdir] -> prints pid |
 | `start3.sh` | 4 | Helper of the tests |
@@ -897,4 +897,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-464 files, 160,837 lines. Made from the code of version 1.0.0.70.
+464 files, 160,845 lines. Made from the code of version 1.0.0.70.
