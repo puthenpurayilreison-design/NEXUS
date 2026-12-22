@@ -97,6 +97,7 @@ export class LivingArtEngine {
   private fpsEma = 30;
   private frameEmaMs = 33;
   private badTimeAccum = 0;
+  private crawl = 0;
   private liveSeconds = 0;
   private resizeTimer = 0;
   /** The speed, dust and glow of the phase, followed softly: a new phase never shows as a step. */
@@ -613,7 +614,7 @@ export class LivingArtEngine {
     this.fpsEma = this.fpsEma * 0.95 + (1 / Math.max(dt, 1 / 240)) * 0.05;
     this.lastFrameAt = performance.now();
     this.startedOnce = true;
-    this.govern(dt);
+    this.govern(Math.min(1.5, dtRaw));
     this.maybeRotate(dt);
 
     try {
@@ -678,6 +679,16 @@ export class LivingArtEngine {
   private govern(dt: number): void {
     const la = this.opts.getSettings();
     if (la.quality !== 'auto' || this.opts.key === 'ambient' || this.tier === 'low') return;
+    // Hopeless (under 7 pictures a second, three in a row): straight to the lightest, or the whole app waits.
+    this.crawl = dt > 0.14 && !this.waiting3d() ? this.crawl + 1 : 0;
+    if (this.crawl >= 3 && this.liveSeconds > 1) {
+      this.crawl = 0;
+      this.badTimeAccum = 0;
+      this.liveSeconds = 0;
+      autoTier = 'low';
+      this.setTier('low');
+      return;
+    }
     this.liveSeconds += dt;
     if (this.liveSeconds < 4) return; // the app itself is still starting
     if (this.frameEmaMs > (isCalm() ? 60 : 30)) this.badTimeAccum += dt;

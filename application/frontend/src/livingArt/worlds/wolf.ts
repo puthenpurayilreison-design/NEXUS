@@ -56,7 +56,7 @@ const wolf: WorldBuilder = (kit): World => {
   const breath = makePuffs(kit);
   scene.add(breath.group);
 
-  const it = makeResident(kit, scene, 'wolf', { seed: 7, ground: height, from: [-3.1, -0.9], home: [0.1, 0], heading: 0.62, eye: 0.85, near: 3.2 });
+  const it = makeResident(kit, scene, 'wolf', { seed: 7, ground: height, from: [-3.1, -0.9], home: [0.42, 0], heading: 0.62, eye: 0.85, near: 3.2 });
   const howl = (): void => {
     const a = it.animal;
     if (!a) return;

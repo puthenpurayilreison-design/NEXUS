@@ -159,7 +159,7 @@ run_suite dl_real 900
 start_host 4173 "$QA/d-pages"
 run_suite pages 400 1
 run_suite credits 200 1
-run_suite living 1100 1  # 13 scenes since 1.0.0.63
+run_suite living 1500 1  # 17 scenes since 1.0.0.67
 run_suite analyzer 200 1
 run_suite quiet 300 1
 run_suite island 200 1

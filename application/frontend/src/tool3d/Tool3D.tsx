@@ -101,8 +101,9 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
         const dt = Math.min(0.05, raw);
         t += dt;
         frames += 1;
-        if (frames > 30) slow = raw > 0.06 ? slow + raw : Math.max(0, slow - raw);
-        if (slow > 5) {
+        // Under 16 pictures a second for two and a half seconds: this computer has better things to do.
+        if (frames > 4) slow = raw > 0.06 ? slow + raw : Math.max(0, slow - raw * 2);
+        if (slow > 2.5) {
           tooSlow = true;
           el.dataset.why = 'slow';
           over = true;

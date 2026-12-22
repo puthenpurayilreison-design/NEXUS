@@ -486,7 +486,7 @@ export function makeResident(
     ready: import('../../vendor/procedural-animals')
       .then(({ createAnimal, clearBuildCache }) => {
         kit.own({ dispose: clearBuildCache });
-        const make = (more: CreateAnimalOptions = {}): Promise<Animal> => createAnimal(species, { quality: kit.tier === 'high' ? 'high' : kit.tier === 'medium' ? 'medium' : 'low', ...o, position: from.clone().setY(ground(from.x, from.z)), heading: o.from ? Math.atan2(home.x - from.x, home.z - from.z) : (o.heading ?? 0), ...more });
+        const make = (more: CreateAnimalOptions = {}): Promise<Animal> => createAnimal(species, { quality: kit.tier === 'high' ? 'medium' : kit.tier === 'medium' ? 'low' : 'crowd', ...o, position: from.clone().setY(ground(from.x, from.z)), heading: o.from ? Math.atan2(home.x - from.x, home.z - from.z) : (o.heading ?? 0), ...more });
         // Built by workers; where those do not start, here, more slowly.
         return make().catch(() => make({ worker: false }));
       })
@@ -536,7 +536,9 @@ export function makeResident(
         glance -= f.dt;
         if (glance <= 0) {
           glance = 3 + kit.rnd() * 6;
-          want.set((kit.rnd() - 0.5) * 6, eye + (kit.rnd() - 0.4) * 1.2, (o.near ?? 3) * (0.4 + kit.rnd()));
+          // Only as far aside as the neck goes: beyond that the whole animal would turn away from us.
+          const side = (o.heading ?? 0) + (kit.rnd() - 0.5) * 1.5;
+          want.set(a.position.x + Math.sin(side) * 3, eye + (kit.rnd() - 0.4) * 1.1, a.position.z + Math.cos(side) * 3);
         }
       }
       look.lerp(want, follow(f.inside ? 5 : 1.6, f.dt));
