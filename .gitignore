@@ -63,3 +63,7 @@ qa/wine/*.log
 # Background-removal model: copied from node_modules at build (application/frontend/scripts/imgly-assets.mjs)
 application/frontend/public/imgly/
 application/frontend/web-bundle/imgly/
+
+# The animals of Living Art: "build" is a folder of their source.
+!application/frontend/src/vendor/procedural-animals/core/build/
+/qa/s43/
