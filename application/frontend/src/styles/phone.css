@@ -21,7 +21,7 @@
   html.nexus-touch .nx-theme-menu { max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px)); overflow-y: auto; }
 
   /* NEXUS AI like Messages: the conversation scrolls, the box to write in stays above the bar */
-  html.nexus-touch .ai-work { height: calc(100dvh - 72px - env(safe-area-inset-top, 0px) - var(--nexus-tabbar-h) - env(safe-area-inset-bottom, 0px)); min-height: 0; margin: -4px -14px 0; border-radius: 20px; }
+  html.nexus-touch .ai-work { height: calc(100dvh - 72px - env(safe-area-inset-top, 0px) - var(--nexus-tabbar-h) - env(safe-area-inset-bottom, 0px)); min-height: 0; margin: -4px -14px 0; border-radius: var(--r-lg); }
   html.nexus-touch .ai-composer { margin-bottom: 10px; }
 
   /* The bar at the bottom: every place fits, nothing to slide sideways */
@@ -29,9 +29,9 @@
   html.nexus-touch .nexus-tabbar-track { width: 100%; padding: 0 max(6px, env(safe-area-inset-left, 0px)) 0 max(6px, env(safe-area-inset-right, 0px)); gap: 0; }
   html.nexus-touch .nexus-tab-item { flex: 1 1 0; min-width: 0; padding: 0; }
   html.nexus-touch .nexus-tab-item > span:first-child { padding: 4px; }
-  html.nexus-touch .nexus-tab-label { font-size: 11px; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  html.nexus-touch .nexus-tab-label { font-size: var(--t-1); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   html.nexus-touch .nexus-tab-item[aria-current='page'] svg { transform: scale(1.06); }
-  html.nexus-touch:not([data-user-motion-off='true']) .nexus-tab-item svg { transition: transform 360ms cubic-bezier(0.2, 1.4, 0.35, 1); }
+  html.nexus-touch:not([data-user-motion-off='true']) .nexus-tab-item svg { transition: transform var(--d-3) var(--e-spring); }
 }
 
 /* Opened from the Home Screen: there is no Safari bar, the page goes under the status bar */

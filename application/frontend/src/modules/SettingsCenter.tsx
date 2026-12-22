@@ -1,5 +1,6 @@
 /** Settings page: appearance, living art, downloads, conversions, vault and privacy, and the rest. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, PanelLeft, RefreshCw, Smartphone, Sun } from 'lucide-react';
 import { SidebarEditor } from './settings/SidebarEditor';
@@ -356,7 +357,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
         <nav aria-label="Settings" className="st-nav nexus-card-standard">
           {SECTIONS.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" aria-current={id === at ? 'page' : undefined} data-testid={`settings-section-${id}`} onClick={(e) => { open(id); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: still ? 'auto' : 'smooth' }); }}>
-              {id === at && <motion.i layoutId="st-pill" className="st-pill" transition={still ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }} />}
+              {id === at && <motion.i layoutId="st-pill" className="st-pill" transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }} />}
               <Icon size={17} />
               <span>{label}</span>
             </button>
@@ -375,7 +376,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
               initial="from"
               animate="here"
               exit="gone"
-              transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 38 }}
+              transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
               className="st-section"
             >
               <h2>{title}</h2>

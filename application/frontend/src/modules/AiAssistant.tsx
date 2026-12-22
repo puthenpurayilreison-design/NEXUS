@@ -1,5 +1,6 @@
 /** NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { SPRING } from '../utils/motion';
 import { HumanizeDialog } from './HumanizeDialog';
 import { useHandoff } from '../utils/handoff';
 import { MyAis, useMyAiModels } from './MyAis';
@@ -451,7 +452,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                   const before = filteredConversations[i - 1];
                   const head = !before || dayOf(before.updated_at, before.pinned) !== day;
                   return [head && <motion.li key={day} className="ai-day" layout={still ? false : 'position'} exit={{ opacity: 0, transition: { duration: 0 } }}>{day}</motion.li>, (
-                  <motion.li key={c.id} layout={still ? false : 'position'} exit={still ? undefined : { opacity: 0, x: -24, transition: { duration: 0.14 } }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 480, damping: 42 }} data-testid="ai-conv-item" data-on={ai.activeConversationId === c.id || undefined}>
+                  <motion.li key={c.id} layout={still ? false : 'position'} exit={still ? undefined : { opacity: 0, x: -24, transition: { duration: 0.14 } }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }} data-testid="ai-conv-item" data-on={ai.activeConversationId === c.id || undefined}>
                     {renamingConvId === c.id ? (
                       <form onSubmit={(e) => { e.preventDefault(); if (renameDraft.trim()) nexusAiStore.renameConversation(c.id, renameDraft).then(() => setRenamingConvId(null)).catch(fail); }}>
                         <input className="rw-input" data-testid="ai-conv-rename-input" autoFocus aria-label="Name" value={renameDraft} onChange={(e) => setRenameDraft(e.target.value)} onBlur={() => setRenamingConvId(null)} onKeyDown={(e) => { if (e.key === 'Escape') setRenamingConvId(null); }} />
@@ -555,7 +556,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                   const busy = m.status === 'generating';
                   if (m.role === 'user') {
                     return (
-                      <motion.article key={m.id} data-testid="ai-msg-user" className="ai-mine" initial={still || Date.now() - new Date(m.created_at).getTime() > 4000 ? false : { opacity: 0, y: 26, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 32 }}>
+                      <motion.article key={m.id} data-testid="ai-msg-user" className="ai-mine" initial={still || Date.now() - new Date(m.created_at).getTime() > 4000 ? false : { opacity: 0, y: 26, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', ...SPRING.quick }}>
                         {m.attachments.length > 0 && (
                           <div className="ai-with">
                             {m.attachments.map((a) => a.kind === 'image' && a.preview_data_url

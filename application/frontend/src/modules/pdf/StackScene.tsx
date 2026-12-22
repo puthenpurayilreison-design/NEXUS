@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { SPRING } from '../../utils/motion';
 import { motion } from 'framer-motion';
 import { isMotionDisabled } from '../../utils/motion';
 
@@ -26,7 +27,7 @@ export const StackScene: React.FC<{ active: boolean }> = ({ active }) => {
     <div className="fw-scene pd-stack" aria-hidden="true">
       <div>
         {order.map((n) => (
-          <motion.span key={n} layout={still ? false : 'position'} transition={{ type: 'spring', stiffness: 190, damping: 22 }} className="fw-face" data-kind={KINDS[n]}>
+          <motion.span key={n} layout={still ? false : 'position'} transition={{ type: 'spring', ...SPRING.move }} className="fw-face" data-kind={KINDS[n]}>
             <i />
             <i />
             <i />

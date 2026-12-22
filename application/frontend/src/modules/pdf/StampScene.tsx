@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { SPRING } from '../../utils/motion';
 import { motion } from 'framer-motion';
 import { isMotionDisabled } from '../../utils/motion';
 
@@ -24,7 +25,7 @@ export const StampScene: React.FC<{ active: boolean }> = ({ active }) => {
           className="pd-stamp"
           initial={false}
           animate={on ? { scale: 1, opacity: 1, rotate: -18 } : { scale: 1.9, opacity: 0, rotate: -4 }}
-          transition={still ? { duration: 0 } : on ? { type: 'spring', stiffness: 420, damping: 20 } : { duration: 0.35 }}
+          transition={still ? { duration: 0 } : on ? { type: 'spring', ...SPRING.pop } : { duration: 0.35 }}
         >
           DRAFT
         </motion.span>

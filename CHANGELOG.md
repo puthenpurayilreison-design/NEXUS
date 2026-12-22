@@ -8,7 +8,12 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ### Novità
 
-- 
+- **Living Art, mondi in 3D:** tre scene nuove. Il **lupo** cammina sulla neve sotto la fase vera della Luna, segue il puntatore e ulula al clic; il **buco nero** piega davvero la luce e inghiotte le stelle lanciate col clic; l'**orologio** segna l'ora giusta con ingranaggi dai rapporti reali e si smonta al clic.
+- **Living Art a tutta finestra:** un clic sulla scena della Home la apre in grande; frecce per cambiare scena, Esc per tornare.
+- **Compressor:** una pressa 3D schiaccia il file seguendo l'avanzamento vero e alla fine lo lascia alto quanto pesa adesso rispetto a prima.
+- **Media Downloader:** la copertina si ricompone pezzo per pezzo, tanta quanta ne è arrivata, e alla fine vola nella Library.
+- **Un solo sistema grafico:** 8 misure di testo, 4 pesi, 5 angoli, 4 durate, 3 curve e 3 molle per tutta l'app (`styles/tokens.css`).
+- **PC lenti:** se il 3D va a scatti, gli strumenti tornano da soli al disegno piatto.
 
 ## 1.0.0.66
 

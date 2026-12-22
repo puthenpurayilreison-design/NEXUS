@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { SPRING } from '../../utils/motion';
 import { motion } from 'framer-motion';
 import { isMotionDisabled } from '../../utils/motion';
 
@@ -37,7 +38,7 @@ export const Dial: React.FC<{ typed: number; state: 'closed' | 'wrong' | 'open';
         <circle cx="100" cy="100" r="96" className="vt-dial-rim" />
         {/* A light for every character, up to a full turn; it runs round while the vault opens. */}
         <circle cx="100" cy="100" r="96" pathLength={100} className="vt-dial-light" style={{ strokeDasharray: state === 'open' ? '100 0' : busy ? '26 74' : `${Math.min(100, typed * 5)} 100` }} />
-        <motion.g animate={{ rotate: state === 'open' ? turn + 180 : turn }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 170, damping: 19 }} style={{ originX: '100px', originY: '100px' }}>
+        <motion.g animate={{ rotate: state === 'open' ? turn + 180 : turn }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }} style={{ originX: '100px', originY: '100px' }}>
           <circle cx="100" cy="100" r="84" className="vt-dial-disc" />
           {TICKS.map((i) => (
             <line key={i} x1="100" x2="100" y1="20" y2={i % 5 ? 26 : 31} transform={`rotate(${i * 6} 100 100)`} className={i % 5 ? 'vt-tick' : 'vt-tick vt-tick-long'} />
@@ -49,7 +50,7 @@ export const Dial: React.FC<{ typed: number; state: 'closed' | 'wrong' | 'open';
           d="M83 94V80a17 17 0 0 1 34 0v14"
           className="vt-shackle"
           animate={{ y: state === 'open' ? -9 : 0 }}
-          transition={still ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 17 }}
+          transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.pop }}
         />
         <rect x="74" y="92" width="52" height="42" rx="11" className="vt-body" />
         <path d="M100 107v10" className="vt-hole" />

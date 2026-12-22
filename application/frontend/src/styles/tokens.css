@@ -1,0 +1,42 @@
+/*
+ * The measures of NEXUS. Every size, weight, corner, time and curve comes from here; a value of
+ * its own needs a reason written next to it. Shown together on the Style page (#style).
+ */
+:root {
+  /* Text: eight sizes, four weights (400 text, 500 labels, 600 titles and buttons, 700 numbers and big titles). */
+  --t-1: 11px;
+  --t-2: 12px;
+  --t-3: 13px;
+  --t-4: 14px;
+  --t-5: 15px;
+  --t-6: 18px;
+  --t-7: 24px;
+  --t-8: 34px;
+
+  /* Corners: five, and the capsule. Something inside a corner takes the next one down: outer minus the gap. */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-full: 999px;
+
+  /* Space, in steps of four. */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+
+  /* Time: under the finger, small change, a panel, a page. */
+  --d-1: 150ms;
+  --d-2: 240ms;
+  --d-3: 380ms;
+  --d-4: 560ms;
+
+  /* Curves: arrives, goes from here to there, arrives and swings. */
+  --e-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --e-move: cubic-bezier(0.32, 0.72, 0, 1);
+  --e-spring: cubic-bezier(0.2, 1.4, 0.35, 1);
+}

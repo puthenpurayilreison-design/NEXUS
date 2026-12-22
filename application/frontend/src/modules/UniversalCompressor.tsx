@@ -1,5 +1,6 @@
 /** Compressor page: pictures, videos and PDFs made smaller, folders packed. Shared parts are in modules/files/. */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Files, Minimize2, Package, SplitSquareHorizontal } from 'lucide-react';
 import type { CompressionJob, CompressionPreset, ModuleId } from '../types/nexus';
@@ -20,6 +21,9 @@ import { HeldRow } from './files/HeldRow';
 import { JobList, said, useJobs, type FileJob, type Notify } from './files/JobList';
 import { fileKind } from '../components/QuickLook';
 import { PressScene } from './files/Scenes';
+import { Tool3D } from '../tool3d/Tool3D';
+import type { PressData } from '../tool3d/list';
+import { PressLive, usePressJob } from './files/PressLive';
 
 interface Props {
   onNavigate: (mod: ModuleId) => void;
@@ -174,7 +178,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
               <span className="fw-saved" title={`${formatBytes(saved)} saved`}>
                 <b>{Math.round(j.reduction_pct ?? 0)}% smaller</b>
                 <i>
-                  <motion.span initial={still ? false : { scaleX: 1 }} animate={{ scaleX: Math.max(0.02, now / j.original_bytes) }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 130, damping: 22, delay: 0.12 }} />
+                  <motion.span initial={still ? false : { scaleX: 1 }} animate={{ scaleX: Math.max(0.02, now / j.original_bytes) }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move, delay: 0.12 }} />
                 </i>
               </span>
             ) : undefined,
@@ -183,6 +187,8 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
     [jobs, still]
   );
 
+  const inPress = usePressJob(jobs);
+  const idle = useMemo<PressData>(() => ({ mode: over ? 'waiting' : 'idle', progress: null, left: null, ext: '', color: '#6fa8ff' }), [over]);
   const c = lastCompare.current;
   return (
     <div className="fw" data-testid="universal-compressor-module">
@@ -199,10 +205,20 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
         <FileNav value="compressor" onNavigate={onNavigate} />
       </div>
 
+      <PressLive job={inPress} />
+
       {held.length === 0 ? (
         <>
         <DropCard
-          scene={<PressScene waiting={over} />}
+          scene={
+            inPress ? (
+              <PressScene waiting={over} />
+            ) : (
+              <Tool3D id="press" data={idle} className="fw-press3d" testId="compressor-press">
+                <PressScene waiting={over} />
+              </Tool3D>
+            )
+          }
           title="Drop files or a folder anywhere on this page"
           text="Photos, films and PDFs get smaller one by one. A folder becomes one ZIP. Nothing leaves this computer, and your originals stay untouched."
           over={over !== null}
@@ -307,7 +323,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
               <div key={b.label} data-bar={b.label}>
                 <dt>{b.label}</dt>
                 <dd>
-                  <motion.i initial={still ? false : { scaleX: b.label === 'Now' ? 1 : 0 }} animate={{ scaleX: Math.max(0.01, b.share) }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 90, damping: 20, delay: b.label === 'Now' ? 0.15 : 0 }} />
+                  <motion.i initial={still ? false : { scaleX: b.label === 'Now' ? 1 : 0 }} animate={{ scaleX: Math.max(0.01, b.share) }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move, delay: b.label === 'Now' ? 0.15 : 0 }} />
                 </dd>
                 <dd>{formatBytes(b.value)}</dd>
               </div>

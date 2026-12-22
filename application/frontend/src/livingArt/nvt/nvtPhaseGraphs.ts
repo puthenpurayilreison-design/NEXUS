@@ -8,11 +8,20 @@
  * carry explicit tier requirements so the governor can skip them safely.
  */
 import type { LaSceneId } from '../laTypes';
+import { WORLD_IDS, type WorldId } from '../worlds/list';
 import type { NvtSceneGraph, NvtFusionId } from './nvtTypes';
 
 const g = (intro: string, phases: NvtSceneGraph['phases']): NvtSceneGraph => ({ intro, phases });
 
+/** The worlds make their own weather: they only breathe between calm and lively. */
+const worldGraph = (): NvtSceneGraph =>
+  g('calm', {
+    calm: { id: 'calm', label: 'Calm', mood: 'nexus-signature', intensity: 'ambient', duration: [24, 40], speedMul: 0.92, envMul: 0.9, fusion: null, next: [{ to: 'lively', weight: 5, style: 'dissolve', transition: [2.4, 3.8] }] },
+    lively: { id: 'lively', label: 'Lively', mood: 'nexus-signature', intensity: 'expressive', duration: [18, 30], speedMul: 1.12, envMul: 1.15, fusion: null, next: [{ to: 'calm', weight: 5, style: 'dissolve', transition: [2.6, 4.0] }] },
+  });
+
 export const NVT_PHASE_GRAPHS: Record<LaSceneId, NvtSceneGraph> = {
+  ...(Object.fromEntries(WORLD_IDS.map((id) => [id, worldGraph()])) as Record<WorldId, NvtSceneGraph>),
   /* ------------------------------------------------------------ jellyfish */
   jellyfish: g('deep-stillness', {
     'deep-stillness': {

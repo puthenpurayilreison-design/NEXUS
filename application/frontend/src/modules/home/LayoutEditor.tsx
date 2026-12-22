@@ -1,4 +1,5 @@
 import React from 'react';
+import { SPRING } from '../../utils/motion';
 import { Reorder, useDragControls } from 'framer-motion';
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 import type { DashboardWidgetConfig } from '../../types/nexus';
@@ -29,7 +30,7 @@ const Row: React.FC<{
       dragListener={false}
       dragControls={drag}
       className="home-edit-row"
-      transition={isMotionDisabled() ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 36 }}
+      transition={isMotionDisabled() ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
       whileDrag={{ scale: 1.02 }}
     >
       <span

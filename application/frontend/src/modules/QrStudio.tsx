@@ -1,5 +1,6 @@
 /** QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Camera,
@@ -523,7 +524,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
             <div className="qr-code" data-clear={clear}>
               <AnimatePresence mode="popLayout" initial={false}>
                 {made ? (
-                  <motion.div key="code" initial={still ? false : { opacity: 0, scale: 0.8, rotateX: 40 }} animate={{ opacity: 1, scale: 1, rotateX: 0 }} exit={still ? undefined : { opacity: 0, scale: 0.9, transition: { duration: 0.14 } }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 22 }}>
+                  <motion.div key="code" initial={still ? false : { opacity: 0, scale: 0.8, rotateX: 40 }} animate={{ opacity: 1, scale: 1, rotateX: 0 }} exit={still ? undefined : { opacity: 0, scale: 0.9, transition: { duration: 0.14 } }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}>
                     <Morph src={made.png_data_url} checked={status === 'verified'} />
                   </motion.div>
                 ) : (

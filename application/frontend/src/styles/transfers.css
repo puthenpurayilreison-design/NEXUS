@@ -30,7 +30,7 @@
 }
 .tr-pick {
   border: 1px dashed var(--border-subtle);
-  border-radius: 16px;
+  border-radius: var(--r-md);
   padding: 22px;
 }
 .tr-job strong,
@@ -43,7 +43,7 @@
 }
 .tr-ticket img {
   width: min(260px, 100%);
-  border-radius: 18px;
+  border-radius: var(--r-lg);
 }
 .tr-progress {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -56,41 +56,41 @@
   width: 100%;
   height: 6px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   overflow: hidden;
   appearance: none;
   background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
 .tr-progress progress::-webkit-progress-bar {
   background: color-mix(in srgb, var(--text-primary) 10%, transparent);
-  border-radius: 999px;
+  border-radius: var(--r-full);
 }
 .tr-progress progress::-webkit-progress-value {
   background: linear-gradient(90deg, #196fe6, #0a5bd3);
-  border-radius: 999px;
-  transition: width 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  border-radius: var(--r-full);
+  transition: width var(--d-3) var(--e-out);
 }
 .tr-progress progress::-moz-progress-bar {
   background: linear-gradient(90deg, #196fe6, #0a5bd3);
-  border-radius: 999px;
+  border-radius: var(--r-full);
 }
 html[data-nexus-theme='gold'] .tr-progress progress::-webkit-progress-value,
 html[data-nexus-theme='gold'] .tr-progress progress::-moz-progress-bar {
   background: var(--nexus-accent-ink, #c9a04a);
 }
 .tr-progress small {
-  font-size: 12px;
+  font-size: var(--t-2);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 .tr-progress .tr-cancel {
   min-height: 30px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: var(--t-3);
 }
 .tr-until {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--t-2);
 }
 @media (max-width: 760px) {
   .tr-layout {
@@ -98,6 +98,6 @@ html[data-nexus-theme='gold'] .tr-progress progress::-moz-progress-bar {
     overflow: visible;
   }
 }
-.tr-bar-note { padding-right: 6px; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.tr-bar-note { padding-right: 6px; font-size: var(--t-2); color: var(--text-muted); white-space: nowrap; }
 .tr-show { margin-top: 16px; }
 .tr-show .sc { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }

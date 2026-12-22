@@ -35,6 +35,14 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
   - [x] Difetto trovato guardando le foto del secondo `wait`: i Crediti in tema chiaro erano quasi invisibili (sfondo chiaro, ma testo quasi bianco: la regola `.cr` di `pages.css` vinceva sul colore di `credits.css`). Corretto in `credits.css`: in `[data-theme='light'] .cr` il colore è `--text-primary` e il focus non è più bianco. Aggiunta anche la riga nel CHANGELOG.
   - [x] Terzo `ship` + `wait` (`fabe051`): **verde**, `ui` a 0 cose da guardare. Foto `over-credits-1440-nexus-light` e `over-about-1440-nexus-light` guardate: Crediti in tema chiaro di nuovo leggibili (titolo NEXUS, ruoli, schede open source).
   - [ ] Release `09ded64` (`./nexus release "1.0.0.66: correzioni visive e interne"`): al primo tentativo il job `wine-shutdown` è rimasto bloccato 60 minuti sul passo `apt-get install wine`, così è arrivato tutto il resto ma non i pacchetti. Esecuzione annullata e rilanciata da GitHub (tentativo 2, nessun cambio al codice); in attesa del verde completo (`collect` e publish compresi), poi `ship` di questa nota e `./nexus deliver`.
+- **1.0.0.67, a che punto è (Claude).** Il piano ha 5 pezzi; il primo è fatto, gli altri no.
+  - [x] Pezzo 1: `styles/tokens.css` e `SPRING` in `utils/motion.ts`; mondi 3D in `livingArt/worlds/` (contratto in `kit.ts`, elenco in `list.ts`: per aggiungerne uno basta un file e una riga); lupo, buco nero, orologio; finestra intera; `tool3d/` con pressa e copertina.
+  - [ ] Pezzo 2: Liquid Glass, icone, logo, pagina Style.
+  - [ ] Pezzo 3: gli altri 33 mondi.
+  - [ ] Pezzo 4: 3D negli altri strumenti, foto 3D.
+  - [ ] Pezzo 5: prove complete, prova di Reison sul suo PC, documentazione e foto, release.
+  - Per guardare un mondo da solo: `npx vite --port 5199` in `application/frontend`, poi `node qa/world.mjs wolf`, `qa/tool3d.mjs`, `qa/world_steps.mjs` (scatti a 60 al secondo esatti), `qa/big67.mjs` e `qa/media_build.mjs` nell'app.
+  - Non provato: la fluidità su una scheda grafica vera. Qui non c'è.
 - **Versione precedente:** 1.0.0.65, branch `claude-1.0.0.65`, consegnata con `./nexus deliver`.
 - **Come si fa una release:** ARENA.md punto 2, "Come si fa una release, senza sbagliare". Sempre avanti, mai rebase a mano, mai `--force`.
 - **Temi:** quattro, ognuno chiaro e scuro: NEXUS, Glassmorphism, Gold, Apple Classic. Ogni pagina deve stare bene in tutti e otto.

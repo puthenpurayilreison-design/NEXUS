@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { SPRING } from '../../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { isMotionDisabled } from '../../utils/motion';
 import { ratioOf, type PdfDoc } from './doc';
@@ -93,7 +94,7 @@ export function PageGrid<T extends Tile>({
               initial={still ? false : { opacity: 0, scale: 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={still ? undefined : { opacity: 0, scale: 0.86, transition: { duration: 0.14 } }}
-              transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}
+              transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
               className="pd-tile"
               data-picked={on}
               data-dim={dim?.(item, i)}

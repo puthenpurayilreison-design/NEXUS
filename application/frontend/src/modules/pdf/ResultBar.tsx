@@ -1,4 +1,5 @@
 import React from 'react';
+import { SPRING } from '../../utils/motion';
 import { motion } from 'framer-motion';
 import { Check, Download, FolderOpen } from 'lucide-react';
 import { formatBytes, openOutputFile, revealOutputFile, saveOutputFile } from '../../api/client';
@@ -33,7 +34,7 @@ export const ResultBar: React.FC<{ made: Made; look: (i: QuickLookItem) => void;
     data-testid={testId}
     initial={isMotionDisabled() ? false : { opacity: 0, y: 14, scale: 0.98 }}
     animate={{ opacity: 1, y: 0, scale: 1 }}
-    transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+    transition={{ type: 'spring', ...SPRING.move }}
     role="status"
   >
     <i>

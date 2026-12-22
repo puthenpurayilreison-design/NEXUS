@@ -1,5 +1,6 @@
 /** Media Downloader: the link field, Paste, and the stage that recognises the platform. */
 import React, { useEffect, useRef, useState } from 'react';
+import { SPRING } from '../../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ClipboardPaste, CornerDownLeft, Loader2, Plus, X } from 'lucide-react';
 import type { MediaEngineStatus } from '../../types/nexus';
@@ -288,7 +289,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
       <motion.div
         initial={false}
         animate={{ height: compact ? 0 : 192, opacity: compact ? 0 : 1 }}
-        transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 32 }}
+        transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}
         className="md-stage-scene"
         aria-hidden={compact}
       >

@@ -820,7 +820,7 @@ function renderMarkdownProse(content: string, blockKey: string): React.ReactNode
           : level === 2
             ? 'text-base font-bold tracking-tight mt-4 mb-2 text-[var(--text-primary)]'
             : level === 3
-              ? 'text-[14.5px] font-semibold mt-3.5 mb-1.5 text-[var(--text-primary)]'
+              ? 'text-[14px] font-semibold mt-3.5 mb-1.5 text-[var(--text-primary)]'
               : 'text-xs font-semibold uppercase tracking-wider mt-3 mb-1 text-[var(--text-secondary)]';
       out.push(
         <div key={`${blockKey}_hd_${i}`} role="heading" aria-level={level} className={cls}>
@@ -873,7 +873,7 @@ function renderMarkdownProse(content: string, blockKey: string): React.ReactNode
       out.push(
         <blockquote
           key={`${blockKey}_bq_${i}`}
-          className="my-3 pl-3.5 pr-3 py-2 border-l-2 border-[var(--nexus-accent)] text-[13.5px] leading-relaxed text-[var(--text-secondary)] italic bg-[var(--solid-card-subtle)] rounded-r-xl max-w-[78ch]"
+          className="my-3 pl-3.5 pr-3 py-2 border-l-2 border-[var(--nexus-accent)] text-[13px] leading-relaxed text-[var(--text-secondary)] italic bg-[var(--solid-card-subtle)] rounded-r-xl max-w-[78ch]"
         >
           {renderInlineMarkdown(quoteLines.join(' '), `${blockKey}_bqi_${i}`)}
         </blockquote>

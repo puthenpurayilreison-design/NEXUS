@@ -1,5 +1,6 @@
 /** Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SPRING } from '../utils/motion';
 import { Showcase } from '../components/Showcase';
 import { CountriesScene, OtpScene, PhoneScene } from '../components/showcaseTools';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -603,7 +604,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
                   <ul className="tn-bubbles" data-testid="tempnumber-inbox-messages">
                     <AnimatePresence initial={false}>
                       {shown.map((m, i) => (
-                        <motion.li key={m.id} layout={!still} data-testid={`tempnumber-sms-${m.id}`} initial={still ? false : { opacity: 0, scale: 0.86, y: -14 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 34 }}>
+                        <motion.li key={m.id} layout={!still} data-testid={`tempnumber-sms-${m.id}`} initial={still ? false : { opacity: 0, scale: 0.86, y: -14 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}>
                           <small><b data-testid="tempnumber-sms-sender">{m.sender || 'Unknown sender'}</b> {m.received_rel || relTime(m.fetched_at)}</small>
                           <p data-testid="tempnumber-sms-body">{m.body}</p>
                           {(m.otp_candidates.length > 0 || m.links.length > 0) && (

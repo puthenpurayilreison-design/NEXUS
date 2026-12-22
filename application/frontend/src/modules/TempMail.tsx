@@ -1,5 +1,6 @@
 /** Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SPRING } from '../utils/motion';
 import { Showcase } from '../components/Showcase';
 import { AliasScene, CodeMailScene, InboxScene } from '../components/showcaseTools';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -966,7 +967,7 @@ ${htmlPayload}
               <i title={box.status === 'active' ? 'This address works' : 'This address does not answer'} />
               <div>
                 <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.code key={box.id} data-testid="tempmail-active-address" initial={still ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={still ? undefined : { opacity: 0, y: -14 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}>
+                  <motion.code key={box.id} data-testid="tempmail-active-address" initial={still ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={still ? undefined : { opacity: 0, y: -14 }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}>
                     {box.address}
                   </motion.code>
                 </AnimatePresence>
@@ -1129,7 +1130,7 @@ ${htmlPayload}
                 <ul>
                   <AnimatePresence initial={false}>
                     {visibleMessages.map((m) => (
-                      <motion.li key={m.id} layout={!still} initial={still ? false : { opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={still ? undefined : { opacity: 0, x: -30 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 40 }}>
+                      <motion.li key={m.id} layout={!still} initial={still ? false : { opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={still ? undefined : { opacity: 0, x: -30 }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}>
                         <button type="button" aria-pressed={selectedMessageId === m.id} data-unread={!m.is_read || undefined} data-testid={`tempmail-msg-row-${m.id}`} onClick={() => void handleSelectMessage(m.id)}>
                           <span className="vt-avatar" data-tint={tint(m.from_name || m.from_address || '?')}>{(m.from_name || m.from_address || '?').trim().charAt(0).toUpperCase()}</span>
                           <span>
@@ -1159,7 +1160,7 @@ ${htmlPayload}
                     {messages.length ? 'Choose a mail to read it. Pictures that could follow you stay blocked.' : 'Nothing to read yet.'}
                   </motion.p>
                 ) : (
-                  <motion.article key={mail.summary.id} className="vt-detail tm-mail" data-testid="tempmail-message-detail" initial={still ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={still ? undefined : { opacity: 0, transition: { duration: 0.07 } }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 40 }}>
+                  <motion.article key={mail.summary.id} className="vt-detail tm-mail" data-testid="tempmail-message-detail" initial={still ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={still ? undefined : { opacity: 0, transition: { duration: 0.07 } }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}>
                     <header>
                       <button type="button" className="nx-icon-btn vt-back" aria-label="Back to the list" onClick={handleCloseMessage}><ChevronLeft size={20} /></button>
                       <span className="vt-avatar" data-tint={tint(mail.summary.from_name || mail.summary.from_address || '?')} aria-hidden="true">{(mail.summary.from_name || mail.summary.from_address || '?').trim().charAt(0).toUpperCase()}</span>

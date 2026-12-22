@@ -18,6 +18,8 @@ import { WhaleScene } from './whale';
 import { StarlingsScene } from './starlings';
 import { ForestScene } from './forest';
 import { CrystalScene } from './crystal';
+import { FlatWorldScene } from './flatWorld';
+import { WORLD_IDS, WORLDS } from '../worlds/list';
 
 
 export const SCENE_DEFS: readonly LaSceneDef[] = [
@@ -105,4 +107,5 @@ export const SCENE_DEFS: readonly LaSceneDef[] = [
     subtitle: 'A spiral galaxy of dust',
     create: () => new StardustScene(),
   },
-] as const;
+  ...WORLD_IDS.map((id) => ({ id, label: WORLDS[id].label, subtitle: WORLDS[id].subtitle, create: () => new FlatWorldScene(id, WORLDS[id].flat) })),
+];

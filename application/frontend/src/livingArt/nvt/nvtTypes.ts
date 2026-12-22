@@ -14,6 +14,7 @@
  * Everything here is pure data/logic unless explicitly noted; the DOM-free
  * modules are unit-testable in isolation.
  */
+import { WORLD_IDS, type WorldId } from '../worlds/list';
 import type { LaSceneId, LaTier } from '../laTypes';
 
 /* --------------------------------------------------------------- renderer */
@@ -21,9 +22,10 @@ import type { LaSceneId, LaTier } from '../laTypes';
 export type NvtRendererKind = 'nvt3d' | 'nvt2d';
 
 /** Scenes that have a native NVT-3D implementation. */
-export type Nvt3dSceneId = 'jellyfish' | 'sun' | 'moon' | 'planets';
+export type NvtNativeId = 'jellyfish' | 'sun' | 'moon' | 'planets';
+export type Nvt3dSceneId = NvtNativeId | WorldId;
 
-export const NVT_3D_SCENES: readonly Nvt3dSceneId[] = ['jellyfish', 'sun', 'moon', 'planets'] as const;
+export const NVT_3D_SCENES: readonly Nvt3dSceneId[] = ['jellyfish', 'sun', 'moon', 'planets', ...WORLD_IDS];
 
 /* ------------------------------------------------------------------ moods */
 

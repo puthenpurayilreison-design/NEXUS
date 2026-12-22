@@ -6,7 +6,10 @@
  * fully disposed. Scenes are pure visual experiences — no data, no backend.
  */
 
+import { WORLD_IDS, type WorldId } from './worlds/list';
+
 export type LaSceneId =
+  | WorldId
   | 'jellyfish'
   | 'sun'
   | 'moon'
@@ -37,6 +40,7 @@ export const LA_SCENE_IDS: readonly LaSceneId[] = [
   'forest',
   'crystal',
   'stardust',
+  ...WORLD_IDS,
 ] as const;
 
 /** r42: compact artwork footprint (px side, CSS) */

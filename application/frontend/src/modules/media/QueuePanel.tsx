@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { SPRING } from '../../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, CircleAlert, Play, Square } from 'lucide-react';
 import type { MediaHistoryEntry, ModuleId } from '../../types/nexus';
@@ -55,7 +56,7 @@ export const JobRow: React.FC<{
       initial={still ? false : { opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       exit={still ? undefined : { opacity: 0, scale: 0.97, transition: { duration: 0.16 } }}
-      transition={still ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 32 }}
+      transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}
       className="md-job"
       data-testid={`media-queue-item-${e.id}`}
       data-status={e.status}

@@ -1,5 +1,6 @@
 /** The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. The list of pages is NAV_ITEMS. */
 import { WindowLights } from './components/WindowLights';
+import { SPRING } from './utils/motion';
 import React, {
   Suspense,
   useCallback,
@@ -1190,7 +1191,7 @@ export const App: React.FC = () => {
                               <i /><b /><em />
                             </span>
                             <div className="min-w-0">
-                              <div className="text-[13.5px] font-semibold truncate">{def.shortLabel}</div>
+                              <div className="text-[13px] font-semibold truncate">{def.shortLabel}</div>
                               <div className="text-xs text-[var(--text-muted)] truncate">
                                 {def.materialBadge}
                               </div>
@@ -1274,7 +1275,7 @@ export const App: React.FC = () => {
                 <Bell className="w-4 h-4" />
               </motion.span>
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--control-checked-bg)] text-[11px] leading-none font-extrabold text-[var(--control-checked-fg)] flex items-center justify-center tabular-nums shadow-xs">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--control-checked-bg)] text-[11px] leading-none font-bold text-[var(--control-checked-fg)] flex items-center justify-center tabular-nums shadow-xs">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -1706,7 +1707,7 @@ export const App: React.FC = () => {
               initial={disableMotion ? false : { opacity: 0, x: 60, scale: 0.9 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={disableMotion ? undefined : { opacity: 0, x: 120, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }}
-              transition={disableMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 30 }}
+              transition={disableMotion ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
               drag={disableMotion ? false : 'x'}
               dragConstraints={{ left: 0, right: 0 }}
               dragElastic={{ left: 0.04, right: 0.9 }}

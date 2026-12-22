@@ -1,4 +1,5 @@
 import React from 'react';
+import { SPRING } from '../../utils/motion';
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { formatBytes } from '../../api/client';
@@ -26,7 +27,7 @@ export const HeldRow: React.FC<{ item: Held; kind: Kind; note?: string; problem?
       initial={still ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={still ? undefined : { opacity: 0, scale: 0.97, transition: { duration: 0.14 } }}
-      transition={still ? { duration: 0 } : { type: 'spring', stiffness: 360, damping: 32 }}
+      transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}
       className="dl-row fw-held"
       data-bad={Boolean(bad)}
       data-testid="held-file"

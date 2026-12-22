@@ -1,0 +1,19 @@
+// The cover that is put together while a download runs, with made-up numbers: does it follow them, and leave the page as it was?
+//   node media_build.mjs [theme-mode]     pictures in /tmp/worlds/app
+import fs from 'fs'; import { launch, setTheme, rpc, BASE } from './lib.mjs'; import { metas } from './mockmedia.mjs';
+const [tm = 'glassmorphism-dark'] = process.argv.slice(2); const [a, m] = tm.split('-'); await rpc('settings_reset'); await setTheme(a, m);
+let bad = 0; const is = (c, t, x = '') => { if (!c) bad += 1; console.log(c ? '  ok  ' : '  FAIL', t, x); }; fs.mkdirSync('/tmp/worlds/app', { recursive: true });
+const b = await launch(); const p = await b.newPage({ viewport: { width: 1280, height: 860 } }); const err = []; p.on('pageerror', (e) => err.push(e.message)); p.on('console', (x) => { if (/3D picture|shader error|not valid/i.test(x.text())) err.push(x.text().slice(0, 400)); });
+const pic = fs.readFileSync(process.env.PICTURE || '../application/frontend/dev/cover.jpg'); for (const u of ['**/art/*.jpg', '**/api/live/logo*']) await p.route(u, (r) => r.fulfill({ body: pic, contentType: 'image/jpeg' }));
+const meta = { ...metas.yt, thumbnail_url: 'http://127.0.0.1:8899/art/alps.jpg' }; const total = 180e6; let pct = 0; let status = 'downloading'; let phase = 'downloading'; let on = false; let rev = 1;
+const entry = () => ({ id: 'd1', platform: 'YouTube', source_url: meta.source_url, title: meta.title, author: meta.author, thumbnail_url: meta.thumbnail_url, quality: '1080p', audio_only: false, output_path: status === 'completed' ? '/x/a.mp4' : null, status, error_msg: null, created_at: new Date().toISOString(), completed_at: status === 'completed' ? new Date().toISOString() : null, progress_pct: pct, downloaded_bytes: (total * pct) / 100, total_bytes: total, speed_bps: 6.4e6, eta_secs: 12, phase });
+const answers = { media_inspect: () => meta, media_download: () => { on = true; return [entry()]; }, media_activity: () => ({ revision: rev, max_parallel: 3, active: on && status === 'downloading' ? [entry()] : [] }), media_history: () => (status === 'completed' ? [entry()] : []) };
+await p.route('**/api/rpc', async (r) => { const q = r.request().postDataJSON(); const f = answers[q.cmd]; if (!f) return r.continue(); await r.fulfill({ json: { ok: true, data: f(q.args) } }); });
+await p.goto(`${BASE}/?b#media`); await p.locator('[data-testid="media-url-input"]').fill(meta.source_url); await p.keyboard.press('Enter'); await p.waitForSelector('[data-testid="media-result"]'); await p.waitForTimeout(1200);
+await p.locator('.md-take button').first().click(); await p.waitForSelector('[data-testid="media-cover-build"][data-on="true"]', { timeout: 40000 });
+const shot = (n) => p.locator('[data-testid="media-result"]').screenshot({ path: `/tmp/worlds/app/build-${n}.png` });
+for (const x of [12, 45, 78]) { pct = x; await p.waitForTimeout(3600); console.log('  at', x, '%:', await p.evaluate(() => { const t = document.querySelector('[data-testid="media-cover-build"]'); return t ? `3D ${t.dataset.on} ${t.dataset.why ?? ''}` : 'gone'; })); await shot(x); }
+phase = 'merging'; pct = 100; await p.waitForTimeout(1800); status = 'completed'; rev += 1; await p.waitForTimeout(3200); await shot('done');
+const flew = await p.waitForSelector('.md-postcard', { state: 'attached', timeout: 9000 }).then(() => true).catch(() => false); is(flew, 'the postcard flies to the library'); if (flew) { await p.waitForTimeout(300); await p.screenshot({ path: '/tmp/worlds/app/build-fly.png' }); }
+await p.waitForTimeout(2500); is(await p.locator('.md-postcard').count() === 0 && await p.locator('.md-build').count() === 0, 'and nothing is left behind'); is(await p.evaluate(() => getComputedStyle(document.querySelector('.md-art-img')).opacity) === '1', 'the real cover is back');
+is(!err.length, 'no errors', err[0] ?? ''); await rpc('settings_reset'); await b.close(); process.exit(bad ? 1 : 0);

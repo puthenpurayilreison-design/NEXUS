@@ -2,7 +2,7 @@
 //   node living.mjs [scenes] [report|test]
 import fs from 'fs';
 import { launch, setTheme, rpc, BASE } from './lib.mjs';
-const scenes = (process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : 'moon,sun,jellyfish,planets,butterflies,lifeforms,aurora,nebula,koi,whale,starlings,forest,crystal,stardust').split(',');
+const scenes = (process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : 'moon,sun,jellyfish,planets,butterflies,lifeforms,aurora,nebula,koi,whale,starlings,forest,crystal,stardust,wolf,blackhole,clockwork').split(',');
 let ok = 0; let bad = 0; const is = (c, m, x = '') => { if (c) { ok += 1; console.log('  ok  ', m, x); } else { bad += 1; console.log('  FAIL', m, x); } };
 fs.mkdirSync('living', { recursive: true });
 await rpc('settings_reset'); await setTheme('glassmorphism', 'light');
@@ -32,7 +32,8 @@ for (const sc of scenes) {
   const at = await p.locator('[data-testid="living-art-stage"]').boundingBox(); const mark = (m) => p.evaluate((x) => { window.__mark = x; }, m);
   await p.evaluate(probe); await mark('alone'); await p.waitForTimeout(3000);
   await mark('pointer'); for (let i = 0; i < 3; i += 1) { await p.mouse.move(at.x - 60, at.y + 100); await p.mouse.move(at.x + 200, at.y + 130, { steps: 14 }); await p.mouse.move(at.x + 320, at.y + 60, { steps: 8 }); }
-  await mark('click'); await p.mouse.click(at.x + 110, at.y + 110); await p.waitForTimeout(700); await p.mouse.click(at.x + 150, at.y + 90); await p.waitForTimeout(700); await p.mouse.move(20, 600);
+  // A click opens the whole window; there a click is for the scene. The picture gets another shape, so this part is not measured for jumps.
+  await mark('full'); await p.mouse.click(at.x + 110, at.y + 110); await p.waitForSelector('[data-testid="la-full"]'); await p.waitForTimeout(900); await p.mouse.click(700, 400); await p.waitForTimeout(900); await p.keyboard.press('Escape'); await p.waitForTimeout(1500); await p.mouse.move(20, 600);
   await mark('size'); await p.setViewportSize({ width: 1300, height: 860 }); await p.waitForTimeout(500); await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(500);
   await mark('phase'); for (let i = 0; i < 3; i += 1) { await p.evaluate(() => window.__NVT_DEBUG.nextPhase()); await p.waitForTimeout(3200); }
   await mark('theme'); await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.waitForTimeout(900); await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'light')); await p.waitForTimeout(900);
@@ -40,8 +41,9 @@ for (const sc of scenes) {
   for (const [d, light, m] of all) { (by[m] ??= []).push(d); }
   const calm = [...by.alone].sort((x, y) => x - y)[Math.floor(by.alone.length * 0.9)];
   const top = Object.fromEntries(Object.entries(by).map(([m, v]) => [m, +Math.max(...v).toFixed(2)]));
+  const few = by.alone.length < 45; // under 15 a second every step is big
   const dark = Math.min(...all.map((x) => x[1])) / (all.map((x) => x[1]).sort((x, y) => x - y)[all.length >> 1] || 1);
-  is(Object.values(top).every((v) => v < Math.max(9, calm * 6)), `${sc}: no jumps`, `normal ${calm.toFixed(2)}, worst ${JSON.stringify(top)}, frames ${all.length}`);
+  is(Object.entries(top).every(([k, v]) => k === 'full' || few || v < Math.max(9, calm * 6)), `${sc}: no jumps${few ? ' (not judged here: too few pictures a second, see world_steps.mjs)' : ''}`, `normal ${calm.toFixed(2)}, worst ${JSON.stringify(top)}, frames ${all.length}`);
   is(dark > 0.6, `${sc}: never goes black`, dark.toFixed(2)); is(err.length === 0, `${sc}: no errors`, err[0] ?? '');
   // away and back, and from one scene to the next
   await p.evaluate(() => { location.hash = 'settings'; }); await p.waitForTimeout(900); await p.evaluate(() => { location.hash = 'home'; }); const t0 = Date.now(); let moved = false;

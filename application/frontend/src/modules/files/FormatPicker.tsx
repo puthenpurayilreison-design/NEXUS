@@ -1,4 +1,5 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { SPRING } from '../../utils/motion';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown } from 'lucide-react';
@@ -100,7 +101,7 @@ export const FormatPicker: React.FC<{
               initial={still ? false : { opacity: 0, scale: 0.93 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={still ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: 0.97, transition: { duration: 0.1 } }}
-              transition={still ? { duration: 0 } : { type: 'spring', stiffness: 480, damping: 34 }}
+              transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
               onKeyDown={onKey}
             >
               {groups.map((g) => (

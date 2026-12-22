@@ -11,6 +11,21 @@
   --font-mono:
     'SF Mono', 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace;
 
+  /* Tailwind's own names give the same sizes as styles/tokens.css. */
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-xl: 18px;
+  --text-2xl: 24px;
+  --text-3xl: 34px;
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
+
   --radius-nexus-xs: var(--nexus-radius-xs);
   --radius-nexus-sm: var(--nexus-radius-sm);
   --radius-nexus-md: var(--nexus-radius-md);

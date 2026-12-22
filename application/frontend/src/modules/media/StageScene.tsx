@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react';
+import { SPRING } from '../../utils/motion';
 import { motion, useIsPresent } from 'framer-motion';
 import { Globe, Link2 } from 'lucide-react';
 import { SUPPLIED_PLATFORM_LOGOS, type SupportedPlatformLogoId } from '../../utils/platformDetect';
@@ -67,9 +68,7 @@ export const SuppliedPlatformLogo: React.FC<{
 export const STAGE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const STAGE_SPRING = {
   type: 'spring' as const,
-  stiffness: 215,
-  damping: 23,
-  mass: 0.9,
+  ...SPRING.move,
 };
 
 /** Letters come up one after the other. Read aloud it stays one word. */
@@ -80,7 +79,7 @@ const Letters: React.FC<{ text: string; wait: number; still: boolean }> = ({ tex
     <>
       {[...text].map((ch, i) =>
         ch === ' ' ? ' ' : (
-          <motion.span key={i} className="inline-block" initial={{ opacity: 0, y: 20, rotateX: -70 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 24, delay: wait + i * 0.024 }}>
+          <motion.span key={i} className="inline-block" initial={{ opacity: 0, y: 20, rotateX: -70 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ type: 'spring', ...SPRING.pop, delay: wait + i * 0.024 }}>
             {ch}
           </motion.span>
         )
@@ -154,7 +153,7 @@ export const PlatformHeroStage: React.FC<{
           aria-hidden="true"
           initial={zeroMotion ? false : { opacity: 0, scale: 0.4 }}
           animate={{ opacity: 0.9, scale: 1 }}
-          transition={zeroMotion ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 18, delay: LANDING }}
+          transition={zeroMotion ? { duration: 0 } : { type: 'spring', ...SPRING.pop, delay: LANDING }}
           className="md-halo absolute -inset-4 rounded-[30px] blur-xl pointer-events-none"
           style={{ background: platform === 'tiktok' ? `linear-gradient(135deg, ${theme.glowPrimary}, ${theme.glowSecondary})` : theme.glowPrimary }}
         />
@@ -182,12 +181,12 @@ export const PlatformHeroStage: React.FC<{
       <div className="space-y-0.5 pt-0.5">
         <h3
           data-testid={isPresent ? 'media-hero-title' : undefined}
-          className="text-[22px] leading-tight font-extrabold tracking-tight text-[var(--text-primary)]"
+          className="text-[24px] leading-tight font-bold tracking-tight text-[var(--text-primary)]"
           style={{ perspective: 400 }}
         >
           <Letters text={theme.title} wait={LANDING + 0.02} still={zeroMotion} />
         </h3>
-        <motion.p initial={zeroMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={zeroMotion ? { duration: 0 } : { duration: 0.4, delay: LANDING + 0.18, ease: STAGE_EASE }} className="text-[13.5px] text-[var(--text-secondary)]">
+        <motion.p initial={zeroMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={zeroMotion ? { duration: 0 } : { duration: 0.4, delay: LANDING + 0.18, ease: STAGE_EASE }} className="text-[13px] text-[var(--text-secondary)]">
           {reading ?? theme.tagline}
         </motion.p>
       </div>
@@ -198,8 +197,8 @@ export const PlatformHeroStage: React.FC<{
             key={cap}
             initial={zeroMotion ? false : { opacity: 0, x: (1 - idx) * 46, scale: 0.6 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}
-            transition={zeroMotion ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 24, delay: LANDING + 0.24 + idx * 0.05 }}
-            className="nexus-glass-chip px-3 py-[3px] rounded-full text-[11.5px] font-semibold border text-[var(--text-primary)]"
+            transition={zeroMotion ? { duration: 0 } : { type: 'spring', ...SPRING.pop, delay: LANDING + 0.24 + idx * 0.05 }}
+            className="nexus-glass-chip px-3 py-[3px] rounded-full text-[11px] font-semibold border text-[var(--text-primary)]"
             style={
               platform === 'tiktok'
                 ? { border: '1px solid transparent', background: 'linear-gradient(var(--media-stage-surface), var(--media-stage-surface)) padding-box, linear-gradient(90deg, rgba(37, 244, 238, 0.6), rgba(254, 44, 85, 0.6)) border-box' }
@@ -274,7 +273,7 @@ export const NeutralHeroStage: React.FC<{
               style={{ animationDelay: `${1.4 + i * 0.11}s` }}
               initial={zeroMotion ? false : { opacity: 0, y: 16, scale: 0.5 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={zeroMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 20, delay: 0.06 + i * 0.05 }}
+              transition={zeroMotion ? { duration: 0 } : { type: 'spring', ...SPRING.pop, delay: 0.06 + i * 0.05 }}
             >
               <SuppliedPlatformLogo platform={pk} size={36} testId={isPresent ? `media-neutral-logo-${pk}` : undefined} />
             </motion.span>
@@ -284,11 +283,11 @@ export const NeutralHeroStage: React.FC<{
       <div className="space-y-0.5 pt-0.5">
         <h3
           data-testid={isPresent ? 'media-hero-title' : undefined}
-          className="text-[21px] leading-tight font-extrabold tracking-tight text-[var(--text-primary)]"
+          className="text-[18px] leading-tight font-bold tracking-tight text-[var(--text-primary)]"
         >
           {site ?? 'Paste any link...'}
         </h3>
-        <p className="text-[13.5px] text-[var(--text-secondary)]">
+        <p className="text-[13px] text-[var(--text-secondary)]">
           {reading ??
             (site
               ? 'NEXUS looks for video, audio and pictures on this page'

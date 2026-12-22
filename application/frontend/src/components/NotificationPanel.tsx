@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, BellOff, Check, Info, X } from 'lucide-react';
 import { isMotionDisabled } from '../utils/motion';
@@ -51,7 +52,7 @@ export const NotificationPanel: React.FC<{ open: boolean; entries: Entry[]; onCl
           initial={still ? false : { x: 'calc(100% + 24px)' }}
           animate={{ x: 0 }}
           exit={still ? { opacity: 0, transition: { duration: 0 } } : { x: 'calc(100% + 24px)', transition: { duration: 0.24, ease: [0.4, 0, 1, 1] } }}
-          transition={still ? { duration: 0 } : { type: 'spring', stiffness: 360, damping: 36 }}
+          transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}
         >
           <header>
             <h3>Notifications</h3>

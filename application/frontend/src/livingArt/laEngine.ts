@@ -38,6 +38,8 @@ interface EngineOpts {
   fadeCanvas?: HTMLCanvasElement | null;
   /** r41: optional WebGL2 canvas sibling for the NVT-3D tier */
   glCanvas?: HTMLCanvasElement | null;
+  /** does a click reach the scene? On Home it opens the whole window instead */
+  takesClicks?: () => boolean;
   /** the first real picture is on the canvas */
   onShown?: () => void;
 }
@@ -241,6 +243,7 @@ export class LivingArtEngine {
 
   /** The 3D picture is on its way: show nothing yet rather than a different moon first. */
   private waiting3d(): boolean {
+    if (this.rendererKind === 'nvt3d' && this.nvt3d?.building) return true;
     return (
       this.opts.key === 'main' && this.nvt3dInitStarted && !this.nvt3d && !this.init3dFailed &&
       is3dNative(this.sceneId) && performance.now() - this.init3dAt < WAIT_3D_MS
@@ -251,7 +254,7 @@ export class LivingArtEngine {
   private pickRenderer(): void {
     const id = this.sceneId;
     const host = this.nvt3d;
-    if (is3dNative(id) && host && host.status === 'ready') {
+    if (is3dNative(id) && host && host.status === 'ready' && !host.broken.has(id)) {
       host.setScene(id);
       this.rendererKind = 'nvt3d';
     } else {
@@ -331,7 +334,7 @@ export class LivingArtEngine {
   };
 
   private onClick = (e: MouseEvent) => {
-    if (this.disposed || !this.running) return;
+    if (this.disposed || !this.running || this.opts.takesClicks?.() === false) return;
     const rect = this.canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -445,6 +448,11 @@ export class LivingArtEngine {
     this.resizeCanvas();
     if (this.scene) this.scene.resize(this.buildState(0));
     if (this.running) this.paint(0);
+  }
+
+  /** what is on now, also when the scenes change by themselves */
+  current(): LaSceneId {
+    return this.sceneId;
   }
 
   /** Explicit scene switch with a graceful crossfade of the previous frame. */
@@ -700,7 +708,7 @@ export class LivingArtEngine {
       ph.flow = this.flow;
     }
     // runtime context loss → immediate clean fallback to the 2D tier (§11)
-    if (this.rendererKind === 'nvt3d' && this.nvt3d?.status !== 'ready') this.pickRenderer();
+    if (this.rendererKind === 'nvt3d' && (this.nvt3d?.status !== 'ready' || this.nvt3d.broken.has(this.sceneId))) this.pickRenderer();
     if (this.waiting3d()) return;
     if (this.rendererKind === 'nvt3d' && this.nvt3d && ph) {
       this.nvt3d.render(dt, this.time, ph);

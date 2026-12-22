@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { SPRING } from '../utils/motion';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { isMotionDisabled } from '../utils/motion';
@@ -78,7 +79,7 @@ export const Tips: React.FC = () => {
           initial={still ? false : { opacity: 0, scale: 0.86, y: tip.below ? '-12%' : '-88%' }}
           animate={{ opacity: 1, scale: 1, y: tip.below ? '0%' : '-100%' }}
           exit={{ opacity: 0, transition: { duration: still ? 0 : 0.09 } }}
-          transition={still ? { duration: 0 } : { type: 'spring', stiffness: 560, damping: 34 }}
+          transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
         >
           {tip.text}
         </motion.div>

@@ -15,6 +15,8 @@
 import type { LaSceneId, LaTier } from '../../laTypes';
 import type { Nvt3dSceneId, NvtPhaseContext } from '../nvtTypes';
 import { NVT_3D_SCENES } from '../nvtTypes';
+import { isWorld, WORLDS, type WorldId } from '../../worlds/list';
+import { isCalm } from '../../../utils/motion';
 
 export interface Nvt3dHost {
   /** delegated per-frame render (called from laEngine's single rAF loop) */
@@ -29,6 +31,10 @@ export interface Nvt3dHost {
   /** null until init resolves; 'lost' after a context loss */
   status: 'loading' | 'ready' | 'failed' | 'lost';
   activeScene: Nvt3dSceneId | null;
+  /** a world is being made; the picture before it stays */
+  building: boolean;
+  /** worlds that would not open: shown flat */
+  broken: Set<LaSceneId>;
 }
 
 /** Stable WebGL2 capability probe (cheap, cached per document). */
@@ -94,22 +100,112 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
     moon: buildMoon3d,
     planets: buildPlanets3d,
   };
-  let buildTier: import('../../laTypes').LaTier = tier;
+  let buildTier: LaTier = tier;
 
   let active: import('./common').Nvt3dScene | null = null;
+  /** a world (worlds/list.ts) and what it owns; `active` and `world` are never both there */
+  let world: { it: import('../../worlds/kit').World; close(): void } | null = null;
   let activeId: Nvt3dSceneId | null = null;
+  let turn = 0;
   let cssW = 2;
   let cssH = 2;
   let dpr = 1;
   let disposed = false;
-  let time = 0;
+  let worldTime = 0;
+  const near = { x: 0, y: 0 };
+
+  const fit = (): void => {
+    const most = world?.it.maxPixels;
+    const r = most ? Math.min(dpr, Math.sqrt(most / (cssW * cssH))) : dpr;
+    renderer.setPixelRatio(r);
+    renderer.setSize(cssW, cssH, false);
+    active?.resize(cssW, cssH);
+    if (world) {
+      world.it.camera.aspect = cssW / cssH;
+      world.it.camera.updateProjectionMatrix();
+      world.it.resize?.(cssW, cssH);
+    }
+  };
+  const clear = (): void => {
+    active?.dispose();
+    active = null;
+    if (world) {
+      world.it.dispose?.();
+      world.it.scene.clear();
+      world.close();
+      world = null;
+      renderer.renderLists.dispose();
+    }
+  };
+  const openWorld = async (id: WorldId): Promise<void> => {
+    const mine = ++turn;
+    host.building = true;
+    let close = (): void => undefined;
+    try {
+      const [{ makeKit }, { default: build }] = await Promise.all([import('../../worlds/kit'), WORLDS[id].load()]);
+      if (disposed || mine !== turn) return;
+      const kit = makeKit(THREE, renderer, buildTier, 7 + id.length * 131);
+      close = kit.close;
+      const it = await build(kit);
+      if (disposed || mine !== turn) {
+        close();
+        return;
+      }
+      clear();
+      world = { it, close };
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = it.exposure ?? 1;
+      renderer.shadowMap.enabled = buildTier !== 'low';
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      worldTime = 0;
+      near.x = near.y = 0;
+      fit();
+      it.update({ dt: 0, t: 0, px: 0, py: 0, inside: false, calm: false, pace: 1 });
+      // Shaders are made ready in the background where the driver can: the first picture then comes at once.
+      if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(it.scene, it.camera).catch(() => undefined);
+      if (mine === turn) host.building = false;
+    } catch (e) {
+      close();
+      if (mine !== turn) return;
+      console.warn('Living Art: this world could not be opened', id, e);
+      host.broken.add(id);
+      host.building = false;
+    }
+  };
+  const open = (id: Nvt3dSceneId): void => {
+    activeId = id;
+    host.activeScene = id;
+    if (isWorld(id)) {
+      void openWorld(id);
+      return;
+    }
+    turn += 1;
+    host.building = false;
+    clear();
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.shadowMap.enabled = false;
+    active = builders[id](THREE, buildTier);
+    fit();
+    renderer.render(active.scene, active.camera);
+  };
   const host: Nvt3dHost = {
     status: 'loading',
     activeScene: null,
+    building: false,
+    broken: new Set(),
     render(dt: number, t: number, phase: NvtPhaseContext) {
-      if (disposed || !active || renderer.getContext().isContextLost()) return;
-      time = t;
-      active.update(dt, time, phase);
+      if (disposed || renderer.getContext().isContextLost()) return;
+      if (world) {
+        const k = 1 - Math.exp(-3.6 * dt); // a camera with weight: a quick hand never makes the picture jump
+        near.x += (pointerState.nx - near.x) * k;
+        near.y += (pointerState.ny - near.y) * k;
+        worldTime += dt;
+        world.it.update({ dt, t: worldTime, px: near.x, py: near.y, inside: pointerState.inside, calm: isCalm(), pace: phase.speedMul });
+        renderer.render(world.it.scene, world.it.camera);
+        return;
+      }
+      if (!active) return;
+      active.update(dt, t, phase);
       // r43: the pointer was recorded and never used. Scenes without a camera
       // rig of their own lean towards it, slowly enough to feel like weight.
       if (active.pointer) active.pointer(pointerState.nx, pointerState.ny);
@@ -128,49 +224,25 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
       // backdrop canvas: 1.5× is visually indistinguishable from 2× at stage
       // sizes and roughly halves the fragment work on software rasterizers
       dpr = Math.min(1.5, pixelRatio);
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(cssW, cssH, false);
-      active?.resize(cssW, cssH);
+      fit();
     },
     setScene(sceneId: LaSceneId) {
-      if (disposed) return;
-      if (!is3dNative(sceneId)) return;
-      if (activeId === sceneId && active) return;
-      // full disposal of the previous scene's owned resources (§11)
-      if (active) {
-        active.dispose();
-        active = null;
-        activeId = null;
-      }
-      const built = builders[sceneId as Nvt3dSceneId](THREE, buildTier);
-      active = built;
-      activeId = sceneId as Nvt3dSceneId;
-      host.activeScene = activeId;
-      built.resize(cssW, cssH);
-      renderer.render(built.scene, built.camera);
+      if (disposed || !is3dNative(sceneId)) return;
+      if (activeId === sceneId && (active || world || host.building)) return;
+      open(sceneId);
     },
     applyPhase(_phase: NvtPhaseContext) {
       /* phase context flows through render(); kept for host parity */
     },
-    setTier(next: import('../../laTypes').LaTier) {
+    setTier(next: LaTier) {
       if (disposed || next === buildTier) return;
       buildTier = next;
       // rebuild the active scene so fragment detail matches the governor tier
-      if (activeId) {
-        const id = activeId;
-        if (active) {
-          active.dispose();
-          active = null;
-        }
-        activeId = null;
-        const rebuilt = builders[id](THREE, buildTier);
-        active = rebuilt;
-        activeId = id;
-        rebuilt.resize(cssW, cssH);
-      }
+      if (activeId) open(activeId);
     },
     click(x: number, y: number) {
       active?.click(x, y, cssW, cssH);
+      world?.it.click?.((x / cssW) * 2 - 1, 1 - (y / cssH) * 2);
     },
     setPointer(nx: number, ny: number, inside: boolean) {
       // camera rig reads pointer via scene update — route through a shared field
@@ -181,10 +253,8 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
     dispose() {
       if (disposed) return;
       disposed = true;
-      if (active) {
-        active.dispose();
-        active = null;
-      }
+      turn += 1;
+      clear();
       const lose = renderer.getContext().getExtension('WEBGL_lose_context');
       renderer.dispose();
       lose?.loseContext();

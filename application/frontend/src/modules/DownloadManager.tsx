@@ -1,5 +1,6 @@
 /** Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SPRING } from '../utils/motion';
 import { Showcase } from '../components/Showcase';
 import { BrowserScene, ResumeScene, SpeedScene } from '../components/showcaseTools';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -390,7 +391,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
                       initial={still ? false : { opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={still ? undefined : { opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
-                      transition={still ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 32 }}
+                      transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}
                       className="dl-row"
                       data-status={i.status}
                       data-testid={`dl-item-${i.id}`}

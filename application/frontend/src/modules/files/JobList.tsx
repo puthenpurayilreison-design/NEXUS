@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { SPRING } from '../../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CircleAlert, Download, Eye, FolderOpen, ListX, RotateCcw, Square, Trash2 } from 'lucide-react';
 import { formatBytes, nexusRpc, openOutputFile, revealOutputFile, saveOutputFile } from '../../api/client';
@@ -168,7 +169,7 @@ export const JobList: React.FC<{
                 initial={still ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={still ? undefined : { opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
-                transition={still ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 32 }}
+                transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}
                 className="dl-row"
                 data-status={j.state === 'failed' ? 'failed' : j.state}
                 data-testid={rowTestId}

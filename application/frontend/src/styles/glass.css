@@ -18,7 +18,7 @@
   width: 64vmax;
   height: 64vmax;
   border-radius: 50%;
-  transition: transform 1.5s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 1.5s var(--e-move);
 }
 .gl-lights i:nth-child(1) { background: radial-gradient(circle, var(--gl-a), transparent 64%); }
 .gl-lights i:nth-child(2) { background: radial-gradient(circle, var(--gl-b), transparent 64%); }

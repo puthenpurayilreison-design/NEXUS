@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { SPRING } from '../utils/motion';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, PresenceContext } from 'framer-motion';
 import { AlertTriangle, Check, ChevronDown, Copy, RefreshCw, X } from 'lucide-react';
@@ -20,16 +21,12 @@ export { clientFormatBytes as formatBytes };
 
 export const APPLE_SPRING_SNAPPY = {
   type: 'spring' as const,
-  stiffness: 440,
-  damping: 32,
-  mass: 0.72,
+  ...SPRING.quick,
 };
 
 export const APPLE_SPRING_SIDEBAR = {
   type: 'spring' as const,
-  stiffness: 380,
-  damping: 34,
-  mass: 0.8,
+  ...SPRING.move,
 };
 
 export { isMotionDisabled };
@@ -283,7 +280,7 @@ export const NexusLogoMark: React.FC<{
     animate={{ opacity: 1, scale: 1 }}
     whileHover={interactive && !isMotionDisabled() ? { scale: 1.05, y: -1 } : undefined}
     whileTap={interactive && !isMotionDisabled() ? { scale: 0.96 } : undefined}
-    transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+    transition={{ type: 'spring', ...SPRING.quick }}
     style={{ width: size, height: size }}
     className={`relative shrink-0 select-none inline-flex items-center justify-center leading-none align-middle ${className}`}
   >
@@ -1058,7 +1055,7 @@ export function SegmentedGlassBar<T extends string>({
 
   const padClass =
     size === 'xs'
-      ? 'px-2.5 py-1.5 text-[11.5px]'
+      ? 'px-2.5 py-1.5 text-[11px]'
       : size === 'sm'
         ? 'px-3 py-1.5 text-xs'
         : 'px-3.5 py-2 text-xs sm:text-[13px]';
@@ -1146,7 +1143,7 @@ export function SegmentedGlassBar<T extends string>({
               <PresenceContext.Provider value={null}>
                 <motion.span
                   layoutId={`${groupLayoutId}-hover`}
-                  transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.65 }}
+                  transition={{ type: 'spring', ...SPRING.quick }}
                   className="absolute inset-0 rounded-xl bg-[var(--mat-interactive-hover-bg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-none"
                 />
               </PresenceContext.Provider>
@@ -1662,7 +1659,7 @@ export const SpecRow: React.FC<{
         <div className="flex items-center gap-2 min-w-0">
           <span
             className={`font-semibold text-[var(--text-primary)] truncate text-right ${
-              mono ? 'font-mono text-[11.5px]' : 'tabular-nums'
+              mono ? 'font-mono text-[11px]' : 'tabular-nums'
             }`}
             title={String(value)}
           >
@@ -1961,7 +1958,7 @@ export const GlassModal: React.FC<{
         data-material-role="floating"
         initial={still ? false : { opacity: 0, scale: 0.8, ...from.current }}
         animate={open ? { opacity: 1, scale: 1, x: 0, y: 0 } : { opacity: 0, scale: 0.9, x: from.current.x * 0.4, y: from.current.y * 0.4 }}
-        transition={still ? { duration: 0 } : open ? { type: 'spring', stiffness: 400, damping: 34, opacity: { duration: 0.16 } } : { duration: 0.2, ease: [0.4, 0, 1, 1] }}
+        transition={still ? { duration: 0 } : open ? { type: 'spring', ...SPRING.quick, opacity: { duration: 0.16 } } : { duration: 0.2, ease: [0.4, 0, 1, 1] }}
         className={`nx-modal nexus-floating-surface rounded-2xl w-full ${shown.maxWidth} outline-hidden`}
         onClick={(e) => e.stopPropagation()}
         onInput={(e) => {

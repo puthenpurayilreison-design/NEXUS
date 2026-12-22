@@ -1,4 +1,5 @@
 import { SponsorOptions } from './SponsorOptions';
+import { SPRING } from '../../utils/motion';
 /** Media Downloader: what was found at a link, with the choice of format and quality. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -9,6 +10,7 @@ import { GlassButton, SegmentedGlassBar } from '../../components/GlassUI';
 import { LiveChart } from '../../components/LiveChart';
 import { detectMediaPlatform } from '../../utils/platformDetect';
 import { DownloadFlow } from './DownloadFlow';
+import { CoverBuild } from './CoverBuild';
 import { isMotionDisabled } from '../../utils/motion';
 import { Cover } from './Cover';
 import { GetButton, track } from './GetButton';
@@ -240,7 +242,7 @@ export const ResultCard = React.forwardRef<
       data-testid="media-result"
       initial={still ? false : { opacity: 0, y: 18, scale: 0.985 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 28 }}
+      transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}
     >
       {meta.thumbnail_url && (
         <div className="md-ambient" aria-hidden="true">
@@ -251,6 +253,17 @@ export const ResultCard = React.forwardRef<
       <div className="md-result-grid" data-shape={shape}>
         <div className="md-art">
           <Cover url={meta.thumbnail_url} film={film} kind={mainKind} eager onRatio={setRatio} alt="" className="md-art-img" />
+          {!collection && (starting || state.step === 'busy' || (state.step === 'done' && jobs.length > 0)) && (
+            <CoverBuild
+              url={meta.thumbnail_url}
+              platform={platform}
+              pct={starting && state.step !== 'busy' ? null : state.pct}
+              speed={store.speed[store.speed.length - 1] ?? 0}
+              done={state.step === 'done'}
+              joining={known.some((e) => ['merging', 'extracting_audio', 'tagging', 'finalizing', 'verifying'].includes(e.phase ?? ''))}
+              sound={mode === 'video'}
+            />
+          )}
           {meta.duration_secs ? <span className="md-art-time">{formatClock(meta.duration_secs)}</span> : null}
         </div>
 

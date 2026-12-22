@@ -10,12 +10,17 @@
  * to the ENGINE's runtime state (frames actually advancing), never to the
  * settings intent, so "ON but not animating" is impossible to misread.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { AppSettings } from '../types/nexus';
 import { useLaSettings } from './laSettings';
 import { LivingArtEngine } from './laEngine';
+import { LA_SCENE_IDS } from './laTypes';
 import { SCENE_DEFS } from './scenes';
 import type { LaRuntimeState, LaSceneId } from './laTypes';
+import { isWorld, WORLDS } from './worlds/list';
+import { isMotionDisabled, NX_SPRING } from '../utils/motion';
 
 function globalMotionOff(settings: AppSettings): boolean {
   return settings.reduced_motion || settings.animation_intensity === 'none';
@@ -60,6 +65,61 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
     framesAdvancing: false,
   });
   const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState(false);
+
+  // The picture lives in a box of its own that is moved, not made again, between Home and
+  // the full window: the same scene goes on, and the small circle grows into the page.
+  const slot = useRef<HTMLDivElement>(null);
+  const [box] = useState(() => {
+    const d = document.createElement('div');
+    d.className = 'la-box';
+    return d;
+  });
+  const [full, setFull] = useState(false);
+  const fullSlot = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const from = useRef<DOMRect | null>(null);
+  useLayoutEffect(() => {
+    const into = full ? fullSlot.current : slot.current;
+    if (!into) return;
+    into.appendChild(box);
+    const a = from.current;
+    from.current = null;
+    if (!a || isMotionDisabled()) return;
+    const b = box.getBoundingClientRect();
+    if (full) {
+      const x = a.left + a.width / 2 - b.left, y = a.top + a.height / 2 - b.top;
+      const far = Math.hypot(Math.max(x, b.width - x), Math.max(y, b.height - y));
+      box.animate([{ clipPath: `circle(${a.width / 2}px at ${x}px ${y}px)` }, { clipPath: `circle(${far}px at ${x}px ${y}px)` }], { duration: 620, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    } else {
+      box.animate([{ transform: 'scale(1.35)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: NX_SPRING });
+    }
+  }, [full, box]);
+  const show = useCallback((on: boolean) => {
+    from.current = box.getBoundingClientRect();
+    if (on) opener.current = document.activeElement as HTMLElement | null;
+    setFull(on);
+    if (!on) window.setTimeout(() => opener.current?.focus?.(), 0);
+  }, [box]);
+  const go = useCallback((step: number) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const i = LA_SCENE_IDS.indexOf(engine.current());
+    engine.setScene(LA_SCENE_IDS[(i + step + LA_SCENE_IDS.length) % LA_SCENE_IDS.length]);
+  }, []);
+  useEffect(() => {
+    if (!full) return undefined;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') show(false);
+      else if (e.key === 'ArrowRight') go(1);
+      else if (e.key === 'ArrowLeft') go(-1);
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [full, show, go]);
 
   // Mount the engine once; full disposal on unmount (navigation frees all).
   useEffect(() => {
@@ -74,14 +134,15 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
         isGlobalMotionOff: () => globalMotionOff(settingsRef.current),
         fadeCanvas: fade,
         glCanvas: glCanvasRef.current,
-        onShown: () => canvas.parentElement?.setAttribute('data-shown', 'true'),
+        takesClicks: () => fullSlot.current !== null,
+        onShown: () => setShown(true),
       });
       engineRef.current = engine;
       setFailed(false);
     } catch (err) {
       // genuine construction failure (no Canvas2D, etc.) — surface honestly
       setFailed(true);
-      canvas.parentElement?.setAttribute('data-shown', 'true');
+      setShown(true);
       (window as unknown as Record<string, unknown>).__NEXUS_LA_DEBUG = {
         scene: 'none',
         running: false,
@@ -149,30 +210,54 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
       data-testid="living-art-section"
       aria-label={`Living Art — ${meta.label}`}
     >
-      <div
-        className={`la-artwork ${sizeClass}`}
-        data-testid="living-art-stage"
-        data-la-scene={ui.sceneId}
-        data-nvt-renderer={ui.renderer}
-        data-la-state={failed ? 'failed' : ui.state}
-        role="img"
-        aria-label={`${meta.label}: ${meta.subtitle}`}
-      >
-        <canvas ref={canvasRef} className="la-canvas" data-testid="living-art-canvas" aria-hidden="true" />
-        <canvas ref={glCanvasRef} className="la-canvas la-gl-canvas" data-testid="nvt-gl-canvas" aria-hidden="true" />
-        <canvas ref={fadeRef} className="la-canvas la-fade" aria-hidden="true" />
-
-        {showBadge && (
-          <div
-            className="la-state-badge"
-            data-testid="la-static-badge"
-            data-la-state={failed ? 'failed' : ui.state}
-            title={failed ? 'Living Art failed to initialize' : ui.reason}
-          >
-            {badgeLabel}
-          </div>
-        )}
+      <div className={`la-artwork ${sizeClass}`} data-shown={shown || undefined} ref={slot}>
+        <button type="button" className="la-open" aria-label={`Open ${meta.label} in the whole window`} data-testid="la-open" onClick={() => show(true)} />
       </div>
+      {createPortal(
+        <div
+          className="la-frame"
+          data-testid="living-art-stage"
+          data-la-scene={ui.sceneId}
+          data-nvt-renderer={ui.renderer}
+          data-la-state={failed ? 'failed' : ui.state}
+          data-shown={shown || undefined}
+          role="img"
+          aria-label={`${meta.label}: ${meta.subtitle}`}
+          onClick={full ? undefined : () => show(true)}
+        >
+          <canvas ref={canvasRef} className="la-canvas" data-testid="living-art-canvas" aria-hidden="true" />
+          <canvas ref={glCanvasRef} className="la-canvas la-gl-canvas" data-testid="nvt-gl-canvas" aria-hidden="true" />
+          <canvas ref={fadeRef} className="la-canvas la-fade" aria-hidden="true" />
+          {showBadge && (
+            <div className="la-state-badge" data-testid="la-static-badge" data-la-state={failed ? 'failed' : ui.state} title={failed ? 'Living Art failed to initialize' : ui.reason}>
+              {badgeLabel}
+            </div>
+          )}
+        </div>,
+        box
+      )}
+      {full &&
+        createPortal(
+          <div className="la-full" role="dialog" aria-modal="true" aria-label={meta.label} data-testid="la-full">
+            <div className="la-full-slot" ref={fullSlot} />
+            <div className="la-full-bar">
+              <button type="button" onClick={() => go(-1)} aria-label="Scene before">
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <div key={ui.sceneId} className="la-full-name">
+                <strong>{meta.label}</strong>
+                <small>{isWorld(ui.sceneId) ? WORLDS[ui.sceneId].hint : meta.subtitle}</small>
+              </div>
+              <button type="button" onClick={() => go(1)} aria-label="Next scene">
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </div>
+            <button type="button" className="la-full-close" onClick={() => show(false)} aria-label="Close" data-testid="la-close" autoFocus>
+              <X className="w-5 h-5" />
+            </button>
+          </div>,
+          document.body
+        )}
 
       <div className="la-caption" data-testid="la-caption">
         <span className="la-caption-dot" data-state={failed ? 'failed' : ui.state} aria-hidden="true" />

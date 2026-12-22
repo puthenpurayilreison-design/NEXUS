@@ -1,5 +1,6 @@
 /** PDF Studio, Make smaller: a lighter PDF at the chosen strength. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { SPRING } from '../../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import type { CompressionPreset, PdfCompressDirectResult } from '../../types/nexus';
@@ -171,7 +172,7 @@ export const SmallerTab: React.FC<TabProps> = ({ active, incoming, over, look, o
                   <span className="fw-saved">
                     <b>{Math.round(res.reduction_pct)}% smaller</b>
                     <i>
-                      <motion.span initial={still ? false : { scaleX: 1 }} animate={{ scaleX: res.compressed_bytes / res.original_bytes }} transition={{ type: 'spring', stiffness: 130, damping: 22, delay: 0.1 }} />
+                      <motion.span initial={still ? false : { scaleX: 1 }} animate={{ scaleX: res.compressed_bytes / res.original_bytes }} transition={{ type: 'spring', ...SPRING.move, delay: 0.1 }} />
                     </i>
                   </span>
                 )}

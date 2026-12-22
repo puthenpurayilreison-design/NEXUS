@@ -1,0 +1,28 @@
+/* The 3D pictures of the tools (tool3d/). */
+.t3 { position: relative; width: 100%; height: 100%; }
+.t3 > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
+.t3[data-on='true'] > canvas { opacity: 1; transition: opacity var(--d-3) ease; }
+.fw-press3d { height: 236px; }
+.fw-press3d > .fw-scene { height: 100%; }
+
+/* Compressor: the file between the plates right now. */
+.fw-live { display: grid; grid-template-columns: minmax(200px, 320px) minmax(0, 1fr); align-items: center; gap: 10px 26px; padding-right: 30px; overflow: hidden; }
+.fw-live-3d { height: 232px; }
+.fw-live strong { display: block; font-size: var(--t-5); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fw-live b { display: block; margin: 4px 0 2px; font-size: var(--t-8); line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.fw-live small { font-size: var(--t-3); color: var(--text-secondary); }
+@container fw (max-width: 520px) {
+  .fw-live { grid-template-columns: 128px minmax(0, 1fr); padding-right: 16px; }
+  .fw-live b { font-size: var(--t-7); }
+}
+
+/* Media Downloader: the cover being put together. */
+.md-build { position: absolute; inset: 0; z-index: 1; }
+.md-art:has(.t3[data-on='true']) { background: color-mix(in srgb, var(--solid-card-bg, #10131b) 82%, #000); }
+.md-art:has(.t3[data-on='true']) > .md-art-img { opacity: 0; }
+.md-art > .md-art-img { transition: opacity var(--d-2) ease; }
+.md-art-time { z-index: 2; }
+.md-postcard { position: fixed; z-index: 9000; border-radius: var(--r-md); overflow: hidden; pointer-events: none; box-shadow: 0 30px 60px -18px rgba(2, 6, 20, 0.7), inset 0 0 0 1.5px rgba(255, 255, 255, 0.45); }
+.md-postcard img { width: 100%; height: 100%; object-fit: cover; }
+/* What comes in from the side fades in: it is never cut by the edge of the picture. */
+.fw-press3d > canvas, .fw-live-3d > canvas { -webkit-mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent); mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent); }
