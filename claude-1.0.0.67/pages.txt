@@ -1,0 +1,45 @@
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+npm warn deprecated prebuild-install@7.1.3: No longer maintained. Please contact the author of the relevant native addon; alternatives are available.
+
+added 225 packages in 13s
+npm warn install-scripts 4 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   canvas@3.2.5 (install: prebuild-install -r napi || node-gyp rebuild)
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)
+npm warn install-scripts   tesseract.js@7.0.0 (postinstall: opencollective-postinstall || true)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+imgly-assets: 15 files, 77 MB (15 copied)
+[36mvite v8.4.4 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 2958 modules transformed.
+[31m✗[39m Build failed in 1.18s
+[31merror during build:
+  [31mBuild failed with 1 error:
+  
+  [UNRESOLVED_IMPORT] Could not resolve './core/build/pipeline.js' in src/vendor/procedural-animals/index.js
+     ╭─[ src/vendor/procedural-animals/index.js:8:25 ]
+     │
+   8 │ export { QUALITY } from "./core/build/pipeline.js";
+     │                         ─────────────┬────────────  
+     │                                      ╰────────────── Module not found.
+     │ 
+     │ Help: 'src/vendor/procedural-animals/index.js' is imported by the following path:
+     │         - src/vendor/procedural-animals/index.js
+     │         - src/livingArt/worlds/kit.ts
+     │         - src/tool3d/Tool3D.tsx
+     │         - src/modules/UniversalCompressor.tsx
+     │         - src/App.tsx
+     │         - src/main.tsx
+     │         - index.html
+  ───╯
+  [31m
+      at aggregateBindingErrorsIntoJsError (file:///home/runner/work/NEXUS/NEXUS/application/frontend/node_modules/rolldown/dist/shared/error-CU4ae_tH.mjs:142:18)
+      at unwrapBindingResult (file:///home/runner/work/NEXUS/NEXUS/application/frontend/node_modules/rolldown/dist/shared/error-CU4ae_tH.mjs:110:128)
+      at #build (file:///home/runner/work/NEXUS/NEXUS/application/frontend/node_modules/rolldown/dist/shared/rolldown-B338efnl.mjs:120:26)
+      at async buildEnvironment (file:///home/runner/work/NEXUS/NEXUS/application/frontend/node_modules/vite/dist/node/chunks/node.js:35605:66)
+      at async Object.build (file:///home/runner/work/NEXUS/NEXUS/application/frontend/node_modules/vite/dist/node/chunks/node.js:36045:19)
+      at async Object.buildApp (file:///home/runner/work/NEXUS/NEXUS/application/frontend/node_modules/vite/dist/node/chunks/node.js:36042:153)
+      at async CAC.<anonymous> (file:///home/runner/work/NEXUS/NEXUS/application/frontend/node_modules/vite/dist/node/cli.js:1045:3) {
+    errors: [Getter/Setter]
+  }[39m
