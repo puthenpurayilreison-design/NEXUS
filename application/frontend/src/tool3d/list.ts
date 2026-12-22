@@ -32,23 +32,11 @@ export interface PressData {
   ext: string;
   color: string;
 }
-export interface CoverData {
-  /** address of the picture, from this computer */
-  picture: string | null;
-  colors: string[];
-  progress: number | null;
-  /** bytes a second */
-  speed: number;
-  state: 'loading' | 'joining' | 'done' | 'failed';
-  sound: boolean;
-}
 export interface ToolData {
   press: PressData;
-  cover: CoverData;
 }
 export type ToolId = keyof ToolData;
 
 export const TOOL_WORLDS: { [K in ToolId]: () => Promise<{ default: ToolBuilder<ToolData[K]> }> } = {
   press: () => import('./press'),
-  cover: () => import('./cover'),
 };

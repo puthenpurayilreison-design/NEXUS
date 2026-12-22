@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ExternalLink, FolderOpen, Music } from 'lucide-react';
+import { ExternalLink, FolderOpen } from 'lucide-react';
 import { formatBytes, getFileUrl, nexusRpc, openOutputFile, revealOutputFile } from '../api/client';
 import { GlassButton, GlassModal } from './GlassUI';
 import { MediaTransport } from './MediaTransport';
@@ -64,12 +64,9 @@ export const QuickLook: React.FC<{
       title={shown.title}
       subtitle={note}
       onClose={onClose}
-      maxWidth={kind === 'video' || kind === 'image' || kind === 'pdf' ? 'max-w-3xl' : words !== null ? 'max-w-2xl' : 'max-w-lg'}
+      maxWidth={kind === 'video' || kind === 'image' || kind === 'pdf' ? 'max-w-3xl' : words !== null ? 'max-w-2xl' : kind === 'audio' ? 'max-w-md' : 'max-w-lg'}
       testId="quick-look"
     >
-      {kind === 'audio' && (
-        <div className="nx-look-cover">{cover ? <img src={cover} alt="" /> : <Music className="w-10 h-10" />}</div>
-      )}
       {(kind === 'video' || kind === 'audio') && !failed && (
         <MediaTransport key={shown.path} src={src} kind={kind} poster={cover} autoPlay testIdPrefix="look" onFailed={() => setFailed(true)} />
       )}

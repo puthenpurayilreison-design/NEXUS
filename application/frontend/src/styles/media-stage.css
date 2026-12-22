@@ -1,0 +1,87 @@
+/* Media Downloader: the stage with the link, the shelf of cards, and the cover while its file arrives. */
+@property --lamp-a { syntax: '<color>'; inherits: true; initial-value: #3b82f6; }
+@property --lamp-b { syntax: '<color>'; inherits: true; initial-value: #8b9cff; }
+@property --orbit { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+.md-stage {
+  position: relative; isolation: isolate; display: flex; flex-direction: column; padding: 18px 22px 16px; border-radius: var(--r-lg);
+  background-color: var(--media-stage-surface); box-shadow: inset 0 0 0 1px var(--solid-card-border), 0 24px 48px -32px rgba(4, 10, 28, 0.5);
+  transition: --lamp-a var(--d-4) ease, --lamp-b var(--d-4) ease;
+  --card-face: #1a1e29; --card-line: rgba(255, 255, 255, 0.13); --card-drop: rgba(0, 0, 0, 0.55);
+}
+[data-theme='light'] .md-stage { --card-face: #ffffff; --card-line: rgba(15, 23, 42, 0.08); --card-drop: rgba(30, 41, 75, 0.26); }
+[data-nexus-theme='gold'][data-theme='dark'] .md-stage { --card-face: #221b10; --card-line: rgba(232, 197, 120, 0.2); }
+[data-nexus-theme='gold'][data-theme='light'] .md-stage { --card-face: #fffcf4; --card-line: rgba(138, 104, 36, 0.16); }
+
+/* One light, high behind the shelf. */
+.md-lamp { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none; opacity: 0.55; transition: opacity var(--d-4) ease;
+  background: radial-gradient(40% 66% at 50% 34%, color-mix(in srgb, var(--lamp-a) 24%, transparent), transparent 100%); }
+.md-stage[data-lamp='on'] .md-lamp { opacity: 1; }
+.md-stage[data-compact='true'] .md-lamp { opacity: 0.35; }
+[data-theme='light'] .md-lamp { opacity: 0.35; }
+[data-theme='light'] .md-stage[data-lamp='on'] .md-lamp { opacity: 0.62; }
+[data-nexus-theme='gold'] .md-stage .md-lamp { opacity: 0.4; }
+
+.md-stage-scene { position: relative; z-index: 10; margin: 12px -22px 14px; overflow: hidden; }
+.md-stage[data-compact='true'] .md-stage-scene { margin-block: 6px; pointer-events: none; }
+.md-scene { height: 212px; }
+.md-fan { height: 176px; margin-bottom: -26px; perspective: 900px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
+.md-fan-row { position: relative; width: 100%; height: calc(100% - 26px); display: grid; grid-template: 100% / 100%; place-items: center; transform-style: preserve-3d; transform: rotateY(calc(var(--px, 0) * 5deg)) rotateX(calc(var(--py, 0) * -3deg)); transition: transform var(--d-4) var(--e-out); }
+.md-card {
+  grid-area: 1 / 1; position: relative; display: grid; place-items: center; overflow: hidden; will-change: transform;
+  background: radial-gradient(130% 105% at calc(50% + var(--i) * -18%) 118%, color-mix(in srgb, var(--lamp-a) 78%, transparent), transparent 74%), radial-gradient(110% 80% at calc(50% + var(--i) * 26%) -22%, color-mix(in srgb, var(--lamp-b) 38%, transparent), transparent 72%), var(--card-face);
+  box-shadow: inset 0 0 0 1px var(--card-line), inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 16px 26px -14px var(--card-drop);
+}
+[data-theme='light'] .md-card { background: radial-gradient(130% 105% at calc(50% + var(--i) * -18%) 118%, color-mix(in srgb, var(--lamp-a) 46%, transparent), transparent 74%), radial-gradient(110% 80% at calc(50% + var(--i) * 26%) -22%, color-mix(in srgb, var(--lamp-b) 26%, transparent), transparent 72%), var(--card-face); }
+.md-fan[data-dock='true'] .md-card { background: var(--card-face); }
+.md-card-logo { display: grid; filter: drop-shadow(0 5px 9px rgba(0, 0, 0, 0.26)); }
+[data-nexus-theme='gold'] .md-card-logo { filter: none; }
+.md-card-globe { position: absolute; width: 46px; height: 46px; color: var(--text-primary); }
+/* While a link is read a light goes along the shelf, card after card. */
+.md-card::after { content: ''; position: absolute; inset: 0; opacity: 0; background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.34) 50%, transparent 68%); transform: translateX(-110%); }
+.md-fan[data-reading] .md-card::after { opacity: 1; animation: md-pass 1.9s cubic-bezier(0.45, 0, 0.4, 1) infinite; animation-delay: calc((var(--i) + 2) * 130ms); }
+@keyframes md-pass { 0% { transform: translateX(-110%); } 62%, 100% { transform: translateX(110%); } }
+
+.md-words-box { position: relative; z-index: 1; height: 62px; }
+.md-words { position: absolute; inset: 6px 22px 0; text-align: center; }
+.md-words h3 { font-size: var(--t-7); line-height: 1.2; font-weight: 600; letter-spacing: -0.022em; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-words p { margin-top: 2px; font-size: var(--t-4); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The field: a plain line, and a light that goes around it while a link is read. */
+.md-field::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; opacity: 0; pointer-events: none; transition: opacity var(--d-3) ease;
+  background: conic-gradient(from var(--orbit), transparent 0 52%, var(--lamp-b) 74%, var(--lamp-a) 92%, transparent); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.md-field[data-reading]::before { opacity: 1; animation: md-orbit 1.7s linear infinite; }
+@keyframes md-orbit { to { --orbit: 360deg; } }
+
+/* ---- the cover while its file arrives ---- */
+.md-build { position: absolute; inset: 0; z-index: 1; container-type: size; overflow: hidden; border-radius: inherit; transition: --p 700ms cubic-bezier(0.3, 0.1, 0.3, 1); }
+.md-build-frost { position: absolute; inset: 0; border-radius: inherit; -webkit-backdrop-filter: blur(16px) saturate(0.55) brightness(0.72); backdrop-filter: blur(16px) saturate(0.55) brightness(0.72); clip-path: inset(0 0 0 calc(var(--p) * 1%)); }
+[data-theme='light'] .md-build-frost { -webkit-backdrop-filter: blur(16px) saturate(0.6) brightness(1.08); backdrop-filter: blur(16px) saturate(0.6) brightness(1.08); }
+[data-nexus-theme='gold'] .md-build-frost { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(12, 8, 2, 0.66); }
+.md-build-edge { position: absolute; inset: 0 auto 0 -1px; width: 1.5px; background: linear-gradient(transparent, rgba(255, 255, 255, 0.9) 22% 78%, transparent); box-shadow: -10px 0 26px 0 rgba(255, 255, 255, 0.2); transform: translateX(calc(var(--p) * 1cqw)); transition: opacity var(--d-3) ease; }
+.md-build:is([data-state='waiting'], [data-state='joining'], [data-state='done']) .md-build-edge { opacity: 0; }
+.md-build[data-state='waiting'] .md-build-frost { animation: md-wait 1.8s ease-in-out infinite alternate; }
+@keyframes md-wait { from { opacity: 1; } to { opacity: 0.72; } }
+.md-build[data-state='joining']::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 34%, rgba(255, 255, 255, 0.3) 50%, transparent 66%); animation: md-pass 1.7s cubic-bezier(0.45, 0, 0.4, 1) infinite; }
+.md-build-tick { position: absolute; inset: 0; margin: auto; width: 68px; height: 68px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: rgba(20, 24, 34, 0.5); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26); animation: md-tick-in 420ms var(--e-spring) both; }
+[data-nexus-theme='gold'] .md-build-tick { -webkit-backdrop-filter: none; backdrop-filter: none; background: #2a2113; }
+.md-build-tick svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; --draw-wait: 160ms; }
+@keyframes md-tick-in { from { opacity: 0; transform: scale(0.6); } }
+.md-postcard { position: fixed; z-index: 9000; border-radius: var(--r-md); overflow: hidden; pointer-events: none; box-shadow: 0 24px 50px -20px rgba(2, 6, 20, 0.65); }
+.md-postcard img { width: 100%; height: 100%; object-fit: cover; }
+.md-art-time { z-index: 2; }
+
+html[data-user-motion-off='true'] :is(.md-card::after, .md-field::before, .md-build-frost, .md-build::after, .md-build-tick) { animation: none; }
+html[data-user-motion-off='true'] :is(.md-stage, .md-build, .md-fan-row) { transition: none; }
+
+@container md (max-width: 620px) {
+  .md-stage-scene { margin-inline: -14px; }
+  .md-fan-row { scale: 0.86; }
+  .md-fan[data-dock='true'] .md-fan-row { scale: 0.78; }
+  .md-fan { height: 160px; }
+  .md-words-box { height: 78px; }
+  .md-words { inset-inline: 14px; }
+  .md-words p { white-space: normal; font-size: var(--t-3); line-height: 1.35; }
+}
+@container md (max-width: 330px) { .md-fan[data-dock='true'] .md-fan-row { scale: 0.6; } }

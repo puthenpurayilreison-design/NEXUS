@@ -10,20 +10,20 @@ export interface PinePlace {
   h: number;
 }
 
-export function makePines(kit: Kit, o: { count: number; place: (i: number) => PinePlace; snow?: number; green?: string }): T.InstancedMesh {
+export function makePines(kit: Kit, o: { count: number; place: (i: number) => PinePlace; snow?: number; green?: string; far?: boolean }): T.InstancedMesh {
   const { THREE, rnd } = kit;
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   const green = new THREE.Color(o.green ?? '#16281f'), dark = new THREE.Color('#0a1410'), white = new THREE.Color('#e4edfb');
   const c = new THREE.Color();
   // trunk
-  const SEG = kit.tier === 'low' ? 18 : 26;
+  const SEG = o.far ? 14 : kit.tier === 'low' ? 18 : 26;
   for (let i = 0; i <= 5; i += 1) {
     const a = (i / 5) * Math.PI * 2;
     pos.push(Math.cos(a) * 0.022, -0.05, Math.sin(a) * 0.022, 0, 0.9, 0);
     col.push(0.05, 0.035, 0.025, 0.05, 0.035, 0.025);
     if (i < 5) idx.push(i * 2, i * 2 + 1, i * 2 + 2);
   }
-  const TIERS = kit.tier === 'low' ? 13 : 17;
+  const TIERS = o.far ? 13 : kit.tier === 'low' ? 13 : 17;
   for (let t = 0; t < TIERS; t += 1) {
     const k = t / (TIERS - 1);
     const y = 0.1 + k * 0.84;

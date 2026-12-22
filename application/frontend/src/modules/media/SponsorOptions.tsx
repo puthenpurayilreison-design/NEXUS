@@ -38,7 +38,6 @@ export function SponsorOptions() {
   };
   return (
     <Group
-      title="Skip sponsors"
       testId="media-sponsor-mode"
       note={
         s?.ffmpeg === false
@@ -48,7 +47,7 @@ export function SponsorOptions() {
     >
       {s ? (
         <>
-          <Row title="YouTube video" stack>
+          <Row title="Skip sponsors">
             <SegmentedGlassBar<Mode>
               size="sm"
               ariaLabel="Skip sponsors"

@@ -8,6 +8,7 @@ import type { MediaHistoryEntry, MediaMetadata, ModuleId } from '../types/nexus'
 import { formatBytes, nexusRpc } from '../api/client';
 import { AnimatedTabViewport, GlassButton, SegmentedGlassBar } from '../components/GlassUI';
 import { QuickLook, type QuickLookItem } from '../components/QuickLook';
+import { zoomFrom } from '../utils/zoom';
 import { handOff, useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
 import { hasUrlSlashAfterHost, type SupportedPlatformLogoId } from '../utils/platformDetect';
@@ -213,6 +214,7 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
 
   const open = useCallback((e: MediaHistoryEntry) => {
     if (!e.output_path) return;
+    zoomFrom(document.querySelector(`[data-testid="media-library-${CSS.escape(e.id)}"] .md-tile-art`) ?? document.querySelector('.md-result .md-art'));
     setLook({ path: e.output_path, title: e.title, note: e.stream_info || e.quality, size: e.size_bytes, cover: e.cover_path });
   }, []);
 

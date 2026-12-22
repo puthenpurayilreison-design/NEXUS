@@ -9,7 +9,6 @@ import { formatClock, formatSpeed, nexusRpc, openExternalUrl, revealOutputFile }
 import { GlassButton, SegmentedGlassBar } from '../../components/GlassUI';
 import { LiveChart } from '../../components/LiveChart';
 import { detectMediaPlatform } from '../../utils/platformDetect';
-import { DownloadFlow } from './DownloadFlow';
 import { CoverBuild } from './CoverBuild';
 import { isMotionDisabled } from '../../utils/motion';
 import { Cover } from './Cover';
@@ -255,13 +254,9 @@ export const ResultCard = React.forwardRef<
           <Cover url={meta.thumbnail_url} film={film} kind={mainKind} eager onRatio={setRatio} alt="" className="md-art-img" />
           {!collection && (starting || state.step === 'busy' || (state.step === 'done' && jobs.length > 0)) && (
             <CoverBuild
-              url={meta.thumbnail_url}
-              platform={platform}
               pct={starting && state.step !== 'busy' ? null : state.pct}
-              speed={store.speed[store.speed.length - 1] ?? 0}
               done={state.step === 'done'}
               joining={known.some((e) => ['merging', 'extracting_audio', 'tagging', 'finalizing', 'verifying'].includes(e.phase ?? ''))}
-              sound={mode === 'video'}
             />
           )}
           {meta.duration_secs ? <span className="md-art-time">{formatClock(meta.duration_secs)}</span> : null}
@@ -385,15 +380,6 @@ export const ResultCard = React.forwardRef<
 
         {canTake && (
           <div className="md-take">
-            {(starting || state.step === 'busy' || (state.step === 'done' && jobs.length > 0)) && (
-              <DownloadFlow
-                platform={platform}
-                pct={starting && state.step !== 'busy' ? null : state.pct}
-                speed={store.speed[store.speed.length - 1] ?? 0}
-                done={state.step === 'done'}
-                light={light}
-              />
-            )}
             {album && known.length>0 && <small role="status">{known.filter(j=>j.status==='completed').length} / {known.length} files saved</small>}
             <GetButton
               state={state}

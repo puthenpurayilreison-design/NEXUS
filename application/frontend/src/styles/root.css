@@ -1091,76 +1091,43 @@ input[type="radio"]:focus-visible,
 :root,
 [data-theme="dark"] {
   --media-stage-surface: #070911;
-  --media-stage-grid: rgba(255, 255, 255, 0.05);
   --media-stage-strip-bg: rgba(15, 19, 33, 0.44);
   --media-stage-strip-border: rgba(190, 216, 255, 0.18);
   --media-stage-input-bg: rgba(8, 12, 24, 0.72);
   --media-stage-subbtn-bg: rgba(148, 178, 255, 0.08);
   --media-stage-subbtn-border: rgba(180, 205, 255, 0.22);
-  --media-stage-scrim:
-    radial-gradient(120% 88% at 50% 24%, transparent 36%, rgba(3, 7, 20, 0.4) 74%, rgba(2, 5, 14, 0.52) 100%),
-    linear-gradient(180deg, rgba(3, 7, 20, 0.16) 0%, rgba(3, 7, 20, 0.28) 100%);
 }
 
 [data-theme="light"] {
   --media-stage-surface: #EFF3F9;
-  --media-stage-grid: rgba(15, 23, 42, 0.046);
   --media-stage-strip-bg: rgba(248, 250, 253, 0.58);
   --media-stage-strip-border: rgba(15, 23, 42, 0.10);
   --media-stage-input-bg: rgba(255, 255, 255, 0.86);
   --media-stage-subbtn-bg: rgba(37, 99, 235, 0.06);
   --media-stage-subbtn-border: rgba(15, 23, 42, 0.13);
-  --media-stage-scrim: none;
 }
 
 [data-glass-theme="true"][data-theme="dark"] {
   --media-stage-surface: rgba(9, 20, 50, 0.46);
-  --media-stage-grid: rgba(186, 218, 255, 0.07);
   --media-stage-strip-bg: rgba(9, 20, 44, 0.38);
   --media-stage-strip-border: rgba(176, 212, 255, 0.28);
   --media-stage-input-bg: rgba(6, 14, 32, 0.84);
   --media-stage-subbtn-bg: rgba(37, 99, 235, 0.15);
   --media-stage-subbtn-border: rgba(176, 212, 255, 0.24);
-  --media-stage-scrim:
-    radial-gradient(120% 88% at 50% 24%, transparent 36%, rgba(3, 7, 20, 0.4) 74%, rgba(2, 5, 14, 0.52) 100%),
-    linear-gradient(180deg, rgba(3, 7, 20, 0.16) 0%, rgba(3, 7, 20, 0.28) 100%);
 }
 
 [data-glass-theme="true"][data-theme="light"] {
   --media-stage-surface: rgba(255, 255, 255, 0.54);
-  --media-stage-grid: rgba(15, 23, 42, 0.046);
   --media-stage-strip-bg: rgba(255, 255, 255, 0.5);
   --media-stage-strip-border: rgba(37, 99, 235, 0.20);
   --media-stage-input-bg: rgba(255, 255, 255, 0.94);
   --media-stage-subbtn-bg: rgba(37, 99, 235, 0.08);
   --media-stage-subbtn-border: rgba(37, 99, 235, 0.18);
-  --media-stage-scrim: none;
-}
-
-.nexus-media-glass-stage {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 
-[data-glass-theme="true"][data-theme="dark"] .nexus-media-glass-stage {
-  background-image: linear-gradient(
-    180deg,
-    rgba(232, 244, 255, 0.05) 0%,
-    rgba(255, 255, 255, 0.008) 38%,
-    rgba(255, 255, 255, 0) 100%
-  );
-}
 
-[data-glass-theme="true"][data-theme="light"] .nexus-media-glass-stage {
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.56) 0%,
-    rgba(255, 255, 255, 0.08) 42%,
-    rgba(255, 255, 255, 0) 100%
-  );
-}
+
 
 /* Sweeping Diagonal Midnight-to-Sapphire Ambient Light Waves (Static GPU Layer, 0% Idle CPU) */
 [data-glass-theme="true"][data-theme="dark"] .nexus-ambient-bg::before {
@@ -1393,142 +1360,6 @@ html:not(.nexus-touch) .nexus-tabbar-pad { padding-bottom: 0 !important; }
     rgba(255, 255, 255, 0.10) 46%,
     transparent 74%
   );
-}
-
-/* --- Media stage: frost grain overlay --------------------------------------- */
-.nexus-media-glass-stage::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  border-radius: inherit;
-  opacity: 0.05;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
-  background-size: 160px 160px;
-}
-[data-theme="light"] .nexus-media-glass-stage::after {
-  opacity: 0.032;
-}
-
-/* --- Aurora colour field behind stage content -------------------------------- */
-.nexus-media-aurora {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-.nexus-media-aurora > span {
-  position: absolute;
-  display: block;
-  border-radius: 50%;
-  will-change: transform, opacity;
-  transform: translateZ(0);
-  opacity: 0.42;
-}
-.nexus-media-aurora > span:nth-child(1) {
-  width: 46%;
-  height: 60%;
-  left: -8%;
-  top: -18%;
-  background: radial-gradient(closest-side, rgba(37, 99, 235, 0.5), rgba(37, 99, 235, 0.16) 52%, transparent);
-  animation:
-    nexus-aurora-a 26s ease-in-out 1 both,
-    nexus-aurora-glow 13s ease-in-out 1 both;
-}
-.nexus-media-aurora > span:nth-child(2) {
-  width: 42%;
-  height: 64%;
-  right: -10%;
-  top: 6%;
-  background: radial-gradient(closest-side, rgba(124, 58, 237, 0.38), rgba(124, 58, 237, 0.12) 52%, transparent);
-  animation:
-    nexus-aurora-b 31s ease-in-out 1 both,
-    nexus-aurora-glow 17s ease-in-out 1 both;
-}
-.nexus-media-aurora > span:nth-child(3) {
-  width: 52%;
-  height: 56%;
-  left: 24%;
-  bottom: -26%;
-  background: radial-gradient(closest-side, rgba(14, 165, 233, 0.3), rgba(14, 165, 233, 0.1) 52%, transparent);
-  animation:
-    nexus-aurora-c 38s ease-in-out 1 both,
-    nexus-aurora-glow 21s ease-in-out 1 both;
-}
-@keyframes nexus-aurora-a {
-  from { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  to { transform: translate3d(9%, 12%, 0) rotate(14deg) scale(1.14); }
-}
-@keyframes nexus-aurora-b {
-  from { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.06); }
-  to { transform: translate3d(-11%, -8%, 0) rotate(-12deg) scale(0.94); }
-}
-@keyframes nexus-aurora-c {
-  from { transform: translate3d(0, 0, 0) scale(0.96); }
-  to { transform: translate3d(6%, -10%, 0) scale(1.12); }
-}
-/* r28: slow luminous breathing on top of the drift (opacity-only) */
-@keyframes nexus-aurora-glow {
-  from { opacity: 0.3; }
-  to   { opacity: 0.52; }
-}
-[data-user-motion-off="true"] .nexus-media-aurora > span {
-  animation: none;
-  opacity: 0.42;
-}
-html[data-user-motion-off='true'] .nexus-media-aurora > span {
-    animation: none; }
-
-/* r28: liquid glass sheen — slow diagonal highlight sweeping the stage glass.
-   Long dwell between sweeps (≈2s sweep every 11s), transform-only, GPU. */
-.nexus-media-stage-sheen {
-  position: absolute;
-  inset: -12% -32%;
-  pointer-events: none;
-  background: linear-gradient(
-    112deg,
-    transparent 41%,
-    rgba(255, 255, 255, 0.065) 50%,
-    rgba(255, 255, 255, 0.03) 55%,
-    transparent 62%
-  );
-  transform: translate3d(-48%, 0, 0);
-  animation: nexusStageSheen 11s var(--e-move) 2;
-  will-change: transform;
-}
-@keyframes nexusStageSheen {
-  0%   { transform: translate3d(-48%, 0, 0); }
-  22%  { transform: translate3d(48%, 0, 0); }
-  100% { transform: translate3d(48%, 0, 0); }
-}
-[data-user-motion-off="true"] .nexus-media-stage-sheen {
-  animation: none;
-  opacity: 0;
-}
-html[data-user-motion-off='true'] .nexus-media-stage-sheen {
-    animation: none;
-    opacity: 0; }
-
-/* --- Capability chips: glass lozenges ---------------------------------------- */
-.nexus-glass-chip {
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
-    0 6px 18px -10px rgba(2, 6, 23, 0.55);
-  transition:
-    transform var(--d-2) var(--e-out),
-    box-shadow var(--d-2) ease;
-}
-.nexus-glass-chip:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
-    0 10px 24px -10px rgba(2, 6, 23, 0.65);
-}
-[data-user-motion-off="true"] .nexus-glass-chip {
-  transition: none;
 }
 
 /* r27d smoothness: particle layers promoted to the compositor; paint contained

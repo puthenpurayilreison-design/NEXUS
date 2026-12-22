@@ -13,36 +13,23 @@
    and without the drifting haze. */
 [data-nexus-theme='gold'][data-theme='dark'] {
   --media-stage-surface: #100c06;
-  --media-stage-grid: rgba(255, 226, 168, 0.05);
   --media-stage-strip-bg: rgba(38, 30, 16, 0.6);
   --media-stage-strip-border: rgba(232, 197, 120, 0.22);
   --media-stage-input-bg: rgba(20, 15, 8, 0.86);
   --media-stage-subbtn-bg: rgba(232, 197, 120, 0.09);
   --media-stage-subbtn-border: rgba(232, 197, 120, 0.24);
-  --media-stage-scrim: linear-gradient(180deg, rgba(12, 8, 2, 0.1) 0%, rgba(12, 8, 2, 0.3) 100%);
 }
 [data-nexus-theme='gold'][data-theme='light'] {
   --media-stage-surface: #f6f0e2;
-  --media-stage-grid: rgba(92, 66, 18, 0.055);
   --media-stage-strip-bg: rgba(255, 252, 244, 0.78);
   --media-stage-strip-border: rgba(138, 104, 36, 0.2);
   --media-stage-input-bg: rgba(255, 253, 248, 0.96);
   --media-stage-subbtn-bg: rgba(138, 104, 36, 0.08);
   --media-stage-subbtn-border: rgba(138, 104, 36, 0.22);
-  --media-stage-scrim: linear-gradient(180deg, rgba(92, 66, 18, 0.01) 0%, rgba(92, 66, 18, 0.05) 100%);
 }
-[data-nexus-theme='gold'] .nexus-media-aurora { display: none; }
 
 /* ---- the link ------------------------------------------------------------- */
 .md-stage { position: relative; display: flex; flex-direction: column; padding: 18px 22px 16px; border-radius: var(--r-lg); background-color: var(--media-stage-surface); }
-.md-stage-grid {
-  position: absolute; inset: 0;
-  background-image: linear-gradient(to right, var(--media-stage-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--media-stage-grid) 1px, transparent 1px);
-  background-size: 40px 40px;
-  background-position: center;
-  -webkit-mask-image: radial-gradient(ellipse 86% 88% at 50% 48%, #000 38%, rgba(0, 0, 0, 0.45) 74%, transparent 100%);
-  mask-image: radial-gradient(ellipse 86% 88% at 50% 48%, #000 38%, rgba(0, 0, 0, 0.45) 74%, transparent 100%);
-}
 .md-stage-top { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; min-height: 38px; }
 .md-more { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border-radius: var(--r-full); font-size: var(--t-3); font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
 .md-more:hover, .md-more[aria-expanded='true'] { color: var(--text-primary); }
@@ -56,12 +43,6 @@
 .md-engine-pill[data-state='old'] i, .md-engine-pill[data-state='missing'] i { background: var(--tone-amber); }
 .md-engine-pill[data-state='busy'] i { background: var(--nexus-accent); animation: md-breathe 1.1s ease-in-out infinite alternate; }
 @keyframes md-breathe { from { opacity: 0.35; } to { opacity: 1; } }
-
-.md-stage-scene { position: relative; z-index: 10; overflow: hidden; margin: 14px 0; }
-.md-stage[data-compact='true'] .md-stage-scene { margin: 6px 0; pointer-events: none; }
-.md-reading { position: absolute; inset: -9px; width: calc(100% + 18px); height: calc(100% + 18px); pointer-events: none; }
-.md-reading rect { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 22 78; animation: md-around 1.25s linear infinite; }
-@keyframes md-around { to { stroke-dashoffset: -100; } }
 
 .md-form { position: relative; z-index: 10; display: flex; gap: 12px; }
 .md-field { position: relative; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 54px; padding: 0 9px 0 14px; border-radius: var(--r-md); background-color: var(--media-stage-input-bg); border: 1px solid var(--media-stage-subbtn-border); transition: box-shadow var(--d-4) var(--e-out), border-color var(--d-1); }
@@ -100,10 +81,10 @@
 
 /* ---- the result ------------------------------------------------------------------ */
 .md-result { padding: 22px; overflow: hidden; isolation: isolate; }
-.md-ambient { position: absolute; inset: -30%; z-index: -1; opacity: 0.36; filter: blur(64px) saturate(1.7); pointer-events: none; }
+.md-ambient { position: absolute; inset: -30%; z-index: -1; opacity: 0.24; filter: blur(72px) saturate(1.4); pointer-events: none; }
 .md-ambient .md-cover { width: 100%; height: 100%; background: none; }
 .md-ambient .md-cover-icon { display: none; }
-[data-theme='light'] .md-ambient { opacity: 0.19; }
+[data-theme='light'] .md-ambient { opacity: 0.13; }
 /* Gold is matte by definition: no blur, no coloured haze. */
 [data-nexus-theme='gold'] .md-ambient { display: none; }
 .md-result-grid { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr); grid-template-areas: 'art body' 'take body'; grid-template-rows: auto 1fr; gap: 20px 26px; align-items: start; }
@@ -430,7 +411,3 @@ html[data-user-motion-off='true'] .md-batch-meter b { transition: none; }
   .dl-row + .dl-row::before { left: 58px; }
 }
 
-/* The file on its way (media/DownloadFlow.tsx): the bar and the things of the platform. */
-.md-flow { position: relative; margin: -2px 0 2px; border-radius: var(--r-md); overflow: hidden; }
-html:not([data-user-motion-off='true']) .md-flow { animation: md-flow-in 420ms var(--nx-snap, var(--e-out)) both; }
-@keyframes md-flow-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }

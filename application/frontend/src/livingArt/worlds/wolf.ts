@@ -8,7 +8,7 @@ const wolf: WorldBuilder = (kit): World => {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 400);
   const sky = makeSky(kit, scene, { at: [-0.3, 0.21, -1], disc: 1.7, aurora: 0.55, fog: [9, 90], night: { top: '#050b1c', low: '#2c4470' } });
-  castShadows(kit, sky.light, 2.6);
+  const shadows = castShadows(kit, sky.light, 2.6);
 
   // The ridge: flat enough where the wolf stands, falling away behind it, hills further out.
   const height = (x: number, z: number): number => {
@@ -32,21 +32,21 @@ const wolf: WorldBuilder = (kit): World => {
         #include <opaque_fragment>`);
   };
   const c1 = new THREE.Color('#e9f1ff'), c2 = new THREE.Color('#9fb4d6');
-  const ground = new THREE.Mesh(makeGround(kit, height, 260, 190, (x, z, _y, c) => c.copy(c1).lerp(c2, smooth(0.35, 0.75, noise2(x * 0.8, z * 0.8 + 5)) * 0.35 + smooth(-20, -80, z) * 0.45)), snow);
+  const ground = new THREE.Mesh(makeGround(kit, height, 260, 128, (x, z, _y, c) => c.copy(c1).lerp(c2, smooth(0.35, 0.75, noise2(x * 0.8, z * 0.8 + 5)) * 0.35 + smooth(-20, -80, z) * 0.45)), snow);
   ground.receiveShadow = true;
   scene.add(ground);
 
+  // The near ones in full, the wood behind them with fewer boughs.
+  const pine = (from: number, deep: number) => () => {
+    const back = from > 4;
+    const x = back ? (rnd() - 0.5) * 95 : (rnd() < 0.5 ? -1 : 1) * (4.2 + rnd() * 9);
+    const z = -from - rnd() * deep;
+    return { x, z, y: height(x, z) - 0.15, h: back ? 3.5 + rnd() * 5.5 : 3.6 + rnd() * 3.4 };
+  };
   scene.add(
-    makePines(kit, {
-      count: 190,
-      snow: 0.75,
-      place: (i) => {
-        const back = i > 26;
-        const x = back ? (rnd() - 0.5) * 95 : (rnd() < 0.5 ? -1 : 1) * (4.2 + rnd() * 9);
-        const z = back ? -13 - rnd() * 52 : -4 - rnd() * 9;
-        return { x, z, y: height(x, z) - 0.15, h: back ? 3.5 + rnd() * 5.5 : 3.6 + rnd() * 3.4 };
-      },
-    })
+    makePines(kit, { count: 26, snow: 0.75, place: pine(4, 9) }),
+    makePines(kit, { count: 42, snow: 0.75, place: pine(13, 13) }),
+    makePines(kit, { count: 122, snow: 0.75, far: true, place: pine(26, 39) })
   );
 
   const flakes = makeDrift(kit, { count: 900, box: [9, 4.6, 9], center: [0, 2, 0.5], fall: 0.42, size: 0.013, color: '#f4f8ff', opacity: 0.85, sway: 0.12 });
@@ -78,6 +78,7 @@ const wolf: WorldBuilder = (kit): World => {
     exposure: 1.12,
     update(f) {
       sky.update(f);
+      shadows();
       flakes.update(f);
       it.update(f);
       const a = it.animal;

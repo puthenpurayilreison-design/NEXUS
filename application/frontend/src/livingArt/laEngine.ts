@@ -599,7 +599,11 @@ export class LivingArtEngine {
     // is as smooth to the eye, as long as the steps are even.
     if (this.lastAsk > 0) this.askMs += (Math.min(50, ms - this.lastAsk) - this.askMs) * 0.05;
     this.lastAsk = ms;
-    const every = Math.max(1, Math.ceil(1000 / this.askMs / 62)) * (isCalm() ? 2 : 1);
+    // A world in 3D moves slowly: thirty pictures a second while the hand is elsewhere, all of them under it.
+    if (this.pointer.inside) this.handAt = ms;
+    const slow = isCalm() || (this.rendererKind === 'nvt3d' && !!this.nvt3d?.heavy() && ms - this.handAt > 1500);
+    this.slowPace = slow;
+    const every = Math.max(1, Math.ceil(1000 / this.askMs / 62)) * (slow ? 2 : 1);
     this.turn += 1;
     if (this.turn % every !== 0) {
       this.raf = requestAnimationFrame(this.loopStep);
@@ -692,7 +696,7 @@ export class LivingArtEngine {
     }
     this.liveSeconds += dt;
     if (this.liveSeconds < 4) return; // the app itself is still starting
-    if (this.frameEmaMs > (isCalm() ? 60 : 30)) this.badTimeAccum += dt;
+    if (this.frameEmaMs > (this.slowPace ? 60 : 30)) this.badTimeAccum += dt;
     else this.badTimeAccum = Math.max(0, this.badTimeAccum - dt * 2);
     if (this.badTimeAccum < 4) return;
     this.badTimeAccum = 0;
@@ -751,6 +755,8 @@ export class LivingArtEngine {
   private askMs = 1000 / 60;
   private lastAsk = 0;
   private turn = 0;
+  private handAt = -1e9;
+  private slowPace = false;
 
   /** Switched off or out of sight: one picture, not moving, with nothing over it. */
   private drawIfStill(): void {

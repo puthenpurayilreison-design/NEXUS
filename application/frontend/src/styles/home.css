@@ -236,8 +236,6 @@
 .nx-switch:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 
 /* ---- file preview ------------------------------------------------------------------ */
-.nx-look-cover { display: grid; place-items: center; height: 230px; border-radius: var(--r-md); overflow: hidden; background: var(--solid-card-subtle); color: var(--text-muted); }
-.nx-look-cover img { width: 100%; height: 100%; object-fit: contain; }
 .nx-look-image { width: 100%; max-height: 62dvh; object-fit: contain; border-radius: var(--r-md); background: var(--solid-card-subtle); }
 
 /* ---- narrower pages ------------------------------------------------------------------ */

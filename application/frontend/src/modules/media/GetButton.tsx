@@ -4,7 +4,7 @@ import { Check, Download, FolderOpen, Play, RotateCcw, Square } from 'lucide-rea
 import type { MediaHistoryEntry } from '../../types/nexus';
 import { formatEta, formatSpeed } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
-import { ProgressRing } from '../../components/motionKit';
+import { AnimatedNumber, ProgressRing } from '../../components/motionKit';
 import { phaseLabel } from '../../state/activity';
 import { isMotionDisabled } from '../../utils/motion';
 import { amount, explain, isActive, measured } from './model';
@@ -151,7 +151,7 @@ export const GetButton: React.FC<{
               </strong>
               {state.detail && <small>{state.detail}</small>}
             </span>
-            {step === 'busy' && state.pct !== null && <b>{Math.floor(state.pct)}%</b>}
+            {step === 'busy' && state.pct !== null && <b><AnimatedNumber value={state.pct} format={(v) => `${Math.floor(v)}%`} /></b>}
             {step === 'done' && !multi && (
               <GlassButton variant="ghost" onClick={onFolder}>
                 <FolderOpen className="w-4 h-4" /> Show in folder

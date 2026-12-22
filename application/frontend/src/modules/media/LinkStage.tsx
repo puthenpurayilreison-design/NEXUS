@@ -1,34 +1,17 @@
 /** Media Downloader: the link field, Paste, and the stage that recognises the platform. */
 import React, { useEffect, useRef, useState } from 'react';
-import { SPRING } from '../../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ClipboardPaste, CornerDownLeft, Loader2, Plus, X } from 'lucide-react';
 import type { MediaEngineStatus } from '../../types/nexus';
 import { SegmentedGlassBar } from '../../components/GlassUI';
 import { detectMediaPlatform, hasUrlSlashAfterHost, type SupportedPlatformLogoId } from '../../utils/platformDetect';
 import { fireButtonFx } from '../../utils/buttonFx';
-import { isMotionDisabled } from '../../utils/motion';
+import { isMotionDisabled, SPRING } from '../../utils/motion';
 import { hostOf } from './model';
 import { buttonLook, PLATFORM_ORDER, PLATFORM_STAGE_THEMES } from './stageThemes';
-import { PlatformShow } from './PlatformShow';
-import {
-  NeutralHeroStage,
-  PlatformHeroStage,
-  STAGE_EASE,
-  SuppliedPlatformLogo,
-  UrlLeadingIcon,
-} from './StageScene';
+import { Shelf, STAGE_EASE, StageWords, SuppliedPlatformLogo, UrlLeadingIcon } from './StageScene';
 
 const MORE_SITES = ['Vimeo', 'SoundCloud', 'Reddit', 'Twitch clips', 'Dailymotion', 'Links to MP4, MP3, WebM'];
-
-/** One pixel of gradient around a rounded box. */
-const rim = (background: string) => ({
-  padding: 1,
-  background,
-  WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-  WebkitMaskComposite: 'xor' as const,
-  maskComposite: 'exclude' as const,
-});
 
 export interface LinkStageProps {
   url: string;
@@ -79,7 +62,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
   const theme = platform ? PLATFORM_STAGE_THEMES[platform] : null;
   const light = document.documentElement.dataset.theme === 'light';
   const look = buttonLook(theme, light);
-  const world = platform ?? (hasLink ? 'site' : 'idle');
+  const site = !platform && hasLink ? hostOf(url) : null;
 
   useEffect(() => {
     if (!more) return undefined;
@@ -135,81 +118,30 @@ export const LinkStage: React.FC<LinkStageProps> = ({
         : 'Engine ready'
       : 'Set up the engine';
 
+  /** The shelf leans a little toward the hand. */
+  const lean = (e: React.PointerEvent<HTMLElement>) => {
+    if (still || compact || e.pointerType === 'touch') return;
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--px', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+    e.currentTarget.style.setProperty('--py', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+  };
+  const rest = (e: React.PointerEvent<HTMLElement>) => {
+    e.currentTarget.style.removeProperty('--px');
+    e.currentTarget.style.removeProperty('--py');
+  };
+
   return (
-    <motion.section
+    <section
       data-testid={platform ? `platform-stage-${platform}` : 'platform-stage-idle'}
       aria-label="Link"
-      initial={false}
-      animate={{ boxShadow: theme ? theme.cardOuterShadow : '0 18px 44px -22px rgba(8, 22, 60, 0.42)' }}
-      transition={{ duration: still ? 0 : 0.52, ease: STAGE_EASE }}
-      className="nexus-media-glass-stage md-stage"
+      className="md-stage"
       data-compact={compact}
+      data-lamp={theme ? 'on' : 'off'}
+      style={theme ? { ['--lamp-a' as string]: theme.light[0], ['--lamp-b' as string]: theme.light[1] } : undefined}
+      onPointerMove={lean}
+      onPointerLeave={rest}
     >
-      {/* Background: grid, colour field, platform light, entrance */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[22px]">
-        <div className="md-stage-grid" />
-        <div className="nexus-media-aurora">
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="absolute inset-0 rounded-[22px]" style={rim('linear-gradient(135deg, var(--glass-border), var(--solid-card-border))')} />
-        <AnimatePresence initial={false}>
-          {theme && (
-            <motion.div
-              key={`aura-${theme.id}`}
-              initial={still ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={still ? undefined : { opacity: 0, transition: { duration: 0.3, ease: 'easeOut' } }}
-              transition={{ duration: still ? 0 : 0.42, ease: STAGE_EASE }}
-              className="absolute inset-0"
-            >
-              <motion.div
-                initial={still ? false : { scale: 0.93, opacity: 0 }}
-                animate={{ scale: 1, opacity: 0.78 }}
-                transition={{ duration: still ? 0 : 0.62, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute inset-0"
-                style={{
-                  background:
-                    theme.id === 'tiktok'
-                      ? `radial-gradient(48% 72% at 38% 36%, ${theme.glowPrimary} 0%, transparent 66%), radial-gradient(48% 72% at 62% 40%, ${theme.glowSecondary} 0%, transparent 66%), radial-gradient(55% 60% at 15% 100%, ${theme.glowPrimary} 0%, transparent 65%), radial-gradient(55% 60% at 85% 100%, ${theme.glowSecondary} 0%, transparent 65%)`
-                      : `radial-gradient(52% 76% at 50% 34%, ${theme.glowPrimary} 0%, transparent 68%), radial-gradient(64% 65% at 50% 100%, ${theme.glowSecondary} 0%, transparent 64%)`,
-                }}
-              />
-              <div className="absolute inset-0 rounded-[22px]" style={rim(theme.cardBorderGradient)} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <div className="absolute inset-0" style={{ background: 'var(--media-stage-scrim)' }} />
-        <AnimatePresence initial={false}>
-          {theme && !still && (
-            <motion.div key={`wave-${theme.id}`} exit={{ opacity: 0, transition: { duration: 0.18 } }} className="absolute inset-0">
-              <motion.span
-                initial={{ opacity: 0, scale: 0.962 }}
-                animate={{ opacity: [0.6, 0], scale: [0.962, 1.016] }}
-                transition={{ duration: 0.85, delay: 0.44, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute inset-[7px] rounded-[18px]"
-                style={{ border: `1.5px solid ${theme.accentHex}` }}
-              />
-              <motion.span
-                initial={{ opacity: 0, scale: 0.985 }}
-                animate={{ opacity: [0.5, 0], scale: [0.985, 1.05] }}
-                transition={{ duration: 0.6, delay: 0.44, ease: 'easeOut' }}
-                className="absolute inset-0 rounded-[22px]"
-                style={{ background: `radial-gradient(ellipse 64% 58% at 50% 46%, ${theme.accentHex}38, transparent 72%)` }}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <AnimatePresence initial={false}>
-          {!still && (
-            <motion.div key={`show-${world}`} className="absolute inset-0" exit={{ opacity: 0, transition: { duration: 0.22 } }}>
-              <PlatformShow id={world} reading={reading !== null} light={light} gold={document.documentElement.dataset.nexusTheme === 'gold'} quiet={compact} delay={platform ? undefined : world === 'idle' ? 0.5 : 0} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <div className="nexus-media-stage-sheen" />
-      </div>
+      <div aria-hidden="true" className="md-lamp" />
 
       {/* Sites and engine */}
       <div className="md-stage-top">
@@ -232,7 +164,6 @@ export const LinkStage: React.FC<LinkStageProps> = ({
               label: PLATFORM_STAGE_THEMES[p].shortName,
               icon: <SuppliedPlatformLogo platform={p} size={16} />,
               testId: `platform-chip-${p}`,
-              accent: PLATFORM_STAGE_THEMES[p].accentHex,
             }))}
             trailing={
               <button
@@ -288,31 +219,23 @@ export const LinkStage: React.FC<LinkStageProps> = ({
       {/* The scene. It folds away when the options need the space. */}
       <motion.div
         initial={false}
-        animate={{ height: compact ? 0 : 192, opacity: compact ? 0 : 1 }}
+        animate={{ height: compact ? 0 : 212, opacity: compact ? 0 : 1 }}
         transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}
         className="md-stage-scene"
         aria-hidden={compact}
       >
-        <div data-testid="media-hero-showcase" className="relative h-[192px] text-center">
-          <AnimatePresence initial={false}>
-            {theme && platform ? (
-              <PlatformHeroStage
-                key={`hero-${platform}`}
-                platform={platform}
-                theme={theme}
-                zeroMotion={still}
-                from={detected ? 'field' : 'strip'}
-                reading={reading}
+        <div data-testid="media-hero-showcase" className="md-scene">
+          <Shelf platform={platform} site={site} reading={reading} still={still} />
+          <div className="md-words-box">
+            <AnimatePresence initial={false}>
+              <StageWords
+                key={theme?.id ?? (site ? 'site' : 'idle')}
+                still={still}
+                title={theme?.title ?? site ?? 'Paste any link...'}
+                line={reading ?? theme?.tagline ?? (site ? 'NEXUS looks for video, audio and pictures on this page' : 'From YouTube, TikTok, Instagram, Facebook, X and many other sites')}
               />
-            ) : (
-              <NeutralHeroStage
-                key={hasLink ? 'hero-site' : 'hero-empty'}
-                site={hasLink ? hostOf(url) : null}
-                zeroMotion={still}
-                reading={reading}
-              />
-            )}
-          </AnimatePresence>
+            </AnimatePresence>
+          </div>
         </div>
       </motion.div>
 
@@ -326,16 +249,9 @@ export const LinkStage: React.FC<LinkStageProps> = ({
           else onRead();
         }}
       >
-        <div className="md-field" style={{ boxShadow: theme ? theme.inputGlowShadow : undefined }}>
+        <div className="md-field" data-reading={reading !== null || undefined}>
           <span data-testid="media-url-logo-slot" className="relative w-7 h-7 shrink-0 pointer-events-none">
-            <AnimatePresence initial={false}>
-              <UrlLeadingIcon
-                key={platform ? `logo-${platform}-${detected ? 'det' : 'hint'}` : 'logo-neutral'}
-                platform={platform}
-                isDetected={Boolean(detected)}
-                zeroMotion={still}
-              />
-            </AnimatePresence>
+            <UrlLeadingIcon platform={platform} isDetected={Boolean(detected)} still={still} />
           </span>
           <input
             ref={inputRef}
@@ -377,20 +293,6 @@ export const LinkStage: React.FC<LinkStageProps> = ({
           >
             <X className="w-4 h-4" />
           </button>
-          <AnimatePresence initial={false}>
-            {theme && (
-              <motion.span
-                key={`rim-${theme.id}`}
-                aria-hidden="true"
-                initial={still ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={still ? undefined : { opacity: 0 }}
-                transition={{ duration: still ? 0 : 0.46, ease: STAGE_EASE }}
-                className="pointer-events-none absolute inset-0 rounded-2xl"
-                style={rim(theme.inputBorderGradient)}
-              />
-            )}
-          </AnimatePresence>
         </div>
 
         <button
@@ -402,7 +304,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
             if (read) onRead();
           }}
           className="md-read"
-          style={read || (!hasLink && reading === null) ? undefined : { ...look, boxShadow: hasLink && reading === null ? look.boxShadow : 'none' }}
+          style={read || (!hasLink && reading === null) ? undefined : look}
           data-quiet={read}
         >
           {reading !== null ? <Loader2 className="w-4 h-4 animate-spin" /> : !read && <CornerDownLeft className="w-4 h-4" />}
@@ -422,7 +324,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
           >
             {detected ? (
               <>
-                <Check className="w-3.5 h-3.5" style={{ color: PLATFORM_STAGE_THEMES[detected].checkColor }} />
+                <Check className="w-3.5 h-3.5 nx-draw" style={{ color: PLATFORM_STAGE_THEMES[detected].checkColor }} />
                 This is {/^(I|X)/.test(PLATFORM_STAGE_THEMES[detected].shortName) ? 'an' : 'a'} {PLATFORM_STAGE_THEMES[detected].shortName} link
               </>
             ) : hasLink ? (
@@ -433,6 +335,6 @@ export const LinkStage: React.FC<LinkStageProps> = ({
           </motion.span>
         </AnimatePresence>
       </div>
-    </motion.section>
+    </section>
   );
 };

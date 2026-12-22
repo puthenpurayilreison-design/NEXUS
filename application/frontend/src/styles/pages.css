@@ -403,21 +403,6 @@ html[data-user-motion-off='true'] .lv-eq i { animation: none; }
   .tn-chat > header .rw-btn { width: 36px; padding: 0; font-size: 0; gap: 0; }
 }
 
-/* ---- Media Downloader: the world of a platform ------------------------------------------- */
-/* The middle, where the words are, stays calm. */
-.md-show { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity var(--d-2); -webkit-mask-image: radial-gradient(ellipse 250px 150px at 50% 38%, rgba(0, 0, 0, 0.13) 30%, #000 100%); mask-image: radial-gradient(ellipse 250px 150px at 50% 38%, rgba(0, 0, 0, 0.13) 30%, #000 100%); }
-.md-show[data-quiet] { opacity: 0; }
-.md-tile-fly { z-index: 2; will-change: transform; }
-[data-nexus-theme='gold'] .md-halo { display: none; }
-.md-dock { display: inline-flex; transform-origin: 50% 100%; animation: md-dock 7s ease-in-out 3; }
-.md-dock > span { transition: transform var(--d-2) var(--e-spring); transform-origin: 50% 100%; }
-.md-dock:hover > span { transform: scale(1.32) translateY(-3px); }
-.md-dock:has(+ .md-dock:hover) > span, .md-dock:hover + .md-dock > span { transform: scale(1.14); }
-@keyframes md-dock { 0%, 9%, 100% { translate: 0 0; } 4% { translate: 0 -8px; } }
-html[data-user-motion-off='true'] .md-dock { animation: none; }
-/* The logo flies in from the field below. */
-.md-stage[data-compact='false'] .md-stage-scene { overflow: visible; }
-
 /* ---- credits: always a dark room ----------------------------------------------------------- */
 .cr { position: fixed; inset: 0; z-index: 70; display: grid; overflow: hidden auto; outline: none; color: #f4f7ff; background: #04060f; user-select: none; }
 .cr[data-gold] { background: #0b0804; }
@@ -509,8 +494,6 @@ html[data-user-motion-off='true'] .cr-face > i { display: none; }
   .cr-cast li > span { text-align: center; }
   .cr-cast li > div { justify-content: center; }
 }
-/* Nothing crosses the line of text at the bottom. */
-.md-stage-foot { text-shadow: 0 0 8px var(--media-stage-surface), 0 0 8px var(--media-stage-surface); }
 
 /* Settings, Phone: the code to scan and the three steps beside it */
 .st-phone { display: grid; grid-template-columns: auto 1fr; gap: 6px 22px; align-items: center; padding: 14px 16px; }

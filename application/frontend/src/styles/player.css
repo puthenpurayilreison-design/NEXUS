@@ -1,0 +1,62 @@
+/* The player (components/MediaTransport.tsx): glass over a film, the cover as the page for music. */
+.nx-player { position: relative; }
+.nx-player button { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; color: inherit; transition: background-color var(--d-1), transform var(--d-2) var(--e-spring); }
+.nx-player button svg { width: 21px; height: 21px; }
+.nx-player button:active { transform: scale(0.9); }
+.nx-player button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+.nx-pl-main { display: flex; align-items: center; justify-content: center; gap: 22px; }
+.nx-player .nx-pl-play { position: relative; width: 68px; height: 68px; }
+.nx-player .nx-pl-play svg { grid-area: 1 / 1; width: 30px; height: 30px; transition: opacity var(--d-2), transform var(--d-2) var(--e-spring); }
+.nx-pl-play svg[data-shown='false'] { opacity: 0; transform: scale(0.4); }
+.nx-pl-times { display: flex; justify-content: space-between; gap: 10px; font-size: var(--t-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.nx-pl-sound { display: flex; align-items: center; gap: 4px; }
+.nx-pl-volume { width: 92px; flex-shrink: 0; }
+
+/* The line of the player: plain, thicker under the hand. */
+.nx-player .nxsl { --nxsl-rail-h: 5px; }
+.nx-player .nxsl-rail { right: calc(var(--nxsl-thumb) / 2); background: color-mix(in srgb, currentColor 20%, transparent); box-shadow: none; transition: scale var(--d-2) var(--e-out); }
+.nx-player .nxsl-buffered { background: color-mix(in srgb, currentColor 22%, transparent); }
+.nx-player .nxsl-fill { background: currentColor; box-shadow: none; transition: scale var(--d-2) var(--e-out); }
+.nx-player .nxsl .nxsl-thumb { transition: none; }
+.nx-player .nxsl-thumb-core { left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(2, 8, 24, 0.45); opacity: 0; transition: opacity var(--d-2) ease; }
+.nx-player .nxsl:is(:hover, :focus-within, .nxsl--dragging) :is(.nxsl-rail, .nxsl-fill, .nxsl-buffered) { scale: 1 1.4; }
+.nx-player .nxsl:is(:hover, :focus-within, .nxsl--dragging) .nxsl-thumb-core { opacity: 1; }
+
+.nx-player-film { overflow: hidden; border-radius: var(--r-md); background: #000; color: #fff; }
+.nx-player-film video { display: block; width: 100%; max-height: 62dvh; min-height: 220px; background: #000; cursor: pointer; }
+.nx-player-film .nx-pl-main { position: absolute; inset: 0 0 48px; margin: auto; width: max-content; height: max-content; }
+.nx-player-film .nx-pl-main button { background: rgba(28, 32, 42, 0.42); -webkit-backdrop-filter: blur(18px) saturate(1.7); backdrop-filter: blur(18px) saturate(1.7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.24); }
+.nx-player-film .nx-pl-main button:hover { background: rgba(70, 78, 96, 0.5); }
+.nx-pl-bar { position: absolute; inset: auto 12px 12px; padding: 6px 14px 4px; border-radius: var(--r-lg); background: rgba(28, 32, 42, 0.46); -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.17), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+.nx-pl-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: -4px; }
+.nx-pl-row .nx-pl-times { flex: 1; justify-content: flex-start; }
+.nx-pl-row .nx-pl-times span + span { opacity: 0.66; }
+.nx-player-film .nx-pl-row button { width: 36px; height: 36px; }
+.nx-player-film :is(.nx-pl-main, .nx-pl-bar) { transition: opacity var(--d-3) ease, translate var(--d-3) var(--e-out); }
+.nx-player-film[data-awake='false'] { cursor: none; }
+.nx-player-film[data-awake='false'] :is(.nx-pl-main, .nx-pl-bar) { opacity: 0; pointer-events: none; }
+.nx-player-film[data-awake='false'] .nx-pl-bar { translate: 0 8px; }
+[data-nexus-theme='gold'] :is(.nx-pl-bar, .nx-player-film .nx-pl-main button) { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(20, 16, 10, 0.86); }
+
+.nx-player-music { display: grid; justify-items: center; gap: 12px; padding: 8px 6px 4px; isolation: isolate; color: var(--text-primary); }
+.nx-pl-air { position: absolute; inset: -6% -4%; z-index: -1; width: 108%; height: 108%; object-fit: cover; filter: blur(52px) saturate(1.6); opacity: 0.34; pointer-events: none; -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent); mask-image: radial-gradient(closest-side, #000 30%, transparent); }
+[data-theme='light'] .nx-pl-air { opacity: 0.22; }
+[data-nexus-theme='gold'] .nx-pl-air { display: none; }
+.nx-pl-cover { display: grid; place-items: center; width: min(270px, 74%); aspect-ratio: 1; border-radius: var(--r-lg); overflow: hidden; background: var(--solid-card-subtle); color: var(--text-muted); box-shadow: 0 26px 46px -20px rgba(2, 6, 20, 0.6); transition: transform 520ms var(--e-spring), box-shadow var(--d-4) ease; }
+.nx-pl-cover img { width: 100%; height: 100%; object-fit: cover; }
+.nx-pl-cover svg { width: 72px; height: 72px; }
+.nx-player-music[data-playing='false'] .nx-pl-cover { transform: scale(0.86); box-shadow: 0 12px 24px -14px rgba(2, 6, 20, 0.5); }
+.nx-pl-line { width: 100%; }
+.nx-pl-line .nx-pl-times { margin-top: -5px; color: var(--text-secondary); }
+.nx-player-music button:hover { background: var(--mat-interactive-hover-bg); }
+.nx-player-music .nx-pl-sound { width: 100%; max-width: 270px; color: var(--text-secondary); }
+.nx-player-music .nx-pl-volume { flex: 1; width: auto; }
+html[data-user-motion-off='true'] .nx-player * { transition: none; }
+
+/* Symbols that are drawn, line after line, as if by hand: the icon of the page that opens, the one
+   chosen in the sidebar, every tick. `nx-draw` does it for any other icon made of lines. */
+html:not([data-user-motion-off='true']) :is(.nx-draw, .nexus-module-header-badge > svg, .nx-nav-row[aria-current='page'] .nx-tile > svg, svg.lucide-check, svg.lucide-circle-check) :is(path, circle, line, polyline, rect, ellipse) { animation: nx-draw 560ms cubic-bezier(0.4, 0, 0.2, 1) var(--draw-wait, 0ms) backwards; }
+:is(.nx-draw, .nexus-module-header-badge > svg, .nx-nav-row .nx-tile > svg) > :nth-child(2) { --draw-wait: 70ms; }
+:is(.nx-draw, .nexus-module-header-badge > svg, .nx-nav-row .nx-tile > svg) > :nth-child(3) { --draw-wait: 140ms; }
+:is(.nx-draw, .nexus-module-header-badge > svg, .nx-nav-row .nx-tile > svg) > :nth-child(n + 4) { --draw-wait: 200ms; }
+@keyframes nx-draw { from { stroke-dasharray: 90; stroke-dashoffset: 90; } to { stroke-dasharray: 90; stroke-dashoffset: 0; } }

@@ -96,7 +96,7 @@ The installers contain **`nexus-host`**: it serves the page on this computer onl
 | File | What it does |
 |---|---|
 | `island/` | The Dynamic Island. `engine.ts` is a plain queue without React: priorities, merging of the same message, a digest for bursts. `IslandView.tsx` draws one message with springs (`spring.ts`), changing only `transform`, `opacity` and the outline |
-| `modules/media/stage3d.ts` | One WebGL2 program that draws rounded boxes for every platform. It stops by itself and falls back to a flat drawing |
+| `modules/media/StageScene.tsx`, `styles/media-stage.css` | The shelf of the Media Downloader: five cards that change place and shape with the site. Only transforms and CSS; nothing is drawn while nothing changes |
 | `components/Win.tsx`, `styles/shell.css` | The window pattern shared by AI, Vault, Temp Mail, Temp Number and QR Studio |
 | `components/GlassUI.tsx` | `GlassModal` does not close by accident while it holds something written |
 | `theme/themeRegistry.ts` | The four themes (NEXUS, Glassmorphism, Gold, Apple Classic), each light and dark: colours, glass, blur and chart palettes. `styles/classic.css` adds the Apple Classic look (system greys, macOS blue, line icons, no glows) |

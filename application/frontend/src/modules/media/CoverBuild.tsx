@@ -1,23 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Tool3D, tool3dWorks } from '../../tool3d/Tool3D';
-import type { CoverData } from '../../tool3d/list';
-import type { SupportedPlatformLogoId } from '../../utils/platformDetect';
+/**
+ * The cover while its file arrives: under frosted glass, that draws back as far as the download
+ * really is. When the file is saved a tick is drawn, and the picture goes to the library.
+ */
+import React, { useEffect, useRef, useState } from 'react';
+import { isMotionDisabled } from '../../utils/motion';
 
-const COLORS: Record<SupportedPlatformLogoId, string[]> = {
-  youtube: ['#ff3b3b', '#ffb3a8'],
-  tiktok: ['#25f4ee', '#fe2c55'],
-  instagram: ['#fa7e1e', '#d62976'],
-  facebook: ['#1877f2', '#8cc2ff'],
-  x: ['#aab4c4', '#e7e9ea'],
-};
-/** the light has run over the finished cover */
-const STAYS_MS = 2700;
+const STAYS_MS = 1700;
 
-/** A small copy of the finished cover flies to the button of the library, where the file is now. */
+/** A small copy of the finished cover goes to the button of the library, where the file is now. */
 function flyToLibrary(from: HTMLElement): void {
   const to = document.querySelector<HTMLElement>('[data-testid="media-tab-history"]');
   const img = from.querySelector<HTMLImageElement>('.md-art-img img');
-  if (!to || !img || document.hidden) return;
+  if (!to || !img || document.hidden || isMotionDisabled()) return;
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
   if (a.bottom < 0 || a.top > window.innerHeight || b.width < 4) return;
   const card = document.createElement('div');
@@ -29,31 +23,27 @@ function flyToLibrary(from: HTMLElement): void {
   const s = Math.max(0.06, 30 / a.width);
   const fly = card.animate(
     [
-      { transform: 'perspective(900px) translate(0, 0) scale(1)', opacity: 0.95 },
-      { transform: `perspective(900px) translate(${dx * 0.18}px, ${dy * 0.1 - 24}px) scale(0.62) rotateY(-24deg) rotateZ(-4deg)`, opacity: 1, offset: 0.34 },
-      { transform: `perspective(900px) translate(${dx}px, ${dy}px) scale(${s}) rotateY(12deg) rotateZ(5deg)`, opacity: 0.25 },
+      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      { transform: `translate(${dx * 0.3}px, ${dy * 0.42}px) scale(0.56)`, opacity: 1, offset: 0.42 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 0.2 },
     ],
-    { duration: 900, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' }
+    { duration: 680, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
   );
   const end = (): void => card.remove();
   fly.onfinish = () => {
     end();
-    to.animate([{ scale: 1 }, { scale: 1.12 }, { scale: 1 }], { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    to.animate([{ scale: 1 }, { scale: 1.07 }, { scale: 1 }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   };
   fly.oncancel = end;
 }
 
-/** The cover comes back piece by piece, as much of it as has arrived. Over the real cover, which it leaves in place at the end. */
 export const CoverBuild: React.FC<{
-  url: string | null | undefined;
-  platform: SupportedPlatformLogoId | null;
+  /** 0..100, or null while nothing measures it */
   pct: number | null;
-  speed: number;
   done: boolean;
+  /** the pieces are being put together: everything has arrived */
   joining: boolean;
-  sound: boolean;
-}> = ({ url, platform, pct, speed, done, joining, sound }) => {
-  const [works] = useState(tool3dWorks);
+}> = ({ pct, done, joining }) => {
   // Opened again on something finished long ago: nothing to show.
   const began = useRef(done);
   const [over, setOver] = useState(done);
@@ -72,22 +62,19 @@ export const CoverBuild: React.FC<{
     }, STAYS_MS);
     return () => window.clearTimeout(t);
   }, [done]);
-  const data = useMemo<CoverData>(
-    () => ({
-      // Through the engine: a picture of another site may not be used as a surface.
-      picture: url && /^https?:/i.test(url) ? `./api/live/logo?url=${encodeURIComponent(url)}` : null,
-      colors: platform ? COLORS[platform] : ['#338ced', '#7cc4ff'],
-      progress: pct === null ? null : pct / 100,
-      speed,
-      state: done ? 'done' : joining ? 'joining' : 'loading',
-      sound,
-    }),
-    [url, platform, pct, speed, done, joining, sound]
-  );
-  if (!works || over) return null;
+  if (over) return null;
+  const at = done || joining ? 100 : Math.min(100, Math.max(0, pct ?? 0));
   return (
-    <div ref={box} className="md-build" aria-hidden="true">
-      <Tool3D id="cover" data={data} testId="media-cover-build" />
+    <div ref={box} className="md-build" data-testid="media-cover-build" data-state={done ? 'done' : joining ? 'joining' : pct === null ? 'waiting' : 'loading'} data-at={Math.round(at)} style={{ ['--p' as string]: at }} aria-hidden="true">
+      <i className="md-build-frost" />
+      <i className="md-build-edge" />
+      {done && (
+        <span className="md-build-tick">
+          <svg viewBox="0 0 24 24" className="nx-draw">
+            <path d="M5 12.6l4.6 4.6L19 7.4" />
+          </svg>
+        </span>
+      )}
     </div>
   );
 };

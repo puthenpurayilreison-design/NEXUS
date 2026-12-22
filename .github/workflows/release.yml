@@ -6,7 +6,7 @@ name: release
 # The version is the one line V below: change it with  ./nexus bump X.
 
 env:
-  V: 1.0.0.68
+  V: 1.0.0.69
 
 on:
   push:

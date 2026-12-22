@@ -204,13 +204,15 @@ const DOME_F = /* glsl */ `
     float tw = 0.7 + 0.3 * sin(uTime * (0.8 + r * 2.0) + r * 40.0);
     col += st * tw * uStars * smoothstep(-0.02, 0.35, d.y) * mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.86, 0.7), h(c + 5.0)) * 1.5;
     // aurora: curtains hanging from a wavy line
-    if (uAurora > 0.01 && d.y > 0.0) {
-      vec2 q = d.xz / (d.y + 0.28);
+    vec2 q = d.xz / (max(d.y, 0.0) + 0.28);
+    // Only where the curtains can hang: elsewhere they are too faint to be seen.
+    if (uAurora > 0.01 && d.y > 0.02 && q.y < 0.35 && q.y > -4.4) {
       float w = fb(vec2(q.x * 1.3 + uTime * 0.02, q.y * 0.5)) * 1.6;
       float band = exp(-pow((q.y + 1.5 + w * 0.8) * 1.5, 2.0));
+      if (band > 0.004) {
       float rays = 0.45 + 0.75 * fb(vec2(q.x * 9.0 + w * 3.0 + uTime * 0.09, uTime * 0.05));
       vec3 au = mix(vec3(0.05, 0.85, 0.45), vec3(0.35, 0.2, 0.9), smoothstep(0.25, 0.8, d.y + w * 0.12));
-      col += au * band * rays * uAurora * smoothstep(0.02, 0.22, d.y) * 0.75;
+      col += au * band * rays * uAurora * smoothstep(0.02, 0.22, d.y) * 0.75; }
     }
     // the disc: the sun plain, the moon with its seas and its real phase
     float ang = acos(clamp(dot(d, uDiscDir), -1.0, 1.0));
@@ -220,7 +222,7 @@ const DOME_F = /* glsl */ `
     float inD = smoothstep(1.0, 0.965, length(m));
     vec3 disc = uDiscColor;
     float lit = 1.0;
-    if (uIsMoon > 0.5) {
+    if (uIsMoon > 0.5 && inD > 0.0) {
       float z = sqrt(max(0.0, 1.0 - dot(m, m)));
       float ph = uMoon * 6.28318;
       vec3 sd = vec3(sin(ph), 0.0, -cos(ph));
@@ -275,7 +277,8 @@ export function makeSky(kit: Kit, scene: T.Scene, look: SkyLook = {}): Sky {
   );
   const mesh = new THREE.Mesh(kit.own(new THREE.SphereGeometry(1, 32, 20)), mat);
   mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
+  // Drawn after all that is solid: what stands in front of it costs nothing.
+  mesh.renderOrder = 10;
   scene.add(mesh);
   const light = new THREE.DirectionalLight(moonUp ? '#b9ccff' : color, moonUp ? 2.1 : mix(2.4, 3.4, now.day));
   light.position.copy(at).multiplyScalar(20);
@@ -294,12 +297,18 @@ export function makeSky(kit: Kit, scene: T.Scene, look: SkyLook = {}): Sky {
   };
 }
 
-/** Soft shadows under the main light, around the middle of the scene. */
-export function castShadows(kit: Kit, light: T.DirectionalLight, reach = 3): void {
-  if (kit.tier === 'low') return;
+/**
+ * Soft shadows under the main light, around the middle of the scene. They are drawn again only
+ * when the scene says so (every second picture is enough: nobody sees a shadow 16 ms late), so
+ * call what comes back once for each picture; `now` for something fast.
+ */
+export function castShadows(kit: Kit, light: T.DirectionalLight, reach = 3): (now?: boolean) => void {
+  if (kit.tier === 'low') return () => undefined;
   light.castShadow = true;
   const s = light.shadow;
-  s.mapSize.setScalar(kit.tier === 'high' ? 1536 : 1024);
+  s.mapSize.setScalar(1024);
+  s.autoUpdate = false;
+  s.needsUpdate = true;
   s.camera.left = s.camera.bottom = -reach;
   s.camera.right = s.camera.top = reach;
   s.camera.near = 1;
@@ -308,6 +317,11 @@ export function castShadows(kit: Kit, light: T.DirectionalLight, reach = 3): voi
   s.normalBias = 0.02;
   s.radius = 4;
   kit.own({ dispose: () => s.dispose() });
+  let turn = 0;
+  return (now) => {
+    turn += 1;
+    if (now || turn % 2 === 0) s.needsUpdate = true;
+  };
 }
 
 /* ------------------------------------------------------------------- ground */
@@ -438,6 +452,13 @@ export async function studioLight(kit: Kit, scene: T.Scene, strength = 1): Promi
 
 /* ------------------------------------------------------------------ animals */
 
+function coat(a: Animal, layers: number): void {
+  const r = (a as unknown as { render?: { quality: { shells: number }; setCoverings(on: boolean): void } }).render;
+  if (!r || r.quality.shells <= 0) return;
+  r.quality = { ...r.quality, shells: layers };
+  r.setCoverings(true);
+}
+
 export interface Resident {
   animal: Animal | null;
   /** resolves when it is there */
@@ -486,7 +507,7 @@ export function makeResident(
     ready: import('../../vendor/procedural-animals')
       .then(({ createAnimal, clearBuildCache }) => {
         kit.own({ dispose: clearBuildCache });
-        const make = (more: CreateAnimalOptions = {}): Promise<Animal> => createAnimal(species, { quality: kit.tier === 'high' ? 'medium' : kit.tier === 'medium' ? 'low' : 'crowd', ...o, position: from.clone().setY(ground(from.x, from.z)), heading: o.from ? Math.atan2(home.x - from.x, home.z - from.z) : (o.heading ?? 0), ...more });
+        const make = (more: CreateAnimalOptions = {}): Promise<Animal> => createAnimal(species, { quality: kit.tier === 'low' ? 'crowd' : 'low', ...o, position: from.clone().setY(ground(from.x, from.z)), heading: o.from ? Math.atan2(home.x - from.x, home.z - from.z) : (o.heading ?? 0), ...more });
         // Built by workers; where those do not start, here, more slowly.
         return make().catch(() => make({ worker: false }));
       })
@@ -497,6 +518,8 @@ export function makeResident(
         }
         kit.own(a);
         me.animal = a;
+        // The coat: enough layers to look like fur at this size, no more. Each draws the whole animal again.
+        coat(a, kit.tier === 'high' ? 11 : 7);
         a.lookAt(look);
         scene.add(a.object);
         if (o.from) {

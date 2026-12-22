@@ -10,6 +10,8 @@ import './styles/root.css';
 import './styles/shared.css';
 import './styles/home.css';
 import './styles/media.css';
+import './styles/media-stage.css';
+import './styles/player.css';
 import './styles/files.css';
 import './styles/pdf.css';
 import './styles/tools.css';

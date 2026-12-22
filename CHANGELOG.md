@@ -4,7 +4,36 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.68 (attuale)
+## 1.0.0.69 (attuale)
+
+Grafica del Media Downloader rifatta da capo, player nuovo, e scene 3D più leggere.
+
+### Media Downloader
+
+- **Il palco del link è nuovo:** via i blocchi 3D sparsi, la griglia, i bordi al neon e le pillole. Al loro posto cinque schede in fila, una per sito: quello scelto o riconosciuto scorre al centro e tutte prendono la forma di ciò che pubblica (larga per YouTube, alta per TikTok). Sono sempre le stesse cinque, così ogni cambio è un solo movimento.
+- **Mentre legge un link:** una luce passa sulle schede e gira intorno al campo.
+- **Download:** la copertina vera sta sotto un vetro smerigliato che si ritira quanto è davvero arrivato. A file salvato si disegna una spunta e la copertina va nella Libreria. Tolta la barra con le figurine, che ripeteva la percentuale.
+- **Colori:** un solo colore pieno per pulsante, una luce sola dietro le schede. Il riquadro "Skip sponsors" sta in una riga.
+- Non usa più la scheda grafica con un disegno continuo: da fermo non lavora.
+
+### Player
+
+- **Video:** comandi in vetro sopra il film, che spariscono quando non ti muovi; tempo passato e tempo che manca.
+- **Musica:** la copertina è la pagina, con la sua luce intorno; in pausa si fa più piccola.
+- **Si apre dalla copertina** premuta nella Libreria e ci rientra quando lo chiudi.
+
+### Living Art più leggera
+
+- **Lupo:** da 1,3 milioni a 430 mila triangoli per immagine, circa metà del tempo di disegno.
+- **Buco nero:** circa il 40% di tempo in meno. **Orologio:** circa il 15% in meno.
+- **Tutte e tre:** 30 immagini al secondo quando la mano è altrove, tutte appena ci passi sopra; mai più punti di uno schermo Full HD; ombre ridisegnate una volta su due.
+
+### In tutta l'app
+
+- **Icone che si disegnano**, tratto dopo tratto: quella della pagina che apri, quella scelta nel menu, ogni spunta.
+- **Finestre:** anche la prima apertura esce dal punto premuto (prima solo dalla seconda in poi).
+
+## 1.0.0.68
 
 Caccia ai bug su tutta l'app. Contiene anche il primo pezzo della 1.0.0.67, che non è mai uscita da sola.
 

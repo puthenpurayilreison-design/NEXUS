@@ -15,6 +15,7 @@ import { NEXUS_MARK_DATA_URI } from '../assets/nexusLogo';
 import { formatBytes as clientFormatBytes } from '../api/client';
 import { isMotionDisabled, NX_SNAP, NX_SPRING } from '../utils/motion';
 import { lastPress } from '../utils/pointerLight';
+import { takeZoom } from '../utils/zoom';
 import { LiveChart } from './LiveChart';
 
 export { clientFormatBytes as formatBytes };
@@ -1863,14 +1864,17 @@ export const GlassModal: React.FC<{
   };
   // The window comes out of the button that was pressed.
   const from = useRef({ x: 0, y: 12 });
+  /** or out of a picture, and back into it (utils/zoom.ts) */
+  const zoom = useRef<{ x: number; y: number; scale: number } | null>(null);
 
   // A clock takes the window away, not the end of an animation. Waiting for
   // the animation left, about once in thirty times, an invisible layer behind
   // that swallowed every click.
-  const [here, setHere] = useState(open);
+  const [here, setHere] = useState(false);
   if (open && !here) {
     const p = lastPress();
-    from.current = p ? { x: (p.x - window.innerWidth / 2) * 0.32, y: (p.y - window.innerHeight / 2) * 0.32 } : { x: 0, y: 12 };
+    zoom.current = takeZoom(maxWidth);
+    from.current = zoom.current ? { x: zoom.current.x, y: zoom.current.y } : p ? { x: (p.x - window.innerWidth / 2) * 0.32, y: (p.y - window.innerHeight / 2) * 0.32 } : { x: 0, y: 12 };
     setHere(true);
   }
   useEffect(() => {
@@ -1956,9 +1960,9 @@ export const GlassModal: React.FC<{
         data-testid={shown.testId}
         data-surface="liquid-glass-modal"
         data-material-role="floating"
-        initial={still ? false : { opacity: 0, scale: 0.8, ...from.current }}
-        animate={open ? { opacity: 1, scale: 1, x: 0, y: 0 } : { opacity: 0, scale: 0.9, x: from.current.x * 0.4, y: from.current.y * 0.4 }}
-        transition={still ? { duration: 0 } : open ? { type: 'spring', ...SPRING.quick, opacity: { duration: 0.16 } } : { duration: 0.2, ease: [0.4, 0, 1, 1] }}
+        initial={still ? false : { opacity: 0, scale: zoom.current?.scale ?? 0.8, ...from.current }}
+        animate={open ? { opacity: 1, scale: 1, x: 0, y: 0 } : zoom.current ? { opacity: 0, ...zoom.current } : { opacity: 0, scale: 0.9, x: from.current.x * 0.4, y: from.current.y * 0.4 }}
+        transition={still ? { duration: 0 } : open ? { type: 'spring', ...(zoom.current ? SPRING.move : SPRING.quick), opacity: { duration: 0.16 } } : { duration: 0.2, ease: zoom.current ? [0.32, 0.72, 0, 1] : [0.4, 0, 1, 1] }}
         className={`nx-modal nexus-floating-surface rounded-2xl w-full ${shown.maxWidth} outline-hidden`}
         onClick={(e) => e.stopPropagation()}
         onInput={(e) => {

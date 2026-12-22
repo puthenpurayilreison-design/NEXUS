@@ -1,26 +1,19 @@
 /**
- * MediaTransport (r28) — custom video/audio playback controls wired to the
+ * MediaTransport — custom video/audio playback controls wired to the
  * real HTMLMediaElement state (no simulated playback, no fake buffering).
  *
  * Cinematic scrubber: progress ends at the playhead center (NexusSlider
  * geometry), the underlay is the browser-reported buffered range, and seeks
  * commit on scrub release so dragging never floods the media element with
  * currentTime writes. Time text updates are rAF-coalesced off `timeupdate`.
- * Waveform volume: bar-scale UI bound to the element's actual volume/muted.
+ * Over a film the controls are glass and leave when nobody moves; for music
+ * the cover is the page, a little smaller while it is paused.
  * Keyboard: play button (native Enter/Space), slider arrows/Home/End via
  * NexusSlider, J/K/L and ±5s shortcuts on the transport root.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Pause,
-  Play,
-  RotateCcw,
-  RotateCw,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import { Music, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { NexusSlider } from './NexusSlider';
-import { GlassButton } from './GlassUI';
 
 export type MediaTransportKind = 'video' | 'audio';
 
@@ -178,13 +171,117 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
     ? pendingSeekRef.current
     : current;
 
-  return (
-    <div
-      className="w-full space-y-2"
-      onKeyDown={onRootKeyDown}
-      data-testid={`${testIdPrefix}-transport`}
-    >
-      {kind === 'video' ? (
+  // Over a film the controls go away while it plays and nobody moves.
+  const [awake, setAwake] = useState(true);
+  const sleep = useRef(0);
+  const wake = useCallback(() => {
+    setAwake(true);
+    window.clearTimeout(sleep.current);
+    sleep.current = window.setTimeout(() => setAwake(false), 2200);
+  }, []);
+  useEffect(() => {
+    wake();
+    return () => window.clearTimeout(sleep.current);
+  }, [playing, wake]);
+
+  const id = (x: string) => `${testIdPrefix}-${x}`;
+  const buttons = (
+    <div className="nx-pl-main">
+      <button type="button" onClick={() => skip(-5)} aria-label="Back 5 seconds" title="Back 5 seconds" data-testid={id('back-5')}>
+        <RotateCcw />
+      </button>
+      <button type="button" className="nx-pl-play" onClick={togglePlay} aria-label={playing ? 'Pause' : ended ? 'Play again' : 'Play'} data-testid={id('play')}>
+        <Play data-shown={!playing} fill="currentColor" strokeWidth={1} />
+        <Pause data-shown={playing} fill="currentColor" strokeWidth={0} />
+      </button>
+      <button type="button" onClick={() => skip(5)} aria-label="Forward 5 seconds" title="Forward 5 seconds" data-testid={id('fwd-5')}>
+        <RotateCw />
+      </button>
+    </div>
+  );
+  const line = (
+    <NexusSlider
+      variant="cinematic"
+      size="sm"
+      min={0}
+      max={Math.max(duration, 0.001)}
+      step={0.1}
+      value={Math.min(scrubValue, Math.max(duration, 0.001))}
+      onChange={(v) => {
+        pendingSeekRef.current = v;
+        setCurrent(v);
+      }}
+      onScrubStart={() => {
+        scrubbingRef.current = true;
+        pendingSeekRef.current = scrubValue;
+      }}
+      onScrubEnd={(v) => {
+        scrubbingRef.current = false;
+        pendingSeekRef.current = null;
+        seekTo(v);
+      }}
+      buffered={bufferedFrac}
+      ariaLabel="Playback position"
+      formatValue={(v) => `${formatTime(v)} of ${formatTime(duration)}`}
+      disabled={duration <= 0}
+      testId={id('scrub')}
+      className="flex-1"
+    />
+  );
+  const sound = (
+    <div className="nx-pl-sound">
+      <button
+        type="button"
+        onClick={() => {
+          const m = mediaRef.current;
+          if (m) m.muted = !m.muted;
+        }}
+        aria-label={muted ? 'Unmute' : 'Mute'}
+        data-testid={id('mute')}
+      >
+        {muted ? <VolumeX /> : <Volume2 />}
+      </button>
+      <NexusSlider
+        variant="cinematic"
+        size="sm"
+        min={0}
+        max={1}
+        step={0.01}
+        value={muted ? 0 : volume}
+        onChange={(v) => {
+          const m = mediaRef.current;
+          if (!m) return;
+          m.volume = v;
+          if (v > 0 && m.muted) m.muted = false;
+        }}
+        ariaLabel="Playback volume"
+        formatValue={(v) => `${Math.round(v * 100)}%`}
+        testId={id('volume')}
+        className="nx-pl-volume"
+      />
+    </div>
+  );
+  const times = (
+    <span className="nx-pl-times" data-testid={id('time')}>
+      <span>{formatTime(scrubValue)}</span>
+      <span aria-hidden="true">-{formatTime(Math.max(0, duration - scrubValue))}</span>
+    </span>
+  );
+
+  if (kind === 'video')
+    return (
+      <div
+        className="nx-player nx-player-film"
+        data-awake={awake || !playing}
+        onKeyDown={(e) => {
+          wake();
+          onRootKeyDown(e);
+        }}
+        onPointerMove={wake}
+        onPointerDown={wake}
+        onFocus={wake}
+        data-testid={id('transport')}
+      >
         <video
           ref={mediaRef as React.RefObject<HTMLVideoElement>}
           src={src}
@@ -193,120 +290,29 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
           onError={onFailed}
           playsInline
           onClick={togglePlay}
-          data-testid={`${testIdPrefix}-video`}
-          className="w-full max-h-96 rounded-xl bg-black cursor-pointer"
+          data-testid={id('video')}
         />
-      ) : (
-        <audio
-          ref={mediaRef as React.RefObject<HTMLAudioElement>}
-          src={src}
-          autoPlay={autoPlay}
-          onError={onFailed}
-          data-testid={`${testIdPrefix}-audio`}
-          className="hidden"
-        />
-      )}
-
-      <div className="flex items-center gap-2.5 rounded-xl liquid-glass-subtle px-3 py-2">
-        <GlassButton
-          size="sm"
-          variant="primary"
-          onClick={togglePlay}
-          aria-label={playing ? 'Pause' : 'Play'}
-          testId={`${testIdPrefix}-play`}
-        >
-          {playing ? (
-            <Pause className="w-4 h-4" />
-          ) : (
-            <Play className="w-4 h-4" />
-          )}
-          {playing ? 'Pause' : ended ? 'Replay' : 'Play'}
-        </GlassButton>
-        <button
-          type="button"
-          onClick={() => skip(-5)}
-          aria-label="Back 5 seconds"
-          data-testid={`${testIdPrefix}-back-5`}
-          className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors inline-flex"
-        >
-          <RotateCcw className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => skip(5)}
-          aria-label="Forward 5 seconds"
-          data-testid={`${testIdPrefix}-fwd-5`}
-          className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors inline-flex"
-        >
-          <RotateCw className="w-4 h-4" />
-        </button>
-
-        <span
-          data-testid={`${testIdPrefix}-time`}
-          className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)] w-[86px] text-center shrink-0"
-        >
-          {formatTime(scrubValue)} / {formatTime(duration)}
-        </span>
-
-        <NexusSlider
-          variant="cinematic"
-          size="sm"
-          min={0}
-          max={Math.max(duration, 0.001)}
-          step={0.1}
-          value={Math.min(scrubValue, Math.max(duration, 0.001))}
-          onChange={(v) => {
-            pendingSeekRef.current = v;
-            setCurrent(v);
-          }}
-          onScrubStart={() => {
-            scrubbingRef.current = true;
-            pendingSeekRef.current = scrubValue;
-          }}
-          onScrubEnd={(v) => {
-            scrubbingRef.current = false;
-            pendingSeekRef.current = null;
-            seekTo(v);
-          }}
-          buffered={bufferedFrac}
-          ariaLabel="Playback position"
-          formatValue={(v) => `${formatTime(v)} of ${formatTime(duration)}`}
-          disabled={duration <= 0}
-          testId={`${testIdPrefix}-scrub`}
-          className="flex-1"
-        />
-
-        <button
-          type="button"
-          onClick={() => {
-            const m = mediaRef.current;
-            if (m) m.muted = !m.muted;
-          }}
-          aria-label={muted ? 'Unmute' : 'Mute'}
-          data-testid={`${testIdPrefix}-mute`}
-          className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors inline-flex"
-        >
-          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-        </button>
-        <NexusSlider
-          variant="waveform"
-          size="sm"
-          min={0}
-          max={1}
-          step={0.01}
-          value={muted ? 0 : volume}
-          onChange={(v) => {
-            const m = mediaRef.current;
-            if (!m) return;
-            m.volume = v;
-            if (v > 0 && m.muted) m.muted = false;
-          }}
-          ariaLabel="Playback volume"
-          formatValue={(v) => `${Math.round(v * 100)}%`}
-          testId={`${testIdPrefix}-volume`}
-          className="w-24 shrink-0"
-        />
+        {buttons}
+        <div className="nx-pl-bar">
+          {line}
+          <div className="nx-pl-row">
+            {times}
+            {sound}
+          </div>
+        </div>
       </div>
+    );
+  return (
+    <div className="nx-player nx-player-music" data-playing={playing} onKeyDown={onRootKeyDown} data-testid={id('transport')}>
+      <audio ref={mediaRef as React.RefObject<HTMLAudioElement>} src={src} autoPlay={autoPlay} onError={onFailed} data-testid={id('audio')} className="hidden" />
+      {poster && <img className="nx-pl-air" src={poster} alt="" aria-hidden="true" />}
+      <div className="nx-pl-cover">{poster ? <img src={poster} alt="" draggable={false} /> : <Music strokeWidth={1.3} />}</div>
+      <div className="nx-pl-line">
+        {line}
+        {times}
+      </div>
+      {buttons}
+      {sound}
     </div>
   );
 };

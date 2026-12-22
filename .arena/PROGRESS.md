@@ -1,15 +1,20 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 22 dicembre 2026: la 1.0.0.66 è consegnata, la 1.0.0.67 è in corso. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 22 dicembre 2026: la 1.0.0.68 è consegnata, la 1.0.0.69 è in corso. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.68, branch `claude-1.0.0.68`. (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
+- **Adesso:** Claude, 1.0.0.69, branch `claude-1.0.0.69`. (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
 
 ## Dove siamo
+
+- **1.0.0.69 (Claude): Media Downloader rifatto pulito, player nuovo, Living Art più leggera.** Richiesta di Reison: i blocchi 3D dietro il link non gli piacevano ("perfect clean like Apple"); "lighter" per le scene vuol dire più leggere da far girare, non più chiare.
+  - Tolti: `stage3d.ts`, `PlatformShow.tsx`, `DownloadFlow.tsx`, `tool3d/cover.ts`. Nuovi: `styles/media-stage.css`, `styles/player.css`, `utils/zoom.ts`, `qa/world_cost.mjs` (quanto costa ogni mondo: da lanciare prima e dopo ogni modifica a un mondo).
+  - Regole nate da qui: un mondo nuovo chiama a ogni immagine la funzione che torna da `castShadows`; un animale ha 11 strati di pelo al massimo; il cielo si disegna per ultimo; niente rumore calcolato con `sin` dentro un ciclo, si usa una texture.
+  - Ancora da fare dal piano della 1.0.0.67: pezzi 2–5. La fluidità su una scheda grafica vera la dice Reison.
 
 - **1.0.0.68 (Claude): caccia ai bug, sopra il pezzo 1 della 1.0.0.67.** La 1.0.0.67 non è mai uscita da sola: i pezzi 2–5 del suo piano (sotto) restano da fare in una versione dopo.
   - Prove nuove, da rifare quando si tocca il motore o una pagina: `qa/engine_fuzz.mjs` (ogni comando con dati cattivi), `qa/engine_known.mjs` (richieste giuste con una cosa sbagliata alla volta, più 171 file rotti in ogni strumento), `qa/monkey.mjs` (preme ogni pulsante della demo e cerca errori, testi tagliati, cose coperte, rifiuti che nessuno dice). Come si lanciano: prima riga di ogni file. Le prime due vogliono un motore con `NEXUS_PORT` e `NEXUS_DATA_DIR` usa e getta.

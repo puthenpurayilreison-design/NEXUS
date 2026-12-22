@@ -33,6 +33,8 @@ export interface Nvt3dHost {
   activeScene: Nvt3dSceneId | null;
   /** a world is being made; the picture before it stays */
   building: boolean;
+  /** a world is on: heavy, and slow enough for half the pictures when nobody touches it */
+  heavy(): boolean;
   /** worlds that would not open: shown flat */
   broken: Set<LaSceneId>;
 }
@@ -122,7 +124,8 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
   const near = { x: 0, y: 0 };
 
   const fit = (): void => {
-    const most = world?.it.maxPixels;
+    // A world never draws more points than a full HD screen has: beyond that only the heat grows.
+    const most = world ? (world.it.maxPixels ?? (buildTier === 'high' ? 2_100_000 : buildTier === 'medium' ? 1_200_000 : 520_000)) : undefined;
     const r = most ? Math.min(dpr, Math.sqrt(most / (cssW * cssH))) : dpr;
     renderer.setPixelRatio(r);
     renderer.setSize(cssW, cssH, false);
@@ -200,6 +203,7 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
     activeScene: null,
     building: false,
     broken: new Set(),
+    heavy: () => world !== null,
     render(dt: number, t: number, phase: NvtPhaseContext) {
       if (disposed || renderer.getContext().isContextLost()) return;
       if (world) {

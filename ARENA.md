@@ -35,7 +35,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.69` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.70` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -48,7 +48,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.69
+./nexus new 1.0.0.70
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -149,8 +149,9 @@ Percorsi da `application/frontend/src/`.
 | Righe, interruttori, numeri delle impostazioni | `components/Rows.tsx` |
 | Menu a sinistra, piastrelle colorate, barra in alto | `components/SidebarNav.tsx`, `styles/shell.css` |
 | Nomi e ordine delle pagine (lista `NAV_ITEMS`), barra in alto, messaggi | `App.tsx` |
-| Mondo in 3D di ogni piattaforma (YouTube, TikTok…) | `modules/media/stage3d.ts` (le forme e la luce, in WebGL2; YouTube e TikTok hanno il battito e il colore `vivid`), `modules/media/PlatformShow.tsx` (quando parte, e il disegno piatto per chi non ha WebGL). Nei pezzi arrotondati la rotondità non deve superare metà dello spessore, se no il pezzo diventa un puntino |
-| Volo del logo quando incolli un link | `modules/media/StageScene.tsx` |
+| Le cinque schede del Media Downloader (una per sito) | `modules/media/StageScene.tsx` (`Shelf`: posto, forma e movimento), colori e forma di ogni sito in `modules/media/stageThemes.ts` (`light`, `card`), aspetto in `styles/media-stage.css`. Solo CSS e framer-motion: niente WebGL, niente disegno continuo |
+| La copertina che si schiarisce durante un download | `modules/media/CoverBuild.tsx`, `styles/media-stage.css` (`.md-build`) |
+| Il player di video e musica | `components/MediaTransport.tsx`, `styles/player.css` |
 | **Crediti: nomi, ruoli, frasi, loghi** | `content/credits.ts`, un file solo. Le immagini sono in `application/frontend/public/credits/` |
 | Crediti: movimento | `components/AboutModal.tsx` (testi e loghi), `components/CreditsFace.tsx` (le icone che rispondono al puntatore), `components/CreditsShow.tsx` (le luci, in GLSL), `components/CreditsDots.tsx` (per chi non ha WebGL) |
 | Scenette animate degli strumenti | disegni in `components/showcaseScenes.tsx`, movimenti in `styles/showcase.css`, riquadri in `components/Showcase.tsx` |
@@ -196,7 +197,8 @@ Dalla 1.0.0.48 tutta l'app segue lo stesso disegno, in stile Apple. Per una cosa
 | una percentuale da far vedere | `<ActivityRing value color />` da `components/ActivityRing.tsx` (come gli anelli di Attività) |
 | il carico di ogni core nel tempo | `<CoreGraph values columns />` da `components/CoreGraph.tsx` (come la Cronologia CPU di Monitoraggio Attività; la storia viene da `modules/analyzer/coreLog.ts`) |
 | far vedere cosa fa uno strumento (schermata vuota) | `<Showcase items />` da `components/Showcase.tsx` con le scene di `components/showcaseScenes.tsx` e `components/showcaseTools.tsx` (SVG 240 × 132, i movimenti sono classi di `styles/showcase.css`; niente animazioni infinite) |
-| un download che arriva, nello stile della piattaforma | `<DownloadFlow platform pct speed done />` da `modules/media/DownloadFlow.tsx` |
+| un'icona che si disegna tratto dopo tratto | la classe `nx-draw` su un'icona di lucide (`styles/player.css`); le spunte lo fanno da sole |
+| una finestra che nasce da un'immagine e ci rientra | `zoomFrom(elemento)` da `utils/zoom.ts`, subito prima di aprire la `GlassModal` |
 
 **Un messaggio nell'isola**
 

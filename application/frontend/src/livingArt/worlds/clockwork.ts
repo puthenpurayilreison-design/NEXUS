@@ -20,7 +20,7 @@ const clockwork: WorldBuilder = async (kit): Promise<World> => {
   const key = new THREE.DirectionalLight('#fff0d8', 2.6);
   key.position.set(-4, 6, 8);
   scene.add(key);
-  castShadows(kit, key, 2.7);
+  const shadows = castShadows(kit, key, 2.7);
   const rim = new THREE.PointLight('#7fb2ff', 14, 20);
   rim.position.set(4.5, -3, 3);
   if (!lean) scene.add(rim);
@@ -316,6 +316,7 @@ const clockwork: WorldBuilder = async (kit): Promise<World> => {
     camera,
     exposure: 1.05,
     update(f) {
+      shadows(Math.abs(openTo - open) > 0.02);
       const now = new Date();
       const s = now.getSeconds() + now.getMilliseconds() / 1000;
       const min = now.getMinutes() + s / 60, hr = (now.getHours() % 12) + min / 60;
