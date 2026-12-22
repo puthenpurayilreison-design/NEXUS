@@ -319,7 +319,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `analyzer.css` | 259 | the drawing of the computer |
 | `classic.css` | 55 | Apple Classic: the look of a Mac app. |
 | `cleaner.css` | 190 | System Cleaner |
-| `count.css` | 249 | NX COUNT (modules/NxCount.tsx). |
+| `count.css` | 250 | NX COUNT (modules/NxCount.tsx). |
 | `credits.css` | 172 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
 | `documents.css` | 92 | Private Vault › DOCUMENTS (modules/vault/Documents.tsx). |
 | `files.css` | 208 | Converter and Compressor: one bench for both |
@@ -506,7 +506,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `tempnumber/tests.rs` | 1123 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
 | `transfers/jobs.rs` | 365 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
 | `transfers.rs` | 484 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
-| `vault/documents.rs` | 624 | Private Vault › DOCUMENTS: identity cards, passports and the like, with their pictures. |
+| `vault/documents.rs` | 629 | Private Vault › DOCUMENTS: identity cards, passports and the like, with their pictures. |
 | `vault.rs` | 2986 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
 
 ### Program (Rust): local server and Windows window
@@ -866,4 +866,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-434 files, 155,975 lines. Made from the code of version 1.0.0.71.
+434 files, 155,981 lines. Made from the code of version 1.0.0.71.

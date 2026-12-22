@@ -41,6 +41,7 @@
 .nc-open { position: absolute; inset: 0; z-index: 2; border-radius: inherit; cursor: pointer; }
 .nc-open:focus-visible { outline-offset: -3px !important; outline-color: #fff !important; }
 .nc-text { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; padding: 17px 19px 15px; pointer-events: none; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.28); }
+.nc-text > * { flex-shrink: 0; }
 .nc-text h3 { max-width: 88%; margin: 7px 0 2px; font-size: var(--t-6); font-weight: 650; letter-spacing: -0.02em; line-height: 1.18; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .nc-kind { display: flex; align-items: center; gap: 6px; font-size: var(--t-2); font-weight: 600; color: rgba(255, 255, 255, 0.82); }
 .nc-when { font-size: var(--t-3); line-height: 1.4; color: rgba(255, 255, 255, 0.84); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
