@@ -49,18 +49,8 @@ const Choices: React.FC<{
   onChange: (id: string) => void;
   rows: { id: string; testId?: string; title: string; note: string; tag?: string; size: string }[];
 }> = ({ label, value, onChange, rows }) => {
-  const box = useRef<HTMLDivElement>(null);
-  const move = (e: React.KeyboardEvent) => {
-    const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const at = rows.findIndex((r) => r.id === value);
-    const next = rows[(at + step + rows.length) % rows.length];
-    onChange(next.id);
-    box.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[rows.indexOf(next)]?.focus();
-  };
   return (
-    <div ref={box} className="md-choices" role="radiogroup" aria-label={label} onKeyDown={move}>
+    <div className="md-choices" role="radiogroup" aria-label={label}>
       {rows.map((r) => {
         const on = r.id === value;
         return (
@@ -69,7 +59,6 @@ const Choices: React.FC<{
             type="button"
             role="radio"
             aria-checked={on}
-            tabIndex={on ? 0 : -1}
             data-testid={r.testId}
             className="md-choice"
             onClick={() => onChange(r.id)}

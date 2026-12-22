@@ -128,11 +128,21 @@ export function roll(el: HTMLElement, text: string): void {
     if (s.textContent !== c) s.textContent = c;
     return s;
   });
+  const first = !el.dataset.on;
   el.replaceChildren(...next);
   el.dataset.on = '1';
+  // A number that was not there before simply stands there: nothing rolls, nothing has to be measured.
+  if (first) return;
+  turning.push(...next.filter((s) => s.className));
+  if (turning.length === next.filter((s) => s.className).length) queueMicrotask(turn);
+}
+/** Every number that changed in this moment. A page has thirty of them: measured one by one, the browser laid it out thirty times. */
+const turning: HTMLElement[] = [];
+function turn(): void {
+  const all = turning.splice(0);
   // Read once, so that a digit that has just come starts from its old place.
-  void el.offsetWidth;
-  for (const s of next) if (s.className) s.style.setProperty('--d', s.textContent!);
+  if (all.length) void all[0].offsetWidth;
+  for (const s of all) s.style.setProperty('--d', s.textContent!);
 }
 
 /**

@@ -7,7 +7,7 @@
 .qr-panes > * { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .qr-form { display: grid; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; max-width: 760px; width: 100%; margin: 0 auto; padding: 22px 26px 26px; }
 .qr-form h3 { font-size: var(--t-7); font-weight: 600; letter-spacing: -0.022em; line-height: 1.2; }
-.qr-form h4 { margin: 8px 0 -6px; font-size: var(--t-3); font-weight: 600; color: var(--text-muted); }
+.qr-form h3 { margin: 8px 0 -6px; font-size: var(--t-3); font-weight: 600; color: var(--text-muted); }
 .qr-kinds { display: grid; align-content: start; gap: 2px; padding: 12px 10px; border-right: 1px solid var(--border-subtle); background: var(--pane); }
 .qr-kinds button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 9px 0 7px; border-radius: var(--r-sm); font-size: var(--t-3); font-weight: 500; text-align: left; transition: background-color var(--d-1); }
 .qr-kinds button:hover { background: var(--mat-interactive-hover-bg); color: var(--text-primary); }

@@ -1,6 +1,7 @@
 /** PDF Studio page: the tabs (join and cut, from pictures, smaller, to pictures, watermark, searchable). Each tab is in modules/pdf/. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FileImage, Images, Layers, ListX, Minimize2, Scissors, ScanText, Stamp } from 'lucide-react';
+import { PageHead } from '../components/PageHead';
+import { FileImage, Images, ListX, Minimize2, Scissors, ScanText, Stamp } from 'lucide-react';
 import type { ImagesToPdfResult, ModuleId, PdfStudioHistoryItem, PdfStudioTabId } from '../types/nexus';
 import { formatBytes, nexusRpc } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
@@ -105,18 +106,9 @@ export const PdfStudio: React.FC<Props> = ({ onNavigate, notify, initialTab = 'm
   const shown = all ? recent : recent.slice(0, SHOWN);
   return (
     <div className="pd" data-testid="pdf-studio-module">
-      <div className="md-head">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="nexus-module-header-badge">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight">PDF Studio</h2>
-            <p className="text-sm text-[var(--text-muted)]">Everything for your PDFs, on this computer</p>
-          </div>
-        </div>
+      <PageHead id="images-pdf" note="Everything for your PDFs, on this computer">
         <FileNav value="images-pdf" onNavigate={onNavigate} />
-      </div>
+      </PageHead>
 
       <div ref={bar} className="pd-tabs" data-testid="images-to-pdf-module">
         <SegmentedGlassBar<PdfStudioTabId>

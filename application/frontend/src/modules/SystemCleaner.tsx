@@ -1,6 +1,7 @@
 /** System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. Parts in modules/cleaner/. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { PageHead } from '../components/PageHead';
+import { RefreshCw, Trash2 } from 'lucide-react';
 import type { CleanerScanReport, StorageLargeFileEntry } from '../types/nexus';
 import { formatBytes } from '../api/client';
 import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar } from '../components/GlassUI';
@@ -136,16 +137,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
 
   return (
     <div className="cl" data-testid="module-system-cleaner">
-      <div className="md-head">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="nexus-module-header-badge">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight">System Cleaner</h2>
-            <p className="text-sm text-[var(--text-muted)]">Free space at once. Your own files keep a way back</p>
-          </div>
-        </div>
+      <PageHead id="cleaner" note="Free space at once. Your own files keep a way back">
         <div className="flex items-center gap-1 min-w-0">
           <SegmentedGlassBar<Tab>
             layoutId="cleaner-tabs"
@@ -169,7 +161,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
             </button>
           )}
         </div>
-      </div>
+      </PageHead>
 
       {tab === 'cleanup' && (
         <CleanTab

@@ -22,6 +22,8 @@ export const said = (e: unknown, other: string): string => (e instanceof Error ?
 /** A finished or running job, the same for every tool. */
 export interface FileJob {
   id: string;
+  /** When it was started. */
+  made: string;
   title: string;
   state: 'waiting' | 'running' | 'done' | 'failed' | 'stopped';
   detail: React.ReactNode;
@@ -94,7 +96,7 @@ export const JobList: React.FC<{
   const [all, setAll] = useState(false);
   const still = isMotionDisabled();
 
-  const landed = useLanded(jobs.map((j) => ({ id: j.id, done: j.state === 'done' })));
+  const landed = useLanded(jobs.map((j) => ({ id: j.id, done: j.state === 'done', made: j.made })));
 
   const send = async (cmd: string, args: Record<string, unknown>, wrong: string): Promise<boolean> => {
     try {

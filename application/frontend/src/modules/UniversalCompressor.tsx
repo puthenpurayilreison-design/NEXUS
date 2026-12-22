@@ -1,8 +1,9 @@
 /** Compressor page: pictures, videos and PDFs made smaller, folders packed. Shared parts are in modules/files/. */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { PageHead } from '../components/PageHead';
 import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Files, Minimize2, Package, SplitSquareHorizontal } from 'lucide-react';
+import { Files, Package, SplitSquareHorizontal } from 'lucide-react';
 import type { CompressionJob, CompressionPreset, ModuleId } from '../types/nexus';
 import { formatBytes, getFileUrl, nexusRpc } from '../api/client';
 import { GlassButton, GlassModal, SegmentedGlassBar } from '../components/GlassUI';
@@ -156,6 +157,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
         const both = j.source_path && VISIBLE.has(extOf(j.source_path)) && VISIBLE.has(ext);
         return {
           id: j.id,
+          made: j.created_at,
           title: state === 'done' ? out : j.source_name,
           state,
           detail: {
@@ -192,18 +194,9 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
   const c = lastCompare.current;
   return (
     <div className="fw" data-testid="universal-compressor-module">
-      <div className="md-head">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="nexus-module-header-badge">
-            <Minimize2 className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight">Compressor</h2>
-            <p className="text-sm text-[var(--text-muted)]">Smaller photos, films, PDFs and folders</p>
-          </div>
-        </div>
+      <PageHead id="compressor" note="Smaller photos, films, PDFs and folders">
         <FileNav value="compressor" onNavigate={onNavigate} />
-      </div>
+      </PageHead>
 
       <PressLive job={inPress} />
 

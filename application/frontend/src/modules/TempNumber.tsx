@@ -1,5 +1,6 @@
 /** Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. */
 import { Busy } from '../components/sea';
+import { PageTitle } from '../components/PageHead';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SPRING } from '../utils/motion';
 import { Showcase } from '../components/Showcase';
@@ -484,7 +485,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
           ]}
         />
       )}
-      middle={<h2>Temp Number</h2>}
+      middle={<PageTitle id="tempnumber" />}
       right={!bootLoading && !bootError && (
         <button type="button" className="nx-win-do" data-testid="tempnumber-auto-pick-button" disabled={autoLoading} onClick={() => void runAutoPick()}>
           {autoLoading ? <Busy size={16} /> : <Wand2 size={16} />} <span>{autoLoading ? 'Looking for one that works' : open ? 'Another number' : 'Pick one for me'}</span>

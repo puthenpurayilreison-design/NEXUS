@@ -1,5 +1,6 @@
 /** NX COUNT page: the next moment large, then all the others. Not a calendar: only the dates you put in. Parts in modules/count/. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PageTitle } from '../components/PageHead';
 import { motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, Copy, Hourglass, LayoutGrid, Maximize2, Pencil, Pin, PinOff, Plus, Rows3, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { nexusRpc } from '../api/client';
@@ -263,7 +264,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
     <div className="nc" data-still={still} ref={root}>
       <Win
         testId="nx-count"
-        left={<div><h2>NX COUNT</h2><p>{shelf ? (n ? `${n} ${n === 1 ? 'moment' : 'moments'} to wait for` : 'Your countdowns') : 'One moment'}</p></div>}
+        left={<div><PageTitle id="count" /><p>{shelf ? (n ? `${n} ${n === 1 ? 'moment' : 'moments'} to wait for` : 'Your countdowns') : 'One moment'}</p></div>}
         middle={shelf && (
           <label className="nx-field nc-search"><Search className="w-4 h-4" /><input ref={search} type="text" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && wish) void addWish(); else if (e.key === 'Escape') setFind(''); }} placeholder="Search, or write: Lisbon 14 Jan 7:40" aria-label="Search, or write a name and a date to add it" autoComplete="off" spellCheck={false} data-testid="count-search" /></label>
         )}

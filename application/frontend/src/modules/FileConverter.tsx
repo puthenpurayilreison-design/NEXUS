@@ -1,7 +1,8 @@
 /** File Converter page: choose files, choose what each becomes, convert. Shared parts are in modules/files/. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { PageHead } from '../components/PageHead';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import type { AppSettings, ConversionJob, ModuleId, SupportedFormatsMatrix } from '../types/nexus';
 import { formatBytes, getFileUrl, nexusRpc } from '../api/client';
 import { GlassButton, SegmentedGlassBar } from '../components/GlassUI';
@@ -46,6 +47,7 @@ function asJob(j: ConversionJob, m: SupportedFormatsMatrix | null): FileJob {
   const what = `${plain(j.source_format).toUpperCase() || 'File'} to ${j.target_format.toUpperCase()}`;
   return {
     id: j.id,
+    made: j.created_at,
     title: state === 'done' ? (j.output_path.split(/[\\/]/).pop() ?? j.source_name) : j.source_name,
     state,
     detail: {
@@ -191,18 +193,9 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
 
   return (
     <div className="fw" data-testid="file-converter-module">
-      <div className="md-head">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="nexus-module-header-badge">
-            <RefreshCw className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight">File Converter</h2>
-            <p className="text-sm text-[var(--text-muted)]">The same file in another format</p>
-          </div>
-        </div>
+      <PageHead id="converter" note="The same file in another format">
         <FileNav value="converter" onNavigate={onNavigate} />
-      </div>
+      </PageHead>
 
       {matrix && !matrix.ffmpeg_available && (
         <div className="md-notice" role="status">

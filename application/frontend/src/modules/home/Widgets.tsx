@@ -111,14 +111,27 @@ const Panel: React.FC<{ id: string; height: number; onHeight: (id: string, px: n
     el.style.minHeight = `${height}px`;
     onHeight(id, own);
   }, [id, height, onHeight]);
-  useLayoutEffect(read);
-  useEffect(() => {
+  // Measured when something in it changes size, not at every new reading of the computer: with six blocks that
+  // was six layouts of the whole page every two seconds, to find out that nothing had changed.
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el) return undefined;
     const ro = new ResizeObserver(read);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    // The block itself can be another one a moment later (its picture of "loading", then the real one).
+    const mo = new MutationObserver(() => all());
+    const all = () => {
+      const card = el.firstElementChild;
+      if (!card) return;
+      mo.observe(card, { childList: true });
+      for (const c of card.children) ro.observe(c);
+    };
     ro.observe(el);
-    return () => ro.disconnect();
+    mo.observe(el, { childList: true });
+    all();
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
   }, [read]);
   return <div className="hw-panel" ref={box}>{children}</div>;
 };

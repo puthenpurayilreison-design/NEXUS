@@ -1,5 +1,6 @@
 /** QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { PageTitle } from '../components/PageHead';
 import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -369,7 +370,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
             ]}
           />
         }
-        middle={<h2>QR Studio</h2>}
+        middle={<PageTitle id="qr" />}
         right={tab === 'create' ? (
           <button type="button" className="nx-win-do" data-quiet="true" disabled={!made} onClick={() => void keep()} data-testid="qr-save-history-btn"><ListPlus size={16} /> <span>Add to your list</span></button>
         ) : (
@@ -378,14 +379,14 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
       >
       {tab === 'create' && (
         <div className="qr-panes">
-            <nav className="qr-kinds" role="radiogroup" aria-label="What is inside">
+            <div className="qr-kinds" role="radiogroup" aria-label="What is inside">
               {KINDS.map((k) => (
                 <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} data-kind={k.id} data-testid={`qr-type-${k.id}`} onClick={() => setKind(k.id)}>
                   <i className="nx-tile"><k.icon /></i>
                   <span>{k.label}</span>
                 </button>
               ))}
-            </nav>
+            </div>
           <section className="qr-form">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
@@ -453,7 +454,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
               </motion.div>
             </AnimatePresence>
 
-            <h4>Look</h4>
+            <h3>Look</h3>
             <div className="qr-looks" role="radiogroup" aria-label="Look">
               {LOOKS.map((l) => (
                 <button key={l.id} type="button" role="radio" aria-checked={look.id === l.id} data-testid={`qr-preset-${l.id}`} onClick={() => setLook(l)}>

@@ -1,9 +1,10 @@
 /** Media Downloader page: the link, the world of its platform, the options, the queue and the library. Parts in modules/media/. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PageHead } from '../components/PageHead';
 import { Showcase } from '../components/Showcase';
 import { ManyLinksScene, OnlySoundScene, PlaylistScene, SharpScene } from '../components/showcaseScenes';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CircleAlert, Globe, Layers, LibraryBig, Link2 } from 'lucide-react';
+import { CircleAlert, Layers, LibraryBig, Link2 } from 'lucide-react';
 import type { MediaHistoryEntry, MediaMetadata, ModuleId } from '../types/nexus';
 import { formatBytes, nexusRpc } from '../api/client';
 import { AnimatedTabViewport, GlassButton, SegmentedGlassBar } from '../components/GlassUI';
@@ -242,16 +243,7 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
 
   return (
     <div className="md" data-testid="media-downloader-module" data-over={over}>
-      <div className="md-head">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="nexus-module-header-badge">
-            <Globe className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight">Media Downloader</h2>
-            <p className="text-sm text-[var(--text-muted)]">Videos, playlists and audio from public pages</p>
-          </div>
-        </div>
+      <PageHead id="media" note="Videos, playlists and audio from public pages">
         <SegmentedGlassBar<Tab>
           layoutId="media-mode-switcher"
           value={tab}
@@ -266,7 +258,7 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
             { id: 'history', label: 'Library', icon: <LibraryBig className="w-4 h-4" />, badge: saved || undefined, testId: 'media-tab-history' },
           ]}
         />
-      </div>
+      </PageHead>
 
       <AnimatedTabViewport activeKey={tab} className="md-view">
         {tab === 'single' && (

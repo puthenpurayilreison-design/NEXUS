@@ -1,5 +1,6 @@
 /** Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PageHead } from '../components/PageHead';
 import { SPRING } from '../utils/motion';
 import { Showcase } from '../components/Showcase';
 import { BrowserScene, ResumeScene, SpeedScene } from '../components/showcaseTools';
@@ -242,7 +243,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
   const at = useMemo(() => history.map((s) => s.timestamp_ms), [history]);
   const series = useMemo(() => [{ id: 'speed', label: 'Speed', color: 'var(--viz-down)', values: history.map((s) => s.speed_bps), fill: true }], [history]);
 
-  const landed = useLanded(items.map((i) => ({ id: i.id, done: i.status === 'completed' })));
+  const landed = useLanded(items.map((i) => ({ id: i.id, done: i.status === 'completed', made: i.created_at })));
 
   const actions = (i: DownloadItem): MenuAction[] => {
     const done = i.status === 'completed';
@@ -286,16 +287,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
 
   return (
     <div className="dl" data-testid="download-manager-module">
-      <div className="md-head">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="nexus-module-header-badge">
-            <Download className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight">Download Manager</h2>
-            <p className="text-sm text-[var(--text-muted)]">Files from any link, with pause and resume</p>
-          </div>
-        </div>
+      <PageHead id="downloads" note="Files from any link, with pause and resume">
         <div className="flex items-center gap-2">
           <GlassButton variant="ghost" onClick={() => setBrowser(true)} testId="dl-browser-integration-btn">
             <Globe className="w-4 h-4" /> Browser button
@@ -304,7 +296,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
             <Plus className="w-4 h-4" /> New download
           </GlassButton>
         </div>
-      </div>
+      </PageHead>
 
       <section className="nx-card dl-speed">
         <div className="dl-speed-now">

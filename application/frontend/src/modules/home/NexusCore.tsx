@@ -1,9 +1,19 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import type { AppSettings, SystemSpecs } from '../../types/nexus';
-import { LivingArtStage } from '../../livingArt/LivingArtStage';
+import { useLaSettings } from '../../livingArt/laSettings';
 import { AnimatedNumber, useElementSize } from '../../components/motionKit';
 import type { Metric, MetricId } from './model';
 import { uptime } from './model';
+
+const TIME = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' }), DAY = new Intl.DateTimeFormat([], { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** The art is the heaviest thing on Home and the last to be seen: it comes in after the page is on the screen. */
+const LivingArtStage = lazy(() => import('../../livingArt/LivingArtStage').then((m) => ({ default: m.LivingArtStage })));
+/** Its place, of the same size, so that nothing moves when it comes. */
+const ArtPlace: React.FC = () => {
+  const [la] = useLaSettings();
+  return <section className="la-compact" aria-hidden="true"><div className={`la-artwork la-art-${la.size === 'small' ? 'sm' : la.size === 'large' ? 'lg' : 'md'}`} /><div className="la-caption"><span className="la-caption-dot" /><span className="la-caption-scene">&nbsp;</span></div></section>;
+};
 
 const STROKE = 5;
 const GAP = 5;
@@ -93,7 +103,7 @@ export const NexusCore: React.FC<{
         )}
         <div ref={ref} className="home-core-art">
           {artOn ? (
-            <LivingArtStage settings={settings} />
+            <Suspense fallback={<ArtPlace />}><LivingArtStage settings={settings} /></Suspense>
           ) : (
             <div className="home-core-number" aria-hidden="true">
               <AnimatedNumber
@@ -145,8 +155,8 @@ const Clock: React.FC = () => {
   }, []);
   return (
     <time className="home-core-clock" dateTime={now.toISOString()} data-testid="home-clock">
-      <b>{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</b>
-      <span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+      <b>{TIME.format(now)}</b>
+      <span>{DAY.format(now)}</span>
     </time>
   );
 };

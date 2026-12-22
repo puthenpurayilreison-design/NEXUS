@@ -52,8 +52,7 @@ import {
   ToolCascadeStage,
   isDialogOpen,
 } from './components/GlassUI';
-import { HomeDashboard } from './modules/HomeDashboard';
-import { AboutModal } from './components/AboutModal';
+import { HomeDashboard as HomePage } from './modules/HomeDashboard';
 import { IslandView } from './island/IslandView';
 import { island } from './island';
 import { TestBar } from './island/TestBar';
@@ -64,6 +63,7 @@ import { revealLook } from './utils/reveal';
 import { GlassLights } from './components/GlassLights';
 import { Tips } from './components/Tips';
 import { startPointerLight } from './utils/pointerLight';
+import { startChoices } from './utils/choices';
 import { Spotlight } from './components/Spotlight';
 import { subscribeLink, subscribeSettled } from './state/activity';
 import { detectMediaPlatform } from './utils/platformDetect';
@@ -114,6 +114,9 @@ const MODULE_LOADERS = {
     import('./modules/SettingsCenter').then((m) => ({ default: m.SettingsCenter })),
 } as const;
 
+/** Like the others below: a click in the sidebar must not draw again the whole page that is being left. */
+const HomeDashboard = React.memo(HomePage);
+const AboutModal = React.lazy(() => import('./components/AboutModal').then((m) => ({ default: m.AboutModal })));
 const Transfers = React.memo(React.lazy(MODULE_LOADERS.transfers));
 const AiAssistant = React.memo(React.lazy(MODULE_LOADERS.ai));
 const MediaDownloader = React.memo(React.lazy(MODULE_LOADERS.media));
@@ -154,6 +157,7 @@ interface UiToast {
 }
 
 import { NAV_GROUPS, NAV_ITEMS } from './navItems';
+import { ToolNames } from './components/PageHead';
 import { liquidRef } from './utils/liquid';
 
 const paneOfBar = liquidRef({ edge: 13, bend: 40, blur: 5 });
@@ -314,7 +318,7 @@ export const App: React.FC = () => {
     let warmTimer = 0;
     const warm = () => {
       const id = waiting.shift();
-      if (!id) return;
+      if (!id) return setAboutNear(true);
       preloadModuleChunk(id);
       warmTimer = window.setTimeout(() => window.requestIdleCallback(warm, { timeout: 1500 }), 60);
     };
@@ -333,6 +337,11 @@ export const App: React.FC = () => {
   const [notifications, setNotifications] = useState<UiToast[]>([]);
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  // The credits come in when the pages are warm, or at once if someone asks before; then they stay, to close softly.
+  const [aboutNear, setAboutNear] = useState(false);
+  useEffect(() => {
+    if (aboutOpen) setAboutNear(true);
+  }, [aboutOpen]);
   const [toasts, setToasts] = useState<UiToast[]>([]);
   const [editCtxMenu, setEditCtxMenu] = useState<{
     x: number;
@@ -405,6 +414,7 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => startPointerLight(), []);
+  useEffect(startChoices, []);
   useEffect(() => watchCopies(), []);
 
   // Global Spotlight Search
@@ -993,8 +1003,18 @@ export const App: React.FC = () => {
     [disableMotion, ensureAltroRevealed]
   );
   // A new page begins at its top, in the same picture in which it appears.
+  const scrolled = useRef(false);
+  useEffect(() => {
+    const el = mainScrollRef.current;
+    if (!el) return undefined;
+    const seen = () => (scrolled.current = true);
+    el.addEventListener('scroll', seen, { passive: true });
+    return () => el.removeEventListener('scroll', seen);
+  }, []);
   useLayoutEffect(() => {
-    mainScrollRef.current?.scrollTo({ top: 0 });
+    // Asking a page to go where it already is makes the browser lay out all of it first.
+    if (scrolled.current) mainScrollRef.current?.scrollTo({ top: 0 });
+    scrolled.current = false;
   }, [activeModule]);
 
   const openAbout = useCallback(() => setAboutOpen(true), []);
@@ -1038,6 +1058,7 @@ export const App: React.FC = () => {
   const vaultUnlocked = Boolean(vaultStatus?.unlocked);
   // Your own sidebar (Settings › Sidebar): order, names, subtitles, sections.
   const nav = useMemo(() => applyLayout(NAV_ITEMS, NAV_GROUPS, settings.sidebar_layout), [settings.sidebar_layout]);
+  const toolNames = useMemo(() => Object.fromEntries(nav.items.map((n) => [n.id, n.label])), [nav]);
   const currentNav = nav.items.find((n) => n.id === pendingModule) || nav.items[0];
   const ActiveNavIcon =
     currentNav.id === 'vault' && vaultUnlocked ? Unlock : currentNav.icon;
@@ -1046,33 +1067,21 @@ export const App: React.FC = () => {
   const tabbarBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [tabbarIndicator, setTabbarIndicator] = useState({ x: 0, w: 0 });
   React.useLayoutEffect(() => {
-    const scroller = document.querySelector<HTMLElement>(
-      '[data-testid="mobile-tabbar-scroller"]'
-    );
-    const update = () => {
+    const scroller = document.querySelector<HTMLElement>('[data-testid="mobile-tabbar-scroller"]');
+    if (!scroller) return undefined;
+    // The observer speaks once at the start, only if the bar is on the screen, and after the browser has laid the page
+    // out. On a computer the bar is hidden: measuring it there made every change of tool lay out the page three times.
+    const ro = new ResizeObserver(() => {
       // A page without its own place in the bar lives under More.
       const el = tabbarBtnRefs.current[currentNav.id] ?? tabbarBtnRefs.current.more;
-      if (!el) return;
-      setTabbarIndicator({ x: el.offsetLeft, w: el.offsetWidth });
-      if (scroller) {
-        const target = el.offsetLeft - (scroller.clientWidth - el.offsetWidth) / 2;
-        if (Math.abs(scroller.scrollLeft - target) > 24) {
-          scroller.scrollTo({
-            left: target,
-            behavior: disableMotion ? 'auto' : 'smooth',
-          });
-        }
-      }
-    };
-    update();
-    const raf = requestAnimationFrame(update);
-    const t = window.setTimeout(update, 260);
-    window.addEventListener('resize', update);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(t);
-      window.removeEventListener('resize', update);
-    };
+      if (!el?.offsetWidth) return;
+      const x = el.offsetLeft, w = el.offsetWidth;
+      setTabbarIndicator((o) => (o.x === x && o.w === w ? o : { x, w }));
+      const target = x - (scroller.clientWidth - w) / 2;
+      if (Math.abs(scroller.scrollLeft - target) > 24) scroller.scrollTo({ left: target, behavior: disableMotion ? 'auto' : 'smooth' });
+    });
+    ro.observe(scroller);
+    return () => ro.disconnect();
   }, [currentNav.id, disableMotion]);
 
   return (
@@ -1129,8 +1138,8 @@ export const App: React.FC = () => {
       <div className="flex-1 flex flex-col h-full min-w-0 relative z-10 nexus-tabbar-pad">
         <header data-surface="liquid-glass-topbar" className="nx-bar" data-over={under || undefined}>
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <button type="button" data-testid="global-search-trigger" aria-label="Search NEXUS" ref={paneOfBar} className="nx-search" onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setSearchOpen(true); }}>
-              <Search size={15} /><span>Search or paste a link</span><kbd>Ctrl K</kbd>
+            <button type="button" data-testid="global-search-trigger" ref={paneOfBar} className="nx-search" onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setSearchOpen(true); }}>
+              <Search size={15} aria-hidden="true" /><span>Search or paste a link</span> <kbd>Ctrl K</kbd>
             </button>
             {/* The name of the page comes up here when its title has scrolled away. */}
             <button
@@ -1334,7 +1343,9 @@ export const App: React.FC = () => {
           onScroll={(e) => { if (e.target !== e.currentTarget) return; setTitleAway(e.currentTarget.scrollTop > 72); setUnder(e.currentTarget.scrollTop > 4); }}
           className="nx-main flex-1 overflow-y-auto p-4 sm:p-6 select-text"
         >
+          <h1 className="sr-only">NEXUS</h1>
           <div className="max-w-[1360px] mx-auto">
+            <ToolNames.Provider value={toolNames}>
             <ModuleErrorBoundary moduleKey={activeModule}>
               <Suspense
                 fallback={
@@ -1448,6 +1459,7 @@ export const App: React.FC = () => {
                 </ToolCascadeStage>
               </Suspense>
             </ModuleErrorBoundary>
+            </ToolNames.Provider>
           </div>
         </main>
       </div>
@@ -1501,7 +1513,11 @@ export const App: React.FC = () => {
       <Moments />
 
       {/* About NEXUS & Credits Modal */}
-      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      {(aboutNear || aboutOpen) && (
+        <Suspense fallback={null}>
+          <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+        </Suspense>
+      )}
 
       {/* ═══ NEX-6 Mobile Bottom Tab Bar (< lg) — glass slidable nav, REISON VISION mobile ═══ */}
       <nav

@@ -1,5 +1,6 @@
 /** Send a picked file or a completed download, then share its expiring link. */
 import { Tide } from '../components/sea';
+import { PageTitle } from '../components/PageHead';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, FileCheck2, Link2, QrCode, Send, Trash2, Upload } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -195,7 +196,7 @@ export function Transfers() {
   const sendingNow = jobs.find((j) => j.status === 'uploading');
   return (
     <div className="fw">
-      <Win middle={<h2>NEXUS Transfers</h2>} right={<span className="tr-bar-note">Links expire on their own</span>}>
+      <Win middle={<PageTitle id="transfers" />} right={<span className="tr-bar-note">Links expire on their own</span>}>
         <div className="tr-layout">
           <section className="tr-send">
             <Group title="Send">

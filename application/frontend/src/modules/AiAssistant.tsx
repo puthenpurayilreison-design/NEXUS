@@ -1,5 +1,6 @@
 /** NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. */
 import { Busy } from '../components/sea';
+import { PageTitle } from '../components/PageHead';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SPRING } from '../utils/motion';
 import { HumanizeDialog } from './HumanizeDialog';
@@ -266,6 +267,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     const el = composerRef.current;
     if (!el) return;
     el.style.height = '44px';
+    if (!ai.composerText) return; // nothing written: nothing to measure
     const next = Math.min(200, Math.max(44, el.scrollHeight));
     el.style.height = `${next}px`;
   }, [ai.composerText]);
@@ -499,7 +501,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
           <header>
             <button type="button" className="nx-icon-btn" aria-expanded={listOpen} aria-label="Conversations" title="Conversations" data-testid={listOpen ? 'ai-collapse-history-btn' : 'ai-expand-history-btn'} onClick={() => setListOpen((v) => !v)}><PanelLeft size={18} /></button>
             <div className="ai-title">
-              <h2>{conv && messages.length ? conv.title : 'NEXUS AI'}</h2>
+              {conv && messages.length ? <h2>{conv.title}</h2> : <PageTitle id="ai" />}
               <div>
                 <span className="ai-state" data-testid="ai-connection-badge" data-on={ready || !!apiChoice} title={apiChoice ? `${apiChoice.model} · ${apiChoice.provider_name}` : state}><i /><b>{apiChoice ? apiChoice.provider_name : ready ? 'On this computer' : state}</b></span>
                 {!noModel && (

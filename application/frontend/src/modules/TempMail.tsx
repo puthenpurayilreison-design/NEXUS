@@ -1,5 +1,6 @@
 /** Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. */
 import { Busy } from '../components/sea';
+import { PageTitle } from '../components/PageHead';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SPRING } from '../utils/motion';
 import { Showcase } from '../components/Showcase';
@@ -976,7 +977,7 @@ ${htmlPayload}
       )}
       middle={
         <>
-          <h2 className={activeTab === 'inbox' && box ? 'sr-only' : undefined}>Temp Mail</h2>
+          <PageTitle id="tempmail" className={activeTab === 'inbox' && box ? 'sr-only' : undefined} />
           {activeTab === 'inbox' && box && (
             <div className="tm-url" data-testid="tempmail-hero-card" data-state={box.status}>
               <i title={box.status === 'active' ? 'This address works' : 'This address does not answer'} />

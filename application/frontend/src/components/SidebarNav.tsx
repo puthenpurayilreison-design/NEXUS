@@ -51,19 +51,31 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
   const list = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ top: number; height: number; slide: boolean } | null>(null);
 
+  // Where every row is. Read when the list changes shape, when the browser has just laid it out anyway: reading it
+  // at a click made the browser lay out the whole window before anything could be shown.
+  const rows = useRef(new Map<string, { top: number; height: number }>());
+  const now = useRef(pendingModule);
+  now.current = pendingModule;
   const place = useCallback((slide: boolean) => {
-    const row = list.current?.querySelector<HTMLElement>(`[data-module-id="${pendingModule}"]`);
-    // A row of "More tools" while that part is closed has no height: no selection then.
-    setAt(row && row.offsetHeight && !row.closest('[inert]') ? { top: row.offsetTop, height: row.offsetHeight, slide } : null);
-  }, [pendingModule]);
-
-  useLayoutEffect(() => place(true), [place, moreOpen]);
+    const row = rows.current.get(now.current);
+    setAt((o) => (row ? (o && o.top === row.top && o.height === row.height ? o : { ...row, slide }) : null));
+  }, []);
   useLayoutEffect(() => {
-    // The list changes shape when the bar gets narrow: the selection follows at once.
-    const ro = new ResizeObserver(() => place(false));
-    if (list.current) ro.observe(list.current);
+    if (rows.current.size) place(true);
+  }, [pendingModule, place]);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return undefined;
+    const read = () => {
+      rows.current.clear();
+      // A row of "More tools" while that part is closed has no height: no selection then.
+      for (const r of el.querySelectorAll<HTMLElement>('[data-module-id]')) if (r.offsetHeight && !r.closest('[inert]')) rows.current.set(r.dataset.moduleId!, { top: r.offsetTop, height: r.offsetHeight });
+      place(false);
+    };
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
     return () => ro.disconnect();
-  }, [place]);
+  }, [place, items, groups, moreOpen]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;

@@ -1,6 +1,7 @@
 /** NEXUS ImgWorkshop: take the background off a picture, then design a poster with it. */
 import React, { useCallback, useState } from 'react';
-import { Eraser, LayoutTemplate, WandSparkles } from 'lucide-react';
+import { PageHead } from '../components/PageHead';
+import { Eraser, LayoutTemplate } from 'lucide-react';
 import { SegmentedGlassBar } from '../components/GlassUI';
 import { BgRemover } from './imgworkshop/BgRemover';
 import { PosterStudio } from './imgworkshop/PosterStudio';
@@ -25,14 +26,7 @@ export const ImgWorkshop: React.FC<{ notify: Notify }> = ({ notify }) => {
   }, []);
   return (
     <div className="iw" data-testid="imgworkshop-module" data-part={part}>
-      <div className="md-head">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="nexus-module-header-badge"><WandSparkles className="w-5 h-5" /></div>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight">NEXUS ImgWorkshop</h2>
-            <p className="text-sm text-[var(--text-muted)]">Cut out anything, then design a poster with it. All on this computer.</p>
-          </div>
-        </div>
+      <PageHead id="imgworkshop" note="Cut out anything, then design a poster with it. All on this computer.">
         <SegmentedGlassBar<Part>
           layoutId="imgworkshop-part"
           size="sm"
@@ -44,7 +38,7 @@ export const ImgWorkshop: React.FC<{ notify: Notify }> = ({ notify }) => {
             { id: 'poster', label: 'Poster Studio', icon: <LayoutTemplate className="w-3.5 h-3.5" />, testId: 'imgw-tab-poster' },
           ]}
         />
-      </div>
+      </PageHead>
       {/* Both stay alive: the poster you are making is there when you come back. */}
       <div hidden={part !== 'cut'} className="iw-view"><BgRemover notify={notify} active={part === 'cut'} given={given} onSend={send} onPoster={() => setPart('poster')} /></div>
       <div hidden={part !== 'poster'} className="iw-view iw-view-poster"><PosterStudio notify={notify} active={part === 'poster'} incoming={incoming} /></div>

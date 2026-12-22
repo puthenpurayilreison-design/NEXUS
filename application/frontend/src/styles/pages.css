@@ -148,7 +148,9 @@ html.nexus-touch .nt-panel { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-
 .nt-none { display: grid; justify-items: center; gap: 12px; padding: 90px 0; font-size: var(--t-4); color: var(--text-muted); }
 
 /* ---- from page to page ------------------------------------------------------------ */
-.nx-page[data-leaving] { opacity: 0.45; pointer-events: none; transition: opacity 140ms ease-out, transform 220ms ease-out; }
+/* A clear cover takes the clicks. `pointer-events: none` is handed down to everything inside: the browser worked out the look of the whole page again, at every click in the sidebar. */
+.nx-page[data-leaving] { opacity: 0.45; transition: opacity 140ms ease-out, transform 220ms ease-out; }
+.nx-page[data-leaving]::after { content: ''; position: absolute; inset: 0; z-index: 9; }
 .nx-page[data-leaving='up'] { transform: translate3d(0, -12px, 0); }
 .nx-page[data-leaving='down'] { transform: translate3d(0, 12px, 0); }
 

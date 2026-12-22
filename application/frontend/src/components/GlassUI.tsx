@@ -12,7 +12,7 @@ import { SPRING } from '../utils/motion';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, PresenceContext } from 'framer-motion';
 import { AlertTriangle, Check, ChevronDown, Copy, RefreshCw, X } from 'lucide-react';
-import { NEXUS_MARK_DATA_URI } from '../assets/nexusLogo';
+import NEXUS_MARK from '../assets/nexus-mark.png';
 import { formatBytes as clientFormatBytes } from '../api/client';
 import { isMotionDisabled, NX_SNAP, NX_SPRING } from '../utils/motion';
 import { lastPress } from '../utils/pointerLight';
@@ -290,8 +290,8 @@ export const NexusLogoMark: React.FC<{
       <span className="absolute -inset-1 rounded-[26%] bg-sky-500/35 blur-md animate-pulse pointer-events-none" />
     )}
     <img
-      src={NEXUS_MARK_DATA_URI}
-      alt="NEXUS"
+      src={NEXUS_MARK}
+      alt=""
       width={size}
       height={size}
       draggable={false}
@@ -512,19 +512,26 @@ export function SegmentedGlassBar<T extends string>({
   const fusionColorsRef = useRef(fusionColors);
   fusionColorsRef.current = fusionColors;
 
+  // Where every option is, kept until the strip or an option changes size. Asked again at each click and each
+  // frame, it made the browser lay out the window in the middle of the movement.
+  const places = useRef(new Map<T, { left: number; width: number; top: number; height: number }>());
   const geomFor = (
     id: T,
   ): { left: number; width: number; top: number; height: number } | null => {
+    const known = places.current.get(id);
+    if (known) return known;
     const el = btnRefs.current.get(id);
     const c = containerRef.current;
     if (!el || !c) return null;
     // Layout units (offset*) — immune to whileTap transforms and wraps.
-    return {
+    const g = {
       left: el.offsetLeft,
       width: el.offsetWidth,
       top: el.offsetTop,
       height: el.offsetHeight,
     };
+    if (g.width) places.current.set(id, g);
+    return g;
   };
 
   const applyPill = (s: typeof springRef.current) => {
@@ -773,40 +780,29 @@ export function SegmentedGlassBar<T extends string>({
     startLoop(s);
   };
 
+  const ids = options.map((o) => o.id).join('|');
   useLayoutEffect(() => {
     const s = springRef.current;
-    snapTo(value as T, { instant: true });
-    // Observe strip resizes: realign instantly, no spring chase.
+    // The first answer comes in this same picture, right after the browser has laid the page out: nothing is measured before.
     const ro = new ResizeObserver(() => {
-      const g = valueRef.current === null ? null : geomFor(valueRef.current);
-      if (g) {
-        s.tLeft = g.left;
-        s.tWidth = g.width;
-        s.tTop = g.top;
-        s.tHeight = g.height;
-        s.left = g.left;
-        s.width = g.width;
-        s.top = g.top;
-        s.height = g.height;
-        s.vLeft = 0;
-        s.vWidth = 0;
-        s.vTop = 0;
-        s.vHeight = 0;
-        applyPill(s);
-      }
+      places.current.clear();
+      if (valueRef.current !== null) snapTo(valueRef.current, { instant: true });
+      if (pillRef.current) pillRef.current.style.opacity = valueRef.current !== null && geomFor(valueRef.current) ? '1' : '0';
     });
     if (containerRef.current) ro.observe(containerRef.current);
+    btnRefs.current.forEach((el) => el && ro.observe(el));
     return () => {
       ro.disconnect();
       stopLoop(s);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ids]);
 
   // Controlled value changes → spring to the new option (queued if mid-drag).
   useEffect(() => {
     const s = springRef.current;
     setPendingVal(value);
+    if (!s.placed && value !== null) return; // the first place comes from the observer above
     if (pillRef.current) {
       pillRef.current.style.opacity = geomFor(value as T) ? '1' : '0';
     }
@@ -1062,51 +1058,7 @@ export function SegmentedGlassBar<T extends string>({
         ? 'px-3 py-1.5 text-xs'
         : 'px-3.5 py-2 text-xs sm:text-[13px]';
 
-  return (
-    <div
-      ref={containerRef}
-      role="tablist"
-      data-surface="liquid-glass-segmented"
-      onMouseLeave={() => setHoveredId(null)}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
-      aria-label={ariaLabel}
-      style={{ touchAction: 'pan-y', ...style }}
-      onClickCapture={onContainerClick}
-      onKeyDown={onKeyDown}
-      className={`liquid-segmented-strip relative inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl select-none ${
-        fullWidth ? 'w-full' : ''
-      } ${className}`}
-    >
-      {/* Spring indicator — transform/width driven by the RAF loop, never by React state */}
-      <span
-        ref={pillRef}
-        aria-hidden="true"
-        className={`liquid-active-pill absolute left-0 rounded-xl pointer-events-none will-change-transform ${
-          activeOption?.accent && !fusionColors ? 'seg-accent-active' : ''
-        }`}
-        style={{
-          transform: 'translate3d(0,0,0)',
-          width: 0,
-          top: 0,
-          height: 0,
-          opacity: value === null ? 0 : 1,
-          ...(fusionColors && !reduced ? {} : (accentStyle ?? {})),
-        }}
-      >
-        <span
-          className="seg-accent-overlay"
-          style={
-            fusionColors && !reduced
-              ? { backgroundColor: 'transparent' }
-              : { backgroundColor: accentOverlay }
-          }
-        />
-        <span className="seg-sheen" aria-hidden="true" />
-      </span>
-      {options.map((opt) => {
+  const tabs = options.map((opt) => {
         const active = opt.id === pendingVal;
         const isHovered = hoveredId === opt.id;
         return (
@@ -1119,6 +1071,8 @@ export function SegmentedGlassBar<T extends string>({
             type="button"
             role="tab"
             aria-selected={opt.id === value}
+            // One stop for Tab, then the arrows.
+            tabIndex={opt.id === (value ?? options[0]?.id) ? 0 : -1}
             aria-disabled={opt.disabled || undefined}
             disabled={opt.disabled}
             title={opt.title}
@@ -1161,7 +1115,53 @@ export function SegmentedGlassBar<T extends string>({
             </span>
           </motion.button>
         );
-      })}
+      });
+
+  return (
+    <div
+      ref={containerRef}
+      role={trailing ? undefined : 'tablist'}
+      data-surface="liquid-glass-segmented"
+      onMouseLeave={() => setHoveredId(null)}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      aria-label={trailing ? undefined : ariaLabel}
+      style={{ touchAction: 'pan-y', ...style }}
+      onClickCapture={onContainerClick}
+      onKeyDown={onKeyDown}
+      className={`liquid-segmented-strip relative inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl select-none ${
+        fullWidth ? 'w-full' : ''
+      } ${className}`}
+    >
+      {/* Spring indicator — transform/width driven by the RAF loop, never by React state */}
+      <span
+        ref={pillRef}
+        aria-hidden="true"
+        className={`liquid-active-pill absolute left-0 rounded-xl pointer-events-none will-change-transform ${
+          activeOption?.accent && !fusionColors ? 'seg-accent-active' : ''
+        }`}
+        style={{
+          transform: 'translate3d(0,0,0)',
+          width: 0,
+          top: 0,
+          height: 0,
+          opacity: value === null ? 0 : 1,
+          ...(fusionColors && !reduced ? {} : (accentStyle ?? {})),
+        }}
+      >
+        <span
+          className="seg-accent-overlay"
+          style={
+            fusionColors && !reduced
+              ? { backgroundColor: 'transparent' }
+              : { backgroundColor: accentOverlay }
+          }
+        />
+        <span className="seg-sheen" aria-hidden="true" />
+      </span>
+      {trailing ? <div role="tablist" aria-label={ariaLabel} className="contents">{tabs}</div> : tabs}
       {trailing}
     </div>
   );

@@ -131,12 +131,8 @@ function readColor(el: Element, color: string): string {
   return getComputedStyle(el).getPropertyValue(m[1]).trim() || m[2] || '#338ced';
 }
 
-const clock = (t: number, seconds: boolean): string =>
-  new Date(t).toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(seconds ? { second: '2-digit' } : {}),
-  });
+const CLOCKS = [false, true].map((s) => new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', ...(s ? { second: '2-digit' as const } : {}) }));
+const clock = (t: number, seconds: boolean): string => CLOCKS[seconds ? 1 : 0].format(t);
 
 export const LiveChart: React.FC<{
   timestamps: number[];
@@ -210,6 +206,7 @@ export const LiveChart: React.FC<{
     axis: '',
     surface: '',
     font: '',
+    fontOn: '',
     w: 0,
     h: 0,
     left: 0,
@@ -233,11 +230,15 @@ export const LiveChart: React.FC<{
     l.surface = cs.getPropertyValue('--solid-card-bg').trim() || '#0b1326';
     l.font = cs.fontFamily;
     l.colors.clear();
+    l.fontOn = '';
     for (const s of series) {
       const css = readColor(el, s.color);
       l.colors.set(s.id, { css, rgb: toRgb(css) });
     }
-  }, [series]);
+    // The same lines with new readings are the same colours: asking for them again at every reading, for every
+    // chart, made the browser work out the look of the whole page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [series.map((s) => `${s.id}:${s.color}`).join('|')]);
 
   const span = windowMs ?? Math.max(30_000, (timestamps[timestamps.length - 1] ?? 0) - (timestamps[0] ?? 0));
 
@@ -272,8 +273,12 @@ export const LiveChart: React.FC<{
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, l.w, l.h);
       const font = `500 11px ${l.font}`;
-      ctx.font = font;
-      ctx.fontKerning = 'normal';
+      // Naming a font makes the browser look the page's style up: once, not at every picture.
+      if (l.fontOn !== font) {
+        ctx.font = font;
+        ctx.fontKerning = 'normal';
+        l.fontOn = font;
+      }
 
       // Scale.
       let target = max ?? 0;
@@ -453,10 +458,8 @@ export const LiveChart: React.FC<{
   }, [emphasis, hover, prepared.length, span]);
 
   // Outside the loop: after new data, a theme change or a resize.
-  useEffect(() => {
-    readTheme();
-    paint(performance.now());
-  }, [paint, readTheme]);
+  useEffect(readTheme, [readTheme]);
+  useEffect(() => paint(performance.now()), [paint, readTheme]);
 
   useEffect(() => {
     const mo = new MutationObserver(() => {
@@ -476,6 +479,7 @@ export const LiveChart: React.FC<{
       const dpr = window.devicePixelRatio || 1;
       l.w = e.contentRect.width;
       l.h = e.contentRect.height;
+      l.fontOn = ''; // a canvas of a new size forgets its font
       canvas.width = Math.max(1, Math.round(l.w * dpr));
       canvas.height = Math.max(1, Math.round(l.h * dpr));
       paintRef.current(performance.now());

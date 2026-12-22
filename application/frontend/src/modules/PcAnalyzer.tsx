@@ -1,6 +1,7 @@
 /** PC Analyzer page: overview, details, startup programs, health and speed test. Parts in modules/analyzer/. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Cpu, FileCode2, FileJson } from 'lucide-react';
+import { PageHead } from '../components/PageHead';
+import { FileCode2, FileJson } from 'lucide-react';
 import type { DnaReportExportResult, FullSystemSnapshot, ModuleId } from '../types/nexus';
 import { nexusRpc } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
@@ -83,16 +84,7 @@ export const PcAnalyzer: React.FC<{
 
   return (
     <div className="pc" data-testid="pc-analyzer-module">
-      <div className="md-head">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="nexus-module-header-badge">
-            <Cpu className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight">PC Analyzer</h2>
-            <p className="text-sm text-[var(--text-muted)]">What is inside, and how it is doing</p>
-          </div>
-        </div>
+      <PageHead id="analyzer" note="What is inside, and how it is doing">
         <div className="flex items-center gap-1 min-w-0">
           <SegmentedGlassBar<Tab>
             layoutId="analyzer-tabs"
@@ -118,7 +110,7 @@ export const PcAnalyzer: React.FC<{
             ]}
           />
         </div>
-      </div>
+      </PageHead>
 
       {tab === 'startup' ? (
         <Startup notify={notify} windows={snap?.specs.os_name === 'Windows'} />

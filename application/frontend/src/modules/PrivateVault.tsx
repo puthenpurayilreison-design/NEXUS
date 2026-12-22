@@ -1,5 +1,6 @@
 /** Private Vault page: the closed gate, then the passwords (groups, list, detail) or the DOCUMENTS. Parts in modules/vault/. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PageTitle } from '../components/PageHead';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArchiveRestore, CircleAlert, Download, FileUp, FolderPlus, KeyRound, LifeBuoy, Lock, LockKeyhole, Plus, Search, ShieldAlert, Star, type LucideIcon } from 'lucide-react';
 import type { AppSettings, VaultItem, VaultStatus } from '../types/nexus';
@@ -240,7 +241,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
         <motion.div className="vt-open" data-testid="vault-unlocked-workspace" initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: still ? 0 : 0.16 }}>
           {doors && <Doors onGone={() => setDoors(false)} />}
           <Win
-            left={<div><h2>Private Vault</h2><p>Locks itself after {status.auto_lock_minutes} {status.auto_lock_minutes === 1 ? 'minute' : 'minutes'} without use</p></div>}
+            left={<div><PageTitle id="vault" /><p>Locks itself after {status.auto_lock_minutes} {status.auto_lock_minutes === 1 ? 'minute' : 'minutes'} without use</p></div>}
             middle={
               <SegmentedGlassBar<'passwords' | 'documents'>
                 layoutId="vault-part"

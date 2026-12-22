@@ -1366,9 +1366,11 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
   return (
     <div className="fw" data-testid="nexus-live-root">
       <div>
-      <PageHead icon={<Tv className="w-5 h-5" />} title="NEXUS LIVE" note={t.subtitle}>
+      <PageHead id="live" note={t.subtitle}>
+        <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="nx-icon-btn" data-testid="live-lang-toggle" title={it ? 'English' : 'Italiano'} aria-label={it ? 'English' : 'Italiano'} onClick={() => setLang((l) => (l === 'en' ? 'it' : 'en'))}><Languages size={18} /></button>
         {playlists.length > 0 && <GlassButton variant="primary" onClick={() => openImport('m3uUrl')} testId="live-add-playlist"><Plus className="w-4 h-4" /> {t.addPlaylist}</GlassButton>}
+        </div>
       </PageHead>
 
       {/* The video element is always here, the stage only opens with a channel. */}
