@@ -1,15 +1,19 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 22 dicembre 2026: la 1.0.0.68 è consegnata, la 1.0.0.69 è in corso. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 22 dicembre 2026: la 1.0.0.69 è consegnata, la 1.0.0.71 è in corso (la 1.0.0.70 non esce: Reison ha chiesto di passare alla 71). Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.69, branch `claude-1.0.0.69`. (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
+- **Adesso:** Claude, 1.0.0.71, branch `claude-1.0.0.71`. (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
 
 ## Dove siamo
+
+- **1.0.0.71 (Claude): materiali nuovi e un disegno per ogni strumento al lavoro.** Reison ha dato una lista di repository (vetro, squircle, number-flow, uPlot, ECharts, Lottie, wavesurfer…). Scelta: idee prese, codice scritto qui, nessuna dipendenza nuova. ECharts e Lottie pesano troppo, uPlot è un doppione dei nostri grafici, Mica l'aveva già esclusa lui.
+  - Non hanno ancora un disegno nuovo loro: Home, Compressor (ha la pressa 3D), QR Studio, NEXUS LIVE, Temp Mail, Temp Number, Settings. Dal piano della 1.0.0.67 restano 33 scene Living Art, icone e logo, foto 3D.
+  - Prove locali: robot `qa/monkey.mjs` su Glassmorphism scuro 1280 e Classic chiaro 1440 (0 difetti), NEXUS scuro 1024 e Gold chiaro 390 (solo il velo voluto della lista chat e i messaggi dell'isola sopra la barra).
 
 - **1.0.0.69 (Claude): Media Downloader rifatto pulito, player nuovo, Living Art più leggera.** Richiesta di Reison: i blocchi 3D dietro il link non gli piacevano ("perfect clean like Apple"); "lighter" per le scene vuol dire più leggere da far girare, non più chiare.
   - Tolti: `stage3d.ts`, `PlatformShow.tsx`, `DownloadFlow.tsx`, `tool3d/cover.ts`. Nuovi: `styles/media-stage.css`, `styles/player.css`, `utils/zoom.ts`, `qa/world_cost.mjs` (quanto costa ogni mondo: da lanciare prima e dopo ogni modifica a un mondo).

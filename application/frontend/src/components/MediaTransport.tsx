@@ -13,7 +13,12 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Music, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
+import { liquidRef } from '../utils/liquid';
 import { NexusSlider } from './NexusSlider';
+import { Waveform } from './Waveform';
+
+const knob = liquidRef({ edge: 16, bend: 52, blur: 2.5 });
+const pane = liquidRef({ edge: 16, bend: 48, blur: 4 });
 
 export type MediaTransportKind = 'video' | 'audio';
 
@@ -185,16 +190,18 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
   }, [playing, wake]);
 
   const id = (x: string) => `${testIdPrefix}-${x}`;
+  const [drawn, setDrawn] = useState(false);
+  const over = kind === 'video';
   const buttons = (
     <div className="nx-pl-main">
-      <button type="button" onClick={() => skip(-5)} aria-label="Back 5 seconds" title="Back 5 seconds" data-testid={id('back-5')}>
+      <button ref={over ? knob : undefined} type="button" onClick={() => skip(-5)} aria-label="Back 5 seconds" title="Back 5 seconds" data-testid={id('back-5')}>
         <RotateCcw />
       </button>
-      <button type="button" className="nx-pl-play" onClick={togglePlay} aria-label={playing ? 'Pause' : ended ? 'Play again' : 'Play'} data-testid={id('play')}>
+      <button ref={over ? knob : undefined} type="button" className="nx-pl-play" onClick={togglePlay} aria-label={playing ? 'Pause' : ended ? 'Play again' : 'Play'} data-testid={id('play')}>
         <Play data-shown={!playing} fill="currentColor" strokeWidth={1} />
         <Pause data-shown={playing} fill="currentColor" strokeWidth={0} />
       </button>
-      <button type="button" onClick={() => skip(5)} aria-label="Forward 5 seconds" title="Forward 5 seconds" data-testid={id('fwd-5')}>
+      <button ref={over ? knob : undefined} type="button" onClick={() => skip(5)} aria-label="Forward 5 seconds" title="Forward 5 seconds" data-testid={id('fwd-5')}>
         <RotateCw />
       </button>
     </div>
@@ -293,7 +300,7 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
           data-testid={id('video')}
         />
         {buttons}
-        <div className="nx-pl-bar">
+        <div className="nx-pl-bar" ref={pane}>
           {line}
           <div className="nx-pl-row">
             {times}
@@ -307,7 +314,8 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
       <audio ref={mediaRef as React.RefObject<HTMLAudioElement>} src={src} autoPlay={autoPlay} onError={onFailed} data-testid={id('audio')} className="hidden" />
       {poster && <img className="nx-pl-air" src={poster} alt="" aria-hidden="true" />}
       <div className="nx-pl-cover">{poster ? <img src={poster} alt="" draggable={false} /> : <Music strokeWidth={1.3} />}</div>
-      <div className="nx-pl-line">
+      <div className="nx-pl-line" data-drawn={drawn || undefined}>
+        <Waveform src={src} at={duration ? scrubValue / duration : 0} onReady={setDrawn} />
         {line}
         {times}
       </div>

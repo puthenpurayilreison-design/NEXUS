@@ -4,7 +4,36 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.69 (attuale)
+## 1.0.0.71 (attuale)
+
+Il grande aggiornamento visivo: materiali nuovi in tutta l'app e un disegno nuovo mentre gli strumenti lavorano. La 1.0.0.70 non è uscita da sola: è tutta qui.
+
+### In tutta l'app
+
+- **Vetro liquido:** nel tema Glassmorphism la barra in alto e i menu piegano ai bordi ciò che passa dietro, come un vetro spesso. Anche i comandi del player sopra un video.
+- **Angoli come quelli di Apple:** la curva parte prima e non ha uno stacco con il lato. Schede, finestre, menu, icone.
+- **Numeri che rotolano:** ogni cifra scorre al suo posto, come un contachilometri (percentuali, velocità, spazio).
+- **Finestre nel tema Glassmorphism:** non si legge più il testo che sta dietro.
+
+### Strumento per strumento
+
+- **NEXUS AI:** nastri di luce girano intorno alla sfera nella chat vuota.
+- **PC Analyzer:** le ventole girano più veloci quando la scheda grafica lavora di più, impulsi di luce sulle piste, la memoria ha una superficie viva.
+- **File Converter:** il file di partenza si svuota e quello nuovo si riempie, con la percentuale vera.
+- **NEXUS Transfers:** un sonar intorno al file; l'arco è quanto è stato davvero inviato.
+- **Download Manager:** un tachimetro per la velocità totale.
+- **Private Vault:** con la password giusta la porta si apre in due ante.
+- **NEXUS Security:** una luce legge la pagina mentre cerca i dati privati.
+- **NEXUS ImgWorkshop:** a sfondo tolto, un riflesso corre solo sul soggetto ritagliato.
+- **System Cleaner:** la polvere gira verso il centro mentre i file vengono spostati.
+- **PDF Studio:** le pagine arrivano una dopo l'altra come carte, e si inclinano quando le trascini.
+- **Player:** la musica mostra la sua onda vera, letta dal file; cliccala per andare in quel punto.
+
+### Correzioni
+
+- **PC Analyzer sul telefono:** i core veloci erano righe schiacciate senza numero.
+
+## 1.0.0.69
 
 Grafica del Media Downloader rifatta da capo, player nuovo, e scene 3D più leggere.
 

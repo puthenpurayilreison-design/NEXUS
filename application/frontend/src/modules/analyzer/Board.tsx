@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { FullSystemSnapshot } from '../../types/nexus';
 import { AnimatedNumber } from '../../components/motionKit';
 import { cardsOf } from '../../state/graphics';
 import { shortCard } from '../../utils/hardware';
+import { isCalm, isMotionDisabled } from '../../utils/motion';
 import { CoreGraph } from '../../components/CoreGraph';
 
 export type PartId = 'cpu' | 'gpu' | 'ram' | 'disk';
@@ -39,16 +40,37 @@ const Cells: React.FC<{ cores: { v: number; i: number }[]; columns: number; all:
   <CoreGraph className="pc-cells" values={all} only={cores.map((c) => c.i)} columns={columns} label={`Load of ${cores.length} threads over the last minute`} />
 );
 
+/** A fan turns faster when the card has more to do, and rests when nobody looks. */
+const Fan: React.FC<{ load: number | null }> = ({ load }) => {
+  const el = useRef<HTMLElement>(null);
+  const spin = useRef<Animation | null>(null);
+  useEffect(() => {
+    if (isMotionDisabled() || !el.current?.animate) return undefined;
+    spin.current = el.current.animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 2400, iterations: Infinity });
+    const rest = () => (isCalm() || document.hidden ? spin.current?.pause() : spin.current?.play());
+    const t = window.setInterval(rest, 1000);
+    return () => {
+      window.clearInterval(t);
+      spin.current?.cancel();
+      spin.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    spin.current?.updatePlaybackRate(load === null ? 0 : 0.12 + (load / 100) * 3.2);
+  }, [load]);
+  return <i ref={el} />;
+};
+
 /** A card has fans; the graphics inside the processor is a chip. */
-const Card: React.FC<{ integrated?: boolean }> = ({ integrated }) => (
+const Card: React.FC<{ integrated?: boolean; load: number | null }> = ({ integrated, load }) => (
   <span className={integrated ? 'pc-card pc-chip' : 'pc-card'} aria-hidden="true">
     <b />
     {integrated ? (
       <em />
     ) : (
       <>
-        <i />
-        <i />
+        <Fan load={load} />
+        <Fan load={load} />
       </>
     )}
   </span>
@@ -133,14 +155,14 @@ export const Board: React.FC<{ s: FullSystemSnapshot; part: PartId; onPart: (p: 
           {cards.map((c, i) => (
             <button key={c.model} {...tab('gpu', c.usage_pct, i)} className="pc-part pc-gpu" data-integrated={c.integrated} title={c.model}>
               <Head label={shortCard(c.model)} value={c.usage_pct} none="no reading" />
-              <Card integrated={c.integrated} />
+              <Card integrated={c.integrated} load={c.usage_pct} />
             </button>
           ))}
         </div>
       ) : (
         <button {...tab('gpu', s.gpu.usage_pct)} className="pc-part pc-gpu">
           <Head label={s.gpu.model ? shortCard(s.gpu.model) : 'Graphics'} value={s.gpu.usage_pct} none={s.gpu.model ? 'load not reported' : 'none reported'} />
-          <Card integrated={cards[0]?.integrated} />
+          <Card integrated={cards[0]?.integrated} load={s.gpu.usage_pct} />
         </button>
       )}
 

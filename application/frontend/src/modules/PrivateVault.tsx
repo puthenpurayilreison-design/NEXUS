@@ -11,6 +11,7 @@ import { isMotionDisabled } from '../utils/motion';
 import { said } from './files/JobList';
 import { Avatar, Detail } from './vault/Detail';
 import { Editor } from './vault/Editor';
+import { Doors } from './vault/Doors';
 import { Gate } from './vault/Gate';
 import { KeySheet, Sheets, type Sheet } from './vault/Sheets';
 import { healthOf, whoOf } from './vault/model';
@@ -47,6 +48,8 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
   const root = useRef<HTMLDivElement>(null);
   const still = isMotionDisabled();
   const open = Boolean(status?.unlocked);
+  // The door is seen opening only when it was closed in front of you.
+  const [doors, setDoors] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -208,12 +211,15 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
           status={status}
           onKey={setIssued}
           onOpened={async () => {
+            // A new vault shows its recovery key first: no door in front of that.
+            if (!still && status.initialized) setDoors(true);
             await refresh();
             onVaultStateChanged();
           }}
         />
       ) : (
         <motion.div className="vt-open" data-testid="vault-unlocked-workspace" initial={still ? false : { opacity: 0, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: still ? 0 : 0.22 }}>
+          {doors && <Doors onGone={() => setDoors(false)} />}
           <Win
             left={<div><h2>Private Vault</h2><p>Locks itself after {status.auto_lock_minutes} {status.auto_lock_minutes === 1 ? 'minute' : 'minutes'} without use</p></div>}
             right={

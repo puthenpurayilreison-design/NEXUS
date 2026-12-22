@@ -19,10 +19,10 @@
 
 | | Pagina | Cosa fa |
 |---|---|---|
-| **Essenziali** | Home | Processore, memoria e disco dal vivo, lavori in corso, file recenti, orologio, e 14 scene animate che rispondono al puntatore (carpe koi, megattera, storni, bosco di notte, galassia…) |
+| **Essenziali** | Home | Processore, memoria e disco dal vivo, lavori in corso, file recenti, orologio, e 17 scene animate che rispondono al puntatore (lupo, buco nero, orologio meccanico, carpe koi, megattera, galassia…), anche a tutta finestra |
 | | NEXUS AI | Chat che gira sul tuo computer con [Ollama](https://ollama.com), o con i modelli dei tuoi servizi AI: calcoli esatti di scienze e tecnica, revisore senior, grafici e widget nelle risposte |
 | | PC Analyzer | Cosa c'è nel PC, quanto va veloce, cosa parte all'avvio |
-| **Media** | Media Downloader | Video, playlist e audio da pagine pubbliche |
+| **Media** | Media Downloader | Video, playlist e audio da pagine pubbliche, con libreria e player |
 | **File** | File Converter | Video, audio, immagini, documenti e archivi in un altro formato |
 | | Compressor | Foto, video e PDF più leggeri, cartelle in uno ZIP |
 | | PDF Studio | Unisci, dividi, filigrana, da immagini e in immagini, rende cercabili le scansioni (OCR offline) |
@@ -46,7 +46,9 @@ Si può usare anche **dall'iPhone**, sullo stesso Wi-Fi: Settings, Phone, poi in
 
 In alto c'è la **Dynamic Island**: download, conversioni, email e codici in una sola pillola che si apre. Si spegne nelle impostazioni.
 
-Quattro temi (NEXUS, Glassmorphism, Gold, Apple Classic), ognuno chiaro e scuro.
+Quattro temi (NEXUS, Glassmorphism, Gold, Apple Classic), ognuno chiaro e scuro. Glassmorphism ha il vetro liquido, che piega ciò che passa dietro.
+
+Ogni strumento mostra il suo lavoro con un disegno che segue i numeri veri: la copertina che si schiarisce durante un download, il file che si svuota in quello nuovo, il sonar di un invio, la porta della cassaforte. Le animazioni si riducono o si spengono in Settings, Appearance.
 
 | NEXUS | Glassmorphism | Gold | Apple Classic |
 |---|---|---|---|
@@ -58,13 +60,13 @@ Tutte le pagine: [screenshots](documentation/screenshots/current).
 
 | File | Per chi |
 |---|---|
-| `NEXUS-Setup-1.0.0.69.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
-| `NEXUS-Portable-1.0.0.69.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
-| `NEXUS-Linux-1.0.0.69.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
+| `NEXUS-Setup-1.0.0.71.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
+| `NEXUS-Portable-1.0.0.71.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
+| `NEXUS-Linux-1.0.0.71.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
 
 Sono nella pagina [Releases](https://github.com/puthenpurayilreison-design/NEXUS/releases/latest) e in [`installers/`](installers).
 
-**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.69.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
+**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.71.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
 
 Alcune funzioni usano programmi esterni gratuiti: **FFmpeg** per video e audio, **yt-dlp** per i siti video, **Ollama** per l'AI. Il resto funziona da solo.
 

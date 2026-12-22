@@ -79,22 +79,27 @@ export function PageGrid<T extends Tile>({
   tileTestId?: (i: number) => string;
 }): React.ReactElement {
   const held = useRef<string | null>(null);
+  // Dealt out one after the other the first time; later pages come at once.
+  const dealt = useRef(false);
+  useEffect(() => {
+    if (items.length) dealt.current = true;
+  }, [items.length]);
   const [dragging, setDragging] = useState<string | null>(null);
   // A book of five hundred pages does not need to dance.
   const still = isMotionDisabled() || items.length > 150;
   return (
     <ul className="pd-grid" data-testid={testId}>
-      <AnimatePresence initial={false} mode="popLayout">
+      <AnimatePresence mode="popLayout">
         {items.map((item, i) => {
           const on = picked?.(item, i);
           return (
             <motion.li
               key={item.id}
               layout={still ? false : 'position'}
-              initial={still ? false : { opacity: 0, scale: 0.92 }}
-              animate={{ opacity: 1, scale: 1 }}
+              initial={still ? false : { opacity: 0, scale: 0.92, y: 18, rotateX: -24 }}
+              animate={{ opacity: 1, scale: 1, y: 0, rotateX: 0 }}
               exit={still ? undefined : { opacity: 0, scale: 0.86, transition: { duration: 0.14 } }}
-              transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
+              transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick, delay: dealt.current ? 0 : Math.min(i, 14) * 0.028 }}
               className="pd-tile"
               data-picked={on}
               data-dim={dim?.(item, i)}

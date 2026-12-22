@@ -162,6 +162,7 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; onSend: (blo
       >
         <img src={src.url} alt="Before" className="iw-before" draggable={false} />
         {out && <img src={out.url} alt="After" className="iw-after" draggable={false} data-testid="imgw-bg-after" />}
+        {out && <img key={`lift-${out.url}`} src={out.url} alt="" className="iw-lift" style={{ '--cut': `url("${out.url}")` } as React.CSSProperties} aria-hidden="true" draggable={false} />}
         {out && (
           <div
             className="iw-handle"

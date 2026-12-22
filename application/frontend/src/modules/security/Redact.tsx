@@ -602,6 +602,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean }> = ({ notify, 
           onPointerUp={up}
           onPointerCancel={up}
         />
+        {busy && <span className="sx-beam" aria-hidden="true" />}
         {note && (
           <form className="sx-note" style={{ left: note.sx, top: note.sy }} onSubmit={(e) => { e.preventDefault(); addNote(); }}>
             <input autoFocus data-testid="sx-note" placeholder="Write a note" value={noteText} onChange={(e) => setNoteText(e.target.value)} onBlur={addNote} onKeyDown={(e) => e.key === 'Escape' && setNote(null)} />

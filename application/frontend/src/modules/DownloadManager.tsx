@@ -42,7 +42,7 @@ import {
 import { ActionMenu, type MenuAction } from '../components/ActionMenu';
 import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar } from '../components/GlassUI';
 import { LiveChart } from '../components/LiveChart';
-import { ProgressRing } from '../components/motionKit';
+import { AnimatedNumber, ProgressRing } from '../components/motionKit';
 import { pokeActivity } from '../state/activity';
 import { offerTransfer, useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
@@ -67,6 +67,24 @@ const KINDS: Record<string, React.FC<{ className?: string }>> = {
 
 const SPEEDS = [0, 512, 2048, 5120, 10240, 51200];
 const speedName = (kb: number) => (kb === 0 ? 'No limit' : kb < 1024 ? `${kb} KB/s` : `${(kb / 1024).toLocaleString('en', { maximumFractionDigits: 1 })} MB/s`);
+
+const MARKS = [1e4, 1e5, 1e6, 1e7, 1e8];
+/** Where a speed stands on the dial, 0..1: each mark is ten times the one before. */
+const onDial = (bps: number) => (bps <= 0 ? 0 : Math.min(1, Math.max(0.02, Math.log10(bps / 1e3) / 5.2)));
+/** The speed of everything together, on a dial. */
+const SpeedDial: React.FC<{ bps: number }> = ({ bps }) => (
+  <div className="dl-dial" data-on={bps > 0 || undefined} style={{ ['--v' as string]: onDial(bps) }}>
+    <svg viewBox="0 0 200 128" aria-hidden="true">
+      <path d="M22 116A82 82 0 1 1 178 116" className="dl-dial-rail" pathLength={100} />
+      <path d="M22 116A82 82 0 1 1 178 116" className="dl-dial-fill" pathLength={100} />
+      {MARKS.map((m) => (
+        <line key={m} x1="100" x2="100" y1="20" y2="27" transform={`rotate(${-108 + 216 * onDial(m)} 100 91)`} />
+      ))}
+      <circle className="dl-dial-hand" cx="100" cy="9" r="6.5" />
+    </svg>
+    <strong><AnimatedNumber value={bps} format={formatSpeed} /></strong>
+  </div>
+);
 
 const groupOf = (i: DownloadItem): Show =>
   i.status === 'completed' ? 'done' : i.status === 'failed' || i.status === 'cancelled' ? 'problems' : 'active';
@@ -285,7 +303,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
 
       <section className="nx-card dl-speed">
         <div className="dl-speed-now">
-          <strong>{formatSpeed(overview?.aggregate_speed_bps ?? 0)}</strong>
+          <SpeedDial bps={overview?.aggregate_speed_bps ?? 0} />
           <span>
             {overview?.active_count
               ? `${overview.active_count} running${overview.queued_count ? `, ${overview.queued_count} waiting` : ''}`

@@ -16,6 +16,7 @@ import { FileNav } from './files/FileNav';
 import { FormatPicker } from './files/FormatPicker';
 import { firstTarget, kindOf, plain, rememberTarget, targetsFor, type TargetGroup } from './files/formats';
 import { HeldRow } from './files/HeldRow';
+import { MorphLive, useLiveJob } from './files/MorphLive';
 import { JobList, said, useJobs, type FileJob, type Notify } from './files/JobList';
 import { FlipScene } from './files/Scenes';
 import { installComponent } from './media/mediaStore';
@@ -72,6 +73,7 @@ const ask = () => document.querySelector<HTMLInputElement>('[data-testid="conver
 export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify }) => {
   const held = useBench(bench);
   const { jobs, refresh } = useJobs<ConversionJob>('converter_list');
+  const live = useLiveJob(jobs);
   const [matrix, setMatrix] = useState<SupportedFormatsMatrix | null>(known);
   const [over, setOver] = useState<string[] | null>(null);
   const [quality, setQuality] = useState<Quality>(settings.default_conversion_quality as Quality);
@@ -207,6 +209,8 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
           </GlassButton>
         </div>
       )}
+
+      <MorphLive job={live} />
 
       {held.length === 0 ? (
         <>

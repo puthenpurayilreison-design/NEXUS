@@ -162,7 +162,7 @@ export const CleanTab: React.FC<{
           ) : (
             <>
               <strong>
-                <AnimatedNumber value={bytes} format={(v) => formatBytes(v)} durationMs={420} />
+                <AnimatedNumber value={bytes} format={(v) => formatBytes(v)} />
               </strong>
               <small>{count ? 'chosen' : found ? 'nothing chosen' : 'to clean up'}</small>
             </>

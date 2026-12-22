@@ -1,4 +1,43 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { isMotionDisabled } from '../../utils/motion';
+
+/** Dust drawn into the middle for as long as files are really being taken away. */
+const Vortex: React.FC = () => {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const el = canvas.current, g = el?.getContext('2d');
+    if (!el || !g || isMotionDisabled()) return undefined;
+    const S = 300, d = Math.min(1.5, window.devicePixelRatio || 1);
+    el.width = el.height = S * d;
+    const ink = getComputedStyle(el).color;
+    const bits = Array.from({ length: 130 }, () => ({ r: 20 + Math.random() * 100, a: Math.random() * 6.283, v: 0.7 + Math.random() * 0.6, s: 0.7 + Math.random() * 1.3 }));
+    let raf = 0, last = performance.now();
+    const step = (now: number): void => {
+      raf = requestAnimationFrame(step);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      if (now - last < 15) return;
+      last = now;
+      g.setTransform(d, 0, 0, d, (S * d) / 2, (S * d) / 2);
+      g.clearRect(-S / 2, -S / 2, S, S);
+      g.strokeStyle = ink;
+      g.lineCap = 'round';
+      for (const b of bits) {
+        const turn = (56 / (b.r + 16)) * b.v;
+        b.a += turn * dt * 2;
+        b.r -= (16 + 460 / (b.r + 12)) * b.v * dt;
+        if (b.r < 46) Object.assign(b, { r: 112 + Math.random() * 8, a: Math.random() * 6.283 });
+        g.globalAlpha = Math.min(1, (120 - b.r) / 22) * Math.min(1, (b.r - 46) / 24) * 0.75;
+        g.lineWidth = b.s;
+        g.beginPath();
+        g.arc(0, 0, b.r, b.a - turn * 0.09, b.a);
+        g.stroke();
+      }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={canvas} className="cl-vortex" aria-hidden="true" />;
+};
 
 const R = 124;
 const C = 2 * Math.PI * R;
@@ -50,6 +89,7 @@ export const Ring: React.FC<{ slices: Slice[]; looking: boolean; progress?: numb
         )}
       </svg>
       {looking && <i className="cl-arm" />}
+      {progress !== null && <Vortex />}
       <div className="cl-ring-in">{children}</div>
     </div>
   );
