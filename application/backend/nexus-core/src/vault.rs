@@ -1,6 +1,8 @@
 //! Private Vault: key from the password with Argon2id, each entry sealed with
 //! XChaCha20-Poly1305, recovery key, automatic lock, copies and import.
 
+pub mod documents;
+
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
@@ -203,6 +205,9 @@ struct EncryptedBackupEnvelope {
 struct BackupPlaintextBundle {
     custom_categories: Vec<String>,
     items: Vec<VaultItem>,
+    /// Not there in copies made before 1.0.0.71.
+    #[serde(default)]
+    documents: Vec<documents::DocumentCopy>,
 }
 
 struct UnlockedSession {
@@ -2078,6 +2083,7 @@ impl VaultManager {
         let bundle = BackupPlaintextBundle {
             custom_categories,
             items,
+            documents: self.copy_documents()?,
         };
         let plaintext = Zeroizing::new(serde_json::to_vec(&bundle)?);
 
@@ -2120,7 +2126,7 @@ impl VaultManager {
         backup_path: &std::path::Path,
     ) -> NexusResult<(usize, usize)> {
         let meta = std::fs::metadata(backup_path)?;
-        if meta.len() > 64 * 1024 * 1024 {
+        if meta.len() > 1536 * 1024 * 1024 {
             return Err(NexusError::Validation(
                 "This file is too large to be a copy of a vault.".into(),
             ));
@@ -2195,6 +2201,9 @@ impl VaultManager {
             )?;
             restored += 1;
         }
+        let (documents, same) = self.restore_documents(bundle.documents)?;
+        restored += documents;
+        kept += same;
         self.logger.info(
             "vault",
             &format!("Restored {restored} entries from a copy, {kept} were already up to date."),

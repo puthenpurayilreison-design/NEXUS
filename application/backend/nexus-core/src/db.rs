@@ -72,6 +72,7 @@ impl Database {
 
     fn migrate(&self) -> NexusResult<()> {
         self.with_conn(|conn| {
+            conn.execute_batch(crate::vault::documents::TABLES)?;
             conn.execute_batch(
                 r#"
                 CREATE TABLE IF NOT EXISTS settings (
