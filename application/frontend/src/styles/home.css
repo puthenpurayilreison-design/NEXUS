@@ -285,7 +285,7 @@ html[data-user-motion-off='true'] .home-tile-meter i,
 .nx-aring-arc { fill: none; stroke-linecap: round; transition: stroke-dashoffset 900ms var(--nx-spring); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ring) 45%, transparent)); }
 [data-nexus-theme='gold'] .nx-aring-arc { filter: none; }
 html[data-user-motion-off='true'] :is(.nx-aring-arc, .home-tile-ring) { transition: none; }
-@container (max-width: 560px) { .home-tile { padding-right: 14px; } .home-tile-ring { display: none; } .home-tile-meter { display: block; } }
+@container (max-width: 560px) { .home-tile { padding-right: 14px; } .home-tile-note { margin-right: 0; } .home-tile-ring { display: none; } .home-tile-meter { display: block; } }
 
 /* The clock under the art (NexusCore.tsx). */
 .home-core-clock { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 0; min-width: 100%; margin: 2px 0 6px; color: var(--text-secondary); text-align: center; }
