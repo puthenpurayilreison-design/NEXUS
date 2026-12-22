@@ -1,0 +1,25 @@
+  ok it shows the nearest event by itself
+  ok a nearer one takes its place at once
+  ok the first time it has company, and no hole beside it
+  ok the wheel goes on to the one after it
+  ok added and kept (list/large next/medium ring/medium ring/small)
+  ok in their order (Dentist,Physics test,Christmas holidays,Ferry,Trip to Lisbon)
+  ok everything has its own place 
+  ok holding one lifts it, and all the others shake, the blocks of NEXUS too (10,9)
+  ok moved to the first place (0,0)
+  ok the others made room 
+  ok the art goes to the other side (0,8)
+  ok nothing lies on anything 
+  ok an empty space stays where you leave one (74 → 81)
+  ok a block has other sizes, with the keyboard too
+  ok still apart 
+  ok a block can be taken away
+  ok and comes back from the gallery
+  ok pulling the corner makes it large
+  ok a tap chooses another countdown
+  ok one taken away (list/large next/large ring/medium)
+  ok still there the next time
+  ok a tap opens it large
+  ok fits a phone
+  ok apart on a phone 
+24 ok, 0 failed

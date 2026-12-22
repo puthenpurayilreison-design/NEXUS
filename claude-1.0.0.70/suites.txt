@@ -1,0 +1,253 @@
+== pip deps for fixtures ==
+== 1. mkfiles.mjs (9 base files) ==
+ansi.txt brano.mp3 cartella.zip chrome.pdf consub.mkv dispari.mkv duelingue.mkv grande.bin h264.mkv link.tar long.txt piccola.tif semi.csv telefono.jpg text.svg trasparente.png utf16.txt
+== 2. missing cv files ==
+<stdin>:21: SyntaxWarning: "\;" is an invalid escape sequence. Such sequences will not work in the future. Did you mean "\\;"? A raw string is also an option.
+foto12.jpg + codice.png written
+== 3. relazione.pdf (7 pages, exact A4) + allegato.pdf (3 pages with Anna Conti) ==
+relazione.pdf (7 pp) + allegato.pdf (3 pp) written
+pdfs normalized to exact A4; allegato metadata Author=Anna Conti
+== 4. fake media site (127.0.0.1:8899) + slow.py root (127.0.0.1:8898) ==
+chunk-stream0-00001.m4s
+chunk-stream0-00002.m4s
+chunk-stream1-00001.m4s
+chunk-stream1-00002.m4s
+chunk-stream2-00001.m4s
+chunk-stream2-00002.m4s
+chunk-stream2-00003.m4s
+chunk-stream2-00004.m4s
+init-stream0.m4s
+init-stream1.m4s
+init-stream2.m4s
+manifest.mpd
+== fixtures complete ==
+allegato.pdf ansi.txt brano.mp3 cartella.zip chrome.pdf codice.png consub.mkv dispari.mkv duelingue.mkv foto12.jpg grande.bin h264.mkv link.tar long.txt piccola.tif relazione.pdf semi.csv telefono.jpg text.svg trasparente.png utf16.txt 
+Il mio video è qui.mp4 canzone.mp3 chunk-stream0-00001.m4s chunk-stream0-00002.m4s chunk-stream1-00001.m4s chunk-stream1-00002.m4s chunk-stream2-00001.m4s chunk-stream2-00002.m4s chunk-stream2-00003.m4s chunk-stream2-00004.m4s clip360.mp4 clip720.mp4 cover.jpg dash init-stream0.m4s init-stream1.m4s init-stream2.m4s list.html man.mpd og.html page.html player.html scope1080.mp4 song.html 
+curl: (7) Failed to connect to 127.0.0.1 port 8897 after 0 ms: Could not connect to server
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-transfers): HEALTH OK
+=== suite: transfers (timeout 300s) ===
+15 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-myai): HEALTH OK
+=== suite: myai (timeout 240s) ===
+19 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-imgworkshop): HEALTH OK
+=== suite: imgworkshop (timeout 600s) ===
+12 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-files): HEALTH OK
+=== suite: files_real (timeout 600s) ===
+    window still after 9 frames in 1128 ms
+
+35 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-pdf): HEALTH OK
+=== suite: pdf_real (timeout 600s) ===
+
+26 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-ocr): HEALTH OK
+=== suite: ocr (timeout 600s) ===
+13 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-security): HEALTH OK
+=== suite: security (timeout 600s) ===
+22 ok, 0 failed
+TMDB stand-in on 4199
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-count): HEALTH OK
+=== suite: count (timeout 500s) ===
+=== count: attempt 1 failed (exit=1, bad=?) — flaky-guard retry ===
+  ok only for a moment
+  ok the reminder is told once
+  ok nothing moves with motion off
+  ok no blur behind in Gold dark
+  ok no blur behind in Gold light
+  ok nothing sticks out at 1024
+  ok nothing sticks out at 768
+  ok nothing sticks out at 390
+  ok no errors on the page: 
+count: 42 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-home-widgets): HEALTH OK
+=== suite: widgets (timeout 600s) ===
+  ok a block can be taken away
+  ok and comes back from the gallery
+  ok pulling the corner makes it large
+  ok a tap chooses another countdown
+  ok one taken away (list/large next/large ring/medium)
+  ok still there the next time
+  ok a tap opens it large
+  ok fits a phone
+  ok apart on a phone 
+24 ok, 0 failed
+=== suite: access (timeout 200s) ===
+  ok less transparency: no blur on any page (2 before) 
+  ok no button inside a button 
+  ok more contrast: quiet text becomes full text
+  ok high-contrast Windows: cards have an edge
+4 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-next): HEALTH OK
+=== suite: next (timeout 500s) ===
+=== next: attempt 1 failed (exit=1, bad=1) — flaky-guard retry ===
+  ok to PDF Studio, with the file in it
+  ok a film: take out the sound
+  ok a picture: to the background remover
+  ok the sea can be turned off
+  ok fireworks, and Esc ends them
+  ok a real countdown that arrives fills the window
+  ok the map of the computer is drawn
+  ok fits a phone
+  ok and stands still when asked
+25 ok, 1 failed
+!! FAIL a flag where it landed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-documents): HEALTH OK
+=== suite: documents (timeout 400s) ===
+  ok the copy is closed too
+  ok the countdown goes with its document
+  ok a deleted document comes back from the copy, whole
+  ok nothing of it is left on the page
+  ok the picture that was open cannot be read any more
+  ok the engine answers nothing while locked
+  ok no picture went through the folder for uploads
+  ok 3 files (2.2 MB) of the data folder searched: nothing readable
+  ok no errors on the page: 
+documents: 38 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-qr): HEALTH OK
+=== suite: qr_real (timeout 600s) ===
+  ok each content once in the list
+  ok no password in the list
+  ok search
+  ok show puts the content back into the form
+  ok Wi-Fi is explained
+  ok two codes in one photo of 12 megapixels
+  ok a photo without a code says so
+  ok paste a picture of 4323 KB
+
+31 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-media): HEALTH OK
+=== suite: media_real (timeout 900s) ===
+  ok   and it is in the recycle bin
+# drop, paste anywhere, capture address
+  ok   a dropped link is read
+  ok   pasting outside the field works
+  ok   capture address fills the field
+  ok   and starts nothing
+  ok   previews respect the desktop content policy
+
+42 ok, 0 failed
+[reqfail] http://127.0.0.1:4173/api/file?path=%2Fhome%2Frunner%2Fwork%2FNEXUS%2FNEXUS%2F.run%2Fqa%2Fmdata%2Fui%2FTramonto%20a%20Ravenna.mp4&inline=1 net::ERR_ABORTED
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-mediaapi): HEALTH OK
+=== suite: media_api (timeout 900s) ===
+  ok  settled states
+# speed limit
+    speed 511 KB/s
+  ok  the limit reaches the engine
+# picture limits
+    1080p 1920 × 804, H.264, 30 fps
+  ok  a 1920x804 film is 1080p
+# failure text
+
+48 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-dl): HEALTH OK
+=== suite: dl_real (timeout 900s) ===
+     javascript:void(window.open('http://127.0.0.1:4173/capture?url='+encodeURIComponent(location.href),'_blank','noopener'))
+  ok   bookmark address
+  ok   page of the button
+  ok   the open window shows the link
+  ok   and waits for a click
+  ok   other addresses are refused
+  ok   a picture of another page cannot send links
+
+21 ok, 0 failed
+
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-pages): HEALTH OK
+=== suite: pages (timeout 400s) ===
+  ok   settings: tools
+  ok   settings: runtime
+  ok   exact tool answers
+     Usable 12000 Wh, holdover 2057 min 8.57 s (34.285714 h) — dual-method verified
+  ok   the list closes
+# From page to page, fast
+  ok   the last page stands still and complete
+
+54 ok, 0 failed
+
+=== suite: credits (timeout 200s) ===
+24 ok, 0 failed
+=== suite: living (timeout 1500s) ===
+clockwork {"state":"running","r":"nvt3d","frames":15,"gl":"ready","tier":"low","err":0}
+  ok   clockwork: it moves, also with Windows animations off 6 frames in 2.5 seconds
+  ok   clockwork: draws while nobody touches it 
+  ok   clockwork: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 4.18, worst {"alone":4.75,"pointer":6.33,"full":12.54,"size":10.9,"phase":2.81,"theme":2.4}, frames 197
+  ok   clockwork: never goes black 0.83
+  ok   clockwork: no errors 
+  ok   clockwork: moves again after another page 5948 ms
+  ok   Still picture: it stands still nvt3d
+
+103 ok, 0 failed
+=== suite: analyzer (timeout 200s) ===
+  ok   two loads, one for each card 52% and 15%
+  ok   arrow keys go through both cards 
+  ok   the memory map fills its space exactly 1.000
+  ok   Home shows the card you chose 
+  ok   and you can choose it there 
+  ok   pointing at the rings moves nothing on the page 1 positions, words: Processor, Graphics, Memory, MY-COMPUTER, Storage
+  ok   and every ring answers 
+  ok   no errors 
+
+15 ok, 0 failed
+=== suite: quiet (timeout 300s) ===
+  ok   settings: little blur 1%
+  ok   settings: the window sleeps between two drawings 0/s
+  ok   settings: the chart draws only what can be seen 0/s
+vault: drawing process 25% of a core, chart drawn 0/s, frames asked 0/s, endless none, blurred 1% of the window
+  ok   vault: nothing moves without a reason 
+  ok   vault: little blur 1%
+  ok   vault: the window sleeps between two drawings 0/s
+  ok   vault: the chart draws only what can be seen 0/s
+
+20 ok, 0 failed
+host 4180 (/home/runner/work/NEXUS/NEXUS/.run/qa/h2/d): HEALTH OK
+=== suite: vault_real (timeout 900s) ===
+  ok F5
+  ok Ctrl+R
+  ok scrolling
+  ok Cancel closes it
+  ok an empty one closes with Escape
+  ok typing and scrolling keep it open
+  ok without use it locks itself
+  ok the open window is gone, too
+
+49 ok, 0 failed
+=== suite: clean_real (timeout 900s) ===
+  ok three clean-ups listed
+  ok a single file comes back
+  ok the bin is empty
+  ok the list says what is gone
+  ok deleted for good and free at once
+  ok nothing of it lies in the bin
+  ok documents are untouched
+  ok looking again finds nothing of it
+
+27 ok, 0 failed
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed)
+myai: PASS (19 ok, 0 failed)
+imgworkshop: PASS (12 ok, 0 failed)
+files_real: PASS (35 ok, 0 failed)
+pdf_real: PASS (26 ok, 0 failed)
+ocr: PASS (13 ok, 0 failed)
+security: PASS (22 ok, 0 failed)
+count: attempts=2
+count: PASS (42 ok, 0 failed)
+widgets: PASS (24 ok, 0 failed)
+access: PASS (4 ok, 0 failed)
+next: attempts=2
+next: CRASH exit=1
+documents: PASS (38 ok, 0 failed)
+qr_real: PASS (31 ok, 0 failed)
+media_real: PASS (42 ok, 0 failed)
+media_api: PASS (48 ok, 0 failed)
+dl_real: PASS (21 ok, 0 failed)
+pages: PASS (54 ok, 0 failed)
+credits: PASS (24 ok, 0 failed)
+living: PASS (103 ok, 0 failed)
+analyzer: PASS (15 ok, 0 failed)
+quiet: PASS (20 ok, 0 failed)
+vault_real: PASS (49 ok, 0 failed)
+clean_real: PASS (27 ok, 0 failed)
+E2E_FAIL_TOTAL=1
