@@ -1,0 +1,145 @@
+== pip deps for fixtures ==
+== 1. mkfiles.mjs (9 base files) ==
+ansi.txt brano.mp3 cartella.zip chrome.pdf consub.mkv dispari.mkv duelingue.mkv grande.bin h264.mkv link.tar long.txt piccola.tif semi.csv telefono.jpg text.svg trasparente.png utf16.txt
+== 2. missing cv files ==
+<stdin>:21: SyntaxWarning: "\;" is an invalid escape sequence. Such sequences will not work in the future. Did you mean "\\;"? A raw string is also an option.
+foto12.jpg + codice.png written
+== 3. relazione.pdf (7 pages, exact A4) + allegato.pdf (3 pages with Anna Conti) ==
+relazione.pdf (7 pp) + allegato.pdf (3 pp) written
+pdfs normalized to exact A4; allegato metadata Author=Anna Conti
+== 4. fake media site (127.0.0.1:8899) + slow.py root (127.0.0.1:8898) ==
+chunk-stream0-00001.m4s
+chunk-stream0-00002.m4s
+chunk-stream1-00001.m4s
+chunk-stream1-00002.m4s
+chunk-stream2-00001.m4s
+chunk-stream2-00002.m4s
+chunk-stream2-00003.m4s
+chunk-stream2-00004.m4s
+init-stream0.m4s
+init-stream1.m4s
+init-stream2.m4s
+manifest.mpd
+== fixtures complete ==
+allegato.pdf ansi.txt brano.mp3 cartella.zip chrome.pdf codice.png consub.mkv dispari.mkv duelingue.mkv foto12.jpg grande.bin h264.mkv link.tar long.txt piccola.tif relazione.pdf semi.csv telefono.jpg text.svg trasparente.png utf16.txt 
+Il mio video è qui.mp4 canzone.mp3 chunk-stream0-00001.m4s chunk-stream0-00002.m4s chunk-stream1-00001.m4s chunk-stream1-00002.m4s chunk-stream2-00001.m4s chunk-stream2-00002.m4s chunk-stream2-00003.m4s chunk-stream2-00004.m4s clip360.mp4 clip720.mp4 cover.jpg dash init-stream0.m4s init-stream1.m4s init-stream2.m4s list.html man.mpd og.html page.html player.html scope1080.mp4 song.html 
+curl: (7) Failed to connect to 127.0.0.1 port 8897 after 1 ms: Could not connect to server
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-transfers): HEALTH OK
+=== suite: transfers (timeout 300s) ===
+15 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-imgworkshop): HEALTH OK
+=== suite: imgworkshop (timeout 600s) ===
+12 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-files): HEALTH OK
+=== suite: files_real (timeout 600s) ===
+    window still after 9 frames in 583 ms
+
+35 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-pdf): HEALTH OK
+=== suite: pdf_real (timeout 600s) ===
+
+26 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-security): HEALTH OK
+=== suite: security (timeout 600s) ===
+16 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-media): HEALTH OK
+=== suite: media_real (timeout 900s) ===
+  ok   and it is in the recycle bin
+# drop, paste anywhere, capture address
+  ok   a dropped link is read
+  ok   pasting outside the field works
+  ok   capture address fills the field
+  ok   and starts nothing
+  ok   previews respect the desktop content policy
+
+42 ok, 0 failed
+[reqfail] http://127.0.0.1:4173/api/file?path=%2Fhome%2Frunner%2Fwork%2FNEXUS%2FNEXUS%2F.run%2Fqa%2Fmdata%2Fui%2FTramonto%20a%20Ravenna.mp4&inline=1 net::ERR_ABORTED
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-dl): HEALTH OK
+=== suite: dl_real (timeout 900s) ===
+     javascript:void(window.open('http://127.0.0.1:4173/capture?url='+encodeURIComponent(location.href),'_blank','noopener'))
+  ok   bookmark address
+  ok   page of the button
+  ok   the open window shows the link
+  ok   and waits for a click
+  ok   other addresses are refused
+  ok   a picture of another page cannot send links
+
+21 ok, 0 failed
+
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-pages): HEALTH OK
+=== suite: pages (timeout 400s) ===
+  ok   settings: tools
+  ok   settings: runtime
+  ok   exact tool answers
+     Usable 12000 Wh, holdover 2057 min 8.57 s (34.285714 h) — dual-method verified
+  ok   the list closes
+# From page to page, fast
+  ok   the last page stands still and complete
+
+54 ok, 0 failed
+
+=== suite: credits (timeout 200s) ===
+24 ok, 0 failed
+=== suite: analyzer (timeout 200s) ===
+  ok   two loads, one for each card 35% and 4%
+  ok   arrow keys go through both cards 
+  ok   the memory map fills its space exactly 1.000
+  ok   Home shows the card you chose 
+  ok   and you can choose it there 
+  ok   pointing at the rings moves nothing on the page 1 positions, words: Processor, Graphics, Memory, MY-COMPUTER, Storage
+  ok   and every ring answers 
+  ok   no errors 
+
+15 ok, 0 failed
+=== suite: quiet (timeout 300s) ===
+=== quiet: attempt 1 failed (exit=1, bad=1) — flaky-guard retry ===
+  ok   settings: little blur 1%
+  ok   settings: the window sleeps between two drawings 0/s
+  ok   settings: the chart draws only what can be seen 0/s
+vault: drawing process 22% of a core, chart drawn 0/s, frames asked 0/s, endless none, blurred 1% of the window
+  ok   vault: nothing moves without a reason 
+  ok   vault: little blur 1%
+  ok   vault: the window sleeps between two drawings 0/s
+  ok   vault: the chart draws only what can be seen 0/s
+
+19 ok, 1 failed
+!!   FAIL analyzer: nothing moves without a reason pc-lane-x,pc-lane-y,pc-rise,pc-rise,pc-lane-y,?,?
+host 4180 (/home/runner/work/NEXUS/NEXUS/.run/qa/h2/d): HEALTH OK
+=== suite: vault_real (timeout 900s) ===
+  ok F5
+  ok Ctrl+R
+  ok scrolling
+  ok Cancel closes it
+  ok an empty one closes with Escape
+  ok typing and scrolling keep it open
+  ok without use it locks itself
+  ok the open window is gone, too
+
+49 ok, 0 failed
+=== suite: clean_real (timeout 900s) ===
+  ok folders are drawn by size
+  ok a way back
+  ok a wrong folder is told
+  ok system folders are refused
+  ok three clean-ups listed
+  ok a single file comes back
+  ok the bin is empty
+  ok the list says what is gone
+
+22 ok, 0 failed
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed)
+imgworkshop: PASS (12 ok, 0 failed)
+files_real: PASS (35 ok, 0 failed)
+pdf_real: PASS (26 ok, 0 failed)
+security: PASS (16 ok, 0 failed)
+media_real: PASS (42 ok, 0 failed)
+dl_real: PASS (21 ok, 0 failed)
+pages: PASS (54 ok, 0 failed)
+credits: PASS (24 ok, 0 failed)
+analyzer: PASS (15 ok, 0 failed)
+quiet: attempts=2
+quiet: CRASH exit=1
+vault_real: PASS (49 ok, 0 failed)
+clean_real: PASS (22 ok, 0 failed)
+E2E_FAIL_TOTAL=1
