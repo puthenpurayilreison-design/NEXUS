@@ -14,6 +14,7 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
 - **1.0.0.69 (Claude): Media Downloader rifatto pulito, player nuovo, Living Art più leggera.** Richiesta di Reison: i blocchi 3D dietro il link non gli piacevano ("perfect clean like Apple"); "lighter" per le scene vuol dire più leggere da far girare, non più chiare.
   - Tolti: `stage3d.ts`, `PlatformShow.tsx`, `DownloadFlow.tsx`, `tool3d/cover.ts`. Nuovi: `styles/media-stage.css`, `styles/player.css`, `utils/zoom.ts`, `qa/world_cost.mjs` (quanto costa ogni mondo: da lanciare prima e dopo ogni modifica a un mondo).
   - Regole nate da qui: un mondo nuovo chiama a ogni immagine la funzione che torna da `castShadows`; un animale ha 11 strati di pelo al massimo; il cielo si disegna per ultimo; niente rumore calcolato con `sin` dentro un ciclo, si usa una texture.
+  - [x] `ship` + `wait` (`03a6a5d`): **verde**, 0 cose da guardare, 639 foto.
   - Ancora da fare dal piano della 1.0.0.67: pezzi 2–5. La fluidità su una scheda grafica vera la dice Reison.
 
 - **1.0.0.68 (Claude): caccia ai bug, sopra il pezzo 1 della 1.0.0.67.** La 1.0.0.67 non è mai uscita da sola: i pezzi 2–5 del suo piano (sotto) restano da fare in una versione dopo.
