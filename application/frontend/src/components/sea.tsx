@@ -35,13 +35,18 @@ export const Flag: React.FC = () => (
   <svg className="sea-flag" viewBox="0 0 22 22" aria-hidden="true"><path className="sea-isle" d="M2 20c2.6-4.4 6-5.4 9-5.4s6.4 1 9 5.4z" /><path className="sea-pole" d="M9.4 15.4V3" /><path className="sea-cloth" d="M10 3.2c2.6-1.4 4.6 1.4 8 .1v5.6c-3.4 1.3-5.4-1.5-8-.1z" /></svg>
 );
 
-/** What ended while you were looking: only that gets a flag, not what was already done when the page opened. */
-export function useLanded(list: { id: string; done: boolean }[]): Set<string> {
-  const going = useRef<Set<string> | null>(null), [landed, setLanded] = useState<Set<string>>(() => new Set());
+/**
+ * What ended while you were looking: only that gets a flag, not what was already done when the page opened.
+ * A small file can be ready before the list has ever shown it at work: `made` tells that it was started here.
+ */
+export function useLanded(list: { id: string; done: boolean; made?: string | null }[]): Set<string> {
+  const going = useRef<Set<string>>(new Set()), known = useRef<Set<string>>(new Set()), [opened] = useState(() => Date.now() - 1500), [landed, setLanded] = useState<Set<string>>(() => new Set());
   const key = list.map((x) => `${x.id}${x.done ? '+' : '-'}`).join();
   useEffect(() => {
-    const before = going.current, now = list.filter((x) => x.done && before?.has(x.id)).map((x) => x.id);
+    const here = (x: { id: string; made?: string | null }) => !known.current.has(x.id) && Boolean(x.made) && Date.parse(x.made!) >= opened;
+    const now = list.filter((x) => x.done && (going.current.has(x.id) || here(x))).map((x) => x.id);
     going.current = new Set(list.filter((x) => !x.done).map((x) => x.id));
+    for (const x of list) known.current.add(x.id);
     if (now.length) setLanded((o) => new Set([...o, ...now]));
   }, [key]);
   return landed;

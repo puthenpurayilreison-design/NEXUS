@@ -242,7 +242,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
   const at = useMemo(() => history.map((s) => s.timestamp_ms), [history]);
   const series = useMemo(() => [{ id: 'speed', label: 'Speed', color: 'var(--viz-down)', values: history.map((s) => s.speed_bps), fill: true }], [history]);
 
-  const landed = useLanded(items.map((i) => ({ id: i.id, done: i.status === 'completed' })));
+  const landed = useLanded(items.map((i) => ({ id: i.id, done: i.status === 'completed', made: i.created_at })));
 
   const actions = (i: DownloadItem): MenuAction[] => {
     const done = i.status === 'completed';

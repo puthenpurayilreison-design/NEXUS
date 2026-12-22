@@ -156,6 +156,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
         const both = j.source_path && VISIBLE.has(extOf(j.source_path)) && VISIBLE.has(ext);
         return {
           id: j.id,
+          made: j.created_at,
           title: state === 'done' ? out : j.source_name,
           state,
           detail: {

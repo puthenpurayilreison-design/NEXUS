@@ -51,7 +51,7 @@ export const JobRow: React.FC<{
   const pct = measured(e);
   const ready = e.status === 'completed' && !e.file_missing;
   const why = e.status === 'failed' ? explain(e.error_msg ?? '') : null;
-  const landed = useLanded([{ id: e.id, done: ready }]).has(e.id);
+  const landed = useLanded([{ id: e.id, done: ready, made: e.created_at }]).has(e.id);
   return (
     <motion.li
       layout={still ? false : 'position'}

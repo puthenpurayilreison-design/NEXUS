@@ -145,7 +145,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `count/school.ts` | 34 | NX COUNT, School: the dates of the year to choose from, and how many days of lessons are left. |
 | `count/tilt.ts` | 41 | NX COUNT: the drawing of a card follows the pointer a little, near things more than far ones. |
 | `DownloadManager.tsx` | 589 | Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. |
-| `FileConverter.tsx` | 361 | File Converter page: choose files, choose what each becomes, convert. |
+| `FileConverter.tsx` | 362 | File Converter page: choose files, choose what each becomes, convert. |
 | `files/bench.ts` | 245 | A file as it comes from a drop or a dialog, with its place in the folder. |
 | `files/CompareView.tsx` | 109 | The original and the smaller picture in one frame. |
 | `files/DropCard.tsx` | 95 | The empty bench: what goes in, and the buttons for who does not drag. |
@@ -154,7 +154,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `files/FormatPicker.tsx` | 143 | The button that says what a file becomes, and the sheet it opens. |
 | `files/formats.ts` | 103 | What a format is good for, in a few words. |
 | `files/HeldRow.tsx` | 53 | A chosen file before the work starts. |
-| `files/JobList.tsx` | 246 | `as`: the sign and the title it has in the island, for what is not just "done". |
+| `files/JobList.tsx` | 248 | `as`: the sign and the title it has in the island, for what is not just "done". |
 | `files/MorphLive.tsx` | 75 | File Converter at work: what the file was runs out as what it becomes fills up, as far as the engine really is. |
 | `files/PressLive.tsx` | 71 | how long the finished file stays between the plates |
 | `files/Scenes.tsx` | 158 | A step every `ms`, as long as somebody can see it. |
@@ -232,7 +232,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `TempMail.tsx` | 1384 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 758 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
 | `Transfers.tsx` | 413 | Send a picked file or a completed download, then share its expiring link. |
-| `UniversalCompressor.tsx` | 360 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
+| `UniversalCompressor.tsx` | 361 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
 | `vault/Detail.tsx` | 160 | Digits and signs in their own colour, so O and 0 cannot be mixed up. |
 | `vault/Dial.tsx` | 73 | The lock of the vault. |
 | `vault/docs.ts` | 157 | Private Vault › DOCUMENTS: what a document is, when it expires, and its pictures, which live only in memory. |
@@ -276,7 +276,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `PdfPages.tsx` | 94 | One page, drawn when it comes near the visible part of the list. |
 | `QuickLook.tsx` | 106 | Look at a finished file without leaving the page. |
 | `Rows.tsx` | 125 | Rows in one rounded box, with a title above and a remark below. |
-| `sea.tsx` | 56 | The sea details (utils/sea.ts): compass, water, boat and flag, for every tool. |
+| `sea.tsx` | 61 | The sea details (utils/sea.ts): compass, water, boat and flag, for every tool. |
 | `ShaderView.tsx` | 69 | One small fragment shader on a canvas: a light that lives. |
 | `Showcase.tsx` | 91 | What a tool can do, shown instead of told: one small scene for each thing. |
 | `showcaseScenes.tsx` | 278 | The small scenes of Showcase. |
@@ -897,4 +897,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-464 files, 160,853 lines. Made from the code of version 1.0.0.70.
+464 files, 160,862 lines. Made from the code of version 1.0.0.70.

@@ -46,6 +46,7 @@ function asJob(j: ConversionJob, m: SupportedFormatsMatrix | null): FileJob {
   const what = `${plain(j.source_format).toUpperCase() || 'File'} to ${j.target_format.toUpperCase()}`;
   return {
     id: j.id,
+    made: j.created_at,
     title: state === 'done' ? (j.output_path.split(/[\\/]/).pop() ?? j.source_name) : j.source_name,
     state,
     detail: {
