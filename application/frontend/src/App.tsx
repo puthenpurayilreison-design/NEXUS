@@ -57,6 +57,7 @@ import { IslandView } from './island/IslandView';
 import { island } from './island';
 import { TestBar } from './island/TestBar';
 import { useIslandSources } from './island/sources';
+import { useCountReminders } from './modules/count/reminders';
 import { NotificationPanel } from './components/NotificationPanel';
 import { revealLook } from './utils/reveal';
 import { GlassLights } from './components/GlassLights';
@@ -95,6 +96,7 @@ const MODULE_LOADERS = {
   qr: () => import('./modules/QrStudio').then((m) => ({ default: m.QrStudio })),
   vault: () =>
     import('./modules/PrivateVault').then((m) => ({ default: m.PrivateVault })),
+  count: () => import('./modules/NxCount').then((m) => ({ default: m.NxCount })),
   tempmail: () =>
     import('./modules/TempMail').then((m) => ({ default: m.TempMail })),
   tempnumber: () =>
@@ -119,6 +121,7 @@ const Security = React.lazy(MODULE_LOADERS.security);
 const ImgWorkshop = React.lazy(MODULE_LOADERS.imgworkshop);
 const QrStudio = React.lazy(MODULE_LOADERS.qr);
 const PrivateVault = React.lazy(MODULE_LOADERS.vault);
+const NxCount = React.lazy(MODULE_LOADERS.count);
 const TempMail = React.lazy(MODULE_LOADERS.tempmail);
 const TempNumber = React.lazy(MODULE_LOADERS.tempnumber);
 const PcAnalyzer = React.lazy(MODULE_LOADERS.analyzer);
@@ -178,6 +181,9 @@ function resolveRouteFromHash(rawHash: string): {
   }
   if (clean === 'tempmail' || clean === 'tempalias' || clean === 'temp-alias' || clean === 'temp-mail' || clean === 'disposable-mail') {
     return { moduleId: 'tempmail' };
+  }
+  if (['count', 'nx-count', 'nxcount', 'countdown', 'countdowns'].includes(clean)) {
+    return { moduleId: 'count' };
   }
   if (clean === 'analyzer' || clean === 'pc-analyzer') {
     return { moduleId: 'analyzer' };
@@ -844,6 +850,7 @@ export const App: React.FC = () => {
 
   const aiSnap = useNexusAiStore();
   useIslandSources({ on: islandOn, writing: aiSnap.generating, page: pendingModule, clipboard: clipboardRemaining > 0 ? clipboardClock : null, wipeClipboard: clearSensitiveClipboardNow, go: (m) => navigateRef.current(m) });
+  useCountReminders(settings.notifications_enabled, () => navigateRef.current('count'), loadNotifications);
   const [islandTest, setIslandTest] = useState(false);
   useEffect(() => {
     const show = () => setIslandTest(true);
@@ -1396,6 +1403,7 @@ export const App: React.FC = () => {
                     notify={notify}
                   />
                 )}
+                {activeModule === 'count' && <NxCount notify={notify} />}
                 {activeModule === 'tempmail' && (
                   <TempMail
                     settings={settings}

@@ -21,6 +21,8 @@ while read -r f; do
     */services.rs|*/humanizer.rs) RUST=yes; add ai "humanizer myai";;
     *MyAis.tsx|qa/myai.mjs) add ai myai;;
     */security.rs) RUST=yes; add security "security imgworkshop";;
+    */count.rs|*/count/*.rs|*modules/count/*|*NxCount.tsx|*/count.css|qa/count.mjs|qa/mock_tmdb.mjs) case "$f" in *.rs) RUST=yes;; esac; add count count;;
+    */vault/documents.rs|*modules/vault/Doc*|*modules/vault/docs.ts|*/documents.css|qa/documents.mjs) case "$f" in *.rs) RUST=yes;; esac; add vault "documents vault_real";;
     */oneshot.rs) RUST=yes; add imgworkshop imgworkshop;;
     *modules/imgworkshop/*|*ImgWorkshop.tsx|*/imgworkshop.css|*imgly-assets.mjs|qa/imgworkshop.mjs) add imgworkshop imgworkshop;;
     *modules/security/*|*Security.tsx|*/security.css|*sidebar-editor.css|*SidebarEditor.tsx|*types/sidebar.ts|*navItems.ts|*Credits*|*/credits.css|qa/security.mjs) add security "security pages credits";;
@@ -30,7 +32,7 @@ while read -r f; do
     application/frontend/web-bundle/*|application/frontend/public/*) ;;
     application/frontend/src/*) case "${f,,}" in
       *media*) add media media_real;; *downloadmanager*|*dl*) add downloads dl_real;; *converter*|*modules/files/*|*styles/files*) add converter files_real;; *compressor*) add compressor files_real;;
-      *pdf*) add images-pdf pdf_real;; *qr*) add qr qr_real;; *vault*) add vault vault_real;; *cleaner*) add cleaner clean_real;; *analyzer*|*graphics*) add analyzer analyzer;; *livingart*) add home living;; *showcase*|*livechart*|*motionkit*) add "images-pdf compressor media home" "pages quiet";; *home*) add home "";;
+      *pdf*) add images-pdf pdf_real;; *qr*) add qr qr_real;; *vault*) add vault "vault_real documents";; *cleaner*) add cleaner clean_real;; *analyzer*|*graphics*) add analyzer analyzer;; *livingart*) add home living;; *showcase*|*livechart*|*motionkit*) add "images-pdf compressor media home" "pages quiet";; *home*) add home "";;
       *settings*) add settings pages;; *tempmail*) add tempmail pages;; *tempnumber*) add tempnumber pages;; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*) add ai "pages myai";;
       *credits*|*aboutmodal*) add home credits;; *) SHARED=yes;; esac;;
   esac

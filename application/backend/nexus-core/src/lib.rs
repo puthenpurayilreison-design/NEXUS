@@ -836,7 +836,12 @@ impl NexusEngine {
             (
                 "vault",
                 "Private Vault (PC Vault)",
-                "Argon2id + XChaCha20-Poly1305 encrypted password, login & notes manager",
+                "Argon2id + XChaCha20-Poly1305 encrypted passwords, logins, notes & identity documents",
+            ),
+            (
+                "count",
+                "NX COUNT",
+                "Countdowns to birthdays, films, trips, anniversaries and your own dates",
             ),
             (
                 "tempmail",
@@ -1921,7 +1926,13 @@ impl NexusEngine {
             }
             // Private Vault › DOCUMENTS. Pictures travel in memory, never through a file.
             "vault_documents_list" => {
-                let (documents, damaged) = self.vault.list_documents()?;
+                let (mut documents, damaged) = self.vault.list_documents()?;
+                // A countdown deleted in NX COUNT is not there any more here either.
+                for d in &mut documents {
+                    if d.count_id.as_deref().is_some_and(|c| !matches!(self.counts.get(c), Ok(Some(_)))) {
+                        d.count_id = None;
+                    }
+                }
                 Ok(json!({ "documents": documents, "damaged": damaged }))
             }
             "vault_document_save" => {
@@ -1973,6 +1984,12 @@ impl NexusEngine {
             "vault_document_count" => {
                 let id = need(&args, "id")?;
                 let d = self.vault.list_documents()?.0.into_iter().find(|d| d.id == id).ok_or_else(|| NexusError::NotFound("This document is not there any more.".into()))?;
+                if args["remove"].as_bool().unwrap_or(false) {
+                    if let Some(c) = &d.count_id {
+                        self.counts.follow_document(c, None)?;
+                    }
+                    return Ok(serde_json::to_value(self.vault.tie_document(id, None)?)?);
+                }
                 let Some(date) = d.facts.expires.clone() else {
                     return Err(NexusError::Validation("This document has no expiry date.".into()));
                 };

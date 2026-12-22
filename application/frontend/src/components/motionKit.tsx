@@ -106,7 +106,7 @@ export function useFrameLoop(
 }
 
 /** Writes a number so that each digit rolls to its place, like on an odometer. The text stays real text. */
-function roll(el: HTMLElement, text: string): void {
+export function roll(el: HTMLElement, text: string): void {
   if (el.dataset.is === text) return;
   el.dataset.is = text;
   const old = [...el.children] as HTMLElement[];

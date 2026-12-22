@@ -11,6 +11,7 @@
 [data-tool='imgworkshop'] { --tile-a: #ff8ad8; --tile-b: #8b5cf6; }
 [data-tool='security'] { --tile-a: #5fd0a4; --tile-b: #0f8f6a; }
 [data-tool='vault'] { --tile-a: #8289f7; --tile-b: #4a45c6; }
+[data-tool='count'] { --tile-a: #ff9a6b; --tile-b: #d2456a; }
 [data-tool='cleaner'] { --tile-a: #45cee2; --tile-b: #0c8bab; }
 [data-tool='settings'] { --tile-a: #a3a9b5; --tile-b: #626976; }
 [data-tool='live'] { --tile-a: #5d6480; --tile-b: #252a3d; }

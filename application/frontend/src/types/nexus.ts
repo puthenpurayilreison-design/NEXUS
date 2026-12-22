@@ -13,6 +13,7 @@ export type ModuleId =
   | 'imgworkshop'
   | 'qr'
   | 'vault'
+  | 'count'
   | 'tempmail'
   | 'tempnumber'
   | 'analyzer'

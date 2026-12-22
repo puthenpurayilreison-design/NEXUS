@@ -22,12 +22,13 @@
 | **Essenziali** | Home | Processore, memoria e disco dal vivo, lavori in corso, file recenti, orologio, e 17 scene animate che rispondono al puntatore (lupo, buco nero, orologio meccanico, carpe koi, megattera, galassia…), anche a tutta finestra |
 | | NEXUS AI | Chat che gira sul tuo computer con [Ollama](https://ollama.com), o con i modelli dei tuoi servizi AI: calcoli esatti di scienze e tecnica, revisore senior, grafici e widget nelle risposte |
 | | PC Analyzer | Cosa c'è nel PC, quanto va veloce, cosa parte all'avvio |
+| | NX COUNT | Conti alla rovescia per i tuoi momenti: compleanni, film (con locandina da TMDB), viaggi, anniversari, date tue. Ognuno con la sua scena, vista grande, promemoria. Non è un calendario: c'è solo quello che scrivi tu |
 | **Media** | Media Downloader | Video, playlist e audio da pagine pubbliche, con libreria e player |
 | **File** | File Converter | Video, audio, immagini, documenti e archivi in un altro formato |
 | | Compressor | Foto, video e PDF più leggeri, cartelle in uno ZIP |
 | | PDF Studio | Unisci, dividi, filigrana, da immagini e in immagini, rende cercabili le scansioni (OCR offline) |
 | | NEXUS Security | **Hide**: sfoca, pixela o copre di nero dati privati in foto e PDF (anche trovandoli da solo con l'OCR), frecce e note, copia negli appunti; i PDF tornano piatti. **Lock**: file e cartelle in un `.nxsafe` con password (e file chiave facoltativo), XChaCha20-Poly1305 + Argon2id 256 MB |
-| **Sistema** | Private Vault | Password e note cifrate, apribili solo con la tua password |
+| **Sistema** | Private Vault | Password e note cifrate, apribili solo con la tua password. **DOCUMENTS**: carta d'identità, passaporto, patente e altri documenti con foto fronte e retro, scadenze e zoom, cifrati anche nei nomi |
 | | System Cleaner | Trova lo spazio sprecato e lo sposta nel cestino |
 | | Settings | Quattro temi chiari e scuri, colori, animazioni, barra laterale, limiti |
 | **Altri strumenti** | NEXUS LIVE | Le tue playlist TV |

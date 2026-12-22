@@ -90,10 +90,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `App.tsx` | 1768 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
+| `App.tsx` | 1776 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
 | `index.css` | 57 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
-| `main.tsx` | 41 | Start of the page: reads the theme before the first paint and mounts App. |
-| `navItems.ts` | 42 | The pages of NEXUS as they ship: the sidebar, search and the phone bar read this list. |
+| `main.tsx` | 43 | Start of the page: reads the theme before the first paint and mounts App. |
+| `navItems.ts` | 43 | The pages of NEXUS as they ship: the sidebar, search and the phone bar read this list. |
 | `platform.ts` | 67 | NEX-6 — Platform auto-recognition (site / iOS / PC). |
 
 ### Page: talking to the engine
@@ -130,6 +130,14 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `cleaner/TwinsTab.tsx` | 104 | The same file in several places. |
 | `cleaner/useCleaner.ts` | 135 | Takes what was moved out of a list, so the page needs no new scan. |
 | `cleaner/XrayTab.tsx` | 262 | Fills a rectangle with pieces as square as they can be, the largest first. |
+| `count/Clock.tsx` | 54 | NX COUNT: the digits. |
+| `count/Editor.tsx` | 239 | NX COUNT: makes a countdown or changes one. |
+| `count/FilmPicker.tsx` | 170 | NX COUNT: finds a film on TMDB. |
+| `count/Immersive.tsx` | 139 | NX COUNT: one countdown over the whole window, with everything that belongs to it. |
+| `count/model.ts` | 185 | NX COUNT: what a countdown is, how far away it is, and the one clock all of them share. |
+| `count/party.ts` | 52 | NX COUNT: a few seconds of confetti when the moment comes. |
+| `count/reminders.ts` | 74 | NX COUNT: tells the reminders. |
+| `count/Scene.tsx` | 154 | NX COUNT: the picture behind each countdown, one for every kind. |
 | `DownloadManager.tsx` | 583 | Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. |
 | `FileConverter.tsx` | 357 | File Converter page: choose files, choose what each becomes, convert. |
 | `files/bench.ts` | 243 | A file as it comes from a drop or a dialog, with its place in the folder. |
@@ -146,7 +154,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `files/Scenes.tsx` | 158 | A step every `ms`, as long as somebody can see it. |
 | `home/ActivityPanel.tsx` | 104 | Everything that is running, from every page, with a way to stop it. |
 | `home/IntakeBar.tsx` | 244 | What NEXUS can do with these files, the most likely first. |
-| `home/Launchpad.tsx` | 121 | All pages as a dock. |
+| `home/Launchpad.tsx` | 123 | All pages as a dock. |
 | `home/LayoutEditor.tsx` | 98 | Names as Home shows them; the stored titles come from older versions. |
 | `home/model.ts` | 190 | The sentence at the top of Home. |
 | `home/NexusCore.tsx` | 153 | The heart of Home: the living artwork with this computer's four loads around it. |
@@ -183,6 +191,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mediaProviderTheme.ts` | 118 | Part E — Brand-aware provider design tokens for the Media Downloader. |
 | `MyAis.tsx` | 168 | My AIs: your own AI services with their API key. |
 | `NexusLive.tsx` | 1612 | NEXUS LIVE — Part B (frontend). |
+| `NxCount.tsx` | 311 | NX COUNT page: the next moment large, then all the others. |
 | `PcAnalyzer.tsx` | 156 | PC Analyzer page: overview, details, startup programs, health and speed test. |
 | `pdf/doc.ts` | 68 | The pages of one file as small pictures, drawn one after the other on demand. |
 | `pdf/ExportTab.tsx` | 267 | PDF Studio, To pictures: chosen pages become PNG, JPG or WEBP at the chosen sharpness. |
@@ -198,7 +207,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `pdf/StampScene.tsx` | 36 | A sheet that gets its stamp. |
 | `pdf/types.ts` | 17 | What every tab of PDF Studio gets. |
 | `PdfStudio.tsx` | 191 | PDF Studio page: the tabs (join and cut, from pictures, smaller, to pictures, watermark, searchable). |
-| `PrivateVault.tsx` | 368 | Private Vault page: the closed gate, then groups, list and detail of the entries. |
+| `PrivateVault.tsx` | 393 | Private Vault page: the closed gate, then the passwords (groups, list, detail) or the DOCUMENTS. |
 | `qr/Morph.tsx` | 89 | QR Studio: the code on screen, changing square by square while you write. |
 | `qr/read.ts` | 106 | What a scanned code says, in lines a person can read. |
 | `qr/shape.ts` | 49 | The same outlines the engine draws, for the small pictures of the looks. |
@@ -217,6 +226,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `UniversalCompressor.tsx` | 360 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
 | `vault/Detail.tsx` | 160 | Digits and signs in their own colour, so O and 0 cannot be mixed up. |
 | `vault/Dial.tsx` | 73 | The lock of the vault. |
+| `vault/docs.ts` | 157 | Private Vault › DOCUMENTS: what a document is, when it expires, and its pictures, which live only in memory. |
+| `vault/DocumentEditor.tsx` | 166 | Private Vault › DOCUMENTS: writes a new document or changes one. |
+| `vault/Documents.tsx` | 319 | Private Vault › DOCUMENTS: all documents as cards with their front, by person and by kind; opens one, exports, deletes. |
+| `vault/DocumentView.tsx` | 278 | Private Vault › DOCUMENTS: one document. |
 | `vault/Doors.tsx` | 23 | The door of the vault: two leaves of frosted glass that slide apart once the password fits. |
 | `vault/Editor.tsx` | 247 | Makes a new entry or changes one. |
 | `vault/Gate.tsx` | 157 | The vault while it is closed: make one, open it, or get back in. |
@@ -272,7 +285,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `Face.tsx` | 131 | A picture only once it is complete; until then, or if it never comes, the icon. |
 | `index.ts` | 8 | The one island of the app. |
 | `IslandView.tsx` | 258 | The island. The engine says what to show; here the springs take the black body from one size to the next. |
-| `kinds.ts` | 61 | How each kind of message looks and how much it matters. |
+| `kinds.ts` | 62 | How each kind of message looks and how much it matters. |
 | `Shape.tsx` | 34 | The black body. |
 | `sources.ts` | 92 | What NEXUS itself tells the island: work that goes on, its end, the AI, the clipboard. |
 | `spring.ts` | 79 | Springs as iOS describes them: `response` is how long one swing takes, `damping` 1 stops without going past, less goes past and comes back. |
@@ -306,7 +319,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `analyzer.css` | 259 | the drawing of the computer |
 | `classic.css` | 55 | Apple Classic: the look of a Mac app. |
 | `cleaner.css` | 190 | System Cleaner |
+| `count.css` | 249 | NX COUNT (modules/NxCount.tsx). |
 | `credits.css` | 172 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
+| `documents.css` | 92 | Private Vault › DOCUMENTS (modules/vault/Documents.tsx). |
 | `files.css` | 208 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 102 | Glassmorphism. |
@@ -325,7 +340,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `root.css` | 2037 | The theme variables and the shared surfaces (they were the second part of index.css). |
 | `security.css` | 128 | NEXUS Security (modules/Security.tsx): Hide, an editor like Preview's markup bar, and Lock, a sheet like the password fields of macOS. |
 | `shared.css` | 158 | shared parts: live chart, rings, activity pill, search, dialogs |
-| `shell.css` | 230 | The frame: the bar on the left, the bar above, the colour of each page. |
+| `shell.css` | 231 | The frame: the bar on the left, the bar above, the colour of each page. |
 | `showcase.css` | 175 | Small scenes that show what a tool can do (components/Showcase.tsx). |
 | `sidebar-editor.css` | 25 | Settings › Sidebar: rows like the list editors of iOS |
 | `tokens.css` | 43 | The measures of NEXUS. |
@@ -341,7 +356,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `credits.ts` | 86 | CREDITS: everything you can read or see there is in this file. |
+| `credits.ts` | 87 | CREDITS: everything you can read or see there is in this file. |
 
 ### Page: types of what the engine sends
 
@@ -349,7 +364,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `nexus.ts` | 1642 | Types of everything the engine sends to the page. |
+| `nexus.ts` | 1643 | Types of everything the engine sends to the page. |
 | `sidebar.ts` | 68 | Your own sidebar: the order of the pages, their names and subtitles, the sections and their titles. |
 
 ### Page: small helpers
@@ -432,7 +447,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `clipboard.rs` | 200 | passwords on the clipboard. |
 | `compressor.rs` | 2909 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
 | `converter.rs` | 1289 | File converter. |
-| `db.rs` | 658 | The SQLite database: opening it, its tables, and the log of notifications. |
+| `count/movies.rs` | 260 | NX COUNT: films, from the official API of TMDB (developer.themoviedb.org) and nothing else. |
+| `count/when.rs` | 212 | NX COUNT: from a date on paper to a moment in time. |
+| `count.rs` | 636 | NX COUNT: countdowns to the dates the user chooses. |
+| `db.rs` | 659 | The SQLite database: opening it, its tables, and the log of notifications. |
 | `documents.rs` | 719 | text, tables, Word files and simple PDF pages for the converter. |
 | `downloader.rs` | 1933 | Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256 of each file. |
 | `error.rs` | 175 | The one error type of the engine, and how it is sent to the page. |
@@ -440,7 +458,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `gallery.rs` | 237 | Anonymous post enumeration. |
 | `gpu_counter.rs` | 758 | Load of every graphics card on Windows, each one on its own. |
 | `humanizer.rs` | 755 | Local prose editing with a literal preservation check. |
-| `lib.rs` | 2846 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 3025 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live.rs` | 2841 | NEXUS LIVE — Part B. |
 | `logging.rs` | 122 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 442 | One file over several connections. |
@@ -458,7 +476,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `oneshot.rs` | 196 | One question, one JSON answer, from the model chosen in NEXUS AI (the local one, or one of your AIs with the others as backups). |
 | `pdf_studio.rs` | 2866 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
 | `phone.rs` | 276 | Use NEXUS from a phone on the same Wi-Fi. |
-| `pictures.rs` | 793 | opening a picture the way it is meant to be seen. |
+| `pictures.rs` | 819 | opening a picture the way it is meant to be seen. |
 | `qr.rs` | 1909 | QR Studio: makes QR codes, reads each back to check it, reads codes from pictures, and keeps the list. |
 | `readings.rs` | 690 | what the machine says about itself: memory modules, programs and, on Windows, processor layout, network traffic, graphics cards and firmware. |
 | `science/bio.rs` | 99 | Biology: DNA and RNA sequences — complement, transcription, translation with the standard genetic code (NCBI translation table 1), GC content. |
@@ -488,7 +506,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `tempnumber/tests.rs` | 1123 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
 | `transfers/jobs.rs` | 365 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
 | `transfers.rs` | 484 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
-| `vault.rs` | 2977 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
+| `vault/documents.rs` | 624 | Private Vault › DOCUMENTS: identity cards, passports and the like, with their pictures. |
+| `vault.rs` | 2986 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
 
 ### Program (Rust): local server and Windows window
 
@@ -512,12 +531,14 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `big67.mjs` | 28 | 1.0.0.67: the worlds inside the app (Home, whole window, back) and the press with a real compression. |
 | `clean_look.mjs` | 10 | Helper of the tests |
 | `clean_real.mjs` | 30 | own files need a second yes |
+| `count.mjs` | 227 | NX COUNT through the real engine: adds every kind by hand, finds a film (qa/mock_tmdb.mjs in the place of TMDB), changes, copies, pins, orders, searches, deletes; the clock, the moment itself with its |
 | `credits.mjs` | 25 | Verify the editorial sequence, keyboard controls and actual visible dimensions of the original logos. |
 | `cv_old.mjs` | 8 | Helper of the tests |
 | `cv_probe.mjs` | 7 | Has: conv, sh, px |
-| `demo_data.mjs` | 30 | Made-up answers for mail, numbers, TV and chat. |
+| `demo_data.mjs` | 36 | Made-up answers for mail, numbers, TV and chat. |
 | `demo_record.mjs` | 27 | Writes demo_answers.json: what a fresh NEXUS answers to every page. |
 | `dl_real.mjs` | 31 | browser button |
+| `documents.mjs` | 237 | Private Vault › DOCUMENTS through the real engine: new documents with pictures and a PDF, facts, zoom, order, replace, remove, search, groups, expiry, the countdown it may make, export with its warnin |
 | `engine_fuzz.mjs` | 51 | Every command of the engine with bad values: letters that take more than one byte, huge and negative numbers, wrong kinds, files that are not there, broken files. |
 | `engine_known.mjs` | 54 | Second half of engine_fuzz: requests that work, then the same with one thing wrong at a time, at any depth; then broken files of every kind through every tool. |
 | `explain_test.mjs` | 17 | Helper of the tests |
@@ -542,6 +563,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
 | `mock_ollama.mjs` | 31 | A pretend Ollama for the tests: it answers slowly, like a real model, and gets stuck in its thinking on an exam, like a 9B model did. |
 | `mock_services.mjs` | 127 | Loopback-only provider fixtures: exercise the real host, without accounts or external traffic. |
+| `mock_tmdb.mjs` | 50 | A stand-in for TMDB with invented films, for tests: search, details, pictures, and the ways it can fail. |
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `monkey.mjs` | 55 | Opens every page and presses every button, tab and menu that is there, one after the other. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
@@ -589,10 +611,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `ai_exam.py` | 271 | ── math (≥12) |
-| `ci/browser_e2e.sh` | 193 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 41 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/browser_e2e.sh` | 206 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/changed.sh` | 43 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
-| `ci/official_shots.mjs` | 101 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
+| `ci/official_shots.mjs` | 103 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
 | `ci/report.sh` | 23 | report.sh <folder> <running/green/red>: puts the folder on the branch ci-reports, where ./nexus wait reads it with git alone. |
 | `ci/shots_proxy.mjs` | 102 | Proxy di sanitizzazione per screenshot ufficiali: ascolta :4177, inoltra a nexus-host reale su :4178 e riscrive i dati di sistema REALI (hostname, OS, kernel, CPU, RAM, storage, uptime, path) con valo |
@@ -617,7 +639,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 ## 7. Every command of the engine
 
-The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 198 commands.
+The page calls `nexusRpc('command', { … })` (`api/client.ts`); the engine answers in `dispatch`, in `nexus-core/src/lib.rs`. Search `"command" =>` there to find the code. 218 commands.
 
 Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs`: `/api/ai/chat/stream` and `/api/ai/pull/stream` (answers of NEXUS AI word by word), `/api/upload`, `/api/file`, `/api/ws` (live events), `/capture` and `/api/browser-capture` (the browser button), `/api/live/hls` and `/api/live/logo` (NEXUS LIVE).
 
@@ -693,6 +715,18 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `converter_delete` | not called by name: built at run time, or for tests and other programs |
 | `converter_clear_history` | not called by name: built at run time, or for tests and other programs |
 | `converter_stage_base64_file` | `api/client.ts` |
+| `count_list` | `modules/count/reminders.ts`, `modules/NxCount.tsx` |
+| `count_save` | `modules/count/Editor.tsx` |
+| `count_delete` | `modules/NxCount.tsx` |
+| `count_duplicate` | `modules/NxCount.tsx` |
+| `count_pin` | `modules/NxCount.tsx` |
+| `count_order` | `modules/NxCount.tsx` |
+| `count_prefs` | `modules/NxCount.tsx` |
+| `count_tick` | `modules/count/reminders.ts` |
+| `count_picture` | `modules/count/Editor.tsx` |
+| `count_movie_key` | `modules/count/FilmPicker.tsx` |
+| `count_movie_search` | `modules/count/FilmPicker.tsx` |
+| `count_movie` | `modules/count/FilmPicker.tsx` |
 | `dashboard_overview` | `App.tsx` |
 | `downloads_overview` | `modules/DownloadManager.tsx`, `modules/Transfers.tsx` |
 | `downloads_enqueue` | `modules/DownloadManager.tsx` |
@@ -818,10 +852,18 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `vault_generate_password` | `modules/vault/Editor.tsx` |
 | `vault_export_backup` | `modules/vault/Sheets.tsx` |
 | `vault_restore_backup` | `modules/vault/Sheets.tsx` |
+| `vault_documents_list` | `modules/vault/Documents.tsx` |
+| `vault_document_save` | `modules/vault/DocumentEditor.tsx`, `modules/vault/Documents.tsx` |
+| `vault_document_add_page` | `modules/vault/docs.ts` |
+| `vault_document_arrange` | `modules/vault/Documents.tsx` |
+| `vault_document_page` | `modules/vault/docs.ts` |
+| `vault_document_delete` | `modules/vault/Documents.tsx` |
+| `vault_document_export` | `modules/vault/Documents.tsx` |
+| `vault_document_count` | `modules/vault/Documents.tsx` |
 | `vault_touch` | `modules/PrivateVault.tsx` |
 | `vault_new_recovery_key` | `modules/vault/Sheets.tsx` |
 | `vault_import_items` | `modules/vault/Sheets.tsx` |
 
 ---
 
-412 files, 150,810 lines. Made from the code of version 1.0.0.71.
+434 files, 155,975 lines. Made from the code of version 1.0.0.71.

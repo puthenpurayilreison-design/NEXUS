@@ -6,7 +6,29 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ## 1.0.0.71 (attuale)
 
-Il grande aggiornamento visivo: materiali nuovi in tutta l'app e un disegno nuovo mentre gli strumenti lavorano. La 1.0.0.70 non è uscita da sola: è tutta qui.
+Un modulo nuovo, **NX COUNT**, i **DOCUMENTS** dentro il Private Vault, e il grande aggiornamento visivo: materiali nuovi in tutta l'app e un disegno nuovo mentre gli strumenti lavorano. La 1.0.0.70 non è uscita da sola: è tutta qui.
+
+### NX COUNT
+
+- **Conti alla rovescia per i tuoi momenti:** compleanno, film, viaggio, anniversario, personale, personalizzato. Non è un calendario e non c'è niente di già scritto: solo le date che metti tu.
+- **Ogni categoria ha la sua scena:** torta e palloncini, proiettore o locandina, aereo che avanza sulla rotta quanto è passata l'attesa, fedi, un sole che sale man mano che il giorno si avvicina. Oppure una tua foto, e sette palette.
+- **Giorni, ore, minuti e secondi** letti dall'orologio vero: giusti anche dopo una sospensione, con ora legale, fusi orari, anni bisestili e fine mese.
+- **Si ripete** ogni settimana, mese o anno. Per i compleanni mostra l'età solo se lo chiedi tu; per gli anniversari conta gli anni.
+- **Viaggi** con partenza, ritorno e altre date.
+- **Film da TMDB** con locandina, sfondo, data e regista: serve una tua chiave gratuita, che resta nel portachiavi. Senza chiave il film si scrive a mano.
+- **Vista grande** a tutta finestra, con coriandoli per pochi secondi quando il momento arriva.
+- **Promemoria** dentro NEXUS mentre è aperto, o al prossimo avvio. Se vuoi, anche come notifica del sistema, se il sistema lo permette.
+- Cerca, filtra, fissa in alto, riordina trascinando, duplica, vista a schede o elenco, immagini ferme.
+
+### Private Vault › DOCUMENTS
+
+- **I tuoi documenti nella cassaforte:** carta d'identità, passaporto, patente, tessera sanitaria, certificati, viaggio, assicurazione, altri. Fronte, retro e fino a 40 pagine, da foto o da PDF.
+- **Cifrato tutto, anche i nomi:** titolo, tipo, persona, numero, date e immagini. Le immagini non passano mai da un file in chiaro e spariscono dalla finestra quando il vault si blocca.
+- **Zoom** con rotella, doppio clic o due dita; ordine delle pagine trascinando; sostituisci, aggiungi, togli.
+- **Per persona e per tipo**, ricerca anche per numero, elenco di ciò che sta per scadere.
+- **Scadenza in NX COUNT**, solo se confermi: passano solo un nome generico e la data. Se cambi la data il conto la segue; se elimini il documento sparisce.
+- **Esporta** le immagini solo dopo un avviso: il file esportato non è più protetto.
+- La copia del vault contiene anche i documenti. Le copie vecchie si ripristinano come prima.
 
 ### In tutta l'app
 

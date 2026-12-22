@@ -15,6 +15,7 @@ use uuid::Uuid;
 const MOST_DOCUMENTS: i64 = 1000;
 const MOST_PAGES: usize = 40;
 const MOST_BYTES: usize = 30 * 1024 * 1024;
+const MOST_COPY: usize = 750 * 1024 * 1024;
 const MOST_SIDE: u32 = 16_000;
 const SMALL_SIDE: u32 = 520;
 
@@ -387,6 +388,10 @@ impl VaultManager {
     pub(super) fn copy_documents(&self) -> NexusResult<Vec<DocumentCopy>> {
         use base64::Engine;
         let (all, _) = self.list_documents()?;
+        // A copy that is too large to be read back would be worse than none.
+        if all.iter().flat_map(|d| &d.pages).map(|p| p.bytes).sum::<usize>() > MOST_COPY {
+            return Err(invalid("The pictures of the documents are more than 750 MB: too much for one copy. Export some documents and delete them, then try again."));
+        }
         all.into_iter()
             .map(|document| {
                 let pages_b64 = document

@@ -4,6 +4,7 @@ import {
   Bot,
   Cpu,
   Globe,
+  Hourglass,
   Layers,
   Lock,
   LockOpen,
@@ -41,6 +42,7 @@ const GROUPS: App[][] = [
   ],
   [
     { id: 'ai', label: 'AI', hint: 'A local assistant, offline', icon: Bot },
+    { id: 'count', label: 'Count', hint: 'Countdowns to your moments', icon: Hourglass },
     { id: 'vault', label: 'Vault', hint: 'Encrypted passwords and notes', icon: Lock },
     { id: 'tempmail', label: 'Temp Mail', hint: 'Throwaway inbox', icon: Mail },
     { id: 'tempnumber', label: 'Temp SMS', hint: 'Public numbers for SMS', icon: Smartphone },

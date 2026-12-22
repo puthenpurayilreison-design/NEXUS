@@ -138,6 +138,19 @@ run_suite security 600
 start_host 4173 "$QA/d-widgets"
 run_suite ai_widgets 300
 
+# countdowns (a stand-in answers for TMDB) and the documents of the vault
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" count "* ]]; then
+  export NEXUS_TMDB_API="http://127.0.0.1:4199/3" NEXUS_TMDB_IMAGES="http://127.0.0.1:4199/img"
+  node mock_tmdb.mjs & TMDB_PID=$!
+  start_host 4173 "$QA/d-count"
+  run_suite count 500 1
+  kill "$TMDB_PID" 2>/dev/null || true
+fi
+start_host 4173 "$QA/d-documents"
+export NEXUS_DATA_DIR="$QA/d-documents"
+run_suite documents 400 1
+unset NEXUS_DATA_DIR
+
 # 3. qr studio
 start_host 4173 "$QA/d-qr"
 run_suite qr_real 600

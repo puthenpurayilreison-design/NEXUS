@@ -87,6 +87,15 @@ PNG files are optimised without loss by [oxipng](https://github.com/shssoichiro/
 [mozjpeg crate](https://github.com/kornelski/mozjpeg-rust) (IJG, BSD-3-Clause and zlib
 licences), linked statically into the engine.
 
+### Film data in NX COUNT
+
+Titles, dates, posters and pictures of films come from [TMDB](https://www.themoviedb.org), through its official API and
+with a key of the user's own. This product uses the TMDB API but is not endorsed or certified by TMDB. Nothing of TMDB
+is in this repository; answers are kept on the user's computer for at most 150 days.
+
+Time zones: [chrono-tz](https://github.com/chronotope/chrono-tz) (MIT / Apache-2.0) with the IANA time zone database
+(public domain).
+
 ### Science reference data
 
 `application/backend/nexus-core/data/science/` holds values with their source inside each

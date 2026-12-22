@@ -22,11 +22,18 @@ use when::Repeat;
 pub const CATEGORIES: &[&str] = &["birthday", "movie", "travel", "anniversary", "personal", "custom"];
 const MOST: usize = 500;
 const MOST_PICTURE: u64 = 40 * 1024 * 1024;
+/// A day without an hour is announced at nine in the morning, not at midnight.
+const MORNING_MS: i64 = 9 * 3_600_000;
 /// A reminder missed by more than this is not told any more.
 const LATE_MS: i64 = 36 * 3_600_000;
 
 fn invalid(m: impl Into<String>) -> NexusError {
     NexusError::Validation(m.into())
+}
+
+/// When a reminder is told, `minutes` before the moment `at`.
+fn bell(at: i64, minutes: i64, day: bool) -> i64 {
+    at - minutes * 60_000 + if day { MORNING_MS } else { 0 }
 }
 
 /// Another date that belongs to the same countdown, such as the way back.
@@ -226,7 +233,7 @@ impl Counts {
             _ => None,
         }
         .filter(|n| *n > 0);
-        let next_reminder_ms = p.reminders.iter().map(|m| c.at - m * 60_000).filter(|t| *t > now).min();
+        let next_reminder_ms = p.reminders.iter().map(|m| bell(c.at, *m, time.is_none())).filter(|t| *t > now).min();
         Some(Count {
             id: k.id,
             pinned: k.pinned,
@@ -398,20 +405,20 @@ impl Counts {
 
     /* ------------------------------------------------------------ reminders */
 
-    fn due(k: &Kept, now: i64) -> Vec<(String, i64, i64)> {
+    fn due(k: &Kept, now: i64) -> Vec<(String, i64, when::Coming)> {
         let p = &k.plan;
         let (Ok(first), Ok(repeat)) = (when::date(&p.date), Repeat::parse(&p.repeat)) else { return vec![] };
         let time = p.time.as_deref().and_then(|t| when::time(t).ok());
         let zone = p.zone.as_deref().and_then(|z| when::zone(z).ok());
         // Also the one that has just ended: NEXUS may have been closed on the day.
-        let mut out: Vec<(String, i64, i64)> = Vec::new();
+        let mut out: Vec<(String, i64, when::Coming)> = Vec::new();
         for back in [now - LATE_MS, now] {
             let Some(c) = when::next(first, time, zone, repeat, back) else { continue };
             for m in &p.reminders {
-                let at = c.at - m * 60_000;
+                let at = bell(c.at, *m, time.is_none());
                 let mark = format!("{}:{m}", c.at);
                 if at <= now && now - at < LATE_MS && !k.told.contains(&mark) && !out.iter().any(|(x, ..)| *x == mark) {
-                    out.push((mark, *m, c.at));
+                    out.push((mark, *m, c));
                 }
             }
         }
@@ -449,11 +456,11 @@ impl Counts {
             }
             self.mark(&k, due.iter().map(|(m, ..)| m.clone()).collect())?;
             // Several at once after a long time away: the nearest one says it all.
-            let Some((_, _, at)) = due.iter().min_by_key(|(_, m, _)| *m) else { continue };
+            let Some((_, _, c)) = due.iter().min_by_key(|(_, m, _)| *m) else { continue };
             let title = if k.plan.from_vault { "A document expires".to_owned() } else { k.plan.title.clone() };
-            let text = left(*at - now, k.plan.time.is_none());
+            let text = if c.until <= now { "The moment has passed".to_owned() } else { left(c.at - now, k.plan.time.is_none()) };
             self.db.push_notification("info", "count", &title, &text)?;
-            news.push(json!({ "id": k.id, "title": title, "text": text, "category": k.plan.category, "reached": *at <= now }));
+            news.push(json!({ "id": k.id, "title": title, "text": text, "category": k.plan.category, "reached": c.at <= now && c.until > now }));
         }
         let next = self.list()?.iter().filter_map(|c| c.next_reminder_ms).min();
         Ok(json!({ "news": news, "next_ms": next }))
@@ -590,6 +597,9 @@ mod tests {
         let (_d, c) = fresh();
         let own = c.save(None, plan("Mia", "2099-01-01")).unwrap();
         assert!(!c.follow_document(&own.id, Some("2098-01-01")).unwrap(), "not made from a document");
+        let day = c.save(None, Plan { reminders: vec![1440], ..plan("Giorno", "2099-01-02") }).unwrap();
+        assert_eq!(day.next_reminder_ms.unwrap(), day.target_ms - 15 * 3_600_000, "nine in the morning, the day before");
+        c.delete(&day.id).unwrap();
         let doc = c.save(None, Plan { from_vault: true, reminders: vec![0], ..plan("Scadenza passaporto", "2099-01-01") }).unwrap();
         assert!(c.follow_document(&doc.id, Some("2097-05-05")).unwrap());
         assert_eq!(c.get(&doc.id).unwrap().unwrap().plan.date, "2097-05-05");

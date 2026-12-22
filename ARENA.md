@@ -110,7 +110,9 @@ Percorsi da `application/frontend/src/`.
 | Converter, Compressor | `modules/FileConverter.tsx`, `modules/UniversalCompressor.tsx`, `modules/files/` | `converter.rs`, `compressor.rs`, `archives.rs` |
 | PDF Studio | `modules/PdfStudio.tsx`, `modules/pdf/` | `pdf_studio.rs` |
 | QR Studio | `modules/QrStudio.tsx`, `modules/qr/`, `styles/tools.css` | `qr.rs` |
+| NX COUNT | `modules/NxCount.tsx`, `modules/count/` (scene in `Scene.tsx`, l'orologio unico in `model.ts`), `styles/count.css` | `count.rs`, `count/when.rs` (fusi, ora legale, ricorrenze), `count/movies.rs` (TMDB) |
 | Private Vault | `modules/PrivateVault.tsx`, `modules/vault/` | `vault.rs` |
+| Private Vault › DOCUMENTS | `modules/vault/Documents.tsx`, `DocumentView.tsx`, `DocumentEditor.tsx`, `docs.ts`, `styles/documents.css` | `vault/documents.rs` |
 | System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` | `cleaner.rs` |
 | Settings | `modules/SettingsCenter.tsx` | `settings.rs` |
 | Settings › Sidebar (ordine, nomi, sottotitoli, sezioni) | `modules/settings/SidebarEditor.tsx`, `types/sidebar.ts` (`applyLayout`), `navItems.ts` (le pagine come escono), `styles/sidebar-editor.css` | `settings.rs` (`sidebar_layout`) |

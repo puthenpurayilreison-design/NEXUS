@@ -12,6 +12,9 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
 ## Dove siamo
 
 - **1.0.0.71 (Claude): materiali nuovi e un disegno per ogni strumento al lavoro.** Reison ha dato una lista di repository (vetro, squircle, number-flow, uPlot, ECharts, Lottie, wavesurfer…). Scelta: idee prese, codice scritto qui, nessuna dipendenza nuova. ECharts e Lottie pesano troppo, uPlot è un doppione dei nostri grafici, Mica l'aveva già esclusa lui.
+  - **Dentro anche NX COUNT e Private Vault › DOCUMENTS** (prompt di Reison "la vera 1.0.0.71"). Motore: `count.rs`, `count/`, `vault/documents.rs`; pagine: `modules/count/`, `modules/vault/Doc*`. Prove: `qa/count.mjs` (con `qa/mock_tmdb.mjs` al posto di TMDB) e `qa/documents.mjs` (alla fine cerca parole e immagini in chiaro in tutta la cartella dati).
+  - Regole nate da qui: un documento non passa mai da `/api/upload` (scrive in chiaro su disco); l'unico orologio dei conti è `everySecond`; una data che si ripete si calcola sempre dalla prima, mai dall'ultima.
+  - Non provato: TMDB vero (qui non è raggiungibile), le notifiche di Windows, un PC vero. OCR dei documenti: non fatto, i dati si scrivono a mano.
   - Non hanno ancora un disegno nuovo loro: Home, Compressor (ha la pressa 3D), QR Studio, NEXUS LIVE, Temp Mail, Temp Number, Settings. Dal piano della 1.0.0.67 restano 33 scene Living Art, icone e logo, foto 3D.
   - Prove locali: robot `qa/monkey.mjs` su Glassmorphism scuro 1280 e Classic chiaro 1440 (0 difetti), NEXUS scuro 1024 e Gold chiaro 390 (solo il velo voluto della lista chat e i messaggi dell'isola sopra la barra).
 

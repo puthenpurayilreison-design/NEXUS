@@ -5,7 +5,7 @@ import fs from 'fs'; import path from 'path';
 const BASE = process.env.BASE || 'http://127.0.0.1:4199'; const [log, only = ''] = process.argv.slice(2);
 const lib = fs.readFileSync(process.env.LIB || '../application/backend/nexus-core/src/lib.rs', 'utf8'); const from = lib.indexOf('pub async fn dispatch('); const src = lib.slice(from);
 const arms = [...src.matchAll(/^ {12}("[a-z_0-9]+"(?:\s*\|\s*"[a-z_0-9]+")*)\s*=>/gm)]; const cmds = [];
-arms.forEach((m, i) => { const body = src.slice(m.index, arms[i + 1]?.index ?? m.index + 4000); const keys = [...body.matchAll(/args\s*(?:\.get\("|\[")([a-z_]+)"/g)].map((x) => x[1]); for (const c of m[1].matchAll(/"([a-z_0-9]+)"/g)) cmds.push([c[1], [...new Set(keys)]]); });
+arms.forEach((m, i) => { const body = src.slice(m.index, arms[i + 1]?.index ?? m.index + 4000); const keys = [...body.matchAll(/(?:args\s*(?:\.get\("|\[")|need\(&args, ")([a-z_]+)"/g)].map((x) => x[1]); for (const c of m[1].matchAll(/"([a-z_0-9]+)"/g)) cmds.push([c[1], [...new Set(keys)]]); });
 // Not asked for: what opens windows of the system, downloads programs or stops this very engine.
 const SKIP = /^(open_|analyzer_open|media_install|analyzer_run_benchmark|cleaner_show)/;
 const dir = '/tmp/fz/files'; fs.mkdirSync(dir + '/vuota', { recursive: true }); const f = (n, b) => (fs.writeFileSync(path.join(dir, n), b), path.join(dir, n));

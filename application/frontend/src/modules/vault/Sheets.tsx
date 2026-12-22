@@ -65,8 +65,8 @@ export type Sheet = 'password' | 'key' | 'copy' | 'restore' | 'import' | 'catego
 const TITLES: Record<Sheet, [string, string]> = {
   password: ['Change the password', 'Your entries and the recovery key stay as they are.'],
   key: ['New recovery key', 'The old key stops working at once.'],
-  copy: ['Save a copy', 'One file with all your entries, locked with a password of its own.'],
-  restore: ['Restore a copy', 'Adds what is missing here. Entries you changed since then stay.'],
+  copy: ['Save a copy', 'One file with all your entries and documents, locked with a password of its own.'],
+  restore: ['Restore a copy', 'Adds the entries and documents missing here. What you changed since then stays.'],
   import: ['Import passwords', 'From the CSV file of Chrome, Edge, Firefox, Safari, Bitwarden and others.'],
   category: ['New category', 'It appears in the list beside your entries.'],
 };
@@ -148,7 +148,7 @@ export const Sheets: React.FC<{
         const staged = await stageWorkspaceFile(file);
         const r = await nexusRpc<{ restored_count: number; kept_count: number }>('vault_restore_backup', { backup_password: a, backup_path: staged.staged_path });
         await onChanged();
-        const entries = (n: number) => (n === 1 ? '1 entry' : `${n} entries`);
+        const entries = (n: number) => (n === 1 ? '1 thing' : `${n} things`);
         setDone(r.restored_count === 0 ? 'Everything in the copy is already here.' : `${entries(r.restored_count)} restored.${r.kept_count ? ` ${entries(r.kept_count)} here were the same or newer and stayed.` : ''}`);
       } else if (s === 'import' && logins) {
         const r = await nexusRpc<{ added: number; already_there: number }>('vault_import_items', {
