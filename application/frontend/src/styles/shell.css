@@ -1,5 +1,8 @@
 /* The frame: the bar on the left, the bar above, the colour of each page. */
 
+/* A <small> without a size of its own is four fifths of its text: next to small text that was 10 px. Never under 11. */
+small { font-size: max(11px, 0.8em); }
+
 /* ---- one colour for each page: its icon on the left and its title wear it ---- */
 [data-tool] { --tile-a: #5aa9ff; --tile-b: #1f6fe5; }
 [data-tool='ai'] { --tile-a: #c07bff; --tile-b: #6a4df0; }

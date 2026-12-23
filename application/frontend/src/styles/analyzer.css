@@ -273,7 +273,7 @@ html[data-user-motion-off='true'] .pc-stages li[data-state='now'] span::after { 
 .pc-live-list button:focus-visible { outline: 2px solid var(--focus-ring-color); }
 .pc-live-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
 .pc-live-list span { font-weight: 600; }
-.pc-live-list small { text-align: right; color: var(--text-muted); }
+.pc-live-list small { font-size: var(--t-2); text-align: right; color: var(--text-muted); }
 @media (max-width: 640px) { .pc-live { padding: 16px 12px; } .pc-live-map { height: 470px; } }
 /* Six views do not fit a phone: the strip scrolls, the page does not. */
 @media (max-width: 720px) {
