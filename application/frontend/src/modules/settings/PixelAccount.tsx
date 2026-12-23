@@ -38,8 +38,10 @@ export function PixelAccount() {
       <Row
         title={has === null ? 'Checking account…' : has ? 'Connected' : 'Send larger files'}
         note="Your key stays on this computer."
-      />
-      {has !== null && (
+      >
+        {has && <GlassButton size="sm" disabled={busy} onClick={() => void save()}>Disconnect</GlassButton>}
+      </Row>
+      {has === false && (
         <form
           className="acct-form"
           onSubmit={(e) => {
@@ -47,25 +49,21 @@ export function PixelAccount() {
             void save();
           }}
         >
-          {!has && (
-            <>
-              <label>
-                API key
-                <input
-                  data-testid="transfers-key"
-                  type="password"
-                  autoComplete="off"
-                  value={key}
-                  onChange={(e) => setKey(e.target.value)}
-                />
-              </label>
-              <button type="button" className="rw-btn" onClick={() => openExternalUrl('https://pixeldrain.com/user/api_keys')}>
-                Get a Pixeldrain key ↗
-              </button>
-            </>
-          )}
-          <GlassButton type="submit" disabled={busy || (!has && !key.trim())}>
-            {has ? 'Disconnect' : 'Connect Pixeldrain'}
+          <label>
+            API key
+            <input
+              data-testid="transfers-key"
+              type="password"
+              autoComplete="off"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+            />
+          </label>
+          <button type="button" className="rw-btn" onClick={() => openExternalUrl('https://pixeldrain.com/user/api_keys')}>
+            Get a Pixeldrain key ↗
+          </button>
+          <GlassButton type="submit" disabled={busy || !key.trim()}>
+            Connect Pixeldrain
           </GlassButton>
         </form>
       )}
