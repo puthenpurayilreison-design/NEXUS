@@ -2,6 +2,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
+import { WholePage } from './components/GlassUI';
 import { applyPlatformAttributes } from './platform';
 import './styles/tokens.css';
 import './styles/font.css';
@@ -40,6 +41,8 @@ applyPlatformAttributes();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <WholePage>
+      <App />
+    </WholePage>
   </React.StrictMode>
 );

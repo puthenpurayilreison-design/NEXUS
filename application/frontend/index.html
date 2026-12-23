@@ -99,6 +99,7 @@
         color: var(--text-muted, #94A3B8);
         animation: nexusEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both;
       }
+      .nexus-boot-again { margin-top: 26px; min-height: 42px; padding: 0 24px; border: 0; border-radius: 12px; font: 600 15px/1 "Inter Variable", -apple-system, "Segoe UI", sans-serif; color: #fff; background: #0b63ce; cursor: pointer; }
       html[data-nexus-theme='gold'] { --boot-glow: rgba(212, 175, 95, 0.12); --boot-shade: rgba(120, 88, 30, 0.4); }
       html[data-nexus-theme='classic'] { --boot-glow: transparent; --boot-shade: rgba(0, 0, 0, 0.22); }
       html[data-boot-still] .nexus-boot-splash * { animation: none !important; }
@@ -122,6 +123,25 @@
         <div class="nexus-boot-sub">Desktop Utility Suite</div>
       </div>
     </div>
+    <script>
+      // A piece of the page did not arrive before there was a page: after an update a phone may still ask for the
+      // files of before. Read it again once (`utils/missing.ts` keeps the same note), then say it in words.
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (!t || !(t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet')) || !document.querySelector('.nexus-boot-splash')) return;
+        try {
+          var last = Number(sessionStorage.getItem('nexus.piece.again') || 0);
+          if (Date.now() - last > 60000) { sessionStorage.setItem('nexus.piece.again', String(Date.now())); location.reload(); return; }
+        } catch (x) {}
+        var sub = document.querySelector('.nexus-boot-sub');
+        if (!sub || document.querySelector('.nexus-boot-again')) return;
+        sub.textContent = 'A part of NEXUS did not arrive';
+        var b = document.createElement('button');
+        b.className = 'nexus-boot-again'; b.type = 'button'; b.textContent = 'Try again';
+        b.onclick = function () { location.reload(); };
+        sub.after(b); b.focus();
+      }, true);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

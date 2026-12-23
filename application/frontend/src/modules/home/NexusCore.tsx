@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useState } from 'react';
 import type { AppSettings, SystemSpecs } from '../../types/nexus';
 import { useLaSettings } from '../../livingArt/laSettings';
 import { AnimatedNumber, useElementSize } from '../../components/motionKit';
+import { Quiet } from '../../components/GlassUI';
 import type { Metric, MetricId } from './model';
 import { uptime } from './model';
 import { LANG } from '../../utils/lang';
@@ -104,7 +105,7 @@ export const NexusCore: React.FC<{
         )}
         <div ref={ref} className="home-core-art">
           {artOn ? (
-            <Suspense fallback={<ArtPlace />}><LivingArtStage settings={settings} /></Suspense>
+            <Quiet instead={<ArtPlace />}><Suspense fallback={<ArtPlace />}><LivingArtStage settings={settings} /></Suspense></Quiet>
           ) : (
             <div className="home-core-number" aria-hidden="true">
               <AnimatedNumber

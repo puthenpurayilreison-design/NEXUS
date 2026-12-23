@@ -16,6 +16,7 @@ import NEXUS_MARK from '../assets/nexus-mark.png';
 import { formatBytes as clientFormatBytes } from '../api/client';
 import { isMotionDisabled, NX_SNAP, NX_SPRING } from '../utils/motion';
 import { lastPress } from '../utils/pointerLight';
+import { isMissing, readAgain } from '../utils/missing';
 import { takeZoom } from '../utils/zoom';
 import { LiveChart } from './LiveChart';
 
@@ -2039,6 +2040,50 @@ interface ErrorBoundaryState {
   errorMessage: string;
 }
 
+/** For what is not needed to go on (the living background, the About window): if it fails, it is not there. */
+export class Quiet extends React.Component<{ wanted?: boolean; instead?: React.ReactNode; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  // Asked for by name, it is worth reading the page again.
+  componentDidCatch(e: Error) {
+    if (this.props.wanted && isMissing(e)) readAgain();
+  }
+  componentDidUpdate(before: { wanted?: boolean }) {
+    if (this.state.failed && this.props.wanted && !before.wanted) this.setState({ failed: false });
+  }
+  render() {
+    return this.state.failed ? (this.props.instead ?? null) : this.props.children;
+  }
+}
+
+/** Around the whole page: whatever breaks, there is a window with words and a way back, never an empty one. */
+export class WholePage extends React.Component<{ children: React.ReactNode }, { why: string | null }> {
+  state: { why: string | null } = { why: null };
+  static getDerivedStateFromError(e: Error) {
+    return { why: e?.message || 'Unknown' };
+  }
+  componentDidCatch(e: Error) {
+    if (isMissing(e)) readAgain();
+  }
+  render() {
+    if (this.state.why === null) return this.props.children;
+    return (
+      <main className="nx-stopped" data-testid="whole-page-stopped" role="alert">
+        <img src={NEXUS_MARK} alt="" width={64} height={64} />
+        <h1>NEXUS has to start again</h1>
+        <p>Your files, lists and downloads are as they were.</p>
+        <button type="button" className="rw-btn" data-main autoFocus onClick={() => window.location.reload()}>Start again</button>
+        <details>
+          <summary>What happened</summary>
+          {this.state.why}
+        </details>
+      </main>
+    );
+  }
+}
+
 export class ModuleErrorBoundary extends React.Component<
   { moduleKey: string; children: React.ReactNode },
   ErrorBoundaryState
@@ -2053,6 +2098,10 @@ export class ModuleErrorBoundary extends React.Component<
       hasError: true,
       errorMessage: error?.message || 'Unexpected rendering error in module.',
     };
+  }
+
+  componentDidCatch(e: Error) {
+    if (isMissing(e)) readAgain();
   }
 
   componentDidUpdate(prevProps: { moduleKey: string }) {
@@ -2074,7 +2123,7 @@ export class ModuleErrorBoundary extends React.Component<
           </div>
           <div className="space-y-1">
             <h3 className="text-base font-bold">This page stopped</h3>
-            <p className="text-sm text-[var(--text-secondary)]">Your files and lists are as they were. Open it again; the rest of NEXUS goes on.</p>
+            <p className="text-sm text-[var(--text-secondary)]">{isMissing(this.state.errorMessage) ? 'A part of it did not arrive. NEXUS may have been updated or closed.' : 'Your files and lists are as they were. Open it again; the rest of NEXUS goes on.'}</p>
             <details className="text-xs text-[var(--text-muted)] break-words">
               <summary>What happened</summary>
               {this.state.errorMessage}
@@ -2083,7 +2132,7 @@ export class ModuleErrorBoundary extends React.Component<
           <GlassButton
             variant="primary"
             size="sm"
-            onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+            onClick={() => (isMissing(this.state.errorMessage) ? window.location.reload() : this.setState({ hasError: false, errorMessage: '' }))}
           >
             <RefreshCw className="w-3.5 h-3.5" /> Open it again
           </GlassButton>

@@ -32,6 +32,8 @@ use crate::tempmail::security::is_private_or_loopback_host;
 const MAX_REMOTE_BODY_BYTES: u64 = 25 * 1024 * 1024;
 /// Largest playlist/EPG body accepted from local files (50 MB).
 const MAX_FILE_BODY_BYTES: u64 = 50 * 1024 * 1024;
+/// A guide packed with gzip, once it is open.
+const MAX_UNPACKED_BYTES: u64 = 200 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
 const FETCH_TIMEOUT_SECS: u64 = 30;
 const HEALTH_PROBE_TIMEOUT_SECS: u64 = 12;
@@ -193,26 +195,19 @@ async fn fetch_bytes_limited(
     Ok(out)
 }
 
-/// Decode bytes as text: UTF-16 BOM first, then UTF-8 (lossless when valid,
-/// lossy otherwise) — M3U playlists in the wild use all of these.
+/// Lists and guides as they are in the wild: packed with gzip or not, UTF-8, UTF-16, or the
+/// alphabet of old Windows, where "Città" is no valid UTF-8.
 pub fn decode_playlist_bytes(bytes: &[u8]) -> String {
-    if bytes.starts_with(&[0xFF, 0xFE]) {
-        String::from_utf16_lossy(
-            &bytes[2..]
-                .chunks(2)
-                .map(|c| u16::from_le_bytes([c[0], *c.get(1).unwrap_or(&0)]))
-                .collect::<Vec<u16>>(),
-        )
-    } else if bytes.starts_with(&[0xFE, 0xFF]) {
-        String::from_utf16_lossy(
-            &bytes[2..]
-                .chunks(2)
-                .map(|c| u16::from_be_bytes([c[0], *c.get(1).unwrap_or(&0)]))
-                .collect::<Vec<u16>>(),
-        )
-    } else {
-        String::from_utf8_lossy(bytes).into_owned()
+    use std::io::Read;
+    if bytes.starts_with(&[0x1F, 0x8B]) {
+        let mut open = Vec::new();
+        // What is unpacked before an error is still a good part of the guide.
+        let _ = flate2::read::MultiGzDecoder::new(bytes)
+            .take(MAX_UNPACKED_BYTES)
+            .read_to_end(&mut open);
+        return crate::documents::decode(&open);
     }
+    crate::documents::decode(bytes)
 }
 
 // ---------------------------------------------------------------------------
@@ -232,13 +227,35 @@ pub struct M3uEntry {
 }
 
 fn parse_extinf_attr_value(line: &str, key: &str) -> Option<String> {
-    // attribute="value" — tolerant of spaces and case.
+    // attribute="value" or attribute='value' — tolerant of spaces and case.
     let lower = line.to_ascii_lowercase();
-    let pat = format!("{}=\"", key.to_ascii_lowercase());
+    let pat = format!("{}=", key.to_ascii_lowercase());
     let start = lower.find(&pat)? + pat.len();
-    let rest = &line[start..];
-    let end = rest.find('"')?;
+    let quote = line[start..]
+        .chars()
+        .next()
+        .filter(|c| matches!(c, '"' | '\''))?;
+    let rest = &line[start + 1..];
+    let end = rest.find(quote)?;
     Some(rest[..end].trim().to_string())
+}
+
+/// Where the name of the channel begins: after the first comma that is not inside a value.
+/// `group-title="News, Italy"` has one of its own. Where the quotes do not close, the last
+/// comma is the best guess.
+fn name_comma(line: &str) -> Option<usize> {
+    let mut inside: Option<char> = None;
+    let mut before = ' ';
+    for (i, c) in line.char_indices() {
+        match (inside, c) {
+            (Some(q), _) if c == q => inside = None,
+            (None, '"' | '\'') if before == '=' => inside = Some(c),
+            (None, ',') => return Some(i),
+            _ => {}
+        }
+        before = c;
+    }
+    line.rfind(',')
 }
 
 /// Parse a text M3U/M3U8 into entries. Malformed lines are skipped and
@@ -257,8 +274,11 @@ pub fn parse_m3u_text(text: &str) -> (Vec<M3uEntry>, Vec<(usize, String)>) {
         if line.is_empty() {
             continue;
         }
-        if line.starts_with("#EXTINF:") {
-            let comma = match line.find(',') {
+        if line
+            .get(..8)
+            .is_some_and(|s| s.eq_ignore_ascii_case("#EXTINF:"))
+        {
+            let comma = match name_comma(line) {
                 Some(c) => c,
                 None => {
                     report.push((line_no, "#EXTINF without comma/name".into()));
@@ -377,8 +397,11 @@ fn parse_xmltv_time(raw: &str) -> Option<String> {
             None if rest.len() >= 4 => (rest.get(0..2)?, rest.get(2..4)),
             None => (rest, None),
         };
-        let oh: i32 = oh_str.parse().ok()?;
-        let om: i32 = om_str.and_then(|v| v.parse().ok()).unwrap_or(0);
+        let oh: i32 = oh_str.parse().ok().filter(|h| (0..=15).contains(h))?;
+        let om: i32 = om_str
+            .and_then(|v| v.parse().ok())
+            .filter(|m| (0..60).contains(m))
+            .unwrap_or(0);
         sign * (oh * 3600 + om * 60)
     } else {
         0
@@ -2595,6 +2618,45 @@ mod r31_live_tests {
         assert_eq!(entries[0].logo_url.as_deref(), Some("http://l/1.png"));
         assert!(entries[1].url.contains('?'), "query string must survive");
         assert_eq!(entries[1].country.as_deref(), Some("IT"));
+    }
+
+    #[test]
+    fn names_and_letters_of_real_lists_come_out_right() {
+        let text = "\u{feff}#EXTM3U\r\n\
+            #EXTINF:-1 tvg-id=\"rai1.it\" group-title=\"News, Italy\" tvg-logo=\"http://a.b/x,y.png\",Rai 1, HD\r\n\
+            http://a.b/1\r\n\
+            #extinf:-1 group-title='Sport, live',L'altro canale\r\nhttp://a.b/2\r\n\
+            #EXTINF:-1 group-title=\"open, Broken name\r\nhttp://a.b/3\r\n";
+        let (e, report) = parse_m3u_text(&decode_playlist_bytes(text.as_bytes()));
+        assert!(report.is_empty(), "{report:?}");
+        let got: Vec<_> = e
+            .iter()
+            .map(|x| (x.name.as_str(), x.group.as_deref()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("Rai 1, HD", Some("News, Italy")),
+                ("L'altro canale", Some("Sport, live")),
+                ("Broken name", None)
+            ]
+        );
+        assert_eq!(e[0].logo_url.as_deref(), Some("http://a.b/x,y.png"));
+        // Old Windows letters, and a list packed with gzip.
+        assert_eq!(decode_playlist_bytes(b"Citt\xe0 perch\xe9"), "Città perché");
+        let mut z = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        std::io::Write::write_all(&mut z, "Città".as_bytes()).unwrap();
+        assert_eq!(decode_playlist_bytes(&z.finish().unwrap()), "Città");
+    }
+
+    #[test]
+    fn an_absurd_time_zone_in_a_guide_is_left_out() {
+        assert_eq!(parse_xmltv_time("20260101120000 +99999999"), None);
+        assert_eq!(parse_xmltv_time("20260101120000 +2000000000:00"), None);
+        assert_eq!(
+            parse_xmltv_time("20260101120000 +0130").unwrap(),
+            "2026-01-01T10:30:00+00:00"
+        );
     }
 
     #[test]

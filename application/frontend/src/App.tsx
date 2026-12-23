@@ -48,6 +48,7 @@ import {
   APPLE_SPRING_SIDEBAR,
   GlassModal,
   ModuleErrorBoundary,
+  Quiet,
   NexusLogoMark,
   ToolCascadeStage,
   isDialogOpen,
@@ -1557,9 +1558,11 @@ export const App: React.FC = () => {
       {/* About NEXUS & Credits Modal */}
       <Shortcuts open={keysOpen} onClose={() => setKeysOpen(false)} />
       {(aboutNear || aboutOpen) && (
-        <Suspense fallback={null}>
-          <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
-        </Suspense>
+        <Quiet wanted={aboutOpen}>
+          <Suspense fallback={null}>
+            <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+          </Suspense>
+        </Quiet>
       )}
 
       {/* ═══ NEX-6 Mobile Bottom Tab Bar (< lg) — glass slidable nav, REISON VISION mobile ═══ */}

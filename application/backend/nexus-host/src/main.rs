@@ -848,6 +848,16 @@ async fn serve_embedded_asset(uri: Uri) -> Response {
             .unwrap();
     }
 
+    // A page of the version before asks for a piece that is not there any more: say so. With the
+    // start page in its place the browser would try to run HTML.
+    if req_path.starts_with("/assets/") {
+        return Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(Body::from("This part belongs to another version of NEXUS."))
+            .unwrap();
+    }
+
     // SPA fallback to embedded index.html
     if let Some((_, mime, bytes)) = EMBEDDED_ASSETS.iter().find(|(r, _, _)| *r == "/index.html") {
         return Response::builder()
