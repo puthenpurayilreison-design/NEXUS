@@ -1,11 +1,11 @@
 /** Private Vault › DOCUMENTS: one document. Its pages, large and with zoom, and beside them what is written on it. */
 import { Busy } from '../../components/sea';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarClock, ChevronLeft, CircleAlert, Copy, Download, Eye, EyeOff, FileImage, FlipHorizontal2, ImagePlus, Minus, Pencil, Plus, Replace, RotateCw, Star, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarClock, ChevronLeft, ChevronRight, CircleAlert, Copy, Download, Eye, EyeOff, FileImage, FlipHorizontal2, ImagePlus, Minus, Pencil, Plus, Replace, RotateCw, Star, Trash2 } from 'lucide-react';
 import { ActionMenu, type MenuAction } from '../../components/ActionMenu';
 import { GlassButton } from '../../components/GlassUI';
 import { isMotionDisabled } from '../../utils/motion';
-import { dayOf, expiryOf, usePicture, type Doc, type Page, type Side } from './docs';
+import { dayOf, expiryOf, kindOf, usePicture, wordFor, type Doc, type Page, type Side } from './docs';
 import { LANG } from '../../utils/lang';
 
 const nameOf = (p: Page, i: number) => (p.side === 'front' ? 'Front' : p.side === 'back' ? 'Back' : `Page ${i + 1}`);
@@ -15,10 +15,26 @@ const Thumb: React.FC<{ doc: string; page: Page }> = ({ doc, page }) => {
   return url ? <img src={url} alt="" draggable={false} /> : wrong ? <CircleAlert className="w-4 h-4" /> : <i />;
 };
 
+/** One side of what is on the table: the small picture at once, the whole one as soon as it is there. */
+const Face: React.FC<{ doc: Doc; page: Page | undefined; at: number; back: boolean; now: boolean; onReady: () => void }> = ({ doc, page, at, back, now, onReady }) => {
+  const { url, wrong } = usePicture(doc.id, page?.id, false);
+  const small = usePicture(doc.id, page?.id, true);
+  const shown = url ?? small.url;
+  return (
+    <div className="dc-side" data-back={back || undefined} data-now={now || undefined} aria-hidden={!now}>
+      {page && (shown ? <img className="dc-sheet" key={page.id} src={shown} alt={now ? `${doc.facts.name}, ${nameOf(page, at)}` : ''} draggable={false} onLoad={onReady} style={{ aspectRatio: `${page.width} / ${page.height}` }} /> : wrong ? <p className="vt-none">{wrong}</p> : <span className="dc-ghost" style={{ aspectRatio: `${page.width} / ${page.height}` }} aria-label="Opening" />)}
+    </div>
+  );
+};
+
 const MOST = 8;
-const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) => void; onFlip: () => void }> = ({ doc, page, at, onStep, onFlip }) => {
-  const { url, wrong } = usePicture(doc.id, page.id, false);
-  const small = usePicture(doc.id, page.id, true);
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+/** `other`: the side behind this one. `blank`: the empty back of a card that has only a front. `from`: where the card was in the list. */
+const Viewer: React.FC<{ doc: Doc; page: Page; at: number; other?: Page; canBlank: boolean; blank: boolean; from: DOMRect | null; busy: boolean; onStep: (by: number) => void; onFlip: () => void; onAddBack: () => void }> = ({ doc, page, at, other, canBlank, blank, from: came, busy, onStep, onFlip, onAddBack }) => {
+  const turns = Boolean(other) || canBlank;
+  const behind = blank || page.side === 'back';
+  // The two sides are both on the table, back to back: only the angle changes. A page that is no side lies on the front.
+  const frontPage = page.side === 'back' ? other : page, backPage = page.side === 'back' ? page : other;
   const stage = useRef<HTMLDivElement>(null);
   const view = useRef({ k: 1, x: 0, y: 0 });
   const [k, setK] = useState(1);
@@ -29,9 +45,15 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) 
   const hold = useRef(new Map<number, { x: number; y: number }>());
 
   const draw = useCallback((smooth = false) => {
-    const el = stage.current, img = el?.querySelector<HTMLElement>('.dc-sheet');
-    if (!el || !img) return;
+    const el = stage.current, img = el?.querySelector<HTMLElement>('.dc-side[data-now] .dc-sheet');
+    if (!el) return;
     const v = view.current;
+    // The side behind lies flat, as it was put down.
+    for (const x of el.querySelectorAll<HTMLElement>('.dc-side:not([data-now]) .dc-sheet')) x.style.transform = 'none';
+    if (!img) {
+      setK(v.k);
+      return;
+    }
     // The page never leaves the window: half of what sticks out is as far as it goes.
     const across = turned.current % 2 !== 0;
     // On its side it has to fit again.
@@ -58,29 +80,48 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) 
     turned.current = 0;
     setTurn(0);
     draw();
-  }, [page.id, draw]);
+  }, [page.id, blank, draw]);
   const first = useRef(true);
   useEffect(() => {
     view.current = { k: 1, x: 0, y: 0 };
     draw(true);
   }, [turn, draw]);
-  // A card turns over between its two sides; other pages come in from the side they are on.
-  const was = useRef({ side: page.side, at });
+  // Other pages come in from the side they are on. The turn itself is a transition of the angle (documents.css): pressed
+  // again half-way, it goes back from where it is. The card comes a little off the table while it turns.
+  const was = useRef({ side: page.side, at, blank });
+  const lift = useRef<HTMLDivElement>(null);
+  const moving = useRef<Animation | null>(null);
+  const flat = was.current.at !== at && !(was.current.side && page.side && was.current.side !== page.side);
   useEffect(() => {
     const b = was.current;
-    was.current = { side: page.side, at };
+    was.current = { side: page.side, at, blank };
     if (first.current) {
       first.current = false;
       return;
     }
-    const el = stage.current?.querySelector('.dc-turn');
+    const el = lift.current;
     if (!el || isMotionDisabled()) return;
-    const way = at >= b.at ? 1 : -1;
-    if (b.side && page.side && b.side !== page.side) el.animate([{ transform: `rotateY(${way * -88}deg) scale(0.94)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-    else el.animate([{ transform: `translateX(${way * 46}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    const way = at >= b.at ? 1 : -1, turned = b.blank !== blank || (b.side && page.side && b.side !== page.side);
+    moving.current?.cancel();
+    moving.current = turned
+      ? el.animate([{ transform: 'none' }, { transform: 'translateY(-7px) scale(0.955)', offset: 0.42 }, { transform: 'none' }], { duration: 640, easing: 'ease-in-out' })
+      : el.animate([{ transform: `translateX(${way * 46}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: EASE });
     // Only another page does this, not a new order of the same ones.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page.id]);
+  }, [page.id, blank]);
+  // The card that was pressed in the list grows into this one.
+  const grown = useRef(false);
+  const landed = () => {
+    draw();
+    const el = lift.current, img = stage.current?.querySelector<HTMLElement>('.dc-side[data-now] .dc-sheet');
+    if (grown.current || !el || !img) return;
+    grown.current = true;
+    if (!came || isMotionDisabled()) return;
+    const r = img.getBoundingClientRect(), s = stage.current!.getBoundingClientRect();
+    if (!r.width || !came.width) return;
+    const x = came.left + came.width / 2 - (s.left + s.width / 2), y = came.top + came.height / 2 - (s.top + s.height / 2), k = Math.min(came.width / r.width, came.height / r.height);
+    moving.current = el.animate([{ transform: `translate(${x}px, ${y}px) scale(${k})` }, { transform: 'none' }], { duration: 420, easing: EASE });
+  };
   const from = (x: number, y: number) => {
     const r = stage.current!.getBoundingClientRect();
     return [x - r.left - r.width / 2, y - r.top - r.height / 2] as const;
@@ -116,14 +157,21 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) 
     }
     hold.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
-  const let_ = (e: React.PointerEvent) => hold.current.delete(e.pointerId);
+  /** A press that did not move turns the card over, when it lies whole on the table. */
+  const press = useRef<{ x: number; y: number; t: number } | null>(null);
+  const let_ = (e: React.PointerEvent) => {
+    hold.current.delete(e.pointerId);
+    const p = press.current;
+    press.current = null;
+    if (e.type === 'pointerup' && p && turns && view.current.k === 1 && !(e.target as HTMLElement).closest('button') && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6 && performance.now() - p.t < 500) onFlip();
+  };
   const key = (e: React.KeyboardEvent) => {
     const v = view.current;
     if (e.key === '+' || e.key === '=') zoom(v.k * 1.4, 0, 0, true);
     else if (e.key === '-') zoom(v.k / 1.4, 0, 0, true);
     else if (e.key === '0') zoom(1, 0, 0, true);
     else if (e.key.toLowerCase() === 'r') setTurn((n) => n + 1);
-    else if (e.key.toLowerCase() === 'f') onFlip();
+    else if (e.key.toLowerCase() === 'f' || ((e.key === 'Enter' || e.key === ' ') && turns && e.target === e.currentTarget)) onFlip();
     else if (v.k > 1 && e.key.startsWith('Arrow')) {
       v.x += e.key === 'ArrowLeft' ? 60 : e.key === 'ArrowRight' ? -60 : 0;
       v.y += e.key === 'ArrowUp' ? 60 : e.key === 'ArrowDown' ? -60 : 0;
@@ -133,27 +181,52 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) 
     else return;
     e.preventDefault();
   };
-  const shown = url ?? small.url;
+  const n = doc.pages.length, where = blank ? 'Back' : nameOf(page, at);
   return (
-    <div className="dc-stage" data-zoomed={k > 1}>
+    <div className="dc-stage" data-zoomed={k > 1} data-turns={turns || undefined}>
       <div
         ref={stage}
         className="dc-pan"
         tabIndex={0}
         role="group"
-        aria-label={`${nameOf(page, at)}. Plus and minus change the size.`}
+        aria-label={`${where}. ${turns ? 'Enter turns it over. ' : ''}Plus and minus change the size.`}
         data-testid="doc-stage"
         onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('button')) return;
           e.currentTarget.setPointerCapture(e.pointerId);
+          press.current = hold.current.size ? null : { x: e.clientX, y: e.clientY, t: performance.now() };
           hold.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }}
         onPointerMove={move}
         onPointerUp={let_}
         onPointerCancel={let_}
-        onDoubleClick={(e) => (k > 1 ? zoom(1, 0, 0, true) : zoom(2.6, ...from(e.clientX, e.clientY), true))}
+        onDoubleClick={(e) => (turns && k === 1 ? undefined : k > 1 ? zoom(1, 0, 0, true) : zoom(2.6, ...from(e.clientX, e.clientY), true))}
         onKeyDown={key}
       >
-        <div className="dc-turn">{shown ? <img className="dc-sheet" key={page.id} src={shown} alt={`${doc.facts.name}, ${nameOf(page, at)}`} draggable={false} onLoad={() => draw()} style={{ aspectRatio: `${page.width} / ${page.height}` }} /> : wrong ? <p className="vt-none">{wrong}</p> : <Busy size={24} />}</div>
+        <div ref={lift} className="dc-lift">
+          <div className="dc-turn" data-over={behind || undefined} data-flat={flat || undefined} data-testid="doc-card-3d">
+            <Face doc={doc} page={frontPage} at={frontPage ? doc.pages.indexOf(frontPage) : 0} back={false} now={!behind} onReady={landed} />
+            {(backPage || canBlank) && (backPage ? <Face doc={doc} page={backPage} at={doc.pages.indexOf(backPage)} back now={behind} onReady={landed} /> : (
+              <div className="dc-side" data-back data-now={behind || undefined} aria-hidden={!behind}><button type="button" className="dc-missing" style={{ aspectRatio: `${page.width} / ${page.height}` }} tabIndex={behind ? 0 : -1} disabled={busy} onClick={onAddBack} data-testid="doc-add-back"><ImagePlus className="w-7 h-7" strokeWidth={1.5} /><strong>No picture of the back</strong><span>Add it</span></button></div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="dc-where" role="group" aria-label="What is shown">
+        {turns ? (
+          <>
+            <button type="button" aria-pressed={!behind} onClick={() => behind && onFlip()} data-testid="doc-show-front">Front</button>
+            <button type="button" aria-pressed={behind} onClick={() => !behind && onFlip()} data-testid="doc-show-back">Back</button>
+          </>
+        ) : null}
+        {n > (turns ? 2 : 1) && (
+          <>
+            <button type="button" aria-label="Page before" title="Page before (←)" onClick={() => onStep(-1)}><ChevronLeft size={16} /></button>
+            <span aria-hidden="true">{at + 1} of {n}</span>
+            <button type="button" aria-label="Next page" title="Next page (→)" onClick={() => onStep(1)} data-testid="doc-next-page"><ChevronRight size={16} /></button>
+          </>
+        )}
+        <output className="sr-only" aria-live="polite">{where}{n > 1 ? `, ${at + 1} of ${n}` : ''}</output>
       </div>
       <div className="dc-zoom">
         <button type="button" aria-label="Turn it" title="Turn it (R)" data-testid="doc-turn" onClick={() => setTurn((n) => n + 1)}><RotateCw size={15} /></button>
@@ -166,7 +239,8 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; onStep: (by: number) 
 };
 
 export interface PageJobs {
-  add: () => void;
+  /** new pages; `back`: what is chosen is the back of the card */
+  add: (back?: boolean) => void;
   replace: (page: string) => void;
   arrange: (pages: [string, Side][]) => void;
   remove: (page: Page, name: string) => void;
@@ -184,7 +258,9 @@ export const DocumentView: React.FC<{
   onFavorite: () => void;
   onDelete: () => void;
   onCount: () => void;
-}> = ({ doc, hidden, busy, jobs, onBack, onCopy, onEdit, onFavorite, onDelete, onCount }) => {
+  /** where its card was in the list */
+  from: DOMRect | null;
+}> = ({ doc, hidden, busy, jobs, from, onBack, onCopy, onEdit, onFavorite, onDelete, onCount }) => {
   const f = doc.facts;
   const [pick, setPick] = useState(doc.pages[0]?.id ?? '');
   const [open, setOpen] = useState(!hidden);
@@ -201,6 +277,13 @@ export const DocumentView: React.FC<{
   const page = doc.pages[at];
   const expiry = expiryOf(f);
   const other = page?.side ? doc.pages.find((p) => p.side && p.side !== page.side) : undefined;
+
+  // A card that has a front and nothing behind it can be turned over all the same: there the back is asked for.
+  const canBlank = Boolean(page) && !other && page.side === 'front' && Boolean(kindOf(f.category).card);
+  const [empty, setEmpty] = useState(false);
+  const blank = canBlank && empty;
+  const choose = (id: string) => (setEmpty(false), setPick(id));
+  const flip = () => (other ? choose(other.id) : canBlank && setEmpty((x) => !x));
 
   const order = (list: Page[]) => jobs.arrange(list.map((p) => [p.id, p.side]));
   const shift = (from: number, to: number) => {
@@ -223,13 +306,13 @@ export const DocumentView: React.FC<{
 
   const facts: { label: string; value: string; secret?: boolean }[] = [
     { label: 'Whose', value: f.holder },
-    { label: 'First name', value: f.first_name },
-    { label: 'Last name', value: f.last_name },
-    { label: 'Number', value: f.number, secret: true },
-    { label: 'Born', value: f.born ? dayOf(f.born) : '', secret: true },
-    { label: 'Issued by', value: f.issuer },
-    { label: 'Issued', value: f.issued ? dayOf(f.issued) : '' },
-    { label: 'Expires', value: f.expires ? dayOf(f.expires) : '' },
+    { label: wordFor(f.category, 'first_name'), value: f.first_name },
+    { label: wordFor(f.category, 'last_name'), value: f.last_name },
+    { label: wordFor(f.category, 'number'), value: f.number, secret: true },
+    { label: wordFor(f.category, 'born'), value: f.born ? dayOf(f.born) : '', secret: true },
+    { label: wordFor(f.category, 'issuer'), value: f.issuer },
+    { label: wordFor(f.category, 'issued'), value: f.issued ? dayOf(f.issued) : '' },
+    { label: wordFor(f.category, 'expires'), value: f.expires ? dayOf(f.expires) : '' },
     ...f.fields.map(([label, value]) => ({ label: label || 'Fact', value, secret: true })),
   ].filter((r) => r.value);
 
@@ -251,8 +334,8 @@ export const DocumentView: React.FC<{
       </header>
       <div className="dc-both">
         <div className="dc-pages">
-          {page ? <Viewer doc={doc} page={page} at={at} onStep={(by) => setPick(doc.pages[(at + by + n) % n].id)} onFlip={() => other && setPick(other.id)} /> : (
-            <button type="button" className="dc-none" onClick={jobs.add} disabled={busy}><ImagePlus className="w-7 h-7" strokeWidth={1.5} /><strong>No picture yet</strong><span>Add photos of it, or a PDF.</span></button>
+          {page ? <Viewer doc={doc} page={page} at={at} other={other} canBlank={canBlank} blank={blank} from={from} busy={busy} onStep={(by) => n > 1 && choose(doc.pages[(at + by + n) % n].id)} onFlip={flip} onAddBack={() => jobs.add(true)} /> : (
+            <button type="button" className="dc-none" onClick={() => jobs.add()} disabled={busy}><ImagePlus className="w-7 h-7" strokeWidth={1.5} /><strong>No picture yet</strong><span>Add photos of it, or a PDF.</span></button>
           )}
           {n > 0 && (
             <div className="dc-strip">
@@ -265,7 +348,7 @@ export const DocumentView: React.FC<{
                   data-held={held === p.id || undefined}
                   data-testid="doc-page"
                   draggable={n > 1}
-                  onClick={() => setPick(p.id)}
+                  onClick={() => choose(p.id)}
                   onDragStart={(e) => (e.dataTransfer.setData('text/plain', nameOf(p, i)), setHeld(p.id))}
                   onDragEnd={() => setHeld(null)}
                   onDragOver={(e) => held && e.preventDefault()}
@@ -280,8 +363,8 @@ export const DocumentView: React.FC<{
                   <span>{nameOf(p, i)}</span>
                 </button>
               ))}
-              <button type="button" onClick={jobs.add} disabled={busy || n >= 40} aria-label="Add pages" title="Add pages" data-testid="doc-add-pages">{busy ? <Busy size={20} /> : <Plus className="w-5 h-5" />}</button>
-              {other && <button type="button" className="nx-icon-btn dc-flip" aria-label="Turn it over" title="Turn it over (F)" data-testid="doc-flip" onClick={() => setPick(other.id)}><FlipHorizontal2 className="w-4 h-4" /></button>}
+              <button type="button" onClick={() => jobs.add()} disabled={busy || n >= 40} aria-label="Add pages" title="Add pages" data-testid="doc-add-pages">{busy ? <Busy size={20} /> : <Plus className="w-5 h-5" />}</button>
+              {(other || canBlank) && <button type="button" className="nx-icon-btn dc-flip" aria-label="Turn it over" title="Turn it over (F)" data-testid="doc-flip" onClick={flip}><FlipHorizontal2 className="w-4 h-4" /></button>}
               {page && <ActionMenu label={`More for ${nameOf(page, at)}`} actions={pageMenu} testId="doc-page-more" />}
             </div>
           )}
@@ -299,7 +382,7 @@ export const DocumentView: React.FC<{
               {facts.map((r, i) => (
                 <div key={i}>
                   <dt>{r.label}</dt>
-                  <dd>{r.secret && !open ? '••••••••' : r.value}</dd>
+                  <dd key={r.secret ? String(open) : 'v'} data-shown={(r.secret && open) || undefined}>{r.secret && !open ? '••••••••' : r.value}</dd>
                   <button type="button" className="nx-icon-btn" aria-label={`Copy: ${r.label}`} title="Copy" onClick={() => onCopy(r.value, r.label)}><Copy className="w-4 h-4" /></button>
                 </div>
               ))}

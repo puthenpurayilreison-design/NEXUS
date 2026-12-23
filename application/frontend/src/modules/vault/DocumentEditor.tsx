@@ -5,12 +5,13 @@ import { ImagePlus, Plus, X } from 'lucide-react';
 import { nexusRpc } from '../../api/client';
 import { GlassButton, GlassModal } from '../../components/GlassUI';
 import { island } from '../../island';
+import { iconOf } from './kindIcons';
 import { said, type Notify } from '../files/JobList';
-import { emptyFacts, KINDS, sendPage, takeFiles, TAKES, type Doc, type Facts, type Incoming, type Side } from './docs';
+import { emptyFacts, KINDS, kindOf, wordFor, sendPage, takeFiles, TAKES, type Doc, type FactKey, type Facts, type Incoming, type Side } from './docs';
 
 const SIDES: { id: Side; label: string }[] = [{ id: 'front', label: 'Front' }, { id: 'back', label: 'Back' }, { id: '', label: 'Page' }];
-/** What the first two pictures of these are, most of the time. The user can change it. */
-const TWO_SIDES = ['Identity card', 'Driving licence', 'Health card'];
+const EVERY: FactKey[] = ['first_name', 'last_name', 'number', 'issuer', 'issued', 'expires', 'born'];
+const DAYS: FactKey[] = ['issued', 'expires', 'born'];
 
 export const DocumentEditor: React.FC<{
   open: boolean;
@@ -28,6 +29,8 @@ export const DocumentEditor: React.FC<{
   const [more, setMore] = useState<Incoming[]>([]);
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  /** The facts this kind does not usually have. */
+  const [rest, setRest] = useState(false);
   const last = useRef<Facts | null>(null);
   const held = useRef<Incoming[]>([]);
   held.current = more;
@@ -45,7 +48,8 @@ export const DocumentEditor: React.FC<{
     if (wrong.length) notify([...new Set(wrong)].join(' '), 'error');
     setMore((old) => {
       const all = [...old, ...list];
-      if (!doc && !old.length && TWO_SIDES.includes(category) && all.length <= 2) return all.map((p, i) => ({ ...p, side: i ? 'back' : 'front' }));
+      // What the first two pictures of a card are, most of the time. The user can change it.
+      if (!doc && !old.length && kindOf(category).card && all.length <= 2) return all.map((p, i) => ({ ...p, side: i ? 'back' : 'front' }));
       return all;
     });
   };
@@ -59,6 +63,7 @@ export const DocumentEditor: React.FC<{
     made.current = null;
     setF(facts);
     setMore([]);
+    setRest(false);
     if (first.length) void add(first, facts.category);
     return () => {
       for (const p of held.current) URL.revokeObjectURL(p.url);
@@ -99,6 +104,10 @@ export const DocumentEditor: React.FC<{
     }
   };
 
+  // Only what is written on this kind of document; anything already filled in stays in sight, whatever the kind becomes.
+  const asked = v ? EVERY.filter((k) => kindOf(v.category).asks.includes(k) || v[k]) : [];
+  const others = EVERY.filter((k) => !asked.includes(k));
+  const field = (k: FactKey) => <React.Fragment key={k}>{DAYS.includes(k) ? day(k as 'born', wordFor(v!.category, k)) : text(k as 'number', wordFor(v!.category, k))}</React.Fragment>;
   const text = (key: 'holder' | 'first_name' | 'last_name' | 'number' | 'issuer', label: string, hint = '') => (
     <label className="pd-field">
       <span>{label}</span>
@@ -130,8 +139,11 @@ export const DocumentEditor: React.FC<{
             </button>
             <input ref={file} type="file" hidden multiple accept={TAKES} data-testid="doc-pictures-input" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; void add(l); }} />
           </div>
+          <div className="dc-kinds" data-wide="true" role="group" aria-label="What kind of document">
+            {KINDS.map((k) => { const Icon = iconOf(k); return <button key={k} type="button" aria-pressed={v.category === k} onClick={() => put({ category: k })} data-kind={k}><Icon className="w-[18px] h-[18px]" strokeWidth={1.6} /><span>{k}</span>{kindOf(k).also && <small>{kindOf(k).also}</small>}</button>; })}
+          </div>
           <label className="pd-field">
-            <span>Kind</span>
+            <span>Kind, or one of your own</span>
             <input type="text" list="vault-doc-kinds" required maxLength={60} value={v.category} onChange={(e) => put({ category: e.target.value })} onFocus={(e) => e.target.select()} autoComplete="off" data-testid="doc-category" />
             <datalist id="vault-doc-kinds">{[...new Set([...KINDS, ...categories])].map((k) => <option key={k} value={k} />)}</datalist>
           </label>
@@ -141,14 +153,10 @@ export const DocumentEditor: React.FC<{
             <span>Name in the list</span>
             <input type="text" maxLength={120} value={v.name} onChange={(e) => put({ name: e.target.value })} placeholder={[v.category, v.holder].filter(Boolean).join(', ') || 'Document'} autoComplete="off" data-testid="doc-name" />
           </label>
-          {text('first_name', 'First name')}
-          {text('last_name', 'Last name')}
-          {text('number', 'Number')}
-          {text('issuer', 'Issued by')}
-          {day('issued', 'Issued on')}
-          {day('expires', 'Expires on')}
-          {day('born', 'Date of birth')}
-          <span />
+          {asked.map(field)}
+          {rest && others.map(field)}
+          {(rest ? EVERY.length : asked.length) % 2 === 1 && <span />}
+          {others.length > 0 && !rest && <button type="button" className="vt-link justify-self-start" data-wide="true" onClick={() => setRest(true)} data-testid="doc-rest"><Plus className="w-4 h-4" /> {others.map((k) => wordFor(v.category, k)).join(', ')}</button>}
           <div className="pd-field dc-fields" data-wide="true">
             <span>Other facts<button type="button" className="vt-link" onClick={() => put({ fields: [...v.fields, ['', '']] })} disabled={v.fields.length >= 30} data-testid="doc-add-field"><Plus className="w-4 h-4" /> Add one</button></span>
             {v.fields.map(([k, x], i) => (

@@ -36,7 +36,34 @@ export interface Doc {
   updated_at: string;
 }
 
-export const KINDS = ['Identity card', 'Passport', 'Driving licence', 'Health card', 'Certificates', 'Travel documents', 'Insurance', 'Other documents'];
+export type FactKey = 'first_name' | 'last_name' | 'number' | 'issuer' | 'issued' | 'expires' | 'born';
+export interface Kind {
+  /** what it is called where it comes from */
+  also?: string;
+  /** a card has a front and a back; the others have pages */
+  card?: boolean;
+  /** the facts that are written on one of these. The others can still be added. */
+  asks: FactKey[];
+  /** what a fact is called on it, where that is not the usual word */
+  words?: Partial<Record<FactKey, string>>;
+}
+const PERSON: FactKey[] = ['first_name', 'last_name'];
+export const KIND: Record<string, Kind> = {
+  'Identity card': { also: 'Carta d’identità', card: true, asks: [...PERSON, 'number', 'issuer', 'issued', 'expires', 'born'] },
+  Passport: { also: 'Passaporto', asks: [...PERSON, 'number', 'issuer', 'issued', 'expires', 'born'], words: { number: 'Passport number' } },
+  'Driving licence': { also: 'Patente di guida', card: true, asks: [...PERSON, 'number', 'issuer', 'issued', 'expires', 'born'], words: { number: 'Licence number' } },
+  'Health card': { also: 'Tessera Sanitaria', card: true, asks: [...PERSON, 'number', 'expires', 'born'], words: { number: 'Card number' } },
+  'Residence permit': { also: 'Permesso di soggiorno', card: true, asks: [...PERSON, 'number', 'issuer', 'issued', 'expires', 'born'], words: { number: 'Permit number' } },
+  'OCI card': { also: 'Overseas Citizen of India', card: true, asks: [...PERSON, 'number', 'issuer', 'issued', 'born'], words: { number: 'OCI number', issuer: 'Place of issue' } },
+  Certificates: { asks: [...PERSON, 'issuer', 'issued'] },
+  'Travel documents': { asks: [...PERSON, 'number', 'issued', 'expires'] },
+  Insurance: { asks: ['number', 'issuer', 'issued', 'expires'], words: { number: 'Policy number', issuer: 'Company' } },
+  'Other documents': { asks: [...PERSON, 'number', 'issuer', 'issued', 'expires', 'born'] },
+};
+export const KINDS = Object.keys(KIND);
+export const kindOf = (category: string): Kind => KIND[category] ?? KIND['Other documents'];
+const WORD: Record<FactKey, string> = { first_name: 'First name', last_name: 'Last name', number: 'Number', issuer: 'Issued by', issued: 'Issued on', expires: 'Expires on', born: 'Date of birth' };
+export const wordFor = (category: string, key: FactKey): string => kindOf(category).words?.[key] ?? WORD[key];
 export const emptyFacts = (category = 'Identity card', holder = ''): Facts => ({ name: '', category, holder, first_name: '', last_name: '', born: null, number: '', issuer: '', issued: null, expires: null, note: '', fields: [], favorite: false });
 
 /** Days from today to a day, on the calendar. */
@@ -57,20 +84,35 @@ export function dayOf(day: string, short = false): string {
   return new Date(y, m - 1, d).toLocaleDateString(LANG, { day: 'numeric', month: short ? 'short' : 'long', year: 'numeric' });
 }
 /** Says that a document expires, without saying which one or whose. */
-export const countName = (category: string): string => (KINDS.slice(0, 7).includes(category) && category !== 'Certificates' && category !== 'Travel documents' ? `${category} expires` : 'A document expires');
+export const countName = (category: string): string => (['Identity card', 'Passport', 'Driving licence', 'Health card', 'Insurance'].includes(category) ? `${category} expires` : 'A document expires');
 
 /* ---- pictures ---- */
 
-const open = new Map<string, Promise<string>>();
+/** Pictures that are open: how many places show one now, and its address. The oldest that nobody shows are let go. */
+interface Held { p: Promise<string>; users: number; small: boolean }
+const open = new Map<string, Held>();
 let round = 0;
+/** Beyond those on the screen: large ones for going back a page, small ones for scrolling a long list. */
+const SPARE = { large: 4, small: 160 };
+const tidy = (): void => {
+  for (const small of [false, true]) {
+    const idle = [...open].filter(([, h]) => h.small === small && h.users === 0);
+    for (const [key, h] of idle.slice(0, Math.max(0, idle.length - (small ? SPARE.small : SPARE.large)))) {
+      open.delete(key);
+      h.p.then(URL.revokeObjectURL, () => undefined);
+    }
+  }
+};
+/** How many are in memory: for the tests. */
+export const picturesOpen = (): { large: number; small: number } => ({ large: [...open.values()].filter((h) => !h.small).length, small: [...open.values()].filter((h) => h.small).length });
 
-/** A picture of a page as an address that works only in this window, until the vault is locked. */
-export function pictureOf(doc: string, page: string, small: boolean): Promise<string> {
+/** A picture of a page as an address that works only in this window, until it is let go or the vault is locked. */
+function take(doc: string, page: string, small: boolean): { url: Promise<string>; done: () => void } {
   const key = `${page}:${small}`;
-  let p = open.get(key);
-  if (!p) {
+  let h = open.get(key);
+  if (!h) {
     const mine = round;
-    p = nexusRpc<{ mime: string; data_b64: string }>('vault_document_page', { id: doc, page, small }).then((r) => {
+    const p = nexusRpc<{ mime: string; data_b64: string }>('vault_document_page', { id: doc, page, small }).then((r) => {
       // Locked while it was on its way: it must not appear any more.
       if (mine !== round) throw new Error('The vault is locked.');
       const text = atob(r.data_b64);
@@ -78,15 +120,19 @@ export function pictureOf(doc: string, page: string, small: boolean): Promise<st
       for (let i = 0; i < text.length; i += 1) bytes[i] = text.charCodeAt(i);
       return URL.createObjectURL(new Blob([bytes], { type: r.mime }));
     });
+    h = { p, users: 0, small };
     p.catch(() => open.delete(key));
-    open.set(key, p);
-  }
-  return p;
+  } else open.delete(key);
+  // The one used last stands last.
+  open.set(key, h);
+  const held = h;
+  held.users += 1;
+  return { url: held.p, done: () => { held.users -= 1; tidy(); } };
 }
 /** Every picture leaves the memory of the window. */
 export function forgetPictures(): void {
   round += 1;
-  for (const p of open.values()) p.then(URL.revokeObjectURL, () => undefined);
+  for (const h of open.values()) h.p.then(URL.revokeObjectURL, () => undefined);
   open.clear();
 }
 export function usePicture(doc: string, page: string | undefined, small: boolean, wanted = true): { url: string | null; wrong: string | null } {
@@ -95,12 +141,14 @@ export function usePicture(doc: string, page: string | undefined, small: boolean
   useEffect(() => {
     if (!page || !wanted) return undefined;
     let gone = false;
-    pictureOf(doc, page, small).then(
-      (url) => !gone && setGot({ key, url, wrong: null }),
+    const { url, done } = take(doc, page, small);
+    url.then(
+      (u) => !gone && setGot({ key, url: u, wrong: null }),
       (e: unknown) => !gone && setGot({ key, url: null, wrong: e instanceof Error ? e.message : 'This page cannot be shown.' })
     );
     return () => {
       gone = true;
+      done();
     };
   }, [doc, page, small, wanted, key]);
   return got.key === key ? got : { url: null, wrong: null };

@@ -101,7 +101,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
   useEffect(() => {
     if (!open) return undefined;
     const look = async () => {
-      if (document.hidden) return;
+      // Also while the window is hidden: when it comes back, nothing that was locked meanwhile is seen, not even for a moment.
       try {
         const now = await nexusRpc<VaultStatus>('vault_status');
         if (now.unlocked) return;
@@ -113,7 +113,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
         // The next look will tell.
       }
     };
-    const t = window.setInterval(() => void look(), 5000);
+    const t = window.setInterval(() => void look(), 2000);
     const seen = () => void look();
     document.addEventListener('visibilitychange', seen);
     return () => {
@@ -166,18 +166,22 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
   }, [groups, group]);
 
   const lock = async () => {
+    // First out of sight, with everything that is open in it; then the engine is told. A slow engine kept it on the screen.
+    wipe();
+    setStatus((s) => (s ? { ...s, unlocked: false } : s));
     try {
       await nexusRpc('vault_lock');
-      wipe();
       await refresh();
       onVaultStateChanged();
     } catch (e: unknown) {
+      await refresh();
       notify(said(e, 'The vault could not be locked.'), 'error');
     }
   };
   /** The vault had locked itself while a document was open. */
   const locked = async () => {
     wipe();
+    setStatus((s) => (s ? { ...s, unlocked: false } : s));
     await refresh();
     onVaultStateChanged();
   };

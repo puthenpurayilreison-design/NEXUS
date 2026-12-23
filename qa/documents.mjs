@@ -60,7 +60,7 @@ try {
   await p.screenshot({ path: 's43/doc-editor.png' });
   await t('doc-save').click();
   await t('doc-view').waitFor();
-  await p.locator('.dc-sheet').waitFor();
+  await p.locator('.dc-side[data-now] .dc-sheet').waitFor();
   await p.waitForTimeout(700);
   await p.screenshot({ path: 's43/doc-view.png' });
   let d = (await rpc('vault_documents_list')).documents[0];
@@ -72,14 +72,14 @@ try {
   ok((await t('doc-view').innerText()).includes('CA12345ZZ'), 'and shown when asked');
 
   // ---- zoom ----
-  const scale = () => p.locator('.dc-sheet').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a);
+  const scale = () => p.locator('.dc-side[data-now] .dc-sheet').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a);
   const r = await t('doc-stage').boundingBox();
   await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
   for (let i = 0; i < 5; i++) await p.mouse.wheel(0, -200);
   await p.waitForTimeout(350);
   ok((await scale()) > 2, 'zoom with the wheel');
   await p.mouse.down(); await p.mouse.move(r.x + 5000, r.y + 5000, { steps: 4 }); await p.mouse.up();
-  const box = await p.locator('.dc-sheet').boundingBox();
+  const box = await p.locator('.dc-side[data-now] .dc-sheet').boundingBox();
   ok(box.x <= r.x + 1 && box.y <= r.y + 1, 'the page cannot be dragged out of sight');
   await p.screenshot({ path: 's43/doc-zoom.png' });
   await p.getByRole('button', { name: 'Fit' }).click();
@@ -92,7 +92,7 @@ try {
   ok((await p.locator('[data-testid="doc-page"]').nth(0).getAttribute('aria-pressed')) === 'true', 'the card turns over');
   await t('doc-turn').click();
   await p.waitForTimeout(450);
-  const inside = await p.locator('.dc-sheet').boundingBox(), room = await t('doc-stage').boundingBox();
+  const inside = await p.locator('.dc-side[data-now] .dc-sheet').boundingBox(), room = await t('doc-stage').boundingBox();
   ok(inside.height > inside.width && inside.height <= room.height + 1 && inside.width <= room.width + 1, 'on its side it still fits');
   await p.screenshot({ path: 's43/doc-turn.png' });
 
@@ -204,7 +204,7 @@ try {
     await p.waitForTimeout(600);
     await p.screenshot({ path: `s43/doc-w${w}.png` });
     await t('doc-card').filter({ hasText: 'Identity' }).click();
-    await p.locator('.dc-sheet').waitFor();
+    await p.locator('.dc-side[data-now] .dc-sheet').waitFor();
     await p.waitForTimeout(500);
     await p.screenshot({ path: `s43/doc-view-w${w}.png` });
     ok((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `nothing sticks out at ${w}`);
@@ -226,9 +226,9 @@ try {
   await p.reload();
   await t('vault-part-documents').click();
   await t('doc-card').filter({ hasText: 'Identity' }).click();
-  await p.locator('.dc-sheet').waitFor();
+  await p.locator('.dc-side[data-now] .dc-sheet').waitFor();
   await p.waitForTimeout(400);
-  const url = await p.locator('.dc-sheet').getAttribute('src');
+  const url = await p.locator('.dc-side[data-now] .dc-sheet').getAttribute('src');
   await t('vault-lock-btn').click();
   await t('vault-locked-card').waitFor();
   ok(!/Zenobia|Quarantotti|Identity card/.test(await p.evaluate(() => document.documentElement.innerHTML)), 'nothing of it is left on the page');

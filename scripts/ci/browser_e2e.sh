@@ -160,6 +160,8 @@ run_suite next 500 1
 start_host 4173 "$QA/d-documents"
 export NEXUS_DATA_DIR="$QA/d-documents"
 run_suite documents 400 1
+# the same wallet as something one holds: kinds, turning cards, the lock, four hundred documents
+run_suite wallet 1100 1
 unset NEXUS_DATA_DIR
 
 # 3. qr studio
@@ -183,6 +185,9 @@ run_suite dl_real 900
 start_host 4173 "$QA/d-pages"
 run_suite pages 400 1
 run_suite credits 200 1
+run_suite credits_life 900 1
+# every picture of the film, with a clock the test moves
+run_suite credits_film 1800 1
 run_suite living 1500 1  # 17 scenes since 1.0.0.67
 run_suite analyzer 200 1
 run_suite quiet 300 1

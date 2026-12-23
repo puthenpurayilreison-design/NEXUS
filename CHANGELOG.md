@@ -8,6 +8,24 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 L'aggiornamento più grande di sole correzioni: difetti cercati apposta, uno strumento alla volta, e corretti con una prova che impedisce di tornare indietro. Database rotti, disco pieno, spina staccata, nomi impossibili, server che mentono, finestre minuscole, doppi clic. In più c'è tutto quello che era pronto per la 1.0.0.71, che non è uscita da sola: pagine più svelte, file lasciati ovunque, indietro e avanti, la barra delle applicazioni di Windows.
 
+### Crediti: un film vero
+
+- **Ogni passaggio è diverso e nasce da quello che unisce:** la stella ti passa accanto e la sua luce attraversa lo schermo; voli dietro a uno dei due mondi; la polvere degli anelli si stacca e diventa la galassia; e se ricominci, la galassia ricade nella stella.
+- **Parole e pianeti seguono un orologio solo.** Prima ognuno aveva il suo e su un computer lento si separavano. Le parole che escono lasciano il posto a quelle che entrano, invece di sparire di colpo.
+- **Pausa** (pulsante o barra spaziatrice). Con la finestra nascosta il film aspetta e riprende da lì. Se premi più volte di fila la telecamera cambia strada senza scatti.
+- **Si apre in un terzo del tempo:** da 2,1 a 0,7 secondi, perché il 3D non si costruisce più due volte. Immagini in ritardo: dal 50% al 20% (misurato senza scheda grafica, cinque prove, mediana).
+- Su un PC lento cala prima la nitidezza, a piccoli passi; senza 3D ci sono le stesse scene come foto che si sciolgono una nell'altra. Se Windows toglie la scheda grafica, il 3D torna da solo.
+- Il pulsante per chiudere era a metà fuori dalla finestra, a sinistra. E le parole finivano sopra i pianeti.
+
+### Private Vault: il portafoglio dei documenti
+
+- **Le carte si girano davvero,** con un clic, Invio o F, anche nella lista. Premi a metà giro e tornano indietro. C'è sempre scritto quale lato vedi, e a che pagina sei.
+- **Due tipi nuovi: permesso di soggiorno e OCI card.** Il modulo chiede solo quello che c'è scritto su quel documento (la Tessera Sanitaria non ha la data di rilascio, la OCI non scade); il resto si può aggiungere.
+- Se manca il retro, girando la carta lo chiede. I documenti si vedono interi, senza bordi tagliati.
+- La carta che premi si apre crescendo dal suo posto; ordinando o filtrando ognuna va al suo.
+- **Il blocco nasconde tutto subito.** Prima aspettava la risposta del motore, e se il Vault si bloccava da solo un documento aperto poteva restare visibile fino a 5 secondi: ora 2.
+- Con centinaia di documenti la lista resta svelta, e in memoria restano solo le immagini che servono.
+
 ### I tuoi dati
 
 - **NEXUS si ripara da solo.** Se il file delle sue liste si rovina (un blackout, un disco che muore) prima non si apriva mai più, e su Windows non diceva nemmeno perché. Ora mette da parte il file rotto senza cancellarlo, riparte dalla copia di ieri e recupera riga per riga tutto quello che è ancora leggibile, cassaforte compresa.
@@ -50,6 +68,7 @@ L'aggiornamento più grande di sole correzioni: difetti cercati apposta, uno str
 - **Un doppio clic non fa più le cose due volte** (cancellare un messaggio, rileggere una playlist).
 - La pagina che si ferma per un errore ora dice cosa è successo e cosa no.
 - **La finestra non resta più nera.** Bastava che un pezzo secondario non arrivasse (per esempio il telefono con la pagina aperta mentre NEXUS si aggiorna) e spariva tutto. Ora la pagina si rilegge da sola una volta, e se non basta lo spiega con un pulsante.
+- **Una scelta su una barra (per esempio «Full / Less / Off») arrivava dopo il clic successivo** e poteva annullarlo; se cambiavi pagina subito, si perdeva.
 - **Settings in una finestra stretta:** la barra delle sezioni era trasparente e le scritte si accavallavano.
 - **Poster Studio a mezza finestra:** il poster era alto un dito.
 - Nella Home i widget con un nome lungo o sul telefono perdevano l'ora.
@@ -62,9 +81,9 @@ L'aggiornamento più grande di sole correzioni: difetti cercati apposta, uno str
 
 ### Più svelto
 
-- **Cambiare strumento blocca la finestra il 45% in meno.** A ogni clic il browser rimisurava tutta la pagina più volte (barra laterale, linguette, numeri, barra del telefono nascosta): ora le misure si leggono quando cambiano davvero. Il clic peggiore passa da 384 a 264 ms.
+- **Cambiare strumento chiede meno al browser:** un quarto di ricalcoli della pagina in meno (302 → 226 per i 19 strumenti) e un quarto di tempo in meno per gli stili. A ogni clic rimisurava tutto più volte (barra laterale, linguette, numeri, barra del telefono nascosta): ora le misure si leggono quando cambiano davvero.
 - **La Home compare prima (16%)** e a riposo lavora il 21% in meno. Living Art, crediti e logo arrivano dopo la prima schermata; la lente del vetro si calcola solo nel tema Glassmorphism.
-- Misurato con Chrome e il processore rallentato quattro volte, tre prove per versione, mediana. Su un PC vero i tempi sono più bassi, il rapporto è quello.
+- Misurato con Chrome su un computer senza scheda grafica, sei prove per versione, mediana.
 
 ### Lascia un file dove vuoi
 

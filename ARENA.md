@@ -123,7 +123,7 @@ Percorsi da `application/frontend/src/`.
 | Ctrl+K che capisce, il passo dopo di un file | `utils/ask.ts` (conti, misure, altri nomi), `components/Spotlight.tsx`, `utils/next.ts` + `components/NextSteps.tsx` | `global_search` |
 | Bussola, acqua, barca, bandierina | `components/sea.tsx`, `utils/sea.ts`, `styles/sea.css`. Mai una rotella nuova: `<Busy />`; mai una barra nuova: `<Tide />` | |
 | Widget nella Home | `modules/home/Widgets.tsx` (spostare, misure, galleria), `modules/home/widgetKinds.tsx` (i tre widget), `styles/home-widgets.css` | `count.rs` (`Prefs.home`) |
-| Crediti nello spazio | `components/AboutModal.tsx`, `CreditsShow.tsx`, `tool3d/cosmos.ts`, `styles/credits.css` | |
+| Crediti nello spazio | `components/AboutModal.tsx`, `creditsFilm.ts` (l'orologio), `CreditsShow.tsx` (le parole), `tool3d/cosmos.ts` (il volo), `styles/credits.css` | |
 | NEXUS ImgWorkshop › BG Remover (modello IMG.LY dentro l'app, Web Worker) | `modules/ImgWorkshop.tsx`, `modules/imgworkshop/BgRemover.tsx`, `cutout.ts`, `cutout.worker.ts`, `scripts/imgly-assets.mjs` (copia il modello in `public/imgly/`, fuori da git) | `security.rs` (`security_keep` con `place: "imgworkshop"`) |
 | NEXUS ImgWorkshop › Poster Studio (Fabric.js, livelli, guide, undo, export) | `modules/imgworkshop/PosterStudio.tsx`, `fx.ts` (testo con effetti `FxText`, preset, `applyStyle`), `fonts.ts` + `fonts.css` (35 font dentro l'app), `styles/imgworkshop.css` | `oneshot.rs` (`ai_style`: NEXUS AI risponde con uno stile JSON), `pdf_images_merge` per il PDF |
 | NEXUS LIVE | `modules/NexusLive.tsx` | `live.rs` |
@@ -263,6 +263,9 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `widgets` | widget nella Home: evento più vicino, galleria, trascinamento, misura, scelta, rimozione |
 | `pages` | Settings, Temp Mail, Temp Number, LIVE, AI, con dati finti |
 | `credits` | Crediti |
+| `credits_life` | Crediti: pausa, finestra nascosta, 40 tasti di fila, senza 3D, scheda grafica persa, memoria |
+| `credits_film` | Crediti in 3D, un'immagine alla volta: niente lampi, buchi neri o salti (dopo una modifica a `tool3d/cosmos.ts`: `credits_stills`) |
+| `wallet` | Documenti del Vault: ogni tipo, carte che si girano, blocco a metà giro, 400 documenti |
 | `living` | le 14 scene tonde della Home: partono, non scattano, non diventano nere |
 | `analyzer` | PC Analyzer e Home su un portatile con due schede grafiche finte |
 | `quiet` | quanto lavora l'app quando nessuno la tocca |

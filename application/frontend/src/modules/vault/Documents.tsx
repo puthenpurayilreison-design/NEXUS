@@ -1,6 +1,6 @@
 /** Private Vault › DOCUMENTS: all documents as cards with their front, by person and by kind; opens one, exports, deletes. */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookUser, CalendarClock, CircleAlert, FileBadge, HeartPulse, IdCard, Files, Plus, Search, Shield, Star, Ticket, User, type LucideIcon, Car } from 'lucide-react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CalendarClock, CircleAlert, Files, FlipHorizontal2, IdCard, Plus, Search, Star, User, type LucideIcon } from 'lucide-react';
 import { nexusRpc, revealOutputFile } from '../../api/client';
 import { ConfirmDialog, GlassButton, GlassModal } from '../../components/GlassUI';
 import { Pick } from '../../components/Rows';
@@ -9,36 +9,76 @@ import { usePageDrop } from '../files/bench';
 import { said, type Notify } from '../files/JobList';
 import { DocumentEditor } from './DocumentEditor';
 import { DocumentView, type PageJobs } from './DocumentView';
+import { iconOf } from './kindIcons';
+import { isMotionDisabled } from '../../utils/motion';
 import { countName, expiryOf, forgetPictures, KINDS, sendPage, takeFiles, TAKES, usePicture, type Doc, type Page } from './docs';
-
-const ICONS: Record<string, LucideIcon> = { 'Identity card': IdCard, Passport: BookUser, 'Driving licence': Car, 'Health card': HeartPulse, Certificates: FileBadge, 'Travel documents': Ticket, Insurance: Shield };
-const iconOf = (kind: string): LucideIcon => ICONS[kind] ?? Files;
 
 const NOBODY = 'Without a name';
 
-const Card: React.FC<{ doc: Doc; onOpen: () => void }> = ({ doc, onOpen }) => {
-  const box = useRef<HTMLButtonElement>(null);
+/** A card in the list. It can be turned over right there; pressing it opens it. */
+const Card: React.FC<{ doc: Doc; onOpen: (from: DOMRect) => void }> = ({ doc, onOpen }) => {
+  const box = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
+  const [over, setOver] = useState(false);
+  /** The back is read only when somebody wants to see it. */
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setNear(true), io.disconnect()), { rootMargin: '300px' });
+    // Its picture is in memory only while the card is on the screen or close to it.
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: '300px' });
     io.observe(el);
     return () => io.disconnect();
   }, []);
   const front = doc.pages.find((p) => p.side === 'front') ?? doc.pages[0];
-  const { url } = usePicture(doc.id, front?.id, true, near);
+  const back = doc.pages.find((p) => p.side === 'back' && p !== front);
+  const { url, wrong } = usePicture(doc.id, front?.id, true, near);
+  const other = usePicture(doc.id, back?.id, true, near && asked);
   const Icon = iconOf(doc.facts.category);
   const expiry = expiryOf(doc.facts);
+  const face = (u: string | null, w: string | null, waits: boolean) => (u ? <img src={u} alt="" draggable={false} /> : waits && !w ? <span className="dc-ghost" /> : <Icon className="w-9 h-9" strokeWidth={1.3} />);
   return (
-    <button ref={box} type="button" className="dc-card" onClick={onOpen} data-testid="doc-card">
-      <span className="dc-face" data-back={doc.pages.length > 1}>{url ? <img src={url} alt="" draggable={false} /> : <Icon className="w-9 h-9" strokeWidth={1.3} />}</span>
-      <strong>{doc.facts.name}{doc.facts.favorite && <Star className="w-3.5 h-3.5 fill-current" aria-label="Favourite" />}</strong>
-      <small>{[doc.facts.holder, doc.pages.length > 1 && `${doc.pages.length} pages`].filter(Boolean).join(' · ') || doc.facts.category}</small>
-      {expiry.state !== 'none' && <em data-state={expiry.state}>{expiry.text}</em>}
-    </button>
+    <div ref={box} className="dc-item" data-doc={doc.id}>
+      <button type="button" className="dc-card" onClick={() => onOpen(box.current!.querySelector('.dc-face')!.getBoundingClientRect())} data-testid="doc-card">
+        <span className="dc-face" data-back={doc.pages.length > 1}>
+          <span className="dc-turn" data-over={over || undefined}>
+            <span className="dc-side" data-now={!over || undefined}>{face(url, wrong, Boolean(front))}</span>
+            {back && asked && <span className="dc-side" data-back data-now={over || undefined}>{face(other.url, other.wrong, true)}</span>}
+          </span>
+        </span>
+        <strong>{doc.facts.name}{doc.facts.favorite && <Star className="w-3.5 h-3.5 fill-current" aria-label="Favourite" />}</strong>
+        <small>{[doc.facts.holder, doc.pages.length > 1 && `${doc.pages.length} pages`].filter(Boolean).join(' · ') || doc.facts.category}</small>
+        {expiry.state !== 'none' && <em data-state={expiry.state}>{expiry.text}</em>}
+      </button>
+      {back && <button type="button" className="dc-over" aria-pressed={over} aria-label={`${over ? 'Front' : 'Back'} of ${doc.facts.name}`} title={over ? 'Show the front' : 'Show the back'} data-testid="doc-card-flip" onClick={() => (setAsked(true), setOver(!over))}><FlipHorizontal2 size={15} /><span>{over ? 'Back' : 'Front'}</span></button>}
+    </div>
   );
 };
+
+/** Cards that stay go to their new place, those that come in appear, when `key` changes (another order, another group). */
+function useShuffle(box: React.RefObject<HTMLElement | null>, key: string): void {
+  const places = useRef(new Map<string, DOMRect>());
+  const last = useRef(key);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const now = new Map<string, DOMRect>(), all = [...el.querySelectorAll<HTMLElement>('[data-doc]')].slice(0, 120);
+    for (const x of all) now.set(x.dataset.doc!, x.getBoundingClientRect());
+    if (last.current !== key && !isMotionDisabled()) {
+      const tall = window.innerHeight;
+      for (const x of all) {
+        const b = places.current.get(x.dataset.doc!), a = now.get(x.dataset.doc!)!;
+        if (a.top > tall || a.bottom < 0) continue;
+        if (!b) x.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'ease-out' });
+        else if (Math.abs(a.left - b.left) + Math.abs(a.top - b.top) > 1) x.animate([{ transform: `translate(${b.left - a.left}px, ${Math.max(-tall, Math.min(tall, b.top - a.top))}px)` }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      }
+    }
+    last.current = key;
+    places.current = now;
+  });
+}
+/** This many cards at first, and as many again each time the end comes near. */
+const SOME = 60;
 
 export const Documents: React.FC<{
   hidden: boolean;
@@ -67,6 +107,14 @@ export const Documents: React.FC<{
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const instead = useRef<string | null>(null);
+  /** The picture that is being chosen is the back of the card. */
+  const asBack = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
+  const grown = useRef<DOMRect | null>(null);
+  /** How far down the list was, to find it again after a document. */
+  const down = useRef(0);
+  const [most, setMost] = useState(SOME);
+  const more = useRef<HTMLDivElement>(null);
   const kept = useRef<{ edit: Doc | null; drop: Doc | null; page: string; files: File[] }>({ edit: null, drop: null, page: '', files: [] });
   if (editing) Object.assign(kept.current, { edit: editing.doc, files: editing.files });
   if (drop) kept.current.drop = drop;
@@ -127,6 +175,24 @@ export const Documents: React.FC<{
     return [...m].map(([name, list]) => ({ name, list })).sort((a, b) => Number(a.name === NOBODY) - Number(b.name === NOBODY) || a.name.localeCompare(b.name));
   }, [visible, group, find, people.length, sort]);
 
+  useShuffle(list, `${sort}|${group}|${find}|${all.length}|${open ?? ''}`);
+  useEffect(() => setMost(SOME), [sort, group, find]);
+  useEffect(() => {
+    const el = more.current;
+    if (!el) return undefined;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setMost((n) => n + SOME), { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [most, visible.length, open]);
+  const enter = (id: string, from: DOMRect) => {
+    grown.current = from;
+    down.current = list.current?.scrollTop ?? 0;
+    setOpen(id);
+  };
+  useLayoutEffect(() => {
+    if (!shown && list.current && down.current) list.current.scrollTop = down.current;
+  }, [shown]);
+
   const swap = (d: Doc) => setDocs((l) => l?.map((x) => (x.id === d.id ? d : x)) ?? l);
   const run = async (work: () => Promise<void>, text: string) => {
     setBusy(true);
@@ -141,13 +207,14 @@ export const Documents: React.FC<{
   const addPages = (files: File[]) =>
     run(async () => {
       const d = shown;
-      const old = instead.current;
+      const old = instead.current, back = asBack.current;
       instead.current = null;
+      asBack.current = false;
       if (!d || !files.length) return;
-      const { list, wrong: no } = await takeFiles(old ? files.slice(0, 1) : files, old ? 1 : 40 - d.pages.length);
+      const { list, wrong: no } = await takeFiles(old || back ? files.slice(0, 1) : files, old || back ? 1 : 40 - d.pages.length);
       if (no.length) notify([...new Set(no)].join(' '), 'error');
       try {
-        for (const p of old ? list.slice(0, 1) : list) swap(await sendPage(d.id, p, old ?? undefined));
+        for (const p of old ? list.slice(0, 1) : list) swap(await sendPage(d.id, back ? { ...p, side: 'back' } : p, old ?? undefined));
       } finally {
         for (const p of list) URL.revokeObjectURL(p.url);
       }
@@ -163,8 +230,8 @@ export const Documents: React.FC<{
   );
 
   const jobs: PageJobs = {
-    add: () => ((instead.current = null), file.current?.click()),
-    replace: (p) => ((instead.current = p), file.current?.click()),
+    add: (back = false) => ((instead.current = null), (asBack.current = back), file.current?.click()),
+    replace: (p) => ((instead.current = p), (asBack.current = false), file.current?.click()),
     arrange: (pages) => void run(async () => swap(await nexusRpc<Doc>('vault_document_arrange', { id: shown!.id, pages })), 'The pages could not be moved.'),
     remove: (page, name) => setDropPage({ page, name }),
     exportOne: (page) => setOut({ doc: shown!, page }),
@@ -191,7 +258,9 @@ export const Documents: React.FC<{
   return (
     <div className="dc" data-over={over} data-testid="vault-documents">
       {damaged > 0 && <div className="md-notice"><CircleAlert className="w-4 h-4" /><span>{damaged === 1 ? 'One document is' : `${damaged} documents are`} damaged and cannot be opened. Restore a copy to get {damaged === 1 ? 'it' : 'them'} back.</span></div>}
-      {!docs ? <div className="md-empty" /> : all.length === 0 ? (
+      {!docs ? (
+        <div className="vt-work dc-work dc-wait" aria-busy="true" aria-label="Opening the documents" data-testid="doc-waiting"><nav aria-hidden="true">{[0, 1, 2, 3].map((i) => <i key={i} />)}</nav><div className="dc-list" aria-hidden="true"><div className="dc-grid">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="dc-item"><span className="dc-face"><span className="dc-ghost" /></span><i /></div>)}</div></div></div>
+      ) : all.length === 0 ? (
         <div className="md-empty">
           <span className="dc-first"><i /><IdCard className="w-10 h-10" strokeWidth={1.3} /></span>
           <h3>{over ? 'Let go anywhere' : 'Keep your documents here'}</h3>
@@ -205,6 +274,7 @@ export const Documents: React.FC<{
           hidden={hidden}
           busy={busy}
           jobs={jobs}
+          from={grown.current}
           onBack={() => setOpen(null)}
           onCopy={onCopy}
           onEdit={() => setEditing({ doc: shown, files: [] })}
@@ -225,17 +295,18 @@ export const Documents: React.FC<{
             {people.length > 0 && <h4>People</h4>}
             {people.map((p) => chip(`p:${p}`, p, null, all.filter((d) => d.facts.holder === p).length))}
           </nav>
-          <div className="dc-list">
+          <div className="dc-list" ref={list}>
             <div className="dc-tools"><label className="nx-field"><Search className="w-4 h-4" /><input type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search names, numbers, notes" aria-label="Search in the documents" data-testid="doc-search" /></label>
               <Pick value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Order" testId="doc-sort"><option value="person">By person</option><option value="expiry">What expires first</option><option value="name">By name</option></Pick>
             </div>
             {visible.length === 0 && <p className="vt-none">Nothing found.</p>}
-            {sections.map((s) => (
+            {sections.reduce<{ left: number; out: { name: string; list: Doc[] }[] }>((a, s) => (a.left > 0 && a.out.push({ name: s.name, list: s.list.slice(0, a.left) }), (a.left -= s.list.length), a), { left: most, out: [] }).out.map((s) => (
               <section key={s.name}>
                 {s.name && <h4>{!group.startsWith('p:') && <User className="w-3.5 h-3.5" />}{s.name}</h4>}
-                <div className="dc-grid">{s.list.map((d) => <Card key={d.id} doc={d} onOpen={() => setOpen(d.id)} />)}</div>
+                <div className="dc-grid">{s.list.map((d) => <Card key={d.id} doc={d} onOpen={(from) => enter(d.id, from)} />)}</div>
               </section>
             ))}
+            {visible.length > most && <div ref={more} className="dc-more">{visible.length - most} more</div>}
           </div>
         </div>
       )}
