@@ -90,6 +90,7 @@ const SpeedDial: React.FC<{ bps: number }> = ({ bps }) => (
   </div>
 );
 
+const FIRST = 40;
 const groupOf = (i: DownloadItem): Show =>
   i.status === 'completed' ? 'done' : i.status === 'failed' || i.status === 'cancelled' ? 'problems' : 'active';
 
@@ -125,6 +126,7 @@ function localNow(): string {
 export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, notify }) => {
   const [overview, setOverview] = useState<DownloadOverview | null>(null);
   const [show, setShow] = useState<Show>('all');
+  const [all, setAll] = useState(false);
   const [kind, setKind] = useState('All');
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
@@ -243,6 +245,8 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
   const count = (g: Show) => items.filter((i) => groupOf(i) === g).length;
   const kinds = useMemo(() => [...new Set(items.map((i) => i.category))].sort(), [items]);
   const shown = items.filter((i) => (show === 'all' || groupOf(i) === show) && (kind === 'All' || i.category === kind));
+  // Hundreds of finished downloads made the page heavy at every tick: the first ones, and whatever is still under way.
+  const rows = all ? shown : shown.filter((i, k) => k < FIRST || groupOf(i) === 'active');
   const history = overview?.speed_history ?? [];
   const at = useMemo(() => history.map((s) => s.timestamp_ms), [history]);
   const series = useMemo(() => [{ id: 'speed', label: 'Speed', color: 'var(--viz-down)', values: history.map((s) => s.speed_bps), fill: true }], [history]);
@@ -405,9 +409,10 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
           </div>
         ) : (
           shown.length > 0 && (
+            <>
             <ul className="nx-card dl-list">
               <AnimatePresence initial={false} mode="popLayout">
-                {shown.map((i) => {
+                {rows.map((i) => {
                   const Icon = KINDS[i.category] ?? Package;
                   const pct = i.total_bytes ? Math.min(100, (i.downloaded_bytes / i.total_bytes) * 100) : null;
                   const live = i.status === 'downloading' || i.status === 'queued';
@@ -477,6 +482,8 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
                 })}
               </AnimatePresence>
             </ul>
+            {rows.length < shown.length && <button type="button" className="md-link" style={{ display: 'flex', width: 'fit-content', margin: '16px auto 0' }} data-testid="dl-show-all" onClick={() => setAll(true)}>Show all {shown.length}</button>}
+            </>
           )
         )}
       </div>
