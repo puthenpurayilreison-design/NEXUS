@@ -63,17 +63,23 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
       const t = e.target as Node;
       if (!list.current?.contains(t) && !button.current?.contains(t)) close(false);
     };
-    // A scroll somewhere else does not matter: close only if the button itself moved away.
-    const start = button.current?.getBoundingClientRect();
+    // The page scrolls, or a job that ends pushes the rows down: the menu goes with its button, and closes only when
+    // the button has left the window. It used to vanish from under the mouse.
+    const last = { top: button.current?.getBoundingClientRect().top ?? 0 };
     const gone = () => {
       const now = button.current?.getBoundingClientRect();
-      if (!now || !start || Math.abs(now.top - start.top) + Math.abs(now.left - start.left) > 8) close(false);
+      if (!now || !now.width || now.bottom < 0 || now.top > window.innerHeight) return close(false);
+      if (Math.abs(now.top - last.top) > 0.5) place();
+      last.top = now.top;
+      return undefined;
     };
+    const watch = window.setInterval(gone, 250);
     window.addEventListener('pointerdown', away, true);
     window.addEventListener('resize', gone);
     window.addEventListener('scroll', gone, true);
     return () => {
       plain();
+      window.clearInterval(watch);
       window.removeEventListener('pointerdown', away, true);
       window.removeEventListener('resize', gone);
       window.removeEventListener('scroll', gone, true);

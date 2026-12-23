@@ -58,23 +58,18 @@ export const DropAnywhere: React.FC<{ onNavigate: (m: ModuleId) => void }> = ({ 
       if (files.length) setGot({ files });
       else if (link) setGot({ link });
     };
-    /** At each new drag it goes behind the listeners of the page, which came later: first the page, then this. */
-    const behind = () => {
-      window.removeEventListener('dragover', move);
-      window.removeEventListener('drop', drop);
-      window.addEventListener('dragover', move);
-      window.addEventListener('drop', drop);
-    };
+    // The pages listen on the document, this one on the window around it: an event reaches them first, always.
     const start = () => (own = true), end = () => (own = false);
-    document.addEventListener('dragenter', behind, true);
+    window.addEventListener('dragover', move);
+    window.addEventListener('drop', drop);
     document.addEventListener('dragstart', start, true);
     document.addEventListener('dragend', end, true);
-    behind();
+    document.addEventListener('pointerdown', end, true); // a dragged thing that is taken off the page never says that it ended
     return () => {
       window.clearTimeout(off);
-      document.removeEventListener('dragenter', behind, true);
       document.removeEventListener('dragstart', start, true);
       document.removeEventListener('dragend', end, true);
+      document.removeEventListener('pointerdown', end, true);
       window.removeEventListener('dragover', move);
       window.removeEventListener('drop', drop);
     };

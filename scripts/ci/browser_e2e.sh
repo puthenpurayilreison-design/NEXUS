@@ -83,6 +83,7 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries]
     bad=$(grep -oE '[0-9]+ failed' "$log" | tail -1 | grep -oE '[0-9]+' || echo "?")
     if { [ "$code" = "0" ] && [ "$bad" = "0" ]; } || [ "$attempt" -gt "$retry" ]; then break; fi
     echo "=== $name: attempt $attempt failed (exit=$code, bad=$bad) — flaky-guard retry ==="
+    grep -hE '^ *FAIL|FAILED|Error:' "$log" | head -n 8 | cut -c1-300 | sed 's/^/   first try: /' || true
     attempt=$((attempt + 1))
     rm -rf "$QA/mdata/Nexus-Videos"  # the second try must find the same empty folder
     sleep 5
@@ -149,6 +150,7 @@ fi
 start_host 4173 "$QA/d-home-widgets"
 run_suite widgets 600 1
 run_suite access 300 1
+run_suite menu 90 1
 run_suite drops 200 1
 start_host 4173 "$QA/d-next"
 run_suite next 500 1

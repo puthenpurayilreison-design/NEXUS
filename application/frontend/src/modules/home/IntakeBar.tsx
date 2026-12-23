@@ -77,15 +77,15 @@ export const IntakeBar: React.FC<{ onNavigate: (m: ModuleId) => void }> = ({ onN
         setText(link);
       }
     };
-    window.addEventListener('dragenter', enter);
-    window.addEventListener('dragleave', leave);
-    window.addEventListener('dragover', move);
-    window.addEventListener('drop', drop);
+    document.addEventListener('dragenter', enter);
+    document.addEventListener('dragleave', leave);
+    document.addEventListener('dragover', move);
+    document.addEventListener('drop', drop);
     return () => {
-      window.removeEventListener('dragenter', enter);
-      window.removeEventListener('dragleave', leave);
-      window.removeEventListener('dragover', move);
-      window.removeEventListener('drop', drop);
+      document.removeEventListener('dragenter', enter);
+      document.removeEventListener('dragleave', leave);
+      document.removeEventListener('dragover', move);
+      document.removeEventListener('drop', drop);
     };
   }, []);
 
