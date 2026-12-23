@@ -1,51 +1,88 @@
-/** The words of the credits, over the flight through space (tool3d/cosmos.ts). Each movement has an end. */
+/**
+ * The words of the credits, over the flight through space (tool3d/cosmos.ts). Everything here moves with CSS animations
+ * of opacity and transform only: the graphics card draws them, so they stay smooth while the planets are being drawn.
+ * The part that leaves stays for a moment (`data-leaving`) and hands over to the next one.
+ */
 import React from 'react';
-import {motion} from 'framer-motion';
-import {NexusLogoMark} from './GlassUI';
-import {Face} from './CreditsFace';
-import {OPEN_SOURCE,PEOPLE,ROLES,TEXT} from '../content/credits';
-export const ACTS=['name','pair','assistants','cast'] as const;
-export type Act=(typeof ACTS)[number];
+import { NexusLogoMark } from './GlassUI';
+import { Face } from './CreditsFace';
+import { ACTS, type Act } from './creditsFilm';
+import { OPEN_SOURCE, PEOPLE, ROLES, TEXT } from '../content/credits';
 
-/** Words come out of the depth one after the other, and stand sharp. */
-const Words:React.FC<{text:string;quiet:boolean;delay?:number}>=({text,quiet,delay=0})=><>{text.split(' ').map((w,i)=><React.Fragment key={i}>{i>0&&' '}<motion.span style={{display:'inline-block'}} {...(quiet?{initial:false as const}:{initial:{opacity:0,scale:2.1,y:26,filter:'blur(16px)'},animate:{opacity:1,scale:1,y:0,filter:'blur(0px)'},transition:{duration:.95,delay:delay+i*.11,ease:[.16,1,.3,1]}})}>{w}</motion.span></React.Fragment>)}</>;
+const at = (o: Record<string, string | number>) => o as React.CSSProperties;
+
+/** A title in letters. `--n`: which letter; `--c`: how far it is from the middle, -1 to 1. Read aloud as one text. */
+const Letters: React.FC<{ text: string }> = ({ text }) => {
+  let n = -1;
+  const last = text.length - 1;
+  return (
+    <>
+      {text.split(' ').map((w, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && (n += 1, ' ')}
+          <span className="cr-word">{[...w].map((ch, k) => { n += 1; return <span key={k} className="cr-letter" style={at({ '--n': n, '--c': last ? ((n / last) * 2 - 1).toFixed(3) : 0 })}>{ch}</span>; })}</span>
+        </React.Fragment>
+      ))}
+    </>
+  );
+};
 
 /** What each part of the flight is, in space. */
-const NOTE:Record<Act,string>={name:'The star everything turns around',pair:'Two worlds, one orbit',assistants:'Three moons that lit the way',cast:''};
+const NOTE: Record<Act, string> = { name: 'The star everything turns around', pair: 'Two worlds, one orbit', assistants: 'Three moons that lit the way', cast: '' };
 
-export function CreditsShow({act,quiet,version}:{act:Act;quiet:boolean;version:string}){
-  const final=act==='cast',rows=quiet?ROLES:final?[]:[ROLES[ACTS.indexOf(act)]];
-  // The camera needs a moment to get there.
-  const wait=act==='name'?.5:1.35;
-  return <section className="cr-sequence" data-final={final||undefined} aria-live="polite" data-testid={final?'about-credits-section':act==='pair'?'credits-pair':undefined}>
-    {rows.map(r=><div className="cr-role" key={r.role} data-testid={`credit-row-${ROLES.indexOf(r)+1}`}>
-      <h2><Words text={r.role} quiet={quiet} delay={wait}/></h2>
-      <div className="cr-people">{r.who.map((w,k)=><React.Fragment key={w}>
-        {r.together&&k===1&&<span aria-hidden="true" className="cr-join"><motion.i initial={quiet?false:{scaleX:0}} animate={{scaleX:1}} transition={{duration:quiet?0:.7,delay:quiet?0:wait+.75,ease:[.16,1,.3,1]}}/><motion.em initial={quiet?false:{opacity:0,rotate:-180,scale:.2}} animate={{opacity:1,rotate:0,scale:1}} transition={{duration:quiet?0:.7,delay:quiet?0:wait+1.05,ease:[.16,1,.3,1]}}>×</motion.em></span>}
-        <motion.div className="cr-person" initial={quiet?false:{opacity:0,x:r.together?(k?170:-170):0,y:r.together?0:70,scale:.35,filter:'blur(10px)'}} animate={{opacity:1,x:0,y:0,scale:1,filter:'blur(0px)'}} transition={quiet?{duration:0}:{type:'spring',stiffness:92,damping:15,delay:wait+.35+k*.16}}>
-          <span className="cr-orbit">{!quiet&&<svg viewBox="0 0 120 120" aria-hidden="true"><motion.circle cx="60" cy="60" r="56" initial={{pathLength:0,rotate:-90,opacity:0}} animate={{pathLength:1,rotate:200,opacity:1}} transition={{duration:2.1,delay:wait+.55+k*.16,ease:[.16,1,.3,1]}}/><motion.g style={{transformOrigin:'60px 60px'}} initial={{rotate:-90,opacity:0}} animate={{rotate:560,opacity:1}} transition={{duration:4.4,delay:wait+.6+k*.16,ease:[.12,.8,.25,1]}}><circle className="cr-sat" cx="60" cy="4" r="3.4"/></motion.g></svg>}<Face who={w}/></span>
-          <b>{PEOPLE[w].name}</b></motion.div>
-      </React.Fragment>)}</div>
-      {!quiet&&<motion.p className="cr-note" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{duration:.8,delay:wait+.9,ease:[.16,1,.3,1]}}>{NOTE[act]}</motion.p>}
-    </div>)}
-    {final&&<Finale quiet={quiet} version={version}/>}
-  </section>;
+export function CreditsShow({ act, quiet, version, leaving = false }: { act: Act; quiet: boolean; version: string; leaving?: boolean }) {
+  const final = act === 'cast', rows = quiet ? ROLES : final ? [] : [ROLES[ACTS.indexOf(act)]];
+  return (
+    <section
+      className="cr-sequence"
+      data-part={quiet ? undefined : act}
+      data-final={final || undefined}
+      data-quiet={quiet || undefined}
+      data-leaving={leaving || undefined}
+      aria-hidden={leaving || undefined}
+      aria-live={leaving ? undefined : 'polite'}
+      data-testid={leaving ? 'credits-leaving' : final ? 'about-credits-section' : act === 'pair' ? 'credits-pair' : undefined}
+    >
+      {rows.map((r) => (
+        <div className="cr-role" key={r.role} data-testid={leaving ? undefined : `credit-row-${ROLES.indexOf(r) + 1}`}>
+          <h2 aria-label={r.role}>{quiet ? r.role : <Letters text={r.role} />}</h2>
+          <div className="cr-people">
+            {r.who.map((w, k) => (
+              <React.Fragment key={w}>
+                {r.together && k === 1 && <span aria-hidden="true" className="cr-join"><i /><em>×</em></span>}
+                <div className="cr-person" style={at({ '--k': k, '--way': r.together ? (k ? 1 : -1) : k - (r.who.length - 1) / 2 })}>
+                  <span className="cr-orbit">
+                    {!quiet && <svg viewBox="0 0 120 120" aria-hidden="true"><circle className="cr-ring" cx="60" cy="60" r="56" pathLength="1" /><g className="cr-round"><circle className="cr-sat" cx="60" cy="4" r="3.4" /></g></svg>}
+                    <Face who={w} />
+                  </span>
+                  <b>{PEOPLE[w].name}</b>
+                </div>
+              </React.Fragment>
+            ))}
+          </div>
+          {!quiet && <p className="cr-note">{NOTE[act]}</p>}
+        </div>
+      ))}
+      {final && <Finale quiet={quiet} version={version} />}
+    </section>
+  );
 }
 
 /** The end, in front of the galaxy: icon, name, version, who did what, and the open source inside. */
-function Finale({quiet,version}:{quiet:boolean;version:string}){
-  const rise=(i:number)=>quiet?{initial:false as const}:{initial:{opacity:0,y:34,scale:.96,filter:'blur(10px)'},animate:{opacity:1,y:0,scale:1,filter:'blur(0px)'},transition:{type:'spring' as const,stiffness:110,damping:20,delay:1.25+i*.13}};
-  return <div className="cr-finale">
-    <motion.div className="cr-icon" {...(quiet?{initial:false as const}:{initial:{opacity:0,scale:5,filter:'blur(24px)'},animate:{opacity:1,scale:1,filter:'blur(0px)'},transition:{duration:1.5,delay:.75,ease:[.16,1,.3,1]}})}><NexusLogoMark size={quiet?64:104}/></motion.div>
-    <h2><Words text={TEXT.title} quiet={quiet} delay={1.25}/></h2>
-    <motion.p className="cr-ver" {...rise(2)}>{version?`Version ${version}`:'\u00a0'}<span>{TEXT.madeBy}</span></motion.p>
-    <motion.dl className="cr-list" {...rise(3)}>
-      {ROLES.map(r=><div key={r.role}><dt>{r.role}</dt><dd>{r.who.map(w=>PEOPLE[w].name).join(r.together?' × ':', ')}</dd></div>)}
-    </motion.dl>
-    <motion.section className="cr-oss" aria-label="Open source" {...rise(4)}>
-      <h3>Built with open source</h3>
-      <ul>{OPEN_SOURCE.map((o,i)=><motion.li key={o.name} {...(quiet?{initial:false as const}:{initial:{opacity:0,y:22,scale:.9},animate:{opacity:1,y:0,scale:1},transition:{type:'spring',stiffness:160,damping:20,delay:1.9+i*.05}})}><b>{o.name}</b><span>{o.does}</span><small>{o.license}</small></motion.li>)}</ul>
-    </motion.section>
-    <motion.small className="cr-copy" {...rise(7)}>{TEXT.copyright} Thank you to everyone who builds open source.</motion.small>
-  </div>;
+function Finale({ quiet, version }: { quiet: boolean; version: string }) {
+  return (
+    <div className="cr-finale">
+      <div className="cr-icon"><NexusLogoMark size={quiet ? 64 : 104} interactive={false} /></div>
+      <h2 aria-label={TEXT.title}>{quiet ? TEXT.title : <Letters text={TEXT.title} />}</h2>
+      <p className="cr-ver" style={at({ '--i': 0 })}>{version ? `Version ${version}` : '\u00a0'}<span>{TEXT.madeBy}</span></p>
+      <dl className="cr-list" style={at({ '--i': 1 })}>
+        {ROLES.map((r) => <div key={r.role}><dt>{r.role}</dt><dd>{r.who.map((w) => PEOPLE[w].name).join(r.together ? ' × ' : ', ')}</dd></div>)}
+      </dl>
+      <section className="cr-oss" aria-label="Open source" style={at({ '--i': 2 })}>
+        <h3>Built with open source</h3>
+        <ul>{OPEN_SOURCE.map((o) => <li key={o.name}><b>{o.name}</b><span>{o.does}</span><small>{o.license}</small></li>)}</ul>
+      </section>
+      <small className="cr-copy" style={at({ '--i': 3 })}>{TEXT.copyright} Thank you to everyone who builds open source.</small>
+    </div>
+  );
 }

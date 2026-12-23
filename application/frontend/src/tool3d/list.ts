@@ -17,6 +17,10 @@ export interface ToolWorld<D> {
   update(f: ToolFrame, data: D): boolean;
   click?(x: number, y: number): void;
   resize?(w: number, h: number): void;
+  /** does at once what is otherwise spread over many pictures: for a single one */
+  settle?(): void;
+  /** this computer is slow: 1 is everything, 0.5 is half of what is countable */
+  ease?(share: number): void;
   exposure?: number;
   /** most points worth drawing, for scenes that fill the window */
   maxPixels?: number;
@@ -45,6 +49,10 @@ export interface WaitData {
 export interface CosmosData {
   act: number;
   gold: boolean;
+  /** seconds since this part began, from the clock of the film; without it the part stands as at its end */
+  time?: () => number;
+  /** the film is stopped */
+  held?: boolean;
 }
 export interface ToolData {
   press: PressData;

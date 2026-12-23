@@ -1,207 +1,149 @@
-/* Same neutral tile for every original mark; only the collaboration gets a line of light. */
-.cr {
-  background: var(--bg-base, #101520);
-  color: var(--text-primary);
-}
-[data-theme='light'] .cr {
-  background: #f5f6f9;
-  /* pages.css still carries the old near-white .cr colour; on this pale
-     background it must not win, or only the accent-ink labels stay readable. */
-  color: var(--text-primary);
-}
-[data-theme='light'] .cr button:focus-visible {
-  outline-color: var(--focus-ring-color);
-}
-.cr[data-gold] {
-  background: var(--bg-base, #17130e);
-}
-.cr-sequence {
-  align-self: center;
-  text-align: center;
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-  min-width: 0;
-  padding: 64px 18px 86px;
-}
-.cr-role,
-.cr-finale {
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-}
-.cr-role h2,
-.cr-finale h2 {
-  font-size: clamp(24px, 4vw, 44px);
-  letter-spacing: -0.035em;
-  font-weight: 600;
-}
-.cr-people {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: clamp(8px, 2.5vw, 32px);
-}
-.cr-person {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  min-width: 72px;
-}
-.cr-person b {
-  font-size: clamp(15px, 2vw, 21px);
-  font-weight: 600;
-}
-.cr-sequence .cr-face {
-  --side: clamp(56px, 7vw, 92px);
-}
-.cr-sequence .cr-face[data-who] .cr-tile {
-  background: #30394a;
-  box-shadow:
-    inset 0 0 0 1px #ffffff27,
-    0 4px 14px #0002;
-}
-.cr-sequence .cr-face .cr-tile::after,
-.cr-sequence .cr-face .cr-tile::before {
-  display: none;
-}
-.cr-sequence .cr-face img {
-  filter: none;
-}
-.cr[data-gold] .cr-face[data-who] .cr-tile {
-  background: #373126;
-  box-shadow: none;
-}
-[data-theme='light'] .cr .cr-face[data-who] .cr-tile {
-  background: #e0e4ed;
-  box-shadow: inset 0 0 0 1px #1e2e4418;
-}
-.cr-join {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  margin-bottom: 27px;
-}
-.cr-join i {
-  position: absolute;
-  height: 2px;
-  width: 100%;
-  background: linear-gradient(90deg, #8bbaf1, #ab8bc5);
-}
-.cr-join em {
-  position: relative;
-  background: var(--bg-base, #101520);
-  padding: 0 3px;
-  font-style: normal;
-  font-size: var(--t-6);
-}
-.cr-finale p,
-.cr-finale small {
-  color: var(--text-secondary);
-}
-.cr-finale small {
-  max-width: 34rem;
-}
-.cr-sequence:has(.cr-role):has(.cr-finale) .cr-role {
-  gap: 5px;
-}
-.cr-sequence:has(.cr-role):has(.cr-finale) .cr-face {
-  --side: clamp(48px, 6.5vh, 64px);
-}
-.cr-sequence:has(.cr-role):has(.cr-finale) .cr-role h2 {
-  font-size: var(--t-5);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text-secondary);
-}
-.cr-sequence:has(.cr-role):has(.cr-finale) .cr-person {
-  gap: 6px;
-}
-.cr-sequence:has(.cr-role):has(.cr-finale) .cr-person b {
-  font-size: var(--t-4);
-}
-.cr-sequence:has(.cr-role):has(.cr-finale) .cr-join {
-  margin-bottom: 20px;
-}
-.cr .cr-close,
-.cr .cr-nav button {
-  color: var(--text-primary);
-}
-.cr .cr-nav button:not(.cr-again) i {
-  background: var(--text-muted);
-}
-.cr .cr-nav button[aria-current] i {
-  background: var(--text-primary);
-}
-.cr-finale .ai-orb:not([data-busy='true']) * {
-  animation: none !important;
-}
-.cr-sequence .cr-person .cr-face .cr-tile img {
-  object-fit: contain;
-}
-.cr .cr-join em {
-  color: var(--text-primary);
-}
+/* The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front.
+   What moves here moves by opacity and transform only. The film is paused with data-held on .cr. */
+.cr { position: fixed; inset: 0; z-index: 70; display: grid; grid-template: auto / minmax(0, 1fr); overflow: hidden auto; outline: none; user-select: none; background: #04050c; color: #f4f6fc; --text-primary: #f4f6fc; --text-secondary: rgba(232, 238, 252, 0.78); --text-muted: rgba(232, 238, 252, 0.62); --nexus-accent-ink: #9cc9ff; --glow: #6fb1ff; --e-land: cubic-bezier(0.16, 1, 0.3, 1); --e-go: cubic-bezier(0.5, 0, 0.75, 0.2); }
+.cr[data-gold] { --nexus-accent-ink: #f0cf8a; --glow: #ffcf7a; }
+.cr button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.cr[data-held] *, .cr[data-held] *::before, .cr[data-held] *::after { animation-play-state: paused !important; }
 
-/* ---- the end, like the About window of a Mac app ---- */
-.cr::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(60vmax 40vmax at 50% -10%, color-mix(in srgb, var(--nexus-accent) 28%, transparent), transparent 70%), radial-gradient(50vmax 36vmax at 50% 115%, color-mix(in srgb, var(--nexus-accent) 14%, transparent), transparent 70%); }
-.cr[data-gold]::before { background: radial-gradient(60vmax 40vmax at 50% -10%, rgba(212, 168, 83, 0.22), transparent 70%); }
-.cr > * { position: relative; }
-.cr-finale { gap: 10px; width: min(640px, 100%); padding-bottom: 48px; }
-.cr-icon { filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.45)); margin-bottom: 6px; }
-.cr-finale h2 { font-size: clamp(34px, 5vw, 52px); font-weight: 700; letter-spacing: -0.045em; }
-.cr-ver { display: grid; gap: 2px; font-size: var(--t-4); font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor 62%, transparent); }
-.cr-ver span { font-size: var(--t-3); }
-.cr-list { display: grid; gap: 0; width: 100%; margin-top: 18px; border-radius: var(--r-md); overflow: hidden; background: color-mix(in srgb, currentColor 6%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, currentColor 14%, transparent); }
-.cr-list > div { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 11px 18px; text-align: left; }
-.cr-list > div + div { border-top: 0.5px solid color-mix(in srgb, currentColor 12%, transparent); }
-.cr-list dt { text-align: right; font-size: var(--t-3); color: color-mix(in srgb, currentColor 58%, transparent); }
-.cr-list dd { font-size: var(--t-4); font-weight: 600; }
-.cr-oss { width: 100%; margin-top: 14px; }
-.cr-oss h3 { margin-bottom: 10px; font-size: var(--t-2); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: color-mix(in srgb, currentColor 50%, transparent); }
-.cr-oss ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
-.cr-oss li { display: grid; gap: 1px; padding: 10px 12px; border-radius: var(--r-md); text-align: left; background: color-mix(in srgb, currentColor 5%, transparent); transition: background var(--d-2), transform var(--d-2) var(--e-spring); }
-.cr-oss li:hover { background: color-mix(in srgb, currentColor 9%, transparent); transform: translateY(-2px); }
-.cr-oss b { font-size: var(--t-3); font-weight: 600; }
-.cr-oss span { font-size: var(--t-2); line-height: 1.35; color: color-mix(in srgb, currentColor 62%, transparent); }
-.cr-oss small { margin-top: 3px; font-size: var(--t-1); font-weight: 600; letter-spacing: 0.02em; color: var(--nexus-accent-ink, #6cb8ff); }
-.cr-copy { margin-top: 14px; max-width: 46ch; font-size: var(--t-1); line-height: 1.5; color: color-mix(in srgb, currentColor 46%, transparent); }
-@media (max-width: 560px) { .cr-list > div { grid-template-columns: 1fr; gap: 2px; text-align: center; } .cr-list dt { text-align: center; } }
+/* ---- behind ---- */
+.cr-space { position: fixed; inset: 0; }
+.cr .t3 > canvas { transition: opacity 700ms ease; }
+/* Words stay readable whatever flies behind them. */
+.cr-space::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(3, 4, 12, 0.88), rgba(3, 4, 12, 0.62) 30%, transparent 56%); }
+.cr-space::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 900ms ease; background: linear-gradient(to top, rgba(3, 4, 12, 0.9), transparent 22%), radial-gradient(560px 82% at 50% 46%, rgba(3, 4, 12, 0.76), rgba(3, 4, 12, 0.5) 55%, transparent); }
+.cr[data-act='cast'] .cr-space::before { opacity: 1; transition-delay: 700ms; }
+.cr-night { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(38, 74, 190, 0.3), transparent 70%), radial-gradient(52vmax 38vmax at 14% 86%, rgba(26, 104, 140, 0.26), transparent 70%), #04050c; }
+.cr[data-gold] .cr-night { background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(150, 96, 30, 0.26), transparent 70%), #0b0804; }
+.cr-night img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cr-night[data-moving] img { animation: cr-melt 1400ms var(--e-land) both, cr-drift 16s ease-out both; }
+@keyframes cr-melt { from { opacity: 0; } }
+@keyframes cr-drift { from { transform: scale(1.09); } to { transform: scale(1.01); } }
 
-/* ---- space (tool3d/cosmos.ts): dark in every theme, the words in front of it ---- */
-.cr, [data-theme='light'] .cr, .cr[data-gold] { background: #04050c; color: #f4f6fc; --text-primary: #f4f6fc; --text-secondary: rgba(232, 238, 252, 0.74); --text-muted: rgba(232, 238, 252, 0.58); --nexus-accent-ink: #9cc9ff; }
-.cr[data-gold] { --nexus-accent-ink: #f0cf8a; }
-.cr::before { display: none; }
-.cr > .cr-space { position: fixed; inset: 0; z-index: 0; }
-.cr > :not(.cr-space) { z-index: 1; }
-.cr .t3 > canvas { transition-duration: 900ms; }
-.cr-night { position: absolute; inset: 0; background:
-  radial-gradient(1.4px 1.4px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 31% 66%, #cfe0ff, transparent), radial-gradient(1.6px 1.6px at 47% 14%, #fff, transparent), radial-gradient(1px 1px at 63% 81%, #ffe3c4, transparent), radial-gradient(1.3px 1.3px at 78% 34%, #fff, transparent), radial-gradient(1px 1px at 91% 58%, #cfe0ff, transparent), radial-gradient(1.2px 1.2px at 22% 88%, #fff, transparent), radial-gradient(1px 1px at 55% 47%, #fff, transparent),
-  radial-gradient(58vmax 36vmax at 78% 12%, rgba(86, 66, 170, 0.36), transparent 70%), radial-gradient(52vmax 38vmax at 14% 86%, rgba(26, 104, 140, 0.34), transparent 70%), #04050c; }
-.cr-sequence:not([data-final]):not(:has(.cr-finale)) { align-self: end; padding-bottom: clamp(76px, 11vh, 128px); text-shadow: 0 2px 26px rgba(0, 0, 0, 0.75); }
-.cr-sequence:not([data-final]) .cr-role { gap: 12px; perspective: 900px; }
-.cr-sequence:not([data-final]) .cr-role h2 { font-size: clamp(30px, 5.2vw, 66px); font-weight: 680; letter-spacing: -0.045em; line-height: 1.04; }
-.cr-note { font-size: var(--t-4); font-weight: 500; color: rgba(232, 238, 252, 0.72); white-space: nowrap; }
-.cr-people { margin-top: 12px; gap: clamp(14px, 4vw, 58px); }
+/* ---- the words ---- */
+.cr-sequence { grid-area: 1 / 1; position: relative; align-self: end; display: grid; justify-items: center; min-width: 0; padding: 64px 18px clamp(76px, 11vh, 128px); text-align: center; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.75); --wait: 1.5s; }
+.cr-sequence[data-part='name'] { --wait: 0.4s; }
+.cr-sequence[data-final] { align-self: center; padding-bottom: 86px; }
+.cr-sequence[data-quiet] { gap: 18px; }
+.cr-role, .cr-finale { display: grid; justify-items: center; gap: 12px; }
+.cr-role h2 { font-size: clamp(30px, 5.2vw, 66px); font-weight: 680; letter-spacing: -0.045em; line-height: 1.04; }
+.cr-word { display: inline-block; white-space: nowrap; }
+.cr-letter { display: inline-block; }
+.cr-people { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: clamp(14px, 4vw, 58px); margin-top: 12px; }
+.cr-person { display: grid; justify-items: center; gap: 12px; min-width: 72px; }
+.cr-person b { font-size: clamp(15px, 2vw, 21px); font-weight: 600; }
+.cr-note { font-size: var(--t-4); font-weight: 500; color: rgba(238, 242, 253, 0.88); }
+.cr-join { position: relative; display: grid; place-items: center; width: clamp(40px, 9vw, 120px); margin-bottom: 27px; }
+.cr-join i { position: absolute; width: 100%; height: 2px; background: linear-gradient(90deg, transparent, #7cc0ff 20%, #ffb27a 80%, transparent); }
+.cr-join em { position: relative; padding: 2px 9px; border-radius: 50%; font-style: normal; font-size: var(--t-6); color: #f4f6fc; background: rgba(8, 11, 24, 0.86); }
+
+.cr-face { --side: clamp(56px, 7vw, 92px); position: relative; display: inline-block; width: var(--side); height: var(--side); flex-shrink: 0; cursor: pointer; touch-action: manipulation; }
+.cr-tile { position: absolute; inset: 0; display: block; border-radius: 27%; background: rgba(34, 42, 66, 0.86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 14px 40px -10px rgba(0, 0, 0, 0.8); }
+.cr[data-gold] .cr-tile { background: #373126; box-shadow: inset 0 0 0 1px rgba(233, 200, 119, 0.3); }
+.cr-tile > span { position: absolute; inset: 0; display: grid; place-items: center; }
+.cr-tile img { object-fit: contain; }
 .cr-orbit { position: relative; display: grid; place-items: center; }
 .cr-orbit > svg { position: absolute; inset: -17%; width: 134%; height: 134%; overflow: visible; pointer-events: none; }
-.cr-orbit circle { fill: none; stroke: rgba(255, 255, 255, 0.34); stroke-width: 0.9; }
-.cr-orbit .cr-sat { fill: #fff; stroke: none; filter: drop-shadow(0 0 5px #9cc9ff); }
-.cr[data-gold] .cr-orbit .cr-sat { filter: drop-shadow(0 0 5px #ffcf7a); }
-.cr .cr-join { width: clamp(40px, 9vw, 120px); }
-.cr .cr-join i { height: 2px; background: linear-gradient(90deg, transparent, #7cc0ff 20%, #ffb27a 80%, transparent); box-shadow: 0 0 14px rgba(150, 190, 255, 0.5); }
-.cr .cr-join em { padding: 2px 9px; border-radius: 50%; background: rgba(8, 11, 24, 0.86); }
-.cr .cr-face[data-who] .cr-tile, [data-theme='light'] .cr .cr-face[data-who] .cr-tile { background: rgba(34, 42, 66, 0.86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 14px 40px -10px rgba(0, 0, 0, 0.8); }
-.cr-finale { text-shadow: 0 1px 18px rgba(0, 0, 0, 0.6); }
-.cr-finale h2 { font-size: clamp(42px, 7vw, 84px); }
+.cr-ring { fill: none; stroke: rgba(255, 255, 255, 0.34); stroke-width: 0.9; }
+.cr-sat { fill: #fff; }
+
+html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion-off='true'] .cr * { transition: none; }
+/* With motion off all three roles stand above the end, smaller. */
+.cr-sequence[data-quiet] .cr-role { gap: 5px; }
+.cr-sequence[data-quiet] .cr-role h2 { font-size: var(--t-5); font-weight: 600; letter-spacing: -0.01em; color: var(--text-secondary); }
+.cr-sequence[data-quiet] .cr-face { --side: clamp(48px, 6.5vh, 64px); }
+.cr-sequence[data-quiet] .cr-person { gap: 6px; }
+.cr-sequence[data-quiet] .cr-person b { font-size: var(--t-4); }
+.cr-sequence[data-quiet] .cr-join { margin-bottom: 20px; }
+
+/* ---- the end, like the About window of a Mac app ---- */
+.cr-finale { gap: 10px; width: min(640px, 100%); padding-bottom: 48px; text-shadow: 0 1px 18px rgba(0, 0, 0, 0.6); }
+.cr-icon { filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.45)); margin-bottom: 6px; }
+.cr-finale h2 { font-size: clamp(42px, 7vw, 84px); font-weight: 700; letter-spacing: -0.045em; line-height: 1.1; }
+.cr-ver { display: grid; gap: 2px; font-size: var(--t-4); font-variant-numeric: tabular-nums; color: rgba(238, 242, 253, 0.88); }
+.cr-ver span { font-size: var(--t-3); }
+.cr-list { display: grid; width: 100%; margin-top: 18px; border-radius: var(--r-md); overflow: hidden; }
 .cr-list, .cr-oss li { background: rgba(9, 12, 26, 0.86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
-.cr-oss li:hover { background: rgba(28, 36, 66, 0.8); }
-.cr-oss small { color: var(--nexus-accent-ink); }
-.cr-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: cr-still 900ms var(--e-out) both; }
-@keyframes cr-still { from { opacity: 0; transform: scale(1.12); } }
-/* Words stay readable whatever flies behind them. */
-.cr-space::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(3, 4, 12, 0.86), rgba(3, 4, 12, 0.6) 34%, transparent 56%); }
-.cr[data-act='cast'] .cr-space::after { background: linear-gradient(to top, rgba(3, 4, 12, 0.9), transparent 22%), radial-gradient(520px 78% at 50% 46%, rgba(3, 4, 12, 0.74), rgba(3, 4, 12, 0.5) 55%, transparent); }
-.cr .cr-note, .cr .cr-ver, .cr .cr-oss h3 { color: rgba(238, 242, 253, 0.88); }
+.cr-list > div { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 11px 18px; text-align: left; }
+.cr-list > div + div { border-top: 0.5px solid rgba(255, 255, 255, 0.12); }
+.cr-list dt { text-align: right; font-size: var(--t-3); color: var(--text-secondary); }
+.cr-list dd { font-size: var(--t-4); font-weight: 600; }
+.cr-oss { width: 100%; margin-top: 14px; }
+.cr-oss h3 { margin-bottom: 10px; font-size: var(--t-2); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(238, 242, 253, 0.88); }
+.cr-oss ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.cr-oss li { display: grid; align-content: start; gap: 1px; padding: 10px 12px; border-radius: var(--r-md); text-align: left; transition: background var(--d-2), transform var(--d-2) var(--e-spring); }
+.cr-oss li:hover { background: rgba(28, 36, 66, 0.86); transform: translateY(-2px); }
+.cr-oss b { font-size: var(--t-3); font-weight: 600; }
+.cr-oss span { font-size: var(--t-2); line-height: 1.35; color: var(--text-secondary); }
+.cr-oss small { margin-top: 3px; font-size: var(--t-1); font-weight: 600; letter-spacing: 0.02em; color: var(--nexus-accent-ink); }
+.cr-copy { margin-top: 14px; max-width: 46ch; font-size: var(--t-1); line-height: 1.5; color: var(--text-muted); }
+
+/* ---- how each part comes in ---- */
+/* 1. The star lights the letters, from the middle outwards. */
+[data-part='name'] .cr-letter { animation: cr-lit 900ms var(--e-land) calc(var(--wait) + max(var(--c), -1 * var(--c)) * 420ms) both; }
+@keyframes cr-lit { from { opacity: 0; transform: translateY(0.32em) scale(0.92); } }
+/* 2. Two halves come from the two worlds and meet. */
+[data-part='pair'] .cr-letter { animation: cr-meet 1000ms var(--e-land) var(--wait) both; }
+@keyframes cr-meet { from { opacity: 0; transform: translateX(calc(var(--c) * 1.6em)); } }
+/* 3. The letters rise one after the other, like the moons. */
+[data-part='assistants'] .cr-letter { animation: cr-rise 820ms var(--e-land) calc(var(--wait) + var(--n) * 38ms) both; }
+@keyframes cr-rise { from { opacity: 0; transform: translateY(0.7em) rotate(7deg); } }
+/* 4. The name opens out of the heart of the galaxy. */
+[data-part='cast'] .cr-letter { animation: cr-open 1300ms var(--e-land) calc(var(--wait) + 200ms) both; }
+@keyframes cr-open { from { opacity: 0; transform: translateX(calc(var(--c) * -0.95em)) scale(0.7); } }
+
+[data-part='name'] .cr-person { animation: cr-land 1000ms var(--e-land) calc(var(--wait) + 460ms) both; }
+@keyframes cr-land { from { opacity: 0; transform: translateY(34px) scale(0.72); } }
+[data-part='pair'] .cr-person { animation: cr-side 1150ms var(--e-land) calc(var(--wait) + 300ms) both; }
+@keyframes cr-side { from { opacity: 0; transform: translateX(calc(var(--way) * 130px)) scale(0.72); } }
+/* On an arc: the whole turns around a point below, and each one turns back to stay upright. */
+[data-part='assistants'] .cr-person { transform-origin: 50% 420px; animation: cr-arc 1250ms var(--e-land) calc(var(--wait) + 320ms + var(--k) * 150ms) both; }
+@keyframes cr-arc { from { opacity: 0; transform: rotate(-30deg); } }
+.cr-ring { stroke-dasharray: 1; }
+[data-part] .cr-ring { animation: cr-draw 1400ms var(--e-land) calc(var(--wait) + 620ms + var(--k) * 150ms) both; }
+@keyframes cr-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.cr-round { transform-origin: 60px 60px; }
+[data-part] .cr-round { animation: cr-round 3600ms cubic-bezier(0.12, 0.8, 0.25, 1) calc(var(--wait) + 620ms + var(--k) * 150ms) both; }
+@keyframes cr-round { from { opacity: 0; transform: rotate(-90deg); } 12% { opacity: 1; } to { transform: rotate(330deg); } }
+[data-part] .cr-join i { animation: cr-line 800ms var(--e-land) calc(var(--wait) + 900ms) both; }
+@keyframes cr-line { from { transform: scaleX(0); } }
+[data-part] .cr-join em { animation: cr-cross 800ms var(--e-land) calc(var(--wait) + 1150ms) both; }
+@keyframes cr-cross { from { opacity: 0; transform: rotate(-180deg) scale(0.2); } }
+[data-part] .cr-note { animation: cr-lift 900ms var(--e-land) calc(var(--wait) + 1050ms) both; }
+@keyframes cr-lift { from { opacity: 0; transform: translateY(12px); } }
+[data-part='cast'] .cr-icon { animation: cr-born 1300ms var(--e-land) calc(var(--wait) - 150ms) both; }
+@keyframes cr-born { from { opacity: 0; transform: scale(0.3) rotate(-24deg); } }
+[data-part='cast'] :is(.cr-ver, .cr-list, .cr-oss, .cr-copy) { animation: cr-lift2 900ms var(--e-land) calc(var(--wait) + 700ms + var(--i) * 140ms) both; }
+@keyframes cr-lift2 { from { opacity: 0; transform: translateY(30px); } }
+
+/* ---- and how it leaves: it follows the camera, and is gone before the next one speaks ---- */
+.cr-sequence[data-leaving] { pointer-events: none; }
+[data-leaving][data-part='name'] { transform-origin: 50% 20%; animation: cr-past 560ms var(--e-go) both; }
+@keyframes cr-past { to { opacity: 0; transform: translateY(46px) scale(1.16); } }
+[data-leaving][data-part='pair'] { animation: cr-aside 560ms var(--e-go) both; }
+@keyframes cr-aside { to { opacity: 0; transform: translateX(110px) scale(1.04); } }
+[data-leaving][data-part='assistants'] { transform-origin: 50% 0; animation: cr-below 560ms var(--e-go) both; }
+@keyframes cr-below { to { opacity: 0; transform: translateY(70px) rotate(-2.5deg); } }
+[data-leaving][data-part='cast'] { animation: cr-back 560ms var(--e-go) both; }
+@keyframes cr-back { to { opacity: 0; transform: scale(0.86); } }
+
+/* ---- controls ---- */
+.cr-close { position: fixed; z-index: 2; right: 18px; top: 18px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; background: rgba(20, 26, 46, 0.72); transition: background-color var(--d-1), transform var(--d-2) var(--nexus-ease-spring); }
+.cr-close:hover { background: rgba(52, 62, 96, 0.86); }
+.cr-close:active { transform: scale(0.9); }
+.cr-nav { position: fixed; z-index: 2; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; transition: background-color 600ms ease; }
+.cr[data-act='cast'] .cr-nav { background: rgba(12, 16, 32, 0.94); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.cr-nav button { display: grid; place-items: center; min-width: 28px; height: 36px; padding: 0 5px; border-radius: var(--r-md); }
+.cr-nav button:not(.cr-key) i { position: relative; display: block; width: 9px; height: 9px; border-radius: var(--r-xs); overflow: hidden; background: rgba(255, 255, 255, 0.42); }
+.cr-nav button:not(.cr-key):hover i { background: rgba(255, 255, 255, 0.7); }
+.cr-nav button[aria-current] i { width: 46px; }
+.cr-nav button[aria-current] i:not([data-run]) { background: #fff; }
+.cr-nav i[data-run]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; transform-origin: 0 50%; animation: cr-fill var(--ms) linear both; }
+@keyframes cr-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.cr-key { margin-right: 6px; width: 36px; color: #fff; }
+.cr-key:hover { background: rgba(255, 255, 255, 0.12); }
+
+@media (max-width: 560px) {
+  .cr-list > div { grid-template-columns: 1fr; gap: 2px; text-align: center; }
+  .cr-list dt { text-align: center; }
+}
+@media (max-height: 520px) { .cr-sequence:not([data-final]) { padding-bottom: 64px; } .cr-sequence:not([data-final]) .cr-role { gap: 6px; } .cr-face { --side: 48px; } }

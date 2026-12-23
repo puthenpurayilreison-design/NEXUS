@@ -60,6 +60,7 @@ export function shotOf<K extends ToolId>(id: K, data: ToolData[K], w: number, h:
       world.camera.aspect = w / h;
       world.camera.updateProjectionMatrix();
       world.resize?.(w, h);
+      world.settle?.();
       for (let i = 0; i < 20; i += 1) world.update({ dt: 0.05, t: 4 + i * 0.05, px: 0, py: 0, inside: false, light: false }, data);
       renderer.render(world.scene, world.camera);
       const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/webp', 0.9));
@@ -90,10 +91,17 @@ interface Props<K extends ToolId> {
   testId?: string;
   /** what the flat picture is */
   children?: React.ReactNode;
+  /** the flat picture stays under the 3D until that has come in, so there is never a gap between them */
+  keep?: boolean;
   onReady?: (on: boolean) => void;
 }
 
-export function Tool3D<K extends ToolId>({ id, data, className = '', testId, children, onReady }: Props<K>): React.ReactElement {
+/** A graphics card that was taken away (sleep, a new driver, another screen) is asked for again, this many times. */
+const AGAIN = 2;
+/** Sharpness goes down in these steps before the 3D is given up. */
+const SHARP = [1, 0.8, 0.62, 0.48];
+
+export function Tool3D<K extends ToolId>({ id, data, className = '', testId, children, keep = false, onReady }: Props<K>): React.ReactElement {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef(data);
@@ -103,13 +111,28 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
   ready.current = onReady;
   const [on, setOn] = useState(false);
   const [works] = useState(tool3dWorks);
+  /** Which canvas: one that lost its graphics card cannot be used again. */
+  const [turn, setTurn] = useState(0);
+  const [under, setUnder] = useState(true);
+  useEffect(() => {
+    if (!on) {
+      setUnder(true);
+      return undefined;
+    }
+    const t = window.setTimeout(() => setUnder(false), 900);
+    return () => window.clearTimeout(t);
+  }, [on]);
 
   useEffect(() => {
     const cv = canvas.current, el = box.current;
     if (!works || !cv || !el) return undefined;
     const me = Symbol(id);
     claim(me);
-    let over = false, raf = 0, last = 0, t = 0, seen = true, slow = 0, frames = 0;
+    let over = false, raf = 0, last = 0, asked = 0, t = 0, seen = true, slow = 0, frames = 0, back = 0, freed = false;
+    // How often this screen asks for a picture: the shortest waits of late. Pictures are drawn at every one of them, or at
+    // every second or third, never at an uneven mix: that is what the eye sees as a stutter.
+    const waits: number[] = [];
+    let refresh = 1000 / 60, skipped = 0, level = 0, heavy = 0, counted = 0;
     let end = (): void => undefined;
     const p = { x: 0, y: 0, tx: 0, ty: 0, inside: false };
     void (async () => {
@@ -124,11 +147,15 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
       const lost = (e: Event): void => {
         e.preventDefault();
         over = true;
+        cancelAnimationFrame(raf);
         setOn(false);
         ready.current?.(false);
+        if (turn < AGAIN) back = window.setTimeout(() => setTurn(turn + 1), 700);
       };
       cv.addEventListener('webglcontextlost', lost);
       end = () => {
+        if (freed) return;
+        freed = true;
         cv.removeEventListener('webglcontextlost', lost);
         kit.close();
         renderer.dispose();
@@ -145,7 +172,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
         const w = el.clientWidth, h = el.clientHeight;
         if (w < 8 || h < 8) return;
         const most = world.maxPixels ? Math.sqrt(world.maxPixels / (w * h)) : 2;
-        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1, most));
+        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1, most) * SHARP[level]);
         renderer.setSize(w, h, false);
         world.camera.aspect = w / h;
         world.camera.updateProjectionMatrix();
@@ -154,16 +181,38 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
       const frame = (now: number): void => {
         raf = 0;
         if (over || owner !== me || !seen || document.hidden) return;
+        if (asked && now - asked > 3.5) {
+          waits.push(now - asked);
+          if (waits.length > 40) waits.shift();
+          refresh = Math.min(...waits);
+        }
+        asked = now;
         const raw = last ? (now - last) / 1000 : 1 / 60;
         // A fast screen asks more often than the eye needs; a calm app half as often again.
-        if (last && raw < 0.94 / Math.min(world.fps ?? 60, isCalm() ? 30 : 60)) {
+        const every = Math.max(1, Math.round(1000 / Math.min(world.fps ?? 60, isCalm() ? 30 : 60) / refresh));
+        if (last && (skipped += 1) < every && raw < (every - 0.5) * refresh / 1000) {
           raf = requestAnimationFrame(frame);
           return;
         }
+        skipped = 0;
         last = now;
         const dt = Math.min(0.05, raw);
         t += dt;
         frames += 1;
+        // Every second picture late, for most of a second: less sharp, a little at a time, before anything else is given up.
+        if (frames > 12 && raw < 0.5) {
+          counted += 1;
+          if (raw > Math.max(0.024, every * refresh * 0.00145)) heavy += 1;
+          if (counted === 45) {
+            if (heavy > 22 && level < SHARP.length - 1) {
+              level += 1;
+              world.ease?.(SHARP[level]);
+              el.dataset.sharp = String(SHARP[level]);
+              fit();
+            }
+            counted = heavy = 0;
+          }
+        }
         // Under 16 pictures a second for two and a half seconds: this computer has better things to do.
         if (frames > 4) slow = raw > 0.06 ? slow + raw : Math.max(0, slow - raw * 2);
         if (slow > 2.5) {
@@ -172,6 +221,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
           over = true;
           setOn(false);
           ready.current?.(false);
+          back = window.setTimeout(end, 1000);
           return;
         }
         const k = 1 - Math.exp(-7 * dt);
@@ -184,7 +234,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
       };
       const start = (): void => {
         if (raf || over) return;
-        last = 0;
+        last = asked = skipped = 0;
         raf = requestAnimationFrame(frame);
       };
       wake.current = start;
@@ -225,6 +275,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
       waiting.add(start);
       const free = end;
       end = () => {
+        if (freed) return;
         cancelAnimationFrame(raf);
         ro.disconnect();
         io.disconnect();
@@ -251,17 +302,18 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
     });
     return () => {
       over = true;
+      window.clearTimeout(back);
       wake.current = () => undefined;
       end();
       release(me);
     };
-  }, [id, works]);
+  }, [id, works, turn]);
   useEffect(() => wake.current(), [data]);
 
   return (
     <div ref={box} className={`t3 ${className}`} data-on={on} data-testid={testId} data-tool3d={id}>
-      {!on && children}
-      {works && <canvas ref={canvas} aria-hidden="true" />}
+      {(!on || (keep && under)) && children}
+      {works && <canvas key={turn} ref={canvas} aria-hidden="true" />}
     </div>
   );
 }

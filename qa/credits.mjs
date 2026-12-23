@@ -12,7 +12,7 @@ try{
   await p.mouse.move(0,0);await p.waitForFunction(()=>document.querySelector('.cr')?.getAnimations({subtree:true}).every(a=>a.playState!=='running'));
   await p.getByRole('button',{name:'Play again'}).click();await t('credit-row-1').waitFor();await p.keyboard.press('Escape');await t('nexus-about-modal').waitFor({state:'detached'});ok(await t('settings-about-card').isVisible(),'Escape restores settings');
   await t('settings-section-look').click();await t('settings-reduced-motion').click({force:true});await t('settings-section-about').click();await t('settings-open-credits-btn').click();await t('about-credits-section').waitFor();
-  const rows=p.locator('[data-testid^="credit-row-"]');ok(await rows.count()===3,'exactly three roles');
+  const rows=p.locator('[data-testid^="credit-row-"]');if(process.env.DBG)console.log(await rows.count(),await p.locator('.cr').innerText(),await p.evaluate(()=>document.documentElement.dataset.userMotionOff));ok(await rows.count()===3,'exactly three roles');
   for(const [i,[role,names]] of [['Idea and direction','Reison'],['Design and code','Arena AI|Claude'],['Assistants','ChatGPT|Gemini|Grok AI']].entries()){
     const row=rows.nth(i);ok(await row.getByRole('heading').innerText()===role,'role '+role);ok((await row.locator('.cr-person b').allTextContents()).join('|')===names,'people '+role);
   }

@@ -4,14 +4,8 @@ import { isMotionDisabled } from '../utils/motion';
 
 /**
  * The icons of the credits answer the hand: they grow when it comes near, like a
- * Dock, lean towards it, give way when pressed and turn over when let go. The
- * lights of CreditsShow gather around the one that is nearest.
+ * Dock, lean towards it, give way when pressed and turn over when let go.
  */
-
-/** Where the lights should gather. Written here, read by CreditsShow. */
-export interface Call { x: number; y: number; r: number; power: number; burst: number }
-export const noCall = (): Call => ({ x: 0, y: 0, r: 30, power: 0, burst: -9 });
-
 export const Face: React.FC<{ who: Who; large?: boolean }> = ({ who, large }) => {
   const {width,x,y}=LOGOS[who];
   return <span className="cr-face" data-who={who} data-large={large || undefined}><span className="cr-tile"><span><img src={PEOPLE[who].logo} alt="" draggable={false} style={{width:`${width}%`,height:'auto',maxWidth:'none',transform:`translate(${x}%,${y}%)`}}/></span></span></span>;
@@ -25,7 +19,7 @@ const go = (s: Spring, to: number, stiff: number, damp: number, dt: number) => {
 };
 
 /** Moves every `.cr-face` inside `box`. Sleeps as soon as all of them are still. */
-export function useDock(box: React.RefObject<HTMLElement | null>, call: React.MutableRefObject<Call>, on: boolean, key: string): void {
+export function useDock(box: React.RefObject<HTMLElement | null>, on: boolean, key: string): void {
   const last = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const el = box.current;
@@ -47,7 +41,6 @@ export function useDock(box: React.RefObject<HTMLElement | null>, call: React.Mu
       before = now;
       const at = last.current;
       let busy = false;
-      let best: { o: One; near: number; x: number; y: number; r: number } | null = null;
       for (const o of all) {
         const b = o.el.getBoundingClientRect();
         const x = b.left + b.width / 2;
@@ -69,10 +62,7 @@ export function useDock(box: React.RefObject<HTMLElement | null>, call: React.Mu
         o.tile.style.setProperty('--gx', `${(50 + (dx / b.width) * 60).toFixed(1)}%`);
         o.tile.style.setProperty('--gy', `${(50 + (dy / b.width) * 60).toFixed(1)}%`);
         o.tile.style.setProperty('--lit', f.toFixed(3));
-        if (near > (best?.near ?? 0.45)) best = { o, near, x, y: y + o.lift.v, r: (b.width / 2) * o.size.v };
       }
-      const c = call.current;
-      if (best) { c.x = best.x; c.y = best.y; c.r = best.r; c.power = Math.min(1, (best.near - 0.45) / 0.25); } else c.power = 0;
       if (busy) raf = requestAnimationFrame(tick);
       else { raf = 0; before = 0; }
     };
@@ -81,7 +71,7 @@ export function useDock(box: React.RefObject<HTMLElement | null>, call: React.Mu
     const leave = () => { last.current = null; down = null; wake(); };
     const press = (e: PointerEvent) => { down = all.find((o) => o.el.contains(e.target as Node)) ?? null; wake(); };
     const free = () => {
-      if (down) { down.size.speed += 5; call.current.burst = performance.now(); }
+      if (down) down.size.speed += 5;
       down = null;
       wake();
     };
@@ -96,7 +86,6 @@ export function useDock(box: React.RefObject<HTMLElement | null>, call: React.Mu
       root.removeEventListener('pointerleave', leave);
       root.removeEventListener('pointerdown', press);
       window.removeEventListener('pointerup', free);
-      call.current.power = 0;
     };
-  }, [box, call, on, key]);
+  }, [box, on, key]);
 }
