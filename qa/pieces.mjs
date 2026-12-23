@@ -3,7 +3,7 @@
 //   BASE=http://127.0.0.1:4175 node pieces.mjs
 import { launch, setTheme, BASE, MODULES } from './lib.mjs';
 let pass = 0, fail = 0; const ok = (c, m, x = '') => { c ? pass++ : fail++; console.log(`  ${c ? 'ok  ' : 'FAIL'} ${m}`, c ? '' : x); };
-await setTheme('glassmorphism', 'dark'); const b = await launch();
+await setTheme('glassmorphism', 'dark', { sidebar_altro_open: true }); const b = await launch();
 const FILE = { ai: 'AiAssistant', analyzer: 'PcAnalyzer', count: 'NxCount', media: 'MediaDownloader', transfers: 'Transfers', converter: 'FileConverter', compressor: 'UniversalCompressor', 'images-pdf': 'PdfStudio', security: 'Security', imgworkshop: 'ImgWorkshop', vault: 'PrivateVault', cleaner: 'SystemCleaner', settings: 'SettingsCenter', live: 'NexusLive', tempmail: 'TempMail', tempnumber: 'TempNumber', qr: 'QrStudio', downloads: 'DownloadManager' };
 const see = async (p) => ((await p.locator('body').innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
 const open = async (cut, go = '#home') => { const c = await b.newContext({ viewport: { width: 1280, height: 800 } }); const p = await c.newPage(); let reads = 0; const how = { block: true }; await p.route('**/assets/*', (r) => (how.block && cut.test(r.request().url()) ? r.fulfill({ status: 404, body: 'gone' }) : r.continue())); p.on('load', () => { reads += 1; }); await p.goto(`${BASE}/${go}`).catch(() => {}); return { p, how, reads: () => reads - 1, close: () => c.close() }; };

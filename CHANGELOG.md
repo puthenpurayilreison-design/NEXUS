@@ -6,7 +6,7 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ## 1.0.0.72 (attuale)
 
-L'aggiornamento più grande di sole correzioni: difetti cercati apposta, uno strumento alla volta, e corretti con una prova che impedisce di tornare indietro. Database rotti, disco pieno, spina staccata, nomi impossibili, server che mentono, finestre minuscole, doppi clic. In più c'è tutto quello che era pronto per la 1.0.0.71, che non è uscita da sola: pagine più svelte, file lasciati ovunque, indietro e avanti, la barra delle applicazioni di Windows.
+L'aggiornamento più grande di correzioni, con i crediti rifatti e il portafoglio dei documenti nel Vault. Difetti cercati apposta, uno strumento alla volta, e corretti con una prova che impedisce di tornare indietro. Database rotti, disco pieno, spina staccata, nomi impossibili, server che mentono, finestre minuscole, doppi clic. In più c'è tutto quello che era pronto per la 1.0.0.71, che non è uscita da sola: pagine più svelte, file lasciati ovunque, indietro e avanti, la barra delle applicazioni di Windows.
 
 ### Crediti: un film vero
 

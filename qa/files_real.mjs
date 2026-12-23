@@ -13,7 +13,8 @@ await setTheme('nexus', 'dark', { conversion_output_dir: OUT, default_conversion
 const b = await launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 860 } }); const p = await ctx.newPage(); const log = []; watch(p, log);
 const T = (id) => p.locator(`[data-testid="${id}"]`);
 const rows = () => p.locator('[data-testid="conversion-job"]');
-const settled = async (cmd) => { for (let i = 0; i < 240; i++) { const l = await rpc(cmd); if (l.length && l.every((j) => !['queued', 'converting', 'compressing'].includes(j.status))) return l; await p.waitForTimeout(250); } throw new Error('never ended'); };
+/** `n`: at least so many jobs, the new ones included: an old one alone is not the answer. */
+const settled = async (cmd, n = 1) => { for (let i = 0; i < 240; i++) { const l = await rpc(cmd); if (l.length >= n && l.every((j) => !['queued', 'converting', 'compressing'].includes(j.status))) return l; await p.waitForTimeout(250); } throw new Error('never ended'); };
 await p.goto(`${BASE}/#converter`); await T('converter-dropzone').waitFor();
 // --- choose, pick a format, convert
 await T('converter-dropzone-input').setInputFiles(['Foto al mare (1).jpg', 'Logo.png', 'Film.mkv', 'voti.csv', 'strano.xyz'].map((f) => path.join(DIR, f)));
@@ -57,7 +58,7 @@ is((await T('compressor-zip-name').inputValue()) === 'Vacanza', 'the ZIP is call
 is(fs.existsSync(OUT + '/Compressed/Vacanza.zip'), 'Vacanza.zip'); const inside = execSync(`unzip -Z1 "${OUT}/Compressed/Vacanza.zip"`).toString().trim().split('\n').sort(); is(inside.join('|') === 'Vacanza/alba.jpg|Vacanza/giorno 1/alba.jpg|Vacanza/note.txt', 'folders stay, junk does not', inside.join('|'));
 // --- each file, three strengths, compare
 await T('compressor-dropzone-input').setInputFiles([DIR + '/Vacanza/alba.jpg', DIR + '/Film.mkv', DIR + '/brano.mp3']); await p.getByTestId('compress-mode-files').click(); await p.waitForFunction(() => document.querySelector('[data-testid="compressor-start-btn"]')?.textContent === 'Make 2 files smaller');
-await T('preset-smallest_size').click(); await T('compressor-start-btn').click(); c = await settled('compressor_list');
+await T('preset-smallest_size').click(); await T('compressor-start-btn').click(); c = await settled('compressor_list', 3);
 const alba = c.find((j) => j.source_name === 'alba.jpg'); is(alba?.status === 'completed' && alba.reduction_pct > 75 && alba.output_path.endsWith('/alba small.jpg'), 'the photo shrinks', JSON.stringify(alba));
 await p.waitForFunction(() => document.querySelectorAll('[data-testid="held-file"]').length === 1, null, { timeout: 8000 }).catch(() => undefined); is((await T('held-file').count()) === 1 && (await T('compressor-start-btn').textContent()) === 'Make the ZIP', 'what only fits into a ZIP stays, ready for that'); await p.getByRole('button', { name: 'Remove all' }).click();
 is(/saved in/.test(await T('compressor-savings').textContent()), 'the space won is shown');

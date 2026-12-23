@@ -215,7 +215,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `pdf/StampScene.tsx` | 36 | A sheet that gets its stamp. |
 | `pdf/types.ts` | 17 | What every tab of PDF Studio gets. |
 | `PdfStudio.tsx` | 183 | PDF Studio page: the tabs (join and cut, from pictures, smaller, to pictures, watermark, searchable). |
-| `PrivateVault.tsx` | 402 | Private Vault page: the closed gate, then the passwords (groups, list, detail) or the DOCUMENTS. |
+| `PrivateVault.tsx` | 406 | Private Vault page: the closed gate, then the passwords (groups, list, detail) or the DOCUMENTS. |
 | `qr/Morph.tsx` | 89 | QR Studio: the code on screen, changing square by square while you write. |
 | `qr/read.ts` | 106 | What a scanned code says, in lines a person can read. |
 | `qr/shape.ts` | 49 | The same outlines the engine draws, for the small pictures of the looks. |
@@ -235,13 +235,14 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `UniversalCompressor.tsx` | 353 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
 | `vault/Detail.tsx` | 161 | Digits and signs in their own colour, so O and 0 cannot be mixed up. |
 | `vault/Dial.tsx` | 73 | The lock of the vault. |
-| `vault/docs.ts` | 158 | Private Vault › DOCUMENTS: what a document is, when it expires, and its pictures, which live only in memory. |
-| `vault/DocumentEditor.tsx` | 176 | Private Vault › DOCUMENTS: writes a new document or changes one. |
-| `vault/Documents.tsx` | 327 | Private Vault › DOCUMENTS: all documents as cards with their front, by person and by kind; opens one, exports, deletes. |
-| `vault/DocumentView.tsx` | 317 | Private Vault › DOCUMENTS: one document. |
+| `vault/docs.ts` | 206 | Private Vault › DOCUMENTS: what a document is, when it expires, and its pictures, which live only in memory. |
+| `vault/DocumentEditor.tsx` | 184 | Private Vault › DOCUMENTS: writes a new document or changes one. |
+| `vault/Documents.tsx` | 398 | Private Vault › DOCUMENTS: all documents as cards with their front, by person and by kind; opens one, exports, deletes. |
+| `vault/DocumentView.tsx` | 400 | Private Vault › DOCUMENTS: one document. |
 | `vault/Doors.tsx` | 36 | The door of the vault. |
 | `vault/Editor.tsx` | 247 | Makes a new entry or changes one. |
 | `vault/Gate.tsx` | 158 | The vault while it is closed: make one, open it, or get back in. |
+| `vault/kindIcons.ts` | 6 | Private Vault › DOCUMENTS: the drawing of each kind. |
 | `vault/model.ts` | 151 | What is written on the entry, without the parts nobody types. |
 | `vault/Sheets.tsx` | 293 | The key for the day the password is forgotten. |
 
@@ -251,7 +252,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `AboutModal.tsx` | 117 | Names, roles, sentences and logos are in content/credits.ts |
+| `AboutModal.tsx` | 120 | The credits: a film in four parts through space, with its controls. |
 | `ActionMenu.tsx` | 169 | The "more" button of a row. |
 | `ActivityRing.tsx` | 34 | A ring like the Activity rings on a Mac or an Apple Watch, made for NEXUS: a soft track, a gradient arc with round ends that fills on a spring, and the end of the arc a little brighter so the direction reads at a glance. |
 | `AiMarkdown.tsx` | 1219 | The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. |
@@ -259,12 +260,12 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `AiWidgets.tsx` | 368 | Pictures inside NEXUS AI answers. |
 | `CoreGraph.tsx` | 171 | Every core as its own little history, like the CPU History window of Activity Monitor: one cell per core, the last `span` milliseconds as thin bars that rise from the bottom, the newest on the right,  |
 | `CountryFlag.tsx` | 91 | Bundled country-flag assets (user-provided, ). |
-| `CreditsDots.tsx` | 73 | For computers without WebGL: the film of CreditsShow with fewer points. |
-| `CreditsFace.tsx` | 103 | The icons of the credits answer the hand: they grow when it comes near, like a Dock, lean towards it, give way when pressed and turn over when let go. |
-| `CreditsShow.tsx` | 52 | The words of the credits, over the flight through space (tool3d/cosmos.ts). |
+| `CreditsFace.tsx` | 92 | The icons of the credits answer the hand: they grow when it comes near, like a Dock, lean towards it, give way when pressed and turn over when let go. |
+| `creditsFilm.ts` | 117 | The clock of the credits. |
+| `CreditsShow.tsx` | 89 | The words of the credits, over the flight through space (tool3d/cosmos.ts). |
 | `DropAnywhere.tsx` | 112 | Files or a link let go on a page that has no use for them. |
 | `GlassLights.tsx` | 28 | The soft lights behind the glass theme. |
-| `GlassUI.tsx` | 2145 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
+| `GlassUI.tsx` | 2150 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
 | `LiveChart.tsx` | 605 | Live chart of one or more measurements over time. |
 | `MediaTransport.tsx` | 327 | MediaTransport — custom video/audio playback controls wired to the real HTMLMediaElement state (no simulated playback, no fake buffering). |
 | `Moment.tsx` | 139 | The moment when something ends: a small stage at the bottom of the window plays what was done, its ring closes, a spark, a check, and it flies up into the island. |
@@ -336,8 +337,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `classic.css` | 56 | Apple Classic: the look of a Mac app. |
 | `cleaner.css` | 190 | System Cleaner |
 | `count.css` | 318 | NX COUNT (modules/NxCount.tsx). |
-| `credits.css` | 208 | Same neutral tile for every original mark; only the collaboration gets a line of light. |
-| `documents.css` | 103 | Private Vault › DOCUMENTS (modules/vault/Documents.tsx). |
+| `credits.css` | 150 | The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front. |
+| `documents.css` | 159 | Private Vault › DOCUMENTS (modules/vault/Documents.tsx). |
 | `files.css` | 208 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 102 | Glassmorphism. |
@@ -351,7 +352,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media.css` | 414 | Media Downloader. |
 | `micro.css` | 199 | Small answers of the interface, the same on every page and in every theme. |
 | `moment.css` | 115 | the moment when something ends (components/Moment.tsx) |
-| `pages.css` | 549 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
+| `pages.css` | 457 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
 | `pdf.css` | 158 | PDF Studio: pages on the left, one column of choices on the right |
 | `phone.css` | 46 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
 | `player.css` | 63 | The player (components/MediaTransport.tsx): glass over a film, the cover as the page for music. |
@@ -568,6 +569,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `clean_look.mjs` | 10 | Helper of the tests |
 | `clean_real.mjs` | 33 | own files need a second yes |
 | `count.mjs` | 289 | NX COUNT through the real engine: adds every kind by hand, finds a film (qa/mock_tmdb.mjs in the place of TMDB), changes, copies, pins, orders, searches, deletes; the clock, the moment itself with its |
+| `credits_film.mjs` | 27 | The whole film of the credits in 3D, picture by picture, with a clock the test moves: no flash, no black picture, no jump, neither when it runs by itself nor when the parts are pressed one after the o |
+| `credits_life.mjs` | 40 | The credits as a thing that lives: opened again and again, paused, hidden, pressed like mad, resized, without 3D, without its pictures, with the graphics card taken away. |
+| `credits_stills.mjs` | 11 | The four standing pictures of the credits (application/frontend/public/credits/scene-N.webp and -gold), taken from the 3D itself: seen while it gets ready, and the whole film on a computer without 3D. |
 | `credits.mjs` | 25 | Verify the editorial sequence, keyboard controls and actual visible dimensions of the original logos. |
 | `css_order.mjs` | 14 | Rules for a narrow window that a later rule for every width takes back: the page is right in a large window and broken in a small one. |
 | `cv_old.mjs` | 8 | Helper of the tests |
@@ -582,7 +586,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `explain_test.mjs` | 19 | The words for a download that went wrong, and the small rules of the page (links, sizes, groups). |
 | `fakepc.mjs` | 47 | Answers the analyzer's questions the way a Windows gaming PC would. |
 | `files_look.mjs` | 23 | node files_look.mjs <theme-mode> <w>x<h> <outprefix> |
-| `files_real.mjs` | 73 | The converter and the compressor, used like a person would, against the real engine. |
+| `files_real.mjs` | 74 | The converter and the compressor, used like a person would, against the real engine. |
 | `gl.mjs` | 18 | Helper of the tests |
 | `hard.mjs` | 60 | Every page with data that is right but awkward: very long names without a space, letters that go from right to left, emoji, enormous numbers, empty texts. |
 | `humanizer.mjs` | 79 | English/Italian edits go through the real local-model client. |
@@ -640,8 +644,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `speed.mjs` | 8 | How long from a click to a page that can be used, and which questions to the engine are slow. |
 | `start.sh` | 10 | start.sh <port> <datadir> [webdir] -> prints pid |
 | `start3.sh` | 4 | Helper of the tests |
+| `stopped_clock.js` | 40 | A clock that a test can stop: the page sees it as time. |
 | `switch.mjs` | 28 | How smooth it is to go from one tool to the next with the sidebar: the longest pause between two pictures and the work that blocked the page, in the second after the click. |
-| `together.mjs` | 18 | The computer and a phone have NEXUS open at the same time: what one changes stays, whatever the other does afterwards. |
+| `together.mjs` | 20 | The computer and a phone have NEXUS open at the same time: what one changes stays, whatever the other does afterwards. |
 | `tool3d.mjs` | 18 | Pictures of the 3D scenes of the tools, step by step: node qa/tool3d.mjs press WxH '[[data, seconds], ...]' [background] Needs vite on 5199, like world.mjs. |
 | `transfers.mjs` | 96 | Upload, byte progress, cancellation, expiry and deletion through the real host and local providers. |
 | `twice.mjs` | 21 | A double click, or a second click while the engine is still busy, must not do things twice. |
@@ -649,6 +654,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ui.mjs` | 109 | Looks for mistakes of the interface on every page, theme and size, with made-up data. |
 | `vault_look.mjs` | 10 | Helper of the tests |
 | `vault_real.mjs` | 70 | The whole life of a vault, by hand: make, fill, check, lock, recover, copy, restore, import. |
+| `wallet.mjs` | 55 | Private Vault › DOCUMENTS as a wallet: every kind with its own form, cards that turn over (also pressed fast, interrupted, with the keyboard, in the list), pages, the missing back, the lock in the mid |
 | `widgets.mjs` | 75 | Widgets in Home: the nearest event by itself, add from the gallery, move, another size, take away, kept. |
 | `world_cost.mjs` | 24 | What each world of Living Art costs, on this computer's processor: node qa/world_cost.mjs [ids] [WxH] [tier] [name of the pictures] Needs vite on 5199, like world.mjs. |
 | `world_steps.mjs` | 15 | The jump test at an exact 60 pictures a second, whatever the speed of this computer: node world_steps.mjs wolf,clockwork (vite on 5199, like world.mjs) |
@@ -662,7 +668,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `ai_exam.py` | 271 | ── math (≥12) |
 | `build-opener.mjs` | 21 | Builds the page that opens a locked file anywhere (application/frontend/opener/) into the one file the engine puts around the locked content. |
-| `ci/browser_e2e.sh` | 218 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/apt.sh` | 15 | Installs packages on GitHub's computers: bash scripts/ci/apt.sh name name… A mirror that stops answering once held a release for three quarters of an hour. |
+| `ci/browser_e2e.sh` | 223 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
 | `ci/changed.sh` | 46 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 103 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
@@ -682,9 +689,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `check.yml` | 166 | The quick control, on every push (a few minutes). |
+| `check.yml` | 165 | The quick control, on every push (a few minutes). |
 | `pages.yml` | 28 | Publish only the recipient page; file metadata is never part of this site. |
-| `release.yml` | 567 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
+| `release.yml` | 564 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
 | `windows-tools.yml` | 57 | The commands that Antigravity uses on a Windows PC, tried on a real Windows from PowerShell: doctor, setup, find, check, demo. |
 | `windows.yml` | 50 | The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the tests of the engine pass there too. |
@@ -920,4 +927,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-486 files, 164,342 lines. Made from the code of version 1.0.0.72.
+493 files, 164,738 lines. Made from the code of version 1.0.0.72.
