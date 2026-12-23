@@ -1,7 +1,7 @@
 /** System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. Parts in modules/cleaner/. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHead } from '../components/PageHead';
-import { RefreshCw, Trash2 } from 'lucide-react';
+import { RefreshCw, Search, Trash2 } from 'lucide-react';
 import type { CleanerScanReport, StorageLargeFileEntry } from '../types/nexus';
 import { formatBytes } from '../api/client';
 import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar } from '../components/GlassUI';
@@ -31,6 +31,8 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [xray, setXray] = useState<CleanerScanReport | null>(null);
   const [trail, setTrail] = useState<Place[]>([]);
   const [wrong, setWrong] = useState<string | null>(null);
+  /** The first look failed: said on the page, or it would go on looking for ever. */
+  const [stuck, setStuck] = useState<string | null>(null);
   const [asking, setAsking] = useState<Target[] | null>(null);
   const lastAsked = useRef<Target[]>([]);
   if (asking) lastAsked.current = asking;
@@ -44,6 +46,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
 
   const lookAround = useCallback(async () => {
     setJob('clean');
+    setStuck(null);
     try {
       const r = await look();
       setReport(r);
@@ -51,6 +54,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
       setTwins(new Set());
       c.setMoved(null);
     } catch (e: unknown) {
+      setStuck(said(e, 'NEXUS could not look around.'));
       notify(said(e, 'NEXUS could not look around.'), 'error');
     } finally {
       setJob(null);
@@ -164,7 +168,15 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
         </div>
       </PageHead>
 
-      {tab === 'cleanup' && (
+      {tab === 'cleanup' && stuck && !report && (
+        <div className="nx-card md-empty" data-testid="cleaner-stuck">
+          <Search className="w-9 h-9" strokeWidth={1.5} />
+          <h3>NEXUS could not look around</h3>
+          <p>{stuck}</p>
+          <GlassButton variant="primary" onClick={() => void lookAround()}>Try again</GlassButton>
+        </div>
+      )}
+      {tab === 'cleanup' && !(stuck && !report) && (
         <CleanTab
           report={report}
           scan={job === 'clean' ? c.scan : null}

@@ -1,8 +1,8 @@
 // The words for a download that went wrong, and the small rules of the page (links, sizes, groups).
 //   node explain_test.mjs     no engine and no browser needed
 import { stripTypeScriptTypes } from 'module'; import fs from 'fs';
-let src = fs.readFileSync(process.env.MODEL ?? '../application/frontend/src/modules/media/model.ts', 'utf8').replace(/^import .*\n/gm, '');
-src = "const formatBytes=(b)=>String(b); const fileKind=(n)=>/\\.(mp3|m4a|wav)$/.test(n)?'audio':/\\.(jpg|png)$/.test(n)?'image':'video';\n" + src;
+let src = fs.readFileSync('/home/claude/nexus/application/frontend/src/modules/media/model.ts', 'utf8').replace(/^import .*\n/gm, '');
+src = "const LANG='en-GB'; const formatBytes=(b)=>String(b); const fileKind=(n)=>/\\.(mp3|m4a|wav)$/.test(n)?'audio':/\\.(jpg|png)$/.test(n)?'image':'video';\n" + src;
 fs.writeFileSync('/tmp/model.mjs', stripTypeScriptTypes(src, { mode: 'transform' }));
 const m = await import('/tmp/model.mjs?' + Date.now());
 let bad = 0; const eq = (a, b, n) => { if (JSON.stringify(a) !== JSON.stringify(b)) { bad++; console.log('FAIL', n, JSON.stringify(a), '!=', JSON.stringify(b)); } };

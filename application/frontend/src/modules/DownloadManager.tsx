@@ -136,6 +136,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
   const [print, setPrint] = useState<DownloadItem | null>(null);
   const [expected, setExpected] = useState('');
   const [toDelete, setToDelete] = useState<DownloadItem | null>(null);
+  const [wrong, setWrong] = useState<string | null>(null);
   const asking = useRef(false);
   const still = isMotionDisabled();
 
@@ -144,8 +145,10 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
     asking.current = true;
     try {
       setOverview(await nexusRpc<DownloadOverview>('downloads_overview'));
-    } catch {
-      // The next question will tell.
+      setWrong(null);
+    } catch (e) {
+      // With a list on the screen the next question will tell.
+      setWrong(said(e, 'The list cannot be read.'));
     } finally {
       asking.current = false;
     }
@@ -367,7 +370,16 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
       </div>
 
       <div data-testid="dl-items-list">
-        {overview && shown.length === 0 ? (
+        {!overview ? (
+          wrong && (
+            <div className="nx-card md-empty" role="alert">
+              <Download className="w-9 h-9" strokeWidth={1.5} />
+              <h3>The downloads cannot be read</h3>
+              <p>{wrong}</p>
+              <GlassButton variant="primary" onClick={() => void refresh()}>Try again</GlassButton>
+            </div>
+          )
+        ) : shown.length === 0 ? (
           <div className="nx-card md-empty">
             <Download className="w-9 h-9" strokeWidth={1.5} />
             <h3>{items.length ? 'Nothing in this view' : 'No downloads yet'}</h3>

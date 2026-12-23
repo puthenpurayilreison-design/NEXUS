@@ -7,7 +7,7 @@ export const siteOf = (url: string): string => {
   const t = url.trim();
   if (!t) return '';
   try {
-    return new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`).hostname.replace(/^www\./, '');
+    return new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`).hostname.replace(/^www\./, '') || t;
   } catch {
     return t;
   }

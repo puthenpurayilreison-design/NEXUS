@@ -21,6 +21,8 @@ import { greeting, insightOf, metricsOf } from './home/model';
 
 interface Props {
   overview: DashboardOverview | null;
+  /** Why there is no reading yet. */
+  wrong: string | null;
   settings: AppSettings;
   onNavigate: (mod: ModuleId) => void;
   onSettingsUpdated: (next: AppSettings) => void;
@@ -34,6 +36,7 @@ interface Props {
  */
 export const HomeDashboard: React.FC<Props> = ({
   overview,
+  wrong,
   settings,
   onNavigate,
   onRefresh,
@@ -57,17 +60,18 @@ export const HomeDashboard: React.FC<Props> = ({
   if (!overview || !insight || !system) {
     return (
       <div className="home" data-testid="home-loading">
-        <header className="home-top">
+        <header className="home-top" data-tone={wrong ? 'warn' : 'busy'}>
           <div>
             <h2 className="home-title">{greeting()}</h2>
-            <p className="home-lead">Reading the sensors of this computer.</p>
+            <p className="home-lead" role={wrong ? 'alert' : undefined}>{wrong ? `This computer cannot be read. ${wrong}` : 'Reading the sensors of this computer.'}</p>
           </div>
           <GlassButton variant="secondary" onClick={onRefresh}>
             Try again
           </GlassButton>
         </header>
         <IntakeBar onNavigate={onNavigate} />
-        <Launchpad vaultOpen={false} onNavigate={onNavigate} />
+        {/* The panel tells the icons how much room they have: without it they lay on each other. */}
+        <div className="hw-panel"><Launchpad vaultOpen={false} onNavigate={onNavigate} /></div>
       </div>
     );
   }

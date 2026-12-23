@@ -85,7 +85,7 @@ html[data-user-motion-off='true'] .nx-bar-title { transition: none; }
 @property --fr { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes nx-more { 0% { --fl: 0px; --fr: 28px; } 12% { --fl: 28px; } 88% { --fr: 28px; } 100% { --fl: 28px; --fr: 0px; } }
 @supports (animation-timeline: scroll()) {
-  :is(.pd-tabs, .lv-lists, .tm-filters, .qr-kinds, .st-nav) {
+  :is(.pd-tabs, .lv-lists, .tm-filters, .qr-kinds, .st-nav, .vt-work > nav) {
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
     mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
     animation: nx-more linear both !important;

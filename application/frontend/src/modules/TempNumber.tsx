@@ -506,8 +506,8 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
   if (bootLoading || bootError) {
     return (
       <div className="fw" data-testid={bootError ? 'tempnumber-error-view' : 'tempnumber-loading-view'}>
-        {shell(null)}
-        <section className="nx-card tm-start">
+        {shell(
+        <section className="tm-start" aria-busy={!bootError}>
           {bootError ? (
             <>
               <i className="tm-art"><CircleAlert size={34} /></i>
@@ -516,9 +516,13 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
               <GlassButton variant="primary" onClick={() => void loadState(true)}>Try again</GlassButton>
             </>
           ) : (
-            <Busy size={26} />
+            <>
+              <Busy size={26} />
+              <p>Looking for your numbers</p>
+            </>
           )}
-        </section>
+        </section>,
+        )}
       </div>
     );
   }

@@ -14,6 +14,8 @@ for (const kind of Object.keys(SETUP).filter((k) => !only || k === only)) for (c
   if (kind === 'gone') await p.routeWebSocket(/.*/, (ws) => { if (on) ws.close(); else ws.connectToServer(); }).catch(() => {});
   await p.goto(`${BASE}/?broken=${kind}#${m}`); await p.waitForTimeout(kind === 'slow' ? 1500 : 1900); if (kind === 'gone') { on = true; await p.waitForTimeout(5000); }
   const s = await seen(p); await p.screenshot({ path: `broken/${kind}-${m}.png` }).catch(() => {});
+  // The reason must be on the screen, not under its edge, on every page that lives of what the engine says.
+  if (kind === 'refuse' && /^(home|analyzer|count|transfers|vault|cleaner|tempmail|tempnumber|downloads|live|qr)$/.test(m) && !(await p.evaluate(() => [...document.querySelectorAll('p, small, span, div, li, section')].some((e) => [...e.childNodes].some((n) => n.nodeType === 3 && /The disk is full/.test(n.textContent)) && ((r) => r.width > 0 && r.top >= 0 && r.bottom <= innerHeight)(e.getBoundingClientRect()))))) say(`${kind} ${m}: nobody says why`);
   if (s.broke) say(`${kind} ${m}: the page broke`); if (s.raw.length) say(`${kind} ${m}: says ${s.raw}`); if (s.n < 25 && !s.busy) say(`${kind} ${m}: blank (${s.t})`); for (const e of new Set(errs)) say(`${kind} ${m}: error ${e}`); if (process.env.SHOW) console.log(kind, m, s.n, s.busy, s.toasts.join(' / '), '|', s.t.slice(0, 80));
   if (kind === 'gone') { on = false; await p.waitForTimeout(6500); const a = await seen(p); await p.screenshot({ path: `broken/back-${m}.png` }).catch(() => {}); if (a.broke || a.n < 25) say(`${kind} ${m}: does not come back (${a.t})`); }
   await c.close();

@@ -1003,6 +1003,21 @@ impl CleanerManager {
                     // (same totals as the sequential loop, coarser cadence).
                     let cancel = &self.cancel_flag;
                     let rep_path = qlist.first().map(|(p, _)| p.clone()).unwrap_or_default();
+                    // Said before the work: two copies of a film of 50 GB take minutes.
+                    update_live_progress(
+                        "verifying_duplicates_sha256",
+                        &rep_path,
+                        files_discovered,
+                        files_scanned,
+                        files_skipped,
+                        files_inaccessible,
+                        files_hashed,
+                        duplicate_groups.len(),
+                        dirs_scanned,
+                        symlinks_skipped,
+                        protected_honored,
+                        total_logical_walked,
+                    );
                     let hashed: Vec<Option<(String, PathBuf, u64)>> =
                         parallel_map_bounded(qlist, cancel, dup_hash_workers(), |item| {
                             hash_file_full_sha256(&item.0, cancel)

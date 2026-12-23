@@ -264,7 +264,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
     <div className="nc" data-still={still} ref={root}>
       <Win
         testId="nx-count"
-        left={<div><PageTitle id="count" /><p>{shelf ? (n ? `${n} ${n === 1 ? 'moment' : 'moments'} to wait for` : 'Your countdowns') : 'One moment'}</p></div>}
+        left={<div><PageTitle id="count" /><p>{shelf ? (n ? `${n} ${n === 1 ? 'moment' : 'moments'} to wait for` : 'Your countdowns') : lost ? 'Your countdowns' : 'One moment'}</p></div>}
         middle={shelf && (
           <label className="nx-field nc-search"><Search className="w-4 h-4" /><input ref={search} type="text" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && wish) void addWish(); else if (e.key === 'Escape') setFind(''); }} placeholder="Search, or write: Lisbon 14 Jan 7:40" aria-label="Search, or write a name and a date to add it" autoComplete="off" spellCheck={false} data-testid="count-search" /></label>
         )}

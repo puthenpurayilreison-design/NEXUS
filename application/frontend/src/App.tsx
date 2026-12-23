@@ -339,6 +339,7 @@ export const App: React.FC = () => {
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
+  const [overviewWrong, setOverviewWrong] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<UiToast[]>([]);
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false), [keysOpen, setKeysOpen] = useState(false), openKeys = useCallback(() => setKeysOpen(true), []);
@@ -514,8 +515,10 @@ export const App: React.FC = () => {
     try {
       const ov = await nexusRpc<DashboardOverview>('dashboard_overview');
       setOverview(ov);
-    } catch {
-      // ignore transient startup poll
+      setOverviewWrong(null);
+    } catch (e) {
+      // Said only by a Home that has nothing to show: the next reading comes in a moment.
+      setOverviewWrong(e instanceof Error ? e.message : String(e));
     } finally {
       overviewAsked.current = false;
     }
@@ -1399,6 +1402,7 @@ export const App: React.FC = () => {
                 {activeModule === 'home' && (
                   <HomeDashboard
                     overview={overview}
+                    wrong={overview ? null : overviewWrong}
                     settings={settings}
                     onNavigate={navigateToModule}
                     onSettingsUpdated={setSettings}
