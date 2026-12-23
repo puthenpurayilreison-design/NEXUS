@@ -20,4 +20,9 @@ jobs:
         shell: bash
         env:
           NEXUS_NEEDS_WEBVIEW: "1"
-        run: cargo test -p nexus-host the_window_talks -- --nocapture
+        # The log of a run cannot be read from every computer: the reason is also written as a note.
+        run: |
+          set -o pipefail
+          cargo test -p nexus-host the_window_talks -- --nocapture 2>&1 | tee ../../window.log && exit 0
+          grep -v "Compiling\|Downloaded\|Downloading" ../../window.log | tail -45 | sed 's/%/%25/g' | tr -d '\r' | awk 'BEGIN{ORS="%0A"}{print}' | sed 's/^/::error title=window::/'
+          echo; exit 1
