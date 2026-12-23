@@ -31,6 +31,7 @@ type LRESULT = isize;
 const S_OK: HRESULT = 0;
 const E_NOINTERFACE: HRESULT = 0x8000_4002u32 as i32;
 const E_POINTER: HRESULT = 0x8000_4003u32 as i32;
+const E_OUTOFMEMORY: HRESULT = 0x8007_000Eu32 as i32;
 const COINIT_APARTMENTTHREADED: DWORD = 0x2;
 
 const WS_OVERLAPPEDWINDOW: DWORD = 0x00CF_0000;
@@ -70,6 +71,8 @@ const WM_APP_ZOOM: UINT = 0x8005;
 const WM_APP_WORK: UINT = 0x8006;
 /// The program that draws the page has died.
 const WM_APP_PAGE_LOST: UINT = 0x8007;
+/// The page could not be opened: once more, started in the other way.
+const WM_APP_OPEN_AGAIN: UINT = 0x8008;
 const TIMER_STILL_NEEDED: usize = 1;
 /// Out of sight for a while: the page gives its memory back.
 const TIMER_REST: usize = 2;
@@ -136,6 +139,7 @@ const IID_ENV_COMPLETED: GUID = GUID::from_u128(0x4e8a3389_c9d8_4bd2_b6b5_124fee
 const IID_CTRL_COMPLETED: GUID = GUID::from_u128(0x6c4819f3_c9b7_4260_8127_c9f5bde7f68c);
 const IID_NAV_STARTING: GUID = GUID::from_u128(0x9adbe429_f36d_432b_9ddc_f8881fbd76e3);
 const IID_PROCESS_FAILED: GUID = GUID::from_u128(0x79e0aea4_990b_42d9_aa1d_0fcc2e5bc7f1);
+const IID_ENV_OPTIONS: GUID = GUID::from_u128(0x2fde08a8_1e9a_4766_8c05_95a9ceb9d1c5);
 const IID_WEBVIEW2_19: GUID = GUID::from_u128(0x6921f954_79b0_437f_a997_c85811897c68);
 const IID_NEW_WINDOW_REQ: GUID = GUID::from_u128(0xd4c185fe_c81c_4989_97af_2d3fa7ab5651);
 
@@ -415,6 +419,18 @@ struct NOTIFYICONDATAW {
     balloon_icon: HICON,
 }
 
+#[repr(C)]
+#[derive(Default)]
+struct SYSTEM_POWER_STATUS {
+    /// 0 on battery, 1 plugged in, 255 nobody knows
+    ac_line: u8,
+    battery_flag: u8,
+    battery_percent: u8,
+    system_flag: u8,
+    battery_seconds: DWORD,
+    battery_full_seconds: DWORD,
+}
+
 #[cfg(not(target_env = "gnu"))]
 unsafe extern "system" {
     fn CreateCoreWebView2EnvironmentWithOptions(
@@ -506,7 +522,9 @@ unsafe extern "system" {
 
     fn CoInitializeEx(pv_reserved: *mut c_void, dw_co_init: DWORD) -> HRESULT;
     fn CoUninitialize();
+    fn CoTaskMemAlloc(bytes: usize) -> *mut c_void;
     fn CoTaskMemFree(pv: *mut c_void);
+    fn GetSystemPowerStatus(status: *mut SYSTEM_POWER_STATUS) -> BOOL;
 
     fn SetCurrentProcessExplicitAppUserModelID(app_id: LPCWSTR) -> HRESULT;
     fn ShellExecuteW(
@@ -958,6 +976,10 @@ struct WindowShellState {
     taskbar: *mut c_void,
     /// When the page last died, and how many times shortly one after the other.
     lost: (Option<std::time::Instant>, u32),
+    /// The page is drawn by the fast graphics card.
+    fast: bool,
+    /// Opening it failed once, and it was tried in the other way.
+    second_try: bool,
 }
 
 impl WindowShellState {
@@ -982,6 +1004,15 @@ impl WindowShellState {
 
     /// Asks Windows for a WebView2; the page comes into the window when it answers.
     unsafe fn open_page(&mut self) -> HRESULT {
+        let options: *mut c_void = if self.fast {
+            Box::into_raw(Box::new(EnvOptions {
+                vtbl: &ENV_OPTIONS_VTBL,
+                refs: AtomicU32::new(1),
+                arguments: to_wide(FAST_CARD),
+            })) as *mut c_void
+        } else {
+            null_mut()
+        };
         let env_handler = Box::into_raw(Box::new(EnvCompletedHandler {
             vtbl: &ENV_COMPLETED_VTBL,
             refs: AtomicU32::new(1),
@@ -994,7 +1025,7 @@ impl WindowShellState {
             Some(create) => create(
                 null(),
                 self.profile.as_ptr(),
-                null_mut(),
+                options,
                 env_handler as *mut c_void,
             ),
             None => E_POINTER,
@@ -1003,11 +1034,27 @@ impl WindowShellState {
         let hr = CreateCoreWebView2EnvironmentWithOptions(
             null(),
             self.profile.as_ptr(),
-            null_mut(),
+            options,
             env_handler as *mut c_void,
         );
         env_release(env_handler as *mut c_void);
+        com_release(options);
         hr
+    }
+
+    /// It did not open. The browser of a NEXUS that is still closing may have been started in the other way, and
+    /// two ways cannot share one folder (ERROR_INVALID_STATE); or this computer does not take the fast card. The
+    /// other way is tried once, then NEXUS goes on in the browser of the user.
+    unsafe fn open_again(&mut self) {
+        if !self.second_try {
+            self.second_try = true;
+            self.fast = !self.fast;
+            self.shutdown_webview();
+            if self.open_page() >= 0 {
+                return;
+            }
+        }
+        PostMessageW(self.hwnd, WM_APP_WEBVIEW_FALLBACK, 0, 0);
     }
 
     /// The bar that fills in the button of the taskbar.
@@ -1053,6 +1100,9 @@ impl WindowShellState {
         self.resting = false;
         self.shown = None;
         if whole {
+            // Twice in a minute: the next one starts as Windows would start it.
+            self.fast &= self.lost.1 < 2;
+            self.second_try = false;
             self.shutdown_webview();
             if self.open_page() < 0 {
                 PostMessageW(self.hwnd, WM_APP_WEBVIEW_FALLBACK, 0, 0);
@@ -1254,6 +1304,145 @@ impl WindowShellState {
 }
 
 // ============================================================================
+// How the browser inside the window is started
+// ============================================================================
+
+/// The whole page on the fast graphics card. On a laptop with two, Windows gives every browser to the small one, and
+/// then nothing in NEXUS can follow a fast screen; what a page can ask for (`powerPreference`) does not move the rest
+/// of the window. Two names for the same wish: the older WebView2 and the newer. One it does not know is not read.
+const FAST_CARD: &str = "--force_high_performance_gpu --force-high-performance-gpu";
+
+/// On battery Windows chooses, as for every other program: the fast card would empty it.
+fn plugged_in() -> bool {
+    let mut now = SYSTEM_POWER_STATUS::default();
+    // SAFETY: the struct is ours and has the layout of the system.
+    unsafe { GetSystemPowerStatus(&mut now) == 0 || now.ac_line != 0 }
+}
+
+/// ICoreWebView2EnvironmentOptions, only read by WebView2.
+#[repr(C)]
+struct EnvOptions {
+    vtbl: *const EnvOptionsVtbl,
+    refs: AtomicU32,
+    arguments: Vec<u16>,
+}
+
+type GetText = unsafe extern "system" fn(*mut c_void, *mut LPWSTR) -> HRESULT;
+type SetText = unsafe extern "system" fn(*mut c_void, LPCWSTR) -> HRESULT;
+
+#[repr(C)]
+struct EnvOptionsVtbl {
+    base: IUnknownVtbl,
+    additional_browser_arguments: GetText,
+    set_additional_browser_arguments: SetText,
+    language: GetText,
+    set_language: SetText,
+    target_compatible_browser_version: GetText,
+    set_target_compatible_browser_version: SetText,
+    allow_single_sign_on: unsafe extern "system" fn(*mut c_void, *mut BOOL) -> HRESULT,
+    set_allow_single_sign_on: unsafe extern "system" fn(*mut c_void, BOOL) -> HRESULT,
+}
+
+static ENV_OPTIONS_VTBL: EnvOptionsVtbl = EnvOptionsVtbl {
+    base: IUnknownVtbl {
+        query_interface: options_qi,
+        add_ref: options_add_ref,
+        release: options_release,
+    },
+    additional_browser_arguments: options_arguments,
+    set_additional_browser_arguments: options_keep_text,
+    language: options_language,
+    set_language: options_keep_text,
+    target_compatible_browser_version: options_version,
+    set_target_compatible_browser_version: options_keep_text,
+    allow_single_sign_on: options_sign_on,
+    set_allow_single_sign_on: options_keep_flag,
+};
+
+unsafe extern "system" fn options_qi(
+    this: *mut c_void,
+    riid: *const GUID,
+    ppv: *mut *mut c_void,
+) -> HRESULT {
+    if ppv.is_null() || riid.is_null() {
+        return E_POINTER;
+    }
+    // The newer kinds of options are asked for one by one: without them everything stays as Microsoft made it.
+    if *riid == IID_IUNKNOWN || *riid == IID_ENV_OPTIONS {
+        *ppv = this;
+        options_add_ref(this);
+        S_OK
+    } else {
+        *ppv = null_mut();
+        E_NOINTERFACE
+    }
+}
+
+unsafe extern "system" fn options_add_ref(this: *mut c_void) -> u32 {
+    let me = &*(this as *const EnvOptions);
+    me.refs.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+unsafe extern "system" fn options_release(this: *mut c_void) -> u32 {
+    let me = &*(this as *const EnvOptions);
+    let prev = me.refs.fetch_sub(1, Ordering::Release);
+    if prev == 1 {
+        std::sync::atomic::fence(Ordering::Acquire);
+        drop(Box::from_raw(this as *mut EnvOptions));
+    }
+    prev - 1
+}
+
+/// A copy of `text` that whoever asked frees with CoTaskMemFree.
+unsafe fn hand_over(text: &[u16], out: *mut LPWSTR) -> HRESULT {
+    if out.is_null() {
+        return E_POINTER;
+    }
+    let copy = CoTaskMemAlloc(core::mem::size_of_val(text)) as LPWSTR;
+    if copy.is_null() {
+        *out = null_mut();
+        return E_OUTOFMEMORY;
+    }
+    core::ptr::copy_nonoverlapping(text.as_ptr(), copy, text.len());
+    *out = copy;
+    S_OK
+}
+
+unsafe extern "system" fn options_arguments(this: *mut c_void, out: *mut LPWSTR) -> HRESULT {
+    hand_over(&(*(this as *const EnvOptions)).arguments, out)
+}
+
+/// None: that of Windows.
+unsafe extern "system" fn options_language(_: *mut c_void, out: *mut LPWSTR) -> HRESULT {
+    if out.is_null() {
+        return E_POINTER;
+    }
+    *out = null_mut();
+    S_OK
+}
+
+/// The oldest WebView2 that was ever given out: whatever is installed is new enough to be tried.
+unsafe extern "system" fn options_version(_: *mut c_void, out: *mut LPWSTR) -> HRESULT {
+    hand_over(&to_wide("86.0.616.0"), out)
+}
+
+unsafe extern "system" fn options_sign_on(_: *mut c_void, out: *mut BOOL) -> HRESULT {
+    if out.is_null() {
+        return E_POINTER;
+    }
+    *out = 0;
+    S_OK
+}
+
+unsafe extern "system" fn options_keep_text(_: *mut c_void, _: LPCWSTR) -> HRESULT {
+    S_OK
+}
+
+unsafe extern "system" fn options_keep_flag(_: *mut c_void, _: BOOL) -> HRESULT {
+    S_OK
+}
+
+// ============================================================================
 // COM Event Handlers (EnvironmentCompleted, ControllerCompleted, NewWindow, NavStarting)
 // ============================================================================
 
@@ -1329,7 +1518,7 @@ unsafe extern "system" fn env_invoke(
         return S_OK;
     }
     if error_code < 0 || created_env.is_null() {
-        PostMessageW((*st).hwnd, WM_APP_WEBVIEW_FALLBACK, 0, 0);
+        PostMessageW((*st).hwnd, WM_APP_OPEN_AGAIN, 0, 0);
         return S_OK;
     }
 
@@ -1348,7 +1537,7 @@ unsafe extern "system" fn env_invoke(
     ctrl_release(ctrl_handler as *mut c_void);
 
     if hr < 0 {
-        PostMessageW((*st).hwnd, WM_APP_WEBVIEW_FALLBACK, 0, 0);
+        PostMessageW((*st).hwnd, WM_APP_OPEN_AGAIN, 0, 0);
     }
     S_OK
 }
@@ -1413,7 +1602,7 @@ unsafe extern "system" fn ctrl_invoke(
         return S_OK;
     }
     if error_code < 0 || created_ctrl.is_null() {
-        PostMessageW((*st).hwnd, WM_APP_WEBVIEW_FALLBACK, 0, 0);
+        PostMessageW((*st).hwnd, WM_APP_OPEN_AGAIN, 0, 0);
         return S_OK;
     }
 
@@ -1875,6 +2064,12 @@ unsafe extern "system" fn nexus_wnd_proc(
             }
             0
         }
+        WM_APP_OPEN_AGAIN => {
+            if !state_ptr.is_null() {
+                (*state_ptr).open_again();
+            }
+            0
+        }
         WM_APP_WEBVIEW_FALLBACK => {
             if !state_ptr.is_null() && !(*state_ptr).fallback_triggered {
                 (*state_ptr).fallback_triggered = true;
@@ -2030,6 +2225,8 @@ pub fn run_native_desktop_window(
             resting: false,
             taskbar: null_mut(),
             lost: (None, 0),
+            fast: plugged_in(),
+            second_try: false,
         });
         let state_raw: *mut WindowShellState = &mut *shell_state;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, state_raw as isize);
@@ -2072,7 +2269,12 @@ pub fn run_native_desktop_window(
             UpdateWindow(hwnd);
         }
 
-        let hr = shell_state.open_page();
+        let mut hr = shell_state.open_page();
+        if hr < 0 && shell_state.fast {
+            shell_state.fast = false;
+            shell_state.second_try = true;
+            hr = shell_state.open_page();
+        }
         if hr < 0 {
             shell_state.fallback_triggered = true;
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
@@ -2183,6 +2385,8 @@ mod tests {
                 resting: false,
                 taskbar: null_mut(),
                 lost: (None, 0),
+                fast: true,
+                second_try: false,
             });
             let raw: *mut WindowShellState = &mut *st;
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw as isize);
@@ -2203,6 +2407,72 @@ mod tests {
                 );
                 return;
             }
+            // The browser was started with the wish for the fast card.
+            let said = std::process::Command::new("powershell")
+                .args(["-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | ForEach-Object { $_.CommandLine }"])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                .unwrap_or_default();
+            let mine = format!("nexus-wv-{}", std::process::id());
+            let started = said.lines().filter(|l| l.contains(&mine)).count();
+            println!("browser processes of this window: {started}");
+            assert!(
+                said.lines()
+                    .any(|l| l.contains(&mine) && l.contains("--force-high-performance-gpu")),
+                "the browser was not asked for the fast card"
+            );
+            // A second window on the same folder, started in the other way: refused, then opened like the first.
+            let hwnd2 = CreateWindowExW(
+                0,
+                class.as_ptr(),
+                class.as_ptr(),
+                WS_OVERLAPPEDWINDOW,
+                60,
+                60,
+                400,
+                300,
+                null_mut(),
+                null_mut(),
+                GetModuleHandleW(null()),
+                null_mut(),
+            );
+            let mut other = Box::new(WindowShellState {
+                hwnd: hwnd2,
+                kept: Kept::default(),
+                kept_file: profile.join("window2.json"),
+                stays: Box::new(|| Stay::No),
+                icon: null_mut(),
+                in_tray: false,
+                told: true,
+                quitting: false,
+                bar_is_new: 0,
+                ui_url: to_wide("about:blank"),
+                ui_url_str: "about:blank".into(),
+                local_port: 1,
+                controller: null_mut(),
+                webview: null_mut(),
+                fallback_triggered: true,
+                profile: to_wide(&profile.to_string_lossy()),
+                shown: None,
+                resting: false,
+                taskbar: null_mut(),
+                lost: (None, 0),
+                fast: false,
+                second_try: false,
+            });
+            let raw2: *mut WindowShellState = &mut *other;
+            SetWindowLongPtrW(hwnd2, GWLP_USERDATA, raw2 as isize);
+            let opened = (*raw2).open_page() >= 0 && until(60, || !(*raw2).webview.is_null());
+            println!(
+                "second window: opened {opened}, tried again {}, fast {}",
+                (*raw2).second_try,
+                (*raw2).fast
+            );
+            assert!(opened, "the other way was not tried");
+            SetWindowLongPtrW(hwnd2, GWLP_USERDATA, 0);
+            (*raw2).shutdown_webview();
+            DestroyWindow(hwnd2);
+
             let level = || {
                 let unk = *((*raw).webview as *mut *const IUnknownVtbl);
                 let mut newest: *mut c_void = null_mut();

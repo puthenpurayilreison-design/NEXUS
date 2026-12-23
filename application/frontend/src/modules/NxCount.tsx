@@ -38,8 +38,6 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const from = useRef<DOMRect | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  // A 3D scene on the first card moves only while the pointer is on it.
-  const [near, setNear] = useState<string | null>(null);
   const [held, setHeld] = useState<string | null>(null);
   const first = useRef<Category>('personal');
   const lastDrop = useRef<Count | null>(null);
@@ -211,8 +209,6 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
         <div
           className="nc-hit"
           data-hand="true"
-          onPointerEnter={(e) => lead && !still && e.pointerType === 'mouse' && setNear(c.id)}
-          onPointerLeave={() => lead && setNear(null)}
           draggable={up.includes(c)}
           onDragStart={(e) => {
             const d = e as unknown as React.DragEvent;
@@ -228,7 +224,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
             setHeld(null);
           }}
         >
-          <Scene c={c} dir={shelf!.dir} large={lead} live={near === c.id} />
+          <Scene c={c} dir={shelf!.dir} large={lead} live={lead && !still && 'near'} />
           <button type="button" className="nc-open" aria-label={`Open ${c.title}`} onClick={(e) => show(c.id, e.currentTarget)} />
           {stateOf(c, now, 7) !== 'past' && c.target_ms > now && <i className="nc-bar" style={{ '--part': partOf(c, now) } as React.CSSProperties} aria-hidden="true" />}
           <div className="nc-text">

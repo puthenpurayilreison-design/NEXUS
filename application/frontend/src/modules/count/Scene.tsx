@@ -188,8 +188,27 @@ const Custom: React.FC = () => (
   </g>
 );
 
-/** `live`: a scene in 3D moves. Otherwise it is one picture of it, which costs nothing. */
-export const Scene: React.FC<{ c: Look; dir: string; large?: boolean; live?: boolean }> = ({ c, dir, large, live }) => {
+/**
+ * `live`: a scene in 3D moves; `near`, only while the pointer is on its card. Otherwise it is one picture of it, which
+ * costs nothing. It looks for the pointer by itself: told by the page, every card was drawn again.
+ */
+export const Scene: React.FC<{ c: Look; dir: string; large?: boolean; live?: boolean | 'near' }> = ({ c, dir, large, live: when }) => {
+  const box = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const watch = when === 'near' && worldOf(c) !== null;
+  useEffect(() => {
+    const card = box.current?.closest<HTMLElement>('[data-hand]');
+    if (!card || !watch) return undefined;
+    const enter = (e: PointerEvent) => e.pointerType === 'mouse' && setNear(true);
+    const leave = () => setNear(false);
+    card.addEventListener('pointerenter', enter);
+    card.addEventListener('pointerleave', leave);
+    return () => {
+      card.removeEventListener('pointerenter', enter);
+      card.removeEventListener('pointerleave', leave);
+    };
+  }, [watch]);
+  const live = when === 'near' ? watch && near : when;
   const id = useId().replace(/[^a-z0-9]/gi, '');
   const own = pictureOf(dir, c.image);
   const film = c.category === 'movie' ? c.film : null;
@@ -202,7 +221,7 @@ export const Scene: React.FC<{ c: Look; dir: string; large?: boolean; live?: boo
   const flat = (svg: React.ReactNode) => (!world ? svg : large && live ? <Tool3D id={world} data={wait} className="nc-world"><Shot id={world} at={at}>{svg}</Shot></Tool3D> : <Shot id={world} at={at}>{svg}</Shot>);
   const gone = (e: React.SyntheticEvent<HTMLImageElement>) => (e.currentTarget.style.display = 'none');
   return (
-    <div className="nc-scene" data-photo={Boolean(back)} data-large={large} data-world={(!back && world) || undefined} aria-hidden="true">
+    <div ref={box} className="nc-scene" data-photo={Boolean(back)} data-large={large} data-world={(!back && world) || undefined} aria-hidden="true">
       {!back && flat(
         <svg viewBox="0 0 400 240" preserveAspectRatio="xMaxYMax slice">
           <defs>

@@ -258,13 +258,8 @@ html[data-user-motion-off='true'] .nc-scene *, .nc[data-still='true'] .nc-scene 
 .nc-stops > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .nc-stops > div > input:first-child { grid-column: 1 / -1; }
 }
 
-/* ---- what follows the pointer: near things more than far ones ---- */
-.nc-scene :is(.nc-obj, .nc-far, .nc-cloud, .nc-waves), .nc-scene :is(.nc-poster, .nc-back) { transition: translate 420ms var(--e-out); }
-.nc-scene .nc-obj { translate: calc(var(--px, 0) * -5px) calc(var(--py, 0) * -4px); }
-.nc-scene .nc-far { translate: calc(var(--px, 0) * -2px) calc(var(--py, 0) * -1.5px); }
-.nc-scene :is(.nc-cloud, .nc-waves) { translate: calc(var(--px, 0) * -9px) calc(var(--py, 0) * -4px); }
-.nc-scene .nc-poster { translate: calc(var(--px, 0) * -7px) calc(var(--py, 0) * -6px); }
-.nc-scene .nc-back { scale: 1.05; translate: calc(var(--px, 0) * 5px) calc(var(--py, 0) * 4px); }
+/* ---- what follows the pointer (count/tilt.ts): the picture behind is a little larger, so that no edge shows ---- */
+.nc-scene .nc-back { scale: 1.05; }
 .nc-bar { position: absolute; inset: auto 0 0; z-index: 1; height: 3px; background: rgba(255, 255, 255, 0.14); }
 .nc-bar::before { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.78); transform: scaleX(var(--part)); transform-origin: left; }
 .nc-part { display: grid; gap: 8px; width: min(100%, 420px); margin: 0 0 14px; font-size: var(--t-3); color: rgba(255, 255, 255, 0.8); }

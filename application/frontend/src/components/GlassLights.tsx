@@ -22,6 +22,8 @@ export const GlassLights: React.FC<{ page: number }> = ({ page }) => {
       {[0, 1, 2].map((i) => (
         <i key={i} style={{ transform: `translate(${p[i * 2]}vw, ${p[i * 2 + 1]}vh)` }} />
       ))}
+      {/* The one that follows the hand (utils/pointerLight.ts). */}
+      <b className="gl-hand" />
     </div>
   );
 };

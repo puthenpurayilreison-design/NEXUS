@@ -120,33 +120,38 @@ export function roll(el: HTMLElement, text: string): void {
   // Matched from the first sign that is not a digit (or the end), so the units stay the units.
   const cut = (list: string[]) => { const i = list.findIndex((c) => !/\d/.test(c)); return i < 0 ? list.length : i; };
   const shift = cut(chars) - cut(old.map((o) => o.textContent ?? ''));
+  let fresh = false;
   const next = chars.map((c, i) => {
     const digit = /\d/.test(c);
     const have = old[i - shift];
-    const s = have && (have.className === 'nx-digit') === digit ? have : document.createElement('span');
-    if (s !== have) {
-      if (digit) {
-        s.className = 'nx-digit';
-        s.style.setProperty('--d', el.dataset.on ? '0' : c);
-      }
+    if (have && (have.className === 'nx-digit') === digit) return have;
+    fresh = true;
+    const s = document.createElement('span');
+    if (digit) {
+      s.className = 'nx-digit';
+      s.style.setProperty('--d', el.dataset.on ? '0' : c);
     }
-    if (s.textContent !== c) s.textContent = c;
     return s;
   });
+  // Only what is really another sign is touched: a clock writes every second, and there are many on a page.
+  const turned = next.filter((s, i) => s.textContent !== chars[i] && ((s.textContent = chars[i]), s.className));
   const first = !el.dataset.on;
-  el.replaceChildren(...next);
+  if (fresh || next.length !== old.length) el.replaceChildren(...next);
   el.dataset.on = '1';
   // A number that was not there before simply stands there: nothing rolls, nothing has to be measured.
-  if (first) return;
-  turning.push(...next.filter((s) => s.className));
-  if (turning.length === next.filter((s) => s.className).length) queueMicrotask(turn);
+  if (first || !turned.length) return;
+  if (!turning.length) queueMicrotask(turn);
+  turning.push(...turned);
+  if (fresh) measured = true;
 }
 /** Every number that changed in this moment. A page has thirty of them: measured one by one, the browser laid it out thirty times. */
 const turning: HTMLElement[] = [];
+/** One of them has just come: it starts from its old place only if the page has been laid out with it. */
+let measured = false;
 function turn(): void {
   const all = turning.splice(0);
-  // Read once, so that a digit that has just come starts from its old place.
-  if (all.length) void all[0].offsetWidth;
+  if (measured && all.length) void all[0].offsetWidth;
+  measured = false;
   for (const s of all) s.style.setProperty('--d', s.textContent!);
 }
 

@@ -1,15 +1,20 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 23 dicembre 2026: la 1.0.0.70 è consegnata; la 1.0.0.71 **non esce da sola**, Reison ha chiesto di passare direttamente alla 1.0.0.72, che la contiene tutta (il branch `claude-1.0.0.71` è solo storia). Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 24 dicembre 2026: la 1.0.0.72 è consegnata (contiene anche la 1.0.0.71, che non è uscita da sola); in corso la 1.0.0.73. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** nessuno, se la 1.0.0.72 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.72, branch `claude-1.0.0.72` (contiene anche la 1.0.0.71).
+- **Adesso:** Claude, 1.0.0.73, branch `claude-1.0.0.73` (dalla 1.0.0.72, `79a900f1`).
 
 ## Dove siamo
+
+- **1.0.0.73 (Claude), branch `claude-1.0.0.73`, parte dalla 1.0.0.72.** Richiesta di Reison: correggere tutto quello che è rimasto aperto e ottimizzare tutta l'app, sicuramente sopra i 60 fps e senza scatti (ha un monitor a 200 Hz: 5 ms per immagine).
+  - [x] Finestra di Windows: WebView2 parte sulla scheda grafica veloce quando il PC è alla corrente (`FAST_CARD` in `win32_webview.rs`); se non si apre, prova una volta nell'altro modo.
+  - [x] Vetro: la luce della mano è un oggetto dietro le carte che cambia solo posto (`.gl-hand`); prima due variabili ereditate facevano ricalcolare tutta la pagina a ogni movimento (NX COUNT: 37 ms per immagine, ora 6).
+  - Regola nata da qui: **mai scrivere a ogni movimento una variabile CSS ereditata su un contenitore**; si registra con `inherits: false` oppure si muove direttamente il pezzo (`utils/lean.ts`).
 
 - **1.0.0.72 (Claude), branch `claude-1.0.0.72`, parte dalla 1.0.0.71.** Richiesta di Reison: l'aggiornamento più grande di sole correzioni, con tutte le prove possibili. Il dettaglio è in `CHANGELOG.md`.
   - Pezzi nuovi del motore: `db/repair.rs` (copia al giorno `nexus.db.safe`, riparazione all'avvio), `names.rs` (**ogni nome che arriva da fuori passa da `names::safe`**), `disk.rs` (`room_for` **prima** di scrivere qualcosa di grande). Le parole degli errori nascono in `error.rs`: per la rete `net(&e)` o `From`, mai `e.to_string()` di reqwest (mostra l'indirizzo, che può avere una password). Nelle ricerche `has_text(colonna, ?)`, mai `LIKE`.
