@@ -467,7 +467,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ai.rs` | 5194 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `analyzer.rs` | 4113 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 462 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
-| `cleaner.rs` | 6596 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
+| `cleaner.rs` | 6606 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
 | `clipboard.rs` | 200 | passwords on the clipboard. |
 | `compressor.rs` | 2909 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
 | `converter.rs` | 1289 | File converter. |
@@ -898,4 +898,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-465 files, 160,893 lines. Made from the code of version 1.0.0.70.
+465 files, 160,903 lines. Made from the code of version 1.0.0.70.

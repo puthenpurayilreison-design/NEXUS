@@ -2702,6 +2702,29 @@ const WRITERS: &[(&str, &str, &str)] = &[
     ("steam", "Steam", "steam"),
 ];
 
+/// The names of the running programs, small and without ".exe".
+fn running_programs() -> HashSet<String> {
+    // sysinfo is not part of the Windows build: there the engine asks Windows itself.
+    #[cfg(target_os = "windows")]
+    let names: Vec<String> = crate::readings::processes()
+        .into_iter()
+        .map(|(_, name, ..)| name)
+        .collect();
+    #[cfg(not(target_os = "windows"))]
+    let names: Vec<String> = sysinfo::System::new_all()
+        .map(|sys| {
+            sys.processes()
+                .values()
+                .map(|p| p.name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names
+        .into_iter()
+        .map(|n| n.to_lowercase().trim_end_matches(".exe").to_string())
+        .collect()
+}
+
 /// Which running programs these files belong to.
 fn programs_behind(paths: &[PathBuf]) -> Vec<String> {
     if paths.is_empty() {
@@ -2719,20 +2742,7 @@ fn programs_behind(paths: &[PathBuf]) -> Vec<String> {
     if suspects.is_empty() {
         return Vec::new();
     }
-    let Ok(sys) = sysinfo::System::new_all() else {
-        return Vec::new();
-    };
-    let running: HashSet<String> = sys
-        .processes()
-        .values()
-        .map(|p| {
-            p.name()
-                .to_string_lossy()
-                .to_lowercase()
-                .trim_end_matches(".exe")
-                .to_string()
-        })
-        .collect();
+    let running = running_programs();
     suspects
         .into_iter()
         .filter(|(_, process)| running.contains(*process))
