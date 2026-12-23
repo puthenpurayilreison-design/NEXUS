@@ -1,4 +1,3 @@
-import { LANG } from '../utils/lang';
 /**
  * The engine of the island: what is shown, for how long, and what waits.
  *
@@ -273,7 +272,7 @@ export class Island {
   private digest(all: Message[], unseen: number): Message {
     const count = all.length + unseen;
     const names = [...new Set(all.map((m) => m.title))].slice(0, 3);
-    return { ...this.make({ kind: 'digest', title: `${count.toLocaleString(LANG)} new messages`, text: names.join(', ') }, false), count };
+    return { ...this.make({ kind: 'digest', title: `${count.toLocaleString('en')} new messages`, text: names.join(', ') }, false), count };
   }
 
   private next(): void {

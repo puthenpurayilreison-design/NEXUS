@@ -7,9 +7,15 @@ La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.71, branch `claude-1.0.0.71` (la 1.0.0.70 è in consegna). (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
+- **Adesso:** Claude, 1.0.0.72, branch `claude-1.0.0.72` (prima escono la 1.0.0.70 e la 1.0.0.71). (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
 
 ## Dove siamo
+
+- **1.0.0.72 (Claude), branch `claude-1.0.0.72`, parte dalla 1.0.0.71.** Richiesta di Reison: l'aggiornamento più grande di sole correzioni, con tutte le prove possibili. Il dettaglio è in `CHANGELOG.md`.
+  - Pezzi nuovi del motore: `db/repair.rs` (copia al giorno `nexus.db.safe`, riparazione all'avvio), `names.rs` (**ogni nome che arriva da fuori passa da `names::safe`**), `disk.rs` (`room_for` **prima** di scrivere qualcosa di grande). Le parole degli errori nascono in `error.rs`: per la rete `net(&e)` o `From`, mai `e.to_string()` di reqwest (mostra l'indirizzo, che può avere una password). Nelle ricerche `has_text(colonna, ?)`, mai `LIKE`.
+  - Pagina: date e numeri con `LANG` (`utils/lang.ts`), mai `undefined` o `'en-GB'`; un comando che crea o cancella non parte due volte uguale (`ONCE` in `api/client.ts`); lo stato di errore o di attesa di una pagina sta **dentro** `Win`, non sotto; `display: grid` senza colonne si allarga con un testo lungo: `minmax(0, 1fr)`.
+  - Prove nuove sulla demo, nel controllo di GitHub: `hard` (dati scomodi), `broken` (motore che rifiuta, lento, morto), `twice` (doppio clic), `leaks` (memoria), `explain_test` (non girava più dal passaggio a TypeScript 7).
+  - Non corretto apposta: `npm audit` segnala parse5 (solo Node, non entra nel programma) e zod (legge solo la configurazione scritta da noi); `chrono-tz` 0.10.4 non ha ancora il nuovo fuso del Marocco.
 
 - **1.0.0.71 (Claude), branch locale `work-71`, parte dopo la consegna della 1.0.0.70.** Richiesta di Reison: ricerca profonda, poi NEXUS migliore in tutto, con misure. Il dettaglio è in `CHANGELOG.md`.
   - Regole nate da qui: niente `offsetWidth`/`getBoundingClientRect` in un `useLayoutEffect` che parte a ogni clic, si usa `ResizeObserver` (parla da solo prima dell'immagine); `pointer-events: none` si eredita, su una pagina intera costa il ricalcolo di tutto; una posizione (`transform`) e un'animazione con `transform` mai sullo stesso `<g>` (`qa/shaders.mjs` controlla); la pagina ascolta i file lasciati su `document`, solo `DropAnywhere` su `window`.
