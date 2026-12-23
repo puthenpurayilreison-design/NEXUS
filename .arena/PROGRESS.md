@@ -11,6 +11,8 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
 
 ## Dove siamo
 
+- **23 dicembre, mattina, 1.0.0.70:** corsa di `e00c5a4`: tutto verde tranne `qr_real` («a broken link shows no code»), che contava i millisecondi. Dietro c'era un difetto vero e piccolo: finche il codice nuovo non arriva restava il vecchio con scritto «it works»; ora si spegne (`QrStudio.tsx`, `data-old`). La prova aspetta il fatto.
+
 - **23 dicembre, notte, 1.0.0.70:** la corsa di `dbc4578` e stata interrotta dal limite di 85 minuti (Living Art ripetuta), nessuna prova rossa alla fine. In `files_real` pero il menu «…» si chiudeva da solo quando la riga si spostava: ora segue il suo pulsante (`ActionMenu.tsx`, prova `qa/menu.mjs`). Limite portato a 130 minuti; al primo tentativo fallito ora si legge cosa e fallito.
 
 - **23 dicembre, 1.0.0.70:** sulla corsa di `06d1a8b` era rossa solo la prova `next` («a flag where it landed»): un file pronto prima che l'elenco lo mostrasse al lavoro non riceveva la bandierina. Corretto in `useLanded` (`components/sea.tsx`), che ora guarda anche quando il lavoro è stato avviato. Provato qui senza e con la correzione: 0 e 1.

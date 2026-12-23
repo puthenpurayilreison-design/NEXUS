@@ -219,7 +219,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `qr/Morph.tsx` | 89 | QR Studio: the code on screen, changing square by square while you write. |
 | `qr/read.ts` | 106 | What a scanned code says, in lines a person can read. |
 | `qr/shape.ts` | 49 | The same outlines the engine draws, for the small pictures of the looks. |
-| `QrStudio.tsx` | 845 | QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. |
+| `QrStudio.tsx` | 854 | QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. |
 | `security/LockTab.tsx` | 282 | NEXUS Security › Lock: a file, many files or a folder sealed with a password (and, if you want, a key file) into one .nxsafe file; a .nxsafe dropped here opens again. |
 | `security/Redact.tsx` | 651 | NEXUS Security › Hide: blur, pixelate or cover what is private in pictures and PDFs, add arrows and notes, then copy or save. |
 | `Security.tsx` | 51 | NEXUS Security: hide what is private in pictures and PDFs, and lock files and folders with a password. |
@@ -362,7 +362,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `sidebar-editor.css` | 25 | Settings › Sidebar: rows like the list editors of iOS |
 | `tokens.css` | 43 | The measures of NEXUS. |
 | `tool3d.css` | 21 | The 3D pictures of the tools (tool3d/). |
-| `tools.css` | 141 | Kinds, the form, the code: three panes of one window. |
+| `tools.css` | 143 | Kinds, the form, the code: three panes of one window. |
 | `transfers.css` | 78 | Transfers window: a quiet send form, followed by real transfer receipts. |
 | `vault.css` | 200 | Private Vault |
 | `widgets.css` | 76 | Pictures inside NEXUS AI answers (components/AiWidgets.tsx). |
@@ -898,4 +898,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-465 files, 160,882 lines. Made from the code of version 1.0.0.70.
+465 files, 160,893 lines. Made from the code of version 1.0.0.70.

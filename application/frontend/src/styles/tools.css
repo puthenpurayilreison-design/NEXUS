@@ -65,6 +65,8 @@ html[data-user-motion-off='true'] .qr-sheet::before { display: none; }
 .qr-code[data-clear='true'] { background: repeating-conic-gradient(#dfe5ef 0 25%, #fff 0 50%) 0 0 / 22px 22px; }
 .qr-code p { display: grid; justify-items: center; gap: 14px; max-width: 24ch; text-align: center; font-size: var(--t-4); line-height: 1.45; color: var(--text-muted); }
 .qr-code p[data-tone='bad'] { color: var(--status-danger-text); }
+/* The old code while the new one is on its way. It waits a quarter of a second: at normal speed nothing blinks. */
+.qr-result[data-old] :is(.qr-code, .qr-state) { opacity: 0.32; transition: opacity 160ms ease 250ms; }
 .qr-state { display: flex; align-items: flex-start; gap: 9px; min-height: 22px; font-size: var(--t-4); font-weight: 600; }
 .qr-state svg { flex-shrink: 0; margin-top: 2px; }
 .qr-state small { display: block; margin-top: 3px; font-size: var(--t-3); font-weight: 400; line-height: 1.45; color: var(--text-secondary); }
