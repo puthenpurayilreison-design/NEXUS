@@ -49,6 +49,8 @@ Meno attese, meno sorprese, e la stessa cura in ogni tema. Prima di scrivere una
 - Nessun testo sotto gli 11 px.
 - Cleaner: con un nome utente lungo o con uno spazio Windows scrive la cartella temporanea in forma corta, e i file da pulire non venivano riconosciuti.
 - Cassaforte: l'attesa dopo tre password sbagliate a volte durava zero secondi.
+- NX COUNT: «12 days ago» nelle schede del passato era enorme e tagliato.
+- Media Downloader: in una finestra stretta la barra dei siti usciva dal riquadro.
 
 ### Accessibilità e sicurezza
 
