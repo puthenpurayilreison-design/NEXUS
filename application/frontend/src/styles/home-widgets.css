@@ -37,14 +37,14 @@ html[data-user-motion-off='true'] .hw-body { animation: none !important; }
 .hw-text { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; padding: 15px 17px 14px; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.4); }
 .hw-text > * { flex-shrink: 0; }
 .hw-text p { display: flex; align-items: center; gap: 5px; font-size: var(--t-2); font-weight: 600; color: rgba(255, 255, 255, 0.84); }
-.hw-text h4 { max-width: 86%; margin-top: 3px; overflow: hidden; font-size: var(--t-5); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.hw-text h3 { max-width: 86%; margin-top: 3px; overflow: hidden; font-size: var(--t-5); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .hw-text > small { max-width: 74%; overflow: hidden; font-size: var(--t-3); color: rgba(255, 255, 255, 0.84); text-overflow: ellipsis; white-space: nowrap; }
 .hw-text .nc-clock { margin-top: auto; }
 .hw-text .nc-clock [data-part='d'] b { font-size: 40px; }
 .hw-text .nc-clock [data-part='d'] small { color: rgba(255, 255, 255, 0.9); }
 [data-size='small'] .hw-text .nc-clock[data-last='true'] [data-part='t'] { font-size: 27px; }
 [data-size='large'] .hw-text { padding: 20px 22px; }
-[data-size='large'] .hw-text h4 { font-size: var(--t-7); margin-top: 5px; }
+[data-size='large'] .hw-text h3 { font-size: var(--t-7); margin-top: 5px; }
 [data-size='large'] .hw-text .nc-clock [data-part='d'] b { font-size: 68px; }
 [data-size='large'] .hw-text .nc-clock [data-part='t'] { font-size: var(--t-6); }
 [data-size='large'] .hw-text .nc-clock[data-last='true'] [data-part='t'] { font-size: 54px; }
@@ -81,7 +81,7 @@ html[data-user-motion-off='true'] .hw-body { animation: none !important; }
 
 /* ---- Coming up ---- */
 .hw-list { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 9px 10px; }
-.hw-list h4 { padding: 9px 10px 5px; font-size: var(--t-5); font-weight: 600; letter-spacing: -0.02em; }
+.hw-list h3 { padding: 9px 10px 5px; font-size: var(--t-5); font-weight: 600; letter-spacing: -0.02em; }
 [data-size='large'] .hw-list { justify-content: flex-start; }
 .hw-list li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 9px; border-radius: var(--r-md); text-align: left; }
 .hw-list li button:hover { background: var(--mat-interactive-hover-bg); }

@@ -572,13 +572,13 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
           <div className="vt-list tn-list">
             {favourites.length > 0 && (
               <>
-                <h4>Your list</h4>
+                <h3>Your list</h3>
                 <ul data-testid="tempnumber-favorites-list">{favourites.map((f) => entry(f.e164, f.country_code, f.country_name, f.country_name || f.country_code, `tempnumber-favorite-row-${f.e164}`))}</ul>
               </>
             )}
             {recent.length > 0 && (
               <>
-                <h4>Recent <button type="button" className="md-link" data-testid="tempnumber-clear-history" onClick={() => void clearHistory()}>Clear</button></h4>
+                <h3>Recent <button type="button" className="md-link" data-testid="tempnumber-clear-history" onClick={() => void clearHistory()}>Clear</button></h3>
                 <ul data-testid="tempnumber-history-list">{recent.map((h) => entry(h.e164, h.country_code, h.country_name, `${h.country_name || h.country_code || 'Opened'}, ${relTime(h.last_viewed).toLowerCase()}`))}</ul>
               </>
             )}

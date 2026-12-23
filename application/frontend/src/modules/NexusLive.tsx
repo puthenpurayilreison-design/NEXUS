@@ -491,7 +491,7 @@ function LiveLogo({ url, name }: { url: string | null; name: string }) {
   useEffect(() => setState(url ? 'loading' : 'error'), [url]);
   return (
     <span className="lv-logo" data-state={state}>
-      <b data-testid="live-logo-fallback" aria-hidden="true">{initialsFor(name)}</b>
+      <b data-testid="live-logo-fallback" aria-hidden="true" data-letters={initialsFor(name)} />
       {url && state !== 'error' && <img src={liveLogoProxy(url)} alt="" loading="lazy" decoding="async" data-testid="live-logo-img" onLoad={() => setState('ok')} onError={() => setState('error')} />}
     </span>
   );

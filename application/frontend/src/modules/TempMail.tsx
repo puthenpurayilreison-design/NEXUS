@@ -1101,7 +1101,7 @@ ${htmlPayload}
         ) : (
           <section className="vt-work tm-work" data-picked={Boolean(selectedMessageId)}>
             <nav aria-label="Addresses">
-              <h4>Addresses</h4>
+              <h3>Addresses</h3>
               {mailboxes.map((m) => (
                 <button key={m.id} type="button" aria-pressed={m.id === box.id} data-tone={m.status === 'expired' ? 'warn' : undefined} data-testid={`tempmail-history-item-${m.id}`} title={m.address} onClick={() => m.id !== box.id && void handleSwitchMailbox(m.id)}>
                   <span>{m.local_part}<small>@{m.domain}</small></span>

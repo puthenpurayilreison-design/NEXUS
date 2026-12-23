@@ -367,7 +367,8 @@ export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.Reac
                     // What has buttons of its own is a group, and only while it is moved one thing.
                     role={editing || !(panelTile || w.kind === 'list') ? 'button' : 'group'}
                     tabIndex={editing || !(panelTile || w.kind === 'list') ? 0 : -1}
-                    aria-label={`${nameOf(w)}${editing ? ', arrows move it, S changes its size, Delete takes it away' : ''}`}
+                    // A widget that is one button is called by what it says: the title, the day, how long.
+                    aria-label={editing ? `${nameOf(w)}, arrows move it, S changes its size, Delete takes it away` : panelTile || w.kind === 'list' ? nameOf(w) : undefined}
                     onPointerDown={down(w)}
                     onClickCapture={tap(w)}
                     onKeyDown={keys(w)}

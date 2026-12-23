@@ -72,7 +72,7 @@ html[data-user-motion-off='true'] .vt-dial-light { animation: none; transition: 
 .vt-work { display: grid; grid-template-columns: 214px minmax(250px, 330px) minmax(0, 1fr); height: max(430px, calc(100dvh - 186px)); padding: 0; overflow: hidden; }
 .vt-work > * { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .vt-work nav { display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; border-right: 1px solid var(--border-subtle); }
-.vt-work nav h4 { margin: 18px 10px 5px; font-size: var(--t-1); font-weight: 600; color: var(--text-muted); }
+.vt-work nav :is(h3, h4) { margin: 18px 10px 5px; font-size: var(--t-1); font-weight: 600; color: var(--text-muted); }
 /* The groups that matter as cards, two beside each other. */
 .vt-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .vt-work nav .vt-cards button { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 9px 8px; min-height: 76px; padding: 10px 11px; border-radius: var(--r-md); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
@@ -169,7 +169,7 @@ html[data-user-motion-off='true'] .vt-dial-light { animation: none; transition: 
 @container fw (max-width: 1000px) {
   .vt-work { grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .vt-work nav { grid-column: 1 / -1; flex-direction: row; gap: 6px; padding: 10px 12px; overflow: auto hidden; scrollbar-width: none; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
-  .vt-work nav h4 { display: none; }
+  .vt-work nav :is(h3, h4) { display: none; }
   .vt-cards { display: flex; }
   .vt-work nav .vt-cards button { display: flex; min-height: 38px; padding: 4px 12px 4px 5px; border-radius: var(--r-full); white-space: nowrap; }
   .vt-work nav .vt-cards em { order: 4; font-size: var(--t-3); }

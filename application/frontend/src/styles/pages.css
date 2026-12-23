@@ -277,7 +277,7 @@ html[data-user-motion-off='true'] .tm-wait i::after { display: none; }
 
 /* ---- Temp Number -------------------------------------------------------------------- */
 .tn-work { grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); }
-.tn-list h4 { display: flex; justify-content: space-between; margin: 16px 18px 6px; font-size: var(--t-3); font-weight: 600; color: var(--text-muted); }
+.tn-list h3 { display: flex; justify-content: space-between; margin: 16px 18px 6px; font-size: var(--t-3); font-weight: 600; color: var(--text-muted); }
 .tn-list .vt-avatar { background: var(--mat-interactive-hover-bg); }
 .vt-list li .vt-avatar span { flex: none; }
 .tn-list strong { font-variant-numeric: tabular-nums; }
@@ -372,6 +372,8 @@ html[data-user-motion-off='true'] .lv-open { transition: none; }
 .lv-health { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--t-3); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(176px, 44cqi), 1fr)); gap: 20px 16px; }
 .lv-grid article { position: relative; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 162px; overflow: clip; overflow-clip-margin: 18px; }
+/* The letters are only drawn: the button is called by the name of the channel. */
+.lv-tile b[data-letters]::before { content: attr(data-letters); }
 .lv-tile { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; border-radius: var(--r-lg); overflow: hidden; background: var(--solid-card-elevated); box-shadow: inset 0 0 0 1px var(--solid-card-border); transition: transform var(--d-2) var(--nexus-ease-spring), box-shadow var(--d-2); }
 .lv-tile:hover { transform: scale(1.035); box-shadow: inset 0 0 0 1px var(--glass-border-strong), 0 14px 26px -16px rgba(2, 8, 28, 0.6); }
 .lv-tile:active { transform: scale(0.98); }

@@ -38,7 +38,7 @@ Meno attese, meno sorprese, e la stessa cura in ogni tema. Prima di scrivere una
 
 ### Difetti corretti
 
-- Con **Apple Classic** la finestra si apriva nei colori di Glassmorphism; anche altri tre temi partivano con un colore sbagliato.
+- Con **Apple Classic** la finestra si apriva nei colori di Glassmorphism; e altre tre combinazioni (NEXUS chiaro, Glassmorphism chiaro e scuro) partivano con un grigio sbagliato.
 - In **Apple Classic chiaro** le voci scelte erano bianche su bianco: impostazioni, liste e alcuni pulsanti ora si vedono.
 - Dieci disegni nelle pagine vuote arrivavano dall'angolo e uno restava lì.
 - NX COUNT: senza 3D l'orologio della scuola era tagliato a metà; attorno alle cifre che girano restava un riquadro scuro.

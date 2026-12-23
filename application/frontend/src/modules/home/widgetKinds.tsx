@@ -75,7 +75,7 @@ const Next: React.FC<Shown> = ({ counts, dir, size, pick }) => {
           <Scene c={c} dir={dir} large={size === 'large'} />
           <div className="hw-text">
             <p><Icon size={13} /> {at === 0 && !pick ? 'Next up' : labelOf(c.category)}</p>
-            <h4>{c.title}</h4>
+            <h3>{c.title}</h3>
             {size !== 'small' && <small>{[dayText(c), turnText(c), c.place].filter(Boolean).join(' · ')}</small>}
             <Clock c={c} />
           </div>
@@ -123,7 +123,7 @@ const List: React.FC<Shown> = ({ counts, dir, size, onOpen }) => {
   if (!list.length) return <Empty />;
   return (
     <div className="hw-list">
-      {size === 'large' && <h4>Coming up</h4>}
+      {size === 'large' && <h3>Coming up</h3>}
       <ul>
         {list.map((c) => {
           const Icon = ICONS[c.category], l = left(c.target_ms, Date.now()), here = c.target_ms <= Date.now();
