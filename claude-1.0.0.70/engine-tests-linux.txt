@@ -1,0 +1,58 @@
+failures:
+
+---- vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets stdout ----
+
+thread 'vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets' (10424) panicked at nexus-core/src/vault.rs:2429:9:
+no penalty below 3 failures
+
+
+failures:
+    vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets
+
+test result: FAILED. 351 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 121.21s
+
+error: test failed, to rerun pass `-p nexus-core --lib`
+--
+failures:
+
+---- vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets stdout ----
+
+thread 'vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets' (10951) panicked at nexus-core/src/vault.rs:2429:9:
+no penalty below 3 failures
+
+
+failures:
+    vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets
+
+test result: FAILED. 351 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 118.29s
+
+error: test failed, to rerun pass `-p nexus-core --lib`
+---- vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets stdout ----
+
+thread 'vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets' (10424) panicked at nexus-core/src/vault.rs:2429:9:
+no penalty below 3 failures
+
+
+failures:
+    vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets
+
+--
+---- vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets stdout ----
+
+thread 'vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets' (10951) panicked at nexus-core/src/vault.rs:2429:9:
+no penalty below 3 failures
+
+
+failures:
+    vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets
+
+test vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets ... FAILED
+test result: FAILED. 351 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 121.21s
+test vault::tests::r20_unlock_bruteforce_throttle_persists_and_resets ... FAILED
+test result: FAILED. 351 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 118.29s
+
+test result: FAILED. 351 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 118.29s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Process completed with exit code 101.
+101 — one automatic retry (timing flakes on shared runners; both attempts stay annotated)

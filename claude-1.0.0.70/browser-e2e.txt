@@ -1,0 +1,244 @@
+    window still after 9 frames in 1545 ms
+
+35 ok, 0 failed
+
+  ok two pictures of a card are its front and its back
+  ok saved with both pages; the name writes itself
+  ok the picture is kept to the last byte
+  ok the number is covered
+  ok and shown when asked
+  ok zoom with the wheel
+  ok the page cannot be dragged out of sight
+  ok fits again
+  ok arrows change the page
+  ok the card turns over
+  ok on its side it still fits
+  ok a PDF comes in as one picture a page
+  ok pages in another order
+  ok one page less
+  ok another picture in the same place
+  ok a broken picture and a wrong file change nothing, and are told
+  ok a name that says nothing private
+  ok nothing leaves the vault before a yes
+  ok only the name and the date are in NX COUNT
+  ok the countdown follows the new date
+  ok grouped by person
+  ok what expires soon or has expired
+  ok one person, by kind
+  ok found by its number
+  ok what expires first comes first
+  ok found with Ctrl+K while the vault is open
+  ok exported only after the warning
+  ok nothing sticks out at 1024
+  ok nothing sticks out at 390
+  ok the copy is closed too
+  ok the countdown goes with its document
+  ok a deleted document comes back from the copy, whole
+  ok nothing of it is left on the page
+  ok the picture that was open cannot be read any more
+  ok the engine answers nothing while locked
+  ok no picture went through the folder for uploads
+  ok 3 files (2.2 MB) of the data folder searched: nothing readable
+  ok no errors on the page: 
+documents: 38 ok, 0 failed
+
+  ok   empty state
+  ok   four links
+     clip360.mp4:downloading missing.zip:failed canzone.mp3:completed clip720.mp4:downloading
+  ok   four rows, two at once
+     clip360.mp4 | 64.0 KB of 680.3 KB, 33.3 KB/s, 18 s left  //  missing.zip | Network error: Server returned HTTP 404 Not Found  //  canzone.mp3 | 156.8 KB, 127.0.0.1  //  clip720.mp4 | 5.1 MB of 10.8 MB, 1.6 MB/s, 3 s left
+  ok   pause
+  ok   resume goes on from there
+  ok   a wrong link says why
+  ok   stop
+  ok   a stopped one starts again
+  ok   finished
+  ok   fingerprint matches
+  ok   and a wrong one is refused
+  ok   delete sends it to the bin
+  ok   button says Schedule
+  ok   scheduled
+  ok   start now
+     javascript:void(window.open('http://127.0.0.1:4173/capture?url='+encodeURIComponent(location.href),'_blank','noopener'))
+  ok   bookmark address
+  ok   page of the button
+  ok   the open window shows the link
+  ok   and waits for a click
+  ok   other addresses are refused
+  ok   a picture of another page cannot send links
+
+21 ok, 0 failed
+
+
+24 ok, 0 failed
+
+  ok the way back is kept
+  ok a name of blanks is refused, the form stays
+  ok a line with a date is understood
+  ok Enter adds it
+  ok N makes a new one, / searches
+  ok found with Ctrl+K and opened large
+  ok the next one in Home opens it
+  ok the days of the school year are ready to choose
+  ok the next break comes every day of school
+  ok a wrong key is told
+  ok the key never comes back to the page
+  ok films that come out next, without the old ones
+  ok two films with the same name and one without a date
+  ok a date still to come is filled in
+  ok too many questions, nonsense and nothing found are told
+  ok poster, wide picture and director are kept here
+  ok own picture, and a broken one changes nothing
+  ok the seconds go
+  ok and are right to the second
+  ok a second does not draw the page again
+  ok pinned first
+  ok own order
+  ok moved with the mouse
+  ok duplicated
+  ok deleted after a question
+  ok found by the place
+  ok only the films
+  ok the large view opens and closes
+  ok zero comes on the second
+  ok confetti
+  ok only for a moment
+  ok the reminder is told once
+  ok nothing moves with motion off
+  ok no blur behind in Gold dark
+  ok no blur behind in Gold light
+  ok nothing sticks out at 1024
+  ok nothing sticks out at 768
+  ok nothing sticks out at 390
+  ok no errors on the page: 
+count: 42 ok, 0 failed
+
+  ok safe files are chosen by themselves
+  ok or first to the bin, if you want
+  ok the explanation is there
+  ok one file less
+  ok a whole kind off
+  ok moved and honest about the space
+  ok the caches are empty
+  ok nothing else was touched
+  ok undo brings every file back
+  ok own files are named
+  ok installers are gone
+  ok two groups
+  ok one of each cannot be ticked
+  ok the oldest stays
+  ok no duplicates left
+  ok folders are drawn by size
+  ok a way back
+  ok a wrong folder is told
+  ok system folders are refused
+  ok three clean-ups listed
+  ok a single file comes back
+  ok the bin is empty
+  ok the list says what is gone
+  ok deleted for good and free at once
+  ok nothing of it lies in the bin
+  ok documents are untouched
+  ok looking again finds nothing of it
+
+27 ok, 0 failed
+
+  ok   fast and economical cores apart 
+  ok   core by core: a point says which core and how much 
+  ok   the RTX by default NVIDIA GeForce RTX 5050 Laptop GPU
+  ok   its kinds of work 
+  ok   its temperature 
+  ok   the Intel with its own numbers, not the heat of the other 
+  ok   the memory it borrows 
+  ok   two loads, one for each card 30% and 8%
+  ok   arrow keys go through both cards 
+  ok   the memory map fills its space exactly 1.000
+  ok   Home shows the card you chose 
+  ok   and you can choose it there 
+  ok   pointing at the rings moves nothing on the page 1 positions, words: Processor, Graphics, Memory, MY-COMPUTER, Storage
+  ok   and every ring answers 
+  ok   no errors 
+
+15 ok, 0 failed
+
+96 ok, 0 failed
+
+  ok less transparency: no blur on any page (2 before) 
+  ok no button inside a button 
+  ok more contrast: quiet text becomes full text
+  ok high-contrast Windows: cards have an edge
+4 ok, 0 failed
+
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed)
+humanizer: PASS (7 ok, 0 failed)
+myai: PASS (19 ok, 0 failed)
+imgworkshop: PASS (12 ok, 0 failed)
+share_page: PASS (70 ok, 0 failed)
+files_real: PASS (35 ok, 0 failed)
+pdf_real: PASS (26 ok, 0 failed)
+ocr: PASS (13 ok, 0 failed)
+security: PASS (22 ok, 0 failed)
+!! FAIL closed when its button has left the window
+!! FAIL closed by a click beside it
+host 4180 (/home/runner/work/NEXUS/NEXUS/.run/qa/h2/d): HEALTH OK
+=== suite: vault_real (timeout 900s) ===
+  ok F5
+  ok Ctrl+R
+  ok scrolling
+  ok Cancel closes it
+  ok an empty one closes with Escape
+  ok typing and scrolling keep it open
+  ok without use it locks itself
+  ok the open window is gone, too
+
+49 ok, 0 failed
+=== suite: clean_real (timeout 900s) ===
+  ok three clean-ups listed
+  ok a single file comes back
+  ok the bin is empty
+  ok the list says what is gone
+  ok deleted for good and free at once
+  ok nothing of it lies in the bin
+  ok documents are untouched
+  ok looking again finds nothing of it
+
+27 ok, 0 failed
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed)
+humanizer: PASS (7 ok, 0 failed)
+myai: PASS (19 ok, 0 failed)
+imgworkshop: PASS (12 ok, 0 failed)
+share_page: PASS (70 ok, 0 failed)
+files_real: PASS (35 ok, 0 failed)
+pdf_real: PASS (26 ok, 0 failed)
+ocr: PASS (13 ok, 0 failed)
+security: PASS (22 ok, 0 failed)
+ai_widgets: PASS (96 ok, 0 failed)
+count: PASS (42 ok, 0 failed)
+widgets: PASS (24 ok, 0 failed)
+access: PASS (4 ok, 0 failed)
+menu: attempts=2
+menu: CRASH exit=1
+next: attempts=2
+next: PASS (26 ok, 0 failed)
+documents: PASS (38 ok, 0 failed)
+qr_real: PASS (31 ok, 0 failed)
+media_real: PASS (42 ok, 0 failed)
+media_extras: PASS (3 ok, 0 failed)
+media_api: PASS (48 ok, 0 failed)
+dl_real: PASS (21 ok, 0 failed)
+pages: PASS (54 ok, 0 failed)
+credits: PASS (24 ok, 0 failed)
+living: attempts=2
+living: PASS (103 ok, 0 failed)
+analyzer: attempts=2
+analyzer: PASS (15 ok, 0 failed)
+quiet: PASS (20 ok, 0 failed)
+island: attempts=2
+island: CRASH exit=1
+phone: PASS (18 ok, 0 failed)
+vault_real: PASS (49 ok, 0 failed)
+clean_real: PASS (27 ok, 0 failed)
+E2E_FAIL_TOTAL=2
+
