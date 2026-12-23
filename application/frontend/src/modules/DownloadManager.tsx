@@ -233,7 +233,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
 
   const limit = async (kbps: number) => {
     try {
-      onSettingsUpdated(await nexusRpc<AppSettings>('settings_save', { ...settings, speed_limit_kbps: kbps }));
+      onSettingsUpdated(await nexusRpc<AppSettings>('settings_change', { speed_limit_kbps: kbps }));
     } catch (x: unknown) {
       notify(said(x, 'The limit could not be saved.'), 'error');
     }

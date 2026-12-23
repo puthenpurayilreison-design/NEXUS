@@ -172,7 +172,7 @@ export const HomeDashboard: React.FC<Props> = ({
             <LayoutGrid className="w-4 h-4" /> Widgets
           </GlassButton>
           <GlassButton variant="ghost" testId="customize-dashboard-btn" onClick={() => home.setEditing(!home.editing)}>
-            <SlidersHorizontal className="w-4 h-4" /> {home.editing ? 'Done' : 'Arrange'}
+            <SlidersHorizontal className="w-4 h-4" /> <span className="home-two" data-second={home.editing || undefined}><span aria-hidden={home.editing}>Arrange</span><span aria-hidden={!home.editing}>Done</span></span>
           </GlassButton>
         </div>
       </header>

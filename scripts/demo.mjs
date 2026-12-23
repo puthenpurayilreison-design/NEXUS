@@ -23,6 +23,7 @@ const drives = [['C:\\', 931, 604], ['D:\\', 1863, 1402]].map(([m, t, u]) => ({ 
 
 const answers = {
   ...full,
+  settings_change: (a) => (kept.settings_get = { ...kept.settings_get, ...a }),
   settings_save: (a) => (kept.settings_get = { ...kept.settings_get, ...(a.settings ?? a) }),
   settings_reset: () => (kept.settings_get = structuredClone(defaultSettings)),
   dashboard_overview: () => ({ ...kept.dashboard_overview, system: snapshot() }),

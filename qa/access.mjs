@@ -1,6 +1,6 @@
 // What the system can ask for: less transparency, more contrast, the high-contrast colours of Windows,
 // and no button inside another button. On every page.
-import { launch, MODULES, BASE, rpc, setTheme } from './lib.mjs';
+import { launch, MODULES, BASE, rpc, setTheme, soon } from './lib.mjs';
 let bad = 0, good = 0; const ok = (v, t) => { if (v) good += 1; else bad += 1; console.log(v ? '  ok' : 'FAIL', t); };
 if (!(await rpc('count_list')).counts.length) await rpc('count_save', { plan: { title: 'Trip', category: 'travel', date: new Date(Date.now() + 9 * 864e5).toLocaleDateString('sv-SE') } });
 await rpc('count_prefs', { home: [{ id: 'a', kind: 'next', size: 'medium', pick: null }, { id: 'b', kind: 'list', size: 'large', pick: null }] });
@@ -22,7 +22,7 @@ await p.evaluate(() => { location.hash = 'home'; }); await p.waitForTimeout(900)
 const colour = () => p.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.getPropertyValue('--text-muted').trim(), s.getPropertyValue('--text-primary').trim()]; });
 await ask(); const [m0, t0] = await colour(); await ask('prefers-contrast', 'more'); const [m1, t1] = await colour();
 ok(m0 !== t0 && m1 === t1, 'more contrast: quiet text becomes full text'); await p.waitForTimeout(300); await p.screenshot({ path: 's43/access-contrast.png' });
-await ask('forced-colors', 'active'); await p.waitForTimeout(400); ok(await p.evaluate(() => getComputedStyle(document.querySelector('.hw-card')).borderTopWidth === '1px'), 'high-contrast Windows: cards have an edge'); await p.screenshot({ path: 's43/access-forced.png' });
+await ask('forced-colors', 'active'); await p.waitForTimeout(400); ok(await soon(async () => await p.evaluate(() => getComputedStyle(document.querySelector('.hw-card')).borderTopWidth === '1px')), 'high-contrast Windows: cards have an edge'); await p.screenshot({ path: 's43/access-forced.png' });
 // --- one name everywhere, and the keyboard
 await ask(); const names = [];
 for (const m of MODULES) {

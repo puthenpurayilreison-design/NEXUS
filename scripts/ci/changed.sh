@@ -23,6 +23,7 @@ while read -r f; do
     */security.rs) RUST=yes; add security "security imgworkshop";;
     */count.rs|*/count/*.rs|*modules/count/*|*NxCount.tsx|*/count.css|*modules/home/*idget*|*/home-widgets.css|qa/widgets.mjs|qa/count.mjs|qa/mock_tmdb.mjs) case "$f" in *.rs) RUST=yes;; esac; add count "count widgets";;
     */vault/documents.rs|*modules/vault/Doc*|*modules/vault/docs.ts|*/documents.css|qa/documents.mjs) case "$f" in *.rs) RUST=yes;; esac; add vault "documents vault_real";;
+    */settings.rs|*/App.tsx|*SettingsCenter.tsx|qa/together.mjs) case "$f" in *.rs) RUST=yes;; esac; add "home settings" "pages next access together"; SHARED=yes;;
     */archives.rs|*/pictures.rs|*/documents.rs|*/ffmpeg.rs|qa/odd.mjs) case "$f" in *.rs) RUST=yes;; esac; add "converter compressor" "files_real pdf_real odd";;
     */oneshot.rs) RUST=yes; add imgworkshop imgworkshop;;
     *modules/imgworkshop/*|*ImgWorkshop.tsx|*/imgworkshop.css|*imgly-assets.mjs|qa/imgworkshop.mjs) add imgworkshop imgworkshop;;

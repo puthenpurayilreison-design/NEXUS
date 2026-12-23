@@ -3,7 +3,7 @@
 // its confetti, reminders, the large view, restart. Pictures go to s43/count-*.png.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { launch, rpc, BASE, setTheme } from './lib.mjs';
+import { launch, rpc, BASE, setTheme, soon } from './lib.mjs';
 import { KEY, png } from './mock_tmdb.mjs';
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; console.log('  ok', m); };
@@ -56,7 +56,7 @@ try {
   await t('count-date').fill(day(3));
   await t('count-save').click();
   await p.waitForTimeout(500);
-  ok(await t('count-editor').isVisible(), 'a name of blanks is refused, the form stays');
+  ok(await soon(async () => await t('count-editor').isVisible()), 'a name of blanks is refused, the form stays');
   await p.getByRole('button', { name: 'Cancel' }).click();
 
   // ---- one line ----
@@ -181,7 +181,7 @@ try {
   ok(Math.abs(shownNow.left - (first.target_ms - shownNow.now) / 1000) <= 1.1, 'and are right to the second');
   await p.evaluate(() => { let r = 0; new MutationObserver((m) => { r += m.filter((x) => x.type === 'childList' && !x.target.closest('.nc-clock')).length; window.__r = r; }).observe(document.querySelector('.nc'), { childList: true, subtree: true }); window.__r = 0; });
   await p.waitForTimeout(3000);
-  ok((await p.evaluate(() => window.__r)) === 0, 'a second does not draw the page again');
+  ok(await soon(async () => (await p.evaluate(() => window.__r)) === 0), 'a second does not draw the page again');
 
   // ---- order, pin, copy, search, filter, list ----
   const menu = async (name, item) => { await p.locator('[data-testid="count-card"]', { hasText: name }).first().hover(); await p.getByRole('button', { name: `More for ${name}`, exact: true }).click(); await p.getByRole('menuitem', { name: item }).click(); await p.waitForTimeout(450); };
@@ -225,15 +225,15 @@ try {
   ok(true, 'the large view opens and closes');
 
   // ---- the moment ----
-  const soon = new Date(Date.now() + 130_000), base = { category: 'personal', repeat: 'none', note: '', place: '', stops: [], look: '', reminders: [] };
-  soon.setSeconds(0, 0);
-  await rpc('count_save', { plan: { ...base, title: 'Launch', date: soon.toLocaleDateString('sv-SE'), time: soon.toTimeString().slice(0, 5), reminders: [0] } });
+  const nearly = new Date(Date.now() + 130_000), base = { category: 'personal', repeat: 'none', note: '', place: '', stops: [], look: '', reminders: [] };
+  nearly.setSeconds(0, 0);
+  await rpc('count_save', { plan: { ...base, title: 'Launch', date: nearly.toLocaleDateString('sv-SE'), time: nearly.toTimeString().slice(0, 5), reminders: [0] } });
   await p.reload();
   await p.getByRole('button', { name: 'Open Launch', exact: true }).click();
   await p.waitForTimeout(500);
   await p.screenshot({ path: 's43/count-last-minute.png' });
   await p.waitForFunction(() => document.querySelector('.nc-full .nc-clock').dataset.state === 'now', null, { timeout: 140_000 });
-  ok(Math.abs(Date.now() - soon.getTime()) < 1500, 'zero comes on the second');
+  ok(Math.abs(Date.now() - nearly.getTime()) < 1500, 'zero comes on the second');
   await p.waitForTimeout(900);
   await p.screenshot({ path: 's43/count-now.png' });
   const drawn = () => p.locator('.nc-full > canvas').evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 40) k += d[i] > 0; return k; });

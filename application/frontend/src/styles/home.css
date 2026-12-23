@@ -22,6 +22,10 @@
 
 /* ---- headline ------------------------------------------------------------ */
 .home-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 28px; flex-wrap: wrap; padding: 6px 4px 2px; }
+/* Two words in one place: the button keeps its width, so the page does not move under the finger that holds a widget. */
+.home-two { display: inline-grid; justify-items: center; }
+.home-two > span { grid-area: 1 / 1; }
+.home-two:not([data-second]) > :last-child, .home-two[data-second] > :first-child { visibility: hidden; }
 .home-top > :first-child { flex: 1 1 420px; min-width: 0; }
 .home-title {
   font-size: clamp(1.45rem, 1.05rem + 1.35cqi, 2rem);

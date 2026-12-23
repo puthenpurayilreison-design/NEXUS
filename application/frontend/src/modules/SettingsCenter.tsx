@@ -110,21 +110,26 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
   }, []);
 
   // Every change is kept at once. Saves run one after the other, so a slow one
-  // can never put back an older value.
+  // can never put back an older value, and only what changed is sent: a phone may
+  // have changed something else in the meantime.
   const now = useRef(settings);
   now.current = settings;
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const edit = useRef(0);
+  const unsent = useRef<Partial<AppSettings>>({});
   const change = useCallback(
     (patch: Partial<AppSettings>) => {
       const next = { ...now.current, ...patch };
       now.current = next;
       onSettingsUpdated(next);
+      unsent.current = { ...unsent.current, ...patch };
       const me = ++edit.current;
       queue.current = queue.current.then(async () => {
         if (me !== edit.current) return;
+        const some = unsent.current;
+        unsent.current = {};
         try {
-          const saved = await nexusRpc<AppSettings>('settings_save', next as unknown as Record<string, unknown>);
+          const saved = await nexusRpc<AppSettings>('settings_change', some as Record<string, unknown>);
           if (me === edit.current) onSettingsUpdated(saved);
         } catch (e) {
           notify(e instanceof Error ? e.message : 'This setting was not saved.', 'error');

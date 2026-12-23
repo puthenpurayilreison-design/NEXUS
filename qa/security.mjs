@@ -4,7 +4,7 @@
 // moves pages; the credits end like an About window. Pictures go to s43/.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { launch, rpc, BASE, setTheme } from './lib.mjs';
+import { launch, rpc, BASE, setTheme, soon } from './lib.mjs';
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
 fs.mkdirSync('s43', { recursive: true });
@@ -144,7 +144,7 @@ try {
   await t('credits-act-cast').click();
   await t('about-credits-section').waitFor();
   await p.waitForTimeout(2200);
-  ok((await p.locator('.cr-oss li').count()) >= 10, 'open source listed');
+  ok(await soon(async () => (await p.locator('.cr-oss li').count()) >= 10), 'open source listed');
   await p.screenshot({ path: 's43/credits-finale.png' });
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   console.log(`${n} ok, 0 failed`);

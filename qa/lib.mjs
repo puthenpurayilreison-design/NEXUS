@@ -13,8 +13,13 @@ export async function setTheme(theme_id, theme, extra = {}) {
   const s = await rpc('settings_get');
   return rpc('settings_save', { ...s, theme_id, theme, ...extra });
 }
+/** SLOW=8: every page on a processor eight times slower, like the worst computer of GitHub. A test that waits for a time instead of
+ *  for what should happen fails here first, and not at the end of a release. */
+const slow = (b) => { const rate = Number(process.env.SLOW ?? 0); if (!rate) return b; const make = b.newContext.bind(b); b.newContext = async (o) => { const c = await make(o); const page = c.newPage.bind(c); c.newPage = async () => { const p = await page(); await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate }); return p; }; return c; }; return b; };
+/** What should be there, looked at until it is, eight seconds at most: a slow computer needs longer, and a real mistake never comes right. */
+export const soon = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 120)); } };
 export async function launch(opts = {}) {
-  return chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(opts.args || [])] });
+  return slow(await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(opts.args || [])] }));
 }
 export function watch(page, sink) {
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') sink.push(`[${m.type()}] ${m.text().slice(0, 260)}`); });

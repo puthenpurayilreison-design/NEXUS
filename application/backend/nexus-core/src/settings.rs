@@ -497,6 +497,26 @@ impl SettingsManager {
         Ok(settings.clone())
     }
 
+    /// Changes only what is named. A phone and the computer can both have NEXUS open: whoever sent
+    /// the whole list put back, without knowing, what the other had just changed.
+    pub fn change(&self, patch: &serde_json::Value) -> NexusResult<AppSettings> {
+        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut now = serde_json::to_value(self.get()?)?;
+        let (Some(all), Some(some)) = (now.as_object_mut(), patch.as_object()) else {
+            return Err(NexusError::Validation("There is nothing to change.".into()));
+        };
+        for (k, v) in some {
+            if !all.contains_key(k) {
+                return Err(NexusError::Validation(format!(
+                    "There is no setting called {k}."
+                )));
+            }
+            all.insert(k.clone(), v.clone());
+        }
+        self.save(&serde_json::from_value(now)?)
+    }
+
     pub fn reset(&self) -> NexusResult<AppSettings> {
         let defaults = AppSettings::default_for_base_dir(&self.base_dir);
         self.save(&defaults)
@@ -507,6 +527,48 @@ impl SettingsManager {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn two_windows_do_not_undo_each_other() {
+        let d = tempfile::tempdir().unwrap();
+        let m = SettingsManager::new(
+            crate::db::Database::open(&d.path().join("a.db")).unwrap(),
+            d.path().to_path_buf(),
+        );
+        m.get().unwrap();
+        let ask = |v: serde_json::Value| m.change(&v);
+        ask(serde_json::json!({"theme": "light"})).unwrap();
+        let both = ask(serde_json::json!({"sidebar_collapsed": true})).unwrap();
+        assert!(both.theme == "light" && both.sidebar_collapsed);
+        // Many at once, each its own: none is lost.
+        std::thread::scope(|s| {
+            for (k, v) in [
+                ("max_simultaneous_downloads", 5),
+                ("speed_limit_kbps", 700),
+                ("vault_auto_lock_minutes", 7),
+            ] {
+                let m = &m;
+                s.spawn(move || {
+                    for _ in 0..20 {
+                        m.change(&serde_json::json!({ k: v })).unwrap();
+                    }
+                });
+            }
+        });
+        let all = serde_json::to_value(m.get().unwrap()).unwrap();
+        assert_eq!(
+            (
+                &all["max_simultaneous_downloads"],
+                &all["speed_limit_kbps"],
+                &all["vault_auto_lock_minutes"]
+            ),
+            (&5.into(), &700.into(), &7.into())
+        );
+        // A name that does not exist, or a value that does not fit, changes nothing.
+        assert!(ask(serde_json::json!({"thme": "dark"})).is_err());
+        assert!(ask(serde_json::json!({"sidebar_collapsed": "maybe"})).is_err());
+        assert_eq!(m.get().unwrap().theme, "light");
+    }
 
     #[test]
     fn settings_persist_and_validate() {

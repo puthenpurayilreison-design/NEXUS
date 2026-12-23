@@ -71,7 +71,7 @@ use pdf_studio::{
 use qr::{QrGenerateRequest, QrStudioManager};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use settings::{AppSettings, SettingsManager};
+use settings::SettingsManager;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -1218,9 +1218,13 @@ impl NexusEngine {
                     .forget(args.get("id").and_then(|v| v.as_str()).unwrap_or(""));
                 Ok(self.phone.status(self.settings.get()?.phone_access))
             }
-            "settings_save" => {
-                let next: AppSettings = serde_json::from_value(args)?;
-                let saved = self.settings.save(&next)?;
+            // `settings_change` takes only what changes, `settings_save` the whole list.
+            "settings_save" | "settings_change" => {
+                let saved = if cmd == "settings_change" {
+                    self.settings.change(&args)?
+                } else {
+                    self.settings.save(&serde_json::from_value(args)?)?
+                };
                 self.vault
                     .set_auto_lock_minutes(saved.vault_auto_lock_minutes);
                 sync_os_autostart(

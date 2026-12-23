@@ -1,6 +1,6 @@
 // What to do next with a file, the search that understands, the sea details and the small answers.
 import fs from 'fs';
-import { launch, rpc, setTheme, BASE } from './lib.mjs';
+import { launch, rpc, setTheme, BASE, soon } from './lib.mjs';
 import { execSync } from 'child_process';
 fs.mkdirSync('s44', { recursive: true });
 let bad = 0, good = 0; const ok = (v, t) => { if (v) good += 1; else bad += 1; console.log(v ? '  ok' : 'FAIL', t); };
@@ -32,18 +32,18 @@ await page('s44/film.mp4', 'webm'); await p.waitForFunction(() => { const r = do
 await t('conversion-job').first().getByRole('button', { name: /^Stop/ }).click(); await p.waitForTimeout(600);
 await page('s44/a.png', 'jpg'); await t('next-steps').waitFor({ timeout: 30000 }); ok(await p.locator('.sea-flag').waitFor({ timeout: 3000 }).then(() => true, () => false), 'a flag where it landed'); await t('moment').waitFor({ timeout: 6000 }); ok(/JPG/.test(await t('moment').innerText()), 'and a moment to look at'); await p.waitForTimeout(1300); await p.screenshot({ path: 's44/moment.png' }); await t('moment').waitFor({ state: 'detached', timeout: 9000 }); ok(true, 'which goes away by itself'); await t('next-steps').scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await p.screenshot({ path: 's44/done.png' });
 ok((await t('next-steps').count()) === 1 && /Remove the background/.test(await t('next-steps').innerText()), 'what comes next is offered once');
-await t('next-pdf').click(); await p.waitForTimeout(2500); ok(/#images-pdf/.test(p.url()) && (await p.locator('.pd-view:not([hidden]) img').count()) > 0, 'to PDF Studio, with the file in it'); await p.screenshot({ path: 's44/pdf.png' });
+await t('next-pdf').click(); await p.waitForTimeout(2500); ok(await soon(async () => /#images-pdf/.test(p.url()) && (await p.locator('.pd-view:not([hidden]) img').count()) > 0), 'to PDF Studio, with the file in it'); await p.screenshot({ path: 's44/pdf.png' });
 await p.evaluate(() => { location.hash = 'converter'; }); await t('conversion-job').first().waitFor(); await p.waitForTimeout(500); const menu = p.locator('[data-testid="conversion-job"]', { hasText: 'a.jpg' }).first(); await menu.locator('[aria-haspopup="menu"]').click(); await p.waitForTimeout(300); await p.screenshot({ path: 's44/menu.png' }); await p.keyboard.press('Escape');
 
 // --- from Home to every tool that takes a file
 const home = async (f, id) => { await p.evaluate(() => { location.hash = 'home'; }); await t('home-intake').waitFor(); await p.waitForTimeout(700); await p.locator('[data-testid="home-intake"] input[type=file]').setInputFiles(f); await p.locator(`[data-testid^="home-intake-${id}-"]`).first().click(); await p.waitForTimeout(1600); };
 await home('s44/film.mp4', 'converter'); ok(/mp3/i.test(await t('converter-target-select').innerText()), 'a film: take out the sound'); await p.getByRole('button', { name: /^Remove (film|all)/ }).first().click();
 await home('s44/a.png', 'imgworkshop'); ok((await p.locator('.iw-view:not([hidden]) img, .iw-view:not([hidden]) canvas').count()) > 0, 'a picture: to the background remover');
-await p.evaluate(() => { location.hash = 'settings'; }); await t('settings-sea').waitFor(); await t('settings-sea').locator('xpath=..').click(); await p.waitForTimeout(200); ok((await p.evaluate(() => document.documentElement.dataset.sea)) === 'off', 'the sea can be turned off'); await t('settings-sea').locator('xpath=..').click();
+await p.evaluate(() => { location.hash = 'settings'; }); await t('settings-sea').waitFor(); await t('settings-sea').locator('xpath=..').click(); await p.waitForTimeout(200); ok(await soon(async () => (await p.evaluate(() => document.documentElement.dataset.sea)) === 'off'), 'the sea can be turned off'); await t('settings-sea').locator('xpath=..').click();
 
 // --- the day has come, and the living map
 await t('settings-moments-big').click(); await t('moment-big').waitFor(); await p.waitForTimeout(2600); await p.screenshot({ path: 's44/fireworks.png' }); await p.keyboard.press('Escape'); await t('moment-big').waitFor({ state: 'detached' }); ok(true, 'fireworks, and Esc ends them');
-const soon = new Date(Date.now() + 7000); if (soon.getMinutes() === new Date().getMinutes()) await p.waitForTimeout((60 - soon.getSeconds()) * 1000);
+const nearly = new Date(Date.now() + 7000); if (nearly.getMinutes() === new Date().getMinutes()) await p.waitForTimeout((60 - nearly.getSeconds()) * 1000);
 const at = new Date(Date.now() + 65_000); at.setSeconds(0, 0); await rpc('count_save', { plan: { title: 'Break', category: 'personal', date: at.toLocaleDateString('sv-SE'), time: at.toTimeString().slice(0, 5) } }); await p.evaluate(() => window.dispatchEvent(new Event('nexus:counts'))); await t('moment-big').waitFor({ timeout: 90_000 }); ok(/Break/.test(await t('moment-big').innerText()), 'a real countdown that arrives fills the window'); await p.keyboard.press('Escape');
 await p.evaluate(() => { location.hash = 'analyzer'; }); await t('analyzer-tab-live').click(); await t('analyzer-live').waitFor(); await p.waitForTimeout(2500); ok(await p.locator('.pc-live-map canvas').evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 400) if (d[i] > 40) n += 1; return n > 200; }), 'the map of the computer is drawn');
 

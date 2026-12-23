@@ -584,7 +584,7 @@ export const App: React.FC = () => {
           !merged.sidebar_altro_open
         ) {
           merged.sidebar_altro_open = true;
-          void nexusRpc('settings_save', merged as unknown as Record<string, unknown>).catch(
+          void nexusRpc('settings_change', { sidebar_altro_open: true }).catch(
             () => undefined
           );
         }
@@ -908,7 +908,7 @@ export const App: React.FC = () => {
     const next = { ...settings, sidebar_collapsed: !settings.sidebar_collapsed };
     setSettings(next);
     try {
-      await nexusRpc('settings_save', next as unknown as Record<string, unknown>);
+      await nexusRpc('settings_change', { sidebar_collapsed: next.sidebar_collapsed });
     } catch {
       // ignore
     }
@@ -924,7 +924,7 @@ export const App: React.FC = () => {
     };
     revealLook(() => setSettings(next));
     try {
-      await nexusRpc('settings_save', next as unknown as Record<string, unknown>);
+      await nexusRpc('settings_change', { theme_id: next.theme_id, theme: next.theme });
     } catch {
       // ignore
     }
@@ -941,7 +941,7 @@ export const App: React.FC = () => {
       setThemeMenuOpen(false);
     });
     try {
-      await nexusRpc('settings_save', next as unknown as Record<string, unknown>);
+      await nexusRpc('settings_change', { theme_id: next.theme_id, theme: next.theme });
     } catch {
       // ignore
     }
@@ -967,7 +967,7 @@ export const App: React.FC = () => {
   // rail, click-ripple, and topbar breadcrumb first, then mounts the tool with a
   // multi-row stagger cascade opening transition (~72ms tactile beat).
   // r31 Part A: ALTRO section toggle — persisted with the existing settings
-  // system (settings_save), same persistence path as sidebar_collapsed.
+  // system (settings_change), same persistence path as sidebar_collapsed.
   const toggleAltro = async (fromUser = true) => {
     const next = { ...settings, sidebar_altro_open: !settings.sidebar_altro_open };
     if (fromUser) {
@@ -975,7 +975,7 @@ export const App: React.FC = () => {
     }
     setSettings(next);
     try {
-      await nexusRpc('settings_save', next as unknown as Record<string, unknown>);
+      await nexusRpc('settings_change', { sidebar_altro_open: next.sidebar_altro_open });
     } catch {
       // ignore
     }
@@ -999,7 +999,7 @@ export const App: React.FC = () => {
     const next = { ...cur, sidebar_altro_open: true };
     settingsRef.current = next;
     setSettings(next);
-    void nexusRpc('settings_save', next as unknown as Record<string, unknown>).catch(
+    void nexusRpc('settings_change', { sidebar_altro_open: true }).catch(
       () => undefined
     );
   }, []);
