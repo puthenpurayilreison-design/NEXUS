@@ -38,7 +38,39 @@ pub struct SettledItem {
     pub error: Option<String>,
 }
 
+/// All the work of this moment in one figure, for the button in the taskbar.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Overall {
+    Nothing,
+    /// Something runs and nothing measures it.
+    Going,
+    /// Percent, of what is measured.
+    Share(f64),
+    Paused(f64),
+}
+
+pub fn overall(items: &[ActivityItem]) -> Overall {
+    let mean = |status: &str| {
+        let of: Vec<_> = items.iter().filter(|i| i.status == status).collect();
+        let known: Vec<f64> = of.iter().filter_map(|i| i.progress_pct).collect();
+        let share = (!known.is_empty()).then(|| known.iter().sum::<f64>() / known.len() as f64);
+        (!of.is_empty(), share)
+    };
+    match (mean("running"), mean("paused")) {
+        ((true, Some(p)), _) => Overall::Share(p),
+        ((true, None), _) => Overall::Going,
+        (_, (true, p)) => Overall::Paused(p.unwrap_or(100.0)),
+        _ if items.iter().any(|i| i.status == "waiting") => Overall::Going,
+        _ => Overall::Nothing,
+    }
+}
+
 impl NexusEngine {
+    /// A file is on its way to a link: closing NEXUS now would cut it off.
+    pub fn is_sending(&self) -> bool {
+        self.transfers.has_live_jobs()
+    }
+
     pub fn activity(&self) -> NexusResult<Vec<ActivityItem>> {
         let mut out = Vec::new();
 
@@ -277,6 +309,33 @@ impl NexusEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_figure_for_all_the_work() {
+        let one = |status, pct| ActivityItem {
+            status,
+            progress_pct: pct,
+            ..Default::default()
+        };
+        assert_eq!(overall(&[]), Overall::Nothing);
+        assert_eq!(overall(&[one("running", None)]), Overall::Going);
+        assert_eq!(overall(&[one("waiting", None)]), Overall::Going);
+        // The mean of what is measured; what waits is not counted as zero, or the bar would jump back.
+        assert_eq!(
+            overall(&[
+                one("running", Some(20.0)),
+                one("running", Some(60.0)),
+                one("running", None),
+                one("waiting", None)
+            ]),
+            Overall::Share(40.0)
+        );
+        assert_eq!(overall(&[one("paused", Some(35.0))]), Overall::Paused(35.0));
+        assert_eq!(
+            overall(&[one("paused", Some(35.0)), one("running", Some(5.0))]),
+            Overall::Share(5.0)
+        );
+    }
 
     #[tokio::test]
     async fn activity_lists_running_work_once_and_reports_how_it_ended() {

@@ -1265,6 +1265,7 @@ fn has_active_background_work(engine: &NexusEngine) -> bool {
         || engine.compressor.active_count() > 0
         || engine.cleaner.is_busy()
         || engine.ai.active_count() > 0
+        || engine.is_sending()
 }
 
 #[cfg(target_os = "windows")]
@@ -1372,6 +1373,35 @@ async fn main() {
             let _ = tokio::task::spawn_blocking(move || a.sample_if_idle(every * 3 / 4)).await;
         }
     });
+
+    // The button in the taskbar fills while something works, also with the window minimised.
+    #[cfg(target_os = "windows")]
+    {
+        let worker = engine.clone();
+        tokio::spawn(async move {
+            use nexus_core::activity::{Overall, overall};
+            use win32_webview::Work;
+            let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tick.tick().await;
+                if !has_active_background_work(&worker) {
+                    win32_webview::show_work(Work::None);
+                    continue;
+                }
+                let e = worker.clone();
+                let now = tokio::task::spawn_blocking(move || e.activity().map(|l| overall(&l)));
+                let k = |p: f64| (p.clamp(0.0, 100.0) * 10.0) as u16;
+                win32_webview::show_work(match now.await {
+                    Ok(Ok(Overall::Share(p))) => Work::Share(k(p)),
+                    Ok(Ok(Overall::Paused(p))) => Work::Paused(k(p)),
+                    Ok(Ok(Overall::Going)) => Work::Going,
+                    // An AI that writes is in no list: it shows on its own page.
+                    _ => Work::None,
+                });
+            }
+        });
+    }
 
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(|origin, req| {

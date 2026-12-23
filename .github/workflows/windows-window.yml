@@ -1,0 +1,23 @@
+name: windows-window
+# The window of NEXUS on a real Windows with a real WebView2: the taskbar, the memory of a hidden page,
+# a page that dies and comes back. Only when the window changes.
+on:
+  push:
+    branches-ignore: [main, ci-reports]
+    paths: [application/backend/nexus-host/src/win32_webview.rs, .github/workflows/windows-window.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  window:
+    if: "!contains(github.event.head_commit.message, '[release]')" # the release runs the same test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: the window talks to Windows
+        working-directory: application/backend
+        shell: bash
+        env:
+          NEXUS_NEEDS_WEBVIEW: "1"
+        run: cargo test -p nexus-host the_window_talks -- --nocapture

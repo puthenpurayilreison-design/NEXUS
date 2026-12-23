@@ -66,7 +66,13 @@ const WM_APP_REVEAL: UINT = 0x8003;
 /// The page changed its colours.
 const WM_APP_COLOURS: UINT = 0x8004;
 const WM_APP_ZOOM: UINT = 0x8005;
+/// How far the work is, for the button in the taskbar.
+const WM_APP_WORK: UINT = 0x8006;
+/// The program that draws the page has died.
+const WM_APP_PAGE_LOST: UINT = 0x8007;
 const TIMER_STILL_NEEDED: usize = 1;
+/// Out of sight for a while: the page gives its memory back.
+const TIMER_REST: usize = 2;
 
 const GWLP_USERDATA: i32 = -21;
 const IMAGE_ICON: UINT = 1;
@@ -129,6 +135,8 @@ const IID_CONTROLLER2: GUID = GUID::from_u128(0xc979903e_d4ca_4228_92eb_47ee3fa9
 const IID_ENV_COMPLETED: GUID = GUID::from_u128(0x4e8a3389_c9d8_4bd2_b6b5_124fee6cc14d);
 const IID_CTRL_COMPLETED: GUID = GUID::from_u128(0x6c4819f3_c9b7_4260_8127_c9f5bde7f68c);
 const IID_NAV_STARTING: GUID = GUID::from_u128(0x9adbe429_f36d_432b_9ddc_f8881fbd76e3);
+const IID_PROCESS_FAILED: GUID = GUID::from_u128(0x79e0aea4_990b_42d9_aa1d_0fcc2e5bc7f1);
+const IID_WEBVIEW2_19: GUID = GUID::from_u128(0x6921f954_79b0_437f_a997_c85811897c68);
 const IID_NEW_WINDOW_REQ: GUID = GUID::from_u128(0xd4c185fe_c81c_4989_97af_2d3fa7ab5651);
 
 #[repr(C)]
@@ -247,6 +255,30 @@ struct ICoreWebView2Controller2Vtbl {
         unsafe extern "system" fn(*mut c_void, *mut COREWEBVIEW2_COLOR) -> HRESULT,
     set_default_background_color:
         unsafe extern "system" fn(*mut c_void, COREWEBVIEW2_COLOR) -> HRESULT,
+}
+
+/// Only what we call of the newest page interface: 117 functions before it (counted in webview2-com-sys 0.38).
+#[repr(C)]
+struct ICoreWebView2_19Vtbl {
+    base: IUnknownVtbl,
+    _before: [usize; 117],
+    set_memory_usage_target_level: unsafe extern "system" fn(*mut c_void, i32) -> HRESULT,
+}
+
+#[repr(C)]
+struct ICoreWebView2ProcessFailedEventArgsVtbl {
+    base: IUnknownVtbl,
+    process_failed_kind: unsafe extern "system" fn(*mut c_void, *mut i32) -> HRESULT,
+}
+
+/// The buttons of the taskbar (shobjidl_core.h).
+#[repr(C)]
+struct ITaskbarList3Vtbl {
+    base: IUnknownVtbl,
+    init: unsafe extern "system" fn(*mut c_void) -> HRESULT,
+    _tabs: [usize; 5],
+    set_progress_value: unsafe extern "system" fn(*mut c_void, HWND, u64, u64) -> HRESULT,
+    set_progress_state: unsafe extern "system" fn(*mut c_void, HWND, i32) -> HRESULT,
 }
 
 #[repr(C)]
@@ -738,6 +770,36 @@ pub fn act(what: &str) {
     }
 }
 
+/// What the button in the taskbar shows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Work {
+    None,
+    /// Something runs and nothing measures it.
+    Going,
+    /// Thousandths.
+    Share(u16),
+    Paused(u16),
+}
+
+static LAST_WORK: AtomicU32 = AtomicU32::new(0);
+
+pub fn show_work(work: Work) {
+    const NOTHING: u32 = 0;
+    const MOVING: u32 = 1;
+    const NORMAL: u32 = 2;
+    const PAUSED: u32 = 8;
+    let said = match work {
+        Work::None => NOTHING,
+        Work::Going => MOVING,
+        Work::Share(k) => NORMAL | u32::from(k.min(1000)) << 8,
+        Work::Paused(k) => PAUSED | u32::from(k.min(1000)) << 8,
+    };
+    let Some(hwnd) = window() else { return };
+    if LAST_WORK.swap(said, Ordering::Relaxed) != said {
+        unsafe { PostMessageW(hwnd, WM_APP_WORK, said as WPARAM, 0) };
+    }
+}
+
 /// Gives the title bar the colours of the page.
 pub fn set_colours(dark: bool, bar: u32, text: u32) {
     if let Some(hwnd) = window() {
@@ -879,9 +941,119 @@ struct WindowShellState {
     controller: *mut c_void,
     webview: *mut c_void,
     fallback_triggered: bool,
+    /// Where WebView2 keeps its things.
+    profile: Vec<u16>,
+    /// What the page was last told; Windows sends WM_SIZE for every pixel of a resize.
+    shown: Option<bool>,
+    resting: bool,
+    taskbar: *mut c_void,
+    /// When the page last died, and how many times shortly one after the other.
+    lost: (Option<std::time::Instant>, u32),
 }
 
 impl WindowShellState {
+    /// Memory the page may keep: all it likes, or as little as it can. Its clocks and reminders go on either way
+    /// (that is why it is not put to sleep with TrySuspend).
+    unsafe fn rest(&mut self, on: bool) {
+        if self.webview.is_null() || self.resting == on {
+            return;
+        }
+        let unk = *(self.webview as *mut *const IUnknownVtbl);
+        let mut newest: *mut c_void = null_mut();
+        // A WebView2 from before 2023 does not have it: then nothing changes.
+        if ((*unk).query_interface)(self.webview, &IID_WEBVIEW2_19, &mut newest) >= 0
+            && !newest.is_null()
+        {
+            let vtbl = *(newest as *mut *const ICoreWebView2_19Vtbl);
+            let _ = ((*vtbl).set_memory_usage_target_level)(newest, i32::from(on));
+            com_release(newest);
+        }
+        self.resting = on;
+    }
+
+    /// Asks Windows for a WebView2; the page comes into the window when it answers.
+    unsafe fn open_page(&mut self) -> HRESULT {
+        let env_handler = Box::into_raw(Box::new(EnvCompletedHandler {
+            vtbl: &ENV_COMPLETED_VTBL,
+            refs: AtomicU32::new(1),
+            state_ptr: self,
+        }));
+        #[cfg(target_env = "gnu")]
+        let hr = match loader(Path::new(&String::from_utf16_lossy(
+            &self.profile[..self.profile.len() - 1],
+        ))) {
+            Some(create) => create(
+                null(),
+                self.profile.as_ptr(),
+                null_mut(),
+                env_handler as *mut c_void,
+            ),
+            None => E_POINTER,
+        };
+        #[cfg(not(target_env = "gnu"))]
+        let hr = CreateCoreWebView2EnvironmentWithOptions(
+            null(),
+            self.profile.as_ptr(),
+            null_mut(),
+            env_handler as *mut c_void,
+        );
+        env_release(env_handler as *mut c_void);
+        hr
+    }
+
+    /// The bar that fills in the button of the taskbar.
+    unsafe fn show_work(&mut self, said: u32) {
+        const CLASS: GUID = GUID::from_u128(0x56fdf344_fd6d_11d0_958a_006097c9a090);
+        const LIST: GUID = GUID::from_u128(0xea1afb91_9e28_4b86_90e9_9e9f8a5eefaf);
+        const IN_PROCESS: DWORD = 1;
+        if self.taskbar.is_null() {
+            let mut list: *mut c_void = null_mut();
+            if CoCreateInstance(&CLASS, null_mut(), IN_PROCESS, &LIST, &mut list) < 0
+                || list.is_null()
+            {
+                return;
+            }
+            let vtbl = *(list as *mut *const ITaskbarList3Vtbl);
+            if ((*vtbl).init)(list) < 0 {
+                com_release(list);
+                return;
+            }
+            self.taskbar = list;
+        }
+        let vtbl = *(self.taskbar as *mut *const ITaskbarList3Vtbl);
+        let (state, share) = (said & 0xFF, u64::from(said >> 8));
+        let _ = ((*vtbl).set_progress_state)(self.taskbar, self.hwnd, state as i32);
+        if state > 1 {
+            let _ = ((*vtbl).set_progress_value)(self.taskbar, self.hwnd, share, 1000);
+        }
+    }
+
+    /// The page has died: it is opened again. Three times in a minute means that it cannot live here: then NEXUS
+    /// goes on in the browser instead of showing an empty window.
+    unsafe fn page_lost(&mut self, whole: bool) {
+        let now = std::time::Instant::now();
+        let soon = self
+            .lost
+            .0
+            .is_some_and(|t| now.duration_since(t).as_secs() < 60);
+        self.lost = (Some(now), if soon { self.lost.1 + 1 } else { 1 });
+        if self.lost.1 > 3 {
+            PostMessageW(self.hwnd, WM_APP_WEBVIEW_FALLBACK, 0, 0);
+            return;
+        }
+        self.resting = false;
+        self.shown = None;
+        if whole {
+            self.shutdown_webview();
+            if self.open_page() < 0 {
+                PostMessageW(self.hwnd, WM_APP_WEBVIEW_FALLBACK, 0, 0);
+            }
+        } else if !self.webview.is_null() {
+            let vtbl = *(self.webview as *mut *const ICoreWebView2Vtbl);
+            let _ = ((*vtbl).reload)(self.webview);
+        }
+    }
+
     unsafe fn remember_place(&mut self) {
         let mut p = WINDOWPLACEMENT {
             length: core::mem::size_of::<WINDOWPLACEMENT>() as UINT,
@@ -898,8 +1070,19 @@ impl WindowShellState {
     }
 
     /// A page nobody sees draws nothing: no animation, no readings.
-    unsafe fn show_page(&self, visible: bool) {
+    unsafe fn show_page(&mut self, visible: bool) {
         OUT_OF_SIGHT.store(!visible, Ordering::Relaxed);
+        if self.controller.is_null() || self.shown == Some(visible) {
+            return;
+        }
+        self.shown = Some(visible);
+        if visible {
+            KillTimer(self.hwnd, TIMER_REST);
+            self.rest(false);
+        } else {
+            // Not at once: who minimises for a moment finds everything as it was.
+            SetTimer(self.hwnd, TIMER_REST, 20_000, null_mut());
+        }
         if !self.controller.is_null() {
             let vtbl = *(self.controller as *mut *const ICoreWebView2ControllerVtbl);
             ((*vtbl).set_is_visible)(self.controller, i32::from(visible));
@@ -1286,6 +1469,16 @@ unsafe extern "system" fn ctrl_invoke(
         ((*wv_vtbl).add_new_window_requested)(webview, new_win_handler as *mut c_void, &mut tok_nw);
     new_win_release(new_win_handler as *mut c_void);
 
+    // The program that draws the page can die (no memory left, a graphics driver): without this the window stayed empty.
+    let lost_handler = Box::into_raw(Box::new(LostHandler {
+        vtbl: &LOST_VTBL,
+        refs: AtomicU32::new(1),
+        hwnd: (*st).hwnd,
+    }));
+    let mut tok_lost: i64 = 0;
+    let _ = ((*wv_vtbl).add_process_failed)(webview, lost_handler as *mut c_void, &mut tok_lost);
+    lost_release(lost_handler as *mut c_void);
+
     // Intercept top-level external navigations -> open in user's OS default browser (Firefox)
     let nav_handler = Box::into_raw(Box::new(NavStartingHandler {
         vtbl: &NAV_STARTING_VTBL,
@@ -1371,6 +1564,82 @@ unsafe extern "system" fn new_win_invoke(
                 open_url_in_default_browser(&uri);
             }
         }
+    }
+    S_OK
+}
+
+#[repr(C)]
+struct LostHandler {
+    vtbl: *const ComEventVtbl2,
+    refs: AtomicU32,
+    hwnd: HWND,
+}
+
+static LOST_VTBL: ComEventVtbl2 = ComEventVtbl2 {
+    base: IUnknownVtbl {
+        query_interface: lost_qi,
+        add_ref: lost_add_ref,
+        release: lost_release,
+    },
+    invoke: lost_invoke,
+};
+
+unsafe extern "system" fn lost_qi(
+    this: *mut c_void,
+    riid: *const GUID,
+    ppv: *mut *mut c_void,
+) -> HRESULT {
+    if ppv.is_null() || riid.is_null() {
+        return E_POINTER;
+    }
+    if *riid == IID_IUNKNOWN || *riid == IID_PROCESS_FAILED {
+        *ppv = this;
+        lost_add_ref(this);
+        S_OK
+    } else {
+        *ppv = null_mut();
+        E_NOINTERFACE
+    }
+}
+
+unsafe extern "system" fn lost_add_ref(this: *mut c_void) -> u32 {
+    let me = &*(this as *const LostHandler);
+    me.refs.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+unsafe extern "system" fn lost_release(this: *mut c_void) -> u32 {
+    let me = &*(this as *const LostHandler);
+    let prev = me.refs.fetch_sub(1, Ordering::Release);
+    if prev == 1 {
+        std::sync::atomic::fence(Ordering::Acquire);
+        drop(Box::from_raw(this as *mut LostHandler));
+    }
+    prev - 1
+}
+
+unsafe extern "system" fn lost_invoke(
+    this: *mut c_void,
+    _sender: *mut c_void,
+    args: *mut c_void,
+) -> HRESULT {
+    const BROWSER_EXITED: i32 = 0;
+    const PAGE_EXITED: i32 = 1;
+    if args.is_null() {
+        return S_OK;
+    }
+    let me = &*(this as *const LostHandler);
+    let vtbl = *(args as *mut *const ICoreWebView2ProcessFailedEventArgsVtbl);
+    let mut kind: i32 = -1;
+    // The others (graphics, sound, a page that thinks for a while) come back by themselves.
+    if ((*vtbl).process_failed_kind)(args, &mut kind) >= 0
+        && (kind == BROWSER_EXITED || kind == PAGE_EXITED)
+    {
+        PostMessageW(
+            me.hwnd,
+            WM_APP_PAGE_LOST,
+            usize::from(kind == BROWSER_EXITED),
+            0,
+        );
     }
     S_OK
 }
@@ -1490,6 +1759,10 @@ unsafe extern "system" fn nexus_wnd_proc(
             0
         }
         WM_TIMER => {
+            if w_param == TIMER_REST && !state_ptr.is_null() {
+                KillTimer(hwnd, TIMER_REST);
+                (*state_ptr).rest(true);
+            }
             if w_param == TIMER_STILL_NEEDED
                 && !state_ptr.is_null()
                 && ((*state_ptr).stays)() == Stay::No
@@ -1536,6 +1809,18 @@ unsafe extern "system" fn nexus_wnd_proc(
                     SetClassLongPtrW(hwnd, BACKGROUND, CreateSolidBrush(colorref(bar)) as isize);
                     InvalidateRect(hwnd, null(), 1);
                 }
+            }
+            0
+        }
+        WM_APP_WORK => {
+            if !state_ptr.is_null() {
+                (*state_ptr).show_work(w_param as u32);
+            }
+            0
+        }
+        WM_APP_PAGE_LOST => {
+            if !state_ptr.is_null() {
+                (*state_ptr).page_lost(w_param != 0);
             }
             0
         }
@@ -1596,6 +1881,10 @@ unsafe extern "system" fn nexus_wnd_proc(
                     (*state_ptr).tray(false, None);
                 }
                 (*state_ptr).shutdown_webview();
+                if !(*state_ptr).taskbar.is_null() {
+                    com_release((*state_ptr).taskbar);
+                    (*state_ptr).taskbar = null_mut();
+                }
             }
             PostQuitMessage(0);
             0
@@ -1709,6 +1998,8 @@ pub fn run_native_desktop_window(
         );
         colour_title_bar(hwnd, &kept);
 
+        let wv_profile_dir = data_dir.join("WebView2Runtime");
+        let _ = std::fs::create_dir_all(&wv_profile_dir);
         let mut shell_state = Box::new(WindowShellState {
             hwnd,
             kept,
@@ -1725,6 +2016,11 @@ pub fn run_native_desktop_window(
             controller: null_mut(),
             webview: null_mut(),
             fallback_triggered: false,
+            profile: to_wide(&wv_profile_dir.to_string_lossy()),
+            shown: None,
+            resting: false,
+            taskbar: null_mut(),
+            lost: (None, 0),
         });
         let state_raw: *mut WindowShellState = &mut *shell_state;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, state_raw as isize);
@@ -1767,35 +2063,7 @@ pub fn run_native_desktop_window(
             UpdateWindow(hwnd);
         }
 
-        let wv_profile_dir = data_dir.join("WebView2Runtime");
-        let _ = std::fs::create_dir_all(&wv_profile_dir);
-        let user_data_wide = to_wide(&wv_profile_dir.to_string_lossy());
-
-        let env_handler = Box::into_raw(Box::new(EnvCompletedHandler {
-            vtbl: &ENV_COMPLETED_VTBL,
-            refs: AtomicU32::new(1),
-            state_ptr: state_raw,
-        }));
-
-        #[cfg(target_env = "gnu")]
-        let hr = match loader(&wv_profile_dir) {
-            Some(create) => create(
-                null(),
-                user_data_wide.as_ptr(),
-                null_mut(),
-                env_handler as *mut c_void,
-            ),
-            None => E_POINTER,
-        };
-        #[cfg(not(target_env = "gnu"))]
-        let hr = CreateCoreWebView2EnvironmentWithOptions(
-            null(),
-            user_data_wide.as_ptr(),
-            null_mut(),
-            env_handler as *mut c_void,
-        );
-        env_release(env_handler as *mut c_void);
-
+        let hr = shell_state.open_page();
         if hr < 0 {
             shell_state.fallback_triggered = true;
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
@@ -1817,5 +2085,163 @@ pub fn run_native_desktop_window(
         drop(shell_state);
         CoUninitialize();
         used_native
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Lets Windows and WebView2 work until `done`, for at most `secs`.
+    unsafe fn until(secs: u64, mut done: impl FnMut() -> bool) -> bool {
+        unsafe extern "system" {
+            fn PeekMessageW(m: *mut MSG, h: HWND, a: UINT, b: UINT, remove: UINT) -> BOOL;
+        }
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(secs);
+        while std::time::Instant::now() < end {
+            let mut m: MSG = core::mem::zeroed();
+            while PeekMessageW(&mut m, null_mut(), 0, 0, 1) != 0 {
+                TranslateMessage(&m);
+                DispatchMessageW(&m);
+            }
+            if done() {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        false
+    }
+
+    /// What we call by its place in a table, on a real Windows with a real WebView2: a wrong place would crash or
+    /// answer something else. Without WebView2 (Wine) only the taskbar is tried.
+    #[test]
+    fn the_window_talks_to_windows() {
+        unsafe {
+            let _ = CoInitializeEx(null_mut(), COINIT_APARTMENTTHREADED);
+            let class = to_wide("NexusTestWindow");
+            let wcx = WNDCLASSEXW {
+                cb_size: core::mem::size_of::<WNDCLASSEXW>() as UINT,
+                style: 0,
+                lpfn_wnd_proc: nexus_wnd_proc,
+                cb_cls_extra: 0,
+                cb_wnd_extra: 0,
+                h_instance: GetModuleHandleW(null()),
+                h_icon: null_mut(),
+                h_cursor: null_mut(),
+                hbr_background: null_mut(),
+                lpsz_menu_name: null(),
+                lpsz_class_name: class.as_ptr(),
+                h_icon_sm: null_mut(),
+            };
+            RegisterClassExW(&wcx);
+            let hwnd = CreateWindowExW(
+                0,
+                class.as_ptr(),
+                class.as_ptr(),
+                WS_OVERLAPPEDWINDOW,
+                40,
+                40,
+                700,
+                500,
+                null_mut(),
+                null_mut(),
+                GetModuleHandleW(null()),
+                null_mut(),
+            );
+            assert!(!hwnd.is_null(), "no window");
+            ShowWindow(hwnd, SW_SHOW);
+            let profile = std::env::temp_dir().join(format!("nexus-wv-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&profile);
+            let mut st = Box::new(WindowShellState {
+                hwnd,
+                kept: Kept::default(),
+                kept_file: profile.join("window.json"),
+                stays: Box::new(|| Stay::No),
+                icon: null_mut(),
+                in_tray: false,
+                told: true,
+                quitting: false,
+                bar_is_new: 0,
+                ui_url: to_wide("about:blank"),
+                ui_url_str: "about:blank".into(),
+                local_port: 1,
+                controller: null_mut(),
+                webview: null_mut(),
+                // A failure must not open the browser of whoever runs the tests.
+                fallback_triggered: true,
+                profile: to_wide(&profile.to_string_lossy()),
+                shown: None,
+                resting: false,
+                taskbar: null_mut(),
+                lost: (None, 0),
+            });
+            let raw: *mut WindowShellState = &mut *st;
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw as isize);
+
+            // The taskbar: none on a server without a desktop, then there is nothing to try.
+            (*raw).show_work(2 | 420 << 8);
+            println!("taskbar: {}", !(*raw).taskbar.is_null());
+            for said in [1, 8 | 900 << 8, 0] {
+                (*raw).show_work(said);
+            }
+
+            let there = (*raw).open_page() >= 0 && until(60, || !(*raw).webview.is_null());
+            println!("webview: {there}");
+            if !there {
+                assert!(
+                    std::env::var("NEXUS_NEEDS_WEBVIEW").is_err(),
+                    "no WebView2 here"
+                );
+                return;
+            }
+            let level = || {
+                let unk = *((*raw).webview as *mut *const IUnknownVtbl);
+                let mut newest: *mut c_void = null_mut();
+                assert!(
+                    ((*unk).query_interface)((*raw).webview, &IID_WEBVIEW2_19, &mut newest) >= 0
+                );
+                // The place before the one that sets it is the one that reads it.
+                let table = *(newest as *mut *const [usize; 121]);
+                let read: unsafe extern "system" fn(*mut c_void, *mut i32) -> HRESULT =
+                    core::mem::transmute((*table)[119]);
+                let mut l = -1;
+                assert!(read(newest, &mut l) >= 0);
+                com_release(newest);
+                l
+            };
+            assert_eq!(level(), 0, "normal at the start");
+            (*raw).rest(true);
+            assert_eq!(level(), 1, "low when out of sight");
+            (*raw).rest(false);
+            assert_eq!(level(), 0, "normal again");
+
+            // The page dies; it is opened again and works.
+            until(3, || false);
+            let vtbl = *((*raw).webview as *mut *const ICoreWebView2Vtbl);
+            let hr = ((*vtbl).call_devtools_protocol_method)(
+                (*raw).webview,
+                to_wide("Page.crash").as_ptr(),
+                to_wide("{}").as_ptr(),
+                null_mut(),
+            );
+            println!("crash asked: 0x{:08X}", hr as u32);
+            assert!(
+                until(30, || (*raw).lost.1 == 1),
+                "nobody heard that the page died"
+            );
+            until(3, || false);
+            assert_eq!((*raw).lost.1, 1, "it stays alive after that");
+            let mut source: LPWSTR = null_mut();
+            assert!(((*vtbl).source)((*raw).webview, &mut source) >= 0);
+            assert_eq!(
+                pwstr_to_string_and_free(source).as_deref(),
+                Some("about:blank")
+            );
+
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            (*raw).shutdown_webview();
+            DestroyWindow(hwnd);
+            let _ = std::fs::remove_dir_all(&profile);
+        }
     }
 }

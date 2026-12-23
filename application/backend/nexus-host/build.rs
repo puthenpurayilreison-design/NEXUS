@@ -123,8 +123,14 @@ fn main() {
     // preview proxy (iframe host) so the live preview keeps working.
     let index_html = web_bundle.join("index.html");
     // Only a preview (a debug build) may stand inside another site. The app people install: inside none.
-    let ancestors = if env::var("PROFILE").as_deref() == Ok("release") { "'self'" } else { "'self' https://*.e2b.app" };
-    let base_csp = &format!("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http://127.0.0.1:* http://localhost:* https: data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {ancestors}");
+    let ancestors = if env::var("PROFILE").as_deref() == Ok("release") {
+        "'self'"
+    } else {
+        "'self' https://*.e2b.app"
+    };
+    let base_csp = &format!(
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http://127.0.0.1:* http://localhost:* https: data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {ancestors}"
+    );
     let csp = match fs::read_to_string(&index_html) {
         Ok(html) => {
             // A frame made with `srcdoc` inherits this policy. Temp Mail shows a mail in
