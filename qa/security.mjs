@@ -128,8 +128,8 @@ try {
   await t('sb-title-0').fill('Essenziali');
   await p.waitForFunction(() => document.querySelector('[data-testid="nav-security"]')?.innerText.includes('Sicurezza'), null, { timeout: 5000 });
   ok(true, 'a page renamed in the sidebar');
-  const nav = await p.locator('.nx-nav').innerText();
-  ok(nav.indexOf('Essenziali') < nav.indexOf('QR Studio') && nav.indexOf('QR Studio') < nav.indexOf('Media'), 'a page moved to another section, its title renamed');
+  const moved = await p.waitForFunction(() => { const n = document.querySelector('.nx-nav').innerText, at = (w) => n.indexOf(w); return at('Essenziali') >= 0 && at('Essenziali') < at('QR Studio') && at('QR Studio') < at('Media'); }, null, { timeout: 8000 }).then(() => true, () => false);
+  ok(moved, 'a page moved to another section, its title renamed');
   await p.waitForTimeout(600);
   const saved = (await rpc('settings_get')).sidebar_layout;
   ok(saved?.items?.find((i) => i.id === 'security')?.label === 'Sicurezza', 'kept in the settings');
