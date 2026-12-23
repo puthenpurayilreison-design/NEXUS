@@ -242,8 +242,26 @@ fn serialize_clean_node(
                 }
             }
 
+            // Parts the sender keeps out of sight: the preview line of the list, the copy for phones.
+            // Shown, they put a stray sentence on top or the whole mail twice.
+            if el.attr("style").is_some_and(is_hidden) || el.attr("hidden").is_some() {
+                return;
+            }
+
             // Unwrap unknown structural wrappers (`<html>`, `<body>`, custom tags) while keeping safe text children
             if !ALLOWED_TAGS.contains(&tag.as_str()) {
+                // The colours of the whole mail stand on its body: without them, white words
+                // written for a dark page would lie on a white one.
+                let sheet = if tag == "body" {
+                    body_colours(el)
+                } else {
+                    String::new()
+                };
+                if !sheet.is_empty() {
+                    let open = format!("<div style=\"{}\">", escape_attr(&sheet));
+                    out_blocked.push_str(&open);
+                    out_allowed.push_str(&open);
+                }
                 for child in node.children() {
                     serialize_clean_node(
                         child,
@@ -253,6 +271,10 @@ fn serialize_clean_node(
                         anchors,
                         report,
                     );
+                }
+                if !sheet.is_empty() {
+                    out_blocked.push_str("</div>");
+                    out_allowed.push_str("</div>");
                 }
                 return;
             }
@@ -468,6 +490,79 @@ fn build_safe_attributes(
     parts.join(" ")
 }
 
+fn is_hidden(style: &str) -> bool {
+    style.split(';').any(|d| {
+        let d: String = d
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect::<String>()
+            .to_ascii_lowercase();
+        let d = d.trim_end_matches("!important");
+        d == "display:none" || d == "visibility:hidden"
+    })
+}
+
+/// `<body bgcolor text style>` as the style of a box.
+fn body_colours(el: &scraper::node::Element) -> String {
+    let mut kept: Vec<String> = Vec::new();
+    for (attr, prop) in [("bgcolor", "background-color"), ("text", "color")] {
+        if let Some(v) = el.attr(attr).map(str::trim) {
+            if v.len() <= 24 && is_safe_css_value(v) {
+                kept.push(format!("{prop}:{v}"));
+            }
+        }
+    }
+    let style = sanitize_inline_style(el.attr("style").unwrap_or(""));
+    kept.extend(
+        style
+            .split(';')
+            .filter(|d| d.starts_with("color:") || d.starts_with("background-color:"))
+            .map(str::to_string),
+    );
+    if kept.is_empty() {
+        return String::new();
+    }
+    kept.push("padding:12px".into());
+    kept.join(";")
+}
+
+/// The colour in `background: #0b63ce url(…) no-repeat`. Most buttons in mails are written this
+/// way: dropped as a whole, the white word on them was left on white.
+fn colour_of_background(v: &str) -> Option<String> {
+    let v = v.trim();
+    let low = v.to_ascii_lowercase();
+    if let Some(at) = low.find("rgb") {
+        let end = v[at..].find(')')? + at + 1;
+        return Some(v[at..end].to_string());
+    }
+    v.split_whitespace()
+        .find(|w| {
+            let hex = w.strip_prefix('#');
+            hex.is_some_and(|h| {
+                matches!(h.len(), 3 | 4 | 6 | 8) && h.chars().all(|c| c.is_ascii_hexdigit())
+            }) || (w.len() <= 20
+                && w.chars().all(|c| c.is_ascii_alphabetic())
+                && !matches!(
+                    w.to_ascii_lowercase().as_str(),
+                    "none"
+                        | "repeat"
+                        | "scroll"
+                        | "fixed"
+                        | "center"
+                        | "top"
+                        | "bottom"
+                        | "left"
+                        | "right"
+                        | "cover"
+                        | "contain"
+                        | "inherit"
+                        | "initial"
+                        | "important"
+                ))
+        })
+        .map(str::to_string)
+}
+
 fn sanitize_inline_style(raw: &str) -> String {
     const SAFE_PROPS: &[&str] = &[
         "color",
@@ -504,8 +599,17 @@ fn sanitize_inline_style(raw: &str) -> String {
         let Some((prop, val)) = decl.split_once(':') else {
             continue;
         };
-        let p = prop.trim().to_ascii_lowercase();
-        let v = val.trim();
+        let mut p = prop.trim().to_ascii_lowercase();
+        let mut v = val.trim();
+        let colour;
+        if p == "background" {
+            let Some(c) = colour_of_background(v) else {
+                continue;
+            };
+            colour = c;
+            v = &colour;
+            p = "background-color".into();
+        }
         if SAFE_PROPS.contains(&p.as_str()) && is_safe_css_value(v) {
             kept.push(format!("{}:{}", p, v));
         }
@@ -585,4 +689,57 @@ fn normalize_plain_whitespace(s: &str) -> String {
         }
     }
     lines.join("\n").trim().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mail_keeps_the_colours_it_was_made_with() {
+        let look = |html: &str| sanitize_email_html(html).html_blocked;
+        let button = look(
+            r##"<a href="https://a.example/ok" style="background:#1a73e8 none;color:#fff;padding:9px">Verify</a>"##,
+        );
+        assert!(
+            button.contains("background-color:#1a73e8") && button.contains("color:#fff"),
+            "{button}"
+        );
+        let soft =
+            look(r#"<p style="background: rgba(1, 2, 3, .5) url(https://t.example/x.png)">a</p>"#);
+        assert!(
+            soft.contains("background-color:rgba(1, 2, 3, .5)"),
+            "{soft}"
+        );
+        for quiet in [
+            "background:none",
+            "background: url(https://t.example/x.png) no-repeat",
+            "background:url(javascript:alert(1)) center",
+        ] {
+            let out = look(&format!(r#"<p style="{quiet}">a</p>"#));
+            assert!(!out.contains("background") && !out.contains("url"), "{out}");
+        }
+        // White on black, said once for the whole mail.
+        let dark = look(
+            r##"<html><body bgcolor="#111111" style="color:#ffffff;position:fixed"><p>Ciao</p></body></html>"##,
+        );
+        assert!(
+            dark.contains(
+                r#"<div style="background-color:#111111;color:#ffffff;padding:12px"><p>Ciao</p></div>"#
+            ),
+            "{dark}"
+        );
+        assert!(!dark.contains("position"));
+        assert!(!look("<body><p>Ciao</p></body>").contains("<div"));
+    }
+
+    #[test]
+    fn what_the_sender_hides_stays_hidden() {
+        let v = sanitize_email_html(
+            r#"<div style="display: none !important; font-size:1px">Preview line</div><p hidden>x9x</p><p style="color:#333;display:block">Your code</p>"#,
+        );
+        assert!(!v.html_blocked.contains("Preview") && !v.html_blocked.contains("x9x"));
+        assert!(!v.html_images_allowed.contains("Preview"));
+        assert!(v.html_blocked.contains("Your code"));
+    }
 }

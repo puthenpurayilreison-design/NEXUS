@@ -50,6 +50,40 @@ type TempMailTabId = 'inbox' | 'providers';
 type InboxFilterId = 'all' | 'unread' | 'otp' | 'attachments';
 type ReaderViewMode = 'html' | 'text' | 'headers';
 
+/** The sheet a mail lies on: background, words, quiet words, links. Light and dark for each family of themes. */
+type Sheet = [string, string, string, string];
+const SHEETS: Record<'gold' | 'classic' | 'blue', [Sheet, Sheet]> & { paper: Sheet } = {
+  paper: ['#FFFFFF', '#1B1F27', '#5B6472', '#1D4ED8'],
+  gold: [['#FAF6EE', '#1C160C', '#6B5B3E', '#92620A'], ['#120F0B', '#F5EFE2', '#B5A689', '#EAB308']],
+  classic: [['#FFFFFF', '#1D1D1F', '#6E6E73', '#0066CC'], ['#1C1C1E', '#F5F5F7', '#A1A1A6', '#4DA3FF']],
+  blue: [['#F8FAFC', '#0F172A', '#475569', '#1D4ED8'], ['#091124', '#E6EEF8', '#94A3B8', '#60A5FA']],
+};
+
+/** How bright a CSS colour is, 0–1; null when it says nothing (transparent, inherit, a name that does not exist). */
+const pen = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+const brightness = (css: string): number | null => {
+  if (!pen || !css.trim() || !CSS.supports('color', css) || /^(inherit|currentcolor|transparent|initial|unset)$/i.test(css.trim())) return null;
+  pen.fillStyle = css;
+  const v = String(pen.fillStyle);
+  const [r, g, b, a = 1] = v[0] === '#' ? [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)) : (v.match(/[\d.]+/g) ?? []).map(Number);
+  return a < 0.35 ? null : (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+};
+/**
+ * White words whose dark box was in a part of the mail that is not kept (a style sheet, a picture) would be white on
+ * white paper. They lose their colour and are read like the rest. The one-pixel lines senders hide stay hidden.
+ */
+const withoutLostWords = (html: string): string => {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.body.querySelectorAll<HTMLElement>('[style*="color"]').forEach((el) => {
+    const ink = brightness(el.style.color);
+    if (ink === null || parseFloat(el.style.fontSize) < 6) return;
+    let sheet: number | null = null;
+    for (let up: HTMLElement | null = el; up && sheet === null; up = up.parentElement) sheet = brightness(up.style.backgroundColor || up.getAttribute('bgcolor') || '');
+    if (Math.abs(ink - (sheet ?? 1)) < 0.1) el.style.removeProperty('color');
+  });
+  return doc.body.innerHTML;
+};
+
 /**
  * Exact UTF-8 script pinned by SHA-256 CSP (`sha256-KEz5CPzq0vUZGrL3oPN0CBJbed6mNxNV7w1af95c6jo=`)
  * inside the null-origin (`sandbox="allow-scripts"`) email iframe.
@@ -850,40 +884,16 @@ export const TempMail: React.FC<Props> = ({
   // Build isolated theme-harmonized srcDoc for sandboxed email HTML reader
   const sandboxedSrcDoc = useMemo(() => {
     if (!messageDetail) return '';
-    const htmlPayload = allowRemoteImages
+    const kept = allowRemoteImages
       ? messageDetail.sanitized_html_images_allowed
       : messageDetail.sanitized_html_blocked;
 
-    const isLight = settings.theme === 'light';
-    const isGold = settings.theme_id === 'gold';
-    const bgHex = isGold
-      ? isLight
-        ? '#FAF6EE'
-        : '#120F0B'
-      : isLight
-        ? '#F8FAFC'
-        : '#091124';
-    const fgHex = isGold
-      ? isLight
-        ? '#1C160C'
-        : '#F5EFE2'
-      : isLight
-        ? '#0F172A'
-        : '#E6EEF8';
-    const mutedHex = isGold
-      ? isLight
-        ? '#6B5B3E'
-        : '#B5A689'
-      : isLight
-        ? '#475569'
-        : '#94A3B8';
-    const linkHex = isGold
-      ? isLight
-        ? '#92620A'
-        : '#EAB308'
-      : isLight
-        ? '#1D4ED8'
-        : '#60A5FA';
+    // A mail that brings its own colours was made for white paper: dark grey words, white boxes. On a dark sheet they
+    // disappeared one into the other. It gets its paper; one without colours takes those of NEXUS.
+    const own = /[\s;"'](?:color|background(?:-color)?)\s*:|\sbgcolor\s*=/i.test(kept);
+    const htmlPayload = own ? withoutLostWords(kept) : kept;
+    const isLight = own || settings.theme === 'light';
+    const [bgHex, fgHex, mutedHex, linkHex] = own ? SHEETS.paper : SHEETS[settings.theme_id === 'gold' || settings.theme_id === 'classic' ? settings.theme_id : 'blue'][isLight ? 0 : 1];
     const borderHex = isLight ? 'rgba(15,23,42,0.14)' : 'rgba(148,163,184,0.22)';
     const imgSrcPolicy = allowRemoteImages ? 'img-src https: http: data:;' : 'img-src data:;';
 
