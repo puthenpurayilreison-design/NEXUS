@@ -66,11 +66,11 @@
   color: var(--text-secondary);
   font-size: var(--t-2);
 }
-@media (max-width: 760px) {
-  .tr-layout {
-    grid-template-columns: minmax(0, 1fr);
-    overflow: visible;
-  }
+@container fw (max-width: 700px) {
+  .tr-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@container fw (max-width: 620px) {
+  .tr-layout { overflow: visible; } /* here the window grows with what is in it (shell.css): the page scrolls, not the window */
 }
 .tr-bar-note { padding-right: 6px; font-size: var(--t-2); color: var(--text-muted); white-space: nowrap; }
 .tr-show { margin-top: 16px; }
