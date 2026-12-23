@@ -1,0 +1,3 @@
+   Compiling nexus-host v1.0.71 (/home/runner/work/NEXUS/NEXUS/application/backend/nexus-host)
+   Compiling nexus-core v1.0.71 (/home/runner/work/NEXUS/NEXUS/application/backend/nexus-core)
+    Finished `dev` profile [optimized] target(s) in 39.45s

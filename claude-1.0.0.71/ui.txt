@@ -1,0 +1,3 @@
+media EDGE main is 150px too wide   [8 times, e.g. 390/nexus-dark]
+
+1 things to look at, 680 pictures
