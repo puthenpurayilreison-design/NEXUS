@@ -70,7 +70,7 @@
 .nc-clock [data-part='t'] i { font-style: normal; padding: 0 2px; opacity: 0.6; }
 .nc-clock[data-last='true'] [data-part='d'] { display: none; }
 .nc-clock[data-last='true'] [data-part='t'] { font-size: 38px; font-weight: 650; letter-spacing: -0.035em; line-height: 1; color: #fff; }
-.nc-clock[data-big]:not([data-state='to']) > strong { font-size: clamp(44px, 9cqw, 92px); }
+.nc-clock[data-big='true']:not([data-state='to']) > strong { font-size: clamp(44px, 9cqw, 92px); }
 .nc-clock[data-big='true'][data-state='to'] { display: flex; align-items: flex-end; gap: clamp(18px, 3.4cqw, 44px); }
 .nc-clock[data-big='true'] [data-part='d'] { display: grid; }
 .nc-clock[data-big='true'][data-last='true'] [data-part='d'] { display: none; }
