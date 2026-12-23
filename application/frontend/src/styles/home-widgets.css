@@ -44,6 +44,7 @@ html[data-user-motion-off='true'] .hw-body { animation: none !important; }
 .hw-text .nc-clock [data-part='d'] b { font-size: 40px; }
 .hw-text .nc-clock [data-part='d'] small { color: rgba(255, 255, 255, 0.9); }
 [data-size='small'] .hw-text .nc-clock[data-last='true'] [data-part='t'] { font-size: 27px; }
+@container (max-height: 154px) { .hw-text h3 { -webkit-line-clamp: 1; } .hw-text { padding-top: 12px; padding-bottom: 11px; } } /* on a phone: the time stays whole */
 [data-size='large'] .hw-text { padding: 20px 22px; }
 [data-size='large'] .hw-text h3 { font-size: var(--t-7); margin-top: 5px; }
 [data-size='large'] .hw-text .nc-clock [data-part='d'] b { font-size: 68px; }

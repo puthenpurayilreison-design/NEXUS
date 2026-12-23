@@ -18,6 +18,8 @@ export interface HighDpiRenderedPage {
   dpi: number;
   widthPx: number;
   heightPx: number;
+  /** The page on paper, in points, the way it is seen (turned pages included). */
+  pt: [number, number];
   mimeType: string;
   ext: 'png' | 'jpg' | 'webp';
 }
@@ -151,6 +153,7 @@ export async function renderPdfPageHighDpi(
     dpi: Math.round(maxAllowedScale * 72),
     widthPx,
     heightPx,
+    pt: [baseVp.width, baseVp.height],
     mimeType,
     ext: format,
   };

@@ -2645,6 +2645,7 @@ mod tests {
                 images: vec![PdfImagePageInput {
                     path: big_img_path.to_string_lossy().into_owned(),
                     rotation_deg: 0,
+                    page_pt: None,
                 }],
                 output_filename: Some("Uncompressed-Scan".into()),
                 page_size: "a4".into(),
@@ -2652,6 +2653,7 @@ mod tests {
                 margin_pt: 18.0,
                 compress: false,
                 compression_preset: None,
+                draft: false,
             })
             .await
             .unwrap();

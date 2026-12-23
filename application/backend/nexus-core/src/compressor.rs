@@ -81,6 +81,9 @@ pub struct PdfImagePageInput {
     pub path: String,
     #[serde(default)]
     pub rotation_deg: i32, // 0 | 90 | 180 | 270
+    /// The page this picture was made from, in points: a flattened A4 stays an A4.
+    #[serde(default)]
+    pub page_pt: Option<(f32, f32)>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -92,6 +95,9 @@ pub struct ImagesToPdfRequest {
     pub margin_pt: f32,                     // 0.0 ..= 96.0
     pub compress: bool,                     // automatic PDF stream & JPEG compression
     pub compression_preset: Option<String>, // high_quality | balanced | smallest_size
+    /// A step on the way to something else: kept with the temporary files, not in the list.
+    #[serde(default)]
+    pub draft: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1544,7 +1550,13 @@ impl CompressorManager {
             ));
         }
 
-        let out_dir = self.output_dir("ImagesToPDF")?;
+        let out_dir = if req.draft {
+            let d = self.data_dir.join("Staging");
+            std::fs::create_dir_all(&d)?;
+            d
+        } else {
+            self.output_dir("ImagesToPDF")?
+        };
         let raw_name = req
             .output_filename
             .clone()
@@ -1590,6 +1602,9 @@ impl CompressorManager {
             compressed: req.compress,
             created_at: Utc::now().to_rfc3339(),
         };
+        if req.draft {
+            return Ok(res);
+        }
 
         let _ = self.db.with_conn(|conn| {
             conn.execute(
@@ -1770,7 +1785,16 @@ impl CompressorManager {
 
             // Compute PDF page geometry in points (72 pt = 1 inch)
             let img_aspect = (orig_w as f32) / (orig_h as f32);
+            let own = item.page_pt.filter(|(w, h)| {
+                [w, h]
+                    .iter()
+                    .all(|x| x.is_finite() && **x >= 1.0 && **x <= 14_400.0)
+            });
             let (page_w, page_h, draw_x, draw_y, draw_w, draw_h) = match page_size_mode.as_str() {
+                _ if own.is_some() => {
+                    let (w, h) = own.unwrap_or_default();
+                    (w, h, 0.0, 0.0, w, h)
+                }
                 "a4" | "letter" => {
                     let (base_short, base_long): (f32, f32) = if page_size_mode == "letter" {
                         (612.0, 792.0) // 8.5 x 11 in
@@ -2530,10 +2554,12 @@ mod tests {
                     PdfImagePageInput {
                         path: png_path.to_string_lossy().into_owned(),
                         rotation_deg: 0,
+                        page_pt: None,
                     },
                     PdfImagePageInput {
                         path: jpg_path.to_string_lossy().into_owned(),
                         rotation_deg: 90,
+                        page_pt: None,
                     },
                 ],
                 output_filename: Some("Uncompressed".into()),
@@ -2542,6 +2568,7 @@ mod tests {
                 margin_pt: 24.0,
                 compress: false,
                 compression_preset: None,
+                draft: false,
             },
             &uncomp_pdf,
         )
@@ -2558,10 +2585,12 @@ mod tests {
                     PdfImagePageInput {
                         path: png_path.to_string_lossy().into_owned(),
                         rotation_deg: 0,
+                        page_pt: None,
                     },
                     PdfImagePageInput {
                         path: jpg_path.to_string_lossy().into_owned(),
                         rotation_deg: 180,
+                        page_pt: None,
                     },
                 ],
                 output_filename: Some("Merged-Portfolio".into()),
@@ -2570,11 +2599,48 @@ mod tests {
                 margin_pt: 18.0,
                 compress: true,
                 compression_preset: Some("smallest_size".into()),
+                draft: false,
             })
             .await
             .unwrap();
         assert_eq!(merged.page_count, 2);
         assert!(merged.output_pdf_bytes < uncomp_size);
+
+        // A page made flat keeps its size, and a step on the way is not in the list.
+        let before = mgr.list_pdf_history().unwrap().len();
+        let flat = mgr
+            .images_to_pdf(ImagesToPdfRequest {
+                images: vec![PdfImagePageInput {
+                    path: png_path.to_string_lossy().into_owned(),
+                    rotation_deg: 0,
+                    page_pt: Some((595.0, 842.0)),
+                }],
+                output_filename: Some("Flat".into()),
+                page_size: "fit".into(),
+                orientation: "auto".into(),
+                margin_pt: 0.0,
+                compress: false,
+                compression_preset: None,
+                draft: true,
+            })
+            .await
+            .unwrap();
+        assert!(
+            Path::new(&flat.output_path)
+                .parent()
+                .unwrap()
+                .ends_with("Staging")
+        );
+        assert_eq!(mgr.list_pdf_history().unwrap().len(), before);
+        let doc = Document::load(&flat.output_path).unwrap();
+        let page = doc
+            .get_dictionary(*doc.get_pages().get(&1).unwrap())
+            .unwrap();
+        let size: Vec<f64> = page.get(b"MediaBox").unwrap().as_array().unwrap()[2..]
+            .iter()
+            .map(|o| o.as_float().unwrap() as f64)
+            .collect();
+        assert_eq!(size, [595.0, 842.0]);
 
         // 4. Test Universal Compressor on PNG, JPG, and PDF
         let png_out = tmp.path().join("compressed.png");

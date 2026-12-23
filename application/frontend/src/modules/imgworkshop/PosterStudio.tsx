@@ -430,6 +430,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
           margin_pt: 0,
           compress: false,
           compression_preset: null,
+          draft: true,
         });
         staged = r.output_path;
       }

@@ -96,6 +96,7 @@ export const SearchTab: React.FC<TabProps> = ({ active, incoming, over, look, on
             margin_pt: 0,
             compress: false,
             compression_preset: null,
+            draft: true,
           });
           const blob = await (await fetch(getFileUrl(made.output_path))).blob();
           file = new File([blob], made.filename, { type: 'application/pdf' });

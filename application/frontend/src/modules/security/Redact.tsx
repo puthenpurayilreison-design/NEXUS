@@ -18,7 +18,8 @@ type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
 type Tool = 'select' | 'blur' | 'pixel' | 'black' | 'arrow' | 'text';
 type Cover = 'blur' | 'pixel' | 'black';
 export interface Mark { id: number; kind: Cover | 'arrow' | 'text'; x: number; y: number; w: number; h: number; text?: string; color?: string; power: 1 | 2 | 3 }
-interface Page { base: HTMLCanvasElement; marks: Mark[] }
+/** `pt`: how large the page is on paper, for a PDF. */
+interface Page { base: HTMLCanvasElement; marks: Mark[]; pt?: [number, number] }
 interface Doc { name: string; kind: 'image' | 'pdf'; ext: string; pages: Page[] }
 
 const TOOLS: { id: Tool; label: string; key: string; icon: React.ReactNode }[] = [
@@ -260,7 +261,8 @@ export const Redact: React.FC<{ notify: Notify; active: boolean; given?: File[] 
   const open = useCallback(async (list: Incoming[]) => {
     const file = list.find((i) => /\.pdf$/i.test(i.file.name) || PICTURE.test(i.file.name.split('.').pop()?.toLowerCase() ?? ''))?.file;
     if (!file) {
-      notify('Choose a picture or a PDF.', 'error');
+      const odd = list.some((i) => /^image\//.test(i.file.type));
+      notify(odd ? 'This kind of picture does not open here. File Converter makes a PNG of it.' : 'Choose a picture or a PDF.', 'error');
       return;
     }
     setBusy('Opening');
@@ -274,7 +276,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean; given?: File[] 
         for (let i = 1; i <= n; i++) {
           setBusy(`Opening page ${i} of ${n}`);
           const r = await renderPdfPageHighDpi(pdf, i, 160, 'png');
-          pages.push({ base: await pictureOf(new File([r.blob], 'p.png', { type: 'image/png' })), marks: [] });
+          pages.push({ base: await pictureOf(new File([r.blob], 'p.png', { type: 'image/png' })), marks: [], pt: r.pt });
         }
         if (pdf.numPages > n) notify(`Only the first ${n} pages were opened.`, 'info');
         setDoc({ name: file.name, kind: 'pdf', ext, pages });
@@ -464,12 +466,12 @@ export const Redact: React.FC<{ notify: Notify; active: boolean; given?: File[] 
         const st = await stageWorkspaceFile(new File([blob], name, { type: blob.type }));
         ({ path, name } = await nexusRpc<{ path: string; name: string }>('security_keep', { staged_path: st.staged_path, name }));
       } else {
-        const images: { path: string; rotation_deg: number }[] = [];
+        const images: { path: string; rotation_deg: number; page_pt?: [number, number] }[] = [];
         for (const [i, p] of doc.pages.entries()) {
           setBusy(`Flattening page ${i + 1} of ${doc.pages.length}`);
           const blob = await blobOf(flat(p), 'image/jpeg', 0.92);
           const st = await stageWorkspaceFile(new File([blob], `page-${i + 1}.jpg`, { type: 'image/jpeg' }));
-          images.push({ path: st.staged_path, rotation_deg: 0 });
+          images.push({ path: st.staged_path, rotation_deg: 0, page_pt: p.pt });
         }
         setBusy('Making the PDF');
         const r = await nexusRpc<{ output_path: string; filename: string }>('pdf_images_merge', {
@@ -480,6 +482,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean; given?: File[] 
           margin_pt: 0,
           compress: false,
           compression_preset: null,
+          draft: true,
         });
         ({ path, name } = await nexusRpc<{ path: string; name: string }>('security_keep', { staged_path: r.output_path, name: `${stem} (hidden).pdf` }));
       }
