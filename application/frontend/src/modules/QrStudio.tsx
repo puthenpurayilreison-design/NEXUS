@@ -159,19 +159,28 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
     [kind, f, look, logo, logoSize, clear]
   );
 
+  // What you see belongs to what you wrote a moment ago: until the new one is there, nobody may say that it works.
+  const [old, setOld] = useState(false);
   useEffect(() => {
     setWrong(null);
+    setOld(true);
     if (!ready) {
       setMade(null);
+      setOld(false);
       return undefined;
     }
     let gone = false;
     const t = window.setTimeout(() => {
       nexusRpc<QrGenerateResponse>('qr_generate', request(false, 640))
-        .then((r) => !gone && setMade(r))
+        .then((r) => {
+          if (gone) return;
+          setMade(r);
+          setOld(false);
+        })
         .catch((e: unknown) => {
           if (gone) return;
           setMade(null);
+          setOld(false);
           setWrong(said(e, 'This cannot become a code.'));
         });
     }, 130);
@@ -529,7 +538,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
             </div>
           </section>
 
-          <aside className="pd-side qr-result">
+          <aside className="pd-side qr-result" data-old={(old && Boolean(made)) || undefined}>
             <div className="qr-code" data-clear={clear}>
               <AnimatePresence mode="popLayout" initial={false}>
                 {made ? (
