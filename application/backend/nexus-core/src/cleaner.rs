@@ -3023,6 +3023,17 @@ fn strip_win_verbatim_prefix(p: &Path) -> PathBuf {
     }
 }
 
+/// The temporary folder as it is really called. With a space or a long word in the name of the
+/// user, Windows writes it short (`C:\Users\MARIOR~1\…`): compared as it was, no file of it was
+/// recognised as temporary.
+fn system_temp() -> &'static Path {
+    static AT: std::sync::LazyLock<PathBuf> = std::sync::LazyLock::new(|| {
+        let raw = std::env::temp_dir();
+        strip_win_verbatim_prefix(&fs::canonicalize(&raw).unwrap_or(raw))
+    });
+    &AT
+}
+
 fn abbreviate_path_middle(raw: &str, max_chars: usize) -> String {
     let chars: Vec<char> = raw.chars().collect();
     if chars.len() <= max_chars || max_chars < 16 {
@@ -3038,7 +3049,7 @@ fn abbreviate_path_middle(raw: &str, max_chars: usize) -> String {
 fn infer_root_context(canon: &Path, nexus_data_dir: &Path) -> RootContext {
     let s = normalize_slashes(canon);
     let low = s.to_ascii_lowercase();
-    let sys_tmp = normalize_slashes(&strip_win_verbatim_prefix(&std::env::temp_dir()))
+    let sys_tmp = normalize_slashes(system_temp())
         .trim_end_matches('/')
         .to_ascii_lowercase();
     if (!sys_tmp.is_empty() && (low == sys_tmp || low.starts_with(&format!("{}/", sys_tmp))))
@@ -6275,7 +6286,8 @@ mod tests {
             1,
             "only the real cache file may be found"
         );
-        assert_eq!(report.candidates[0].path, real_file);
+        let real_file = strip_win_verbatim_prefix(&fs::canonicalize(&real_file).unwrap());
+        assert_eq!(Path::new(&report.candidates[0].path), real_file);
         assert_eq!(report.safe_green_reclaimable_bytes, 65_536);
 
         // A custom root pointing straight into the recycle bin is rejected, never walked
