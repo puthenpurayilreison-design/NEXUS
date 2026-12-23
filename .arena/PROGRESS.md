@@ -11,6 +11,10 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
 
 ## Dove siamo
 
+- **23 dicembre, notte, 1.0.0.70:** la corsa di `dbc4578` e stata interrotta dal limite di 85 minuti (Living Art ripetuta), nessuna prova rossa alla fine. In `files_real` pero il menu «…» si chiudeva da solo quando la riga si spostava: ora segue il suo pulsante (`ActionMenu.tsx`, prova `qa/menu.mjs`). Limite portato a 130 minuti; al primo tentativo fallito ora si legge cosa e fallito.
+
+- **23 dicembre, 1.0.0.70:** sulla corsa di `06d1a8b` era rossa solo la prova `next` («a flag where it landed»): un file pronto prima che l'elenco lo mostrasse al lavoro non riceveva la bandierina. Corretto in `useLanded` (`components/sea.tsx`), che ora guarda anche quando il lavoro è stato avviato. Provato qui senza e con la correzione: 0 e 1.
+
 - **1.0.0.70 (Claude): materiali nuovi e un disegno per ogni strumento al lavoro.** Reison ha dato una lista di repository (vetro, squircle, number-flow, uPlot, ECharts, Lottie, wavesurfer…). Scelta: idee prese, codice scritto qui, nessuna dipendenza nuova. ECharts e Lottie pesano troppo, uPlot è un doppione dei nostri grafici, Mica l'aveva già esclusa lui.
   - **Dentro anche NX COUNT e Private Vault › DOCUMENTS** (prompt di Reison "la vera 1.0.0.70"). Motore: `count.rs`, `count/`, `vault/documents.rs`; pagine: `modules/count/`, `modules/vault/Doc*`. Prove: `qa/count.mjs` (con `qa/mock_tmdb.mjs` al posto di TMDB) e `qa/documents.mjs` (alla fine cerca parole e immagini in chiaro in tutta la cartella dati).
   - Regole nate da qui: un documento non passa mai da `/api/upload` (scrive in chiaro su disco); l'unico orologio dei conti è `everySecond`; una data che si ripete si calcola sempre dalla prima, mai dall'ultima.

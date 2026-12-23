@@ -145,7 +145,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `count/school.ts` | 34 | NX COUNT, School: the dates of the year to choose from, and how many days of lessons are left. |
 | `count/tilt.ts` | 41 | NX COUNT: the drawing of a card follows the pointer a little, near things more than far ones. |
 | `DownloadManager.tsx` | 589 | Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. |
-| `FileConverter.tsx` | 361 | File Converter page: choose files, choose what each becomes, convert. |
+| `FileConverter.tsx` | 362 | File Converter page: choose files, choose what each becomes, convert. |
 | `files/bench.ts` | 245 | A file as it comes from a drop or a dialog, with its place in the folder. |
 | `files/CompareView.tsx` | 109 | The original and the smaller picture in one frame. |
 | `files/DropCard.tsx` | 95 | The empty bench: what goes in, and the buttons for who does not drag. |
@@ -154,7 +154,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `files/FormatPicker.tsx` | 143 | The button that says what a file becomes, and the sheet it opens. |
 | `files/formats.ts` | 103 | What a format is good for, in a few words. |
 | `files/HeldRow.tsx` | 53 | A chosen file before the work starts. |
-| `files/JobList.tsx` | 246 | `as`: the sign and the title it has in the island, for what is not just "done". |
+| `files/JobList.tsx` | 248 | `as`: the sign and the title it has in the island, for what is not just "done". |
 | `files/MorphLive.tsx` | 75 | File Converter at work: what the file was runs out as what it becomes fills up, as far as the engine really is. |
 | `files/PressLive.tsx` | 71 | how long the finished file stays between the plates |
 | `files/Scenes.tsx` | 158 | A step every `ms`, as long as somebody can see it. |
@@ -232,7 +232,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `TempMail.tsx` | 1384 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 758 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
 | `Transfers.tsx` | 413 | Send a picked file or a completed download, then share its expiring link. |
-| `UniversalCompressor.tsx` | 360 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
+| `UniversalCompressor.tsx` | 361 | Compressor page: pictures, videos and PDFs made smaller, folders packed. |
 | `vault/Detail.tsx` | 160 | Digits and signs in their own colour, so O and 0 cannot be mixed up. |
 | `vault/Dial.tsx` | 73 | The lock of the vault. |
 | `vault/docs.ts` | 157 | Private Vault › DOCUMENTS: what a document is, when it expires, and its pictures, which live only in memory. |
@@ -252,7 +252,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `AboutModal.tsx` | 117 | Names, roles, sentences and logos are in content/credits.ts |
-| `ActionMenu.tsx` | 163 | The "more" button of a row. |
+| `ActionMenu.tsx` | 169 | The "more" button of a row. |
 | `ActivityRing.tsx` | 34 | A ring like the Activity rings on a Mac or an Apple Watch, made for NEXUS: a soft track, a gradient arc with round ends that fills on a spring, and the end of the arc a little brighter so the direction reads at a glance. |
 | `AiMarkdown.tsx` | 1219 | The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. |
 | `AiOrb.tsx` | 35 | Ribbons of light that turn slowly around the sphere, and faster while it thinks. |
@@ -276,7 +276,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `PdfPages.tsx` | 94 | One page, drawn when it comes near the visible part of the list. |
 | `QuickLook.tsx` | 106 | Look at a finished file without leaving the page. |
 | `Rows.tsx` | 125 | Rows in one rounded box, with a title above and a remark below. |
-| `sea.tsx` | 56 | The sea details (utils/sea.ts): compass, water, boat and flag, for every tool. |
+| `sea.tsx` | 61 | The sea details (utils/sea.ts): compass, water, boat and flag, for every tool. |
 | `ShaderView.tsx` | 69 | One small fragment shader on a canvas: a light that lives. |
 | `Showcase.tsx` | 91 | What a tool can do, shown instead of told: one small scene for each thing. |
 | `showcaseScenes.tsx` | 278 | The small scenes of Showcase. |
@@ -583,6 +583,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media_build.mjs` | 20 | The cover under frosted glass while a download runs, with made-up numbers: does it follow them, and leave the page as it was? |
 | `media_extras.mjs` | 48 | Change the real host preference without contacting YouTube or SponsorBlock. |
 | `media_real.mjs` | 50 | Helper of the tests |
+| `menu.mjs` | 12 | The "more" menu of a row: it goes with its button when the page moves, closes when the button has left, or at a click beside it. |
 | `mkauto.sh` | 9 | Helper of the tests |
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
@@ -641,7 +642,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `ai_exam.py` | 271 | ── math (≥12) |
 | `build-opener.mjs` | 21 | Builds the page that opens a locked file anywhere (application/frontend/opener/) into the one file the engine puts around the locked content. |
-| `ci/browser_e2e.sh` | 211 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/browser_e2e.sh` | 213 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
 | `ci/changed.sh` | 43 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 103 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
@@ -897,4 +898,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-464 files, 160,853 lines. Made from the code of version 1.0.0.70.
+465 files, 160,882 lines. Made from the code of version 1.0.0.70.
