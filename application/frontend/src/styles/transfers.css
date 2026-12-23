@@ -52,6 +52,7 @@
   padding-top: 4px;
 }
 .tr-progress small {
+  grid-area: 2 / 1 / auto / -1;
   font-size: var(--t-2);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;

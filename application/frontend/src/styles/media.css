@@ -338,8 +338,8 @@
 @container md (max-width: 480px) {
   /* Logos say enough, and the line under the field names the site. */
   .md-strip { flex-wrap: nowrap; }
-  .md-strip > button .whitespace-nowrap, .md-more span { display: none; }
-  .md-strip > button { padding-left: 9px; padding-right: 9px; }
+  .md-strip [role='tab'] .whitespace-nowrap, .md-more span { display: none; }
+  .md-strip [role='tab'] { padding-left: 9px; padding-right: 9px; }
   .md-more { padding: 0 8px; }
   .md-field-btn span { display: none; }
   .md-field-btn { width: 36px; padding: 0; justify-content: center; }

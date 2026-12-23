@@ -107,7 +107,7 @@
 .st-log li[data-level='error'] b { color: var(--status-danger-text); }
 @container fw (max-width: 800px) {
   .st-work { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .st-nav { z-index: 3; display: flex; overflow-x: auto; scrollbar-width: none; padding: 7px; }
+  .st-nav.nexus-card-standard { z-index: 12; display: flex; overflow-x: auto; scrollbar-width: none; padding: 7px; background: var(--solid-card-elevated); } /* it stays while the page passes below: solid, and above the switches (10) */
   .st-nav button { flex-shrink: 0; }
 }
 @container fw (max-width: 480px) {
@@ -117,6 +117,8 @@
 }
 @container fw (max-width: 520px) {
   .rw-row:not(.rw-tap) { flex-wrap: wrap; }
+  .rw-row:not(.rw-tap) > .rw-text { flex-basis: auto; } /* the control goes under the words, instead of squeezing them */
+  .rw-row:not(.rw-tap) > .rw-text:has(small) { flex-basis: 170px; }
   .st-themes { gap: 2px; padding-inline: 6px; }
   .st-mini { height: 70px; padding: 5px; }
 }

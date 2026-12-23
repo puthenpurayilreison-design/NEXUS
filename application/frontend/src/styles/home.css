@@ -93,7 +93,7 @@
 .home-core-big { font-size: 60px; line-height: 1; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--text-primary); }
 .home-core-read { display: grid; justify-items: center; align-content: start; height: 60px; width: 0; min-width: 100%; overflow: hidden; text-align: center; }
 .home-core-read strong { font-size: var(--t-4); font-weight: 600; color: var(--text-primary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-core-read span { text-wrap: balance; font-size: var(--t-3); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.home-core-read span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; overflow: hidden; text-wrap: balance; font-size: var(--t-3); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* ---- performance ------------------------------------------------------------ */
 .home-perf { padding: 12px 18px 16px; }

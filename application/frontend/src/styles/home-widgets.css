@@ -74,7 +74,7 @@ html[data-user-motion-off='true'] .hw-body { animation: none !important; }
 [data-size='medium'] .hw-ring p, [data-size='large'] .hw-ring p { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 3px; }
 [data-size='large'] .hw-ring p { justify-items: center; text-align: center; }
 [data-size='medium'] .hw-ring p strong { font-size: var(--t-5); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
-.hw-ring p small { max-width: 100%; overflow: hidden; font-size: var(--t-3); color: rgba(255, 255, 255, 0.84); text-overflow: ellipsis; }
+.hw-ring p small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; font-size: var(--t-3); color: rgba(255, 255, 255, 0.84); }
 [data-size='large'] .hw-ring { padding: 24px; gap: 14px; }
 [data-size='large'] .hw-ring b { font-size: 66px; }
 [data-size='large'] .hw-ring span small { font-size: var(--t-4); }

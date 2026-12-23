@@ -98,8 +98,8 @@ html[data-user-motion-off='true'] .nx-bar-title { transition: none; }
 }
 
 @media (max-width: 480px) {
-  .md-head [aria-label='View'].liquid-segmented-strip { flex-wrap: nowrap; }
-  .md-head [aria-label='View'].liquid-segmented-strip button { padding-inline: 7px; font-size: var(--t-2); }
+  .md-head [aria-label='View'].liquid-segmented-strip { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } /* what does not fit is slid, and the button beside it stays in the window */
+  .md-head [aria-label='View'].liquid-segmented-strip button { flex-shrink: 0; padding-inline: 7px; font-size: var(--t-2); }
 }
 
 /* ---- small text buttons: easy to hit ---- */

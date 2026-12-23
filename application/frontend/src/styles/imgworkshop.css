@@ -81,8 +81,8 @@ html:not([data-user-motion-off='true']) .iw-scan { animation: iw-scan 1.4s linea
 .iw-export button:hover { background: rgba(255, 255, 255, 0.16); }
 .iw-export button:disabled { opacity: 0.55; cursor: default; }
 .iw-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 10px; min-height: 0; }
-@container iw (max-width: 860px) { .iw-body { grid-template-columns: minmax(0, 1fr); } .iw-studio { height: auto; } .iw-stage { min-height: 420px; } }
 .iw-stage { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; border-radius: var(--r-md); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--text-primary) 6%, transparent), transparent 70%), var(--surface-code); border: 1px solid var(--solid-card-border); }
+@container iw (max-width: 860px) { .iw-body { grid-template-columns: minmax(0, 1fr); } .iw-studio { height: auto; } .iw-stage { min-height: 420px; } }
 .iw-paper { line-height: 0; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.14); }
 .iw-stage[data-transparent] .iw-paper { background: repeating-conic-gradient(#d9dde3 0% 25%, #fff 0% 50%) 0 0 / 16px 16px; }
 html:not([data-user-motion-off='true']) .iw-paper { animation: sx-open 520ms var(--e-out); }
