@@ -47,6 +47,8 @@ Meno attese, meno sorprese, e la stessa cura in ogni tema. Prima di scrivere una
 - I pulsanti chiari avevano una forma diversa da quelli colorati accanto.
 - Il tasto T nel Poster Studio era scritto sul pulsante e non faceva niente.
 - Nessun testo sotto gli 11 px.
+- Cleaner: con un nome utente lungo o con uno spazio Windows scrive la cartella temporanea in forma corta, e i file da pulire non venivano riconosciuti.
+- Cassaforte: l'attesa dopo tre password sbagliate a volte durava zero secondi.
 
 ### Accessibilità e sicurezza
 
