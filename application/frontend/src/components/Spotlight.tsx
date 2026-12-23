@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calculator, CornerDownLeft, File, Globe, Hourglass, KeyRound, Link2, Lock, Moon, Orbit, QrCode, Ruler, Search, Sparkles, Trash2 } from 'lucide-react';
+import { Calculator, CornerDownLeft, File, Globe, Hourglass, KeyRound, Link2, Lock, Moon, Orbit, QrCode, Ruler, Search, Sparkles, Trash2, Keyboard } from 'lucide-react';
 import type { GlobalSearchHit, ModuleId } from '../types/nexus';
 import { copyTextToClipboard, nexusRpc } from '../api/client';
 import { handOff } from '../utils/handoff';
@@ -53,9 +53,10 @@ export const Spotlight: React.FC<{
   onOpenLink: (url: string, module: 'media' | 'downloads') => void;
   onTheme: () => void;
   onAbout: () => void;
+  onKeys: () => void;
   onSecret: (text: string, label: string) => void;
   notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
-}> = ({ open, onClose, pages, onOpenPage, onOpenHit, onOpenLink, onTheme, onAbout, onSecret, notify }) => {
+}> = ({ open, onClose, pages, onOpenPage, onOpenHit, onOpenLink, onTheme, onAbout, onKeys, onSecret, notify }) => {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<GlobalSearchHit[]>([]);
   const [at, setAt] = useState(0);
@@ -139,6 +140,7 @@ export const Spotlight: React.FC<{
     act('theme', 'Light or dark', 'Changes the look of the whole app', 'theme mode tema scuro chiaro modalità notte night switch', <Moon className="w-4 h-4" />, onTheme);
     act('clean', 'Free up space', 'System Cleaner looks for what can go', 'clean pulisci libera spazio cache pulizia', <Trash2 className="w-4 h-4" />, () => onOpenPage('cleaner'));
     act('humanize', 'Humanize text', 'Edit with your local model', 'umanizza riscrivi rewrite testo', <Sparkles className="w-4 h-4" />, () => { handOff({ module: 'ai', intent: 'humanize' }); onOpenPage('ai'); });
+    act('keys', 'Keyboard shortcuts', 'Every key that does something', 'shortcuts tasti scorciatoie tastiera keys help aiuto', <Keyboard className="w-4 h-4" />, onKeys);
     act('about', 'About NEXUS', 'The credits, in space', 'credits crediti versione version chi', <Orbit className="w-4 h-4" />, onAbout);
     // Titles first: "pdf" must bring PDF Studio before pages that mention PDF.
     const score = (p: SidebarNavItemSpec) => {
@@ -179,7 +181,7 @@ export const Spotlight: React.FC<{
     const plain = query.trim();
     if (plain.length > 2 && total === null && !other) out.push({ key: 'qr', title: 'Make a QR code of it', subtitle: plain, group: 'With this text', icon: <QrCode className="w-4 h-4" />, run: done(() => { handOff({ module: 'qr', text: plain }); onOpenPage('qr'); }) });
     return out;
-  }, [query, hits, pages, onClose, onOpenPage, onOpenHit, onOpenLink, onTheme, onAbout, onSecret, notify]);
+  }, [query, hits, pages, onClose, onOpenPage, onOpenHit, onOpenLink, onTheme, onAbout, onKeys, onSecret, notify]);
 
   const current = Math.min(at, Math.max(0, entries.length - 1));
 

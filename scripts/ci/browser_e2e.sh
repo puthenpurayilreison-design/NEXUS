@@ -148,7 +148,8 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" count "* ]]; then
 fi
 start_host 4173 "$QA/d-home-widgets"
 run_suite widgets 600 1
-run_suite access 200 1
+run_suite access 300 1
+run_suite drops 200 1
 start_host 4173 "$QA/d-next"
 run_suite next 500 1
 start_host 4173 "$QA/d-documents"

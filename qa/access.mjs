@@ -34,6 +34,13 @@ ok(!names.length, `a tool has one name, in the sidebar and on its page ${names.j
 await p.evaluate(() => { location.hash = 'qr'; }); await p.waitForTimeout(1200); const on = () => p.evaluate(() => [document.activeElement?.getAttribute('role'), document.activeElement?.getAttribute('aria-checked')].join());
 await p.locator('.qr-kinds [aria-checked="true"]').focus(); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(250); const a1 = await on(), k1 = await p.locator('.qr-kinds [aria-checked="true"]').getAttribute('data-kind'); await p.keyboard.press('Tab'); const out = await p.evaluate(() => !document.activeElement?.closest('.qr-kinds')); await p.keyboard.press('Shift+Tab'); const back = await p.evaluate(() => document.activeElement?.dataset.kind);
 ok(a1 === 'radio,true' && out && back === k1, `a group of choices: arrows inside, one stop for Tab (${a1} ${out} ${back})`);
+// --- a way back, and the keys
+const at = () => p.evaluate(() => location.hash.slice(1)), press = async (k) => { await p.keyboard.press(k); await p.waitForTimeout(450); };
+await p.locator('[data-module-id="converter"]').click(); await p.waitForTimeout(400); await p.locator('[data-module-id="media"]').click(); await p.waitForTimeout(400);
+await press('Alt+ArrowLeft'); const h1 = await at(); await press('Alt+ArrowLeft'); const h2 = await at(); await press('Alt+ArrowRight'); const h3 = await at(); const shownNow = await p.locator('main h2').first().innerText();
+ok(h1 === 'converter' && h2 === 'qr' && h3 === 'converter' && shownNow === 'File Converter', `back and forward (${h1} ${h2} ${h3} ${shownNow})`);
+await press('Control+2'); const k2 = await at(); await press('Control+,'); const k3 = await at(); ok(k2 === 'ai' && k3 === 'settings', `Ctrl 2 and Ctrl , (${k2} ${k3})`);
+await press('?'); await p.getByTestId('shortcuts').waitFor(); await p.waitForTimeout(400); await p.screenshot({ path: 's43/shortcuts.png' }); await press('Alt+ArrowLeft'); ok((await at()) === 'settings', 'nothing moves under an open window'); await press('Escape'); ok(!(await p.getByTestId('shortcuts').count()), 'the sheet of the keys closes');
 // --- the window opens in the colours it will have
 const wrong = [];
 for (const t of ['nexus', 'glassmorphism', 'gold', 'classic']) for (const m of ['dark', 'light']) {

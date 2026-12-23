@@ -158,6 +158,9 @@ interface UiToast {
 
 import { NAV_GROUPS, NAV_ITEMS } from './navItems';
 import { ToolNames } from './components/PageHead';
+import { Shortcuts } from './components/Shortcuts';
+import { DropAnywhere } from './components/DropAnywhere';
+import { onPhone } from './utils/phone';
 import { liquidRef } from './utils/liquid';
 
 const paneOfBar = liquidRef({ edge: 13, bend: 40, blur: 5 });
@@ -302,6 +305,7 @@ export const App: React.FC = () => {
       }
       if (target.moduleId) {
         const next = target.moduleId, tab = target.pdfTab;
+        pageWay.current = navIndex(next) >= navIndex(activeModuleRef.current) ? 1 : -1;
         setPendingModule(next);
         startTransition(() => {
           setActiveModule(next);
@@ -336,7 +340,8 @@ export const App: React.FC = () => {
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [notifications, setNotifications] = useState<UiToast[]>([]);
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false), [keysOpen, setKeysOpen] = useState(false), openKeys = useCallback(() => setKeysOpen(true), []);
+  const navRef = useRef<{ id: ModuleId }[]>([]), visited = useRef(false);
   // The credits come in when the pages are warm, or at once if someone asks before; then they stay, to close softly.
   const [aboutNear, setAboutNear] = useState(false);
   useEffect(() => {
@@ -682,6 +687,20 @@ export const App: React.FC = () => {
         e.preventDefault();
         // Not on top of another window: it may be half filled in.
         setSearchOpen((prev) => !prev && !isDialogOpen());
+        return;
+      }
+      if (e.defaultPrevented || isDialogOpen()) return;
+      if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.shiftKey) {
+        e.preventDefault();
+        window.history.go(e.key === 'ArrowLeft' ? -1 : 1);
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === ',' || /^[1-9]$/.test(e.key))) {
+        const id = e.key === ',' ? 'settings' : navRef.current[Number(e.key) - 1]?.id;
+        if (!id) return;
+        e.preventDefault();
+        navigateRef.current(id);
+      } else if (e.key === '?' && !(e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable]')) {
+        e.preventDefault();
+        setKeysOpen(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1024,8 +1043,23 @@ export const App: React.FC = () => {
   useEffect(() => {
     const { hash, pathname, search } = window.location;
     const there = hash ? resolveRouteFromHash(hash).moduleId : null; // an address that is no page is left alone
-    if (there && there !== pendingModule) window.history.replaceState(null, '', `${pathname}${search}#${pendingModule}`);
+    const to = `${pathname}${search}#${pendingModule}`;
+    // The first page only gets its address. Each one after that is a step you can take back: Alt+Left, or the side
+    // button of the mouse.
+    if (!hash) window.history[visited.current ? 'pushState' : 'replaceState'](null, '', to);
+    else if (there && there !== pendingModule) window.history.pushState(null, '', to);
+    visited.current = true;
   }, [pendingModule]);
+  // Under an open window nothing moves: what is written in it would be lost.
+  useEffect(() => {
+    const side = (e: MouseEvent) => (e.button === 3 || e.button === 4) && isDialogOpen() && e.preventDefault();
+    window.addEventListener('mouseup', side, true);
+    window.addEventListener('mousedown', side, true);
+    return () => {
+      window.removeEventListener('mouseup', side, true);
+      window.removeEventListener('mousedown', side, true);
+    };
+  }, []);
 
   // r31.1: modules living inside the collapsible OTHER section auto-expand it
   // whenever they become the target — user navigation AND deep links (#hash
@@ -1058,6 +1092,7 @@ export const App: React.FC = () => {
   const vaultUnlocked = Boolean(vaultStatus?.unlocked);
   // Your own sidebar (Settings › Sidebar): order, names, subtitles, sections.
   const nav = useMemo(() => applyLayout(NAV_ITEMS, NAV_GROUPS, settings.sidebar_layout), [settings.sidebar_layout]);
+  navRef.current = nav.items;
   const toolNames = useMemo(() => Object.fromEntries(nav.items.map((n) => [n.id, n.label])), [nav]);
   const currentNav = nav.items.find((n) => n.id === pendingModule) || nav.items[0];
   const ActiveNavIcon =
@@ -1472,6 +1507,7 @@ export const App: React.FC = () => {
         onOpenPage={navigateToModule}
         onTheme={() => void quickToggleTheme()}
         onAbout={openAbout}
+        onKeys={openKeys}
         onSecret={(text, label) => void handleSensitiveCopy(text, label)}
         notify={notify}
         onOpenLink={(url, module) => {
@@ -1511,8 +1547,10 @@ export const App: React.FC = () => {
       />
 
       <Moments />
+      {!onPhone && <DropAnywhere onNavigate={navigateToModule} />}
 
       {/* About NEXUS & Credits Modal */}
+      <Shortcuts open={keysOpen} onClose={() => setKeysOpen(false)} />
       {(aboutNear || aboutOpen) && (
         <Suspense fallback={null}>
           <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />

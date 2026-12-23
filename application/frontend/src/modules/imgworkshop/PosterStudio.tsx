@@ -458,6 +458,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
       if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); void duplicate(); return; }
+      if (!mod && !e.altKey && e.key.toLowerCase() === 't') { e.preventDefault(); addText(); return; } // its button says so
       if (!a) return;
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); return; }
       const step = e.shiftKey ? 10 : 1;

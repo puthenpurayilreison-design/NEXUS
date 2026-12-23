@@ -16,6 +16,7 @@ import { formatBytes } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { fileKind } from '../../components/QuickLook';
 import { detectMediaPlatform, SUPPLIED_PLATFORM_LOGOS } from '../../utils/platformDetect';
+import { asLink } from '../../utils/links';
 import { handOff } from '../../utils/handoff';
 import { stepsFor } from '../../utils/next';
 import { Swell } from '../../components/sea';
@@ -30,18 +31,6 @@ const KIND_ICON = {
   document: FileText,
   other: Package,
 } as const;
-
-function asLink(text: string): string | null {
-  const t = text.trim();
-  if (!t || /\s/.test(t)) return null;
-  const full = /^https?:\/\//i.test(t) ? t : /^[\w-]+(\.[\w-]+)+\//.test(t) ? `https://${t}` : null;
-  if (!full) return null;
-  try {
-    return new URL(full).toString();
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The shortest way into NEXUS: a link or some files, and it offers what it can

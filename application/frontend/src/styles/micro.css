@@ -166,3 +166,33 @@ input[type='checkbox']:not([role='switch']):checked { animation: nx-tick 320ms v
 .nx-spot-row[aria-selected='true'] .nx-spot-icon { transform: scale(1.08); }
 [data-testid='spotlight-sum'] .nx-act-title, [data-testid='spotlight-measure'] .nx-act-title { font-size: var(--t-6); font-weight: 650; font-variant-numeric: tabular-nums; }
 html[data-user-motion-off='true'] :is(.nx-next-do, .nx-spot-row, [data-copied] svg, input) { animation: none !important; }
+
+/* ---- let go anywhere (components/DropAnywhere.tsx) ---- */
+.nx-any { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: end center; padding-bottom: 9vh; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 3px var(--nexus-accent); transition: opacity var(--d-2) ease; }
+.nx-any[data-over='true'] { opacity: 1; }
+.nx-any > .sea-swell { height: 24%; border-radius: 0; }
+.nx-any p { position: relative; display: flex; align-items: center; gap: 9px; padding: 12px 20px 12px 17px; border-radius: var(--r-full); font-size: var(--t-4); font-weight: 600; color: var(--text-primary); background: var(--solid-card-elevated); border: 1px solid var(--glass-border); box-shadow: 0 14px 40px rgba(2, 6, 20, 0.36); transform: translateY(14px); transition: transform var(--d-3) var(--e-out); }
+.nx-any[data-over='true'] p { transform: none; }
+.nx-any p svg { color: var(--nexus-accent-ink); }
+.nx-any-list { display: grid; gap: 2px; margin: 0 -8px; }
+.nx-any-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 12px; border-radius: var(--r-md); text-align: left; font-size: var(--t-4); font-weight: 550; color: var(--text-primary); transition: background var(--d-1) ease; }
+.nx-any-list button:hover { background: var(--mat-interactive-hover-bg); }
+.nx-any-list button:active { background: var(--mat-active-pill-bg); }
+.nx-any-list button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
+.nx-any-list .nx-tile { width: 28px; height: 28px; }
+.nx-any-list span { flex: 1; }
+.nx-any-list small { font-size: var(--t-2); font-weight: 450; color: var(--text-muted); }
+
+/* ---- keyboard shortcuts (components/Shortcuts.tsx) ---- */
+.nx-keys-head { margin: 0 0 4px; font-size: var(--t-3); font-weight: 600; color: var(--text-muted); }
+.nx-keys { display: grid; margin: 0 0 14px; }
+.nx-keys > div { display: flex; align-items: center; gap: 14px; min-height: 32px; border-bottom: 1px solid var(--border-subtle); }
+.nx-keys > div:last-child { border-bottom: 0; }
+.nx-keys dt { display: flex; flex-wrap: wrap; gap: 4px 10px; width: 148px; flex-shrink: 0; font-size: var(--t-2); color: var(--text-muted); }
+.nx-keys dt span { display: inline-flex; align-items: center; gap: 4px; }
+.nx-keys dd { margin: 0; font-size: var(--t-3); color: var(--text-primary); }
+.nx-keys kbd { min-width: 23px; padding: 2px 7px; border-radius: 6px; text-align: center; font: 560 12px var(--font-sans, inherit); color: var(--text-secondary); background: var(--mat-interactive-hover-bg); border: 1px solid var(--border-subtle); box-shadow: 0 1px 0 var(--border-subtle); }
+.nx-keys-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0 26px; }
+.nx-keys-tools dt { width: 136px; }
+.nx-keys-tools .nx-keys kbd { padding-inline: 6px; }
+.nx-keys-tools dt { gap: 4px 7px; }
