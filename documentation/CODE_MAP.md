@@ -471,7 +471,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ai.rs` | 5194 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
 | `analyzer.rs` | 4113 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 462 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
-| `cleaner.rs` | 6596 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
+| `cleaner.rs` | 6618 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
 | `clipboard.rs` | 200 | passwords on the clipboard. |
 | `compressor.rs` | 2909 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
 | `converter.rs` | 1289 | File converter. |
@@ -535,7 +535,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `transfers/jobs.rs` | 365 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
 | `transfers.rs` | 484 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
 | `vault/documents.rs` | 1001 | Private Vault › DOCUMENTS: identity cards, passports and the like, with their pictures. |
-| `vault.rs` | 2986 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
+| `vault.rs` | 2990 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
 
 ### Program (Rust): local server and Windows window
 
@@ -588,7 +588,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media_build.mjs` | 20 | The cover under frosted glass while a download runs, with made-up numbers: does it follow them, and leave the page as it was? |
 | `media_extras.mjs` | 48 | Change the real host preference without contacting YouTube or SponsorBlock. |
 | `media_real.mjs` | 50 | Helper of the tests |
-| `menu.mjs` | 12 | The "more" menu of a row: it goes with its button when the page moves, closes when the button has left, or at a click beside it. |
+| `menu.mjs` | 13 | The "more" menu of a row: it goes with its button when the page moves, closes when the button has left, or at a click beside it. |
 | `mkauto.sh` | 9 | Helper of the tests |
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
@@ -647,7 +647,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `ai_exam.py` | 271 | ── math (≥12) |
 | `build-opener.mjs` | 21 | Builds the page that opens a locked file anywhere (application/frontend/opener/) into the one file the engine puts around the locked content. |
-| `ci/browser_e2e.sh` | 214 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/browser_e2e.sh` | 216 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
 | `ci/changed.sh` | 43 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 103 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
@@ -672,7 +672,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `release.yml` | 567 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
 | `windows-tools.yml` | 57 | The commands that Antigravity uses on a Windows PC, tried on a real Windows from PowerShell: doctor, setup, find, check, demo. |
-| `windows.yml` | 52 | The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the tests of the engine pass there too. |
+| `windows.yml` | 50 | The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the tests of the engine pass there too. |
 
 ## 7. Every command of the engine
 
@@ -904,4 +904,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-471 files, 161,813 lines. Made from the code of version 1.0.0.71.
+471 files, 161,868 lines. Made from the code of version 1.0.0.71.
