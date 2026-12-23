@@ -506,8 +506,10 @@ impl VaultManager {
         let failed = failed.max(0) as u32;
         let penalty = Self::throttle_penalty_secs(failed);
         let elapsed = now.saturating_sub(last.max(0) as u64);
-        let remaining = if failed >= THROTTLE_BASE_DELAY_FAILURES && elapsed < penalty {
-            penalty - elapsed
+        // Both times are whole seconds: 10.99 and 11.00 are already "one second" apart, and a wait of
+        // one second could last none. One more is counted, so it is never shorter than it says.
+        let remaining = if failed >= THROTTLE_BASE_DELAY_FAILURES && elapsed <= penalty {
+            penalty + 1 - elapsed
         } else {
             0
         };
@@ -2424,15 +2426,17 @@ mod tests {
         for _ in 0..2 {
             assert!(mgr.unlock("wrong-password").is_err());
         }
-        let t0 = std::time::Instant::now();
-        assert!(mgr.unlock("correct-horse-battery").is_ok());
-        assert!(t0.elapsed().as_secs() < 1, "no penalty below 3 failures");
+        // Said by the vault itself: how long Argon2 takes says only how slow this computer is.
+        assert_eq!(mgr.throttle_status("master").unwrap(), (2, 0));
+        assert!(mgr.unlock("correct-horse-battery").is_ok(), "no penalty below 3 failures");
 
         // Three failures → 2s penalty. 4th attempt (even with the CORRECT
         // password) must be rejected while the window is open.
         for _ in 0..3 {
             assert!(mgr.unlock("wrong-password").is_err());
         }
+        let (failed, wait) = mgr.throttle_status("master").unwrap();
+        assert!(failed == 3 && (1..=2).contains(&wait), "{failed} failures, {wait} s");
         let err = mgr.unlock("correct-horse-battery").unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("Too many wrong attempts"), "got: {}", msg);

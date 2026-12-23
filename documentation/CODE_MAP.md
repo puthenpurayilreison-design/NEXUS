@@ -531,7 +531,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `transfers/jobs.rs` | 365 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
 | `transfers.rs` | 484 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
 | `vault/documents.rs` | 1001 | Private Vault › DOCUMENTS: identity cards, passports and the like, with their pictures. |
-| `vault.rs` | 2986 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
+| `vault.rs` | 2990 | Private Vault: key from the password with Argon2id, each entry sealed with XChaCha20-Poly1305, recovery key, automatic lock, copies and import. |
 
 ### Program (Rust): local server and Windows window
 
@@ -583,7 +583,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media_build.mjs` | 20 | The cover under frosted glass while a download runs, with made-up numbers: does it follow them, and leave the page as it was? |
 | `media_extras.mjs` | 48 | Change the real host preference without contacting YouTube or SponsorBlock. |
 | `media_real.mjs` | 50 | Helper of the tests |
-| `menu.mjs` | 12 | The "more" menu of a row: it goes with its button when the page moves, closes when the button has left, or at a click beside it. |
+| `menu.mjs` | 13 | The "more" menu of a row: it goes with its button when the page moves, closes when the button has left, or at a click beside it. |
 | `mkauto.sh` | 9 | Helper of the tests |
 | `mkfiles.mjs` | 25 | Helper of the tests |
 | `mkhome.py` | 33 | A made-up home folder for the cleaner: caches, downloads, copies, projects. |
@@ -642,7 +642,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `ai_exam.py` | 271 | ── math (≥12) |
 | `build-opener.mjs` | 21 | Builds the page that opens a locked file anywhere (application/frontend/opener/) into the one file the engine puts around the locked content. |
-| `ci/browser_e2e.sh` | 213 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/browser_e2e.sh` | 215 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
 | `ci/changed.sh` | 43 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 163 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 103 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
@@ -898,4 +898,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-465 files, 160,903 lines. Made from the code of version 1.0.0.70.
+465 files, 160,910 lines. Made from the code of version 1.0.0.70.

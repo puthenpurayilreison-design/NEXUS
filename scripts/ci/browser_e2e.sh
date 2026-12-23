@@ -41,7 +41,7 @@ BIN="${CARGO_TARGET_DIR:-$REPO/application/backend/target}/debug/nexus-host"
 [ -x "$BIN" ] || { echo "missing debug host at $BIN"; exit 92; }
 
 NEXT=""
-SUMMARY="/tmp/e2e-summary.txt"; : > "$SUMMARY"
+SUMMARY="/tmp/e2e-summary.txt"; : > "$SUMMARY"; : > /tmp/e2e-wrong.txt
 FAIL_TOTAL=0
 
 start_host() { # start_host <port> <datadir>
@@ -94,6 +94,7 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries]
   local counts
   counts=$(grep -oE '[0-9]+ ok, [0-9]+ failed' "$log" | tail -1)
   if [ "$attempt" -gt 1 ]; then echo "$name: attempts=$attempt" >> "$SUMMARY"; fi
+  if [ "$code" != "0" ] || [ "$bad" != "0" ]; then { echo "--- the end of $name ---"; tail -n 25 "$log" | cut -c1-700; } >> /tmp/e2e-wrong.txt; fi
   if [ "$code" != "0" ]; then
     echo "$name: CRASH exit=$code" >> "$SUMMARY"; FAIL_TOTAL=$((FAIL_TOTAL+1))
   elif [ "$bad" = "0" ]; then
@@ -208,5 +209,6 @@ pkill -f "http.server 8899" 2>/dev/null || true
 
 echo "=== E2E SUMMARY ==="
 cat "$SUMMARY"
+[ "$FAIL_TOTAL" = 0 ] || cat /tmp/e2e-wrong.txt  # why, for who cannot open the page of the run
 echo "E2E_FAIL_TOTAL=$FAIL_TOTAL"
 exit "$(( FAIL_TOTAL > 0 ))"
