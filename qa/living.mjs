@@ -11,13 +11,14 @@ const b = await launch();
 const probe = () => {
   const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d', { willReadFrequently: true });
   const st = document.querySelector('[data-testid="living-art-stage"]');
-  const all = []; let last = null; let on = true; let n = 0;
-  const step = () => {
+  const all = []; let last = null; let on = true; let n = 0; let was = 0;
+  const step = (now) => {
     if (!on) return;
     n += 1; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 48, 48);
     for (const x of st.querySelectorAll('canvas')) { const a = Number(getComputedStyle(x).opacity); if (a > 0.01 && x.width > 2) { g.globalAlpha = a; g.drawImage(x, 0, 0, 48, 48); } }
-    const d = g.getImageData(0, 0, 48, 48).data; if (last) { let s = 0; let light = 0; for (let i = 0; i < d.length; i += 4) { s += Math.abs(d[i] - last[i]) + Math.abs(d[i + 1] - last[i + 1]) + Math.abs(d[i + 2] - last[i + 2]); light += d[i + 1]; } all.push([s / 6912, light / 2304, window.__mark ?? '']); }
-    last = d; requestAnimationFrame(step);
+    const d = g.getImageData(0, 0, 48, 48).data; if (last) { let s = 0; let light = 0; for (let i = 0; i < d.length; i += 4) { s += Math.abs(d[i] - last[i]) + Math.abs(d[i + 1] - last[i + 1]) + Math.abs(d[i + 2] - last[i + 2]); light += d[i + 1]; } // After a pause of the computer the same movement is a longer step: counted for the time it took, from 15 pictures a second down.
+      all.push([s / 6912 / Math.max(1, (now - was) / 66), light / 2304, window.__mark ?? '']); }
+    last = d; was = now; requestAnimationFrame(step);
   };
   requestAnimationFrame(step); window.__stop = () => { on = false; return all; };
 };
