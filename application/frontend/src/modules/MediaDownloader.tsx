@@ -1,4 +1,5 @@
 /** Media Downloader page: the link, the world of its platform, the options, the queue and the library. Parts in modules/media/. */
+import { textOf } from '../utils/lettering';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHead } from '../components/PageHead';
 import { Showcase } from '../components/Showcase';
@@ -197,7 +198,7 @@ export const MediaDownloader: React.FC<Props> = ({ onNavigate, notify }) => {
       e.preventDefault();
       const files = Array.from(e.dataTransfer?.files ?? []);
       const texts = files.length
-        ? await Promise.all(files.filter((f) => f.size < 1_000_000).map((f) => f.text().catch(() => '')))
+        ? await Promise.all(files.filter((f) => f.size < 1_000_000).map((f) => textOf(f).catch(() => '')))
         : [e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || ''];
       if (!take(texts.join('\n'))) notify('No link in there. Files to convert go to the Converter.', 'info');
     };

@@ -137,12 +137,14 @@ export function loginsIn(text: string): Login[] {
   const rows = rowsOf(text.replace(/^﻿/, ''));
   const head = (rows.shift() ?? []).map((h) => h.trim().toLowerCase());
   const at = Object.fromEntries(Object.entries(NAMES).map(([k, names]) => [k, names.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1])) as Record<keyof Login, number>;
+  // The key of the codes with six numbers has no place of its own here. Left out without a word, it would be lost with the file.
+  const code = ['login_totp', 'totp', 'otpauth', 'otpsecret', 'otp', '2fa'].map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
   if (at.password < 0) throw new Error('There are no passwords in this file. Choose the CSV file your browser saved.');
   return rows
     .map((r) => {
       const get = (k: keyof Login) => (at[k] >= 0 ? (r[at[k]] ?? '') : '').trim();
       const url = get('url');
-      return { title: get('title') || siteOf(url) || 'Login', url, username: get('username'), password: at.password >= 0 ? (r[at.password] ?? '') : '', notes: get('notes'), folder: get('folder').split(/[\\/]/).pop() ?? '' };
+      return { title: get('title') || siteOf(url) || 'Login', url, username: get('username'), password: at.password >= 0 ? (r[at.password] ?? '') : '', notes: [get('notes'), code >= 0 && r[code]?.trim() ? `2FA key: ${r[code].trim()}` : ''].filter(Boolean).join('\n'), folder: get('folder').split(/[\\/]/).pop() ?? '' };
     })
     .filter((l) => l.password || l.notes);
 }

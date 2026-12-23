@@ -5,6 +5,7 @@ import { nexusRpc, saveOutputFile, stageWorkspaceFile } from '../../api/client';
 import { GlassButton, GlassModal } from '../../components/GlassUI';
 import { said, type Notify } from '../files/JobList';
 import { StrengthBar } from './Dial';
+import { textOf } from '../../utils/lettering';
 import { loginsIn, strengthOf, type Login } from './model';
 import { LANG } from '../../utils/lang';
 
@@ -113,7 +114,7 @@ export const Sheets: React.FC<{
     }
     try {
       // Read here: the file with the open passwords is not copied anywhere.
-      const found = loginsIn(await f.text());
+      const found = loginsIn(await textOf(f));
       if (!found.length) throw new Error('This file has no passwords in it.');
       setLogins(found);
       setFile(f);
