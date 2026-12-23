@@ -761,8 +761,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             activeBg: 'rgba(15, 23, 42, 0.12)',
             border: 'rgba(15, 23, 42, 0.10)',
             blur: 'none',
-            activePillBg:
-              'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, color-mix(in srgb, var(--nexus-accent) 12%, #ffffff) 100%)',
+            activePillBg: 'color-mix(in srgb, var(--nexus-accent) 15%, #ffffff)',
             activePillBorder: 'rgba(37, 99, 235, 0.30)',
             activePillShadow:
               'inset 0 1px 0 0 #FFFFFF, 0 4px 12px -4px rgba(15, 23, 42, 0.12)',
@@ -1265,7 +1264,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
             activeBg: 'rgba(0, 0, 0, 0.08)',
             border: 'rgba(0, 0, 0, 0.05)',
             blur: 'none',
-            activePillBg: '#FFFFFF',
+            activePillBg: '#E5E5EA', // on white cards; the pill of a bar is white by itself (shell.css)
             activePillBorder: 'rgba(0, 0, 0, 0.05)',
             activePillShadow: '0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.08)',
           },

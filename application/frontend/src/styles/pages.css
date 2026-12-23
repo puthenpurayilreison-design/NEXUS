@@ -409,8 +409,6 @@ html[data-user-motion-off='true'] .lv-eq i { animation: none; }
 /* With the warning above there is less room. */
 [data-testid='tempnumber-module-root'] .tm-start { min-height: max(380px, calc(100dvh - 262px)); }
 
-/* A white selection on the white glass could not be seen. */
-[data-nexus-theme='glassmorphism'][data-theme='light'] :is(.st-nav, .st-scenes, .vt-work, .lv-lists, .ai-work, .tm-sheet, .nt-panel, .rw-btn, .tm-big) { --mat-active-pill-bg: color-mix(in srgb, var(--nexus-accent) 15%, #fff); }
 .tn-chat { container: chat / inline-size; }
 .tn-chat > header :is(h3, p) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container chat (max-width: 520px) {

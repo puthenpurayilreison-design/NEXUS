@@ -42,7 +42,7 @@ export const FindScene = () => (
         <rect x="-30" y="-48" width="27" height="96" fill={CYAN} opacity="0.12" />
       </g>
     </g>
-    <g transform={at(196, 22)} className="sc-a sc-pop" style={d(1500)}><Chip text="IBAN" tone={AMBER} w={46} /></g>
+    <g transform={at(196, 22)}><g className="sc-a sc-pop" style={d(1500)}><Chip text="IBAN" tone={AMBER} w={46} /></g></g>
   </Stage>
 );
 
@@ -73,11 +73,11 @@ export const SealScene = () => (
 
 export const KeyFileScene = () => (
   <Stage>
-    <g transform={at(78, 66)} className="sc-a sc-from-left" style={d(0)}>
+    <g transform={at(78, 66)}><g className="sc-a sc-from-left" style={d(0)}>
       <circle cx="-14" r="15" fill="none" stroke={AMBER} strokeWidth="7" />
       <path d="M1 0H36M26 0V12M34 0V9" stroke={AMBER} strokeWidth="7" strokeLinecap="round" />
-    </g>
-    <g transform={at(166, 66)} className="sc-a sc-from-right" style={d(250)}><Page tone={VIOLET} w={42} h={54} lines={3} /></g>
+    </g></g>
+    <g transform={at(166, 66)}><g className="sc-a sc-from-right" style={d(250)}><Page tone={VIOLET} w={42} h={54} lines={3} /></g></g>
     <text className="sc-a sc-pop" style={d(700)} x="122" y="73" textAnchor="middle" fontSize="22" fontWeight="800" fill="var(--text-secondary)">+</text>
   </Stage>
 );
@@ -137,7 +137,7 @@ export const TypeScene = () => (
       <text className="sc-a sc-stamp" style={d(200)} textAnchor="middle" y="6" fontSize="46" fontWeight="900" fill="#fff">Aa</text>
       <path className="sc-a sc-type" style={d(760)} d="M-40 22H40" stroke={CYAN} strokeWidth="4" strokeLinecap="round" />
     </g>
-    <g transform={at(42, 26)} className="sc-a sc-pop" style={d(1100)}><Chip text="AI" tone={VIOLET} w={34} /></g>
+    <g transform={at(42, 26)}><g className="sc-a sc-pop" style={d(1100)}><Chip text="AI" tone={VIOLET} w={34} /></g></g>
   </Stage>
 );
 
@@ -160,12 +160,12 @@ export const LayersScene = () => (
 /* ---- NEXUS Transfers ---- */
 export const LinkScene = () => (
   <Stage>
-    <g transform={at(56, 64)} className="sc-a sc-hit" style={d(200)}><Page tone={AMBER} w={46} h={60} lines={3} /></g>
+    <g transform={at(56, 64)}><g className="sc-a sc-hit" style={d(200)}><Page tone={AMBER} w={46} h={60} lines={3} /></g></g>
     <path className="sc-flow sc-a sc-fade" style={{ ...d(450), stroke: CYAN }} d="M86 64C110 40 130 88 154 64" />
-    <g transform={at(184, 64)} className="sc-a sc-pop" style={d(800)}>
+    <g transform={at(184, 64)}><g className="sc-a sc-pop" style={d(800)}>
       <rect x="-34" y="-15" width="68" height="30" rx="15" fill={CYAN} />
       <path d="M-14 0h8M2 0h8M-6 -6a6 6 0 0 0 0 12M6 -6a6 6 0 0 1 0 12" stroke="#fff" strokeWidth="3" strokeLinecap="round" fill="none" />
-    </g>
+    </g></g>
   </Stage>
 );
 
@@ -242,12 +242,12 @@ export const BrowserScene = () => (
 export const InboxScene = () => (
   <Stage>
     {[0, 1, 2].map((i) => (
-      <g key={i} transform={at(120, 32 + i * 32)} className="sc-a sc-drop-in" style={d(i * 260)}>
+      <g key={i} transform={at(120, 32 + i * 32)}><g className="sc-a sc-drop-in" style={d(i * 260)}>
         <rect x="-86" y="-13" width="172" height="26" rx="9" className="sc-row" />
         <circle cx="-70" r="7" fill={[CYAN, GREEN, PINK][i]} />
         <rect x="-56" y="-6" width={[70, 92, 60][i]} height="5" rx="2.5" className="sc-line" />
         <rect x="-56" y="3" width={[110, 74, 98][i]} height="4" rx="2" className="sc-line" />
-      </g>
+      </g></g>
     ))}
   </Stage>
 );
@@ -261,7 +261,7 @@ export const CodeMailScene = () => (
         <text key={i} className="sc-a sc-digit sc-digit-small" style={d(500 + i * 110)} x={-45 + i * 18} y="30" textAnchor="middle">{c}</text>
       ))}
     </g>
-    <g transform={at(200, 22)} className="sc-a sc-pop" style={d(1300)}><Chip text="COPY" tone={GREEN} w={46} /></g>
+    <g transform={at(200, 22)}><g className="sc-a sc-pop" style={d(1300)}><Chip text="COPY" tone={GREEN} w={46} /></g></g>
   </Stage>
 );
 
@@ -331,18 +331,18 @@ export const TvScene = () => (
       </g>
       <rect x="-20" y="46" width="40" height="6" rx="3" fill="var(--text-muted)" opacity="0.5" />
     </g>
-    <g transform={at(196, 24)} className="sc-a sc-pop" style={d(1100)}><Chip text="LIVE" tone={RED} w={42} /></g>
+    <g transform={at(196, 24)}><g className="sc-a sc-pop" style={d(1100)}><Chip text="LIVE" tone={RED} w={42} /></g></g>
   </Stage>
 );
 
 export const ChannelsScene = () => (
   <Stage>
     {[0, 1, 2, 3].map((i) => (
-      <g key={i} transform={at(120, 26 + i * 27)} className="sc-a sc-from-right" style={d(i * 150)}>
+      <g key={i} transform={at(120, 26 + i * 27)}><g className="sc-a sc-from-right" style={d(i * 150)}>
         <rect x="-90" y="-11" width="180" height="22" rx="8" className="sc-row" />
         <rect x="-82" y="-6" width="20" height="12" rx="3" fill={[CYAN, PINK, GREEN, AMBER][i]} />
         <rect x="-54" y="-2.5" width={[80, 64, 96, 70][i]} height="5" rx="2.5" className="sc-line" />
-      </g>
+      </g></g>
     ))}
   </Stage>
 );

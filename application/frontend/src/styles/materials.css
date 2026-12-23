@@ -5,6 +5,8 @@
   :root { --r-xs: 7px; --r-sm: 12px; --r-md: 17px; --r-lg: 25px; --r-xl: 34px; }
   :is(.nx-card, .nexus-card-standard, .nexus-floating-surface, .nx-modal, .nx-menu, .nx-tile, .nexus-module-header-badge, .nx-side, .nx-win, .md-stage, .md-field, .md-read, .md-get-main, .md-art, .md-tile-art, .md-card, .nx-pl-cover, .nx-player-film, .nx-pl-bar, .fm-sheet, .pc-part, .home-tile, .nx-nav-row, .nx-nav-pill, .sc-item, .nexus-glass-button),
   :is(.nx-card, .nexus-card-standard, .nexus-floating-surface, .nx-modal, .md-stage, .md-field)::before, :is(.nx-card, .nexus-card-standard, .nexus-floating-surface, .nx-modal, .md-stage)::after { corner-shape: superellipse(1.55); }
+  /* A quiet button wears the material of a card, not its corners: next to a full pill it looked like another family. */
+  .nx-btn { corner-shape: round; }
 }
 
 /* ---- glass that bends what passes behind it (utils/liquid.ts) ---- */
