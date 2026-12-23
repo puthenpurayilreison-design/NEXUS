@@ -250,6 +250,9 @@ export const ToolCascadeStage: React.FC<{
       { duration: subtle ? 300 : 560, easing: subtle ? NX_SNAP : NX_SPRING }
     );
     const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: subtle ? 160 : 240, easing: 'ease-out' });
+    // Finished is not gone: left here, they would keep the page's way out off the graphics card.
+    slide.onfinish = () => slide.cancel();
+    fade.onfinish = () => fade.cancel();
     return () => {
       slide.cancel();
       fade.cancel();

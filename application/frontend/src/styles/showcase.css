@@ -4,7 +4,7 @@
    ========================================================================== */
 .sc { display: grid; grid-template-columns: repeat(var(--sc-n), minmax(0, 1fr)); gap: 14px; }
 .sc > li { display: grid; }
-html:not([data-user-motion-off='true']) .sc > li { animation: sc-in 620ms calc(120ms + var(--i) * 70ms) var(--e-out) both; }
+html:not([data-user-motion-off='true']) .sc > li { animation: sc-in 620ms calc(120ms + var(--i) * 70ms) var(--e-out) backwards; }
 @keyframes sc-in { from { opacity: 0; transform: translateY(26px) scale(0.965); } }
 .sc-tile { display: flex; flex-direction: column; align-items: stretch; width: 100%; padding: 12px 12px 17px; text-align: left; transition: transform var(--d-3) var(--nexus-ease-spring), border-color var(--d-2), box-shadow var(--d-2); }
 .sc-tile:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--nexus-accent) 46%, var(--mat-standard-border)); box-shadow: var(--mat-standard-hover-shadow, var(--mat-standard-shadow)); }

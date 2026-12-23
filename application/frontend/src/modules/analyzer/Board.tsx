@@ -120,7 +120,7 @@ export const Board: React.FC<{ s: FullSystemSnapshot; part: PartId; onPart: (p: 
   };
   return (
     <div className="pc-board" role="tablist" aria-label="Parts of this computer" data-part={part} onKeyDown={onKey}>
-      <button {...tab('cpu', s.cpu.global_usage_pct)} className="pc-part pc-cpu">
+      <button {...tab('cpu', s.cpu.global_usage_pct)} className="pc-part pc-cpu"><i className="pc-wire" data-side aria-hidden="true" /><i className="pc-wire" aria-hidden="true" />
         <Head label="Processor" value={s.cpu.global_usage_pct} />
         {slow.some(Boolean) ? (
           <span className="pc-kinds">
@@ -156,14 +156,14 @@ export const Board: React.FC<{ s: FullSystemSnapshot; part: PartId; onPart: (p: 
       {cards.length > 1 ? (
         <div className="pc-gpus" role="presentation">
           {cards.map((c, i) => (
-            <button key={c.model} {...tab('gpu', c.usage_pct, i)} className="pc-part pc-gpu" data-integrated={c.integrated} title={c.model}>
+            <button key={c.model} {...tab('gpu', c.usage_pct, i)} className="pc-part pc-gpu" data-integrated={c.integrated} title={c.model}><i className="pc-wire" aria-hidden="true" />
               <Head label={shortCard(c.model)} value={c.usage_pct} none="no reading" />
               <Card integrated={c.integrated} load={c.usage_pct} />
             </button>
           ))}
         </div>
       ) : (
-        <button {...tab('gpu', s.gpu.usage_pct)} className="pc-part pc-gpu">
+        <button {...tab('gpu', s.gpu.usage_pct)} className="pc-part pc-gpu"><i className="pc-wire" aria-hidden="true" />
           <Head label={s.gpu.model ? shortCard(s.gpu.model) : 'Graphics'} value={s.gpu.usage_pct} none={s.gpu.model ? 'load not reported' : 'none reported'} />
           <Card integrated={cards[0]?.integrated} load={s.gpu.usage_pct} />
         </button>

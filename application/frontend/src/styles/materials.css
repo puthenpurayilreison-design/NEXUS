@@ -142,13 +142,16 @@ html[data-user-motion-off='true'] .pd-tile { transition: none; }
 [data-nexus-theme='gold'] .ai-aura { display: none; }
 
 /* ---- PC Analyzer: the lanes carry something, and the memory has a surface ---- */
-html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-cpu::before { -webkit-mask: linear-gradient(90deg, rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 300% 100%; mask: linear-gradient(90deg, rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 300% 100%; animation: pc-lane-x calc(2.6s - var(--l) * 1.7s) linear 2; }
-html:not([data-user-motion-off='true']):not([data-calm='true']) :is(.pc-cpu, .pc-gpu)::after { -webkit-mask: linear-gradient(rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 100% 300%; mask: linear-gradient(rgba(0, 0, 0, 0.5) 38%, #000 50%, rgba(0, 0, 0, 0.5) 62%) 0 0 / 100% 300%; animation: pc-lane-y calc(2.6s - var(--l) * 1.7s) linear 2; }
-@keyframes pc-lane-x { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
-@keyframes pc-lane-y { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-wire { background: none; }
+html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-wire::before, html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-wire::after { content: ''; position: absolute; inset: 0; background: var(--wire); }
+html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-wire::before { opacity: 0.5; }
+html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-wire::after { -webkit-mask: linear-gradient(transparent, #000 50%, transparent); mask: linear-gradient(transparent, #000 50%, transparent); transform: translateY(-100%); animation: pc-lane-y calc(2.6s - var(--l) * 1.7s) linear 2; }
+html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-wire[data-side]::after { -webkit-mask: linear-gradient(90deg, transparent, #000 50%, transparent); mask: linear-gradient(90deg, transparent, #000 50%, transparent); transform: translateX(-100%); animation-name: pc-lane-x; }
+@keyframes pc-lane-x { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes pc-lane-y { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
 html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-sticks i:not([data-empty])::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 30%, rgba(255, 255, 255, 0.26) 50%, transparent 70%); transform: translateY(100%); clip-path: inset(0); animation: pc-rise calc(5.4s - var(--l) * 3.2s) linear 2; }
-/* Twice when the page opens, then only while the pointer is here: a mask that moves is drawn again at every frame. */
-html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-board:hover :is(.pc-cpu, .pc-gpu, .pc-sticks i)::after, html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-board:hover .pc-cpu::before { animation-iteration-count: infinite; }
+/* Twice when the page opens, then only while the pointer is here. */
+html:not([data-user-motion-off='true']):not([data-calm='true']) .pc-board:hover :is(.pc-wire, .pc-sticks i)::after { animation-iteration-count: infinite; }
 .pc-sticks i:nth-child(even)::after { animation-delay: -1.3s !important; }
 @keyframes pc-rise { from { transform: translateY(100%); } to { transform: translateY(-100%); } }
 html[data-calm='true'] :is(.tr-sonar > i, .fm-sheet svg) { animation-play-state: paused; }
