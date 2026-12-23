@@ -432,6 +432,7 @@ fn upload_file_name(raw: &str) -> String {
 async fn handle_binary_upload(
     State(engine): State<NexusEngine>,
     Query(params): Query<HashMap<String, String>>,
+    headers: HeaderMap,
     body: Body,
 ) -> Response {
     use tokio::io::AsyncWriteExt;
@@ -453,6 +454,17 @@ async fn handle_binary_upload(
     let staged_dir = engine.data_dir.join("Staging");
     if let Err(e) = std::fs::create_dir_all(&staged_dir) {
         return fail(plain(e));
+    }
+    // Before the copy, not after an hour of it.
+    let coming = headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok()?.parse().ok())
+        .unwrap_or(0);
+    if let Err(e) = nexus_core::disk::room_for(&staged_dir, coming) {
+        // The page hears an answer only after it has said everything.
+        let mut rest = body.into_data_stream();
+        while let Some(Ok(_)) = rest.next().await {}
+        return fail(e.said());
     }
     static UPLOAD_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     let seq = UPLOAD_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

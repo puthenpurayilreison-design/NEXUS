@@ -3079,6 +3079,7 @@ dependencies = [
  "futures-util",
  "hex",
  "image",
+ "libc",
  "lopdf",
  "md-5",
  "moxcms 0.9.3",

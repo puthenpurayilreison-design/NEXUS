@@ -564,13 +564,31 @@ impl DownloadManager {
                         other => {
                             mgr.logger
                                 .error("downloader", &format!("Download {} failed: {}", id, other));
-                            let _ = mgr.db.with_conn(|conn| {
-                                conn.execute(
-                                    "UPDATE downloads SET status = 'failed', speed_bps = 0, eta_secs = NULL, error_msg = ?1 WHERE id = ?2 AND status NOT IN ('paused', 'cancelled')",
-                                    params![other.said(), id],
-                                )?;
-                                Ok(())
-                            });
+                            let tell = || {
+                                mgr.db.with_conn(|conn| {
+                                    conn.execute(
+                                        "UPDATE downloads SET status = 'failed', speed_bps = 0, eta_secs = NULL, error_msg = ?1 WHERE id = ?2 AND status NOT IN ('paused', 'cancelled')",
+                                        params![other.said(), id],
+                                    )?;
+                                    Ok(())
+                                })
+                            };
+                            // On a full disk not even this can be written: the half file makes
+                            // room, or the row would say "downloading" for ever.
+                            if tell().is_err() {
+                                if let Ok(path) = mgr.db.with_conn(|conn| {
+                                    Ok(conn.query_row(
+                                        "SELECT final_path FROM downloads WHERE id = ?1",
+                                        params![id],
+                                        |r| r.get::<_, String>(0),
+                                    )?)
+                                }) {
+                                    let part = PathBuf::from(format!("{path}.part"));
+                                    let _ = std::fs::remove_file(many::map_path(&part));
+                                    let _ = std::fs::remove_file(&part);
+                                }
+                                let _ = tell();
+                            }
                         }
                     }
                 }
@@ -744,6 +762,9 @@ impl DownloadManager {
             Ok(())
         })?;
 
+        let folder = final_path.parent().unwrap_or(Path::new(".")).to_path_buf();
+        crate::disk::room_for(&folder, content_len.unwrap_or(0))?;
+
         if let Some(total) =
             total_bytes.filter(|t| existing_offset == 0 && accepts_ranges && *t >= many::WORTH_IT)
         {
@@ -851,6 +872,8 @@ impl DownloadManager {
                                     )?;
                                     Ok(())
                                 });
+                                // A server that does not say the size, or somebody else who writes too.
+                                crate::disk::room_for(&folder, 0)?;
                                 last_db_update = Instant::now();
                                 if window_start.elapsed() >= Duration::from_secs(2) {
                                     window_bytes = 0;
@@ -891,6 +914,9 @@ impl DownloadManager {
         rx: watch::Receiver<ControlSignal>,
     ) -> NexusResult<()> {
         let total = map.total();
+        let folder = dest.parent().unwrap_or(Path::new(".")).to_path_buf();
+        // Set when somebody else fills the disk while this is running.
+        let tight = Arc::new(AtomicBool::new(false));
         let brake = Arc::new(many::Brake::default());
         brake
             .bytes_per_sec
@@ -903,6 +929,9 @@ impl DownloadManager {
         let tell = |got: u64| {
             if limit_read.elapsed() > Duration::from_secs(1) {
                 limit_read = Instant::now();
+                if crate::disk::room_for(&folder, 0).is_err() {
+                    tight.store(true, Ordering::SeqCst);
+                }
                 brake
                     .bytes_per_sec
                     .store(self.speed_limit() * 1024, Ordering::Relaxed);
@@ -925,7 +954,7 @@ impl DownloadManager {
                 Ok(())
             });
         };
-        let asked = rx.clone();
+        let (asked, no_room) = (rx.clone(), tight.clone());
         let end = many::fetch(
             self.client.clone(),
             url,
@@ -933,12 +962,18 @@ impl DownloadManager {
             map,
             first,
             brake.clone(),
-            move || *asked.borrow() != ControlSignal::Run,
+            move || *asked.borrow() != ControlSignal::Run || no_room.load(Ordering::SeqCst),
             tell,
         )
         .await?;
         if matches!(end, many::End::Complete) {
             return self.finish(id, part, dest, total).await;
+        }
+        if tight.load(Ordering::SeqCst) && *rx.borrow() == ControlSignal::Run {
+            crate::disk::room_for(dest.parent().unwrap_or(Path::new(".")), 0)?;
+            return Err(NexusError::Io(
+                "The disk became full while this was arriving. Free some space, then resume.".into(),
+            ));
         }
         if *rx.borrow() == ControlSignal::Cancel {
             let _ = tokio::fs::remove_file(part).await;

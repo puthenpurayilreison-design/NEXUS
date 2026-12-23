@@ -13,6 +13,7 @@ pub mod compressor;
 pub mod converter;
 pub mod count;
 pub mod db;
+pub mod disk;
 mod documents;
 pub mod downloader;
 pub mod error;

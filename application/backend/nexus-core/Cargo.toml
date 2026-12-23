@@ -71,6 +71,8 @@ chrono-tz = "0.10.4"
 # Hardware & System Monitoring (Linux/macOS via sysinfo; Windows via direct Win32 kernel32/iphlpapi/psapi FFI in analyzer.rs)
 [target.'cfg(not(target_os = "windows"))'.dependencies]
 sysinfo = "0.40"
+# Already part of the build through almost everything else: the free space of a disk.
+libc = "0.2"
 
 [dev-dependencies]
 axum = "0.8"

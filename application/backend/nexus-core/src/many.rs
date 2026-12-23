@@ -295,7 +295,7 @@ async fn piece(
             None => tokio::time::timeout(STALL, resp.chunk())
                 .await
                 .map_err(|_| "No data arrived for a while.".to_string())?
-                .map_err(|e| format!("Transfer interrupted: {e}"))?,
+                .map_err(|e| format!("Transfer interrupted: {}", crate::error::net(&e)))?,
         };
         let Some(data) = data else {
             return Err("Transfer interrupted: the server hung up.".into());
@@ -305,8 +305,8 @@ async fn piece(
         let n = (end.saturating_sub(at) as usize).min(data.len());
         file.write_all(&data[..n])
             .await
-            .map_err(|e| e.to_string())?;
-        file.flush().await.map_err(|e| e.to_string())?;
+            .map_err(|e| NexusError::from(e).said())?;
+        file.flush().await.map_err(|e| NexusError::from(e).said())?;
         at += n as u64;
         let finished = {
             let mut m = s.map();
