@@ -7,7 +7,7 @@ La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.70, branch `claude-1.0.0.70`. (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
+- **Adesso:** Claude, 1.0.0.71, branch `claude-1.0.0.71` (la 1.0.0.70 è in consegna). (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
 
 ## Dove siamo
 
