@@ -10,7 +10,12 @@ pub fn is_hidden(c: char) -> bool {
 
 /// `CON`, `NUL`, `COM1`: names that Windows keeps for itself, with any extension.
 pub fn is_reserved(name: &str) -> bool {
-    let stem = name.split('.').next().unwrap_or("").trim().to_ascii_uppercase();
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_uppercase();
     matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
         || ((stem.starts_with("COM") || stem.starts_with("LPT"))
             && stem.len() == 4
@@ -54,7 +59,10 @@ fn cut(name: &str, most: usize) -> String {
     while !stem.is_char_boundary(at) {
         at -= 1;
     }
-    format!("{}{end}", stem[..at].trim_end_matches(['.', ' ', '\u{200D}']))
+    format!(
+        "{}{end}",
+        stem[..at].trim_end_matches(['.', ' ', '\u{200D}'])
+    )
 }
 
 /// The first free name in a folder: `a.txt`, `a (2).txt`, `a (3).txt`…
@@ -99,7 +107,11 @@ mod tests {
         assert_eq!(safe("photo\u{202E}gpj.exe", 180).unwrap(), "photogpj.exe");
         assert_eq!(safe("CON.txt", 180).unwrap(), "_CON.txt");
         assert_eq!(safe("👨‍👩‍👧.png", 180).unwrap(), "👨‍👩‍👧.png");
-        assert!(safe(&format!("{}.zip", "a".repeat(400)), 180).unwrap().ends_with(".zip"));
+        assert!(
+            safe(&format!("{}.zip", "a".repeat(400)), 180)
+                .unwrap()
+                .ends_with(".zip")
+        );
         for nothing in ["", " ", "...", "///", "\u{202E}"] {
             assert_eq!(safe(nothing, 180), None, "{nothing:?}");
         }

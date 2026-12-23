@@ -71,6 +71,31 @@ pub async fn probe(path: &Path) -> Option<Probe> {
     Some(read_probe(&v))
 }
 
+/// A film or a song whose copy stopped half way: it says how long it should be, and FFmpeg
+/// ends without a word where the data ends. `made` is what came out of it.
+pub async fn ends_early(should: Option<f64>, made: &Path) -> Option<String> {
+    let should = should?;
+    let is = probe(made).await?.duration?;
+    stops_early(should, is)
+}
+
+fn stops_early(should: f64, is: f64) -> Option<String> {
+    let clock = |s: f64| {
+        let s = s.round() as u64;
+        match s / 3600 {
+            0 => format!("{}:{:02}", s / 60, s % 60),
+            h => format!("{h}:{:02}:{:02}", s / 60 % 60, s % 60),
+        }
+    };
+    (is < should * 0.9 && should - is > 1.0).then(|| {
+        format!(
+            "The original is cut short: it should last {} and stops at {}.",
+            clock(should),
+            clock(is)
+        )
+    })
+}
+
 fn read_probe(v: &serde_json::Value) -> Probe {
     let text = |s: &serde_json::Value, k: &str| {
         s.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string()
@@ -385,6 +410,17 @@ pub fn reason(stderr: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_film_cut_short_is_told_and_a_whole_one_is_not() {
+        assert_eq!(
+            stops_early(3725.0, 61.4).unwrap(),
+            "The original is cut short: it should last 1:02:05 and stops at 1:01."
+        );
+        assert!(stops_early(120.0, 119.2).is_none()); // the last frames differ a little
+        assert!(stops_early(1.2, 0.6).is_none()); // too short to tell
+        assert!(stops_early(60.0, 75.0).is_none());
+    }
 
     #[test]
     fn the_card_takes_over_only_the_encoder() {

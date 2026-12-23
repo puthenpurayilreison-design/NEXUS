@@ -157,12 +157,18 @@ fn plain_io(err: &std::io::Error) -> String {
         K::IsADirectory => "This is a folder, not a file.".into(),
         K::NotADirectory => "A part of this path is a file, not a folder.".into(),
         K::FileTooLarge => "The file is too large for this disk.".into(),
-        K::InvalidFilename => "This name is too long or has a character that is not allowed.".into(),
+        K::InvalidFilename => {
+            "This name is too long or has a character that is not allowed.".into()
+        }
         K::DirectoryNotEmpty => "The folder is not empty.".into(),
         K::AlreadyExists => "There is already something with this name.".into(),
         _ => {
             let text = err.to_string();
-            let text = text.split(" (os error").next().unwrap_or(&text).trim_end_matches('.');
+            let text = text
+                .split(" (os error")
+                .next()
+                .unwrap_or(&text)
+                .trim_end_matches('.');
             format!("{text}.")
         }
     }
@@ -297,9 +303,16 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(net(&e), "it refused the connection");
-        assert!(whole(&e).to_lowercase().contains("refused"), "{}", whole(&e));
+        assert!(
+            whole(&e).to_lowercase().contains("refused"),
+            "{}",
+            whole(&e)
+        );
         for said in [whole(&e), net(&e), NexusError::from(e).to_string()] {
-            assert!(!said.contains("s3cret") && !said.contains("get.php"), "{said}");
+            assert!(
+                !said.contains("s3cret") && !said.contains("get.php"),
+                "{said}"
+            );
         }
     }
 
@@ -312,7 +325,10 @@ mod tests {
         let full = of(std::io::Error::from(std::io::ErrorKind::StorageFull));
         assert!(full.starts_with("The disk is full"));
         // The words of NEXUS stay as they are.
-        assert_eq!(of(std::io::Error::other("The archive is locked.")), "The archive is locked.");
+        assert_eq!(
+            of(std::io::Error::other("The archive is locked.")),
+            "The archive is locked."
+        );
         for said in [
             gone,
             full,
@@ -321,7 +337,10 @@ mod tests {
             NexusError::Database("database or disk is full".into()).said(),
             NexusError::Database("database disk image is malformed".into()).said(),
         ] {
-            assert!(!said.contains("os error") && !said.contains("Database error"), "{said}");
+            assert!(
+                !said.contains("os error") && !said.contains("Database error"),
+                "{said}"
+            );
             assert!(said.ends_with('.'), "{said}");
         }
     }

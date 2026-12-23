@@ -2839,19 +2839,42 @@ mod r35_live_tests {
         let live = LiveManager::new(db, dir.path()).unwrap();
         let found = |args: Value| -> (i64, usize) {
             let r = live.list_channels(&args).unwrap();
-            (r["total"].as_i64().unwrap(), r["channels"].as_array().unwrap().len())
+            (
+                r["total"].as_i64().unwrap(),
+                r["channels"].as_array().unwrap().len(),
+            )
         };
         assert_eq!(found(json!({})), (3, 3));
         assert_eq!(found(json!({ "search": "città" })), (1, 1));
         assert_eq!(found(json!({ "search": "100%" })), (1, 1));
         assert_eq!(found(json!({ "search": "_" })), (0, 0));
-        assert_eq!(found(json!({ "group": "L'Italia", "country": "IT", "playlist_id": "p" })), (2, 2));
-        assert_eq!(found(json!({ "group": "Rai_ORDER BY", "limit": 1 })), (1, 1));
+        assert_eq!(
+            found(json!({ "group": "L'Italia", "country": "IT", "playlist_id": "p" })),
+            (2, 2)
+        );
+        assert_eq!(
+            found(json!({ "group": "Rai_ORDER BY", "limit": 1 })),
+            (1, 1)
+        );
         assert_eq!(found(json!({ "search": "x' OR '1'='1" })), (0, 0));
         assert_eq!(found(json!({ "search": "a\u{0}b" })), (0, 0));
-        assert_eq!(live.list_groups(Some("p")).unwrap()["groups"].as_array().unwrap().len(), 2);
-        assert!(live.list_groups(Some("a\u{0}'b")).unwrap()["groups"].as_array().unwrap().is_empty());
+        assert_eq!(
+            live.list_groups(Some("p")).unwrap()["groups"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        assert!(
+            live.list_groups(Some("a\u{0}'b")).unwrap()["groups"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(live.list_facets(None).unwrap()["countries"][0]["count"], 3);
-        assert!(live.epg_now("p", Some(vec!["c0".into(), "'".into()])).is_ok());
+        assert!(
+            live.epg_now("p", Some(vec!["c0".into(), "'".into()]))
+                .is_ok()
+        );
     }
 }

@@ -304,6 +304,11 @@ impl ConverterManager {
             NexusError::Validation(format!("NEXUS cannot write .{target_format} files."))
         })?;
         let from = Self::format_category(&source_format);
+        if source_format.is_empty() {
+            return Err(NexusError::Validation(
+                "The name of this file has no ending, so NEXUS cannot tell what it is. Add one, for example .jpg or .pdf.".into(),
+            ));
+        }
         let fits = match (from, to) {
             (_, "archive") => true,
             (Some("video"), "audio") => true,
@@ -716,7 +721,14 @@ impl ConverterManager {
                     Ok(()) => break,
                 }
             }
-            return Ok(note);
+            // The sound of a film may well be shorter than the film.
+            let same = Self::format_category(&job.target_format)
+                == Self::format_category(&job.source_format);
+            let early = match same {
+                true => ffmpeg::ends_early(probe.duration, work).await,
+                false => None,
+            };
+            return Ok(early.or(note));
         }
         let (me, job, work) = (self.clone(), job.clone(), work.to_path_buf());
         tokio::task::spawn_blocking(move || {
@@ -724,9 +736,15 @@ impl ConverterManager {
             match job.category.as_str() {
                 "image" => convert_image(&job, &work).map(|_| {
                     let pages = pictures::tiff_pages(src);
-                    (pages > 1).then(|| {
-                        format!("This file has {pages} pages and only the first one fits. PDF Studio keeps them all.")
-                    })
+                    if pages > 1 {
+                        Some(format!("This file has {pages} pages and only the first one fits. PDF Studio keeps them all."))
+                    } else if pictures::cut_short(src) {
+                        Some("This picture is cut short: its lower part is missing in the original too.".into())
+                    } else if pictures::moves(src) {
+                        Some("This picture moves: only its first moment was kept.".into())
+                    } else {
+                        None
+                    }
                 }),
                 "document" => {
                     let from = plain(&job.source_format);
@@ -1084,6 +1102,20 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
             DynamicImage::ImageRgb8(i.to_rgb8())
         }
     };
+    // What a format can hold at most, on its longer side.
+    let most = match job.target_format.as_str() {
+        "webp" => 16_383,
+        "jpg" => 65_500,
+        "avif" => 65_536,
+        _ => u32::MAX,
+    };
+    let long = pic.image.width().max(pic.image.height());
+    if long > most {
+        return Err(NexusError::Conversion(format!(
+            "A .{} picture can be {most} pixels long at most, and this one is {long}. PNG has room for it.",
+            job.target_format
+        )));
+    }
     let save = |i: &DynamicImage, f: image::ImageFormat| {
         i.save_with_format(dst, f)
             .map_err(|e| NexusError::Conversion(e.to_string()))
@@ -1100,7 +1132,15 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
             pictures::write_jpeg(&pic.image, n, exif, dst)
         }
         "bmp" => save(&eight(&pic.image), image::ImageFormat::Bmp),
-        "tiff" => save(&pic.image, image::ImageFormat::Tiff),
+        // Greys with transparency have no place of their own in a TIFF.
+        "tiff" => match &pic.image {
+            DynamicImage::ImageLumaA8(_) => save(&eight(&pic.image), image::ImageFormat::Tiff),
+            DynamicImage::ImageLumaA16(i) => save(
+                &DynamicImage::ImageRgba16(DynamicImage::ImageLumaA16(i.clone()).to_rgba16()),
+                image::ImageFormat::Tiff,
+            ),
+            other => save(other, image::ImageFormat::Tiff),
+        },
         "webp" => {
             if q == "lossless" || ConverterManager::find_binary("ffmpeg").is_none() {
                 return save(&eight(&pic.image), image::ImageFormat::WebP);
@@ -1203,6 +1243,46 @@ mod tests {
             }
         }
         panic!("Conversion job timed out");
+    }
+
+    #[tokio::test]
+    async fn odd_pictures_become_what_was_asked_or_say_why_not() {
+        let dir = tempdir().unwrap();
+        let db = Database::open(&dir.path().join("conv.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), dir.path().to_path_buf()));
+        let mgr = ConverterManager::new(db, settings, StructuredLogger::new());
+        let ask = |p: &Path, to: &str| ConversionRequest {
+            source_path: p.to_string_lossy().into_owned(),
+            target_format: to.into(),
+            quality_preset: None,
+            preserve_metadata: None,
+            output_dir: Some(dir.path().to_string_lossy().into_owned()),
+        };
+        // Greys with transparency, 8 and 16 bits: a TIFF has no such kind.
+        let grey = dir.path().join("grey.png");
+        DynamicImage::ImageLumaA8(image::GrayAlphaImage::new(20, 10))
+            .save(&grey)
+            .unwrap();
+        let deep = dir.path().join("deep.png");
+        DynamicImage::ImageLumaA16(image::ImageBuffer::new(20, 10))
+            .save(&deep)
+            .unwrap();
+        for p in [&grey, &deep] {
+            let j = wait_job(&mgr, &mgr.enqueue(ask(p, "tiff")).unwrap().id).await;
+            assert_eq!(j.status, "completed", "{:?}", j.error_msg);
+            assert!(image::open(&j.output_path).unwrap().color().has_alpha());
+        }
+        // Longer than a WebP can be.
+        let long = dir.path().join("long.png");
+        image::RgbImage::new(17_000, 2).save(&long).unwrap();
+        let j = wait_job(&mgr, &mgr.enqueue(ask(&long, "webp")).unwrap().id).await;
+        assert_eq!(j.status, "failed");
+        assert!(j.error_msg.unwrap().contains("16383 pixels"));
+        // A name without an ending.
+        let bare = dir.path().join("foto");
+        std::fs::copy(&grey, &bare).unwrap();
+        let said = mgr.enqueue(ask(&bare, "jpg")).unwrap_err().to_string();
+        assert!(said.contains("has no ending"), "{said}");
     }
 
     #[tokio::test]

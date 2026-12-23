@@ -3032,7 +3032,6 @@ mod tests {
         assert!(client.is_ok(), "{:?}", client.err());
     }
 
-
     #[test]
     fn the_staging_prefix_never_reaches_a_name() {
         let g = |p: &str| given_name(Path::new(p));

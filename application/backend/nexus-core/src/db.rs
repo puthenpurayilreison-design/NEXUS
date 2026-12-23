@@ -700,12 +700,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let db = Database::open(&dir.path().join("nexus.db")).unwrap();
         let has = |text: Option<&str>, what: &str| -> bool {
-            db.with_conn(|c| Ok(c.query_row("SELECT has_text(?1, ?2)", params![text, what], |r| r.get(0))?))
-                .unwrap()
+            db.with_conn(|c| {
+                Ok(c.query_row("SELECT has_text(?1, ?2)", params![text, what], |r| r.get(0))?)
+            })
+            .unwrap()
         };
         assert!(has(Some("CITTÀ ALTA"), "città"));
         assert!(has(Some("Sconto 100%"), "100%"));
-        assert!(!has(Some("1000 canali"), "100%"), "% is a letter like the others");
+        assert!(
+            !has(Some("1000 canali"), "100%"),
+            "% is a letter like the others"
+        );
         assert!(!has(Some("Rai Uno"), "_"));
         assert!(has(Some("L'Aquila"), "l'a"));
         assert!(!has(None, "a"));

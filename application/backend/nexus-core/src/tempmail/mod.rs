@@ -320,7 +320,12 @@ impl TempMailEngine {
             .get(blocklist::UPSTREAM_URL)
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Blocklist Radar fetch failed: {}", crate::error::net(&e))))?;
+            .map_err(|e| {
+                NexusError::Network(format!(
+                    "Blocklist Radar fetch failed: {}",
+                    crate::error::net(&e)
+                ))
+            })?;
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
                 "Blocklist Radar fetch returned HTTP {}",

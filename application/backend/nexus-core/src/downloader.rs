@@ -119,9 +119,18 @@ fn redirect_target_allowed(url: &reqwest::Url) -> bool {
 
 /// The server says that it is a page, and not one to save as a file.
 fn is_page(resp: &reqwest::Response) -> bool {
-    let of = |h| resp.headers().get(h).and_then(|v| v.to_str().ok()).unwrap_or("");
-    of(reqwest::header::CONTENT_TYPE).to_ascii_lowercase().starts_with("text/html")
-        && !of(CONTENT_DISPOSITION).to_ascii_lowercase().starts_with("attachment")
+    let of = |h| {
+        resp.headers()
+            .get(h)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+    };
+    of(reqwest::header::CONTENT_TYPE)
+        .to_ascii_lowercase()
+        .starts_with("text/html")
+        && !of(CONTENT_DISPOSITION)
+            .to_ascii_lowercase()
+            .starts_with("attachment")
 }
 
 fn ssrf_guarded_redirects(attempt: reqwest::redirect::Attempt) -> reqwest::redirect::Action {
@@ -323,7 +332,18 @@ impl DownloadManager {
                     || !ext.chars().all(|c| c.is_ascii_alphanumeric())
                     || matches!(
                         ext.to_ascii_lowercase().as_str(),
-                        "html" | "htm" | "xhtml" | "mhtml" | "php" | "asp" | "aspx" | "jsp" | "bin" | "txt" | "md" | "xml"
+                        "html"
+                            | "htm"
+                            | "xhtml"
+                            | "mhtml"
+                            | "php"
+                            | "asp"
+                            | "aspx"
+                            | "jsp"
+                            | "bin"
+                            | "txt"
+                            | "md"
+                            | "xml"
                     )
             }
             None => true,
@@ -713,8 +733,8 @@ impl DownloadManager {
         // The name that the server announces is the real one, as in every browser: the address
         // often ends with "download" or a number. A name written by hand stays. The file on disk
         // takes it too: only the list used to change, and showed a name that was not in the folder.
-        let from_address = Url::parse(&item.url)
-            .is_ok_and(|u| Self::infer_filename_from_url(&u) == item.filename);
+        let from_address =
+            Url::parse(&item.url).is_ok_and(|u| Self::infer_filename_from_url(&u) == item.filename);
         if (item.filename.starts_with("download_") || from_address) && existing_offset == 0 {
             let announced = resp
                 .headers()
@@ -972,7 +992,8 @@ impl DownloadManager {
         if tight.load(Ordering::SeqCst) && *rx.borrow() == ControlSignal::Run {
             crate::disk::room_for(dest.parent().unwrap_or(Path::new(".")), 0)?;
             return Err(NexusError::Io(
-                "The disk became full while this was arriving. Free some space, then resume.".into(),
+                "The disk became full while this was arriving. Free some space, then resume."
+                    .into(),
             ));
         }
         if *rx.borrow() == ControlSignal::Cancel {
@@ -1497,8 +1518,14 @@ mod tests {
                         .unwrap()
                 }),
             )
-            .route("/album.zip", get(|| async { axum::response::Html("Sign in first") }))
-            .route("/album.html", get(|| async { axum::response::Html("An album") }))
+            .route(
+                "/album.zip",
+                get(|| async { axum::response::Html("Sign in first") }),
+            )
+            .route(
+                "/album.html",
+                get(|| async { axum::response::Html("An album") }),
+            )
             .route(
                 "/done.bin",
                 get(|h: HeaderMap| async move {
@@ -1551,7 +1578,10 @@ mod tests {
 
         // An address that ends with a word of its own ("get"): the server knows the name better.
         let told = wait(start(format!("{base}/get"), None)).await;
-        assert_eq!(told.filename, "_CON.txt", "and it can be a file on Windows too");
+        assert_eq!(
+            told.filename, "_CON.txt",
+            "and it can be a file on Windows too"
+        );
         // A name written by hand stays.
         let mine = wait(start(format!("{base}/get"), Some("mine.txt"))).await;
         assert_eq!(mine.filename, "mine.txt");
@@ -1559,12 +1589,17 @@ mod tests {
         let page = wait(start(format!("{base}/album.zip"), None)).await;
         assert_eq!(page.status, "failed");
         assert!(
-            page.error_msg.as_deref().is_some_and(|m| m.starts_with("The site sent a web page")),
+            page.error_msg
+                .as_deref()
+                .is_some_and(|m| m.starts_with("The site sent a web page")),
             "{:?}",
             page.error_msg
         );
         assert!(!Path::new(&page.final_path).exists());
-        assert_eq!(wait(start(format!("{base}/album.html"), None)).await.status, "completed");
+        assert_eq!(
+            wait(start(format!("{base}/album.html"), None)).await.status,
+            "completed"
+        );
 
         // A download that was closed right after its last byte.
         let id = start(format!("{base}/done.bin"), Some("done.bin"));

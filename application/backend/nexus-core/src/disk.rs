@@ -34,7 +34,12 @@ fn ask(dir: &Path) -> Option<(u64, u64)> {
     use std::os::windows::ffi::OsStrExt;
     #[link(name = "kernel32")]
     unsafe extern "system" {
-        fn GetDiskFreeSpaceExW(dir: *const u16, mine: *mut u64, total: *mut u64, free: *mut u64) -> i32;
+        fn GetDiskFreeSpaceExW(
+            dir: *const u16,
+            mine: *mut u64,
+            total: *mut u64,
+            free: *mut u64,
+        ) -> i32;
     }
     let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
     let (mut mine, mut total, mut free) = (0u64, 0u64, 0u64);
@@ -59,7 +64,10 @@ pub fn room_for(dir: &Path, bytes: u64) -> NexusResult<()> {
     }
     let said = crate::downloader::human_bytes;
     Err(NexusError::Io(if bytes == 0 {
-        format!("The disk is almost full: {} are left. Free some space, then try again.", said(free))
+        format!(
+            "The disk is almost full: {} are left. Free some space, then try again.",
+            said(free)
+        )
     } else {
         format!(
             "Not enough space: this needs {} and the disk has {} left. Free some space, then try again.",

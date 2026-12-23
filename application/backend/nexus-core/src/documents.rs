@@ -114,18 +114,19 @@ pub fn read(path: &Path, format: &str) -> NexusResult<Content> {
         }
         "docx" => read_docx(path).map(Content::Text),
         "pdf" => {
-            let doc = lopdf::Document::load(path)
-                .map_err(|e| NexusError::Conversion(format!("This PDF cannot be read: {e}")))?;
-            if doc.is_encrypted() {
-                return Err(NexusError::Conversion(
-                    "This PDF is protected with a password.".into(),
-                ));
-            }
+            let doc = crate::pdf_studio::open_pdf(path)?;
             let pages: Vec<u32> = doc.get_pages().keys().copied().collect();
-            let text = doc.extract_text(&pages).map_err(|e| {
-                NexusError::Conversion(format!("The text of this PDF cannot be read: {e}"))
+            let text = doc.extract_text(&pages).map_err(|_| {
+                NexusError::Conversion(
+                    "The text of this PDF is written in a way NEXUS cannot read.".into(),
+                )
             })?;
             // An empty file would look like a success.
+            if text.trim().is_empty() && crate::pdf_studio::is_damaged(path) {
+                return Err(NexusError::Conversion(
+                    "This PDF is damaged: its text is not there any more.".into(),
+                ));
+            }
             if text.trim().is_empty() {
                 return Err(NexusError::Conversion(
                     "This PDF has no text in it, only pictures of pages. Save its pages as pictures in PDF Studio instead.".into(),
@@ -167,7 +168,8 @@ fn write_csv(content: &Content, dst: &Path) -> NexusResult<()> {
         Content::Text(t) => {
             // Columns only where every line really has them. "Hello, you" is a
             // sentence, not two cells.
-            let lines: Vec<&str> = t.lines().collect();
+            // An empty line is not a row.
+            let lines: Vec<&str> = t.lines().filter(|l| !l.trim().is_empty()).collect();
             let full: Vec<&&str> = lines.iter().filter(|l| !l.trim().is_empty()).collect();
             let sep = ['\t', ';', ','].into_iter().find(|s| {
                 let n = full.first().map(|l| l.matches(*s).count()).unwrap_or(0);
@@ -625,6 +627,23 @@ fn write_pdf(content: &Content, title: &str, dst: &Path) -> NexusResult<Option<S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_line_is_not_a_row() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("a.csv");
+        write(
+            &Content::Text("\nPagina 1\n\nPagina 2\n".into()),
+            "a",
+            "csv",
+            &p,
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&p).unwrap(),
+            "\u{feff}Pagina 1\nPagina 2\n"
+        );
+    }
 
     #[test]
     fn old_windows_files_are_read() {

@@ -12,6 +12,10 @@ fn bad(e: impl std::fmt::Display) -> NexusError {
     NexusError::Conversion(e.to_string())
 }
 
+fn ruined(kind: &str) -> NexusError {
+    NexusError::Conversion(format!("This {kind} is damaged and cannot be opened."))
+}
+
 /// Counts bytes for the progress bar and notices a cancelled job.
 pub struct Meter<'a> {
     pub total: u64,
@@ -35,7 +39,17 @@ impl Meter<'_> {
             if (self.cancelled)() {
                 return Err(NexusError::Cancelled);
             }
-            let n = from.read(&mut buf)?;
+            let n = from.read(&mut buf).map_err(|e| {
+                use std::io::ErrorKind as K;
+                match e.kind() {
+                    K::InvalidData | K::InvalidInput | K::UnexpectedEof | K::Other => {
+                        NexusError::Conversion(
+                            "This archive is damaged: a file in it cannot be read.".into(),
+                        )
+                    }
+                    _ => e.into(),
+                }
+            })?;
             if n == 0 {
                 return Ok(n_all);
             }
@@ -124,11 +138,13 @@ pub fn unpack(src: &Path, format: &str, to: &Path, m: &mut Meter) -> NexusResult
     match format {
         "zip" => {
             let mut z = zip::ZipArchive::new(BufReader::new(File::open(src)?))
-                .map_err(|e| NexusError::Conversion(format!("This ZIP cannot be opened: {e}")))?;
-            m.total = 2
-                * (0..z.len())
-                    .filter_map(|i| z.by_index_raw(i).ok().map(|f| f.size()))
-                    .sum::<u64>();
+                .map_err(|_| ruined("ZIP"))?;
+            let size = (0..z.len())
+                .filter_map(|i| z.by_index_raw(i).ok().map(|f| f.size()))
+                .fold(0u64, u64::saturating_add);
+            // A few kilobytes can unpack into more than the disk holds.
+            crate::disk::room_for(to, size)?;
+            m.total = size.saturating_mul(2);
             for i in 0..z.len() {
                 let mut e = z.by_index(i).map_err(|e| match e {
                     zip::result::ZipError::UnsupportedArchive(t) if t.contains("assword") => {
@@ -192,12 +208,21 @@ pub fn unpack(src: &Path, format: &str, to: &Path, m: &mut Meter) -> NexusResult
         }
         "7z" => {
             let cancelled = m.cancelled;
+            // The first error of ours: the library passes on only its own.
+            let mut why: Option<NexusError> = None;
             sevenz_rust::decompress_file_with_extract_fn(src, to, |entry, reader, _| {
-                if cancelled() {
-                    return Err(std::io::Error::other("cancelled").into());
+                let stop = || sevenz_rust::Error::from(std::io::Error::other("stopped"));
+                if let Err(e) = crate::disk::room_for(to, entry.size()) {
+                    why = Some(e);
+                    return Err(stop());
                 }
-                let out = inside(to, Path::new(entry.name()))
-                    .map_err(|e| std::io::Error::other(e.to_string()))?;
+                let out = match inside(to, Path::new(entry.name())) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        why = Some(e);
+                        return Err(stop());
+                    }
+                };
                 if entry.is_directory() {
                     std::fs::create_dir_all(&out)?;
                     return Ok(true);
@@ -206,7 +231,12 @@ pub fn unpack(src: &Path, format: &str, to: &Path, m: &mut Meter) -> NexusResult
                     std::fs::create_dir_all(p)?;
                 }
                 let mut f = BufWriter::new(File::create(&out)?);
-                std::io::copy(reader, &mut f)?;
+                if let Err(e) = m.copy(reader, &mut f) {
+                    if !matches!(e, NexusError::Conversion(_)) {
+                        why = Some(e);
+                    }
+                    return Err(stop());
+                }
                 f.flush()?;
                 drop(f);
                 if entry.has_last_modified_date {
@@ -215,11 +245,16 @@ pub fn unpack(src: &Path, format: &str, to: &Path, m: &mut Meter) -> NexusResult
                 Ok(true)
             })
             .map_err(|e| {
+                use sevenz_rust::Error as E;
                 if cancelled() {
-                    NexusError::Cancelled
-                } else {
-                    NexusError::Conversion(format!("This 7Z cannot be opened: {e}"))
+                    return NexusError::Cancelled;
                 }
+                why.take().unwrap_or_else(|| match e {
+                    E::PasswordRequired | E::MaybeBadPassword(_) => {
+                        NexusError::Conversion("This 7Z is protected with a password.".into())
+                    }
+                    _ => ruined("7Z"),
+                })
             })?;
         }
         other => {
@@ -364,6 +399,41 @@ mod tests {
         };
         let r = convert(src, from, to, dst, &mut m)?;
         Ok((r, top))
+    }
+
+    #[test]
+    fn a_ruined_archive_says_so_in_words() {
+        let d = tempfile::tempdir().unwrap();
+        let from = d.path().join("in.txt");
+        std::fs::write(&from, b"parole ".repeat(4000)).unwrap();
+        let out = d.path().join("out.tar");
+        for kind in ["zip", "7z"] {
+            let good = d.path().join(format!("a.{kind}"));
+            pack(
+                &[(from.clone(), "in.txt".into(), false)],
+                d.path(),
+                kind,
+                &good,
+                &mut Meter {
+                    total: 0,
+                    done: 0,
+                    report: &mut |_| {},
+                    cancelled: &|| false,
+                },
+            )
+            .unwrap();
+            assert!(run(&good, kind, "tar", &out).is_ok());
+            let whole = std::fs::read(&good).unwrap();
+            // Cut in the middle, and with one byte changed inside.
+            let mut bent = whole.clone();
+            bent[60] ^= 0x55;
+            for b in [whole[..whole.len() / 2].to_vec(), bent, b"ciao".to_vec()] {
+                std::fs::write(&good, b).unwrap();
+                let said = run(&good, kind, "tar", &out).unwrap_err().to_string();
+                assert!(said.contains("is damaged"), "{kind}: {said}");
+                assert!(!said.contains("EOCD") && !said.contains('"'), "{said}");
+            }
+        }
     }
 
     #[test]

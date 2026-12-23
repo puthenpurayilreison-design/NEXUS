@@ -2428,7 +2428,10 @@ mod tests {
         }
         // Said by the vault itself: how long Argon2 takes says only how slow this computer is.
         assert_eq!(mgr.throttle_status("master").unwrap(), (2, 0));
-        assert!(mgr.unlock("correct-horse-battery").is_ok(), "no penalty below 3 failures");
+        assert!(
+            mgr.unlock("correct-horse-battery").is_ok(),
+            "no penalty below 3 failures"
+        );
 
         // Three failures → 2s penalty. 4th attempt (even with the CORRECT
         // password) must be rejected while the window is open.
@@ -2436,7 +2439,10 @@ mod tests {
             assert!(mgr.unlock("wrong-password").is_err());
         }
         let (failed, wait) = mgr.throttle_status("master").unwrap();
-        assert!(failed == 3 && (1..=2).contains(&wait), "{failed} failures, {wait} s");
+        assert!(
+            failed == 3 && (1..=2).contains(&wait),
+            "{failed} failures, {wait} s"
+        );
         let err = mgr.unlock("correct-horse-battery").unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("Too many wrong attempts"), "got: {}", msg);

@@ -1075,7 +1075,11 @@ impl QrStudioManager {
 
     pub fn scan_image_bytes(bytes: &[u8]) -> NexusResult<QrScanResult> {
         let img = image::load_from_memory(bytes)
-            .map_err(|e| NexusError::Validation(format!("This picture cannot be opened: {e}")))?
+            .map_err(|_| {
+                NexusError::Validation(
+                    "This file is not a picture NEXUS can read, or it is damaged.".into(),
+                )
+            })?
             .to_rgba8();
 
         let all = Self::decode_all_rgba(&img);
@@ -1658,7 +1662,8 @@ mod tests {
         assert!(wifi_only.iter().any(|i| i.id == id));
 
         // A space is not a search, and % is a letter like the others.
-        let count = |s: &str, t: Option<&str>| studio.list_history(false, Some(s), t).unwrap().len();
+        let count =
+            |s: &str, t: Option<&str>| studio.list_history(false, Some(s), t).unwrap().len();
         assert_eq!(count(" ", None), 2);
         assert_eq!(count("  ", Some("wifi")), 1);
         assert_eq!(count("%", None), 0);

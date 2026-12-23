@@ -25,6 +25,18 @@ fn broken(e: impl std::fmt::Display) -> NexusError {
     NexusError::Conversion(format!("This picture cannot be read: {e}"))
 }
 
+/// In words a person can use: the decoder speaks of chunks and checksums.
+fn unreadable(e: image::ImageError) -> NexusError {
+    NexusError::Conversion(
+        match e {
+            image::ImageError::Limits(_) => "This picture has too many pixels.",
+            image::ImageError::Unsupported(_) => "This file is not a picture NEXUS can read.",
+            _ => "This picture is damaged and cannot be read.",
+        }
+        .into(),
+    )
+}
+
 /// Any picture NEXUS knows, drawings and AVIF included.
 pub fn open(path: &Path) -> NexusResult<Picture> {
     let mut head = Vec::new();
@@ -65,7 +77,75 @@ pub fn open(path: &Path) -> NexusResult<Picture> {
         }
         return decode(std::io::BufReader::new(std::fs::File::open(&png)?));
     }
+    if head.starts_with(&[0, 0, 1, 0]) {
+        if let Some(png) = icon_png(path) {
+            return decode(std::io::Cursor::new(png));
+        }
+    }
     decode(std::io::BufReader::new(std::fs::File::open(path)?))
+}
+
+/// The largest picture of an icon, when it is a PNG. The decoder of icons takes only the
+/// PNGs with transparency, and many programs write the others.
+fn icon_png(path: &Path) -> Option<Vec<u8>> {
+    let all = std::fs::read(path).ok()?;
+    let count = u16::from_le_bytes([*all.get(4)?, *all.get(5)?]) as usize;
+    let side = |b: u8| if b == 0 { 256 } else { b as u32 };
+    let best = (0..count.min(64))
+        .filter_map(|i| all.get(6 + i * 16..22 + i * 16))
+        .max_by_key(|e| side(e[0]) * side(e[1]))?;
+    let size = u32::from_le_bytes([best[8], best[9], best[10], best[11]]) as usize;
+    let at = u32::from_le_bytes([best[12], best[13], best[14], best[15]]) as usize;
+    let png = all.get(at..at.checked_add(size)?)?;
+    png.starts_with(b"\x89PNG").then(|| png.to_vec())
+}
+
+/// A film kept as a picture: GIF, WebP or PNG with more than one image.
+pub fn moves(path: &Path) -> bool {
+    let Ok(all) = std::fs::read(path) else {
+        return false;
+    };
+    if all.starts_with(b"GIF8") {
+        use image::AnimationDecoder;
+        return image::codecs::gif::GifDecoder::new(std::io::Cursor::new(&all))
+            .is_ok_and(|d| d.into_frames().take(2).filter(|f| f.is_ok()).count() > 1);
+    }
+    if all.starts_with(b"\x89PNG") {
+        // "acTL" stands before the first image, with the number of images in it.
+        let mut at = 8;
+        while let Some(h) = all.get(at..at + 12) {
+            let len = u32::from_be_bytes([h[0], h[1], h[2], h[3]]) as usize;
+            match &h[4..8] {
+                b"acTL" => return u32::from_be_bytes([h[8], h[9], h[10], h[11]]) > 1,
+                b"IDAT" | b"IEND" => return false,
+                _ => at = at.saturating_add(len).saturating_add(12),
+            }
+        }
+        return false;
+    }
+    // "VP8X" with the animation bit.
+    all.len() > 20 && &all[8..12] == b"WEBP" && &all[12..16] == b"VP8X" && all[20] & 0x02 != 0
+}
+
+/// A photo whose download or copy stopped half way. It still opens, with a grey lower part.
+pub fn cut_short(path: &Path) -> bool {
+    let Ok(b) = std::fs::read(path) else {
+        return false;
+    };
+    if !b.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return false;
+    }
+    let mut i = 2;
+    while i + 4 <= b.len() && b[i] == 0xFF {
+        match b[i + 1] {
+            0xFF => i += 1,
+            // The picture itself begins here. From here on FF D9 can only be its end: the
+            // small preview, which has an end of its own, stood before.
+            0xDA => return !b[i..].windows(2).any(|w| w == [0xFF, 0xD9]),
+            _ => i += 2 + u16::from_be_bytes([b[i + 2], b[i + 3]]) as usize,
+        }
+    }
+    false
 }
 
 /// One page of a scan that was saved as a single TIFF. The file begins with the
@@ -92,11 +172,11 @@ fn decode(from: impl BufRead + Seek) -> NexusResult<Picture> {
     let reader = ImageReader::new(from)
         .with_guessed_format()
         .map_err(broken)?;
-    let mut dec = reader.into_decoder().map_err(broken)?;
+    let mut dec = reader.into_decoder().map_err(unreadable)?;
     let turn = dec.orientation().unwrap_or(Orientation::NoTransforms);
     let icc = dec.icc_profile().ok().flatten();
     let mut exif = dec.exif_metadata().ok().flatten();
-    let mut image = DynamicImage::from_decoder(dec).map_err(broken)?;
+    let mut image = DynamicImage::from_decoder(dec).map_err(unreadable)?;
     image.apply_orientation(turn);
     if let Some(x) = exif.as_mut() {
         let _ = Orientation::remove_from_exif_chunk(x);
@@ -534,8 +614,9 @@ fn draw_svg_data(bytes: &[u8], folder: Option<&Path>) -> NexusResult<DynamicImag
     if bytes.windows(5).any(|w| w == b"<text") {
         res.font = &*FONTS;
     }
-    let tree = resvg::usvg::Tree::from_data(bytes, &opt, &res)
-        .map_err(|e| NexusError::Conversion(format!("This drawing cannot be read: {e}")))?;
+    let tree = resvg::usvg::Tree::from_data(bytes, &opt, &res).map_err(|_| {
+        NexusError::Conversion("This drawing is damaged and cannot be read.".into())
+    })?;
     let (w, h) = (tree.size().width(), tree.size().height());
     let long = w.max(h).max(1.0);
     let k = long.clamp(1024.0, 4096.0) / long;
@@ -557,6 +638,117 @@ fn draw_svg_data(bytes: &[u8], folder: Option<&Path>) -> NexusResult<DynamicImag
 pub(crate) mod tests {
     use super::*;
     use image::{Rgba, RgbaImage};
+
+    fn jpeg(w: u32, h: u32) -> Vec<u8> {
+        let img = RgbImage::from_fn(w, h, |x, y| {
+            image::Rgb([(x * 7) as u8, (y * 5) as u8, (x * y) as u8])
+        });
+        encode_jpeg(&img, 90).unwrap()
+    }
+
+    #[test]
+    fn a_photo_cut_half_way_is_noticed_and_its_preview_does_not_hide_it() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("a.jpg");
+        // A preview in the EXIF block, with an end of its own.
+        let whole = jpeg_with_exif(jpeg(400, 300), &jpeg(40, 30));
+        std::fs::write(&p, &whole).unwrap();
+        assert!(!cut_short(&p));
+        std::fs::write(&p, &whole[..whole.len() / 2]).unwrap();
+        assert!(cut_short(&p));
+        std::fs::write(&p, b"altro").unwrap();
+        assert!(!cut_short(&p));
+    }
+
+    #[test]
+    fn pictures_that_move_are_told_from_still_ones() {
+        let d = tempfile::tempdir().unwrap();
+        let frame = |n: u8| image::Frame::new(RgbaImage::from_pixel(8, 8, Rgba([n, 0, 0, 255])));
+        for (n, moving) in [(1u8, false), (3, true)] {
+            let p = d.path().join(format!("{n}.gif"));
+            let mut e = image::codecs::gif::GifEncoder::new(std::fs::File::create(&p).unwrap());
+            e.encode_frames((0..n).map(|k| frame(k * 60))).unwrap();
+            drop(e);
+            assert_eq!(moves(&p), moving, "{n} images");
+        }
+        let still = d.path().join("a.png");
+        RgbaImage::new(4, 4).save(&still).unwrap();
+        assert!(!moves(&still));
+        // The same file with "acTL" after its header: two images, then one.
+        let b = std::fs::read(&still).unwrap();
+        for (count, moving) in [(2u32, true), (1, false)] {
+            let mut c = b[..33].to_vec();
+            c.extend_from_slice(&8u32.to_be_bytes());
+            c.extend_from_slice(b"acTL");
+            c.extend_from_slice(&count.to_be_bytes());
+            c.extend_from_slice(&[0; 8]);
+            c.extend_from_slice(&b[33..]);
+            let p = d.path().join("m.png");
+            std::fs::write(&p, c).unwrap();
+            assert_eq!(moves(&p), moving);
+        }
+        std::fs::write(
+            d.path().join("x"),
+            b"RIFF\0\0\0\0WEBPVP8X\x0a\0\0\0\x02\0\0\0",
+        )
+        .unwrap();
+        assert!(moves(&d.path().join("x")));
+    }
+
+    #[test]
+    fn an_icon_with_an_ordinary_png_inside_opens() {
+        let d = tempfile::tempdir().unwrap();
+        let png = |side: u32, c: u8| {
+            let mut b = std::io::Cursor::new(Vec::new());
+            RgbImage::from_pixel(side, side, image::Rgb([c, 9, 9]))
+                .write_to(&mut b, image::ImageFormat::Png)
+                .unwrap();
+            b.into_inner()
+        };
+        let (small, large) = (png(16, 10), png(256, 200));
+        let mut ico = vec![0, 0, 1, 0, 2, 0];
+        let mut at = 6 + 32;
+        for (side, p) in [(16u8, &small), (0u8, &large)] {
+            ico.extend_from_slice(&[side, side, 0, 0, 1, 0, 24, 0]);
+            ico.extend_from_slice(&(p.len() as u32).to_le_bytes());
+            ico.extend_from_slice(&(at as u32).to_le_bytes());
+            at += p.len();
+        }
+        ico.extend_from_slice(&small);
+        ico.extend_from_slice(&large);
+        let p = d.path().join("a.ico");
+        std::fs::write(&p, &ico).unwrap();
+        let got = open(&p).unwrap().image;
+        assert_eq!(
+            (got.width(), got.to_rgb8().get_pixel(5, 5).0[0]),
+            (256, 200)
+        );
+        // An address outside the file is not followed.
+        ico[18 + 16] = 0xff;
+        ico[19 + 16] = 0xff;
+        ico[20 + 16] = 0xff;
+        std::fs::write(&p, &ico).unwrap();
+        assert!(open(&p).is_err());
+    }
+
+    #[test]
+    fn a_bad_picture_is_told_without_the_words_of_the_decoder() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("a.png");
+        let mut lie = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+        lie.extend_from_slice(&[
+            0, 0, 0xea, 0x60, 0, 0, 0xea, 0x60, 8, 6, 0, 0, 0, 0, 0, 0, 0,
+        ]);
+        for (b, word) in [
+            (lie, "damaged"),
+            (b"ciao".to_vec(), "not a picture"),
+            (Vec::new(), "not a picture"),
+        ] {
+            std::fs::write(&p, b).unwrap();
+            let said = open(&p).err().unwrap().to_string();
+            assert!(said.contains(word) && !said.contains("CRC"), "{said}");
+        }
+    }
 
     /// A tiny EXIF block that only says how the camera was held.
     pub(crate) fn exif_turned(value: u8) -> Vec<u8> {

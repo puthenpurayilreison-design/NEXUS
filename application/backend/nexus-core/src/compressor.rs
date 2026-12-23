@@ -656,7 +656,11 @@ impl CompressorManager {
                                 .map(|_| None)
                         }
                         Work::File(src) => match category.as_str() {
-                            "pdf" => Self::compress_pdf_blocking(&src, &p, &preset).map(|_| None),
+                            "pdf" => Self::compress_pdf_blocking(&src, &p, &preset).map(|_| {
+                                crate::pdf_studio::is_damaged(&src).then(|| {
+                                    "This PDF is damaged: something in it may be missing in the original too.".into()
+                                })
+                            }),
                             "image" => Self::compress_picture(&src, &p, &preset),
                             _ => {
                                 Self::recompress_archive(&src, &p, &preset, &mut report, &cancelled)
@@ -777,13 +781,7 @@ impl CompressorManager {
             _ => (1600, 65),
         };
 
-        let mut doc = Document::load(src)
-            .map_err(|e| NexusError::Conversion(format!("This PDF cannot be read: {e}")))?;
-        if doc.is_encrypted() {
-            return Err(NexusError::Conversion(
-                "This PDF is protected with a password.".into(),
-            ));
-        }
+        let mut doc = crate::pdf_studio::open_pdf(src)?;
 
         // Strip bulky XMP Metadata stream references on Catalog if not high_quality
         if preset != "high_quality" {
@@ -986,14 +984,10 @@ impl CompressorManager {
         if head.starts_with(b"GIF8") {
             return Self::compress_gif(src, dst, preset);
         }
-        // "VP8X" with the animation bit.
-        if head.len() > 20
-            && &head[8..12] == b"WEBP"
-            && &head[12..16] == b"VP8X"
-            && head[20] & 0x02 != 0
-        {
+        // A WebP or a PNG that moves would come back as its first image.
+        if pictures::moves(src) {
             std::fs::copy(src, dst)?;
-            return Ok(Some("This WebP moves. It was kept as it is.".into()));
+            return Ok(Some("This picture moves. It was kept as it is.".into()));
         }
         let pages = pictures::tiff_pages(src);
         if pages > 1 {
@@ -1001,7 +995,10 @@ impl CompressorManager {
                 "This TIFF has {pages} pages. Make a PDF from it in PDF Studio instead."
             )));
         }
-        Self::compress_image_blocking(src, dst, preset).map(|_| None)
+        Self::compress_image_blocking(src, dst, preset)?;
+        Ok(pictures::cut_short(src).then(|| {
+            "This picture is cut short: its lower part is missing in the original too.".into()
+        }))
     }
 
     fn compress_gif(src: &Path, dst: &Path, preset: &str) -> NexusResult<Option<String>> {
@@ -1283,6 +1280,7 @@ impl CompressorManager {
         add(&["-map_metadata", "0"]);
         a.push(dst.to_string_lossy().into_owned());
         ffmpeg::run(&a, probe.duration, cancel, report).await?;
+        let early = ffmpeg::ends_early(probe.duration, dst).await;
 
         if std::fs::metadata(dst)?.len() >= before {
             // The original is better and smaller: never hand over a worse file.
@@ -1298,7 +1296,7 @@ impl CompressorManager {
                 ));
             }
         }
-        Ok(None)
+        Ok(early)
     }
 
     /// Packs an existing archive again, as tightly as ZIP can, without the
@@ -2665,6 +2663,23 @@ mod tests {
             display_name: None,
             preset: "balanced".into(),
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_photo_cut_half_way_gets_smaller_and_says_it_was_cut() {
+        let tmp = TempDir::new().unwrap();
+        let m = manager(&tmp);
+        let p = make_photo_like_jpeg(&tmp, 900, 700);
+        let whole = settle(&m, &m.enqueue_file(file(&p)).unwrap().id).await;
+        assert_eq!(
+            (whole.status.as_str(), whole.error_msg),
+            ("completed", None)
+        );
+        let b = std::fs::read(&p).unwrap();
+        std::fs::write(&p, &b[..b.len() / 2]).unwrap();
+        let half = settle(&m, &m.enqueue_file(file(&p)).unwrap().id).await;
+        assert_eq!(half.status, "completed");
+        assert!(half.error_msg.unwrap().contains("cut short"));
     }
 
     #[tokio::test(flavor = "multi_thread")]

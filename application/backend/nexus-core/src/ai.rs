@@ -4071,7 +4071,8 @@ impl AiManager {
             {
                 Ok(r) => r,
                 Err(e) => {
-                    let msg = friendly_ollama_error(&crate::error::whole(&e), &endpoint, &clean_model);
+                    let msg =
+                        friendly_ollama_error(&crate::error::whole(&e), &endpoint, &clean_model);
                     let _ = tx
                         .send(json!({ "type": "error", "message": msg }).to_string() + "\n")
                         .await;

@@ -247,13 +247,7 @@ pub fn write_searchable(
     pages: &[OcrPage],
     dst: &Path,
 ) -> NexusResult<(usize, usize, usize)> {
-    let mut doc = Document::load(src)
-        .map_err(|e| NexusError::Validation(format!("This PDF could not be read: {e}")))?;
-    if doc.is_encrypted() {
-        return Err(NexusError::Validation(
-            "This PDF is locked with a password.".into(),
-        ));
-    }
+    let mut doc = crate::pdf_studio::open_pdf(src)?;
     let map = doc.get_pages();
     let font = doc.add_object(dictionary! {
         "Type" => "Font",

@@ -367,18 +367,7 @@ impl PdfStudioManager {
             )));
         }
         let size_bytes = std::fs::metadata(path)?.len();
-        let doc = Document::load(path).map_err(|e| {
-            NexusError::Validation(format!(
-                "Unable to parse PDF file (corrupt or unsupported): {}",
-                e
-            ))
-        })?;
-        if doc.is_encrypted() {
-            return Err(NexusError::Validation(
-                "This PDF is password-encrypted. Please unlock it before editing in PDF Studio."
-                    .into(),
-            ));
-        }
+        let doc = open_pdf(path)?;
 
         let pages_map = doc.get_pages();
         let mut pages = Vec::with_capacity(pages_map.len());
@@ -1417,7 +1406,7 @@ fn file_stem(p: &Path) -> String {
         .to_string()
 }
 
-fn open_pdf(path: &Path) -> NexusResult<Document> {
+pub(crate) fn open_pdf(path: &Path) -> NexusResult<Document> {
     if !path.is_file() {
         return Err(NexusError::NotFound(format!(
             "{} is not there any more.",
@@ -1425,13 +1414,33 @@ fn open_pdf(path: &Path) -> NexusResult<Document> {
         )));
     }
     let doc = Document::load(path)
-        .map_err(|e| NexusError::Conversion(format!("This PDF cannot be read: {e}")))?;
+        .map_err(|_| NexusError::Conversion("This PDF is damaged, or it is not a PDF.".into()))?;
     if doc.is_encrypted() {
         return Err(NexusError::Validation(
             "This PDF is protected with a password. Save a copy without it first.".into(),
         ));
     }
+    if doc.get_pages().is_empty() {
+        return Err(NexusError::Conversion(
+            "This PDF has no pages: it is empty or damaged.".into(),
+        ));
+    }
     Ok(doc)
+}
+
+/// Every PDF says where it ends. One that does not was cut while it was copied or downloaded:
+/// what is left opens, often with empty pages.
+pub(crate) fn is_damaged(path: &Path) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+    let end = || -> std::io::Result<Vec<u8>> {
+        let mut f = std::fs::File::open(path)?;
+        let size = f.metadata()?.len();
+        f.seek(SeekFrom::Start(size.saturating_sub(4096)))?;
+        let mut b = Vec::new();
+        f.read_to_end(&mut b)?;
+        Ok(b)
+    };
+    end().is_ok_and(|b| !b.windows(5).any(|w| w == b"%%EOF"))
 }
 
 /// Text for a reader to show: plain, or UTF-16 as soon as one letter needs it.
@@ -1872,8 +1881,9 @@ fn build_lossless_assembled_pdf(
 
         let &src_page_id = pmap.get(&placement.page_number).ok_or_else(|| {
             NexusError::Validation(format!(
-                "Page {} does not exist in '{}'.",
-                placement.page_number, placement.source_path
+                "There is no page {} in {}.",
+                placement.page_number,
+                file_name(Path::new(&placement.source_path))
             ))
         })?;
 
@@ -1981,8 +1991,7 @@ fn build_lossless_assembled_pdf(
 
     out_doc.prune_objects();
     out_doc.renumber_objects();
-    out_doc
-        .save(dst_path)?;
+    out_doc.save(dst_path)?;
     Ok(())
 }
 
@@ -2436,6 +2445,29 @@ mod tests {
         doc.trailer.set("Root", cat_id);
         doc.trailer.set("Info", info_id);
         doc.save(path).unwrap();
+    }
+
+    #[test]
+    fn a_pdf_without_pages_or_cut_half_way_is_told() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("a.pdf");
+        let mut doc = Document::with_version("1.5");
+        let none = doc
+            .add_object(lopdf::dictionary! { "Type" => "Pages", "Kids" => vec![], "Count" => 0 });
+        let root = doc.add_object(lopdf::dictionary! { "Type" => "Catalog", "Pages" => none });
+        doc.trailer.set("Root", root);
+        doc.save(&p).unwrap();
+        assert!(open_pdf(&p).unwrap_err().to_string().contains("no pages"));
+        assert!(!is_damaged(&p));
+        let whole = std::fs::read(&p).unwrap();
+        std::fs::write(&p, &whole[..whole.len() - 12]).unwrap();
+        assert!(is_damaged(&p));
+        std::fs::write(&p, b"ciao").unwrap();
+        let said = open_pdf(&p).unwrap_err().to_string();
+        assert!(
+            said.contains("not a PDF") && !said.contains("parse"),
+            "{said}"
+        );
     }
 
     #[tokio::test]

@@ -476,9 +476,7 @@ async fn handle_binary_upload(
     let target = staged_dir.join(format!("{}_{}", unique_prefix, safe_name));
 
     let written: Result<u64, String> = async {
-        let mut file = tokio::fs::File::create(&target)
-            .await
-            .map_err(plain)?;
+        let mut file = tokio::fs::File::create(&target).await.map_err(plain)?;
         let mut stream = body.into_data_stream();
         let mut total = 0u64;
         while let Some(chunk) = stream.next().await {
@@ -1511,13 +1509,14 @@ async fn main() {
         match tokio::net::TcpListener::bind(SocketAddr::from((default_host, preferred_port))).await
         {
             Ok(l) => l,
-            Err(_) => match tokio::net::TcpListener::bind(SocketAddr::from((default_host, 0))).await
-            {
-                Ok(l) => l,
-                Err(e) => cannot_start(&format!(
-                    "This computer gives NEXUS no local address to show its window ({e})."
-                )),
-            },
+            Err(_) => {
+                match tokio::net::TcpListener::bind(SocketAddr::from((default_host, 0))).await {
+                    Ok(l) => l,
+                    Err(e) => cannot_start(&format!(
+                        "This computer gives NEXUS no local address to show its window ({e})."
+                    )),
+                }
+            }
         };
 
     let bound_addr = listener.local_addr().expect("bound addr");

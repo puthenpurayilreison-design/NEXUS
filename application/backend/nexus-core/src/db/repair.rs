@@ -59,7 +59,9 @@ pub fn keep_copy(db: &Path) -> NexusResult<bool> {
     // Only a sound database is copied: a damaged one must not take the place of the good copy.
     if !is_sound(&conn) {
         ask(db);
-        return Err(NexusError::Database("database disk image is malformed".into()));
+        return Err(NexusError::Database(
+            "database disk image is malformed".into(),
+        ));
     }
     let _ = std::fs::remove_file(&fresh);
     let done = conn.execute("VACUUM INTO ?1", [fresh.to_string_lossy()]);
@@ -96,10 +98,7 @@ impl Repaired {
         });
         said.push_str(&format!(
             " The damaged file is kept as {}.",
-            self.aside
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
+            self.aside.file_name().unwrap_or_default().to_string_lossy()
         ));
         said
     }
@@ -138,7 +137,10 @@ pub fn repair(db: &Path) -> NexusResult<Repaired> {
             .flatten()
             .collect();
         for (table, row) in lost {
-            conn.execute(&format!("DELETE FROM {} WHERE rowid = ?1", quoted(&table)), [row])?;
+            conn.execute(
+                &format!("DELETE FROM {} WHERE rowid = ?1", quoted(&table)),
+                [row],
+            )?;
         }
         conn.pragma_update(None, "foreign_keys", "ON")?;
         Ok(())
@@ -193,7 +195,8 @@ fn bring_over(old: &Connection, new: &Connection, done: &mut Repaired) {
             "INSERT OR REPLACE INTO {name} ({cols}) VALUES ({})",
             vec!["?"; both.len()].join(", ")
         );
-        let rows = |end: &str| rows_until_the_break(old, new, &format!("{get}{end}"), &put, both.len());
+        let rows =
+            |end: &str| rows_until_the_break(old, new, &format!("{get}{end}"), &put, both.len());
         // All of it, or nothing of it: then the rows of the copy stay as they were.
         let _ = new.execute_batch(&format!("SAVEPOINT whole; DELETE FROM {name}"));
         if rows("").is_ok() {
@@ -220,7 +223,10 @@ fn rows_until_the_break(
     let (mut get, mut put) = (old.prepare(get)?, new.prepare(put)?);
     let mut rows = get.query([])?;
     while let Some(row) = rows.next()? {
-        if let Ok(cells) = (0..n).map(|i| row.get(i)).collect::<Result<Vec<Value>, _>>() {
+        if let Ok(cells) = (0..n)
+            .map(|i| row.get(i))
+            .collect::<Result<Vec<Value>, _>>()
+        {
             let _ = put.execute(params_from_iter(cells));
         }
     }
@@ -277,7 +283,11 @@ mod tests {
             .collect();
         assert_eq!(kept.len(), 1, "the damaged file is never deleted");
         let told = db.list_notifications(5).unwrap();
-        assert!(told[0].message.contains("daily copy"), "{}", told[0].message);
+        assert!(
+            told[0].message.contains("daily copy"),
+            "{}",
+            told[0].message
+        );
     }
 
     #[test]
@@ -309,7 +319,13 @@ mod tests {
         let n = count(&db);
         assert!(n > 1800, "only {n} of 2000 rows came back");
         let mine: String = db
-            .with_conn(|c| Ok(c.query_row("SELECT value_json FROM settings WHERE key = 'k'", [], |r| r.get(0))?))
+            .with_conn(|c| {
+                Ok(
+                    c.query_row("SELECT value_json FROM settings WHERE key = 'k'", [], |r| {
+                        r.get(0)
+                    })?,
+                )
+            })
             .unwrap();
         assert_eq!(mine, "\"mine\"");
         assert!(db.with_conn(|c| Ok(is_sound(c))).unwrap());
