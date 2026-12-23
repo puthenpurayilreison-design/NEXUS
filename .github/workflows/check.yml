@@ -63,7 +63,7 @@ jobs:
             && node broken.mjs refuse && node broken.mjs slow && node twice.mjs count,transfers,live,ai && node leaks.mjs \
             && node css_order.mjs && node reach.mjs && node pieces.mjs && TABS=1 node hard.mjs plain glassmorphism-light 1000x640 && TABS=1 node hard.mjs long nexus-dark 390x844; } 2>&1 | tee -a /tmp/report/pages.txt || OK=1
           if [ -n "$PAGES" ]; then
-            command -v convert >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends imagemagick; } >/dev/null
+            command -v convert >/dev/null || bash "$GITHUB_WORKSPACE/scripts/ci/apt.sh" imagemagick
             # The shared shell and phone layout affect every route, not only the
             # module whose engine changed. Keep the real viewport in the report.
             node ui.mjs 1440x900,1024x700,390x844 > /tmp/report/ui.txt 2>&1 || OK=1
@@ -118,8 +118,7 @@ jobs:
           SUITES: ${{ steps.what.outputs.SUITES }}
         run: |
           set -o pipefail
-          sudo apt-get update -q >/dev/null
-          sudo apt-get install -yq --no-install-recommends poppler-utils imagemagick ffmpeg >/dev/null
+          bash scripts/ci/apt.sh poppler-utils imagemagick ffmpeg
           pkill -f scripts/demo.mjs || true
           export CARGO_TARGET_DIR=/tmp/target; mkdir -p /tmp/target/debug; cp /tmp/engine/nexus-host /tmp/target/debug/
           bash scripts/ci/browser_e2e.sh "$PWD" "$SUITES" 2>&1 | tee /tmp/report/suites.txt

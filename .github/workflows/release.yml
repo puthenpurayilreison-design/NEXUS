@@ -135,8 +135,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: install wine, xvfb, mingw-w64
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends wine64 xvfb mingw-w64 procps
+          bash scripts/ci/apt.sh wine64 xvfb mingw-w64 procps
       - name: rustup windows-gnu target
         run: rustup target add x86_64-pc-windows-gnu
       - name: build debug host for windows-gnu
@@ -184,8 +183,7 @@ jobs:
           node-version: 24
       - name: install system deps
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils imagemagick ffmpeg
+          bash scripts/ci/apt.sh poppler-utils imagemagick ffmpeg
       - name: frontend build (fresh web-bundle) + playwright chromium fallback
         working-directory: application/frontend
         shell: bash
@@ -459,8 +457,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: install wine, xvfb, mingw-w64
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends wine64 xvfb mingw-w64 procps
+          bash scripts/ci/apt.sh wine64 xvfb mingw-w64 procps
       - uses: actions/download-artifact@v8
         with:
           name: NEXUS-Windows-${{ env.V }}

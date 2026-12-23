@@ -14,4 +14,6 @@ ok(s.speed_limit_kbps === 750 && s.vault_auto_lock_minutes === 9 && s.animation_
 const three = await open('#qr'); s = await now(); ok(s.theme === 'light' && s.speed_limit_kbps === 750, 'three: opening a page changes nothing', JSON.stringify([s.theme, s.speed_limit_kbps])); await three.close();
 // Several switches in one breath: all of them arrive.
 await one.bringToFront(); for (const id of ['settings-motion-fluid', 'settings-reduced-motion', 'settings-dynamic-island']) await one.getByTestId(id).evaluate((e) => e.click()); ok(await soon(async () => { const x = await now(); return x.reduced_motion === true && x.dynamic_island === false && x.animation_intensity === 'fluid'; }), 'three switches in one breath', JSON.stringify(await now().then((x) => [x.reduced_motion, x.dynamic_island, x.animation_intensity])));
+// A choice and at once another page: the choice counts all the same.
+await one.getByTestId('settings-motion-subtle').evaluate((e) => { e.click(); location.hash = '#qr'; }); ok(await soon(async () => (await now()).animation_intensity === 'subtle'), 'a choice made while leaving the page', (await now()).animation_intensity);
 await rpc('settings_reset'); await b.close(); console.log(`\n${pass} ok, ${fail} failed`); process.exit(fail ? 1 : 0);

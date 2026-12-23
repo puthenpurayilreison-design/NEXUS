@@ -459,6 +459,8 @@ export function SegmentedGlassBar<T extends string>({
   const [hoveredId, setHoveredId] = useState<T | null>(null);
   const [pendingVal, setPendingVal] = useState<T | null>(value);
   const switchTimerRef = useRef<number | null>(null);
+  /** A choice made and not yet told to the page. */
+  const owed = useRef<(() => void) | null>(null);
 
   // ---- v2 drag-to-switch spring system (refs only — zero re-render per frame) ----
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -818,9 +820,8 @@ export function SegmentedGlassBar<T extends string>({
 
   useEffect(() => {
     return () => {
-      if (switchTimerRef.current !== null) {
-        window.clearTimeout(switchTimerRef.current);
-      }
+      // A page closed right after a choice: the choice counts all the same.
+      owed.current?.();
     };
   }, []);
 
@@ -850,19 +851,23 @@ export function SegmentedGlassBar<T extends string>({
       window.clearTimeout(switchTimerRef.current);
       switchTimerRef.current = null;
     }
-    // The choice counts from the next painted frame: the pill has moved, and what
-    // it changes on the page has settled before a hand can reach another button.
+    // The choice counts from the next painted frame, when the pill has moved. Whatever is pressed before that
+    // comes after it: on a slow computer this choice arrived second and undid the one made next.
     let mine = 0;
     const commit = () => {
+      for (const k of ['keydown', 'pointerdown', 'click']) window.removeEventListener(k, next, true);
       if (switchTimerRef.current !== mine) return; // a newer choice took its place
       window.clearTimeout(switchTimerRef.current);
       switchTimerRef.current = null;
-      window.removeEventListener('keydown', commit, true);
+      owed.current = null;
       onChangeRef.current(nextId);
     };
+    // The click that ends a drag on this same strip is not a new action.
+    const next = (e: Event) => { if (e.type === 'keydown' || !containerRef.current?.contains(e.target as Node)) commit(); };
     mine = switchTimerRef.current = window.setTimeout(commit, 48);
+    owed.current = commit;
     requestAnimationFrame(() => requestAnimationFrame(commit)); // the timer is for a hidden window
-    window.addEventListener('keydown', commit, true);
+    for (const k of ['keydown', 'pointerdown', 'click']) window.addEventListener(k, next, true);
   };
 
   // ---- pointer drag-to-switch ----
