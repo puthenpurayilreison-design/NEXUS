@@ -17,7 +17,8 @@ html:not([data-nexus-theme='gold']) .nx-player-film .nx-pl-main button:hover { b
 
 /* ---- digits ---- */
 .nx-roll { font-variant-numeric: tabular-nums; white-space: pre; }
-.nx-digit { position: relative; display: inline-block; clip-path: inset(6% 0); -webkit-text-fill-color: transparent; }
+/* No shadow on a digit that rolls: its cell cut it, and a faint square stayed around every figure. */
+.nx-digit { text-shadow: none; position: relative; display: inline-block; clip-path: inset(6% 0); -webkit-text-fill-color: transparent; }
 .nx-digit::before { content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9'; position: absolute; inset: 0 auto auto 0; white-space: pre; -webkit-text-fill-color: currentColor; transform: translateY(calc(var(--d) * -1lh)); transition: transform 620ms var(--nx-snap, var(--e-out)); }
 html[data-user-motion-off='true'] .nx-digit::before { transition: none; }
 

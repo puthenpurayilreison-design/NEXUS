@@ -138,7 +138,7 @@ export function turnText(c: Count): string | null {
     return n === null ? null : n === 0 ? 'No more lessons before' : `${n} ${n === 1 ? 'day' : 'days'} of lessons left`;
   }
   if (!c.turns) return null;
-  return c.category === 'anniversary' ? `${ordinal(c.turns)} anniversary` : c.category === 'birthday' ? `Turns ${c.turns}` : null;
+  return c.category === 'anniversary' ? `${ordinal(c.turns)} anniversary` : c.category === 'birthday' ? `Turns\u00a0${c.turns}` : null;
 }
 
 /* ---- one clock ---- */

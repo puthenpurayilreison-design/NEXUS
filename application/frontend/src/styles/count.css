@@ -239,6 +239,7 @@ html[data-user-motion-off='true'] .nc-scene *, .nc[data-still='true'] .nc-scene 
   .nc-card[data-lead] .nc-clock[data-last='true'] [data-part='t'] b { font-size: 44px; }
   .nc-card[data-lead] .nc-clock [data-part='t'] { gap: 9px; }
   .nc-card[data-lead] .nc-scene[data-large='true'] > svg { inset: auto 0 0 auto; height: 58%; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .nc-card[data-lead] .nc-scene[data-large='true'][data-world='hourglass'] :is(.nc-shot, .nc-world) > svg { inset: auto 0 0 auto; height: 58%; }
   .nc-first > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container ncfull (max-width: 620px) {
@@ -294,6 +295,8 @@ html[data-user-motion-off='true'] .nc-wish { animation: none; }
 /* ---- scenes in 3D (tool3d/voyage.ts, hourglass.ts) ---- */
 .nc-shot, .nc-world { position: absolute; inset: 0; }
 .nc-shot > svg, .nc-world > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Without 3D, and while it loads: the whole drawing at the right, as tall as the card. It used to fill the width, and the clock was cut in half. */
+.nc-scene[data-large='true'][data-world='hourglass'] :is(.nc-shot, .nc-world) > svg { inset: 0 0 0 auto; width: auto; aspect-ratio: 5 / 3; }
 .nc-shot .nc-back { animation: dc-in 320ms ease-out; }
 .nc-scene[data-world='voyage']::after { background: linear-gradient(90deg, rgba(4, 24, 42, 0.74), rgba(4, 24, 42, 0.22) 52%, transparent 74%); }
 .nc-scene[data-world='hourglass']::after { background: linear-gradient(90deg, color-mix(in srgb, var(--c0) 66%, transparent), transparent 52%); }
