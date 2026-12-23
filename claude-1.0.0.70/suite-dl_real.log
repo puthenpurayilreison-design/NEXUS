@@ -1,0 +1,27 @@
+  ok   empty state
+  ok   four links
+     clip360.mp4:downloading missing.zip:failed canzone.mp3:completed clip720.mp4:downloading
+  ok   four rows, two at once
+     clip360.mp4 | 64.0 KB of 680.3 KB, 33.3 KB/s, 18 s left  //  missing.zip | Network error: Server returned HTTP 404 Not Found  //  canzone.mp3 | 156.8 KB, 127.0.0.1  //  clip720.mp4 | 5.1 MB of 10.8 MB, 1.7 MB/s, 3 s left
+  ok   pause
+  ok   resume goes on from there
+  ok   a wrong link says why
+  ok   stop
+  ok   a stopped one starts again
+  ok   finished
+  ok   fingerprint matches
+  ok   and a wrong one is refused
+  ok   delete sends it to the bin
+  ok   button says Schedule
+  ok   scheduled
+  ok   start now
+     javascript:void(window.open('http://127.0.0.1:4173/capture?url='+encodeURIComponent(location.href),'_blank','noopener'))
+  ok   bookmark address
+  ok   page of the button
+  ok   the open window shows the link
+  ok   and waits for a click
+  ok   other addresses are refused
+  ok   a picture of another page cannot send links
+
+21 ok, 0 failed
+
