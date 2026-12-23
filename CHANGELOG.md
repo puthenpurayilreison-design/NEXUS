@@ -4,7 +4,56 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.70 (attuale)
+## 1.0.0.71 (attuale)
+
+Meno attese, meno sorprese, e la stessa cura in ogni tema. Prima di scrivere una riga: misure, ricerca e un elenco di quello che non andava.
+
+### Più svelto
+
+- **Cambiare strumento blocca la finestra il 45% in meno.** A ogni clic il browser rimisurava tutta la pagina più volte (barra laterale, linguette, numeri, barra del telefono nascosta): ora le misure si leggono quando cambiano davvero. Il clic peggiore passa da 384 a 264 ms.
+- **La Home compare prima (16%)** e a riposo lavora il 21% in meno. Living Art, crediti e logo arrivano dopo la prima schermata; la lente del vetro si calcola solo nel tema Glassmorphism.
+- Misurato con Chrome e il processore rallentato quattro volte, tre prove per versione, mediana. Su un PC vero i tempi sono più bassi, il rapporto è quello.
+
+### Lascia un file dove vuoi
+
+- **Su qualsiasi pagina** NEXUS chiede cosa farne: togliere lo sfondo, convertire, fare un PDF, rimpicciolire, nascondere i dati, inviare. Vale anche per i link.
+- Prima, su 11 pagine su 19, il file si apriva al posto di NEXUS.
+
+### Tornare indietro, e la tastiera
+
+- **Indietro e avanti:** i pulsanti laterali del mouse e Alt+← / Alt+→ vanno alla pagina di prima. Sotto una finestra aperta non si muove niente, così quello che hai scritto non si perde.
+- **Ctrl+1…9** apre i primi nove strumenti, **Ctrl+,** le impostazioni, **?** mostra tutte le scorciatoie (si trovano anche con Ctrl+K).
+- Nei gruppi di scelte (temi, scene, tipi di QR…) Tab entra una volta sola e le frecce passano da una all'altra.
+
+### La finestra di Windows
+
+- **Avanzamento sul pulsante della barra delle applicazioni** mentre qualcosa scarica, converte, comprime o si invia, anche con la finestra ridotta a icona.
+- **Se la parte che disegna la pagina si blocca, NEXUS la riapre da solo.** Prima restava una finestra vuota.
+- Ridotta a icona da 20 secondi, la pagina restituisce la memoria che può. Promemoria e conti continuano.
+- **Chiudere la finestra durante un invio non lo interrompe più:** NEXUS finisce e poi si chiude.
+
+### Un nome solo
+
+- Ogni pagina si chiama come nella barra laterale, con la stessa icona. Se cambi il nome in Settings › Sidebar cambia anche il titolo.
+
+### Difetti corretti
+
+- Con **Apple Classic** la finestra si apriva nei colori di Glassmorphism; anche altri tre temi partivano con un colore sbagliato.
+- In **Apple Classic chiaro** le voci scelte erano bianche su bianco: impostazioni, liste e alcuni pulsanti ora si vedono.
+- Dieci disegni nelle pagine vuote arrivavano dall'angolo e uno restava lì.
+- NX COUNT: senza 3D l'orologio della scuola era tagliato a metà; attorno alle cifre che girano restava un riquadro scuro.
+- Il menu «…» spariva da sotto il mouse quando la riga si spostava: ora la segue.
+- Un file convertito in un attimo non riceveva la bandierina.
+- I pulsanti chiari avevano una forma diversa da quelli colorati accanto.
+- Il tasto T nel Poster Studio era scritto sul pulsante e non faceva niente.
+- Nessun testo sotto gli 11 px.
+
+### Accessibilità e sicurezza
+
+- Il controllo automatico (axe, WCAG 2.2 AA e buone pratiche) non trova più niente su nessuna delle 19 pagine; prima ogni pagina ne aveva almeno tre.
+- L'app installata non può più essere messa dentro la pagina di un altro sito: il permesso serviva solo alle anteprime.
+
+## 1.0.0.70
 
 L'aggiornamento più grande finora: un modulo nuovo, **NX COUNT**, i **DOCUMENTS** dentro il Private Vault, i **widget** nella Home, i file chiusi che si aprono **ovunque**, il Cleaner che libera spazio subito, crediti nello spazio e materiali nuovi in tutta l'app. La 1.0.0.70 non è uscita da sola: è tutta qui.
 

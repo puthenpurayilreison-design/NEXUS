@@ -11,6 +11,13 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
 
 ## Dove siamo
 
+- **1.0.0.71 (Claude), branch locale `work-71`, parte dopo la consegna della 1.0.0.70.** Richiesta di Reison: ricerca profonda, poi NEXUS migliore in tutto, con misure. Il dettaglio è in `CHANGELOG.md`.
+  - Regole nate da qui: niente `offsetWidth`/`getBoundingClientRect` in un `useLayoutEffect` che parte a ogni clic, si usa `ResizeObserver` (parla da solo prima dell'immagine); `pointer-events: none` si eredita, su una pagina intera costa il ricalcolo di tutto; una posizione (`transform`) e un'animazione con `transform` mai sullo stesso `<g>` (`qa/shaders.mjs` controlla); la pagina ascolta i file lasciati su `document`, solo `DropAnywhere` su `window`.
+  - Il titolo di una pagina si scrive con `PageHead` o `PageTitle` (`components/PageHead.tsx`), mai a mano.
+  - `index.html` ha i colori d'avvio degli 8 temi: se cambi un tema, `qa/access.mjs` dice se non sono più uguali. L'impronta di quello script è nel motore: cambiato `index.html`, il motore va ricompilato.
+  - Prove nuove: `drops`, `menu`, `access` (11), e `windows-window.yml` che apre la finestra su un Windows vero con WebView2.
+  - Non provato: un PC vero con scheda grafica, la barra delle applicazioni vista a occhio.
+
 - **23 dicembre, notte, 1.0.0.70:** la corsa di `dbc4578` e stata interrotta dal limite di 85 minuti (Living Art ripetuta), nessuna prova rossa alla fine. In `files_real` pero il menu «…» si chiudeva da solo quando la riga si spostava: ora segue il suo pulsante (`ActionMenu.tsx`, prova `qa/menu.mjs`). Limite portato a 130 minuti; al primo tentativo fallito ora si legge cosa e fallito.
 
 - **23 dicembre, 1.0.0.70:** sulla corsa di `06d1a8b` era rossa solo la prova `next` («a flag where it landed»): un file pronto prima che l'elenco lo mostrasse al lavoro non riceveva la bandierina. Corretto in `useLanded` (`components/sea.tsx`), che ora guarda anche quando il lavoro è stato avviato. Provato qui senza e con la correzione: 0 e 1.
