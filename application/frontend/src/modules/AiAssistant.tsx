@@ -1,7 +1,7 @@
 /** NEXUS AI page: list of conversations, the chat, the box to write in, and the settings of the AI. */
 import { Busy } from '../components/sea';
 import { PageTitle } from '../components/PageHead';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SPRING } from '../utils/motion';
 import { HumanizeDialog } from './HumanizeDialog';
 import { useHandoff } from '../utils/handoff';
@@ -27,7 +27,8 @@ import {
   isDeterministicLocalQuery,
   LiveOmniExecution,
   nexusAiStore,
-  useNexusAiStore,
+  useNexusAiPart,
+  useNexusAiRest,
 } from '../api/aiService';
 import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
 import { ActionMenu } from '../components/ActionMenu';
@@ -114,8 +115,25 @@ const Proof: React.FC<{ metadata?: OmniMessageMetadata | null; live?: LiveOmniEx
 
 type Page = 'model' | 'myai' | 'memory' | 'tools';
 
+/** Where the message is written. It alone follows every letter. */
+const Draft: React.FC<{ box: React.RefObject<HTMLTextAreaElement | null>; placeholder: string; onPaste: React.ClipboardEventHandler<HTMLTextAreaElement>; onKeyDown: React.KeyboardEventHandler<HTMLTextAreaElement> }> = ({ box, placeholder, onPaste, onKeyDown }) => {
+  const text = useNexusAiPart((s) => s.composerText);
+  // As high as what is written, up to eight lines.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = '44px';
+    if (!text) return; // nothing written: nothing to measure
+    el.style.height = `${Math.min(200, Math.max(44, el.scrollHeight))}px`;
+  }, [text, box]);
+  return <textarea ref={box} data-testid="ai-composer-input" rows={1} value={text} aria-label="Your message" placeholder={placeholder} onChange={(e) => nexusAiStore.setComposerText(e.target.value)} onPaste={onPaste} onKeyDown={onKeyDown} />;
+};
+const SendButton: React.FC<{ can: (text: string) => boolean; onClick: () => void }> = ({ can, onClick }) => (
+  <button type="button" className="ai-send" data-testid="ai-send-btn" aria-label="Send" title="Send" disabled={!useNexusAiPart((s) => can(s.composerText))} onClick={onClick}><ArrowUp size={20} /></button>
+);
+
 export const AiAssistant: React.FC<Props> = ({ notify }) => {
-  const ai = useNexusAiStore();
+  const ai = useNexusAiRest();
 
   const still = isMotionDisabled();
   const [listOpen, setListOpen] = useState(() => window.innerWidth > 1180);
@@ -263,16 +281,6 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     }
   };
 
-  // Smooth auto-height composer resize (40px rest -> 144px max)
-  useEffect(() => {
-    const el = composerRef.current;
-    if (!el) return;
-    el.style.height = '44px';
-    if (!ai.composerText) return; // nothing written: nothing to measure
-    const next = Math.min(200, Math.max(44, el.scrollHeight));
-    el.style.height = `${next}px`;
-  }, [ai.composerText]);
-
   const isAutoRouting = ai.config.routing_mode !== 'manual';
   // NEXUS AI answers only with the model on this computer; your AI services are in Agent AI.
 
@@ -311,22 +319,14 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     return Boolean(ai.status?.models.some((m) => m.capabilities.supports_thinking));
   }, [ai.status, isAutoRouting, selectedModel]);
 
-  const canSendCurrentDraft = useMemo(() => {
-    const hasContent =
-      Boolean(ai.composerText.trim()) || ai.pendingAttachments.length > 0;
-    if (!hasContent || ai.uploadingAttachment) return false;
-    if (selectedModel || hasEnabledFallback) return true;
-    return (
-      ai.pendingAttachments.length === 0 &&
-      isDeterministicLocalQuery(ai.composerText)
-    );
-  }, [
-    ai.composerText,
-    ai.pendingAttachments.length,
-    ai.uploadingAttachment,
-    selectedModel,
-    hasEnabledFallback,
-  ]);
+  const answers = Boolean(selectedModel || hasEnabledFallback), withFiles = ai.pendingAttachments.length;
+  const canSend = useCallback(
+    (text: string): boolean => {
+      if ((!text.trim() && !withFiles) || ai.uploadingAttachment) return false;
+      return answers || (withFiles === 0 && isDeterministicLocalQuery(text));
+    },
+    [answers, withFiles, ai.uploadingAttachment]
+  );
 
   const filteredConversations = useMemo(() => {
     const q = convSearch.trim().toLowerCase();
@@ -361,7 +361,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   };
 
   const handleSend = async () => {
-    if (ai.generating || !canSendCurrentDraft) return;
+    if (ai.generating || !canSend(nexusAiStore.getSnapshot().composerText)) return;
     stickToBottomRef.current = true;
     try {
       await nexusAiStore.sendMessage();
@@ -527,7 +527,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
               actions={[
                 { id: 'settings', label: 'Settings', icon: SlidersHorizontal, run: () => setConfigOpen(true) },
                 { id: 'myai', label: 'My AIs', icon: KeyRound, run: () => { setConfigTab('myai'); setConfigOpen(true); } },
-                { id: 'humanize', label: 'Humanize text', icon: PenLine, run: () => setHumanize(ai.composerText) },
+                { id: 'humanize', label: 'Humanize text', icon: PenLine, run: () => setHumanize(nexusAiStore.getSnapshot().composerText) },
                 { id: 'get', label: 'Get a model', icon: HardDriveDownload, run: () => setPullModalOpen(true) },
                 { id: 'look', label: 'Look for Ollama again', icon: RotateCcw, run: () => void nexusAiStore.refreshStatus() },
                 ...(selectedModel && !ai.generating ? [selectedModel.loaded
@@ -668,11 +668,11 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                   ...(supportsVision ? [{ id: 'picture', label: 'Picture', icon: ImagePlus, run: () => imageInputRef.current?.click() }] : []),
                 ]}
               />
-              <textarea ref={composerRef} data-testid="ai-composer-input" rows={1} value={ai.composerText} aria-label="Your message" placeholder={selectedModel || hasEnabledFallback ? 'Ask something' : 'Write a calculation'} onChange={(e) => nexusAiStore.setComposerText(e.target.value)} onPaste={handleComposerPaste} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }} />
-            <button type="button" className="nx-icon-btn" data-testid="ai-humanize" aria-label="Humanize" title="Humanize" onClick={()=>setHumanize(ai.composerText)}><PenLine size={17}/></button>
+              <Draft box={composerRef} placeholder={answers ? 'Ask something' : 'Write a calculation'} onPaste={handleComposerPaste} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }} />
+            <button type="button" className="nx-icon-btn" data-testid="ai-humanize" aria-label="Humanize" title="Humanize" onClick={()=>setHumanize(nexusAiStore.getSnapshot().composerText)}><PenLine size={17}/></button>
               {ai.generating
                 ? <button type="button" className="ai-send" data-testid="ai-stop-btn" aria-label="Stop" title="Stop" onClick={() => nexusAiStore.stopGeneration()}><Square size={14} fill="currentColor" /></button>
-                : <button type="button" className="ai-send" data-testid="ai-send-btn" aria-label="Send" title="Send" disabled={!canSendCurrentDraft} onClick={() => void handleSend()}><ArrowUp size={20} /></button>}
+                : <SendButton can={canSend} onClick={() => void handleSend()} />}
             </div>
           </div>
         </div>

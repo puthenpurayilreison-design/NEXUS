@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { Calculator, CornerDownLeft, File, Globe, Hourglass, KeyRound, Link2, Lock, Moon, Orbit, QrCode, Ruler, Search, Sparkles, Trash2, Keyboard } from 'lucide-react';
 import type { GlobalSearchHit, ModuleId } from '../types/nexus';
 import { copyTextToClipboard, nexusRpc } from '../api/client';
@@ -61,13 +61,17 @@ export const Spotlight: React.FC<{
   const [hits, setHits] = useState<GlobalSearchHit[]>([]);
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  /** First the lines that are seen, so that the window opens at once; the ones below a moment later. */
+  const [whole, setWhole] = useState(false);
 
   useEffect(() => {
-    if (open) {
-      setQuery('');
-      setHits([]);
-      setAt(0);
-    }
+    if (!open) return undefined;
+    setQuery('');
+    setHits([]);
+    setAt(0);
+    setWhole(false);
+    const t = window.setTimeout(() => startTransition(() => setWhole(true)), 240);
+    return () => window.clearTimeout(t);
   }, [open]);
 
   useEffect(() => {
@@ -228,7 +232,7 @@ export const Spotlight: React.FC<{
               Nothing matches “{query.trim()}”.
             </p>
           ) : (
-            entries.map((e, i) => (
+            entries.slice(0, whole || current > 7 ? undefined : 9).map((e, i) => (
               <React.Fragment key={e.key}>
                 {(i === 0 || entries[i - 1].group !== e.group) && <div className="nx-spot-group">{e.group}</div>}
                 <button

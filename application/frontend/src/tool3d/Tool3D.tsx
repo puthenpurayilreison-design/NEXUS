@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ToolData, ToolId, ToolWorld } from './list';
 import { TOOL_WORLDS } from './list';
 import { isCalm, isMotionDisabled } from '../utils/motion';
+import { CardClock, Pacer } from '../utils/pace';
+import { cardWish } from '../utils/power';
 import { drawnByProcessor, webgl2Available } from '../livingArt/nvt/nvt3d/nvt3dEngine';
 
 /**
@@ -98,8 +100,6 @@ interface Props<K extends ToolId> {
 
 /** A graphics card that was taken away (sleep, a new driver, another screen) is asked for again, this many times. */
 const AGAIN = 2;
-/** Sharpness goes down in these steps before the 3D is given up. */
-const SHARP = [1, 0.8, 0.62, 0.48];
 
 export function Tool3D<K extends ToolId>({ id, data, className = '', testId, children, keep = false, onReady }: Props<K>): React.ReactElement {
   const box = useRef<HTMLDivElement>(null);
@@ -128,17 +128,16 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
     if (!works || !cv || !el) return undefined;
     const me = Symbol(id);
     claim(me);
-    let over = false, raf = 0, last = 0, asked = 0, t = 0, seen = true, slow = 0, frames = 0, back = 0, freed = false;
-    // How often this screen asks for a picture: the shortest waits of late. Pictures are drawn at every one of them, or at
-    // every second or third, never at an uneven mix: that is what the eye sees as a stutter.
-    const waits: number[] = [];
-    let refresh = 1000 / 60, skipped = 0, level = 0, heavy = 0, counted = 0;
+    let over = false, raf = 0, last = 0, t = 0, seen = true, slow = 0, frames = 0, back = 0, freed = false, softer = false;
+    // At every picture of the screen, or at every second or third, and as sharp as this computer can take (utils/pace.ts).
+    const pacer = new Pacer();
     let end = (): void => undefined;
     const p = { x: 0, y: 0, tx: 0, ty: 0, inside: false };
     void (async () => {
       const [THREE, { makeKit }, { default: build }] = await Promise.all([import('three'), import('../livingArt/worlds/kit'), TOOL_WORLDS[id]()]);
       if (over) return;
-      const renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, powerPreference: 'low-power' });
+      const renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, powerPreference: cardWish() });
+      const clock = new CardClock(renderer.getContext() as WebGL2RenderingContext);
       renderer.debug.checkShaderErrors = import.meta.env.DEV;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.shadowMap.enabled = true;
@@ -158,6 +157,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
         freed = true;
         cv.removeEventListener('webglcontextlost', lost);
         kit.close();
+        clock.close();
         renderer.dispose();
         renderer.forceContextLoss();
       };
@@ -172,7 +172,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
         const w = el.clientWidth, h = el.clientHeight;
         if (w < 8 || h < 8) return;
         const most = world.maxPixels ? Math.sqrt(world.maxPixels / (w * h)) : 2;
-        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1, most) * SHARP[level]);
+        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1, most) * pacer.sharp);
         renderer.setSize(w, h, false);
         world.camera.aspect = w / h;
         world.camera.updateProjectionMatrix();
@@ -181,37 +181,22 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
       const frame = (now: number): void => {
         raf = 0;
         if (over || owner !== me || !seen || document.hidden) return;
-        if (asked && now - asked > 3.5) {
-          waits.push(now - asked);
-          if (waits.length > 40) waits.shift();
-          refresh = Math.min(...waits);
-        }
-        asked = now;
-        const raw = last ? (now - last) / 1000 : 1 / 60;
-        // A fast screen asks more often than the eye needs; a calm app half as often again.
-        const every = Math.max(1, Math.round(1000 / Math.min(world.fps ?? 60, isCalm() ? 30 : 60) / refresh));
-        if (last && (skipped += 1) < every && raw < (every - 0.5) * refresh / 1000) {
+        // A calm app is content with half; a scene can say that so many are enough.
+        if (!pacer.turn(now, isCalm() ? 30 : world.fps)) {
           raf = requestAnimationFrame(frame);
           return;
         }
-        skipped = 0;
+        const raw = last ? (now - last) / 1000 : pacer.due / 1000;
         last = now;
         const dt = Math.min(0.05, raw);
         t += dt;
         frames += 1;
-        // Every second picture late, for most of a second: less sharp, a little at a time, before anything else is given up.
-        if (frames > 12 && raw < 0.5) {
-          counted += 1;
-          if (raw > Math.max(0.024, every * refresh * 0.00145)) heavy += 1;
-          if (counted === 45) {
-            if (heavy > 22 && level < SHARP.length - 1) {
-              level += 1;
-              world.ease?.(SHARP[level]);
-              el.dataset.sharp = String(SHARP[level]);
-              fit();
-            }
-            counted = heavy = 0;
-          }
+        // Before the drawing: another size empties the canvas.
+        if (softer) {
+          softer = false;
+          world.ease?.(pacer.sharp);
+          el.dataset.sharp = String(pacer.sharp);
+          fit();
         }
         // Under 16 pictures a second for two and a half seconds: this computer has better things to do.
         if (frames > 4) slow = raw > 0.06 ? slow + raw : Math.max(0, slow - raw * 2);
@@ -227,14 +212,19 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
         const k = 1 - Math.exp(-7 * dt);
         p.x += (p.tx - p.x) * k;
         p.y += (p.ty - p.y) * k;
+        const from = performance.now();
         const go = world.update({ dt, t, px: p.x, py: p.y, inside: p.inside, light: document.documentElement.dataset.theme === 'light' }, live.current);
+        clock.begin();
         renderer.render(world.scene, world.camera);
+        clock.end();
+        softer = pacer.drew(performance.now() - from, clock.read());
         const still = Math.abs(p.tx - p.x) + Math.abs(p.ty - p.y) < 0.004;
         if (go || !still) raf = requestAnimationFrame(frame);
       };
       const start = (): void => {
         if (raf || over) return;
-        last = asked = skipped = 0;
+        last = 0;
+        pacer.rest();
         raf = requestAnimationFrame(frame);
       };
       wake.current = start;
@@ -261,6 +251,8 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
       hand.addEventListener('pointerdown', press);
       const ro = new ResizeObserver(() => {
         fit();
+        // Another size empties the canvas: filled again before the screen is shown.
+        if (frames) renderer.render(world.scene, world.camera);
         start();
       });
       ro.observe(el);

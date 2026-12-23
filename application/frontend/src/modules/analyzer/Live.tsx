@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { FullSystemSnapshot } from '../../types/nexus';
 import { formatBytes } from '../../api/client';
 import { isCalm, isMotionDisabled } from '../../utils/motion';
+import { Pacer } from '../../utils/pace';
 import { programName, tidyModel } from '../../utils/hardware';
 import { LiveMap, type Bubble } from './liveMap';
 
@@ -28,13 +29,15 @@ export const Live: React.FC<{ s: FullSystemSnapshot }> = ({ s }) => {
       if (isMotionDisabled()) m.frame(0);
     });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-nexus-theme'] });
-    // Thirty pictures a second are enough for this; ten when nobody is there, none when it is hidden.
+    // Sixty pictures a second, at even steps of this screen; ten when nobody is there, none when it is hidden.
+    const pacer = new Pacer();
     const run = (now: number) => {
       raf = requestAnimationFrame(run);
-      const gap = now - last;
-      if (gap < (isCalm() ? 98 : 31) || isMotionDisabled() || document.hidden) return;
+      if (isMotionDisabled() || document.hidden || !pacer.turn(now, isCalm() ? 10 : 60)) return;
+      const from = performance.now(), gap = last ? now - last : pacer.due;
       last = now;
       m.frame(Math.min(0.1, gap / 1000));
+      pacer.drew(performance.now() - from, null);
     };
     raf = requestAnimationFrame(run);
     return () => {

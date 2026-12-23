@@ -194,7 +194,7 @@ const hourglass: ToolBuilder<WaitData> = async (kit, first) => {
     camera,
     exposure: 1.05,
     maxPixels: 1_300_000,
-    fps: 30,
+    fps: 60,
     resize(w, h) {
       const a = w / h;
       // On a small card it stands in the lower right corner, beside the words.

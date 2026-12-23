@@ -122,13 +122,11 @@ export const LinkStage: React.FC<LinkStageProps> = ({
   /** The shelf leans a little toward the hand. */
   const lean = (e: React.PointerEvent<HTMLElement>) => {
     if (still || compact || e.pointerType === 'touch') return;
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--px', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
-    e.currentTarget.style.setProperty('--py', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+    const r = e.currentTarget.getBoundingClientRect(), row = e.currentTarget.querySelector<HTMLElement>('.md-fan-row');
+    if (row) row.style.transform = `rotateY(${((((e.clientX - r.left) / r.width) * 2 - 1) * 5).toFixed(2)}deg) rotateX(${((((e.clientY - r.top) / r.height) * 2 - 1) * -3).toFixed(2)}deg)`;
   };
   const rest = (e: React.PointerEvent<HTMLElement>) => {
-    e.currentTarget.style.removeProperty('--px');
-    e.currentTarget.style.removeProperty('--py');
+    e.currentTarget.querySelector<HTMLElement>('.md-fan-row')?.style.removeProperty('transform');
   };
 
   return (

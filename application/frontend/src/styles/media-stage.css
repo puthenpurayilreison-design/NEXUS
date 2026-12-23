@@ -7,7 +7,6 @@
 .md-stage {
   position: relative; isolation: isolate; display: flex; flex-direction: column; padding: 18px 22px 16px; border-radius: var(--r-lg);
   background-color: var(--media-stage-surface); box-shadow: inset 0 0 0 1px var(--solid-card-border), 0 24px 48px -32px rgba(4, 10, 28, 0.5);
-  transition: --lamp-a var(--d-4) ease, --lamp-b var(--d-4) ease;
   --card-face: #1a1e29; --card-line: rgba(255, 255, 255, 0.13); --card-drop: rgba(0, 0, 0, 0.55);
 }
 [data-theme='light'] .md-stage { --card-face: #ffffff; --card-line: rgba(15, 23, 42, 0.08); --card-drop: rgba(30, 41, 75, 0.26); }
@@ -15,7 +14,8 @@
 [data-nexus-theme='gold'][data-theme='light'] .md-stage { --card-face: #fffcf4; --card-line: rgba(138, 104, 36, 0.16); }
 
 /* One light, high behind the shelf. */
-.md-lamp { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none; opacity: 0.55; transition: opacity var(--d-4) ease;
+/* The colour passes over softly where it is seen, not on the stage: from there it was worked out again for everything inside. */
+.md-lamp { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none; opacity: 0.55; transition: opacity var(--d-4) ease, --lamp-a var(--d-4) ease;
   background: radial-gradient(40% 66% at 50% 34%, color-mix(in srgb, var(--lamp-a) 24%, transparent), transparent 100%); }
 .md-stage[data-lamp='on'] .md-lamp { opacity: 1; }
 .md-stage[data-compact='true'] .md-lamp { opacity: 0.35; }
@@ -27,9 +27,9 @@
 .md-stage[data-compact='true'] .md-stage-scene { margin-block: 6px; pointer-events: none; }
 .md-scene { height: 212px; }
 .md-fan { height: 176px; margin-bottom: -26px; perspective: 900px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
-.md-fan-row { position: relative; width: 100%; height: calc(100% - 26px); display: grid; grid-template: 100% / 100%; place-items: center; transform-style: preserve-3d; transform: rotateY(calc(var(--px, 0) * 5deg)) rotateX(calc(var(--py, 0) * -3deg)); transition: transform var(--d-4) var(--e-out); }
+.md-fan-row { position: relative; width: 100%; height: calc(100% - 26px); display: grid; grid-template: 100% / 100%; place-items: center; transform-style: preserve-3d; transition: transform var(--d-4) var(--e-out); }
 .md-card {
-  grid-area: 1 / 1; position: relative; display: grid; place-items: center; overflow: hidden; will-change: transform;
+  grid-area: 1 / 1; position: relative; display: grid; place-items: center; overflow: hidden; will-change: transform; transition: --lamp-a var(--d-4) ease, --lamp-b var(--d-4) ease;
   background: radial-gradient(130% 105% at calc(50% + var(--i) * -18%) 118%, color-mix(in srgb, var(--lamp-a) 78%, transparent), transparent 74%), radial-gradient(110% 80% at calc(50% + var(--i) * 26%) -22%, color-mix(in srgb, var(--lamp-b) 38%, transparent), transparent 72%), var(--card-face);
   box-shadow: inset 0 0 0 1px var(--card-line), inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 16px 26px -14px var(--card-drop);
 }

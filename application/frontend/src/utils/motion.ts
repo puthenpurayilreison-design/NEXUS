@@ -1,3 +1,5 @@
+import { onBattery } from './power';
+
 /**
  * The one answer to "may this move?".
  *
@@ -15,14 +17,14 @@ export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi,
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /**
- * Calm: another window is in front, or nobody has moved for half a minute. What
- * only decorates slows down or stops; readings, downloads and films go on.
+ * Calm: another window is in front, or nobody has moved for a while: half a minute on battery, five
+ * minutes plugged in, because whoever only looks at Living Art sees it slow down. What only decorates
+ * slows down or stops; readings, downloads and films go on.
  */
 let calm = false;
 export const isCalm = (): boolean => calm;
 
 export function watchCalm(): () => void {
-  const REST_MS = 30_000;
   let timer = 0;
   const set = (on: boolean) => {
     if (on === calm) return;
@@ -31,7 +33,7 @@ export function watchCalm(): () => void {
   };
   const touched = () => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(() => set(true), REST_MS);
+    timer = window.setTimeout(() => set(true), onBattery() ? 30_000 : 300_000);
     if (document.hasFocus()) set(false);
   };
   const left = () => set(true);

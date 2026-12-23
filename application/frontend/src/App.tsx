@@ -67,6 +67,7 @@ import { startPointerLight } from './utils/pointerLight';
 import { startChoices } from './utils/choices';
 import { Spotlight } from './components/Spotlight';
 import { subscribeLink, subscribeSettled } from './state/activity';
+import { lastOverview, tellOverview, useOverview } from './state/overview';
 import { detectMediaPlatform } from './utils/platformDetect';
 import { handOff } from './utils/handoff';
 import { opened } from './utils/ask';
@@ -74,11 +75,12 @@ import { tellMoment } from './utils/settledMoment';
 import { Moments } from './components/Moment';
 import { saidCopied, watchCopies } from './utils/copied';
 import { watchCalm } from './utils/motion';
+import { watchScreen } from './utils/pace';
 import {
   SidebarNav,
 } from './components/SidebarNav';
 import { applyLayout } from './types/sidebar';
-import { nexusAiStore, useNexusAiStore } from './api/aiService';
+import { nexusAiStore, useNexusAiPart } from './api/aiService';
 
 const MODULE_LOADERS = {
   transfers: () => import('./modules/Transfers').then(m => ({default:m.Transfers})),
@@ -339,8 +341,6 @@ export const App: React.FC = () => {
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
-  const [overview, setOverview] = useState<DashboardOverview | null>(null);
-  const [overviewWrong, setOverviewWrong] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<UiToast[]>([]);
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false), [keysOpen, setKeysOpen] = useState(false), openKeys = useCallback(() => setKeysOpen(true), []);
@@ -512,6 +512,10 @@ export const App: React.FC = () => {
     };
   }, [notify]);
 
+  // Of the readings only the padlock is of interest here: the whole window must not be drawn again every two seconds.
+  const vaultInitialized = useOverview((o) => Boolean(o?.vault?.initialized));
+  const vaultUnlocked = useOverview((o) => Boolean(o?.vault?.unlocked));
+
   // One question at a time: on a busy machine the answers used to pile up and
   // an old one could replace a newer one.
   const overviewAsked = useRef(false);
@@ -519,12 +523,10 @@ export const App: React.FC = () => {
     if (overviewAsked.current) return;
     overviewAsked.current = true;
     try {
-      const ov = await nexusRpc<DashboardOverview>('dashboard_overview');
-      setOverview(ov);
-      setOverviewWrong(null);
+      tellOverview({ reading: await nexusRpc<DashboardOverview>('dashboard_overview'), wrong: null });
     } catch (e) {
       // Said only by a Home that has nothing to show: the next reading comes in a moment.
-      setOverviewWrong(e instanceof Error ? e.message : String(e));
+      tellOverview({ wrong: e instanceof Error ? e.message : String(e) });
     } finally {
       overviewAsked.current = false;
     }
@@ -596,6 +598,7 @@ export const App: React.FC = () => {
   }, [refreshOverview, loadNotifications]);
 
   useEffect(() => watchCalm(), []);
+  useEffect(() => watchScreen(), []);
 
   // Dismiss quick theme popover on outside click or Escape
   useEffect(() => {
@@ -631,7 +634,7 @@ export const App: React.FC = () => {
 
   // Keep Vault lock indicator synchronized across Sidebar & Topbar if auto-lock expires in background
   useEffect(() => {
-    if (!overview?.vault?.unlocked || activeModule === 'home' || activeModule === 'vault') {
+    if (!vaultUnlocked || activeModule === 'home' || activeModule === 'vault') {
       return;
     }
     let inFlight = false;
@@ -660,7 +663,7 @@ export const App: React.FC = () => {
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [overview?.vault?.unlocked, activeModule, refreshOverview]);
+  }, [vaultUnlocked, activeModule, refreshOverview]);
 
   // Synchronously apply universal theme tokens, appearance mode & motion state before paint
   useLayoutEffect(() => {
@@ -894,8 +897,8 @@ export const App: React.FC = () => {
     notify('The clipboard is empty.', 'success');
   };
 
-  const aiSnap = useNexusAiStore();
-  useIslandSources({ on: islandOn, writing: aiSnap.generating, page: pendingModule, clipboard: clipboardRemaining > 0 ? clipboardClock : null, wipeClipboard: clearSensitiveClipboardNow, go: (m) => navigateRef.current(m) });
+  const aiWrites = useNexusAiPart((s) => s.generating);
+  useIslandSources({ on: islandOn, writing: aiWrites, page: pendingModule, clipboard: clipboardRemaining > 0 ? clipboardClock : null, wipeClipboard: clearSensitiveClipboardNow, go: (m) => navigateRef.current(m) });
   useCountReminders(settings.notifications_enabled, islandOn, (id) => { handOff({ module: 'count', intent: `show:${id}` }); navigateRef.current('count'); }, loadNotifications);
   const [islandTest, setIslandTest] = useState(false);
   useEffect(() => {
@@ -1098,8 +1101,6 @@ export const App: React.FC = () => {
 
   const activeThemeId = normalizeThemeId(settings.theme_id);
   const activeThemeDef = THEME_REGISTRY[activeThemeId];
-  const vaultStatus = overview?.vault ?? null;
-  const vaultUnlocked = Boolean(vaultStatus?.unlocked);
   // Your own sidebar (Settings › Sidebar): order, names, subtitles, sections.
   const nav = useMemo(() => applyLayout(NAV_ITEMS, NAV_GROUPS, settings.sidebar_layout), [settings.sidebar_layout]);
   navRef.current = nav.items;
@@ -1164,9 +1165,9 @@ export const App: React.FC = () => {
           titles={nav.titles}
           pendingModule={pendingModule}
           railed={railed}
-          vaultInitialized={Boolean(vaultStatus?.initialized)}
+          vaultInitialized={vaultInitialized}
           vaultUnlocked={vaultUnlocked}
-          aiGenerating={aiSnap.generating}
+          aiGenerating={aiWrites}
           onPreload={preloadModuleChunk}
           onNavigate={navigateToModule}
           moreOpen={settings.sidebar_altro_open}
@@ -1407,11 +1408,8 @@ export const App: React.FC = () => {
                 >
                 {activeModule === 'home' && (
                   <HomeDashboard
-                    overview={overview}
-                    wrong={overview ? null : overviewWrong}
                     settings={settings}
                     onNavigate={navigateToModule}
-                    onSettingsUpdated={setSettings}
                     onRefresh={refreshOverview}
                     notify={notify}
                   />
@@ -1465,7 +1463,7 @@ export const App: React.FC = () => {
                 {activeModule === 'vault' && (
                   <PrivateVault
                     settings={settings}
-                    initialStatus={overview?.vault ?? null}
+                    initialStatus={lastOverview()?.vault ?? null}
                     onCopySensitive={handleSensitiveCopy}
                     onVaultStateChanged={refreshOverview}
                     notify={notify}
@@ -1488,7 +1486,7 @@ export const App: React.FC = () => {
                 )}
                 {activeModule === 'analyzer' && (
                   <PcAnalyzer
-                    fallbackSummary={overview?.system ?? null}
+                    fallbackSummary={lastOverview()?.system ?? null}
                     notify={notify}
                     onNavigate={navigateToModule}
                   />

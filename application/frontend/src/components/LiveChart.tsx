@@ -12,7 +12,9 @@ import { useFrameLoop } from './motionKit';
  *   - it fills its box at any width (the old drawing was 680 px wide, centred,
  *     with the crosshair computed for the full width: they did not match);
  *   - it flows. New readings enter from the right at a steady pace and nothing
- *     jumps. Under the pointer it stands still, so a value can be read;
+ *     jumps. The line is drawn once for each reading, a little longer than its
+ *     window, and the graphics card slides it: as smooth as the screen, and the
+ *     page does nothing. Under the pointer it stands still, so a value can be read;
  *   - a pause in the readings is a gap in the line, never a straight guess;
  *   - the curve never rises above or dips below the measured points.
  */
@@ -154,6 +156,10 @@ export const LiveChart: React.FC<{
 }> = ({ timestamps, series, windowMs, max, format, formatAxis, height = 220, emphasis = null, label, testId }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** What slides: the lines in their window, the clock labels in theirs, and the dots at the end of the lines. */
+  const linesRef = useRef<HTMLCanvasElement>(null);
+  const timesRef = useRef<HTMLCanvasElement>(null);
+  const dotsRef = useRef<HTMLDivElement>(null);
   // Kept as a time, not as a position: the list moves on while it is read.
   const [hoverT, setHoverT] = useState<number | null>(null);
   const hoverAt = hoverT === null ? -1 : timestamps.indexOf(hoverT);
@@ -214,6 +220,10 @@ export const LiveChart: React.FC<{
     left: 0,
     start: 0,
     end: 0,
+    /** Since when it slides, and until when there is something drawn to slide. 0: it stands, everything is on one canvas. */
+    slid: 0,
+    enough: 0,
+    moves: [] as Animation[],
   });
 
   useEffect(() => {
@@ -245,11 +255,12 @@ export const LiveChart: React.FC<{
   const span = windowMs ?? Math.max(30_000, (timestamps[timestamps.length - 1] ?? 0) - (timestamps[0] ?? 0));
 
   const paint = useCallback(
-    (now: number) => {
+    (now: number, slide = false) => {
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       const l = live.current;
       if (!canvas || !ctx || l.w < 40) return;
+      for (const m of l.moves.splice(0)) m.cancel();
       const dt = l.last ? Math.min(100, now - l.last) : 16;
       l.last = now;
       const still = isMotionDisabled();
@@ -326,30 +337,63 @@ export const LiveChart: React.FC<{
         ctx.fillText(m.text, left - 8, clamp(y, 8, l.h - 8));
       }
 
+      // Drawn ahead of now, for the time until the next reading and a little more.
+      const ahead = slide && flowing && l.frozenAt === null && !l.release ? Math.max(3200, step * 2.4) : 0;
+      const lead = Math.round((ahead / span) * plotW);
+      l.slid = lead > 0 ? now : 0;
+      l.enough = now + ahead * 0.8;
+      canvas.parentElement!.dataset.slide = String(lead > 0);
+      /** A canvas in its window, wide enough for what comes, cleared. */
+      const sheet = (el: HTMLCanvasElement | null, x: number, w: number, y: number, h: number): CanvasRenderingContext2D | null => {
+        const g = el?.getContext('2d');
+        if (!el || !g) return null;
+        const box = el.parentElement!.style;
+        Object.assign(box, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+        const wide = w + lead;
+        if (el.width !== Math.round(wide * dpr) || el.height !== Math.round(h * dpr)) {
+          el.width = Math.round(wide * dpr);
+          el.height = Math.round(h * dpr);
+          Object.assign(el.style, { width: `${wide}px`, height: `${h}px` });
+        }
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, wide, h);
+        g.translate(-x, -y);
+        return g;
+      };
+      const tc = lead ? sheet(timesRef.current, left - 6, l.w - left + 6, bottom, PAD_BOTTOM) ?? ctx : ctx;
+      const lc = lead ? sheet(linesRef.current, left, plotW, 0, bottom + 2) ?? ctx : ctx;
+      if (tc !== ctx) {
+        tc.font = font;
+        tc.fontKerning = 'normal';
+        tc.textBaseline = 'middle';
+      }
+
       // Clock labels travel with the line.
       const seconds = span <= 150_000;
       let every = span <= 45_000 ? 10_000 : span <= 90_000 ? 15_000 : span <= 180_000 ? 30_000 : 60_000;
       const labelW = ctx.measureText(clock(end, seconds)).width + 26;
       while ((every / span) * plotW < labelW) every *= 2;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = l.axis;
-      for (let t = Math.ceil(start / every) * every; t <= end; t += every) {
+      tc.textAlign = 'center';
+      tc.fillStyle = l.axis;
+      for (let t = Math.ceil(start / every) * every; t <= end + (lead ? ahead + every : 0); t += every) {
         const x = X(t);
         const text = clock(t, seconds);
         const half = ctx.measureText(text).width / 2;
-        // Fades out before the edge would cut it.
-        ctx.globalAlpha = clamp(Math.min(x - left - 6, l.w - x - half) / 26, 0, 1);
-        if (ctx.globalAlpha > 0.02) ctx.fillText(text, x, l.h - 9);
+        // Fades out before the edge would cut it; what slides fades under the mask of its window.
+        tc.globalAlpha = lead ? 1 : clamp(Math.min(x - left - 6, l.w - x - half) / 26, 0, 1);
+        if (tc.globalAlpha > 0.02) tc.fillText(text, x, l.h - 9);
       }
-      ctx.globalAlpha = 1;
+      tc.globalAlpha = 1;
 
       // The first drawing runs in from the left, once.
       if (!l.born) l.born = now;
       const reveal = still ? 1 : easeOutCubic(clamp((now - l.born) / 900, 0, 1));
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(left, 0, plotW * reveal + 0.5, l.h);
-      ctx.clip();
+      lc.save();
+      if (lc === ctx) {
+        ctx.beginPath();
+        ctx.rect(left, 0, plotW * reveal + 0.5, l.h);
+        ctx.clip();
+      }
 
       const order = [...prepared].sort((a, b) => Number(a.id === emphasis) - Number(b.id === emphasis));
       for (const s of order) {
@@ -363,13 +407,13 @@ export const LiveChart: React.FC<{
         const filled = emphasis === null ? s.fill : emphasis === s.id;
         for (const r of s.runs) {
           const n = r.t.length;
-          if (r.t[n - 1] < start || r.t[0] > end) continue;
+          if (r.t[n - 1] < start || r.t[0] > end + ahead) continue;
           const path = new Path2D();
           let first = 0;
           while (first < n - 1 && r.t[first + 1] < start) first += 1;
           path.moveTo(X(r.t[first]), Y(r.v[first]));
           let i = first;
-          for (; i < n - 1 && r.t[i] <= end; i += 1) {
+          for (; i < n - 1 && r.t[i] <= end + ahead; i += 1) {
             const h = (r.t[i + 1] - r.t[i]) / 3;
             path.bezierCurveTo(
               X(r.t[i] + h),
@@ -385,20 +429,20 @@ export const LiveChart: React.FC<{
             area.lineTo(X(r.t[i]), bottom);
             area.lineTo(X(r.t[first]), bottom);
             area.closePath();
-            const g = ctx.createLinearGradient(0, PAD_TOP, 0, bottom);
+            const g = lc.createLinearGradient(0, PAD_TOP, 0, bottom);
             g.addColorStop(0, `rgba(${col.rgb},${0.26 * alpha})`);
             g.addColorStop(1, `rgba(${col.rgb},0)`);
-            ctx.fillStyle = g;
-            ctx.fill(area);
+            lc.fillStyle = g;
+            lc.fill(area);
           }
-          ctx.strokeStyle = `rgba(${col.rgb},${alpha})`;
-          ctx.lineWidth = front && emphasis !== null ? 2.4 : 2;
-          ctx.lineJoin = 'round';
-          ctx.lineCap = 'round';
-          ctx.stroke(path);
+          lc.strokeStyle = `rgba(${col.rgb},${alpha})`;
+          lc.lineWidth = front && emphasis !== null ? 2.4 : 2;
+          lc.lineJoin = 'round';
+          lc.lineCap = 'round';
+          lc.stroke(path);
         }
       }
-      ctx.restore();
+      lc.restore();
 
       const dot = (x: number, y: number, rgb: string, r: number, a: number) => {
         ctx.globalAlpha = a;
@@ -413,7 +457,24 @@ export const LiveChart: React.FC<{
         ctx.globalAlpha = 1;
       };
 
-      if (hover !== null && timestamps[hover] !== undefined) {
+      if (lead) {
+        // The way each dot goes up and down is known: the view runs one reading behind.
+        const turns = Math.ceil(ahead / 200);
+        for (const el of dotsRef.current?.children ?? []) {
+          const s = prepared.find((v) => v.id === (el as HTMLElement).dataset.dot), run = s?.runs[s.runs.length - 1], col = s && l.colors.get(s.id);
+          const stop = run?.t[run.t.length - 1] ?? 0, there = Boolean(run && col && stop >= end - step * 1.5);
+          const st = (el as HTMLElement).style;
+          st.opacity = there ? String(l.alphas.get(s!.id) ?? 1) : '0';
+          if (!there) continue;
+          st.left = `${right}px`;
+          st.background = `rgb(${col!.rgb})`;
+          const ways = Array.from({ length: turns + 1 }, (_, i) => ({ transform: `translate3d(0, ${Y(valueAt(run!, clamp(end + (ahead * i) / turns, run!.t[0], stop)) ?? 0).toFixed(2)}px, 0)` }));
+          l.moves.push(el.animate(ways, { duration: ahead, fill: 'both' }));
+        }
+        for (const el of [linesRef.current, timesRef.current]) if (el) l.moves.push(el.animate([{ transform: 'translate3d(0, 0, 0)' }, { transform: `translate3d(${(-ahead / span) * plotW}px, 0, 0)` }], { duration: ahead, fill: 'both' }));
+        // From this very moment, not from when the browser gets to it: a new drawing goes on where the last one was.
+        for (const m of l.moves) m.startTime = now;
+      } else if (hover !== null && timestamps[hover] !== undefined) {
         const t = timestamps[hover];
         const x = X(t);
         if (x >= left - 1 && x <= right + 1) {
@@ -446,31 +507,37 @@ export const LiveChart: React.FC<{
 
   const paintRef = useRef(paint);
   paintRef.current = paint;
-  // The line moves some pixels a second. Drawing it more often than that shows
-  // nothing new; a change of scale, of focus or the first run need every frame.
-  const pace = useCallback(() => {
-    const l = live.current;
-    const now = performance.now();
-    const busy = now - l.born < 1000 || l.release !== null || now - l.stir < 700;
-    return busy ? 60 : clamp(((l.w || 600) / span) * 1000 * 2, 4, 20);
-  }, [span]);
-  useFrameLoop(wrapRef, paint, { fps: pace });
+  /** A change of scale or of focus, the first run and the way back to now are drawn picture by picture; the rest slides. */
+  const busy = useCallback(() => {
+    const l = live.current, now = performance.now();
+    return now - l.born < 1000 || l.release !== null || l.frozenAt !== null || now - l.stir < 700;
+  }, []);
+  const refresh = useCallback(() => paintRef.current(performance.now(), !busy()), [busy]);
+  useFrameLoop(
+    wrapRef,
+    () => {
+      const l = live.current;
+      if (busy() || !l.slid || performance.now() > l.enough) refresh();
+    },
+    { fps: useCallback(() => (busy() ? Infinity : 5), [busy]) }
+  );
   useEffect(() => {
     live.current.stir = performance.now();
   }, [emphasis, hover, prepared.length, span]);
 
   // Outside the loop: after new data, a theme change or a resize.
   useEffect(readTheme, [readTheme]);
-  useEffect(() => paint(performance.now()), [paint, readTheme]);
+  useEffect(refresh, [paint, readTheme, refresh]);
+  useEffect(() => () => live.current.moves.forEach((m) => m.cancel()), []);
 
   useEffect(() => {
     const mo = new MutationObserver(() => {
       readTheme();
-      paintRef.current(performance.now());
+      refresh();
     });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-nexus-theme', 'style'] });
     return () => mo.disconnect();
-  }, [readTheme]);
+  }, [readTheme, refresh]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -484,10 +551,20 @@ export const LiveChart: React.FC<{
       l.fontOn = ''; // a canvas of a new size forgets its font
       canvas.width = Math.max(1, Math.round(l.w * dpr));
       canvas.height = Math.max(1, Math.round(l.h * dpr));
-      paintRef.current(performance.now());
+      refresh();
     });
     ro.observe(wrap);
     return () => ro.disconnect();
+  }, [refresh]);
+
+  /** What the window shows now: it has gone on since it was drawn. */
+  const catchUp = useCallback(() => {
+    const l = live.current;
+    if (!l.slid) return;
+    const now = performance.now(), gone = now - l.slid;
+    l.start += gone;
+    l.end += gone;
+    l.slid = now;
   }, []);
 
   const place = useCallback(
@@ -500,6 +577,7 @@ export const LiveChart: React.FC<{
         return;
       }
       if (l.frozenAt === null) {
+        catchUp();
         l.frozenAt = l.end;
         l.release = null;
       }
@@ -507,13 +585,14 @@ export const LiveChart: React.FC<{
       setTip({ x, flip: x > l.w * 0.58 });
       setHoverT(timestamps[index]);
     },
-    [timestamps, span]
+    [timestamps, span, catchUp]
   );
 
   const nearest = (clientX: number): number | null => {
     const wrap = wrapRef.current;
     const l = live.current;
     if (!wrap || !timestamps.length) return null;
+    catchUp();
     const x = clientX - wrap.getBoundingClientRect().left;
     const t = l.start + ((x - l.left) / Math.max(1, l.w - PAD_RIGHT - l.left)) * span;
     let best: number | null = null;
@@ -572,6 +651,9 @@ export const LiveChart: React.FC<{
       onKeyDown={onKey}
     >
       <canvas ref={canvasRef} aria-hidden="true" />
+      <div className="nx-chart-lines" aria-hidden="true"><canvas ref={linesRef} /></div>
+      <div className="nx-chart-times" aria-hidden="true"><canvas ref={timesRef} /></div>
+      <div className="nx-chart-dots" ref={dotsRef} aria-hidden="true">{series.map((s) => <i key={s.id} data-dot={s.id} />)}</div>
       <ul className="sr-only">
         {summary.map((s) => (
           <li key={s}>{s}</li>

@@ -17,6 +17,8 @@ import type { Nvt3dSceneId, NvtPhaseContext } from '../nvtTypes';
 import { NVT_3D_SCENES } from '../nvtTypes';
 import { isWorld, WORLDS, type WorldId } from '../../worlds/list';
 import { isCalm } from '../../../utils/motion';
+import { CardClock } from '../../../utils/pace';
+import { cardWish } from '../../../utils/power';
 
 export interface Nvt3dHost {
   /** delegated per-frame render (called from laEngine's single rAF loop) */
@@ -33,8 +35,10 @@ export interface Nvt3dHost {
   activeScene: Nvt3dSceneId | null;
   /** a world is being made; the picture before it stays */
   building: boolean;
-  /** a world is on: heavy, and slow enough for half the pictures when nobody touches it */
-  heavy(): boolean;
+  /** how many of the points are drawn, 1 is all of them (utils/pace.ts decides) */
+  setSharp(share: number): void;
+  /** what the last picture that was timed cost the graphics card, in ms; once */
+  cardMs(): number | null;
   /** worlds that would not open: shown flat */
   broken: Set<LaSceneId>;
 }
@@ -88,13 +92,14 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
       canvas,
       antialias: tier !== 'low',
       alpha: false,
-      powerPreference: 'low-power', // a small ornament must not wake the big card of a laptop
+      powerPreference: cardWish(), // on battery a small ornament must not wake the big card of a laptop
       failIfMajorPerformanceCaveat: false,
       preserveDrawingBuffer: true, // reliable QA readbacks/screenshots (§16)
     });
   } catch {
     return null;
   }
+  const clock = new CardClock(renderer.getContext() as WebGL2RenderingContext);
   // Asking for errors makes the page wait until every shader is ready: only while working on them.
   renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setClearColor(0x04070f, 1);
@@ -125,6 +130,7 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
   let cssW = 2;
   let cssH = 2;
   let dpr = 1;
+  let sharp = 1;
   let disposed = false;
   let worldTime = 0;
   const near = { x: 0, y: 0 };
@@ -133,7 +139,7 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
     // A world never draws more points than a full HD screen has: beyond that only the heat grows.
     const most = world ? (world.it.maxPixels ?? (buildTier === 'high' ? 2_100_000 : buildTier === 'medium' ? 1_200_000 : 520_000)) : undefined;
     const r = most ? Math.min(dpr, Math.sqrt(most / (cssW * cssH))) : dpr;
-    renderer.setPixelRatio(r);
+    renderer.setPixelRatio(r * sharp);
     renderer.setSize(cssW, cssH, false);
     active?.resize(cssW, cssH);
     if (world) {
@@ -210,7 +216,12 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
     activeScene: null,
     building: false,
     broken: new Set(),
-    heavy: () => world !== null,
+    setSharp(share) {
+      if (disposed || share === sharp) return;
+      sharp = share;
+      fit();
+    },
+    cardMs: () => clock.read(),
     render(dt: number, t: number, phase: NvtPhaseContext) {
       if (disposed || renderer.getContext().isContextLost()) return;
       if (world) {
@@ -219,7 +230,9 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
         near.y += (pointerState.ny - near.y) * k;
         worldTime += dt;
         world.it.update({ dt, t: worldTime, px: near.x, py: near.y, inside: pointerState.inside, calm: isCalm(), pace: phase.speedMul });
+        clock.begin();
         renderer.render(world.it.scene, world.it.camera);
+        clock.end();
         return;
       }
       if (!active) return;
@@ -233,7 +246,9 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
         r.y += (pointerState.nx * 0.2 - r.y) * k;
         r.x += (-pointerState.ny * 0.13 - r.x) * k;
       }
+      clock.begin();
       renderer.render(active.scene, active.camera);
+      clock.end();
     },
     resize(w: number, h: number, pixelRatio: number) {
       if (disposed) return;
@@ -276,6 +291,7 @@ export async function createNvt3dEngine(canvas: HTMLCanvasElement, tier: LaTier)
       turn += 1;
       clear();
       const lose = renderer.getContext().getExtension('WEBGL_lose_context');
+      clock.close();
       renderer.dispose();
       lose?.loseContext();
     },

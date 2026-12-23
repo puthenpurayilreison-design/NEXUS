@@ -23,6 +23,7 @@ import type { LaFrameState, LaRuntimeState, LaScene, LaSceneId, LaSettings, LaTh
 import { SCENE_DEFS } from './scenes';
 import { mulberry32 } from './laUtils';
 import { isCalm, isMotionDisabled } from '../utils/motion';
+import { Pacer } from '../utils/pace';
 import { LA_SCENE_IDS } from './laTypes';
 import { NvtChoreographer } from './nvt/nvtChoreo';
 import type { NvtPhaseContext, NvtRendererKind } from './nvt/nvtTypes';
@@ -469,6 +470,9 @@ export class LivingArtEngine {
     this.choreo?.cancelTransition();
     this.holdPicture(0.9);
     this.sceneId = id;
+    // Another scene costs something else: it is timed anew, from the best way down.
+    this.pacer = new Pacer();
+    this.softer = true;
     this.activeSceneOverride = id;
     this.scene?.dispose();
     this.scene = null;
@@ -548,6 +552,7 @@ export class LivingArtEngine {
         this.running = true;
         this.startedOnce = true;
         this.lastMs = 0; // fresh dt on resume — no jump
+        this.pacer.rest();
         // report state at the transition itself — zero-lag telemetry (r40/r41)
         if (this.opts.key === 'ambient' && this.scene) {
           reportAmbientTelemetry(this.scene.particleCount(), true);
@@ -597,36 +602,34 @@ export class LivingArtEngine {
 
   private loopStep = (ms: number): void => {
     if (this.disposed) return;
-    // Fast screens ask 120, 144 or 165 times a second. Every second or third time
-    // is as smooth to the eye, as long as the steps are even.
-    if (this.lastAsk > 0) this.askMs += (Math.min(50, ms - this.lastAsk) - this.askMs) * 0.05;
-    this.lastAsk = ms;
-    // A world in 3D moves slowly: thirty pictures a second while the hand is elsewhere, all of them under it.
-    if (this.pointer.inside) this.handAt = ms;
-    const slow = isCalm() || (this.rendererKind === 'nvt3d' && !!this.nvt3d?.heavy() && ms - this.handAt > 1500);
-    this.slowPace = slow;
-    const every = Math.max(1, Math.ceil(1000 / this.askMs / 62)) * (slow ? 2 : 1);
-    this.turn += 1;
-    if (this.turn % every !== 0) {
+    // At every picture of the screen, or at every second or third, as this computer can take it. When the app rests, 30.
+    if (!this.pacer.turn(ms, isCalm() ? 30 : Infinity)) {
       this.raf = requestAnimationFrame(this.loopStep);
       return;
     }
-    const dtRaw = this.lastMs === 0 ? 1 / 60 : (ms - this.lastMs) / 1000;
+    const dtRaw = this.lastMs === 0 ? this.pacer.due / 1000 : (ms - this.lastMs) / 1000;
     this.lastMs = ms;
-    const dt = Math.min(Math.max(dtRaw, 1 / 240), 1 / 20);
+    const dt = Math.min(Math.max(dtRaw, 1 / 1000), 1 / 20);
+    // Another sharpness empties the canvas: before the drawing, in the same picture.
+    if (this.softer) {
+      this.softer = false;
+      this.nvt3d?.setSharp(this.pacer.sharp);
+    }
     this.time += dt;
     this.frames++;
 
     this.frameEmaMs = this.frameEmaMs * 0.9 + dt * 1000 * 0.1;
-    this.fpsEma = this.fpsEma * 0.95 + (1 / Math.max(dt, 1 / 240)) * 0.05;
+    this.fpsEma = this.fpsEma * 0.95 + (1 / Math.max(dtRaw, 1 / 1000)) * 0.05;
     this.lastFrameAt = performance.now();
     this.startedOnce = true;
     this.govern(Math.min(1.5, dtRaw));
     this.maybeRotate(dt);
 
     try {
+    const from = performance.now();
     if (this.opts.key === 'main' && this.choreo) this.choreo.advance(dt);
     this.paint(dt);
+    if (!this.waiting3d()) this.softer = this.pacer.drew(performance.now() - from, this.rendererKind === 'nvt3d' ? this.nvt3d?.cardMs() ?? null : null) || this.softer;
     if (this.switchFade && this.fadeCanvas) {
       if (!this.waiting3d()) this.switchFade.t += dt;
       const left = this.fadeLeft();
@@ -698,7 +701,7 @@ export class LivingArtEngine {
     }
     this.liveSeconds += dt;
     if (this.liveSeconds < 4) return; // the app itself is still starting
-    if (this.frameEmaMs > (this.slowPace ? 60 : 30)) this.badTimeAccum += dt;
+    if (this.frameEmaMs > Math.max(30, this.pacer.due * 1.8)) this.badTimeAccum += dt;
     else this.badTimeAccum = Math.max(0, this.badTimeAccum - dt * 2);
     if (this.badTimeAccum < 4) return;
     this.badTimeAccum = 0;
@@ -754,11 +757,8 @@ export class LivingArtEngine {
   }
 
   private shown = false;
-  private askMs = 1000 / 60;
-  private lastAsk = 0;
-  private turn = 0;
-  private handAt = -1e9;
-  private slowPace = false;
+  private pacer = new Pacer();
+  private softer = false;
 
   /** Switched off or out of sight: one picture, not moving, with nothing over it. */
   private drawIfStill(): void {
@@ -863,6 +863,8 @@ export class LivingArtEngine {
       fps: Number(this.fpsEma.toFixed(1)),
       frames: this.frames,
       frameEmaMs: Number(this.frameEmaMs.toFixed(1)),
+      every: this.pacer.every,
+      sharp: this.pacer.sharp,
       dpr: this.dpr,
       w: this.cssW,
       h: this.cssH,

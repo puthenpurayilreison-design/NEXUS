@@ -447,7 +447,7 @@ const voyage: ToolBuilder<WaitData> = async (kit, first) => {
     camera,
     exposure: 1.02,
     maxPixels: 1_150_000,
-    fps: 30,
+    fps: 60,
     resize(w, h) {
       // Words stand on the left: the ship keeps to the right where there is room, and higher on a tall screen.
       const a = w / h;

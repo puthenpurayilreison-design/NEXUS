@@ -393,7 +393,7 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
     maxPixels: 1_500_000,
     get fps() {
       // The end stands for a long time behind a page of text.
-      return act === 3 && mine > 12 ? 30 : 60;
+      return act === 3 && mine > 12 ? 60 : Infinity;
     },
     settle() {
       paintFor(3);

@@ -2,17 +2,19 @@
 import React, { useEffect, useRef } from 'react';
 import { tool3dWorks } from '../tool3d/Tool3D';
 import { isCalm } from '../utils/motion';
+import { Pacer } from '../utils/pace';
+import { cardWish } from '../utils/power';
 
 const VERT = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}';
 
-export const ShaderView: React.FC<{ /** gets `vec2 p` (-1..1), `float t`, `float k` and writes `vec4 o`, colours times their alpha */ body: string; helpers?: string; /** followed softly */ k?: number; className?: string; fps?: number }> = ({ body, helpers = '', k = 0, className, fps = 30 }) => {
+export const ShaderView: React.FC<{ /** gets `vec2 p` (-1..1), `float t`, `float k` and writes `vec4 o`, colours times their alpha */ body: string; helpers?: string; /** followed softly */ k?: number; className?: string }> = ({ body, helpers = '', k = 0, className }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const want = useRef(k);
   want.current = k;
   useEffect(() => {
     const el = canvas.current;
     if (!el || !tool3dWorks()) return undefined;
-    const gl = el.getContext('webgl2', { alpha: true, antialias: false, powerPreference: 'low-power' });
+    const gl = el.getContext('webgl2', { alpha: true, antialias: false, powerPreference: cardWish() });
     if (!gl) return undefined;
     const prog = gl.createProgram()!;
     for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;out vec4 o;uniform vec2 r;uniform float t,k;${helpers}\nvoid main(){vec2 p=(gl_FragCoord.xy*2.-r)/r.y;${body}}`]] as const) {
@@ -28,12 +30,14 @@ export const ShaderView: React.FC<{ /** gets `vec2 p` (-1..1), `float t`, `float
     }
     gl.useProgram(prog);
     const [ur, ut, uk] = ['r', 't', 'k'].map((n) => gl.getUniformLocation(prog, n));
+    // It moves slowly: sixty a second are enough, at even steps of this screen.
+    const pacer = new Pacer();
     let raf = 0, last = 0, time = Math.random() * 40, soft = want.current, seen = true;
     const io = new IntersectionObserver((e) => (seen = e[e.length - 1].isIntersecting));
     io.observe(el);
     const step = (now: number): void => {
       raf = requestAnimationFrame(step);
-      if (now - last < 1000 / fps - 3 || !seen || document.hidden || (isCalm() && last)) return;
+      if (!pacer.turn(now, 60) || !seen || document.hidden || (isCalm() && last)) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       soft += (want.current - soft) * (1 - Math.exp(-3 * dt));
@@ -63,6 +67,6 @@ export const ShaderView: React.FC<{ /** gets `vec2 p` (-1..1), `float t`, `float
       el.removeEventListener('webglcontextlost', lost);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, [body, helpers, fps]);
+  }, [body, helpers]);
   return <canvas ref={canvas} className={`nx-shader ${className ?? ''}`} aria-hidden="true" />;
 };

@@ -1205,6 +1205,19 @@ class NexusAiStore {
 
 export const nexusAiStore = new NexusAiStore();
 
-export function useNexusAiStore(): AiWorkspaceState {
-  return useSyncExternalStore(nexusAiStore.subscribe, nexusAiStore.getSnapshot);
+/** One thing of it. Who only wants to know whether it writes is not drawn again at every word. */
+export function useNexusAiPart<T extends string | number | boolean | null>(pick: (s: AiWorkspaceState) => T): T {
+  const read = (): T => pick(nexusAiStore.getSnapshot());
+  return useSyncExternalStore(nexusAiStore.subscribe, read, read);
+}
+/** All but the text being written: a letter must not draw the whole conversation again. */
+let without: AiWorkspaceState | null = null;
+const withoutDraft = (): AiWorkspaceState => {
+  const s = nexusAiStore.getSnapshot(), was = without;
+  if (was && (was === s || (Object.keys(s) as (keyof AiWorkspaceState)[]).every((k) => k === 'composerText' || s[k] === was[k]))) return was;
+  without = s;
+  return s;
+};
+export function useNexusAiRest(): AiWorkspaceState {
+  return useSyncExternalStore(nexusAiStore.subscribe, withoutDraft, withoutDraft);
 }

@@ -3,6 +3,7 @@ import { Boat } from './sea';
 import { flushSync } from 'react-dom';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isCalm, isMotionDisabled } from '../utils/motion';
+import { Pacer } from '../utils/pace';
 
 /** Content box of an element, updated only when it really changes. */
 export function useElementSize<T extends HTMLElement>(): [
@@ -38,7 +39,8 @@ export function useElementSize<T extends HTMLElement>(): [
 /**
  * Runs `frame` while the element can be seen and motion is allowed. Everything
  * that animates continuously goes through here, so a hidden window or a section
- * scrolled away costs nothing.
+ * scrolled away costs nothing. `fps`: so many a second are enough; Infinity is
+ * every picture of the screen.
  */
 export function useFrameLoop(
   target: React.RefObject<Element | null>,
@@ -55,24 +57,17 @@ export function useFrameLoop(
     if (!el || !enabled) return undefined;
     let raf = 0;
     let nap = 0;
-    let last = 0;
     let onScreen = true;
-    const gap = () => {
-      const wanted = typeof fpsRef.current === 'function' ? fpsRef.current() : fpsRef.current;
-      return 1000 / (isCalm() ? wanted / 2 : wanted);
-    };
+    const pacer = new Pacer();
     const tick = (now: number) => {
-      const due = gap();
-      if (now - last < due - 2) {
-        raf = requestAnimationFrame(tick);
-        return;
-      }
-      last = now;
-      frameRef.current(now);
+      const wanted = typeof fpsRef.current === 'function' ? fpsRef.current() : fpsRef.current;
+      const fps = isCalm() ? Math.min(30, wanted / 2) : wanted;
+      const due = 1000 / fps;
+      raf = 0;
+      if (due > 30 || pacer.turn(now, fps)) frameRef.current(now);
       // A slow picture sleeps until it is due. Asking at every refresh of the
       // screen kept the whole window busy for nothing.
       if (due > 30) {
-        raf = 0;
         nap = window.setTimeout(() => {
           nap = 0;
           raf = requestAnimationFrame(tick);

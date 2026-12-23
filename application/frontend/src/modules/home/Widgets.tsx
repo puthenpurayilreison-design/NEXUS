@@ -6,7 +6,7 @@
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { animate, AnimatePresence, motion, useMotionValue, type MotionValue } from 'framer-motion';
 import { Check, Minus, Plus, Sparkles } from 'lucide-react';
 import type { DashboardWidgetConfig, ModuleId } from '../../types/nexus';
 import { nexusRpc } from '../../api/client';
@@ -32,6 +32,7 @@ export const PANELS: Record<PanelKind, { label: string; text: string; widths: nu
 };
 const isPanel = (k: HomeWidget['kind']): k is PanelKind => k in PANELS;
 const kindOf = (k: Kind) => KINDS.find((x) => x.id === k)!;
+const NONE: Count[] = [], NOTHING: HomeWidget[] = [];
 const nameOf = (w: HomeWidget): string => (isPanel(w.kind) ? PANELS[w.kind].label : kindOf(w.kind).label);
 
 /** The first time: the blocks as they stood before, in their order, with the art on its side. */
@@ -97,8 +98,6 @@ export function useHome(notify: Notify, blocks: DashboardWidgetConfig[], artLeft
   return { shelf, save, gallery, setGallery, editing, setEditing };
 }
 type Api = ReturnType<typeof useHome>;
-/** The one in the hand, and where it is on the grid. */
-interface Lift { id: string; x: number; y: number }
 
 /** A block of NEXUS in its place. It fills the place, and says how high it would be by itself. */
 const Panel: React.FC<{ id: string; height: number; onHeight: (id: string, px: number) => void; children: React.ReactNode }> = ({ id, height, onHeight, children }) => {
@@ -136,12 +135,99 @@ const Panel: React.FC<{ id: string; height: number; onHeight: (id: string, px: n
   return <div className="hw-panel" ref={box}>{children}</div>;
 };
 
+interface Box { x: number; y: number; width: number; height: number }
+/** What a hand or a key does to a widget. Kept in one place that never changes, so that a widget is drawn again only for what changes in it. */
+interface Hands {
+  down(w: HomeWidget, e: React.PointerEvent<HTMLElement>): void;
+  tap(w: HomeWidget, e: React.MouseEvent<HTMLElement>): void;
+  keys(w: HomeWidget, e: React.KeyboardEvent<HTMLElement>): void;
+  take(w: HomeWidget): void;
+  pull(w: HomeWidget, e: React.PointerEvent<HTMLElement>): void;
+  resize(w: HomeWidget): void;
+  open(c: Count): void;
+  arrange(): void;
+}
+type Places = Map<string, { x: MotionValue<number>; y: MotionValue<number> }>;
+interface TileProps { w: HomeWidget; at: number; box: Box; held: boolean; editing: boolean; counts: Count[]; dir: string; panel: (id: PanelKind) => React.ReactNode; onHeight: (id: string, px: number) => void; hands: React.RefObject<Hands>; places: React.RefObject<Places> }
+const MOVE = { type: 'spring' as const, stiffness: 380, damping: 36 };
+
+/**
+ * One widget. Where it is, it holds itself (`x`, `y`): in the hand it follows the pointer without the page being drawn
+ * again, and let go it springs to its place with the speed it had.
+ */
+const Tile = React.memo<TileProps>(({ w, at, box, held, editing, counts, dir, panel, onHeight, hands, places }) => {
+  const x = useMotionValue(box.x), y = useMotionValue(box.y), still = isMotionDisabled(), panelTile = isPanel(w.kind);
+  useLayoutEffect(() => {
+    const all = places.current, mine = { x, y };
+    all.set(w.id, mine);
+    return () => void (all.get(w.id) === mine && all.delete(w.id));
+  }, [places, w.id, x, y]);
+  useEffect(() => {
+    if (held) return undefined;
+    const a = animate(x, box.x, still ? { duration: 0 } : MOVE), b = animate(y, box.y, still ? { duration: 0 } : MOVE);
+    return () => {
+      a.stop();
+      b.stop();
+    };
+  }, [held, box.x, box.y, still, x, y]);
+  const own = editing || !(panelTile || w.kind === 'list');
+  return (
+    <motion.article
+      style={{ x, y }}
+      initial={still ? false : { width: box.width, height: box.height, opacity: 0, scale: 0.7 }}
+      animate={{ width: box.width, height: box.height, opacity: 1, scale: held ? (panelTile ? 1.02 : 1.07) : 1 }}
+      exit={still ? undefined : { opacity: 0, scale: 0.5, transition: { duration: 0.18 } }}
+      transition={still ? { duration: 0 } : MOVE}
+      className="hw-tile"
+      data-widget={w.id}
+      data-kind={w.kind}
+      data-size={panelTile ? undefined : w.size}
+      data-panel={panelTile || undefined}
+      data-lifted={held || undefined}
+      data-testid={`home-widget-${w.kind}`}
+    >
+      <div
+        className="hw-body"
+        style={{ '--turn': at % 2 ? 1 : -1, '--late': `${-((at * 53) % 260)}ms`, '--by': `${Math.max(0.16, Math.min(1.1, 170 / box.width)).toFixed(2)}deg` } as React.CSSProperties}
+        // What has buttons of its own is a group, and only while it is moved one thing.
+        role={own ? 'button' : 'group'}
+        tabIndex={own ? 0 : -1}
+        // A widget that is one button is called by what it says: the title, the day, how long.
+        aria-label={editing ? `${nameOf(w)}, arrows move it, S changes its size, Delete takes it away` : panelTile || w.kind === 'list' ? nameOf(w) : undefined}
+        onPointerDown={(e) => hands.current.down(w, e)}
+        onClickCapture={(e) => hands.current.tap(w, e)}
+        onKeyDown={(e) => hands.current.keys(w, e)}
+        onContextMenu={(e) => {
+          if (panelTile && !editing) return;
+          e.preventDefault();
+          hands.current.arrange();
+        }}
+      >
+        <div className="hw-inner" inert={editing}>
+          {isPanel(w.kind)
+            ? <Panel id={w.id} height={box.height} onHeight={onHeight}>{panel(w.kind)}</Panel>
+            : <div className="hw-card"><Face kind={w.kind} size={w.size} pick={w.pick} counts={counts} dir={dir} onOpen={editing ? undefined : (c) => hands.current.open(c)} /></div>}
+        </div>
+        {editing && (
+          <>
+            <button type="button" data-hw-do className="hw-minus" aria-label={`Take ${nameOf(w)} away`} data-testid="widget-remove" onClickCapture={(e) => { e.stopPropagation(); hands.current.take(w); }}><Minus size={16} strokeWidth={2.6} /></button>
+            <button type="button" data-hw-do className="hw-corner" aria-label={`Size of ${nameOf(w)}`} title="Pull or tap for another size" data-testid="widget-size" onPointerDown={(e) => hands.current.pull(w, e)} onClickCapture={(e) => { e.stopPropagation(); if (e.detail === 0) hands.current.resize(w); }} />
+          </>
+        )}
+      </div>
+    </motion.article>
+  );
+}, (a, b) =>
+  a.box.x === b.box.x && a.box.y === b.box.y && a.box.width === b.box.width && a.box.height === b.box.height && a.held === b.held && a.editing === b.editing && a.at === b.at &&
+  a.w.id === b.w.id && a.w.kind === b.w.kind && a.w.size === b.w.size && a.w.pick === b.w.pick && a.counts === b.counts && a.dir === b.dir && a.panel === b.panel && a.onHeight === b.onHeight);
+
 export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.ReactNode; onNavigate: (m: ModuleId) => void }> = ({ api, panel, onNavigate }) => {
   const { shelf, save, gallery, setGallery, editing, setEditing } = api;
-  const [lift, setLift] = useState<Lift | null>(null), [about, setAbout] = useState<string | null>(null);
+  const [lift, setLift] = useState<string | null>(null), [about, setAbout] = useState<string | null>(null);
   const [own, setOwn] = useState<HomeWidget[] | null>(null), [heights, setHeights] = useState<Record<string, number>>({}), [width, setWidth] = useState(0);
   const grid = useRef<HTMLDivElement>(null), press = useRef<{ held: boolean } | null>(null), /* A pull that ends on empty space is not a click on it. */ bare = useRef(false), still = isMotionDisabled();
-  const counts = shelf?.counts ?? [], dir = shelf?.dir ?? '', list = own ?? shelf?.prefs.home ?? [];
+  const counts = shelf?.counts ?? NONE, dir = shelf?.dir ?? '', list = own ?? shelf?.prefs.home ?? NOTHING;
+  const places = useRef<Places>(new Map());
 
   const cols = width >= 860 ? COLS : width >= 560 ? 4 : 2, wide = cols === COLS;
   const col = width ? (width - GAP * (cols - 1)) / cols : 0, cell = Math.max(146, Math.min(wide ? 190 : 210, col)), row = (cell + GAP) / FINE;
@@ -176,19 +262,16 @@ export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.Reac
   }, [editing, about, gallery, setEditing]);
   useEffect(() => () => setEditing(false), [setEditing]);
 
-  /** Lifted: it follows the hand, its next place is shown, and the others make room. */
+  /**
+   * Lifted: it follows the hand, its next place is shown, and the others make room. Once for each picture of the screen,
+   * however often the mouse speaks; the page is drawn again only when the place under the hand is another one.
+   */
   const raise = (w: HomeWidget, el: HTMLElement, x: number, y: number) => {
     const r = el.getBoundingClientRect(), dx = x - r.left, dy = y - r.top, from = now.current.placed, scroller = el.closest<HTMLElement>('.nx-main');
     let mx = x, my = y, raf = 0, at = '', last = from;
-    const follow = () => {
-      const g = grid.current?.getBoundingClientRect();
-      if (g) setLift({ id: w.id, x: mx - dx - g.left, y: my - dy - g.top });
-    };
-    follow();
-    const look = () => {
-      const g = grid.current, s = now.current;
-      if (!g || !s.col) return;
-      const b = g.getBoundingClientRect(), left = mx - dx - b.left, top = my - dy - b.top;
+    const look = (left: number, top: number, px0: number, py0: number) => {
+      const s = now.current;
+      if (!s.col) return;
       if (s.wide) {
         const me = from.find((v) => v.id === w.id)!, others = from.filter((v) => v.id !== w.id);
         const to = { x: Math.max(0, Math.min(COLS - me.w, Math.round(left / (s.col + GAP)))), y: snap(top / s.row, me.h, others) };
@@ -197,7 +280,7 @@ export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.Reac
         // Always from how it was at the start: what made room goes back when the hand moves on.
         last = move(from, w.id, to);
       } else {
-        const px0 = mx - b.left, py0 = my - b.top, over = s.placed.find((v) => v.id !== w.id && px0 > v.x * (s.col + GAP) && px0 < (v.x + v.w) * (s.col + GAP) && py0 > v.y * s.row && py0 < (v.y + v.h) * s.row);
+        const over = s.placed.find((v) => v.id !== w.id && px0 > v.x * (s.col + GAP) && px0 < (v.x + v.w) * (s.col + GAP) && py0 > v.y * s.row && py0 < (v.y + v.h) * s.row);
         if (!over || at === over.id) return;
         at = over.id;
         const order = last.filter((v) => v.id !== w.id), mine = last.find((v) => v.id === w.id)!, i = last.findIndex((v) => v.id === over.id);
@@ -207,21 +290,24 @@ export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.Reac
       }
       setOwn(last);
     };
-    const scroll = () => {
-      raf = requestAnimationFrame(scroll);
-      if (!scroller) return;
-      const b = scroller.getBoundingClientRect(), near = my < b.top + 90 ? my - b.top - 90 : my > b.bottom - 70 ? my - b.bottom + 70 : 0;
-      if (!near) return;
-      scroller.scrollTop += Math.max(-16, Math.min(16, near * 0.2));
-      follow();
-      look();
+    const step = () => {
+      raf = requestAnimationFrame(step);
+      if (scroller) {
+        const b = scroller.getBoundingClientRect(), near = my < b.top + 90 ? my - b.top - 90 : my > b.bottom - 70 ? my - b.bottom + 70 : 0;
+        if (near) scroller.scrollTop += Math.max(-16, Math.min(16, near * 0.2));
+      }
+      const g = grid.current?.getBoundingClientRect(), place = places.current.get(w.id);
+      if (!g || !place) return;
+      const left = mx - dx - g.left, top = my - dy - g.top;
+      if (place.x.get() !== left) place.x.set(left);
+      if (place.y.get() !== top) place.y.set(top);
+      look(left, top, mx - g.left, my - g.top);
     };
-    raf = requestAnimationFrame(scroll);
+    setLift(w.id);
+    raf = requestAnimationFrame(step);
     const go = (e: PointerEvent) => {
       mx = e.clientX;
       my = e.clientY;
-      follow();
-      look();
     };
     const drop = () => {
       cancelAnimationFrame(raf);
@@ -235,7 +321,7 @@ export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.Reac
     window.addEventListener('pointerup', drop);
     window.addEventListener('pointercancel', drop);
   };
-  const down = (w: HomeWidget) => (e: React.PointerEvent<HTMLElement>) => {
+  const down = (w: HomeWidget, e: React.PointerEvent<HTMLElement>) => {
     const t = e.target as HTMLElement;
     if (e.button !== 0 || t.closest('[data-hw-do]') || (!editing && t.closest('input, textarea, select, [role="slider"], [contenteditable]'))) return;
     const el = e.currentTarget, x = e.clientX, y = e.clientY, p = { held: false };
@@ -268,7 +354,7 @@ export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.Reac
     handOff({ module: 'count', intent: `show:${c.id}` });
     onNavigate('count');
   };
-  const tap = (w: HomeWidget) => (e: React.MouseEvent<HTMLElement>) => {
+  const tap = (w: HomeWidget, e: React.MouseEvent<HTMLElement>) => {
     if ((e.target as HTMLElement).closest('[data-hw-do]')) return;
     // The end of a hold or of a drag is not a click on what lies below.
     if (press.current?.held) {
@@ -298,7 +384,7 @@ export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.Reac
     }
   };
   /** The corner: a pull chooses the size, a tap the next one. */
-  const pull = (w: HomeWidget) => (e: React.PointerEvent<HTMLElement>) => {
+  const pull = (w: HomeWidget, e: React.PointerEvent<HTMLElement>) => {
     e.stopPropagation();
     const x = e.clientX, y = e.clientY;
     const end = (u: PointerEvent) => {
@@ -308,7 +394,7 @@ export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.Reac
     };
     window.addEventListener('pointerup', end);
   };
-  const keys = (w: HomeWidget) => (e: React.KeyboardEvent<HTMLElement>) => {
+  const keys = (w: HomeWidget, e: React.KeyboardEvent<HTMLElement>) => {
     if (e.target !== e.currentTarget) return;
     const b = placed.find((v) => v.id === w.id), to = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, FINE / 2], ArrowUp: [0, -FINE / 2] }[e.key];
     if (e.key === 'Enter' || e.key === ' ') {
@@ -329,9 +415,10 @@ export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.Reac
     setEditing(true);
     window.setTimeout(() => grid.current?.querySelector(`[data-widget="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }), 90);
   };
-  const face = (w: HomeWidget, live: boolean) => (isPanel(w.kind) ? null : <div className="hw-card"><Face kind={w.kind} size={w.size} pick={w.pick} counts={counts} dir={dir} onOpen={live ? open : undefined} /></div>);
+  const hands = useRef<Hands>(null!);
+  hands.current = { down, tap, keys, take, pull, resize, open, arrange: () => setEditing(true) };
   const asked = list.find((w) => w.id === about) ?? null, bottom = Math.max(0, ...placed.map((b) => b.y + b.h)) * row;
-  const spring = still ? { duration: 0 } : { type: 'spring' as const, stiffness: 380, damping: 36 };
+  const spring = still ? { duration: 0 } : MOVE;
 
   return (
     <>
@@ -340,57 +427,13 @@ export const HomeGrid: React.FC<{ api: Api; panel: (id: PanelKind) => React.Reac
           {/* While nothing moves, the page draws no lines: they show where things can lie only when it helps. */}
           {editing && wide && <div className="hw-cols" aria-hidden="true" style={{ gap: GAP }}>{Array.from({ length: COLS }, (_, i) => <i key={i} />)}</div>}
           {lift && (() => {
-            const b = placed.find((v) => v.id === lift.id), at = b && px(b);
-            return at && <motion.div className="hw-hole" aria-hidden="true" initial={false} animate={at} transition={spring} />;
+            const b = placed.find((v) => v.id === lift);
+            return b && <motion.div className="hw-hole" aria-hidden="true" initial={false} animate={px(b)} transition={spring} />;
           })()}
           <AnimatePresence initial={false}>
-            {width > 0 && placed.map((b, i) => {
-              const w = b, box = px(b), panelTile = isPanel(w.kind), held = lift?.id === w.id ? lift : null;
-              return (
-                <motion.article
-                  key={w.id}
-                  initial={still ? false : { ...box, opacity: 0, scale: 0.7 }}
-                  animate={{ ...box, ...(held ? { x: held.x, y: held.y } : {}), opacity: 1, scale: held ? (panelTile ? 1.02 : 1.07) : 1 }}
-                  exit={still ? undefined : { opacity: 0, scale: 0.5, transition: { duration: 0.18 } }}
-                  transition={held ? { ...spring, x: { duration: 0 }, y: { duration: 0 } } : spring}
-                  className="hw-tile"
-                  data-widget={w.id}
-                  data-kind={w.kind}
-                  data-size={panelTile ? undefined : w.size}
-                  data-panel={panelTile || undefined}
-                  data-lifted={Boolean(held) || undefined}
-                  data-testid={`home-widget-${w.kind}`}
-                >
-                  <div
-                    className="hw-body"
-                    style={{ '--turn': i % 2 ? 1 : -1, '--late': `${-((i * 53) % 260)}ms`, '--by': `${Math.max(0.16, Math.min(1.1, 170 / box.width)).toFixed(2)}deg` } as React.CSSProperties}
-                    // What has buttons of its own is a group, and only while it is moved one thing.
-                    role={editing || !(panelTile || w.kind === 'list') ? 'button' : 'group'}
-                    tabIndex={editing || !(panelTile || w.kind === 'list') ? 0 : -1}
-                    // A widget that is one button is called by what it says: the title, the day, how long.
-                    aria-label={editing ? `${nameOf(w)}, arrows move it, S changes its size, Delete takes it away` : panelTile || w.kind === 'list' ? nameOf(w) : undefined}
-                    onPointerDown={down(w)}
-                    onClickCapture={tap(w)}
-                    onKeyDown={keys(w)}
-                    onContextMenu={(e) => {
-                      if (panelTile && !editing) return;
-                      e.preventDefault();
-                      setEditing(true);
-                    }}
-                  >
-                    <div className="hw-inner" inert={editing}>
-                      {isPanel(w.kind) ? <Panel id={w.id} height={box.height} onHeight={onHeight}>{panel(w.kind)}</Panel> : face(w, !editing)}
-                    </div>
-                    {editing && (
-                      <>
-                        <button type="button" data-hw-do className="hw-minus" aria-label={`Take ${nameOf(w)} away`} data-testid="widget-remove" onClickCapture={(e) => { e.stopPropagation(); take(w); }}><Minus size={16} strokeWidth={2.6} /></button>
-                        <button type="button" data-hw-do className="hw-corner" aria-label={`Size of ${nameOf(w)}`} title="Pull or tap for another size" data-testid="widget-size" onPointerDown={pull(w)} onClickCapture={(e) => { e.stopPropagation(); if (e.detail === 0) resize(w); }} />
-                      </>
-                    )}
-                  </div>
-                </motion.article>
-              );
-            })}
+            {width > 0 && placed.map((b, i) => (
+              <Tile key={b.id} w={b} at={i} box={px(b)} held={lift === b.id} editing={editing} counts={counts} dir={dir} panel={panel} onHeight={onHeight} hands={hands} places={places} />
+            ))}
           </AnimatePresence>
         </div>
       </section>

@@ -24,7 +24,7 @@ export interface ToolWorld<D> {
   exposure?: number;
   /** most points worth drawing, for scenes that fill the window */
   maxPixels?: number;
-  /** pictures a second that are enough; 60 where nothing is said */
+  /** pictures a second that are enough; all that the screen can show where nothing is said */
   fps?: number;
   /** colours as they are, for pictures of the user */
   plain?: boolean;

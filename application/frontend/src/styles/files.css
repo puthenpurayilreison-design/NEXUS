@@ -167,9 +167,8 @@ html:not([data-user-motion-off='true']) :is(.fw, .pd) > * { animation: fw-in 560
 html:not([data-user-motion-off='true']) :is(.fw, .pd) > :nth-child(2) { animation-delay: 60ms; }
 html:not([data-user-motion-off='true']) :is(.fw, .pd) > :nth-child(3) { animation-delay: 120ms; }
 html:not([data-user-motion-off='true']) :is(.fw, .pd) > :nth-child(n + 4) { animation-delay: 170ms; }
-@keyframes fw-in { from { opacity: 0; transform: translateY(14px); filter: blur(4px); } }
-[data-nexus-theme='gold'] :is(.fw, .pd) > * { animation-name: fw-in-flat; }
-@keyframes fw-in-flat { from { opacity: 0; transform: translateY(14px); } }
+/* Only opacity and place: a blur that changes is drawn by the page, the whole card at every picture. */
+@keyframes fw-in { from { opacity: 0; transform: translateY(14px); } }
 
 /* The empty bench: the drawing floats; when files come over it, it lifts to meet them. */
 html:not([data-user-motion-off='true']) .fw-drop .fw-scene { animation: fw-float 5.5s 0.6s ease-in-out 2; }
