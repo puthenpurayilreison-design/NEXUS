@@ -823,8 +823,7 @@ impl CompressorManager {
         doc.delete_zero_length_streams();
         doc.renumber_objects();
         doc.compress();
-        doc.save(dst)
-            .map_err(|e| NexusError::Conversion(format!("Failed to write optimized PDF: {}", e)))?;
+        doc.save(dst)?;
 
         // Never inflate an already-minimal PDF
         if let Ok(m) = std::fs::metadata(dst) {
@@ -1876,8 +1875,7 @@ impl CompressorManager {
         doc.trailer.set("Root", catalog_id);
         doc.trailer.set("Info", info_id);
 
-        doc.save(dst)
-            .map_err(|e| NexusError::Conversion(format!("Failed to save merged PDF: {}", e)))?;
+        doc.save(dst)?;
 
         let output_bytes = std::fs::metadata(dst)?.len();
         Ok((count, total_input_bytes, output_bytes))

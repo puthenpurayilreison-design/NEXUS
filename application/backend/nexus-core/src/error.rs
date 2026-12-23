@@ -111,7 +111,59 @@ impl NexusError {
             // Some name only the thing that is missing.
             NexusError::NotFound(m) if m.ends_with('.') => m.clone(),
             NexusError::NotFound(m) => format!("Not found: {m}"),
+            NexusError::Database(m) => plain_database(m),
+            NexusError::Io(m) => m.clone(),
             other => other.to_string(),
+        }
+    }
+}
+
+/// SQLite speaks to programmers.
+fn plain_database(m: &str) -> String {
+    let said = if m.contains("malformed") || m.contains("not a database") {
+        "The file where NEXUS keeps its lists is damaged. Close NEXUS and open it again: it repairs itself."
+    } else if m.contains("disk is full") {
+        "The disk is full. Free some space, then try again."
+    } else if m.contains("is locked") || m.contains("is busy") {
+        "NEXUS is still writing its lists. Try again in a moment."
+    } else if m.contains("readonly") || m.contains("unable to open") {
+        "NEXUS cannot write in its own folder. Check that the disk is not write-protected."
+    } else if m.contains("returned no rows") {
+        "This is not in the list any more."
+    } else {
+        return format!("Database error: {m}");
+    };
+    said.into()
+}
+
+/// What went wrong with a file, without "(os error 32)". The codes are those of Windows when the
+/// kind alone does not say enough.
+fn plain_io(err: &std::io::Error) -> String {
+    use std::io::ErrorKind as K;
+    if cfg!(windows) && matches!(err.raw_os_error(), Some(32 | 33)) {
+        return "This file is open in another program. Close it there, then try again.".into();
+    }
+    match err.kind() {
+        // An error that NEXUS wrote itself already has its words.
+        _ if err.get_ref().is_some() => err.to_string(),
+        K::NotFound => "The file or the folder is not there any more.".into(),
+        K::PermissionDenied => {
+            "The computer does not let NEXUS open or change this file. Check who may use it.".into()
+        }
+        K::StorageFull | K::QuotaExceeded => {
+            "The disk is full. Free some space, then try again.".into()
+        }
+        K::ReadOnlyFilesystem => "This disk can only be read, not written.".into(),
+        K::IsADirectory => "This is a folder, not a file.".into(),
+        K::NotADirectory => "A part of this path is a file, not a folder.".into(),
+        K::FileTooLarge => "The file is too large for this disk.".into(),
+        K::InvalidFilename => "This name is too long or has a character that is not allowed.".into(),
+        K::DirectoryNotEmpty => "The folder is not empty.".into(),
+        K::AlreadyExists => "There is already something with this name.".into(),
+        _ => {
+            let text = err.to_string();
+            let text = text.split(" (os error").next().unwrap_or(&text).trim_end_matches('.');
+            format!("{text}.")
         }
     }
 }
@@ -124,25 +176,60 @@ impl From<rusqlite::Error> for NexusError {
 
 impl From<std::io::Error> for NexusError {
     fn from(err: std::io::Error) -> Self {
-        NexusError::Io(err.to_string())
+        NexusError::Io(plain_io(&err))
+    }
+}
+
+/// The message of a network error with its causes, each part once: since reqwest 0.12 it leaves
+/// them out. Without the address: it may carry a key or the password of a playlist.
+pub fn whole(err: &reqwest::Error) -> String {
+    let address = err.url().map(|u| format!(" for url ({u})"));
+    let clean = |t: String| match &address {
+        Some(a) => t.replace(a.as_str(), ""),
+        None => t,
+    };
+    let mut text = clean(err.to_string());
+    let mut cause = std::error::Error::source(err);
+    while let Some(c) = cause {
+        let part = clean(c.to_string());
+        if !part.is_empty() && !text.contains(&part) {
+            text.push_str(": ");
+            text.push_str(&part);
+        }
+        cause = c.source();
+    }
+    text
+}
+
+/// Why a server did not answer, to put after "… failed: ".
+pub fn net(err: &reqwest::Error) -> String {
+    let all = whole(err).to_lowercase();
+    if err.is_timeout() {
+        "it took too long to answer".into()
+    } else if let Some(code) = err.status() {
+        format!("it answered HTTP {}", code.as_u16())
+    } else if all.contains("certificate") {
+        "its certificate cannot be trusted".into()
+    } else if err.is_connect() {
+        if all.contains("dns") || all.contains("lookup") || all.contains("resolve") {
+            "its address was not found. Check the connection".into()
+        } else if all.contains("refused") {
+            "it refused the connection".into()
+        } else {
+            "there is no connection to it".into()
+        }
+    } else if err.is_decode() {
+        "its answer cannot be read".into()
+    } else if err.is_redirect() {
+        "it sends somewhere else that NEXUS does not follow".into()
+    } else {
+        "the connection broke".into()
     }
 }
 
 impl From<reqwest::Error> for NexusError {
     fn from(err: reqwest::Error) -> Self {
-        // Since reqwest 0.12 the message of an error leaves out its cause ("error following
-        // redirect" without the reason): the whole chain is said, each part once.
-        let mut text = err.to_string();
-        let mut cause = std::error::Error::source(&err);
-        while let Some(c) = cause {
-            let part = c.to_string();
-            if !part.is_empty() && !text.contains(&part) {
-                text.push_str(": ");
-                text.push_str(&part);
-            }
-            cause = c.source();
-        }
-        NexusError::Network(text)
+        NexusError::Network(whole(&err))
     }
 }
 
@@ -168,5 +255,46 @@ mod tests {
         .await;
         assert!(matches!(r, Err(NexusError::Internal(_))));
         assert_eq!(guarded(async { Ok(7) }).await.unwrap(), 7);
+    }
+
+    /// The address of a playlist holds the name and the password of its owner.
+    #[tokio::test]
+    async fn a_network_error_never_says_the_address() {
+        let e = crate::http()
+            .no_proxy()
+            .build()
+            .unwrap()
+            .get("http://127.0.0.1:1/get.php?username=me&password=s3cret")
+            .send()
+            .await
+            .unwrap_err();
+        assert_eq!(net(&e), "it refused the connection");
+        assert!(whole(&e).to_lowercase().contains("refused"), "{}", whole(&e));
+        for said in [whole(&e), net(&e), NexusError::from(e).to_string()] {
+            assert!(!said.contains("s3cret") && !said.contains("127.0.0.1"), "{said}");
+        }
+    }
+
+    #[test]
+    fn errors_of_the_system_are_said_in_plain_words() {
+        let dir = tempfile::tempdir().unwrap();
+        let of = |e: std::io::Error| NexusError::from(e).said();
+        let gone = of(std::fs::read(dir.path().join("no")).unwrap_err());
+        assert_eq!(gone, "The file or the folder is not there any more.");
+        let full = of(std::io::Error::from(std::io::ErrorKind::StorageFull));
+        assert!(full.starts_with("The disk is full"));
+        // The words of NEXUS stay as they are.
+        assert_eq!(of(std::io::Error::other("The archive is locked.")), "The archive is locked.");
+        for said in [
+            gone,
+            full,
+            of(std::fs::read(dir.path()).unwrap_err()),
+            NexusError::from(rusqlite::Error::QueryReturnedNoRows).said(),
+            NexusError::Database("database or disk is full".into()).said(),
+            NexusError::Database("database disk image is malformed".into()).said(),
+        ] {
+            assert!(!said.contains("os error") && !said.contains("Database error"), "{said}");
+            assert!(said.ends_with('.'), "{said}");
+        }
     }
 }

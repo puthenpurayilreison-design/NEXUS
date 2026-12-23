@@ -213,7 +213,7 @@ async fn get_text(http: &reqwest::Client, url: &str) -> Result<String, SourceFai
         .header("Accept", "text/html,application/json;q=0.9,*/*;q=0.8")
         .send()
         .await
-        .map_err(|e| SourceFailure::network(format!("request failed: {e}")))?;
+        .map_err(|e| SourceFailure::network(format!("request failed: {}", crate::error::net(&e))))?;
     let status = resp.status();
     if !status.is_success() {
         if status.as_u16() == 429 {
@@ -227,7 +227,7 @@ async fn get_text(http: &reqwest::Client, url: &str) -> Result<String, SourceFai
     }
     resp.text()
         .await
-        .map_err(|e| SourceFailure::network(format!("source body unreadable: {e}")))
+        .map_err(|e| SourceFailure::network(format!("source body unreadable: {}", crate::error::net(&e))))
 }
 
 /// Normalises a site-displayed number ("+44 7264 019290", "447264019290",

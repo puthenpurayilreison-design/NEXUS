@@ -2,11 +2,13 @@
 
 use crate::error::NexusResult;
 use chrono::Utc;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, functions::FunctionFlags, params};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
+
+pub mod repair;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppNotification {
@@ -26,7 +28,21 @@ pub struct Database {
 }
 
 impl Database {
+    /// Opens the database; a damaged one is repaired first (see `repair.rs`).
     pub fn open(db_path: &Path) -> NexusResult<Self> {
+        if !repair::is_asked(db_path) {
+            match Self::open_file(db_path) {
+                Err(e) if repair::says_damaged(&e) => {}
+                other => return other,
+            }
+        }
+        let done = repair::repair(db_path)?;
+        let db = Self::open_file(db_path)?;
+        let _ = db.push_notification("warning", "core", "NEXUS repaired itself", &done.said());
+        Ok(db)
+    }
+
+    fn open_file(db_path: &Path) -> NexusResult<Self> {
         if let Some(parent) = db_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -35,6 +51,20 @@ impl Database {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.busy_timeout(std::time::Duration::from_millis(5000))?;
+        // `has_text(where, what)`: what a search box means. LIKE takes % and _ for wildcards and
+        // knows upper and lower case only in English: "città" did not find "CITTÀ".
+        conn.create_scalar_function(
+            "has_text",
+            2,
+            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+            |c| {
+                let what = c.get_raw(1).as_str()?.to_lowercase();
+                Ok(match c.get_raw(0).as_str_or_null()? {
+                    Some(text) => text.to_lowercase().contains(&what),
+                    None => false,
+                })
+            },
+        )?;
 
         let db = Self {
             conn: Arc::new(Mutex::new(conn)),
@@ -53,7 +83,17 @@ impl Database {
         F: FnOnce(&Connection) -> NexusResult<T>,
     {
         let guard = self.conn.lock().unwrap_or_else(|p| p.into_inner());
-        f(&guard)
+        self.noticed(f(&guard))
+    }
+
+    /// Damage met while working is repaired at the next start, when nobody holds the file.
+    fn noticed<T>(&self, answer: NexusResult<T>) -> NexusResult<T> {
+        if let Err(e) = &answer {
+            if repair::says_damaged(e) {
+                repair::ask(&self.db_path);
+            }
+        }
+        answer
     }
 
     pub fn with_conn_mut<F, T>(&self, f: F) -> NexusResult<T>
@@ -61,7 +101,7 @@ impl Database {
         F: FnOnce(&mut Connection) -> NexusResult<T>,
     {
         let mut guard = self.conn.lock().unwrap_or_else(|p| p.into_inner());
-        f(&mut guard)
+        self.noticed(f(&mut guard))
     }
 
     fn migrate(&self) -> NexusResult<()> {
@@ -648,5 +688,26 @@ impl Database {
             conn.execute("DELETE FROM notifications", [])?;
             Ok(())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_search_means_what_is_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("nexus.db")).unwrap();
+        let has = |text: Option<&str>, what: &str| -> bool {
+            db.with_conn(|c| Ok(c.query_row("SELECT has_text(?1, ?2)", params![text, what], |r| r.get(0))?))
+                .unwrap()
+        };
+        assert!(has(Some("CITTÀ ALTA"), "città"));
+        assert!(has(Some("Sconto 100%"), "100%"));
+        assert!(!has(Some("1000 canali"), "100%"), "% is a letter like the others");
+        assert!(!has(Some("Rai Uno"), "_"));
+        assert!(has(Some("L'Aquila"), "l'a"));
+        assert!(!has(None, "a"));
     }
 }

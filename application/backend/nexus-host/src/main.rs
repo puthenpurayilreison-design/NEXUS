@@ -419,31 +419,12 @@ fn url_component(s: &str) -> String {
         .collect()
 }
 
-/// Keeps a file name readable: only what a file system refuses is replaced.
-/// "Foto estate (2).jpg" used to come back as "Foto_estate__2_.jpg".
+/// Keeps a file name readable: only what a file system refuses is replaced, and `%`, which ffmpeg
+/// reads as a number to count with. Room is left for the number put in front of it.
 fn upload_file_name(raw: &str) -> String {
-    let cleaned: String = raw
-        .chars()
-        .map(|c| match c {
-            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '%' => '_',
-            c if c.is_control() => '_',
-            c => c,
-        })
-        .collect();
-    // Trailing dots and spaces are dropped by Windows, leading dots hide files.
-    let t = cleaned.trim().trim_matches('.').trim();
-    if t.is_empty() {
-        return "upload.bin".into();
-    }
-    let (stem, ext) = match t.rsplit_once('.') {
-        Some((s, e)) if !s.is_empty() && e.len() <= 12 => (s, format!(".{e}")),
-        _ => (t, String::new()),
-    };
-    format!(
-        "{}{}",
-        stem.chars().take(120).collect::<String>().trim_end(),
-        ext
-    )
+    nexus_core::names::safe(raw, 180)
+        .unwrap_or_else(|| "upload.bin".into())
+        .replace('%', "_")
 }
 
 /// Writes the body to disk while it arrives. It used to be collected in memory
@@ -462,6 +443,8 @@ async fn handle_binary_upload(
         )
             .into_response()
     };
+    // "The disk is full", not "os error 28".
+    let plain = |e: std::io::Error| nexus_core::error::NexusError::from(e).said();
     let raw_name = params
         .get("filename")
         .map(String::as_str)
@@ -469,7 +452,7 @@ async fn handle_binary_upload(
     let safe_name = upload_file_name(raw_name);
     let staged_dir = engine.data_dir.join("Staging");
     if let Err(e) = std::fs::create_dir_all(&staged_dir) {
-        return fail(e.to_string());
+        return fail(plain(e));
     }
     static UPLOAD_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     let seq = UPLOAD_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -483,15 +466,15 @@ async fn handle_binary_upload(
     let written: Result<u64, String> = async {
         let mut file = tokio::fs::File::create(&target)
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(plain)?;
         let mut stream = body.into_data_stream();
         let mut total = 0u64;
         while let Some(chunk) = stream.next().await {
             let chunk = chunk.map_err(|e| format!("The upload was interrupted: {e}"))?;
             total += chunk.len() as u64;
-            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+            file.write_all(&chunk).await.map_err(plain)?;
         }
-        file.flush().await.map_err(|e| e.to_string())?;
+        file.flush().await.map_err(plain)?;
         Ok(total)
     }
     .await;
@@ -1318,6 +1301,19 @@ async fn check_existing_nexus_instance(port: u16) -> bool {
     false
 }
 
+/// NEXUS has no console on Windows: a start that fails says why in a window of the system, instead
+/// of nothing at all.
+fn cannot_start(why: &str) -> ! {
+    let (dir, _) = NexusEngine::resolve_default_data_dir();
+    let said = format!("{why}\n\nNEXUS keeps its files in:\n{}", dir.display());
+    eprintln!("NEXUS cannot start. {said}");
+    #[cfg(target_os = "windows")]
+    if std::env::var("NEXUS_HEADLESS").ok().as_deref() != Some("1") {
+        win32_webview::say("NEXUS cannot start", &said);
+    }
+    std::process::exit(1)
+}
+
 #[tokio::main]
 async fn main() {
     let start_minimized_arg = std::env::args().any(|a| a == "--minimized");
@@ -1348,7 +1344,10 @@ async fn main() {
     #[cfg(not(target_os = "windows"))]
     let _ = start_minimized_arg;
 
-    let engine = NexusEngine::init_default().expect("Failed to initialize NEXUS Engine");
+    let engine = match NexusEngine::init_default() {
+        Ok(e) => e,
+        Err(e) => cannot_start(&e.said()),
+    };
     let data_dir = engine.data_dir.clone();
     #[cfg(target_os = "windows")]
     let lifecycle_engine = engine.clone();
@@ -1500,9 +1499,13 @@ async fn main() {
         match tokio::net::TcpListener::bind(SocketAddr::from((default_host, preferred_port))).await
         {
             Ok(l) => l,
-            Err(_) => tokio::net::TcpListener::bind(SocketAddr::from((default_host, 0)))
-                .await
-                .expect("Failed to bind local TCP port"),
+            Err(_) => match tokio::net::TcpListener::bind(SocketAddr::from((default_host, 0))).await
+            {
+                Ok(l) => l,
+                Err(e) => cannot_start(&format!(
+                    "This computer gives NEXUS no local address to show its window ({e})."
+                )),
+            },
         };
 
     let bound_addr = listener.local_addr().expect("bound addr");
@@ -1857,7 +1860,8 @@ mod tests {
         assert_eq!(upload_file_name("  ..  "), "upload.bin");
         assert_eq!(upload_file_name("a:b?.txt "), "a_b_.txt");
         assert!(upload_file_name(&format!("{}.mp4", "x".repeat(400))).ends_with(".mp4"));
-        assert!(upload_file_name(&"x".repeat(400)).chars().count() <= 120);
+        assert!(upload_file_name(&"🙂".repeat(400)).len() <= 180);
+        assert_eq!(upload_file_name("100% 🙂.png"), "100_ 🙂.png");
     }
 
     #[test]

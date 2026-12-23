@@ -117,6 +117,13 @@ fn redirect_target_allowed(url: &reqwest::Url) -> bool {
     !crate::tempmail::security::is_private_or_loopback_host(url.host_str().unwrap_or(""))
 }
 
+/// The server says that it is a page, and not one to save as a file.
+fn is_page(resp: &reqwest::Response) -> bool {
+    let of = |h| resp.headers().get(h).and_then(|v| v.to_str().ok()).unwrap_or("");
+    of(reqwest::header::CONTENT_TYPE).to_ascii_lowercase().starts_with("text/html")
+        && !of(CONTENT_DISPOSITION).to_ascii_lowercase().starts_with("attachment")
+}
+
 fn ssrf_guarded_redirects(attempt: reqwest::redirect::Attempt) -> reqwest::redirect::Action {
     if attempt.previous().len() >= 10 {
         attempt.error("too many redirects")
@@ -302,18 +309,24 @@ impl DownloadManager {
     }
 
     fn sanitize_filename(raw: &str) -> String {
-        let cleaned: String = raw
-            .chars()
-            .map(|c| match c {
-                '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '\0' => '_',
-                _ => c,
-            })
-            .collect();
-        let trimmed = cleaned.trim().trim_matches('.');
-        if trimmed.is_empty() {
-            format!("download_{}.bin", &Uuid::new_v4().to_string()[..8])
-        } else {
-            trimmed.to_string()
+        // Room is left for " (2)" and ".part".
+        crate::names::safe(raw, 180)
+            .unwrap_or_else(|| format!("download_{}.bin", &Uuid::new_v4().to_string()[..8]))
+    }
+
+    /// Without an extension, or with one of a page, a web page is a good answer.
+    fn may_be_a_page(name: &str) -> bool {
+        match name.rsplit_once('.') {
+            Some((_, ext)) => {
+                ext.is_empty()
+                    || ext.len() > 5
+                    || !ext.chars().all(|c| c.is_ascii_alphanumeric())
+                    || matches!(
+                        ext.to_ascii_lowercase().as_str(),
+                        "html" | "htm" | "xhtml" | "mhtml" | "php" | "asp" | "aspx" | "jsp" | "bin" | "txt" | "md" | "xml"
+                    )
+            }
+            None => true,
         }
     }
 
@@ -554,7 +567,7 @@ impl DownloadManager {
                             let _ = mgr.db.with_conn(|conn| {
                                 conn.execute(
                                     "UPDATE downloads SET status = 'failed', speed_bps = 0, eta_secs = NULL, error_msg = ?1 WHERE id = ?2 AND status NOT IN ('paused', 'cancelled')",
-                                    params![other.to_string(), id],
+                                    params![other.said(), id],
                                 )?;
                                 Ok(())
                             });
@@ -657,6 +670,13 @@ impl DownloadManager {
             )));
         }
 
+        // A page that says "sign in first" is not the archive that was asked for.
+        if is_page(&resp) && !Self::may_be_a_page(&item.filename) {
+            return Err(NexusError::Network(
+                "The site sent a web page instead of the file. Open the link in the browser: it may want you to sign in, or the link has expired.".into(),
+            ));
+        }
+
         // Check if server honored our byte range request
         let is_partial = status_code == reqwest::StatusCode::PARTIAL_CONTENT;
         let accepts_ranges = resp
@@ -672,10 +692,12 @@ impl DownloadManager {
             existing_offset = 0;
         }
 
-        // The address had no usable name: take the one the server announces, for
-        // the file on disk too. Only the list used to change, so it showed a
-        // name that did not exist in the folder.
-        if item.filename.starts_with("download_") && existing_offset == 0 {
+        // The name that the server announces is the real one, as in every browser: the address
+        // often ends with "download" or a number. A name written by hand stays. The file on disk
+        // takes it too: only the list used to change, and showed a name that was not in the folder.
+        let from_address = Url::parse(&item.url)
+            .is_ok_and(|u| Self::infer_filename_from_url(&u) == item.filename);
+        if (item.filename.starts_with("download_") || from_address) && existing_offset == 0 {
             let announced = resp
                 .headers()
                 .get(CONTENT_DISPOSITION)
@@ -838,7 +860,7 @@ impl DownloadManager {
                         }
                         Some(Err(e)) => {
                             file.flush().await?;
-                            return Err(NexusError::Network(format!("Transfer interrupted: {}", e)));
+                            return Err(NexusError::Network(format!("Transfer interrupted: {}", crate::error::net(&e))));
                         }
                         None => break,
                     }

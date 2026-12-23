@@ -38,93 +38,12 @@ pub fn sanitize_attachment_filename(raw: &str) -> (String, bool) {
         .next()
         .unwrap_or("attachment.bin")
         .trim();
-    let cleaned: String = leaf
-        .chars()
-        .filter(|c| !c.is_control() && *c != '\0')
-        .map(|c| match c {
-            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
-            _ => c,
-        })
-        .collect();
-    let mut safe = cleaned.trim_matches(['.', ' ']).to_string();
-    let pre_trunc_dangerous = is_dangerous_extension(&safe);
-
-    if safe.is_empty() {
-        safe = "attachment.bin".to_string();
-    } else {
-        safe = neutralize_windows_reserved_stem(&safe);
-        safe = truncate_utf8_preserving_extension(&safe, 140);
-    }
+    let whole = crate::names::safe(leaf, usize::MAX).unwrap_or_default();
+    let pre_trunc_dangerous = is_dangerous_extension(&whole);
+    let safe = crate::names::safe(&whole, 140).unwrap_or_else(|| "attachment.bin".into());
 
     let is_dangerous = pre_trunc_dangerous || is_dangerous_extension(&safe);
     (safe, is_dangerous)
-}
-
-fn neutralize_windows_reserved_stem(filename: &str) -> String {
-    let (stem, ext) = match filename.split_once('.') {
-        Some((s, e)) => (s, Some(e)),
-        None => (filename, None),
-    };
-    let upper = stem.trim().to_ascii_uppercase();
-    let is_reserved = matches!(
-        upper.as_str(),
-        "CON"
-            | "PRN"
-            | "AUX"
-            | "NUL"
-            | "COM1"
-            | "COM2"
-            | "COM3"
-            | "COM4"
-            | "COM5"
-            | "COM6"
-            | "COM7"
-            | "COM8"
-            | "COM9"
-            | "LPT1"
-            | "LPT2"
-            | "LPT3"
-            | "LPT4"
-            | "LPT5"
-            | "LPT6"
-            | "LPT7"
-            | "LPT8"
-            | "LPT9"
-    );
-    if is_reserved {
-        match ext {
-            Some(e) => format!("_{}.{}", stem, e),
-            None => format!("_{}", stem),
-        }
-    } else {
-        filename.to_string()
-    }
-}
-
-fn truncate_utf8_preserving_extension(filename: &str, max_bytes: usize) -> String {
-    if filename.len() <= max_bytes {
-        return filename.to_string();
-    }
-    let (stem, ext_with_dot) = match filename.rfind('.') {
-        Some(dot_idx) if dot_idx > 0 && filename.len() - dot_idx <= 16 => {
-            (&filename[..dot_idx], &filename[dot_idx..])
-        }
-        _ => (filename, ""),
-    };
-    let budget = max_bytes.saturating_sub(ext_with_dot.len());
-    let mut truncated_stem = String::with_capacity(budget);
-    for ch in stem.chars() {
-        if truncated_stem.len() + ch.len_utf8() > budget {
-            break;
-        }
-        truncated_stem.push(ch);
-    }
-    let clean_stem = truncated_stem.trim_end_matches(['.', ' ']);
-    if clean_stem.is_empty() {
-        format!("attachment{}", ext_with_dot)
-    } else {
-        format!("{}{}", clean_stem, ext_with_dot)
-    }
 }
 
 pub fn is_dangerous_extension(filename: &str) -> bool {

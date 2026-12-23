@@ -27,6 +27,7 @@ pub mod media;
 pub mod media_engine;
 pub mod media_jobs;
 pub mod media_runner;
+pub mod names;
 mod ocr_layer;
 mod omnibrain_chemistry;
 mod omnibrain_network;
@@ -504,6 +505,54 @@ impl NexusEngine {
     }
 
     pub fn init_at(data_dir: &Path, portable_mode: bool) -> NexusResult<Self> {
+        match Self::start_at(data_dir, portable_mode) {
+            // A tool met the damage while it was starting: the second time the database is
+            // repaired before anyone reads it.
+            Err(e) if db::repair::says_damaged(&e) => {
+                db::repair::ask(&data_dir.join("nexus.db"));
+                Self::start_at(data_dir, portable_mode)
+            }
+            other => other,
+        }
+    }
+
+    /// The daily copy of the database, away from everything that is on the screen.
+    fn keep_a_copy(&self) {
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let (path, db, logger) = (
+            self.data_dir.join("nexus.db"),
+            self.db.clone(),
+            self.logger.clone(),
+        );
+        handle.spawn(async move {
+            let mut told = false;
+            tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+            loop {
+                let p = path.clone();
+                match tokio::task::spawn_blocking(move || db::repair::keep_copy(&p)).await {
+                    Ok(Ok(true)) => logger.info("core", "The daily copy of the database is made"),
+                    Ok(Err(e)) => {
+                        logger.error("core", &format!("No copy of the database: {e}"));
+                        if db::repair::says_damaged(&e) && !told {
+                            told = true;
+                            let _ = db.push_notification(
+                                "warning",
+                                "core",
+                                "Close NEXUS and open it again",
+                                "The file where NEXUS keeps its lists is damaged. At the next start it repairs itself; the damaged file is kept.",
+                            );
+                        }
+                    }
+                    _ => {}
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(3 * 3600)).await;
+            }
+        });
+    }
+
+    fn start_at(data_dir: &Path, portable_mode: bool) -> NexusResult<Self> {
         std::fs::create_dir_all(data_dir)?;
         let staging_dir = data_dir.join("Staging");
         std::fs::create_dir_all(&staging_dir)?;
@@ -596,7 +645,7 @@ impl NexusEngine {
             ),
         );
 
-        Ok(Self {
+        let engine = Self {
             data_dir: data_dir.to_path_buf(),
             portable_mode,
             db,
@@ -622,7 +671,11 @@ impl NexusEngine {
             tempnumber,
             counts,
             offered_link: Arc::default(),
-        })
+        };
+        if !cfg!(test) {
+            engine.keep_a_copy();
+        }
+        Ok(engine)
     }
 
     /// Stops helper programs before the process ends.
@@ -1547,17 +1600,10 @@ impl NexusEngine {
                 let bytes = B64
                     .decode(clean_b64.trim())
                     .map_err(|e| NexusError::Validation(format!("Invalid base64: {}", e)))?;
-                // Only what a file system refuses is replaced.
-                let safe_name: String = filename
-                    .chars()
-                    .map(|c| {
-                        if c.is_control() || "/\\:*?\"<>|%".contains(c) {
-                            '_'
-                        } else {
-                            c
-                        }
-                    })
-                    .collect();
+                // `%` too: in the name of a file ffmpeg reads it as a number to count with.
+                let safe_name = names::safe(filename, 150)
+                    .unwrap_or_else(|| "file".into())
+                    .replace('%', "_");
                 let staged_dir = self.data_dir.join("Staging");
                 std::fs::create_dir_all(&staged_dir)?;
                 let target = staged_dir.join(format!(
@@ -1935,7 +1981,7 @@ impl NexusEngine {
                     std::fs::create_dir_all(&dir)?;
                     dir.join(format!(
                         "nexus_vault_backup_{}.nxvault",
-                        chrono::Utc::now().format("%Y%m%d_%H%M%S")
+                        chrono::Local::now().format("%Y%m%d_%H%M%S")
                     ))
                 };
                 let path_str = self.vault.export_encrypted_backup(pw, &out_path)?;
@@ -2974,6 +3020,18 @@ impl NexusEngine {
 mod tests {
     use super::*;
 
+    /// On a Linux without a list of certificates the engine must start all the same.
+    #[test]
+    fn a_computer_without_certificates_still_gets_its_clients() {
+        let _ = http();
+        let client = client_that_trusts(false)
+            .user_agent("NEXUS")
+            .connect_timeout(std::time::Duration::from_secs(1))
+            .build();
+        assert!(client.is_ok(), "{:?}", client.err());
+    }
+
+
     #[test]
     fn the_staging_prefix_never_reaches_a_name() {
         let g = |p: &str| given_name(Path::new(p));
@@ -3121,7 +3179,20 @@ pub fn http() -> reqwest::ClientBuilder {
         #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
-    reqwest::Client::builder()
+    // A Linux without its list of certificates (a bare container, a file nobody may read) cannot
+    // make a client at all, and NEXUS did not start. With an empty list it starts and works: only
+    // the secure addresses say that they cannot be trusted.
+    static TRUSTS: std::sync::LazyLock<bool> =
+        std::sync::LazyLock::new(|| reqwest::Client::builder().build().is_ok());
+    client_that_trusts(*TRUSTS)
+}
+
+fn client_that_trusts(the_system: bool) -> reqwest::ClientBuilder {
+    if the_system {
+        reqwest::Client::builder()
+    } else {
+        reqwest::Client::builder().tls_certs_only([])
+    }
 }
 
 /// A client with the default settings.

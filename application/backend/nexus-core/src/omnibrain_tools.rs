@@ -1998,15 +1998,14 @@ pub fn run_workspace_search_tool(db: &Database, prompt: &str) -> Option<OmniTool
         })
         .collect();
     let kw = terms.first().cloned().unwrap_or_default();
-    let pattern = format!("%{}%", kw);
 
     let hits = db
         .with_conn(|conn| {
             let mut found = Vec::new();
             let mut stmt = conn.prepare(
-                "SELECT title, updated_at FROM ai_conversations WHERE lower(title) LIKE ?1 ORDER BY updated_at DESC LIMIT 5",
+                "SELECT title, updated_at FROM ai_conversations WHERE has_text(title, ?1) ORDER BY updated_at DESC LIMIT 5",
             )?;
-            let rows = stmt.query_map([&pattern], |r| {
+            let rows = stmt.query_map([&kw], |r| {
                 Ok(format!(
                     "AI Conversation: **{}** *(updated {})*",
                     r.get::<_, String>(0)?,
@@ -2017,9 +2016,9 @@ pub fn run_workspace_search_tool(db: &Database, prompt: &str) -> Option<OmniTool
                 found.push(item);
             }
             let mut cstmt = conn.prepare(
-                "SELECT source_name, target_format, status FROM conversions WHERE lower(source_name) LIKE ?1 ORDER BY created_at DESC LIMIT 5",
+                "SELECT source_name, target_format, status FROM conversions WHERE has_text(source_name, ?1) ORDER BY created_at DESC LIMIT 5",
             )?;
-            let crows = cstmt.query_map([&pattern], |r| {
+            let crows = cstmt.query_map([&kw], |r| {
                 Ok(format!(
                     "Conversion Job: `{}` → `{}` (`{}`)",
                     r.get::<_, String>(0)?,

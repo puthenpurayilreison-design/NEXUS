@@ -458,22 +458,7 @@ fn first_check(source: &Path, password: &str, key_file: Option<&Path>) -> NexusR
 
 /// A name that is safe as a file name on Windows, macOS and Linux.
 fn clean(name: &str) -> String {
-    let s: String = name
-        .chars()
-        .map(|c| {
-            if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || c.is_control() {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    let s = s.trim().trim_matches('.').to_string();
-    if s.is_empty() {
-        "Locked".into()
-    } else {
-        s.chars().take(120).collect()
-    }
+    crate::names::safe(name, 150).unwrap_or_else(|| "Locked".into())
 }
 
 fn free(dir: &Path, stem: &str, ext: Option<&str>) -> PathBuf {

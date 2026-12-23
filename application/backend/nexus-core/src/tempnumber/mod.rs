@@ -1489,12 +1489,11 @@ impl TempNumberManager {
             let mut stmt = conn.prepare(
                 r#"SELECT id, source_id, e164, sender, body, received_rel, received_at_approx, fetched_at
                    FROM tempnumber_messages
-                   WHERE sender LIKE ?1 OR body LIKE ?1
+                   WHERE has_text(sender, ?1) OR has_text(body, ?1)
                    ORDER BY COALESCE(received_at_approx, fetched_at) DESC
                    LIMIT 200"#,
             )?;
-            let pattern = format!("%{}%", q.replace('%', "").replace('_', ""));
-            let mapped = stmt.query_map([pattern], |r| {
+            let mapped = stmt.query_map([q], |r| {
                 Ok((
                     r.get::<_, String>(0)?,
                     r.get::<_, String>(1)?,

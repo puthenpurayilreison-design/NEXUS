@@ -720,7 +720,7 @@ pub fn video_args(limit: Option<PictureLimit>, have_ffmpeg: bool) -> Vec<String>
 /// A file name people recognise: the title as written, minus the characters a
 /// Windows file system refuses. Spaces and accents stay.
 pub fn file_stem_from_title(title: &str) -> String {
-    let mut s: String = title
+    let words: String = title
         .chars()
         .map(|c| match c {
             '/' | '\\' | ':' | '|' => '-',
@@ -732,25 +732,20 @@ pub fn file_stem_from_title(title: &str) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    s = s.chars().take(80).collect::<String>();
-    let s = s
+    // 80 letters, and at most 160 bytes: a title in Malayalam or made of emoji takes three or
+    // four for each letter, and a name on disk ends at 255 with what the tools add to it.
+    let short: String = words.chars().take(80).collect();
+    let mut at = short.len().min(160);
+    while !short.is_char_boundary(at) {
+        at -= 1;
+    }
+    let s = short[..at]
+        .replace(|c: char| crate::names::is_hidden(c) && c != '\u{200D}', "")
         .trim_matches(|c: char| c == '.' || c == ' ' || c == '-')
         .to_string();
-    let reserved = {
-        let up = s
-            .split('.')
-            .next()
-            .unwrap_or("")
-            .trim()
-            .to_ascii_uppercase();
-        matches!(up.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-            || ((up.starts_with("COM") || up.starts_with("LPT"))
-                && up.len() == 4
-                && up.ends_with(|c: char| c.is_ascii_digit()))
-    };
     if s.is_empty() {
         "Media".into()
-    } else if reserved {
+    } else if crate::names::is_reserved(&s) {
         format!("{s} file")
     } else {
         s
@@ -983,6 +978,8 @@ mod tests {
         );
         assert_eq!(file_stem_from_title("  ..  "), "Media");
         assert_eq!(file_stem_from_title("CON"), "CON file");
+        assert!(file_stem_from_title(&"\u{0D05}".repeat(200)).len() <= 160);
+        assert!(file_stem_from_title(&"🙂".repeat(200)).len() <= 160);
         assert_eq!(file_stem_from_title("Perché no"), "Perché no");
         assert_eq!(file_stem_from_title(&"a".repeat(300)).chars().count(), 80);
     }

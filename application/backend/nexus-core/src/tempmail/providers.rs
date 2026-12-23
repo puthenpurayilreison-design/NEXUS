@@ -1243,7 +1243,7 @@ impl ProviderRegistry {
                     .send()
                     .await
                     .map_err(|e| {
-                        NexusError::Network(format!("Attachment download failed: {}", e))
+                        NexusError::Network(format!("Attachment download failed: {}", crate::error::net(&e)))
                     })?;
                 if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
                     self.hydra_refresh_jwt(provider_id, api_base, address, secret)
@@ -1256,7 +1256,7 @@ impl ProviderRegistry {
                         .send()
                         .await
                         .map_err(|e| {
-                            NexusError::Network(format!("Attachment retry failed: {}", e))
+                            NexusError::Network(format!("Attachment retry failed: {}", crate::error::net(&e)))
                         })?;
                     if !retry.status().is_success() {
                         return Err(NexusError::Network(format!(
@@ -1282,7 +1282,7 @@ impl ProviderRegistry {
                     .timeout(Duration::from_secs(20))
                     .send()
                     .await
-                    .map_err(|e| NexusError::Network(format!("DropMail download failed: {}", e)))?;
+                    .map_err(|e| NexusError::Network(format!("DropMail download failed: {}", crate::error::net(&e))))?;
                 if !resp.status().is_success() {
                     return Err(NexusError::Network(format!(
                         "DropMail attachment returned HTTP {}",
@@ -1447,7 +1447,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(12))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Account creation failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Account creation failed: {}", crate::error::net(&e))))?;
 
         if create_resp.status() == reqwest::StatusCode::UNPROCESSABLE_ENTITY {
             return Err(NexusError::Validation(format!(
@@ -1552,7 +1552,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Token request failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Token request failed: {}", crate::error::net(&e))))?;
 
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Err(NexusError::Auth(
@@ -1600,7 +1600,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(12))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Inbox sync failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Inbox sync failed: {}", crate::error::net(&e))))?;
 
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
             self.hydra_refresh_jwt(provider_id, base_url, address, secret)
@@ -1615,7 +1615,7 @@ impl ProviderRegistry {
                 .timeout(Duration::from_secs(12))
                 .send()
                 .await
-                .map_err(|e| NexusError::Network(format!("Inbox retry failed: {}", e)))?;
+                .map_err(|e| NexusError::Network(format!("Inbox retry failed: {}", crate::error::net(&e))))?;
         }
 
         if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
@@ -1727,7 +1727,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(12))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Message fetch failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Message fetch failed: {}", crate::error::net(&e))))?;
 
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
@@ -1867,7 +1867,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Delete message failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Delete message failed: {}", crate::error::net(&e))))?;
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
             self.hydra_refresh_jwt(provider_id, base_url, address, secret)
                 .await?;
@@ -1879,7 +1879,7 @@ impl ProviderRegistry {
                 .timeout(Duration::from_secs(10))
                 .send()
                 .await
-                .map_err(|e| NexusError::Network(format!("Delete message retry failed: {}", e)))?;
+                .map_err(|e| NexusError::Network(format!("Delete message retry failed: {}", crate::error::net(&e))))?;
         }
         Ok(resp.status().is_success() || resp.status() == reqwest::StatusCode::NOT_FOUND)
     }
@@ -1913,7 +1913,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Remote account delete failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Remote account delete failed: {}", crate::error::net(&e))))?;
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
             if self
                 .hydra_refresh_jwt(provider_id, base_url, address, secret)
@@ -1991,7 +1991,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("DropMail token endpoint failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("DropMail token endpoint failed: {}", crate::error::net(&e))))?;
 
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
@@ -2037,7 +2037,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(12))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("DropMail GraphQL failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("DropMail GraphQL failed: {}", crate::error::net(&e))))?;
 
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED
             || resp.status() == reqwest::StatusCode::FORBIDDEN
@@ -2056,7 +2056,7 @@ impl ProviderRegistry {
                 .timeout(Duration::from_secs(12))
                 .send()
                 .await
-                .map_err(|e| NexusError::Network(format!("DropMail retry failed: {}", e)))?;
+                .map_err(|e| NexusError::Network(format!("DropMail retry failed: {}", crate::error::net(&e))))?;
             if !retry.status().is_success() {
                 return Err(NexusError::Network(format!(
                     "DropMail GraphQL returned HTTP {}",
@@ -2525,7 +2525,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(8))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Guerrilla Mail unreachable: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Guerrilla Mail unreachable: {}", crate::error::net(&e))))?;
 
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
@@ -2587,7 +2587,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Guerrilla init failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Guerrilla init failed: {}", crate::error::net(&e))))?;
 
         if !init_resp.status().is_success() {
             return Err(NexusError::Network(format!(
@@ -2620,7 +2620,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Guerrilla set_email_user failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Guerrilla set_email_user failed: {}", crate::error::net(&e))))?;
 
         if !set_resp.status().is_success() {
             return Err(NexusError::Network(format!(
@@ -2685,7 +2685,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Guerrilla session bind failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Guerrilla session bind failed: {}", crate::error::net(&e))))?;
         if !bind_resp.status().is_success() {
             return Err(NexusError::Network(format!(
                 "Guerrilla returned HTTP {}",
@@ -2717,7 +2717,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Guerrilla list failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Guerrilla list failed: {}", crate::error::net(&e))))?;
         let list_json: Value = list_resp.json().await?;
         let arr = list_json
             .get("list")
@@ -2846,7 +2846,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(8))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Guerrilla delete failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Guerrilla delete failed: {}", crate::error::net(&e))))?;
         Ok(resp.status().is_success())
     }
 
@@ -2867,7 +2867,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(8))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Guerrilla forget_me failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Guerrilla forget_me failed: {}", crate::error::net(&e))))?;
         Ok((
             resp.status().is_success(),
             "Guerrilla Mail session released remotely.".into(),
@@ -2888,7 +2888,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(8))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Maildrop unreachable: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Maildrop unreachable: {}", crate::error::net(&e))))?;
 
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
@@ -2951,7 +2951,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Maildrop sync failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Maildrop sync failed: {}", crate::error::net(&e))))?;
 
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
@@ -3069,7 +3069,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(8))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Maildrop delete failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Maildrop delete failed: {}", crate::error::net(&e))))?;
         let body: Value = resp.json().await?;
         Ok(body
             .pointer("/data/delete")
@@ -3125,7 +3125,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(8))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Temp-Mail.io unreachable: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Temp-Mail.io unreachable: {}", crate::error::net(&e))))?;
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
                 "Temp-Mail.io returned HTTP {}",
@@ -3195,7 +3195,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(14))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Temp-Mail.io create failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Temp-Mail.io create failed: {}", crate::error::net(&e))))?;
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
                 "Temp-Mail.io create returned HTTP {}",
@@ -3256,7 +3256,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(12))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Temp-Mail.io sync failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Temp-Mail.io sync failed: {}", crate::error::net(&e))))?;
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
                 "Temp-Mail.io sync returned HTTP {}",
@@ -3390,7 +3390,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("Temp-Mail.io delete failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Temp-Mail.io delete failed: {}", crate::error::net(&e))))?;
         let status = resp.status();
         if status.is_success() {
             Ok((true, "Remote Temp-Mail.io inbox deleted upstream.".into()))
@@ -3433,7 +3433,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(8))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("TempMail.plus unreachable: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("TempMail.plus unreachable: {}", crate::error::net(&e))))?;
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
                 "TempMail.plus returned HTTP {}",
@@ -3517,7 +3517,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(12))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("TempMail.plus sync failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("TempMail.plus sync failed: {}", crate::error::net(&e))))?;
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
                 "TempMail.plus sync returned HTTP {}",
@@ -3665,7 +3665,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(14))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("TempMail.lol create failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("TempMail.lol create failed: {}", crate::error::net(&e))))?;
         if !resp.status().is_success() {
             let code = resp.status().as_u16();
             let detail: String = resp
@@ -3740,7 +3740,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(12))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("TempMail.lol sync failed: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("TempMail.lol sync failed: {}", crate::error::net(&e))))?;
         if !resp.status().is_success() {
             return Err(NexusError::Network(format!(
                 "TempMail.lol sync returned HTTP {}",
@@ -3872,7 +3872,7 @@ async fn read_bounded_response_bytes(resp: reqwest::Response) -> NexusResult<Vec
     let mut stream = resp.bytes_stream();
     while let Some(chunk_res) = stream.next().await {
         let chunk = chunk_res
-            .map_err(|e| NexusError::Network(format!("Attachment stream error: {}", e)))?;
+            .map_err(|e| NexusError::Network(format!("Attachment stream error: {}", crate::error::net(&e))))?;
         if out.len() + chunk.len() > MAX_ATTACHMENT_DOWNLOAD_BYTES {
             return Err(NexusError::Validation(
                 "Attachment exceeds 25 MiB safety limit.".into(),

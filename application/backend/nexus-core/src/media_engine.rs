@@ -491,7 +491,7 @@ impl MediaEngine {
                     .send()
                     .await?
                     .error_for_status()
-                    .map_err(|e| NexusError::Network(format!("Checksum list unavailable: {e}")))?
+                    .map_err(|e| NexusError::Network(format!("Checksum list unavailable: {}", crate::error::net(&e))))?
                     .text()
                     .await?;
                 hash_from_sums(&text, &src.asset).ok_or_else(|| {

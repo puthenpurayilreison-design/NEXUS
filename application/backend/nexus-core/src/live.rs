@@ -168,7 +168,7 @@ async fn fetch_bytes_limited(
         .timeout(Duration::from_secs(FETCH_TIMEOUT_SECS))
         .send()
         .await
-        .map_err(|e| NexusError::Network(format!("Fetch failed: {}", e)))?;
+        .map_err(|e| NexusError::Network(format!("Fetch failed: {}", crate::error::net(&e))))?;
     if !resp.status().is_success() {
         return Err(NexusError::Network(format!(
             "Server answered HTTP {}.",
@@ -180,7 +180,7 @@ async fn fetch_bytes_limited(
     while let Some(chunk) = stream
         .chunk()
         .await
-        .map_err(|e| NexusError::Network(format!("Read failed: {}", e)))?
+        .map_err(|e| NexusError::Network(format!("Read failed: {}", crate::error::net(&e))))?
     {
         if (out.len() as u64) + chunk.len() as u64 > max_bytes {
             return Err(NexusError::Validation(format!(
@@ -1278,66 +1278,61 @@ impl LiveManager {
             .unwrap_or(0)
             .max(0) as usize;
 
-        let mut sql = String::from(
-            "SELECT c.id, c.playlist_id, c.name, c.tvg_id, c.tvg_name, c.logo_url, c.group_name,
-                    c.country, c.language, c.state, c.state_detail, c.last_checked_at, c.favorite,
-                    c.play_count, c.last_played_at, p.name
-             FROM live_channels c
+        // The words of the request travel as parameters, never inside the question.
+        let mut wants: Vec<String> = Vec::new();
+        let mut which = String::from(
+            "FROM live_channels c
              JOIN live_playlists p ON p.id = c.playlist_id AND p.enabled = 1
              WHERE 1=1",
         );
         // Hidden groups are excluded unless the request targets that group
         // explicitly (so the UI can still show what it hides).
         if group.is_none() {
-            sql.push_str(
+            which.push_str(
                 " AND NOT EXISTS (SELECT 1 FROM live_hidden_groups h
                     WHERE h.playlist_id = c.playlist_id AND h.group_name = c.group_name)",
             );
         }
-        if let Some(p) = playlist_id {
-            sql.push_str(&format!(" AND c.playlist_id = '{}'", p.replace('\'', "''")));
-        }
         match view {
-            "favorites" => sql.push_str(" AND c.favorite = 1"),
-            "recent" => sql.push_str(" AND c.last_played_at IS NOT NULL"),
+            "favorites" => which.push_str(" AND c.favorite = 1"),
+            "recent" => which.push_str(" AND c.last_played_at IS NOT NULL"),
             _ => {}
         }
         if let Some(s) = search {
-            let like = s.replace('\'', "''");
-            sql.push_str(&format!(
-                " AND (c.name LIKE '%{like}%' OR IFNULL(c.tvg_name,'') LIKE '%{like}%')"
-            ));
+            wants.push(s.into());
+            which.push_str(" AND (has_text(c.name, ?1) OR has_text(c.tvg_name, ?1))");
         }
-        if let Some(c) = country {
-            sql.push_str(&format!(" AND c.country = '{}'", c.replace('\'', "''")));
-        }
-        if let Some(l) = language {
-            sql.push_str(&format!(" AND c.language = '{}'", l.replace('\'', "''")));
-        }
-        if let Some(g) = group {
-            sql.push_str(&format!(" AND c.group_name = '{}'", g.replace('\'', "''")));
+        for (column, value) in [
+            ("playlist_id", playlist_id),
+            ("country", country),
+            ("language", language),
+            ("group_name", group),
+        ] {
+            if let Some(v) = value {
+                wants.push(v.into());
+                which.push_str(&format!(" AND c.{column} = ?{}", wants.len()));
+            }
         }
         let order = match sort {
-            "name_desc" => " ORDER BY c.name DESC",
-            "group_asc" => " ORDER BY IFNULL(c.group_name,'') ASC, c.name ASC",
-            "recent" => " ORDER BY c.last_played_at DESC",
-            "play_count" => " ORDER BY c.play_count DESC",
-            _ => " ORDER BY c.name COLLATE NOCASE ASC",
+            "name_desc" => "c.name DESC",
+            "group_asc" => "IFNULL(c.group_name,'') ASC, c.name ASC",
+            "recent" => "c.last_played_at DESC",
+            "play_count" => "c.play_count DESC",
+            _ => "c.name COLLATE NOCASE ASC",
         };
-        sql.push_str(order);
-        sql.push_str(&format!(" LIMIT {limit} OFFSET {offset}"));
+        let sql = format!(
+            "SELECT c.id, c.playlist_id, c.name, c.tvg_id, c.tvg_name, c.logo_url, c.group_name,
+                    c.country, c.language, c.state, c.state_detail, c.last_checked_at, c.favorite,
+                    c.play_count, c.last_played_at, p.name
+             {which} ORDER BY {order} LIMIT {limit} OFFSET {offset}"
+        );
         let (total, channels) = self.db.with_conn(|conn| {
-            // total matching rows (same filters, no order/limit)
-            let mut count_sql = sql.clone();
-            if let Some(pos) = count_sql.find(" ORDER BY") {
-                count_sql.truncate(pos);
-            }
-            count_sql.replace_range(..count_sql.find("FROM").unwrap_or(0), "");
-            let count_sql = format!("SELECT COUNT(*) {}", count_sql.trim_start());
-            let total: i64 = conn.query_row(&count_sql, [], |r| r.get(0)).unwrap_or(0);
+            let wants = || rusqlite::params_from_iter(wants.iter());
+            let total: i64 =
+                conn.query_row(&format!("SELECT COUNT(*) {which}"), wants(), |r| r.get(0))?;
             let mut stmt = conn.prepare(&sql)?;
             let rows = stmt
-                .query_map([], |r| {
+                .query_map(wants(), |r| {
                     Ok(json!({
                         "id": r.get::<_, String>(0)?,
                         "playlist_id": r.get::<_, String>(1)?,
@@ -1554,21 +1549,16 @@ impl LiveManager {
 
     pub fn list_groups(&self, playlist_id: Option<&str>) -> NexusResult<Value> {
         let rows = self.db.with_conn(|conn| {
-            let mut sql = String::from(
+            let mut stmt = conn.prepare(
                 "SELECT c.playlist_id, c.group_name, COUNT(*) as n,
                         EXISTS(SELECT 1 FROM live_hidden_groups h
                                WHERE h.playlist_id=c.playlist_id AND h.group_name=c.group_name) as hidden
-                 FROM live_channels c JOIN live_playlists p ON p.id=c.playlist_id AND p.enabled=1",
-            );
-            if let Some(p) = playlist_id {
-                sql.push_str(&format!(" WHERE c.playlist_id='{}'", p.replace('\'', "''")));
-            }
-            sql.push_str(
-                " GROUP BY c.playlist_id, c.group_name ORDER BY n DESC",
-            );
-            let mut stmt = conn.prepare(&sql)?;
+                 FROM live_channels c JOIN live_playlists p ON p.id=c.playlist_id AND p.enabled=1
+                 WHERE ?1 IS NULL OR c.playlist_id = ?1
+                 GROUP BY c.playlist_id, c.group_name ORDER BY n DESC",
+            )?;
             let rows = stmt
-                .query_map([], |r| {
+                .query_map([playlist_id], |r| {
                     Ok(json!({
                         "playlist_id": r.get::<_, String>(0)?,
                         "group": r.get::<_, String>(1)?,
@@ -1585,18 +1575,14 @@ impl LiveManager {
     pub fn list_facets(&self, playlist_id: Option<&str>) -> NexusResult<Value> {
         let (countries, languages) = self.db.with_conn(|conn| {
             let fetch = |col: &str| -> NexusResult<Vec<Value>> {
-                let mut sql = format!(
+                let mut stmt = conn.prepare(&format!(
                     "SELECT {col}, COUNT(*) as n FROM live_channels c
                      JOIN live_playlists p ON p.id=c.playlist_id AND p.enabled=1
-                     WHERE IFNULL(c.{col},'') != ''"
-                );
-                if let Some(p) = playlist_id {
-                    sql.push_str(&format!(" AND c.playlist_id='{}'", p.replace('\'', "''")));
-                }
-                sql.push_str(&format!(" GROUP BY {col} ORDER BY n DESC"));
-                let mut stmt = conn.prepare(&sql)?;
+                     WHERE IFNULL(c.{col},'') != '' AND (?1 IS NULL OR c.playlist_id = ?1)
+                     GROUP BY {col} ORDER BY n DESC"
+                ))?;
                 let rows = stmt
-                    .query_map([], |r| {
+                    .query_map([playlist_id], |r| {
                         Ok(json!({
                             "value": r.get::<_, String>(0)?,
                             "count": r.get::<_, i64>(1)?,
@@ -1718,22 +1704,17 @@ impl LiveManager {
         let now = Utc::now().to_rfc3339();
         let now_s = now.as_str();
         let channels: Vec<(String, String, Option<String>)> = self.db.with_conn(|conn| {
-            let mut sql = String::from(
-                "SELECT id, name, tvg_id FROM live_channels WHERE playlist_id=?1 AND tvg_id IS NOT NULL",
-            );
-            if let Some(ids) = &channel_ids {
-                if !ids.is_empty() {
-                    let list = ids
-                        .iter()
-                        .map(|i| format!("'{}'", i.replace('\'', "''")))
-                        .collect::<Vec<_>>()
-                        .join(",");
-                    sql.push_str(&format!(" AND id IN ({})", list));
-                }
-            }
-            let mut stmt = conn.prepare(&sql)?;
+            let only = channel_ids
+                .as_ref()
+                .filter(|ids| !ids.is_empty())
+                .map(|ids| json!(ids).to_string());
+            let mut stmt = conn.prepare(
+                "SELECT id, name, tvg_id FROM live_channels
+                 WHERE playlist_id = ?1 AND tvg_id IS NOT NULL
+                   AND (?2 IS NULL OR id IN (SELECT value FROM json_each(?2)))",
+            )?;
             let rows = stmt
-                .query_map([playlist_id], |r| {
+                .query_map(rusqlite::params![playlist_id, only], |r| {
                     Ok((
                         r.get::<_, String>(0)?,
                         r.get::<_, String>(1)?,

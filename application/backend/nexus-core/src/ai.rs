@@ -26,7 +26,7 @@ use crate::omnibrain_verifier::{
 };
 use crate::settings::SettingsManager;
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
-use chrono::Utc;
+use chrono::{Local, Utc};
 use futures_util::StreamExt;
 use image::ImageFormat;
 use quick_xml::Reader;
@@ -996,7 +996,7 @@ impl AiManager {
             }
             Err(e) => {
                 return Err(NexusError::Network(friendly_ollama_error(
-                    &e.to_string(),
+                    &crate::error::whole(&e),
                     &endpoint,
                     "",
                 )));
@@ -1275,7 +1275,7 @@ impl AiManager {
             .await
             .map_err(|e| {
                 NexusError::Network(friendly_ollama_error(
-                    &e.to_string(),
+                    &crate::error::whole(&e),
                     &cfg.endpoint_url,
                     name,
                 ))
@@ -1343,7 +1343,7 @@ impl AiManager {
             .await
             .map_err(|e| {
                 NexusError::Network(friendly_ollama_error(
-                    &e.to_string(),
+                    &crate::error::whole(&e),
                     &cfg.endpoint_url,
                     model,
                 ))
@@ -1395,7 +1395,7 @@ impl AiManager {
             .await
             .map_err(|e| {
                 NexusError::Network(friendly_ollama_error(
-                    &e.to_string(),
+                    &crate::error::whole(&e),
                     &cfg.endpoint_url,
                     model,
                 ))
@@ -2067,32 +2067,26 @@ impl AiManager {
             .unwrap_or_else(|| {
                 format!(
                     "nexus_snippet_{}.{}",
-                    Utc::now().format("%Y%m%d_%H%M%S"),
+                    Local::now().format("%Y%m%d_%H%M%S"),
                     ext
                 )
             });
 
-        let mut safe_name: String = raw_name
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ' | '(' | ')') {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        safe_name = safe_name.trim_matches(|c| c == '.' || c == ' ').to_string();
-        if safe_name.is_empty() {
-            safe_name = format!("nexus_snippet_{}", Utc::now().format("%Y%m%d_%H%M%S"));
-        }
-        let final_name = if Path::new(&safe_name).extension().is_none() {
+        let safe_name = crate::names::safe(&raw_name, 150)
+            .unwrap_or_else(|| format!("nexus_snippet_{}", Local::now().format("%Y%m%d_%H%M%S")));
+        let wanted = if Path::new(&safe_name).extension().is_none() {
             format!("{}.{}", safe_name, ext)
         } else {
             safe_name
         };
+        // The second "main.py" does not take the place of the first.
+        let target = crate::names::free(&out_dir, &wanted);
+        let final_name = target
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
 
-        let target = out_dir.join(&final_name);
         std::fs::write(&target, code.as_bytes())?;
         Ok(json!({
             "output_path": target.to_string_lossy(),
@@ -4077,7 +4071,7 @@ impl AiManager {
             {
                 Ok(r) => r,
                 Err(e) => {
-                    let msg = friendly_ollama_error(&e.to_string(), &endpoint, &clean_model);
+                    let msg = friendly_ollama_error(&crate::error::whole(&e), &endpoint, &clean_model);
                     let _ = tx
                         .send(json!({ "type": "error", "message": msg }).to_string() + "\n")
                         .await;

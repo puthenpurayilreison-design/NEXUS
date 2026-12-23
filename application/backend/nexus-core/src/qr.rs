@@ -1128,40 +1128,17 @@ impl QrStudioManager {
         qr_type_filter: Option<&str>,
     ) -> NexusResult<Vec<QrHistoryItem>> {
         self.db.with_conn(|conn| {
-            let mut clauses: Vec<&str> = Vec::new();
-            if favorites_only {
-                clauses.push("favorite = 1");
-            }
-            if search.map(|s| !s.trim().is_empty()).unwrap_or(false) {
-                clauses.push("(label LIKE ?1 OR payload LIKE ?1)");
-            }
-            if qr_type_filter.map(|s| !s.trim().is_empty()).unwrap_or(false) {
-                clauses.push(if search.map(|s| !s.trim().is_empty()).unwrap_or(false) {
-                    "qr_type = ?2"
-                } else {
-                    "qr_type = ?1"
-                });
-            }
-            let where_sql = if clauses.is_empty() {
-                String::new()
-            } else {
-                format!(" WHERE {}", clauses.join(" AND "))
-            };
-            let sql = format!(
-                "SELECT id, qr_type, payload, label, fg_color, bg_color, style, has_logo, favorite, safety_status, created_at FROM qr_history{} ORDER BY favorite DESC, created_at DESC LIMIT 200",
-                where_sql
-            );
-            let like = search.map(|s| format!("%{}%", s.trim()));
-            let mut stmt = conn.prepare(&sql)?;
-            let type_val = qr_type_filter
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty());
-            let bind_vec: Vec<&dyn rusqlite::ToSql> = like
-                .iter()
-                .map(|s| s as &dyn rusqlite::ToSql)
-                .chain(type_val.iter().map(|s| s as &dyn rusqlite::ToSql))
-                .collect();
-            let rows = stmt.query_map(rusqlite::params_from_iter(bind_vec), |r| {
+            let given = |t: Option<&str>| t.map(str::trim).filter(|t| !t.is_empty()).map(String::from);
+            let mut stmt = conn.prepare(
+                "SELECT id, qr_type, payload, label, fg_color, bg_color, style, has_logo, favorite, safety_status, created_at
+                 FROM qr_history
+                 WHERE (?1 = 0 OR favorite = 1)
+                   AND (?2 IS NULL OR has_text(label, ?2) OR has_text(payload, ?2))
+                   AND (?3 IS NULL OR qr_type = ?3)
+                 ORDER BY favorite DESC, created_at DESC LIMIT 200",
+            )?;
+            let wants = params![favorites_only, given(search), given(qr_type_filter)];
+            let rows = stmt.query_map(wants, |r| {
                 Ok(QrHistoryItem {
                     id: r.get(0)?,
                     qr_type: r.get(1)?,

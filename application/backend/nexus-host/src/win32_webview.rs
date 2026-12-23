@@ -578,6 +578,7 @@ unsafe extern "system" {
     ) -> BOOL;
     fn TranslateMessage(lp_msg: *const MSG) -> BOOL;
     fn DispatchMessageW(lp_msg: *const MSG) -> LRESULT;
+    fn MessageBoxW(h_wnd: HWND, text: LPCWSTR, caption: LPCWSTR, kind: UINT) -> i32;
 
     fn DwmSetWindowAttribute(
         hwnd: HWND,
@@ -589,6 +590,14 @@ unsafe extern "system" {
 
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// A plain message of the system, for when there is no window of NEXUS to say it in.
+pub fn say(title: &str, text: &str) {
+    const ICON_ERROR: UINT = 0x10;
+    let (title, text) = (to_wide(title), to_wide(text));
+    // SAFETY: both strings end with a zero and live until the box is closed.
+    unsafe { MessageBoxW(null_mut(), text.as_ptr(), title.as_ptr(), ICON_ERROR) };
 }
 
 unsafe fn pwstr_to_string_and_free(ptr: LPWSTR) -> Option<String> {

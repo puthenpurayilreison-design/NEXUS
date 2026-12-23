@@ -1297,8 +1297,7 @@ impl PdfStudioManager {
 
         doc.prune_objects();
         doc.renumber_objects();
-        doc.save(dst)
-            .map_err(|e| NexusError::Conversion(format!("Failed to save output PDF: {}", e)))?;
+        doc.save(dst)?;
 
         let output_bytes = std::fs::metadata(dst)?.len();
         let verify_doc = Document::load(dst)
@@ -1983,8 +1982,7 @@ fn build_lossless_assembled_pdf(
     out_doc.prune_objects();
     out_doc.renumber_objects();
     out_doc
-        .save(dst_path)
-        .map_err(|e| NexusError::Conversion(format!("Failed to write assembled PDF: {}", e)))?;
+        .save(dst_path)?;
     Ok(())
 }
 
