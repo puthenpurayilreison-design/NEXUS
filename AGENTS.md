@@ -34,7 +34,7 @@ To find something: `./nexus find <word>` searches the guide, the map and the cod
 
 ## How to work
 
-- The loop: `./nexus setup`, `./nexus new 1.0.0.72`, edit, `./nexus check`, `./nexus ship "message"`, `./nexus wait`. At the end: `./nexus release "message"`, `./nexus wait` until every step is green (collect and publish too), then `./nexus deliver` (checks the Releases page has its 4 files and moves `main` forward). ARENA.md section 2 has the release step by step.
+- The loop: `./nexus setup`, `./nexus new 1.0.0.73`, edit, `./nexus check`, `./nexus ship "message"`, `./nexus wait`. At the end: `./nexus release "message"`, `./nexus wait` until every step is green (collect and publish too), then `./nexus deliver` (checks the Releases page has its 4 files and moves `main` forward). ARENA.md section 2 has the release step by step.
 - Live preview with made-up data: `./nexus demo` (port 4173).
 - Rust, Wine, NSIS and a browser are probably missing on your computer. That is expected: **do not look for them**. GitHub compiles, tests, takes pictures and makes the exe; `./nexus wait` brings the result back with git alone. GitHub Actions logs cannot be opened from here.
 - With Rust and Chrome: `./nexus test <suite>` and `cd application/backend && cargo test -p nexus-core --lib`.

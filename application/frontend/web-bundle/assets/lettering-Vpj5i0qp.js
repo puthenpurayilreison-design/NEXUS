@@ -1,0 +1,1 @@
+async function e(e){let t=new Uint8Array(await e.arrayBuffer());if(t[0]===255&&t[1]===254)return new TextDecoder(`utf-16le`).decode(t);if(t[0]===254&&t[1]===255)return new TextDecoder(`utf-16be`).decode(t);try{return new TextDecoder(`utf-8`,{fatal:!0}).decode(t)}catch{return new TextDecoder(`windows-1252`).decode(t)}}export{e as t};

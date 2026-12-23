@@ -1,13 +1,13 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 22 dicembre 2026: la 1.0.0.69 è consegnata, la 1.0.0.70 è in corso (Reison non vuole numeri saltati: per qualche giorno si è chiamata 71, il branch `claude-1.0.0.71` è solo storia). Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 23 dicembre 2026: la 1.0.0.70 è consegnata; la 1.0.0.71 **non esce da sola**, Reison ha chiesto di passare direttamente alla 1.0.0.72, che la contiene tutta (il branch `claude-1.0.0.71` è solo storia). Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.72, branch `claude-1.0.0.72` (prima escono la 1.0.0.70 e la 1.0.0.71). (Vale anche se il nome scritto qui è di una versione già nella pagina Releases.)
+- **Adesso:** nessuno, se la 1.0.0.72 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.72, branch `claude-1.0.0.72` (contiene anche la 1.0.0.71).
 
 ## Dove siamo
 
@@ -15,6 +15,9 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
   - Pezzi nuovi del motore: `db/repair.rs` (copia al giorno `nexus.db.safe`, riparazione all'avvio), `names.rs` (**ogni nome che arriva da fuori passa da `names::safe`**), `disk.rs` (`room_for` **prima** di scrivere qualcosa di grande). Le parole degli errori nascono in `error.rs`: per la rete `net(&e)` o `From`, mai `e.to_string()` di reqwest (mostra l'indirizzo, che può avere una password). Nelle ricerche `has_text(colonna, ?)`, mai `LIKE`.
   - Pagina: date e numeri con `LANG` (`utils/lang.ts`), mai `undefined` o `'en-GB'`; un comando che crea o cancella non parte due volte uguale (`ONCE` in `api/client.ts`); lo stato di errore o di attesa di una pagina sta **dentro** `Win`, non sotto; `display: grid` senza colonne si allarga con un testo lungo: `minmax(0, 1fr)`.
   - Prove nuove sulla demo, nel controllo di GitHub: `hard` (dati scomodi), `broken` (motore che rifiuta, lento, morto), `twice` (doppio clic), `leaks` (memoria), `explain_test` (non girava più dal passaggio a TypeScript 7).
+  - `odd` (file rovinati in ogni strumento), `together` (telefono e PC aperti insieme), `css_order`, `reach` (tutto si raggiunge a 15 larghezze), `pieces` (un pezzo della pagina che non arriva). `SLOW=5` davanti a una prova rallenta il processore: così si vedono qui i difetti che GitHub trova solo ogni tanto.
+  - Nelle prove si aspetta il fatto (`soon` in `qa/lib.mjs`), mai un tempo fisso.
+  - Le impostazioni si salvano con `settings_change` (solo quello che cambia), mai tutte insieme. Una mail con i suoi colori sta su carta bianca (`SHEETS.paper` in `TempMail.tsx`).
   - Non corretto apposta: `npm audit` segnala parse5 (solo Node, non entra nel programma) e zod (legge solo la configurazione scritta da noi); `chrono-tz` 0.10.4 non ha ancora il nuovo fuso del Marocco.
 
 - **1.0.0.71 (Claude), branch locale `work-71`, parte dopo la consegna della 1.0.0.70.** Richiesta di Reison: ricerca profonda, poi NEXUS migliore in tutto, con misure. Il dettaglio è in `CHANGELOG.md`.

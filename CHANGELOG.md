@@ -4,9 +4,61 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.71 (attuale)
+## 1.0.0.72 (attuale)
 
-Meno attese, meno sorprese, e la stessa cura in ogni tema. Prima di scrivere una riga: misure, ricerca e un elenco di quello che non andava.
+L'aggiornamento più grande di sole correzioni: difetti cercati apposta, uno strumento alla volta, e corretti con una prova che impedisce di tornare indietro. Database rotti, disco pieno, spina staccata, nomi impossibili, server che mentono, finestre minuscole, doppi clic. In più c'è tutto quello che era pronto per la 1.0.0.71, che non è uscita da sola: pagine più svelte, file lasciati ovunque, indietro e avanti, la barra delle applicazioni di Windows.
+
+### I tuoi dati
+
+- **NEXUS si ripara da solo.** Se il file delle sue liste si rovina (un blackout, un disco che muore) prima non si apriva mai più, e su Windows non diceva nemmeno perché. Ora mette da parte il file rotto senza cancellarlo, riparte dalla copia di ieri e recupera riga per riga tutto quello che è ancora leggibile, cassaforte compresa.
+- **Una copia al giorno**, controllata prima di essere tenuta: un database rovinato non prende mai il posto di quello buono.
+- **Il disco non si riempie più fino in fondo.** Un download o un file più grande dello spazio libero viene fermato prima, dicendo quanto manca. Prima riempiva tutto e restava «in corso» per sempre.
+- Un frammento di codice salvato due volte con lo stesso nome non cancella più il primo.
+- **Telefono e computer aperti insieme non si annullano più a vicenda.** Cambiare tema dal telefono rimetteva com'erano prima le impostazioni appena cambiate sul PC (limite di velocità, blocco della cassaforte, animazioni). Ora si salva solo quello che cambia.
+- **Cassaforte, password importate:** un elenco risalvato con Excel perdeva gli accenti (cioè la password), e la chiave dei codici a sei cifre spariva senza dirlo. Ora ci sono entrambi.
+- **Un archivio che si gonfia** (pochi KB che diventano decine di GB) viene fermato prima di riempire il disco.
+
+### File e download
+
+- Il file prende **il nome vero** che manda il sito, non l'ultimo pezzo dell'indirizzo.
+- Se al posto dell'archivio arriva una **pagina che chiede di accedere**, NEXUS lo dice invece di salvarla come `.zip`.
+- **Nessun nome fa più danni:** emoji, malayalam, 250 lettere, `CON.txt` (vietato da Windows), a capo, e i caratteri invisibili che fanno sembrare `foto.jpg` un `.exe`. Una regola sola per download, conversioni, posta, file chiusi e codice.
+
+### File strani o rovinati
+
+- **Foto, film e PDF arrivati a metà:** prima NEXUS diceva «fatto» e basta. Ora fa quello che può e dice che l'originale è tagliato.
+- GIF, WebP e PNG che si muovono: il Compressor non li riduce più a un'immagine ferma, e il Converter avverte che tiene solo il primo momento.
+- Icone `.ico` normali, grigi trasparenti verso TIFF e immagini troppo lunghe per il WebP: funzionano, o dicono perché no. «CRC error», «EOCD» e «couldn't parse input» sono diventati frasi.
+- **Security › Hide: un PDF A4 resta A4.** Usciva più grande di due terzi, e una seconda copia finiva in PDF Studio.
+- Image Editor: una foto rovinata lasciava una cornice vuota, e in Poster Studio non succedeva proprio niente. Ora lo dice.
+- **Liste IPTV:** `group-title="News, Italy"` rovinava il nome del canale, le accentate dei vecchi Windows diventavano `�`, e le guide `.xml.gz` non si aprivano.
+
+### Messaggi che si capiscono
+
+- Niente più `os error 32`, `error sending request for url` o `Query returned no rows`: «Questo file è aperto in un altro programma», «Il disco è pieno», e così via (in inglese, come il resto dell'app).
+- **Gli errori di rete non mostrano più l'indirizzo.** In IPTV dentro c'erano il nome e la password dell'abbonamento.
+- NEXUS AI riconosce di nuovo quando Ollama è spento.
+- Se NEXUS non può partire lo dice in una finestra di Windows. E su un Linux senza certificati ora parte.
+- **Date in una lingua sola:** la stessa frase usciva a volte «23 dicembre» e a volte «23 December».
+
+### Pagine
+
+- **Temp Mail e IPTV** non restano vuote mentre caricano, e l'errore di Temp Mail non finisce più sotto il bordo della finestra.
+- **Temp Mail, mail che non si leggevano:** nei temi scuri le parole di molte mail erano quasi dello stesso colore dello sfondo (contrasto 1,2 invece di almeno 4,5) e i pulsanti perdevano il loro colore. Ora chi porta i propri colori sta su un foglio bianco, come negli altri programmi di posta; le righe che il mittente tiene nascoste non compaiono più in cima. Lo sfondo segue anche Apple Classic.
+- Un indirizzo lungo non schiaccia più le linguette di Temp Mail; il nome di un processore lungo non esce dalla Home; titoli, mittenti, liste e cartelle lunghi finiscono con i puntini o vanno a capo.
+- Con la finestra bassa o ingrandita il QR non copre più il modulo e il pulsante di NX COUNT non copre più la ricerca.
+- **Un doppio clic non fa più le cose due volte** (cancellare un messaggio, rileggere una playlist).
+- La pagina che si ferma per un errore ora dice cosa è successo e cosa no.
+- **La finestra non resta più nera.** Bastava che un pezzo secondario non arrivasse (per esempio il telefono con la pagina aperta mentre NEXUS si aggiorna) e spariva tutto. Ora la pagina si rilegge da sola una volta, e se non basta lo spiega con un pulsante.
+- **Settings in una finestra stretta:** la barra delle sezioni era trasparente e le scritte si accavallavano.
+- **Poster Studio a mezza finestra:** il poster era alto un dito.
+- Nella Home i widget con un nome lungo o sul telefono perdevano l'ora.
+- Transfers in una finestra stretta: la lista degli invii non si poteva raggiungere. Sul telefono «Cancel» era schiacciato in un cerchio. Impostazioni: i testi non si stringono più in una colonnina.
+- Con centinaia di download la pagina si bloccava per quasi un secondo a ogni aggiornamento: ora si vedono i primi 40 e un pulsante per tutti.
+
+### Ricerche
+
+- Nei canali, nei QR e negli SMS `%` e `_` sono lettere come le altre, «città» trova «CITTÀ», e uno spazio nella ricerca dei QR non dà più errore.
 
 ### Più svelto
 
@@ -36,7 +88,7 @@ Meno attese, meno sorprese, e la stessa cura in ogni tema. Prima di scrivere una
 
 - Ogni pagina si chiama come nella barra laterale, con la stessa icona. Se cambi il nome in Settings › Sidebar cambia anche il titolo.
 
-### Difetti corretti
+### Altri difetti corretti
 
 - Con **Apple Classic** la finestra si apriva nei colori di Glassmorphism; e altre tre combinazioni (NEXUS chiaro, Glassmorphism chiaro e scuro) partivano con un grigio sbagliato.
 - In **Apple Classic chiaro** le voci scelte erano bianche su bianco: impostazioni, liste e alcuni pulsanti ora si vedono.
@@ -51,11 +103,17 @@ Meno attese, meno sorprese, e la stessa cura in ogni tema. Prima di scrivere una
 - Cassaforte: l'attesa dopo tre password sbagliate a volte durava zero secondi.
 - NX COUNT: «12 days ago» nelle schede del passato era enorme e tagliato.
 - Media Downloader: in una finestra stretta la barra dei siti usciva dal riquadro.
+- Tenendo premuto un widget la Home saltava sotto il dito.
 
 ### Accessibilità e sicurezza
 
 - Il controllo automatico (axe, WCAG 2.2 AA e buone pratiche) non trova più niente su nessuna delle 19 pagine; prima ogni pagina ne aveva almeno tre.
 - L'app installata non può più essere messa dentro la pagina di un altro sito: il permesso serviva solo alle anteprime.
+
+### Come è stata cercata
+
+- 8.000 richieste assurde al motore, 75 file rovinati o strani passati in ogni formato (399 conversioni, ogni foto controllata angolo per angolo), 20 nomi impossibili per 11 operazioni, 1.500 date contro un secondo calcolo indipendente in 13 fusi orari, 19 pagine **e ogni loro scheda** con dati scomodi in 8 aspetti e 13 misure di finestra, ogni pagina tolta a turno per vedere cosa succede, 600 pulsanti premuti dai robot, 418 cambi di pagina per vedere se la memoria cresce (si ferma a 19 MB).
+- Ogni modifica al motore ora si prova anche **su un Windows vero** (finestra compresa) prima della release, non solo alla fine.
 
 ## 1.0.0.70
 
