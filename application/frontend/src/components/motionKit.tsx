@@ -1,5 +1,6 @@
 /** Small shared helpers for motion: sizes that follow content, visibility, springs. */
 import { Boat } from './sea';
+import { flushSync } from 'react-dom';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isCalm, isMotionDisabled } from '../utils/motion';
 
@@ -19,11 +20,15 @@ export function useElementSize<T extends HTMLElement>(): [
           ? prev
           : { width: w, height: h }
       );
-    const box = node.getBoundingClientRect();
-    apply(node.clientWidth || box.width, node.clientHeight || box.height);
-    observer.current = new ResizeObserver(([e]) =>
-      apply(e.contentRect.width, e.contentRect.height)
-    );
+    // The observer speaks for the first time in this same picture, right after the browser has laid the page out:
+    // drawn at once then (flushSync), nothing is seen without its size, and nothing is laid out twice.
+    let first = true;
+    observer.current = new ResizeObserver(([e]) => {
+      const to = () => apply(e.contentRect.width, e.contentRect.height);
+      if (first) flushSync(to);
+      else to();
+      first = false;
+    });
     observer.current.observe(node);
   }, []);
   useEffect(() => () => observer.current?.disconnect(), []);

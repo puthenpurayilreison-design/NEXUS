@@ -131,8 +131,9 @@ function readColor(el: Element, color: string): string {
   return getComputedStyle(el).getPropertyValue(m[1]).trim() || m[2] || '#338ced';
 }
 
-const CLOCKS = [false, true].map((s) => new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', ...(s ? { second: '2-digit' as const } : {}) }));
-const clock = (t: number, seconds: boolean): string => CLOCKS[seconds ? 1 : 0].format(t);
+// Making one takes far longer than using it a thousand times: each is made when it is first needed, and kept.
+const clocks: [Intl.DateTimeFormat?, Intl.DateTimeFormat?] = [];
+const clock = (t: number, seconds: boolean): string => (clocks[seconds ? 1 : 0] ??= new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) })).format(t);
 
 export const LiveChart: React.FC<{
   timestamps: number[];

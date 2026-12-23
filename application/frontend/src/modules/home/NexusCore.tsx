@@ -5,7 +5,7 @@ import { AnimatedNumber, useElementSize } from '../../components/motionKit';
 import type { Metric, MetricId } from './model';
 import { uptime } from './model';
 
-const TIME = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' }), DAY = new Intl.DateTimeFormat([], { weekday: 'long', day: 'numeric', month: 'long' });
+let time: Intl.DateTimeFormat | null = null, day: Intl.DateTimeFormat | null = null; // made with the first clock, not with the app
 
 /** The art is the heaviest thing on Home and the last to be seen: it comes in after the page is on the screen. */
 const LivingArtStage = lazy(() => import('../../livingArt/LivingArtStage').then((m) => ({ default: m.LivingArtStage })));
@@ -155,8 +155,8 @@ const Clock: React.FC = () => {
   }, []);
   return (
     <time className="home-core-clock" dateTime={now.toISOString()} data-testid="home-clock">
-      <b>{TIME.format(now)}</b>
-      <span>{DAY.format(now)}</span>
+      <b>{(time ??= new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' })).format(now)}</b>
+      <span>{(day ??= new Intl.DateTimeFormat([], { weekday: 'long', day: 'numeric', month: 'long' })).format(now)}</span>
     </time>
   );
 };

@@ -11,6 +11,11 @@ let works: boolean | null = null;
 const able = (): boolean =>
   (works ??= typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url(#a)') && /Chrome\//.test(navigator.userAgent));
 
+/** Only the glass theme reads the bend: in the others nothing is drawn, and nothing is measured. */
+const glassy = (): boolean => document.documentElement.dataset.glassTheme === 'true';
+const panes = new Set<() => void>();
+let theme: MutationObserver | null = null;
+
 let home: SVGSVGElement | null = null;
 let count = 0;
 
@@ -45,8 +50,8 @@ function lens(w: number, h: number, r: number, edge: number): string {
   return c.toDataURL();
 }
 
-/** Makes `el` liquid glass for as long as it lives. Gives back how to stop. */
-export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number; blur?: number } = {}): () => void {
+/** Makes `el` liquid glass for as long as it lives. Gives back how to stop. `always`: also in the themes without glass (the bar over a film). */
+export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number; blur?: number; always?: boolean } = {}): () => void {
   if (!el || !able()) return () => undefined;
   const id = `nx-liquid-${(count += 1)}`;
   if (!home) {
@@ -60,6 +65,7 @@ export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number
   home.append(f);
   let last = '';
   const make = (): void => {
+    if (!o.always && !glassy()) return;
     const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
     // Large panes would cost more than they show.
     if (w < 24 || h < 24 || w * h > 260_000) {
@@ -80,10 +86,26 @@ export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number
       `<feColorMatrix in="d" type="saturate" values="1.5"/>`;
     el.style.setProperty('--liquid', `url(#${id})`);
   };
-  make();
+  // The first answer comes in the same picture, after the browser has laid the page out by itself.
   const ro = new ResizeObserver(make);
   ro.observe(el);
+  // Asked again through the observer: measured here, the browser would have to lay out the page in the middle of the change.
+  const again = () => {
+    ro.unobserve(el);
+    ro.observe(el);
+  };
+  panes.add(again);
+  if (!theme) {
+    let was = glassy();
+    theme = new MutationObserver(() => {
+      if (glassy() === was) return;
+      was = !was;
+      if (was) panes.forEach((ask) => ask());
+    });
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-glass-theme'] });
+  }
   return () => {
+    panes.delete(again);
     ro.disconnect();
     f.remove();
     el.style.removeProperty('--liquid');

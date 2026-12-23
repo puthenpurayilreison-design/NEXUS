@@ -17,8 +17,8 @@ import { liquidRef } from '../utils/liquid';
 import { NexusSlider } from './NexusSlider';
 import { Waveform } from './Waveform';
 
-const knob = liquidRef({ edge: 16, bend: 52, blur: 2.5 });
-const pane = liquidRef({ edge: 16, bend: 48, blur: 4 });
+const knob = liquidRef({ edge: 16, bend: 52, blur: 2.5, always: true });
+const pane = liquidRef({ edge: 16, bend: 48, blur: 4, always: true });
 
 export type MediaTransportKind = 'video' | 'audio';
 
