@@ -1,6 +1,7 @@
 /** NX COUNT: what a countdown is, how far away it is, and the one clock all of them share. */
 import { getFileUrl } from '../../api/client';
 import { lessonsLeft } from './school';
+import { LANG } from '../../utils/lang';
 
 export type Category = 'birthday' | 'movie' | 'travel' | 'anniversary' | 'school' | 'personal' | 'custom';
 
@@ -126,7 +127,7 @@ export const daysSince = (target: number, now: number): number => apart(target, 
 
 export function dayText(c: Pick<Count, 'target_date' | 'time' | 'zone'>, long = false): string {
   const [y, m, d] = c.target_date.split('-').map(Number);
-  const text = new Date(y, m - 1, d).toLocaleDateString('en-GB', long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const text = new Date(y, m - 1, d).toLocaleDateString(LANG, long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   return [text, c.time?.slice(0, 5), c.zone && c.zone !== here() ? c.zone.split('/').pop()!.replace(/_/g, ' ') : null].filter(Boolean).join(' · ');
 }
 export const here = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;

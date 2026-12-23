@@ -50,6 +50,7 @@ import { nextActions } from '../components/NextSteps';
 import { offerTransfer, useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
 import { hostOf, linksIn } from './media/model';
+import { LANG } from '../utils/lang';
 
 interface Props {
   settings: AppSettings;
@@ -69,7 +70,7 @@ const KINDS: Record<string, React.FC<{ className?: string }>> = {
 };
 
 const SPEEDS = [0, 512, 2048, 5120, 10240, 51200];
-const speedName = (kb: number) => (kb === 0 ? 'No limit' : kb < 1024 ? `${kb} KB/s` : `${(kb / 1024).toLocaleString('en', { maximumFractionDigits: 1 })} MB/s`);
+const speedName = (kb: number) => (kb === 0 ? 'No limit' : kb < 1024 ? `${kb} KB/s` : `${(kb / 1024).toLocaleString(LANG, { maximumFractionDigits: 1 })} MB/s`);
 
 const MARKS = [1e4, 1e5, 1e6, 1e7, 1e8];
 /** Where a speed stands on the dial, 0..1: each mark is ten times the one before. */
@@ -102,7 +103,7 @@ function detail(i: DownloadItem): string {
     case 'queued':
       return 'Waiting for its turn';
     case 'scheduled':
-      return `Starts ${new Date(i.scheduled_at ?? '').toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+      return `Starts ${new Date(i.scheduled_at ?? '').toLocaleString(LANG, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
     case 'paused':
       return `Paused at ${of}`;
     case 'completed':

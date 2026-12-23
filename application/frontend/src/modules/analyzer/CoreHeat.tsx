@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { FullSystemSnapshot } from '../../types/nexus';
 import { coreLog } from './coreLog';
+import { LANG } from '../../utils/lang';
 
 const SPAN = 120_000;
 const ROW = 11;
@@ -93,7 +94,7 @@ export const CoreHeat: React.FC<{ s: FullSystemSnapshot }> = ({ s }) => {
       {tip && (
         <output className="pc-heat-tip" style={{ left: LABELS + tip.x, top: tip.y }}>
           Core {tip.core + 1}, <strong>{Math.round(tip.pct)}%</strong>
-          <small>{new Date(tip.t).toLocaleTimeString()}</small>
+          <small>{new Date(tip.t).toLocaleTimeString(LANG)}</small>
         </output>
       )}
     </div>

@@ -180,7 +180,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     const ro = new ResizeObserver(() => fit());
     ro.observe(wrap.current!);
     fit();
-    return () => { ro.disconnect(); void k.dispose(); cv.current = null; };
+    return () => { ro.disconnect(); void k.dispose(); cv.current = null; pictures.current.forEach((u) => URL.revokeObjectURL(u)); pictures.current = []; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- adding ----
@@ -193,6 +193,13 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     c().setActiveObject(o);
     c().requestRenderAll();
   };
+  /** The addresses of the pictures on the poster: undo needs them, so they go only with the page. */
+  const pictures = useRef<string[]>([]);
+  const held = (blob: Blob): string => {
+    const url = URL.createObjectURL(blob);
+    pictures.current.push(url);
+    return url;
+  };
   const addText = () => {
     const { w: W } = sizeRef.current;
     const t = new FxText('New text', { width: W * 0.7, fontSize: Math.round(W * 0.07), fontFamily: 'Montserrat Variable', fontWeight: 700, fill: '#ffffff', textAlign: 'center' });
@@ -203,8 +210,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     place(kind === 'rect' ? new Rect({ width: W * 0.4, height: W * 0.25, rx: W * 0.02, ry: W * 0.02, fill: '#ffffff' }) : new Circle({ radius: W * 0.14, fill: '#ffd60a' }), kind === 'rect' ? 'Rectangle' : 'Circle');
   };
   const addPicture = useCallback(async (blob: Blob, name: string) => {
-    const url = URL.createObjectURL(blob);
-    const img = await FabricImage.fromURL(url);
+    const img = await FabricImage.fromURL(held(blob));
     const { w: W, h: H } = sizeRef.current;
     img.scale(Math.min((W * 0.7) / img.width, (H * 0.7) / img.height, 1));
     place(img, name.slice(0, 40) || 'Picture');
@@ -376,7 +382,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
       tmp.getContext('2d')!.drawImage(src, 0, 0);
       const blob = await new Promise<Blob>((ok, no) => tmp.toBlob((b) => (b ? ok(b) : no(new Error('No picture'))), 'image/png'));
       const out = await cutout(blob);
-      const img = await FabricImage.fromURL(URL.createObjectURL(out));
+      const img = await FabricImage.fromURL(held(out));
       img.set({ left: sel.left, top: sel.top, angle: sel.angle, scaleX: sel.scaleX, scaleY: sel.scaleY, flipX: sel.flipX, flipY: sel.flipY, opacity: sel.opacity });
       (img as Named).layerName = `${nameOf(sel)} (cutout)`;
       const k = c();

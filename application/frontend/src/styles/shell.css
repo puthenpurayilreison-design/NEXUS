@@ -119,6 +119,8 @@ main.nx-main :is(.st-nav, .pd-side) { top: 0; }
 /* ---- a page that is one window (components/Win.tsx) ---- */
 .nx-win { display: flex; flex-direction: column; height: max(440px, calc(100dvh - 76px)); margin: -10px -14px -14px; padding: 0; border-radius: var(--r-lg); overflow: hidden; }
 .nx-win-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px; border-bottom: 1px solid var(--border-subtle); }
+/* Tabs on the left keep their width: a long text in the middle gives way, never the tabs. */
+.nx-win-bar:where(:has(> div:first-child > :is([role='tablist'], [role='radiogroup']))) { grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); }
 .nx-win-bar > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .nx-win-bar > div:last-child { justify-content: flex-end; }
 .nx-win-bar h2 { font-size: var(--t-5); font-weight: 600; letter-spacing: -0.014em; line-height: 1.25; white-space: nowrap; }

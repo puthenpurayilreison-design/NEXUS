@@ -58,7 +58,8 @@
 .pc-programs h4 { margin-bottom: 4px; font-size: var(--t-4); font-weight: 600; color: var(--text-secondary); }
 .pc-programs li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(50px, 1fr) 74px; align-items: center; gap: 14px; min-height: 32px; font-size: var(--t-4); }
 .pc-programs li > span { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.pc-programs small { font-size: var(--t-3); font-weight: 400; color: var(--text-muted); }
+.pc-programs li > span > span { overflow: hidden; text-overflow: ellipsis; }
+.pc-programs small { flex-shrink: 0; font-size: var(--t-3); font-weight: 400; color: var(--text-muted); }
 .pc-programs li > i, .pc-volumes i, .pc-meter { display: block; height: 7px; border-radius: 4px; background: var(--nx-track); overflow: hidden; }
 .pc-programs li b, .pc-volumes b, .pc-meter b { display: block; height: 100%; border-radius: 4px; background: var(--c); transform-origin: left; transition: transform 700ms var(--e-out); }
 .pc-programs em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }

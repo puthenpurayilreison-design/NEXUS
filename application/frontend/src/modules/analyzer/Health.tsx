@@ -5,6 +5,7 @@ import type { ModuleId, SystemDiagnosticFinding, SystemDiagnosticsReport } from 
 import { nexusRpc } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { said } from '../files/JobList';
+import { LANG } from '../../utils/lang';
 
 const ICON: Record<string, React.FC<{ className?: string }>> = { critical: CircleAlert, warning: TriangleAlert, advisory: Lightbulb, healthy: CircleCheck };
 
@@ -61,7 +62,7 @@ export const Health: React.FC<{
         </span>
         <div>
           <h3>{report.overall_status}</h3>
-          <p>Looked at just now, at {new Date(report.generated_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}.</p>
+          <p>Looked at just now, at {new Date(report.generated_at).toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit' })}.</p>
         </div>
         <GlassButton variant="secondary" size="sm" loading={busy} onClick={() => void look()} icon={<RefreshCw className="w-4 h-4" />}>
           Look again

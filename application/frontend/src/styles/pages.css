@@ -210,6 +210,7 @@ html.nexus-touch .nt-panel { bottom: calc(var(--nexus-tabbar-h) + env(safe-area-
 .tm-work .vt-list li:not(:has(> [aria-pressed='true'])):hover { background: var(--mat-interactive-hover-bg); }
 .tm-work .vt-list li:has(> [aria-pressed='true']) .tm-code { background: var(--solid-card-bg); }
 .tm-work .vt-list strong { display: flex; justify-content: space-between; gap: 8px; font-weight: 500; }
+.tm-work .vt-list strong > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-work .vt-list time { flex-shrink: 0; font-size: var(--t-3); font-weight: 400; color: var(--text-muted); }
 .tm-work .vt-list .tm-subject { color: var(--text-secondary); }
 .tm-subject svg { display: inline; margin-left: 5px; vertical-align: -1px; }
@@ -360,10 +361,11 @@ html[data-user-motion-off='true'] .lv-open { transition: none; }
 .lv-lists > *, .lv-lists > span { flex-shrink: 0; display: inline-flex; align-items: center; border-radius: var(--r-md); }
 .lv-lists > span { background: var(--mat-interactive-hover-bg); }
 .lv-lists > span[data-off='true'] { opacity: 0.5; }
-.lv-lists button[role='radio'] { min-height: 40px; padding: 0 15px; border-radius: var(--r-md); font-size: var(--t-4); font-weight: 600; color: var(--text-secondary); background: var(--mat-interactive-hover-bg); transition: background-color var(--d-2), color var(--d-2); }
+.lv-lists button[role='radio'] { display: inline-flex; align-items: center; max-width: 280px; min-height: 40px; padding: 0 15px; border-radius: var(--r-md); font-size: var(--t-4); font-weight: 600; color: var(--text-secondary); background: var(--mat-interactive-hover-bg); transition: background-color var(--d-2), color var(--d-2); }
 .lv-lists > span > button[role='radio'] { padding-right: 8px; background: none; }
 .lv-lists > button[aria-checked='true'], .lv-lists > span:has([aria-checked='true']) { background: var(--mat-active-pill-bg); }
 .lv-lists button[aria-checked='true'] { color: var(--text-primary); }
+.lv-lists button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-lists em { margin-left: 9px; font-style: normal; font-weight: 400; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .lv-lists .nx-icon-btn { margin-right: 4px; }
 .lv-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }

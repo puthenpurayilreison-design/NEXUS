@@ -17,6 +17,7 @@ import { isPdf, openPdf, pagesSaid, stemOf, type PdfDoc } from './doc';
 import { PageGrid, Paper } from './PageGrid';
 import { ResultBar } from './ResultBar';
 import type { TabProps } from './types';
+import { LANG } from '../../utils/lang';
 
 interface LayerResult {
   filename: string;
@@ -203,7 +204,7 @@ export const SearchTab: React.FC<TabProps> = ({ active, incoming, over, look, on
       const got = await readAll(false);
       if (!got) return;
       const ok = got.text ? await copyTextToClipboard(got.text) : false;
-      island.alert(ok ? { kind: 'clipboard', title: 'Text copied', text: `${got.text.length.toLocaleString()} characters` } : { kind: 'error', title: got.text ? 'Could not copy the text' : 'No text found' });
+      island.alert(ok ? { kind: 'clipboard', title: 'Text copied', text: `${got.text.length.toLocaleString(LANG)} characters` } : { kind: 'error', title: got.text ? 'Could not copy the text' : 'No text found' });
     } catch (e: unknown) {
       notify(said(e, 'The text could not be read.'), 'error');
     } finally {

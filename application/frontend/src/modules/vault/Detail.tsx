@@ -6,6 +6,7 @@ import { ActionMenu } from '../../components/ActionMenu';
 import { GlassButton } from '../../components/GlassUI';
 import { tint } from '../../components/Win';
 import { linkOf, siteOf, strengthOf, type Health } from './model';
+import { LANG } from '../../utils/lang';
 
 export const Avatar: React.FC<{ item: VaultItem; large?: boolean }> = ({ item, large }) => {
   const type = item.data.credential_type;
@@ -153,7 +154,7 @@ export const Detail: React.FC<{
           ))}
         </ul>
       )}
-      <footer>Changed on {new Date(item.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</footer>
+      <footer>Changed on {new Date(item.updated_at).toLocaleDateString(LANG, { day: 'numeric', month: 'long', year: 'numeric' })}</footer>
     </article>
   );
 };

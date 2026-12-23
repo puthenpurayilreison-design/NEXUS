@@ -2,6 +2,7 @@
 import type { MediaFormatOption, MediaHistoryEntry, MediaMetadata } from '../../types/nexus';
 import { formatBytes } from '../../api/client';
 import { fileKind } from '../../components/QuickLook';
+import { LANG } from '../../utils/lang';
 
 export type Mode = 'video' | 'audio' | 'image';
 export type AudioFormat = 'mp3' | 'm4a' | 'wav';
@@ -163,7 +164,7 @@ export function groupByTime(list: MediaHistoryEntry[], now = new Date()): { titl
           ? 'Yesterday'
           : t >= midnight - 6 * DAY
             ? 'Last 7 days'
-            : at.toLocaleDateString('en-GB', {
+            : at.toLocaleDateString(LANG, {
                 month: 'long',
                 ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
               });
@@ -227,7 +228,7 @@ const RULES: [RegExp, string, string, Fix][] = [
   [/this post is private or needs a login/, 'This post is private or needs a login.', 'NEXUS only downloads public posts.', null],
   [/drm/, 'This media is copy-protected', 'The site uses DRM, and NEXUS does not remove it.', null],
   [/no space|not enough space|disk (is )?full|os error (28|112)\b/, 'The disk is full', 'Free some space, then try again.', 'retry'],
-  [/permission denied|access is denied|os error (5|13)\b/, 'The folder cannot be written', 'Choose another download folder in Settings, or check what protects this one.', 'retry'],
+  [/permission denied|access is denied|does not let nexus open|os error (5|13)\b/, 'The folder cannot be written', 'Choose another download folder in Settings, or check what protects this one.', 'retry'],
   [/not a bot/, 'The site wants proof that you are a person', 'It asks this after many requests from one connection. Wait a while and try again. A newer engine is stopped less often.', 'update-engine'],
   [/age[- ]restricted|confirm your age|inappropriate for some users/, 'This one is age-restricted', 'The site shows it only after a sign-in, and NEXUS never signs in.', null],
   [/private|only available to (friends|followers)/, 'This is private', 'Only people chosen by the owner can see it.', null],
@@ -239,9 +240,9 @@ const RULES: [RegExp, string, string, Fix][] = [
   [/removed|deleted|no longer available|unavailable|does not exist|http (error )?(404|410)|not found/, 'It is not there any more', 'It was removed, or the link is incomplete.', 'retry'],
   [/unsupported url|no media|no video|nothing to download|no matching media|could not find/, NOTHING.title, NOTHING.text, NOTHING.fix],
   [/too many requests|http (error )?429|rate[- ]?limit/, 'Too many requests', 'The site is limiting this connection. Try again later.', 'retry'],
-  [/did not answer within|stalled|timed? ?out/, 'The site is not answering', 'It may be busy. Try again in a moment.', 'retry'],
+  [/did not answer within|stalled|timed? ?out|took too long/, 'The site is not answering', 'It may be busy. Try again in a moment.', 'retry'],
   [/http (error )?(401|403)|forbidden|unable to extract|nsig|signature|player response|sabr|po token/, 'The site refused the download', 'Sites change often. An up-to-date engine usually solves it.', 'update-engine'],
-  [/error sending request|name or service|getaddrinfo|dns|unreachable|connection (was )?(refused|reset|interrupted|aborted|closed)|failed to (fetch|resolve)|certificate|network is/, 'No connection to the site', 'Check the internet connection, then try again.', 'retry'],
+  [/error sending request|no connection to|the connection with|name or service|getaddrinfo|dns|unreachable|connection (was )?(refused|reset|interrupted|aborted|closed)|failed to (fetch|resolve)|certificate|network is/, 'No connection to the site', 'Check the internet connection, then try again.', 'retry'],
   [/valid http|only http and https/, 'That is not a web link', 'Paste the full address, starting with https://', null],
 ];
 

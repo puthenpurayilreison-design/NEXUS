@@ -6,6 +6,7 @@ import { nexusRpc, openExternalUrl } from '../../api/client';
 import { GlassButton, GlassModal } from '../../components/GlassUI';
 import { said, type Notify } from '../files/JobList';
 import type { Film } from './model';
+import { LANG } from '../../utils/lang';
 
 interface Found {
   id: number;
@@ -115,7 +116,7 @@ export const FilmPicker: React.FC<{ hasKey: boolean; onKey: () => void; onPick: 
                 <button type="button" onClick={() => void take(f)} disabled={taking !== null} title={f.title}>
                   <span>{taking === f.id ? <Busy size={20} /> : <><Clapperboard className="w-5 h-5" />{f.small && <img src={`./api/live/logo?url=${encodeURIComponent(f.small)}`} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = 'none')} />}</>}</span>
                   <strong>{f.title}</strong>
-                  <small>{f.release_date && new Date(`${f.release_date}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: f.release_date.startsWith(String(new Date().getFullYear())) ? undefined : 'numeric' })}</small>
+                  <small>{f.release_date && new Date(`${f.release_date}T12:00`).toLocaleDateString(LANG, { day: 'numeric', month: 'short', year: f.release_date.startsWith(String(new Date().getFullYear())) ? undefined : 'numeric' })}</small>
                 </button>
               </li>
             ))}

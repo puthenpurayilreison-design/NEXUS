@@ -8,6 +8,7 @@ import { GlassButton } from '../../components/GlassUI';
 import { useElementSize } from '../../components/motionKit';
 import { isMotionDisabled } from '../../utils/motion';
 import { folderOf, lastPart } from './kinds';
+import { LANG } from '../../utils/lang';
 
 interface Place {
   name: string;
@@ -88,7 +89,7 @@ const Map_: React.FC<{ report: CleanerScanReport; onOpen: (p: Place) => void }> 
         const b = boxes[i];
         if (!b) return null;
         const roomy = b.w > 74 && b.h > 42;
-        const says = `${c.name}, ${formatBytes(c.bytes)}${c.files ? `, ${c.files.toLocaleString()} files` : ''}`;
+        const says = `${c.name}, ${formatBytes(c.bytes)}${c.files ? `, ${c.files.toLocaleString(LANG)} files` : ''}`;
         const style = { left: b.x, top: b.y, width: Math.max(0, b.w - 4), height: Math.max(0, b.h - 4), '--cl-share': `${14 + 34 * Math.sqrt(c.bytes / largest)}%` } as React.CSSProperties;
         const body = roomy && (
           <>
@@ -177,7 +178,7 @@ export const XrayTab: React.FC<{
           ))}
           {report && !scan && (
             <span>
-              {formatBytes(report.total_logical_bytes_walked)} in {report.files_scanned.toLocaleString()} files
+              {formatBytes(report.total_logical_bytes_walked)} in {report.files_scanned.toLocaleString(LANG)} files
             </span>
           )}
         </nav>
@@ -188,7 +189,7 @@ export const XrayTab: React.FC<{
           <i />
           <h3>{formatBytes(scan.bytes_walked ?? 0)}</h3>
           <p>
-            {(scan.files_scanned ?? 0).toLocaleString()} files looked at
+            {(scan.files_scanned ?? 0).toLocaleString(LANG)} files looked at
             <small>{scan.current_path || 'Starting'}</small>
           </p>
           <GlassButton onClick={onStop} testId="cleaner-cancel-scan-btn">

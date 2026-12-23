@@ -32,6 +32,7 @@ import { GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '..
 import { ActionMenu } from '../components/ActionMenu';
 import { Win, tint } from '../components/Win';
 import { Group, Pick, Row, SwitchRow } from '../components/Rows';
+import { LANG } from '../utils/lang';
 
 /** How long things stay, as each service says on its own site (providers.rs has the sources). */
 const LIFE: Record<string, { mail: string; address: string }> = {
@@ -88,7 +89,7 @@ function formatRelativeTime(iso: string | null | undefined): string {
   if (diffMin < 60) return `${diffMin}m ago`;
   const diffHr = Math.floor(diffMin / 60);
   if (diffHr < 24) return `${diffHr}h ago`;
-  return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return dt.toLocaleDateString(LANG, { month: 'short', day: 'numeric' });
 }
 
 interface Props {
@@ -1024,8 +1025,9 @@ ${htmlPayload}
   if (bootLoading || bootError) {
     return (
       <div className="fw" data-testid={bootError ? 'tempmail-error-view' : 'tempmail-loading-view'}>
-        {shell(null)}
-        <section className="nx-card tm-start">
+        {/* Inside the window: below it, the reason and "Try again" were under the edge of the screen. */}
+        {shell(
+        <section className="tm-start" aria-busy={!bootError}>
           {bootError ? (
             <>
               <i className="tm-art"><CircleAlert size={34} /></i>
@@ -1034,9 +1036,13 @@ ${htmlPayload}
               <GlassButton variant="primary" onClick={() => { setBootLoading(true); void loadInitialState(true); }}>Try again</GlassButton>
             </>
           ) : (
-            <Busy size={26} />
+            <>
+              <Busy size={26} />
+              <p>Looking for your addresses</p>
+            </>
           )}
-        </section>
+        </section>,
+        )}
       </div>
     );
   }
@@ -1161,7 +1167,7 @@ ${htmlPayload}
                         <button type="button" aria-pressed={selectedMessageId === m.id} data-unread={!m.is_read || undefined} data-testid={`tempmail-msg-row-${m.id}`} onClick={() => void handleSelectMessage(m.id)}>
                           <span className="vt-avatar" data-tint={tint(m.from_name || m.from_address || '?')}>{(m.from_name || m.from_address || '?').trim().charAt(0).toUpperCase()}</span>
                           <span>
-                            <strong>{m.from_name || m.from_address || 'Unknown sender'}<time>{formatRelativeTime(m.received_at)}</time></strong>
+                            <strong><span>{m.from_name || m.from_address || 'Unknown sender'}</span><time>{formatRelativeTime(m.received_at)}</time></strong>
                             <small className="tm-subject">{m.subject || 'No subject'}{m.has_attachments && <Paperclip size={12} />}</small>
                             {m.preview && <small>{m.preview}</small>}
                           </span>
@@ -1200,7 +1206,7 @@ ${htmlPayload}
                       <div>
                         <h3>{mail.summary.subject || 'No subject'}</h3>
                         <p>{mail.summary.from_name ? `${mail.summary.from_name}, ${mail.summary.from_address}` : mail.summary.from_address || 'Unknown sender'}</p>
-                        <p>{new Date(mail.summary.received_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                        <p>{new Date(mail.summary.received_at).toLocaleString(LANG, { dateStyle: 'medium', timeStyle: 'short' })}</p>
                       </div>
                       <button type="button" className="nx-icon-btn" title="Copy the text" aria-label="Copy the text" data-testid="tempmail-copy-body-btn" onClick={() => markCopied('msg-body', mail.text_body || '', 'Text')}>{copyIcon('msg-body', 17)}</button>
                       <button type="button" className="nx-icon-btn" title="Delete" aria-label="Delete" data-testid="tempmail-delete-msg-btn" onClick={() => void handleDeleteMessage(mail.summary.id)}><Trash2 size={17} /></button>

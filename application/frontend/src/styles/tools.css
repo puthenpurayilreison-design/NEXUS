@@ -117,7 +117,9 @@ html[data-user-motion-off='true'] :is(.qr-target i, .qr-camera > i) { animation:
 /* Not enough room for two columns: the code stays in sight above the form. */
 @container fw (max-width: 900px) {
   .qr-panes { grid-template-columns: minmax(0, 1fr); align-content: start; overflow-y: auto; }
-  .qr-panes > * { overflow: visible; }
+  /* In a low window the rows were squeezed, and the code lay on the form below it. */
+  .qr-panes { grid-auto-rows: max-content; }
+  .qr-panes > * { overflow: visible; min-height: max-content; }
   .qr-panes .qr-kinds { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
   .qr-panes .qr-kinds button { flex: 1 0 auto; justify-content: center; }
   .qr-result.pd-side { grid-template-columns: 196px minmax(0, 1fr); gap: 12px 22px; align-items: start; border-left: 0; border-bottom: 1px solid var(--border-subtle); }

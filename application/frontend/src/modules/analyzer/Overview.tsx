@@ -39,7 +39,7 @@ const Programs: React.FC<{ list: ProcessSummary[]; by: 'cpu' | 'gpu' }> = ({ lis
         {top.map((p) => (
           <li key={p.name}>
             <span title={p.name}>
-              {programName(p.name)}
+              <span>{programName(p.name)}</span>
               {(p.count ?? 1) > 1 && <small>{p.count} processes</small>}
             </span>
             <i aria-hidden="true">

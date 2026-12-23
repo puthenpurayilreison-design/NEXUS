@@ -6,6 +6,7 @@ import { ActionMenu, type MenuAction } from '../../components/ActionMenu';
 import { GlassButton } from '../../components/GlassUI';
 import { isMotionDisabled } from '../../utils/motion';
 import { dayOf, expiryOf, usePicture, type Doc, type Page, type Side } from './docs';
+import { LANG } from '../../utils/lang';
 
 const nameOf = (p: Page, i: number) => (p.side === 'front' ? 'Front' : p.side === 'back' ? 'Back' : `Page ${i + 1}`);
 
@@ -307,7 +308,7 @@ export const DocumentView: React.FC<{
           {facts.some((r) => r.secret) && <button type="button" className="vt-link justify-self-start" aria-pressed={open} onClick={() => setOpen(!open)} data-testid="doc-reveal">{open ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}{open ? 'Hide the private facts' : 'Show the private facts'}</button>}
           {f.note && <section><h4>Note</h4><p className="vt-notes">{f.note}</p></section>}
           {facts.length === 0 && !f.note && <p className="vt-none">Nothing written yet. <button type="button" className="vt-link" onClick={onEdit}>Write the number and the dates</button></p>}
-          <footer>Changed on {new Date(doc.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</footer>
+          <footer>Changed on {new Date(doc.updated_at).toLocaleDateString(LANG, { day: 'numeric', month: 'long', year: 'numeric' })}</footer>
         </div>
       </div>
     </article>

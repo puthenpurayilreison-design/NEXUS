@@ -5,13 +5,14 @@ import { formatBytes, nexusRpc } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { said, type Notify } from '../files/JobList';
 import { folderOf } from './kinds';
+import { LANG } from '../../utils/lang';
 
 const when = (iso: string): string => {
   const d = new Date(iso);
   const day = new Date(d).setHours(0, 0, 0, 0);
   const now = new Date().setHours(0, 0, 0, 0);
-  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-  return day === now ? `Today at ${time}` : day === now - 86_400_000 ? `Yesterday at ${time}` : d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  const time = d.toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit' });
+  return day === now ? `Today at ${time}` : day === now - 86_400_000 ? `Yesterday at ${time}` : d.toLocaleDateString(LANG, { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
 /** What was removed, what still lies in the bin, and the way back. */
@@ -42,7 +43,7 @@ export const BinTab: React.FC<{
       <div className="nx-card cl-act" data-testid="cleaner-bin">
         <span>
           <strong>{bin ? (bin.items ? `${formatBytes(bin.bytes)} in the Recycle Bin` : 'The Recycle Bin is empty') : 'Recycle Bin'}</strong>
-          <small>{bin?.items ? `${bin.items === 1 ? 'One thing lies' : `${bin.items.toLocaleString()} things lie`} in it, also from other programs` : 'Your own files go there first when NEXUS removes them'}</small>
+          <small>{bin?.items ? `${bin.items === 1 ? 'One thing lies' : `${bin.items.toLocaleString(LANG)} things lie`} in it, also from other programs` : 'Your own files go there first when NEXUS removes them'}</small>
         </span>
         <GlassButton disabled={!bin?.items} onClick={onEmpty} testId="cleaner-empty-bin-btn">
           <Trash2 className="w-4 h-4" /> Empty it
@@ -67,8 +68,8 @@ export const BinTab: React.FC<{
                       <strong>{when(b.created_at)}</strong>
                       <small>
                         {b.count === 0
-                          ? `${b.restored === 1 ? '1 file' : `${b.restored.toLocaleString()} files`} brought back`
-                          : `${b.count === 1 ? '1 file' : `${b.count.toLocaleString()} files`}, ${formatBytes(b.bytes)}${b.restored ? `, ${b.restored.toLocaleString()} brought back` : ''}`}
+                          ? `${b.restored === 1 ? '1 file' : `${b.restored.toLocaleString(LANG)} files`} brought back`
+                          : `${b.count === 1 ? '1 file' : `${b.count.toLocaleString(LANG)} files`}, ${formatBytes(b.bytes)}${b.restored ? `, ${b.restored.toLocaleString(LANG)} brought back` : ''}`}
                       </small>
                     </span>
                   </button>
@@ -104,7 +105,7 @@ export const BinTab: React.FC<{
                         )}
                       </li>
                     ))}
-                    {b.count + b.restored > b.items.length && <li className="cl-rest">and {(b.count + b.restored - b.items.length).toLocaleString()} more, all smaller</li>}
+                    {b.count + b.restored > b.items.length && <li className="cl-rest">and {(b.count + b.restored - b.items.length).toLocaleString(LANG)} more, all smaller</li>}
                   </ul>
                 )}
               </li>

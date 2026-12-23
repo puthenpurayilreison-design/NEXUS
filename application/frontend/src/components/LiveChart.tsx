@@ -1,3 +1,4 @@
+import { LANG } from '../utils/lang';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clamp, easeOutCubic, isMotionDisabled, lerp } from '../utils/motion';
 import { useFrameLoop } from './motionKit';
@@ -133,7 +134,7 @@ function readColor(el: Element, color: string): string {
 
 // Making one takes far longer than using it a thousand times: each is made when it is first needed, and kept.
 const clocks: [Intl.DateTimeFormat?, Intl.DateTimeFormat?] = [];
-const clock = (t: number, seconds: boolean): string => (clocks[seconds ? 1 : 0] ??= new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) })).format(t);
+const clock = (t: number, seconds: boolean): string => (clocks[seconds ? 1 : 0] ??= new Intl.DateTimeFormat(LANG, { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) })).format(t);
 
 export const LiveChart: React.FC<{
   timestamps: number[];

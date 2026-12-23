@@ -6,6 +6,7 @@ import { GlassButton } from '../../components/GlassUI';
 import { AnimatedNumber } from '../../components/motionKit';
 import { said, type Notify } from '../files/JobList';
 import { measureGpu } from './gpuTest';
+import { LANG } from '../../utils/lang';
 
 type Stage = 'cpu' | 'memory' | 'storage' | 'gpu';
 const STAGES: { id: Stage; label: string; icon: React.FC<{ className?: string }> }[] = [
@@ -37,7 +38,7 @@ const MEASURES: Measure[] = [
   { id: 'draw', stage: 'gpu', label: 'Drawing', unit: 'points', of: (r) => r.gpu?.shader_mpixels_per_sec },
 ];
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString(LANG, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** The value as a bar from zero, with a mark for every other run. */
 const Line: React.FC<{ m: Measure; run: BenchmarkRunRecord; others: BenchmarkRunRecord[] }> = ({ m, run, others }) => {
@@ -62,7 +63,7 @@ const Line: React.FC<{ m: Measure; run: BenchmarkRunRecord; others: BenchmarkRun
         ))}
       </span>
       <span className="pc-result">
-        <AnimatedNumber value={value} format={(v) => v.toLocaleString(undefined, { maximumFractionDigits: m.digits ?? 0, minimumFractionDigits: m.digits ?? 0 })} />
+        <AnimatedNumber value={value} format={(v) => v.toLocaleString(LANG, { maximumFractionDigits: m.digits ?? 0, minimumFractionDigits: m.digits ?? 0 })} />
         <small>{m.unit}</small>
       </span>
       <em data-tone={change === null || same ? undefined : good ? 'good' : 'less'}>
@@ -186,7 +187,7 @@ export const Speed: React.FC<{ notify: Notify }> = ({ notify }) => {
               <li key={r.id}>
                 <button type="button" aria-pressed={r.id === run?.id} onClick={() => setShown(r.id)}>
                   <strong>{when(r.created_at)}</strong>
-                  <small>{r.cpu ? `${Math.round(r.cpu.multi_thread_mops).toLocaleString()} points with all cores` : ''}</small>
+                  <small>{r.cpu ? `${Math.round(r.cpu.multi_thread_mops).toLocaleString(LANG)} points with all cores` : ''}</small>
                 </button>
                 <button type="button" className="nx-icon-btn" aria-label={`Remove the run of ${when(r.created_at)}`} title="Remove this run" onClick={() => void remove(r.id)}>
                   <Trash2 className="w-4 h-4" />

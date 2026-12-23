@@ -5,6 +5,7 @@ import { Smartphone } from 'lucide-react';
 import { nexusRpc } from '../../api/client';
 import { Group, Row, SwitchRow } from '../../components/Rows';
 import { onPhone } from '../../utils/phone';
+import { LANG } from '../../utils/lang';
 
 interface PhoneStatus {
   on: boolean;
@@ -17,7 +18,7 @@ interface PhoneStatus {
 const when = (s: number) => {
   const d = new Date(s * 1000);
   const today = new Date().toDateString() === d.toDateString();
-  return today ? `today, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : d.toLocaleDateString();
+  return today ? `today, ${d.toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit' })}` : d.toLocaleDateString(LANG);
 };
 
 export const PhonePanel: React.FC<{ on: boolean; onChange: (on: boolean) => void }> = ({ on, onChange }) => {

@@ -17,6 +17,7 @@ import { useHandoff } from '../utils/handoff';
 import { onPhone } from '../utils/phone';
 import type { DownloadOverview, MediaHistoryEntry } from '../types/nexus';
 import '../styles/transfers.css';
+import { LANG } from '../utils/lang';
 
 /** What the person reads for each state of a transfer. */
 const STATUS_WORD: Record<string, string> = { uploading: 'Sending', ready: 'Ready', expired: 'Expired', deleted: 'Deleted', failed: 'Not sent' };
@@ -328,7 +329,7 @@ export function Transfers() {
                   {r.status === 'ready' && r.expires && (
                     <small className="tr-until">
                       Available until{' '}
-                      {new Date(r.expires).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      {new Date(r.expires).toLocaleString(LANG, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     </small>
                   )}
                   {r.error && <small>{r.error}</small>}

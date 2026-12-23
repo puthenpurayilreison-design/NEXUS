@@ -4,6 +4,7 @@ import { useLaSettings } from '../../livingArt/laSettings';
 import { AnimatedNumber, useElementSize } from '../../components/motionKit';
 import type { Metric, MetricId } from './model';
 import { uptime } from './model';
+import { LANG } from '../../utils/lang';
 
 let time: Intl.DateTimeFormat | null = null, day: Intl.DateTimeFormat | null = null; // made with the first clock, not with the app
 
@@ -155,8 +156,8 @@ const Clock: React.FC = () => {
   }, []);
   return (
     <time className="home-core-clock" dateTime={now.toISOString()} data-testid="home-clock">
-      <b>{(time ??= new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' })).format(now)}</b>
-      <span>{(day ??= new Intl.DateTimeFormat([], { weekday: 'long', day: 'numeric', month: 'long' })).format(now)}</span>
+      <b>{(time ??= new Intl.DateTimeFormat(LANG, { hour: '2-digit', minute: '2-digit' })).format(now)}</b>
+      <span>{(day ??= new Intl.DateTimeFormat(LANG, { weekday: 'long', day: 'numeric', month: 'long' })).format(now)}</span>
     </time>
   );
 };

@@ -67,3 +67,5 @@ application/frontend/web-bundle/imgly/
 # The animals of Living Art: "build" is a folder of their source.
 !application/frontend/src/vendor/procedural-animals/core/build/
 /qa/s43/
+qa/hard/
+qa/broken/

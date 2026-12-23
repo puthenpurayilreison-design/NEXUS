@@ -4,6 +4,7 @@ import type { CleanerScanReport, DuplicateFileGroup } from '../../types/nexus';
 import { formatBytes, nexusRpc } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { folderOf } from './kinds';
+import { LANG } from '../../utils/lang';
 
 /** The same file in several places. One of them always stays. */
 export const TwinsTab: React.FC<{
@@ -90,7 +91,7 @@ const Group: React.FC<{ group: DuplicateFileGroup; chosen: Set<string>; onToggle
                   <small>{folderOf(f.path)}</small>
                 </span>
               </label>
-              <em>{lone ? 'stays' : new Date(f.modified_iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</em>
+              <em>{lone ? 'stays' : new Date(f.modified_iso).toLocaleDateString(LANG, { day: 'numeric', month: 'short', year: 'numeric' })}</em>
               <button type="button" className="nx-icon-btn" aria-label={`Show ${f.name} in its folder`} title="Show in folder" onClick={() => void nexusRpc('cleaner_show', { path: f.path }).catch(() => undefined)}>
                 <FolderOpen className="w-4 h-4" />
               </button>

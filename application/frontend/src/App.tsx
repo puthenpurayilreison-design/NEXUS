@@ -162,6 +162,7 @@ import { Shortcuts } from './components/Shortcuts';
 import { DropAnywhere } from './components/DropAnywhere';
 import { onPhone } from './utils/phone';
 import { liquidRef } from './utils/liquid';
+import { LANG } from './utils/lang';
 
 const paneOfBar = liquidRef({ edge: 13, bend: 40, blur: 5 });
 
@@ -455,7 +456,7 @@ export const App: React.FC = () => {
           tone === 'success' ? 'Done' : tone === 'error' ? 'That did not work' : 'NEXUS',
         message,
         tone,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        timestamp: new Date().toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit' }),
         at: Date.now(),
         read: !notificationsEnabledRef.current && tone !== 'error',
       };
@@ -531,7 +532,7 @@ export const App: React.FC = () => {
           title: r.title,
           message: r.message,
           tone: r.level === 'error' ? 'error' : r.level === 'success' ? 'success' : 'info',
-          timestamp: new Date(r.created_at).toLocaleTimeString([], {
+          timestamp: new Date(r.created_at).toLocaleTimeString(LANG, {
             hour: '2-digit',
             minute: '2-digit',
           }),

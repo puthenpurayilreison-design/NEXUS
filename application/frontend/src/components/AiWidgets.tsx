@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleCheck, Table as TableIcon } from 'lucide-react';
 import { isMotionDisabled } from '../utils/motion';
+import { LANG } from '../utils/lang';
 
 export const WIDGET_LANGS = ['nexus-chart', 'nexus-steps', 'nexus-compare', 'nexus-stat', 'nexus-formula', 'nexus-timeline', 'nexus-circuit', 'nexus-molecule'] as const;
 export type WidgetLang = (typeof WIDGET_LANGS)[number];
@@ -66,7 +67,7 @@ export function parseWidget(lang: string, code: string): unknown | null {
 
 // ───────────────────────────── shared pieces ─────────────────────────────
 
-const fmt = (v: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : Number(v.toPrecision(6)).toLocaleString());
+const fmt = (v: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : Number(v.toPrecision(6)).toLocaleString(LANG));
 /** A number is "checked" when a verified tool result says the same number. */
 const checkedBy = (verified: string[], v: number | string) => {
   const s = typeof v === 'number' ? fmt(v) : v;

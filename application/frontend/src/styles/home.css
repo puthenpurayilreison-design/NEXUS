@@ -129,7 +129,7 @@
 
 .home-detail { min-height: 96px; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
 .home-detail:empty { min-height: 0; padding: 0; border: 0; margin: 0; }
-.home-detail-in { display: grid; gap: 12px; }
+.home-detail-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .home-detail-head { display: flex; align-items: center; gap: 4px 18px; font-size: var(--t-3); color: var(--text-muted); min-height: 24px; }
 .home-detail-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-3); font-weight: 600; color: var(--text-primary); }
 .home-detail-text { font-size: var(--t-3); color: var(--text-muted); }

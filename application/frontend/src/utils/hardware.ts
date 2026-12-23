@@ -1,3 +1,4 @@
+import { LANG } from './lang';
 /** Names the way people say them: "Intel(R) Core(TM) i7-12700K CPU @ 3.60GHz" is an Intel Core i7-12700K. */
 export function tidyModel(raw: string | null | undefined): string {
   return (raw ?? '')
@@ -71,7 +72,7 @@ export const gigahertz = (mhz: number): string => `${(mhz / 1000).toFixed(2)} GH
 export function partDate(raw: string | null | undefined): string | null {
   const m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec((raw ?? '').trim());
   const d = m ? new Date(Number(m[3]), Number(m[1]) - 1, Number(m[2])) : raw ? new Date(raw) : null;
-  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(LANG, { day: 'numeric', month: 'long', year: 'numeric' }) : null;
 }
 
 /** How long something has been going on, in the two largest parts. */

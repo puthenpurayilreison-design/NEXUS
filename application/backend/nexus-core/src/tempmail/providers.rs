@@ -796,7 +796,7 @@ impl ProviderRegistry {
                 } else {
                     None
                 };
-                self.record_err(provider_id, &e.to_string(), retry_hint);
+                self.record_err(provider_id, &e.said(), retry_hint);
                 Err(e)
             }
         }
@@ -928,7 +928,7 @@ impl ProviderRegistry {
                     return Ok((mbx, used_fallback, notice));
                 }
                 Err(e) => {
-                    errors.push(format!("{}: {}", Self::display_name_for(pid), e));
+                    errors.push(format!("{}: {}", Self::display_name_for(pid), e.said()));
                 }
             }
         }
@@ -990,7 +990,7 @@ impl ProviderRegistry {
             Err(e) => {
                 // Do not trip provider circuit breaker on user validation conflicts (e.g. username taken)
                 if !matches!(e, NexusError::Validation(_)) {
-                    self.record_err(provider_id, &e.to_string(), None);
+                    self.record_err(provider_id, &e.said(), None);
                     self.with_evidence(provider_id, |ev| ev.last_create_fail = Some(Utc::now()));
                 }
                 Err(e)
@@ -1097,7 +1097,7 @@ impl ProviderRegistry {
                 Ok((listings, fulls, flag))
             }
             Err(e) => {
-                self.record_err(provider_id, &e.to_string(), None);
+                self.record_err(provider_id, &e.said(), None);
                 self.with_evidence(provider_id, |ev| ev.last_sync_fail = Some(Utc::now()));
                 Err(e)
             }
@@ -1332,7 +1332,7 @@ impl ProviderRegistry {
             .timeout(Duration::from_secs(8))
             .send()
             .await
-            .map_err(|e| NexusError::Network(format!("{} unreachable: {}", provider_id, e)))?;
+            .map_err(|e| NexusError::Network(format!("{} unreachable: {}", provider_id, crate::error::net(&e))))?;
 
         if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
             let ra = parse_retry_after(&resp);

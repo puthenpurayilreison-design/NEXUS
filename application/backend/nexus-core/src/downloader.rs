@@ -1489,6 +1489,17 @@ mod tests {
                 }),
             )
             .route(
+                "/get",
+                get(|| async {
+                    Response::builder()
+                        .header("Content-Disposition", "attachment; filename=\"CON.txt\"")
+                        .body(Body::from("x"))
+                        .unwrap()
+                }),
+            )
+            .route("/album.zip", get(|| async { axum::response::Html("Sign in first") }))
+            .route("/album.html", get(|| async { axum::response::Html("An album") }))
+            .route(
                 "/done.bin",
                 get(|h: HeaderMap| async move {
                     if h.contains_key("range") {
@@ -1537,6 +1548,23 @@ mod tests {
         assert_eq!(named.filename, "dati finali.csv");
         assert!(Path::new(&named.final_path).is_file());
         assert!(named.final_path.ends_with("dati finali.csv"));
+
+        // An address that ends with a word of its own ("get"): the server knows the name better.
+        let told = wait(start(format!("{base}/get"), None)).await;
+        assert_eq!(told.filename, "_CON.txt", "and it can be a file on Windows too");
+        // A name written by hand stays.
+        let mine = wait(start(format!("{base}/get"), Some("mine.txt"))).await;
+        assert_eq!(mine.filename, "mine.txt");
+        // "Sign in first" is not the archive that was asked for, a page asked for is a page.
+        let page = wait(start(format!("{base}/album.zip"), None)).await;
+        assert_eq!(page.status, "failed");
+        assert!(
+            page.error_msg.as_deref().is_some_and(|m| m.starts_with("The site sent a web page")),
+            "{:?}",
+            page.error_msg
+        );
+        assert!(!Path::new(&page.final_path).exists());
+        assert_eq!(wait(start(format!("{base}/album.html"), None)).await.status, "completed");
 
         // A download that was closed right after its last byte.
         let id = start(format!("{base}/done.bin"), Some("done.bin"));

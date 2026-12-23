@@ -26,6 +26,7 @@ import { GlassButton, SegmentedGlassBar, isMotionDisabled } from '../components/
 import { ActionMenu } from '../components/ActionMenu';
 import { Win } from '../components/Win';
 import { Group, Pick, SwitchRow } from '../components/Rows';
+import { LANG } from '../utils/lang';
 
 type TempNumberTabId = 'numbers' | 'explorer' | 'providers';
 
@@ -45,7 +46,7 @@ function relTime(iso: string): string {
   if (diffMin < 60) return `${diffMin}m ago`;
   const diffHr = Math.floor(diffMin / 60);
   if (diffHr < 24) return `${diffHr}h ago`;
-  return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return dt.toLocaleDateString(LANG, { month: 'short', day: 'numeric' });
 }
 
 const HEALTH: Record<string, { label: string; dot: string }> = {

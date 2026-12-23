@@ -9,9 +9,10 @@ import { isMotionDisabled } from '../../utils/motion';
 import { Ring, type Slice } from './Ring';
 import { folderOf, pilesOf, sumOf, type Pile } from './kinds';
 import type { Moved } from './useCleaner';
+import { LANG } from '../../utils/lang';
 
 const SHOWN = 120;
-const files = (n: number) => (n === 1 ? '1 file' : `${n.toLocaleString()} files`);
+const files = (n: number) => (n === 1 ? '1 file' : `${n.toLocaleString(LANG)} files`);
 
 /** One kind of file: a tick for all, and the single files behind the arrow. */
 const PileRow: React.FC<{
@@ -47,7 +48,7 @@ const PileRow: React.FC<{
           </span>
           <span className="cl-size">
             <strong>{formatBytes(pile.bytes)}</strong>
-            <small>{on > 0 && !all ? `${on.toLocaleString()} of ${files(pile.items.length)}` : files(pile.items.length)}</small>
+            <small>{on > 0 && !all ? `${on.toLocaleString(LANG)} of ${files(pile.items.length)}` : files(pile.items.length)}</small>
           </span>
           <ChevronDown className="w-4 h-4 cl-chevron" />
         </button>
@@ -179,15 +180,15 @@ export const CleanTab: React.FC<{
               <dl>
                 <div>
                   <dt>Files</dt>
-                  <dd>{(scan?.files_scanned ?? 0).toLocaleString()}</dd>
+                  <dd>{(scan?.files_scanned ?? 0).toLocaleString(LANG)}</dd>
                 </div>
                 <div>
                   <dt>Folders</dt>
-                  <dd>{(scan?.dirs_scanned ?? 0).toLocaleString()}</dd>
+                  <dd>{(scan?.dirs_scanned ?? 0).toLocaleString(LANG)}</dd>
                 </div>
                 <div>
                   <dt>Compared</dt>
-                  <dd>{(scan?.files_hashed ?? 0).toLocaleString()}</dd>
+                  <dd>{(scan?.files_hashed ?? 0).toLocaleString(LANG)}</dd>
                 </div>
               </dl>
               <GlassButton onClick={onStop} testId="cleaner-cancel-scan-btn">
@@ -202,7 +203,7 @@ export const CleanTab: React.FC<{
                 <div>
                   <dt>Files</dt>
                   <dd>
-                    {(move.processed_items ?? 0).toLocaleString()} of {(move.total_items ?? 0).toLocaleString()}
+                    {(move.processed_items ?? 0).toLocaleString(LANG)} of {(move.total_items ?? 0).toLocaleString(LANG)}
                   </dd>
                 </div>
               </dl>
@@ -318,14 +319,14 @@ export const CleanTab: React.FC<{
           {left.length > 0 && (
             <section className="cl-guard">
               <button type="button" aria-expanded={guarded} onClick={() => setGuarded(!guarded)}>
-                <Lock className="w-4 h-4" /> NEXUS left {left.length === 1 && left[0][1] === 1 ? 'one thing' : `${left.reduce((n, l) => n + l[1], 0).toLocaleString()} things`} alone
+                <Lock className="w-4 h-4" /> NEXUS left {left.length === 1 && left[0][1] === 1 ? 'one thing' : `${left.reduce((n, l) => n + l[1], 0).toLocaleString(LANG)} things`} alone
                 <ChevronDown className="w-4 h-4 cl-chevron" />
               </button>
               {guarded && (
                 <ul>
                   {left.map(([name, n]) => (
                     <li key={name}>
-                      {name} <em>{n.toLocaleString()}</em>
+                      {name} <em>{n.toLocaleString(LANG)}</em>
                     </li>
                   ))}
                 </ul>

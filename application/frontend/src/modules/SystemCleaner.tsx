@@ -12,6 +12,7 @@ import { TwinsTab } from './cleaner/TwinsTab';
 import { XrayTab } from './cleaner/XrayTab';
 import { pilesOf } from './cleaner/kinds';
 import { useCleaner, without, type Target } from './cleaner/useCleaner';
+import { LANG } from '../utils/lang';
 
 type Tab = 'cleanup' | 'xray' | 'duplicates' | 'history';
 interface Place {
@@ -185,7 +186,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
       {tab === 'duplicates' && <TwinsTab report={report} looking={job === 'clean'} chosen={twins} setChosen={setTwins} busy={c.move !== null} onMove={moveTwins} onLook={() => void lookAround()} />}
       {tab === 'history' && <BinTab bin={c.bin} batches={c.batches} notify={notify} onUndo={undo} onEmpty={() => setEmptying(true)} onChanged={refreshBin} />}
 
-      <GlassModal open={asking !== null} title={own.length === 1 ? `Move ${own[0].name} to the Recycle Bin?` : `Move ${own.length.toLocaleString()} files to the Recycle Bin?`} subtitle={`You can bring ${own.length === 1 ? 'it' : 'them'} back until the bin is emptied.${!viaBin && asked.length > own.length ? ` The other ${(asked.length - own.length).toLocaleString()} are made again by programs and are deleted for good.` : ''}`} onClose={() => setAsking(null)} testId="cleaner-confirm-modal">
+      <GlassModal open={asking !== null} title={own.length === 1 ? `Move ${own[0].name} to the Recycle Bin?` : `Move ${own.length.toLocaleString(LANG)} files to the Recycle Bin?`} subtitle={`You can bring ${own.length === 1 ? 'it' : 'them'} back until the bin is emptied.${!viaBin && asked.length > own.length ? ` The other ${(asked.length - own.length).toLocaleString(LANG)} are made again by programs and are deleted for good.` : ''}`} onClose={() => setAsking(null)} testId="cleaner-confirm-modal">
         <div className="vt-sheet">
           {asked.length > 1 && (
             <ul className="cl-files cl-asked">
@@ -199,7 +200,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
               ))}
               {asked.length > Math.min(5, own.length) && (
                 <li className="cl-rest">
-                  and {(asked.length - Math.min(5, own.length)).toLocaleString()} more, {formatBytes(asked.reduce((s, t) => s + t.bytes, 0))} in all
+                  and {(asked.length - Math.min(5, own.length)).toLocaleString(LANG)} more, {formatBytes(asked.reduce((s, t) => s + t.bytes, 0))} in all
                 </li>
               )}
             </ul>
@@ -217,7 +218,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
       <ConfirmDialog
         open={emptying}
         title="Empty the Recycle Bin?"
-        message={`${c.bin?.items ? `${formatBytes(c.bin.bytes)} in ${c.bin.items === 1 ? 'one thing' : `${c.bin.items.toLocaleString()} things`}, also from other programs, are` : 'Everything in it is'} deleted for good. This cannot be undone.`}
+        message={`${c.bin?.items ? `${formatBytes(c.bin.bytes)} in ${c.bin.items === 1 ? 'one thing' : `${c.bin.items.toLocaleString(LANG)} things`}, also from other programs, are` : 'Everything in it is'} deleted for good. This cannot be undone.`}
         confirmLabel="Empty it"
         danger
         confirmTestId="cleaner-empty-confirm-btn"

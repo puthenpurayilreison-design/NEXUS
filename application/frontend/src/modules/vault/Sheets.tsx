@@ -6,6 +6,7 @@ import { GlassButton, GlassModal } from '../../components/GlassUI';
 import { said, type Notify } from '../files/JobList';
 import { StrengthBar } from './Dial';
 import { loginsIn, strengthOf, type Login } from './model';
+import { LANG } from '../../utils/lang';
 
 /** The key for the day the password is forgotten. It is shown only once. */
 export const KeySheet: React.FC<{ issued: string | null; onCopy: (text: string, label: string) => void; onDone: () => void }> = ({ issued, onCopy, onDone }) => {
@@ -17,7 +18,7 @@ export const KeySheet: React.FC<{ issued: string | null; onCopy: (text: string, 
   }, [issued]);
   const file = () => {
     const url = URL.createObjectURL(
-      new Blob([`Recovery key of the NEXUS vault\r\n\r\n${last.current}\r\n\r\nMade on ${new Date().toLocaleString()}\r\n\r\nWith this key anybody can open the vault and choose a new password.\r\nKeep it away from this computer: on paper or on a USB stick.\r\n`], { type: 'text/plain;charset=utf-8' })
+      new Blob([`Recovery key of the NEXUS vault\r\n\r\n${last.current}\r\n\r\nMade on ${new Date().toLocaleString(LANG)}\r\n\r\nWith this key anybody can open the vault and choose a new password.\r\nKeep it away from this computer: on paper or on a USB stick.\r\n`], { type: 'text/plain;charset=utf-8' })
     );
     const a = document.createElement('a');
     a.href = url;

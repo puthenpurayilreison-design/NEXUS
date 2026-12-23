@@ -1,7 +1,7 @@
 // Opens every page and presses every button, tab and menu that is there, one after the other. After each press it looks for:
 // errors, text cut in the middle, things outside the window, controls on top of each other, dialogs that Escape does not close.
 //   node monkey.mjs [theme-mode] [WxH] [page,page]     needs ./nexus demo (made-up data: nothing is really deleted or sent)
-import fs from 'fs'; import { launch, MODULES, BASE, setTheme } from './lib.mjs';
+import fs from 'fs'; import { launch, MODULES, BASE, setTheme, bendData } from './lib.mjs';
 const [tm = 'glassmorphism-dark', size = '1280x800', which = MODULES.join()] = process.argv.slice(2); const [theme, mode] = tm.split('-'); const [W, H] = size.split('x').map(Number);
 const OUT = `/tmp/monkey/${tm}-${size}`; fs.mkdirSync(OUT, { recursive: true });
 const LEAVE = /^(Minimi|Maximi|Close NEXUS|Restart|Sign in|Quit)/i; const found = new Map(); let presses = 0;
@@ -32,7 +32,7 @@ const look = () => {
   return [...new Set(out)];
 };
 for (const page of which.split(',')) {
-  const p = await ctx.newPage(); const err = []; p.on('pageerror', (e) => err.push(`error: ${String(e.message).slice(0, 160)}`)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket|net::/.test(m.text())) err.push(`console: ${m.text().slice(0, 160)}`); }); p.on('dialog', (d) => d.dismiss()); p.on('filechooser', () => undefined);
+  const p = await ctx.newPage(); if (process.env.HARD) await bendData(p, process.env.HARD); const err = []; p.on('pageerror', (e) => err.push(`error: ${String(e.message).slice(0, 160)}`)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket|net::/.test(m.text())) err.push(`console: ${m.text().slice(0, 160)}`); }); p.on('dialog', (d) => d.dismiss()); p.on('filechooser', () => undefined);
   const no = []; p.on('response', async (r) => { if (!/api\/rpc/.test(r.url())) return; const j = await r.json().catch(() => null); if (j && !j.ok) no.push([r.request().postDataJSON()?.cmd, j.error?.message ?? '']); });
   const open = async () => { await p.goto(`${BASE}/?theme=${theme}&mode=${mode}&n=${presses}#${page}`); await p.waitForTimeout(1100); };
   const buttons = () => p.evaluate(() => { for (const e of document.querySelectorAll('[data-monkey]')) delete e.dataset.monkey; const top = [...document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"]')].filter((e) => e.getClientRects().length).at(-1); const root = top ?? document.querySelector('main') ?? document.body; return [...root.querySelectorAll('button, [role="tab"], [role="menuitem"], [role="option"], [role="switch"], summary, select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && !e.disabled && !e.closest('[aria-hidden="true"], [inert]'); }).map((e, i) => { e.dataset.monkey = String(i); return [(e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 44), !!top]; }); });

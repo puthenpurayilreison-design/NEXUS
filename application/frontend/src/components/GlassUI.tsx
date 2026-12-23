@@ -2073,17 +2073,19 @@ export class ModuleErrorBoundary extends React.Component<
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-bold">Module Recovered from Display Error</h3>
-            <p className="text-xs text-[var(--text-muted)] break-words">
+            <h3 className="text-base font-bold">This page stopped</h3>
+            <p className="text-sm text-[var(--text-secondary)]">Your files and lists are as they were. Open it again; the rest of NEXUS goes on.</p>
+            <details className="text-xs text-[var(--text-muted)] break-words">
+              <summary>What happened</summary>
               {this.state.errorMessage}
-            </p>
+            </details>
           </div>
           <GlassButton
             variant="primary"
             size="sm"
             onClick={() => this.setState({ hasError: false, errorMessage: '' })}
           >
-            <RefreshCw className="w-3.5 h-3.5" /> Reload Module View
+            <RefreshCw className="w-3.5 h-3.5" /> Open it again
           </GlassButton>
         </div>
       );

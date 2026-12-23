@@ -3,6 +3,7 @@ import { formatBytes } from '../../api/client';
 import type { ActivityItem } from '../../state/activity';
 import { phaseLabel } from '../../state/activity';
 import { shortCard } from '../../utils/hardware';
+import { LANG } from '../../utils/lang';
 
 export type MetricId = 'cpu' | 'gpu' | 'ram' | 'disk';
 
@@ -185,5 +186,5 @@ export function ago(iso: string): string {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   if (s < 172800) return 'Yesterday';
-  return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return new Date(t).toLocaleDateString(LANG, { day: 'numeric', month: 'short' });
 }

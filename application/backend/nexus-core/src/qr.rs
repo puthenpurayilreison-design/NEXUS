@@ -1657,6 +1657,13 @@ mod tests {
         assert!(wifi_only.iter().all(|i| i.qr_type == "wifi"));
         assert!(wifi_only.iter().any(|i| i.id == id));
 
+        // A space is not a search, and % is a letter like the others.
+        let count = |s: &str, t: Option<&str>| studio.list_history(false, Some(s), t).unwrap().len();
+        assert_eq!(count(" ", None), 2);
+        assert_eq!(count("  ", Some("wifi")), 1);
+        assert_eq!(count("%", None), 0);
+        assert_eq!(count("WI-FI", None), 1);
+
         // rename errors
         assert!(studio.rename_history(&id, "   ").is_err());
         assert!(studio.rename_history("missing-id", "x").is_err());

@@ -3,6 +3,7 @@
  * unit, the other names of a tool (English and Italian), and a word with one letter wrong. Pure functions.
  */
 import type { ModuleId } from '../types/nexus';
+import { LANG } from './lang';
 
 /** "20% of 50", "3,5 * (2+1)", "2^10". Nothing when it is not a sum, or has no result. */
 export function sum(text: string): number | null {
@@ -58,7 +59,7 @@ export function measure(text: string): { value: number; unit: string } | null {
   const v = from[0] === 'heat' ? (from[1] === to[1] ? n : to[1] === 2 ? n * 1.8 + 32 : (n - 32) / 1.8) : (n * from[1]) / to[1];
   return { value: v, unit: to[2] };
 }
-export const said = (v: number): string => v.toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) >= 100 ? 2 : 4, maximumSignificantDigits: Math.abs(v) < 0.01 ? 4 : undefined, useGrouping: true });
+export const said = (v: number): string => v.toLocaleString(LANG, { maximumFractionDigits: Math.abs(v) >= 100 ? 2 : 4, maximumSignificantDigits: Math.abs(v) < 0.01 ? 4 : undefined, useGrouping: true });
 
 /** The other names people give to a tool. */
 const NAMES: Partial<Record<ModuleId, string>> = {

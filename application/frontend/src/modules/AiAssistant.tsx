@@ -35,6 +35,7 @@ import { ProgressRing } from '../components/motionKit';
 import { Group, Pick, Row, SwitchRow } from '../components/Rows';
 import { NexusSlider } from '../components/NexusSlider';
 import { AiMarkdown } from '../components/AiMarkdown';
+import { LANG } from '../utils/lang';
 
 interface Props {
   settings: AppSettings;
@@ -443,7 +444,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   const conv = ai.activeConversation;
   const noModel = (!ai.status || ai.status.models.length === 0) && apiModels.length === 0;
   const copyMsg = (m: AiChatMessage) => { navigator.clipboard.writeText(m.content).then(() => flashCopiedMsg(m.id)).catch(() => notify('The text was not copied.', 'error')); };
-  const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit' });
   const tool = (label: string, icon: React.ReactNode, run: () => void, testId?: string) => <button type="button" className="nx-icon-btn" aria-label={label} title={label} data-testid={testId} onClick={run}>{icon}</button>;
   const pull = ai.pullState;
 
@@ -709,7 +710,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
               </Group>
               <Group title="Ollama">
                 <Row title="Remembers of a conversation" note="More needs more memory.">
-                  <Pick testId="ai-ctx-select" aria-label="Remembers of a conversation" value={ai.config.num_ctx} onChange={(e) => set({ num_ctx: Number(e.target.value) })}>{[2048, 4096, 8192, 16384, 32768, 65536, 131072].map((n) => <option key={n} value={n}>{n.toLocaleString()} tokens</option>)}</Pick>
+                  <Pick testId="ai-ctx-select" aria-label="Remembers of a conversation" value={ai.config.num_ctx} onChange={(e) => set({ num_ctx: Number(e.target.value) })}>{[2048, 4096, 8192, 16384, 32768, 65536, 131072].map((n) => <option key={n} value={n}>{n.toLocaleString(LANG)} tokens</option>)}</Pick>
                 </Row>
                 <Row title="Stays in memory">
                   <Pick testId="ai-keepalive-select" aria-label="Stays in memory" value={ai.config.keep_alive} onChange={(e) => set({ keep_alive: e.target.value })}>

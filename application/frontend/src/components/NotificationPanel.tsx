@@ -3,6 +3,7 @@ import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, BellOff, Check, Info, X } from 'lucide-react';
 import { isMotionDisabled } from '../utils/motion';
+import { LANG } from '../utils/lang';
 
 interface Entry { id: string; title: string; message: string; tone: 'success' | 'error' | 'info'; timestamp: string; at: number }
 
@@ -10,7 +11,7 @@ const dayOf = (at: number): string => {
   const start = new Date(); start.setHours(0, 0, 0, 0);
   if (at >= start.getTime()) return 'Today';
   if (at >= start.getTime() - 864e5) return 'Yesterday';
-  return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+  return new Date(at).toLocaleDateString(LANG, { day: 'numeric', month: 'long' });
 };
 const ICON = { success: Check, error: AlertTriangle, info: Info };
 

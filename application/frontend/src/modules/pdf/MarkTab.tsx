@@ -14,6 +14,7 @@ import { stampsOf, type Place } from './mark';
 import { Paper } from './PageGrid';
 import { ResultBar } from './ResultBar';
 import type { TabProps } from './types';
+import { LANG } from '../../utils/lang';
 
 type Kind = 'text' | 'image' | 'none';
 
@@ -391,5 +392,5 @@ function when(raw: string | null): string | null {
   const d = /^D?:?(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?/.exec(raw);
   if (!d) return raw;
   const date = new Date(Number(d[1]), Number(d[2] ?? 1) - 1, Number(d[3] ?? 1), Number(d[4] ?? 0), Number(d[5] ?? 0));
-  return Number.isNaN(date.getTime()) ? raw : date.toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return Number.isNaN(date.getTime()) ? raw : date.toLocaleString(LANG, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }

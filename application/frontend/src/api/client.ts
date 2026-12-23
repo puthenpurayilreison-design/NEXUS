@@ -88,13 +88,30 @@ const QUESTIONS = new Set(
    tempnumber_search_messages`.split(/\s+/)
 );
 
-export async function nexusRpc<T = unknown>(
+/**
+ * What makes, sends or removes something. While one is on its way the same one, asked again, is the
+ * same one: a double click deleted a message three times and read a playlist twice. Switches are not
+ * here: on, off and on again are three different things.
+ */
+const ONCE = /_(enqueue|create|import|send|delete|remove|refresh|retry|duplicate|export|restore|execute|zip_bundle|merge|initialize|download)(_[a-z0-9_]+)?$/;
+const underWay = new Map<string, Promise<unknown>>();
+
+export function nexusRpc<T = unknown>(
   cmd: string,
   args: Record<string, unknown> = {}
 ): Promise<T> {
-  const answer = await ask<T>(cmd, args);
-  endOf(cmd, answer, args);
-  return answer;
+  const go = async (): Promise<T> => {
+    const answer = await ask<T>(cmd, args);
+    endOf(cmd, answer, args);
+    return answer;
+  };
+  if (!ONCE.test(cmd) || QUESTIONS.has(cmd)) return go();
+  const key = `${cmd} ${JSON.stringify(args)}`;
+  const now = underWay.get(key) as Promise<T> | undefined;
+  if (now) return now;
+  const mine = go().finally(() => underWay.delete(key));
+  underWay.set(key, mine);
+  return mine;
 }
 
 async function ask<T>(cmd: string, args: Record<string, unknown>): Promise<T> {

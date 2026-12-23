@@ -212,7 +212,7 @@ pub fn net(err: &reqwest::Error) -> String {
         "its certificate cannot be trusted".into()
     } else if err.is_connect() {
         if all.contains("dns") || all.contains("lookup") || all.contains("resolve") {
-            "its address was not found. Check the connection".into()
+            "its address cannot be looked up. Check the connection".into()
         } else if all.contains("refused") {
             "it refused the connection".into()
         } else {
@@ -228,8 +228,36 @@ pub fn net(err: &reqwest::Error) -> String {
 }
 
 impl From<reqwest::Error> for NexusError {
+    /// A sentence of its own, with the name of the site and never the whole address.
     fn from(err: reqwest::Error) -> Self {
-        NexusError::Network(whole(&err))
+        let site = err
+            .url()
+            .and_then(|u| u.host_str())
+            .unwrap_or("the site")
+            .to_string();
+        let all = whole(&err).to_lowercase();
+        NexusError::Network(if err.is_timeout() {
+            format!("No answer from {site}: it took too long.")
+        } else if let Some(code) = err.status() {
+            format!("{site} answered HTTP {}.", code.as_u16())
+        } else if err.is_redirect() || err.is_builder() {
+            whole(&err)
+        } else if all.contains("certificate") {
+            format!("No connection to {site}: its certificate cannot be trusted.")
+        } else if err.is_connect() {
+            let why = if all.contains("dns") || all.contains("lookup") || all.contains("resolve") {
+                ": its address cannot be looked up. Check the connection."
+            } else if all.contains("refused") {
+                ": it refused."
+            } else {
+                "."
+            };
+            format!("No connection to {site}{why}")
+        } else if err.is_decode() {
+            format!("{site} sent an answer that cannot be read.")
+        } else {
+            format!("The connection with {site} broke.")
+        })
     }
 }
 
@@ -271,7 +299,7 @@ mod tests {
         assert_eq!(net(&e), "it refused the connection");
         assert!(whole(&e).to_lowercase().contains("refused"), "{}", whole(&e));
         for said in [whole(&e), net(&e), NexusError::from(e).to_string()] {
-            assert!(!said.contains("s3cret") && !said.contains("127.0.0.1"), "{said}");
+            assert!(!said.contains("s3cret") && !said.contains("get.php"), "{said}");
         }
     }
 

@@ -23,6 +23,7 @@ import { Pick, Row, SwitchRow } from '../components/Rows';
 import { nexusRpc } from '../api/client';
 import { stageWorkspaceFile } from '../api/client';
 import type { ModuleId } from '../types/nexus';
+import { LANG } from '../utils/lang';
 
 // ---------------------------------------------------------------------------
 // Types (mirror backend JSON)
@@ -131,6 +132,7 @@ const STRINGS = {
     manageGroups: 'Hide categories',
     checkVisible: 'Check if they work',
     healthReport: 'Health report',
+    readingPlaylists: 'Reading your playlists',
     emptyNoPlaylists: 'Watch your own TV playlists',
     emptyNoPlaylistsHint:
       'Add a list from a file, a link or your provider (Xtream Codes).',
@@ -233,6 +235,7 @@ const STRINGS = {
     manageGroups: 'Nascondi categorie',
     checkVisible: 'Controlla se funzionano',
     healthReport: 'Report disponibilità',
+    readingPlaylists: 'Leggo le tue playlist',
     emptyNoPlaylists: 'Guarda le tue playlist TV',
     emptyNoPlaylistsHint:
       'Aggiungi una lista da un file, da un link o dal tuo fornitore (Xtream Codes).',
@@ -506,7 +509,7 @@ function initialsFor(name: string): string {
 function fmtTime(iso: string | undefined, lang: Lang): string {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleTimeString(lang === 'it' ? 'it-IT' : 'en-GB', {
+    return new Date(iso).toLocaleTimeString(lang === 'it' ? 'it-IT' : LANG, {
       hour: '2-digit',
       minute: '2-digit',
     });
@@ -1429,7 +1432,9 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
 
       </div>
 
-      {playlistsLoading ? null : playlists.length === 0 ? (
+      {playlistsLoading ? (
+        <section className="nx-card tm-start" aria-busy="true"><Busy size={26} /><p>{t.readingPlaylists}</p></section>
+      ) : playlists.length === 0 ? (
         <section className="nx-card tm-start" data-testid="nexus-live-empty">
           <i className="tm-art"><Tv size={38} /></i>
           <h3>{t.emptyNoPlaylists}</h3>
@@ -1457,7 +1462,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
             {playlists.length > 1 && <button type="button" role="radio" aria-checked={selectedPlaylist === 'all'} data-testid="live-playlist-all" onClick={() => setSelectedPlaylist('all')}>{t.allPlaylists}</button>}
             {playlists.map((p) => (
               <span key={p.id} data-off={!p.enabled || undefined}>
-                <button type="button" role="radio" aria-checked={selectedPlaylist === p.id || playlists.length === 1} data-testid={`live-playlist-${p.id}`} title={p.enabled ? undefined : t.manage.disable} onClick={() => setSelectedPlaylist(p.id)}>{p.name}<em>{p.channel_count.toLocaleString(lang)}</em></button>
+                <button type="button" role="radio" aria-checked={selectedPlaylist === p.id || playlists.length === 1} data-testid={`live-playlist-${p.id}`} title={p.enabled ? undefined : t.manage.disable} onClick={() => setSelectedPlaylist(p.id)}><span>{p.name}</span><em>{p.channel_count.toLocaleString(lang)}</em></button>
                 <button type="button" className="nx-icon-btn" data-testid={`live-manage-${p.id}`} aria-label={`${t.manage.title}: ${p.name}`} title={t.manage.title} onClick={() => openManage(p)}><Settings2 size={15} /></button>
               </span>
             ))}

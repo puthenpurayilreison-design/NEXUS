@@ -1,6 +1,7 @@
 /** Private Vault › DOCUMENTS: what a document is, when it expires, and its pictures, which live only in memory. */
 import { useEffect, useState } from 'react';
 import { nexusRpc } from '../../api/client';
+import { LANG } from '../../utils/lang';
 
 export interface Facts {
   name: string;
@@ -53,7 +54,7 @@ export function expiryOf(f: Pick<Facts, 'expires'>): Expiry {
 }
 export function dayOf(day: string, short = false): string {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: short ? 'short' : 'long', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(LANG, { day: 'numeric', month: short ? 'short' : 'long', year: 'numeric' });
 }
 /** Says that a document expires, without saying which one or whose. */
 export const countName = (category: string): string => (KINDS.slice(0, 7).includes(category) && category !== 'Certificates' && category !== 'Travel documents' ? `${category} expires` : 'A document expires');
