@@ -672,7 +672,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `release.yml` | 567 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
 | `windows-tools.yml` | 57 | The commands that Antigravity uses on a Windows PC, tried on a real Windows from PowerShell: doctor, setup, find, check, demo. |
-| `windows-window.yml` | 24 | The window of NEXUS on a real Windows with a real WebView2: the taskbar, the memory of a hidden page, a page that dies and comes back. |
+| `windows.yml` | 52 | The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the tests of the engine pass there too. |
 
 ## 7. Every command of the engine
 

@@ -1,0 +1,49 @@
+name: windows
+# The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the
+# tests of the engine pass there too. `check` runs on Linux and never sees that code.
+on:
+  push:
+    branches-ignore: [main, ci-reports]
+    paths: ['application/backend/**.rs', 'application/backend/**/Cargo.*', .github/workflows/windows.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    if: "!contains(github.event.head_commit.message, '[release]')" # the release runs the same tests
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: application/backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            application/backend/target
+          key: windows-${{ hashFiles('application/backend/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: windows-${{ hashFiles('application/backend/Cargo.lock') }}-
+      # The log of a run cannot be read from every computer: what is wrong is also written as a note.
+      - name: how to say what went wrong
+        run: |
+          cat > "$RUNNER_TEMP/say.sh" <<'S'
+          log="$RUNNER_TEMP/$1.log"; shift
+          set -o pipefail
+          "$@" 2>&1 | tee "$log" && exit 0
+          { grep -A14 '^error\|panicked at\|^failures:' "$log" || tail -40 "$log"; } | head -90 | cut -c1-240 \
+            | tr -d '\r' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::error::/'
+          echo; exit 1
+          S
+      - name: the window talks to Windows
+        env:
+          NEXUS_NEEDS_WEBVIEW: "1"
+        run: bash "$RUNNER_TEMP/say.sh" window cargo test -p nexus-host the_window_talks -- --nocapture
+      - name: the engine on Windows
+        if: success() || failure()
+        run: bash "$RUNNER_TEMP/say.sh" engine cargo test -p nexus-core --lib
