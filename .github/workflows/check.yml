@@ -60,7 +60,8 @@ jobs:
           OK=0; node smoke.mjs 2>&1 | tee -a /tmp/report/pages.txt || OK=1
           # Awkward data, an engine that refuses or is slow, a double click, hours of use.
           { node explain_test.mjs && node hard.mjs long nexus-dark 1280x800 && node hard.mjs rtl gold-light 1024x640 && node hard.mjs big classic-dark 853x533 \
-            && node broken.mjs refuse && node broken.mjs slow && node twice.mjs count,transfers,live,ai && node leaks.mjs; } 2>&1 | tee -a /tmp/report/pages.txt || OK=1
+            && node broken.mjs refuse && node broken.mjs slow && node twice.mjs count,transfers,live,ai && node leaks.mjs \
+            && node css_order.mjs && node pieces.mjs && TABS=1 node hard.mjs plain glassmorphism-light 1000x640 && TABS=1 node hard.mjs long nexus-dark 390x844; } 2>&1 | tee -a /tmp/report/pages.txt || OK=1
           if [ -n "$PAGES" ]; then
             command -v convert >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends imagemagick; } >/dev/null
             # The shared shell and phone layout affect every route, not only the

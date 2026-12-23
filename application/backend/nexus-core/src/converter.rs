@@ -752,7 +752,12 @@ impl ConverterManager {
                     if *rx.borrow() {
                         return Err(NexusError::Cancelled);
                     }
-                    documents::write(&content, &job.source_name, &job.target_format, &work)
+                    let note =
+                        documents::write(&content, &job.source_name, &job.target_format, &work)?;
+                    Ok(note.or((from == "pdf" && crate::pdf_studio::is_damaged(src)).then(|| {
+                        "This PDF is damaged: something in it may be missing in the original too."
+                            .into()
+                    })))
                 }
                 "archive" => {
                     let mut last = 0.0;

@@ -492,7 +492,12 @@ export const App: React.FC = () => {
       hand = Date.now();
     };
     const lost = (e: PromiseRejectionEvent) => {
-      if (!(e.reason instanceof NexusRpcError)) return;
+      if (!(e.reason instanceof NexusRpcError)) {
+        // Not an answer of the engine: a picture that does not open, a piece of the page. It stays in the console as it is.
+        const what = `${e.reason?.name ?? ''} ${e.reason?.message ?? e.reason ?? ''}`;
+        if (Date.now() - hand < 4000 && !/abort|interrupted|skipped|NotAllowed|ResizeObserver/i.test(what)) notify('Something went wrong with that. Try once more.', 'error');
+        return;
+      }
       e.preventDefault();
       if (Date.now() - hand < 12_000) notify(e.reason.message, 'error');
       else console.warn('Not answered:', e.reason.message);

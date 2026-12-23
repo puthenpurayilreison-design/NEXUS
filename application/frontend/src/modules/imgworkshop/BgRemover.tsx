@@ -61,24 +61,30 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; given?: File
     }
   }, [notify, still]);
 
-  const take = useCallback((list: Incoming[]) => {
+  const take = useCallback(async (list: Incoming[]) => {
     const f = list.find((i) => PICTURE.test(i.file.name))?.file;
     if (!f) {
       notify('Choose a picture: PNG, JPG, WebP…', 'error');
       return;
     }
+    // Looked at before the work begins: a file that is no picture would stay there as an empty frame.
+    const opens = await createImageBitmap(f).then((b) => (b.close(), true), () => false);
+    if (!opens) {
+      notify(`${f.name} is damaged, or it is not a picture.`, 'error');
+      return;
+    }
     setSrc({ url: URL.createObjectURL(f), name: f.name, file: f });
     void run(f);
   }, [notify, run]);
-  useEffect(() => { if (given) take(asList(given)); }, [given]);
-  usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list }) => take(list)); }, (t) => active && setOver(t));
+  useEffect(() => { if (given) void take(asList(given)); }, [given]);
+  usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list }) => void take(list)); }, (t) => active && setOver(t));
 
   // A picture copied somewhere else can be pasted straight in.
   useEffect(() => {
     if (!active) return undefined;
     const paste = (e: ClipboardEvent) => {
       const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/'));
-      if (f) take([{ file: new File([f], f.name || 'pasted.png', { type: f.type }), rel: f.name || 'pasted.png' } as Incoming]);
+      if (f) void take([{ file: new File([f], f.name || 'pasted.png', { type: f.type }), rel: f.name || 'pasted.png' } as Incoming]);
     };
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);

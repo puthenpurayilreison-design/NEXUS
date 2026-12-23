@@ -23,12 +23,14 @@ while read -r f; do
     */security.rs) RUST=yes; add security "security imgworkshop";;
     */count.rs|*/count/*.rs|*modules/count/*|*NxCount.tsx|*/count.css|*modules/home/*idget*|*/home-widgets.css|qa/widgets.mjs|qa/count.mjs|qa/mock_tmdb.mjs) case "$f" in *.rs) RUST=yes;; esac; add count "count widgets";;
     */vault/documents.rs|*modules/vault/Doc*|*modules/vault/docs.ts|*/documents.css|qa/documents.mjs) case "$f" in *.rs) RUST=yes;; esac; add vault "documents vault_real";;
+    */archives.rs|*/pictures.rs|*/documents.rs|*/ffmpeg.rs|qa/odd.mjs) case "$f" in *.rs) RUST=yes;; esac; add "converter compressor" "files_real pdf_real odd";;
     */oneshot.rs) RUST=yes; add imgworkshop imgworkshop;;
     *modules/imgworkshop/*|*ImgWorkshop.tsx|*/imgworkshop.css|*imgly-assets.mjs|qa/imgworkshop.mjs) add imgworkshop imgworkshop;;
+    qa/pieces.mjs|*/utils/missing.ts) add "home settings" pages;;
     *modules/security/*|*Security.tsx|*/security.css|*sidebar-editor.css|*SidebarEditor.tsx|*types/sidebar.ts|*navItems.ts|*Credits*|*/credits.css|qa/security.mjs) add security "security pages credits";;
     application/backend/*) RUST=yes; case "$f" in
-      */media*) add media "media_api media_real";; */downloader*) add downloads dl_real;; */converter*|*/compressor*) add converter files_real;;
-      */pdf*) add images-pdf pdf_real;; */qr*) add qr qr_real;; */vault*) add vault vault_real;; */cleaner*) add cleaner clean_real;; */analyzer*) add analyzer "";; *) add "home settings" pages;; esac;;
+      */media*) add media "media_api media_real";; */downloader*) add downloads dl_real;; */converter*|*/compressor*) add converter "files_real odd";;
+      */pdf*) add images-pdf "pdf_real odd";; */qr*) add qr qr_real;; */vault*) add vault vault_real;; */cleaner*) add cleaner clean_real;; */analyzer*) add analyzer "";; *) add "home settings" pages;; esac;;
     application/frontend/web-bundle/*|application/frontend/public/*) ;;
     application/frontend/src/*) case "${f,,}" in
       *media*) add media media_real;; *downloadmanager*|*dl*) add downloads dl_real;; *converter*|*modules/files/*|*styles/files*) add converter files_real;; *compressor*) add compressor files_real;;

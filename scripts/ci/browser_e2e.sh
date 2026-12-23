@@ -129,6 +129,7 @@ run_suite share_page 120
 # 1. converter + compressor
 start_host 4173 "$QA/d-files"
 run_suite files_real 600
+run_suite odd 240 1
 
 # 2. pdf studio
 start_host 4173 "$QA/d-pdf"

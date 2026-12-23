@@ -245,6 +245,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | Nome | Prova |
 |---|---|
 | `files_real` | Converter e Compressor |
+| `odd` | file rovinati o strani (foto a metà, icone, PDF finti, archivi rotti): il risultato giusto o una frase chiara, e Hide che lascia le pagine della loro misura |
 | `pdf_real` | PDF Studio |
 | `qr_real` | QR Studio |
 | `media_real`, `media_api` | Media Downloader, con un sito finto |

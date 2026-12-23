@@ -627,7 +627,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean; given?: File[] 
         <GlassButton variant="primary" testId="sx-save" disabled={!!busy} onClick={() => void save()}><Save className="w-4 h-4" /> {doc.kind === 'pdf' ? 'Save flat PDF' : 'Save'}</GlassButton>
       </footer>
       {saved && (
-        <div className="sx-done" data-testid="sx-result" role="status">
+        <div className="sx-done" data-testid="sx-result" data-path={saved.path} role="status">
           <b>Saved as {saved.name}</b>
           <GlassButton size="sm" variant="secondary" onClick={() => void openOutputFile(saved.path)}>Open</GlassButton>
           <GlassButton size="sm" variant="ghost" onClick={() => void revealOutputFile(saved.path)}><FolderOpen className="w-4 h-4" /> Show in folder</GlassButton>

@@ -210,14 +210,19 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     place(kind === 'rect' ? new Rect({ width: W * 0.4, height: W * 0.25, rx: W * 0.02, ry: W * 0.02, fill: '#ffffff' }) : new Circle({ radius: W * 0.14, fill: '#ffd60a' }), kind === 'rect' ? 'Rectangle' : 'Circle');
   };
   const addPicture = useCallback(async (blob: Blob, name: string) => {
-    const img = await FabricImage.fromURL(held(blob));
+    const img = await FabricImage.fromURL(held(blob)).catch(() => null);
+    if (!img?.width || !img.height) {
+      notify(`${name || 'This file'} is damaged, or it is not a picture.`, 'error');
+      return false;
+    }
     const { w: W, h: H } = sizeRef.current;
     img.scale(Math.min((W * 0.7) / img.width, (H * 0.7) / img.height, 1));
     place(img, name.slice(0, 40) || 'Picture');
+    return true;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (incoming && cv.current) void addPicture(incoming.blob, incoming.name).then(() => notify('The cutout is on the poster.', 'success'));
+    if (incoming && cv.current) void addPicture(incoming.blob, incoming.name).then((there) => there && notify('The cutout is on the poster.', 'success'));
   }, [incoming, addPicture]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pictures dropped on the canvas or pasted come in as layers.
@@ -516,7 +521,13 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
       <div className="iw-body">
         <div ref={wrap} className="iw-stage" data-transparent={backMode === 'none' || undefined}
           onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => { e.preventDefault(); e.stopPropagation(); [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')).forEach((f) => void addPicture(f, f.name.replace(/\.[^.]+$/, ''))); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const all = [...e.dataTransfer.files], pics = all.filter((f) => f.type.startsWith('image/'));
+            if (all.length && !pics.length) notify('Only pictures fit on a poster.', 'error');
+            pics.forEach((f) => void addPicture(f, f.name.replace(/\.[^.]+$/, '')));
+          }}
         >
           <div className="iw-paper"><canvas ref={el} data-testid="iw-canvas" data-layers={layers.length} data-history={past.current.length} /></div>
           {busy && <div className="iw-chip" role="status"><Busy size={15} /> {busy}…</div>}
