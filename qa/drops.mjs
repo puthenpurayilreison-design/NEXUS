@@ -10,7 +10,8 @@ const drop = (names, { at = 'main', link = '', stay = false } = {}) => p.evaluat
   const el = document.querySelector(at), go = (k) => { const e = new DragEvent(k, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 700, clientY: 500 }); el.dispatchEvent(e); return e.defaultPrevented; };
   go('dragenter'); go('dragover'); await new Promise((r) => setTimeout(r, 120)); const seen = document.querySelector('[data-testid="drop-anywhere"]')?.dataset.over; if (stay) return { seen }; go('dragover'); return { seen, held: go('drop') };
 }, [names, at, link, stay]);
-const open = async (m) => { await p.evaluate((x) => { location.hash = x; }, m); await p.waitForTimeout(900); };
+// Open means that the new page has taken the place of the old one, however slow the computer is.
+const open = async (m) => { await p.evaluate((x) => { const old = document.querySelector('.nx-page'); if (location.hash.slice(1) !== x && old) old.dataset.old = '1'; location.hash = x; }, m); await soon(() => p.evaluate(() => (document.querySelector('.nx-page:not([data-old])')?.innerText.trim().length ?? 0) > 20)); await p.waitForTimeout(600); };
 const lost = [], asks = [], own = [];
 for (const m of MODULES) { await open(m); const r = await drop(['a.png']); await p.waitForTimeout(350); if (!r.held) lost.push(m); if (await t('drop-choices').count()) { asks.push(m); if (r.seen !== 'true') lost.push(`${m} said nothing`); await p.keyboard.press('Escape'); await p.waitForTimeout(350); } else { own.push(m); if (r.seen === 'true') lost.push(`${m} said two things`); } }
 ok(!lost.length, `no page lets the browser open the file ${lost.join(', ')}`); ok(['settings', 'analyzer', 'count', 'cleaner'].every((m) => asks.includes(m)) && ['home', 'converter', 'compressor', 'images-pdf', 'security', 'imgworkshop'].every((m) => own.includes(m)), `asks: ${asks.join(' ')} | takes it: ${own.join(' ')}`);
