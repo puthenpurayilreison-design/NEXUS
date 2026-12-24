@@ -9,6 +9,7 @@ import { ICONS } from './icons';
 import { Scene } from './Scene';
 import { coming, YEAR } from './school';
 import { before, CATEGORIES, dayText, emptyPlan, here, LOOKS, pictureOf, planOf, REMINDERS, type Category, type Count, type Plan } from './model';
+import { PICTURES } from '../../utils/upright';
 
 const TITLE_HINT: Record<Category, string> = { birthday: 'Whose birthday is it?', movie: 'Title of the film', travel: 'Name of the trip', school: 'Test, holidays, last lesson…', anniversary: 'What do you celebrate?', personal: 'What are you waiting for?', custom: 'What are you waiting for?' };
 const DATE_NAME: Record<Category, string> = { birthday: 'Birthday', movie: 'Day it is out', travel: 'Departure', school: 'Day', anniversary: 'The first day', personal: 'Date', custom: 'Date' };
@@ -258,7 +259,7 @@ export const Editor: React.FC<{
                 <span>{taking ? 'Reading it…' : v.image ? 'Another picture' : v.category === 'movie' ? 'Your own poster or picture' : 'Your own picture'}</span>
               </button>
               {v.image && <button type="button" className="nx-icon-btn" aria-label="Remove the picture" onClick={() => put({ image: null })}><X className="w-4 h-4" /></button>}
-              <input ref={file} type="file" hidden accept="image/*" data-testid="count-picture-input" onChange={(e) => (void picture(e.target.files?.[0]), (e.target.value = ''))} />
+              <input ref={file} type="file" hidden accept={PICTURES} data-testid="count-picture-input" onChange={(e) => (void picture(e.target.files?.[0]), (e.target.value = ''))} />
             </div>
           </div>
           <label className="pd-field" data-wide="true">

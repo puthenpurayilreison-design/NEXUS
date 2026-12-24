@@ -1,4 +1,5 @@
 /** The same outlines the engine draws, for the small pictures of the looks. */
+import { openable } from '../../utils/upright';
 const GRID = ['1101011', '1011001', '0110110', '1110101', '0010111', '1101100', '1001011'];
 const on = (x: number, y: number) => GRID[y]?.[x] === '1';
 
@@ -26,7 +27,8 @@ export function outline(shape: 'square' | 'rounded' | 'dots'): string {
  * and new formats work as a logo, and a large photo does not make the code
  * file ten megabytes big.
  */
-export async function logoOf(file: File): Promise<string> {
+export async function logoOf(given: File): Promise<string> {
+  const file = await openable(given);
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();

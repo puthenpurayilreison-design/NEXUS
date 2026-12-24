@@ -5,8 +5,9 @@ import { formatBytes, getFileUrl, nexusRpc, openOutputFile, revealOutputFile, st
 import { GlassButton, SegmentedGlassBar } from '../../../components/GlassUI';
 import { Pick, Row, SwitchRow } from '../../../components/Rows';
 import { finish } from '../../../utils/finish';
+import { isPicture, PICTURES } from '../../../utils/upright';
 import { DropCard } from '../../files/DropCard';
-import { asList, filesIn, usePageDrop } from '../../files/bench';
+import { asList, filesIn, NOT_PICTURE, usePageDrop } from '../../files/bench';
 import { said, type Notify } from '../../files/JobList';
 import { changed, full, largest, lookOf, mirrored, PLAIN, RATIOS, same, sizeOf, straight, turned, type Edit, type Tone, type Tones } from './edit';
 import { Frame } from './Frame';
@@ -18,7 +19,6 @@ interface Item { id: string; name: string; path: string; w: number; h: number; u
 interface Made { name: string; path: string; width: number; height: number; bytes: number }
 interface Job { running: boolean; done: number; total: number; now: string; made: Made[]; failed: [string, string][] }
 type Tab = 'adjust' | 'filter' | 'crop' | 'save';
-const PICTURE = /\.(png|jpe?g|jfif|webp|bmp|gif|avif|heic|heif|tiff?|svg)$/i;
 const LIGHT: [Tone, string][] = [['exposure', 'Exposure'], ['contrast', 'Contrast'], ['highlights', 'Highlights'], ['shadows', 'Shadows'], ['whites', 'Whites'], ['blacks', 'Blacks']];
 const COLOUR: [Tone, string][] = [['temperature', 'Warmth'], ['tint', 'Tint'], ['vibrance', 'Vibrance'], ['saturation', 'Saturation']];
 const DETAIL: [Tone, string][] = [['clarity', 'Clarity'], ['sharpen', 'Sharpness'], ['vignette', 'Vignette'], ['grain', 'Grain'], ['fade', 'Fade']];
@@ -50,7 +50,7 @@ export const Photo: React.FC<{ notify: Notify; active: boolean; given?: File[] |
 
   /* ---- bringing photos in ---- */
   const take = useCallback(async (files: File[]) => {
-    const list = files.filter((f) => PICTURE.test(f.name) || f.type.startsWith('image/')).slice(0, 60);
+    const list = files.filter((f) => isPicture(f) || /\.svg$/i.test(f.name)).slice(0, 60);
     if (!list.length) { if (files.length) notify('Choose photos: JPG, PNG, HEIC, WebP, TIFF…', 'error'); return; }
     setComing((n) => n + list.length);
     let first = true;
@@ -66,7 +66,7 @@ export const Photo: React.FC<{ notify: Notify; active: boolean; given?: File[] |
     }
   }, [notify, setItems]);
   useEffect(() => { if (given) void take(asList(given).map((i) => i.file)); }, [given, take]);
-  usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list }) => take(list.map((i) => i.file))); }, (t) => active && setOver(t !== null));
+  usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list }) => take(list.map((i) => i.file))); }, (t) => active && setOver(t !== null), NOT_PICTURE);
   useEffect(() => {
     if (!active) return undefined;
     const paste = (v: ClipboardEvent) => { if ((v.target as HTMLElement)?.closest?.('input, textarea')) return; const f = [...(v.clipboardData?.files ?? [])].filter((x) => x.type.startsWith('image/')); if (f.length) { v.preventDefault(); void take(f.map((x) => new File([x], x.name || 'pasted.png', { type: x.type }))); } };
@@ -201,7 +201,7 @@ export const Photo: React.FC<{ notify: Notify; active: boolean; given?: File[] |
   const thumbs = useMemo(() => items.map((i) => ({ id: i.id, name: i.name, url: getFileUrl(i.url, true), touched: changed(i.edit) })), [items]);
   if (!item) {
     return (
-      <DropCard scene={<LightScene />} title={coming ? 'Opening…' : 'Drop a photo, or many'} text="Light, colours, filters and crop, seen while you move the slider. The original stays as it is. JPG, PNG, WebP, HEIC and TIFF; paste with Ctrl+V works too." over={over} onFiles={(l) => void take(l.map((i) => i.file))} accept="image/*,.heic,.heif,.tif,.tiff" button="Choose photos" testId="photo-drop" inputTestId="photo-input" />
+      <DropCard scene={<LightScene />} title={coming ? 'Opening…' : 'Drop a photo, or many'} text="Light, colours, filters and crop, seen while you move the slider. The original stays as it is. JPG, PNG, WebP, HEIC and TIFF; paste with Ctrl+V works too." over={over} onFiles={(l) => void take(l.map((i) => i.file))} accept={PICTURES} button="Choose photos" testId="photo-drop" inputTestId="photo-input" />
     );
   }
   const where = place(e), r = RATIOS.find((q) => q.id === e.ratio)?.r ?? null, group = (title: string, l: [Tone, string][]) => <section><h4>{title}</h4>{l.map(([t, n]) => pull(t, n))}</section>;
@@ -226,7 +226,7 @@ export const Photo: React.FC<{ notify: Notify; active: boolean; given?: File[] |
         <ul className="ph-strip" aria-label="Photos">
           {thumbs.map((i) => <li key={i.id} data-on={i.id === at || undefined}><button type="button" aria-label={i.name} title={i.name} aria-current={i.id === at || undefined} data-testid="photo-thumb" onClick={() => { setAt(i.id); setZoom({ k: 1, x: 0, y: 0 }); }}><img src={i.url} alt="" loading="lazy" decoding="async" draggable={false} />{i.touched && <i title="Changed" />}</button><button type="button" aria-label={`Take ${i.name} off the desk`} onClick={() => drop(i.id)}><X size={12} /></button></li>)}
           {Array.from({ length: coming }, (_, i) => <li key={`c${i}`} className="ph-wait" aria-label="Opening" />)}
-          <li><label className="ph-add" title="More photos"><Plus size={20} /><input type="file" hidden multiple accept="image/*,.heic,.heif,.tif,.tiff" data-testid="photo-input" aria-label="More photos" onChange={(v) => { const l = [...(v.target.files ?? [])]; v.target.value = ''; void take(l); }} /></label></li>
+          <li><label className="ph-add" title="More photos"><Plus size={20} /><input type="file" hidden multiple accept={PICTURES} data-testid="photo-input" aria-label="More photos" onChange={(v) => { const l = [...(v.target.files ?? [])]; v.target.value = ''; void take(l); }} /></label></li>
         </ul>
       </div>
       <aside>

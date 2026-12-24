@@ -82,7 +82,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const wish = useMemo(() => quick(find), [find]);
   /** The address of a calendar, where a name would be. */
   const feed = /^webcals?:\/\/\S+$|^https?:\/\/\S+(\.ics|\/ical\/)\S*$/i.test(find.trim()) ? find.trim() : null;
-  usePageDrop((dt) => { const f = Array.from(dt.files).find((x) => /\.(ics|ical|vcf|csv|tsv|xlsx?|xlsm|ods)$/i.test(x.name)); if (f) setDates({ file: f }); else notify('Drop a calendar (.ics), your contacts (.vcf) or a table with dates.', 'info'); }, (t) => setOver(t !== null));
+  usePageDrop((dt) => { const f = Array.from(dt.files).find((x) => /\.(ics|ical|vcf|csv|tsv|xlsx?|xlsm|ods)$/i.test(x.name)); if (!f) return false; setDates({ file: f }); return undefined; }, (t) => setOver(t !== null), /^(?!.*(calendar|card|csv|tab-separated|excel|sheet))/);
 
   // The page is drawn again only when one of them begins, ends or comes near.
   useEffect(() => {
@@ -167,7 +167,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const addWish = async () => {
     if (!wish) return;
     if (await run('count_save', { id: null, plan: { ...emptyPlan(wish.category), ...wish } }, 'It could not be saved.')) {
-      setFind('');
+      setFind((now) => (now === find ? '' : now)); // the next one may be typed already
       tell(wish.title, new Date(`${wish.date}T${wish.time ?? '00:00'}`).getTime());
     }
   };

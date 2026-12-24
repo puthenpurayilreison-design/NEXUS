@@ -9,11 +9,11 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, Droplets, FolderOpen, Gr
 import { nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { DropCard } from '../files/DropCard';
-import { asList, filesIn, usePageDrop, type Incoming } from '../files/bench';
+import { asList, filesIn, NOT_PAGE, usePageDrop, type Incoming } from '../files/bench';
 import { said } from '../files/JobList';
 import { loadPdfDocument, renderPdfPageHighDpi } from '../../utils/pdfRenderer';
 import { readText } from '../../utils/ocr';
-import { upright } from '../../utils/upright';
+import { openable, PICTURES } from '../../utils/upright';
 
 type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
 type Tool = 'select' | 'blur' | 'pixel' | 'black' | 'arrow' | 'text';
@@ -32,7 +32,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: React.ReactNode }[] =
   { id: 'text', label: 'Note', key: 'T', icon: <Type size={16} /> },
 ];
 const COLORS = ['#ff3b30', '#ff9f0a', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#ffffff', '#1c1c1e'];
-const PICTURE = /^(png|jpe?g|jfif|webp|bmp|gif|avif)$/;
+const PICTURE = /^(png|jpe?g|jfif|webp|bmp|gif|avif|hei[cf]|tiff?)$/;
 
 let ids = 0;
 const isCover = (k: Mark['kind']): k is Cover => k === 'blur' || k === 'pixel' || k === 'black';
@@ -185,7 +185,7 @@ export function privateWords(words: { t: string; b: [number, number, number, num
 }
 
 async function pictureOf(given: File): Promise<HTMLCanvasElement> {
-  const file = await upright(given);
+  const file = await openable(given);
   const bmp = await createImageBitmap(file).catch(() => null);
   const c = document.createElement('canvas');
   if (bmp) {
@@ -296,7 +296,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean; given?: File[] 
     }
   }, [notify]);
   useEffect(() => { if (given) void open(asList(given)); }, [given]);
-  usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list }) => open(list)); }, (t) => active && setOver(t));
+  usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list }) => open(list)); }, (t) => active && setOver(t), NOT_PAGE);
 
   const point = (e: React.PointerEvent | PointerEvent) => {
     const c = canvas.current!;
@@ -462,7 +462,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean; given?: File[] 
       let path: string, name: string;
       if (doc.kind === 'image') {
         setBusy('Saving');
-        const jpg = /^(jpe?g|jfif)$/.test(doc.ext);
+        const jpg = /^(jpe?g|jfif|hei[cf])$/.test(doc.ext);
         const blob = await blobOf(flat(doc.pages[0]), jpg ? 'image/jpeg' : 'image/png', 0.93);
         name = `${stem} (hidden).${jpg ? 'jpg' : 'png'}`;
         const st = await stageWorkspaceFile(new File([blob], name, { type: blob.type }));
@@ -539,7 +539,7 @@ export const Redact: React.FC<{ notify: Notify; active: boolean; given?: File[] 
           text="Blur, pixelate or black out names, faces, numbers and addresses. Add arrows and notes, then copy or save. What you hide is really gone: nobody can undo it from the file."
           over={over !== null}
           onFiles={(l) => void open(l)}
-          accept="image/*,.pdf"
+          accept={`${PICTURES},.pdf`}
           button="Choose a picture or PDF"
           testId="security-hide-drop"
         />

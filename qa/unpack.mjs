@@ -43,7 +43,7 @@ await setTheme('glassmorphism', 'dark', { conversion_output_dir: OUT, reduced_mo
 const b = await launch(), sink = [], ctx = await b.newContext({ viewport: { width: 1280, height: 860 } }), p = await ctx.newPage();
 watch(p, sink);
 const T = (id) => p.getByTestId(id), U = path.join(OUT, 'Unpacked');
-const bring = async (...n) => { await p.goto(`${BASE}/#compressor`); if (await T('held-file').count()) await p.getByRole('button', { name: 'Remove all' }).click(); await T('compressor-dropzone-input').setInputFiles(n.map(at)); };
+const bring = async (...n) => { await p.goto(`${BASE}/#compressor`); /* what is done goes away by itself, also in this very moment */ await soon(async () => { if (!(await T('held-file').count())) return true; await p.getByRole('button', { name: 'Remove all' }).click({ timeout: 800 }).catch(() => undefined); return (await T('held-file').count()) === 0; }); await T('compressor-dropzone-input').setInputFiles(n.map(at)); };
 const jobs = () => rpc('compressor_list'), over = async (n) => { let l = []; await soon(async () => { l = await jobs(); return l.length >= n && l.every((j) => !['queued', 'compressing'].includes(j.status)); }, 30000); return l; };
 const go = () => T('compressor-start-btn'), says = async () => (await go().innerText()).trim();
 

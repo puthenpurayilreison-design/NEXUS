@@ -1,4 +1,5 @@
 /** Sign and write: lines drawn by hand, and the small signs of a form, as shapes that look the same on the screen and in the PDF. */
+import { openable } from '../../../utils/upright';
 
 export type Seg = [cmd: 'M' | 'L' | 'Q' | 'C' | 'Z', ...n: number[]];
 export interface Point { x: number; y: number; /** 0 to 1, of a pen that feels it; 0.5 of a mouse. */ p: number }
@@ -66,7 +67,8 @@ export function ink(raw: Point[], width: number): Seg[] {
 }
 
 /** A photo of a signature on paper: the paper goes away, also with a shadow on it, and only the ink stays. */
-export async function inkOfPhoto(file: Blob): Promise<{ url: string; w: number; h: number; blob: Blob }> {
+export async function inkOfPhoto(given: Blob): Promise<{ url: string; w: number; h: number; blob: Blob }> {
+  const file = given instanceof File ? await openable(given) : given;
   const bmp = await createImageBitmap(file), k = Math.min(1, 1500 / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
   const c = document.createElement('canvas');
   c.width = w; c.height = h;

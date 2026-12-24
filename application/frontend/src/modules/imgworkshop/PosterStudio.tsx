@@ -19,7 +19,7 @@ import { keep, last } from './draft';
 import { frameIn, placeOf, Slot, type Framed, type Look } from './frame';
 import { BG, build, fontsOf, type Named, type Template } from './templates';
 import { Templates } from './TemplateSheet';
-import { upright } from '../../utils/upright';
+import { isPicture, openable, upright, PICTURES } from '../../utils/upright';
 
 type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
 
@@ -260,7 +260,9 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     refresh();
   };
   const addPicture = useCallback(async (blob: Blob, name: string, into?: Slot | Framed | null) => {
-    const img = await FabricImage.fromURL(held(await upright(blob))).catch(() => null);
+    const file = await (blob instanceof File ? openable(blob) : upright(blob)).catch((e: unknown) => { notify(`${name || 'This file'}: ${said(e, 'it could not be opened.')}`, 'error'); return null; });
+    if (!file) return false;
+    const img = await FabricImage.fromURL(held(file)).catch(() => null);
     if (!img?.width || !img.height) {
       notify(`${name || 'This file'} is damaged, or it is not a picture.`, 'error');
       return false;
@@ -567,7 +569,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
           <button type="button" className="iw-tb" onClick={() => addShape('rect')} title="Rectangle"><Square size={16} /><span>Shape</span></button>
           <button type="button" className="iw-tb" onClick={() => addShape('circle')} title="Circle"><CircleIcon size={16} /></button>
         </div>
-        <input ref={fileInput} type="file" accept="image/*" multiple hidden data-testid="iw-image-input" onChange={(e) => { const fs = [...(e.target.files ?? [])], into = target.current; e.target.value = ''; target.current = null; void (async () => { for (const [i, f] of fs.entries()) await addPicture(f, f.name.replace(/\.[^.]+$/, ''), i ? null : into); })(); }} />
+        <input ref={fileInput} type="file" accept={PICTURES} multiple hidden data-testid="iw-image-input" onChange={(e) => { const fs = [...(e.target.files ?? [])], into = target.current; e.target.value = ''; target.current = null; void (async () => { for (const [i, f] of fs.entries()) await addPicture(f, f.name.replace(/\.[^.]+$/, ''), i ? null : into); })(); }} />
         <select className="iw-pick" aria-label="Size" data-testid="iw-size" value={size.id} onChange={(e) => resize(e.target.value as SizeId)}>
           {SIZES.map((s) => <option key={s.id} value={s.id}>{s.label}{s.id !== 'custom' ? ` · ${s.w}×${s.h}` : ''}</option>)}
         </select>
@@ -596,7 +598,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
           onDrop={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            const all = [...e.dataTransfer.files], pics = all.filter((f) => f.type.startsWith('image/'));
+            const all = [...e.dataTransfer.files], pics = all.filter(isPicture);
             if (all.length && !pics.length) notify('Only pictures fit on a poster.', 'error');
             const under = c().findTarget(e.nativeEvent as unknown as Parameters<Canvas['findTarget']>[0]) as unknown as { target?: FabricObject } | FabricObject | undefined, hit = under instanceof FabricObject ? under : under?.target;
             const into = hit instanceof Slot || (hit instanceof FabricImage && (hit as Framed).frame) ? (hit as Slot | Framed) : null;

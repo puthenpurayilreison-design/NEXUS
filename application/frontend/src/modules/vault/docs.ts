@@ -176,6 +176,8 @@ export async function takeFiles(files: File[], room: number): Promise<{ list: In
       break;
     }
     if (f.size > 30 * 1024 * 1024) wrong.push(`${f.name} is larger than 30 MB.`);
+    // The engine reads a HEIC through a file on the disk, and nothing of a document may lie there open, not even for a moment.
+    else if (/\.hei[cf]$/i.test(f.name) || /^image\/hei[cf]$/.test(f.type)) wrong.push(`${f.name} is a HEIC photo. File Converter makes a JPG of it, and that one fits here.`);
     else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
       try {
         const { loadPdfDocument, renderPdfPageHighDpi } = await import('../../utils/pdfRenderer');

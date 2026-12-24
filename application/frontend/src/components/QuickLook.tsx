@@ -10,7 +10,7 @@ export type FileKind = 'video' | 'audio' | 'image' | 'pdf' | 'archive' | 'docume
 const KINDS: [FileKind, string[]][] = [
   ['video', ['mp4', 'webm', 'mov', 'mkv', 'm4v', 'avi']],
   ['audio', ['mp3', 'm4a', 'wav', 'flac', 'ogg', 'opus', 'aac']],
-  ['image', ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'avif']],
+  ['image', ['png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'bmp', 'svg', 'avif', 'heic', 'heif', 'tif', 'tiff']],
   ['pdf', ['pdf']],
   ['archive', ['zip', '7z', 'tar', 'gz', 'rar']],
   ['document', ['txt', 'csv', 'md', 'docx', 'xlsx', 'pptx']],

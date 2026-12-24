@@ -16,6 +16,7 @@ import { takePictures, type Kept } from './faces/Yours';
 import { Choose, Row, Switch } from './Sheet';
 import { useHomeStore, useShelf } from './store';
 import { TOOLS } from './tools';
+import { PICTURES } from '../../utils/upright';
 
 export interface FormProps { w: Item; set: (patch: Options) => void; notify: FaceProps['notify'] }
 
@@ -181,7 +182,7 @@ const PhotoForm: React.FC<FormProps> = ({ w, set, notify }) => {
         {all.map((p) => <button key={p.name} type="button" aria-label="Remove this picture" title="Remove" onClick={() => set({ pictures: all.filter((v) => v.name !== p.name) })}><img src={getFileUrl(`${dir}/${p.soft}`, true)} alt="" /><X size={14} /></button>)}
         <button type="button" className="hs-plus" disabled={busy || all.length >= 24} aria-label="Add pictures" onClick={() => input.current?.click()}><ImagePlus size={18} /></button>
       </div>
-      <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])].slice(0, 24 - all.length); e.target.value = ''; setBusy(true); void takePictures(f, notify).then((k) => k.length && set({ pictures: [...all, ...k] })).finally(() => setBusy(false)); }} />
+      <input ref={input} type="file" accept={PICTURES} multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])].slice(0, 24 - all.length); e.target.value = ''; setBusy(true); void takePictures(f, notify).then((k) => k.length && set({ pictures: [...all, ...k] })).finally(() => setBusy(false)); }} />
       {all.length > 1 && <Row label="A new one every" wide><Choose label="A new one every" value={Number(w.options.every) || 10} options={[{ id: 1, label: '1 min' }, { id: 10, label: '10 min' }, { id: 60, label: '1 h' }]} onChange={(every) => set({ every })} /></Row>}
     </>
   );

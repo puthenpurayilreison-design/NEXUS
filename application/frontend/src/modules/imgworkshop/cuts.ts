@@ -1,7 +1,7 @@
 /** Image Editor › BG Remover: the pictures on the bench. One after the other loses its background, also while another tool is open. */
 import { useSyncExternalStore } from 'react';
 import { finish } from '../../utils/finish';
-import { upright } from '../../utils/upright';
+import { openable } from '../../utils/upright';
 import { said } from '../files/JobList';
 import { cutout } from './cutout';
 
@@ -9,7 +9,7 @@ import { cutout } from './cutout';
 export type Part = [number, number, number, number];
 export interface Cut { url: string; blob: Blob; w: number; h: number; part: Part }
 
-export interface Piece { id: string; file: File; name: string; url: string; state: 'waiting' | 'working' | 'done' | 'failed'; why: string; out: Cut | null }
+export interface Piece { id: string; file: File; name: string; url: string; state: 'waiting' | 'working' | 'done' | 'failed'; why: string; out: Cut | null; /** It is no picture: there is nothing to show, and trying again is of no use. */ empty?: boolean }
 export interface Bench { list: Piece[]; open: string | null; what: string; part: number; took: number }
 export type Shape = 'whole' | 'close' | 'square';
 
@@ -60,10 +60,10 @@ async function work(): Promise<void> {
     change(p.id, { state: 'working' });
     put({ what: 'Getting ready', part: 0 });
     try {
-      const up = await upright(p.file);
-      if (up !== p.file) { URL.revokeObjectURL(p.url); p.file = up as File; change(p.id, { file: p.file, url: URL.createObjectURL(p.file) }); }
+      const up = await openable(p.file).catch((e: unknown) => { change(p.id, { empty: true }); throw e; });
+      if (up !== p.file) { URL.revokeObjectURL(p.url); p.file = up; change(p.id, { file: p.file, url: URL.createObjectURL(p.file) }); }
       // Looked at before the work begins: a file that is no picture would stay there as an empty frame.
-      await createImageBitmap(p.file).then((b) => b.close(), () => { throw new Error('It is damaged, or it is not a picture.'); });
+      await createImageBitmap(p.file).then((b) => b.close(), () => { change(p.id, { empty: true }); throw new Error('It is damaged, or it is not a picture.'); });
       const out = await asCut(await cutout(p.file, (part, what) => put({ what, part })));
       if (now.list.some((x) => x.id === p.id)) { change(p.id, { state: 'done', out }); names.push(p.name); } else URL.revokeObjectURL(out.url);
     } catch (e) { change(p.id, { state: 'failed', why: said(e, 'The background could not be removed.') }); }

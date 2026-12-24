@@ -10,6 +10,7 @@ import { PageTitle } from '../components/PageHead';
 import { Win } from '../components/Win';
 import { handOff, useHandoff } from '../utils/handoff';
 import { isMotionDisabled, SPRING } from '../utils/motion';
+import { openable } from '../utils/upright';
 import { usePageDrop } from './files/bench';
 import { said, type Notify } from './files/JobList';
 import { KindFields } from './qr/Fields';
@@ -162,7 +163,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
     setScanWrong(null);
     setBusy(true);
     try {
-      setScan(await nexusRpc<QrScanResult>('qr_scan_base64', { image_b64: await fileToDataUrl(file as File) }));
+      setScan(await nexusRpc<QrScanResult>('qr_scan_base64', { image_b64: await fileToDataUrl(file instanceof File ? await openable(file) : (file as File)) }));
     } catch (e: unknown) {
       setScanWrong(said(e, 'This picture could not be read.'));
     } finally {
@@ -172,9 +173,10 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
   usePageDrop((dt) => {
     const all = Array.from(dt.files), sheet = all.find((x) => /\.(csv|tsv|xlsx|xlsm|xls|ods|txt)$/i.test(x.name)), picture = all.find((x) => x.type.startsWith('image/'));
     if (picture) return void read(picture);
-    if (sheet) { setTab('many'); setTable(sheet); } else notify('Drop a picture of a code, or a table to make a code of each row.', 'info');
+    if (!sheet) return false;
+    setTab('many'); setTable(sheet);
     return undefined;
-  }, (t) => setOver(t !== null));
+  }, (t) => setOver(t !== null), /^(?!image\/|text\/|.*(csv|excel|sheet))/);
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       const file = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith('image/'));

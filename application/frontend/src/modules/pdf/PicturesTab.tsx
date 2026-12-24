@@ -7,6 +7,7 @@ import { extOf } from '../files/bench';
 import { AddMore, DropCard } from '../files/DropCard';
 import { FileThumb } from '../files/FileThumb';
 import { said } from '../files/JobList';
+import { openable } from '../../utils/upright';
 import { FlipScene } from '../files/Scenes';
 import { pagesSaid, stemOf } from './doc';
 import { moved, PageGrid, Sheet } from './PageGrid';
@@ -28,7 +29,7 @@ interface Pic {
 type Size = 'a4' | 'letter' | 'fit';
 type Way = 'auto' | 'portrait' | 'landscape';
 
-const TAKES = ['jpg', 'jpeg', 'jfif', 'png', 'webp', 'avif', 'bmp', 'gif', 'tiff', 'tif', 'ico', 'svg'];
+const TAKES = ['jpg', 'jpeg', 'jfif', 'png', 'webp', 'heic', 'heif', 'avif', 'bmp', 'gif', 'tiff', 'tif', 'ico', 'svg'];
 const ACCEPT = TAKES.map((e) => `.${e}`).join(',');
 const SHEETS = { a4: [595.28, 841.89], letter: [612, 792] } as const;
 
@@ -75,9 +76,22 @@ export const PicturesTab: React.FC<TabProps> = ({ active, incoming, over, look, 
         count += 1;
         const id = `p${count}`;
         const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = () => setPics((l) => l.map((p) => (p.id === id ? { ...p, w: img.naturalWidth, h: img.naturalHeight } : p)));
-        img.src = url;
+        const seen = (from: string) => {
+          const img = new Image();
+          img.onload = () => setPics((l) => l.map((p) => (p.id === id ? { ...p, w: img.naturalWidth, h: img.naturalHeight } : p)));
+          img.src = from;
+        };
+        // The photo of an iPhone and a scan: the window shows the picture that the engine makes of them.
+        void openable(file).then((shown) => {
+          if (shown === file) return seen(url);
+          const mine = URL.createObjectURL(shown);
+          setPics((l) => l.map((p) => (p.id === id ? { ...p, url: mine } : p)));
+          URL.revokeObjectURL(url);
+          return seen(mine);
+        }, (e: unknown) => {
+          notify(`${file.name}: ${said(e, 'it could not be opened.')}`, 'error');
+          setPics((l) => l.filter((p) => p.id !== id));
+        });
         return { id, label: file.name, file, url, turn: 0, w: 0, h: 0 };
       });
       setPics((l) => [...l, ...fresh]);

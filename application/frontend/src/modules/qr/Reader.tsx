@@ -6,6 +6,7 @@ import { GlassButton } from '../../components/GlassUI';
 import type { QrSafetyReport, QrScanResult } from '../../types/nexus';
 import { handOff } from '../../utils/handoff';
 import { LANG } from '../../utils/lang';
+import { PICTURES } from '../../utils/upright';
 import type { Notify } from '../files/JobList';
 import { dated, readCode } from './read';
 
@@ -97,7 +98,7 @@ export const Reader: React.FC<{
             {typeof navigator.mediaDevices?.getDisplayMedia === 'function' && <GlassButton onClick={() => void fromScreen()} testId="qr-screen-btn"><MonitorSmartphone className="w-4 h-4" /> From the screen</GlassButton>}
           </>}
         </div>
-        <input ref={picture} type="file" hidden accept="image/*" data-testid="qr-scan-file-input" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; onPicture(file); }} />
+        <input ref={picture} type="file" hidden accept={PICTURES} data-testid="qr-scan-file-input" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; onPicture(file); }} />
       </section>
       <aside className="pd-side qr-found" aria-live="polite">
         {!scan || !reading ? <p className="qr-nothing" data-tone={wrong ? 'bad' : undefined}>{wrong ?? 'What the code says appears here.'}</p> : (

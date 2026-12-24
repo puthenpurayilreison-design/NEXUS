@@ -5,7 +5,7 @@ import { nexusRpc, revealOutputFile } from '../../api/client';
 import { ConfirmDialog, GlassButton, GlassModal } from '../../components/GlassUI';
 import { Pick } from '../../components/Rows';
 import { countsChanged } from '../count/model';
-import { usePageDrop } from '../files/bench';
+import { NOT_PAGE, usePageDrop } from '../files/bench';
 import { said, type Notify } from '../files/JobList';
 import { DocumentEditor } from './DocumentEditor';
 import { DocumentView, type PageJobs } from './DocumentView';
@@ -226,7 +226,8 @@ export const Documents: React.FC<{
       if (shown) void addPages(files);
       else setEditing({ doc: null, files });
     },
-    (t) => setOver(Boolean(t) && !editing)
+    (t) => setOver(Boolean(t) && !editing),
+    NOT_PAGE
   );
 
   const jobs: PageJobs = {

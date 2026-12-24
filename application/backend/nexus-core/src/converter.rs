@@ -85,7 +85,7 @@ const AUDIO_IN: &[&str] = &[
     "mp3", "wav", "flac", "aac", "ogg", "oga", "opus", "m4a", "wma", "aiff", "aif",
 ];
 const IMAGE_IN: &[&str] = &[
-    "jpg", "jpeg", "jfif", "png", "webp", "avif", "bmp", "gif", "ico", "tiff", "tif", "svg",
+    "jpg", "jpeg", "jfif", "png", "webp", "heic", "heif", "avif", "bmp", "gif", "ico", "tiff", "tif", "svg",
 ];
 const DOCUMENT_IN: &[&str] = &["pdf", "docx", "txt", "md", "log", "csv", "tsv"];
 const ARCHIVE_IN: &[&str] = &["zip", "7z", "tar"];

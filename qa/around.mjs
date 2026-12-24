@@ -120,6 +120,7 @@ await heard(p, { event: 'called', front: true });
 ok('pressed again they send NEXUS away', await soon(async () => asked.includes('minimize') && (await p.getByTestId('global-search-input').count()) === 0));
 await p.goto(`${BASE}/#settings`);
 await p.getByTestId('settings-section-app').click();
+await soon(() => p.getByTestId('settings-hotkey-on').isEnabled()); // the page asks first whether there are keys here
 await p.getByTestId('settings-hotkey-on').check({ force: true });
 ok('switched on in Settings', await soon(async () => (await rpc('settings_get')).hotkey === 'Ctrl+Alt+N'));
 await p.getByTestId('settings-hotkey').click();

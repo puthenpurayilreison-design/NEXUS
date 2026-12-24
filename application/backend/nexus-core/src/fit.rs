@@ -97,7 +97,8 @@ pub async fn film(src: &Path, dst: &Path, limit: u64, cancel: &mut watch::Receiv
             } else {
                 add(&["-c:v", "libx264", "-preset", "medium", "-b:v", &rate, "-maxrate", &most, "-bufsize", &room]);
             }
-            add(&["-pass", if pass == 1 { "1" } else { "2" }, "-passlogfile", &log.to_string_lossy()]);
+            // Only for the film: an FFmpeg of late 2026 asks the sound for a first round, too, and stops because there was none.
+            add(&["-pass:v", if pass == 1 { "1" } else { "2" }, "-passlogfile:v", &log.to_string_lossy()]);
             if pass == 1 {
                 add(&["-an", "-f", "null", if cfg!(windows) { "NUL" } else { "/dev/null" }]);
                 return a;

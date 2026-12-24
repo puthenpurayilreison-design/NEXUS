@@ -1,5 +1,5 @@
 // The bar at the top of every page: nothing in it lies on its neighbour, at any width.
-import { launch, BASE, setTheme, MODULES } from './lib.mjs';
+import { launch, BASE, setTheme, MODULES, soon } from './lib.mjs';
 await setTheme('glassmorphism','light'); const b=await launch(); const c=await b.newContext({viewport:{width:1280,height:760},reducedMotion:'reduce'}); const p=await c.newPage(); let bad=0, seen=0; p.on('dialog', (d) => d.accept().catch(() => {}));
 for (const m of MODULES) { await p.setViewportSize({width:1280,height:760}); await p.goto('about:blank'); await p.goto(`${BASE}/#${m}`); await p.waitForTimeout(1300); if (!await p.locator('main :is(.nx-win-bar, .sy-top, .ai-main > header)').count()) continue;
  for (const w of [520,580,640,700,760,820,880,940,1000,1060,1120,1200,1280,1440]) { await p.setViewportSize({width:w,height:760}); await p.waitForTimeout(260); seen++;
@@ -13,8 +13,9 @@ for (const m of MODULES) {
   const lives = await Promise.race([p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))), new Promise((ok) => setTimeout(ok, 9000, false))]);
   if (!lives) { bad++; console.log(`  FAIL ${m} stands still for good when its window becomes narrow`); break; }
   const strip = p.locator('main .liquid-segmented-strip').first(); if (!await strip.count()) continue;
-  const last = strip.locator('button').last(); await last.click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(900);
-  const off = await strip.evaluate((s) => { const on = s.querySelector('[aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]')?.getBoundingClientRect(), pill = s.querySelector('.liquid-active-pill')?.getBoundingClientRect(); return on && pill ? Math.round(Math.abs(on.left - pill.left) + Math.abs(on.width - pill.width)) : 0; }).catch(() => 0);
+  const last = strip.locator('button').last(); await last.click({ timeout: 8000 }).catch(() => {}); let off = 0;
+  // It glides there: where every picture takes long, it needs longer.
+  await soon(async () => (off = await strip.evaluate((s) => { const on = s.querySelector('[aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]')?.getBoundingClientRect(), pill = s.querySelector('.liquid-active-pill')?.getBoundingClientRect(); return on && pill ? Math.round(Math.abs(on.left - pill.left) + Math.abs(on.width - pill.width)) : 0; }).catch(() => 0)) <= 3);
   if (off > 3) { bad++; console.log(`  FAIL ${m} 390: the light is ${off} pixels away from the chosen tab`); }
 }
 await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); console.log(`${seen} bars, ${bad} failed`); process.exit(bad?1:0);

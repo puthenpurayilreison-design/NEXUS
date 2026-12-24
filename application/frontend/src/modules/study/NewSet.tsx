@@ -6,6 +6,7 @@ import { GlassButton, GlassModal, SegmentedGlassBar } from '../../components/Gla
 import { Row } from '../../components/Rows';
 import { ProgressRing } from '../../components/motionKit';
 import { said } from '../files/JobList';
+import { PICTURES } from '../../utils/upright';
 import { many, type StudySet } from './api';
 import { takeFile, type Source } from './take';
 
@@ -68,7 +69,7 @@ export const NewSet: React.FC<{ start: Start | null; subjects: string[]; model: 
               </ul>
             )}
             <button type="button" className="rw-btn" data-testid="study-add-file" onClick={() => input.current?.click()}><Paperclip size={14} /> Add files or photos</button>
-            <input ref={input} type="file" multiple hidden accept=".pdf,.docx,.pptx,.odt,.epub,.rtf,.txt,.md,.csv,.tsv,.html,image/*" data-testid="study-file-input" onChange={(e) => { add(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+            <input ref={input} type="file" multiple hidden accept={`.pdf,.docx,.pptx,.odt,.epub,.rtf,.txt,.md,.csv,.tsv,.html,${PICTURES}`} data-testid="study-file-input" onChange={(e) => { add(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
           </div>
         ) : (
           <div className="sy-notes">

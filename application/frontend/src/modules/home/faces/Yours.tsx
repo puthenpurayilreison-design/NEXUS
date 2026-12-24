@@ -11,6 +11,7 @@ import { quick } from '../../count/quick';
 import { count, newId } from '../board';
 import { useHomeStore } from '../store';
 import { toolOf, type Tool } from '../tools';
+import { PICTURES } from '../../../utils/upright';
 import { Blank, list, Top, words, type FaceProps } from './parts';
 
 /* ---------------------------------------------------------------- a note */
@@ -100,7 +101,7 @@ export const PhotoFace: React.FC<FaceProps> = ({ options, set, notify, live }) =
     const t = window.setInterval(() => !document.hidden && setAt((v) => v + 1), every * 60_000);
     return () => window.clearInterval(t);
   }, [n, every, live]);
-  const pick = <input ref={input} type="file" accept="image/*" multiple hidden data-testid="home-photo-input" onChange={(e) => { const f = [...(e.target.files ?? [])].slice(0, 24); e.target.value = ''; void takePictures(f, notify).then((k) => k.length && set({ pictures: [...all, ...k].slice(-24) })); }} />;
+  const pick = <input ref={input} type="file" accept={PICTURES} multiple hidden data-testid="home-photo-input" onChange={(e) => { const f = [...(e.target.files ?? [])].slice(0, 24); e.target.value = ''; void takePictures(f, notify).then((k) => k.length && set({ pictures: [...all, ...k].slice(-24) })); }} />;
   if (!n) return <><Blank icon={ImagePlus} title="Your pictures" text="One, or many that take turns" act="Choose" onAct={() => input.current?.click()} />{pick}</>;
   return (
     <div className="hx hx-photo" onClick={() => n > 1 && setAt(i + 1)} title={n > 1 ? 'Next picture' : undefined}>

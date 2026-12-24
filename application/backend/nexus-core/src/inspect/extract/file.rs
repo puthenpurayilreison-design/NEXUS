@@ -1105,7 +1105,8 @@ pub fn take(path: &Path, kind: &Kind, tick: &mut dyn FnMut(u64) -> bool) -> Resu
             let mut l = image::Limits::default();
             l.max_alloc = Some(1 << 30);
             r.limits(l);
-            if let Ok(p) = r.decode() {
+            // The HEIC of an iPhone is nothing for this reader: the one of the other tools knows it.
+            if let Some(p) = if kind.id == "heic" { crate::pictures::open(path).ok().map(|p| p.image) } else { r.decode().ok() } {
                 // Codes are read as a telephone does: smaller is faster, and enough.
                 let p = if p.width().max(p.height()) > 2200 { p.thumbnail(2200, 2200) } else { p };
                 t.codes = crate::qr::read_like_a_phone(&p.to_luma8());

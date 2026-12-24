@@ -18,6 +18,7 @@ import { PageGrid, Paper } from './PageGrid';
 import { ResultBar } from './ResultBar';
 import type { TabProps } from './types';
 import { LANG } from '../../utils/lang';
+import { isPicture, PICTURES } from '../../utils/upright';
 
 interface LayerResult {
   filename: string;
@@ -36,8 +37,6 @@ interface Preview {
   confidence: number;
   text: string;
 }
-
-const isPicture = (f: File): boolean => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|tiff?|bmp)$/i.test(f.name);
 
 /** Text already in a page (a PDF made from a document, not a scan). */
 async function pageText(doc: PdfDoc, n: number): Promise<string> {
@@ -147,7 +146,7 @@ export const SearchTab: React.FC<TabProps> = ({ active, incoming, over, look, on
         onFiles={(l) => void take(l.map((i) => i.file))}
         testId="ocr-dropzone"
         inputTestId="ocr-file-input"
-        accept=".pdf,application/pdf,image/*"
+        accept={`.pdf,application/pdf,${PICTURES}`}
         button="Choose a PDF or photos"
       />
     );
@@ -221,7 +220,7 @@ export const SearchTab: React.FC<TabProps> = ({ active, incoming, over, look, on
             {picked.size === total ? pagesSaid(total) : `${picked.size} of ${pagesSaid(total)}`}
             <small title={doc.name}>{reading ? `Reading ${reading}` : doc.name}</small>
           </h3>
-          <AddMore onFiles={(l) => void take(l.map((i) => i.file))} testId="ocr-file-input-more" accept=".pdf,application/pdf,image/*" label="Another file" multiple />
+          <AddMore onFiles={(l) => void take(l.map((i) => i.file))} testId="ocr-file-input-more" accept={`.pdf,application/pdf,${PICTURES}`} label="Another file" multiple />
           <GlassButton size="sm" variant="ghost" onClick={() => setPicked(picked.size === total ? new Set() : new Set(doc.info.pages.map((p) => p.page_number)))}>
             {picked.size === total ? 'Choose none' : 'Choose all'}
           </GlassButton>

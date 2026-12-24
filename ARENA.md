@@ -138,6 +138,8 @@ Percorsi da `application/frontend/src/`.
 | NEXUS AI esperta: strumenti esatti di scienze e tecnica, dati di riferimento, revisore senior, esame | `components/AiMarkdown.tsx` | `science/` (`math.rs`, `chem.rs`, `phys.rs`, `it.rs`, `bio.rs`, `data.rs`, `review.rs`), `data/science/*.json`, esame `qa/ai_exam/questions.json` rifatto da `scripts/ai_exam.py` |
 | Widget nelle risposte (grafici, passaggi, confronti, numeri, formule, linea del tempo, circuiti, molecole) | `components/AiWidgets.tsx`, `styles/widgets.css` | istruzioni al modello in `omnibrain_policy.rs` (`expert_line`) |
 | PDF Studio › Searchable (OCR offline, italiano e inglese) | `modules/pdf/SearchTab.tsx`, `utils/ocr.ts`, `public/ocr/` (copiati da `scripts/ocr-assets.mjs`) | `ocr_layer.rs`, `pdf_studio.rs` (`searchable`) |
+| Una foto del telefono (HEIC) o una scansione (TIFF): una finestra non le apre | `utils/upright.ts`: `openable(file)` prima di disegnarla, `isPicture`, `PICTURES` per la finestra di scelta | `pictures.rs` (`film_like`: le legge FFmpeg), `photo.rs` (`plain`). Prova: `phone_photo` |
+| Un file lasciato cadere su una pagina | `modules/files/bench.ts` (`usePageDrop`): i tipi che non sono per lei vanno nel terzo posto, o si risponde `false`; allora chiede `components/DropAnywhere.tsx` | |
 | Foto più leggere (mozjpeg, oxipng) | — | `pictures.rs` (`encode_jpeg`, `optimize_png`), `compressor.rs` |
 | NEXUS Transfers | `modules/Transfers.tsx`, `modules/transfers/` (`Nearby.tsx`: telefono sulla stessa Wi-Fi), `modules/settings/PixelAccount.tsx`, `share/index.html`; il link con la password porta a `share/open.html` (da `application/frontend/opener/link.ts`, `node scripts/build-opener.mjs`) | `transfers.rs`, `transfers/jobs.rs`, `transfers/parcel.rs`, `nearby.rs`; pagine per il telefono in `nexus-host/src/nearby.*` |
 | NEXUS AI › Le mie AI (servizi con chiave API, modelli nel menu) | `modules/MyAis.tsx`, `AiAssistant.tsx`, `styles/ai.css` | `services.rs` (comandi `myai_*`, chiavi nel portachiavi), `ai.rs` (`start_chat_stream`, modelli `api:<servizio>:<modello>`) |
@@ -251,6 +253,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 |---|---|
 | `files_real` | Converter e Compressor |
 | `odd` | file rovinati o strani (foto a metà, icone, PDF finti, archivi rotti): il risultato giusto o una frase chiara, e Hide che lascia le pagine della loro misura |
+| `phone_photo` | la foto di un iPhone (HEIC, coricata) e una scansione TIFF in ogni strumento che prende foto; con un FFmpeg vecchio la frase giusta |
 | `together` | computer e telefono aperti insieme: quello che cambia uno resta, qualunque cosa faccia l'altro |
 | `pdf_real` | PDF Studio |
 | `qr_real` | QR Studio |
@@ -295,6 +298,10 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `engine` | il motore Rust, con l'esame di NEXUS AI (`science::tests::exam`: 202 domande, 11 campi più domande trabocchetto) |
 
 Se un test cerca un testo che hai cambiato apposta, correggi il test.
+
+**Un test guarda finché la cosa c'è (`soon`), non aspetta un tempo.** Su GitHub ogni immagine può metterci dieci volte tanto: un'animazione è ancora a metà dopo un secondo, e un testo dentro `content-visibility` ha gli a capo solo dopo la prima immagine.
+
+**FFmpeg non è uno solo.** Su Windows NEXUS mette quello di oggi (`ffmpeg-master-latest` di yt-dlp), su Ubuntu ce n'è uno più vecchio, e a volte capiscono la stessa riga in due modi (`-pass 2` senza `:v` ferma quello nuovo). Per provare con quello di Windows: l'archivio `linux64` della stessa pagina, con `ffmpeg` e `ffprobe` in `/var/tmp/toolchain/bin/`, che viene prima di quello del sistema.
 
 ## 7. Regole
 

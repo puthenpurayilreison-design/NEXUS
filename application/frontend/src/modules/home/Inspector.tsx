@@ -11,6 +11,7 @@ import { PAGE_ICONS } from './icons';
 import { kindOf } from './kinds';
 import { Choose, Row, Sheet, Switch } from './Sheet';
 import { change, changePage, setItems, setOptions, useHomeStore } from './store';
+import { PICTURES } from '../../utils/upright';
 
 const SKINS: { id: Skin | ''; label: string }[] = [{ id: 'solid', label: 'Solid' }, { id: 'clear', label: 'Clear' }, { id: 'color', label: 'Colour' }, { id: 'bare', label: 'None' }];
 const Tints: React.FC<{ value: string; onChange: (t: string) => void }> = ({ value, onChange }) => (
@@ -72,7 +73,7 @@ export const PageSheet: React.FC<{ page: HomePage; notify: FaceProps['notify']; 
           {look.photo && <button type="button" role="radio" aria-checked={look.back === 'photo'} aria-label="Your picture" style={{ backgroundImage: `url("${getFileUrl(`${dir}/${look.photo.soft}`, true)}")` }} onClick={() => set({ back: 'photo' })} />}
           <button type="button" className="hs-plus" aria-label="A picture of yours" title="A picture of yours" data-testid="back-picture" onClick={() => input.current?.click()}><ImagePlus size={18} /></button>
         </div>
-        <input ref={input} type="file" accept="image/*" hidden data-testid="back-picture-input" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void picture(f); }} />
+        <input ref={input} type="file" accept={PICTURES} hidden data-testid="back-picture-input" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void picture(f); }} />
         {look.back === 'photo' && (
           <>
             <label className="hs-slide"><span>Veil</span><input type="range" min={0} max={80} value={look.veil} onChange={(e) => set({ veil: Number(e.target.value) }, true)} /><b>{look.veil}%</b></label>

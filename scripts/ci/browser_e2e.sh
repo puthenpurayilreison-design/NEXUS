@@ -84,6 +84,7 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries] [fresh: the second 
     if { [ "$code" = "0" ] && [ "$bad" = "0" ]; } || [ "$attempt" -gt "$retry" ]; then break; fi
     echo "=== $name: attempt $attempt failed (exit=$code, bad=$bad) — flaky-guard retry ==="
     grep -hE '^ *FAIL|FAILED|Error:' "$log" | head -n 8 | cut -c1-300 | sed 's/^/   first try: /' || true
+    tail -n 12 "$log" | cut -c1-240 | sed 's/^/   first try | /'; cp "$log" "/tmp/suite-$name-first.log"
     attempt=$((attempt + 1))
     rm -rf "$QA/mdata/Nexus-Videos"  # the second try must find the same empty folder
     sleep 5
@@ -137,6 +138,7 @@ run_suite share_page 120
 start_host 4173 "$QA/d-files"
 run_suite files_real 600
 run_suite odd 240 1
+DATA="$QA/d-files" run_suite phone_photo 300 1
 run_suite clip 400 1
 run_suite together 120 1
 
@@ -172,7 +174,7 @@ export NEXUS_WEATHER_API="http://127.0.0.1:4198/v1"
 if [ -z "$ONLY" ] || [[ " $ONLY " == *" widgets "* ]]; then node mock_weather.mjs & WEATHER_PID=$!; fi
 run_suite tidy 200
 start_host 4173 "$QA/d-home-widgets"
-run_suite widgets 900 1
+run_suite widgets 900 1 fresh
 kill "${WEATHER_PID:-}" 2>/dev/null || true
 run_suite access 300 1
 run_suite menu 90 1

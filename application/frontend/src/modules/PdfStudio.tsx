@@ -10,7 +10,7 @@ import { QuickLook, type QuickLookItem } from '../components/QuickLook';
 import { Showcase } from '../components/Showcase';
 import { FindScene, JoinScene, LockPageScene, MarkScene, NumbersScene, PicturesInScene, PicturesOutScene, SignScene, SmallerScene } from '../components/showcaseScenes';
 import { useHandoff } from '../utils/handoff';
-import { filesIn, usePageDrop } from './files/bench';
+import { filesIn, NOT_PAGE, usePageDrop } from './files/bench';
 import { FileNav } from './files/FileNav';
 import { FileThumb } from './files/FileThumb';
 import type { Notify } from './files/JobList';
@@ -114,7 +114,7 @@ export const PdfStudio: React.FC<Props> = ({ onNavigate, notify, initialTab = 'm
     [show]
   );
   useHandoff('images-pdf', (h) => take(h.files ?? [], h.intent));
-  usePageDrop((dt) => void filesIn(dt).then(({ list }) => take(list.map((i) => i.file))), setOver);
+  usePageDrop((dt) => void filesIn(dt).then(({ list }) => take(list.map((i) => i.file))), setOver, NOT_PAGE);
 
   const shown = all ? recent : recent.slice(0, SHOWN);
   return (

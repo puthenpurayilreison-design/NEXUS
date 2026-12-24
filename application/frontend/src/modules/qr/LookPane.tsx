@@ -3,6 +3,7 @@ import React, { useRef } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { GlassButton } from '../../components/GlassUI';
 import { NexusSlider } from '../../components/NexusSlider';
+import { PICTURES } from '../../utils/upright';
 import { LOOKS, type Look } from './kinds';
 import { logoOf, outline } from './shape';
 
@@ -43,7 +44,7 @@ export const LookPane: React.FC<{ s: Style; onChange: (part: Partial<Style>) => 
           </div>
           <button type="button" className="nx-icon-btn" aria-label="Remove the logo" title="Remove" onClick={() => onChange({ logo: null })}><X className="w-4 h-4" /></button>
         </> : <GlassButton size="sm" onClick={() => input.current?.click()}><ImagePlus className="w-4 h-4" /> Put a logo in the middle</GlassButton>}
-        <input ref={input} type="file" hidden accept="image/*" data-testid="qr-logo-input" onChange={(e) => {
+        <input ref={input} type="file" hidden accept={PICTURES} data-testid="qr-logo-input" onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
           if (file) void logoOf(file).then((l) => onChange({ logo: l })).catch(() => onError('This picture cannot be opened as a logo.'));

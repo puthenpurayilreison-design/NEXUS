@@ -1,7 +1,7 @@
 /** NEXUS ImgWorkshop › Remove background: drop one picture or many, the background goes on this computer, a slider shows before and
  *  after, a brush puts right what the model got wrong, then save, copy or send it to Poster Studio. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Brush, Copy, FolderOpen, ImageDown, LayoutTemplate, Plus, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, Brush, Copy, FolderOpen, ImageDown, ImageOff, LayoutTemplate, Plus, RotateCcw, X } from 'lucide-react';
 import { nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
 import { Busy } from '../../components/sea';
 import { GlassButton } from '../../components/GlassUI';
@@ -9,15 +9,17 @@ import { Pick } from '../../components/Rows';
 import { Showcase } from '../../components/Showcase';
 import { CutoutScene, LayersScene, PosterScene, TypeScene } from '../../components/showcaseTools';
 import { isMotionDisabled } from '../../utils/motion';
+import { isPicture, PICTURES } from '../../utils/upright';
 import { DropCard } from '../files/DropCard';
-import { asList, filesIn, usePageDrop, type Incoming } from '../files/bench';
+import { asList, filesIn, NOT_PICTURE, usePageDrop, type Incoming } from '../files/bench';
 import { said, type Notify } from '../files/JobList';
 import { warm } from './cutout';
 import { add, again, clear, dressed, drop, put, stop, touched, useBench, viewOf, type Piece, type Shape } from './cuts';
 import { Touch } from './Touch';
 
 type Backdrop = 'grid' | 'white' | 'black' | 'color';
-const PICTURE = /\.(png|jpe?g|jfif|webp|bmp|gif|avif)$/i;
+/** A picture that this window cannot show yet (the engine is opening it) leaves no torn frame meanwhile. */
+const blank = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.visibility = 'hidden'; }, shownAgain = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.visibility = ''; };
 const stemOf = (name: string) => name.replace(/\.[^.]+$/, '') || 'cutout';
 /** Shows only the part that is saved. */
 const view = (p: Piece, shape: Shape): React.CSSProperties => { if (!p.out || shape === 'whole') return {}; const [x, y, w, h] = viewOf(p.out, shape); return { objectViewBox: `xywh(${x}px ${y}px ${w}px ${h}px)` } as React.CSSProperties; };
@@ -35,12 +37,18 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; given?: File
   useEffect(() => { setSaved(null); setTouching(false); }, [bench.open, out?.url, backdrop, tint, shape, list.length]);
 
   const take = useCallback((l: Incoming[]) => {
-    const files = l.map((i) => i.file).filter((f) => PICTURE.test(f.name) || f.type.startsWith('image/'));
+    const files = l.map((i) => i.file).filter(isPicture);
     if (!files.length) notify('Choose a picture: PNG, JPG, WebP…', 'error');
     else add(files.slice(0, 100));
   }, [notify]);
   useEffect(() => { if (given) take(asList(given)); }, [given]); // eslint-disable-line react-hooks/exhaustive-deps
-  usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list: l }) => take(l)); }, (t) => active && setOver(t));
+  usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list: l }) => take(l)); }, (t) => active && setOver(t), NOT_PICTURE);
+  // Nothing of what was given is a picture: it is said, and the bench is free again.
+  useEffect(() => {
+    if (!list.length || !list.every((p) => p.empty && p.state === 'failed')) return;
+    notify(list.length === 1 ? `${list[0].name}: ${list[0].why}` : 'None of these files is a picture that opens here.', 'error');
+    clear();
+  }, [list, notify]);
   // A picture copied somewhere else can be pasted straight in.
   useEffect(() => {
     if (!active) return undefined;
@@ -80,7 +88,7 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; given?: File
           text="People, products, pets, logos: the background goes away on this computer in a few seconds. Paste with Ctrl+V works too."
           over={over !== null}
           onFiles={take}
-          accept="image/*"
+          accept={PICTURES}
           button="Choose pictures"
           testId="imgw-bg-drop"
         />
@@ -124,16 +132,16 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; given?: File
           {list.map((p) => (
             <li key={p.id} data-state={p.state} data-testid="imgw-bg-piece">
               <button type="button" className="iw-piece" data-backdrop={p.out ? backdrop : undefined} style={{ '--tint': tint } as React.CSSProperties} disabled={!p.out} aria-label={`Open ${p.name}`} onClick={() => put({ open: p.id })}>
-                <img src={p.out?.url ?? p.url} alt="" draggable={false} loading="lazy" decoding="async" style={view(p, shape)} />
+                {p.empty ? <ImageOff size={26} aria-hidden="true" /> : <img src={p.out?.url ?? p.url} alt="" draggable={false} loading="lazy" decoding="async" style={view(p, shape)} onError={blank} onLoad={shownAgain} />}
                 {p.state === 'working' && <i className="iw-scan" />}
               </button>
               <span title={p.name}>{p.name}</span>
               {p.state === 'failed' ? <small data-bad title={p.why}>{p.why}</small> : <small>{{ waiting: 'Waiting', working: 'Working…', done: 'Done', failed: '' }[p.state]}</small>}
-              {p.state === 'failed' && <button type="button" className="iw-x iw-again" aria-label={`Try ${p.name} again`} title="Try again" onClick={() => again(p.id)}><RotateCcw size={13} /></button>}
+              {p.state === 'failed' && !p.empty && <button type="button" className="iw-x iw-again" aria-label={`Try ${p.name} again`} title="Try again" onClick={() => again(p.id)}><RotateCcw size={13} /></button>}
               {p.state !== 'working' && <button type="button" className="iw-x" aria-label={`Remove ${p.name}`} title="Remove" onClick={() => drop(p.id)}><X size={13} /></button>}
             </li>
           ))}
-          <li><label className="ph-add iw-more" title="More pictures"><Plus size={22} /><input type="file" hidden multiple accept="image/*" aria-label="More pictures" data-testid="imgw-bg-more" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; take(asList(l)); }} /></label></li>
+          <li><label className="ph-add iw-more" title="More pictures"><Plus size={22} /><input type="file" hidden multiple accept={PICTURES} aria-label="More pictures" data-testid="imgw-bg-more" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; take(asList(l)); }} /></label></li>
         </ul>
         <footer className="iw-do">{backdrops}{shapes}<div className="sx-grow" /><GlassButton variant="primary" testId="imgw-bg-save-all" disabled={!ready.length || saving !== null} loading={saving !== null} onClick={() => void save(ready)}>{saving ? `Saving ${saving[0]} of ${saving[1]}` : <><ImageDown className="w-4 h-4" /> {ready.length > 1 ? `Save all ${ready.length} as PNG` : 'Save as PNG'}</>}</GlassButton></footer>
         {told}
@@ -153,7 +161,7 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; given?: File
         onPointerDown={(e) => { if (out) { e.currentTarget.setPointerCapture(e.pointerId); slide(e); } }}
         onPointerMove={(e) => { if (out && e.buttons) slide(e); }}
       >
-        <img src={one.url} alt="Before" className="iw-before" draggable={false} style={view(one, shape)} />
+        {!one.empty && <img src={one.url} alt="Before" className="iw-before" draggable={false} style={view(one, shape)} onError={blank} onLoad={shownAgain} />}
         {out && <img src={out.url} alt="After" className="iw-after" draggable={false} data-testid="imgw-bg-after" style={view(one, shape)} />}
         {out && shape === 'whole' && <img key={`lift-${out.url}`} src={out.url} alt="" className="iw-lift" style={{ '--cut': `url("${out.url}")` } as React.CSSProperties} aria-hidden="true" draggable={false} />}
         {out && (
@@ -174,7 +182,7 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; given?: File
         <span className="iw-name">{one.name}</span>
         <button type="button" className="nx-icon-btn" title="Fix by hand" aria-label="Fix by hand" data-testid="imgw-bg-touch" disabled={!out} onClick={() => setTouching(true)}><Brush size={16} /></button>
         <button type="button" className="nx-icon-btn" title="Again" aria-label="Remove again" disabled={busy} onClick={() => again(one.id)}><RotateCcw size={16} /></button>
-        <label className="nx-icon-btn" title="More pictures"><Plus size={17} /><input type="file" hidden multiple accept="image/*" aria-label="More pictures" data-testid="imgw-bg-more" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; take(asList(l)); }} /></label>
+        <label className="nx-icon-btn" title="More pictures"><Plus size={17} /><input type="file" hidden multiple accept={PICTURES} aria-label="More pictures" data-testid="imgw-bg-more" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; take(asList(l)); }} /></label>
         <button type="button" className="nx-icon-btn" title="Close this picture" aria-label="Close this picture" onClick={() => drop(one.id)}><X size={16} /></button>
       </div>
 

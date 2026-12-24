@@ -421,12 +421,38 @@ fn quick(img: &RgbaImage, to: &Path) -> NexusResult<()> {
     image::codecs::jpeg::JpegEncoder::new_with_quality(out, 95).encode_image(&DynamicImage::ImageRgba8(img.clone()).to_rgb8()).map_err(|e| NexusError::Conversion(e.to_string()))
 }
 
+/// A copy that was brought here for the page (`dir` is where they lie) and is of no use any more. Anything else stays where it is.
+fn let_go(path: &Path, dir: &Path) {
+    if path.parent().is_some_and(|p| p.starts_with(dir)) && !path.components().any(|c| c == std::path::Component::ParentDir) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// The whole of a picture that no window opens by itself, an iPhone's HEIC or a scan in TIFF, as one that every window shows.
+pub fn plain(path: &Path, dir: &Path) -> NexusResult<Value> {
+    let pic = pictures::open(path);
+    let_go(path, dir);
+    let img = pic?.image;
+    let scan = path.extension().is_some_and(|e| e.to_string_lossy().to_lowercase().starts_with("tif"));
+    let mut out = std::io::Cursor::new(Vec::new());
+    let kind = if scan || pictures::has_transparency(&img) {
+        use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+        DynamicImage::ImageRgba8(img.to_rgba8()).write_with_encoder(PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::Adaptive)).map_err(|e| NexusError::Conversion(e.to_string()))?;
+        "image/png"
+    } else {
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 97).encode_image(&img.to_rgb8()).map_err(|e| NexusError::Conversion(e.to_string()))?;
+        "image/jpeg"
+    };
+    Ok(json!({ "type": kind, "data": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, out.into_inner()) }))
+}
+
 impl PhotoDesk {
     /// Opens any photo NEXUS can read, HEIC and TIFF too: a copy to look at, its size, the light around, and a proposal.
     pub fn open(&self, path: &Path, dir: &Path) -> NexusResult<Value> {
-        let pic = pictures::open(path)?;
+        let pic = pictures::open(path).inspect_err(|_| let_go(path, dir))?;
         let (w, h) = pic.image.dimensions();
         if w < 2 || h < 2 {
+            let_go(path, dir);
             return Err(NexusError::Validation("This picture is too small to work on.".into()));
         }
         let small = if w.max(h) > SHOWN { pic.image.resize(SHOWN, SHOWN, imageops::FilterType::Triangle) } else { pic.image };

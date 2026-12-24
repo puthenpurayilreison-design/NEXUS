@@ -630,7 +630,7 @@ impl Counts {
         if std::fs::metadata(from)?.len() > MOST_PICTURE {
             return Err(invalid("This picture is larger than 40 MB."));
         }
-        let img = crate::pictures::from_memory(&std::fs::read(from)?, 16_000)?.0;
+        let img = crate::pictures::taken(from, 16_000)?;
         let img = if img.width().max(img.height()) > 2000 {
             img.resize(2000, 2000, image::imageops::FilterType::CatmullRom)
         } else {

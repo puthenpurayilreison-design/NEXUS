@@ -4,6 +4,7 @@ import { ImagePlus, Trash2, Undo2 } from 'lucide-react';
 import { nexusRpc } from '../../../api/client';
 import { GlassButton, GlassModal, SegmentedGlassBar } from '../../../components/GlassUI';
 import { SwitchRow } from '../../../components/Rows';
+import { PICTURES } from '../../../utils/upright';
 import { said, type Notify } from '../../files/JobList';
 import { dOf, ink, inkOfName, inkOfPhoto, trimmed, type Point, type Seg } from './ink';
 
@@ -83,7 +84,7 @@ export const SignPad: React.FC<{ open: boolean; onClose: () => void; onUse: (s: 
           <div className="pw-photo">
             {photo ? <img src={photo.url} alt="Your signature without the paper" /> : <p>A photo of your signature on white paper. The paper is taken away here, on this computer.</p>}
             <GlassButton size="sm" loading={busy} onClick={() => input.current?.click()}><ImagePlus size={15} /> {photo ? 'Another photo' : 'Choose a photo'}</GlassButton>
-            <input ref={input} type="file" hidden accept="image/*" data-testid="sign-photo" onChange={(e) => { void take(e.target.files?.[0]); e.target.value = ''; }} />
+            <input ref={input} type="file" hidden accept={PICTURES} data-testid="sign-photo" onChange={(e) => { void take(e.target.files?.[0]); e.target.value = ''; }} />
           </div>
         )}
         <div className="pw-under">

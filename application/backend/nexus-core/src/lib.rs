@@ -176,9 +176,9 @@ pub fn tokio_cmd_no_window<S: AsRef<OsStr>>(program: S) -> tokio::process::Comma
 
 /// File types whose default program only shows or plays them.
 fn opens_without_running_code(p: &Path) -> bool {
-    const FINE: [&str; 36] = [
+    const FINE: [&str; 39] = [
         "mp4", "mkv", "webm", "mov", "avi", "m4v", "mp3", "m4a", "wav", "flac", "ogg", "opus",
-        "aac", "jpg", "jpeg", "png", "webp", "gif", "bmp", "tiff", "avif", "svg", "pdf", "txt",
+        "aac", "jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "heic", "heif", "avif", "svg", "pdf", "txt",
         "csv", "md", "docx", "xlsx", "pptx", "odt", "ods", "zip", "7z", "tar", "gz", "srt",
     ];
     p.extension()
@@ -2713,12 +2713,21 @@ impl NexusEngine {
                 Ok(json!({ "ok": true }))
             }
             "photo_open" => {
-                let (p, path, dir) = (self.photo.clone(), PathBuf::from(need(&args, "staged_path")?), self.data_dir.join("staged_uploads"));
+                let (p, path, dir) = (self.photo.clone(), PathBuf::from(need(&args, "staged_path")?), self.data_dir.join("Staging"));
+                self.validate_permitted_path(&path)?;
                 tokio::task::spawn_blocking(move || p.open(&path, &dir)).await.map_err(|e| NexusError::Internal(e.to_string()))?
+            }
+            "photo_plain" => {
+                let (path, dir) = (PathBuf::from(need(&args, "staged_path")?), self.data_dir.join("Staging"));
+                self.validate_permitted_path(&path)?;
+                apart(move || photo::plain(&path, &dir)).await
             }
             "photo_save" => {
                 let order: photo::Order = serde_json::from_value(args)?;
-                let dir = if order.pass { self.data_dir.join("staged_uploads") } else { self.security.pictures_dir()? };
+                for i in &order.items {
+                    self.validate_permitted_path(Path::new(&i.path))?;
+                }
+                let dir = if order.pass { self.data_dir.join("Staging") } else { self.security.pictures_dir()? };
                 Ok(serde_json::to_value(self.photo.save(order, dir)?)?)
             }
             "photo_job" => Ok(serde_json::to_value(self.photo.now())?),

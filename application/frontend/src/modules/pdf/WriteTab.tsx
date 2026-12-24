@@ -6,6 +6,7 @@ import { GlassButton } from '../../components/GlassUI';
 import { SwitchRow } from '../../components/Rows';
 import { AddMore, DropCard } from '../files/DropCard';
 import { said } from '../files/JobList';
+import { openable, PICTURES } from '../../utils/upright';
 import { isPdf, openPdf, pagesSaid, type PdfDoc } from './doc';
 import { Paper } from './PageGrid';
 import { ResultBar, type Made } from './ResultBar';
@@ -111,9 +112,10 @@ export const WriteTab: React.FC<TabProps> = ({ active, incoming, over, look, onM
       put({ id: newId(), page: n, kind: 'picture', ...at, w, h, url: s.url!, path: (await stageWorkspaceFile(file)).staged_path, sign: true });
     } catch (e) { notify(said(e, 'The signature could not be put on the page.'), 'error'); }
   };
-  const addPicture = async (f: File | undefined) => {
-    if (!f) return;
+  const addPicture = async (given: File | undefined) => {
+    if (!given) return;
     try {
+      const f = await openable(given);
       const [up, url] = await Promise.all([stageWorkspaceFile(f), new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error('This picture could not be read.')); r.readAsDataURL(f); })]);
       const img = new Image();
       img.src = url;
@@ -278,7 +280,7 @@ export const WriteTab: React.FC<TabProps> = ({ active, incoming, over, look, onM
         <div role="radiogroup" aria-label="Tool">{TOOLS.map((t) => <button key={t.id} type="button" role="radio" aria-checked={tool === t.id} data-testid={`write-${t.id}`} title={t.hint} aria-label={t.label} onClick={() => { setTool(t.id); if (t.id !== 'pick') setOn(null); }}><t.icon size={17} /></button>)}</div>
         <button type="button" className="nx-icon-btn" aria-label="Today's date" title="Today's date" data-testid="write-date" onClick={today}><CalendarDays size={17} /></button>
         <button type="button" className="nx-icon-btn" aria-label="A picture" title="A picture" onClick={() => picture.current?.click()}><ImagePlus size={17} /></button>
-        <input ref={picture} type="file" hidden accept="image/*" data-testid="write-picture" onChange={(e) => { void addPicture(e.target.files?.[0]); e.target.value = ''; }} />
+        <input ref={picture} type="file" hidden accept={PICTURES} data-testid="write-picture" onChange={(e) => { void addPicture(e.target.files?.[0]); e.target.value = ''; }} />
         <span className="pw-looks" data-off={!painted || undefined}>
           <span role="radiogroup" aria-label="Colour">{COLOURS.map((c) => <button key={c} type="button" role="radio" aria-checked={(chosen && chosen.kind !== 'picture' ? chosen.colour : colour) === c} aria-label={NAMES[c]} title={NAMES[c]} onClick={() => setInk(c)}><i style={{ background: c }} /></button>)}</span>
           <span className="pw-size"><button type="button" aria-label="Smaller" onClick={() => setLetters(letters - 1)}><Minus size={13} /></button><b title="Size of the letters">{Math.round(letters * 10) / 10}</b><button type="button" aria-label="Larger" onClick={() => setLetters(letters + 1)}><Plus size={13} /></button></span>

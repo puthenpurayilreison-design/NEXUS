@@ -50,6 +50,8 @@ await page.waitForTimeout(4200); // init 3D livingArt ~1.2s + cascade
 await fake(page);
 
 async function shot(name) {
+  // Le cifre che rotolano: la foto quando sono ferme, non a metà.
+  await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.effect?.target?.classList?.contains('nx-digit')), null, { timeout: 4000 }).catch(() => undefined);
   await page.screenshot({ path: `${OUT}/${name}.png` });
   console.log('shot:', name);
 }

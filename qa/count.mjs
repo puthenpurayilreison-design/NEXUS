@@ -196,11 +196,10 @@ try {
   await p.waitForTimeout(600);
   ok((await names())[2] === was[4], 'moved with the mouse');
   await menu('Driving exam', 'Duplicate');
-  ok((await names()).includes('Driving exam (copy)'), 'duplicated');
+  ok(await soon(async () => (await names()).includes('Driving exam (copy)')), 'duplicated', JSON.stringify(await names()));
   await menu('Driving exam (copy)', 'Delete');
   await t('count-delete-yes').click();
-  await p.waitForTimeout(600);
-  ok(!(await names()).includes('Driving exam (copy)'), 'deleted after a question');
+  ok(await soon(async () => !(await names()).includes('Driving exam (copy)')), 'deleted after a question');
   await t('count-search').fill('portu');
   ok((await names()).join() === 'Lisbon', 'found by the place');
   await t('count-search').fill('');

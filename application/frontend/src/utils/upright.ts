@@ -1,7 +1,24 @@
 /**
- * A photo can say that it lies on its side, and the browser turns JPEG, PNG and AVIF by itself. A WebP it leaves lying: here it is
- * turned before anybody paints on it, cuts it out or puts it on a poster. The day the browser learns it, this file does nothing.
+ * Pictures that a window does not show as they are. HEIC, how an iPhone keeps its photos, and TIFF it does not open at all: the engine
+ * makes a picture of them. And a photo can say that it lies on its side: the browser turns JPEG, PNG and AVIF by itself, a WebP it leaves
+ * lying, so it is turned here before anybody paints on it, cuts it out or puts it on a poster.
  */
+import { nexusRpc, stageWorkspaceFile } from '../api/client';
+
+/** For the dialogs that choose a file: Windows does not count all of these among its pictures. */
+export const PICTURES = 'image/*,.heic,.heif,.tif,.tiff';
+const BY_ENGINE = /\.(hei[cf]|tiff?)$/i;
+/** A picture by its kind or by its name: of a HEIC many computers do not know the kind. */
+export const isPicture = (f: File): boolean => f.type.startsWith('image/') || /\.(png|jpe?g|jfif|webp|bmp|gif|avif|hei[cf]|tiff?)$/i.test(f.name);
+
+/** The picture as this window can show it: the same file, or another one with the same name. Nothing of it stays behind. */
+export async function openable(file: File): Promise<File> {
+  if (!BY_ENGINE.test(file.name) && !/^image\/(hei[cf]|tiff)/.test(file.type)) return upright(file);
+  const { staged_path } = await stageWorkspaceFile(file), r = await nexusRpc<{ type: string; data: string }>('photo_plain', { staged_path });
+  const text = atob(r.data), bytes = new Uint8Array(text.length);
+  for (let i = 0; i < bytes.length; i += 1) bytes[i] = text.charCodeAt(i);
+  return new File([bytes], `${file.name.replace(BY_ENGINE, '')}.${r.type === 'image/png' ? 'png' : 'jpg'}`, { type: r.type });
+}
 
 /** Two pixels, red and blue, lying on their side. */
 const LYING = 'UklGRlIAAABXRUJQVlA4WAoAAAAIAAAAAQAAAAAAVlA4TBEAAAAvAQAAAA8Q87//8x8OMqL/AQBFWElGGgAAAE1NACoAAAAIAAEBEgADAAAAAQAGAAAAAAAA';

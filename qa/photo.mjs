@@ -3,7 +3,7 @@ import fs from 'fs'; import path from 'path'; import { execFileSync } from 'chil
 import { launch, BASE, rpc, setTheme, soon, watch } from './lib.mjs';
 let good = 0, bad = 0; const is = (v, m, x = '') => { v ? good++ : bad++; console.log(`  ${v ? 'ok  ' : 'FAIL'} ${m}`, v ? '' : x); };
 const S = `${process.cwd()}/s-photo`; fs.rmSync(S, { recursive: true, force: true }); fs.mkdirSync(S, { recursive: true });
-const py = (code, ...a) => execFileSync('python3', ['-I', '-c', code, ...a], { encoding: 'utf8' }).trim();
+const py = (code, ...a) => execFileSync('python3', ['-c', code, ...a], { encoding: 'utf8' }).trim();
 py(`
 import sys, math
 from PIL import Image, ImageDraw, ImageFilter

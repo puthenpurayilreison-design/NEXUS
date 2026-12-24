@@ -38,6 +38,12 @@ fn unreadable(e: image::ImageError) -> NexusError {
 }
 
 /// Any picture NEXUS knows, drawings and AVIF included.
+/// HEIC, how an iPhone keeps its photos, and AVIF: files like a film of one picture. FFmpeg reads them, puts the tiles of a large photo
+/// together, turns it upright, and hands on its colours and its details.
+fn film_like(brand: &[u8]) -> bool {
+    matches!(brand, b"avif" | b"avis" | b"heic" | b"heix" | b"heim" | b"heis" | b"hevc" | b"hevx" | b"mif1" | b"msf1")
+}
+
 pub fn open(path: &Path) -> NexusResult<Picture> {
     let mut head = Vec::new();
     std::fs::File::open(path)?
@@ -54,9 +60,9 @@ pub fn open(path: &Path) -> NexusResult<Picture> {
             exif: None,
         });
     }
-    if head.len() > 12 && &head[4..8] == b"ftyp" && matches!(&head[8..12], b"avif" | b"avis") {
+    if head.len() > 12 && &head[4..8] == b"ftyp" && film_like(&head[8..12]) {
         let bin = crate::converter::ConverterManager::find_binary("ffmpeg").ok_or_else(|| {
-            NexusError::Conversion("FFmpeg is needed to read AVIF pictures.".into())
+            NexusError::Conversion("FFmpeg is needed to read HEIC and AVIF pictures: Media Downloader puts it here.".into())
         })?;
         let png = tempfile::Builder::new()
             .prefix("nexus_")
@@ -66,14 +72,16 @@ pub fn open(path: &Path) -> NexusResult<Picture> {
         let run = crate::std_cmd_no_window(bin)
             .args(["-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-i"])
             .arg(path)
-            .args(["-frames:v", "1"])
+            .args(["-frames:v", "1", "-compression_level", "0"]) // read once and thrown away: writing it small would take ten times as long
             .arg(&png)
             .stdin(std::process::Stdio::null())
             .output()?;
         if !run.status.success() {
-            return Err(broken(crate::ffmpeg::reason(&String::from_utf8_lossy(
-                &run.stderr,
-            ))));
+            let said = String::from_utf8_lossy(&run.stderr);
+            if said.contains("moov atom not found") {
+                return Err(NexusError::Conversion("The FFmpeg on this computer is too old for HEIC photos. Media Downloader puts a new one here.".into()));
+            }
+            return Err(broken(crate::ffmpeg::reason(&said)));
         }
         return decode(std::io::BufReader::new(std::fs::File::open(&png)?));
     }
@@ -83,6 +91,15 @@ pub fn open(path: &Path) -> NexusResult<Picture> {
         }
     }
     decode(std::io::BufReader::new(std::fs::File::open(path)?))
+}
+
+/// A picture that somebody gives NEXUS to keep: from memory and with a limit for its sides, only a HEIC goes through FFmpeg.
+pub fn taken(path: &Path, side: u32) -> NexusResult<DynamicImage> {
+    let bytes = std::fs::read(path)?;
+    if bytes.len() > 12 && &bytes[4..8] == b"ftyp" && film_like(&bytes[8..12]) {
+        return Ok(open(path)?.image);
+    }
+    Ok(from_memory(&bytes, side)?.0)
 }
 
 /// A picture that is only in memory and never on the disk.
@@ -717,6 +734,39 @@ fn draw_svg_data(bytes: &[u8], folder: Option<&Path>) -> NexusResult<DynamicImag
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// The photo of a telephone held upright: its pixels lie on their side, and the file says how to turn them. An FFmpeg from before
+    /// HEIC (Ubuntu 24.04 has one) says so in words, and that is all it can do.
+    #[test]
+    fn a_photo_of_an_iphone_opens_upright_with_its_details() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("IMG_0042.HEIC");
+        std::fs::write(&file, include_bytes!("../../../../qa/fixtures/phone.heic")).unwrap();
+        let pic = match open(&file) {
+            Ok(p) => p,
+            Err(e) => {
+                let said = e.to_string();
+                assert!(said.contains("Media Downloader puts") && !said.contains("moov"), "{said}");
+                eprintln!("not tried: this FFmpeg does not know HEIC, or there is none");
+                return;
+            }
+        };
+        let img = pic.image.to_rgb8();
+        assert_eq!(img.dimensions(), (600, 800));
+        let near = |x: u32, y: u32, c: [u8; 3]| img.get_pixel(x, y).0.iter().zip(c).all(|(a, b)| a.abs_diff(b) < 8);
+        assert!(near(20, 20, [220, 30, 30]) && near(580, 20, [30, 170, 60]) && near(20, 780, [40, 70, 220]) && near(580, 780, [240, 240, 240]));
+        assert!(pic.exif.is_some_and(|x| x.windows(13).any(|w| w == b"Pretend Phone")));
+        // For a picture of one's own in Home or NX COUNT, and as a picture that every window shows, without leaving anything behind.
+        assert_eq!(taken(&file, 16_000).unwrap().to_rgb8().dimensions(), (600, 800));
+        let staged = dir.path().join("Staging");
+        std::fs::create_dir_all(&staged).unwrap();
+        let copy = staged.join("abcd_IMG_0042.HEIC");
+        std::fs::copy(&file, &copy).unwrap();
+        let r = crate::photo::plain(&copy, &staged).unwrap();
+        assert!(r["type"] == "image/jpeg" && r["data"].as_str().unwrap().len() > 4000 && !copy.exists());
+        assert!(crate::photo::plain(&file, &staged).is_ok() && file.exists(), "a file that is not a copy stays where it is");
+    }
+
     use image::{Rgba, RgbaImage};
 
     fn jpeg(w: u32, h: u32) -> Vec<u8> {

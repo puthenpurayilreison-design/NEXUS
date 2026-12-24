@@ -89,7 +89,7 @@ export const BatchPanel: React.FC<{
       // A finished earlier round makes room, a running one stays.
       const before = live.filter((x) => x.entry && isActive(x.entry)).map(({ url, id, error }) => ({ url, id, error }));
       setRows([...before, ...fresh]);
-      setText('');
+      if (kept.text === text) setText(''); // the next links may be there already
       addActive(r.queued);
     } catch (e: unknown) {
       const x = explain(e instanceof Error ? e.message : String(e));

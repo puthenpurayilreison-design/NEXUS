@@ -58,7 +58,8 @@ Ogni strumento fa molto di più, e tutta l'app è più leggera. Una Home che si 
 
 - **Ctrl+K sa fare 41 cose, dette come le diresti tu**, in italiano e in inglese: «firmare un pdf», «togli lo sfondo», «spegni il computer quando hai finito».
 - **Da qualunque programma:** «Invia a › NEXUS» gli dà dei file, e quando torni ti propone quello che hai copiato (un link, dei file, un'immagine; mai le parole di un testo). In Settings › App si accende anche una combinazione di tasti che apre NEXUS da ovunque, per esempio Ctrl+Alt+N.
-- **Incolla o lascia qualunque cosa ovunque:** file, cartelle, link, parole.
+- **Incolla o lascia qualunque cosa ovunque:** file, cartelle, link, parole. Uno strumento che non sa che farsene lascia la scelta a te.
+- **Le foto dell'iPhone (HEIC) si aprono ovunque arriva una foto:** File Converter (in JPG), Image Editor, Security, PDF Studio, QR Studio, Study, AI, Home e NX COUNT, dritte e con i colori giusti; così anche le scansioni TIFF. Le legge FFmpeg, che Media Downloader mette sul PC. Solo il Vault le rifiuta e dice perché: ne resterebbe per un attimo una copia aperta sul disco.
 - **Quando ha finito** il computer può dormire, spegnersi o ibernarsi: vale solo per quella volta, con un minuto per dire di no, e mai mentre lo stai usando. Mentre lavora non si addormenta. Se c'è un gioco a schermo intero NEXUS si fa da parte.
 - **Settings › Copies:** tutto NEXUS in un file solo, chiuso con una password: conti, cassaforte, conversazioni, elenchi, foto, impostazioni. A mano o da solo, e si rimette qui o su un altro computer.
 - **Settings › Smoothness:** una prova di quindici secondi che conta le immagini che il tuo schermo mostra davvero, e dice se Windows lo ha lasciato a 60 quando potrebbe fare di più.
@@ -80,6 +81,7 @@ Misurata senza scheda grafica, con due processori soltanto, contro la 1.0.0.72. 
 - **In una finestra stretta** la luce dietro la scheda scelta restava indietro quando le schede scorrono, i nomi lunghissimi uscivano dalle carte e in NX COUNT il pulsante copriva la ricerca.
 - **Marocco, Canada, Cuba e Moldova:** l'ora è quella giusta alla fine del 2026 (il Marocco non ha più l'ora in più, parte del Canada non la cambia più).
 - **Le foto WebP scattate in verticale** restavano coricate in Security › Hide e nell'Image Editor.
+- **Nel tema NEXUS** le parole della pagina si leggevano attraverso i menu e i pannelli.
 - Un'etichetta non preme più il pulsante che ha accanto.
 - Una copia rimessa a posto non viene più riscritta da una pagina rimasta aperta.
 

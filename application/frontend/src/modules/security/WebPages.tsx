@@ -106,7 +106,7 @@ export const WebPages: React.FC<{ t: Table; notify: Notify; first?: string }> = 
     try {
       const r = await table.run<{ ids: string[] }>('inspect_visit', { urls });
       setOpen(r.ids[0]);
-      setUrls('');
+      setUrls((now) => (now === urls ? '' : now)); // the next address may be there already
     } catch (e) {
       notify(words(e, 'The page could not be asked for.'), 'error');
     } finally {

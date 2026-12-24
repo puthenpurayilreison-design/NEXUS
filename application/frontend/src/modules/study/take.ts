@@ -1,5 +1,6 @@
 /** The words of a file for Study: documents by the engine, photos and scanned pages read here, on this computer. */
 import { nexusRpc, stageWorkspaceFile } from '../../api/client';
+import { openable } from '../../utils/upright';
 import type { FromFile } from './api';
 
 export interface Source { id: number; name: string; state: 'reading' | 'ready' | 'bad'; share: number | null; text: string; words: number; cards: FromFile['cards']; said: string | null }
@@ -18,7 +19,7 @@ export async function takeFile(file: File, tell: (share: number | null, said?: s
   }
   const { readText } = await import('../../utils/ocr');
   if (r.picture) {
-    const { text } = await readText(file, 'auto', (s) => tell(s));
+    const { text } = await readText(await openable(file), 'auto', (s) => tell(s));
     if (count(text) < 3) throw new Error('No words were found in this photo. Closer, straight and with light it works better.');
     return { text: text.trim(), words: count(text), cards: [], said: 'Read from a photo: look it over, some letters may be wrong.' };
   }

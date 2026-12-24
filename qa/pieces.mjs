@@ -1,7 +1,7 @@
 // A part of the page that does not arrive: NEXUS was updated while a phone still shows the page of before, or it was closed.
 // Whatever is missing, there are words and a way back, never an empty window; and the page reads itself again once, not for ever.
 //   BASE=http://127.0.0.1:4175 node pieces.mjs
-import { launch, setTheme, BASE, MODULES } from './lib.mjs';
+import { launch, setTheme, BASE, MODULES, soon } from './lib.mjs';
 let pass = 0, fail = 0; const ok = (c, m, x = '') => { c ? pass++ : fail++; console.log(`  ${c ? 'ok  ' : 'FAIL'} ${m}`, c ? '' : x); };
 await setTheme('glassmorphism', 'dark', { sidebar_altro_open: true }); const b = await launch();
 const FILE = { ai: 'AiAssistant', analyzer: 'PcAnalyzer', count: 'NxCount', media: 'MediaDownloader', transfers: 'Transfers', converter: 'FileConverter', compressor: 'UniversalCompressor', 'images-pdf': 'PdfStudio', security: 'Security', imgworkshop: 'ImgWorkshop', vault: 'PrivateVault', cleaner: 'SystemCleaner', settings: 'SettingsCenter', live: 'NexusLive', tempmail: 'TempMail', tempnumber: 'TempNumber', qr: 'QrStudio', downloads: 'DownloadManager' };
@@ -21,8 +21,8 @@ for (const m of (process.env.ONLY ?? '').split(',').filter(Boolean).length ? pro
   ok(!LOST.test(now) && now.length > 60 && (await x.p.evaluate(() => location.hash)).includes(m), `${m}: comes back where it was`, now.slice(0, 100)); await x.close();
 }
 { // an old page meets a new version: it only needs to be read again, and does it by itself
-  const x = await open(/QrStudio-/); await x.p.locator('main').waitFor(); await x.p.waitForTimeout(500); x.p.once('framenavigated', () => {}); x.p.on('load', () => { x.how.block = false; }); await x.p.locator('[data-module-id="qr"]').first().click(); await x.p.waitForTimeout(4500);
-  ok(x.reads() === 1 && !LOST.test(await see(x.p)) && /Wi-?Fi/i.test(await see(x.p)), 'an old page reads itself again and opens where it was going', `${x.reads()} ${(await see(x.p)).slice(0, 100)}`); await x.close();
+  const x = await open(/QrStudio-/); await x.p.locator('main').waitFor(); await x.p.waitForTimeout(500); x.p.once('framenavigated', () => {}); x.p.on('load', () => { x.how.block = false; }); await x.p.locator('[data-module-id="qr"]').first().click();
+  ok((await soon(async () => x.reads() === 1 && /Wi-?Fi/i.test(await see(x.p).catch(() => '')), 20000)) && x.reads() === 1 && !LOST.test(await see(x.p)), 'an old page reads itself again and opens where it was going', `${x.reads()} ${(await see(x.p)).slice(0, 100)}`); await x.close();
 }
 { // the very first file: only the splash is there
   const x = await open(/assets\/index-[\w-]+\.js/); await x.p.getByText('did not arrive').waitFor({ timeout: 9000 }).catch(() => {}); ok(LOST.test(await see(x.p)), 'without the first file: words on the splash', (await see(x.p)).slice(0, 80));

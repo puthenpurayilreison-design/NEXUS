@@ -328,9 +328,9 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
               '0 20px 46px -14px rgba(2, 6, 23, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.10)',
           },
           floating: {
-            bg: 'rgba(13, 23, 45, 0.93)',
+            bg: '#0D172D', // whole: nothing is blurred in this theme, and words behind a menu would be read through it
             border: 'rgba(148, 163, 184, 0.25)',
-            blur: 'blur(22px) saturate(175%)',
+            blur: 'none',
             shadow:
               '0 26px 58px -12px rgba(2, 6, 23, 0.84), 0 4px 12px rgba(2, 6, 23, 0.36), inset 0 1px 0 0 rgba(255, 255, 255, 0.14)',
             backdropScrim: 'rgba(2, 6, 23, 0.66)',
@@ -464,9 +464,9 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDefinition> = {
               '0 14px 32px -12px rgba(15, 23, 42, 0.09), inset 0 1px 0 0 rgba(255, 255, 255, 0.96)',
           },
           floating: {
-            bg: 'rgba(255, 255, 255, 0.96)',
+            bg: '#FFFFFF',
             border: 'rgba(15, 23, 42, 0.14)',
-            blur: 'blur(22px) saturate(170%)',
+            blur: 'none',
             shadow:
               '0 24px 54px -12px rgba(15, 23, 42, 0.18), 0 3px 10px rgba(15, 23, 42, 0.06)',
             backdropScrim: 'rgba(15, 23, 42, 0.38)',

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { getFileUrl, stageWorkspaceFile } from '../../api/client';
+import { offer } from '../../utils/offer';
 import { placeOf } from '../../utils/places';
 import type { Edit } from './edit';
 
@@ -209,16 +210,24 @@ export function filesOf(list: FileList | null): { list: Incoming[]; folder: stri
   return { list: all, folder: top };
 }
 
+/** For `usePageDrop`: everything that says what it is, and is not a picture, or neither a picture nor a PDF. */
+export const NOT_PICTURE = /^(?!image\/)/, NOT_PAGE = /^(?!image\/|application\/pdf$)/;
+
 /**
  * The whole page takes what is dropped, so nobody has to aim. `onOver` gets the
  * kinds of the files while they hang over the page, as far as the system tells.
+ * `foreign`: kinds that are surely not for this page. When all of them are, the page keeps quiet and "What to do with it?"
+ * (`components/DropAnywhere.tsx`) asks, as on a page that takes nothing. The same when `onDrop` answers false.
  */
-export function usePageDrop(onDrop: (dt: DataTransfer) => void, onOver: (types: string[] | null) => void): void {
-  const ref = useRef({ onDrop, onOver });
-  ref.current = { onDrop, onOver };
+export function usePageDrop(onDrop: (dt: DataTransfer) => void | false, onOver: (types: string[] | null) => void, foreign?: RegExp): void {
+  const ref = useRef({ onDrop, onOver, foreign });
+  ref.current = { onDrop, onOver, foreign };
   useEffect(() => {
     let depth = 0;
-    const files = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+    const kinds = (e: DragEvent) => Array.from(e.dataTransfer?.items ?? []).filter((i) => i.kind === 'file').map((i) => i.type);
+    /** A kind that the system does not know is let through, and looked at by its name once it is let go. */
+    const strange = (e: DragEvent) => { const re = ref.current.foreign, all = kinds(e); return Boolean(re) && all.length > 0 && all.every((k) => k !== '' && re!.test(k)); };
+    const files = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files') && !strange(e);
     const end = () => {
       depth = 0;
       ref.current.onOver(null);
@@ -226,9 +235,7 @@ export function usePageDrop(onDrop: (dt: DataTransfer) => void, onOver: (types: 
     const enter = (e: DragEvent) => {
       if (!files(e)) return;
       depth += 1;
-      if (depth === 1) {
-        ref.current.onOver(Array.from(e.dataTransfer?.items ?? []).filter((i) => i.kind === 'file').map((i) => i.type));
-      }
+      if (depth === 1) ref.current.onOver(kinds(e));
     };
     const leave = (e: DragEvent) => {
       if (!files(e)) return;
@@ -242,7 +249,8 @@ export function usePageDrop(onDrop: (dt: DataTransfer) => void, onOver: (types: 
       end();
       if (e.defaultPrevented || !e.dataTransfer || !files(e)) return;
       e.preventDefault();
-      ref.current.onDrop(e.dataTransfer);
+      const all = Array.from(e.dataTransfer.files);
+      if (ref.current.onDrop(e.dataTransfer) === false) offer({ files: all });
     };
     document.addEventListener('dragenter', enter);
     document.addEventListener('dragleave', leave);

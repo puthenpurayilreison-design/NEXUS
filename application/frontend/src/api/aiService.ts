@@ -1,5 +1,6 @@
 /** NEXUS AI on the page side: conversations, models, the answer that arrives word by word from /api/ai/chat/stream. */
 import { useSyncExternalStore } from 'react';
+import { isPicture, openable } from '../utils/upright';
 import {
   AiAttachment,
   AiChatMessage,
@@ -499,10 +500,7 @@ class NexusAiStore {
     this.patch({ uploadingAttachment: true });
     try {
       for (const file of arr) {
-        const lower = file.name.toLowerCase();
-        const isImage =
-          file.type.startsWith('image/') ||
-          /\.(png|jpe?g|webp|bmp|gif)$/i.test(lower);
+        const isImage = isPicture(file);
 
         if (isImage && !supportsVision) {
           errors.push(
@@ -514,10 +512,11 @@ class NexusAiStore {
         }
 
         try {
-          const staged = await stageWorkspaceFile(file);
+          const shown = isImage ? await openable(file) : file; // no model knows the HEIC of an iPhone
+          const staged = await stageWorkspaceFile(shown);
           const att = await nexusRpc<AiAttachment>('ai_prepare_attachment', {
             staged_path: staged.staged_path,
-            filename: file.name,
+            filename: shown.name,
           });
           added.push(att);
         } catch (err: unknown) {

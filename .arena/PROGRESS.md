@@ -20,6 +20,8 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
     - un lavoro lungo usa `disk::Guard`; un file che arriva da fuori passa da `given.rs`; un comando che riguarda solo il computer va in `only_here`;
     - una cosa nuova che si può fare entra in `utils/deeds.ts` con le parole italiane e inglesi;
     - `count/clocks.rs` corregge i fusi cambiati dopo l'edizione di chrono-tz: quando la libreria si aggiorna, il suo test dice quali togliere;
+    - una foto passa da `openable()` (`utils/upright.ts`) prima di essere disegnata: HEIC e TIFF li apre il motore. Quello che entra nel Vault no: resterebbe un attimo aperto sul disco;
+    - una riga nuova di FFmpeg si prova anche con quello di oggi, che è quello di Windows (ARENA.md, sezione 6): `-pass 2` senza `:v` faceva fallire «al massimo tot MB» solo lì;
     - l'AI check non mostra mai una percentuale: dice i segni e quante volte ha sbagliato. I numeri si rifanno con `scripts/ai/`.
   - Codice che gira solo su Windows: qui si controllano i tipi, su GitHub lo compila e lo prova il lavoro `windows`. Su un PC vero restano da vedere: tasti da un altro programma, Invia a, spegnimento, gioco a schermo intero, RAR con Windows, firewall con Nearby, Hz degli schermi.
   - Non fatto apposta: l'AI check non giudica l'aspetto di un'immagine (provato: con una compressione JPEG ne trovava meno di 5 su 100).

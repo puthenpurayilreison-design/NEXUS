@@ -34,7 +34,7 @@ while read -r f; do
     */count.rs|*/count/*.rs|*modules/count/*|*NxCount.tsx|*/count.css|*modules/home/*idget*|*/home-widgets.css|qa/widgets.mjs|qa/count.mjs|qa/calendars.mjs|qa/mock_tmdb.mjs) case "$f" in *.rs) RUST=yes;; esac; add count "count widgets calendars";;
     */vault/documents.rs|*modules/vault/Doc*|*modules/vault/docs.ts|*/documents.css|*modules/vault/kindIcons.ts|qa/documents.mjs|qa/wallet.mjs) case "$f" in *.rs) RUST=yes;; esac; add vault "documents wallet vault_real";;
     */settings.rs|*/App.tsx|*SettingsCenter.tsx|qa/together.mjs) case "$f" in *.rs) RUST=yes;; esac; add "home settings" "pages next access together"; SHARED=yes;;
-    */archives.rs|*/pictures.rs|*/documents.rs|*/ffmpeg.rs|qa/odd.mjs) case "$f" in *.rs) RUST=yes;; esac; add "converter compressor" "files_real pdf_real odd";;
+    */archives.rs|*/pictures.rs|*/documents.rs|*/ffmpeg.rs|*/upright.ts|qa/odd.mjs|qa/phone_photo.mjs|qa/fixtures/phone.heic) case "$f" in *.rs) RUST=yes;; esac; add "converter compressor imgworkshop" "files_real pdf_real odd phone_photo photo";;
     */oneshot.rs) RUST=yes; add imgworkshop imgworkshop;;
     */photo.rs|*/photo/tests.rs) RUST=yes; add imgworkshop photo;;
     *modules/imgworkshop/*|*ImgWorkshop.tsx|*/imgworkshop.css|*/photo.css|*imgly-assets.mjs|qa/imgworkshop.mjs|qa/photo.mjs) add imgworkshop "imgworkshop photo";;
