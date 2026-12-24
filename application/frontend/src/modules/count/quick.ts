@@ -17,6 +17,8 @@ const KINDS: [Category, RegExp][] = [
   ['movie', /\b(movie|film|cinema)\b/i],
   ['travel', /\b(trip|flight|travel|holidays?|vacation|train|viaggio|volo|vacanz[ae]|treno|partenza)\b/i],
 ];
+/** What a name is about: "Verifica di storia" is school. */
+export const kindOf = (title: string): Category => KINDS.find(([, re]) => re.test(title))?.[0] ?? 'personal';
 const iso = (d: Date) => `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export function quick(text: string, now = new Date()): Quick | null {
@@ -66,5 +68,5 @@ export function quick(text: string, now = new Date()): Quick | null {
   }
   const title = rest.replace(/\s+/g, ' ').replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, '').replace(/\s(on|at|il|alle|the)$/i, '').trim();
   if (!title) return null;
-  return { title: title[0].toUpperCase() + title.slice(1), date: iso(date), time, category: KINDS.find(([, re]) => re.test(title))?.[0] ?? 'personal' };
+  return { title: title[0].toUpperCase() + title.slice(1), date: iso(date), time, category: kindOf(title) };
 }

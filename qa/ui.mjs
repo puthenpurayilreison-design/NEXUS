@@ -25,11 +25,15 @@ const look = () => {
     const t = el.labels?.[0]?.getBoundingClientRect(); const h = Math.max(r.height, t?.height ?? 0); const w = Math.max(r.width, t?.width ?? 0);
     if ((h < 24 || w < 24) && !/range|checkbox|radio|file|hidden/.test(el.type)) out.push(`SMALL ${name(el)} "${(label || '').slice(0, 30)}" ${Math.round(w)}x${Math.round(h)}`);
   }
+  // A click on the words of a label goes to the first thing in it: that must not be a button.
+  for (const l of document.querySelectorAll('label')) if (l.control?.tagName === 'BUTTON' && l.querySelector('input:not([type=hidden]), select, textarea')) out.push(`LABEL "${l.innerText.trim().slice(0, 30)}" presses a button`);
+  // Behind an open dialog nothing is there to be read.
+  const front = [...document.querySelectorAll('[aria-modal="true"]')].filter(seen).pop();
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let node = 0;
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     node += 1;
-    const s = n.textContent.trim(); const el = n.parentElement; if (!s || !el || /SCRIPT|STYLE|NOSCRIPT/.test(el.tagName) || !seen(el) || el.closest('.sr-only') || !el.checkVisibility({ contentVisibilityAuto: true }) /* folded away */ || /^[\p{P}\p{S}\s]+$/u.test(s) /* a dot between two words */) continue;
+    const s = n.textContent.trim(); const el = n.parentElement; if (!s || !el || /SCRIPT|STYLE|NOSCRIPT/.test(el.tagName) || (front && !front.contains(el)) || !seen(el) || el.closest('.sr-only') || !el.checkVisibility({ contentVisibilityAuto: true }) /* folded away */ || /^[\p{P}\p{S}\s]+$/u.test(s) /* a dot between two words */) continue;
     const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
     const c = getComputedStyle(el); const px = parseFloat(c.fontSize);
     if (px < 11 && !el.closest('[data-paper]')) out.push(`TINY ${px}px "${s.slice(0, 40)}" ${name(el)}`);
@@ -77,6 +81,12 @@ const vaultGroup = async (p, n) => { const b = p.locator('.vt-back:visible'); if
 /** A folder with made-up files of every kind, to be tidied. */
 const messy = () => { const d = `${process.cwd()}/ui-folder/Downloads`; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(`${d}/Pictures`, { recursive: true }); for (const [i, n] of ['IMG-20260512-WA0001.jpg', 'IMG-20260512-WA0002.jpg', 'Screenshot 2026-12-20 at 18.22.01.png', 'tramonto_sul_molo (1).JPG', 'Appunti di logistica.docx', 'Orario definitivo - copia.pdf', 'verifica_storia.pdf', 'Bilancio 2026.xlsx', 'Canzone preferita.mp3', 'Lezione registrata.mp4', 'Setup_7.2.1.exe', 'progetto.zip', 'modello supporto.stl', 'note', 'film.mkv.crdownload'].entries()) { fs.writeFileSync(`${d}/${n}`, 'x'.repeat(3000 * (i + 1))); fs.utimesSync(`${d}/${n}`, new Date(2026, i % 12, 4 + i), new Date(2026, i % 12, 4 + i)); } return d; };
 const PARTS = {
+  count: {
+    dates: async (p) => { await p.getByTestId('count-dates-menu').first().click(); await p.getByRole('menuitem', { name: 'Take dates in' }).click(); await p.getByTestId('count-dates-file').waitFor({ state: 'attached' }); },
+    choose: async (p) => { await p.getByTestId('count-dates-file').setInputFiles('fixtures/classe.ics'); await p.getByTestId('count-dates-list').waitFor(); },
+    out: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.getByTestId('count-dates-menu').first().click(); await p.getByRole('menuitem', { name: 'All into a calendar file' }).click(); await p.getByTestId('count-calendar').waitFor(); },
+    until: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.getByTestId('count-add').click(); await p.getByTestId('count-title').fill('Allenamento'); await p.getByTestId('count-date').fill('2027-01-12'); await p.getByTestId('count-time').fill('18:00'); await p.getByTestId('count-repeat').selectOption('weekly'); await p.getByTestId('count-ends').fill('2027-06-01'); },
+  },
   qr: {
     event: async (p) => { await p.getByTestId('qr-type-event').click(); await p.getByTestId('qr-event-title').fill('Festa di fine anno'); await p.getByTestId('qr-event-start').fill('2027-06-05T18:30'); await p.getByTestId('qr-event-place').fill('Lido di Classe'); await p.waitForTimeout(500); },
     message: async (p) => { await p.getByTestId('qr-type-sms').click(); await p.getByTestId('qr-by-whatsapp').click(); await p.getByTestId('qr-message-to').fill('+39 333 1234567'); await p.getByTestId('qr-message-text').fill('Ciao, vorrei prenotare per due.'); await p.waitForTimeout(500); },

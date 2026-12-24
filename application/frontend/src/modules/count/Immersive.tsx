@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Maximize2, Minimize2, PartyPopper, Pencil, X
 import { isDialogOpen } from '../../components/GlassUI';
 import { Clock } from './Clock';
 import { ICONS } from './icons';
-import { dayText, everySecond, labelOf, left, turnText, type Count, type Stop } from './model';
+import { dayText, everySecond, labelOf, left, turnText, untilText, type Count, type Stop } from './model';
 import { party } from './party';
 import { partOf, Scene } from './Scene';
 import { useTilt } from './tilt';
@@ -118,7 +118,7 @@ export const Immersive: React.FC<{ c: Count; dir: string; still: boolean; more: 
     };
   }, [c.id, c.target_ms, c.until_ms, c.from_vault, still]);
 
-  const facts = [turnText(c), c.place, c.film?.director && `Directed by ${c.film.director}`].filter(Boolean);
+  const facts = [turnText(c), untilText(c), c.place, c.film?.director && `Directed by ${c.film.director}`].filter(Boolean);
   const now = Date.now();
   return createPortal(
     <div ref={root} tabIndex={-1} className="nc-full" data-hand="true" role="dialog" aria-modal="true" aria-label={c.title} data-cat={c.category} data-look={c.look || undefined} data-quiet={quiet} data-still={still} data-grown={from !== null} data-testid="count-immersive">
@@ -133,7 +133,7 @@ export const Immersive: React.FC<{ c: Count; dir: string; still: boolean; more: 
           {now < c.target_ms && partOf(c, now) >= 0.01 && <p className="nc-part" style={{ '--part': partOf(c, now) } as React.CSSProperties}><i /><span>{Math.floor(partOf(c, now) * 100)}% of the wait is behind you</span></p>}
           {c.stops.length > 0 && (
             <ul className="nc-steps">
-              {[{ title: 'Departure', date: c.target_date, time: c.time }, ...c.stops].sort((a, b) => stopAt(a) - stopAt(b)).map((s, i) => (
+              {[{ title: c.category === 'travel' ? 'Departure' : 'Begins', date: c.target_date, time: c.time }, ...c.stops].sort((a, b) => stopAt(a) - stopAt(b)).map((s, i) => (
                 <li key={i} data-past={stopAt(s) + 86_400_000 < now}><strong>{s.title || 'Date'}</strong><span>{dayText({ target_date: s.date, time: s.time, zone: null })}</span><em>{stopLeft(s, now)}</em></li>
               ))}
             </ul>

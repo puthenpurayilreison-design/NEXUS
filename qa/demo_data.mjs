@@ -78,7 +78,7 @@ const sending = {
 export const full = { ...line, ...downloads,
   ...security,
   home_get: () => ({ home, old: null, dir: '' }), home_save: (a) => (home = a), weather_find: (a) => ({ places: PLACES.filter((p) => p.name.toLowerCase().startsWith(String(a.name).toLowerCase().slice(0, 3))) }), weather_at: weather,
-  count_list: () => ({ counts: moments(), prefs: countPrefs, dir: '', movies: false, now_ms: Date.now() }), count_tick: () => ({ news: [], next_ms: null }), count_prefs: (a) => Object.assign(countPrefs, a),
+  count_list: () => ({ counts: moments(), prefs: countPrefs, dir: '', movies: false, now_ms: Date.now() }), count_calendar: (a) => ({ path: 'C:\\Users\\anna\\Downloads\\NEXUS\\Calendars\\NX COUNT.ics', count: a.ids?.length ?? 7, kept_back: a.ids ? 0 : 1 }), count_tick: () => ({ news: [], next_ms: null }), count_prefs: (a) => Object.assign(countPrefs, a),
   media_sponsor_get: () => ({ffmpeg:true,choice:{mode:'mark',categories:['sponsor','selfpromo','interaction']}}),
   ...sending,
   tempmail_get_state: () => mail, tempmail_sync_mailbox: () => ({ mailbox: boxes[0], messages: msgs, new_messages: [], synced_at: iso(0) }), tempmail_get_message: (a) => detail(a.message_id),

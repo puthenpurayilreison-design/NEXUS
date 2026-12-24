@@ -2387,6 +2387,42 @@ impl NexusEngine {
                 self.counts.set_prefs(serde_json::from_value(args)?)?,
             )?),
             "count_tick" => self.counts.tick(),
+            // Dates from elsewhere: a calendar, contacts, a table. Only read; `count_add_many` keeps the ones that were chosen.
+            "count_dates" => {
+                const MOST: u64 = 24 * 1024 * 1024;
+                let counts = self.counts.clone();
+                if let Some(u) = args["url"].as_str() {
+                    let u = u.trim().replacen("webcals://", "https://", 1).replacen("webcal://", "https://", 1);
+                    let b = inspect::extract::web::Visitor::default().file(&u, MOST as usize).await.map_err(|e| match e {
+                        inspect::look::Stop::Failed(m) => NexusError::Validation(m),
+                        inspect::look::Stop::Cancelled => NexusError::Cancelled,
+                    })?;
+                    return Ok(serde_json::to_value(counts.read_dates(&b, None)?)?);
+                }
+                if let Some(t) = args["text"].as_str() {
+                    return Ok(serde_json::to_value(counts.read_dates(t.as_bytes(), None)?)?);
+                }
+                let from = self.validate_permitted_path(Path::new(need(&args, "path")?))?;
+                let r = tokio::task::spawn_blocking(move || {
+                    if std::fs::metadata(&from)?.len() > MOST {
+                        return Err(NexusError::Validation("This file is larger than 24 MB.".into()));
+                    }
+                    let ext = from.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+                    let sheet = ["csv", "tsv", "xlsx", "xlsm", "xls", "ods"].contains(&ext.as_str());
+                    let rows = if sheet { Some(qr::many::table(&from).map_err(|_| NexusError::Validation("This table could not be read.".into()))?) } else { None };
+                    counts.read_dates(&if sheet { vec![] } else { std::fs::read(&from)? }, rows)
+                })
+                .await
+                .map_err(|e| NexusError::Internal(e.to_string()))??;
+                Ok(serde_json::to_value(r)?)
+            }
+            "count_add_many" => self.counts.add_many(serde_json::from_value(args.get("plans").cloned().unwrap_or_default())?),
+            "count_delete_many" => Ok(json!({ "deleted": self.counts.delete_many(&serde_json::from_value::<Vec<String>>(args.get("ids").cloned().unwrap_or_default())?)? })),
+            // A calendar file, for the phone or for Google and Outlook.
+            "count_calendar" => {
+                let ids: Option<Vec<String>> = serde_json::from_value(args.get("ids").cloned().unwrap_or_default())?;
+                self.counts.write_calendar(ids.as_deref(), &PathBuf::from(self.settings.get()?.download_dir).join("Calendars"))
+            }
             "count_picture" => {
                 let from = self.validate_permitted_path(Path::new(need(&args, "path")?))?;
                 let c = self.counts.clone();

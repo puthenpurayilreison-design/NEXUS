@@ -4,6 +4,7 @@
 //! page only measures the distance from the clock. Reminders become notifications inside NEXUS
 //! while it runs, or at its next start: nothing is handed to the system behind the user's back.
 
+pub mod calendar;
 pub mod movies;
 pub mod when;
 
@@ -37,6 +38,18 @@ const LATE_MS: i64 = 36 * 3_600_000;
 
 fn invalid(m: impl Into<String>) -> NexusError {
     NexusError::Validation(m.into())
+}
+
+/// The one to count to.
+fn coming(p: &Plan, now: i64) -> Option<when::Coming> {
+    when::next_until(
+        when::date(&p.date).ok()?,
+        p.time.as_deref().and_then(|t| when::time(t).ok()),
+        p.zone.as_deref().and_then(|z| when::zone(z).ok()),
+        Repeat::parse(&p.repeat).ok()?,
+        p.ends.as_deref().and_then(|d| when::date(d).ok()),
+        now,
+    )
 }
 
 /// When a reminder is told, `minutes` before the moment `at`.
@@ -79,6 +92,8 @@ pub struct Plan {
     /// Without it: the clock of this computer, wherever it is.
     pub zone: Option<String>,
     pub repeat: String,
+    /// The last day on which it comes back.
+    pub ends: Option<String>,
     pub note: String,
     pub place: String,
     /// Year the age is reckoned from, only if the user gave a date of birth.
@@ -228,7 +243,13 @@ impl Counts {
         if let Some(z) = &p.zone {
             when::zone(z)?;
         }
-        Repeat::parse(&p.repeat)?;
+        let once = Repeat::parse(&p.repeat)? == Repeat::None;
+        p.ends = p.ends.filter(|d| !once && !d.trim().is_empty());
+        if let Some(e) = &p.ends {
+            if when::date(e)? < when::date(&p.date)? {
+                return Err(invalid("It stops coming back before it begins."));
+            }
+        }
         p.born = p.born.filter(|b| !b.trim().is_empty());
         if let Some(b) = &p.born {
             if when::date(b)? > when::date(&p.date)? {
@@ -283,7 +304,7 @@ impl Counts {
         let time = p.time.as_deref().and_then(|t| when::time(t).ok());
         let zone = p.zone.as_deref().and_then(|z| when::zone(z).ok());
         let repeat = Repeat::parse(&p.repeat).ok()?;
-        let c = when::next(first, time, zone, repeat, now)?;
+        let c = coming(p, now)?;
         let made =
             chrono::DateTime::parse_from_rfc3339(&k.created_at).map_or(0, |d| d.timestamp_millis());
         let before = (c.n > 0)
@@ -399,6 +420,112 @@ impl Counts {
             ));
         }
         self.sweep()
+    }
+
+    /* ------------------------------------------------------------- calendars */
+
+    /// The dates in a calendar, a list of contacts or a table. Nothing is kept yet.
+    pub fn read_dates(&self, bytes: &[u8], rows: Option<Vec<Vec<String>>>) -> NexusResult<calendar::Read> {
+        let now = Utc::now().timestamp_millis();
+        let head = String::from_utf8_lossy(&bytes[..bytes.len().min(4096)]).replace('\0', "").to_ascii_uppercase();
+        let mut r = match rows {
+            Some(rows) => calendar::table(&rows, now),
+            None if head.contains("BEGIN:VCARD") => calendar::contacts(bytes, now),
+            None if head.contains("BEGIN:VCALENDAR") || head.contains("BEGIN:VEVENT") => calendar::calendar(bytes, now),
+            None => return Err(invalid("This is not a calendar (.ics), a list of contacts (.vcf) or a table with dates.")),
+        };
+        if r.found.is_empty() {
+            return Err(invalid(match r.kind {
+                "contacts" => "None of these contacts has a birthday.",
+                "table" => "There is no column with names and dates in this table.",
+                _ => "There are no dates in this calendar.",
+            }));
+        }
+        let mine = self.list()?;
+        let same = |t: &str| crate::study::words::fold(t);
+        let known: std::collections::HashSet<(String, i64)> = mine.iter().map(|c| (same(&c.plan.title), c.target_ms)).collect();
+        let ids: std::collections::HashSet<String> = mine.iter().map(|c| format!("{}@nx-count.nexus", c.id)).collect();
+        for f in &mut r.found {
+            f.already = ids.contains(&f.uid) || known.contains(&(same(&f.plan.title), f.at_ms));
+        }
+        // What is still to come first, the nearest at the top; then what is over, the last at the top.
+        r.found.sort_by_key(|f| (f.past, if f.past { -f.at_ms } else { f.at_ms }));
+        Ok(r)
+    }
+
+    /// Keeps many at once. Says which ones, so that it can be taken back.
+    pub fn add_many(&self, plans: Vec<Plan>) -> NexusResult<Value> {
+        let there = self.kept()?.len();
+        if there + plans.len() > MOST {
+            return Err(invalid(format!("NX COUNT holds {MOST} countdowns and {there} are there: choose at most {}.", MOST.saturating_sub(there))));
+        }
+        let (mut good, mut wrong) = (Vec::new(), Vec::new());
+        for p in plans {
+            let title = p.title.clone();
+            match self.checked(p) {
+                Ok(mut p) => {
+                    p.from_vault = false;
+                    good.push((Uuid::new_v4().to_string(), serde_json::to_string(&p)?));
+                }
+                Err(e) => wrong.push(json!({ "title": title, "why": e.said() })),
+            }
+        }
+        let now = Utc::now();
+        self.db.with_conn_mut(|c| {
+            let t = c.transaction()?;
+            let first: i64 = t.query_row("SELECT COALESCE(MIN(place), 0) FROM counts", [], |r| r.get(0))?;
+            for (i, (id, text)) in good.iter().enumerate() {
+                t.execute("INSERT INTO counts(id, plan_json, place, created_at, updated_at) VALUES(?1, ?2, ?3, ?4, ?4)", params![id, text, first - good.len() as i64 + i as i64, now.to_rfc3339()])?;
+            }
+            t.commit()?;
+            Ok(())
+        })?;
+        // What is already past today is not news.
+        let new: std::collections::HashSet<&str> = good.iter().map(|(i, _)| i.as_str()).collect();
+        for k in self.kept()?.iter().filter(|k| new.contains(k.id.as_str())) {
+            let past: Vec<String> = Self::due(k, now.timestamp_millis()).into_iter().map(|(m, ..)| m).collect();
+            if !past.is_empty() {
+                self.mark(k, past)?;
+            }
+        }
+        Ok(json!({ "ids": good.iter().map(|(i, _)| i).collect::<Vec<_>>(), "wrong": wrong }))
+    }
+
+    pub fn delete_many(&self, ids: &[String]) -> NexusResult<usize> {
+        let n = self.db.with_conn_mut(|c| {
+            let t = c.transaction()?;
+            let mut n = 0;
+            for id in ids {
+                n += t.execute("DELETE FROM counts WHERE id = ?1", params![id])?;
+            }
+            t.commit()?;
+            Ok(n)
+        })?;
+        self.sweep()?;
+        Ok(n)
+    }
+
+    /// A calendar file with these, or with all that are still to come. What was made from a document of the vault stays here,
+    /// unless it is asked for by itself: its name says which documents there are.
+    pub fn write_calendar(&self, ids: Option<&[String]>, dir: &Path) -> NexusResult<Value> {
+        let now = Utc::now();
+        let all = self.list()?;
+        let picked: Vec<&Count> = match ids {
+            Some(ids) => all.iter().filter(|c| ids.contains(&c.id)).collect(),
+            None => all.iter().filter(|c| c.until_ms > now.timestamp_millis() && !c.plan.from_vault).collect(),
+        };
+        if picked.is_empty() {
+            return Err(invalid("There is nothing to put in a calendar."));
+        }
+        let kept_back = if ids.is_none() { all.iter().filter(|c| c.plan.from_vault && c.until_ms > now.timestamp_millis()).count() } else { 0 };
+        let text = calendar::write(&picked.iter().map(|c| calendar::Out { id: &c.id, plan: &c.plan }).collect::<Vec<_>>(), now);
+        std::fs::create_dir_all(dir)?;
+        let name = if let [one] = picked[..] { crate::names::safe(&one.plan.title, 80).unwrap_or_else(|| "Countdown".into()) } else { "NX COUNT".into() };
+        let to = crate::free_path(dir, &name, "ics");
+        let part = to.with_extension("part");
+        std::fs::write(&part, text)?;
+        std::fs::rename(&part, &to)?;
+        Ok(json!({ "path": to, "count": picked.len(), "kept_back": kept_back }))
     }
 
     pub fn duplicate(&self, id: &str) -> NexusResult<Count> {
@@ -546,15 +673,11 @@ impl Counts {
 
     fn due(k: &Kept, now: i64) -> Vec<(String, i64, when::Coming)> {
         let p = &k.plan;
-        let (Ok(first), Ok(repeat)) = (when::date(&p.date), Repeat::parse(&p.repeat)) else {
-            return vec![];
-        };
         let time = p.time.as_deref().and_then(|t| when::time(t).ok());
-        let zone = p.zone.as_deref().and_then(|z| when::zone(z).ok());
         // Also the one that has just ended: NEXUS may have been closed on the day.
         let mut out: Vec<(String, i64, when::Coming)> = Vec::new();
         for back in [now - LATE_MS, now] {
-            let Some(c) = when::next(first, time, zone, repeat, back) else {
+            let Some(c) = coming(p, back) else {
                 continue;
             };
             for m in &p.reminders {

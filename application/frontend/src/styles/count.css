@@ -44,6 +44,8 @@
 .nc-open:focus-visible { outline-offset: -3px !important; outline-color: #fff !important; }
 .nc-text { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; padding: 17px 19px 15px; pointer-events: none; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.28); }
 .nc-text > * { flex-shrink: 0; }
+/* A plane or a cloud may stand behind the words: a little shade keeps them easy to read. */
+.nc-hit > .nc-text { background: radial-gradient(118% 78% at 0 12%, rgba(6, 14, 34, 0.4), rgba(6, 14, 34, 0.24) 42%, transparent 70%); }
 .nc-text h3 { max-width: 88%; margin: 7px 0 2px; font-size: var(--t-6); font-weight: 650; letter-spacing: -0.02em; line-height: 1.18; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .nc-kind { display: flex; align-items: center; gap: 6px; font-size: var(--t-2); font-weight: 600; color: rgba(255, 255, 255, 0.82); }
 .nc-when { max-width: 72%; font-size: var(--t-3); line-height: 1.4; color: rgba(255, 255, 255, 0.84); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -310,3 +312,34 @@ html[data-user-motion-off='true'] .nc-wish { animation: none; }
 .nc-find .nc-soon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .nc-find .nc-soon strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-3); }
 .nc-find .nc-soon small { font-size: var(--t-2); }
+
+/* Dates from a calendar, and a calendar out of the dates. */
+.nc-in { display: grid; gap: 14px; }
+.nc-in-file { position: relative; display: grid; justify-items: center; gap: 5px; padding: 30px 20px 26px; border-radius: var(--r-lg); text-align: center; color: var(--text-secondary); background: var(--mat-interactive-hover-bg); border: 1.5px dashed var(--glass-border-strong); cursor: pointer; transition: background-color var(--d-1), border-color var(--d-1); }
+.nc-in-file:hover { border-color: var(--nexus-accent); background: var(--mat-active-pill-bg); }
+.nc-in-file:focus-within { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+.nc-in-file strong { margin-top: 5px; font-size: var(--t-5); font-weight: 600; color: var(--text-primary); }
+.nc-in-file small { max-width: 44ch; font-size: var(--t-3); line-height: 1.45; }
+.nc-in-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.nc-in-file[data-busy] { opacity: 0.7; pointer-events: none; }
+.nc-in-url { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.nc-in-url input { min-width: 0; }
+.nc-in > p { font-size: var(--t-4); line-height: 1.5; color: var(--status-danger-text); }
+.nc-in details { font-size: var(--t-3); line-height: 1.5; color: var(--text-secondary); }
+.nc-in summary { font-weight: 600; cursor: pointer; }
+.nc-in details ul { display: grid; gap: 6px; margin-top: 8px; padding-left: 18px; list-style: disc; }
+.nc-dates .nc-dot { width: 30px; height: 30px; border-radius: 9px; }
+.nc-dates .nc-dot svg { color: #fff; }
+.nc-dates li label > span { flex: 1; }
+.nc-dates li em { flex-shrink: 0; padding: 3px 9px; border-radius: var(--r-full); font-size: var(--t-2); font-style: normal; font-weight: 600; color: var(--text-secondary); background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+.nc-dates ul { max-height: min(420px, 46vh); }
+.nc-out { display: grid; justify-items: center; gap: 8px; padding: 6px 4px 0; text-align: center; }
+.nc-out > i { display: grid; place-items: center; width: 62px; height: 62px; margin-bottom: 4px; border-radius: 18px; color: #fff; background: linear-gradient(160deg, #ff8d6b, #d8432a); box-shadow: 0 10px 22px -10px rgba(216, 67, 42, 0.7); }
+.nc-out h3 { max-width: 100%; font-size: var(--t-6); font-weight: 600; letter-spacing: -0.016em; overflow-wrap: anywhere; }
+.nc-out p { max-width: 46ch; font-size: var(--t-4); line-height: 1.5; color: var(--text-secondary); }
+.nc-out footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.nc-out .nx-next { justify-content: center; margin-top: 6px; }
+.nc-first-in { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 18px; padding: 0 16px; border-radius: var(--r-full); font-size: var(--t-4); font-weight: 600; color: var(--text-secondary); }
+.nc-first-in:hover { color: var(--text-primary); background: var(--mat-interactive-hover-bg); }
+.nc[data-over] .nx-win { box-shadow: inset 0 0 0 4px var(--focus-ring-color); }
+@container (max-width: 520px) { .nc-dates li em { display: none; } }

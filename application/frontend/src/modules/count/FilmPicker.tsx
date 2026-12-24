@@ -175,11 +175,11 @@ export const TmdbSheet: React.FC<{ open: boolean; hasKey: boolean; notify: Notif
         }}
       >
         <p className="vt-found">{hasKey ? 'A key is saved in the keyring of this computer. You can put another one in its place.' : 'TMDB gives a free key for personal use. Make an account, open Settings › API, and copy the key here.'}</p>
-        <label className="pd-field">
+        <div className="pd-field">
           <span>TMDB key<button type="button" className="vt-link" onClick={() => openExternalUrl('https://www.themoviedb.org/settings/api')}>Open TMDB</button></span>
-          <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} aria-invalid={Boolean(wrong)} data-testid="count-tmdb-key" />
+          <input type="password" aria-label="TMDB key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} aria-invalid={Boolean(wrong)} data-testid="count-tmdb-key" />
           <small>It stays in the keyring and is sent only to TMDB.</small>
-        </label>
+        </div>
         {wrong && <p className="vt-wrong" role="alert">{wrong}</p>}
         <p className="nc-notice">{TMDB_NOTICE}</p>
         <footer>

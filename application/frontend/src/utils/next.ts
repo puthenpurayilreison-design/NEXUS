@@ -2,7 +2,7 @@
  * What makes sense next with a file, whichever tool it comes from: one list for Home, for finished jobs,
  * for the library and for the search. The most useful comes first, from the kind and the size of the file.
  */
-import { BrushCleaning, EyeOff, Eraser, Layers, LockKeyhole, Minimize2, Music, RefreshCw, ScanSearch, ScanText, Send, Signature, Smartphone, type LucideIcon, SlidersHorizontal } from 'lucide-react';
+import { BrushCleaning, CalendarDays, EyeOff, Eraser, Layers, LockKeyhole, Minimize2, Music, QrCode, RefreshCw, ScanQrCode, ScanSearch, ScanText, Send, Signature, Smartphone, type LucideIcon, SlidersHorizontal } from 'lucide-react';
 import type { ModuleId } from '../types/nexus';
 import { getFileUrl } from '../api/client';
 import { fileKind } from '../components/QuickLook';
@@ -22,12 +22,17 @@ export function stepsFor(files: { name: string; size?: number | null }[], from?:
   const share: Step[] = [{ id: 'share', label: 'Send with a link', icon: Send, module: 'transfers' }, { id: 'near', label: 'To a phone nearby', icon: Smartphone, module: 'transfers', intent: 'nearby' }];
   // What a photo or a document tells about you is worth a look before it goes to somebody.
   const about: Step[] = kinds.has('archive') || kinds.has('other') ? [] : [{ id: 'clean', label: 'Take out private details', icon: BrushCleaning, module: 'security', intent: 'clean' }, ...(one ? [{ id: 'says', label: 'See what it says about you', icon: ScanSearch, module: 'security' as ModuleId, intent: 'data' }] : [])];
+  const named = (re: RegExp) => files.every((f) => re.test(f.name));
+  const dates: Step = { id: 'dates', label: 'Count down to its dates', icon: CalendarDays, module: 'count', intent: 'dates' };
+  // A calendar and a list of contacts are for a phone, or for NX COUNT.
+  if (one && named(/\.(ics|ical|vcf)$/i)) return [dates, share[1], share[0], lock].filter((s) => s.module !== from);
+  const rows: Step[] = one && named(/\.(csv|tsv|xlsx|xlsm|xls|ods)$/i) ? [{ id: 'codes', label: 'Make a code of each row', icon: QrCode, module: 'qr', intent: 'many' }, dates] : [];
   let list: Step[];
   if (only('pdf')) list = [...(one ? [{ id: 'sign', label: 'Sign or fill in', icon: Signature, module: 'images-pdf' as ModuleId, intent: 'write' }] : [{ id: 'merge', label: 'Merge', icon: Layers, module: 'images-pdf' as ModuleId, intent: 'merge-split' }]), { ...smaller, module: 'images-pdf', intent: 'compress' }, { id: 'find', label: 'Make searchable', icon: ScanText, module: 'images-pdf', intent: 'searchable' }, ...(one ? [{ id: 'hide', label: 'Hide private data', icon: EyeOff, module: 'security' as ModuleId, intent: 'hide' }] : [])];
-  else if (only('image')) list = [{ id: 'edit', label: one ? 'Edit the photo' : 'Edit the photos', icon: SlidersHorizontal, module: 'imgworkshop', intent: 'photo' }, { id: 'cut', label: one ? 'Remove the background' : 'Remove the backgrounds', icon: Eraser, module: 'imgworkshop', intent: 'cut' }, convert, { id: 'pdf', label: 'Make a PDF', icon: Layers, module: 'images-pdf', intent: 'images-to-pdf' }, smaller, ...(one ? [{ id: 'hide', label: 'Hide private data', icon: EyeOff, module: 'security' as ModuleId, intent: 'hide' }] : [])];
+  else if (only('image')) list = [{ id: 'edit', label: one ? 'Edit the photo' : 'Edit the photos', icon: SlidersHorizontal, module: 'imgworkshop', intent: 'photo' }, { id: 'cut', label: one ? 'Remove the background' : 'Remove the backgrounds', icon: Eraser, module: 'imgworkshop', intent: 'cut' }, convert, { id: 'pdf', label: 'Make a PDF', icon: Layers, module: 'images-pdf', intent: 'images-to-pdf' }, smaller, ...(one ? [{ id: 'hide', label: 'Hide private data', icon: EyeOff, module: 'security' as ModuleId, intent: 'hide' }, { id: 'code', label: 'Read a code in it', icon: ScanQrCode, module: 'qr' as ModuleId, intent: 'scan' }] : [])];
   else if (only('video')) list = [...(total > 40 * MB ? [smaller] : []), { id: 'sound', label: 'Take out the sound', icon: Music, module: 'converter', intent: 'mp3' }, convert, ...(total > 40 * MB ? [] : [smaller])];
   else if (only('audio')) list = [convert, smaller];
-  else if (only('document')) list = [convert, zip];
+  else if (only('document')) list = [convert, ...rows, zip];
   else list = [zip];
   // Heavy things are shared less gladly than made smaller first; a tool never proposes itself.
   return [...list, ...about, ...share, lock].filter((s, i, all) => s.module !== from && all.findIndex((x) => x.id === s.id) === i);

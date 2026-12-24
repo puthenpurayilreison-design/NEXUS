@@ -8,7 +8,7 @@ import { FilmPicker, type Picked } from './FilmPicker';
 import { ICONS } from './icons';
 import { Scene } from './Scene';
 import { coming, YEAR } from './school';
-import { CATEGORIES, dayText, emptyPlan, here, LOOKS, pictureOf, planOf, REMINDERS, type Category, type Count, type Plan } from './model';
+import { before, CATEGORIES, dayText, emptyPlan, here, LOOKS, pictureOf, planOf, REMINDERS, type Category, type Count, type Plan } from './model';
 
 const TITLE_HINT: Record<Category, string> = { birthday: 'Whose birthday is it?', movie: 'Title of the film', travel: 'Name of the trip', school: 'Test, holidays, last lesson…', anniversary: 'What do you celebrate?', personal: 'What are you waiting for?', custom: 'What are you waiting for?' };
 const DATE_NAME: Record<Category, string> = { birthday: 'Birthday', movie: 'Day it is out', travel: 'Departure', school: 'Day', anniversary: 'The first day', personal: 'Date', custom: 'Date' };
@@ -52,7 +52,7 @@ export const Editor: React.FC<{
     const plan = count ? planOf(count) : { ...emptyPlan(begin?.category ?? startIn), ...begin };
     start.current = begin ? '' : JSON.stringify(plan);
     setP(plan);
-    setAge(Boolean(count?.born));
+    setAge(Boolean(plan.born));
     // Only a new opening fills the form again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, count?.id]);
@@ -109,7 +109,8 @@ export const Editor: React.FC<{
         // The age is reckoned from the birthday itself: the year written there is the year of birth.
         born: p.category === 'birthday' && age ? p.date : null,
         film: p.category === 'movie' ? p.film : null,
-        stops: p.category === 'travel' ? p.stops.filter((s) => s.date) : [],
+        ends: p.repeat === 'none' ? null : p.ends,
+        stops: p.stops.filter((s) => s.date),
         zone: p.time ? p.zone : null,
       };
       const c = await nexusRpc<Count>('count_save', { id: count?.id ?? null, plan });
@@ -170,18 +171,19 @@ export const Editor: React.FC<{
             <span>{DATE_NAME[v.category]}</span>
             <input type="date" required min="1000-01-01" max="9000-12-31" value={v.date} onChange={(e) => put({ date: e.target.value })} data-testid="count-date" />
           </label>
-          <label className="pd-field">
+          {/* Not a label: with a button inside, a click on the word would press the button. */}
+          <div className="pd-field">
             <span>Time{v.time && <button type="button" className="vt-link" onClick={() => put({ time: null })}>Whole day</button>}</span>
-            <input type="time" value={v.time?.slice(0, 5) ?? ''} onChange={(e) => put({ time: e.target.value || null })} data-testid="count-time" />
+            <input type="time" aria-label="Time" value={v.time?.slice(0, 5) ?? ''} onChange={(e) => put({ time: e.target.value || null })} data-testid="count-time" />
             {!v.time && <small>Left empty, it counts to the start of the day.</small>}
-          </label>
+          </div>
           {v.category === 'birthday' && (
             <label className="nc-check" data-wide="true">
               <input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} data-testid="count-age" />
               <span>Show the age. The date above is the day of birth, with its year.</span>
             </label>
           )}
-          {v.category === 'travel' && (
+          {(v.category === 'travel' || v.stops.length > 0) && (
             <div className="pd-field nc-stops" data-wide="true">
               <span>
                 Other dates
@@ -211,6 +213,13 @@ export const Editor: React.FC<{
               <option value="yearly">Every year</option>
             </select>
           </label>
+          {v.repeat !== 'none' && (
+            <div className="pd-field">
+              <span>Until{v.ends && <button type="button" className="vt-link" onClick={() => put({ ends: null })}>Without end</button>}</span>
+              <input type="date" aria-label="Until" min={v.date} max="9000-12-31" value={v.ends ?? ''} onChange={(e) => put({ ends: e.target.value || null })} data-testid="count-ends" />
+              {!v.ends && <small>Left empty, it never stops coming back.</small>}
+            </div>
+          )}
           {v.time ? (
             <label className="pd-field">
               <span>Time zone</span>
@@ -219,7 +228,7 @@ export const Editor: React.FC<{
                 {ZONES.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
               </select>
             </label>
-          ) : <span />}
+          ) : v.repeat === 'none' && <span />}
           {v.category === 'school' && (
             <label className="pd-field" data-wide="true">
               <span>Lessons on</span>
@@ -233,9 +242,9 @@ export const Editor: React.FC<{
           <div className="pd-field" data-wide="true">
             <span>Remind me</span>
             <div className="nc-chips">
-              {REMINDERS.map((r) => {
-                const on = v.reminders.includes(r.m);
-                return <button key={r.m} type="button" aria-pressed={on} onClick={() => put({ reminders: on ? v.reminders.filter((m) => m !== r.m) : [...v.reminders, r.m] })}>{r.m === 0 && v.time ? 'At the time' : r.m ? `${r.label} before` : r.label}</button>;
+              {[...REMINDERS.map((r) => r.m), ...v.reminders.filter((m) => !REMINDERS.some((r) => r.m === m))].sort((a, b) => a - b).map((m) => {
+                const on = v.reminders.includes(m);
+                return <button key={m} type="button" aria-pressed={on} onClick={() => put({ reminders: on ? v.reminders.filter((x) => x !== m) : [...v.reminders, m] })}>{m ? `${before(m)} before` : v.time ? 'At the time' : 'On the day'}</button>;
               })}
             </div>
             <small>Told while NEXUS is open, or when you open it next.{v.time ? '' : ' At nine in the morning.'}</small>

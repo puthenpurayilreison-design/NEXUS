@@ -71,7 +71,7 @@ function itemsOf(lines: string[], what: What, bar: string): Item[] {
 /** What was written stays while another part or tool is open. */
 const kept = { what: 'text' as What, by: 'list' as 'list' | 'count', text: '', pattern: 'A-{01..12}', bar: 'code128', out: 'sheet' as 'sheet' | 'png' | 'svg', paper: '24', words: true, skip: 0 };
 
-export const Many: React.FC<{ style: Style; onStyle: (p: Partial<Style>) => void; notify: Notify }> = ({ style, onStyle, notify }) => {
+export const Many: React.FC<{ style: Style; onStyle: (p: Partial<Style>) => void; notify: Notify; given: File | null }> = ({ style, onStyle, notify, given }) => {
   const [k, setK] = useState(kept), put = (p: Partial<typeof kept>) => setK((x) => Object.assign(kept, { ...x, ...p }) && { ...kept });
   const [counted, setCounted] = useState<{ lines: string[]; error: string | null }>({ lines: [], error: null }), [shown, setShown] = useState<Look[]>([]), [state, setState] = useState<State>({ running: false }), [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null), name = useRef(''), table = useRef<{ rows: string[][]; text: string } | null>(null);
@@ -109,6 +109,9 @@ export const Many: React.FC<{ style: Style; onStyle: (p: Partial<Style>) => void
       put({ what, by: 'list', text });
     } catch (e: unknown) { notify(said(e, 'This table could not be read.'), 'error'); } finally { setBusy(false); }
   };
+  // A table that was dropped on the page, or came from another tool.
+  const seen = useRef<File | null>(null);
+  useEffect(() => { if (given && seen.current !== given) { seen.current = given; void open(given); } }, [given]); // eslint-disable-line react-hooks/exhaustive-deps
   /** The lines of a table that nobody has touched are put in the order of the other kind. */
   const choose = (what: What) => {
     const t = table.current;

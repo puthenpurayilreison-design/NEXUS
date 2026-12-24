@@ -5,7 +5,7 @@
 mod ask;
 mod memory;
 mod plain;
-mod words;
+pub(crate) mod words;
 
 pub use words::fold;
 

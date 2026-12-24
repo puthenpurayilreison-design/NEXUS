@@ -23,9 +23,9 @@ fi
 
 # --- python deps used by qr_real / fixtures ---
 python3 -m pip install --quiet --disable-pip-version-check \
-  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp pypdf zxing-cpp 2>/dev/null || \
+  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp pypdf zxing-cpp openpyxl icalendar recurring-ical-events 2>/dev/null || \
 python3 -m pip install --user --quiet --disable-pip-version-check \
-  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp pypdf zxing-cpp
+  pillow qrcode opencv-python-headless numpy cairosvg yt-dlp pypdf zxing-cpp openpyxl icalendar recurring-ical-events
 
 # --- fixtures (cv/ + fake site + slow root) ---
 bash "$REPO/scripts/ci/mkfixtures.sh" "$QA" || { echo "FIXTURES FAILED"; exit 91; }
@@ -186,9 +186,12 @@ run_suite wallet 1100 1
 unset NEXUS_DATA_DIR
 
 # 3. qr studio
+export NEXUS_WEB_TEST="127.0.0.1:4197"
 start_host 4173 "$QA/d-qr"
 run_suite qr_real 600
-run_suite qr_more 420
+run_suite qr_more 420 1
+run_suite calendars 300 1 fresh
+unset NEXUS_WEB_TEST
 
 # 4. media downloader (page + batch against the fake site)
 start_host 4173 "$QA/d-media"

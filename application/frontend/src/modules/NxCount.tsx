@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageTitle } from '../components/PageHead';
 import { motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, Copy, Hourglass, LayoutGrid, Maximize2, Pencil, Pin, PinOff, Plus, Rows3, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarArrowDown, CalendarArrowUp, CalendarDays, Copy, Hourglass, LayoutGrid, Maximize2, Pencil, Pin, PinOff, Plus, Rows3, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { nexusRpc } from '../api/client';
 import { ActionMenu, type MenuAction } from '../components/ActionMenu';
 import { ConfirmDialog, GlassButton, GlassModal, isDialogOpen } from '../components/GlassUI';
@@ -10,12 +10,14 @@ import { Group, Pick, Row, Stepper, SwitchRow } from '../components/Rows';
 import { Win } from '../components/Win';
 import { isMotionDisabled } from '../utils/motion';
 import { said, type Notify } from './files/JobList';
+import { usePageDrop } from './files/bench';
 import { Clock } from './count/Clock';
+import { asPlan, CalendarOut, DatesIn, type Found, type Written } from './count/Dates';
 import { Editor } from './count/Editor';
 import { ICONS } from './count/icons';
 import { TmdbSheet, TMDB_NOTICE } from './count/FilmPicker';
 import { Immersive } from './count/Immersive';
-import { CATEGORIES, countsChanged, dayText, everySecond, labelOf, left, stateOf, turnText, emptyPlan, type Category, type Count, type Plan, type Prefs, type Shelf } from './count/model';
+import { CATEGORIES, countsChanged, dayText, everySecond, labelOf, left, stateOf, turnText, untilText, emptyPlan, type Category, type Count, type Plan, type Prefs, type Shelf } from './count/model';
 import { systemState, tellSystem } from './count/reminders';
 import { quick } from './count/quick';
 import { partOf, Scene } from './count/Scene';
@@ -35,6 +37,9 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [system, setSystem] = useState(systemState);
   const [now, setNow] = useState(() => Date.now());
   const [begin, setBegin] = useState<Partial<Plan> | null>(null);
+  const [dates, setDates] = useState<{ file?: File; url?: string } | 'ask' | null>(null);
+  const [out, setOut] = useState<Written | null>(null);
+  const [over, setOver] = useState(false);
   const from = useRef<DOMRect | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -65,11 +70,18 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const counts = useMemo(() => shelf?.counts ?? [], [shelf]);
   useTilt(root, !still);
   useHandoff('count', (h) => {
+    if (h.files?.length) return setDates({ file: h.files[0] });
+    // A date out of a code: straight into the form.
+    if (h.intent === 'ics' && h.text) return void nexusRpc<{ found: Found[] }>('count_dates', { text: h.text }).then((r) => addNew(asPlan(r.found[0])), (e: unknown) => notify(said(e, 'This date could not be read.'), 'error'));
+    if (h.intent === 'dates') return setDates('ask');
     if (!h.intent?.startsWith('show:')) return;
     from.current = null;
     setFull(h.intent.slice(5));
   });
   const wish = useMemo(() => quick(find), [find]);
+  /** The address of a calendar, where a name would be. */
+  const feed = /^webcals?:\/\/\S+$|^https?:\/\/\S+(\.ics|\/ical\/)\S*$/i.test(find.trim()) ? find.trim() : null;
+  usePageDrop((dt) => { const f = Array.from(dt.files).find((x) => /\.(ics|ical|vcf|csv|tsv|xlsx?|xlsm|ods)$/i.test(x.name)); if (f) setDates({ file: f }); else notify('Drop a calendar (.ics), your contacts (.vcf) or a table with dates.', 'info'); }, (t) => setOver(t !== null));
 
   // The page is drawn again only when one of them begins, ends or comes near.
   useEffect(() => {
@@ -158,6 +170,13 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
       tell(wish.title, new Date(`${wish.date}T${wish.time ?? '00:00'}`).getTime());
     }
   };
+  const toCalendar = async (ids: string[] | null) => {
+    try {
+      setOut(await nexusRpc<Written>('count_calendar', ids ? { ids } : {}));
+    } catch (e: unknown) {
+      notify(said(e, 'The calendar could not be written.'), 'error');
+    }
+  };
   // N for a new one, / for the search, V for the other view: only when nobody is writing.
   const keys = useRef({ add: () => {}, view: () => {} });
   keys.current = { add: () => addNew(), view: () => void setPrefs({ view: prefs?.view === 'compact' ? 'cards' : 'compact' }) };
@@ -183,6 +202,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
       { id: 'full', label: 'Open large', icon: Maximize2, run: () => show(c.id, null) },
       { id: 'edit', label: 'Edit', icon: Pencil, run: () => setEditing({ count: c }) },
       { id: 'pin', label: c.pinned ? 'Unpin' : 'Pin to the top', icon: c.pinned ? PinOff : Pin, run: () => void run('count_pin', { id: c.id, on: !c.pinned }, 'It could not be pinned.') },
+      { id: 'calendar', label: 'Put it in a calendar', icon: CalendarArrowDown, run: () => void toCalendar([c.id]) },
       { id: 'copy', label: 'Duplicate', icon: Copy, run: () => void run('count_duplicate', { id: c.id }, 'It could not be copied.') },
       ...(i >= 0 && near(-1) ? [{ id: 'up', label: 'Move earlier', icon: ArrowUp, run: () => void put(c.id, up[i - 1].id) }] : []),
       ...(i >= 0 && near(1) ? [{ id: 'down', label: 'Move later', icon: ArrowDown, run: () => void put(c.id, up[i + 1].id) }] : []),
@@ -192,7 +212,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
 
   const card = (c: Count, lead = false) => {
     const Icon = ICONS[c.category];
-    const line = [turnText(c), c.place].filter(Boolean).join(' · ');
+    const line = [turnText(c), untilText(c), c.place].filter(Boolean).join(' · ');
     return (
       <motion.article
         key={c.id}
@@ -245,7 +265,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
       <li key={c.id} className="nc-line-row" data-cat={c.category} data-look={c.look || undefined} data-state={stateOf(c, now, prefs?.near_days ?? 7)} data-testid="count-row">
         <button type="button" onClick={(e) => show(c.id, e.currentTarget)}>
           <i className="nc-dot"><Icon className="w-[17px] h-[17px]" /></i>
-          <span><strong>{c.title}</strong><small>{[dayText(c), turnText(c), c.place].filter(Boolean).join(' · ')}</small></span>
+          <span><strong>{c.title}</strong><small>{[dayText(c), turnText(c), untilText(c), c.place].filter(Boolean).join(' · ')}</small></span>
           {c.pinned && <Pin className="w-3.5 h-3.5" aria-label="Pinned" />}
           <Clock c={c} />
         </button>
@@ -257,7 +277,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
   const n = counts.filter((c) => stateOf(c, now, 7) !== 'past').length;
   const compact = prefs?.view === 'compact';
   return (
-    <div className="nc" data-still={still} ref={root}>
+    <div className="nc" data-still={still} data-over={over || undefined} ref={root}>
       <Win
         testId="nx-count"
         left={<div><PageTitle id="count" /><p>{shelf ? (n ? `${n} ${n === 1 ? 'moment' : 'moments'} to wait for` : 'Your countdowns') : lost ? 'Your countdowns' : 'One moment'}</p></div>}
@@ -268,10 +288,21 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
           <>
             <button type="button" className="nx-win-do" aria-label="Add countdown" data-testid="count-add" disabled={!shelf} title="New countdown (N)" onClick={() => addNew()}><Plus size={16} /> <span>Add countdown</span></button>
             {counts.length > 0 && <button type="button" className="nx-icon-btn" aria-label={compact ? 'Show cards' : 'Show a list'} title={compact ? 'Show cards' : 'Show a list'} data-testid="count-view" onClick={() => void setPrefs({ view: compact ? 'cards' : 'compact' })}>{compact ? <LayoutGrid className="w-4 h-4" /> : <Rows3 className="w-4 h-4" />}</button>}
+            {shelf && <ActionMenu label="Calendar" icon={<CalendarDays className="w-4 h-4" />} testId="count-dates-menu" actions={[
+              { id: 'in', label: 'Take dates in', icon: CalendarArrowUp, run: () => setDates('ask') },
+              ...(n > 0 ? [{ id: 'out', label: 'All into a calendar file', icon: CalendarArrowDown, run: () => void toCalendar(null) }] : []),
+            ]} />}
             <button type="button" className="nx-icon-btn" aria-label="Options" title="Options" disabled={!shelf} data-testid="count-options" onClick={() => (setSystem(systemState()), setOptions(true))}><SlidersHorizontal className="w-4 h-4" /></button>
           </>
         }
       >
+        {feed && !wish && (
+          <div className="nc-wish" data-testid="count-feed">
+            <i className="nc-dot" data-cat="custom"><CalendarDays className="w-[17px] h-[17px]" /></i>
+            <span><strong>The address of a calendar</strong><small>{feed}</small></span>
+            <GlassButton size="sm" variant="primary" onClick={() => (setDates({ url: feed }), setFind(''))}>Read its dates</GlassButton>
+          </div>
+        )}
         {wish && (
           <div className="nc-wish" data-cat={wish.category} data-testid="count-wish">
             <i className="nc-dot">{React.createElement(ICONS[wish.category], { className: 'w-[17px] h-[17px]' })}</i>
@@ -294,6 +325,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
                 </button>
               ))}
             </div>
+            <button type="button" className="nc-first-in" data-testid="count-empty-dates" onClick={() => setDates('ask')}><CalendarDays size={17} /> Or take them from a calendar, your contacts or a table</button>
           </div>
         ) : (
           <div className="nc-body">
@@ -333,6 +365,8 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
         />
       )}
       {shown && <Immersive c={shown} dir={shelf!.dir} still={still} from={from.current} more={all.length > 1} onStep={step} onEdit={() => (setFull(null), setEditing({ count: shown }))} onClose={leave} />}
+      <DatesIn open={dates !== null} given={dates === 'ask' ? null : dates} notify={notify} onOne={(p) => addNew(p)} onClose={() => setDates(null)} onChanged={changed} />
+      <CalendarOut file={out} notify={notify} onClose={() => setOut(null)} />
       <TmdbSheet open={tmdb} hasKey={Boolean(shelf?.movies)} notify={notify} onClose={() => setTmdb(false)} onChanged={() => void load()} />
       <ConfirmDialog
         open={drop !== null}

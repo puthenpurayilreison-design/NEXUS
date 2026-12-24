@@ -181,6 +181,26 @@ pub fn next(
     None
 }
 
+/// The same, for something that stops coming back after `end`: once the last one is over, that one stays.
+pub fn next_until(
+    first: NaiveDate,
+    t: Option<NaiveTime>,
+    zone: Option<Tz>,
+    repeat: Repeat,
+    end: Option<NaiveDate>,
+    now_ms: i64,
+) -> Option<Coming> {
+    let c = next(first, t, zone, repeat, now_ms)?;
+    match end {
+        Some(e) if c.date > e => (0..c.n)
+            .rev()
+            .filter_map(|n| coming(first, t, zone, repeat, n))
+            .find(|x| x.date <= e)
+            .or_else(|| coming(first, t, zone, repeat, 0)),
+        _ => Some(c),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

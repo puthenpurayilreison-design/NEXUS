@@ -27,6 +27,8 @@ export interface Plan {
   time: string | null;
   zone: string | null;
   repeat: 'none' | 'daily' | 'week5' | 'week6' | 'weekly' | 'monthly' | 'yearly';
+  /** The last day on which it comes back. */
+  ends: string | null;
   note: string;
   place: string;
   born: string | null;
@@ -102,6 +104,14 @@ export const REMINDERS: { m: number; label: string }[] = [
 
 export const pictureOf = (dir: string, name: string | null | undefined): string | null => (name ? getFileUrl(`${dir}/${name}`, true) : null);
 
+/** "15 minutes", "2 hours", "3 days": also for reminders that came with a calendar. */
+export const before = (m: number): string => {
+  const known = REMINDERS.find((r) => r.m === m && m > 0);
+  if (known) return known.label;
+  const [v, u] = m % 1440 === 0 ? [m / 1440, 'day'] : m % 60 === 0 ? [m / 60, 'hour'] : [m, 'minute'];
+  return `${v} ${u}${v === 1 ? '' : 's'}`;
+};
+
 export type State = 'far' | 'near' | 'now' | 'past';
 export const stateOf = (c: Pick<Count, 'target_ms' | 'until_ms'>, now: number, nearDays: number): State =>
   now >= c.until_ms ? 'past' : now >= c.target_ms ? 'now' : c.target_ms - now <= nearDays * 86_400_000 ? 'near' : 'far';
@@ -130,6 +140,9 @@ export function dayText(c: Pick<Count, 'target_date' | 'time' | 'zone'>, long = 
   return [text, c.time?.slice(0, 5), c.zone && c.zone !== here() ? c.zone.split('/').pop()!.replace(/_/g, ' ') : null].filter(Boolean).join(' · ');
 }
 export const here = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** "until 5 Jun 2027", for something that stops coming back. */
+export const untilText = (c: Pick<Count, 'ends' | 'repeat'>): string | null => (c.ends && c.repeat !== 'none' ? `until ${dayText({ target_date: c.ends, time: null, zone: null })}` : null);
 
 export const ordinal = (n: number): string => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 export function turnText(c: Count): string | null {
@@ -188,6 +201,7 @@ export const emptyPlan = (category: Category): Plan => ({
   time: null,
   zone: null,
   repeat: category === 'birthday' || category === 'anniversary' ? 'yearly' : 'none',
+  ends: null,
   note: '',
   place: '',
   born: null,
@@ -201,6 +215,6 @@ export const emptyPlan = (category: Category): Plan => ({
 });
 /** Only what the user writes, out of a countdown as the engine sends it. */
 export const planOf = (c: Count): Plan => ({
-  title: c.title, category: c.category, date: c.date, time: c.time, zone: c.zone, repeat: c.repeat, note: c.note, place: c.place, born: c.born,
+  title: c.title, category: c.category, date: c.date, time: c.time, zone: c.zone, repeat: c.repeat, ends: c.ends, note: c.note, place: c.place, born: c.born,
   stops: c.stops, look: c.look, image: c.image, film: c.film, reminders: c.reminders, school_week: c.school_week, from_vault: c.from_vault,
 });

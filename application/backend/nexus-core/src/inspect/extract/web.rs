@@ -471,6 +471,28 @@ impl Visitor {
         Ok(out)
     }
 
+    /// A file whose address the person has, such as a calendar made to be read by programs.
+    pub async fn file(&self, asked: &str, most: usize) -> Result<Vec<u8>, Stop> {
+        let no = |t: String| Err(Stop::Failed(t));
+        let never = AtomicBool::new(false);
+        let mut u = self.guard.check(asked)?;
+        for _ in 0..6 {
+            let got = self.get(&u, most, Duration::ZERO, &never).await?;
+            match got.status {
+                200..=299 if got.cut => return no("This file is too large.".into()),
+                200..=299 => return Ok(got.body),
+                300..=399 => match to(&u, &got.headers) {
+                    Some(n) => u = self.guard.check(n.as_str())?,
+                    None => break,
+                },
+                401 | 403 => return no("The site does not give this file to everybody. Copy the address again, or save the file and open it here.".into()),
+                404 | 410 => return no("There is nothing at this address any more.".into()),
+                s => return no(format!("The site answered {s}.")),
+            }
+        }
+        no("This address leads to another one again and again.".into())
+    }
+
     /// `stage` hears what is being done, in a word: `robots`, `page`, `reading`.
     pub async fn look(&self, asked: &str, cancel: &AtomicBool, stage: &(dyn Fn(&'static str, &str) + Sync)) -> Result<Seen, Stop> {
         let t = Instant::now();

@@ -42,6 +42,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [scan, setScan] = useState<QrScanResult | null>(null);
   const [scanWrong, setScanWrong] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [table, setTable] = useState<File | null>(null);
   const [over, setOver] = useState(false);
   const [doubt, setDoubt] = useState<QrSafetyReport | null>(null);
   const lastDoubt = useRef<QrSafetyReport | null>(null);
@@ -52,7 +53,8 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [renaming, setRenaming] = useState<{ id: string; label: string } | null>(null);
   useHandoff('qr', (h) => {
     if (h.intent === 'many' || h.intent === 'scan') setTab(h.intent);
-    if (h.files?.length) void read(h.files[0]);
+    if (h.files?.length && h.intent === 'many') setTable(h.files[0]);
+    else if (h.files?.length) void read(h.files[0]);
     if (!h.text) return;
     const link = /^https?:\/\/\S+$/i.test(h.text);
     setTab('create');
@@ -167,7 +169,12 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
       setBusy(false);
     }
   }, []);
-  usePageDrop((dt) => void read(Array.from(dt.files).find((x) => x.type.startsWith('image/'))), (t) => setOver(t !== null));
+  usePageDrop((dt) => {
+    const all = Array.from(dt.files), sheet = all.find((x) => /\.(csv|tsv|xlsx|xlsm|xls|ods|txt)$/i.test(x.name)), picture = all.find((x) => x.type.startsWith('image/'));
+    if (picture) return void read(picture);
+    if (sheet) { setTab('many'); setTable(sheet); } else notify('Drop a picture of a code, or a table to make a code of each row.', 'info');
+    return undefined;
+  }, (t) => setOver(t !== null));
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       const file = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith('image/'));
@@ -314,7 +321,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
         </div>
       )}
 
-      {tab === 'many' && <Many style={style} onStyle={(part) => setStyle((s) => ({ ...s, ...part }))} notify={notify} />}
+      {tab === 'many' && <Many style={style} onStyle={(part) => setStyle((s) => ({ ...s, ...part }))} notify={notify} given={table} />}
 
       {tab === 'scan' && <Reader scan={scan} wrong={scanWrong} busy={busy} over={over} notify={notify} onScan={setScan} onWrong={setScanWrong} onPicture={(b) => void read(b)} onFollow={(p) => void follow(p)} onCopy={copy} />}
 
