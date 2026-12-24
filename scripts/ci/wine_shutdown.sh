@@ -144,7 +144,7 @@ grep -q 'null' /tmp/folder_no.json && advise "window_pick_folder returns null on
 
 echo "=== app_info version ==="
 python3 "$QA/rpc.py" 4192 app_info 2>&1 | head -c 400; echo
-V="1.0.$(grep -m1 "^version" "$QA/../../application/backend/Cargo.toml" | grep -oE "[0-9]+" | tail -1)"
+V="1.0.0.$(grep -m1 "^version" "$QA/../../application/backend/Cargo.toml" | grep -oE "[0-9]+" | tail -1)" # as people say it (nexus_core::VERSION)
 python3 "$QA/rpc.py" 4192 app_info 2>/dev/null | grep -qE "\"${V//./\\.}\"" && check "app_info reports $V" 0 || check "app_info reports $V" 1
 
 echo "=== cleanup ==="

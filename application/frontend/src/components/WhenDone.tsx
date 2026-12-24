@@ -15,12 +15,14 @@ const said = (e: unknown): string => (e instanceof Error ? e.message : 'That did
 export function useWhenDone(notify: Notify) {
   const power = usePower(), [can, setCan] = useState<Then[]>([]);
   useEffect(() => void abilities().then(setCan, () => undefined), []);
-  const ask = (then: Then) => void after(then).then(() => then !== 'nothing' && notify(`The computer ${WHAT[then].does} when everything is finished, a minute after the last thing.`, 'info'), (e) => notify(said(e), 'error'));
+  const ask = (then: Then) => after(then).then(() => then !== 'nothing' && notify(`The computer ${WHAT[then].does} when everything is finished, a minute after the last thing.`, 'info'), (e) => notify(said(e), 'error'));
   return { power, can, ask };
 }
 
 export const WhenDone: React.FC<{ on: boolean; notify: Notify }> = ({ on, notify }) => {
   const { items } = useActivity(), { power, can, ask } = useWhenDone(notify);
+  // The last thing may end while somebody is choosing: the menu stays, and the choice still holds.
+  const [open, setOpen] = useState(false), [asking, setAsking] = useState(false);
   const { then, phase, until, span } = power, armed = then !== 'nothing';
 
   // The last minute, and the question when somebody is still here, stand in the island until there is an answer.
@@ -40,7 +42,7 @@ export const WhenDone: React.FC<{ on: boolean; notify: Notify }> = ({ on, notify
     if (!on) notify(`${text}. ${title}${soon ? ' in one minute' : ''}.`, 'info');
   }, [armed, then, phase, until, span, on, notify]);
 
-  if (!can.length || (!armed && !items.length)) return null;
+  if (!can.length || !(armed || items.length || open || asking)) return null;
   const Icon = ICON[armed ? then : 'sleep'];
   return (
     <span className="nx-when" data-on={armed || undefined}>
@@ -49,7 +51,8 @@ export const WhenDone: React.FC<{ on: boolean; notify: Notify }> = ({ on, notify
         title="When everything is finished"
         testId="when-done"
         icon={<Icon className="w-4 h-4" />}
-        actions={(['nothing', ...can] as Then[]).map((t) => ({ id: t, label: WHAT[t].will, icon: t === then ? Check : ICON[t], on: t === then, run: () => ask(t) }))}
+        onOpen={setOpen}
+        actions={(['nothing', ...can] as Then[]).map((t) => ({ id: t, label: WHAT[t].will, icon: t === then ? Check : ICON[t], on: t === then, run: () => { setAsking(true); void ask(t).finally(() => setAsking(false)); } }))}
       />
     </span>
   );

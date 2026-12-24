@@ -23,13 +23,14 @@ const big = path.join(DIR, 'film grande.mp4');
 fs.closeSync(fs.openSync(big, 'w')); fs.truncateSync(big, 700 * 1024 * 1024);
 const prints = () => execFileSync('sh', ['-c', `cd "${DIR}" && find "Vacanze è qui" foto.png -type f -exec sha256sum {} + | sort`]).toString(), before = prints();
 const BODY = Buffer.alloc(900_000, 7);
+let hold = false; // the second half only comes when the test says so: how fast this computer is does not matter
 const slow = http.createServer((q, r) => {
   const a = Number(/bytes=(\d+)/.exec(q.headers.range ?? '')?.[1] ?? 0), part = BODY.subarray(a);
   r.writeHead(q.headers.range ? 206 : 200, { 'content-type': 'application/octet-stream', 'content-length': part.length, 'accept-ranges': 'bytes', ...(q.headers.range ? { 'content-range': `bytes ${a}-${BODY.length - 1}/${BODY.length}` } : {}) });
   if (q.method === 'HEAD') return r.end();
   const speed = Number(new URL(q.url, 'http://x').searchParams.get('kb') ?? 200) * 1024;
   let i = 0;
-  const t = setInterval(() => { if (r.destroyed || i >= part.length) { clearInterval(t); return void r.end(); } r.write(part.subarray(i, i + speed / 10)); i += speed / 10; }, 100);
+  const t = setInterval(() => { if (hold && a + i > BODY.length / 2 && !r.destroyed) return; if (r.destroyed || i >= part.length) { clearInterval(t); return void r.end(); } r.write(part.subarray(i, i + speed / 10)); i += speed / 10; }, 100);
   return undefined;
 }).listen(0, '127.0.0.1');
 await new Promise((k) => slow.once('listening', k));
@@ -138,16 +139,28 @@ await p.goto(`${BASE}/#home`);
 await soon(async () => (await module(p)) === 'home');
 await rpc('power_after', { then: 'nothing' });
 ok('nothing runs: the moon is not there', (await p.getByTestId('when-done').count()) === 0);
-await get('nx-around-1.bin', 260);
-await p.getByTestId('when-done').waitFor({ timeout: 9000 });
+hold = true;
+await get('nx-around-1.bin', 900);
 await p.getByTestId('when-done').click();
 await p.getByTestId('when-done-off').click();
 ok('chosen while a download runs', await soon(async () => (await power()).then === 'off'));
 ok('it waits for the end', (await power()).phase === 'working' && done() === null);
-ok('then the minute stands in the island', await soon(async () => (await power()).phase === 'soon', 15000) && (await said('turns off')));
+hold = false;
+ok('then the minute stands in the island', await soon(async () => (await power()).phase === 'soon', 30000) && (await said('turns off')));
 await p.getByRole('button', { name: 'Not now' }).first().click();
 ok('no is no', await soon(async () => (await power()).then === 'nothing')); await p.waitForTimeout(10500); // longer than the pretended minute (NEXUS_POWER_WAIT)
 ok('and nothing happened', done() === null);
+// The last thing ends while somebody is still choosing: the menu stays, and the choice is about that one.
+hold = true;
+await get('nx-around-4.bin', 900);
+await p.getByTestId('when-done').click(); await p.getByTestId('when-done-off').waitFor();
+hold = false;
+await soon(async () => !(await rpc('power_state')).working, 30000); await p.waitForTimeout(2500);
+ok('the menu does not go away under the hand', await p.getByTestId('when-done-off').isVisible());
+await p.getByTestId('when-done-off').click();
+ok('chosen a moment too late, it still holds', await soon(async () => (await power()).phase === 'soon', 20000) && (await said('turns off')));
+await p.getByRole('button', { name: 'Not now' }).first().click();
+ok('and the moon is gone with it', await soon(async () => (await power()).then === 'nothing' && (await p.getByTestId('when-done').count()) === 0));
 await rpc('power_after', { then: 'sleep' });
 await get('nx-around-2.bin', 900);
 tell('touch.txt', '0');

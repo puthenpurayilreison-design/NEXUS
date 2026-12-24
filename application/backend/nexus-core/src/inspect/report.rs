@@ -135,7 +135,7 @@ pub fn as_json(pages: &[Page], values: bool, at: &str) -> Value {
             v
         })
         .collect();
-    json!({"made_by": format!("NEXUS {}", env!("CARGO_PKG_VERSION")), "at": at, "values_included": values, "files": list})
+    json!({"made_by": format!("NEXUS {}", crate::VERSION), "at": at, "values_included": values, "files": list})
 }
 
 pub fn as_rows(pages: &[Page], values: bool) -> Vec<Vec<String>> {
@@ -161,7 +161,7 @@ fn size(n: u64) -> String {
 }
 
 pub fn as_text(pages: &[Page], values: bool, at: &str) -> String {
-    let mut o = format!("NEXUS Security - report\nMade on {at} with NEXUS {}\n", env!("CARGO_PKG_VERSION"));
+    let mut o = format!("NEXUS Security - report\nMade on {at} with NEXUS {}\n", crate::VERSION);
     if !values {
         o.push_str("The values are left out: this report says what is in the files, not what it says.\n");
     }
@@ -253,7 +253,7 @@ pub fn as_html(pages: &[Page], values: bool, at: &str) -> String {
         pages.len(),
         if pages.len() == 1 { "file" } else { "files" },
         esc(at),
-        env!("CARGO_PKG_VERSION")
+        crate::VERSION
     );
     if !values {
         o.push_str("<p class=\"soft\">The values are left out: this report says what is in the files, not what it says.</p>");

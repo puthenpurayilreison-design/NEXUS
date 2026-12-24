@@ -109,6 +109,10 @@ impl TempNumberManager {
                     return;
                 }
                 tokio::time::sleep(every()).await;
+                // Stopped meanwhile: the site is not asked once more for nothing.
+                if me.waiting(|w| w.turn != turn || !w.on) {
+                    return;
+                }
             }
         });
         Ok(state)

@@ -301,6 +301,10 @@ Se un test cerca un testo che hai cambiato apposta, correggi il test.
 
 **Un test guarda finché la cosa c'è (`soon`), non aspetta un tempo.** Su GitHub ogni immagine può metterci dieci volte tanto: un'animazione è ancora a metà dopo un secondo, e un testo dentro `content-visibility` ha gli a capo solo dopo la prima immagine.
 
+**Quello che deve durare fino a un certo punto lo ferma il test, non il tempo.** Un download finto di tre secondi è già finito quando un computer lento arriva a premere il pulsante che c'è solo mentre scarica: il server del test tiene la seconda metà (`hold` in `around` e `dl_more`) finché serve.
+
+**Queste prove le fa solo la release:** la finestra in Wine (`scripts/ci/wine_shutdown.sh`), `ai_widgets`, `island`, `media_extras`, `tidy`. Se hai toccato quello che guardano (il numero che l'app dice di sé, l'isola, le regole degli strumenti dell'AI), guardale prima di `./nexus release`.
+
 **FFmpeg non è uno solo.** Su Windows NEXUS mette quello di oggi (`ffmpeg-master-latest` di yt-dlp), su Ubuntu ce n'è uno più vecchio, e a volte capiscono la stessa riga in due modi (`-pass 2` senza `:v` ferma quello nuovo). Per provare con quello di Windows: l'archivio `linux64` della stessa pagina, con `ffmpeg` e `ffprobe` in `/var/tmp/toolchain/bin/`, che viene prima di quello del sistema.
 
 ## 7. Regole

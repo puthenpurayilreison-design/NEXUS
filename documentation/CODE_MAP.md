@@ -347,7 +347,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | File | Lines | What it is |
 |---|---:|---|
 | `AboutModal.tsx` | 120 | The credits: a film in four parts through space, with its controls. |
-| `ActionMenu.tsx` | 223 | The "more" button of a row. |
+| `ActionMenu.tsx` | 226 | The "more" button of a row. |
 | `ActivityRing.tsx` | 34 | A ring like the Activity rings on a Mac or an Apple Watch, made for NEXUS: a soft track, a gradient arc with round ends that fills on a spring, and the end of the arc a little brighter so the direction reads at a glance. |
 | `AiMarkdown.tsx` | 1219 | The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. |
 | `AiOrb.tsx` | 35 | Ribbons of light that turn slowly around the sphere, and faster while it thinks. |
@@ -386,7 +386,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `Spotlight.tsx` | 273 | Ctrl+K. Everything is reachable without the mouse: arrows move, Enter opens. |
 | `Tips.tsx` | 101 | One small label for every element with a `title`. |
 | `Waveform.tsx` | 51 | The sound itself, drawn: loud and quiet as they are in the file. |
-| `WhenDone.tsx` | 57 | Beside the bell while something runs: what the computer does when everything is finished. |
+| `WhenDone.tsx` | 60 | Beside the bell while something runs: what the computer does when everything is finished. |
 | `Win.tsx` | 18 | A page that is one window, like Mail or Passwords on a Mac: a bar with the controls, then the panes. |
 | `WindowLights.tsx` | 42 | True in the NEXUS window of Windows, where the buttons can move the window. |
 
@@ -663,7 +663,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `inspect/text.rs` | 324 | Text, web pages, drawings and code: how it is written, who says to have written it, and what cannot be seen in it. |
 | `inspect/tiff.rs` | 445 | Takes fields out of a block of camera data (EXIF, or a TIFF and the raw photos made like one) without moving anything else: the entry disappears from its list and its bytes become zeros. |
 | `inspect/xmp.rs` | 359 | XMP: the sheet of paper that programs keep inside pictures, PDFs and films. |
-| `lib.rs` | 3674 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 3675 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live_record.rs` | 682 | NEXUS LIVE, with FFmpeg: a channel filmed now or when a programme begins, as it comes and without encoding it again; and a channel handed to the page in the one form every browser plays, when its own  |
 | `live.rs` | 2952 | NEXUS LIVE — Part B. |
 | `logging.rs` | 122 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
@@ -698,7 +698,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `photo.rs` | 534 | Image Editor › Photo: light, colour, filters and crop of a photo. |
 | `pictures.rs` | 1144 | opening a picture the way it is meant to be seen. |
 | `play.rs` | 183 | While a game fills the screen NEXUS steps back. |
-| `power.rs` | 488 | The computer while NEXUS works. |
+| `power.rs` | 514 | The computer while NEXUS works. |
 | `programs/tests.rs` | 61 |  |
 | `programs.rs` | 256 | PC Analyzer: one running program, closed the way its own cross does it, or ended when it no longer listens. |
 | `qr/bars.rs` | 356 | Bar codes. The ones of shops (EAN), of cartons (ITF-14), of pallets (GS1-128) and the free one (Code 128), with their check digit counted here; and everything that is no QR code but comes before a cam |
@@ -739,7 +739,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `tempnumber/models.rs` | 168 | TEMP NUMBER — free public-SMS aggregator DTOs. |
 | `tempnumber/sources.rs` | 682 | TEMP NUMBER — free public SMS sources (adapters). |
 | `tempnumber/tests.rs` | 1066 | Temp Number (free public-SMS aggregator) tests — mock sources, no real network. |
-| `tempnumber/wait.rs` | 134 | Waiting for one message among those for everybody else. |
+| `tempnumber/wait.rs` | 138 | Waiting for one message among those for everybody else. |
 | `transfers/jobs.rs` | 446 | Persistent transfer jobs; live counters and cancellation handles are process-local. |
 | `transfers/parcel.rs` | 206 | One file out of many: a ZIP of what was chosen or, with a password, one locked file (`security.rs`: any browser opens it, and nobody on the way can read it, not even the names). |
 | `transfers.rs` | 456 | Streaming file delivery to Litterbox and Pixeldrain; no credentials in transfer records. |
@@ -774,7 +774,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `access.mjs` | 53 | What the system can ask for: less transparency, more contrast, the high-contrast colours of Windows, and no button inside another button. |
 | `ai_widgets.mjs` | 98 | NEXUS AI widgets: an answer with every widget, one with broken JSON and one with a wrong shape. |
 | `analyzer.mjs` | 27 | PC Analyzer and the graphics tile of Home with a laptop that has two cards (made-up readings). |
-| `around.mjs` | 230 | The computer around NEXUS: files sent to it from outside, what was copied elsewhere, paste anywhere, the keys that open it, the computer that goes off when everything is finished, and a game that fills the screen. |
+| `around.mjs` | 243 | The computer around NEXUS: files sent to it from outside, what was copied elsewhere, paste anywhere, the keys that open it, the computer that goes off when everything is finished, and a game that fills the screen. |
 | `art.py` | 52 | round covers for songs |
 | `audit.mjs` | 39 | Helper of the tests |
 | `bars.mjs` | 22 | The bar at the top of every page: nothing in it lies on its neighbour, at any width. |
@@ -800,7 +800,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `demo_data.mjs` | 97 | Made-up answers for mail, numbers, TV and chat. |
 | `demo_record.mjs` | 27 | Writes demo_answers.json: what a fresh NEXUS answers to every page. |
 | `demo_security.mjs` | 31 | The answers of NEXUS Security for the demo, asked once of the real engine with the files of files.mjs, whose data belong to nobody. |
-| `dl_more.mjs` | 47 | Download Manager: every file of a page, a line that breaks and comes back, a busy server, a folder of one's own, which one is next. |
+| `dl_more.mjs` | 48 | Download Manager: every file of a page, a line that breaks and comes back, a busy server, a folder of one's own, which one is next. |
 | `dl_real.mjs` | 31 | browser button |
 | `documents.mjs` | 255 | Private Vault › DOCUMENTS through the real engine: new documents with pictures and a PDF, facts, zoom, order, replace, remove, search, groups, expiry, the countdown it may make, export with its warnin |
 | `drops.mjs` | 27 | A file or a link let go on any page: the page that takes files takes them, everywhere else NEXUS asks what to do, and the browser never opens the file in place of NEXUS. |
@@ -1268,4 +1268,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-748 files, 217,958 lines. Made from the code of version 1.0.0.73.
+748 files, 218,009 lines. Made from the code of version 1.0.0.73.

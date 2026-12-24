@@ -839,8 +839,9 @@ impl NexusEngine {
 
     fn one_look(&self, turn: u64) {
         let Ok(s) = self.settings.get() else { return };
-        power::stay_awake(s.keep_awake && self.is_working());
-        if let Err(e) = self.power.tick(self.power.is_asked() && self.is_unfinished()) {
+        let working = self.is_working();
+        power::stay_awake(s.keep_awake && working);
+        if let Err(e) = self.power.tick(working || (self.power.is_asked() && self.is_unfinished())) {
             self.logger.error("power", &e.said());
             let _ = self.db.push_notification("error", "core", "The computer stayed on", &e.said());
             let _ = self.around.send(json!({ "type": "around", "event": "power_failed", "said": e.said() }));

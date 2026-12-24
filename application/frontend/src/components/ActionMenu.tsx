@@ -22,7 +22,7 @@ export interface MenuAction {
  * The "more" button of a row. The list opens in front of everything, so it is
  * never cut by a scrolling box, and works with the arrow keys.
  */
-export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; className?: string; testId?: string; icon?: React.ReactNode; off?: boolean; title?: string }> = ({
+export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; className?: string; testId?: string; icon?: React.ReactNode; off?: boolean; title?: string; onOpen?: (open: boolean) => void }> = ({
   label,
   actions,
   className = '',
@@ -30,8 +30,11 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
   icon,
   off,
   title,
+  onOpen,
 }) => {
   const [open, setOpen] = useState(false);
+  // For a button that is only there now and then: its menu does not go away from under the hand.
+  useEffect(() => onOpen?.(open), [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: 0, top: 0, up: false });

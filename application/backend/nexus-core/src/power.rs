@@ -17,6 +17,8 @@ const SETTLED: Duration = Duration::from_secs(6);
 const WARNING: Duration = Duration::from_secs(60);
 /// Who has not touched the computer for this long is not in front of it.
 const AWAY: Duration = Duration::from_secs(45);
+/// Asked for this soon after the last thing, that was the one meant: nothing else is waited for.
+const LATELY: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -57,15 +59,22 @@ struct Watch {
     worked: bool,
     quiet: Option<Instant>,
     until: Option<Instant>,
+    /// When something was last at work, also when nobody had asked yet.
+    last: Option<Instant>,
 }
 
 impl Watch {
-    fn ask(&mut self, then: Then) {
-        *self = Self { then, phase: if then == Then::Nothing { Phase::Idle } else { Phase::Working }, ..Self::default() };
+    /// Chosen in the very second in which the last download ended, it used to wait all night for another one.
+    fn ask(&mut self, then: Then, now: Instant) {
+        let worked = self.last.is_some_and(|l| now.duration_since(l) < LATELY);
+        *self = Self { then, phase: if then == Then::Nothing { Phase::Idle } else { Phase::Working }, worked, last: self.last, ..Self::default() };
     }
 
     /// `touched`: how long ago somebody last used the computer, where the system tells.
     fn step(&mut self, now: Instant, busy: bool, touched: Option<Duration>, warning: Duration) -> Say {
+        if busy {
+            self.last = Some(now);
+        }
         if self.then == Then::Nothing {
             return Say::Nothing;
         }
@@ -145,7 +154,7 @@ impl Power {
                 _ => "NEXUS cannot do this on this computer.",
             }.into()));
         }
-        self.watch().ask(then);
+        self.watch().ask(then, Instant::now());
         Ok(self.told())
     }
 
@@ -155,7 +164,8 @@ impl Power {
         if then == Then::Nothing {
             return Err(NexusError::Validation("Nothing was asked for.".into()));
         }
-        self.watch().ask(Then::Nothing);
+        // As after the minute: what worked before is over with it.
+        *self.watch() = Watch::default();
         carry_out(then)?;
         Ok(self.told())
     }
@@ -421,7 +431,7 @@ mod tests {
         let mut w = Watch::default();
         let t = Instant::now();
         assert!(run(&mut w, t, 200, |_| false, |_| None).is_empty(), "nobody asked");
-        w.ask(Then::Sleep);
+        w.ask(Then::Sleep, Instant::now());
         // Two files, with a moment of nothing between them.
         let said = run(&mut w, t, 300, |s| s < 20 || (24..40).contains(&s), |_| None);
         assert_eq!(said, [(46, Say::Changed, Phase::Soon), (106, Say::Now(Then::Sleep), Phase::Idle)]);
@@ -431,16 +441,32 @@ mod tests {
     #[test]
     fn it_waits_for_the_first_thing() {
         let mut w = Watch::default();
-        w.ask(Then::Off);
+        w.ask(Then::Off, Instant::now());
         let t = Instant::now();
         assert!(run(&mut w, t, 3600, |_| false, |_| None).is_empty(), "nothing has begun: nothing can be finished");
         assert_eq!(w.phase, Phase::Working);
     }
 
     #[test]
+    fn chosen_while_the_last_thing_was_ending() {
+        let (mut w, t) = (Watch::default(), Instant::now());
+        // Nobody had asked yet, and the last second at work was the tenth.
+        assert!(run(&mut w, t, 13, |s| s < 10, |_| None).is_empty());
+        w.ask(Then::Off, t + S * 13);
+        assert_eq!(run(&mut w, t + S * 13, 100, |_| false, |_| None), [(6, Say::Changed, Phase::Soon), (66, Say::Now(Then::Off), Phase::Idle)]);
+        // What ended long ago is not what was meant, and after it was carried out nothing is remembered.
+        w.ask(Then::Sleep, t + S * 114);
+        assert!(run(&mut w, t + S * 114, 600, |_| false, |_| None).is_empty());
+        w.ask(Then::Nothing, t + S * 714);
+        run(&mut w, t + S * 714, 5, |_| true, |_| None);
+        w.ask(Then::Sleep, t + S * 900);
+        assert!(run(&mut w, t + S * 900, 600, |_| false, |_| None).is_empty());
+    }
+
+    #[test]
     fn new_work_calls_it_off_and_the_end_begins_again() {
         let mut w = Watch::default();
-        w.ask(Then::Off);
+        w.ask(Then::Off, Instant::now());
         let said = run(&mut w, Instant::now(), 300, |s| s < 5 || (50..60).contains(&s), |_| None);
         assert_eq!(said, [(11, Say::Changed, Phase::Soon), (50, Say::Changed, Phase::Working), (66, Say::Changed, Phase::Soon), (126, Say::Now(Then::Off), Phase::Idle)]);
     }
@@ -448,7 +474,7 @@ mod tests {
     #[test]
     fn never_under_the_hands_of_who_uses_it() {
         let mut w = Watch::default();
-        w.ask(Then::Off);
+        w.ask(Then::Off, Instant::now());
         // Somebody types until second 400, then leaves; at 470 the mouse is moved once.
         let touched = |s: u32| Some(if s < 400 { Duration::ZERO } else if s < 470 { S * (s - 400) } else { S * (s - 470) });
         let said = run(&mut w, Instant::now(), 700, |s| s < 5, touched);
@@ -466,7 +492,7 @@ mod tests {
         let (tx, mut rx) = tokio::sync::broadcast::channel(8);
         let p = Power::new(tx);
         assert_eq!(p.note(), None);
-        p.watch().ask(Then::Off);
+        p.watch().ask(Then::Off, Instant::now());
         assert_eq!(p.note().unwrap()["then"], "off");
         assert!(p.is_asked());
         p.after(Then::Nothing).unwrap();
@@ -477,11 +503,11 @@ mod tests {
     #[test]
     fn no_is_no() {
         let mut w = Watch::default();
-        w.ask(Then::Off);
+        w.ask(Then::Off, Instant::now());
         let t = Instant::now();
         run(&mut w, t, 30, |s| s < 5, |_| None);
         assert_eq!(w.phase, Phase::Soon);
-        w.ask(Then::Nothing);
+        w.ask(Then::Nothing, Instant::now());
         assert!(run(&mut w, t + S * 30, 300, |_| false, |_| None).is_empty());
     }
 }

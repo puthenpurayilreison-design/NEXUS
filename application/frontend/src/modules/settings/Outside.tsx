@@ -75,7 +75,7 @@ export const Outside: React.FC<{ settings: AppSettings; change: (p: Partial<AppS
         <SwitchRow title="Keep the computer awake" note="Until downloads, conversions and the rest are finished. The screen may go dark." on={settings.keep_awake !== false} onChange={(keep_awake) => change({ keep_awake })} testId="settings-awake" />
         {can.length > 0 && (
           <Row title="When everything is finished" note="For this time only, a minute after the last thing. It waits while you use the computer.">
-            <Pick aria-label="When everything is finished" testId="settings-when-done" value={power.then} onChange={(e) => ask(e.target.value as Then)}>
+            <Pick aria-label="When everything is finished" testId="settings-when-done" value={power.then} onChange={(e) => void ask(e.target.value as Then)}>
               {(['nothing', ...can] as Then[]).map((t) => <option key={t} value={t}>{WHAT[t].will}</option>)}
             </Pick>
           </Row>
