@@ -428,8 +428,9 @@ jobs:
           path: documentation/screenshots/current/*.png
           if-no-files-found: warn
 
+  # Only when every test is green: two hundred megabytes of a version that is not good stay in the history for ever.
   collect:
-    needs: [build-linux, build-windows, official-shots]
+    needs: [build-linux, build-windows, official-shots, engine-tests-linux, engine-tests-windows, browser-e2e, wine-final]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

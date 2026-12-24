@@ -815,10 +815,10 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `hard.mjs` | 60 | Every page with data that is right but awkward: very long names without a space, letters that go from right to left, emoji, enormous numbers, empty texts. |
 | `humanizer.mjs` | 79 | English/Italian edits go through the real local-model client. |
 | `imgworkshop.mjs` | 112 | NEXUS ImgWorkshop through the real host: the background of a made-up photo goes away with the real model (shipped in the app, no internet), the slider, export, the cutout sent to Poster Studio; there  |
-| `island.mjs` | 40 | The island: first its engine alone with a clock of our own, then the real page. |
+| `island.mjs` | 42 | The island: first its engine alone with a clock of our own, then the real page. |
 | `jelly.mjs` | 2 | Helper of the tests |
 | `leaks.mjs` | 15 | Does NEXUS grow when it is used for hours? |
-| `lib.mjs` | 52 | SLOW=8: every page on a processor eight times slower, like the worst computer of GitHub. |
+| `lib.mjs` | 53 | SLOW=8: every page on a processor eight times slower, like the worst computer of GitHub. |
 | `live.mjs` | 49 | NEXUS LIVE against a made-up provider (mock_tv.mjs): plays what the page can play and, through the engine, what it cannot; two channels beside each other; the small window over other tools; the timer; |
 | `living.mjs` | 66 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
 | `look.mjs` | 16 | Pages with made-up data. |
@@ -946,7 +946,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `check.yml` | 277 | The quick control, on every push. |
 | `pages.yml` | 28 | Publish only the recipient page; file metadata is never part of this site. |
-| `release.yml` | 572 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
+| `release.yml` | 573 | Runs only when the message of the last commit has [release]: ./nexus release "..." Tests everything, builds the packages and commits them to the same branch, then writes the result on ci-reports (./nexus wait). |
 | `warm.yml` | 35 | Keeps the compiled engine ready on main, so that the check of a new branch does not wait for Rust. |
 | `windows-tools.yml` | 57 | The commands that Antigravity uses on a Windows PC, tried on a real Windows from PowerShell: doctor, setup, find, check, demo. |
 | `windows.yml` | 50 | The Windows half of NEXUS on a real Windows: it compiles, its window talks to the system, and the tests of the engine pass there too. |
@@ -1268,4 +1268,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-748 files, 218,013 lines. Made from the code of version 1.0.0.73.
+748 files, 218,017 lines. Made from the code of version 1.0.0.73.
