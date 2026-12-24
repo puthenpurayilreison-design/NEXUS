@@ -1,26 +1,26 @@
 /* The smoothness test fills the window, so that what is counted is what NEXUS really draws. */
-.sm { position: fixed; inset: 0; z-index: 320; }
-.sm[data-step='pages'] { pointer-events: none; }
-.sm-stage { position: absolute; inset: 0; overflow: hidden; background: var(--solid-canvas, var(--solid-card-bg)); }
-.sm-stage::before { content: ''; position: absolute; inset: -20%; background: radial-gradient(circle at 24% 28%, color-mix(in srgb, var(--nexus-accent) 42%, transparent), transparent 46%), radial-gradient(circle at 78% 66%, color-mix(in srgb, #a855f7 34%, transparent), transparent 48%), radial-gradient(circle at 52% 92%, color-mix(in srgb, #10b981 26%, transparent), transparent 44%); }
-.sm-list { position: absolute; inset: 0; overflow: hidden; display: grid; gap: 10px; align-content: start; justify-content: center; grid-template-columns: minmax(0, 760px); padding: 40px 20px 200px; }
-.sm-row { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 16px; border-radius: var(--r-lg); }
-.sm-row span { flex: 1; min-width: 0; }
-.sm-row :is(strong, small) { display: block; }
-.sm-row strong { font-size: var(--t-4); font-weight: 600; }
-.sm-row :is(small, em) { font-size: var(--t-3); font-style: normal; color: var(--text-muted); }
-.sm-panes { position: absolute; inset: 0; }
-.sm-pane { position: absolute; left: calc(50% - 170px); top: calc(50% - 90px); width: 340px; min-height: 180px; padding: 22px; border-radius: var(--r-xl, 24px); will-change: transform; }
-.sm-pane strong { font-size: var(--t-6); }
-.sm-pane p { margin-top: 8px; font-size: var(--t-4); line-height: 1.5; color: var(--text-secondary); }
-.sm-depth { position: absolute; inset: 6% 10% 16%; }
-.sm-bar { position: absolute; left: 50%; bottom: 28px; display: flex; align-items: center; gap: 16px; width: min(440px, calc(100vw - 32px)); padding: 12px 14px 12px 18px; border-radius: var(--r-full); translate: -50% 0; pointer-events: auto; }
-.sm-bar p { flex: 1; min-width: 0; }
-.sm-bar strong { display: block; font-size: var(--t-4); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sm-bar small { font-size: var(--t-3); color: var(--text-muted); }
-.sm-dots { display: flex; gap: 5px; }
-.sm-dots i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--text-primary) 20%, transparent); transition: background-color var(--d-2); }
-.sm-dots i[data-on] { background: var(--nexus-accent); }
+.smt { position: fixed; inset: 0; z-index: 320; }
+.smt[data-step='pages'] { pointer-events: none; }
+.smt-stage { position: absolute; inset: 0; overflow: hidden; background: var(--solid-canvas, var(--solid-card-bg)); }
+.smt-stage::before { content: ''; position: absolute; inset: -20%; background: radial-gradient(circle at 24% 28%, color-mix(in srgb, var(--nexus-accent) 42%, transparent), transparent 46%), radial-gradient(circle at 78% 66%, color-mix(in srgb, #a855f7 34%, transparent), transparent 48%), radial-gradient(circle at 52% 92%, color-mix(in srgb, #10b981 26%, transparent), transparent 44%); }
+.smt-list { position: absolute; inset: 0; overflow: hidden; display: grid; gap: 10px; align-content: start; justify-content: center; grid-template-columns: minmax(0, 760px); padding: 40px 20px 200px; }
+.smt-row { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 16px; border-radius: var(--r-lg); }
+.smt-row span { flex: 1; min-width: 0; }
+.smt-row :is(strong, small) { display: block; }
+.smt-row strong { font-size: var(--t-4); font-weight: 600; }
+.smt-row :is(small, em) { font-size: var(--t-3); font-style: normal; color: var(--text-muted); }
+.smt-panes { position: absolute; inset: 0; }
+.smt-pane { position: absolute; left: calc(50% - 170px); top: calc(50% - 90px); width: 340px; min-height: 180px; padding: 22px; border-radius: var(--r-xl, 24px); will-change: transform; }
+.smt-pane strong { font-size: var(--t-6); }
+.smt-pane p { margin-top: 8px; font-size: var(--t-4); line-height: 1.5; color: var(--text-secondary); }
+.smt-depth { position: absolute; inset: 6% 10% 16%; }
+.smt-bar { position: absolute; left: 50%; bottom: 28px; display: flex; align-items: center; gap: 16px; width: min(440px, calc(100vw - 32px)); padding: 12px 14px 12px 18px; border-radius: var(--r-full); translate: -50% 0; pointer-events: auto; }
+.smt-bar p { flex: 1; min-width: 0; }
+.smt-bar strong { display: block; font-size: var(--t-4); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.smt-bar small { font-size: var(--t-3); color: var(--text-muted); }
+.smt-dots { display: flex; gap: 5px; }
+.smt-dots i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--text-primary) 20%, transparent); transition: background-color var(--d-2); }
+.smt-dots i[data-on] { background: var(--nexus-accent); }
 
 /* ---- the answer, in Settings ---- */
 .sr-head { display: flex; align-items: center; gap: 20px; padding: 20px; }

@@ -51,6 +51,8 @@ export const OPEN_SOURCE: { name: string; does: string; license: string }[] = [
   { name: 'OpenStreetMap', does: 'Streets and addresses, when you ask for them', license: 'ODbL' },
   { name: 'C2PA', does: 'Who may seal pictures and films', license: 'CC BY 4.0' },
   { name: 'Open-Meteo', does: 'The weather on Home', license: 'CC BY 4.0' },
+  { name: 'FSRS', does: 'When a question of Study comes back', license: 'MIT' },
+  { name: 'Have I Been Pwned', does: 'Known leaks, when you ask', license: 'CC BY 4.0' },
   { name: 'React', does: 'The window you are looking at', license: 'MIT' },
   { name: 'Tokio and axum', does: 'The engine underneath', license: 'MIT' },
   { name: 'Lucide', does: 'The icons', license: 'ISC' },

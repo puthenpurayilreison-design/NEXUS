@@ -94,7 +94,9 @@ html.nexus-touch .cl-inside li .nx-icon-btn { opacity: 1; }
 
 /* ---- X-Ray ---- */
 .cl-places { display: flex; flex-wrap: wrap; gap: 8px; }
-.cl-places > button { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 15px; border-radius: var(--r-md); font-size: var(--t-4); font-weight: 600; color: var(--text-secondary); background: var(--solid-card-bg); border: 1px solid var(--solid-card-border); transition: color var(--d-1), background-color var(--d-1), transform var(--d-1) var(--nexus-ease-spring); }
+.cl-places > button { max-width: 100%; display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 15px; border-radius: var(--r-md); font-size: var(--t-4); font-weight: 600; color: var(--text-secondary); background: var(--solid-card-bg); border: 1px solid var(--solid-card-border); transition: color var(--d-1), background-color var(--d-1), transform var(--d-1) var(--nexus-ease-spring); }
+.cl-places > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-places > button > svg { flex-shrink: 0; }
 .cl-places > button:hover { color: var(--text-primary); background: var(--mat-interactive-hover-bg); }
 .cl-places > button:active { transform: scale(0.97); }
 .cl-places > button[aria-pressed='true'] { color: var(--text-primary); background: var(--mat-active-pill-bg); }

@@ -149,7 +149,7 @@ export const XrayTab: React.FC<{
         {places.map((p) => (
           <button key={p.path} type="button" aria-pressed={trail[0]?.path === p.path} onClick={() => onOpen([p])}>
             <Folder className="w-4 h-4" />
-            {p.name}
+            <span title={p.name}>{p.name}</span>
           </button>
         ))}
         <form

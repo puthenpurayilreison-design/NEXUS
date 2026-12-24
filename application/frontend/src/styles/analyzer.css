@@ -301,7 +301,7 @@ html[data-user-motion-off='true'] .pc-stages li[data-state='now'] span::after { 
 
 /* ---- what drives and battery say of themselves (Vitals.tsx) ---- */
 .pc-vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 264px), 1fr)); gap: 18px; }
-.pc-vitals section { display: grid; align-content: start; gap: 9px; padding: 18px 22px; --tone: var(--status-success-text); --tone-bg: var(--status-success-bg); }
+.pc-vitals section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 9px; padding: 18px 22px; --tone: var(--status-success-text); --tone-bg: var(--status-success-bg); }
 .pc-vitals section[data-tone='watch'] { --tone: var(--status-warning-text); --tone-bg: var(--status-warning-bg); } .pc-vitals section[data-tone='bad'] { --tone: var(--status-danger-text); --tone-bg: var(--status-danger-bg); } .pc-vitals section[data-tone='unknown'] { --tone: var(--text-secondary); --tone-bg: var(--mat-interactive-hover-bg); }
 .pc-vitals header { display: flex; align-items: center; gap: 12px; } .pc-vitals header > svg { flex-shrink: 0; color: var(--text-muted); }
 .pc-vitals header > span { flex: 1; min-width: 0; } .pc-vitals header strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-5); font-weight: 600; letter-spacing: -0.013em; }

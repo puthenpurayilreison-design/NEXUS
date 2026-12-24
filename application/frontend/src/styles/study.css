@@ -30,14 +30,14 @@
 .sy-today p svg { color: #ff9f0a; }
 
 .sy-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(238px, 100%), 1fr)); gap: 14px; }
-.sy-shelf li { --tint: var(--nexus-accent); }
+.sy-shelf li { --tint: var(--nexus-accent); min-width: 0; }
 [data-nexus-theme='gold'] :is(.sy-shelf li, .sy-flow) { --tint: var(--nexus-accent) !important; }
-.sy-shelf li > button { display: grid; grid-template-rows: auto 1fr auto; gap: 10px; width: 100%; height: 100%; min-height: 148px; padding: 15px 16px 14px; text-align: left; border-radius: var(--r-lg); background: color-mix(in srgb, var(--tint) 11%, var(--solid-card-bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 24%, var(--solid-card-border)); transition: transform var(--d-2) var(--e-spring), box-shadow var(--d-2); }
+.sy-shelf li > button { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); gap: 10px; width: 100%; height: 100%; min-height: 148px; padding: 15px 16px 14px; text-align: left; border-radius: var(--r-lg); background: color-mix(in srgb, var(--tint) 11%, var(--solid-card-bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 24%, var(--solid-card-border)); transition: transform var(--d-2) var(--e-spring), box-shadow var(--d-2); }
 .sy-shelf li > button:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 46%, var(--solid-card-border)), 0 16px 30px -20px rgba(2, 8, 28, 0.7); }
 .sy-shelf li > button:active { transform: scale(0.98); }
 .sy-shelf li > button:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
 .sy-shelf span { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.sy-shelf small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-3); font-weight: 600; color: color-mix(in srgb, var(--tint) 62%, var(--text-primary)); }
+.sy-shelf small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-3); font-weight: 600; color: color-mix(in srgb, var(--tint) 62%, var(--text-primary)); }
 .sy-shelf strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--t-6); font-weight: 600; line-height: 1.25; letter-spacing: -0.014em; color: var(--text-primary); overflow-wrap: anywhere; }
 .sy-gauge { position: relative; display: grid; place-items: center; flex-shrink: 0; }
 .sy-gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }

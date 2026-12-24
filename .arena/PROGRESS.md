@@ -11,10 +11,18 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
 
 ## Dove siamo
 
-- **1.0.0.73 (Claude), branch `claude-1.0.0.73`, parte dalla 1.0.0.72.** Richiesta di Reison: correggere tutto quello che è rimasto aperto e ottimizzare tutta l'app, sicuramente sopra i 60 fps e senza scatti, alla velocità vera dello schermo che c'è (su uno da 200 Hz ogni immagine ha 5 ms).
-  - [x] Finestra di Windows: WebView2 parte sulla scheda grafica veloce quando il PC è alla corrente (`FAST_CARD` in `win32_webview.rs`); se non si apre, prova una volta nell'altro modo.
-  - [x] Vetro: la luce della mano è un oggetto dietro le carte che cambia solo posto (`.gl-hand`); prima due variabili ereditate facevano ricalcolare tutta la pagina a ogni movimento (NX COUNT: 37 ms per immagine, ora 6).
-  - Regola nata da qui: **mai scrivere a ogni movimento una variabile CSS ereditata su un contenitore**; si registra con `inherits: false` oppure si muove direttamente il pezzo (`utils/lean.ts`).
+- **1.0.0.73 (Claude), branch `claude-1.0.0.73`, parte dalla 1.0.0.72.** Richieste di Reison: correggere tutto quello che è rimasto aperto e ottimizzare tutta l'app alla velocità vera dello schermo che c'è; Home dieci volte migliore; NEXUS Security con lettura, pulizia, estrazione e controllo dei file; ogni strumento nettamente migliore, con tutti i casi possibili pensati prima; tutto in una versione sola. Il dettaglio è in `CHANGELOG.md`, dove sta ogni cosa in `ARENA.md` (sezione 4), le regole di sicurezza in `documentation/SECURITY_ARCHITECTURE.md` (sezione 5).
+  - Pezzi nuovi, ognuno con la sua spiegazione in cima al file: `inspect/` (Security), `home.rs` + `modules/home/`, `study/`, `clip.rs`, `fit.rs`, `unpack.rs`, `live_record.rs`, `media_extras.rs`, `pdf_write.rs`, `pdf_lock.rs`, `photo.rs`, `order.rs`, `netspeed.rs`, `vitals.rs`, `programs.rs`, `online.rs`, `nearby.rs`, `transfers/parcel.rs`, `qr/`, `count/calendar.rs`, `count/clocks.rs`, `tempmail/waiting.rs`, `tempnumber/wait.rs`, `vault/codes.rs`, `vault/leaks.rs`, `copies.rs`, `power.rs`, `given.rs`, `clipboard.rs`, `play.rs`, `hotkey.rs`, `screens.rs`.
+  - Regole nate da qui:
+    - **mai scrivere a ogni movimento una variabile CSS ereditata su un contenitore**; si registra con `inherits: false` oppure si muove direttamente il pezzo (`utils/lean.ts`);
+    - un disegno che continua chiede il passo a `utils/pace.ts` (la velocità dello schermo, mai un tetto scritto a mano);
+    - **ogni pezzo ha un nome di classe suo**: due fogli con la stessa radice si rovinano a vicenda quando il secondo viene caricato (la mappa di Security e la prova di fluidità si chiamavano tutte e due `sm`). Lo controlla `qa/css_order.mjs`;
+    - un lavoro lungo usa `disk::Guard`; un file che arriva da fuori passa da `given.rs`; un comando che riguarda solo il computer va in `only_here`;
+    - una cosa nuova che si può fare entra in `utils/deeds.ts` con le parole italiane e inglesi;
+    - `count/clocks.rs` corregge i fusi cambiati dopo l'edizione di chrono-tz: quando la libreria si aggiorna, il suo test dice quali togliere;
+    - l'AI check non mostra mai una percentuale: dice i segni e quante volte ha sbagliato. I numeri si rifanno con `scripts/ai/`.
+  - Codice che gira solo su Windows: qui si controllano i tipi, su GitHub lo compila e lo prova il lavoro `windows`. Su un PC vero restano da vedere: tasti da un altro programma, Invia a, spegnimento, gioco a schermo intero, RAR con Windows, firewall con Nearby, Hz degli schermi.
+  - Non fatto apposta: l'AI check non giudica l'aspetto di un'immagine (provato: con una compressione JPEG ne trovava meno di 5 su 100).
 
 - **1.0.0.72 (Claude), branch `claude-1.0.0.72`, parte dalla 1.0.0.71.** Richiesta di Reison: l'aggiornamento più grande di sole correzioni, con tutte le prove possibili. Il dettaglio è in `CHANGELOG.md`.
   - Pezzi nuovi del motore: `db/repair.rs` (copia al giorno `nexus.db.safe`, riparazione all'avvio), `names.rs` (**ogni nome che arriva da fuori passa da `names::safe`**), `disk.rs` (`room_for` **prima** di scrivere qualcosa di grande). Le parole degli errori nascono in `error.rs`: per la rete `net(&e)` o `From`, mai `e.to_string()` di reqwest (mostra l'indirizzo, che può avere una password). Nelle ricerche `has_text(colonna, ?)`, mai `LIKE`.
@@ -24,7 +32,7 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
   - **Aggiunto il 23 dicembre su richiesta di Reison:** crediti rifatti (regola: la telecamera dipende solo dall'orologio di `creditsFilm.ts`, mai dal numero di immagini; le parole si muovono solo con animazioni CSS di opacità e transform) e portafoglio dei documenti (i tipi e i loro campi stanno in `KIND`, `vault/docs.ts`; il giro è un angolo con una transizione, così si interrompe). Prove: `credits_life`, `credits_film`, `wallet`. `qa/stopped_clock.js` ferma il tempo di una pagina: serve per guardare un'animazione immagine per immagine.
   - Nelle prove si aspetta il fatto (`soon` in `qa/lib.mjs`), mai un tempo fisso.
   - Le impostazioni si salvano con `settings_change` (solo quello che cambia), mai tutte insieme. Una mail con i suoi colori sta su carta bianca (`SHEETS.paper` in `TempMail.tsx`).
-  - Non corretto apposta: `npm audit` segnala parse5 (solo Node, non entra nel programma) e zod (legge solo la configurazione scritta da noi); `chrono-tz` 0.10.4 non ha ancora il nuovo fuso del Marocco.
+  - Non corretto apposta: `npm audit` segnala parse5 (solo Node, non entra nel programma) e zod (legge solo la configurazione scritta da noi).
 
 - **1.0.0.71 (Claude), branch locale `work-71`, parte dopo la consegna della 1.0.0.70.** Richiesta di Reison: ricerca profonda, poi NEXUS migliore in tutto, con misure. Il dettaglio è in `CHANGELOG.md`.
   - Regole nate da qui: niente `offsetWidth`/`getBoundingClientRect` in un `useLayoutEffect` che parte a ogni clic, si usa `ResizeObserver` (parla da solo prima dell'immagine); `pointer-events: none` si eredita, su una pagina intera costa il ricalcolo di tutto; una posizione (`transform`) e un'animazione con `transform` mai sullo stesso `<g>` (`qa/shaders.mjs` controlla); la pagina ascolta i file lasciati su `document`, solo `DropAnywhere` su `window`.

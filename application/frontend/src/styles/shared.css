@@ -52,7 +52,7 @@
 .nx-chart:focus-visible { box-shadow: 0 0 0 2px var(--focus-ring-color); }
 .nx-chart > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* What slides (LiveChart.tsx): drawn once for each reading, moved by the graphics card. */
-.nx-chart-lines, .nx-chart-times { position: absolute; overflow: hidden; pointer-events: none; }
+.nx-chart-lines, .nx-chart-times { position: absolute; max-width: 100%; overflow: hidden; pointer-events: none; }
 .nx-chart-times { -webkit-mask-image: linear-gradient(90deg, transparent 6px, #000 32px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(90deg, transparent 6px, #000 32px, #000 calc(100% - 26px), transparent); }
 :is(.nx-chart-lines, .nx-chart-times) > canvas { display: block; max-width: none; will-change: transform; }
 .nx-chart-dots { position: absolute; inset: 0; pointer-events: none; }

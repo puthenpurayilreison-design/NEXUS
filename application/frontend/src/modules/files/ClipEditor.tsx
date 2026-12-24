@@ -43,7 +43,7 @@ export const Strip: React.FC<{ look: Pick<Look, 'kind' | 'strip' | 'wave'>; long
   const handle = (what: 'from' | 'to', now: number, set: (s: number) => void, label: string) => (
     <button
       type="button"
-      className="cl-handle"
+      className="reel-handle"
       data-side={what}
       role="slider"
       aria-label={label}
@@ -58,16 +58,16 @@ export const Strip: React.FC<{ look: Pick<Look, 'kind' | 'strip' | 'wave'>; long
     ><i /></button>
   );
   return (
-    <div ref={box} className="cl-strip" data-kind={look.kind} data-testid="clip-strip" onPointerDown={grab('at')} onPointerMove={move} onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }}>
-      <div className="cl-pictures" aria-hidden="true">
+    <div ref={box} className="reel-strip" data-kind={look.kind} data-testid="clip-strip" onPointerDown={grab('at')} onPointerMove={move} onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }}>
+      <div className="reel-pictures" aria-hidden="true">
         {look.kind === 'sound'
           ? <svg viewBox={`0 0 ${Math.max(1, look.wave.length) * 4} 60`} preserveAspectRatio="none"><path d={look.wave.map((v, i) => `M${i * 4 + 2} ${30 - Math.max(0.03, v) * 26}V${30 + Math.max(0.03, v) * 26}`).join('')} vectorEffect="non-scaling-stroke" /></svg>
           : look.strip.map((p, i) => <img key={i} src={p} alt="" draggable={false} />)}
       </div>
-      <span className="cl-out" style={{ left: 0, width: share(from) }} />
-      <span className="cl-out" style={{ left: share(to), right: 0 }} />
-      <span className="cl-in" style={{ left: share(from), right: `${100 - (to / long) * 100}%` }} />
-      <span className="cl-at" style={{ left: share(Math.min(long, Math.max(0, at))) }} />
+      <span className="reel-out" style={{ left: 0, width: share(from) }} />
+      <span className="reel-out" style={{ left: share(to), right: 0 }} />
+      <span className="reel-in" style={{ left: share(from), right: `${100 - (to / long) * 100}%` }} />
+      <span className="reel-at" style={{ left: share(Math.min(long, Math.max(0, at))) }} />
       {handle('from', from, onFrom, 'Beginning')}
       {handle('to', to, onTo, 'End')}
     </div>
@@ -84,7 +84,7 @@ export const Moment: React.FC<{ label: string; value: number; onChange: (s: numb
     else onChange(s);
   };
   return (
-    <label className="cl-moment">
+    <label className="reel-moment">
       <span>{label}</span>
       <input type="text" inputMode="decimal" spellCheck={false} data-testid={testId} value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} onBlur={keep} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); keep(); } }} />
     </label>
@@ -134,10 +134,10 @@ const Screen: React.FC<{ path: string; look: Look; e: Edit; from: number; to: nu
   };
   const Tag = look.kind === 'sound' ? 'audio' : 'video';
   return (
-    <div className="cl-screen" data-kind={look.kind} data-plays={plays} style={look.kind === 'film' && w && h ? { aspectRatio: `${w} / ${h}` } : undefined}>
+    <div className="reel-screen" data-kind={look.kind} data-plays={plays} style={look.kind === 'film' && w && h ? { aspectRatio: `${w} / ${h}` } : undefined}>
       {plays && React.createElement(Tag, { ref: film, src: getFileUrl(path, true), preload: 'auto', playsInline: true, style: look.kind === 'film' ? turned : undefined, onError: () => { setPlays(false); onPlaying(false); }, onTimeUpdate: tell, onEnded: () => { if (film.current) { film.current.currentTime = from; void film.current.play().catch(() => onPlaying(false)); } }, onLoadedMetadata: () => { if (film.current) film.current.currentTime = at; } })}
       {!plays && (look.kind === 'film' ? (still ?? look.strip[0]) && <img src={still ?? look.strip[0]} alt="The film at this moment" style={turned} /> : <p>The sound of this kind of file cannot be played here. The piece is cut all the same.</p>)}
-      {plays && <button type="button" className="cl-play" aria-label={playing ? 'Pause' : 'Play the piece'} data-testid="clip-play" onClick={() => onPlaying(!playing)}>{playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</button>}
+      {plays && <button type="button" className="reel-play" aria-label={playing ? 'Pause' : 'Play the piece'} data-testid="clip-play" onClick={() => onPlaying(!playing)}>{playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</button>}
     </div>
   );
 };
@@ -191,31 +191,31 @@ export const ClipEditor: React.FC<{ open: boolean; path: string; name: string; k
   );
   return (
     <GlassModal open={open} title={picture ? 'Change the picture' : look?.kind === 'sound' ? 'Cut the sound' : 'Cut and change'} subtitle={name} onClose={onClose} maxWidth={two ? 'max-w-5xl' : 'max-w-2xl'} testId="clip-editor" unsaved={false}>
-      <div className="cl" data-two={two || undefined}>
-        <div className="cl-main">
+      <div className="reel" data-two={two || undefined}>
+        <div className="reel-main">
         {picture ? (
-          <div className="cl-screen" data-kind="picture">
+          <div className="reel-screen" data-kind="picture">
             {preview ? <img src={preview} alt={name} onLoad={(x) => setSeen({ w: x.currentTarget.naturalWidth, h: x.currentTarget.naturalHeight })} style={{ transform: `rotate(${(e.turn ?? 0) * 90}deg) scaleX(${e.mirror ? -1 : 1}) ${quarter && seen.w ? `scale(${Math.min(seen.w / seen.h, seen.h / seen.w)})` : ''}` }} /> : <p>This kind of picture cannot be shown here. It is changed all the same.</p>}
           </div>
         ) : !look ? (
-          <div className="cl-wait" role="status">{bad ? <p>{bad}</p> : <><Busy size={26} /><span>Looking into the file</span></>}</div>
+          <div className="reel-wait" role="status">{bad ? <p>{bad}</p> : <><Busy size={26} /><span>Looking into the file</span></>}</div>
         ) : look.kind === 'other' || !long ? (
-          <div className="cl-wait"><p>There is no film and no sound in this file, or it does not say how long it is.</p></div>
+          <div className="reel-wait"><p>There is no film and no sound in this file, or it does not say how long it is.</p></div>
         ) : (
           <>
             <Screen path={path} look={look} e={e} from={from} to={to} at={at} playing={playing} onAt={setAt} onPlaying={setPlaying} />
             <Strip look={look} long={long} from={from} to={to} at={at} onFrom={setFrom} onTo={setTo} onAt={(s) => { setAt(Math.round(Math.min(long, Math.max(0, s)) * 100) / 100); setPlaying(false); }} />
-            <div className="cl-times">
+            <div className="reel-times">
               <Moment label="From" value={from} onChange={setFrom} testId="clip-from-text" />
               <Moment label="To" value={to} onChange={setTo} testId="clip-to-text" />
-              <span className="cl-long" data-testid="clip-long" data-over={over || undefined}><b>{clock(result)}</b> {over ? `is too long, at most ${clock(most ?? 0)}` : `of ${clock(long)}`}</span>
+              <span className="reel-long" data-testid="clip-long" data-over={over || undefined}><b>{clock(result)}</b> {over ? `is too long, at most ${clock(most ?? 0)}` : `of ${clock(long)}`}</span>
               <button type="button" className="rw-btn" data-testid="clip-here-from" onClick={() => setFrom(at)}>Begin here</button>
               <button type="button" className="rw-btn" data-testid="clip-here-to" onClick={() => setTo(at)}>End here</button>
             </div>
           </>
         )}
         </div>
-        <div className="cl-side">
+        <div className="reel-side">
         {!pieceOnly && (picture || (look && look.kind !== 'other')) && (
           <Group>
             {sizeRow}
@@ -243,7 +243,7 @@ export const ClipEditor: React.FC<{ open: boolean; path: string; name: string; k
             {!picture && look?.sound && !e.mute && <SwitchRow title="Even loudness" note="As loud as other films and songs. Quiet parts can be heard, loud ones do not startle." on={Boolean(e.even)} onChange={(even) => set({ even: even || undefined })} testId="clip-even" />}
           </Group>
         )}
-        <footer className="cl-end">
+        <footer className="reel-end">
           <GlassButton variant="ghost" testId="clip-reset" onClick={() => { setE({}); setAt(0); setPlaying(false); }}>As it was</GlassButton>
           <GlassButton variant="primary" testId="clip-save" disabled={(!picture && !look) || over} onClick={() => { onSave(clean({ ...e, from: from || undefined, to: e.to === undefined ? undefined : to })); onClose(); }}>Use this</GlassButton>
         </footer>

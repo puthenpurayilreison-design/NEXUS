@@ -93,20 +93,20 @@ export const SmoothTest: React.FC<{ onNavigate: (m: ModuleId) => void; theme: st
 
   const n = STEPS.indexOf(step);
   return createPortal(
-    <div className="sm" data-step={step} data-testid="smooth-test">
+    <div className="smt" data-step={step} data-testid="smooth-test">
       {step !== 'pages' && (
-        <div className="sm-stage" aria-hidden="true">
+        <div className="smt-stage" aria-hidden="true">
           {(step === 'scroll' || step === 'glass') && (
-            <div className="sm-list" ref={list}>
-              {ROWS.map((i) => { const Icon = ICONS[i % 5]; return <div key={i} className="sm-row nexus-card-standard"><i className="nx-tile" data-tool={TILES[i % 5]}><Icon /></i><span><strong>{['A film of the sea', 'Notes of the third chapter', 'Photos from the lighthouse', 'The song of the morning', 'A list for the week'][i % 5]}</strong><small>{(i * 37) % 900 + 12} MB, {i + 1} of {ROWS.length}</small></span><em>{['Finished', 'In the queue', 'Yesterday'][i % 3]}</em></div>; })}
+            <div className="smt-list" ref={list}>
+              {ROWS.map((i) => { const Icon = ICONS[i % 5]; return <div key={i} className="smt-row nexus-card-standard"><i className="nx-tile" data-tool={TILES[i % 5]}><Icon /></i><span><strong>{['A film of the sea', 'Notes of the third chapter', 'Photos from the lighthouse', 'The song of the morning', 'A list for the week'][i % 5]}</strong><small>{(i * 37) % 900 + 12} MB, {i + 1} of {ROWS.length}</small></span><em>{['Finished', 'In the queue', 'Yesterday'][i % 3]}</em></div>; })}
             </div>
           )}
-          {step === 'glass' && <div className="sm-panes" ref={panes}>{PANES.map((i) => <div key={i} className="sm-pane nexus-floating-surface"><strong>Window {i + 1}</strong><p>What lies behind it is seen through the glass.</p></div>)}</div>}
-          {step === 'depth' && <Tool3D id="press" data={IDLE} className="sm-depth" />}
+          {step === 'glass' && <div className="smt-panes" ref={panes}>{PANES.map((i) => <div key={i} className="smt-pane nexus-floating-surface"><strong>Window {i + 1}</strong><p>What lies behind it is seen through the glass.</p></div>)}</div>}
+          {step === 'depth' && <Tool3D id="press" data={IDLE} className="smt-depth" />}
         </div>
       )}
-      <div className="sm-bar nexus-floating-surface" role="status">
-        <span className="sm-dots" aria-hidden="true">{STEPS.map((s, i) => <i key={s} data-on={i <= n || undefined} />)}</span>
+      <div className="smt-bar nexus-floating-surface" role="status">
+        <span className="smt-dots" aria-hidden="true">{STEPS.map((s, i) => <i key={s} data-on={i <= n || undefined} />)}</span>
         <p><strong>{SAYS[step]}</strong><small>Leave the mouse for a moment</small></p>
         <button type="button" className="rw-btn" data-testid="smooth-stop" onClick={() => window.dispatchEvent(new Event('nexus-smooth-stop'))}><Square size={13} /> Stop</button>
       </div>

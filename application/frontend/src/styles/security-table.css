@@ -196,7 +196,7 @@ html:not([data-user-motion-off='true']) .sk-grid .sk { animation: fw-tile 460ms 
 .se-group li svg { margin-top: 3px; color: color-mix(in srgb, #f0a020 74%, var(--text-primary)); }
 
 /* ---- many files ---- */
-.sa-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 9px 28px; padding: 18px 22px; }
+.sa-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 9px 28px; padding: 18px 22px; }
 .sa-sum > div { display: grid; grid-template-columns: 16px 112px minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: var(--t-3); }
 .sa-sum svg { color: var(--text-secondary); }
 .sa-sum b { font-weight: 500; }

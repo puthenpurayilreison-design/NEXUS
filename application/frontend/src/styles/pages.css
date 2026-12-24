@@ -170,6 +170,7 @@
   .rw-row:not(.rw-tap) { flex-wrap: wrap; }
   .rw-row:not(.rw-tap) > .rw-text { flex-basis: auto; } /* the control goes under the words, instead of squeezing them */
   .rw-row:not(.rw-tap) > .rw-text:has(small) { flex-basis: 170px; }
+  .rw-row:not(.rw-tap) > .rw-end { max-width: 100%; }
   .st-themes { gap: 2px; padding-inline: 6px; }
   .st-mini { height: 70px; padding: 5px; }
 }

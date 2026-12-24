@@ -46,7 +46,6 @@ html[data-user-motion-off='true'] .sea-tide * { transition: none; }
 .sea-round { --water: var(--nexus-accent); position: absolute; inset: 0; pointer-events: none; transition: transform var(--d-4) var(--e-out); }
 .sea-round svg { position: absolute; left: 50%; top: -9px; width: 15px; height: 14px; margin-left: -7.5px; }
 [data-sea='off'] .sea-round { display: none; }
-.tr-reading { display: grid; gap: 14px; min-width: 200px; }
 .tr-progress .sea-tide { margin-top: 12px; }
 .md-job { position: relative; }
 .md-job > .sea-flag { right: auto; left: 74px; bottom: 4px; }

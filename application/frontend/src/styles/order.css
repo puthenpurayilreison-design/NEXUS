@@ -58,7 +58,7 @@ li[data-open] .od-folder s { translate: 0 -8px; }
 .od-done small { display: block; margin-top: 1px; font-size: var(--t-3); color: var(--text-secondary); overflow-wrap: anywhere; }
 .od .md-empty { padding: 34px 20px; }
 
-.od-rounds { display: grid; gap: 10px; }
+.od-rounds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .od-rounds h3 { padding-left: 4px; font-size: var(--t-5); font-weight: 600; letter-spacing: -0.015em; }
 .od-rounds ul { padding: 4px 8px; }
 .od-rounds li { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 6px 8px 6px 12px; }

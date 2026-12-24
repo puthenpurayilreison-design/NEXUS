@@ -371,7 +371,7 @@ const CodeBlockView: React.FC<
               {displayLang}
             </span>
           </button>
-          <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-sm bg-[var(--solid-card-subtle)] text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+          <span className="ai-code-lines text-[11px] font-mono px-1.5 py-0.5 rounded-sm bg-[var(--solid-card-subtle)] text-[var(--text-muted)] tabular-nums whitespace-nowrap">
             {lineCount} {lineCount === 1 ? 'line' : 'lines'}
           </span>
           {incomplete && <StatusBadge label="Streaming…" tone="accent" pulse />}

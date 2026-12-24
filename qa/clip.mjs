@@ -22,7 +22,7 @@ const near = (a, b, by = 0.25) => Math.abs(a - b) <= by;
 console.log('# A piece of a film');
 await open('converter', 'gita al mare.mp4');
 await t('converter-cut').click(); await t('clip-strip').waitFor();
-ok(await p.locator('.cl-pictures img').count() >= 10, 'the strip shows the film');
+ok(await p.locator('.reel-pictures img').count() >= 10, 'the strip shows the film');
 ok(/0:09/.test(await t('clip-long').innerText()), 'and how long it is', await t('clip-long').innerText());
 await t('clip-from-text').fill('0:02'); await t('clip-from-text').press('Enter'); await t('clip-to-text').fill('5,5'); await t('clip-to-text').press('Enter');
 ok(await soon(async () => /0:03.5/.test(await t('clip-long').innerText())), 'the times can be written, also with a comma', await t('clip-long').innerText());
@@ -33,7 +33,7 @@ await p.mouse.move(hand.x + 6, hand.y + 30); await p.mouse.down(); await p.mouse
 ok(await soon(async () => near(Number(await t('clip-to').getAttribute('aria-valuenow')), 6, 0.2)), 'and to the hand', await t('clip-to').getAttribute('aria-valuenow'));
 await t('clip-to-text').fill('0:06'); await t('clip-to-text').press('Enter');
 await t('clip-size').selectOption('240'); await t('clip-speed').selectOption('2'); await t('clip-even').click(); await t('clip-play').click(); await p.waitForTimeout(500);
-const film = await p.evaluate(() => { const v = document.querySelector('.cl-screen video'); return v ? { rate: v.playbackRate, at: v.currentTime, going: !v.paused } : null; });
+const film = await p.evaluate(() => { const v = document.querySelector('.reel-screen video'); return v ? { rate: v.playbackRate, at: v.currentTime, going: !v.paused } : null; });
 ok(film && film.rate === 2 && film.at >= 1.9 && film.at <= 6.1, 'the piece plays as it will be', JSON.stringify(film));
 await p.screenshot({ path: 's-clip/film.png' });
 await t('clip-save').click();

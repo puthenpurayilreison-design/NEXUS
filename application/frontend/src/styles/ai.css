@@ -22,8 +22,8 @@
 .ai-state { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ai-state i { width: 7px; height: 7px; border-radius: 50%; background: var(--tone-amber); }
 .ai-state b { font-weight: 500; }
-.ai-title .ai-model { min-height: 0; background: none; box-shadow: none; border: 0; color: inherit; }
-.ai-title .ai-model select { max-width: 210px; min-height: 24px; padding: 0 22px 0 8px; border: 0; border-radius: var(--r-sm); font-size: var(--t-3); font-weight: 500; color: var(--text-secondary); background: none; box-shadow: none; text-overflow: ellipsis; }
+.ai-title .ai-model { flex: 0 1 auto; min-width: 0; min-height: 0; background: none; box-shadow: none; border: 0; color: inherit; }
+.ai-title .ai-model select { width: 100%; max-width: 210px; min-height: 24px; padding: 0 22px 0 8px; border: 0; border-radius: var(--r-sm); font-size: var(--t-3); font-weight: 500; color: var(--text-secondary); background: none; box-shadow: none; text-overflow: ellipsis; }
 .ai-title .ai-model select:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
 .ai-title .ai-model svg { right: 6px; width: 12px; }
 .ai-pull { display: flex; align-items: center; gap: 14px; margin: 0 16px 8px; padding: 10px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
@@ -151,7 +151,7 @@ html[data-user-motion-off='true'] .ai-work { transition: none; }
   .ai-flow { padding-inline: 18px; }
 }
 
-@container fw (max-width: 620px) { .ai-title .ai-state b { display: none; } }
+@container fw (max-width: 620px) { .ai-title .ai-state b, .ai-code-lines { display: none; } }
 
 /* Tables and code in an answer: flat, quiet, with the round corners of the rest. */
 [data-testid='ai-msg-content'] :is(.nexus-code-surface, .solid-surface-subtle:has(table)) { border-radius: var(--r-md); box-shadow: none; border-color: var(--border-subtle); }

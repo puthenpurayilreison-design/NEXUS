@@ -6,9 +6,84 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ## 1.0.0.73 (attuale)
 
-### Novità
+Ogni strumento fa molto di più, e tutta l'app è più leggera. Una Home che si sistema da sola, NEXUS Security che legge, pulisce e controlla i file, e in ogni pagina le cose che mancavano davvero: tagliare un video, firmare un PDF, aprire un archivio, registrare un canale, studiare dai propri appunti, un codice a sei cifre che ti trova ovunque sei. Tutto resta sul computer: quello che chiede qualcosa a Internet lo dice prima e lo fa solo quando premi.
 
-- 
+### Home
+
+- **Un pulsante che mette tutto in ordine.** Prova molte disposizioni e tiene la migliore: niente buchi, bordi allineati, le cose che contano in alto. Quattro modi: la più bella, prima quello che usi di più, più roba possibile, per argomento. Premuto due volte non cambia niente.
+- **Fino a nove pagine**, ognuna con il suo nome, l'icona, lo sfondo (anche una tua foto), l'altezza, lo spazio e gli angoli dei widget. Sei partenze pronte: Everyday, School, This computer, Files and media, Calm, Empty.
+- **Widget nuovi e più liberi:** meteo, orologio, orologi del mondo, mese, orario di scuola, cose da fare (scrivi «matematica es. 5 domani» e va al suo giorno), note, foto, timer per studiare, una lettura sola del PC, rete, la domanda all'AI, la mail usa e getta. Ognuno si tira a qualunque misura, si duplica e si sposta in un'altra pagina.
+- **Annulla e rifai** (Ctrl+Z, Ctrl+Y), e la galleria mostra i widget con i tuoi dati veri.
+- Il meteo arriva da Open-Meteo e conosce solo la città che scegli, mai dove sei.
+
+### NEXUS Security: quattro strumenti nuovi
+
+- **Metadata: cosa dice di te un file.** Quando, con che cosa, chi e dove, poi tutto il resto. Foto (anche HEIC, AVIF e grezze), film, musica, PDF, Word, Excel, PowerPoint, archivi, testi. La città più vicina e la mappa funzionano senza Internet; le strade si chiedono solo se dici di sì. Quello che è scritto nel file e quello che NEXUS ha ricavato non si confondono mai.
+- **Clean: una copia senza quello che scegli**, e la prova che non c'è più. L'immagine non viene ridisegnata: resta identica, punto per punto. L'originale non si tocca. Dopo aver scritto la copia NEXUS la rilegge da zero, confronta immagine, film, suono o testo, e cerca in tutto il file le parole che dovevano sparire.
+- **Extract: quello che c'è dentro un file** (testo per pagina, tabelle, link, immagini, allegati, codici) **o una pagina pubblica del web.** Una visita sola, chiedendo prima al sito se è permesso (robots.txt), senza aggirare accessi né raccogliere indirizzi di persone, e mai dentro la tua rete.
+- **AI check: segni, non sentenze.** Per testi, codice e immagini mostra gli indizi e quante volte ha sbagliato quando è stato misurato. Dice «verificato» solo se c'è un sigillo controllato (C2PA), e «non si può dire» quando non si può dire. Non basta mai per accusare qualcuno.
+  - Misurato su raccolte mai viste prima. Testi inglesi: 15.175 di persone, 0,53% sbagliati; 25.983 di modelli, 24,7% trovati (ChatGPT 42%, GPT-4 35%, Claude 12%). Codice: 17.821 pezzi di persone, 0,57% sbagliati; 8.854 di modelli, 18% trovati. Immagini: 3.620 foto, nessuna sbagliata; 430 di modelli, 111 trovate. In italiano l'errore sulle persone è 1,0%. Quasi sempre, quindi, un testo di un modello **passa senza essere trovato**: il silenzio non vuol dire che l'ha scritto una persona.
+
+### Media, film e musica
+
+- **Media Downloader:** solo un pezzo del video, i sottotitoli (dentro il video o accanto), un file per ogni capitolo. Se lo spazio non basta lo dice prima di cominciare.
+- **File Converter:** le forbici. Taglia, unisci, gira, cambia velocità e misura, fai una GIF, vedendo il film e la sua onda.
+- **Compressor: «al massimo tot MB»** per film, immagini e PDF (per esempio per Discord). Il risultato viene misurato: se non ci sta, non ti viene dato come se ci stesse.
+- **Compressor: gli archivi si aprono.** ZIP, 7Z, TAR, GZ, BZ2, XZ, anche con la password; RAR, ISO, CAB e archivi tagliati in pezzi se il PC ha 7-Zip o WinRAR (o, senza password, Windows 11). Guardi dentro prima, scegli anche solo qualche file, e un file rovinato non trascina con sé gli altri.
+- **NEXUS LIVE:** registra un canale adesso o quando comincia un programma, guarda fino a quattro canali insieme, tienine uno in una finestrella mentre usi il resto, e si spegne da solo dopo un po' o alla fine del programma. I canali che una pagina non sa mostrare ora si vedono, e quando uno non va dice perché.
+
+### Studio, documenti e immagini
+
+- **NEXUS AI › Study:** appunti, un PDF o una foto diventano domande, una alla volta. Se scrivi «non so» ti spiega la risposta con parole semplici e la domanda torna più avanti; poi torna nel giorno in cui cominceresti a dimenticarla. Con un modello le domande sono migliori, senza funziona lo stesso.
+- **NEXUS AI:** cerca dentro tutte le conversazioni, le legge ad alta voce, le salva in Word e PDF.
+- **PDF Studio:** scrivi e firma sulla pagina (a mano, con la tastiera o da una foto), compila i moduli, evidenzia e copri, numera le pagine, metti o togli la password (AES-256). Un PDF chiuso chiede la password in ogni scheda.
+- **Image Editor › Photo:** luce, colori, curva, filtri, taglio e raddrizzamento, anche su molte foto insieme. Le JPEG grandi si scrivono da 3 a 12 volte più in fretta, identiche.
+- **Image Editor:** lo sfondo si toglie da molte foto di fila, con un pennello per correggere; nei poster ci sono modelli con il posto per le foto, e il poster ti aspetta anche dopo aver chiuso NEXUS.
+
+### Codici, password e file
+
+- **Un codice ti trova ovunque sei.** Se aspetti una mail su Temp Mail o un messaggio su un numero pubblico, il codice arriva nell'isola in qualunque strumento, con «Copia», e come notifica quando NEXUS è dietro. Se vuoi si copia da solo. Per un numero pubblico dici di chi è il codice («Discord») e gli altri messaggi restano fuori.
+- **Private Vault:** i codici a sei cifre (2FA) da una chiave, un link, la foto del QR o tutti insieme da Google Authenticator; un controllo delle password (deboli, usate due volte, vecchie, trovate in furti noti: al servizio va solo un pezzo di cinque lettere dell'impronta); password fatte di parole; quelle di prima.
+- **System Cleaner › Tidy e Rename:** una cartella in ordine per tipo, mese, anno o con regole tue, e molti file rinominati insieme. Prima lo vedi, poi si fa, e si può tornare indietro.
+- **QR Studio:** eventi, messaggi, bonifici e codici a barre; molti insieme da una lista o una tabella, su fogli di etichette pronti da stampare. Legge anche i codici a barre, Aztec, Data Matrix e PDF417, anche da quello che c'è sullo schermo.
+- **NX COUNT:** prende le date da un calendario, dai compleanni della rubrica, da una tabella, da un indirizzo o da un codice, e ne fa uscire un calendario con gli avvisi per il telefono.
+
+### Rete e computer
+
+- **Download Manager:** se la linea cade riprende da solo quando torna, senza ricominciare. Tutti i file di una pagina, da scegliere. Quale viene prima, e dove va.
+- **Transfers:** molti file e cartelle in un link solo, con una password che qualunque browser sa aprire (chi tiene il file non può leggerlo). Aspetta la linea, e un file mandato si rimanda con un tocco. **Nearby:** file da e verso un telefono sulla stessa Wi-Fi, con un codice da inquadrare e niente da installare.
+- **PC Analyzer:** la velocità vera di Internet e a che cosa basta, quanto sono consumati dischi e batteria, e un programma bloccato si chiude da lì.
+
+### Tutta l'app
+
+- **Ctrl+K sa fare 41 cose, dette come le diresti tu**, in italiano e in inglese: «firmare un pdf», «togli lo sfondo», «spegni il computer quando hai finito».
+- **Da qualunque programma:** «Invia a › NEXUS» gli dà dei file, e quando torni ti propone quello che hai copiato (un link, dei file, un'immagine; mai le parole di un testo). In Settings › App si accende anche una combinazione di tasti che apre NEXUS da ovunque, per esempio Ctrl+Alt+N.
+- **Incolla o lascia qualunque cosa ovunque:** file, cartelle, link, parole.
+- **Quando ha finito** il computer può dormire, spegnersi o ibernarsi: vale solo per quella volta, con un minuto per dire di no, e mai mentre lo stai usando. Mentre lavora non si addormenta. Se c'è un gioco a schermo intero NEXUS si fa da parte.
+- **Settings › Copies:** tutto NEXUS in un file solo, chiuso con una password: conti, cassaforte, conversazioni, elenchi, foto, impostazioni. A mano o da solo, e si rimette qui o su un altro computer.
+- **Settings › Smoothness:** una prova di quindici secondi che conta le immagini che il tuo schermo mostra davvero, e dice se Windows lo ha lasciato a 60 quando potrebbe fare di più.
+- **Il disco pieno viene visto prima e durante:** ogni lavoro lungo si ferma con una frase chiara e toglie il file a metà.
+- Dal telefono non si arriva a quello che è solo del computer: la finestra, gli appunti e le copie di NEXUS.
+
+### Fluidità
+
+Misurata senza scheda grafica, con due processori soltanto, contro la 1.0.0.72. Su un PC vero lo dice la prova in Settings.
+
+- **La finestra di Windows parte sulla scheda grafica veloce** quando il PC è alla corrente.
+- **Disegni e scene 3D vanno alla velocità dello schermo che c'è** (60, 144, 200…): prima erano fermi a 30 o a 60. Living Art su uno schermo finto da 200 Hz: da 49 a 200 immagini al secondo. Se il computer non ce la fa saltano a passi regolari, mai a scatti.
+- NX COUNT, muovendo il mouse: da 31–37 a 5,4–6,4 millisecondi per immagine. Vault da 6,4 a 2,8–3,3. Scrivere all'AI da 8,7 a 5,1. Passare per i 19 strumenti da 2.481 a 1.889 millisecondi. Trascinare un widget costa meno della metà.
+
+### Corretto
+
+- **I messaggi dei numeri pubblici non venivano mai annunciati:** arrivavano, e la finestra non lo sapeva.
+- **Marocco, Canada, Cuba e Moldova:** l'ora è quella decisa nel 2026 (il Marocco non ha più l'ora in più, parte del Canada non la cambia più).
+- **Le foto WebP scattate in verticale** restavano coricate in Security › Hide e nell'Image Editor.
+- Un'etichetta non preme più il pulsante che ha accanto.
+- Una copia rimessa a posto non viene più riscritta da una pagina rimasta aperta.
+
+### Da sapere
+
+- Provato con i programmi di prova, su Linux e nella finestra di Windows in Wine. **Su un PC vero con Windows restano da vedere** le cose che solo Windows sa fare: la combinazione di tasti da un altro programma, «Invia a», spegnimento e ibernazione, il gioco a schermo intero, i RAR aperti da Windows, i file verso il telefono con il firewall acceso.
 
 ## 1.0.0.72
 

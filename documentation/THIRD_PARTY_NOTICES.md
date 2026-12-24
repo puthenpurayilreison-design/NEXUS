@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices
 
-Up to date with 1.0.0.70. NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
+Up to date with 1.0.0.73. NEXUS is licensed under the **MIT License** (`LICENSE`) and incorporates the following open-source libraries and companion tools:
 
 ## Frontend Packages (`application/frontend/package.json`)
 - **React & React DOM** (`19.x`) — MIT License, Meta Platforms, Inc.
@@ -30,7 +30,12 @@ Up to date with 1.0.0.70. NEXUS is licensed under the **MIT License** (`LICENSE`
 - **Randomness (`rand`)** — MIT OR Apache-2.0 License
 - **QR Encoding & Decoding (`qrcode`, `rqrr`, `rxing`)** — MIT OR Apache-2.0 License (`rxing`, a port of ZXing: Apache-2.0)
 - **Image, SVG & PDF Processing (`image`, `resvg`, `tiny-skia`, `printpdf`, `lopdf`, `oxipng`, `mozjpeg`)** — MIT / MPL-2.0 Licenses
-- **Archive Processing (`zip`, `tar`, `flate2`, `sevenz-rust`)** — MIT / Apache-2.0 Licenses
+- **Archive Processing (`zip`, `tar`, `flate2`, `sevenz-rust2`, `lzma-rust2`, `deflate64`)** — MIT / Apache-2.0 Licenses
+- **`bzip2` with `libbz2-rs-sys`** — MIT OR Apache-2.0 / bzip2-1.0.6 License, Trifecta Tech Foundation, Julian Seward
+- **`ppmd-rust`** — CC0-1.0 OR MIT-0 License
+- **`kamadak-exif`** (camera data in photos) — BSD-2-Clause License, KAMADA Ken'ichi
+- **`cfb`** (Office files of 1997–2003) — MIT License, Matthew D. Steele
+- **`rustls-webpki`** (the seal of a signed picture) — ISC License
 - **HTML & XML Parsing (`scraper`, `quick-xml`)** — MIT / MPL-2.0 Licenses
 - **System Telemetry (`sysinfo`, `winreg`)** — MIT License
 - **Text diffs (`similar`)** — Apache-2.0 License, Armin Ronacher (diffs shown before a NEXUS Multibrain pull request is approved)
@@ -52,6 +57,13 @@ YouTube chapter times are supplied by [SponsorBlock](https://sponsor.ajay.app/)
 contributors under CC BY-NC-SA 4.0. The optional integration uses yt-dlp's
 SponsorBlock postprocessor. No copy of the database is bundled. Commercial reuse
 of the community dataset requires separate permission.
+
+### 7-Zip, WinRAR and the tar of Windows
+
+RAR, ISO, CAB and archives cut into pieces are opened by a program that is already on the computer, when there is one:
+[7-Zip](https://www.7-zip.org) (LGPL-2.1+ with the unRAR restriction), the UnRAR of [WinRAR](https://www.win-rar.com)
+(freeware of RARLAB) or the `tar.exe` of Windows. NEXUS brings none of them and does not install them; each is started as
+a separate program.
 
 ### gallery-dl
 
@@ -127,3 +139,18 @@ NEXUS's own selection.
 ### Weather on Home
 
 [Open-Meteo](https://open-meteo.com) (CC BY 4.0), without a key. Asked only for the place the user has chosen.
+
+### NEXUS AI › Study
+
+When a question comes back is worked out with [FSRS-6](https://github.com/open-spaced-repetition) (MIT, Open Spaced Repetition):
+its published formula and its 21 published numbers, written again for NEXUS in `study/memory.rs`.
+
+### Passwords made of words, known leaks
+
+The words come from the Italian and English lists of [BIP 39](https://github.com/bitcoin/bips/tree/master/bip-0039) (MIT), 2,048 each,
+unchanged. Known leaks are looked up at [Have I Been Pwned](https://haveibeenpwned.com/Passwords), only when the button is pressed:
+five letters of the SHA-1 fingerprint leave the computer, never the password.
+
+### The speed of the internet
+
+Measured with the public endpoints of [Cloudflare's speed test](https://speed.cloudflare.com), only when the button is pressed.

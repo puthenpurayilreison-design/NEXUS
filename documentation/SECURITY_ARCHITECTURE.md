@@ -1,6 +1,6 @@
 # NEXUS Security & Cryptographic Architecture
 
-Up to date with **1.0.0.65**.
+Up to date with **1.0.0.73**.
 
 ## 1. Core Security Principles
 
@@ -57,3 +57,17 @@ NEXUS implements a two-tier **Envelope Encryption** architecture so users can ro
 - **Use from a phone (`phone.rs`, `nexus-host`):** off until the owner switches it on. A phone is paired once with a one-time code shown as a QR; it then holds a random key in a cookie, and only the SHA-256 of each key is saved in `phones.json`. `phone_guard_layer` lets in only those keys, and the `phone_*` commands are refused when they come from a phone.
 - **NEXUS ImgWorkshop › BG Remover:** the IMG.LY model runs inside the app (Web Worker); the picture never leaves the computer.
 - **Window buttons of Apple Classic (`window_act`):** only `close`, `minimize` and `zoom` of NEXUS's own window; nothing else can be asked.
+
+## 5. What came with 1.0.0.73
+
+- **NEXUS Security › Metadata, Clean, Extract, AI check (`inspect/`):** a file is known by its first bytes, never by its name. Every length read from a file is checked against its end; archives, PDFs and CBOR have limits of depth and size. Nothing is sent anywhere. Clean always writes a new file: it is read again from nothing, compared with the one before (dots of a picture, packets of film and sound, text of a document) and searched for the words that were taken out; if picture, film, sound or text differ, the copy is not kept. A report leaves the values out unless the person asks for them.
+- **Extract › Web page (`inspect/extract/web.rs`):** `http` and `https` only, without cookies or accounts, with our name in the user agent. `robots.txt` is asked first and obeyed; when it cannot be read because the site fails, NEXUS stops. Names are resolved by NEXUS, and an address of a private, local, link-local, shared or reserved network is refused before the connection and again after each of at most 6 redirects. At most 8 MB and 25 seconds. What the page says is shown as text and never run.
+- **Seals (`inspect/c2pa.rs`):** "verified" means that the signature, the print of every statement and the print of the picture are right **and** the signer is on the list of the C2PA. With a wrong signature nothing is said about who is named in it. A seal that is kept online is told, not fetched.
+- **2FA keys (`vault/codes.rs`):** part of the encrypted payload of the Vault; the six numbers are worked out in the engine. **Known leaks (`vault/leaks.rs`):** only when asked, five letters of the SHA-1 of each password go to Have I Been Pwned (k-anonymity) and the comparison happens here.
+- **A whole copy of NEXUS (`copies.rs`):** one `.nxsafe` file, sealed as in Security › Lock; the keys of the services inside are sealed once more. The password for copies made by themselves lies in the system keyring. A copy is put back at the next start, before the database is opened; what was there is moved aside, not deleted.
+- **Transfers with a password (`transfers/parcel.rs`, `share/open.html`):** the file is locked on this computer before it leaves, names included. The link carries where it lies after the `#`, which a browser never sends to a server; the password is not in it. The page opens it in the memory of the browser and may only talk to the services NEXUS sends to.
+- **Nearby (`nearby.rs`):** closed until it is opened by hand, then only under a random address that the QR code says, and closed again 20 minutes after the last sign of the other device. It sees what was put there and nothing else; what comes in lands in one folder.
+- **Archives (`unpack.rs`):** names cannot leave the folder, links are left out, the sizes an archive states are not believed, and the free space is asked first. 7-Zip, WinRAR and the `tar` of Windows are started by their whole path under *Program Files* or *System32*, never found through `PATH`. What comes out of a downloaded archive keeps the mark "from the internet".
+- **Files given from outside (`given.rs`):** NEXUS may read exactly the files that were given to it; tools work on copies.
+- **Phones:** commands about the window, the clipboard, the copies and the files of the computer are refused when they come from a phone (`only_here` in `nexus-host/src/main.rs`).
+- **PDF passwords (`pdf_lock.rs`):** AES-256 (PDF 2.0, revision 6). The password is never kept or logged.

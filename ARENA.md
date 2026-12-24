@@ -102,31 +102,36 @@ Percorsi da `application/frontend/src/`.
 
 | Pagina | File | Motore (`nexus-core/src/`) |
 |---|---|---|
-| Home | `modules/HomeDashboard.tsx`, `modules/home/` | `activity.rs`, `readings.rs` |
+| Home | `modules/HomeDashboard.tsx`, `modules/home/`: pagine e widget in `board.ts` (di che cosa è fatta) e `store.ts` (com'è adesso, annulla), la griglia in `HomeGrid.tsx`, il pulsante che sistema tutto in `tidy.ts` (solo numeri, `qa/tidy.mjs`), scelte in `Inspector.tsx` e `forms.tsx`, facce in `faces/` | `home.rs`, `weather.rs`, `activity.rs`, `readings.rs` |
 | NEXUS AI | `modules/AiAssistant.tsx`, `styles/ai.css` | `ai.rs` (parla col modello), `omnibrain_tools.rs` (calcoli esatti), `omnibrain_verifier.rs` (controlla la risposta), `omnibrain_policy.rs` (quanto può pensare) |
-| PC Analyzer | `modules/PcAnalyzer.tsx`, `modules/analyzer/` | `analyzer.rs` |
-| Media Downloader | `modules/MediaDownloader.tsx`, `modules/media/` | `media*.rs` |
-| Download Manager | `modules/DownloadManager.tsx` | `downloader.rs`, `many.rs` (un file con più connessioni) |
-| Converter, Compressor | `modules/FileConverter.tsx`, `modules/UniversalCompressor.tsx`, `modules/files/` | `converter.rs`, `compressor.rs`, `archives.rs` |
-| PDF Studio | `modules/PdfStudio.tsx`, `modules/pdf/` | `pdf_studio.rs` |
-| QR Studio | `modules/QrStudio.tsx`, `modules/qr/`, `styles/tools.css` | `qr.rs` |
-| NX COUNT | `modules/NxCount.tsx`, `modules/count/` (scene in `Scene.tsx`, l'orologio unico in `model.ts`), `styles/count.css` | `count.rs`, `count/when.rs` (fusi, ora legale, ricorrenze), `count/movies.rs` (TMDB) |
-| Private Vault | `modules/PrivateVault.tsx`, `modules/vault/` | `vault.rs` |
+| PC Analyzer | `modules/PcAnalyzer.tsx`, `modules/analyzer/` (`Internet.tsx`, `Vitals.tsx`, `ProgramSheet.tsx`) | `analyzer.rs`, `netspeed.rs` (velocità di Internet), `vitals.rs` (dischi e batteria), `programs.rs` (chiudere un programma), `screens.rs` (Hz degli schermi) |
+| Media Downloader | `modules/MediaDownloader.tsx`, `modules/media/` (`Extras.tsx`: pezzo, sottotitoli, capitoli) | `media*.rs`, `media_extras.rs` |
+| Download Manager | `modules/DownloadManager.tsx`, `modules/downloads/PageFiles.tsx` (i file di una pagina) | `downloader.rs`, `many.rs` (un file con più connessioni), `online.rs` (c'è la linea?) |
+| Converter, Compressor | `modules/FileConverter.tsx`, `modules/UniversalCompressor.tsx`, `modules/files/` (`ClipEditor.tsx` + `edit.ts`: le forbici; `Unpack.tsx`: dentro un archivio) | `converter.rs`, `clip.rs` (tagliare, unire, girare), `compressor.rs`, `fit.rs` («al massimo tot MB»), `archives.rs`, `unpack.rs` + `unpack/outside.rs` (7-Zip, WinRAR, tar di Windows, sempre con il percorso intero) |
+| PDF Studio | `modules/PdfStudio.tsx`, `modules/pdf/` (`WriteTab.tsx` + `write/`: scrivere e firmare; `NumbersTab.tsx`, `LockTab.tsx`, `AskPassword.tsx`) | `pdf_studio.rs`, `pdf_write.rs`, `pdf_lock.rs` |
+| QR Studio | `modules/QrStudio.tsx`, `modules/qr/` (`kinds.ts`, `Fields.tsx`, `Many.tsx`, `Reader.tsx`), `styles/tools.css` | `qr.rs`, `qr/contents.rs` (cosa c'è scritto), `qr/bars.rs` (codici a barre), `qr/many.rs` (etichette) |
+| NX COUNT | `modules/NxCount.tsx`, `modules/count/` (scene in `Scene.tsx`, l'orologio unico in `model.ts`, `Dates.tsx`: date da calendari e rubriche), `styles/count.css` | `count.rs`, `count/when.rs` (fusi, ora legale, ricorrenze), `count/clocks.rs` (fusi cambiati dopo chrono-tz: da togliere quando si aggiorna), `count/calendar.rs` (iCalendar, vCard, tabelle), `count/movies.rs` (TMDB) |
+| Private Vault | `modules/PrivateVault.tsx`, `modules/vault/` (`Codes.tsx`, `Checkup.tsx`) | `vault.rs`, `vault/codes.rs` (codici a sei cifre), `vault/leaks.rs` (furti noti: escono solo cinque lettere dell'impronta), `vault/words/` (password di parole) |
 | Private Vault › DOCUMENTS | `modules/vault/Documents.tsx`, `DocumentView.tsx`, `DocumentEditor.tsx`, `docs.ts`, `styles/documents.css` | `vault/documents.rs` |
-| System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` | `cleaner.rs` |
-| Settings | `modules/SettingsCenter.tsx` | `settings.rs` |
+| System Cleaner | `modules/SystemCleaner.tsx`, `modules/cleaner/` (`TidyTab.tsx`, `RenameTab.tsx`, il piano in `order.ts`) | `cleaner.rs`, `order.rs` (riordina e rinomina, e torna indietro) |
+| Settings | `modules/SettingsCenter.tsx`, `modules/settings/`: `Outside.tsx` (tasti, Invia a, appunti, spegnere, giochi), `Copies.tsx`, `Smooth.tsx` (la prova è `components/SmoothTest.tsx`, i conti `utils/smooth.ts`) | `settings.rs`, `copies.rs` (tutto NEXUS in un file), `hotkey.rs`, `screens.rs` |
 | Settings › Sidebar (ordine, nomi, sottotitoli, sezioni) | `modules/settings/SidebarEditor.tsx`, `types/sidebar.ts` (`applyLayout`), `navItems.ts` (le pagine come escono), `styles/sidebar-editor.css` | `settings.rs` (`sidebar_layout`) |
 | NEXUS Security › Hide (sfocatura, pixel, nero, frecce, note, OCR) | `modules/Security.tsx`, `modules/security/Redact.tsx` (`paint`, `privateWords`), `styles/security.css` | `security.rs` (`security_keep`), `pdf_images_merge` per i PDF piatti |
 | NEXUS Security › Lock (.nxsafe) | `modules/security/LockTab.tsx` (`strength`) | `security.rs` (formato descritto in cima al file; `security_lock`, `security_unlock`, `security_inspect`, `security_password`) |
+| NEXUS Security › Metadata, Clean, Extract, AI check | `modules/security/table.ts` (i file sul tavolo, uguali per le quattro parti), `Metadata.tsx`, `Clean.tsx`, `Extract.tsx`, `WebPages.tsx`, `AiCheck.tsx`, `WorldMap.tsx`, parole in `words.ts`, `styles/security-table.css` | `inspect/`: `desk.rs` (il tavolo), `look.rs` (leggere), `clean/` (copia e prova), `extract/`, `ai/`, `c2pa.rs` (sigilli). I numeri dell'AI check si rifanno con `scripts/ai/` |
 | Security › Lock, "Opens anywhere" (una pagina che si apre in ogni browser) | `application/frontend/opener/` (`main.ts`, `page.html`): dopo ogni modifica `node scripts/build-opener.mjs` | `security.rs` (`wrap`, `content_of`), `security_opener.html` (generato) |
-| La Home: ogni blocco si sposta | `modules/home/Widgets.tsx` (griglia, tremolio, `PANELS`), `modules/home/grid.ts` (chi sta dove, chi fa posto). Un blocco nuovo: una riga in `PANELS`, un `case` in `HomeDashboard.tsx`, il nome in `count.rs` | `count.rs` (`Prefs.home`, `home_placed`) |
-| Ctrl+K che capisce, il passo dopo di un file | `utils/ask.ts` (conti, misure, altri nomi), `components/Spotlight.tsx`, `utils/next.ts` + `components/NextSteps.tsx` | `global_search` |
+| Un widget nuovo della Home | una riga in `KINDS` (`modules/home/kinds.tsx`), la faccia in `modules/home/faces/`, il modulo in `forms.tsx`. L'ultima lettura del computer per tutti: `state/overview.ts` | `home.rs` tiene anche quelli che non conosce |
+| Ctrl+K che capisce, il passo dopo di un file | `utils/deeds.ts` (le cose da fare, con le parole italiane e inglesi: una nuova è una riga), `utils/ask.ts` (conti, misure, altri nomi), `components/Spotlight.tsx`, `utils/next.ts` + `components/NextSteps.tsx` | `global_search` |
+| Il computer intorno a NEXUS | `utils/around.ts`, `utils/offer.ts`, `components/DropAnywhere.tsx` (cosa farne), `components/WhenDone.tsx`, `state/power.ts`, `utils/given.ts` (file che sono già qui) | `power.rs`, `given.rs`, `clipboard.rs`, `play.rs`, `hotkey.rs`; la parte di Windows in `nexus-host/src/win32_around.rs`. Un comando che riguarda il PC va anche in `only_here` (`nexus-host/src/main.rs`): dal telefono è vietato |
+| NEXUS AI › Study | `modules/study/` | `study/` (`memory.rs`: FSRS-6; `ask.rs`: cosa si chiede al modello; `plain.rs`: senza modello), `pages.rs` (Word e PDF di una conversazione) |
+| Disco che si riempie | | `disk.rs`: `room_for` prima, `Guard` durante ogni lavoro lungo, `sweep` per i mezzi file |
 | Bussola, acqua, barca, bandierina | `components/sea.tsx`, `utils/sea.ts`, `styles/sea.css`. Mai una rotella nuova: `<Busy />`; mai una barra nuova: `<Tide />` | |
-| Widget nella Home | `modules/home/Widgets.tsx` (spostare, misure, galleria), `modules/home/widgetKinds.tsx` (i tre widget), `styles/home-widgets.css` | `count.rs` (`Prefs.home`) |
+| Studio, conto alla rovescia dei minuti | `state/focus.ts` | |
 | Crediti nello spazio | `components/AboutModal.tsx`, `creditsFilm.ts` (l'orologio), `CreditsShow.tsx` (le parole), `tool3d/cosmos.ts` (il volo), `styles/credits.css` | |
-| NEXUS ImgWorkshop › BG Remover (modello IMG.LY dentro l'app, Web Worker) | `modules/ImgWorkshop.tsx`, `modules/imgworkshop/BgRemover.tsx`, `cutout.ts`, `cutout.worker.ts`, `scripts/imgly-assets.mjs` (copia il modello in `public/imgly/`, fuori da git) | `security.rs` (`security_keep` con `place: "imgworkshop"`) |
-| NEXUS ImgWorkshop › Poster Studio (Fabric.js, livelli, guide, undo, export) | `modules/imgworkshop/PosterStudio.tsx`, `fx.ts` (testo con effetti `FxText`, preset, `applyStyle`), `fonts.ts` + `fonts.css` (35 font dentro l'app), `styles/imgworkshop.css` | `oneshot.rs` (`ai_style`: NEXUS AI risponde con uno stile JSON), `pdf_images_merge` per il PDF |
-| NEXUS LIVE | `modules/NexusLive.tsx` | `live.rs` |
+| Image Editor › Photo (luce, colori, filtri, taglio, molte foto) | `modules/imgworkshop/photo/`: la scheda grafica disegna con `gl.ts` la stessa aritmetica del motore, `qa/photo.mjs` le tiene uguali | `photo.rs` |
+| Image Editor › BG Remover (modello IMG.LY dentro l'app, Web Worker) | `modules/ImgWorkshop.tsx`, `modules/imgworkshop/BgRemover.tsx`, `cuts.ts` (il banco), `Touch.tsx` (il pennello), `cutout.ts`, `cutout.worker.ts`, `scripts/imgly-assets.mjs` (copia il modello in `public/imgly/`, fuori da git) | `security.rs` (`security_keep` con `place: "imgworkshop"`) |
+| Image Editor › Poster Studio (Fabric.js, livelli, guide, undo, export) | `modules/imgworkshop/PosterStudio.tsx`, `templates.ts` (i modelli), `frame.ts` (il posto per una foto), `draft.ts` (il poster aspetta), `fx.ts` (testo con effetti `FxText`, preset, `applyStyle`), `fonts.ts` + `fonts.css` (35 font dentro l'app), `styles/imgworkshop.css` | `oneshot.rs` (`ai_style`: NEXUS AI risponde con uno stile JSON), `pdf_images_merge` per il PDF |
+| NEXUS LIVE | `modules/NexusLive.tsx`, `modules/live/`: i canali accesi vivono in `wall.ts`, non sulla pagina; `Stage.tsx`, `Dock.tsx` (finestrella), `Recorded.tsx`, `failure.ts` (perché un canale non va) | `live.rs`, `live_record.rs` (registrare, e i canali che il browser non sa leggere) |
 | Album pubblici | `modules/media/EngineDialog.tsx`, `ResultCard.tsx` | `gallery.rs`, `media_engine.rs`, `media_runner.rs` |
 | SponsorBlock | `modules/media/SponsorOptions.tsx`, Settings › Downloads | `sponsorblock.rs`, `media_runner.rs` |
 | Humanizer (modello locale, Auto = primo modello installato, o una delle tue AI) | `modules/HumanizeDialog.tsx`, `AiAssistant.tsx` | `humanizer.rs` (`Target`, `edited_in`, `ai_signals`, modalità Human), `data/humanizer/` (`human.md`) |
@@ -134,9 +139,9 @@ Percorsi da `application/frontend/src/`.
 | Widget nelle risposte (grafici, passaggi, confronti, numeri, formule, linea del tempo, circuiti, molecole) | `components/AiWidgets.tsx`, `styles/widgets.css` | istruzioni al modello in `omnibrain_policy.rs` (`expert_line`) |
 | PDF Studio › Searchable (OCR offline, italiano e inglese) | `modules/pdf/SearchTab.tsx`, `utils/ocr.ts`, `public/ocr/` (copiati da `scripts/ocr-assets.mjs`) | `ocr_layer.rs`, `pdf_studio.rs` (`searchable`) |
 | Foto più leggere (mozjpeg, oxipng) | — | `pictures.rs` (`encode_jpeg`, `optimize_png`), `compressor.rs` |
-| NEXUS Transfers | `modules/Transfers.tsx`, `modules/settings/PixelAccount.tsx`, `share/index.html` | `transfers.rs`, `transfers/jobs.rs` |
+| NEXUS Transfers | `modules/Transfers.tsx`, `modules/transfers/` (`Nearby.tsx`: telefono sulla stessa Wi-Fi), `modules/settings/PixelAccount.tsx`, `share/index.html`; il link con la password porta a `share/open.html` (da `application/frontend/opener/link.ts`, `node scripts/build-opener.mjs`) | `transfers.rs`, `transfers/jobs.rs`, `transfers/parcel.rs`, `nearby.rs`; pagine per il telefono in `nexus-host/src/nearby.*` |
 | NEXUS AI › Le mie AI (servizi con chiave API, modelli nel menu) | `modules/MyAis.tsx`, `AiAssistant.tsx`, `styles/ai.css` | `services.rs` (comandi `myai_*`, chiavi nel portachiavi), `ai.rs` (`start_chat_stream`, modelli `api:<servizio>:<modello>`) |
-| Temp Mail, Temp Number | `modules/TempMail.tsx`, `modules/TempNumber.tsx` | `tempmail/`, `tempnumber/` |
+| Temp Mail, Temp Number | `modules/TempMail.tsx`, `modules/TempNumber.tsx`; un codice che arriva: `island/codes.ts`, `components/CodeOptions.tsx` | `tempmail/` (`waiting.rs`: guarda da solo), `tempnumber/` (`wait.rs`: un codice fra quelli di tutti) |
 
 ### Aspetto e movimento
 
@@ -161,7 +166,7 @@ Percorsi da `application/frontend/src/`.
 | La copertina che si schiarisce durante un download | `modules/media/CoverBuild.tsx`, `styles/media-stage.css` (`.md-build`) |
 | Il player di video e musica | `components/MediaTransport.tsx`, `styles/player.css` |
 | **Crediti: nomi, ruoli, frasi, loghi** | `content/credits.ts`, un file solo. Le immagini sono in `application/frontend/public/credits/` |
-| Crediti: movimento | `components/AboutModal.tsx` (testi e loghi), `components/CreditsFace.tsx` (le icone che rispondono al puntatore), `components/CreditsShow.tsx` (le luci, in GLSL), `components/CreditsDots.tsx` (per chi non ha WebGL) |
+| Crediti: movimento | `components/AboutModal.tsx`, `components/CreditsFace.tsx` (le icone che rispondono al puntatore), `components/CreditsShow.tsx` (le parole), `creditsFilm.ts` (l'orologio di tutto) |
 | Scenette animate degli strumenti | disegni in `components/showcaseScenes.tsx`, movimenti in `styles/showcase.css`, riquadri in `components/Showcase.tsx` |
 | Scelta della scheda grafica (Home e PC Analyzer) | `state/graphics.ts` |
 | Disegni di PC Analyzer | `modules/analyzer/`: `Board` (il PC), `CoreHeat`, `MemoryMap`, `Dial` |
@@ -257,10 +262,22 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `myai` | NEXUS AI › Le mie AI con un servizio finto: chiave sbagliata detta chiara, modelli scelti, risposta parola per parola, chiave mai restituita; Humanizer con una tua AI, con Auto e con un modello che manca |
 | `ocr` | PDF Studio › Searchable: foto di una pagina italiana → PDF cercabile, anteprima, Copy text con accenti, niente scaricato da fuori |
 | `ai_widgets` | Tutti i widget delle risposte, JSON rotto mostrato come codice, "checked", nei temi, desktop e iPhone |
-| `security` | NEXUS Security: Hide (sfocatura, pixel, nero, OCR) e Lock (.nxsafe, pagina che si apre ovunque, password sbagliata, file chiave) |
+| `security` | NEXUS Security: Hide (sfocatura, pixel, nero, OCR, foto coricate) e Lock (.nxsafe, pagina che si apre ovunque, password sbagliata, file chiave) |
 | `imgworkshop` | NEXUS ImgWorkshop: BG Remover sul modello vero e Poster Studio (livelli, testi, export) |
 | `access` | meno trasparenza, più contrasto, colori di Windows, nessun pulsante dentro un altro, su ogni pagina |
-| `widgets` | widget nella Home: evento più vicino, galleria, trascinamento, misura, scelta, rimozione |
+| `widgets`, `tidy` | la Home: galleria, spostare, misure, annulla, pagine, meteo; il pulsante che sistema tutto, su migliaia di disposizioni |
+| `table` | NEXUS Security: leggere, pulire con la prova, estrarre, pagine web, AI check |
+| `clip`, `unpack` | le forbici del Converter e «al massimo tot MB»; gli archivi, anche rovinati, chiusi o a pezzi |
+| `pdf_write` | PDF Studio: firmare, moduli, numeri, password |
+| `photo` | Image Editor › Photo: la pagina e il motore danno la stessa foto |
+| `order` | Cleaner: riordina, rinomina, torna indietro |
+| `qr_more`, `calendars` | QR Studio: eventi, bonifici, codici a barre, molti insieme; NX COUNT: calendari dentro e fuori |
+| `codes`, `vault_codes` | un codice trova chi lo aspetta in ogni strumento; codici a sei cifre e furti noti |
+| `dl_more`, `send_more` | linea che cade e torna, file di una pagina; molti file in un link con password, telefono vicino |
+| `live`, `study` | registrare, quattro canali, finestrella; domande dagli appunti |
+| `computer` | velocità di una linea finta, salute, chiudere un programma |
+| `around`, `copies`, `smooth` | file dati da fuori, appunti, spegnere, giochi; tutto NEXUS in un file e indietro; la prova di fluidità |
+| `next`, `deeds` | il passo dopo di un file; Ctrl+K con le parole di tutti i giorni |
 | `pages` | Settings, Temp Mail, Temp Number, LIVE, AI, con dati finti |
 | `credits` | Crediti |
 | `credits_life` | Crediti: pausa, finestra nascosta, 40 tasti di fila, senza 3D, scheda grafica persa, memoria |
