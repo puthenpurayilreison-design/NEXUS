@@ -1226,7 +1226,7 @@ fn url_encode_simple(s: &str) -> String {
     out
 }
 
-fn read_like_a_phone(luma: &image::GrayImage) -> Vec<String> {
+pub(crate) fn read_like_a_phone(luma: &image::GrayImage) -> Vec<String> {
     use rxing::{
         BinaryBitmap, DecodeHints, Luma8LuminanceSource, common::HybridBinarizer,
         multi::MultipleBarcodeReader,

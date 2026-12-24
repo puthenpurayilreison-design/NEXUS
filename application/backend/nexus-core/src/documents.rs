@@ -62,7 +62,7 @@ pub fn decode(bytes: &[u8]) -> String {
 }
 
 /// The sign between the columns: Italian and German Excel write semicolons.
-fn separator(text: &str) -> u8 {
+pub(crate) fn separator(text: &str) -> u8 {
     let lines: Vec<&str> = text
         .lines()
         .filter(|l| !l.trim().is_empty())
@@ -94,7 +94,7 @@ fn separator(text: &str) -> u8 {
         .unwrap_or(b',')
 }
 
-fn rows_of(text: &str, sep: u8) -> NexusResult<Vec<Vec<String>>> {
+pub(crate) fn rows_of(text: &str, sep: u8) -> NexusResult<Vec<Vec<String>>> {
     csv::ReaderBuilder::new()
         .delimiter(sep)
         .flexible(true)

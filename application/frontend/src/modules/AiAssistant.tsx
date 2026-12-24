@@ -457,7 +457,8 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
 
   const ready = ai.status?.state === 'ready';
   const state = !ai.status ? (ai.loadingStatus ? 'Looking for Ollama' : 'Ollama does not answer') : ready ? 'Runs on this computer' : ai.status.state === 'no_qwen35_models' ? 'No model yet' : ai.status.state === 'ollama_not_installed' ? 'Ollama is not installed' : 'Ollama is not running';
-  const fail = (e: unknown) => notify(e instanceof Error ? e.message : String(e), 'error');
+  // The same function every time: the panels that load something when they open would load it again at every redraw.
+  const fail = useCallback((e: unknown) => notify(e instanceof Error ? e.message : String(e), 'error'), [notify]);
   const set = (patch: Parameters<typeof nexusAiStore.updateConfig>[0]) => { nexusAiStore.updateConfig(patch).catch(fail); };
   const conv = ai.activeConversation;
   const noModel = (!ai.status || ai.status.models.length === 0) && apiModels.length === 0;

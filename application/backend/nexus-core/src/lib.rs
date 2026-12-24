@@ -21,6 +21,7 @@ mod ffmpeg;
 mod gallery;
 pub mod gpu_counter;
 pub mod home;
+pub mod inspect;
 mod humanizer;
 pub mod live;
 pub mod logging;
