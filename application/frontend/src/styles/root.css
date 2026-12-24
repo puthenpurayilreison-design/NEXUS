@@ -900,6 +900,11 @@ input[type="checkbox"]:checked {
   background-position: center;
   background-repeat: no-repeat;
 }
+/* Some of them, not all: a dash. */
+input[type="checkbox"]:indeterminate {
+  background: linear-gradient(var(--control-checked-fg), var(--control-checked-fg)) center / 8px 2px no-repeat var(--control-checked-bg);
+  border-color: var(--control-checked-bg);
+}
 
 input[type="checkbox"]:disabled {
   opacity: 0.45;

@@ -596,6 +596,15 @@ impl Desk {
         }
         Ok(json!({"ids": new}))
     }
+    /// Download Manager: every file one page leads to. Asked for by hand, one page at a time, with the same manners as here.
+    pub async fn files_of(&self, url: &str) -> NexusResult<Value> {
+        let _room = self.inner.web_room.clone().acquire_owned().await;
+        match self.inner.visitor.look(url, &AtomicBool::new(false), &|_, _| {}).await {
+            Ok(s) => Ok(json!({"url": s.url, "title": s.title, "stopped": s.stopped, "files": s.files})),
+            Err(Stop::Failed(e)) => Err(NexusError::Network(e)),
+            Err(_) => Err(NexusError::Cancelled),
+        }
+    }
     fn seen(&self, id: &str) -> NexusResult<Arc<Seen>> {
         self.inner.table().visits.iter().find(|v| v.id == id).and_then(|v| v.seen.clone()).ok_or_else(|| NexusError::NotFound("This page was not read yet.".into()))
     }

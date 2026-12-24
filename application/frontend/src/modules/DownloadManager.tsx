@@ -7,12 +7,14 @@ import { BrowserScene, ResumeScene, SpeedScene } from '../components/showcaseToo
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AppWindow,
+  ArrowUpToLine,
   Check,
   CircleAlert,
   Clock,
   Copy,
   Download,
   FileText,
+  Files,
   Film,
   FolderOpen,
   Globe,
@@ -47,9 +49,12 @@ import { AnimatedNumber, ProgressRing } from '../components/motionKit';
 import { Flag, useLanded } from '../components/sea';
 import { pokeActivity } from '../state/activity';
 import { nextActions } from '../components/NextSteps';
-import { offerTransfer, useHandoff } from '../utils/handoff';
+import { handOff, offerTransfer, useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
 import { hostOf, linksIn } from './media/model';
+import { FolderRow } from '../components/Rows';
+import { detectMediaPlatform } from '../utils/platformDetect';
+import { PageFiles, type Found, type PageFile } from './downloads/PageFiles';
 import { LANG } from '../utils/lang';
 
 interface Props {
@@ -96,6 +101,11 @@ const groupOf = (i: DownloadItem): Show =>
 
 const said = (e: unknown, other: string) => (e instanceof Error ? e.message.replace(/^\w+ error: /, '') : other);
 
+/** The site sent a page: its files may be what was meant. */
+const gotPage = (i: DownloadItem) => i.status === 'failed' && /web page instead of the file/.test(i.error_msg ?? '');
+/** Until it tries again. */
+const soonAgain = (i: DownloadItem) => { if (/no internet/i.test(i.error_msg ?? '')) return 'Goes on as soon as it is back.'; const s = Math.max(1, Math.round((new Date(i.scheduled_at ?? '').getTime() - Date.now()) / 1000)); return `Goes on by itself in ${s < 90 ? `${s} s` : `${Math.round(s / 60)} min`}.`; };
+
 function detail(i: DownloadItem): string {
   const of = i.total_bytes ? `${formatBytes(i.downloaded_bytes)} of ${formatBytes(i.total_bytes)}` : formatBytes(i.downloaded_bytes);
   switch (i.status) {
@@ -104,6 +114,7 @@ function detail(i: DownloadItem): string {
     case 'queued':
       return 'Waiting for its turn';
     case 'scheduled':
+      if (i.waiting) return [i.downloaded_bytes ? `${of}.` : '', i.error_msg, soonAgain(i)].filter(Boolean).join(' ');
       return `Starts ${new Date(i.scheduled_at ?? '').toLocaleString(LANG, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
     case 'paused':
       return `Paused at ${of}`;
@@ -133,7 +144,8 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
   const [later, setLater] = useState('');
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState(false), [into, setInto] = useState('');
+  const [page, setPage] = useState<Found | 'looking' | null>(null), [adds, setAdds] = useState<[number, number] | null>(null);
   const [browser, setBrowser] = useState(false);
   const [print, setPrint] = useState<DownloadItem | null>(null);
   const [expected, setExpected] = useState('');
@@ -192,7 +204,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
           url,
           filename: links.length === 1 && name.trim() ? name.trim() : null,
           category: category || null,
-          destination_dir: null,
+          destination_dir: into && into !== settings.download_dir ? into : null,
           scheduled_at: later ? new Date(later).toISOString() : null,
         });
         ok += 1;
@@ -209,11 +221,35 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
     setName('');
     setLater('');
     setAdding(false);
+    setInto('');
     setShow('all');
     if (later) notify(ok === 1 ? 'It starts at the time you chose.' : `${ok} downloads start at the time you chose.`, 'success');
   };
 
-  const act = async (cmd: 'downloads_pause' | 'downloads_resume' | 'downloads_cancel', id: string) => {
+  /** Every file a page leads to: it is read once, when it is asked for. */
+  const lookAt = async (url: string) => {
+    setText(url); setAdding(true); setPage('looking');
+    try { setPage(await nexusRpc<Found>('downloads_page', { url })); } catch (x: unknown) { setPage({ url, title: null, stopped: said(x, 'This page could not be read.'), files: [] }); }
+  };
+  const get = async (list: PageFile[], folder: string | null) => {
+    const from = page && page !== 'looking' ? page.url : null, bad: string[] = [];
+    setAdds([0, list.length]);
+    for (const [k, f] of list.entries()) {
+      try { await nexusRpc('downloads_enqueue', { url: f.url, filename: f.name || null, category: f.kind === 'Other' ? null : f.kind, destination_dir: into && into !== settings.download_dir ? into : null, scheduled_at: later ? new Date(later).toISOString() : null, folder, referer: from }); } catch (x: unknown) { bad.push(`${f.name}: ${said(x, 'refused')}`); }
+      if (k % 5 === 4) setAdds([k + 1, list.length]);
+    }
+    setAdds(null);
+    pokeActivity();
+    await refresh();
+    if (bad.length) notify(bad.length === 1 ? bad[0] : `${bad.length} of them could not be added. ${bad[0]}`, 'error');
+    if (bad.length === list.length) return;
+    setPage(null); setText(''); setAdding(false); setShow('all');
+  };
+  const close = () => { setAdding(false); setPage(null); };
+  /** A video page holds no file to fetch: Media Downloader knows how to get the video out of it. */
+  const getFilm = (url: string) => { close(); setText(''); handOff({ module: 'media', url }); window.location.hash = 'media'; };
+
+  const act = async (cmd: 'downloads_pause' | 'downloads_resume' | 'downloads_cancel' | 'downloads_first', id: string) => {
     try {
       await nexusRpc(cmd, { id });
     } catch (x: unknown) {
@@ -256,6 +292,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
   const actions = (i: DownloadItem): MenuAction[] => {
     const done = i.status === 'completed';
     const list: MenuAction[] = [];
+    if (i.status === 'queued' && items.some((x) => x.status === 'queued' && x.created_at < i.created_at)) list.push({ id: 'first', label: 'This one next', icon: ArrowUpToLine, run: () => void act('downloads_first', i.id) });
     if (done) {
       list.push(
         { id: 'transfer', label: 'Send with Transfers', icon: Send, run: () => offerTransfer(i.final_path,i.filename,i.total_bytes ?? i.downloaded_bytes) },
@@ -416,7 +453,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
                   const Icon = KINDS[i.category] ?? Package;
                   const pct = i.total_bytes ? Math.min(100, (i.downloaded_bytes / i.total_bytes) * 100) : null;
                   const live = i.status === 'downloading' || i.status === 'queued';
-                  const part = live || i.status === 'paused';
+                  const part = live || i.status === 'paused' || i.waiting;
                   return (
                     <motion.li
                       key={i.id}
@@ -427,12 +464,13 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
                       transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}
                       className="dl-row"
                       data-status={i.status}
+                      data-waiting={i.waiting || undefined}
                       data-testid={`dl-item-${i.id}`}
                     >
                       <span className="dl-icon">
                         {landed.has(i.id) && <Flag />}
                         {part ? (
-                          <ProgressRing value={i.status === 'queued' ? 0 : i.status === 'paused' ? (pct ?? 0) : pct} size={42} stroke={3}>
+                          <ProgressRing value={i.status === 'queued' ? 0 : i.status === 'downloading' ? pct : (pct ?? 0)} size={42} stroke={3}>
                             <Icon className="w-4 h-4" />
                           </ProgressRing>
                         ) : (
@@ -449,17 +487,18 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
                         <small title={i.url}>{detail(i)}</small>
                       </span>
                       <span className="md-job-do">
-                        {i.status === 'downloading' && i.resumable && (
+                        {((i.status === 'downloading' && i.resumable) || i.waiting) && (
                           <button type="button" className="nx-icon-btn" aria-label={`Pause ${i.filename}`} title="Pause" onClick={() => void act('downloads_pause', i.id)}>
                             <Pause className="w-4 h-4" fill="currentColor" strokeWidth={0} />
                           </button>
                         )}
                         {(i.status === 'paused' || i.status === 'scheduled') && (
                           <button type="button" className="md-open" onClick={() => void act('downloads_resume', i.id)}>
-                            {i.status === 'paused' ? 'Resume' : 'Start now'}
+                            {i.status === 'paused' ? 'Resume' : i.waiting ? 'Now' : 'Start now'}
                           </button>
                         )}
-                        {(i.status === 'failed' || i.status === 'cancelled') && (
+                        {gotPage(i) && (detectMediaPlatform(i.url) ? <button type="button" className="md-open" onClick={() => getFilm(i.url)}>Get the video</button> : <button type="button" className="md-open" data-testid="dl-see-page" onClick={() => void lookAt(i.url)}>See its files</button>)}
+                        {(i.status === 'failed' || i.status === 'cancelled') && !gotPage(i) && (
                           <button type="button" className="md-open" onClick={() => void act('downloads_resume', i.id)}>
                             <RotateCcw className="w-3.5 h-3.5 inline -mt-0.5 mr-1" />
                             Try again
@@ -488,8 +527,10 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
         )}
       </div>
 
-      <GlassModal open={adding} title="New download" onClose={() => setAdding(false)} testId="dl-modal">
-        <form onSubmit={(e) => void add(e)} className="dl-form">
+      <GlassModal open={adding} title={page && page !== 'looking' ? page.title ?? hostOf(page.url) : 'New download'} subtitle={page && page !== 'looking' ? hostOf(page.url) : undefined} onClose={close} testId="dl-modal">
+        {page === 'looking' ? (
+          <div className="dl-page"><p role="status">Reading {hostOf(text.trim())}, first what it allows (robots.txt), then the page.</p><footer><GlassButton onClick={() => setPage(null)}>Back</GlassButton></footer></div>
+        ) : page ? <PageFiles found={page} busy={adds} onBack={() => setPage(null)} onGet={(l, folder) => void get(l, folder)} /> : <form onSubmit={(e) => void add(e)} className="dl-form">
           <label>
             <span>Link</span>
             <textarea
@@ -509,6 +550,9 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
             />
             <small>{links.length > 1 ? `${links.length} links found` : 'Several links work too, one per line.'}</small>
           </label>
+          {links.length === 1 && (detectMediaPlatform(links[0])
+            ? <button type="button" className="vt-link dl-find" data-testid="dl-film" onClick={() => getFilm(links[0])}><Film size={15} /> This is a video page: get it with Media Downloader</button>
+            : <button type="button" className="vt-link dl-find" data-testid="dl-find" onClick={() => void lookAt(links[0])}><Files size={15} /> It is a page: show the files on it</button>)}
           {links.length < 2 && (
             <label>
               <span>File name</span>
@@ -532,15 +576,16 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
               <input type="datetime-local" value={later} min={localNow()} onChange={(e) => setLater(e.target.value)} aria-label="Start later, empty means now" />
             </label>
           </div>
+          <FolderRow title="Save in" note={settings.auto_organize_folders && (!into || into === settings.download_dir) ? 'Each kind goes into its own folder there.' : undefined} value={into || settings.download_dir} onChange={setInto} onError={(m) => notify(m, 'error')} testId="dl-into" />
           <div className="flex justify-end gap-2 pt-1">
-            <GlassButton variant="ghost" onClick={() => setAdding(false)}>
+            <GlassButton variant="ghost" onClick={close}>
               Cancel
             </GlassButton>
             <GlassButton type="submit" variant="primary" testId="dl-modal-submit-btn" disabled={!links.length} loading={sending}>
               {later ? 'Schedule' : links.length > 1 ? `Download ${links.length} files` : 'Download'}
             </GlassButton>
           </div>
-        </form>
+        </form>}
       </GlassModal>
 
       <GlassModal open={print !== null} title="Check the file" unsaved={false} subtitle={print?.filename} onClose={() => setPrint(null)}>

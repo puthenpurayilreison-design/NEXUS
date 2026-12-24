@@ -207,6 +207,11 @@ pub fn whole(err: &reqwest::Error) -> String {
     text
 }
 
+/// The line was cut in the middle of the answer: reqwest calls this too an answer that it cannot decode.
+fn cut_off(all: &str) -> bool {
+    ["connection reset", "connection closed", "connection abort", "forcibly closed", "broken pipe", "end of file", "unexpected eof", "incomplete message", "network is"].iter().any(|w| all.contains(w))
+}
+
 /// Why a server did not answer, to put after "… failed: ".
 pub fn net(err: &reqwest::Error) -> String {
     let all = whole(err).to_lowercase();
@@ -224,7 +229,7 @@ pub fn net(err: &reqwest::Error) -> String {
         } else {
             "there is no connection to it".into()
         }
-    } else if err.is_decode() {
+    } else if err.is_decode() && !cut_off(&all) {
         "its answer cannot be read".into()
     } else if err.is_redirect() {
         "it sends somewhere else that NEXUS does not follow".into()
@@ -259,7 +264,7 @@ impl From<reqwest::Error> for NexusError {
                 "."
             };
             format!("No connection to {site}{why}")
-        } else if err.is_decode() {
+        } else if err.is_decode() && !cut_off(&all) {
             format!("{site} sent an answer that cannot be read.")
         } else {
             format!("The connection with {site} broke.")

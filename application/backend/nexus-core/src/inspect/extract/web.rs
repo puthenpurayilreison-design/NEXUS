@@ -4,7 +4,7 @@
 
 use super::super::look::Stop;
 use super::file::page_text;
-use scraper::{Html, Selector};
+use scraper::{ElementRef, Html, Selector};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
@@ -69,6 +69,16 @@ pub struct Shot {
     pub url: String,
     pub alt: String,
 }
+/// A file the page leads to or shows.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct PageFile {
+    pub url: String,
+    pub name: String,
+    /// The words of its link, or what a picture says it shows.
+    pub text: String,
+    /// As the Download Manager sorts them.
+    pub kind: String,
+}
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Outside {
     pub host: String,
@@ -107,6 +117,7 @@ pub struct Seen {
     pub outline: Vec<(u8, String)>,
     pub links: Vec<WebLink>,
     pub pictures: Vec<Shot>,
+    pub files: Vec<PageFile>,
     /// Data for machines (JSON-LD): what it is, and what it says.
     pub data: Vec<(String, Value)>,
     pub outside: Vec<Outside>,
@@ -740,6 +751,69 @@ fn no_people(t: &str, left: &mut usize) -> String {
     .into_owned()
 }
 
+/// What can be downloaded from here: links to files, pictures in their largest size, films and sounds. A small picture that leads to a large one is left out.
+fn files(d: &Html, full: &dyn Fn(&str) -> Option<Url>) -> Vec<PageFile> {
+    let sel = |x: &str| Selector::parse(x).expect("a selector that was tested");
+    let line = |t: String| t.split_whitespace().collect::<Vec<_>>().join(" ");
+    let named = |u: &Url| u.path_segments().and_then(|mut p| p.next_back()).map(crate::media_jobs::percent_decode).unwrap_or_default();
+    let kind = |n: &str| Some(crate::downloader::DownloadManager::classify_category(n)).filter(|k| k != "Other");
+    let (mut out, mut seen): (Vec<PageFile>, HashMap<String, usize>) = (vec![], HashMap::new());
+    let mut add = |mut u: Url, name: String, text: String, kind: String| {
+        u.set_fragment(None);
+        let mut left = 0;
+        let text = no_people(&text, &mut left).chars().take(160).collect::<String>();
+        match seen.get(u.as_str()) {
+            Some(i) => {
+                let f: &mut PageFile = &mut out[*i];
+                if f.text.is_empty() { f.text = text; }
+            }
+            None if out.len() < 2000 => {
+                seen.insert(u.to_string(), out.len());
+                out.push(PageFile { url: u.to_string(), name, text, kind });
+            }
+            None => {}
+        }
+    };
+    // The address of a link that leads to a file, with the name it will have.
+    let leads = |a: &ElementRef| -> Option<(Url, String, String)> {
+        let u = full(a.attr("href")?)?;
+        let wish = a.attr("download").map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
+        let name = wish.unwrap_or_else(|| named(&u));
+        let k = kind(&name).or_else(|| kind(&named(&u))).or_else(|| a.attr("download").map(|_| "Other".into()))?;
+        Some((u, name, k))
+    };
+    for a in d.select(&sel("a[href]")).take(20_000) {
+        if let Some((u, name, k)) = leads(&a) {
+            let t = line(a.text().collect());
+            let t = if t.is_empty() { a.attr("title").or_else(|| a.attr("aria-label")).or_else(|| a.select(&sel("img[alt]")).next().and_then(|i| i.attr("alt"))).map(|t| line(t.into())).unwrap_or_default() } else { t };
+            add(u, name, t, k);
+        }
+    }
+    for i in d.select(&sel("img")).take(5000) {
+        if ["width", "height"].iter().any(|k| i.attr(k).and_then(|v| v.trim_end_matches("px").parse::<f32>().ok()).is_some_and(|v| v < 48.0)) {
+            continue;
+        }
+        if i.ancestors().filter_map(ElementRef::wrap).find(|e| e.value().name() == "a").and_then(|a| leads(&a)).is_some_and(|l| l.2 == "Images") {
+            continue;
+        }
+        // The largest one it offers: `a.jpg 480w, b.jpg 1200w`, or `a.jpg 1x, b.jpg 2x`.
+        let set = i.attr("srcset").or_else(|| i.attr("data-srcset")).unwrap_or("");
+        let large = set.split(", ").filter_map(|c| { let mut p = c.split_whitespace(); let u = p.next()?; Some((p.next().and_then(|w| w.trim_end_matches(['w', 'x', ',']).parse::<f32>().ok()).unwrap_or(1.0), u.trim_end_matches(',').to_string())) }).filter(|c| !c.1.starts_with("data:")).max_by(|a, b| a.0.total_cmp(&b.0)).map(|c| c.1);
+        let plain = ["data-original", "data-src", "data-lazy-src", "src"].iter().filter_map(|k| i.attr(k)).find(|v| !v.trim().is_empty() && !v.starts_with("data:")).map(str::to_string);
+        let Some(u) = large.or(plain).and_then(|v| full(&v)) else { continue };
+        let name = named(&u);
+        let k = kind(&name).unwrap_or_else(|| "Images".into());
+        if k == "Images" { add(u, name, line(i.attr("alt").unwrap_or("").into()), k); }
+    }
+    for e in d.select(&sel("video[src], audio[src], video source[src], audio source[src]")).take(500) {
+        if let Some(u) = full(e.attr("src").unwrap_or("")) {
+            let name = named(&u);
+            if let Some(k) = kind(&name).filter(|k| k != "Images") { add(u, name, line(e.attr("title").unwrap_or("").into()), k); }
+        }
+    }
+    out
+}
+
 fn read(page: &str, base: &Url, s: &mut Seen) {
     let d = Html::parse_document(page);
     let sel = |x: &str| Selector::parse(x).expect("a selector that was tested");
@@ -853,6 +927,7 @@ fn read(page: &str, base: &Url, s: &mut Seen) {
             out.insert(host.into(), (vec!["script"], 1, format!("https://{host}/")));
         }
     }
+    s.files = files(&d, &full);
     s.outside = out
         .into_iter()
         .map(|(host, (kinds, count, one))| {
@@ -942,6 +1017,29 @@ mod tests {
         }
         assert_eq!(g.check("www.ravenna.it/a b#top").unwrap().as_str(), "https://www.ravenna.it/a%20b");
         assert_eq!(g.check("http://8.8.8.8/").unwrap().as_str(), "http://8.8.8.8/");
+    }
+
+    #[test]
+    fn every_file_of_a_page_is_found_once() {
+        let base = Url::parse("https://a.b/corso/pagina.html").unwrap();
+        let page = r#"<a href="dispense/Lezione%201.pdf">Lezione 1</a> <a href="/Lezione 2.PDF#p3"><img src="x.png" width="16" alt="PDF"></a> <a href="dispense/Lezione%201.pdf">ancora</a>
+            <a href="get?id=7" download="Orario.xlsx">Orario</a> <a href="altra.html">Altra pagina</a> <a href="mailto:a@b.c">x</a> <a href="javascript:void(0)">y</a>
+            <a href="foto/grande.jpg"><img src="foto/piccola.jpg" alt="Il porto"></a>
+            <figure><img src="data:image/gif;base64,R0" data-src="v/1.jpg" srcset="v/1-480.jpg 480w, v/1-1600.jpg 1600w" alt="Il  molo"></figure> <img src="icona.svg" width="20" height="20"> <img src="/img?id=9" alt="senza nome">
+            <video><source src="film.mp4" type="video/mp4"></video> <audio src="//cdn.b/suono.opus"></audio> <a href="https://altro.it/archivio.tar.gz">Tutto</a>"#;
+        let l = files(&Html::parse_document(page), &|h| base.join(h.trim()).ok().filter(|u| matches!(u.scheme(), "http" | "https")));
+        let say: Vec<_> = l.iter().map(|f| (f.url.as_str(), f.name.as_str(), f.text.as_str(), f.kind.as_str())).collect();
+        assert_eq!(say, [
+            ("https://a.b/corso/dispense/Lezione%201.pdf", "Lezione 1.pdf", "Lezione 1", "Documents"),
+            ("https://a.b/Lezione%202.PDF", "Lezione 2.PDF", "PDF", "Documents"),
+            ("https://a.b/corso/get?id=7", "Orario.xlsx", "Orario", "Documents"),
+            ("https://a.b/corso/foto/grande.jpg", "grande.jpg", "Il porto", "Images"),
+            ("https://altro.it/archivio.tar.gz", "archivio.tar.gz", "Tutto", "Archives"),
+            ("https://a.b/corso/v/1-1600.jpg", "1-1600.jpg", "Il molo", "Images"),
+            ("https://a.b/img?id=9", "img", "senza nome", "Images"),
+            ("https://a.b/corso/film.mp4", "film.mp4", "", "Video"),
+            ("https://cdn.b/suono.opus", "suono.opus", "", "Audio"),
+        ]);
     }
 
     #[test]

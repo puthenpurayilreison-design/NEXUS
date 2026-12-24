@@ -196,6 +196,11 @@ run_suite media_api 900 1
 # 6. download manager
 start_host 4173 "$QA/d-dl"
 run_suite dl_real 900
+# the files of a page, a line that goes and comes back (the test writes in the file whether it is there)
+export NEXUS_WEB_TEST="127.0.0.1:4197" NEXUS_LINE_TEST="$QA/line.txt"
+start_host 4173 "$QA/d-dl-more"
+run_suite dl_more 400 1 fresh
+unset NEXUS_WEB_TEST NEXUS_LINE_TEST
 
 # NEXUS LIVE with a made-up provider: only a program built for tests may ask this computer for a channel
 export NEXUS_LIVE_TEST="127.0.0.1:4195"

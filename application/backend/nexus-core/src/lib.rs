@@ -42,6 +42,7 @@ pub mod study;
 mod omnibrain_chemistry;
 mod omnibrain_network;
 pub mod order;
+pub mod online;
 pub mod omnibrain_policy;
 pub mod omnibrain_router;
 pub mod omnibrain_tools;
@@ -1342,6 +1343,10 @@ impl NexusEngine {
                 self.downloader.delete(id)?;
                 Ok(json!({ "ok": true, "file_deleted": file_deleted }))
             }
+            "downloads_first" => Ok(serde_json::to_value(self.downloader.first(need(&args, "id")?)?)?),
+            // Every file one page leads to: read once, politely, when it is asked for.
+            "downloads_page" => self.desk.files_of(need(&args, "url")?).await,
+            "network_state" => Ok(serde_json::to_value(online::state())?),
             "downloads_clear_completed" => {
                 let count = self.downloader.clear_completed()?;
                 Ok(json!({ "removed": count }))

@@ -339,9 +339,7 @@ async fn handle_browser_capture(
     match engine.downloader.enqueue(EnqueueDownloadRequest {
         url: payload.url,
         filename: payload.filename,
-        category: None,
-        destination_dir: None,
-        scheduled_at: None,
+        ..Default::default()
     }) {
         Ok(item) => (StatusCode::OK, Json(json!({ "ok": true, "item": item }))),
         Err(e) => (

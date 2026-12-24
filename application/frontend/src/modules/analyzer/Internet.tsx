@@ -46,6 +46,14 @@ const LIGHT = 'nexus-speed-light';
 export const Internet: React.FC<{ notify: Notify; snap: FullSystemSnapshot | null }> = ({ notify, snap }) => {
   const [runs, setRuns] = useState<NetRun[] | null>(null), [shown, setShown] = useState<string | null>(null), [now, setNow] = useState<Now | null>(null);
   const [light, setLight] = useState(() => { try { return localStorage.getItem(LIGHT) === '1'; } catch { return false; } });
+  const [way, setWay] = useState<{ line: 'yes' | 'no' | 'unknown'; metered: boolean } | null>(null);
+  // A line that counts its data is spared, until the person says otherwise.
+  useEffect(() => {
+    const ask = () => void nexusRpc<{ line: 'yes' | 'no' | 'unknown'; metered: boolean }>('network_state').then((w) => { setWay(w); if (w.metered && localStorage.getItem(LIGHT) === null) setLight(true); }).catch(() => undefined);
+    ask();
+    window.addEventListener('online', ask); window.addEventListener('offline', ask);
+    return () => { window.removeEventListener('online', ask); window.removeEventListener('offline', ask); };
+  }, []);
   const live = now?.running ?? false;
   const load = useCallback(async () => { try { setRuns(await nexusRpc<NetRun[]>('netspeed_runs')); } catch (e) { setRuns([]); notify(said(e, 'Earlier results could not be read.'), 'error'); } }, [notify]);
   // A test that began before another tool was opened is still going on.
@@ -88,7 +96,7 @@ export const Internet: React.FC<{ notify: Notify; snap: FullSystemSnapshot | nul
           </dl>
         </div>
         <footer>
-          <SwitchRow title="Spare data" note="At most 20 MB, for a phone that shares its line. A little less exact." on={light} testId="net-light" onChange={(v) => { setLight(v); try { localStorage.setItem(LIGHT, v ? '1' : '0'); } catch { /* it only remembers less */ } }} />
+          <SwitchRow title="Spare data" note={way?.metered ? 'Windows says that this connection counts its data. At most 20 MB, a little less exact.' : 'At most 20 MB, for a phone that shares its line. A little less exact.'} on={light} testId="net-light" onChange={(v) => { setLight(v); try { localStorage.setItem(LIGHT, v ? '1' : '0'); } catch { /* it only remembers less */ } }} />
           <small>{busyLine ? `Something is using the line right now (${formatBytes(busyLine)}/s). Pause it for a true result. ` : ''}{live ? `${formatBytes(now!.bytes)} moved so far.` : run ? `${formatBytes(run.bytes)} moved${run.place ? `, answered from ${PLACES[run.place] ?? run.place}` : ''}.` : ''} The test talks to speed.cloudflare.com, only when you press the button.</small>
         </footer>
       </section>

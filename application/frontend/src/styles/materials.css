@@ -159,8 +159,8 @@ html[data-user-motion-off='true'] :is(.tr-sonar *, .fm-live *, .sx-beam::after, 
 
 /* A window hides what is written behind it. */
 :is([data-nexus-theme='nexus'], [data-nexus-theme='classic']) .nx-modal { background-color: var(--solid-card-elevated); }
-[data-nexus-theme='glassmorphism'][data-theme='dark'] .nx-modal { background-color: rgba(17, 25, 52, 0.95); }
-[data-nexus-theme='glassmorphism'][data-theme='light'] .nx-modal { background-color: rgba(246, 250, 255, 0.95); }
+[data-nexus-theme='glassmorphism'][data-theme='dark'] .nx-modal { background-color: rgba(17, 25, 52, 0.985); }
+[data-nexus-theme='glassmorphism'][data-theme='light'] .nx-modal { background-color: rgba(246, 250, 255, 0.985); }
 
 .pc-board .pc-kinds .pc-cells { min-height: calc(var(--rows) * 33px); }
 /* On a phone every row of cores keeps the room for its number too. */

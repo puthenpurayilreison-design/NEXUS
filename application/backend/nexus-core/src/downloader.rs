@@ -1,5 +1,6 @@
 //! Download Manager: the queue, pause and resume, speed limit, schedule and the SHA-256
-//! of each file. A file over several connections is in `many.rs`.
+//! of each file. A file over several connections is in `many.rs`. What breaks because of the
+//! line waits and goes on by itself; only what cannot come right is told as a failure.
 
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
@@ -41,6 +42,9 @@ pub struct DownloadItem {
     pub scheduled_at: Option<String>,
     pub created_at: String,
     pub completed_at: Option<String>,
+    /// `scheduled` because the line broke: it goes on by itself at `scheduled_at`, or as soon as the line is back.
+    #[serde(default)]
+    pub waiting: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -60,13 +64,22 @@ pub struct DownloadOverview {
     pub speed_history: Vec<SpeedSample>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct EnqueueDownloadRequest {
     pub url: String,
     pub filename: Option<String>,
     pub category: Option<String>,
     pub destination_dir: Option<String>,
     pub scheduled_at: Option<String>,
+    /// A folder of its own inside the usual one, for the files of one page.
+    #[serde(default)]
+    pub folder: Option<String>,
+    /// The page the link was on: some sites want to know, as they do from a browser.
+    #[serde(default)]
+    pub referer: Option<String>,
+    /// The tool this file is only a step for.
+    #[serde(default)]
+    pub owner: Option<String>,
 }
 
 /// `1.4 GB` instead of `1503238553 bytes` in messages meant for people.
@@ -87,6 +100,18 @@ pub(crate) fn human_bytes(n: u64) -> String {
 /// A slow transfer is fine; one that stopped is not.
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
+const NO_LINE: &str = "There is no internet right now.";
+/// Seconds until it is tried again, when the line is there but this server does not answer: two hours in all.
+const WAITS: [i64; 14] = [3, 8, 20, 45, 90, 180, 300, 600, 600, 900, 900, 1200, 1200, 1800];
+
+/// Does this go away by itself? The line and a busy server do. A page instead of the file, a link that is gone or a full disk do not.
+fn may_pass(e: &NexusError) -> bool {
+    let NexusError::Network(m) = e else { return false };
+    if let Some(code) = m.split("HTTP ").nth(1).and_then(|c| c.get(..3)?.parse::<u16>().ok()) {
+        return code >= 500 || matches!(code, 408 | 425 | 429);
+    }
+    !["web page instead", "certificate", "private or loopback", "too many redirects", "has changed", "builder"].iter().any(|w| m.contains(w))
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ControlSignal {
@@ -106,6 +131,11 @@ pub struct DownloadManager {
     global_speed_bps: Arc<AtomicU64>,
     speed_history: Arc<Mutex<VecDeque<SpeedSample>>>,
     scheduler_running: Arc<AtomicBool>,
+    /// The line was there at the last look.
+    line_there: Arc<AtomicBool>,
+    /// In tests: 1 there is a line, 2 there is none.
+    #[cfg(test)]
+    pretend: Arc<AtomicUsize>,
 }
 
 /// r17 Phase-8/26 SSRF guard (threat regression): a remote server must never
@@ -162,9 +192,12 @@ impl DownloadManager {
             global_speed_bps: Arc::new(AtomicU64::new(0)),
             speed_history: Arc::new(Mutex::new(VecDeque::with_capacity(60))),
             scheduler_running: Arc::new(AtomicBool::new(false)),
+            line_there: Arc::new(AtomicBool::new(true)),
+            #[cfg(test)]
+            pretend: Arc::new(AtomicUsize::new(1)),
         };
 
-        // Recover interrupted downloads from previous session safely as "paused"
+        // What was under way when NEXUS closed goes on from where it was.
         let _ = mgr.recover_interrupted();
         mgr.start_background_scheduler();
         mgr
@@ -177,7 +210,8 @@ impl DownloadManager {
     fn recover_interrupted(&self) -> NexusResult<()> {
         self.db.with_conn(|conn| {
             conn.execute(
-                "UPDATE downloads SET status = 'paused', speed_bps = 0, eta_secs = NULL WHERE status = 'downloading'",
+                // A step of another tool waits: nobody is there any more to take its file.
+                "UPDATE downloads SET status = CASE WHEN owner IS NULL THEN 'queued' ELSE 'paused' END, speed_bps = 0, eta_secs = NULL, tries = 0 WHERE status = 'downloading'",
                 [],
             )?;
             Ok(())
@@ -211,15 +245,25 @@ impl DownloadManager {
     }
 
     async fn tick_scheduler(&self) {
+        // The line is back: what waited for it goes on now, not at its next turn.
+        let off = self.no_line();
+        if off {
+            self.line_there.store(false, Ordering::SeqCst);
+            // It broke before the system noticed: from now on they wait for the line, and say so.
+            let _ = self.db.with_conn(|c| Ok(c.execute("UPDATE downloads SET error_msg = ?1 WHERE status = 'scheduled' AND tries > 0 AND error_msg IS NOT ?1", [NO_LINE])?));
+        } else if !self.line_there.swap(true, Ordering::SeqCst) {
+            let _ = self.db.with_conn(|c| Ok(c.execute("UPDATE downloads SET scheduled_at = ?1 WHERE status = 'scheduled' AND tries > 0", [Utc::now().to_rfc3339()])?));
+        }
+
         // 1. Promote scheduled downloads whose scheduled_at <= now to 'queued'
         let now = Utc::now();
-        let scheduled_ids: Vec<(String, String)> = self
+        let scheduled_ids: Vec<(String, String, bool)> = self
             .db
             .with_conn(|conn| {
                 let mut stmt = conn.prepare(
-                    "SELECT id, scheduled_at FROM downloads WHERE status = 'scheduled' AND scheduled_at IS NOT NULL",
+                    "SELECT id, scheduled_at, tries > 0 FROM downloads WHERE status = 'scheduled' AND scheduled_at IS NOT NULL",
                 )?;
-                let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
                 let mut v = Vec::new();
                 for r in rows {
                     v.push(r?);
@@ -228,9 +272,11 @@ impl DownloadManager {
             })
             .unwrap_or_default();
 
-        for (id, sched_str) in scheduled_ids {
+        for (id, sched_str, waits) in scheduled_ids {
             if let Ok(dt) = DateTime::parse_from_rfc3339(&sched_str) {
-                if dt.with_timezone(&Utc) <= now {
+                // Without a line it is tried once in a minute all the same: the system can be wrong.
+                let patience = chrono::Duration::seconds(if waits && off { 60 } else { 0 });
+                if dt.with_timezone(&Utc) + patience <= now {
                     let _ = self.db.with_conn(|conn| {
                         conn.execute(
                             "UPDATE downloads SET status = 'queued' WHERE id = ?1",
@@ -306,12 +352,12 @@ impl DownloadManager {
             .unwrap_or("")
             .to_lowercase();
         match ext.as_str() {
-            "mp4" | "mkv" | "mov" | "avi" | "webm" | "m4v" => "Video",
-            "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" => "Audio",
-            "jpg" | "jpeg" | "png" | "webp" | "avif" | "bmp" | "tiff" | "svg" | "gif" => "Images",
-            "pdf" | "txt" | "csv" | "docx" | "doc" | "xlsx" | "pptx" | "md" => "Documents",
-            "zip" | "7z" | "tar" | "gz" | "xz" | "rar" => "Archives",
-            "exe" | "msi" | "dmg" | "deb" | "appimage" => "Software",
+            "mp4" | "mkv" | "mov" | "avi" | "webm" | "m4v" | "wmv" | "flv" | "mpg" | "mpeg" | "ts" | "m2ts" | "3gp" | "ogv" => "Video",
+            "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" | "opus" | "wma" | "aiff" | "aif" | "mid" | "midi" => "Audio",
+            "jpg" | "jpeg" | "png" | "webp" | "avif" | "bmp" | "tif" | "tiff" | "svg" | "gif" | "heic" | "heif" | "jxl" | "ico" | "psd" => "Images",
+            "pdf" | "txt" | "csv" | "docx" | "doc" | "xlsx" | "xls" | "pptx" | "ppt" | "ppsx" | "md" | "rtf" | "odt" | "ods" | "odp" | "epub" | "mobi" | "azw3" | "ics" | "srt" | "vtt" => "Documents",
+            "zip" | "7z" | "tar" | "gz" | "tgz" | "xz" | "bz2" | "zst" | "rar" | "cab" | "iso" | "img" => "Archives",
+            "exe" | "msi" | "msix" | "dmg" | "pkg" | "deb" | "rpm" | "appimage" | "apk" | "jar" => "Software",
             _ => "Other",
         }
         .to_string()
@@ -455,12 +501,16 @@ impl DownloadManager {
             .destination_dir
             .as_ref()
             .map(|d| !d.trim().is_empty())
-            .unwrap_or(false);
+            .unwrap_or(false)
+            || req.folder.is_some();
         let mut dest_dir = req
             .destination_dir
             .filter(|d| !d.trim().is_empty())
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(&app_settings.download_dir));
+        if let Some(own) = req.folder.as_deref().and_then(|f| crate::names::safe(f, 80)) {
+            dest_dir = dest_dir.join(own);
+        }
 
         // r34: an explicit destination_dir (e.g. the NEXUS media folder passed
         // by Media Downloader) is an authoritative instruction — never append
@@ -516,7 +566,9 @@ impl DownloadManager {
             scheduled_at: req.scheduled_at,
             created_at: Utc::now().to_rfc3339(),
             completed_at: None,
+            waiting: false,
         };
+        let referer = req.referer.filter(|r| r.starts_with("http"));
 
         self.db.with_conn(|conn| {
             conn.execute(
@@ -524,8 +576,8 @@ impl DownloadManager {
                 INSERT INTO downloads (
                     id, url, filename, destination_dir, final_path, category,
                     total_bytes, downloaded_bytes, status, speed_bps, eta_secs,
-                    resumable, sha256, error_msg, scheduled_at, created_at, completed_at
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, 0, ?7, 0, NULL, 0, NULL, NULL, ?8, ?9, NULL)
+                    resumable, sha256, error_msg, scheduled_at, created_at, completed_at, referer, owner
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, 0, ?7, 0, NULL, 0, NULL, NULL, ?8, ?9, NULL, ?10, ?11)
                 "#,
                 params![
                     item.id,
@@ -537,6 +589,8 @@ impl DownloadManager {
                     item.status,
                     item.scheduled_at,
                     item.created_at,
+                    referer,
+                    req.owner,
                 ],
             )?;
             Ok(())
@@ -581,6 +635,9 @@ impl DownloadManager {
                 if let Err(err) = res {
                     match err {
                         NexusError::Cancelled => {}
+                        other if mgr.goes_on_later(&id, &other) => {
+                            mgr.logger.info("downloader", &format!("Download {id} waits: {other}"));
+                        }
                         other => {
                             mgr.logger
                                 .error("downloader", &format!("Download {} failed: {}", id, other));
@@ -616,6 +673,75 @@ impl DownloadManager {
         }
     }
 
+    /// The system says that nothing leads out of this computer.
+    fn no_line(&self) -> bool {
+        #[cfg(test)]
+        return self.pretend.load(Ordering::SeqCst) == 2;
+        #[cfg(not(test))]
+        return crate::online::state().line == crate::online::Line::No;
+    }
+
+    /// How much of it is on the disk.
+    fn arrived(final_path: &str) -> Option<u64> {
+        let part = PathBuf::from(format!("{final_path}.part"));
+        // Over several connections the file has its full length from the start.
+        if many::map_path(&part).exists() {
+            return many::Map::read(&part).map(|m| m.done());
+        }
+        std::fs::metadata(part).ok().map(|m| m.len())
+    }
+
+    /// The line broke, or the server is busy: it waits a little and goes on by itself. False when somebody has to know.
+    fn goes_on_later(&self, id: &str, why: &NexusError) -> bool {
+        let Ok(Some(item)) = self.get_item(id) else { return false };
+        let Ok((tries, before)) = self.db.with_conn(|c| Ok(c.query_row("SELECT tries, last_bytes FROM downloads WHERE id = ?1", [id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?)) else { return false };
+        let set = |wait: i64, said: Option<String>, tries: i64, here: u64| {
+            let at = (Utc::now() + chrono::Duration::seconds(wait)).to_rfc3339();
+            self.db
+                .with_conn(|c| Ok(c.execute("UPDATE downloads SET status = 'scheduled', scheduled_at = ?1, error_msg = ?2, tries = ?3, last_bytes = ?4, downloaded_bytes = ?4, speed_bps = 0, eta_secs = NULL WHERE id = ?5 AND status = 'downloading'", params![at, said, tries, here as i64, id])?))
+                .is_ok_and(|n| n > 0)
+        };
+        let part = PathBuf::from(format!("{}.part", item.final_path));
+        // Another file lies there now: what is here belongs to the old one. From the beginning, but not for ever.
+        if matches!(why, NexusError::Network(m) if m.contains("has changed")) && tries < 3 {
+            let _ = std::fs::remove_file(many::map_path(&part));
+            let _ = std::fs::remove_file(&part);
+            return set(0, Some("The file on the server has changed. It starts again.".into()), tries + 1, 0);
+        }
+        if !may_pass(why) {
+            return false;
+        }
+        let here = Self::arrived(&item.final_path).unwrap_or(0);
+        // It got further since the last time: then the count begins anew.
+        let tries = if here as i64 > before + 256 * 1024 { 0 } else { tries };
+        if self.no_line() {
+            self.line_there.store(false, Ordering::SeqCst);
+            return set(5, Some(NO_LINE.into()), tries.max(1), here);
+        }
+        match WAITS.get(tries as usize) {
+            Some(wait) => {
+                let mut said = why.said().replace(" Resume continues from here.", "");
+                if !said.ends_with(['.', '!', '?']) {
+                    said.push('.');
+                }
+                set(*wait, Some(said), tries + 1, here)
+            }
+            None => false,
+        }
+    }
+
+    /// Goes before all others that wait for their turn.
+    pub fn first(&self, id: &str) -> NexusResult<DownloadItem> {
+        self.db.with_conn(|c| {
+            let first: Option<String> = c.query_row("SELECT MIN(created_at) FROM downloads WHERE status = 'queued'", [], |r| r.get(0))?;
+            if let Some(t) = first.and_then(|t| DateTime::parse_from_rfc3339(&t).ok()) {
+                c.execute("UPDATE downloads SET created_at = ?1 WHERE id = ?2 AND status = 'queued'", params![(t.with_timezone(&Utc) - chrono::Duration::milliseconds(1)).to_rfc3339(), id])?;
+            }
+            Ok(())
+        })?;
+        self.get_item(id)?.ok_or_else(|| NexusError::NotFound(format!("Download {id}")))
+    }
+
     async fn run_download_task(
         &self,
         id: &str,
@@ -624,6 +750,12 @@ impl DownloadManager {
         let item = self
             .get_item(id)?
             .ok_or_else(|| NexusError::NotFound(format!("Download {}", id)))?;
+
+        // As a browser does it: the whole address on the same site, elsewhere only the name of the site.
+        let referer = self.db.with_conn(|c| Ok(c.query_row("SELECT referer FROM downloads WHERE id = ?1", [id], |r| r.get::<_, Option<String>>(0))?))?.and_then(|r| {
+            let (from, to) = (Url::parse(&r).ok()?, Url::parse(&item.url).ok()?);
+            Some(if from.origin() == to.origin() { from.to_string() } else { format!("{}/", from.origin().ascii_serialization()) })
+        });
 
         let mut final_path = PathBuf::from(&item.final_path);
         if let Some(p) = final_path.parent() {
@@ -658,6 +790,9 @@ impl DownloadManager {
         let (resp, status_code) = loop {
             attempt += 1;
             let mut req_builder = self.client.get(&item.url);
+            if let Some(r) = &referer {
+                req_builder = req_builder.header(reqwest::header::REFERER, r);
+            }
             if existing_offset > 0 {
                 req_builder = req_builder.header(RANGE, format!("bytes={}-", existing_offset));
             }
@@ -1117,14 +1252,7 @@ impl DownloadManager {
                 let _ = tx.send(ControlSignal::Pause);
             }
         }
-        let disk_part_len = self.get_item(id)?.and_then(|it| {
-            let part = PathBuf::from(format!("{}.part", it.final_path));
-            // Over several connections the file has its full length from the start.
-            if many::map_path(&part).exists() {
-                return many::Map::read(&part).map(|m| m.done());
-            }
-            std::fs::metadata(part).ok().map(|m| m.len())
-        });
+        let disk_part_len = self.get_item(id)?.and_then(|it| Self::arrived(&it.final_path));
 
         self.db.with_conn(|conn| {
             if let Some(bytes_on_disk) = disk_part_len {
@@ -1150,7 +1278,7 @@ impl DownloadManager {
         // slot happened to be free at that moment.
         let queued = self.db.with_conn(|conn| {
             Ok(conn.execute(
-                "UPDATE downloads SET status = 'queued', error_msg = NULL, scheduled_at = NULL WHERE id = ?1 AND status IN ('paused', 'failed', 'scheduled', 'cancelled')",
+                "UPDATE downloads SET status = 'queued', error_msg = NULL, scheduled_at = NULL, tries = 0 WHERE id = ?1 AND status IN ('paused', 'failed', 'scheduled', 'cancelled')",
                 params![id],
             )?)
         })?;
@@ -1233,7 +1361,7 @@ impl DownloadManager {
                 r#"
                 SELECT id, url, filename, destination_dir, final_path, category,
                        total_bytes, downloaded_bytes, status, speed_bps, eta_secs,
-                       resumable, sha256, error_msg, scheduled_at, created_at, completed_at
+                       resumable, sha256, error_msg, scheduled_at, created_at, completed_at, status = 'scheduled' AND tries > 0
                 FROM downloads WHERE id = ?1
                 "#,
                 params![id],
@@ -1263,6 +1391,7 @@ impl DownloadManager {
             scheduled_at: row.get(14)?,
             created_at: row.get(15)?,
             completed_at: row.get(16)?,
+            waiting: row.get(17)?,
         })
     }
 
@@ -1273,7 +1402,7 @@ impl DownloadManager {
                 r#"
                 SELECT id, url, filename, destination_dir, final_path, category,
                        total_bytes, downloaded_bytes, status, speed_bps, eta_secs,
-                       resumable, sha256, error_msg, scheduled_at, created_at, completed_at
+                       resumable, sha256, error_msg, scheduled_at, created_at, completed_at, status = 'scheduled' AND tries > 0
                 FROM downloads ORDER BY created_at DESC
                 "#,
             )?;
@@ -1553,6 +1682,7 @@ mod tests {
                 category: None,
                 destination_dir: Some(out.to_string_lossy().into_owned()),
                 scheduled_at: None,
+                ..Default::default()
             })
             .unwrap()
             .id
@@ -1689,6 +1819,7 @@ mod tests {
                 category: None,
                 destination_dir: Some(dir.path().to_string_lossy().into_owned()),
                 scheduled_at: None,
+                ..Default::default()
             })
             .unwrap();
 
@@ -1729,6 +1860,7 @@ mod tests {
             category: None,
             destination_dir: Some(dir.to_string_lossy().into_owned()),
             scheduled_at: None,
+            ..Default::default()
         }
     }
 
@@ -1923,6 +2055,7 @@ mod tests {
                 category: None,
                 destination_dir: Some(dir.path().to_string_lossy().into_owned()),
                 scheduled_at: None,
+                ..Default::default()
             })
             .unwrap();
 
@@ -1977,6 +2110,7 @@ mod tests {
                 category: None,
                 destination_dir: Some(dir.path().to_string_lossy().into_owned()),
                 scheduled_at: None,
+                ..Default::default()
             })
             .unwrap();
 
@@ -2011,6 +2145,93 @@ mod tests {
     /// r17 Phase-8/26 threat regression: a public-looking download must never
     /// be silently redirected into private/link-local space (cloud metadata,
     /// LAN routers, localhost services).
+    #[test]
+    fn what_passes_by_itself() {
+        let net = |m: &str| may_pass(&NexusError::Network(m.into()));
+        for m in ["No connection to a.b.", "No answer from a.b: it took too long.", "The connection with a.b broke.", "Server returned HTTP 503 Service Unavailable", "Server returned HTTP 429 Too Many Requests", "No data arrived for 60 seconds. Resume continues from here.", "Transfer interrupted: the server hung up. Resume continues from here."] { assert!(net(m), "{m}"); }
+        for m in ["Server returned HTTP 404 Not Found", "Server returned HTTP 403 Forbidden", "The site sent a web page instead of the file. Open the link in the browser", "No connection to a.b: its certificate cannot be trusted.", "refusing to follow redirect into a private or loopback address"] { assert!(!net(m), "{m}"); }
+        assert!(!may_pass(&NexusError::Io("The disk is full.".into())));
+        for (n, k) in [("a.HEIC", "Images"), ("b.opus", "Audio"), ("c.epub", "Documents"), ("d.iso", "Archives"), ("e.msix", "Software"), ("f.wmv", "Video"), ("g.xyz", "Other")] { assert_eq!(DownloadManager::classify_category(n), k); }
+    }
+
+    /// A server that hangs up after 120 KB of 300, as often as it is told to, and then is nice.
+    async fn moody(times: usize) -> (String, Arc<AtomicUsize>, Vec<u8>) {
+        let (data, asked) = ((0..300_000u32).map(|i| (i * 7 % 251) as u8).collect::<Vec<u8>>(), Arc::new(AtomicUsize::new(0)));
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/film.mkv", l.local_addr().unwrap());
+        let (d, a) = (data.clone(), asked.clone());
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut s, _)) = l.accept().await else { return };
+                let (d, n) = (d.clone(), a.fetch_add(1, Ordering::SeqCst));
+                tokio::spawn(async move {
+                    let mut head = vec![0u8; 4096];
+                    let got = tokio::io::AsyncReadExt::read(&mut s, &mut head).await.unwrap_or(0);
+                    let text = String::from_utf8_lossy(&head[..got]).to_lowercase();
+                    let from: usize = text.split("range: bytes=").nth(1).and_then(|r| r.split('-').next()?.parse().ok()).unwrap_or(0);
+                    let to = if n < times { (from + 120_000).min(d.len() - 1) } else { d.len() };
+                    let say = format!("HTTP/1.1 {}\r\ncontent-length: {}\r\naccept-ranges: bytes\r\ncontent-range: bytes {from}-{}/{}\r\nconnection: close\r\n\r\n", if from > 0 { "206 Partial Content" } else { "200 OK" }, d.len() - from, d.len() - 1, d.len());
+                    let _ = s.write_all(say.as_bytes()).await;
+                    let _ = s.write_all(&d[from..to]).await;
+                    let _ = s.shutdown().await;
+                });
+            }
+        });
+        (url, asked, data)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_line_that_breaks_costs_nothing() {
+        let dir = tempdir().unwrap();
+        let m = manager(dir.path());
+        let (url, asked, data) = moody(1).await;
+        let ask = |folder: Option<&str>| EnqueueDownloadRequest { url: url.clone(), destination_dir: Some(dir.path().to_string_lossy().into_owned()), folder: folder.map(str::to_string), ..Default::default() };
+        let it = m.enqueue(ask(Some("Una pagina: con nome?"))).unwrap();
+        assert!(it.final_path.contains("Una pagina") && !it.final_path.contains(':'), "{}", it.final_path);
+        let w = until(&m, &it.id, |i| i.waiting).await;
+        assert_eq!((w.status.as_str(), w.downloaded_bytes), ("scheduled", 120_000), "{w:?}");
+        assert_eq!(w.error_msg.as_deref(), Some("Transfer interrupted: the connection broke."));
+        assert!(w.scheduled_at.is_some());
+        // The system notices only now that the whole line is gone: then this is what it waits for.
+        m.pretend.store(2, Ordering::SeqCst);
+        until(&m, &it.id, |i| i.error_msg.as_deref() == Some(NO_LINE)).await;
+        m.pretend.store(1, Ordering::SeqCst);
+        // The line is back: by itself, from where it was.
+        let done = until(&m, &it.id, |i| i.status == "completed").await;
+        assert_eq!(std::fs::read(&done.final_path).unwrap(), data);
+        assert_eq!((asked.load(Ordering::SeqCst), done.waiting, done.error_msg), (2, false, None));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn without_a_line_it_waits_for_the_line() {
+        let dir = tempdir().unwrap();
+        let m = manager(dir.path());
+        m.pretend.store(2, Ordering::SeqCst);
+        // Nobody listens there for now.
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = l.local_addr().unwrap();
+        drop(l);
+        let it = m.enqueue(EnqueueDownloadRequest { url: format!("http://{at}/a.zip"), destination_dir: Some(dir.path().to_string_lossy().into_owned()), ..Default::default() }).unwrap();
+        let w = until(&m, &it.id, |i| i.waiting).await;
+        assert_eq!(w.error_msg.as_deref(), Some("There is no internet right now."));
+        tokio::time::sleep(Duration::from_millis(6500)).await;
+        assert!(m.get_item(&it.id).unwrap().unwrap().waiting, "it does not try again and again");
+        let app = Router::new().route("/a.zip", get(|| async { "da capo" }));
+        let l = tokio::net::TcpListener::bind(at).await.unwrap();
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        m.pretend.store(1, Ordering::SeqCst);
+        let done = until(&m, &it.id, |i| i.status == "completed").await;
+        assert_eq!(std::fs::read_to_string(done.final_path).unwrap(), "da capo");
+        // Somebody who waited long enough is told: the link is gone, or it has been hours.
+        m.db.with_conn(|c| Ok(c.execute("UPDATE downloads SET status = 'downloading', tries = 14, last_bytes = 0 WHERE id = ?1", [&it.id])?)).unwrap();
+        assert!(!m.goes_on_later(&it.id, &NexusError::Network("No connection to a.b.".into())));
+        // Closed in the middle: what is one's own goes on, a step of another tool does not.
+        m.db.with_conn(|c| Ok(c.execute("INSERT INTO downloads (id, url, filename, destination_dir, final_path, category, status, created_at, owner) VALUES ('m', 'http://a.b/v', 'v', '', '', 'Video', 'downloading', '2026-01-01T00:00:00Z', 'media')", [])?)).unwrap();
+        m.scheduler_running.store(true, Ordering::SeqCst);
+        m.recover_interrupted().unwrap();
+        assert_eq!(m.get_item("m").unwrap().unwrap().status, "paused");
+    }
+
     #[tokio::test]
     async fn redirect_into_private_address_is_refused() {
         async fn meta_redirect() -> Response {
@@ -2040,6 +2261,7 @@ mod tests {
                 category: None,
                 destination_dir: Some(dir.path().to_string_lossy().into_owned()),
                 scheduled_at: None,
+                ..Default::default()
             })
             .unwrap();
 

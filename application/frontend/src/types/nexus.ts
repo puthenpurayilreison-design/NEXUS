@@ -555,6 +555,8 @@ export interface DownloadItem {
   scheduled_at: string | null;
   created_at: string;
   completed_at: string | null;
+  /** The line broke: it goes on by itself at `scheduled_at`, or as soon as the line is back. */
+  waiting?: boolean;
 }
 
 export interface SpeedSample {

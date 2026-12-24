@@ -398,7 +398,7 @@ html[data-user-motion-off='true'] .md-batch-meter b { transition: none; }
 .dl-row[data-status='failed'] .dl-text small { color: var(--status-danger-text); white-space: normal; }
 .dl-form { display: grid; gap: 14px; }
 .dl-form label { display: grid; gap: 6px; }
-.dl-form span, label.dl-form > span { font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); }
+.dl-form label > span, label.dl-form > span { font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); }
 .dl-form small { font-size: var(--t-3); color: var(--text-muted); }
 .dl-form input, .dl-form select, .dl-form textarea { width: 100%; padding: 10px 13px; border-radius: var(--r-md); font-size: var(--t-4); color: var(--text-primary); background: var(--glass-input); border: 1px solid var(--solid-card-border); outline: none; resize: none; transition: border-color var(--d-1), box-shadow var(--d-1); }
 .dl-form input:focus, .dl-form select:focus, .dl-form textarea:focus { border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
@@ -422,3 +422,22 @@ html[data-user-motion-off='true'] .md-batch-meter b { transition: none; }
   .dl-row + .dl-row::before { left: 58px; }
 }
 
+
+/* ---- the files of a page (modules/downloads/PageFiles.tsx) ---- */
+.dl-find { justify-self: start; font-size: var(--t-3); }
+.dl-form .rw-row { padding: 0; } .dl-form .rw-text strong { font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); }
+.dl-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; font-size: var(--t-4); }
+.dl-page > p { line-height: 1.5; color: var(--text-secondary); }
+.dl-page-top { display: flex; flex-wrap: wrap; gap: 10px; } .dl-page-top > div { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 260px; }
+.dl-page-top button { min-height: 32px; padding: 0 12px; border-radius: var(--r-full); font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); background: var(--mat-interactive-hover-bg); } .dl-page-top button b { margin-left: 3px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.dl-page-top button[aria-checked='true'] { color: var(--control-checked-fg); background: var(--control-checked-bg); } .dl-page-top button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+.dl-page-top input { flex: 1 1 150px; min-width: 0; height: 34px; padding: 0 13px; border-radius: var(--r-full); font-size: var(--t-3); color: var(--text-primary); background: var(--glass-input); border: 1px solid var(--glass-border-strong); }
+.dl-page-all { display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); }
+.dl-page ul { max-height: 300px; overflow-y: auto; scrollbar-width: thin; border-radius: var(--r-md); background: var(--mat-interactive-hover-bg); }
+.dl-page li { content-visibility: auto; contain-intrinsic-size: auto 46px; } .dl-page li + li { border-top: 1px solid var(--border-subtle); }
+.dl-page li label { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 12px; cursor: pointer; } .dl-page li label:hover { background: var(--mat-interactive-hover-bg); }
+.dl-page li svg { flex-shrink: 0; color: var(--text-muted); } .dl-page li span { min-width: 0; } .dl-page li :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-page li strong { font-size: var(--t-3); font-weight: 600; } .dl-page li small { font-size: var(--t-2); color: var(--text-secondary); } .dl-page-none { padding: 18px; text-align: center; color: var(--text-muted); }
+.dl-page .rw-row { padding: 0 2px; } .dl-page-folder { margin-top: -6px; }
+.dl-page footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+.dl-row[data-waiting] .dl-text small { color: var(--status-warning-text); white-space: normal; }

@@ -13,7 +13,9 @@
 .nx-hint {
   position: fixed;
   z-index: 120;
-  max-width: 280px;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  overflow-wrap: anywhere;
   padding: 6px 11px;
   border-radius: var(--r-sm);
   font-size: var(--t-3);

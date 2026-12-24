@@ -162,6 +162,8 @@ impl NexusEngine {
             let status = match d.status.as_str() {
                 "downloading" => "running",
                 "queued" => "waiting",
+                // The line broke: it goes on by itself.
+                "scheduled" if d.waiting => "waiting",
                 // A paused download is the user's decision, not work in progress.
                 _ => continue,
             };
@@ -177,6 +179,8 @@ impl NexusEngine {
                 phase: Some(
                     if status == "running" {
                         "downloading"
+                    } else if d.waiting {
+                        "line"
                     } else {
                         "waiting"
                     }

@@ -8,7 +8,7 @@ export const activityIcon = (m: ActivityItem['module']) => ICON[m];
 
 /** Second line of a row: what is happening, how fast, how long still. */
 export function activityDetail(i: ActivityItem): string {
-  if (i.status === 'waiting') return 'Waiting for its turn';
+  if (i.status === 'waiting') return i.phase === 'line' ? 'Waiting for the internet' : 'Waiting for its turn';
   const parts = [phaseLabel(i.phase)];
   if (i.speed_bps) parts.push(formatSpeed(i.speed_bps));
   if (i.eta_secs) parts.push(`${formatEta(i.eta_secs)} left`);

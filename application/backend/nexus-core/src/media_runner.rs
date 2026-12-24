@@ -1546,7 +1546,8 @@ impl MediaDownloaderManager {
             filename: Some(filename.clone()),
             category: Some((*category).into()),
             destination_dir: Some(dir.to_string_lossy().into_owned()),
-            scheduled_at: None,
+            owner: Some("media".into()),
+            ..Default::default()
         })?;
         self.set_live(id, |l| {
             l.phase = "downloading".into();
