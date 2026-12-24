@@ -52,5 +52,6 @@ while read -r f; do
   esac
 done < "$1"
 if [ "$SHARED" = yes ]; then add "home settings media vault" "pages next access drops menu"; fi
+if [ "$SHARED" = yes ] || [ "$RUST" = yes ]; then SUITES+=(looks); fi
 uniq_list() { printf '%s\n' "$@" | tr ' ' '\n' | sed '/^$/d' | awk '!s[$0]++' | paste -sd, -; }
 echo "PAGES=$(uniq_list "${PAGES[@]:-}")"; echo "SUITES=$(uniq_list "${SUITES[@]:-}" | tr , ' ')"; echo "RUST=$RUST"; echo "SHARED=$SHARED"
