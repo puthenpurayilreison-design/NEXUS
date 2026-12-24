@@ -540,6 +540,10 @@ export function SegmentedGlassBar<T extends string>({
     return g;
   };
 
+  /** How far the options go. In a narrow window the strip rolls: it is longer than what is seen of it. */
+  const reach = (c: HTMLElement): number =>
+    Math.max(c.offsetWidth, ...[...btnRefs.current.keys()].map((id) => geomFor(id)).map((g) => (g ? g.left + g.width + 4 : 0)));
+
   const applyPill = (s: typeof springRef.current) => {
     const pill = pillRef.current;
     if (!pill) return;
@@ -686,7 +690,7 @@ export function SegmentedGlassBar<T extends string>({
     // While dragging, the target follows the pointer with edge resistance.
     if (s.dragging) {
       const c = containerRef.current;
-      const cw = c ? c.getBoundingClientRect().width : s.tLeft + s.tWidth;
+      const cw = c ? reach(c) : s.tLeft + s.tWidth;
       let desired = s.baseLeft + s.dragX;
       const minLeft = 0;
       const maxLeft = Math.max(0, cw - s.baseWidth);
@@ -740,8 +744,7 @@ export function SegmentedGlassBar<T extends string>({
       // elastic offset back to true geometry before stopping the loop.
       const c2 = containerRef.current;
       if (c2 && !s.dragging) {
-        const cw2 = c2.getBoundingClientRect().width;
-        s.tLeft = Math.max(0, Math.min(s.tLeft, Math.max(0, cw2 - s.tWidth)));
+        s.tLeft = Math.max(0, Math.min(s.tLeft, Math.max(0, reach(c2) - s.tWidth)));
       }
       s.left = s.tLeft;
       s.width = s.tWidth;

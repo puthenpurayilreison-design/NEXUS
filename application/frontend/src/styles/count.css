@@ -24,7 +24,7 @@
 .nc { container: nc / inline-size; }
 .nc-search { flex: 0 1 auto; min-width: 0; width: min(320px, 30cqw); height: 34px; padding: 0 12px; border-radius: var(--r-full); }
 /* The buttons and the title keep their width; what is searched gives way. */
-@container fw (min-width: 861px) { .nx-win-bar:has(.nc-search) { grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); } }
+@container nc (min-width: 561px) { .nx-win-bar:has(.nc-search) { grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); } }
 .nc-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; scrollbar-width: thin; }
 .nc-body h4 { margin: 24px 4px 10px; font-size: var(--t-4); font-weight: 600; color: var(--text-secondary); }
 .nc-chips { display: flex; flex-wrap: wrap; gap: 6px; }

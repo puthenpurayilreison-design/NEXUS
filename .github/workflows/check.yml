@@ -1,6 +1,6 @@
 name: check
 
-# The quick control, on every push (a few minutes). It looks only at what has changed and writes
+# The quick control, on every push. It looks only at what has changed, on several computers at once, and writes
 # the result on the branch ci-reports, where  ./nexus wait  reads it. The exe is in release.yml.
 
 on:
@@ -15,13 +15,17 @@ permissions:
   contents: write
 
 jobs:
-  check:
+  # What has changed, and so what is worth trying.
+  what:
     if: "!contains(github.event.head_commit.message, '[release]') && !contains(github.event.head_commit.message, '[skip ci]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 130   # a change to many pages runs every suite, and one of them may run twice
     env:
       GH_TOKEN: ${{ github.token }}
-      BEFORE: ${{ github.event.before }}
+    outputs:
+      PAGES: ${{ steps.what.outputs.PAGES }}
+      SUITES: ${{ steps.what.outputs.SUITES }}
+      RUST: ${{ steps.what.outputs.RUST }}
+      DOCS: ${{ steps.what.outputs.DOCS }}
     steps:
       - uses: actions/checkout@v7
       - name: say that it has started
@@ -36,56 +40,101 @@ jobs:
           git diff --name-only FETCH_HEAD HEAD > /tmp/files.txt
           bash scripts/ci/changed.sh /tmp/files.txt | tee -a "$GITHUB_OUTPUT"
           echo "DOCS=$(grep -qE '^(application|qa|scripts|nexus|\.github)' /tmp/files.txt && echo no || echo yes)" | tee -a "$GITHUB_OUTPUT"
+
+  # Types, build, every page of the demo with made-up data.
+  pages:
+    needs: what
+    if: needs.what.outputs.DOCS == 'no'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        if: steps.what.outputs.DOCS == 'no'
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: application/frontend/package-lock.json
-      - name: types, build, every page, pictures
-        id: pages
-        if: steps.what.outputs.DOCS == 'no'
-        continue-on-error: true
-        env:
-          PAGES: ${{ steps.what.outputs.PAGES }}
-          SUITES: ${{ steps.what.outputs.SUITES }}
+      - name: types, build, every page
         run: |
-          set -o pipefail
+          set -o pipefail; mkdir -p /tmp/report
           {
             (cd application/frontend && npm ci --no-audit --no-fund) &&
             (cd application/frontend && node scripts/imgly-assets.mjs && npx tsc -b && npx vite build)
           } 2>&1 | tee /tmp/report/pages.txt
           NO_BADGE=1 setsid nohup node scripts/demo.mjs > /tmp/demo.log 2>&1 < /dev/null &
-          sleep 2; cd "$(bash scripts/ci/qa_copy.sh)"
-          OK=0; node smoke.mjs 2>&1 | tee -a /tmp/report/pages.txt || OK=1
-          # Awkward data, an engine that refuses or is slow, a double click, hours of use.
-          { node explain_test.mjs && node hard.mjs long nexus-dark 1280x800 && node hard.mjs rtl gold-light 1024x640 && node hard.mjs big classic-dark 853x533 \
-            && node broken.mjs refuse && node broken.mjs slow && node twice.mjs count,transfers,live,ai && node leaks.mjs \
-            && node css_order.mjs && node reach.mjs && node pieces.mjs && TABS=1 node hard.mjs plain glassmorphism-light 1000x640 && TABS=1 node hard.mjs long nexus-dark 390x844; } 2>&1 | tee -a /tmp/report/pages.txt || OK=1
-          if [ -n "$PAGES" ]; then
-            command -v convert >/dev/null || bash "$GITHUB_WORKSPACE/scripts/ci/apt.sh" imagemagick
-            # The shared shell and phone layout affect every route, not only the
-            # module whose engine changed. Keep the real viewport in the report.
-            node ui.mjs 1440x900,1024x700,390x844 > /tmp/report/ui.txt 2>&1 || OK=1
-            case "$SUITES" in *credits*)
-              for theme in nexus-light glassmorphism-dark gold-dark; do
-                for size in 1440x900 390x844; do node overlays.mjs "$theme" "$size" about,credits >> /tmp/report/overlays.txt 2>&1 || OK=1; done
-              done;; esac
-            mkdir -p /tmp/report/pictures
-            for f in ui/*-0.png; do convert "$f" -quality 76 "/tmp/report/pictures/$(basename "${f%-0.png}").jpg" || true; done
-          fi
-          exit $OK
-      # A broken page is said at once: the long tests start only when the pages are fine.
-      # The engine is compiled only when Rust has changed; otherwise the one of before is used.
+          sleep 2; cd "$(bash scripts/ci/qa_copy.sh)"; OK=0
+          # Awkward data, an engine that refuses or is slow, a double click, hours of use, a window made narrow. One that fails does not hide the others.
+          try() { echo "== $*"; "$@" 2>&1 || { OK=1; echo "  FAIL $*"; }; }
+          {
+            try node smoke.mjs; try node explain_test.mjs; try node css_order.mjs
+            try node hard.mjs long nexus-dark 1280x800; try node hard.mjs rtl gold-light 1024x640; try node hard.mjs big classic-dark 853x533
+            try node broken.mjs refuse; try node broken.mjs slow; try node twice.mjs count,transfers,live,ai; try node leaks.mjs
+            try node reach.mjs; try node bars.mjs; try node pieces.mjs
+            try env TABS=1 node hard.mjs plain glassmorphism-light 1000x640; try env TABS=1 node hard.mjs long nexus-dark 390x844
+            echo "$OK" > /tmp/ok
+          } > >(tee -a /tmp/report/pages.txt) 2>&1
+          sleep 1; exit "$(cat /tmp/ok)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: report-pages, path: /tmp/report, retention-days: 3 }
+
+  # Every page photographed in every theme and size: what sticks out, is cut, covered, too small or hard to read.
+  pictures:
+    needs: what
+    if: needs.what.outputs.PAGES != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        themes: ['nexus-dark,nexus-light', 'glassmorphism-dark,glassmorphism-light', 'gold-dark,gold-light', 'classic-dark,classic-light']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: application/frontend/package-lock.json
+      - name: pictures
+        env:
+          THEMES: ${{ matrix.themes }}
+          SUITES: ${{ needs.what.outputs.SUITES }}
+        run: |
+          mkdir -p /tmp/report/pictures; NAME="${THEMES%%-*}"
+          (cd application/frontend && npm ci --no-audit --no-fund && node scripts/imgly-assets.mjs && npx vite build) > /tmp/build.txt 2>&1 || { tail -30 /tmp/build.txt; exit 1; }
+          command -v convert >/dev/null || bash scripts/ci/apt.sh imagemagick
+          NO_BADGE=1 setsid nohup node scripts/demo.mjs > /tmp/demo.log 2>&1 < /dev/null &
+          sleep 2; cd "$(bash scripts/ci/qa_copy.sh)"; OK=0
+          node ui.mjs 1440x900,1024x700,390x844 "$THEMES" > "/tmp/report/ui-$NAME.txt" 2>&1 || OK=1
+          case "$SUITES" in *credits*)
+            for theme in ${THEMES//,/ }; do case "$theme" in nexus-light|glassmorphism-dark|gold-dark)
+              for size in 1440x900 390x844; do node overlays.mjs "$theme" "$size" about,credits >> "/tmp/report/overlays-$NAME.txt" 2>&1 || OK=1; done;; esac
+            done;; esac
+          for f in ui/*-0.png; do convert "$f" -quality 76 "/tmp/report/pictures/$(basename "${f%-0.png}").jpg" || true; done
+          cat "/tmp/report/ui-$NAME.txt"; exit $OK
+      - name: name of this part
+        if: always()
+        run: echo "NAME=$(echo '${{ matrix.themes }}' | cut -d- -f1)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'report-pictures-${{ env.NAME }}', path: /tmp/report, retention-days: 3 }
+
+  # The engine is compiled only when Rust has changed; otherwise the one of before is used.
+  engine:
+    needs: what
+    if: needs.what.outputs.SUITES != '' || needs.what.outputs.RUST == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
       - name: the engine of before
         id: engine
-        if: steps.pages.outcome != 'failure' && (steps.what.outputs.SUITES != '' || steps.what.outputs.RUST == 'yes')
         uses: actions/cache@v6
         with:
           path: /tmp/engine
           key: engine-${{ hashFiles('application/backend/**/*.rs', 'application/backend/nexus-core/data/**', 'application/backend/**/Cargo.*', 'application/frontend/index.html') }}
       - name: libraries of the engine
-        if: steps.pages.outcome != 'failure' && ((steps.what.outputs.SUITES != '' && steps.engine.outputs.cache-hit != 'true') || steps.what.outputs.RUST == 'yes')
+        if: steps.engine.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
           path: |
@@ -94,71 +143,134 @@ jobs:
           key: rust-${{ hashFiles('application/backend/Cargo.lock') }}-${{ github.sha }}
           restore-keys: rust-${{ hashFiles('application/backend/Cargo.lock') }}-
       - name: compile the engine
-        id: compile
-        if: steps.pages.outcome != 'failure' && (steps.engine.outputs.cache-hit != 'true' && (steps.what.outputs.SUITES != '' || steps.what.outputs.RUST == 'yes'))
-        continue-on-error: true
+        if: steps.engine.outputs.cache-hit != 'true'
         working-directory: application/backend
         run: |
-          set -o pipefail
+          set -o pipefail; mkdir -p /tmp/report /tmp/engine
           cargo build -p nexus-host 2>&1 | tee /tmp/report/compile.txt
-          mkdir -p /tmp/engine && cp target/debug/nexus-host /tmp/engine/
+          cp target/debug/nexus-host /tmp/engine/
+      - uses: actions/upload-artifact@v7
+        with: { name: engine, path: /tmp/engine/nexus-host, retention-days: 1 }
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: report-engine, path: /tmp/report, retention-days: 3 }
+
+  engine-tests:
+    needs: what
+    if: needs.what.outputs.RUST == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            application/backend/target
+          key: rust-${{ hashFiles('application/backend/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-${{ hashFiles('application/backend/Cargo.lock') }}-
       - name: tests of the engine
-        id: rust
-        if: steps.pages.outcome != 'failure' && (steps.what.outputs.RUST == 'yes' && steps.compile.outcome != 'failure')
-        continue-on-error: true
         working-directory: application/backend
         run: |
-          set -o pipefail
+          set -o pipefail; mkdir -p /tmp/report
           cargo test -p nexus-core -p nexus-host 2>&1 | tee /tmp/report/engine.txt
-      - name: tests of the changed pages
-        id: suites
-        if: steps.pages.outcome != 'failure' && (steps.what.outputs.SUITES != '' && steps.compile.outcome != 'failure')
-        continue-on-error: true
-        env:
-          SUITES: ${{ steps.what.outputs.SUITES }}
-        run: |
-          set -o pipefail
-          bash scripts/ci/apt.sh poppler-utils imagemagick ffmpeg
-          pkill -f scripts/demo.mjs || true
-          export CARGO_TARGET_DIR=/tmp/target; mkdir -p /tmp/target/debug; cp /tmp/engine/nexus-host /tmp/target/debug/
-          bash scripts/ci/browser_e2e.sh "$PWD" "$SUITES" 2>&1 | tee /tmp/report/suites.txt
-      - name: write the result
+      - uses: actions/upload-artifact@v7
         if: always()
+        with: { name: report-engine-tests, path: /tmp/report, retention-days: 3 }
+
+  # The long tests: the real engine, the pages in a browser, stand-ins for the services.
+  suites:
+    needs: [what, engine]
+    if: needs.what.outputs.SUITES != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 110   # one of them may run twice
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: application/frontend/package-lock.json
+      - name: which ones
+        id: which
         env:
-          PAGES_OK: ${{ steps.pages.outcome }}
-          COMPILE_OK: ${{ steps.compile.outcome }}
-          RUST_OK: ${{ steps.rust.outcome }}
-          SUITES_OK: ${{ steps.suites.outcome }}
-          SUITES: ${{ steps.what.outputs.SUITES }}
-          DOCS: ${{ steps.what.outputs.DOCS }}
-          JOB: ${{ job.status }}
+          SUITES: ${{ needs.what.outputs.SUITES }}
+        run: echo "LIST=$(node scripts/ci/shard.mjs ${{ matrix.part }} 5 $SUITES)" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        if: steps.which.outputs.LIST != ''
+        with: { name: engine, path: /tmp/target/debug }
+      - name: tests of the changed pages
+        if: steps.which.outputs.LIST != ''
+        env:
+          LIST: ${{ steps.which.outputs.LIST }}
         run: |
-          if compgen -G '.run/qa/s43/humanizer-*.jpg' >/dev/null; then
-            mkdir -p /tmp/report/pictures; cp .run/qa/s43/humanizer-*.jpg /tmp/report/pictures/
-          fi
+          set -o pipefail; mkdir -p /tmp/report/pictures
+          (cd application/frontend && npm ci --no-audit --no-fund && node scripts/imgly-assets.mjs && npx vite build) > /tmp/build.txt 2>&1 || { tail -30 /tmp/build.txt; exit 1; }
+          bash scripts/ci/apt.sh poppler-utils imagemagick ffmpeg
+          chmod +x /tmp/target/debug/nexus-host; export CARGO_TARGET_DIR=/tmp/target
+          EC=0; bash scripts/ci/browser_e2e.sh "$PWD" "$LIST" 2>&1 | tee "/tmp/report/suites-${{ matrix.part }}.txt" || EC=$?
+          cp /tmp/suite-*.log /tmp/report/ 2>/dev/null || true
+          cp .run/qa/s43/humanizer-*.jpg /tmp/report/pictures/ 2>/dev/null || true
+          exit $EC
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.which.outputs.LIST != ''
+        with: { name: 'report-suites-${{ matrix.part }}', path: /tmp/report, retention-days: 3 }
+
+  # The result of all of them, where ./nexus wait reads it.
+  result:
+    needs: [what, pages, pictures, engine, engine-tests, suites]
+    if: always() && needs.what.result != 'skipped' && needs.what.result != 'cancelled'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WHAT: ${{ needs.what.result }}
+      PAGES_OK: ${{ needs.pages.result }}
+      PICTURES_OK: ${{ needs.pictures.result }}
+      COMPILE_OK: ${{ needs.engine.result }}
+      RUST_OK: ${{ needs.engine-tests.result }}
+      SUITES_OK: ${{ needs.suites.result }}
+      SUITES: ${{ needs.what.outputs.SUITES }}
+      DOCS: ${{ needs.what.outputs.DOCS }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        continue-on-error: true   # nothing to fetch when only documents have changed
+        with:
+          pattern: report-*
+          path: /tmp/report
+          merge-multiple: true
+      - name: write the result
+        run: |
+          mkdir -p /tmp/report; cd /tmp/report
+          for n in suites ui overlays; do cat $n-*.txt > $n.all 2>/dev/null || true; rm -f $n-*.txt; [ -s $n.all ] && mv $n.all $n.txt || rm -f $n.all; done
           STATE=green
-          line() { case "$2" in success) echo "- OK: $1";; failure) echo "- FAILED: $1"; STATE=red;; *) ;; esac; }
-          R=/tmp/report/report.md; cp -r /tmp/suite-*.log /tmp/report/ 2>/dev/null || true
+          line() { case "$2" in success) echo "- OK: $1";; failure|cancelled) echo "- FAILED: $1"; STATE=red;; *) ;; esac; }
+          R=/tmp/report/report.md
           {
             echo "# Result for ${GITHUB_SHA:0:7}"; echo
             [ "$DOCS" = yes ] && echo "- Only documents have changed: nothing to test."
-            line "types, build, all 15 pages (pages.txt)" "$PAGES_OK"
+            line "types, build, every page (pages.txt)" "$PAGES_OK"
+            line "every page photographed in every theme and size (ui.txt)" "$PICTURES_OK"
             line "the engine compiles (compile.txt)" "$COMPILE_OK"
             line "tests of the engine (engine.txt)" "$RUST_OK"
             line "tests of the changed pages: $SUITES (suites.txt)" "$SUITES_OK"
-            [ "$JOB" = success ] || { echo "- FAILED: the control itself ($JOB)"; STATE=red; }
-            [ "$PAGES_OK" = failure ] && echo "- The long tests were not done: first the pages."
+            [ "$WHAT" = success ] || { echo "- FAILED: the control itself ($WHAT)"; STATE=red; }
             if [ $STATE = red ]; then
               echo; echo "## What failed"; echo '```'
-              { grep -hE "^FAIL |PAGE |error TS[0-9]+|^\[?vite|Error:" /tmp/report/pages.txt
-                grep -hE -A6 "^error(\[|:)" /tmp/report/compile.txt
-                grep -hE "^test .* FAILED|panicked at" -A3 /tmp/report/engine.txt
-                grep -hE "^!!|^ *FAIL|FAILED |: (FAIL|CRASH)|TimeoutError" /tmp/report/suites.txt; } 2>/dev/null | cut -c1-400 | head -60
+              { grep -hE "^ *FAIL |PAGE |error TS[0-9]+|^\[?vite|Error:" pages.txt
+                grep -hE "^PART |^ERROR |Error:" ui.txt
+                grep -hE -A6 "^error(\[|:)" compile.txt
+                grep -hE "^test .* FAILED|panicked at" -A3 engine.txt
+                grep -hE "^!!|^ *FAIL|FAILED |: (FAIL|CRASH)|TimeoutError" suites.txt; } 2>/dev/null | cut -c1-400 | head -80
               echo '```'
             fi
-            if [ -s /tmp/report/ui.txt ]; then echo; echo "## Look at these (not errors by themselves)"; echo '```'; head -20 /tmp/report/ui.txt | cut -c1-200; echo '```'; fi
-            if ls /tmp/report/pictures/*.jpg >/dev/null 2>&1; then echo; echo "## Pictures, in pictures/"; ls /tmp/report/pictures | paste -sd' '; fi
+            if [ -s ui.txt ]; then echo; echo "## Look at these (not errors by themselves)"; echo '```'; grep -v "^$" ui.txt | head -40 | cut -c1-200; echo '```'; fi
+            if ls pictures/*.jpg >/dev/null 2>&1; then echo; echo "## Pictures, in pictures/"; ls pictures | paste -sd' '; fi
           } > "$R"
-          cat "$R"; for f in /tmp/report/*.txt; do [ -f "$f" ] && tail -c 60000 "$f" > "$f.s" && mv "$f.s" "$f"; done
-          bash scripts/ci/report.sh /tmp/report "$STATE"
+          cat "$R"; for f in *.txt suite-*.log; do [ -f "$f" ] && tail -c 60000 "$f" > "$f.s" && mv "$f.s" "$f"; done
+          cd "$GITHUB_WORKSPACE" && bash scripts/ci/report.sh /tmp/report "$STATE"
           [ $STATE = green ]

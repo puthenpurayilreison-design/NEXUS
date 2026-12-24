@@ -75,8 +75,10 @@ Misurata senza scheda grafica, con due processori soltanto, contro la 1.0.0.72. 
 
 ### Corretto
 
+- **NEXUS poteva fermarsi del tutto** se la finestra veniva stretta di colpo con Download Manager aperto (per esempio messa a un lato dello schermo): il grafico cercava all'infinito una misura che non c'era.
 - **I messaggi dei numeri pubblici non venivano mai annunciati:** arrivavano, e la finestra non lo sapeva.
-- **Marocco, Canada, Cuba e Moldova:** l'ora è quella decisa nel 2026 (il Marocco non ha più l'ora in più, parte del Canada non la cambia più).
+- **In una finestra stretta** la luce dietro la scheda scelta restava indietro quando le schede scorrono, i nomi lunghissimi uscivano dalle carte e in NX COUNT il pulsante copriva la ricerca.
+- **Marocco, Canada, Cuba e Moldova:** l'ora è quella giusta alla fine del 2026 (il Marocco non ha più l'ora in più, parte del Canada non la cambia più).
 - **Le foto WebP scattate in verticale** restavano coricate in Security › Hide e nell'Image Editor.
 - Un'etichetta non preme più il pulsante che ha accanto.
 - Una copia rimessa a posto non viene più riscritta da una pagina rimasta aperta.

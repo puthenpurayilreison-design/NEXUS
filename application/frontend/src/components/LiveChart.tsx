@@ -320,6 +320,9 @@ export const LiveChart: React.FC<{
       const bottom = l.h - PAD_BOTTOM;
       const plotH = bottom - PAD_TOP;
       const plotW = right - left;
+      // No room for a line beside its numbers, as in a window that is being made narrow. Going on, the times below the
+      // line would look for a step that fits and never find one: the whole page stood still for good.
+      if (plotW < 24) return;
       const X = (t: number) => left + ((t - start) / span) * plotW;
       const Y = (v: number) => bottom - (clamp(v, 0, top) / top) * plotH;
 
@@ -372,7 +375,7 @@ export const LiveChart: React.FC<{
       const seconds = span <= 150_000;
       let every = span <= 45_000 ? 10_000 : span <= 90_000 ? 15_000 : span <= 180_000 ? 30_000 : 60_000;
       const labelW = ctx.measureText(clock(end, seconds)).width + 26;
-      while ((every / span) * plotW < labelW) every *= 2;
+      while (every < span && (every / span) * plotW < labelW) every *= 2;
       tc.textAlign = 'center';
       tc.fillStyle = l.axis;
       for (let t = Math.ceil(start / every) * every; t <= end + (lead ? ahead + every : 0); t += every) {

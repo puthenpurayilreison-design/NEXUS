@@ -330,3 +330,4 @@ html[data-user-motion-off='true'] .pc-stages li[data-state='now'] span::after { 
 .pc-bars { display: flex; align-items: flex-end; gap: 4px; height: 64px; margin: 4px 12px 12px; } .pc-bars i { flex: 1; max-width: 18px; border-radius: 3px 3px 1px 1px; background: var(--nx-track); } .pc-bars i[data-on] { background: var(--nexus-accent); }
 .pc-speed > .liquid-segmented-strip { justify-self: start; }
 @container fw (max-width: 820px) { .pc-net { grid-template-columns: minmax(0, 1fr); padding: 20px 18px 10px; } .pc-net-line dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pc-good { padding: 6px 18px; } .pc-good li { grid-template-columns: 30px minmax(0, 1fr); } .pc-good li > span { grid-column: 2; } }
+@container fw (max-width: 300px) { .pc-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; } .pc-stages li { min-width: 0; font-size: 11px; } }

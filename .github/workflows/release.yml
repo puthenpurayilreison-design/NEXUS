@@ -173,9 +173,15 @@ jobs:
           path: ${{ runner.temp }}/wine-protocol.txt
           if-no-files-found: warn
 
+  # Every suite, on several computers at once (scripts/ci/shard.mjs says which does what).
   browser-e2e:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -191,21 +197,29 @@ jobs:
           npm ci
           npm run build
           npx playwright install chromium
+      - name: libraries compiled by the last control
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            application/backend/target
+          key: rust-${{ hashFiles('application/backend/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-${{ hashFiles('application/backend/Cargo.lock') }}-
       - name: debug host build
         working-directory: application/backend
         shell: bash
         run: cargo build -p nexus-host
-      - name: run qa suites (except PC Analyzer)
+      - name: run the qa suites of this part
         shell: bash
         env:
           NEXUS_HEADLESS: "1"
         run: |
           set -o pipefail
-          EC=0
-          bash scripts/ci/browser_e2e.sh "$GITHUB_WORKSPACE" 2>&1 | tee "$RUNNER_TEMP/browser-e2e.txt" || EC=$?
+          EC=0; LIST="$(node scripts/ci/shard.mjs ${{ matrix.part }} 5)"; test -n "$LIST"
+          bash scripts/ci/browser_e2e.sh "$GITHUB_WORKSPACE" "$LIST" 2>&1 | tee "$RUNNER_TEMP/browser-e2e.txt" || EC=$?
           set +e
           {
-            echo "### browser-e2e (exit $EC)"
+            echo "### browser-e2e ${{ matrix.part }} (exit $EC)"
             echo '```'
             grep -E "^(=== |FAILED |[0-9]+ ok,|[0-9]+ pass,|SUITE|FAIL|ERROR|Traceback)" "$RUNNER_TEMP/browser-e2e.txt" | tail -n 200
             echo '--- tail ---'
@@ -213,24 +227,18 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$EC" -ne 0 ]; then
-            { grep -A9 "=== E2E SUMMARY ===" "$RUNNER_TEMP/browser-e2e.txt" || true; grep -h "^!! " "$RUNNER_TEMP/browser-e2e.txt" || true; tail -n 60 "$RUNNER_TEMP/browser-e2e.txt"; } > "$RUNNER_TEMP/e2e-annot.txt"
+            { grep -A40 "=== E2E SUMMARY ===" "$RUNNER_TEMP/browser-e2e.txt" || true; grep -h "^!! " "$RUNNER_TEMP/browser-e2e.txt" || true; tail -n 60 "$RUNNER_TEMP/browser-e2e.txt"; } > "$RUNNER_TEMP/e2e-annot.txt"
             MSG=$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' "$RUNNER_TEMP/e2e-annot.txt" | tr -d '\n' | head -c 60000)
-            echo "::error title=browser-e2e failed (exit $EC)::${MSG:-no output}"
-            for f in /tmp/suite-*.log; do
-              if [ -f "$f" ]; then
-                M2=$(tail -n 40 "$f" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)
-                echo "::error title=$(basename "$f") tail::$M2"
-              fi
-            done
+            echo "::error title=browser-e2e ${{ matrix.part }} failed (exit $EC)::${MSG:-no output}"
           else
             MSG=$(grep -E "ok,|pass," "$RUNNER_TEMP/browser-e2e.txt" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n' | head -c 60000)
-            echo "::notice title=browser-e2e suites::$MSG"
+            echo "::notice title=browser-e2e suites ${{ matrix.part }}::$MSG"
           fi
           exit "$EC"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: browser-e2e
+          name: browser-e2e-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/browser-e2e.txt
             /tmp/suite-*.log

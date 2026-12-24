@@ -183,7 +183,10 @@ const PARTS = {
   security: { data: async (p) => p.locator('[data-testid="sf-row"][data-name="mare.jpg"] > button').first().click(), everything: async (p) => p.getByTestId('sx-all').click(), clean: async (p) => p.getByTestId('security-tab-clean').click(), take: async (p) => { await p.getByTestId('security-tab-take').click(); await p.waitForTimeout(400); await p.locator('[data-testid="sf-row"][data-name="tesina.docx"] > button').first().click(); }, web: async (p) => p.getByTestId('sx-from-web').click(), check: async (p) => { await p.getByTestId('security-tab-check').click(); await p.waitForTimeout(400); await p.locator('[data-testid="sf-row"][data-name="luna.png"] > button').first().click(); }, empty: async (p) => { await p.getByTestId('sf-more').click(); await p.getByRole('menuitem', { name: 'Take everything off' }).click(); }, hide: async (p) => p.getByTestId('security-tab-hide').click(), lock: async (p) => p.getByTestId('security-tab-lock').click() },
 };
 /** Until what comes in has come in (what moves for ever does not count). */
-let shut = 0;
+let shut = 0; const waits = new Set();
+// The demo has made-up answers but no engine: these parts begin with a file that the engine reads. `looks.mjs` opens them with the real one.
+const demo = await fetch(`${BASE}/api/health`).then((r) => r.json()).then((h) => h.build === 'demo').catch(() => false);
+const ENGINE = new Set(['cleaner.tidy', 'compressor.inside', 'count.choose', 'images-pdf.form', 'imgworkshop.photo', 'qr.read', 'transfers.many', 'vault.open']);
 const still = async (p) => { for (let k = 0; k < 20; k += 1) { await p.waitForTimeout(150); if (!await p.evaluate(() => document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity))) return; } };
 for (const tm of themes) {
   const [t, m] = tm.split('-'); await setTheme(t, m, { motion_enabled: false, reduced_motion: true });
@@ -222,6 +225,7 @@ for (const tm of themes) {
       await see(g);
       // At the size between the two others the parts are laid out as in one of them.
       if (w !== 1024) for (const [name, go] of Object.entries(PARTS[g] ?? {})) {
+        if (demo && ENGINE.has(`${g}.${name}`)) { waits.add(g); break; }
         // A part that does not open is told, and the other pages are looked at all the same.
         const no = await go(p).then(() => null, (e) => String(e.message).split('\n').filter((l) => /waiting for|Error|exceeded/.test(l)).slice(0, 2).join(' ').slice(0, 200) || String(e.message).slice(0, 200));
         if (no) { shut += 1; (found[`PART ${g}.${name} does not open: ${no}`] ??= new Set()).add(`${w}/${tm}`); break; }
@@ -245,4 +249,5 @@ fs.writeFileSync('ui/texts.json', JSON.stringify(all));
 const total = themes.length * sizes.length;
 for (const [k, v] of Object.entries(found).sort()) console.log(`${k}   [${v.size === total ? 'always' : v.size > 4 ? `${v.size} times, e.g. ${[...v][0]}` : [...v].join(' ')}]`);
 console.log(`\n${Object.keys(found).length} things to look at, ${all.length} pictures`);
+if (waits.size) console.log(`Not opened, the demo has no engine for them: parts of ${[...waits].join(', ')}`);
 if (shut) process.exitCode = 1;

@@ -73,7 +73,7 @@ really_start() {
 }
 
 run_suite() { # run_suite <name> <timeout-seconds> [retries] [fresh: the second try finds an engine just started]
-  local name="$1" t="$2" retry="${3:-0}" fresh="${4:-}" log="/tmp/suite-$1.log" code bad attempt=1
+  local name="$1" t="$2" retry="${3:-0}" fresh="${4:-}" log="/tmp/suite-$1.log" code bad attempt=1 began=$SECONDS
   if [ -n "$ONLY" ] && [[ " $ONLY " != *" $name "* ]]; then return; fi
   if [ -n "$NEXT" ]; then really_start; fi
   echo "=== suite: $name (timeout ${t}s) ==="
@@ -97,11 +97,11 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries] [fresh: the second 
   if [ "$attempt" -gt 1 ]; then echo "$name: attempts=$attempt" >> "$SUMMARY"; fi
   if [ "$code" != "0" ] || [ "$bad" != "0" ]; then { echo "--- the end of $name ---"; tail -n 25 "$log" | cut -c1-700; } >> /tmp/e2e-wrong.txt; fi
   if [ "$code" != "0" ]; then
-    echo "$name: CRASH exit=$code" >> "$SUMMARY"; FAIL_TOTAL=$((FAIL_TOTAL+1))
+    echo "$name: CRASH exit=$code in $((SECONDS-began)) s" >> "$SUMMARY"; FAIL_TOTAL=$((FAIL_TOTAL+1))
   elif [ "$bad" = "0" ]; then
-    echo "$name: PASS (${counts:-no summary})" >> "$SUMMARY"
+    echo "$name: PASS (${counts:-no summary}) in $((SECONDS-began)) s" >> "$SUMMARY"
   else
-    echo "$name: FAIL (${counts:-no summary})" >> "$SUMMARY"; FAIL_TOTAL=$((FAIL_TOTAL+1))
+    echo "$name: FAIL (${counts:-no summary}) in $((SECONDS-began)) s" >> "$SUMMARY"; FAIL_TOTAL=$((FAIL_TOTAL+1))
   fi
 }
 
@@ -259,6 +259,10 @@ unset NEXUS_POWER_TEST NEXUS_POWER_WAIT NEXUS_POWER_TOUCH NEXUS_CLIP_TEST NEXUS_
 start_host 4173 "$QA/d-smooth"
 run_suite copies 420 1
 run_suite smooth 420 1
+
+# the parts of the pages that need the engine, photographed (ui.mjs does the others with the demo)
+start_host 4173 "$QA/d-looks"
+run_suite looks 900 1
 
 # 2FA codes and the look into known leaks (a stand-in answers for Have I Been Pwned)
 export NEXUS_LEAK_API="http://127.0.0.1:4194"
