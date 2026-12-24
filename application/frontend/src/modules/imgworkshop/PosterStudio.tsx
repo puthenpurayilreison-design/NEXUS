@@ -18,7 +18,7 @@ import { cutout } from './cutout';
 import { keep, last } from './draft';
 import { frameIn, placeOf, Slot, type Framed, type Look } from './frame';
 import { BG, build, fontsOf, type Named, type Template } from './templates';
-import { Templates } from './Templates';
+import { Templates } from './TemplateSheet';
 import { upright } from '../../utils/upright';
 
 type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;

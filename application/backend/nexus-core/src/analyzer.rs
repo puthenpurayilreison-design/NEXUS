@@ -694,6 +694,12 @@ fn read_linux_cached_memory_bytes() -> Option<u64> {
 // ============================================================================
 // Pure Win32 Direct FFI Telemetry Engine (Zero PowerShell/WMI Cold-Start Lag!)
 // ============================================================================
+/// The network cards as they are now, for who only wants to know their addresses (`nearby.rs`).
+#[cfg(target_os = "windows")]
+pub(crate) fn networks_now() -> Vec<NetworkInterfaceStats> {
+    win32_ffi::read_networks(&mut HashMap::new(), 1.0).0
+}
+
 #[cfg(target_os = "windows")]
 mod win32_ffi {
     use super::*;

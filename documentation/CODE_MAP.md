@@ -218,7 +218,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `imgworkshop/photo/Photo.tsx` | 281 | Image Editor › Photo: light, colour, filters and crop of one photo or many, seen while the slider moves, saved by the engine from the original. |
 | `imgworkshop/PosterStudio.tsx` | 744 | NEXUS ImgWorkshop › Poster Studio: a canvas like Canva's, in the look of a Mac app. |
 | `imgworkshop/templates.ts` | 210 | Poster Studio: posters to start from. |
-| `imgworkshop/Templates.tsx` | 33 | Poster Studio: the sheet with the posters to start from. |
+| `imgworkshop/TemplateSheet.tsx` | 33 | Poster Studio: the sheet with the posters to start from. |
 | `imgworkshop/Touch.tsx` | 111 | Image Editor › BG Remover: what the model got wrong is put right by hand, with a brush that brings back or takes away. |
 | `ImgWorkshop.tsx` | 56 | NEXUS ImgWorkshop: light, colours and crop of photos, the background taken off, and posters made with them. |
 | `live/Dock.tsx` | 65 | NEXUS LIVE over the other tools: the channel with sound in a small window. |
@@ -600,7 +600,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `activity.rs` | 417 | everything NEXUS is working on right now, in one list. |
 | `ai.rs` | 5311 | NEXUS AI: talks to Ollama, keeps the conversations, streams the answers, gives the thinking its own room and stops it when it goes in circles. |
-| `analyzer.rs` | 4194 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
+| `analyzer.rs` | 4200 | PC Analyzer: processor, memory, disks, graphics cards and temperatures, the programs that start with the computer, and the speed test. |
 | `archives.rs` | 532 | archives for the converter: ZIP, TAR and 7Z, unpacked safely and repacked without reading whole files into memory. |
 | `cleaner.rs` | 6633 | System Cleaner: finds caches, leftovers, duplicates and big folders, moves them to the Recycle Bin and can bring them back. |
 | `clip.rs` | 467 | A film, a sound or a picture before it is converted: how it looks (a strip of small pictures, its wave, one single moment) and what is changed on the way: only a piece of it, its size, its turn, its s |
@@ -674,7 +674,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media_runner.rs` | 2232 | lifecycle of a media download: queue, run, cancel, retry, library. |
 | `media.rs` | 3370 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
 | `names.rs` | 120 | Names of files that come from outside: an address, a server, a mail, a title. |
-| `nearby.rs` | 427 | Files handed to a phone, or to any device, on the same Wi-Fi, and taken from it. |
+| `nearby.rs` | 426 | Files handed to a phone, or to any device, on the same Wi-Fi, and taken from it. |
 | `netspeed/tests.rs` | 93 |  |
 | `netspeed.rs` | 323 | PC Analyzer › Speed › Internet: how fast the line is down and up, how quickly it answers, and how quickly it still answers while it is full. |
 | `ocr_layer.rs` | 385 | Searchable PDFs: puts the words read by OCR (in the page, with Tesseract) under the original pages as invisible text, so the PDF can be searched, selected and copied while every page looks exactly as before. |
@@ -792,7 +792,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `credits_life.mjs` | 40 | The credits as a thing that lives: opened again and again, paused, hidden, pressed like mad, resized, without 3D, without its pictures, with the graphics card taken away. |
 | `credits_stills.mjs` | 11 | The four standing pictures of the credits (application/frontend/public/credits/scene-N.webp and -gold), taken from the 3D itself: seen while it gets ready, and the whole film on a computer without 3D. |
 | `credits.mjs` | 25 | Verify the editorial sequence, keyboard controls and actual visible dimensions of the original logos. |
-| `css_order.mjs` | 23 | Rules for a narrow window that a later rule for every width takes back: the page is right in a large window and broken in a small one. |
+| `css_order.mjs` | 26 | Rules for a narrow window that a later rule for every width takes back: the page is right in a large window and broken in a small one. |
 | `cv_old.mjs` | 8 | Helper of the tests |
 | `cv_probe.mjs` | 7 | Has: conv, sh, px |
 | `deeds.mjs` | 68 | The search as a list of things to do (utils/deeds.ts): how people would ask for each, in Italian and in English, and that every one of them really opens its part of the tool. |
@@ -1266,4 +1266,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-747 files, 217,655 lines. Made from the code of version 1.0.0.73.
+747 files, 217,663 lines. Made from the code of version 1.0.0.73.

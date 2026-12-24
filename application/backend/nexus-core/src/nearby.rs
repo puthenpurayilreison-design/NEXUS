@@ -334,8 +334,7 @@ fn rank(name: &str, kind: &str, ip: Ipv4Addr, way_out: Option<IpAddr>) -> u8 {
 }
 #[cfg(windows)]
 fn cards() -> Vec<(String, String, Ipv4Addr)> {
-    let (list, _, _) = crate::analyzer::PcAnalyzer::read_networks(&mut Default::default(), 1.0);
-    list.into_iter().filter(|c| c.oper_state == "Up").flat_map(|c| local(&c.ip_addresses).into_iter().map(move |ip| (format!("{} {}", c.name, c.model.clone().unwrap_or_default()), c.interface_type.clone(), ip))).collect()
+    crate::analyzer::networks_now().into_iter().filter(|c| c.oper_state == "Up").flat_map(|c| local(&c.ip_addresses).into_iter().map(move |ip| (format!("{} {}", c.name, c.model.clone().unwrap_or_default()), c.interface_type.clone(), ip))).collect()
 }
 #[cfg(not(windows))]
 fn cards() -> Vec<(String, String, Ipv4Addr)> {
