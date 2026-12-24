@@ -213,6 +213,9 @@ pub struct ProcessSummary {
     /// How many processes of this program run.
     #[serde(default)]
     pub count: u32,
+    /// Its window does not answer any more.
+    #[serde(default)]
+    pub stuck: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1196,6 +1199,7 @@ mod win32_ffi {
         });
         let now: HashMap<u32, u64> = all.iter().map(|(pid, _, time, _)| (*pid, *time)).collect();
         let count = all.len();
+        let stuck = crate::programs::stuck();
         let names = all
             .iter()
             .map(|(pid, name, ..)| (*pid, name.clone()))
@@ -1210,6 +1214,7 @@ mod win32_ffi {
                     .map_or(0.0, |before| {
                         (time.saturating_sub(*before) as f64 / room * 100.0) as f32
                     }),
+                stuck: stuck.contains(&pid),
                 pid,
                 name,
                 memory_bytes,
@@ -1479,6 +1484,7 @@ pub struct PcAnalyzer {
     phase: Arc<std::sync::atomic::AtomicU8>,
     db: Option<Database>,
     data_dir: PathBuf,
+    vitals: Arc<Mutex<Option<(Instant, crate::vitals::Vitals)>>>,
 }
 
 impl Default for PcAnalyzer {
@@ -1728,6 +1734,7 @@ impl PcAnalyzer {
             phase: Default::default(),
             db: None,
             data_dir: std::env::temp_dir(),
+            vitals: Arc::default(),
         }
     }
 
@@ -1758,6 +1765,7 @@ impl PcAnalyzer {
             phase: Default::default(),
             db: None,
             data_dir: std::env::temp_dir(),
+            vitals: Arc::default(),
         }
     }
 
@@ -2314,7 +2322,9 @@ impl PcAnalyzer {
 
         let procs = if include_processes {
             let cores = logical_cpus_len.max(1) as f32;
+            let stuck = crate::programs::stuck();
             let each = |p: &&sysinfo::Process| ProcessSummary {
+                stuck: stuck.contains(&p.pid().as_u32()),
                 pid: p.pid().as_u32(),
                 name: p.name().to_string_lossy().into_owned(),
                 cpu_pct: p.cpu_usage() / cores,
@@ -3286,16 +3296,27 @@ impl PcAnalyzer {
 
     /// Looks at the things that make a computer slow or fail, and says what to
     /// do about them. Every line rests on a reading.
+    /// How worn the drives and the battery are. Asked again after some minutes at the earliest: it does not change faster.
+    pub fn vitals(&self) -> crate::vitals::Vitals {
+        const FRESH: std::time::Duration = std::time::Duration::from_secs(180);
+        let Ok(mut kept) = self.vitals.lock() else { return crate::vitals::read() };
+        match &*kept {
+            Some((at, v)) if at.elapsed() < FRESH => v.clone(),
+            _ => kept.insert((Instant::now(), crate::vitals::read())).1.clone(),
+        }
+    }
+
     pub fn diagnose_system(&self) -> NexusResult<SystemDiagnosticsReport> {
         let snap = self.snapshot()?;
         let startups = Self::list_startup_apps().unwrap_or_default();
         Ok(Self::judge(
             &snap,
             startups.iter().filter(|s| s.enabled).count(),
+            &self.vitals(),
         ))
     }
 
-    fn judge(snap: &FullSystemSnapshot, starting: usize) -> SystemDiagnosticsReport {
+    fn judge(snap: &FullSystemSnapshot, starting: usize, vitals: &crate::vitals::Vitals) -> SystemDiagnosticsReport {
         let size = Self::fmt_bytes_human;
         let mut findings: Vec<SystemDiagnosticFinding> = Vec::new();
         let mut say = |id: &str,
@@ -3367,6 +3388,18 @@ impl PcAnalyzer {
                     "",
                 );
             }
+        }
+
+        for p in snap.top_processes.iter().filter(|p| p.stuck) {
+            say(
+                &format!("stuck:{}", p.name),
+                "Programs",
+                "warning",
+                format!("{} does not answer any more", p.name),
+                format!("It holds {}", size(p.memory_bytes)),
+                "It may only be busy, and come back by itself.",
+                "Wait a minute. If nothing changes, end it under Live: what is not saved in it is lost.",
+            );
         }
 
         let m = &snap.memory;
@@ -3464,6 +3497,33 @@ impl PcAnalyzer {
             );
         }
 
+        // What the drives say of themselves.
+        let told: Vec<_> = vitals.drives.iter().filter(|d| d.verdict != "unknown").collect();
+        for d in told.iter().filter(|d| d.verdict != "good") {
+            let bad = d.verdict == "bad";
+            say(
+                &format!("drive:{}", d.model),
+                "Drives",
+                if bad { "critical" } else if d.errors > Some(0) || d.left_pct == Some(0) { "warning" } else { "advisory" },
+                if bad { format!("{} is failing", d.model) } else { format!("{} needs an eye on it", d.model) },
+                d.letters.join(" "),
+                &d.why.join(" "),
+                if bad { "Copy what matters to another drive today, then replace it." } else { "Keep a second copy of what matters to you." },
+            );
+        }
+        if !told.is_empty() && told.iter().all(|d| d.verdict == "good") {
+            let least = told.iter().filter_map(|d| d.left_pct).min();
+            say(
+                "drives",
+                "Drives",
+                "healthy",
+                if told.len() == 1 { "The drive is healthy".into() } else { "The drives are healthy".into() },
+                least.map_or_else(|| "none of them expects to fail".into(), |l| format!("at least {l}% of their life left")),
+                "",
+                "",
+            );
+        }
+
         let programs = if starting == 1 {
             "1 program starts with the computer".to_string()
         } else {
@@ -3503,10 +3563,11 @@ impl PcAnalyzer {
                 "Restart when it suits you.",
             );
         }
-        if let Some(left) = snap
-            .battery
-            .health_pct
-            .filter(|h| snap.battery.available && *h < 60.0)
+        let holds = vitals.battery.as_ref().and_then(|b| b.health_pct).or(snap.battery.health_pct.filter(|_| snap.battery.available));
+        if let Some(left) = holds.filter(|h| *h >= 60.0) {
+            say("battery", "Battery", "healthy", "The battery is in good shape".into(), format!("it holds {left:.0}% of what it held when it was new"), "", "");
+        }
+        if let Some(left) = holds.filter(|h| *h < 60.0)
         {
             say(
                 "battery",
@@ -4083,7 +4144,8 @@ mod tests {
         snap.specs.uptime_secs = 3600;
         snap.battery.available = false;
         snap.drives = vec![drive("C:\\", 500, 200, false), drive("E:\\", 32, 0, true)];
-        let fine = PcAnalyzer::judge(&snap, 3);
+        let mut own = crate::vitals::Vitals::default();
+        let fine = PcAnalyzer::judge(&snap, 3, &own);
         assert_eq!(
             fine.overall_status, "Everything looks good",
             "{:?}",
@@ -4096,7 +4158,7 @@ mod tests {
 
         snap.drives.push(drive("D:\\", 1000, 3, false));
         snap.memory.usage_pct = 95.0;
-        let bad = PcAnalyzer::judge(&snap, 12);
+        let bad = PcAnalyzer::judge(&snap, 12, &own);
         assert_eq!(
             (bad.critical_count, bad.warning_count, bad.advisory_count),
             (1, 1, 1)
@@ -4108,5 +4170,24 @@ mod tests {
                 .filter(|f| f.severity != "healthy")
                 .all(|f| !f.recommendation.is_empty())
         );
+
+        // What the drives, the battery and the programs say of themselves.
+        snap.drives.truncate(2);
+        snap.memory.usage_pct = 50.0;
+        let one = |model: &str, verdict: &'static str, left: Option<u8>| crate::vitals::Drive { model: model.into(), verdict, left_pct: left, why: if verdict == "good" { vec![] } else { vec!["Why.".into()] }, ..Default::default() };
+        own.drives = vec![one("A", "good", Some(97)), one("B", "good", Some(80)), one("C", "unknown", None)];
+        own.battery = Some(crate::vitals::Battery { health_pct: Some(86.9), ..Default::default() });
+        snap.top_processes.iter_mut().for_each(|p| p.stuck = false);
+        let fine = PcAnalyzer::judge(&snap, 3, &own);
+        let said = |r: &SystemDiagnosticsReport, id: &str| r.findings.iter().find(|f| f.id == id).map(|f| (f.severity.clone(), f.evidence.clone()));
+        assert_eq!(said(&fine, "drives"), Some(("healthy".into(), "at least 80% of their life left".into())));
+        assert_eq!(said(&fine, "battery"), Some(("healthy".into(), "it holds 87% of what it held when it was new".into())));
+        own.drives[1] = one("B", "bad", Some(80));
+        own.battery = Some(crate::vitals::Battery { health_pct: Some(44.0), ..Default::default() });
+        snap.top_processes = vec![ProcessSummary { pid: 7, name: "Editor".into(), cpu_pct: 0.0, memory_bytes: 1 << 20, count: 1, stuck: true }];
+        let bad = PcAnalyzer::judge(&snap, 3, &own);
+        assert_eq!((bad.critical_count, bad.warning_count, bad.advisory_count), (1, 1, 1), "{:?}", bad.findings);
+        assert_eq!((bad.findings[0].title.as_str(), said(&bad, "drives")), ("B is failing", None));
+        assert_eq!(said(&bad, "stuck:Editor").map(|f| f.0), Some("warning".into()));
     }
 }

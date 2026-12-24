@@ -6,21 +6,26 @@ import { nexusRpc } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { said } from '../files/JobList';
 import { LANG } from '../../utils/lang';
+import { programName } from '../../utils/hardware';
+import { Vitals, type VitalsData } from './Vitals';
 
 const ICON: Record<string, React.FC<{ className?: string }>> = { critical: CircleAlert, warning: TriangleAlert, advisory: Lightbulb, healthy: CircleCheck };
 
 export const Health: React.FC<{
   onNavigate: (m: ModuleId) => void;
   onShow: (what: 'startup' | 'cpu' | 'ram') => void;
-}> = ({ onNavigate, onShow }) => {
+  onProgram: (name: string) => void;
+}> = ({ onNavigate, onShow, onProgram }) => {
   const [report, setReport] = useState<SystemDiagnosticsReport | null>(null);
   const [wrong, setWrong] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [vitals, setVitals] = useState<VitalsData | null>(null);
   const look = useCallback(async () => {
     setBusy(true);
     try {
       setReport(await nexusRpc<SystemDiagnosticsReport>('analyzer_diagnostics'));
       setWrong(null);
+      void nexusRpc<VitalsData>('analyzer_vitals').then(setVitals, () => undefined);
     } catch (e: unknown) {
       setWrong(said(e, 'The check did not finish.'));
     } finally {
@@ -32,6 +37,7 @@ export const Health: React.FC<{
   const help = (f: SystemDiagnosticFinding): { label: string; run: () => void } | null => {
     if (f.severity === 'healthy') return null;
     if (f.id.startsWith('storage')) return { label: 'Open the System Cleaner', run: () => onNavigate('cleaner') };
+    if (f.id.startsWith('stuck:')) return { label: 'See the program', run: () => onProgram(f.id.slice(6)) };
     if (f.id === 'startup') return { label: 'See the list', run: () => onShow('startup') };
     if (f.id === 'memory') return { label: 'See the programs', run: () => onShow('ram') };
     if (f.id === 'cpu_load') return { label: 'See the programs', run: () => onShow('cpu') };
@@ -77,7 +83,7 @@ export const Health: React.FC<{
               <li key={f.id} className="nx-card" data-tone={f.severity} data-testid={`finding-${f.id}`}>
                 <Icon className="w-5 h-5" />
                 <div>
-                  <h4>{f.title}</h4>
+                  <h4>{f.id.startsWith('stuck:') ? f.title.replace(f.id.slice(6), programName(f.id.slice(6))) : f.title}</h4>
                   {f.evidence && <p className="pc-evidence">{f.evidence}</p>}
                   <p>
                     {f.explanation} {f.recommendation}
@@ -94,6 +100,7 @@ export const Health: React.FC<{
           })}
         </ul>
       )}
+      <Vitals v={vitals} />
       <section className="nx-card pc-fine" aria-label="In order">
         <ul>
           {fine.map((f) => (

@@ -131,6 +131,7 @@ pub fn by_program(all: Vec<ProcessSummary>) -> Vec<ProcessSummary> {
         sum.cpu_pct += p.cpu_pct;
         sum.memory_bytes += p.memory_bytes;
         sum.count += p.count;
+        sum.stuck |= p.stuck;
     }
     let mut list: Vec<ProcessSummary> = sums.into_values().collect();
     for p in &mut list {
@@ -143,8 +144,10 @@ pub fn by_program(all: Vec<ProcessSummary>) -> Vec<ProcessSummary> {
     });
     let rest = list.split_off(list.len().min(10));
     let mut hungry = rest;
-    hungry.sort_by_key(|p| std::cmp::Reverse(p.memory_bytes));
-    list.extend(hungry.into_iter().take(10));
+    // The hungriest come along, and every one that does not answer any more.
+    hungry.sort_by_key(|p| (!p.stuck, std::cmp::Reverse(p.memory_bytes)));
+    let more = hungry.iter().filter(|p| p.stuck).count().max(10);
+    list.extend(hungry.into_iter().take(more));
     list
 }
 
@@ -614,6 +617,7 @@ mod tests {
             cpu_pct: cpu,
             memory_bytes: mb << 20,
             count: 1,
+            stuck: false,
         };
         let list = by_program(vec![
             p("chrome.exe", 2.04, 100),

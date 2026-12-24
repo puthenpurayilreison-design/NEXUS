@@ -6,10 +6,11 @@ import { isCalm, isMotionDisabled } from '../../utils/motion';
 import { Pacer } from '../../utils/pace';
 import { programName, tidyModel } from '../../utils/hardware';
 import { LiveMap, type Bubble } from './liveMap';
+import { Stuck } from './ProgramSheet';
 
 const pct = (v: number) => `${v < 9.95 ? v.toFixed(1) : Math.round(v)}%`;
 
-export const Live: React.FC<{ s: FullSystemSnapshot }> = ({ s }) => {
+export const Live: React.FC<{ s: FullSystemSnapshot; onProgram: (name: string) => void }> = ({ s, onProgram }) => {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), map = useRef<LiveMap | null>(null);
   const [tip, setTip] = useState<{ b: Bubble; x: number; y: number } | null>(null), [hot, setHot] = useState<string | null>(null);
   useEffect(() => {
@@ -56,7 +57,7 @@ export const Live: React.FC<{ s: FullSystemSnapshot }> = ({ s }) => {
     map.current.hot = hot;
     if (isMotionDisabled()) map.current.frame(0);
   }, [hot]);
-  const list = [...s.top_processes].sort((a, b) => b.cpu_pct - a.cpu_pct || b.memory_bytes - a.memory_bytes).slice(0, 12);
+  const list = [...s.top_processes].sort((a, b) => Number(b.stuck ?? false) - Number(a.stuck ?? false) || b.cpu_pct - a.cpu_pct || b.memory_bytes - a.memory_bytes).slice(0, 12);
   return (
     <section className="nx-card pc-live" data-testid="analyzer-live">
       <div className="pc-live-head">
@@ -72,6 +73,8 @@ export const Live: React.FC<{ s: FullSystemSnapshot }> = ({ s }) => {
           setTip(b ? { b, x: Math.max(90, Math.min(r.width - 90, b.x)), y: b.y - b.r } : null);
         }}
         onPointerLeave={() => (setHot(null), setTip(null))}
+        onClick={() => hot && onProgram(hot)}
+        data-hot={hot ? '' : undefined}
       >
         <canvas ref={canvas} role="img" aria-label={`Processor at ${Math.round(s.cpu.global_usage_pct)}%, memory at ${Math.round(s.memory.usage_pct)}%. The programs are in the list below.`} />
         {tip && <output className="pc-live-tip" style={{ left: tip.x, top: tip.y }} data-below={tip.y < 70 || undefined}><strong>{tip.b.label}</strong><span>{pct(tip.b.cpu)} of the processor</span><span>{formatBytes(tip.b.bytes)}{tip.b.count > 1 ? `, ${tip.b.count} processes` : ''}</span></output>}
@@ -79,8 +82,8 @@ export const Live: React.FC<{ s: FullSystemSnapshot }> = ({ s }) => {
       <ul className="pc-live-list" aria-label="Programs">
         {list.map((p) => (
           <li key={p.name}>
-            <button type="button" aria-pressed={hot === p.name} onPointerEnter={() => setHot(p.name)} onPointerLeave={() => setHot(null)} onFocus={() => setHot(p.name)} onBlur={() => setHot(null)}>
-              <strong>{programName(p.name)}</strong><span>{pct(p.cpu_pct)}</span><small>{formatBytes(p.memory_bytes, 0)}</small>
+            <button type="button" aria-pressed={hot === p.name} onPointerEnter={() => setHot(p.name)} onPointerLeave={() => setHot(null)} onFocus={() => setHot(p.name)} onBlur={() => setHot(null)} title="Close or end it" onClick={() => onProgram(p.name)}>
+              <strong>{programName(p.name)}{p.stuck && <Stuck />}</strong><span>{pct(p.cpu_pct)}</span><small>{formatBytes(p.memory_bytes, 0)}</small>
             </button>
           </li>
         ))}

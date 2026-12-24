@@ -35,6 +35,7 @@ pub mod media_extras;
 pub mod media_jobs;
 pub mod media_runner;
 pub mod names;
+pub mod netspeed;
 mod ocr_layer;
 mod pages;
 pub mod study;
@@ -52,6 +53,7 @@ mod pdf_write;
 pub mod phone;
 mod photo;
 mod pictures;
+pub mod programs;
 pub mod qr;
 pub mod readings;
 mod science;
@@ -63,6 +65,7 @@ pub mod tempmail;
 pub mod tempnumber;
 mod transfers;
 pub mod vault;
+pub mod vitals;
 pub mod weather;
 
 use ai::{AiManager, AiRuntimeConfig, AiStreamChatRequest};
@@ -288,6 +291,7 @@ pub struct NexusEngine {
     pub cleaner: CleanerManager,
     pub order: order::OrderManager,
     photo: photo::PhotoDesk,
+    netspeed: netspeed::NetSpeed,
     pub ai: AiManager,
     humanizer: humanizer::Humanizer,
     pub tempmail: TempMailEngine,
@@ -624,6 +628,7 @@ impl NexusEngine {
         let analyzer = PcAnalyzer::with_storage(db.clone(), data_dir.to_path_buf());
         let cleaner = CleanerManager::new(db.clone(), logger.clone(), data_dir.to_path_buf());
         let order = order::OrderManager::new(db.clone());
+        let netspeed = netspeed::NetSpeed::new(db.clone())?;
         let ai = AiManager::new(
             db.clone(),
             settings.clone(),
@@ -692,6 +697,7 @@ impl NexusEngine {
             cleaner,
             order,
             photo: photo::PhotoDesk::default(),
+            netspeed,
             ai,
             humanizer: Default::default(),
             tempmail,
@@ -2371,6 +2377,15 @@ impl NexusEngine {
                     .map_err(|e| NexusError::Internal(e.to_string()))??;
                 Ok(serde_json::to_value(snap)?)
             }
+            "netspeed_start" | "netspeed_now" | "netspeed_stop" | "netspeed_runs" | "netspeed_forget" => self.netspeed.rpc(cmd, &args),
+            "program_look" | "program_close" | "program_end" => {
+                let c = cmd.to_string();
+                tokio::task::spawn_blocking(move || programs::rpc(&c, &args)).await.map_err(|e| NexusError::Internal(e.to_string()))?
+            }
+            "analyzer_vitals" => {
+                let a = self.analyzer.clone();
+                Ok(serde_json::to_value(tokio::task::spawn_blocking(move || a.vitals()).await.map_err(|e| NexusError::Internal(e.to_string()))?)?)
+            }
             "analyzer_startup_apps" => Ok(serde_json::to_value(PcAnalyzer::list_startup_apps()?)?),
             // Programs for everyone can be switched off there only.
             "analyzer_open_task_manager" => {
@@ -2565,7 +2580,10 @@ impl NexusEngine {
                 self.analyzer.delete_benchmark(id)?;
                 Ok(json!({ "ok": true }))
             }
-            "analyzer_diagnostics" => Ok(serde_json::to_value(self.analyzer.diagnose_system()?)?),
+            "analyzer_diagnostics" => {
+                let a = self.analyzer.clone();
+                Ok(serde_json::to_value(tokio::task::spawn_blocking(move || a.diagnose_system()).await.map_err(|e| NexusError::Internal(e.to_string()))??)?)
+            }
             "analyzer_export_dna_report" => {
                 let fmt = args
                     .get("format")

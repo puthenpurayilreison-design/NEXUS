@@ -13,6 +13,7 @@ import { Board, storageLoad, type PartId } from './Board';
 import { CoreHeat } from './CoreHeat';
 import { Dial } from './Dial';
 import { MemoryMap } from './MemoryMap';
+import { Stuck } from './ProgramSheet';
 
 const pct = (v: number) => `${v < 9.95 ? v.toFixed(1) : Math.round(v)}%`;
 
@@ -28,7 +29,7 @@ const Facts: React.FC<{ items: [string, React.ReactNode, string?][] }> = ({ item
 );
 
 /** The programs behind the number. The bar compares them with each other. */
-const Programs: React.FC<{ list: ProcessSummary[]; by: 'cpu' | 'gpu' }> = ({ list, by }) => {
+const Programs: React.FC<{ list: ProcessSummary[]; by: 'cpu' | 'gpu'; onProgram: (name: string) => void }> = ({ list, by, onProgram }) => {
   const of = (p: ProcessSummary) => p.cpu_pct;
   const top = [...list].sort((a, b) => of(b) - of(a)).filter((p) => of(p) > 0).slice(0, 5);
   if (!top.length) return <p className="pc-quiet">No program asks for much right now.</p>;
@@ -38,10 +39,10 @@ const Programs: React.FC<{ list: ProcessSummary[]; by: 'cpu' | 'gpu' }> = ({ lis
       <ul>
         {top.map((p) => (
           <li key={p.name}>
-            <span title={p.name}>
+            <button type="button" title={`${p.name}: close or end it`} onClick={() => onProgram(p.name)}>
               <span>{programName(p.name)}</span>
-              {(p.count ?? 1) > 1 && <small>{p.count} processes</small>}
-            </span>
+              {p.stuck ? <Stuck /> : (p.count ?? 1) > 1 && <small>{p.count} processes</small>}
+            </button>
             <i aria-hidden="true">
               <b style={{ transform: `scaleX(${of(p) / Math.max(of(top[0]), 0.001)})` }} />
             </i>
@@ -171,7 +172,8 @@ export const Overview: React.FC<{
   onCard: (i: number) => void;
   onNavigate: (m: ModuleId) => void;
   onDetails: () => void;
-}> = ({ s, part, onPart, card, onCard, onNavigate, onDetails }) => {
+  onProgram: (name: string) => void;
+}> = ({ s, part, onPart, card, onCard, onNavigate, onDetails, onProgram }) => {
   const [view, setView] = useState<'line' | 'cores'>('line');
   const cards = cardsOf(s);
   const still = isMotionDisabled();
@@ -251,10 +253,10 @@ export const Overview: React.FC<{
                   testId="analyzer-live-chart"
                 />
               )}
-              {part === 'cpu' && <Programs list={s.top_processes} by="cpu" />}
-              {part === 'ram' && <MemoryMap s={s} />}
+              {part === 'cpu' && <Programs list={s.top_processes} by="cpu" onProgram={onProgram} />}
+              {part === 'ram' && <MemoryMap s={s} onProgram={onProgram} />}
               {part === 'gpu' && (cards[card]?.programs?.length ?? 0) > 0 && (
-                <Programs list={(cards[card].programs ?? []).map((p, i) => ({ pid: i, name: p.kind, cpu_pct: p.pct, memory_bytes: 0 }))} by="gpu" />
+                <Programs list={(cards[card].programs ?? []).map((p, i) => ({ pid: i, name: p.kind, cpu_pct: p.pct, memory_bytes: 0 }))} by="gpu" onProgram={onProgram} />
               )}
             </motion.div>
           </AnimatePresence>

@@ -13,9 +13,11 @@ import { Details } from './analyzer/Details';
 import { Health } from './analyzer/Health';
 import { Live } from './analyzer/Live';
 import { Overview } from './analyzer/Overview';
+import { ProgramSheet } from './analyzer/ProgramSheet';
 import { Speed } from './analyzer/Speed';
 import { Startup } from './analyzer/Startup';
 import { said, type Notify } from './files/JobList';
+import { useHandoff } from '../utils/handoff';
 
 type Tab = 'overview' | 'live' | 'details' | 'startup' | 'speed' | 'health';
 const EVERY_MS = 1500;
@@ -65,6 +67,11 @@ export const PcAnalyzer: React.FC<{
 }> = ({ fallbackSummary, notify, onNavigate }) => {
   const [tab, setTab] = useState<Tab>('overview');
   const [part, setPart] = useState<PartId>('cpu');
+  const [what, setWhat] = useState<'computer' | 'internet'>('computer'), [program, setProgram] = useState<string | null>(null);
+  // From the search or another page: straight to the test of the line, or to any part.
+  useHandoff('analyzer', (h) => {
+    if (h.intent === 'internet') { setTab('speed'); setWhat('internet'); } else if (h.intent && ['overview', 'live', 'details', 'startup', 'speed', 'health'].includes(h.intent)) setTab(h.intent as Tab);
+  });
   const { snap: raw, wrong, retry } = useReadings(fallbackSummary);
   const { s: snap, card, choose } = useCard(raw);
   const saving = useRef(false);
@@ -115,10 +122,11 @@ export const PcAnalyzer: React.FC<{
       {tab === 'startup' ? (
         <Startup notify={notify} windows={snap?.specs.os_name === 'Windows'} />
       ) : tab === 'speed' ? (
-        <Speed notify={notify} />
+        <Speed notify={notify} snap={snap} what={what} onWhat={setWhat} />
       ) : tab === 'health' ? (
         <Health
           onNavigate={onNavigate}
+          onProgram={setProgram}
           onShow={(w) => {
             if (w === 'startup') setTab('startup');
             else {
@@ -131,9 +139,9 @@ export const PcAnalyzer: React.FC<{
         tab === 'details' ? (
           <Details s={snap} notify={notify} />
         ) : tab === 'live' ? (
-          <Live s={snap} />
+          <Live s={snap} onProgram={setProgram} />
         ) : (
-          <Overview s={snap} part={part} onPart={setPart} card={card} onCard={choose} onNavigate={onNavigate} onDetails={() => setTab('details')} />
+          <Overview s={snap} part={part} onPart={setPart} card={card} onCard={choose} onNavigate={onNavigate} onDetails={() => setTab('details')} onProgram={setProgram} />
         )
       ) : wrong ? (
         <div className="nx-card md-empty">
@@ -146,6 +154,7 @@ export const PcAnalyzer: React.FC<{
       ) : (
         <div className="nx-card pc-waiting" aria-busy="true" />
       )}
+      <ProgramSheet name={program} now={raw?.top_processes.find((p) => p.name === program) ?? null} notify={notify} onClose={() => setProgram(null)} />
     </div>
   );
 };

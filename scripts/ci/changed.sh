@@ -36,11 +36,11 @@ while read -r f; do
     *modules/security/*|*Security.tsx|*/security.css|*sidebar-editor.css|*SidebarEditor.tsx|*types/sidebar.ts|*navItems.ts|*Credits*|*/credits.css|qa/security.mjs) add security "table security pages credits credits_life credits_film";;
     application/backend/*) RUST=yes; case "$f" in
       */media*) add media "media_api media_real";; */downloader*) add downloads dl_real;; */converter*|*/compressor*) add converter "files_real odd";;
-      */pdf*) add images-pdf "pdf_real pdf_write odd";; */qr*) add qr qr_real;; */vault*) add vault "vault_real vault_codes";; */cleaner*) add cleaner clean_real;; */order.rs|*/order/*) add cleaner order;; */analyzer*) add analyzer "";; *) add "home settings" pages;; esac;;
+      */pdf*) add images-pdf "pdf_real pdf_write odd";; */qr*) add qr qr_real;; */vault*) add vault "vault_real vault_codes";; */cleaner*) add cleaner clean_real;; */order.rs|*/order/*) add cleaner order;; */analyzer*|*/netspeed*|*/vitals*|*/programs*) add analyzer computer;; *) add "home settings" pages;; esac;;
     application/frontend/web-bundle/*|application/frontend/public/*) ;;
     application/frontend/src/*) case "${f,,}" in
       *media*) add media media_real;; *downloadmanager*|*dl*) add downloads dl_real;; *converter*|*modules/files/*|*styles/files*) add converter files_real;; *compressor*) add compressor files_real;;
-      *pdf*) add images-pdf "pdf_real pdf_write";; *qr*) add qr qr_real;; *vault*) add vault "vault_real vault_codes documents";; *cleaner*|*order.css) add cleaner "clean_real order";; *analyzer*|*graphics*) add analyzer analyzer;; *livingart*) add home living;; *showcase*|*livechart*|*motionkit*) add "images-pdf compressor media home" "pages quiet";; *home*) add home "";;
+      *pdf*) add images-pdf "pdf_real pdf_write";; *qr*) add qr qr_real;; *vault*) add vault "vault_real vault_codes documents";; *cleaner*|*order.css) add cleaner "clean_real order";; *analyzer*|*graphics*) add analyzer "analyzer computer";; *livingart*) add home living;; *showcase*|*livechart*|*motionkit*) add "images-pdf compressor media home" "pages quiet";; *home*) add home "";;
       *settings*) add settings pages;; *tempmail*) add tempmail pages;; *tempnumber*) add tempnumber pages;; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*) add ai "pages myai study";;
       *credits*|*aboutmodal*|*cosmos*|*tool3d*) add home "credits credits_life credits_film";; *) SHARED=yes;; esac;;
   esac

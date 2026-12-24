@@ -7,6 +7,9 @@ import { AnimatedNumber } from '../../components/motionKit';
 import { said, type Notify } from '../files/JobList';
 import { measureGpu } from './gpuTest';
 import { LANG } from '../../utils/lang';
+import { SegmentedGlassBar } from '../../components/GlassUI';
+import type { FullSystemSnapshot } from '../../types/nexus';
+import { Internet } from './Internet';
 
 type Stage = 'cpu' | 'memory' | 'storage' | 'gpu';
 const STAGES: { id: Stage; label: string; icon: React.FC<{ className?: string }> }[] = [
@@ -73,7 +76,16 @@ const Line: React.FC<{ m: Measure; run: BenchmarkRunRecord; others: BenchmarkRun
   );
 };
 
-export const Speed: React.FC<{ notify: Notify }> = ({ notify }) => {
+type What = 'computer' | 'internet';
+/** Two things are fast or slow: the computer, and the line it hangs on. */
+export const Speed: React.FC<{ notify: Notify; snap: FullSystemSnapshot | null; what: What; onWhat: (w: What) => void }> = ({ notify, snap, what, onWhat }) => (
+  <div className="pc-speed">
+    <SegmentedGlassBar<What> layoutId="analyzer-speed-what" size="sm" ariaLabel="What to test" value={what} onChange={onWhat} options={[{ id: 'computer', label: 'This computer', testId: 'speed-computer' }, { id: 'internet', label: 'Internet', testId: 'speed-internet' }]} />
+    {what === 'internet' ? <Internet notify={notify} snap={snap} /> : <Computer notify={notify} />}
+  </div>
+);
+
+const Computer: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [runs, setRuns] = useState<BenchmarkRunRecord[] | null>(null);
   const [shown, setShown] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage | null>(null);

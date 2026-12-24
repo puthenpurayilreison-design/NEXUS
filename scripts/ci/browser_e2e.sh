@@ -216,6 +216,12 @@ run_suite credits_life 900 1
 run_suite credits_film 1800 1
 run_suite living 1500 1  # 17 scenes since 1.0.0.67
 run_suite analyzer 200 1
+# the speed of a line that is known: only a program built for tests asks this computer instead of Cloudflare
+export NEXUS_SPEED_API="http://127.0.0.1:4193"
+start_host 4173 "$QA/d-computer"
+run_suite computer 300 1 fresh
+unset NEXUS_SPEED_API
+start_host 4173 "$QA/d-pages"
 run_suite quiet 300 1
 run_suite island 200 1
 run_suite phone 120 1

@@ -77,6 +77,11 @@ const vaultGroup = async (p, n) => { const b = p.locator('.vt-back:visible'); if
 /** A folder with made-up files of every kind, to be tidied. */
 const messy = () => { const d = `${process.cwd()}/ui-folder/Downloads`; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(`${d}/Pictures`, { recursive: true }); for (const [i, n] of ['IMG-20260512-WA0001.jpg', 'IMG-20260512-WA0002.jpg', 'Screenshot 2026-12-20 at 18.22.01.png', 'tramonto_sul_molo (1).JPG', 'Appunti di logistica.docx', 'Orario definitivo - copia.pdf', 'verifica_storia.pdf', 'Bilancio 2026.xlsx', 'Canzone preferita.mp3', 'Lezione registrata.mp4', 'Setup_7.2.1.exe', 'progetto.zip', 'modello supporto.stl', 'note', 'film.mkv.crdownload'].entries()) { fs.writeFileSync(`${d}/${n}`, 'x'.repeat(3000 * (i + 1))); fs.utimesSync(`${d}/${n}`, new Date(2026, i % 12, 4 + i), new Date(2026, i % 12, 4 + i)); } return d; };
 const PARTS = {
+  analyzer: {
+    internet: async (p) => { await p.getByTestId('analyzer-tab-performance-lab').click(); await p.getByTestId('speed-internet').click(); await p.getByTestId('net-good').waitFor(); },
+    health: async (p) => { await p.getByTestId('analyzer-tab-diagnostics').click(); await p.getByTestId('analyzer-vitals').waitFor(); },
+    program: async (p) => { await p.getByTestId('analyzer-tab-live').click(); await p.locator('.pc-live-list button').first().click(); await p.getByTestId('program-sheet').waitFor(); await p.waitForTimeout(500); },
+  },
   imgworkshop: {
     photo: async (p) => { await p.getByTestId('photo-input').setInputFiles(['fixtures/ocr-page.png', 'fixtures/photo.jpg']); await p.locator('[data-testid="photo-thumb"]').nth(1).click(); await p.waitForTimeout(700); await p.getByTestId('photo-auto').click(); },
     filters: async (p) => { await p.getByTestId('photo-tab-filter').click(); await p.waitForTimeout(700); await p.getByTestId('photo-filter-dawn').click(); },

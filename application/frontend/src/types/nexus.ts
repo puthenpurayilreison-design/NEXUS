@@ -416,6 +416,8 @@ export interface ProcessSummary {
   cpu_pct: number;
   memory_bytes: number;
   count?: number;
+  /** Its window does not answer any more. */
+  stuck?: boolean;
 }
 
 export interface TelemetryPoint {

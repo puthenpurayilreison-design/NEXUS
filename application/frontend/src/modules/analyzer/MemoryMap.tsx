@@ -52,7 +52,7 @@ export function lay(pieces: Piece[], W: number, H: number): Tile[] {
 }
 
 /** The whole memory as one surface: every program as large as what it holds. */
-export const MemoryMap: React.FC<{ s: FullSystemSnapshot }> = ({ s }) => {
+export const MemoryMap: React.FC<{ s: FullSystemSnapshot; onProgram: (name: string) => void }> = ({ s, onProgram }) => {
   const m = s.memory;
   const tiles = useMemo(() => {
     const top = [...s.top_processes].sort((a, b) => b.memory_bytes - a.memory_bytes).slice(0, 14);
@@ -88,10 +88,7 @@ export const MemoryMap: React.FC<{ s: FullSystemSnapshot }> = ({ s }) => {
             title={`${t.label}: ${formatBytes(t.bytes)}`}
             style={{ left: `${t.x}%`, top: `${(t.y / 46) * 100}%`, width: `${t.w}%`, height: `${(t.h / 46) * 100}%` }}
           >
-            <div>
-              <strong>{t.label}</strong>
-              <span>{formatBytes(t.bytes)}</span>
-            </div>
+            {t.kind === 'program' ? <button type="button" aria-label={`${t.label}, ${formatBytes(t.bytes)}: close or end it`} onClick={() => onProgram(t.id)}><strong>{t.label}</strong><span>{formatBytes(t.bytes)}</span></button> : <div><strong>{t.label}</strong><span>{formatBytes(t.bytes)}</span></div>}
           </li>
         ))}
       </ul>
