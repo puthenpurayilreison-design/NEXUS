@@ -4,7 +4,7 @@
  * minus takes it away. With the keyboard: arrows move, Shift with the arrows resizes, S goes to the next size, Enter
  * opens what can be chosen, Delete takes away. Places are worked out in grid.ts, putting in order in tidy.ts.
  */
-import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, usePresence } from 'framer-motion';
 import { Minus, SlidersHorizontal } from 'lucide-react';
 import type { ModuleId } from '../../types/nexus';
@@ -19,7 +19,6 @@ import { tidy, type Piece, type Way } from './tidy';
 
 const GAPS = { tight: 8, normal: 14, airy: 22 } as const, HIGH = { small: 0.84, normal: 1, large: 1.18 } as const;
 const MOVE = { type: 'spring' as const, stiffness: 380, damping: 36 };
-const NOTHING: Item[] = [];
 
 export interface GridApi {
   organize: (way: Way) => void;
@@ -33,20 +32,31 @@ export interface GridApi {
 
 /** A block of NEXUS in its place. It fills the place, and says how high it would be by itself. */
 const Panel: React.FC<{ id: string; height: number; onHeight: (id: string, px: number) => void; children: React.ReactNode }> = ({ id, height, onHeight, children }) => {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), wide = useRef(-1), high = useRef(height);
+  high.current = height;
   const read = useCallback(() => {
     const el = box.current?.firstElementChild as HTMLElement | null;
     if (!el) return;
     el.style.minHeight = '';
     const own = el.offsetHeight;
-    el.style.minHeight = `${height}px`;
+    el.style.minHeight = `${high.current}px`;
     onHeight(id, own);
-  }, [id, height, onHeight]);
+  }, [id, onHeight]);
+  // Another place, another height: it is filled. Nothing in it is another one, so nothing is measured.
+  useLayoutEffect(() => {
+    const el = box.current?.firstElementChild as HTMLElement | null;
+    if (el) el.style.minHeight = `${height}px`;
+  }, [height]);
   // Measured when something in it changes size, not at every new reading of the computer.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    const ro = new ResizeObserver(read);
+    const ro = new ResizeObserver((seen) => {
+      // Higher or lower itself, and as wide as before: that came from here.
+      if (seen.every((s) => s.target === el && Math.abs(s.contentRect.width - wide.current) < 0.5)) return;
+      for (const s of seen) if (s.target === el) wide.current = s.contentRect.width;
+      read();
+    });
     // The block itself can be another one a moment later (its picture of "loading", then the real one).
     const mo = new MutationObserver(() => all());
     const all = () => {
@@ -101,18 +111,22 @@ const Shown = React.memo<{ w: Item; cols: number; rows: number; live: boolean; h
  * there: the graphics card moves and stretches the picture it already has. In the hand it follows the pointer.
  */
 const Tile = React.memo<TileProps>(({ w, at, box, held, chosen, editing, flying, fresh, skin, panel, onHeight, hands, places }) => {
-  const still = isMotionDisabled(), k = kindOf(w.kind)!, el = useRef<HTMLElement>(null), here = useRef<Box | null>(null), run = useRef<Animation | null>(null);
+  const still = isMotionDisabled(), k = kindOf(w.kind)!, el = useRef<HTMLElement>(null), here = useRef<Box | null>(null), run = useRef<{ a: Animation; from: Box } | null>(null);
   const [there, gone] = usePresence(), [isNew] = useState(fresh);
-  /** Where it is seen now, also in the middle of a movement. */
+  /** Where it is seen now, also in the middle of a movement: worked out, not asked of the page, which would have to be laid out for every widget. */
   const seen = (): Box => {
-    const b = here.current ?? box;
-    if (run.current?.playState !== 'running' || !el.current) return b;
-    const m = new DOMMatrixReadOnly(getComputedStyle(el.current).transform);
-    return { x: m.m41, y: m.m42, width: b.width * m.m11, height: b.height * m.m22 };
+    const to = here.current ?? box, r = run.current;
+    if (r?.a.playState !== 'running') return to;
+    const p = r.a.effect?.getComputedTiming().progress ?? 0, on = (k: keyof Box) => r.from[k] + (to[k] - r.from[k]) * p;
+    return { x: on('x'), y: on('y'), width: on('width'), height: on('height') };
   };
   const place = (b: Box) => {
+    const was = here.current, st = el.current?.style;
     here.current = b;
-    if (el.current) Object.assign(el.current.style, { transform: `translate3d(${b.x}px, ${b.y}px, 0)`, width: `${b.width}px`, height: `${b.height}px` });
+    if (!st) return;
+    st.transform = `translate3d(${b.x}px, ${b.y}px, 0)`;
+    if (was?.width !== b.width) st.width = `${b.width}px`;
+    if (was?.height !== b.height) st.height = `${b.height}px`;
   };
   useLayoutEffect(() => {
     const all = places.current, mine: Grip = { at: seen, move: (x, y) => place({ ...here.current!, x, y }), size: (width, height) => place({ ...here.current!, width, height }) };
@@ -121,7 +135,7 @@ const Tile = React.memo<TileProps>(({ w, at, box, held, chosen, editing, flying,
   }, [places, w.id]);
   useLayoutEffect(() => {
     const e = el.current, from = here.current ? seen() : null;
-    run.current?.cancel();
+    run.current?.a.cancel();
     run.current = null;
     if (!e) return;
     // While it is held only what the hand does not change follows the page.
@@ -129,8 +143,8 @@ const Tile = React.memo<TileProps>(({ w, at, box, held, chosen, editing, flying,
     place(box);
     if (!from || still || (Math.abs(from.x - box.x) < 0.5 && Math.abs(from.y - box.y) < 0.5 && Math.abs(from.width - box.width) < 0.5 && Math.abs(from.height - box.height) < 0.5)) return;
     const a = e.animate([{ transform: `translate3d(${from.x}px, ${from.y}px, 0) scale(${from.width / box.width}, ${from.height / box.height})` }, { transform: `translate3d(${box.x}px, ${box.y}px, 0) scale(1, 1)` }], { duration: flying ? 720 : 480, delay: flying ? Math.min(130, at * 11) : 0, easing: NX_SPRING, fill: 'backwards' });
-    run.current = a;
-    a.onfinish = () => { a.cancel(); if (run.current === a) run.current = null; };
+    run.current = { a, from };
+    a.onfinish = () => { a.cancel(); if (run.current?.a === a) run.current = null; };
   }, [held, box.x, box.y, box.width, box.height]);
   // Taken away: it fades where it was.
   useEffect(() => {
@@ -203,7 +217,7 @@ export const HomeGrid: React.FC<{
   const grid = useRef<HTMLDivElement>(null), press = useRef<{ held: boolean } | null>(null), /* A pull that ends on empty space is not a click on it. */ bare = useRef(false), still = isMotionDisabled();
   const items = useMemo(() => (own ?? page.items).filter((i) => kindOf(i.kind)), [own, page.items]);
   const places = useRef<Places>(new Map()), begun = useRef(false), { items: work } = useActivity();
-  useEffect(() => { begun.current = width > 0; }, [width]);
+  
 
   const cols = width >= 860 ? COLS : width >= 560 ? 8 : 4, wide = cols === COLS;
   const col = width ? (width - GAP * (cols - 1)) / cols : 0, square = 2 * col + GAP;
@@ -304,6 +318,11 @@ export const HomeGrid: React.FC<{
   const raise = (w: Item, el: HTMLElement, x: number, y: number, from = now.current.placed, fresh = false) => {
     const r = el.getBoundingClientRect(), dx = fresh ? r.width / 2 : x - r.left, dy = fresh ? Math.min(r.height / 2, 60) : y - r.top, scroller = el.closest<HTMLElement>('.nx-main') ?? document.querySelector<HTMLElement>('.nx-main');
     let mx = x, my = y, raf = 0, at = '', last = from, moved = fresh;
+    // Where the page lies is asked once; from then on only how far it has been scrolled. Asked at every picture, it would be laid out twice.
+    const g = grid.current!.getBoundingClientRect(), view = scroller?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight }, first = scroller?.scrollTop ?? 0;
+    let scrolled = first;
+    const onScroll = () => void (scrolled = scroller?.scrollTop ?? first);
+    scroller?.addEventListener('scroll', onScroll, { passive: true });
     const seek = (left: number, top: number, px0: number, py0: number) => {
       const s = now.current;
       if (!s.col) return;
@@ -328,15 +347,12 @@ export const HomeGrid: React.FC<{
     };
     const step = () => {
       raf = requestAnimationFrame(step);
-      if (scroller) {
-        const b = scroller.getBoundingClientRect(), near = my < b.top + 90 ? my - b.top - 90 : my > b.bottom - 70 ? my - b.bottom + 70 : 0;
-        if (near) scroller.scrollTop += Math.max(-16, Math.min(16, near * 0.2));
-      }
-      const g = grid.current?.getBoundingClientRect(), place = places.current.get(w.id);
-      if (!g || !place) return;
-      const left = mx - dx - g.left, top = my - dy - g.top, is = place.at();
+      const near = my < view.top + 90 ? my - view.top - 90 : my > view.bottom - 70 ? my - view.bottom + 70 : 0, place = places.current.get(w.id), above = g.top - (scrolled - first);
+      if (near && scroller) scroller.scrollBy(0, Math.max(-16, Math.min(16, near * 0.2)));
+      if (!place) return;
+      const left = mx - dx - g.left, top = my - dy - above, is = place.at();
       if (is.x !== left || is.y !== top) place.move(left, top);
-      seek(left, top, mx - g.left, my - g.top);
+      seek(left, top, mx - g.left, my - above);
     };
     setLift({ id: w.id, how: 'move' });
     raf = requestAnimationFrame(step);
@@ -346,6 +362,7 @@ export const HomeGrid: React.FC<{
     };
     const stop = () => {
       cancelAnimationFrame(raf);
+      scroller?.removeEventListener('scroll', onScroll);
       window.removeEventListener('pointermove', go_);
       window.removeEventListener('pointerup', drop);
       window.removeEventListener('pointercancel', drop);
@@ -555,6 +572,16 @@ export const HomeGrid: React.FC<{
   };
   useImperativeHandle(api, () => ({ organize, add, take, resize, remove, bring }));
 
+  // What is seen first is drawn first; the rest of a long page a moment later, so that Home opens at once.
+  const [whole, setWhole] = useState(false);
+  useEffect(() => {
+    if (!width || whole) return undefined;
+    const t = window.setTimeout(() => startTransition(() => setWhole(true)), 60);
+    return () => window.clearTimeout(t);
+  }, [width, whole]);
+  useEffect(() => { begun.current = whole; }, [whole]);
+  const drawn = whole ? placed : placed.filter((b) => b.y * row < window.innerHeight - 120);
+
   const bottom = Math.max(0, ...placed.map((b) => b.y + b.h)) * row, spring = still ? { duration: 0 } : MOVE;
   return (
     <section className="hw" data-editing={editing || undefined} data-corners={look.corners} data-testid="home-widgets" aria-label={page.name}>
@@ -572,7 +599,7 @@ export const HomeGrid: React.FC<{
           return b && <motion.div className="hw-hole" aria-hidden="true" initial={false} animate={{ ...px(b) }} transition={spring} />;
         })()}
         <AnimatePresence initial={false}>
-          {width > 0 && (placed.length ? placed : NOTHING).map((b, i) => (
+          {width > 0 && drawn.map((b, i) => (
             <Tile key={b.id} w={b} at={i} box={px(b)} held={lift?.id === b.id ? lift.how : ''} chosen={chosen === b.id} editing={editing} flying={flying} fresh={begun.current} skin={look.skin} panel={panel} onHeight={onHeight} hands={hands} places={places} />
           ))}
         </AnimatePresence>

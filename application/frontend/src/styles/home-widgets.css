@@ -1,6 +1,6 @@
 /* Home (modules/home/): the page the widgets lie on, their materials, and what is in them. */
 .hw-grid { position: relative; }
-.hw-tile { position: absolute; top: 0; left: 0; min-width: 0; transform-origin: 0 0; --round: 24px; }
+.hw-tile { position: absolute; top: 0; left: 0; min-width: 0; contain: layout style; transform-origin: 0 0; --round: 24px; }
 .hw[data-corners='square'] .hw-tile { --round: var(--r-md); }
 .hw[data-corners='round'] .hw-tile { --round: 38px; }
 /* Where things can lie, only while they are moved. */
