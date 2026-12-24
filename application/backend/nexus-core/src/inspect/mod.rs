@@ -21,3 +21,6 @@ pub mod look;
 pub mod tiff;
 pub mod clean;
 pub mod extract;
+pub mod ai;
+pub mod desk;
+pub mod report;

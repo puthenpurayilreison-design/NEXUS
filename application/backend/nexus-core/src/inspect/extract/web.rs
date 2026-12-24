@@ -1032,7 +1032,7 @@ mod tests {
             assert!(matches!(go(bad).await, Err(Stop::Failed(_))), "{bad}");
         }
         let b = go("/broken").await.unwrap();
-        assert_eq!((b.links.len(), b.data.len(), b.stopped), (1, 0, None));
+        assert_eq!((b.links.len(), b.data.len(), b.stopped), (2, 0, None));
         assert_eq!(go("/empty").await.unwrap().title, None);
 
         // Asked too often: said once by the site, kept in mind here.

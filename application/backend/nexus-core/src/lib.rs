@@ -281,6 +281,7 @@ pub struct NexusEngine {
     /// Your own AI services for NEXUS AI (`services.rs`).
     pub services: services::Services,
     pub security: security::Security,
+    pub desk: inspect::desk::Desk,
     pub tempnumber: TempNumberManager,
     /// Countdowns (`count.rs`).
     pub counts: count::Counts,
@@ -624,6 +625,7 @@ impl NexusEngine {
             transfers::jobs::Jobs::new(db.clone(), tempmail.keyring.clone(), settings.clone())?;
         let services = services::Services::new(db.clone(), tempmail.keyring.clone())?;
         let security = security::Security::new(settings.clone(), data_dir.to_path_buf());
+        let desk = inspect::desk::Desk::new(security.clone(), data_dir);
         ai.set_services(services.clone());
         let counts = count::Counts::new(db.clone(), tempmail.keyring.clone(), data_dir)?;
         let home = home::HomePages::new(db.clone(), data_dir)?;
@@ -675,6 +677,7 @@ impl NexusEngine {
             transfers,
             services,
             security,
+            desk,
             tempnumber,
             counts,
             home,
@@ -690,6 +693,7 @@ impl NexusEngine {
     /// Stops helper programs before the process ends.
     pub async fn shutdown(&self) {
         self.media.shutdown().await;
+        self.desk.clear();
     }
 
     pub fn recent_files(&self, limit: usize) -> NexusResult<Vec<RecentFileEntry>> {
@@ -1734,6 +1738,7 @@ impl NexusEngine {
             }
             c if c.starts_with("myai_") => self.services.handle(c, &args).await,
             c if c.starts_with("security_") => self.security.handle(c, &args).await,
+            c if c.starts_with("inspect_") => self.desk.handle(c, &args).await,
             "pdf_ocr_layer" => {
                 let req: crate::ocr_layer::OcrLayerRequest = serde_json::from_value(args)?;
                 Ok(serde_json::to_value(

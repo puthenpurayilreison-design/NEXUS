@@ -12,7 +12,10 @@ use sha2::{Digest, Sha256, Sha384, Sha512};
 use std::ops::Range;
 
 /// The official list of signers (c2pa-org/conformance-public, trust-list), as it was in December 2026.
-const LIST: &str = include_str!("c2pa_trust.pem");
+const LIST: &str = include_str!("c2pa_signers.txt");
+/// The first list, used until 2025 (contentauth/verify-site): most of the pictures around were signed by those on it.
+/// Those who sign the others, and the prints of single signers.
+const BEFORE: (&str, &str) = (include_str!("c2pa_signers_before.txt"), include_str!("c2pa_signers_single.txt"));
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Seal {
@@ -409,7 +412,17 @@ fn read_with(file: &[u8], list: &str) -> Option<Seal> {
     // 4. Who signed it.
     let leaf = chain.first().and_then(|c| cert(c));
     let on = listed(&chain, list, leaf.as_ref().and_then(|c| seconds(c.from.as_deref()?)));
-    add(on, "The signer is on the list of the C2PA", "The signer is not on the list of the C2PA: the name can be anything", "Whether the signer is on the list of the C2PA cannot be checked");
+    let before = on != Some(true) && list == LIST && {
+        let day = leaf.as_ref().and_then(|c| seconds(c.from.as_deref()?));
+        chain.first().is_some_and(|c| BEFORE.1.contains(&hex::encode(sha2::Sha256::digest(c)))) || listed(&chain, BEFORE.0, day) == Some(true)
+    };
+    let on = if before { Some(true) } else { on };
+    add(
+        on,
+        if before { "The signer is on the first list of the C2PA, used until 2025" } else { "The signer is on the list of the C2PA" },
+        "The signer is not on the list of the C2PA: the name can be anything",
+        "Whether the signer is on the list of the C2PA cannot be checked",
+    );
 
     let whole = match (sig_ok, prints, same) {
         (Some(false), ..) | (_, Some(false), _) | (_, _, Some(false)) => Some(false),
@@ -417,31 +430,17 @@ fn read_with(file: &[u8], list: &str) -> Option<Seal> {
         _ => None,
     };
 
-    let mut steps = vec![];
-    let mut ai = None;
-    let mut from = vec![];
-    for n in said.map(|s| s.children.as_slice()).unwrap_or_default() {
-        let Some(c) = n.content.as_ref().and_then(|c| cbor::read(&s[c.1.clone()])) else { continue };
-        if n.label.starts_with("c2pa.actions") {
-            for a in c.get("actions").and_then(Cbor::list).unwrap_or(&[]) {
-                let source = a.get("digitalSourceType").or_else(|| a.get("parameters").and_then(|p| p.get("digitalSourceType"))).and_then(Cbor::text);
-                let is = source.and_then(super::xmp::source_type);
-                if is.is_some_and(|x| x.1) {
-                    let whole = source.is_some_and(|s| s.ends_with("/trainedAlgorithmicMedia")) && a.get("action").and_then(Cbor::text) == Some("c2pa.created");
-                    ai = Some(if whole || ai == Some(Ai::All) { Ai::All } else { Ai::Part });
-                }
-                if steps.len() < 60 {
-                    steps.push(Step {
-                        what: words(a.get("action").and_then(Cbor::text).unwrap_or("c2pa.unknown")).to_string(),
-                        with: agent(a.get("softwareAgent")),
-                        when: a.get("when").and_then(Cbor::text).map(str::to_string),
-                        source: is.map(|x| x.0.to_string()),
-                    });
-                }
-            }
-        } else if n.label.starts_with("c2pa.ingredient") {
-            from.extend(c.get("dc:title").or_else(|| c.get("title")).and_then(Cbor::text).map(str::to_string));
-        }
+    let Past {
+        steps,
+        ai,
+        from,
+        broken,
+    } = past(&s, all, m, 0);
+    if broken {
+        checks.push(Check {
+            ok: Some(false),
+            text: "The seal of a picture it was made from was changed afterwards: what it says is left out".into(),
+        });
     }
     let info = claim.get("claim_generator_info").map(|v| v.list().and_then(<[Cbor]>::first).unwrap_or(v));
     Some(Seal {
@@ -462,6 +461,69 @@ fn read_with(file: &[u8], list: &str) -> Option<Seal> {
     })
 }
 
+/// What was done to a picture, before and after this seal.
+#[derive(Default)]
+struct Past {
+    steps: Vec<Step>,
+    ai: Option<Ai>,
+    from: Vec<String>,
+    broken: bool,
+}
+/// A picture can be signed again and again: ChatGPT, for one, puts the seal of the model inside its own. What the inner
+/// one says holds, when it is the very one that the outer one signed over.
+fn past(s: &[u8], all: &[Node], m: &Node, deep: u8) -> Past {
+    let mut out = Past::default();
+    let mut own = vec![];
+    let mut others: Vec<(bool, Past)> = vec![];
+    let said: Vec<(&str, Cbor)> = m.children.iter().find(|c| c.label == "c2pa.assertions").map(|a| a.children.iter().filter_map(|n| Some((n.label.as_str(), cbor::read(&s[n.content.as_ref()?.1.clone()])?))).collect()).unwrap_or_default();
+    let pictures = said.iter().filter(|x| x.0.starts_with("c2pa.ingredient") && x.1.get("relationship").and_then(Cbor::text) != Some("inputTo")).count();
+    for (label, c) in &said {
+        if label.starts_with("c2pa.actions") {
+            for a in c.get("actions").and_then(Cbor::list).unwrap_or(&[]) {
+                let source = a.get("digitalSourceType").or_else(|| a.get("parameters").and_then(|p| p.get("digitalSourceType"))).and_then(Cbor::text);
+                let is = source.and_then(super::xmp::source_type);
+                if is.is_some_and(|x| x.1) {
+                    let whole = source.is_some_and(|s| s.ends_with("/trainedAlgorithmicMedia")) && a.get("action").and_then(Cbor::text) == Some("c2pa.created");
+                    out.ai = Some(if whole || out.ai == Some(Ai::All) { Ai::All } else { Ai::Part });
+                }
+                own.push(Step {
+                    what: words(a.get("action").and_then(Cbor::text).unwrap_or("c2pa.unknown")).to_string(),
+                    with: agent(a.get("softwareAgent")),
+                    when: a.get("when").and_then(Cbor::text).map(str::to_string),
+                    source: is.map(|x| x.0.to_string()),
+                });
+            }
+        } else if label.starts_with("c2pa.ingredient") {
+            out.from.extend(c.get("dc:title").or_else(|| c.get("title")).and_then(Cbor::text).map(str::to_string));
+            let way = c.get("relationship").and_then(Cbor::text).unwrap_or("");
+            let Some((url, link)) = ["activeManifest", "c2pa_manifest"].iter().find_map(|k| Some((c.get(k)?.get("url")?.text()?, c.get(k)?))) else { continue };
+            let Some(inner) = all.iter().find(|n| Some(n.label.as_str()) == url.rsplit('/').next()) else { continue };
+            // Something given to a model as an example is not what the picture was before.
+            if deep > 6 || way == "inputTo" || std::ptr::eq(inner, m) {
+                continue;
+            }
+            let print = print(link.get("alg").and_then(Cbor::text).unwrap_or("sha256"), &[&s[inner.body.clone()]]);
+            if print.is_some_and(|p| Some(p.as_slice()) != link.get("hash").and_then(Cbor::bytes)) {
+                out.broken = true;
+                continue;
+            }
+            others.push((way == "parentOf" || pictures == 1, past(s, all, inner, deep + 1)));
+        }
+    }
+    for (before, p) in others {
+        out.broken |= p.broken;
+        if before {
+            out.steps.extend(p.steps);
+            out.ai = p.ai.filter(|a| *a == Ai::All).or(out.ai).or(p.ai);
+        } else if p.ai.is_some() {
+            out.ai = out.ai.or(Some(Ai::Part));
+        }
+    }
+    out.steps.extend(own);
+    out.steps.truncate(60);
+    out
+}
+
 /// The time in a stamp (RFC 3161) is the only one written as `20240601103321Z`.
 fn stamp_time(b: &[u8]) -> Option<String> {
     b.windows(17).find_map(|w| {
@@ -477,7 +539,7 @@ fn stamp_time(b: &[u8]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const TEST_LIST: &str = include_str!("../../tests/seals/test_cert_root_bundle.pem");
+    const TEST_LIST: &str = include_str!("../../tests/seals/test_signers.txt");
     fn seal(name: &str, list: &str) -> Option<Seal> {
         read_with(&std::fs::read(format!("{}/tests/seals/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap(), list)
     }
@@ -507,6 +569,34 @@ mod tests {
         let n = b.len() - 400;
         b[n] ^= 1;
         assert_eq!(read_with(&b, TEST_LIST).unwrap().whole, Some(false));
+    }
+
+    /// The seal of a picture of ChatGPT, without the picture: the model signs first, then ChatGPT signs over its seal.
+    #[test]
+    fn what_the_inner_seal_says_holds_unless_it_was_changed() {
+        let raw = std::fs::read(format!("{}/tests/seals/chatgpt.c2pa", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let png = |seal: &[u8]| {
+            let mut b = b"\x89PNG\r\n\x1a\n".to_vec();
+            for (name, d) in [(b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0][..]), (b"caBX", seal), (b"IDAT", &[]), (b"IEND", &[])] {
+                b.extend((d.len() as u32).to_be_bytes());
+                b.extend(name);
+                b.extend(d);
+                b.extend([0; 4]);
+            }
+            b
+        };
+        let s = read(&png(&raw)).unwrap();
+        assert_eq!((s.ai, s.manifests), (Some(Ai::All), 2));
+        assert!(s.steps.first().is_some_and(|x| x.what == "Created" && x.source.as_deref().is_some_and(|t| t.contains("trained model"))), "{:?}", s.steps);
+        assert!(s.signer.as_deref().unwrap().contains("OpenAI") && s.listed == Some(true), "{:?}", s.checks);
+        // This is not the picture it belongs to.
+        assert_eq!(s.whole, Some(false));
+        // One letter of the inner seal, changed: what it says is not believed any more.
+        let mut other = raw.clone();
+        let at = raw.windows(23).position(|w| w == b"trainedAlgorithmicMedia").unwrap();
+        other[at] = b'T';
+        let s = read(&png(&other)).unwrap();
+        assert!(s.ai.is_none() && s.steps.is_empty() && s.checks.iter().any(|c| c.text.contains("changed afterwards")), "{:?}", s.checks);
     }
 
     /// `NEXUS_SEALS=/dir cargo test show_all -- --nocapture --ignored`: what is read from every picture of a folder.

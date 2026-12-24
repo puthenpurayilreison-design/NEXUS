@@ -292,7 +292,8 @@ pub fn free(dir: &Path, name: &str) -> PathBuf {
 }
 
 /// `before` is what was read from `src`. The copy gets its name only when everything about it was checked.
-pub fn run(src: &Path, before: &Found, c: &Choice, dir: &Path, neutral: Option<&str>, tick: Tick) -> Result<Proof, Stop> {
+/// `say` hears what is being done: `writing`, `reading`, `comparing`, `searching`, `original`.
+pub fn run(src: &Path, before: &Found, c: &Choice, dir: &Path, neutral: Option<&str>, say: &dyn Fn(&'static str), tick: Tick) -> Result<Proof, Stop> {
     if !before.cleaning.able {
         return Err(Stop::Failed(before.cleaning.limits.first().cloned().unwrap_or_default()));
     }
@@ -301,7 +302,7 @@ pub fn run(src: &Path, before: &Found, c: &Choice, dir: &Path, neutral: Option<&
     }
     crate::disk::room_for(dir, before.size + before.size / 20 + (1 << 20)).map_err(|e| Stop::Failed(e.to_string()))?;
     let part = dir.join(format!(".{}.part", uuid::Uuid::new_v4()));
-    let done = checked(src, before, c, &part, tick).and_then(|mut p| {
+    let done = checked(src, before, c, &part, say, tick).and_then(|mut p| {
         let ext = before.name.rsplit_once('.').map(|x| format!(".{}", x.1)).filter(|e| e.len() < 12).unwrap_or_default();
         let to = match neutral {
             Some(n) => crate::names::free(dir, &format!("{n}{ext}")),
@@ -318,17 +319,20 @@ pub fn run(src: &Path, before: &Found, c: &Choice, dir: &Path, neutral: Option<&
     }
     done
 }
-fn checked(src: &Path, before: &Found, c: &Choice, part: &Path, tick: Tick) -> Result<Proof, Stop> {
+fn checked(src: &Path, before: &Found, c: &Choice, part: &Path, say: &dyn Fn(&'static str), tick: Tick) -> Result<Proof, Stop> {
     let mut remarks: Says = vec![];
+    say("writing");
     write(src, part, before, c, &mut remarks, tick)?;
     if !tick(0) {
         return Err(Stop::Cancelled);
     }
     // Read again from nothing, with the eyes of somebody who does not know what was done.
+    say("reading");
     let after = look(part, &before.id, &before.name, None, tick)?;
     if after.kind.id != before.kind.id {
         return Err(Stop::Failed("The new file is not of the same kind as before. It was not kept.".into()));
     }
+    say("comparing");
     let same = compare(src, part, before, c, tick);
     if !tick(0) {
         return Err(Stop::Cancelled);
@@ -340,7 +344,9 @@ fn checked(src: &Path, before: &Found, c: &Choice, part: &Path, tick: Tick) -> R
     // A PDF has to have a number: it has a new one, which leads nowhere.
     left.retain(|l| !(l.name == "PDF ID" && before.fields.iter().any(|b| b.name == l.name && b.value != l.value)));
     let removed: Vec<Line> = lines(before, c).into_iter().filter(|l| !left.iter().any(|x| x.name == l.name && x.value == l.value)).collect();
+    say("searching");
     let traces = search(part, before.kind.id, &words(&removed), tick)?;
+    say("original");
     let untouched = sha(src, tick)? == before.sha256;
     Ok(Proof {
         name: String::new(),
@@ -385,7 +391,7 @@ mod tests {
             let r = std::panic::catch_unwind(|| {
                 let f = look(&full, "x", &name, None, &mut |_| true)?;
                 let able = f.cleaning.able;
-                run(&full, &f, &c, &at, None, &mut |_| true).map(|p| (able, p)).map_err(|e| if able { e } else { Stop::Failed("NOT ABLE".into()) })
+                run(&full, &f, &c, &at, None, &|_| {}, &mut |_| true).map(|p| (able, p)).map_err(|e| if able { e } else { Stop::Failed("NOT ABLE".into()) })
             });
             list.push(match r {
                 Ok(Ok((_, p))) => serde_json::json!({"file": name, "ms": t.elapsed().as_millis() as u64, "proof": p}),

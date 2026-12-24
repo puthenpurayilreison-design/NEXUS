@@ -515,7 +515,7 @@ impl Security {
         }
     }
 
-    fn out_dir(&self, sub: &str) -> NexusResult<PathBuf> {
+    pub(crate) fn out_dir(&self, sub: &str) -> NexusResult<PathBuf> {
         self.out_dir_in("NEXUS Security", sub)
     }
 

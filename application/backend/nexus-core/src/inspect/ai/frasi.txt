@@ -1,0 +1,79 @@
+è importante (?:notare|sottolineare|ricordare|sviluppare|considerare)
+è fondamentale
+è essenziale
+risulta fondamentale
+(?:svolg\w+|gioc\w+|ricopr\w+) un ruolo
+in conclusione,
+in sintesi,
+in definitiva,
+nel complesso,
+innanzitutto,
+infine,
+inoltre,
+al contempo
+allo stesso tempo,
+di conseguenza,
+d'altra parte,
+da un lato
+dall'altro
+non è (?:solo|soltanto|semplicemente) un
+non (?:solo|soltanto) .{3,60} ma anche
+un'ampia gamma
+una vasta gamma
+rappresenta(?:no)? (?:un|una|uno|oggi|il|la)\b
+una delle (?:sfide|attività|figure|tappe)
+uno dei (?:modi|testi|punti)
+nel panorama
+in un mondo
+in un'epoca
+nel mondo di oggi
+al giorno d'oggi
+vale la pena
+equilibrat\w+
+equilibrio tra
+consapevol\w+
+prezios\w+
+affascinant\w+
+straordinari\w+
+arricchi\w+
+valorizza\w+
+esplorar\w+
+immers\w+
+testimonianza
+cuore pulsante
+che si tratti di
+fare la differenza
+una grande differenza
+punto di partenza
+passo dopo passo
+sostenibil\w+
+significativ\w+
+cruciale
+pertinent\w+
+opportunità
+criticità
+contribui\w+
+consente di
+permette di
+permettono di
+possono (?:fare|svolgere|contribuire|lasciare)
+può (?:fare|contribuire|generare|incidere|essere utile)
+soprattutto quando
+in particolare,?
+capacità di
+ti consiglio
+il mio suggerimento
+a mio avviso
+resto a disposizione
+ciò che conta
+ciò che
+celebre
+si tratta di un
+ogni (?:piatto|progetto|dettaglio|momento) (?:racconta|è)
+di generazione in generazione
+sotto ogni aspetto
+punti di forza
+se vuoi, posso
+posso aiutarti
+ecco (?:alcun|una|un)\w*
+spero che
