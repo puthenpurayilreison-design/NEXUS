@@ -40,6 +40,7 @@ mod pages;
 pub mod study;
 mod omnibrain_chemistry;
 mod omnibrain_network;
+pub mod order;
 pub mod omnibrain_policy;
 pub mod omnibrain_router;
 pub mod omnibrain_tools;
@@ -284,6 +285,7 @@ pub struct NexusEngine {
     pub phone: Arc<phone::PhoneAccess>,
     pub analyzer: PcAnalyzer,
     pub cleaner: CleanerManager,
+    pub order: order::OrderManager,
     pub ai: AiManager,
     humanizer: humanizer::Humanizer,
     pub tempmail: TempMailEngine,
@@ -619,6 +621,7 @@ impl NexusEngine {
         let phone = Arc::new(phone::PhoneAccess::new(data_dir));
         let analyzer = PcAnalyzer::with_storage(db.clone(), data_dir.to_path_buf());
         let cleaner = CleanerManager::new(db.clone(), logger.clone(), data_dir.to_path_buf());
+        let order = order::OrderManager::new(db.clone());
         let ai = AiManager::new(
             db.clone(),
             settings.clone(),
@@ -685,6 +688,7 @@ impl NexusEngine {
             phone,
             analyzer,
             cleaner,
+            order,
             ai,
             humanizer: Default::default(),
             tempmail,
@@ -2392,6 +2396,15 @@ impl NexusEngine {
                     .unwrap_or(false);
                 PcAnalyzer::set_startup_app_enabled(id, enabled, confirmed)?;
                 Ok(json!({ "ok": true }))
+            }
+            "order_open" => {
+                let dir = order::allowed(args["path"].as_str().unwrap_or(""))?;
+                self.open_directory_in_file_manager(&dir)?;
+                Ok(json!({ "opened": true }))
+            }
+            "order_look" | "order_apply" | "order_undo" | "order_rounds" | "order_rules" | "order_progress" | "order_stop" => {
+                let (o, cmd) = (self.order.clone(), cmd.to_owned());
+                tokio::task::spawn_blocking(move || o.desk(&cmd, &args)).await.map_err(|e| NexusError::Internal(e.to_string()))?
             }
             "cleaner_scan" => {
                 let req: CleanerScanRequest = if args.is_null() {

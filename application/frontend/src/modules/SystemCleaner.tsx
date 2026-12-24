@@ -1,4 +1,4 @@
-/** System Cleaner page: clean, duplicates, X-ray of the disk, and what was moved to the bin. Parts in modules/cleaner/. */
+/** System Cleaner page: clean, X-ray of the disk, duplicates, tidy a folder, rename many files, and what was moved to the bin. Parts in modules/cleaner/. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHead } from '../components/PageHead';
 import { RefreshCw, Search, Trash2 } from 'lucide-react';
@@ -8,13 +8,17 @@ import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar } from '../co
 import { said, type Notify } from './files/JobList';
 import { BinTab } from './cleaner/BinTab';
 import { CleanTab } from './cleaner/CleanTab';
+import { RenameTab } from './cleaner/RenameTab';
+import { TidyTab } from './cleaner/TidyTab';
 import { TwinsTab } from './cleaner/TwinsTab';
 import { XrayTab } from './cleaner/XrayTab';
 import { pilesOf } from './cleaner/kinds';
 import { useCleaner, without, type Target } from './cleaner/useCleaner';
 import { LANG } from '../utils/lang';
+import { useHandoff } from '../utils/handoff';
 
-type Tab = 'cleanup' | 'xray' | 'duplicates' | 'history';
+type Tab = 'cleanup' | 'xray' | 'duplicates' | 'tidy' | 'rename' | 'history';
+const TABS: Tab[] = ['cleanup', 'xray', 'duplicates', 'tidy', 'rename', 'history'];
 interface Place {
   name: string;
   path: string;
@@ -61,6 +65,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [look, notify]);
+  useHandoff('cleaner', (h) => { const t = TABS.find((x) => x === h.intent); if (t) setTab(t); });
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
@@ -157,6 +162,8 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
               { id: 'cleanup', label: 'Clean up', testId: 'cleaner-tab-cleanup' },
               { id: 'xray', label: 'X-Ray', title: 'Where the space goes', testId: 'cleaner-tab-xray' },
               { id: 'duplicates', label: 'Duplicates', badge: twinCount || undefined, testId: 'cleaner-tab-duplicates' },
+              { id: 'tidy', label: 'Tidy', title: 'The files of a folder into folders', testId: 'cleaner-tab-tidy' },
+              { id: 'rename', label: 'Rename', title: 'New names for many files', testId: 'cleaner-tab-rename' },
               { id: 'history', label: 'Removed', testId: 'cleaner-tab-history' },
             ]}
           />
@@ -196,6 +203,8 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
       )}
       {tab === 'xray' && <XrayTab report={xray} trail={trail} scan={job === 'xray' ? c.scan : null} wrong={wrong} onOpen={(t) => void lookInside(t)} onStop={c.stopLook} onMove={moveOne} />}
       {tab === 'duplicates' && <TwinsTab report={report} looking={job === 'clean'} chosen={twins} setChosen={setTwins} busy={c.move !== null} onMove={moveTwins} onLook={() => void lookAround()} />}
+      {tab === 'tidy' && <TidyTab notify={notify} />}
+      {tab === 'rename' && <RenameTab notify={notify} />}
       {tab === 'history' && <BinTab bin={c.bin} batches={c.batches} notify={notify} onUndo={undo} onEmpty={() => setEmptying(true)} onChanged={refreshBin} />}
 
       <GlassModal open={asking !== null} title={own.length === 1 ? `Move ${own[0].name} to the Recycle Bin?` : `Move ${own.length.toLocaleString(LANG)} files to the Recycle Bin?`} subtitle={`You can bring ${own.length === 1 ? 'it' : 'them'} back until the bin is emptied.${!viaBin && asked.length > own.length ? ` The other ${(asked.length - own.length).toLocaleString(LANG)} are made again by programs and are deleted for good.` : ''}`} onClose={() => setAsking(null)} testId="cleaner-confirm-modal">

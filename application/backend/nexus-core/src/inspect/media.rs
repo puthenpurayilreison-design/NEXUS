@@ -328,6 +328,15 @@ fn when(secs: i64) -> Option<String> {
     (t.timestamp() > 86_400 * 365).then(|| t.format("%Y-%m-%dT%H:%M:%S").to_string())
 }
 
+/// When a film was made, in UTC, without looking at anything else in it.
+pub fn film_date(path: &Path) -> Option<String> {
+    let mut f = File::open(path).ok()?;
+    let t = top(&mut f).ok()?.0.into_iter().find(|t| &t.name == b"moov")?;
+    let b = load(&mut f, &t).ok()?;
+    let x = parts::boxes(&b, t.head as usize..b.len()).into_iter().find(|x| &x.name == b"mvhd")?;
+    when(times(&b, &x.data)?.0)
+}
+
 /// The kinds of tracks that are not a picture, a sound or a subtitle: sensors and the place, second by second.
 pub fn sensor(handler: &[u8], format: &[u8]) -> Option<&'static str> {
     Some(match format {

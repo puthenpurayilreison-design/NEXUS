@@ -74,7 +74,14 @@ const openVault = async (p) => {
   await p.reload(); await p.getByTestId('vault-item').first().waitFor();
 };
 const vaultGroup = async (p, n) => { const b = p.locator('.vt-back:visible'); if (await b.count()) await b.click(); await p.locator('.vt-work nav button', { hasText: n }).first().click(); };
+/** A folder with made-up files of every kind, to be tidied. */
+const messy = () => { const d = `${process.cwd()}/ui-folder/Downloads`; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(`${d}/Pictures`, { recursive: true }); for (const [i, n] of ['IMG-20260512-WA0001.jpg', 'IMG-20260512-WA0002.jpg', 'Screenshot 2026-12-20 at 18.22.01.png', 'tramonto_sul_molo (1).JPG', 'Appunti di logistica.docx', 'Orario definitivo - copia.pdf', 'verifica_storia.pdf', 'Bilancio 2026.xlsx', 'Canzone preferita.mp3', 'Lezione registrata.mp4', 'Setup_7.2.1.exe', 'progetto.zip', 'modello supporto.stl', 'note', 'film.mkv.crdownload'].entries()) { fs.writeFileSync(`${d}/${n}`, 'x'.repeat(3000 * (i + 1))); fs.utimesSync(`${d}/${n}`, new Date(2026, i % 12, 4 + i), new Date(2026, i % 12, 4 + i)); } return d; };
 const PARTS = {
+  cleaner: {
+    tidy: async (p) => { await p.getByTestId('cleaner-tab-tidy').click(); await p.getByTestId('order-other').click(); await p.getByTestId('order-path').fill(messy()); await p.keyboard.press('Enter'); await p.mouse.move(4, 4); await p.getByTestId('order-group').first().waitFor(); },
+    group: async (p) => { await p.locator('.od-folder').first().click(); await p.getByTestId('order-rules').click(); if (!(await p.getByTestId('order-rule-words').count())) { await p.getByTestId('order-rule-new').click(); await p.getByTestId('order-rule-words').fill('logistica, magazzino'); await p.getByTestId('order-rule-folder').fill('Scuola/Logistica'); } },
+    rename: async (p) => { await p.getByTestId('cleaner-tab-rename').click(); await p.getByTestId('rename-list').waitFor(); await p.getByTestId('rename-ready-by').click(); await p.getByTestId('rename-find').fill('copia'); },
+  },
   vault: {
     open: async (p) => { await openVault(p); await p.getByTestId('vault-item').filter({ hasText: 'GitHub' }).click(); },
     codes: async (p) => vaultGroup(p, '2FA codes'),

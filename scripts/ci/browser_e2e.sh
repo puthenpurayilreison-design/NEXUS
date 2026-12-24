@@ -134,6 +134,8 @@ run_suite odd 240 1
 run_suite clip 400 1
 run_suite together 120 1
 
+run_suite order 300 1
+
 # 2. pdf studio
 start_host 4173 "$QA/d-pdf"
 run_suite pdf_real 600

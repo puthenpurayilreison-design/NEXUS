@@ -84,7 +84,7 @@ export const Stepper: React.FC<{ value: number; min: number; max: number; step?:
 };
 
 let pickerAsked: Promise<boolean> | null = null;
-const canPick = () => {
+export const canPick = () => {
   pickerAsked ??= nexusRpc<{ can_pick_folder?: boolean }>('window_info').then((r) => Boolean(r.can_pick_folder)).catch(() => false);
   return pickerAsked;
 };
