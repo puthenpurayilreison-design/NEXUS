@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, CircleAlert, Copy, ExternalLink, Eye, EyeOff, Fingerprint, Hash, Pencil, Star, StickyNote, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, CircleAlert, Copy, ExternalLink, Eye, EyeOff, Fingerprint, Hash, KeyRound, Pencil, Star, StickyNote, Trash2 } from 'lucide-react';
 import type { VaultItem } from '../../types/nexus';
 import { openExternalUrl } from '../../api/client';
 import { ActionMenu } from '../../components/ActionMenu';
 import { GlassButton } from '../../components/GlassUI';
 import { tint } from '../../components/Win';
+import { day, whyOf } from './Checkup';
+import { CodeFace, type Live } from './Codes';
 import { linkOf, siteOf, strengthOf, type Health } from './model';
-import { LANG } from '../../utils/lang';
 
 export const Avatar: React.FC<{ item: VaultItem; large?: boolean }> = ({ item, large }) => {
   const type = item.data.credential_type;
@@ -34,14 +35,16 @@ export const Detail: React.FC<{
   item: VaultItem;
   health: Health;
   hidden: boolean;
+  code: Live | undefined;
   onBack: () => void;
   onCopy: (text: string, label: string) => void;
+  onCopyPassword: () => void;
   onEdit: () => void;
   onFavorite: () => void;
   onDelete: () => void;
-}> = ({ item, health, hidden, onBack, onCopy, onEdit, onFavorite, onDelete }) => {
-  const [shown, setShown] = useState(false);
-  useEffect(() => setShown(false), [item.id]);
+}> = ({ item, health, hidden, code, onBack, onCopy, onCopyPassword, onEdit, onFavorite, onDelete }) => {
+  const [shown, setShown] = useState(false), [past, setPast] = useState(false);
+  useEffect(() => { setShown(false); setPast(false); }, [item.id]);
   const d = item.data;
   const type = d.credential_type;
   const link = linkOf(d.url);
@@ -96,10 +99,17 @@ export const Detail: React.FC<{
                 <button type="button" className="nx-icon-btn" aria-pressed={shown} aria-label={shown ? 'Hide' : 'Show'} title={shown ? 'Hide' : 'Show'} onClick={() => setShown(!shown)} data-testid="vault-reveal-btn">
                   {shown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
-                <button type="button" className="nx-icon-btn" aria-label="Copy the password" title="Copy" onClick={() => onCopy(d.password, type === 'access_key' ? 'Key' : 'Password')} data-testid="vault-copy-pw-btn">
+                <button type="button" className="nx-icon-btn" aria-label="Copy the password" title="Copy" onClick={onCopyPassword} data-testid="vault-copy-pw-btn">
                   <Copy className="w-4 h-4" />
                 </button>
               </span>
+            </div>
+          )}
+          {code && (
+            <div>
+              <dt>Code</dt>
+              <dd className="vt-code"><CodeFace live={code} large /></dd>
+              <button type="button" className="nx-icon-btn" aria-label="Copy the code" title="Copy (K)" onClick={() => onCopy(code.code, 'Code')} data-testid="vault-copy-code"><Copy className="w-4 h-4" /></button>
             </div>
           )}
           {d.url && (
@@ -121,10 +131,11 @@ export const Detail: React.FC<{
         </dl>
       )}
 
-      {(health.weak.has(item.id) || others) && (
+      {(health.weak.has(item.id) || others || health.leaked.has(item.id)) && (
         <div className="md-notice">
           <CircleAlert className="w-4 h-4" />
           <span>
+            {health.leaked.has(item.id) && `${whyOf(item, health, 'leaked')}: anybody can try it. `}
             {health.weak.has(item.id) && `This password is ${strength.label.toLowerCase()}. `}
             {others && (others.length === 1 ? `${others[0]} has the same one. ` : `${others.length} other entries have the same one. `)}
             Change it on the website, then here.
@@ -134,6 +145,7 @@ export const Detail: React.FC<{
           </GlassButton>
         </div>
       )}
+      {health.bare.has(item.id) && <button type="button" className="vt-link vt-hint" onClick={onEdit}><KeyRound className="w-4 h-4" /> {siteOf(d.url)} can ask for a code, too. Add its 2FA key</button>}
 
       {d.notes && (
         <section>
@@ -154,7 +166,13 @@ export const Detail: React.FC<{
           ))}
         </ul>
       )}
-      <footer>Changed on {new Date(item.updated_at).toLocaleDateString(LANG, { day: 'numeric', month: 'long', year: 'numeric' })}</footer>
+      {(d.before?.length ?? 0) > 0 && (
+        <section className="vt-past">
+          <button type="button" aria-expanded={past} onClick={() => setPast(!past)} data-testid="vault-past"><ChevronDown className="w-4 h-4" /> Passwords before this one <em>{d.before!.length}</em></button>
+          {past && <ul>{d.before!.map((b) => <li key={`${b.until}${b.password}`}><span><b className="vt-secret" data-shown="true"><Letters text={b.password} /></b><small>until {day(b.until)}</small></span><button type="button" className="nx-icon-btn" aria-label={`Copy the password used until ${day(b.until)}`} title="Copy" onClick={() => onCopy(b.password, 'Old password')}><Copy className="w-4 h-4" /></button></li>)}</ul>}
+        </section>
+      )}
+      <footer>{d.password && d.password_at ? `Password from ${day(d.password_at)}` : `Changed on ${day(item.updated_at)}`}</footer>
     </article>
   );
 };

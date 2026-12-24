@@ -158,11 +158,11 @@ export const Sheets: React.FC<{
             const mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l.username);
             return {
               id: null,
-              category: l.password ? 'Website Logins' : 'Personal Notes',
+              category: l.password || l.otp ? 'Website Logins' : 'Personal Notes',
               folder: l.folder || 'General',
               favorite: false,
               tags: [],
-              data: { title: l.title, username: mail ? '' : l.username, email: mail ? l.username : '', password: l.password, url: l.url, notes: l.notes, custom_fields: {}, credential_type: mail && l.password ? 'email_password' : '' },
+              data: { title: l.title, username: mail ? '' : l.username, email: mail ? l.username : '', password: l.password, url: l.url, notes: l.notes, custom_fields: {}, credential_type: mail && l.password ? 'email_password' : '', ...(l.otp ? { otp: l.otp } : {}), ...(l.since ? { password_at: l.since } : {}) },
             };
           }),
         });

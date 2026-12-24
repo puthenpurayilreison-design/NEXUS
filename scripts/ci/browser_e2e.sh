@@ -217,6 +217,11 @@ run_suite quiet 300 1
 run_suite island 200 1
 run_suite phone 120 1
 
+# 2FA codes and the look into known leaks (a stand-in answers for Have I Been Pwned)
+export NEXUS_LEAK_API="http://127.0.0.1:4194"
+start_host 4173 "$QA/d-codes"
+DATA="$QA/d-codes" run_suite vault_codes 300 1
+unset NEXUS_LEAK_API
 # 7. private vault (own host on 4180, fresh data)
 start_host 4180 "$QA/h2/d"
 run_suite vault_real 900

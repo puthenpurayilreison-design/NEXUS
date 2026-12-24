@@ -5,8 +5,10 @@ import { nexusRpc } from '../../api/client';
 import { GlassButton, GlassModal, SegmentedGlassBar } from '../../components/GlassUI';
 import { NexusSlider } from '../../components/NexusSlider';
 import { said, type Notify } from '../files/JobList';
+import { KeyField } from './Codes';
 import { StrengthBar } from './Dial';
 import { strengthOf, type Kind } from './model';
+import { LANG } from '../../utils/lang';
 
 interface Draft {
   kind: Kind;
@@ -20,6 +22,7 @@ interface Draft {
   password: string;
   url: string;
   notes: string;
+  otp: string;
 }
 const KINDS: { id: string; kind: Kind; label: string; title: string }[] = [
   { id: 'generic', kind: '', label: 'Login', title: 'User name, mail and password' },
@@ -50,7 +53,8 @@ export const Editor: React.FC<{
   const [length, setLength] = useState(20);
   const [sets, setSets] = useState({ uppercase: true, digits: true, symbols: true });
   const [busy, setBusy] = useState(false);
-  const last = useRef<Draft | null>(null);
+  const last = useRef<Draft | null>(null), keyWrong = useRef('');
+  const [words, setWords] = useState(0);
   const put = (part: Partial<Draft>) => setD((x) => (x ? { ...x, ...part } : x));
 
   useEffect(() => {
@@ -59,9 +63,10 @@ export const Editor: React.FC<{
     setMaking(false);
     setD(
       item
-        ? { kind: (item.data.credential_type ?? '') as Kind, category: item.category, folder: item.folder, favorite: item.favorite, tags: item.tags.join(', '), title: item.data.title, username: item.data.username, email: item.data.email, password: item.data.password, url: item.data.url, notes: item.data.notes }
-        : { kind: '', category: startIn.category, folder: startIn.folder, favorite: false, tags: '', title: '', username: '', email: '', password: '', url: '', notes: '' }
+        ? { kind: (item.data.credential_type ?? '') as Kind, category: item.category, folder: item.folder, favorite: item.favorite, tags: item.tags.join(', '), title: item.data.title, username: item.data.username, email: item.data.email, password: item.data.password, url: item.data.url, notes: item.data.notes, otp: item.data.otp ?? '' }
+        : { kind: '', category: startIn.category, folder: startIn.folder, favorite: false, tags: '', title: '', username: '', email: '', password: '', url: '', notes: '', otp: '' }
     );
+    keyWrong.current = '';
     // Only a new opening fills the form again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, item?.id]);
@@ -69,9 +74,9 @@ export const Editor: React.FC<{
   if (d) last.current = d;
   const v = open ? d : last.current;
 
-  const suggest = async (len = length, use = sets) => {
+  const suggest = async (len = length, use = sets, of = words) => {
     try {
-      const r = await nexusRpc<GeneratedPassword>('vault_generate_password', { length: len, lowercase: true, exclude_ambiguous: true, ...use });
+      const r = await nexusRpc<GeneratedPassword>('vault_generate_password', of ? { length: 20, lowercase: true, exclude_ambiguous: true, uppercase: true, digits: true, symbols: true, words: of, language: LANG } : { length: len, lowercase: true, exclude_ambiguous: true, ...use });
       put({ password: r.password });
       setShown(true);
       setMaking(true);
@@ -82,6 +87,7 @@ export const Editor: React.FC<{
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!d || busy) return;
+    if (keyWrong.current) return notify(keyWrong.current, 'error');
     if (d.kind === 'email_password' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) return notify('This is not a mail address.', 'error');
     setBusy(true);
     try {
@@ -91,7 +97,7 @@ export const Editor: React.FC<{
         folder: d.folder.trim() || 'General',
         favorite: d.favorite,
         tags: d.tags.split(',').map((t) => t.trim()).filter(Boolean),
-        data: { title: d.title.trim(), username: d.username.trim(), email: d.email.trim(), password: d.password, url: d.url.trim(), notes: d.notes, custom_fields: item?.data.custom_fields ?? {}, credential_type: d.kind },
+        data: { title: d.title.trim(), username: d.username.trim(), email: d.email.trim(), password: d.password, url: d.url.trim(), notes: d.notes, custom_fields: item?.data.custom_fields ?? {}, credential_type: d.kind, otp: d.kind === 'access_key' ? '' : d.otp },
       });
       await onSaved(saved.id);
       onClose();
@@ -162,40 +168,12 @@ export const Editor: React.FC<{
             </div>
             {making && (
               <div className="vt-maker">
+                <SegmentedGlassBar<'letters' | 'words'> size="sm" ariaLabel="Made of" value={words ? 'words' : 'letters'} onChange={(x) => { const n = x === 'words' ? 6 : 0; setWords(n); void suggest(length, sets, n); }} options={[{ id: 'letters', label: 'Letters' }, { id: 'words', label: 'Words', title: 'Easy to remember and to type on a phone', testId: 'vault-words' }]} />
                 <label>
-                  <span>
-                    Length <em>{length}</em>
-                  </span>
-                  <NexusSlider
-                    variant="mechanical"
-                    size="sm"
-                    min={10}
-                    max={64}
-                    step={1}
-                    value={length}
-                    onChange={(n) => {
-                      setLength(n);
-                      void suggest(n);
-                    }}
-                    ariaLabel="Length of the password"
-                    formatValue={(n) => `${n}`}
-                    className="w-full"
-                  />
+                  <span>{words ? 'Words' : 'Length'} <em>{words || length}</em></span>
+                  <NexusSlider variant="mechanical" size="sm" min={words ? 4 : 10} max={words ? 10 : 64} step={1} value={words || length} onChange={(n) => { if (words) { setWords(n); void suggest(length, sets, n); } else { setLength(n); void suggest(n); } }} ariaLabel={words ? 'Number of words' : 'Length of the password'} formatValue={(n) => `${n}`} className="w-full" />
                 </label>
-                {SETS.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={sets[s.id]}
-                    onClick={() => {
-                      const next = { ...sets, [s.id]: !sets[s.id] };
-                      setSets(next);
-                      void suggest(length, next);
-                    }}
-                  >
-                    {s.label}
-                  </button>
-                ))}
+                {!words && SETS.map((s) => <button key={s.id} type="button" aria-pressed={sets[s.id]} onClick={() => { const next = { ...sets, [s.id]: !sets[s.id] }; setSets(next); void suggest(length, next); }}>{s.label}</button>)}
               </div>
             )}
             {v.password && v.kind !== 'access_key' && <StrengthBar {...strengthOf(v.password)} />}
@@ -204,6 +182,7 @@ export const Editor: React.FC<{
             <span>Website</span>
             <input type="text" value={v.url} onChange={(e) => put({ url: e.target.value })} placeholder="example.com" autoComplete="off" spellCheck={false} />
           </label>
+          {v.kind !== 'access_key' && <KeyField value={v.otp} onBad={(m) => { keyWrong.current = m; }} onChange={(otp, k) => put({ otp, ...(k && !v.title ? { title: k.title } : {}), ...(k?.user && !v.username && !v.email ? (k.user.includes('@') ? { email: k.user } : { username: k.user }) : {}) })} />}
           <label className="pd-field" data-wide="true">
             <span>Notes</span>
             <textarea rows={3} value={v.notes} onChange={(e) => put({ notes: e.target.value })} data-testid="vault-item-notes" />

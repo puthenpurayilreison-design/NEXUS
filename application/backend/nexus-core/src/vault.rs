@@ -1,7 +1,9 @@
 //! Private Vault: key from the password with Argon2id, each entry sealed with
 //! XChaCha20-Poly1305, recovery key, automatic lock, copies and import.
 
+pub mod codes;
 pub mod documents;
+pub mod leaks;
 
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
@@ -75,6 +77,43 @@ pub struct VaultSecretPayload {
     /// encrypted payload; legacy items deserialize as "" via serde default.
     #[serde(default)]
     pub credential_type: String,
+    /// The 2FA key, as a link. A page that says nothing about it (`None`) leaves it as it is; empty text takes it away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub otp: Option<String>,
+    /// Written by the engine alone: when the password was last changed, the ones before it, and what the list of known leaks said about it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<Earlier>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leaked: Option<Leak>,
+}
+
+/// A password that was used until `until`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct Earlier {
+    pub password: String,
+    pub until: String,
+}
+/// How often a password is in the list of known leaks; `times` 0 was looked for and not found.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct Leak {
+    pub times: u64,
+    pub at: String,
+}
+const KEPT_BEFORE: usize = 8;
+
+/// Where an entry comes from decides what is known about the age of its password.
+enum Comes {
+    Here,
+    /// The file of a browser: only what is written in it.
+    AFile,
+    /// A copy of the vault, with its own dates.
+    ACopy(String, String),
+}
+
+fn invalid(m: impl Into<String>) -> NexusError {
+    NexusError::Validation(m.into())
 }
 
 impl Zeroize for VaultSecretPayload {
@@ -86,6 +125,9 @@ impl Zeroize for VaultSecretPayload {
         self.url.zeroize();
         self.notes.zeroize();
         self.credential_type.zeroize();
+        self.otp.zeroize();
+        self.before.iter_mut().for_each(|b| b.password.zeroize());
+        self.before.clear();
         for v in self.custom_fields.values_mut() {
             v.zeroize();
         }
@@ -179,6 +221,12 @@ pub struct PasswordGenOptions {
     pub digits: bool,
     pub symbols: bool,
     pub exclude_ambiguous: bool,
+    /// Instead of letters: so many words, easy to remember and to type on a phone.
+    #[serde(default)]
+    pub words: usize,
+    /// "it" or anything else for English.
+    #[serde(default)]
+    pub language: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -227,6 +275,7 @@ pub struct VaultManager {
     auto_lock_minutes: Arc<Mutex<u64>>,
     argon2_m_cost: u32,
     damaged: Arc<std::sync::atomic::AtomicUsize>,
+    leaks: Arc<Mutex<leaks::Look>>,
 }
 
 impl VaultManager {
@@ -238,6 +287,7 @@ impl VaultManager {
             auto_lock_minutes: Arc::new(Mutex::new(auto_lock_minutes.max(1))),
             argon2_m_cost: ARGON2_M_COST_KIB,
             damaged: Arc::default(),
+            leaks: Arc::default(),
         }
     }
 
@@ -250,6 +300,7 @@ impl VaultManager {
             auto_lock_minutes: Arc::new(Mutex::new(auto_lock_minutes.max(1))),
             argon2_m_cost: 19_456, // 19 MiB OWASP minimum for fast test execution
             damaged: Arc::default(),
+            leaks: Arc::default(),
         }
     }
 
@@ -554,6 +605,21 @@ impl VaultManager {
     where
         F: FnOnce(&[u8; 32]) -> NexusResult<T>,
     {
+        self.with_dek(true, f)
+    }
+
+    /// For what the page asks by itself: the wait until the vault locks itself goes on.
+    fn with_dek_quietly<F, T>(&self, f: F) -> NexusResult<T>
+    where
+        F: FnOnce(&[u8; 32]) -> NexusResult<T>,
+    {
+        self.with_dek(false, f)
+    }
+
+    fn with_dek<F, T>(&self, used: bool, f: F) -> NexusResult<T>
+    where
+        F: FnOnce(&[u8; 32]) -> NexusResult<T>,
+    {
         let timeout = self.current_auto_lock_duration();
         let mut guard = self
             .session
@@ -569,7 +635,9 @@ impl VaultManager {
                     );
                     return Err(NexusError::VaultLocked);
                 }
-                sess.last_activity = Instant::now();
+                if used {
+                    sess.last_activity = Instant::now();
+                }
                 let dek_copy = Zeroizing::new(*sess.dek);
                 drop(guard);
                 f(&dek_copy)
@@ -1764,14 +1832,31 @@ impl VaultManager {
     }
 
     pub fn upsert_item(&self, input: VaultItemInput) -> NexusResult<VaultItem> {
-        self.write_item(input, None)
+        self.write_item(input, Comes::Here)
     }
 
-    /// `dates` are the ones of a copy that is being restored.
+    /// What is sealed under an id, with the date of its last change.
+    fn open_one(&self, dek: &[u8; 32], id: &str) -> NexusResult<Option<(VaultSecretPayload, String)>> {
+        let row = self.db.with_conn(|c| {
+            Ok(c.query_row("SELECT category, ciphertext_b64, nonce_b64, updated_at FROM vault_items WHERE id = ?1", params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?))).optional()?)
+        })?;
+        Ok(row.and_then(|(cat, ct, nonce, at)| {
+            let (ct, nonce) = (B64.decode(ct).ok()?, B64.decode(nonce).ok()?);
+            let pt = Self::decrypt_aead(dek, &ct, &nonce, format!("nexus-vault-item-v1:{id}:{cat}").as_bytes()).ok()?;
+            Some((serde_json::from_slice(&pt).ok()?, at))
+        }))
+    }
+
+    /// Everything that can be opened, by id.
+    fn open_all(&self, dek: &[u8; 32]) -> NexusResult<Vec<(String, VaultSecretPayload)>> {
+        let ids: Vec<String> = self.db.with_conn(|c| Ok(c.prepare("SELECT id FROM vault_items")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?))?;
+        Ok(ids.into_iter().filter_map(|id| self.open_one(dek, &id).ok().flatten().map(|(d, _)| (id, d))).collect())
+    }
+
     fn write_item(
         &self,
         input: VaultItemInput,
-        dates: Option<(String, String)>,
+        from: Comes,
     ) -> NexusResult<VaultItem> {
         if input.data.title.trim().is_empty() {
             return Err(NexusError::Validation("Give the entry a name.".into()));
@@ -1791,9 +1876,10 @@ impl VaultManager {
         }
 
         self.with_active_dek(|dek| {
-            let (made, now) = match dates {
-                Some((made, changed)) => (Some(made), changed),
-                None => (None, Utc::now().to_rfc3339()),
+            let mut data = input.data;
+            let (made, now) = match &from {
+                Comes::ACopy(made, changed) => (Some(made.clone()), changed.clone()),
+                _ => (None, Utc::now().to_rfc3339()),
             };
             let id = input
                 .id
@@ -1806,8 +1892,37 @@ impl VaultManager {
                 input.folder.trim().to_string()
             };
 
+            // The past of a password is the business of the engine: what a page says about it does not count.
+            if !matches!(from, Comes::ACopy(..)) {
+                let said = data.otp.is_some();
+                data.otp = codes::tidy(data.otp)?;
+                let given = data.password_at.take().filter(|d| chrono::DateTime::parse_from_rfc3339(d).is_ok_and(|d| d <= Utc::now()));
+                data.before.clear();
+                data.leaked = None;
+                match self.open_one(dek, &id)? {
+                    Some((old, changed)) => {
+                        if !said {
+                            data.otp = old.otp;
+                        }
+                        data.before = old.before;
+                        if old.password == data.password {
+                            (data.password_at, data.leaked) = (old.password_at.or(Some(changed)), old.leaked);
+                        } else {
+                            if !old.password.is_empty() {
+                                data.before.retain(|b| b.password != old.password);
+                                data.before.insert(0, Earlier { password: old.password, until: now.clone() });
+                                data.before.truncate(KEPT_BEFORE);
+                            }
+                            data.password_at = Some(now.clone());
+                        }
+                    }
+                    None if data.password.is_empty() => {}
+                    None => data.password_at = if matches!(from, Comes::Here) { Some(now.clone()) } else { given },
+                }
+            }
+
             let aad = format!("nexus-vault-item-v1:{}:{}", id, input.category.trim());
-            let serialized = Zeroizing::new(serde_json::to_vec(&input.data)?);
+            let serialized = Zeroizing::new(serde_json::to_vec(&data)?);
             let (ciphertext, nonce) = Self::encrypt_aead(dek, &serialized, aad.as_bytes())?;
             let tags_json = serde_json::to_string(&input.tags)?;
 
@@ -1855,7 +1970,7 @@ impl VaultManager {
                 folder,
                 favorite: input.favorite,
                 tags: input.tags,
-                data: input.data,
+                data,
                 created_at,
                 updated_at: now,
             })
@@ -1983,6 +2098,9 @@ impl VaultManager {
     }
 
     pub fn generate_password(opts: &PasswordGenOptions) -> NexusResult<GeneratedPassword> {
+        if opts.words > 0 {
+            return Self::words_password(opts);
+        }
         if opts.length < 8 || opts.length > 128 {
             return Err(NexusError::Validation(
                 "Password length must be between 8 and 128 characters.".into(),
@@ -2060,6 +2178,30 @@ impl VaultManager {
             entropy_bits: (entropy_bits * 10.0).round() / 10.0,
             strength: strength.to_string(),
         })
+    }
+
+    /// Words picked blindly from a list of 2048 (that of BIP 39): eleven bits each. A capital letter and a number are there for the sites that want them.
+    fn words_password(opts: &PasswordGenOptions) -> NexusResult<GeneratedPassword> {
+        if !(3..=12).contains(&opts.words) {
+            return Err(invalid("Choose between 3 and 12 words."));
+        }
+        let list: Vec<&str> = if opts.language.starts_with("it") { include_str!("vault/words/italian.txt") } else { include_str!("vault/words/english.txt") }.split_ascii_whitespace().collect();
+        let mut rng = crate::os_rng();
+        let mut words: Vec<String> = (0..opts.words).map(|_| list.choose(&mut rng).expect("a list of words").to_string()).collect();
+        if opts.uppercase {
+            for w in &mut words {
+                w[..1].make_ascii_uppercase();
+            }
+        }
+        let mut bits = opts.words as f64 * (list.len() as f64).log2();
+        if opts.digits {
+            let at = (0..words.len()).collect::<Vec<_>>().choose(&mut rng).copied().unwrap_or(0);
+            let n = b"0123456789".choose(&mut rng).copied().unwrap_or(b'7') as char;
+            words[at].push(n);
+            bits += (opts.words as f64 * 10.0).log2();
+        }
+        let password = words.join(if opts.symbols { "-" } else { " " });
+        Ok(GeneratedPassword { password, entropy_bits: (bits * 10.0).round() / 10.0, strength: if bits >= 75.0 { "Strong" } else if bits >= 55.0 { "Moderate" } else { "Weak" }.to_string() })
     }
 
     pub fn export_encrypted_backup(
@@ -2189,7 +2331,6 @@ impl VaultManager {
                 kept += 1;
                 continue;
             }
-            let dates = (item.created_at, item.updated_at);
             self.write_item(
                 VaultItemInput {
                     id: Some(item.id),
@@ -2199,7 +2340,7 @@ impl VaultManager {
                     tags: item.tags,
                     data: item.data,
                 },
-                Some(dates),
+                Comes::ACopy(item.created_at, item.updated_at),
             )?;
             restored += 1;
         }
@@ -2247,7 +2388,12 @@ impl VaultManager {
                 continue;
             }
             input.id = None;
-            self.upsert_item(input)?;
+            // A 2FA key NEXUS cannot use does not keep the password out, and is not lost with the file either.
+            if codes::tidy(input.data.otp.clone()).is_err() {
+                let key = input.data.otp.take().unwrap_or_default();
+                input.data.notes = [input.data.notes.trim(), &format!("2FA key: {key}")].join("\n").trim().to_string();
+            }
+            self.write_item(input, Comes::AFile)?;
             added += 1;
         }
         self.logger.info(
@@ -2259,11 +2405,11 @@ impl VaultManager {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use tempfile::TempDir;
 
     // helper used by r20 throttle tests
-    fn test_vault(auto_lock: u64) -> (TempDir, VaultManager) {
+    pub(crate) fn test_vault(auto_lock: u64) -> (TempDir, VaultManager) {
         let dir = TempDir::new().unwrap();
         let db = Database::open(&dir.path().join("vault.db")).unwrap();
         let mgr = VaultManager::new_for_test(db, StructuredLogger::new(), auto_lock);
@@ -2305,6 +2451,7 @@ mod tests {
                     notes: "SSH key fingerprint SHA256:xyz".into(),
                     credential_type: String::new(),
                     custom_fields: HashMap::new(),
+                    ..Default::default()
                 },
             })
             .unwrap();
@@ -2691,6 +2838,7 @@ mod tests {
                     notes: "must survive".into(),
                     credential_type: String::new(),
                     custom_fields: HashMap::new(),
+                    ..Default::default()
                 },
             })
             .unwrap();
@@ -2778,6 +2926,7 @@ mod tests {
                     notes: "sealed data".into(),
                     credential_type: String::new(),
                     custom_fields: HashMap::new(),
+                    ..Default::default()
                 },
             })
             .unwrap();
@@ -2836,6 +2985,7 @@ mod tests {
                     notes: String::new(),
                     credential_type: cred.into(),
                     custom_fields: HashMap::new(),
+                    ..Default::default()
                 },
             }
         };
@@ -2888,7 +3038,7 @@ mod tests {
         assert_eq!(mail.data.email, "user@example.com");
     }
 
-    fn entry(title: &str, url: &str, user: &str, password: &str) -> VaultItemInput {
+    pub(crate) fn entry(title: &str, url: &str, user: &str, password: &str) -> VaultItemInput {
         let mut data = VaultSecretPayload::default();
         (data.title, data.url, data.username, data.password) =
             (title.into(), url.into(), user.into(), password.into());
@@ -2991,5 +3141,72 @@ mod tests {
         assert!(vault.recover_with_key(&first, "nuova-password-1").is_err());
         assert!(vault.recover_with_key(&second, "nuova-password-1").is_ok());
         assert_eq!(vault.list_items(None, None, None, false).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_password_has_a_past_and_a_key_stays_until_it_is_taken_away() {
+        let (_d, v) = test_vault(15);
+        v.initialize("Una-frase-lunga-1").unwrap();
+        let mut e = entry("Posta", "https://posta.example", "anna", "prima-1");
+        e.data.otp = Some("jbsw y3dp ehpk 3pxp".into());
+        e.data.before = vec![Earlier { password: "inventata".into(), until: "2020-01-01T00:00:00Z".into() }];
+        let a = v.upsert_item(e.clone()).unwrap();
+        assert_eq!((a.data.otp.as_deref(), a.data.before.len(), a.data.password_at.is_some()), (Some("otpauth://totp/?secret=JBSWY3DPEHPK3PXP"), 0, true));
+        // A page that knows nothing of keys changes the password: the key stays, the old password is kept.
+        e.id = Some(a.id.clone());
+        e.data.otp = None;
+        e.data.password = "seconda-2".into();
+        let b = v.upsert_item(e.clone()).unwrap();
+        assert_eq!((b.data.otp.is_some(), b.data.before.iter().map(|b| b.password.as_str()).collect::<Vec<_>>()), (true, vec!["prima-1"]));
+        // Back to the first one: it is not there twice, and never more than eight.
+        for p in ["prima-1", "3", "4", "5", "6", "7", "8", "9", "10", "11"] {
+            e.data.password = p.into();
+            v.upsert_item(e.clone()).unwrap();
+        }
+        e.data.otp = Some(String::new());
+        let c = v.upsert_item(e.clone()).unwrap();
+        assert_eq!((c.data.otp, c.data.before.len(), c.data.before[0].password.as_str()), (None, KEPT_BEFORE, "10"));
+        e.data.otp = Some("123456".into());
+        assert!(v.upsert_item(e).unwrap_err().to_string().contains("a code, not the key"));
+        // From the file of a browser: the date it says, or none; a senseless key does not keep the password out.
+        let mut f = entry("Forum", "https://forum.example", "anna", "vecchia");
+        f.data.password_at = Some("2021-05-01T00:00:00+00:00".into());
+        f.data.otp = Some("no key!".into());
+        let g = entry("Senza data", "https://altro.example", "anna", "x");
+        assert_eq!(v.import_items(vec![f, g]).unwrap(), (2, 0));
+        let all = v.list_items(None, None, None, false).unwrap();
+        let of = |t: &str| all.iter().find(|i| i.data.title == t).unwrap().data.password_at.clone();
+        assert_eq!((of("Forum").as_deref(), of("Senza data")), (Some("2021-05-01T00:00:00+00:00"), None));
+        assert_eq!(all.iter().find(|i| i.data.title == "Forum").unwrap().data.notes, "2FA key: no key!");
+    }
+
+    #[test]
+    fn codes_are_no_use_of_the_vault() {
+        let (_d, v) = test_vault(15);
+        v.initialize("Una-frase-lunga-1").unwrap();
+        let mut e = entry("Posta", "https://posta.example", "anna", "prima-1");
+        e.data.otp = Some("JBSWY3DPEHPK3PXP".into());
+        let a = v.upsert_item(e).unwrap();
+        v.upsert_item(entry("Senza", "", "", "x")).unwrap();
+        let before = v.session.lock().unwrap().as_ref().unwrap().last_activity;
+        let c = v.codes().unwrap();
+        assert_eq!((c.len(), c[0].id.as_str(), c[0].code.code.len()), (1, a.id.as_str(), 6));
+        assert_eq!(v.session.lock().unwrap().as_ref().unwrap().last_activity, before);
+        v.lock().unwrap();
+        assert!(matches!(v.codes(), Err(NexusError::VaultLocked)));
+    }
+
+    #[test]
+    fn words_that_can_be_remembered() {
+        let ask = |words, language: &str| VaultManager::generate_password(&PasswordGenOptions { length: 20, uppercase: true, lowercase: true, digits: true, symbols: true, exclude_ambiguous: true, words, language: language.into() }).unwrap();
+        let p = ask(6, "it-IT");
+        let words: Vec<&str> = p.password.split('-').collect();
+        assert!(words.len() == 6 && words.iter().all(|w| w.starts_with(|c: char| c.is_ascii_uppercase())) && p.password.bytes().filter(u8::is_ascii_digit).count() == 1, "{}", p.password);
+        assert!((71.0..73.0).contains(&p.entropy_bits) && ask(6, "it").password != ask(6, "it").password);
+        assert!(include_str!("vault/words/italian.txt").contains(&words[0].trim_end_matches(|c: char| c.is_ascii_digit()).to_lowercase()));
+        for l in [include_str!("vault/words/italian.txt"), include_str!("vault/words/english.txt")] {
+            let w: std::collections::HashSet<&str> = l.split_ascii_whitespace().collect();
+            assert!(w.len() == 2048 && w.iter().all(|w| w.bytes().all(|b| b.is_ascii_lowercase())));
+        }
     }
 }

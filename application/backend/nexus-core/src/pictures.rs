@@ -85,6 +85,11 @@ pub fn open(path: &Path) -> NexusResult<Picture> {
     decode(std::io::BufReader::new(std::fs::File::open(path)?))
 }
 
+/// A picture that is only in memory and never on the disk.
+pub fn from_bytes(bytes: &[u8]) -> NexusResult<DynamicImage> {
+    Ok(decode(std::io::Cursor::new(bytes))?.image)
+}
+
 /// The largest picture of an icon, when it is a PNG. The decoder of icons takes only the
 /// PNGs with transparency, and many programs write the others.
 fn icon_png(path: &Path) -> Option<Vec<u8>> {

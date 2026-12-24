@@ -2029,6 +2029,22 @@ impl NexusEngine {
                 self.vault.delete_item(id)?;
                 Ok(json!({ "ok": true }))
             }
+            "vault_codes" => {
+                let v = self.vault.clone();
+                Ok(serde_json::to_value(tokio::task::spawn_blocking(move || v.codes()).await.map_err(|e| NexusError::Internal(e.to_string()))??)?)
+            }
+            "vault_code_read" => {
+                let text = zeroize::Zeroizing::new(args["text"].as_str().unwrap_or("").to_owned());
+                let data = args["data_b64"].as_str().unwrap_or("");
+                if data.len() > 40 << 20 {
+                    return Err(NexusError::Validation("This picture is larger than 30 MB.".into()));
+                }
+                let picture = (!data.is_empty()).then(|| base64::Engine::decode(&base64::engine::general_purpose::STANDARD, data)).transpose().map_err(|_| NexusError::Validation("This picture did not arrive whole.".into()))?;
+                Ok(serde_json::to_value(tokio::task::spawn_blocking(move || crate::vault::codes::read(&text, picture.as_deref())).await.map_err(|e| NexusError::Internal(e.to_string()))??)?)
+            }
+            "vault_leaks_start" => Ok(serde_json::to_value(self.vault.leaks_start()?)?),
+            "vault_leaks_status" => Ok(serde_json::to_value(self.vault.leaks_now())?),
+            "vault_leaks_stop" => Ok(serde_json::to_value(self.vault.leaks_stop())?),
             "vault_generate_password" => {
                 let opts: PasswordGenOptions = serde_json::from_value(args)?;
                 Ok(serde_json::to_value(VaultManager::generate_password(

@@ -26,7 +26,9 @@ const look = () => {
     if ((h < 24 || w < 24) && !/range|checkbox|radio|file|hidden/.test(el.type)) out.push(`SMALL ${name(el)} "${(label || '').slice(0, 30)}" ${Math.round(w)}x${Math.round(h)}`);
   }
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node = 0;
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    node += 1;
     const s = n.textContent.trim(); const el = n.parentElement; if (!s || !el || /SCRIPT|STYLE|NOSCRIPT/.test(el.tagName) || !seen(el) || el.closest('.sr-only') || !el.checkVisibility({ contentVisibilityAuto: true }) /* folded away */ || /^[\p{P}\p{S}\s]+$/u.test(s) /* a dot between two words */) continue;
     const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
     const c = getComputedStyle(el); const px = parseFloat(c.fontSize);
@@ -48,12 +50,12 @@ const look = () => {
       // Rolled under the bar at the top, where the page fades out: not there to be read.
       if (main.scrollTop > 2 && main.contains(el) && q.top < 72) continue;
       const covered = top && !el.contains(top) && !top.contains(el) && getComputedStyle(el).pointerEvents !== 'none';
-      texts.push({ s: s.slice(0, 40), ...b, px, bold: +c.fontWeight >= 700, off: !!off, el: name(el), covered: covered ? name(top) : null });
+      texts.push({ n: node, s: s.slice(0, 40), ...b, px, bold: +c.fontWeight >= 700, off: !!off, el: name(el), covered: covered ? name(top) : null });
     }
   }
   const live = texts.filter((t) => !t.covered);
   for (let i = 0; i < live.length; i += 1) for (let j = i + 1; j < live.length; j += 1) {
-    const a = live[i]; const b = live[j]; const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x); const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    const a = live[i]; const b = live[j]; if (a.n === b.n) continue; /* a cut text has two boxes, with and without its end */ const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x); const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
     if (ox > 3 && oy > Math.min(a.h, b.h) * 0.35) out.push(`OVER "${a.s}" / "${b.s}" ${a.el}`);
   }
   return { out: [...new Set(out)], texts: live };
@@ -63,7 +65,23 @@ await rpc('settings_reset');
 /** Pages with more than one thing to see: each part is looked at, not only the first. */
 const PDF = (id) => (p) => p.locator(`.pd-view:not([hidden]) [data-testid="${id}"]`);
 const pdfTab = async (p, tab, input) => { await p.getByTestId(`pdf-tab-${tab}`).click(); await PDF(input)(p).setInputFiles('fixtures/form.pdf'); };
+const VAULT = 'lampada-sul-molo-verde-9', entry = (title, d) => rpc('vault_upsert_item', { id: null, category: 'Website Logins', folder: 'General', favorite: title === 'GitHub', tags: [], data: { title, username: 'anna.conti', email: '', password: '', url: '', notes: '', custom_fields: {}, credential_type: '', ...d } });
+/** A vault with made-up entries: a site with a code, two with the same password, an old one, a key. */
+const openVault = async (p) => {
+  const s = await rpc('vault_status');
+  await (s.initialized ? rpc('vault_unlock', { master_password: VAULT }) : rpc('vault_initialize', { master_password: VAULT }));
+  if (!(await rpc('vault_list_items')).length) for (const [t, d] of [['GitHub', { password: 'uP7#kd92LmQz!x4T', url: 'https://github.com', otp: 'JBSWY3DPEHPK3PXP' }], ['Discord', { password: 'estate2024', url: 'https://discord.com' }], ['Biblioteca comunale di Ravenna', { password: 'estate2024' }], ['Banca di Prova', { email: 'anna.conti@example.com', username: '', password: 'Lampada-molo-gelato-verde-treno3-nuvola', otp: 'GEZDGNBVGY3TQOJQ' }], ['Licenza', { username: '', password: 'AB12-CD34-EF56', credential_type: 'access_key' }]]) await entry(t, d);
+  await p.reload(); await p.getByTestId('vault-item').first().waitFor();
+};
+const vaultGroup = async (p, n) => { const b = p.locator('.vt-back:visible'); if (await b.count()) await b.click(); await p.locator('.vt-work nav button', { hasText: n }).first().click(); };
 const PARTS = {
+  vault: {
+    open: async (p) => { await openVault(p); await p.getByTestId('vault-item').filter({ hasText: 'GitHub' }).click(); },
+    codes: async (p) => vaultGroup(p, '2FA codes'),
+    check: async (p) => vaultGroup(p, 'Check-up'),
+    edit: async (p) => { await p.getByTestId('vault-item').filter({ hasText: 'Discord' }).first().click(); await p.getByTestId('vault-edit-btn').click(); await p.getByTestId('vault-item-otp').fill('jbsw y3dp ehpk 3pxp'); await p.getByTestId('vault-otp-live').waitFor(); await p.getByTestId('vault-generate-pw-btn').click(); await p.getByTestId('vault-words').click(); },
+    keys: async (p) => { await p.getByRole('dialog').getByRole('button', { name: 'Close' }).click(); await p.getByTestId('vault-more').click(); await p.getByRole('menuitem', { name: 'Bring 2FA keys' }).click(); await p.getByTestId('vault-keys-text').fill('otpauth://totp/Forum%20della%20scuola:anna?secret=MFRGGZDFMZTWQ2LK'); await p.getByTestId('vault-keys').getByRole('button', { name: 'Read' }).click(); await p.getByTestId('vault-keys-found').waitFor(); },
+  },
   'images-pdf': {
     write: async (p) => p.getByTestId('pdf-tab-write').click(),
     form: async (p) => { await pdfTab(p, 'write', 'pdf-write-file-input'); await PDF('write-page')(p).waitFor(); await p.waitForTimeout(500); await p.locator('.pw-field').first().fill('Anna Conti'); await PDF('write-text')(p).click(); const g = await PDF('write-page')(p).boundingBox(); await p.mouse.click(g.x + g.width * 0.4, g.y + g.height * 0.04 + 60); await p.keyboard.type('Ravenna, 24/12/2026'); },

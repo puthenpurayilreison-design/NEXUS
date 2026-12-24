@@ -846,6 +846,12 @@ export interface VaultSecretPayload {
   /** NEX-6 corrected: kind of access saved INSIDE the vault (unlock stays password-only).
    *  '' generic · 'email_password' · 'code_password' · 'access_key' */
   credential_type?: string;
+  /** The 2FA key, as an otpauth:// link. Left out, the engine keeps the one it has; empty text takes it away. */
+  otp?: string;
+  /** Written by the engine: when the password was last changed, the ones before it, and how often it is in the list of known leaks (0: looked for, not there). */
+  password_at?: string;
+  before?: { password: string; until: string }[];
+  leaked?: { times: number; at: string };
 }
 
 export interface VaultItem {

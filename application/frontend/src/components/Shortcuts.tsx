@@ -15,6 +15,8 @@ const ALL: Line[] = [
 ];
 const TOOLS: [ModuleId, Line[]][] = [
   ['count', [['N', 'New countdown'], ['/', 'Search'], ['V', 'Cards or list']]],
+  ['vault', [['C  U  K', 'Copy the password, the user name, the 2FA code'], ['O', 'Open the website'], ['E  N', 'Edit, new entry'], ['/', 'Search']]],
+  ['images-pdf', [['Ctrl Z  Ctrl Y', 'Undo, redo while you write on a page'], ['Arrows', 'Move, faster with Shift'], ['Del', 'Remove']]],
   ['imgworkshop', [['T', 'New text'], ['Ctrl Z  Ctrl Y', 'Undo, redo'], ['Ctrl D', 'Duplicate'], ['Arrows', 'Move, faster with Shift'], ['Del', 'Remove']]],
   ['security', [['B  P  X', 'Blur, pixelate, black out'], ['A  T  V', 'Arrow, note, move'], ['Ctrl Z  Ctrl Y', 'Undo, redo'], ['Ctrl C  Ctrl S', 'Copy the picture, save it'], ['Del', 'Remove a mark']]],
   ['live', [['Space', 'Play or pause'], ['F', 'Full screen'], ['M', 'Sound on or off']]],

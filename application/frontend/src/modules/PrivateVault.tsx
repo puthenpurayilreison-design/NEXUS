@@ -2,32 +2,36 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageTitle } from '../components/PageHead';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArchiveRestore, CircleAlert, Download, FileUp, FolderPlus, KeyRound, LifeBuoy, Lock, LockKeyhole, Plus, Search, ShieldAlert, Star, type LucideIcon } from 'lucide-react';
+import { ArchiveRestore, CircleAlert, Clock, Copy, Download, ExternalLink, FileUp, FolderPlus, KeyRound, LifeBuoy, Lock, LockKeyhole, Pencil, Plus, QrCode, Search, ShieldCheck, Star, Trash2, UserRound, type LucideIcon } from 'lucide-react';
 import type { AppSettings, VaultItem, VaultStatus } from '../types/nexus';
-import { nexusRpc } from '../api/client';
-import { ActionMenu } from '../components/ActionMenu';
+import '../styles/vault-codes.css';
+import { nexusRpc, openExternalUrl } from '../api/client';
+import { ActionMenu, PointMenu, type MenuAction } from '../components/ActionMenu';
 import { Win } from '../components/Win';
 import { ConfirmDialog, GlassButton, SegmentedGlassBar } from '../components/GlassUI';
 import { useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
 import { said, type Notify } from './files/JobList';
+import { Checkup, whyOf } from './vault/Checkup';
+import { BringKeys, CodeFace, useCodes } from './vault/Codes';
 import { Avatar, Detail } from './vault/Detail';
 import { Editor } from './vault/Editor';
 import { Documents } from './vault/Documents';
 import { Doors } from './vault/Doors';
 import { Gate } from './vault/Gate';
 import { KeySheet, Sheets, type Sheet } from './vault/Sheets';
-import { healthOf, whoOf } from './vault/model';
+import { has, healthOf, linkOf, toChange, whoOf, type Trouble } from './vault/model';
 
 interface Props {
   settings: AppSettings;
   initialStatus?: VaultStatus | null;
-  onCopySensitive: (text: string, label: string) => void;
+  /** `then`: what is needed next, offered in the message. */
+  onCopySensitive: (text: string, label: string, then?: { label: string; run: () => void }) => void;
   onVaultStateChanged: () => void;
   notify: Notify;
 }
 
-/** 'all', 'starred', 'check', or "c:" and "f:" with a category or a folder. */
+/** 'all', 'starred', 'codes', 'check', or "c:" and "f:" with a category or a folder. */
 type Group = string;
 
 /** The heading an entry stands under in a long list. */
@@ -97,6 +101,8 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
     setDrop(null);
     setPick(null);
     setFind('');
+    setBring(false);
+    setMenu(null);
   }, []);
   useEffect(() => {
     if (!open) return undefined;
@@ -137,30 +143,36 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
   }, [open]);
 
   const health = useMemo(() => healthOf(items), [items]);
-  const check = useMemo(() => items.filter((i) => health.weak.has(i.id) || health.shared.has(i.id)), [items, health]);
+  const check = useMemo(() => items.filter((i) => toChange(i.id, health)), [items, health]);
+  /** In the check-up: only one kind of trouble. */
+  const [show, setShow] = useState<Trouble | null>(null);
+  const [bring, setBring] = useState(false), [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const keys = useMemo(() => items.filter((i) => i.data.otp), [items]);
+  const codes = useCodes(open && part === 'passwords' && keys.length > 0, keys);
   const visible = useMemo(() => {
     const q = find.trim().toLowerCase();
     return items
       .filter((i) =>
         q
           ? [i.data.title, i.data.username, i.data.email, i.data.url, i.data.notes, i.category, i.folder, ...i.tags].join(' ').toLowerCase().includes(q)
-          : group === 'all' || (group === 'starred' ? i.favorite : group === 'check' ? check.includes(i) : group.startsWith('c:') ? i.category === group.slice(2) : i.folder === group.slice(2))
+          : group === 'all' || (group === 'starred' ? i.favorite : group === 'codes' ? Boolean(i.data.otp) : group === 'check' ? (show ? has(i.id, show, health) : check.includes(i)) : group.startsWith('c:') ? i.category === group.slice(2) : i.folder === group.slice(2))
       )
       .sort((a, b) => a.data.title.localeCompare(b.data.title, undefined, { sensitivity: 'base', numeric: true }));
-  }, [items, find, group, check]);
+  }, [items, find, group, check, show, health]);
   const chosen = items.find((i) => i.id === pick) ?? null;
 
   const groups = useMemo(() => {
     const count = (f: (i: VaultItem) => boolean) => items.filter(f).length;
     const main: { id: Group; label: string; icon: LucideIcon; n: number; tone?: string }[] = [{ id: 'all', label: 'All', icon: KeyRound, n: items.length }];
     if (items.some((i) => i.favorite)) main.push({ id: 'starred', label: 'Favourites', icon: Star, n: count((i) => i.favorite) });
-    if (check.length) main.push({ id: 'check', label: 'To change', icon: ShieldAlert, n: check.length, tone: 'warn' });
+    if (keys.length) main.push({ id: 'codes', label: '2FA codes', icon: Clock, n: keys.length });
+    if (health.all) main.push({ id: 'check', label: 'Check-up', icon: ShieldCheck, n: check.length, tone: check.length ? 'warn' : undefined });
     const known = status?.categories ?? [];
     const cats = [...new Set([...known, ...items.map((i) => i.category)])].map((c) => ({ id: `c:${c}`, label: c, n: count((i) => i.category === c) }));
     const own = new Set(known.slice(7));
     const folders = [...new Set(items.map((i) => i.folder))].filter((f) => f !== 'General').map((f) => ({ id: `f:${f}`, label: f, n: count((i) => i.folder === f) }));
     return { main, cats: cats.filter((c) => c.n > 0 || own.has(c.label)), folders };
-  }, [items, check, status]);
+  }, [items, check, keys, health, status]);
   useEffect(() => {
     if (![...groups.main, ...groups.cats, ...groups.folders].some((g) => g.id === group)) setGroup('all');
   }, [groups, group]);
@@ -193,6 +205,43 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
       notify(said(e, 'It could not be changed.'), 'error');
     }
   };
+  const copyCode = useCallback((i: VaultItem) => { const c = codes.get(i.id); if (c) onCopySensitive(c.code, 'Code'); }, [codes, onCopySensitive]);
+  const latest = useRef(copyCode);
+  latest.current = copyCode;
+  /** After the password most sites ask for the code: it is offered at once, and is the one that counts when it is pressed. */
+  const copyPassword = useCallback((i: VaultItem) => onCopySensitive(i.data.password, i.data.credential_type === 'access_key' ? 'Key' : 'Password', i.data.otp ? { label: 'Copy the code', run: () => latest.current(i) } : undefined), [onCopySensitive]);
+  const userOf = (i: VaultItem) => i.data.username || i.data.email;
+  const site = (i: VaultItem) => linkOf(i.data.url);
+  // One letter for what is done most, with the entry that is open.
+  useEffect(() => {
+    if (!open || part !== 'passwords') return undefined;
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || el.closest('input, textarea, select, [contenteditable]') || document.querySelector('[role="dialog"], [role="menu"]')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'n') setEditing({ item: null });
+      else if (k === '/') root.current?.querySelector<HTMLInputElement>('[data-testid="vault-search"]')?.focus();
+      else if (!chosen) return;
+      else if (k === 'c' && chosen.data.password) copyPassword(chosen);
+      else if (k === 'u' && userOf(chosen)) onCopySensitive(userOf(chosen), 'User name');
+      else if (k === 'k' && chosen.data.otp) copyCode(chosen);
+      else if (k === 'o' && site(chosen)) openExternalUrl(site(chosen)!);
+      else if (k === 'e') setEditing({ item: chosen });
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [open, part, chosen, copyPassword, copyCode, onCopySensitive]);
+  const actions: MenuAction[] = !chosen ? [] : [
+    ...(chosen.data.password ? [{ id: 'password', label: chosen.data.credential_type === 'access_key' ? 'Copy the key' : 'Copy the password', icon: KeyRound, run: () => copyPassword(chosen) }] : []),
+    ...(userOf(chosen) ? [{ id: 'user', label: 'Copy the user name', icon: UserRound, run: () => onCopySensitive(userOf(chosen), 'User name') }] : []),
+    ...(chosen.data.otp ? [{ id: 'code', label: 'Copy the code', icon: Clock, run: () => copyCode(chosen) }] : []),
+    ...(site(chosen) ? [{ id: 'open', label: 'Open the website', icon: ExternalLink, run: () => openExternalUrl(site(chosen)!) }] : []),
+    { id: 'edit', label: 'Edit', icon: Pencil, apart: true, run: () => setEditing({ item: chosen }) },
+    { id: 'star', label: chosen.favorite ? 'Not a favourite any more' : 'Favourite', icon: Star, run: () => void star(chosen) },
+    { id: 'delete', label: 'Delete', icon: Trash2, danger: true, apart: true, run: () => setDrop(chosen) },
+  ];
   const step = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const at = visible.findIndex((i) => i.id === pick);
@@ -219,7 +268,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
   }
 
   const chip = (g: { id: Group; label: string; n: number; icon?: LucideIcon; tone?: string }) => (
-    <button key={g.id} type="button" aria-pressed={!find && group === g.id} data-tone={g.tone} data-group={g.icon ? g.id : undefined} onClick={() => (setFind(''), setGroup(g.id))}>
+    <button key={g.id} type="button" aria-pressed={!find && group === g.id} data-tone={g.tone} data-group={g.icon ? g.id : undefined} onClick={() => (setFind(''), setShow(null), setGroup(g.id))}>
       {g.icon && <i><g.icon className="w-[16px] h-[16px]" /></i>}
       <span>{g.label}</span>
       <em>{g.n}</em>
@@ -267,6 +316,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
                   testId="vault-more"
                   actions={[
                     { id: 'import', label: 'Import passwords', icon: FileUp, run: () => setSheet('import') },
+                    { id: 'keys', label: 'Bring 2FA keys', icon: QrCode, run: () => { setPart('passwords'); setBring(true); } },
                     { id: 'copy', label: 'Save a copy', icon: Download, run: () => setSheet('copy') },
                     { id: 'restore', label: 'Restore a copy', icon: ArchiveRestore, run: () => setSheet('restore') },
                     { id: 'category', label: 'New category', icon: FolderPlus, run: () => setSheet('category') },
@@ -319,18 +369,21 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
                   <Search className="w-4 h-4" />
                   <input type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search everything" aria-label="Search in the vault" data-testid="vault-search" />
                 </label>
+                {group === 'check' && !find && <Checkup health={health} show={show} onShow={setShow} notify={notify} onChanged={refresh} />}
                 <ul>
                   {visible.map((i, n) => (
-                    <li key={i.id}>
+                    <li key={i.id} data-code={(group === 'codes' && !find) || undefined}>
                       {visible.length > 7 && letterOf(i) !== (n ? letterOf(visible[n - 1]) : '') && <h5>{letterOf(i)}</h5>}
-                      <button type="button" data-entry={i.id} data-testid="vault-item" aria-pressed={pick === i.id} onClick={() => setPick(i.id)}>
+                      <button type="button" data-entry={i.id} data-testid="vault-item" aria-pressed={pick === i.id} onClick={() => setPick(i.id)} onContextMenu={(e) => { e.preventDefault(); setPick(i.id); setMenu({ x: e.clientX, y: e.clientY }); }}>
                         <Avatar item={i} />
                         <span>
                           <strong>{i.data.title}</strong>
-                          <small>{whoOf(i)}</small>
+                          <small>{(group === 'check' && !find && whyOf(i, health, show)) || whoOf(i)}</small>
                         </span>
-                        {(health.weak.has(i.id) || health.shared.has(i.id)) && <CircleAlert className="w-4 h-4 vt-warn" aria-label="Change this password" />}
+                        {group !== 'codes' && toChange(i.id, health) && <CircleAlert className="w-4 h-4 vt-warn" aria-label="Change this password" />}
+                        {group === 'codes' && !find && codes.has(i.id) && <CodeFace live={codes.get(i.id)!} />}
                       </button>
+                      {group === 'codes' && !find && codes.has(i.id) && <button type="button" className="nx-icon-btn vk-copy" aria-label={`Copy the code of ${i.data.title}`} title="Copy" data-testid="vault-row-copy-code" onClick={() => copyCode(i)}><Copy className="w-4 h-4" /></button>}
                     </li>
                   ))}
                 </ul>
@@ -344,8 +397,10 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
                         item={chosen}
                         health={health}
                         hidden={settings.redact_previews}
+                        code={codes.get(chosen.id)}
                         onBack={() => setPick(null)}
                         onCopy={(text, label) => onCopySensitive(text, label)}
+                        onCopyPassword={() => copyPassword(chosen)}
                         onEdit={() => setEditing({ item: chosen })}
                         onFavorite={() => void star(chosen)}
                         onDelete={() => setDrop(chosen)}
@@ -354,7 +409,7 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
                   ) : (
                     <motion.p key="none" className="vt-none" initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.08 } }}>
                       {check.length > 0 && group !== 'check'
-                        ? `${check.length === 1 ? 'One password is' : `${check.length} passwords are`} weak or used twice. Look under “To change”.`
+                        ? `${check.length === 1 ? 'One password should' : `${check.length} passwords should`} be changed. The check-up says why.`
                         : 'Choose an entry to see it.'}
                     </motion.p>
                   )}
@@ -364,6 +419,8 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
           )}
           </Win>
 
+          <PointMenu at={chosen && part === 'passwords' ? menu : null} label={chosen?.data.title ?? 'Entry'} actions={actions} onClose={() => setMenu(null)} testId="vault-row-menu" />
+          <BringKeys open={bring} items={items} notify={notify} onClose={() => setBring(false)} onDone={refresh} />
           <Editor
             open={editing !== null}
             item={editing ? editing.item : lastEditing.current}

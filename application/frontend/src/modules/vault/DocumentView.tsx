@@ -56,9 +56,11 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; other?: Page; canBlan
     }
     // The page never leaves the window: half of what sticks out is as far as it goes.
     const across = turned.current % 2 !== 0;
+    // Its size to the fraction of a point: half a point, eight times as large, was a gap one could see.
+    const css = getComputedStyle(img), iw = parseFloat(css.width) || img.offsetWidth, ih = parseFloat(css.height) || img.offsetHeight;
     // On its side it has to fit again.
-    const fit = across ? Math.min((el.clientWidth - 44) / img.offsetHeight, (el.clientHeight - 44) / img.offsetWidth) || 1 : 1;
-    const w = (across ? img.offsetHeight : img.offsetWidth) * fit, h = (across ? img.offsetWidth : img.offsetHeight) * fit;
+    const fit = across ? Math.min((el.clientWidth - 44) / ih, (el.clientHeight - 44) / iw) || 1 : 1;
+    const w = (across ? ih : iw) * fit, h = (across ? iw : ih) * fit;
     const mx = Math.max(0, (w * v.k - el.clientWidth) / 2), my = Math.max(0, (h * v.k - el.clientHeight) / 2);
     v.x = Math.min(mx, Math.max(-mx, v.x));
     v.y = Math.min(my, Math.max(-my, v.y));

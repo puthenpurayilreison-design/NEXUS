@@ -30,6 +30,7 @@ const COMMON = [
 ];
 const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890', 'abcdefghijklmnopqrstuvwxyz'];
 
+const LABELS = ['Very weak', 'Weak', 'Fair', 'Strong', 'Very strong'];
 export interface Strength {
   /** 0 to 4 */
   score: number;
@@ -54,30 +55,76 @@ export function strengthOf(pw: string): Strength {
     const at = low.replace(/0/g, 'o').replace(/[1!]/g, 'i').replace(/3/g, 'e').replace(/[4@]/g, 'a').replace(/\$/g, 's').indexOf(word);
     if (at >= 0) for (let i = at + 2; i < at + word.length; i += 1) cheap[i] = true;
   }
+  // Words are picked out of a list, not letter by letter: a list of two thousand gives eleven bits for each.
+  const parts = pw.split(/[-_. ]+/).filter(Boolean), words = parts.filter((w) => /^[A-ZÀ-Þ]?[a-zà-ÿ]{2,}\d{0,2}$/.test(w)).length;
+  if (words > 2 && parts.every((w) => /^(?:[A-ZÀ-Þ]?[a-zà-ÿ]{2,}\d{0,2}|\d{1,4})$/.test(w))) {
+    const score = words < 4 ? 1 : words < 6 ? 2 : words < 8 ? 3 : 4;
+    return { score, label: LABELS[score] };
+  }
   // "Estate2024!" is the first thing anybody tries: one word and a number.
   const plain = /^[a-z]{2,12}[^a-z]{0,6}$/.test(low) || /^\d{1,12}$/.test(pw);
   const bits = Math.min(plain ? 40 : Infinity, cheap.reduce((sum, c) => sum + (c ? 0.6 : each), 0));
   const score = bits < 30 ? 0 : bits < 46 ? 1 : bits < 64 ? 2 : bits < 88 ? 3 : 4;
-  return { score, label: ['Very weak', 'Weak', 'Fair', 'Strong', 'Very strong'][score] };
+  return { score, label: LABELS[score] };
 }
 
+/** Two years. Old is no fault: it is only worth knowing. */
+const OLD_MS = 2 * 365.25 * 86_400_000;
+/** Sites that can ask for a code of six numbers, too. */
+const WITH_CODES = 'google.com github.com gitlab.com discord.com instagram.com facebook.com x.com twitter.com reddit.com twitch.tv amazon.it amazon.com amazon.de amazon.fr amazon.es amazon.co.uk microsoft.com live.com epicgames.com ea.com ubisoft.com nintendo.com playstation.com paypal.com dropbox.com linkedin.com tiktok.com snapchat.com proton.me mega.nz openai.com chatgpt.com huggingface.co mozilla.org cloudflare.com npmjs.com wordpress.com binance.com coinbase.com'.split(' ');
+
+export type Trouble = 'leaked' | 'weak' | 'shared' | 'old' | 'bare';
 export interface Health {
   weak: Set<string>;
   /** Entry id → names of the other entries with the same password. */
   shared: Map<string, string[]>;
+  /** Entry id → how often its password is in the list of known leaks. */
+  leaked: Map<string, number>;
+  /** Entry id → since when it has the same password. */
+  old: Map<string, string>;
+  /** The site can ask for a code, and here is no key for it. */
+  bare: Set<string>;
+  /** Entries with a password, and those with nothing to change. */
+  all: number;
+  good: number;
+  /** The oldest day on which all passwords had been looked for in the list of known leaks. */
+  asked: string | null;
 }
+/** Since when the password is what it is: known, or at least as long as nothing was changed. */
+export const sinceOf = (i: VaultItem): string => i.data.password_at ?? i.updated_at;
 
 export function healthOf(items: VaultItem[]): Health {
-  const weak = new Set<string>();
-  const shared = new Map<string, string[]>();
+  const h: Health = { weak: new Set(), shared: new Map(), leaked: new Map(), old: new Map(), bare: new Set(), all: 0, good: 0, asked: null };
   const by = new Map<string, VaultItem[]>();
-  for (const i of items) {
-    if (!i.data.password || i.data.credential_type === 'access_key') continue;
-    if (strengthOf(i.data.password).score <= 1) weak.add(i.id);
+  const mine = items.filter((i) => i.data.password && i.data.credential_type !== 'access_key');
+  for (const i of mine) {
+    if (strengthOf(i.data.password).score <= 1) h.weak.add(i.id);
+    if (i.data.leaked?.times) h.leaked.set(i.id, i.data.leaked.times);
+    if (Date.now() - Date.parse(sinceOf(i)) > OLD_MS) h.old.set(i.id, sinceOf(i));
+    const site = siteOf(i.data.url).toLowerCase();
+    if (!i.data.otp && WITH_CODES.some((d) => site === d || site.endsWith(`.${d}`))) h.bare.add(i.id);
     by.set(i.data.password, [...(by.get(i.data.password) ?? []), i]);
   }
-  for (const group of by.values()) if (group.length > 1) for (const i of group) shared.set(i.id, group.filter((o) => o !== i).map((o) => o.data.title));
-  return { weak, shared };
+  for (const group of by.values()) if (group.length > 1) for (const i of group) h.shared.set(i.id, group.filter((o) => o !== i).map((o) => o.data.title));
+  h.all = mine.length;
+  h.good = mine.filter((i) => !toChange(i.id, h)).length;
+  h.asked = mine.length && mine.every((i) => i.data.leaked) ? mine.map((i) => i.data.leaked!.at).sort()[0] : null;
+  return h;
+}
+export const toChange = (id: string, h: Health): boolean => h.weak.has(id) || h.shared.has(id) || h.leaked.has(id);
+export const has = (id: string, t: Trouble, h: Health): boolean => h[t].has(id);
+
+/** The entry a 2FA key belongs to: the same site or name, best with the same user; `null` when there is none. */
+export function homeOf(key: { title: string; user: string }, items: VaultItem[]): string | null {
+  const flat = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''), title = flat(key.title), user = key.user.toLowerCase();
+  const rate = (i: VaultItem) => {
+    const site = flat(siteOf(i.data.url).split('.').slice(-2)[0] ?? ''), name = flat(i.data.title), who = [i.data.username, i.data.email].map((x) => x.toLowerCase()).filter(Boolean);
+    const place = title && (name === title || site === title) ? 4 : title.length > 3 && (name.includes(title) || (site.length > 3 && title.includes(site))) ? 2 : 0;
+    const same = user && who.includes(user) ? 2 : 0;
+    return !place || (user && who.length && !same) ? 0 : place + same + (i.data.otp ? 0 : 1);
+  };
+  const best = items.map((i) => ({ id: i.id, r: rate(i) })).sort((a, b) => b.r - a.r)[0];
+  return best && best.r > 0 ? best.id : null;
 }
 
 /* ---- passwords saved by a browser ------------------------------------------ */
@@ -89,6 +136,10 @@ export interface Login {
   password: string;
   notes: string;
   folder: string;
+  /** Its 2FA key, when the file has one. */
+  otp: string;
+  /** When the password was changed, when the file says so (Firefox). */
+  since?: string;
 }
 
 function rowsOf(text: string): string[][] {
@@ -123,28 +174,28 @@ function rowsOf(text: string): string[][] {
   return rows;
 }
 
-const NAMES: Record<keyof Login, string[]> = {
+const NAMES: Record<Exclude<keyof Login, 'since'>, string[]> = {
   title: ['name', 'title', 'account', 'nome', 'titolo'],
   url: ['url', 'login_uri', 'website', 'web site', 'hostname', 'urls', 'sito'],
   username: ['username', 'login_username', 'user name', 'user', 'login', 'login name', 'email', 'utente'],
   password: ['password', 'login_password', 'pass'],
   notes: ['note', 'notes', 'extra', 'comments', 'comment'],
   folder: ['folder', 'grouping', 'group', 'vault', 'cartella'],
+  otp: ['login_totp', 'totp', 'otpauth', 'otpsecret', 'otp', '2fa'],
 };
 
 /** Reads the files Chrome, Edge, Firefox, Safari, Bitwarden and others write. */
 export function loginsIn(text: string): Login[] {
   const rows = rowsOf(text.replace(/^﻿/, ''));
   const head = (rows.shift() ?? []).map((h) => h.trim().toLowerCase());
-  const at = Object.fromEntries(Object.entries(NAMES).map(([k, names]) => [k, names.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1])) as Record<keyof Login, number>;
-  // The key of the codes with six numbers has no place of its own here. Left out without a word, it would be lost with the file.
-  const code = ['login_totp', 'totp', 'otpauth', 'otpsecret', 'otp', '2fa'].map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1;
+  const at = Object.fromEntries(Object.entries(NAMES).map(([k, names]) => [k, names.map((n) => head.indexOf(n)).find((i) => i >= 0) ?? -1])) as Record<keyof typeof NAMES, number>;
+  const changed = head.indexOf('timepasswordchanged');
   if (at.password < 0) throw new Error('There are no passwords in this file. Choose the CSV file your browser saved.');
   return rows
     .map((r) => {
-      const get = (k: keyof Login) => (at[k] >= 0 ? (r[at[k]] ?? '') : '').trim();
+      const get = (k: keyof typeof NAMES) => (at[k] >= 0 ? (r[at[k]] ?? '') : '').trim();
       const url = get('url');
-      return { title: get('title') || siteOf(url) || 'Login', url, username: get('username'), password: at.password >= 0 ? (r[at.password] ?? '') : '', notes: [get('notes'), code >= 0 && r[code]?.trim() ? `2FA key: ${r[code].trim()}` : ''].filter(Boolean).join('\n'), folder: get('folder').split(/[\\/]/).pop() ?? '' };
+      return { title: get('title') || siteOf(url) || 'Login', url, username: get('username'), password: at.password >= 0 ? (r[at.password] ?? '') : '', notes: get('notes'), folder: get('folder').split(/[\\/]/).pop() ?? '', otp: get('otp'), ...(changed >= 0 && Number(r[changed]) > 0 ? { since: new Date(Number(r[changed])).toISOString() } : {}) };
     })
-    .filter((l) => l.password || l.notes);
+    .filter((l) => l.password || l.notes || l.otp);
 }
