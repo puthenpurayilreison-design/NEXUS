@@ -1,0 +1,48 @@
+/* The scissors of the Converter (modules/files/ClipEditor.tsx): the film, its strip with two handles, the choices. */
+.cl { display: grid; gap: 16px 22px; }
+.cl :is(.cl-main, .cl-side) { display: grid; align-content: start; gap: 14px; min-width: 0; }
+.cl[data-two] { grid-template-columns: minmax(0, 1fr) 312px; }
+.cl[data-two] .cl-side { align-content: space-between; }
+.cl[data-two] .cl-side small { max-width: 24ch; }
+@media (max-width: 860px) { .cl[data-two] { grid-template-columns: minmax(0, 1fr); } }
+.cl-screen { position: relative; display: grid; place-items: center; max-height: min(52dvh, 440px); width: auto; max-width: 100%; margin-inline: auto; min-height: 120px; border-radius: var(--r-md); overflow: hidden; background: #07090f; }
+.cl-screen :is(video, img) { display: block; max-width: 100%; max-height: min(52dvh, 440px); object-fit: contain; transition: transform var(--d-3) var(--e-spring); }
+.cl-screen[data-kind='film'] { height: auto; width: 100%; }
+.cl-screen[data-kind='film'] :is(video, img) { width: 100%; height: 100%; }
+.cl-screen[data-kind='picture'] { width: 100%; height: min(42dvh, 400px); background: repeating-conic-gradient(rgba(127, 127, 127, 0.16) 0 25%, transparent 0 50%) 0 0 / 18px 18px; }
+.cl-screen[data-kind='sound'] { min-height: 0; background: none; overflow: visible; }
+.cl-screen p { padding: 20px; font-size: var(--t-3); line-height: 1.5; text-align: center; color: var(--text-secondary); }
+.cl-screen[data-kind='film'] p { color: #c9d2e6; }
+.cl-play { position: absolute; left: 50%; bottom: 14px; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%; color: #fff; background: rgba(10, 14, 24, 0.66); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24), 0 4px 16px rgba(0, 0, 0, 0.35); transition: transform var(--d-2) var(--e-spring), background-color var(--d-1); }
+.cl-play:hover { background: rgba(10, 14, 24, 0.84); transform: scale(1.06); }
+.cl-play:active { transform: scale(0.94); }
+.cl-play:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+[data-kind='sound'] > .cl-play { position: static; margin: 0; background: var(--control-checked-bg); color: var(--control-checked-fg); box-shadow: none; }
+
+.cl-strip { position: relative; height: 62px; margin: 2px 12px; border-radius: var(--r-sm); touch-action: none; user-select: none; cursor: pointer; background: var(--surface-code); }
+.cl-pictures { position: absolute; inset: 0; display: flex; border-radius: inherit; overflow: hidden; }
+.cl-pictures img { flex: 1 1 0; min-width: 0; height: 100%; object-fit: cover; }
+.cl-pictures svg { width: 100%; height: 100%; }
+.cl-pictures path { stroke: var(--nexus-accent-ink); stroke-width: 2.4; stroke-linecap: round; fill: none; }
+.cl-out { position: absolute; inset-block: 0; background: rgba(6, 9, 16, 0.68); pointer-events: none; }
+[data-theme='light'] [data-kind='sound'] > .cl-out { background: rgba(255, 255, 255, 0.72); }
+.cl-in { position: absolute; inset-block: 0; border-block: 3px solid var(--nexus-accent); pointer-events: none; }
+.cl-handle { position: absolute; inset-block: 0; width: 14px; display: grid; place-items: center; background: var(--nexus-accent); cursor: ew-resize; touch-action: none; }
+.cl-handle::before { content: ''; position: absolute; inset: -8px -10px; }
+.cl-handle[data-side='from'] { margin-left: -14px; border-radius: var(--r-xs) 0 0 var(--r-xs); }
+.cl-handle[data-side='to'] { border-radius: 0 var(--r-xs) var(--r-xs) 0; }
+.cl-handle i { width: 3px; height: 20px; border-radius: 2px; background: rgba(255, 255, 255, 0.92); }
+.cl-handle:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; z-index: 2; }
+.cl-at { position: absolute; inset-block: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: #fff; box-shadow: 0 0 0 1px rgba(8, 11, 20, 0.45); pointer-events: none; }
+
+.cl-times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.cl-moment { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-3); color: var(--text-secondary); }
+.cl-moment input { width: 96px; height: 34px; padding: 0 12px; border-radius: var(--r-sm); font-size: var(--t-4); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary); background: var(--glass-input); border: 1px solid var(--border-subtle); outline: none; }
+.cl-moment input:focus { border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
+.cl-long { flex: 1 1 auto; font-size: var(--t-3); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.cl-long[data-over] { color: var(--status-danger-text); }
+.cl-long[data-over] b { color: inherit; }
+.cl-long b { font-size: var(--t-5); font-weight: 700; color: var(--text-primary); }
+.cl-wait { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 220px; font-size: var(--t-4); text-align: center; color: var(--text-secondary); }
+.cl-end { display: flex; justify-content: flex-end; gap: 8px; }
+.cl .rw-btn[aria-pressed='true'] { background: var(--control-checked-bg); color: var(--control-checked-fg); }

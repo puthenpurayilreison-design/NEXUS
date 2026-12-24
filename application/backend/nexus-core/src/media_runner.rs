@@ -1570,6 +1570,7 @@ impl MediaDownloaderManager {
                 quality_preset: Some("studio".into()),
                 preserve_metadata: Some(true),
                 output_dir: Some(dir.to_string_lossy().into_owned()),
+                edit: Default::default(),
             })?;
         self.set_live(id, |l| l.conversion_id = Some(job.id.clone()));
         loop {

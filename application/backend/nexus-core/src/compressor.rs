@@ -436,7 +436,14 @@ impl CompressorManager {
                 )
             })
         })?;
-        let preset = Self::normalize_preset(&req.preset).to_string();
+        let limit = crate::fit::limit_of(&req.preset);
+        if limit.is_some() && category == "archive" {
+            return Err(NexusError::Validation("Only films, pictures and PDFs can be made to fit a size.".into()));
+        }
+        let preset = match limit {
+            Some(n) => format!("fit:{n}"),
+            None => Self::normalize_preset(&req.preset).to_string(),
+        };
         let name = req
             .display_name
             .clone()
@@ -647,9 +654,17 @@ impl CompressorManager {
             }
         };
         let made: NexusResult<Option<String>> = match work {
-            Work::File(src) if job.category == "video" => {
-                Self::compress_video(&src, &part, &job.preset, &mut rx, &mut report).await
+            // It fits already: nothing is better than the original itself.
+            Work::File(src)
+                if crate::fit::limit_of(&job.preset).is_some_and(|n| job.original_bytes <= n)
+                    && src.extension().is_some_and(|e| e.eq_ignore_ascii_case(&ext) || (ext == "jpg" && e.eq_ignore_ascii_case("jpeg"))) =>
+            {
+                std::fs::copy(&src, &part).map(|_| Some("It fits already, so it was left as it is.".into())).map_err(NexusError::from)
             }
+            Work::File(src) if job.category == "video" => match crate::fit::limit_of(&job.preset) {
+                Some(n) => crate::fit::film(&src, &part, n, &mut rx, &mut report).await,
+                None => Self::compress_video(&src, &part, &job.preset, &mut rx, &mut report).await,
+            },
             work => {
                 let (p, preset, category) =
                     (part.clone(), job.preset.clone(), job.category.clone());
@@ -662,6 +677,8 @@ impl CompressorManager {
                                 .map(|_| None)
                         }
                         Work::File(src) => match category.as_str() {
+                            "pdf" if crate::fit::limit_of(&preset).is_some() => crate::fit::pdf(&src, &p, crate::fit::limit_of(&preset).unwrap_or(0)),
+                            "image" if crate::fit::limit_of(&preset).is_some() => crate::fit::picture(&src, &p, crate::fit::limit_of(&preset).unwrap_or(0)),
                             "pdf" => Self::compress_pdf_blocking(&src, &p, &preset).map(|_| {
                                 crate::pdf_studio::is_damaged(&src).then(|| {
                                     "This PDF is damaged: something in it may be missing in the original too.".into()
@@ -780,17 +797,21 @@ impl CompressorManager {
     /// 2. Applies level-9 Flate compression to uncompressed content/resource streams.
     /// 3. Strips XML metadata bloat, prunes orphaned objects, and renumbers the cross-reference table.
     pub fn compress_pdf_blocking(src: &Path, dst: &Path, preset: &str) -> NexusResult<()> {
-        let original_bytes = std::fs::metadata(src)?.len();
-        let (max_dim, jpeg_q): (u32, u8) = match preset {
+        let how = match preset {
             "high_quality" => (2400, 84),
             "smallest_size" => (1080, 42),
             _ => (1600, 65),
         };
+        Self::pdf_with(src, dst, how, preset == "high_quality")
+    }
 
+    /// The pictures inside at most so long and at this quality; `keep` leaves the notes about the document in it.
+    pub(crate) fn pdf_with(src: &Path, dst: &Path, (max_dim, jpeg_q): (u32, u8), keep: bool) -> NexusResult<()> {
+        let original_bytes = std::fs::metadata(src)?.len();
         let mut doc = crate::pdf_studio::open_pdf(src)?;
 
         // Strip bulky XMP Metadata stream references on Catalog if not high_quality
-        if preset != "high_quality" {
+        if !keep {
             if let Ok(cat) = doc.catalog_mut() {
                 cat.remove(b"Metadata");
             }
@@ -1182,6 +1203,29 @@ impl CompressorManager {
                 "NEXUS cannot make a .{other} picture smaller."
             ))),
         }
+    }
+
+    /// A WebP at this quality (0 to 100), with its transparency.
+    pub(crate) fn webp(img: &DynamicImage, quality: u8) -> NexusResult<Vec<u8>> {
+        let bin = ConverterManager::find_binary("ffmpeg").ok_or_else(|| NexusError::Conversion("FFmpeg is needed for this and is not installed.".into()))?;
+        let scratch = |ext: &str| tempfile::Builder::new().prefix("nexus_").suffix(ext).tempfile();
+        let (from, out) = (scratch(".png")?.into_temp_path(), scratch(".webp")?.into_temp_path());
+        pictures::write_png(img, None, false, &from)?;
+        let run = crate::std_cmd_no_window(&bin)
+            .args(["-y", "-hide_banner", "-nostdin", "-loglevel", "error", "-i"])
+            .arg(&from)
+            .args(["-c:v", "libwebp", "-quality", &quality.to_string(), "-compression_level", "5"])
+            .arg(&out)
+            .stdin(std::process::Stdio::null())
+            .output()?;
+        if !run.status.success() {
+            return Err(NexusError::Conversion(ffmpeg::reason(&String::from_utf8_lossy(&run.stderr))));
+        }
+        Ok(std::fs::read(&out)?)
+    }
+
+    pub(crate) fn few_colours(img: &image::RgbaImage, colours: usize) -> Option<Vec<u8>> {
+        palette_png(img, colours)
     }
 
     /// Smaller films: a stronger encoding, and for the two smaller presets a

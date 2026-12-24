@@ -702,6 +702,8 @@ export interface ConversionJob {
   error_msg: string | null;
   created_at: string;
   completed_at: string | null;
+  /** What was changed on the way (modules/files/edit.ts). */
+  edit?: import('../modules/files/edit').Edit & { join?: { path: string; from?: number; to?: number }[] };
 }
 
 export interface QrSafetyReport {

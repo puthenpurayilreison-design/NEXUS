@@ -2,7 +2,7 @@
  * What makes sense next with a file, whichever tool it comes from: one list for Home, for finished jobs,
  * for the library and for the search. The most useful comes first, from the kind and the size of the file.
  */
-import { EyeOff, Eraser, Layers, LockKeyhole, Minimize2, Music, RefreshCw, ScanText, Send, type LucideIcon } from 'lucide-react';
+import { BrushCleaning, EyeOff, Eraser, Layers, LockKeyhole, Minimize2, Music, RefreshCw, ScanSearch, ScanText, Send, type LucideIcon } from 'lucide-react';
 import type { ModuleId } from '../types/nexus';
 import { getFileUrl } from '../api/client';
 import { fileKind } from '../components/QuickLook';
@@ -20,6 +20,8 @@ export function stepsFor(files: { name: string; size?: number | null }[], from?:
   const smaller: Step = { id: 'smaller', label: 'Make smaller', icon: Minimize2, module: 'compressor' }, convert: Step = { id: 'convert', label: 'Convert', icon: RefreshCw, module: 'converter' };
   const lock: Step = { id: 'lock', label: 'Lock with a password', icon: LockKeyhole, module: 'security', intent: 'lock' }, zip: Step = { id: 'zip', label: 'Pack into a ZIP', icon: Minimize2, module: 'compressor', intent: 'zip' };
   const share: Step[] = one ? [{ id: 'share', label: 'Send with a link', icon: Send, module: 'transfers' }] : [];
+  // What a photo or a document tells about you is worth a look before it goes to somebody.
+  const about: Step[] = kinds.has('archive') || kinds.has('other') ? [] : [{ id: 'clean', label: 'Take out private details', icon: BrushCleaning, module: 'security', intent: 'clean' }, ...(one ? [{ id: 'says', label: 'See what it says about you', icon: ScanSearch, module: 'security' as ModuleId, intent: 'data' }] : [])];
   let list: Step[];
   if (only('pdf')) list = [...(one ? [] : [{ id: 'merge', label: 'Merge', icon: Layers, module: 'images-pdf' as ModuleId, intent: 'merge-split' }]), { ...smaller, module: 'images-pdf', intent: 'compress' }, { id: 'find', label: 'Make searchable', icon: ScanText, module: 'images-pdf', intent: 'searchable' }, ...(one ? [{ id: 'hide', label: 'Hide private data', icon: EyeOff, module: 'security' as ModuleId, intent: 'hide' }] : [])];
   else if (only('image')) list = [...(one ? [{ id: 'cut', label: 'Remove the background', icon: Eraser, module: 'imgworkshop' as ModuleId }] : []), convert, { id: 'pdf', label: 'Make a PDF', icon: Layers, module: 'images-pdf', intent: 'images-to-pdf' }, smaller, ...(one ? [{ id: 'hide', label: 'Hide private data', icon: EyeOff, module: 'security' as ModuleId, intent: 'hide' }] : [])];
@@ -28,7 +30,7 @@ export function stepsFor(files: { name: string; size?: number | null }[], from?:
   else if (only('document')) list = [convert, zip];
   else list = [zip];
   // Heavy things are shared less gladly than made smaller first; a tool never proposes itself.
-  return [...list, ...share, lock].filter((s, i, all) => s.module !== from && all.findIndex((x) => x.id === s.id) === i);
+  return [...list, ...about, ...share, lock].filter((s, i, all) => s.module !== from && all.findIndex((x) => x.id === s.id) === i);
 }
 
 /** Opens the tool with the file already in it. The page is the address: every page can do this. */

@@ -107,6 +107,21 @@
 .fw-go { display: flex; justify-content: flex-end; margin-top: 18px; }
 .fw-go button { min-width: 190px; min-height: 46px; font-size: var(--t-5); font-variant-numeric: tabular-nums; }
 
+/* The scissors in the row of a file, and the arrows when several become one. */
+.fw-cut { position: relative; }
+.fw-cut[data-on='true'] { color: var(--nexus-accent-ink); }
+.fw-order { display: inline-flex; gap: 2px; }
+.fw-num { display: grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; font-size: var(--t-2); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-secondary); background: var(--mat-interactive-hover-bg); }
+.fw-fit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.fw-fit button { height: 32px; padding: 0 13px; border-radius: var(--r-full); font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); background: var(--mat-interactive-hover-bg); transition: background-color var(--d-1), transform var(--d-2) var(--e-spring); }
+.fw-fit button:active { transform: scale(0.96); }
+.fw-fit button[aria-checked='true'] { background: var(--control-checked-bg); color: var(--control-checked-fg); }
+.fw-fit button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+.fw-fit small { font-weight: 500; opacity: 0.8; }
+.fw-fit label { display: inline-flex; align-items: center; gap: 7px; font-size: var(--t-3); color: var(--text-secondary); }
+.fw-fit input { width: 78px; height: 32px; padding: 0 10px; border-radius: var(--r-sm); font-size: var(--t-4); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary); background: var(--glass-input); border: 1px solid var(--border-subtle); outline: none; }
+.fw-fit input:focus { border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
+
 /* ---- results --------------------------------------------------------------------------- */
 .fw-jobs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .fw-jobs .dl-row + .dl-row::before { left: 68px; }

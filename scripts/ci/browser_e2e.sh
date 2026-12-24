@@ -131,6 +131,7 @@ run_suite share_page 120
 start_host 4173 "$QA/d-files"
 run_suite files_real 600
 run_suite odd 240 1
+run_suite clip 400 1
 run_suite together 120 1
 
 # 2. pdf studio

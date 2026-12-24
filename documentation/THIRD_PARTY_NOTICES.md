@@ -106,3 +106,24 @@ file: CODATA 2018 constants (NIST), CIAAW 2021 atomic weights, typical material 
 the IANA port registry, HTTP status codes from RFC 9110 and RFC 6585, and the IEC 60062
 resistor colour code. Facts and measured values are not copyrightable; the files are
 NEXUS's own selection.
+
+### NEXUS Security: places, shapes, seals
+
+- Towns of the world: [GeoNames](https://www.geonames.org) (CC BY 4.0): 144,563 places as packed in
+  [reverse_geocoder](https://github.com/thampiman/reverse-geocoder) 4.1.1 for the engine, and the 4,412 largest from
+  [all-the-cities](https://github.com/zeke/all-the-cities) (MIT) for the map in the page. Repacked, not changed.
+- Shapes of the countries: [Natural Earth](https://www.naturalearthdata.com) (public domain), as packed in
+  [world-atlas](https://github.com/topojson/world-atlas) 2 (ISC).
+- Streets and addresses: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Nothing of it is in
+  this repository; it is asked only after the user has agreed, one point at a time.
+- Who may seal a picture or a film (C2PA): the official trust list of the
+  [C2PA conformance programme](https://github.com/c2pa-org/conformance-public) (CC BY 4.0) and the earlier list of
+  [Content Authenticity verify-site](https://github.com/contentauth/verify-site) (Apache-2.0).
+- The reader of the invisible watermark of Stable Diffusion, SDXL and FLUX is written for NEXUS from the published method
+  (DWT, DCT and SVD, as in [invisible-watermark](https://github.com/ShieldMnt/invisible-watermark), MIT).
+- The weights of the AI check were worked out for NEXUS with `scripts/ai/` from public collections of texts, code and
+  pictures. No text, code or picture of those collections is in this repository, only counted signs and their weights.
+
+### Weather on Home
+
+[Open-Meteo](https://open-meteo.com) (CC BY 4.0), without a key. Asked only for the place the user has chosen.

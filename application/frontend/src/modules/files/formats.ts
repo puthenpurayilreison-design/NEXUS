@@ -18,6 +18,7 @@ export const GOOD_FOR: Record<string, string> = {
   mov: 'For Apple programs',
   webm: 'For web pages',
   avi: 'For old players',
+  gif: 'Short, moves in any chat',
   mp3: 'Plays everywhere',
   m4a: 'Smaller, same sound',
   wav: 'For editing',
@@ -55,15 +56,16 @@ export interface TargetGroup {
   formats: string[];
 }
 
-/** What this file can become, the most likely kind first. */
-export function targetsFor(ext: string, m: SupportedFormatsMatrix | null): TargetGroup[] {
+/** What this file can become, the most likely kind first. `also` keeps its own format: it makes sense when something
+ *  else changes, a piece of it or its size. */
+export function targetsFor(ext: string, m: SupportedFormatsMatrix | null, also = false): TargetGroup[] {
   if (!m) return [];
   const kind = kindOf(ext, m);
   const order: Exclude<Kind, 'other'>[] =
     kind === 'video' ? ['video', 'audio', 'archive'] : kind === 'other' ? ['archive'] : kind === 'archive' ? ['archive'] : [kind, 'archive'];
   if (ext === 'gif') order.splice(1, 0, 'video');
   return order
-    .map((k) => ({ kind: k, formats: m.outputs[k].filter((f) => f !== plain(ext)) }))
+    .map((k) => ({ kind: k, formats: m.outputs[k].filter((f) => f !== plain(ext) || (also && k !== 'archive')) }))
     .filter((g) => g.formats.length > 0);
 }
 

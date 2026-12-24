@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { PageHead } from '../components/PageHead';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Files, Scissors, SlidersHorizontal, Sparkles, SquareStack } from 'lucide-react';
 import type { AppSettings, ConversionJob, ModuleId, SupportedFormatsMatrix } from '../types/nexus';
 import { formatBytes, getFileUrl, nexusRpc } from '../api/client';
 import { GlassButton, SegmentedGlassBar } from '../components/GlassUI';
@@ -15,6 +15,8 @@ import { ToDocumentScene, ToPictureScene, ToSoundScene, ToVideoScene } from '../
 import { AddMore, DropCard } from './files/DropCard';
 import { FileNav } from './files/FileNav';
 import { FormatPicker } from './files/FormatPicker';
+import { ClipEditor } from './files/ClipEditor';
+import { clean, isEmpty, said as saysEdit, type Edit } from './files/edit';
 import { firstTarget, kindOf, plain, rememberTarget, targetsFor, type TargetGroup } from './files/formats';
 import { HeldRow } from './files/HeldRow';
 import { MorphLive, useLiveJob } from './files/MorphLive';
@@ -44,7 +46,10 @@ let known: SupportedFormatsMatrix | null = null;
 function asJob(j: ConversionJob, m: SupportedFormatsMatrix | null): FileJob {
   const kind = kindOf(j.target_format, m);
   const state = ({ queued: 'waiting', converting: 'running', completed: 'done', failed: 'failed', cancelled: 'stopped' } as const)[j.status];
-  const what = `${plain(j.source_format).toUpperCase() || 'File'} to ${j.target_format.toUpperCase()}`;
+  const n = j.edit?.join?.length;
+  const same = plain(j.source_format) === j.target_format;
+  const change = n ? '' : saysEdit(j.edit, kindOf(j.source_format, m) !== 'image');
+  const what = [n ? `${n + 1} files as one ${j.target_format.toUpperCase()}` : same ? j.target_format.toUpperCase() : `${plain(j.source_format).toUpperCase() || 'File'} to ${j.target_format.toUpperCase()}`, change].filter(Boolean).join(', ');
   return {
     id: j.id,
     made: j.created_at,
@@ -83,6 +88,8 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
   const [byPath, setByPath] = useState(false);
   const [path, setPath] = useState('');
   const [sending, setSending] = useState(false);
+  const [asOne, setAsOne] = useState(false);
+  const [cut, setCut] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
   const still = isMotionDisabled();
 
@@ -136,33 +143,58 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
   const kinds = new Set(held.map((h) => (h.target ? kindOf(h.target, matrix) : 'other')));
   const tunable = kinds.has('video') || kinds.has('audio') || kinds.has('image');
 
+  /** Films join films, sounds join sounds. */
+  const all = held.length > 1 && held.every((h) => kindOf(h.ext, matrix) === kindOf(held[0].ext, matrix)) ? kindOf(held[0].ext, matrix) : null;
+  const canJoin = (all === 'video' || all === 'audio') && Boolean(matrix?.ffmpeg_available), joined = canJoin && asOne;
   /** What every file of the list can become. */
   const common = useMemo((): TargetGroup[] => {
     if (held.length < 2) return [];
-    const each = held.map((h) => targetsFor(h.ext, matrix));
+    if (joined) return targetsFor(held[0].ext, matrix, true).map((g) => ({ ...g, formats: g.formats.filter((f) => f !== 'gif') })).filter((g) => g.kind === all);
+    const each = held.map((h) => targetsFor(h.ext, matrix, !isEmpty(h.edit)));
     const shared = each[0]
       .map((g) => ({ ...g, formats: g.formats.filter((f) => each.every((l) => l.some((x) => x.formats.includes(f)))) }))
       .filter((g) => g.formats.length > 0);
     // A song and a photo only share "archive", and one ZIP for each is not
     // what anybody means by "all".
     return shared.some((g) => g.kind !== 'archive') || held.every((h) => kindOf(h.ext, matrix) === 'archive') ? shared : [];
-  }, [held, matrix]);
+  }, [held, matrix, joined, all]);
   const one = held.every((h) => h.target === held[0]?.target) ? held[0]?.target : undefined;
+
+  /** The one format of several files that become one: their own where it can be written. */
+  const own = plain(held[0]?.ext ?? '');
+  const possible = common.flatMap((g) => g.formats);
+  const together = one && possible.includes(one) ? one : possible.includes(own) ? own : possible[0];
+  const being = held.find((h) => h.id === cut) ?? null;
 
   const pick = (ids: string[], format: string) => {
     for (const h of held) {
       if (!ids.includes(h.id)) continue;
-      bench.patch(h.id, { target: format });
-      rememberTarget(h.ext, format, matrix);
+      bench.patch(h.id, { target: format, picked: true });
+      if (format !== plain(h.ext)) rememberTarget(h.ext, format, matrix);
+      // A GIF holds a minute at most: the piece is chosen right away.
+      if (format === 'gif' && ids.length === 1 && h.path && !h.edit?.to) setCut(h.id);
     }
+  };
+
+  /** Something is changed: its own format becomes the natural choice. Nothing is changed any more: it is none. */
+  const change = (id: string, edit: Edit) => {
+    const h = bench.get().find((x) => x.id === id);
+    if (!h) return;
+    const own = plain(h.ext), kind = kindOf(h.ext, matrix), writes = kind !== 'other' && matrix?.outputs[kind].includes(own);
+    const target = !isEmpty(edit) && !h.picked && writes ? own : isEmpty(edit) && h.target === own ? firstTarget(h.ext, matrix) : h.target;
+    bench.patch(id, { edit: isEmpty(edit) ? undefined : edit, target });
   };
 
   const start = async () => {
     if (!ready.length || reading || sending) return;
     setSending(true);
     try {
+      const common = { quality_preset: quality, preserve_metadata: keep, output_dir: null };
+      const [first, ...rest] = ready;
       const made = await nexusRpc<ConversionJob[]>('converter_batch_enqueue', {
-        jobs: ready.map((h) => ({ source_path: h.path, target_format: h.target, quality_preset: quality, preserve_metadata: keep, output_dir: null })),
+        jobs: joined
+          ? [{ ...common, source_path: first.path, target_format: together, edit: { from: first.edit?.from, to: first.edit?.to, join: rest.map((h) => ({ path: h.path, from: h.edit?.from, to: h.edit?.to })) } }]
+          : ready.map((h) => ({ ...common, source_path: h.path, target_format: h.target, edit: clean(h.edit) })),
       });
       const bad = made.filter((j) => j.status === 'failed');
       bench.clear();
@@ -266,10 +298,25 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
               {held.length === 1 ? '1 file' : `${held.length} files`}
               {total > 0 && <small>{formatBytes(total)}</small>}
             </h3>
+            {canJoin && (
+              <div className="fw-way">
+                <SegmentedGlassBar<'each' | 'one'>
+                  layoutId="converter-way"
+                  size="sm"
+                  ariaLabel="What to make"
+                  value={asOne ? 'one' : 'each'}
+                  onChange={(v) => setAsOne(v === 'one')}
+                  options={[
+                    { id: 'each', label: 'Each file', icon: <Files className="w-3.5 h-3.5" />, testId: 'converter-way-each' },
+                    { id: 'one', label: all === 'video' ? 'One film' : 'One sound', icon: <SquareStack className="w-3.5 h-3.5" />, testId: 'converter-way-one' },
+                  ]}
+                />
+              </div>
+            )}
             {common.length > 0 && (
               <div className="fw-all">
-                <span>All to</span>
-                <FormatPicker value={one} groups={common} label="Format for all files" testId="converter-target-all" onPick={(f) => pick(held.map((h) => h.id), f)} />
+                <span>{joined ? 'As' : 'All to'}</span>
+                <FormatPicker value={joined ? together : one} groups={common} label="Format for all files" testId="converter-target-all" onPick={(f) => pick(held.map((h) => h.id), f)} />
               </div>
             )}
             <AddMore onFiles={add} testId="converter-file-input" />
@@ -279,20 +326,34 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
           </div>
           <ul className="fw-rows">
             <AnimatePresence initial={false} mode="popLayout">
-              {held.slice(0, SHOWN).map((h) => {
-                const groups = targetsFor(h.ext, matrix);
+              {held.slice(0, SHOWN).map((h, i) => {
+                const groups = targetsFor(h.ext, matrix, !isEmpty(h.edit)), kind = kindOf(h.ext, matrix);
+                const moving = kind === 'video' || kind === 'audio' || h.ext === 'gif', Icon = moving ? Scissors : SlidersHorizontal;
+                const label = moving ? `Cut and change ${h.name}` : `Change ${h.name}`;
                 return (
                   <HeldRow
                     key={h.id}
                     item={h}
-                    kind={kindOf(h.ext, matrix)}
+                    kind={kind}
+                    before={joined ? <span className="fw-num">{i + 1}</span> : undefined}
+                    note={saysEdit(joined ? { from: h.edit?.from, to: h.edit?.to } : h.edit, kind !== 'image')}
                     problem={matrix && !groups.length ? 'This kind of file cannot be converted' : undefined}
                     onRemove={() => bench.remove(h.id)}
                   >
-                    <span className="fw-becomes">
-                      <ArrowRight className="w-4 h-4" />
-                      <FormatPicker value={h.target} groups={groups} label={`Format for ${h.name}`} testId="converter-target-select" onPick={(f) => pick([h.id], f)} />
-                    </span>
+                    {(moving ? Boolean(matrix?.ffmpeg_available) && h.ext !== 'gif' : kind === 'image') && h.path && (
+                      <button type="button" className="nx-icon-btn fw-cut" data-on={!isEmpty(h.edit)} data-testid="converter-cut" aria-label={label} title={moving ? 'Cut and change' : 'Size and turn'} onClick={() => setCut(h.id)}><Icon size={17} /></button>
+                    )}
+                    {joined ? (
+                      <span className="fw-order">
+                        <button type="button" className="nx-icon-btn" aria-label={`${h.name} earlier`} title="Earlier" disabled={i === 0} onClick={() => bench.move(h.id, -1)}><ArrowUp size={16} /></button>
+                        <button type="button" className="nx-icon-btn" aria-label={`${h.name} later`} title="Later" disabled={i === held.length - 1} onClick={() => bench.move(h.id, 1)}><ArrowDown size={16} /></button>
+                      </span>
+                    ) : (
+                      <span className="fw-becomes">
+                        <ArrowRight className="w-4 h-4" />
+                        <FormatPicker value={h.target} groups={groups} label={`Format for ${h.name}`} testId="converter-target-select" onPick={(f) => pick([h.id], f)} />
+                      </span>
+                    )}
                   </HeldRow>
                 );
               })}
@@ -332,10 +393,25 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
           </AnimatePresence>
           <div className="fw-go">
             <GlassButton variant="primary" size="lg" testId="converter-start-btn" disabled={!ready.length || reading > 0} loading={sending} onClick={() => void start()}>
-              {reading > 0 ? `Reading ${held.length - reading + 1} of ${held.length}` : ready.length > 1 ? `Convert ${ready.length} files` : one ? `Convert to ${one.toUpperCase()}` : 'Convert'}
+              {reading > 0 ? `Reading ${held.length - reading + 1} of ${held.length}` : joined ? `Join ${ready.length} files` : ready.length > 1 ? `Convert ${ready.length} files` : one ? `Convert to ${one.toUpperCase()}` : 'Convert'}
             </GlassButton>
           </div>
         </section>
+      )}
+
+      {being && (
+        <ClipEditor
+          open
+          path={being.path}
+          name={being.name}
+          kind={kindOf(being.ext, matrix) === 'image' ? 'picture' : 'film'}
+          preview={being.preview}
+          value={being.edit}
+          most={being.target === 'gif' && !joined ? 60 : undefined}
+          pieceOnly={joined}
+          onSave={(e) => change(being.id, joined ? { ...being.edit, from: e.from, to: e.to } : e)}
+          onClose={() => setCut(null)}
+        />
       )}
 
       <JobList

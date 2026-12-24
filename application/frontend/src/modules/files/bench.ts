@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { stageWorkspaceFile } from '../../api/client';
+import type { Edit } from './edit';
 
 /** A file as it comes from a drop or a dialog, with its place in the folder. */
 /** Files handed over by another page, as if they were dropped here. */
@@ -25,6 +26,10 @@ export interface Held {
   preview?: string;
   /** Format it should become. */
   target?: string;
+  /** The format was chosen by hand, not proposed. */
+  picked?: boolean;
+  /** What is changed on the way: a piece of it, its size, its turn. */
+  edit?: Edit;
 }
 
 export const extOf = (name: string): string => /\.([^./\\]{1,10})$/.exec(name)?.[1].toLowerCase() ?? '';
@@ -141,6 +146,14 @@ export class Bench {
   remove(id: string): void {
     this.drop(this.items.filter((i) => i.id === id));
     this.set(this.items.filter((i) => i.id !== id));
+  }
+
+  /** Earlier or later in the list: the order counts when several become one. */
+  move(id: string, by: -1 | 1): void {
+    const l = [...this.items], i = l.findIndex((x) => x.id === id);
+    if (i < 0 || !l[i + by]) return;
+    [l[i], l[i + by]] = [l[i + by], l[i]];
+    this.set(l);
   }
 
   clear(): void {

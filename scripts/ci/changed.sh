@@ -21,6 +21,7 @@ while read -r f; do
     */services.rs|*/humanizer.rs) RUST=yes; add ai "humanizer myai";;
     *MyAis.tsx|qa/myai.mjs) add ai myai;;
     */security.rs) RUST=yes; add security "security imgworkshop";;
+    */clip.rs|*/fit.rs|*/converter.rs|*/compressor.rs|*modules/files/*|*FileConverter.tsx|*UniversalCompressor.tsx|*/clip.css|*/files.css|qa/clip.mjs) case "$f" in *.rs) RUST=yes;; esac; add "converter compressor" "clip files_real odd";;
     */inspect/*|scripts/ai/*|qa/table.mjs|qa/files.mjs|qa/mock_map.mjs|qa/demo_security.*|*/security-table.css|*assets/world.json|*assets/cities.json) case "$f" in */inspect/*) RUST=yes;; esac; add security "table security odd";;
     */count.rs|*/count/*.rs|*modules/count/*|*NxCount.tsx|*/count.css|*modules/home/*idget*|*/home-widgets.css|qa/widgets.mjs|qa/count.mjs|qa/mock_tmdb.mjs) case "$f" in *.rs) RUST=yes;; esac; add count "count widgets";;
     */vault/documents.rs|*modules/vault/Doc*|*modules/vault/docs.ts|*/documents.css|*modules/vault/kindIcons.ts|qa/documents.mjs|qa/wallet.mjs) case "$f" in *.rs) RUST=yes;; esac; add vault "documents wallet vault_real";;

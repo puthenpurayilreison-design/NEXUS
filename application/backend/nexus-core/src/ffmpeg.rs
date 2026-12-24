@@ -33,6 +33,17 @@ pub struct Stream {
     pub height: u32,
     /// Bits of one audio sample, when more than 16.
     pub deep_audio: bool,
+    /// Pictures in a second, 0 when the file does not say.
+    pub fps: f64,
+    /// A film taken with an upright phone lies on its side, with a note on how to turn it.
+    pub sideways: bool,
+}
+
+impl Stream {
+    /// Width and height as a player shows them.
+    pub fn shown(&self) -> (u32, u32) {
+        if self.sideways { (self.height, self.width) } else { (self.width, self.height) }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -57,7 +68,7 @@ pub async fn probe(path: &Path) -> Option<Probe> {
         "-v",
         "error",
         "-show_entries",
-        "format=duration:stream=index,codec_type,codec_name,width,height,sample_fmt,bits_per_raw_sample:stream_disposition=attached_pic",
+        "format=duration:stream=index,codec_type,codec_name,width,height,sample_fmt,bits_per_raw_sample,avg_frame_rate,r_frame_rate:stream_disposition=attached_pic:stream_side_data=rotation:stream_tags=rotate",
         "-of",
         "json",
     ])
@@ -96,6 +107,15 @@ fn stops_early(should: f64, is: f64) -> Option<String> {
     })
 }
 
+/// "30000/1001" as a number.
+fn share(t: &str) -> f64 {
+    let (a, b) = t.split_once('/').unwrap_or((t, "1"));
+    match (a.parse::<f64>(), b.parse::<f64>()) {
+        (Ok(a), Ok(b)) if b > 0.0 => a / b,
+        _ => 0.0,
+    }
+}
+
 fn read_probe(v: &serde_json::Value) -> Probe {
     let text = |s: &serde_json::Value, k: &str| {
         s.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string()
@@ -125,6 +145,15 @@ fn read_probe(v: &serde_json::Value) -> Probe {
                         width: s.get("width").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
                         height: s.get("height").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
                         deep_audio: bits > 16 || (bits == 0 && fmt.starts_with("s32")),
+                        fps: ["avg_frame_rate", "r_frame_rate"].iter().map(|k| share(&text(s, k))).find(|x| *x > 0.0 && *x <= 1000.0).unwrap_or(0.0),
+                        sideways: s
+                            .get("side_data_list")
+                            .and_then(|l| l.as_array())
+                            .into_iter()
+                            .flatten()
+                            .find_map(|d| d.get("rotation").and_then(|r| r.as_f64()))
+                            .or_else(|| s.pointer("/tags/rotate").and_then(|r| r.as_str()).and_then(|r| r.parse().ok()))
+                            .is_some_and(|r: f64| (r.abs() as i64 / 90) % 2 == 1),
                     }
                 })
                 .collect()

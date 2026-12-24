@@ -1188,7 +1188,7 @@ pub fn markdown(name: &str, t: &Taken) -> String {
 pub fn save(path: &Path, kind: &Kind, name: &str, t: &Taken, what: &str, dir: &Path) -> Result<PathBuf, Stop> {
     let stem = crate::names::safe(name.rsplit(['/', '\\']).next().unwrap_or(name).rsplit_once('.').map_or(name, |x| x.0), 120).unwrap_or_else(|| "Extracted".into());
     let write = |n: String, b: &[u8]| -> Result<PathBuf, Stop> {
-        crate::disk::room_for(dir, b.len() as u64).map_err(|e| Stop::Failed(e.to_string()))?;
+        crate::disk::room_for(dir, b.len() as u64).map_err(|e| Stop::Failed(e.said()))?;
         let p = crate::names::free(dir, &n);
         std::fs::write(&p, b)?;
         Ok(p)
@@ -1214,7 +1214,7 @@ pub fn save(path: &Path, kind: &Kind, name: &str, t: &Taken, what: &str, dir: &P
             inside(path, kind, &mut |n, b| {
                 // The name comes from the file: it can say anything, but it stays in this folder.
                 let n = crate::names::safe(n.rsplit(['/', '\\']).next().unwrap_or("file"), 140).unwrap_or_else(|| "file".into());
-                let done = crate::disk::room_for(&to, b.len() as u64).map_err(|e| e.to_string()).and_then(|()| std::fs::write(crate::names::free(&to, &n), &b).map_err(|e| e.to_string()));
+                let done = crate::disk::room_for(&to, b.len() as u64).map_err(|e| e.said()).and_then(|()| std::fs::write(crate::names::free(&to, &n), &b).map_err(|e| e.to_string()));
                 wrong = done.err();
                 wrong.is_none()
             })

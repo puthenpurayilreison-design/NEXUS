@@ -51,6 +51,16 @@ const STRENGTH: Record<CompressionPreset, { label: string; text: string; zip: st
   },
 };
 
+/** What others take, in million bytes: always a little under their own way of counting. */
+const LIMITS: { mb: number; who?: string; title: string }[] = [
+  { mb: 8, title: 'At most 8 MB' },
+  { mb: 20, who: 'Discord, mail', title: 'What Discord takes without Nitro since August 2026, and what most mail services take' },
+  { mb: 64, who: 'WhatsApp', title: 'A video WhatsApp takes even on a slow connection' },
+  { mb: 100, title: 'At most 100 MB' },
+];
+const FIT_KEY = 'nexus.compress.fit';
+const lastFit = (): number => { try { const n = Number(localStorage.getItem(FIT_KEY)); return n >= 0.1 && n <= 100_000 ? n : 20; } catch { return 20; } };
+
 const KINDS: [Kind, string[]][] = [
   ['document', ['pdf']],
   ['image', ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tiff', 'tif']],
@@ -78,7 +88,14 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
   const held = useBench(bench);
   const { jobs, refresh } = useJobs<CompressionJob>('compressor_list');
   const [way, setWay] = useState<Way>('files');
-  const [preset, setPreset] = useState<CompressionPreset>('balanced');
+  const [preset, setPreset] = useState<CompressionPreset | 'fit'>('balanced');
+  const [fit, setFit] = useState(lastFit);
+  const [fitText, setFitText] = useState(() => String(lastFit()));
+  const chooseFit = (mb: number) => {
+    setFit(mb);
+    setFitText(String(mb));
+    try { localStorage.setItem(FIT_KEY, String(mb)); } catch { /* a private window: as long as the page */ }
+  };
   const [name, setName] = useState('');
   const [over, setOver] = useState<string[] | null>(null);
   const [sending, setSending] = useState(false);
@@ -105,6 +122,8 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
   usePageDrop((dt) => void filesIn(dt).then(({ list, folder }) => add(list, folder)), setOver);
 
   const zip = way === 'zip_bundle';
+  // A ZIP is as small as it gets: there is nothing to give up in it for a size.
+  const fitting = preset === 'fit' && !zip, strength: CompressionPreset = preset === 'fit' ? 'balanced' : preset;
   const alone = held.filter((h) => kindFor(h.ext) === 'other');
   const ready = held.filter((h) => h.path && !h.error && (zip || kindFor(h.ext) !== 'other'));
   const reading = held.filter((h) => !h.path && !h.error).length;
@@ -117,13 +136,13 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
       if (zip) {
         await nexusRpc('compressor_zip_bundle', {
           archive_name: name.trim() || (held.length === 1 ? held[0].name.replace(/\.[^.]+$/, '') : 'Archive'),
-          preset,
+          preset: strength,
           items: ready.map((h) => ({ staged_path: h.path, relative_path: h.rel })),
         });
         bench.clear();
       } else {
         const made = await nexusRpc<CompressionJob[]>('compressor_batch_enqueue', {
-          jobs: ready.map((h) => ({ source_path: h.path, display_name: h.name, preset })),
+          jobs: ready.map((h) => ({ source_path: h.path, display_name: h.name, preset: fitting ? `fit:${Math.round(fit * 1e6)}` : strength })),
         });
         const bad = made.filter((j) => j.status === 'failed');
         if (bad.length) notify(bad[0].error_msg ?? `${bad[0].source_name} cannot be made smaller.`, 'error');
@@ -273,16 +292,28 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
           )}
           <div className="fw-options">
             <div>
-              <SegmentedGlassBar<CompressionPreset>
+              <SegmentedGlassBar<CompressionPreset | 'fit'>
                 layoutId="compressor-preset"
                 size="sm"
                 fullWidth
                 ariaLabel="Strength"
-                value={preset}
+                value={fitting ? 'fit' : strength}
                 onChange={setPreset}
-                options={(Object.keys(STRENGTH) as CompressionPreset[]).map((id) => ({ id, label: STRENGTH[id].label, testId: `preset-${id}` }))}
+                options={[...(Object.keys(STRENGTH) as CompressionPreset[]).map((id) => ({ id, label: STRENGTH[id].label, testId: `preset-${id}` })), ...(zip ? [] : [{ id: 'fit' as const, label: 'At most', testId: 'preset-fit' }])]}
               />
-              <p data-testid="compress-mode-desc">{zip ? STRENGTH[preset].zip : STRENGTH[preset].text}</p>
+              {fitting && (
+                <div className="fw-fit" role="radiogroup" aria-label="At most">
+                  {LIMITS.map((l) => (
+                    <button key={l.mb} type="button" role="radio" aria-checked={fit === l.mb} title={l.title} data-testid={`fit-${l.mb}`} onClick={() => chooseFit(l.mb)}>{l.mb} MB{l.who && <small> {l.who}</small>}</button>
+                  ))}
+                  <label>
+                    or
+                    <input type="text" inputMode="decimal" aria-label="At most, in MB" data-testid="fit-own" value={fitText} onChange={(e) => setFitText(e.target.value.replace(/[^\d.,]/g, ''))} onBlur={() => { const n = Number(fitText.replace(',', '.')); chooseFit(n >= 0.05 && n <= 100_000 ? n : fit); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                    MB
+                  </label>
+                </div>
+              )}
+              <p data-testid="compress-mode-desc">{fitting ? `Each file gets as good as it can be under ${fit} MB. Films are worked through twice, so it takes longer.` : zip ? STRENGTH[strength].zip : STRENGTH[strength].text}</p>
             </div>
             {zip && (
               <label className="fw-name">

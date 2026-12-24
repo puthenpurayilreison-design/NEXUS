@@ -4,6 +4,7 @@
 use crate::archives;
 use crate::db::Database;
 use crate::documents;
+use crate::clip::{self, Edit};
 use crate::error::{NexusError, NexusResult};
 use crate::ffmpeg::{self, Kind, Probe};
 use crate::logging::StructuredLogger;
@@ -38,6 +39,9 @@ pub struct ConversionJob {
     pub error_msg: Option<String>,
     pub created_at: String,
     pub completed_at: Option<String>,
+    /// What is changed on the way: a piece of it, its size, its turn, other files joined to it.
+    #[serde(default, skip_serializing_if = "Edit::is_empty")]
+    pub edit: Edit,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -47,6 +51,8 @@ pub struct ConversionRequest {
     pub quality_preset: Option<String>,
     pub preserve_metadata: Option<bool>,
     pub output_dir: Option<String>,
+    #[serde(default)]
+    pub edit: Edit,
 }
 
 /// What can be opened, and what can be written.
@@ -83,7 +89,7 @@ const IMAGE_IN: &[&str] = &[
 ];
 const DOCUMENT_IN: &[&str] = &["pdf", "docx", "txt", "md", "log", "csv", "tsv"];
 const ARCHIVE_IN: &[&str] = &["zip", "7z", "tar"];
-const VIDEO_OUT: &[&str] = &["mp4", "mkv", "mov", "webm", "avi"];
+const VIDEO_OUT: &[&str] = &["mp4", "mkv", "mov", "webm", "avi", "gif"];
 const AUDIO_OUT: &[&str] = &["mp3", "m4a", "wav", "flac", "ogg", "aac"];
 const IMAGE_OUT: &[&str] = &["jpg", "png", "webp", "avif", "tiff", "bmp"];
 const DOCUMENT_OUT: &[&str] = &["pdf", "docx", "txt", "csv"];
@@ -309,8 +315,27 @@ impl ConverterManager {
                 "The name of this file has no ending, so NEXUS cannot tell what it is. Add one, for example .jpg or .pdf.".into(),
             ));
         }
+        let edit = req.edit.clone().checked()?;
+        if !matches!(from, Some("video" | "audio" | "image")) && !edit.is_empty() {
+            return Err(NexusError::Validation("Only films, sounds and pictures can be changed on the way.".into()));
+        }
+        // A film as a GIF is worked on like a film.
+        let to = if from == Some("video") && target_format == "gif" { "video" } else { to };
+        for p in &edit.join {
+            let other = Path::new(&p.path);
+            if !other.is_file() {
+                return Err(NexusError::NotFound(format!("There is no file at {}", p.path)));
+            }
+            let kind = other.extension().and_then(|e| e.to_str()).and_then(Self::format_category);
+            if from == Some("image") || kind != from {
+                return Err(NexusError::Validation(format!(
+                    "Films join films and sounds join sounds: {} is something else.",
+                    crate::given_name(other)
+                )));
+            }
+        }
         let fits = match (from, to) {
-            (_, "archive") => true,
+            (_, "archive") => edit.is_empty(),
             (Some("video"), "audio") => true,
             // A GIF is a short film without sound.
             (Some("image"), "video") => source_format == "gif",
@@ -322,7 +347,8 @@ impl ConverterManager {
                 "A .{source_format} file cannot become .{target_format}."
             )));
         }
-        if plain(&source_format) == target_format && source_format != "m4v" {
+        // The same format again makes sense when something else changes.
+        if plain(&source_format) == target_format && source_format != "m4v" && edit.is_empty() {
             return Err(NexusError::Validation(format!(
                 "This file is already .{target_format}."
             )));
@@ -337,15 +363,24 @@ impl ConverterManager {
         crate::settings::whole_path("Folder for the result", &dir.to_string_lossy())?;
         std::fs::create_dir_all(&dir)?;
         let name = crate::given_name(&src);
+        let joined = (!edit.join.is_empty()).then(|| format!("{} files", edit.join.len() + 1));
         let stem = Path::new(&name)
             .file_stem()
             .and_then(|s| s.to_str())
             .filter(|s| !s.trim().is_empty())
             .unwrap_or("converted");
+        let whole;
+        let stem = match &joined {
+            Some(_) => {
+                whole = format!("{stem} and {} more", edit.join.len());
+                &whole
+            }
+            None => stem,
+        };
         let output = self.free_output(&dir, stem, &target_format, &src)?;
         Ok(ConversionJob {
             id: Uuid::new_v4().to_string(),
-            source_name: name.clone(),
+            source_name: joined.unwrap_or_else(|| name.clone()),
             source_path: src.to_string_lossy().into_owned(),
             source_format,
             target_format,
@@ -362,6 +397,7 @@ impl ConverterManager {
             error_msg: None,
             created_at: Utc::now().to_rfc3339(),
             completed_at: None,
+            edit,
         })
     }
 
@@ -370,8 +406,8 @@ impl ConverterManager {
             c.execute(
                 "INSERT INTO conversions (id, source_path, source_name, source_format, target_format, \
                  category, quality_preset, preserve_metadata, output_path, output_bytes, status, \
-                 progress_pct, error_msg, created_at, completed_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, ?10, 0.0, ?11, ?12, NULL)",
+                 progress_pct, error_msg, created_at, completed_at, edit_json) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, ?10, 0.0, ?11, ?12, NULL, ?13)",
                 params![
                     j.id,
                     j.source_path,
@@ -385,6 +421,7 @@ impl ConverterManager {
                     j.status,
                     j.error_msg,
                     j.created_at,
+                    (!j.edit.is_empty()).then(|| serde_json::to_string(&j.edit).unwrap_or_default()),
                 ],
             )?;
             Ok(())
@@ -433,6 +470,7 @@ impl ConverterManager {
                         error_msg: Some(said(&e)),
                         created_at: Utc::now().to_rfc3339(),
                         completed_at: None,
+                        edit: req.edit,
                     };
                     self.insert(&j)?;
                     out.push(j);
@@ -596,6 +634,7 @@ impl ConverterManager {
             quality_preset: Some(j.quality_preset),
             preserve_metadata: Some(j.preserve_metadata),
             output_dir: dir.filter(|d| !d.is_empty()),
+            edit: j.edit,
         })?;
         if matches!(j.status.as_str(), "failed" | "cancelled") {
             self.delete(id)?;
@@ -629,7 +668,7 @@ impl ConverterManager {
                 r#"
                 SELECT id, source_path, source_name, source_format, target_format,
                        category, quality_preset, preserve_metadata, output_path,
-                       output_bytes, status, progress_pct, error_msg, created_at, completed_at
+                       output_bytes, status, progress_pct, error_msg, created_at, completed_at, edit_json
                 FROM conversions WHERE id = ?1
                 "#,
                 params![id],
@@ -646,7 +685,7 @@ impl ConverterManager {
                 r#"
                 SELECT id, source_path, source_name, source_format, target_format,
                        category, quality_preset, preserve_metadata, output_path,
-                       output_bytes, status, progress_pct, error_msg, created_at, completed_at
+                       output_bytes, status, progress_pct, error_msg, created_at, completed_at, edit_json
                 FROM conversions ORDER BY created_at DESC
                 "#,
             )?;
@@ -676,59 +715,92 @@ impl ConverterManager {
             error_msg: row.get(12)?,
             created_at: row.get(13)?,
             completed_at: row.get(14)?,
+            edit: row.get::<_, Option<String>>(15)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
         })
+    }
+
+    /// A film or a sound: FFmpeg, once or twice, with the share that is really done.
+    async fn execute_media(&self, job: &ConversionJob, work: &Path, mut rx: watch::Receiver<bool>) -> NexusResult<Option<String>> {
+        let src = Path::new(&job.source_path);
+        let edit = &job.edit;
+        let mut last = 0.0;
+        let mut told = |p: f64| {
+            if (p - last).abs() >= 0.4 {
+                last = p;
+                self.set_progress(&job.id, p);
+            }
+        };
+        if !edit.join.is_empty() {
+            let pieces: Vec<clip::Piece> = std::iter::once(edit.piece(&job.source_path)).chain(edit.join.iter().cloned()).collect();
+            let mut probes = Vec::with_capacity(pieces.len());
+            for p in &pieces {
+                probes.push(ffmpeg::probe(Path::new(&p.path)).await.unwrap_or_default());
+            }
+            let long: Option<f64> = pieces.iter().zip(&probes).map(|(p, of)| p.length(of.duration)).sum::<Option<f64>>().map(|l| l / edit.speed.unwrap_or(1.0));
+            let mut marks = None;
+            if job.preserve_metadata && !matches!(job.target_format.as_str(), "avi" | "wav") {
+                if let Some(t) = clip::chapters(&pieces, &probes, edit.speed.unwrap_or(1.0)) {
+                    let f = tempfile::Builder::new().prefix("nexus_").suffix(".txt").tempfile()?.into_temp_path();
+                    std::fs::write(&f, t)?;
+                    marks = Some(f);
+                }
+            }
+            let args = joined_args(job, &pieces, &probes, marks.as_deref(), work)?;
+            self.media_tries(job, args, long, &mut rx, &mut told).await?;
+            return Ok(ffmpeg::ends_early(long, work).await);
+        }
+        let probe = ffmpeg::probe(src).await.unwrap_or_default();
+        let long = edit.length(probe.duration);
+        if edit.from.zip(probe.duration).is_some_and(|(f, d)| f >= d) {
+            return Err(NexusError::Conversion(format!("This file is only {} long.", clip::clock(probe.duration.unwrap_or(0.0)))));
+        }
+        if job.target_format == "gif" {
+            let palette = scratch_png()?;
+            let [one, two] = gif_rounds(job, &probe, &palette, work)?;
+            ffmpeg::run(&one, long, &mut rx, |p| told(p * 0.3)).await?;
+            ffmpeg::run(&two, long, &mut rx, |p| told(30.0 + p * 0.7)).await?;
+            return Ok(None);
+        }
+        let (args, note) = media_args(job, &probe, work)?;
+        self.media_tries(job, args, long, &mut rx, &mut told).await?;
+        // The sound of a film may well be shorter than the film.
+        let same = Self::format_category(&job.target_format) == Self::format_category(&job.source_format);
+        let early = match same {
+            true => ffmpeg::ends_early(long, work).await,
+            false => None,
+        };
+        Ok(early.or(note))
+    }
+
+    /// A card encodes several times faster and leaves the processor free. The two ends of the
+    /// scale stay with the processor: it makes the most of every byte. If the card refuses a
+    /// film, the processor does it.
+    async fn media_tries(&self, job: &ConversionJob, args: Vec<String>, long: Option<f64>, rx: &mut watch::Receiver<bool>, told: &mut impl FnMut(f64)) -> NexusResult<()> {
+        let mut tries = vec![args];
+        if matches!(job.quality_preset.as_str(), "high" | "balanced" | "") && tries[0].iter().any(|a| a == "libx264") {
+            if let Some(quick) = ffmpeg::card_encoder().await.and_then(|card| ffmpeg::on_card(&tries[0], card)) {
+                tries.insert(0, quick);
+            }
+        }
+        let count = tries.len();
+        for (i, args) in tries.iter().enumerate() {
+            match ffmpeg::run(args, long, rx, &mut *told).await {
+                Err(e) if i + 1 == count || matches!(e, NexusError::Cancelled) => return Err(e),
+                Err(_) => continue,
+                Ok(()) => break,
+            }
+        }
+        Ok(())
     }
 
     async fn execute_job(
         &self,
         job: &ConversionJob,
         work: &Path,
-        mut rx: watch::Receiver<bool>,
+        rx: watch::Receiver<bool>,
     ) -> NexusResult<Option<String>> {
         if matches!(job.category.as_str(), "video" | "audio") {
-            let src = Path::new(&job.source_path);
-            let probe = ffmpeg::probe(src).await.unwrap_or_default();
-            let (args, note) = media_args(job, &probe, work)?;
-            let mut tries = vec![args];
-            // A card encodes several times faster and leaves the processor free. The
-            // two ends of the scale stay with the processor: it makes the most of
-            // every byte. If the card refuses a film, the processor does it.
-            if matches!(job.quality_preset.as_str(), "high" | "balanced" | "")
-                && tries[0].iter().any(|a| a == "libx264")
-            {
-                if let Some(quick) = ffmpeg::card_encoder()
-                    .await
-                    .and_then(|card| ffmpeg::on_card(&tries[0], card))
-                {
-                    tries.insert(0, quick);
-                }
-            }
-            let count = tries.len();
-            for (i, args) in tries.iter().enumerate() {
-                let mut last = 0.0;
-                let done = ffmpeg::run(args, probe.duration, &mut rx, |p| {
-                    if (p - last).abs() >= 0.4 {
-                        last = p;
-                        self.set_progress(&job.id, p);
-                    }
-                })
-                .await;
-                match done {
-                    Err(e) if i + 1 == count || matches!(e, NexusError::Cancelled) => {
-                        return Err(e);
-                    }
-                    Err(_) => continue,
-                    Ok(()) => break,
-                }
-            }
-            // The sound of a film may well be shorter than the film.
-            let same = Self::format_category(&job.target_format)
-                == Self::format_category(&job.source_format);
-            let early = match same {
-                true => ffmpeg::ends_early(probe.duration, work).await,
-                false => None,
-            };
-            return Ok(early.or(note));
+            return self.execute_media(job, work, rx).await;
         }
         let (me, job, work) = (self.clone(), job.clone(), work.to_path_buf());
         tokio::task::spawn_blocking(move || {
@@ -805,6 +877,67 @@ fn said(e: &NexusError) -> String {
     }
 }
 
+/// How the picture of a film is written: the encoder, by the format and the quality.
+fn film_codec(to: &str, q: &str) -> Vec<&'static str> {
+    let step = |a, b, c, d| match q {
+        "lossless" => a,
+        "high" => b,
+        "compact" => d,
+        _ => c,
+    };
+    match to {
+        "webm" => vec![
+            "-c:v", "libvpx-vp9", "-crf", step("20", "28", "33", "40"), "-b:v", "0", "-deadline", "good", "-cpu-used", "4", "-row-mt", "1",
+            "-pix_fmt", "yuv420p",
+        ],
+        "avi" => vec!["-c:v", "mpeg4", "-vtag", "xvid", "-qscale:v", step("2", "3", "5", "8"), "-pix_fmt", "yuv420p"],
+        _ => vec![
+            "-c:v", "libx264", "-preset", if q == "lossless" { "medium" } else { "fast" }, "-crf", step("16", "19", "23", "28"), "-pix_fmt", "yuv420p",
+        ],
+    }
+}
+
+fn sound_rate(q: &str) -> &'static str {
+    match q {
+        "studio" => "320k",
+        "lossless" | "high" => "256k",
+        "compact" => "128k",
+        _ => "192k",
+    }
+}
+
+/// How a sound on its own is written.
+fn sound_codec(to: &str, q: &str, deep: bool) -> Vec<&'static str> {
+    match to {
+        "mp3" => vec!["-c:a", "libmp3lame", "-b:a", if q == "lossless" { "320k" } else { sound_rate(q) }],
+        "wav" => vec!["-c:a", if q == "lossless" && deep { "pcm_s24le" } else { "pcm_s16le" }],
+        "flac" => vec!["-c:a", "flac"],
+        "ogg" => {
+            let n = match q {
+                "lossless" => "9",
+                "high" => "7",
+                "compact" => "3",
+                _ => "5",
+            };
+            vec!["-c:a", "libvorbis", "-q:a", n]
+        }
+        _ => vec!["-c:a", "aac", "-b:a", sound_rate(q)],
+    }
+}
+
+/// The sound inside a film.
+fn sound_in_film(to: &str, q: &str) -> Vec<&'static str> {
+    let enc = match to {
+        "webm" => "libopus",
+        "avi" => "libmp3lame",
+        _ => "aac",
+    };
+    vec!["-c:a", enc, "-b:a", sound_rate(q)]
+}
+
+/// These encoders refuse a picture with an odd number of pixels.
+const EVEN: &str = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+
 /// Which streams go in and what happens to them.
 fn media_args(
     job: &ConversionJob,
@@ -813,45 +946,46 @@ fn media_args(
 ) -> NexusResult<(Vec<String>, Option<String>)> {
     let to = job.target_format.as_str();
     let q = job.quality_preset.as_str();
-    let mut a: Vec<String> = vec!["-i".into(), job.source_path.clone()];
+    let edit = &job.edit;
+    let mut a: Vec<String> = edit.input(&job.source_path);
     let mut add = |list: &[&str]| a.extend(list.iter().map(|s| s.to_string()));
     let known = !p.streams.is_empty();
     let mut note = None;
-    let rate = match q {
-        "studio" => "320k",
-        "lossless" | "high" => "256k",
-        "compact" => "128k",
-        _ => "192k",
-    };
     // The best quality is the original itself, wherever the new container takes it.
     let keep = matches!(q, "lossless" | "high");
+    let sound_filters = edit.sound_filters().join(",");
 
     if job.category == "video" {
-        if known && p.first(Kind::Video).is_none() {
+        let film = p.first(Kind::Video);
+        if known && film.is_none() {
             return Err(NexusError::Conversion(
                 "There is no picture in this file.".into(),
             ));
         }
-        let vcodec = p.first(Kind::Video).map(|s| s.codec.as_str()).unwrap_or("");
+        let vcodec = film.map(|s| s.codec.as_str()).unwrap_or("");
         let acodecs: Vec<&str> = p.all(Kind::Audio).map(|s| s.codec.as_str()).collect();
         if known {
             add(&["-map", "0:V:0"]);
-            // Every language, not only the first one. WebM and AVI players expect one.
-            add(&[
-                "-map",
-                if matches!(to, "webm" | "avi") {
-                    "0:a:0?"
-                } else {
-                    "0:a?"
-                },
-            ]);
+            if !edit.mute {
+                // Every language, not only the first one. WebM and AVI players expect one.
+                add(&[
+                    "-map",
+                    if matches!(to, "webm" | "avi") {
+                        "0:a:0?"
+                    } else {
+                        "0:a?"
+                    },
+                ]);
+            }
             let words = ["subrip", "ass", "ssa", "webvtt", "mov_text", "text"];
             let subs: Vec<_> = p.all(Kind::Subtitle).collect();
             let usable: Vec<_> = subs
                 .iter()
                 .filter(|s| {
-                    to == "mkv"
-                        || (matches!(to, "mp4" | "mov") && words.contains(&s.codec.as_str()))
+                    // Subtitles keep their own time: in a faster film they would come too late.
+                    edit.speed.is_none()
+                        && (to == "mkv"
+                            || (matches!(to, "mp4" | "mov") && words.contains(&s.codec.as_str())))
                 })
                 .collect();
             for s in &usable {
@@ -870,17 +1004,19 @@ fn media_args(
             }
             if usable.len() < subs.len() {
                 note = Some(format!(
-                    "{} subtitle track{} left out: .{to} cannot hold this kind.",
+                    "{} subtitle track{} left out: {}.",
                     subs.len() - usable.len(),
                     if subs.len() - usable.len() == 1 {
                         " was"
                     } else {
                         "s were"
-                    }
+                    },
+                    if edit.speed.is_some() { "at another speed they would not fit".into() } else { format!(".{to} cannot hold this kind") }
                 ));
             }
         }
         let copy_video = q == "lossless"
+            && !edit.touches_picture()
             && match to {
                 "mkv" => known,
                 "mp4" => matches!(vcodec, "h264" | "hevc" | "av1" | "mpeg4"),
@@ -895,72 +1031,17 @@ fn media_args(
                 // The name Apple players look for.
                 add(&["-tag:v", "hvc1"]);
             }
-        } else {
-            match to {
-                "webm" => {
-                    let crf = match q {
-                        "lossless" => "20",
-                        "high" => "28",
-                        "compact" => "40",
-                        _ => "33",
-                    };
-                    add(&[
-                        "-c:v",
-                        "libvpx-vp9",
-                        "-crf",
-                        crf,
-                        "-b:v",
-                        "0",
-                        "-deadline",
-                        "good",
-                        "-cpu-used",
-                        "4",
-                        "-row-mt",
-                        "1",
-                        "-pix_fmt",
-                        "yuv420p",
-                    ]);
-                }
-                "avi" => {
-                    let qs = match q {
-                        "lossless" => "2",
-                        "high" => "3",
-                        "compact" => "8",
-                        _ => "5",
-                    };
-                    add(&[
-                        "-c:v",
-                        "mpeg4",
-                        "-vtag",
-                        "xvid",
-                        "-qscale:v",
-                        qs,
-                        "-pix_fmt",
-                        "yuv420p",
-                    ]);
-                }
-                _ => {
-                    let crf = match q {
-                        "lossless" => "16",
-                        "high" => "19",
-                        "compact" => "28",
-                        _ => "23",
-                    };
-                    add(&[
-                        "-c:v",
-                        "libx264",
-                        "-preset",
-                        if q == "lossless" { "medium" } else { "fast" },
-                        "-crf",
-                        crf,
-                        "-pix_fmt",
-                        "yuv420p",
-                    ]);
-                }
+            if edit.from.is_some() {
+                note = note.or(Some("Cut without encoding it again: it may begin a moment earlier, at the nearest whole picture.".into()));
             }
+        } else {
+            add(&film_codec(to, q));
+            let mut filters = edit.film_filters(film);
             if to != "webm" {
-                // These encoders refuse a picture with an odd number of pixels.
-                add(&["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]);
+                filters.push(EVEN.into());
+            }
+            if !filters.is_empty() {
+                add(&["-vf", &filters.join(",")]);
             }
         }
         let fits = |c: &str| match to {
@@ -970,15 +1051,15 @@ fn media_args(
             "avi" => matches!(c, "mp3" | "ac3"),
             _ => false,
         };
-        if keep && !acodecs.is_empty() && acodecs.iter().all(|c| fits(c)) {
+        if edit.mute {
+            add(&["-an"]);
+        } else if keep && !edit.touches_sound() && !acodecs.is_empty() && acodecs.iter().all(|c| fits(c)) {
             add(&["-c:a", "copy"]);
         } else {
-            let enc = match to {
-                "webm" => "libopus",
-                "avi" => "libmp3lame",
-                _ => "aac",
-            };
-            add(&["-c:a", enc, "-b:a", rate]);
+            add(&sound_in_film(to, q));
+            if !sound_filters.is_empty() {
+                add(&["-af", &sound_filters]);
+            }
         }
     } else {
         if known && p.first(Kind::Audio).is_none() {
@@ -1014,39 +1095,16 @@ fn media_args(
             "m4a" | "aac" => codec == "aac",
             "ogg" => matches!(codec, "vorbis" | "opus"),
             "flac" => codec == "flac",
+            "wav" => codec.starts_with("pcm_s") && codec.ends_with("le"),
             _ => false,
         };
-        if keep && same {
+        // A piece of a FLAC copied as it is would carry the length of the whole.
+        if keep && same && !edit.touches_sound() && !(edit.cuts() && matches!(to, "flac" | "wav")) {
             add(&["-c:a", "copy"]);
         } else {
-            match to {
-                "mp3" => add(&[
-                    "-c:a",
-                    "libmp3lame",
-                    "-b:a",
-                    if q == "lossless" { "320k" } else { rate },
-                ]),
-                "wav" => add(&[
-                    "-c:a",
-                    if q == "lossless" && first.is_some_and(|s| s.deep_audio) {
-                        "pcm_s24le"
-                    } else {
-                        "pcm_s16le"
-                    },
-                ]),
-                "flac" => add(&["-c:a", "flac"]),
-                "ogg" => add(&[
-                    "-c:a",
-                    "libvorbis",
-                    "-q:a",
-                    match q {
-                        "lossless" => "9",
-                        "high" => "7",
-                        "compact" => "3",
-                        _ => "5",
-                    },
-                ]),
-                _ => add(&["-c:a", "aac", "-b:a", rate]),
+            add(&sound_codec(to, q, first.is_some_and(|s| s.deep_audio)));
+            if !sound_filters.is_empty() {
+                add(&["-af", &sound_filters]);
             }
         }
         if to == "mp3" {
@@ -1066,6 +1124,64 @@ fn media_args(
     }
     a.push(out.to_string_lossy().into_owned());
     Ok((a, note))
+}
+
+/// Several files as one. `marks` is a file with a chapter for each.
+fn joined_args(job: &ConversionJob, pieces: &[clip::Piece], probes: &[Probe], marks: Option<&Path>, out: &Path) -> NexusResult<Vec<String>> {
+    let (to, q) = (job.target_format.as_str(), job.quality_preset.as_str());
+    let film = job.category == "video";
+    let (mut a, maps) = clip::joined(pieces, probes, film, &job.edit)?;
+    if let Some(m) = marks {
+        // An input like the others, before the filters.
+        let at = a.iter().position(|x| x == "-filter_complex").unwrap_or(a.len());
+        a.splice(at..at, ["-i".to_string(), m.to_string_lossy().into_owned()]);
+    }
+    a.extend(maps);
+    let mut add = |list: &[&str]| a.extend(list.iter().map(|s| s.to_string()));
+    if film {
+        add(&film_codec(to, q));
+        if !job.edit.mute {
+            add(&sound_in_film(to, q));
+        }
+    } else {
+        add(&sound_codec(to, q, false));
+    }
+    // The title of the first is not the title of all: only the names of the chapters.
+    let n = marks.map_or("-1".to_string(), |_| pieces.len().to_string());
+    add(&["-map_metadata", &n, "-map_chapters", &n]);
+    if matches!(to, "mp4" | "mov" | "m4a") {
+        add(&["-movflags", "+faststart"]);
+    }
+    a.push(out.to_string_lossy().into_owned());
+    Ok(a)
+}
+
+/// A film as a GIF, in two rounds: first the 256 colours that suit it best, then the pictures drawn with them.
+fn gif_rounds(job: &ConversionJob, p: &Probe, palette: &Path, out: &Path) -> NexusResult<[Vec<String>; 2]> {
+    let film = p.first(Kind::Video).ok_or_else(|| NexusError::Conversion("There is no picture in this file.".into()))?;
+    let long = job.edit.length(p.duration);
+    if let Some(l) = long.filter(|l| *l > clip::GIF_MOST + 0.5) {
+        return Err(NexusError::Conversion(format!(
+            "A GIF of {} would be enormous. Choose a piece of at most a minute first.",
+            clip::clock(l)
+        )));
+    }
+    let (fps, size, colours) = match job.quality_preset.as_str() {
+        "lossless" => (20.0, 720, 256),
+        "high" => (15.0, 540, 256),
+        "compact" => (10.0, 320, 96),
+        _ => (12.0, 420, 200),
+    };
+    let edit = Edit { fps: Some(job.edit.fps.unwrap_or(if film.fps > 0.0 { film.fps.min(fps) } else { fps })), size: Some(job.edit.size.unwrap_or(size)), ..job.edit.clone() };
+    let draw = edit.film_filters(Some(film)).join(",");
+    let mut one = edit.input(&job.source_path);
+    one.extend(["-map", "0:V:0", "-vf", &format!("{draw},palettegen=max_colors={colours}:stats_mode=diff"), "-frames:v", "1", "-update", "1"].map(String::from));
+    one.push(palette.to_string_lossy().into_owned());
+    let mut two = edit.input(&job.source_path);
+    two.extend(["-i".to_string(), palette.to_string_lossy().into_owned()]);
+    two.extend(["-filter_complex", &format!("[0:V:0]{draw}[p];[p][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"), "-loop", "0"].map(String::from));
+    two.push(out.to_string_lossy().into_owned());
+    Ok([one, two])
 }
 
 fn run_tool(args: &[&str]) -> NexusResult<()> {
@@ -1095,9 +1211,25 @@ fn scratch_png() -> NexusResult<tempfile::TempPath> {
         .into_temp_path())
 }
 
+/// Turned, mirrored, and no longer than asked: a picture is never made larger.
+fn shaped(img: DynamicImage, e: &Edit) -> DynamicImage {
+    let img = match e.turn {
+        1 => img.rotate90(),
+        2 => img.rotate180(),
+        3 => img.rotate270(),
+        _ => img,
+    };
+    let img = if e.mirror { img.fliph() } else { img };
+    match e.size {
+        Some(n) if img.width().max(img.height()) > n => img.resize(n, n, image::imageops::FilterType::Lanczos3),
+        _ => img,
+    }
+}
+
 fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
     let src = Path::new(&job.source_path);
-    let pic = pictures::open(src)?;
+    let mut pic = pictures::open(src)?;
+    pic.image = shaped(pic.image, &job.edit);
     let exif = pic.exif.as_deref().filter(|_| job.preserve_metadata);
     let q = job.quality_preset.as_str();
     let eight = |i: &DynamicImage| -> DynamicImage {
@@ -1262,6 +1394,7 @@ mod tests {
             quality_preset: None,
             preserve_metadata: None,
             output_dir: Some(dir.path().to_string_lossy().into_owned()),
+            edit: Edit::default(),
         };
         // Greys with transparency, 8 and 16 bits: a TIFF has no such kind.
         let grey = dir.path().join("grey.png");
@@ -1308,6 +1441,7 @@ mod tests {
                 quality_preset: Some("high".into()),
                 preserve_metadata: Some(true),
                 output_dir: Some(dir.path().to_string_lossy().into_owned()),
+                edit: Edit::default(),
             })
             .unwrap();
         let done_docx = wait_job(&mgr, &j_docx.id).await;
@@ -1320,6 +1454,7 @@ mod tests {
                 quality_preset: None,
                 preserve_metadata: None,
                 output_dir: Some(dir.path().to_string_lossy().into_owned()),
+                edit: Edit::default(),
             })
             .unwrap();
         let done_pdf = wait_job(&mgr, &j_pdf.id).await;
@@ -1334,6 +1469,7 @@ mod tests {
                 quality_preset: None,
                 preserve_metadata: None,
                 output_dir: Some(dir.path().to_string_lossy().into_owned()),
+                edit: Edit::default(),
             })
             .unwrap();
         let done_zip = wait_job(&mgr, &j_zip.id).await;
@@ -1346,6 +1482,7 @@ mod tests {
                 quality_preset: None,
                 preserve_metadata: None,
                 output_dir: Some(dir.path().to_string_lossy().into_owned()),
+                edit: Edit::default(),
             })
             .unwrap();
         let done_7z = wait_job(&mgr, &j_7z.id).await;
@@ -1365,9 +1502,124 @@ mod tests {
                 quality_preset: Some("high".into()),
                 preserve_metadata: None,
                 output_dir: Some(dir.path().to_string_lossy().into_owned()),
+                edit: Edit::default(),
             })
             .unwrap();
         let done_png = wait_job(&mgr, &j_png.id).await;
         assert_eq!(done_png.status, "completed");
+    }
+
+    /// Made-up films: a moving test card, with a tone or silent.
+    fn film(dir: &Path, name: &str, size: &str, secs: f64, sound: bool) -> PathBuf {
+        let p = dir.join(name);
+        let mut a: Vec<String> = ["-f", "lavfi", "-i", &format!("testsrc2=s={size}:r=30:d={secs}")].map(String::from).to_vec();
+        if sound {
+            a.extend(["-f", "lavfi", "-i", &format!("sine=f=440:d={secs}")].map(String::from));
+        }
+        a.extend(["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "30", "-shortest"].map(String::from));
+        a.push(p.to_string_lossy().into_owned());
+        run_tool(&a.iter().map(String::as_str).collect::<Vec<_>>()).unwrap();
+        p
+    }
+
+    #[tokio::test]
+    async fn only_a_piece_smaller_faster_turned_joined_and_as_a_gif() {
+        if ConverterManager::find_binary("ffmpeg").is_none() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("conv.db")).unwrap();
+        let settings = Arc::new(SettingsManager::new(db.clone(), dir.path().to_path_buf()));
+        let mgr = ConverterManager::new(db, settings, StructuredLogger::new());
+        let out = dir.path().join("out");
+        let one = film(dir.path(), "one.mp4", "640x360", 8.0, true);
+        let two = film(dir.path(), "two.mkv", "360x480", 3.0, false);
+        let made = |src: PathBuf, to: &'static str, q: &'static str, e: serde_json::Value| {
+            let (mgr, out) = (mgr.clone(), out.clone());
+            async move {
+                let j = mgr
+                    .enqueue(ConversionRequest {
+                        source_path: src.to_string_lossy().into_owned(),
+                        target_format: to.into(),
+                        quality_preset: Some(q.into()),
+                        preserve_metadata: Some(true),
+                        output_dir: Some(out.to_string_lossy().into_owned()),
+                        edit: serde_json::from_value(e).unwrap(),
+                    })
+                    .unwrap();
+                let j = wait_job(&mgr, &j.id).await;
+                assert_eq!(j.status, "completed", "{to} {q}: {:?}", j.error_msg);
+                let p = ffmpeg::probe(Path::new(&j.output_path)).await.unwrap();
+                (j, p)
+            }
+        };
+        let near = |a: Option<f64>, b: f64, by: f64| assert!((a.unwrap() - b).abs() <= by, "{a:?} is not {b}");
+
+        // The same format again, only 2 to 5 seconds, 240 pixels high, twice as fast.
+        let (j, p) = made(one.clone(), "mp4", "balanced", serde_json::json!({"from": 2, "to": 5, "size": 240, "speed": 2})).await;
+        near(p.duration, 1.5, 0.1);
+        assert_eq!(p.first(Kind::Video).unwrap().shown(), (426, 240));
+        assert!(p.first(Kind::Video).unwrap().fps < 31.0);
+        assert!(p.first(Kind::Audio).is_some());
+        assert_eq!(j.edit.said(), "0:02 to 0:05, 240 pixels, 2 times as fast");
+        assert_eq!(mgr.get_job(&j.id).unwrap().unwrap().edit, j.edit, "the list remembers it");
+        // Turned and silent. 640x360 on its side is 360x640.
+        let (_, p) = made(one.clone(), "webm", "compact", serde_json::json!({"to": 1, "turn": 1, "mute": true})).await;
+        assert_eq!(p.first(Kind::Video).unwrap().shown(), (360, 640));
+        assert!(p.first(Kind::Audio).is_none());
+        // Without encoding again: it says that it may begin a little earlier.
+        let (j, p) = made(one.clone(), "mkv", "lossless", serde_json::json!({"from": 3.5, "to": 6.5})).await;
+        near(p.duration, 3.0, 1.1);
+        assert!(j.error_msg.unwrap().contains("a moment earlier"));
+        // Only the sound of a piece, as loud as others.
+        let (_, p) = made(one.clone(), "mp3", "high", serde_json::json!({"from": 1, "to": 4, "even": true})).await;
+        near(p.duration, 3.0, 0.1);
+        // Two films of another shape and without sound become one, with a chapter for each.
+        let (j, p) = made(one.clone(), "mp4", "balanced", serde_json::json!({"join": [{"path": two.to_string_lossy()}]})).await;
+        near(p.duration, 11.0, 0.15);
+        assert_eq!(p.first(Kind::Video).unwrap().shown(), (640, 360));
+        assert!(p.first(Kind::Audio).is_some());
+        assert_eq!(j.source_name, "2 files");
+        assert!(j.output_path.ends_with("one and 1 more.mp4"), "{}", j.output_path);
+        let bin = ConverterManager::find_binary("ffprobe").unwrap();
+        let said = std::process::Command::new(bin).args(["-v", "error", "-show_chapters", "-of", "json", &j.output_path]).output().unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&said.stdout).unwrap();
+        assert_eq!(v["chapters"][1]["tags"]["title"], "two");
+        assert_eq!(v["chapters"][1]["start_time"], "8.000000");
+        // Pieces of files, one after the other, and of a sound too.
+        let (j, p) = made(one.clone(), "webm", "compact", serde_json::json!({"from": 1, "to": 2, "size": 180, "join": [{"path": two.to_string_lossy(), "from": 1, "to": 2.5}, {"path": one.to_string_lossy(), "from": 7}]})).await;
+        near(p.duration, 3.5, 0.15);
+        assert_eq!(p.first(Kind::Video).unwrap().shown(), (320, 180));
+        assert_eq!(j.edit.said(), "3 files joined, 180 pixels");
+        // A GIF, that moves.
+        let (j, _) = made(one.clone(), "gif", "compact", serde_json::json!({"from": 1, "to": 3})).await;
+        assert!(pictures::moves(Path::new(&j.output_path)));
+        assert_eq!(image::image_dimensions(&j.output_path).unwrap(), (568, 320));
+        // What makes no sense is said before anything starts.
+        let ask = |to: &str, e: serde_json::Value| {
+            mgr.enqueue(ConversionRequest {
+                source_path: one.to_string_lossy().into_owned(),
+                target_format: to.into(),
+                quality_preset: None,
+                preserve_metadata: None,
+                output_dir: Some(out.to_string_lossy().into_owned()),
+                edit: serde_json::from_value(e).unwrap(),
+            })
+        };
+        assert!(ask("mp4", serde_json::json!({})).unwrap_err().said().contains("already"));
+        assert!(ask("mp4", serde_json::json!({"from": 5, "to": 2})).is_err());
+        assert!(ask("zip", serde_json::json!({"mute": true})).is_err());
+        assert!(ask("mkv", serde_json::json!({"join": [{"path": "/nowhere.mp4"}]})).is_err());
+        let late = ask("mkv", serde_json::json!({"from": 60})).unwrap();
+        let late = wait_job(&mgr, &late.id).await;
+        assert_eq!((late.status.as_str(), late.error_msg.as_deref()), ("failed", Some("This file is only 0:08 long.")));
+        // How it looks before.
+        let l = clip::look(&one, 6).await.unwrap();
+        assert_eq!((l.kind, l.strip.len(), l.width, l.sound), ("film", 6, 640, true));
+        assert!(clip::still(&one, 99.0, 200).await.unwrap().starts_with("data:image/jpeg;base64,"));
+        let (j, _) = made(one.clone(), "wav", "balanced", serde_json::json!({"to": 2})).await;
+        let l = clip::look(Path::new(&j.output_path), 6).await.unwrap();
+        assert_eq!((l.kind, l.wave.len()), ("sound", 180));
+        assert!(!std::fs::read_dir(&out).unwrap().flatten().any(|f| f.file_name().to_string_lossy().starts_with(".nexus-")), "nothing half done is left");
     }
 }

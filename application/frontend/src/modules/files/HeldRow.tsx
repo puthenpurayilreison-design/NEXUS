@@ -10,8 +10,9 @@ import { FileThumb } from './FileThumb';
 import type { Kind } from './formats';
 
 /** A chosen file before the work starts. */
-export const HeldRow: React.FC<{ item: Held; kind: Kind; note?: string; problem?: string; onRemove: () => void; children?: React.ReactNode }> = ({
+export const HeldRow: React.FC<{ item: Held; kind: Kind; note?: string; problem?: string; onRemove: () => void; children?: React.ReactNode; before?: React.ReactNode }> = ({
   item,
+  before,
   kind,
   note,
   problem,
@@ -32,6 +33,7 @@ export const HeldRow: React.FC<{ item: Held; kind: Kind; note?: string; problem?
       data-bad={Boolean(bad)}
       data-testid="held-file"
     >
+      {before}
       <FileThumb kind={kind} ext={item.ext} src={item.preview}>
         {reading && (
           <span className="fw-thumb-ring">

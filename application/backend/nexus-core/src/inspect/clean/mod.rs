@@ -300,7 +300,7 @@ pub fn run(src: &Path, before: &Found, c: &Choice, dir: &Path, neutral: Option<&
     if c.remove.is_empty() {
         return Err(Stop::Failed("Choose what to take out.".into()));
     }
-    crate::disk::room_for(dir, before.size + before.size / 20 + (1 << 20)).map_err(|e| Stop::Failed(e.to_string()))?;
+    crate::disk::room_for(dir, before.size + before.size / 20 + (1 << 20)).map_err(|e| Stop::Failed(e.said()))?;
     let part = dir.join(format!(".{}.part", uuid::Uuid::new_v4()));
     let done = checked(src, before, c, &part, say, tick).and_then(|mut p| {
         let ext = before.name.rsplit_once('.').map(|x| format!(".{}", x.1)).filter(|e| e.len() < 12).unwrap_or_default();

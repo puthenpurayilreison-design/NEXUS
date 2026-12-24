@@ -8,6 +8,7 @@ pub mod ai;
 pub mod analyzer;
 mod archives;
 pub mod cleaner;
+pub mod clip;
 pub mod clipboard;
 pub mod compressor;
 pub mod converter;
@@ -18,6 +19,7 @@ mod documents;
 pub mod downloader;
 pub mod error;
 mod ffmpeg;
+mod fit;
 mod gallery;
 pub mod gpu_counter;
 pub mod home;
@@ -1567,6 +1569,17 @@ impl NexusEngine {
                     ));
                 }
                 Ok(serde_json::to_value(self.converter.enqueue_all(requests)?)?)
+            }
+            // A film or a sound before anything is done to it: its length, a strip of it, one moment of it.
+            "clip_look" => {
+                let path = args["path"].as_str().unwrap_or("").trim().trim_matches('"');
+                let pieces = args["pieces"].as_u64().unwrap_or(12) as usize;
+                Ok(serde_json::to_value(clip::look(Path::new(path), pieces).await?)?)
+            }
+            "clip_still" => {
+                let path = args["path"].as_str().unwrap_or("").trim().trim_matches('"');
+                let (at, height) = (args["at"].as_f64().unwrap_or(0.0).max(0.0), args["height"].as_u64().unwrap_or(360) as u32);
+                Ok(serde_json::json!({ "picture": clip::still(Path::new(path), at, height).await? }))
             }
             "converter_retry" => Ok(serde_json::to_value(
                 self.converter.retry(required_id(&args)?)?,

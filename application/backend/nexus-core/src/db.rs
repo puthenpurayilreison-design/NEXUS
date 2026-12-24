@@ -583,6 +583,8 @@ impl Database {
             for column in ["progress_pct REAL", "work_json TEXT"] {
                 let _ = conn.execute(&format!("ALTER TABLE compression_jobs ADD COLUMN {column}"), []);
             }
+            // What is changed on the way (clip.rs), since 1.0.0.73.
+            let _ = conn.execute("ALTER TABLE conversions ADD COLUMN edit_json TEXT", []);
             // NEX-6: Vault multi-method authentication (email+password / pin+password /
             // access-key). Idempotent nullable columns; legacy rows keep 'password'.
             let _ = conn.execute(
