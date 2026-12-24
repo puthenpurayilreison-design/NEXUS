@@ -184,7 +184,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `home/forms.tsx` | 212 | What can be chosen for each kind of widget. |
 | `home/Gallery.tsx` | 64 | What there is to put on Home, shown with your own data. |
 | `home/grid.ts` | 93 | The grid of Home: where everything lies, what makes room, and nothing on top of anything else. |
-| `home/HomeGrid.tsx` | 612 | The page of Home on which the widgets lie. |
+| `home/HomeGrid.tsx` | 613 | The page of Home on which the widgets lie. |
 | `home/icons.tsx` | 7 | The pictures a page of Home can have. |
 | `home/Inspector.tsx` | 109 | One widget, up close: its size, what it shows, its material and its colour. |
 | `home/IntakeBar.tsx` | 205 | The shortest way into NEXUS: a link or some files, and it offers what it can do with them. |
@@ -200,7 +200,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `home/tidy.ts` | 152 | The button that puts Home in order. |
 | `home/tools.ts` | 41 | Every tool as it is called on Home, in the groups of the dock. |
 | `home/VaultPanel.tsx` | 64 | Is the vault open, and for how long still. |
-| `HomeDashboard.tsx` | 342 | What the blocks can do. |
+| `HomeDashboard.tsx` | 351 | What the blocks can do. |
 | `HumanizeDialog.tsx` | 225 | A private editing sheet. |
 | `imgworkshop/BgRemover.tsx` | 216 | NEXUS ImgWorkshop › Remove background: drop one picture or many, the background goes on this computer, a slider shows before and after, a brush puts right what the model got wrong, then save, copy or  |
 | `imgworkshop/cutout.ts` | 46 | Background removal on this computer: IMG.LY's model (isnet_quint8) and ONNX Runtime Web (WebGPU or CPU), both shipped inside NEXUS under /imgly/ (scripts/imgly-assets.mjs), run in a Web Worker so the window never freezes. |
@@ -236,7 +236,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/EngineDialog.tsx` | 128 | The programs behind the downloader: what they are for and how old they are. |
 | `media/Extras.tsx` | 81 | Media Downloader, beside the quality: only a piece of the video, its subtitles, one file for each chapter. |
 | `media/GetButton.tsx` | 166 | One answer for one or many files asked for together. |
-| `media/Library.tsx` | 226 | The last things saved, in one row, under an empty link field. |
+| `media/Library.tsx` | 227 | The last things saved, in one row, under an empty link field. |
 | `media/LinkStage.tsx` | 340 | Media Downloader: the link field, Paste, and the stage that recognises the platform. |
 | `media/mediaStore.ts` | 181 | What the Media Downloader knows. |
 | `media/model.ts` | 267 | Media Downloader helpers: names of formats and qualities, the last choice, and errors of sites in plain words. |
@@ -542,6 +542,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `sparks.ts` | 117 | Small light, drawn on a canvas: the sparks of a finished job, and the fireworks of a day that has come. |
 | `speak.ts` | 79 | Reads a text aloud with the voices of this computer. |
 | `system.ts` | 32 | Notifications of the system: only after the person allowed them, and only said to be shown when the system says so. |
+| `there.ts` | 16 | Something for an element that is about to come: done as soon as it is on the page. |
 | `upright.ts` | 62 | Pictures that a window does not show as they are. |
 | `zoom.ts` | 20 | A window that grows out of the picture that was pressed, and goes back into it. |
 
@@ -880,7 +881,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `shot.mjs` | 16 | node shot.mjs <module> <theme-mode> <w>x<h> <out> [js-file/-] [wait] |
 | `slow.py` | 43 | tiny range-capable server with a speed limit: /slow/<kbps>/<file> |
 | `smoke.mjs` | 41 | Opens every page: no errors, nothing outside the edges, not empty. |
-| `smooth.mjs` | 115 | Settings › Smoothness: the numbers of the test against pictures counted on the side, a slow computer that is told so, a screen that Windows does not use fully, stopping in the middle, and nothing to t |
+| `smooth.mjs` | 116 | Settings › Smoothness: the numbers of the test against pictures counted on the side, a slow computer that is told so, a screen that Windows does not use fully, stopping in the middle, and nothing to t |
 | `speed.mjs` | 8 | How long from a click to a page that can be used, and which questions to the engine are slow. |
 | `start.sh` | 10 | start.sh <port> <datadir> [webdir] -> prints pid |
 | `start3.sh` | 4 | Helper of the tests |
@@ -1268,4 +1269,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-748 files, 218,017 lines. Made from the code of version 1.0.0.73.
+749 files, 218,045 lines. Made from the code of version 1.0.0.73.

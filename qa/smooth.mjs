@@ -14,13 +14,15 @@ await p.route('**/api/rpc', async (r) => (r.request().postDataJSON()?.cmd === 's
 const T = (id) => p.getByTestId(id), there = async (id) => (await T(id).count()) > 0;
 const open = async () => { await p.goto(`${BASE}/#settings`); await T('settings-section-smooth').click(); await T('settings-smooth').waitFor(); };
 const kept = () => p.evaluate(() => JSON.parse(localStorage.getItem('nexus.smooth.v1') ?? '[]'));
-/** Pictures counted by the page of the test, not by NEXUS, for each part of it. */
+/** Pictures counted by the page of the test, not by NEXUS, for each part of it and, like NEXUS, without the time in which it is made:
+ *  on a computer without a graphics card a 3D scene takes a second and a half to be there. */
 const aside = () => p.evaluate(() => {
-  const seen = (window.__seen = {});
-  let last = 0, was = '';
+  const seen = (window.__seen = {}), MADE = { scroll: 260, glass: 260, depth: 1700 };
+  let last = 0, was = '', from = 0;
   const go = (now) => {
     const step = document.querySelector('[data-testid="smooth-test"]')?.dataset.step ?? '';
-    if (step && step === was) (seen[step] ??= []).push(now - last);
+    if (step !== was) from = now;
+    if (step && step === was && last - from >= (MADE[step] ?? 0)) (seen[step] ??= []).push(now - last);
     was = step; last = now;
     requestAnimationFrame(go);
   };
@@ -47,7 +49,6 @@ ok('four parts are counted', one?.parts?.map((x) => x.id).join() === 'scroll,gla
 ok('no number is impossible', one.parts.every((x) => x.fps > 0 && x.fps <= one.hz && x.kept > 0 && x.kept <= 1 && x.longest >= 1000 / one.hz - 1));
 for (const x of one.parts) {
   const l = side[x.id] ?? [], fps = (l.length / l.reduce((a, c) => a + c, 0)) * 1000;
-  // The counter on the side also sees the making of a scene, which NEXUS leaves out: it can only be a little slower.
   ok(`${x.id}: the same as counted on the side`, Math.abs(fps - x.fps) <= Math.max(6, x.fps * 0.25), `NEXUS ${x.fps}, beside it ${fps.toFixed(1)}`);
 }
 const text = await T('smooth-result').innerText();

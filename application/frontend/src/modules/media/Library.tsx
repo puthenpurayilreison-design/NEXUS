@@ -5,6 +5,7 @@ import type { MediaHistoryEntry } from '../../types/nexus';
 import { formatBytes, formatClock } from '../../api/client';
 import { ActionMenu } from '../../components/ActionMenu';
 import { ConfirmDialog, GlassButton, SegmentedGlassBar } from '../../components/GlassUI';
+import { whenThere } from '../../utils/there';
 import { detectMediaPlatform } from '../../utils/platformDetect';
 import { isMotionDisabled } from '../../utils/motion';
 import { again, entryActions, type Notify } from './actions';
@@ -119,10 +120,10 @@ export const Library: React.FC<{
   const groups = sort === 'new' ? groupByTime(shown) : [{ title: '', items: shown }];
 
   useEffect(() => {
-    if (!mark) return;
+    if (!mark) return undefined;
     setFilter('all');
     setFind('');
-    window.setTimeout(() => root.current?.querySelector(`[data-testid="media-library-${CSS.escape(mark)}"]`)?.scrollIntoView({ block: 'center' }), 60);
+    return whenThere(() => root.current?.querySelector(`[data-testid="media-library-${CSS.escape(mark)}"]`), (e) => e.scrollIntoView({ block: 'center' }));
   }, [mark]);
 
   if (!store.ready) return <div className="nx-card md-empty" aria-busy="true"><p>Opening the library</p></div>;

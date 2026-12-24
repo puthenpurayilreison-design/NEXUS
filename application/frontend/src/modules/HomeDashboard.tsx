@@ -231,15 +231,24 @@ const Board: React.FC<{ page: HomePage; go: Props }> = ({ page, go }) => {
 
   /** A panel goes to the other side of the page when it would lie on the widget it has just brought, or is about. */
   const [left, setLeft] = useState<number | null>(null);
+  const looking = useRef<() => void>(() => undefined);
   const clear = useCallback((id: string | null) => {
+    looking.current();
     if (!id) return undefined;
-    const t = window.setTimeout(() => {
+    let off = false, was = '', looks = 0;
+    const again = (ms: number) => window.setTimeout(() => requestAnimationFrame(look), ms);
+    // Judged when both have come to rest: on a slow computer they are still on their way after any time that could be written here.
+    const look = () => {
+      if (off) return;
       const w = document.querySelector(`[data-widget="${id}"]`)?.getBoundingClientRect(), p = document.querySelector('.hs')?.getBoundingClientRect(), m = document.querySelector('main')?.getBoundingClientRect();
+      const at = w && p ? [w.left, w.width, p.left].map(Math.round).join() : '';
+      if ((!at || at !== was) && (looks += 1) < 60) { was = at; again(110); return; }
       if (!w || !p || !m || m.width < 860) return;
       const over = Math.min(w.right, p.right) - Math.max(w.left, p.left);
       if (over > w.width * 0.3) setLeft((l) => (l === null ? m.left + 16 : null));
-    }, still ? 60 : 380);
-    return () => window.clearTimeout(t);
+    };
+    again(still ? 40 : 240);
+    return (looking.current = () => { off = true; });
   }, [still]);
   useEffect(() => clear(chosen?.id ?? null), [chosen?.id, clear]);
   useEffect(() => { if (!sheet) setLeft(null); }, [sheet]);

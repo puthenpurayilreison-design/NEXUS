@@ -9,6 +9,7 @@ import { AnimatePresence, motion, usePresence } from 'framer-motion';
 import { Minus, SlidersHorizontal } from 'lucide-react';
 import type { ModuleId } from '../../types/nexus';
 import { useActivity } from '../../state/activity';
+import { whenThere } from '../../utils/there';
 import { isMotionDisabled, NX_SPRING } from '../../utils/motion';
 import { count, item, known, learn, lookOf, MOST_ITEMS, usedOf, type HomePage, type Item, type Options } from './board';
 import type { FaceProps } from './faces/parts';
@@ -537,7 +538,7 @@ export const HomeGrid: React.FC<{
     const one = item(kind, at.x, at.y, box[0], h, options, { own_w: box[0], own_h: k.own ? 0 : h });
     return { list: [...base, one], one };
   };
-  const bring = (id: string) => window.setTimeout(() => grid.current?.querySelector(`[data-widget="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }), 90);
+  const bring = (id: string) => window.setTimeout(() => whenThere(() => grid.current?.querySelector(`[data-widget="${id}"]`), (e) => e.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })), 90);
   const add = (kind: string, box?: [number, number], options: Options = {}): string | null => {
     const m = make(kind, box ?? kindOf(kind)?.first ?? [2, FINE], options);
     if (!m) return null;

@@ -216,7 +216,7 @@ case "${1:-help}" in
     [ -z "$(g status --porcelain)" ] || echo "(careful: there are changes here that you have not sent)"
     say "Waiting for the result of ${SHA:0:7}"; STATE=none
     while :; do
-      [ "$STATE" != none ] || [ $SECONDS -lt 180 ] || die "after 3 minutes GitHub has not started: the message has [skip ci], or GitHub has problems. Tell Reison, do not wait any longer."
+      [ "$STATE" != none ] || [ $SECONDS -lt 480 ] || die "after 8 minutes GitHub has not started: the message has [skip ci], or GitHub has problems. Tell Reison, do not wait any longer."
       if g fetch -q --depth 1 origin ci-reports 2>/dev/null && [ "$(g show "FETCH_HEAD:$DIR/sha" 2>/dev/null)" = "$SHA" ]; then
         STATE="$(g show "FETCH_HEAD:$DIR/state")"
         if [ "$STATE" != running ]; then break; fi
