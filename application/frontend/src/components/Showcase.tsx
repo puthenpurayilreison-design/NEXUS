@@ -73,7 +73,7 @@ export const Showcase: React.FC<{ items: Shown[]; label: string; testId?: string
     st.setProperty('--my', `${(y * 100).toFixed(1)}%`);
   };
   return (
-    <ul ref={box} className="sc" aria-label={label} data-testid={testId} style={{ '--sc-n': items.length } as React.CSSProperties}>
+    <ul ref={box} className="sc" aria-label={label} data-testid={testId} style={{ '--sc-n': items.length > 7 ? Math.ceil(items.length / 2) : items.length } as React.CSSProperties}>
       {items.map((x, i) => (
         <li key={x.id} style={{ '--i': i } as React.CSSProperties}>
           <button type="button" className="nx-card sc-tile" data-testid={x.testId} onClick={x.run} onPointerEnter={() => again(i)} onPointerMove={tilt} onPointerLeave={leave} onFocus={(e) => e.currentTarget.matches(':focus-visible') && again(i)}>

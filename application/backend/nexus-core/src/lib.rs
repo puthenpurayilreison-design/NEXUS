@@ -45,7 +45,9 @@ pub mod omnibrain_router;
 pub mod omnibrain_tools;
 pub mod omnibrain_verifier;
 pub(crate) mod oneshot;
+mod pdf_lock;
 pub mod pdf_studio;
+mod pdf_write;
 pub mod phone;
 mod pictures;
 pub mod qr;
@@ -1798,6 +1800,7 @@ impl NexusEngine {
                     self.pdf_studio.searchable(req).await?,
                 )?)
             }
+            "pdf_fields" | "pdf_write" | "pdf_lock" | "pdf_unlock" | "pdf_open_locked" | "pdf_signs" | "pdf_sign_keep" | "pdf_sign_drop" => self.pdf_studio.desk(cmd, args).await,
             "pdf_studio_history" => Ok(serde_json::to_value(self.pdf_studio.list_history()?)?),
             "pdf_studio_clear_history" => {
                 let removed = self.pdf_studio.clear_history()?;

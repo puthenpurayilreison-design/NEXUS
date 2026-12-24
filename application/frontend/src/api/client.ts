@@ -93,7 +93,7 @@ const QUESTIONS = new Set(
  * same one: a double click deleted a message three times and read a playlist twice. Switches are not
  * here: on, off and on again are three different things.
  */
-const ONCE = /_(enqueue|create|import|send|delete|remove|refresh|retry|duplicate|export|restore|execute|zip_bundle|merge|initialize|download)(_[a-z0-9_]+)?$/;
+const ONCE = /_(enqueue|create|import|send|delete|remove|refresh|retry|duplicate|export|restore|execute|zip_bundle|merge|initialize|download|write|lock|unlock|make|record_start)(_[a-z0-9_]+)?$/;
 const underWay = new Map<string, Promise<unknown>>();
 
 export function nexusRpc<T = unknown>(

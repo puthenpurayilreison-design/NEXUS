@@ -67,6 +67,8 @@
 .fw-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--border-subtle); }
 .fw-thumb[data-kind='document'] img { object-position: top; }
 .fw-thumb em { font-style: normal; font-size: var(--t-1); line-height: 1.1; font-weight: 700; letter-spacing: 0; }
+.fw-thumb em { color: color-mix(in srgb, var(--kind) 82%, #fff); }
+[data-theme='light'] .fw-thumb em { color: color-mix(in srgb, var(--kind) 76%, #000); }
 .fw-thumb-ring { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: rgba(8, 11, 20, 0.6); }
 .fw-thumb-ring .nx-ring { --nx-track: rgba(255, 255, 255, 0.28); }
 .fw-bad { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--tone-rose, #e11d48); color: #fff; box-shadow: 0 0 0 2px var(--solid-card-bg); }

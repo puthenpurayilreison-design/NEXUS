@@ -61,6 +61,9 @@ export interface ImagesToPdfResult {
 }
 
 export type PdfStudioTabId =
+  | 'write'
+  | 'numbers'
+  | 'lock'
   | 'compress'
   | 'images-to-pdf'
   | 'merge-split'

@@ -1,45 +1,55 @@
-/** PDF Studio page: the tabs (join and cut, from pictures, smaller, to pictures, watermark, searchable). Each tab is in modules/pdf/. */
+/** PDF Studio page: the tabs (join and cut, sign and write, from pictures, smaller, to pictures, numbers, password, watermark, searchable). Each tab is in modules/pdf/. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHead } from '../components/PageHead';
-import { FileImage, Images, ListX, Minimize2, Scissors, ScanText, Stamp } from 'lucide-react';
+import { FileImage, Hash, Images, ListX, Lock, Minimize2, Scissors, ScanText, Signature, Stamp } from 'lucide-react';
 import type { ImagesToPdfResult, ModuleId, PdfStudioHistoryItem, PdfStudioTabId } from '../types/nexus';
 import { formatBytes, nexusRpc } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
 import { GlassButton, SegmentedGlassBar } from '../components/GlassUI';
 import { QuickLook, type QuickLookItem } from '../components/QuickLook';
 import { Showcase } from '../components/Showcase';
-import { JoinScene, MarkScene, PicturesInScene, PicturesOutScene, SmallerScene } from '../components/showcaseScenes';
+import { FindScene, JoinScene, LockPageScene, MarkScene, NumbersScene, PicturesInScene, PicturesOutScene, SignScene, SmallerScene } from '../components/showcaseScenes';
 import { useHandoff } from '../utils/handoff';
 import { filesIn, usePageDrop } from './files/bench';
 import { FileNav } from './files/FileNav';
 import { FileThumb } from './files/FileThumb';
 import type { Notify } from './files/JobList';
 import { isPdf, pagesSaid } from './pdf/doc';
+import { AskPassword } from './pdf/AskPassword';
 import { ExportTab } from './pdf/ExportTab';
+import { LockTab } from './pdf/LockTab';
 import { MarkTab } from './pdf/MarkTab';
+import { NumbersTab } from './pdf/NumbersTab';
 import { PagesTab } from './pdf/PagesTab';
 import { PicturesTab } from './pdf/PicturesTab';
 import { madeActions, openMade } from './pdf/ResultBar';
 import { SearchTab } from './pdf/SearchTab';
 import { SmallerTab } from './pdf/SmallerTab';
 import type { TabProps } from './pdf/types';
+import { WriteTab } from './pdf/WriteTab';
 
 const TABS: { id: PdfStudioTabId; label: string; icon: React.ReactNode; view: React.FC<TabProps> }[] = [
   { id: 'merge-split', label: 'Join and cut', icon: <Scissors className="w-3.5 h-3.5" />, view: PagesTab },
+  { id: 'write', label: 'Sign and write', icon: <Signature className="w-3.5 h-3.5" />, view: WriteTab },
   { id: 'images-to-pdf', label: 'From pictures', icon: <FileImage className="w-3.5 h-3.5" />, view: PicturesTab },
-  { id: 'compress', label: 'Make smaller', icon: <Minimize2 className="w-3.5 h-3.5" />, view: SmallerTab },
+  { id: 'compress', label: 'Smaller', icon: <Minimize2 className="w-3.5 h-3.5" />, view: SmallerTab },
   { id: 'pdf-to-images', label: 'To pictures', icon: <Images className="w-3.5 h-3.5" />, view: ExportTab },
+  { id: 'numbers', label: 'Numbers', icon: <Hash className="w-3.5 h-3.5" />, view: NumbersTab },
+  { id: 'lock', label: 'Password', icon: <Lock className="w-3.5 h-3.5" />, view: LockTab },
   { id: 'watermark-clean', label: 'Watermark', icon: <Stamp className="w-3.5 h-3.5" />, view: MarkTab },
   { id: 'searchable', label: 'Searchable', icon: <ScanText className="w-3.5 h-3.5" />, view: SearchTab },
 ];
 
 const SHOWS: { id: PdfStudioTabId; title: string; text: string; scene: React.ReactNode }[] = [
   { id: 'merge-split', title: 'Join and cut', text: 'Several files become one, or one becomes several.', scene: <JoinScene /> },
+  { id: 'write', title: 'Sign and write', text: 'Fill in a form, tick, and put your signature.', scene: <SignScene /> },
   { id: 'images-to-pdf', title: 'From pictures', text: 'Every photo gets a page of its own.', scene: <PicturesInScene /> },
   { id: 'compress', title: 'Make smaller', text: 'Light enough to send, still good to read.', scene: <SmallerScene /> },
   { id: 'pdf-to-images', title: 'To pictures', text: 'Pages as PNG or JPG.', scene: <PicturesOutScene /> },
+  { id: 'numbers', title: 'Numbers', text: 'The number of the page, your name, the date.', scene: <NumbersScene /> },
+  { id: 'lock', title: 'Password', text: 'Only who knows it can open the file.', scene: <LockPageScene /> },
   { id: 'watermark-clean', title: 'Watermark', text: 'Your words or logo across every page.', scene: <MarkScene /> },
-  { id: 'searchable', title: 'Searchable', text: 'Scans and photos get text you can search and copy.', scene: <PicturesOutScene /> },
+  { id: 'searchable', title: 'Searchable', text: 'Scans and photos get text you can search and copy.', scene: <FindScene /> },
 ];
 
 const SHOWN = 8;
@@ -91,8 +101,11 @@ export const PdfStudio: React.FC<Props> = ({ onNavigate, notify, initialTab = 'm
 
   const take = useCallback(
     (files: File[], wish?: string) => {
-      if (!files.length) return;
       const named = TABS.find((t) => t.id === wish)?.id;
+      if (!files.length) {
+        if (named) show(named);
+        return;
+      }
       // Pictures dropped on a PDF tool mean "make a PDF of them".
       const target = named ?? (files.some(isPdf) ? (front.current === 'images-to-pdf' ? 'merge-split' : front.current) : 'images-to-pdf');
       show(target);
@@ -177,6 +190,7 @@ export const PdfStudio: React.FC<Props> = ({ onNavigate, notify, initialTab = 'm
         </section>
       )}
       <QuickLook item={look} onClose={() => setLook(null)} notify={notify} />
+      <AskPassword />
     </div>
   );
 };

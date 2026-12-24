@@ -95,6 +95,47 @@ export const MarkScene = () => (
   </Stage>
 );
 
+export const SignScene = () => (
+  <Stage>
+    <g transform={at(120, 66)}>
+      <g className="sc-a sc-rise" style={d(0)}><Page tone={BLUE} w={92} h={112} lines={4} /></g>
+      <path d="M-32 38H32" stroke="#26365c" strokeOpacity="0.35" strokeWidth="1.6" strokeLinecap="round" />
+      <path className="sc-a sc-draw sc-ink" style={{ ...d(480), animationDuration: '1100ms' }} pathLength="1" d="M-28 32C-21 10 -13 5 -15 15C-16 28 -24 38 -20 34C-13 26 -10 17 -5 20C-1 23 -10 35 -3 32C4 30 4 16 9 19C13 22 6 34 13 31C20 29 22 21 33 23" />
+    </g>
+  </Stage>
+);
+export const NumbersScene = () => (
+  <Stage>
+    {[0, 1, 2].map((n) => (
+      <g key={n} transform={at(62 + n * 58, 62)}>
+        <g className="sc-a sc-from-top" style={d(n * 130)}><Page tone={BLUE} w={48} h={66} lines={3} /></g>
+        <g className="sc-a sc-pop" style={d(620 + n * 200)}><g transform={at(0, 26)}><circle r="11" stroke="#fff" strokeWidth="2.5" style={{ fill: `color-mix(in srgb, ${BLUE} 70%, #0b1020)` }} /><text textAnchor="middle" y="4.4" className="sc-chip">{n + 1}</text></g></g>
+      </g>
+    ))}
+  </Stage>
+);
+export const LockPageScene = () => (
+  <Stage>
+    <g transform={at(120, 66)}>
+      <g className="sc-a sc-hit" style={d(820)}><Page tone={BLUE} w={78} h={104} lines={6} /></g>
+      <path className="sc-a sc-pull" style={d(420)} d="M-11 6V-4a11 11 0 0 1 22 0V6" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" />
+      <path className="sc-a sc-pull" style={d(420)} d="M-11 6V-4a11 11 0 0 1 22 0V6" fill="none" stroke={AMBER} strokeWidth="5" strokeLinecap="round" />
+      <rect x="-20" y="3" width="40" height="32" rx="9" fill={AMBER} stroke="#fff" strokeWidth="2.5" />
+      <path d="M0 15v8" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" />
+    </g>
+  </Stage>
+);
+export const FindScene = () => (
+  <Stage>
+    <g transform={at(120, 66)}>
+      <g className="sc-a sc-rise" style={d(0)}><Page tone={GREEN} w={92} h={112} lines={0} /></g>
+      {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} className="sc-line" x="-36" y={-36 + i * 13} width={[72, 58, 68, 40, 64, 48][i]} height="5" rx="2.5" />)}
+      <rect className="sc-a sc-type" style={d(760)} x="-36" y="1.5" width="42" height="9" rx="3" fill={AMBER} opacity="0.75" />
+      <g className="sc-a sc-throw-right" style={d(260)}><g transform={at(20, 14)}><circle r="21" fill="#fff" fillOpacity="0.22" stroke={BLUE} strokeWidth="5" /><path d="M15.5 15.5L30 30" stroke={BLUE} strokeWidth="8" strokeLinecap="round" /></g></g>
+    </g>
+  </Stage>
+);
+
 /* ---- Compressor ---- */
 export const PhotoSmallerScene = () => (
   <Stage>

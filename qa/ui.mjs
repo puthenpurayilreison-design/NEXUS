@@ -19,7 +19,7 @@ const look = () => {
   if (main.scrollWidth > main.clientWidth + 1) out.push(`EDGE main is ${main.scrollWidth - main.clientWidth}px too wide`);
   const scrolls = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return p; return null; };
   for (const el of document.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [role="switch"], [role="tab"]')) {
-    const r = el.getBoundingClientRect(); if (r.width < 1 || !seen(el) || el.closest('[aria-hidden="true"], [inert]')) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 1 || !seen(el) || el.closest('[aria-hidden="true"], [inert], [data-paper]') /* a page is as large as one makes it */) continue;
     const label = el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText?.trim() || el.textContent?.trim() /* a row not drawn yet (content-visibility) */ || el.placeholder || el.labels?.[0]?.innerText || el.getAttribute('aria-labelledby') || el.querySelector('img[alt]')?.alt;
     if (!label) out.push(`NAME ${name(el)} at ${Math.round(r.x)},${Math.round(r.y)}`);
     const t = el.labels?.[0]?.getBoundingClientRect(); const h = Math.max(r.height, t?.height ?? 0); const w = Math.max(r.width, t?.width ?? 0);
@@ -30,7 +30,7 @@ const look = () => {
     const s = n.textContent.trim(); const el = n.parentElement; if (!s || !el || /SCRIPT|STYLE|NOSCRIPT/.test(el.tagName) || !seen(el) || el.closest('.sr-only') || !el.checkVisibility({ contentVisibilityAuto: true }) /* folded away */ || /^[\p{P}\p{S}\s]+$/u.test(s) /* a dot between two words */) continue;
     const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
     const c = getComputedStyle(el); const px = parseFloat(c.fontSize);
-    if (px < 11) out.push(`TINY ${px}px "${s.slice(0, 40)}" ${name(el)}`);
+    if (px < 11 && !el.closest('[data-paper]')) out.push(`TINY ${px}px "${s.slice(0, 40)}" ${name(el)}`);
     const box = scrolls(n.parentElement.firstElementChild ?? n.parentElement) ?? el;
     const inside = el.scrollWidth > el.clientWidth + 2 && /hidden|clip/.test(c.overflowX) && c.textOverflow !== 'ellipsis' && c.display !== 'inline';
     if (inside) out.push(`CUT "${s.slice(0, 40)}" ${name(el)}`);
@@ -61,7 +61,16 @@ const look = () => {
 const b = await launch(); const found = {}; const all = [];
 await rpc('settings_reset');
 /** Pages with more than one thing to see: each part is looked at, not only the first. */
+const PDF = (id) => (p) => p.locator(`.pd-view:not([hidden]) [data-testid="${id}"]`);
+const pdfTab = async (p, tab, input) => { await p.getByTestId(`pdf-tab-${tab}`).click(); await PDF(input)(p).setInputFiles('fixtures/form.pdf'); };
 const PARTS = {
+  'images-pdf': {
+    write: async (p) => p.getByTestId('pdf-tab-write').click(),
+    form: async (p) => { await pdfTab(p, 'write', 'pdf-write-file-input'); await PDF('write-page')(p).waitFor(); await p.waitForTimeout(500); await p.locator('.pw-field').first().fill('Anna Conti'); await PDF('write-text')(p).click(); const g = await PDF('write-page')(p).boundingBox(); await p.mouse.click(g.x + g.width * 0.4, g.y + g.height * 0.04 + 60); await p.keyboard.type('Ravenna, 24/12/2026'); },
+    pad: async (p) => { await p.keyboard.press('Escape'); await PDF('write-sign')(p).click(); await p.getByTestId('sign-pad').waitFor(); await p.getByRole('tab', { name: 'Write it' }).click(); await p.getByTestId('sign-name').fill('Anna Conti'); },
+    numbers: async (p) => { await p.getByTestId('sign-pad').getByRole('button', { name: 'Close' }).click(); await p.waitForTimeout(400); await pdfTab(p, 'numbers', 'pdf-numbers-file-input'); await PDF('numbers-preview')(p).waitFor(); await PDF('numbers-words')(p).fill('Classe 1E, {date}'); },
+    lock: async (p) => { await pdfTab(p, 'lock', 'pdf-lock-file-input'); await PDF('lock-password')(p).waitFor(); await PDF('lock-password')(p).fill('gatto verde'); await PDF('lock-copy')(p).click(); },
+  },
   ai: { study: async (p) => p.getByTestId('ai-part-study').click(), new: async (p) => { await p.getByTestId('study-new-btn').click(); await p.getByTestId('study-text').fill('La logistica è l’insieme delle attività che organizzano il flusso delle merci.'); }, set: async (p) => { await p.getByRole('dialog').getByRole('button', { name: 'Close' }).click(); await p.getByTestId('study-open').first().click(); await p.getByTestId('study-row').first().locator('button').first().click(); }, question: async (p) => p.getByTestId('study-ask').click(), told: async (p) => p.getByTestId('study-unknown').click(), right: async (p) => { await p.getByTestId('study-next').click(); await p.waitForTimeout(400); await p.getByTestId('study-input').fill('una pedana di legno di ottocento per milleduecento'); await p.getByTestId('study-check').click(); }, flip: async (p) => { await p.getByTestId('study-back').click(); await p.getByTestId('study-ways').click(); await p.getByRole('menuitem', { name: 'As cards to turn over' }).click(); await p.getByTestId('study-flip-turn').click(); } },
   live: { recorded: async (p) => p.getByTestId('live-view-recorded').click() },
   security: { data: async (p) => p.locator('[data-testid="sf-row"][data-name="mare.jpg"] > button').first().click(), everything: async (p) => p.getByTestId('sx-all').click(), clean: async (p) => p.getByTestId('security-tab-clean').click(), take: async (p) => { await p.getByTestId('security-tab-take').click(); await p.waitForTimeout(400); await p.locator('[data-testid="sf-row"][data-name="tesina.docx"] > button').first().click(); }, web: async (p) => p.getByTestId('sx-from-web').click(), check: async (p) => { await p.getByTestId('security-tab-check').click(); await p.waitForTimeout(400); await p.locator('[data-testid="sf-row"][data-name="luna.png"] > button').first().click(); }, empty: async (p) => { await p.getByTestId('sf-more').click(); await p.getByRole('menuitem', { name: 'Take everything off' }).click(); }, hide: async (p) => p.getByTestId('security-tab-hide').click(), lock: async (p) => p.getByTestId('security-tab-lock').click() },

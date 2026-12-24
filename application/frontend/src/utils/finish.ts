@@ -57,6 +57,9 @@ const ENDS: Record<string, (r: R, a: R) => Finish | null> = {
   pdf_images_merge: (r) => ({ kind: 'pdf', title: 'PDF ready', text: nameOf(r.output_path) }),
   pdf_merge_split: (r) => ({ kind: 'pdf', title: 'PDF ready', text: nameOf(r.output_path) }),
   pdf_watermark_clean: (r) => ({ kind: 'pdf', title: 'PDF ready', text: nameOf(r.output_path) }),
+  pdf_write: (r, a) => ({ kind: 'pdf', title: a.word === 'signed' ? 'Signed' : a.word === 'numbered' ? 'Numbered' : 'PDF ready', text: nameOf(r.output_path) }),
+  pdf_lock: (r, a) => ({ kind: 'lock', title: a.open ? 'Locked' : 'Limits set', text: nameOf(r.output_path) }),
+  pdf_unlock: (r) => ({ kind: 'open', title: 'Open again', text: nameOf(r.output_path) }),
   pdf_ocr_layer: (r) => ({ kind: 'pdf', title: 'You can search it now', text: nameOf(r.output_path) }),
   pdf_compress_direct: (r) => {
     const before = num(r.input_bytes) || num(r.original_bytes), after = num(r.output_bytes) || num(r.compressed_bytes);

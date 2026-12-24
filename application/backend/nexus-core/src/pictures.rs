@@ -602,14 +602,53 @@ fn plain_pixels(map: &resvg::tiny_skia::Pixmap) -> image::RgbaImage {
     out
 }
 
+/// Without fonts every word in a drawing disappears. The computer's fonts are read once.
+static FONTS: std::sync::LazyLock<resvg::usvg::FontdbResolver> =
+    std::sync::LazyLock::new(resvg::usvg::FontdbResolver::system);
+
+/// One outline of a line of words: where it goes, in points from the beginning of the line (down is more), and its
+/// colour when it has one of its own.
+pub type Outline = (resvg::tiny_skia::Path, Option<[u8; 3]>);
+/// A line in any script as outlines, joined and stacked as the script wants it. Empty when no font here has it.
+pub fn outline_words(text: &str, size: f32, bold: bool) -> Vec<Outline> {
+    use resvg::usvg::{Group, Node, Paint};
+    let safe = text.replace('&', "&amp;").replace('<', "&lt;").replace(|c: char| c.is_control(), " ");
+    let svg = format!(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='4000' height='4000'><text x='0' y='1000' xml:space='preserve' font-size='{size}' font-weight='{}' font-family='Arial, Helvetica, Liberation Sans, Segoe UI, Nirmala UI, sans-serif' fill='#010203'>{safe}</text></svg>",
+        if bold { 700 } else { 400 }
+    );
+    let mut res = resvg::usvg::Resolvers::default();
+    res.font = &*FONTS;
+    let Ok(tree) = resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default(), &res) else { return vec![] };
+    fn walk(g: &Group, out: &mut Vec<Outline>) {
+        for n in g.children() {
+            match n {
+                Node::Group(g) => walk(g, out),
+                Node::Text(t) => walk(t.flattened(), out),
+                Node::Path(p) => {
+                    let own = match p.fill().map(|f| f.paint()) {
+                        Some(Paint::Color(c)) if (c.red, c.green, c.blue) != (1, 2, 3) => Some([c.red, c.green, c.blue]),
+                        _ => None,
+                    };
+                    let place = p.abs_transform().post_translate(0.0, -1000.0);
+                    if let Some(d) = p.data().clone().transform(place) {
+                        out.push((d, own));
+                    }
+                }
+                Node::Image(_) => {}
+            }
+        }
+    }
+    let mut out = vec![];
+    walk(tree.root(), &mut out);
+    out
+}
+
 fn draw_svg_data(bytes: &[u8], folder: Option<&Path>) -> NexusResult<DynamicImage> {
     let opt = resvg::usvg::Options {
         resources_dir: folder.map(Path::to_path_buf),
         ..Default::default()
     };
-    // Without fonts every word in the drawing disappears. The computer's fonts are read once.
-    static FONTS: std::sync::LazyLock<resvg::usvg::FontdbResolver> =
-        std::sync::LazyLock::new(resvg::usvg::FontdbResolver::system);
     let mut res = resvg::usvg::Resolvers::default();
     if bytes.windows(5).any(|w| w == b"<text") {
         res.font = &*FONTS;

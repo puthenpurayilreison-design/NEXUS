@@ -137,6 +137,7 @@ run_suite together 120 1
 # 2. pdf studio
 start_host 4173 "$QA/d-pdf"
 run_suite pdf_real 600
+run_suite pdf_write 400 1
 start_host 4173 "$QA/d-ocr"
 run_suite ocr 600
 # Stand-ins for the web and for OpenStreetMap: only a program built for tests listens to these two.

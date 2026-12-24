@@ -235,7 +235,11 @@ impl PdfStudioManager {
         }
     }
 
-    fn studio_dir(&self, sub: &str) -> NexusResult<PathBuf> {
+    pub(crate) fn db(&self) -> &Database {
+        &self.db
+    }
+
+    pub(crate) fn studio_dir(&self, sub: &str) -> NexusResult<PathBuf> {
         let base = self
             .settings
             .get()
@@ -248,7 +252,7 @@ impl PdfStudioManager {
         Ok(dir)
     }
 
-    fn clean_stem(raw_name: &str) -> String {
+    pub(crate) fn clean_stem(raw_name: &str) -> String {
         let stem = Path::new(raw_name)
             .file_stem()
             .and_then(|s| s.to_str())
@@ -267,7 +271,7 @@ impl PdfStudioManager {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn record_history(
+    pub(crate) fn record_history(
         &self,
         tool: &str,
         filename: &str,
@@ -1104,57 +1108,7 @@ impl PdfStudioManager {
                         "Logo image has invalid 0px dimensions.".into(),
                     ));
                 }
-                let rgba = img.to_rgba8();
-                let mut rgb_raw = Vec::with_capacity((lw * lh * 3) as usize);
-                let mut alpha_raw = Vec::with_capacity((lw * lh) as usize);
-                let mut has_alpha = false;
-                for px in rgba.pixels() {
-                    rgb_raw.push(px[0]);
-                    rgb_raw.push(px[1]);
-                    rgb_raw.push(px[2]);
-                    alpha_raw.push(px[3]);
-                    if px[3] < 255 {
-                        has_alpha = true;
-                    }
-                }
-
-                let mut rgb_z = ZlibEncoder::new(Vec::new(), Compression::best());
-                rgb_z.write_all(&rgb_raw)?;
-                let rgb_deflated = rgb_z.finish()?;
-
-                let mut img_dict = dictionary! {
-                    "Type" => "XObject",
-                    "Subtype" => "Image",
-                    "Width" => lw as i64,
-                    "Height" => lh as i64,
-                    "ColorSpace" => "DeviceRGB",
-                    "BitsPerComponent" => 8,
-                    "Filter" => "FlateDecode",
-                };
-
-                if has_alpha {
-                    let mut a_z = ZlibEncoder::new(Vec::new(), Compression::best());
-                    a_z.write_all(&alpha_raw)?;
-                    let alpha_deflated = a_z.finish()?;
-                    let smask_stream = Stream::new(
-                        dictionary! {
-                            "Type" => "XObject",
-                            "Subtype" => "Image",
-                            "Width" => lw as i64,
-                            "Height" => lh as i64,
-                            "ColorSpace" => "DeviceGray",
-                            "BitsPerComponent" => 8,
-                            "Filter" => "FlateDecode",
-                        },
-                        alpha_deflated,
-                    )
-                    .with_compression(false);
-                    let smask_id = doc.add_object(smask_stream);
-                    img_dict.set("SMask", smask_id);
-                }
-
-                let logo_id =
-                    doc.add_object(Stream::new(img_dict, rgb_deflated).with_compression(false));
+                let logo_id = picture_object(&mut doc, &img)?;
                 wm_logo_info = Some((logo_id, lw, lh));
             } else {
                 let fid = doc.add_object(dictionary! {
@@ -1378,7 +1332,7 @@ pub fn parse_page_ranges(expr: &str, max_page: usize) -> NexusResult<Vec<(String
     Ok(groups)
 }
 
-fn pages_said(n: usize) -> String {
+pub(crate) fn pages_said(n: usize) -> String {
     format!("{n} page{}", if n == 1 { "" } else { "s" })
 }
 
@@ -1416,8 +1370,8 @@ pub(crate) fn open_pdf(path: &Path) -> NexusResult<Document> {
     let doc = Document::load(path)
         .map_err(|_| NexusError::Conversion("This PDF is damaged, or it is not a PDF.".into()))?;
     if doc.is_encrypted() {
-        return Err(NexusError::Validation(
-            "This PDF is protected with a password. Save a copy without it first.".into(),
+        return Err(NexusError::Auth(
+            "This PDF is locked with a password.".into(),
         ));
     }
     if doc.get_pages().is_empty() {
@@ -1444,7 +1398,7 @@ pub(crate) fn is_damaged(path: &Path) -> bool {
 }
 
 /// Text for a reader to show: plain, or UTF-16 as soon as one letter needs it.
-fn pdf_text(s: &str) -> Object {
+pub(crate) fn pdf_text(s: &str) -> Object {
     if s.is_ascii() {
         return Object::string_literal(s);
     }
@@ -1460,13 +1414,15 @@ pub(crate) fn winansi(text: &str) -> Option<Vec<u8>> {
 }
 
 /// The page as people see it: turned, and with its corner moved to zero.
-struct Frame {
-    seen_w: f32,
-    seen_h: f32,
-    matrix: String,
+pub(crate) struct Frame {
+    pub seen_w: f32,
+    pub seen_h: f32,
+    pub matrix: String,
+    /// The same as numbers: from what is seen to what is written.
+    pub m: [f32; 6],
 }
 
-fn page_frame(doc: &Document, page_id: ObjectId) -> Frame {
+pub(crate) fn page_frame(doc: &Document, page_id: ObjectId) -> Frame {
     let (x, y, w, h) = [&b"CropBox"[..], b"MediaBox"]
         .iter()
         .filter_map(|k| lookup_inherited(doc, page_id, k))
@@ -1481,6 +1437,7 @@ fn page_frame(doc: &Document, page_id: ObjectId) -> Frame {
     Frame {
         seen_w,
         seen_h,
+        m,
         matrix: m
             .iter()
             .map(|v| format!("{v:.2}"))
@@ -1489,7 +1446,7 @@ fn page_frame(doc: &Document, page_id: ObjectId) -> Frame {
     }
 }
 
-fn obj_as_f32(o: &Object) -> Option<f32> {
+pub(crate) fn obj_as_f32(o: &Object) -> Option<f32> {
     match o {
         Object::Real(r) => Some(*r as f32),
         Object::Integer(i) => Some(*i as f32),
@@ -1497,7 +1454,7 @@ fn obj_as_f32(o: &Object) -> Option<f32> {
     }
 }
 
-fn lookup_inherited<'a>(
+pub(crate) fn lookup_inherited<'a>(
     doc: &'a Document,
     mut dict_id: ObjectId,
     key: &[u8],
@@ -1999,7 +1956,7 @@ fn build_lossless_assembled_pdf(
 // WATERMARK GRAPHICS STREAM HELPERS
 // =============================================================================
 
-fn parse_hex_rgb_f32(hex: &str) -> (f32, f32, f32) {
+pub(crate) fn parse_hex_rgb_f32(hex: &str) -> (f32, f32, f32) {
     let clean = hex.trim().trim_start_matches('#');
     if clean.len() == 6 && clean.is_ascii() {
         let r = u8::from_str_radix(&clean[0..2], 16).unwrap_or(239) as f32 / 255.0;
@@ -2011,7 +1968,7 @@ fn parse_hex_rgb_f32(hex: &str) -> (f32, f32, f32) {
     }
 }
 
-fn escape_pdf_literal_text(raw: &str) -> String {
+pub(crate) fn escape_pdf_literal_text(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len() + 8);
     for b in winansi(raw).unwrap_or_default() {
         match b {
@@ -2291,6 +2248,72 @@ fn build_logo_watermark_ops(
     }
     ops.push_str("Q\n");
     ops
+}
+
+/// A picture as an object of the file, with what is see-through in it.
+pub(crate) fn picture_object(doc: &mut Document, img: &image::DynamicImage) -> NexusResult<ObjectId> {
+    let rgba = img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    let (mut rgb, mut alpha) = (Vec::with_capacity((w * h * 3) as usize), Vec::with_capacity((w * h) as usize));
+    for p in rgba.pixels() {
+        rgb.extend_from_slice(&p.0[..3]);
+        alpha.push(p[3]);
+    }
+    let pack = |raw: &[u8]| -> std::io::Result<Vec<u8>> {
+        let mut z = ZlibEncoder::new(Vec::new(), Compression::best());
+        z.write_all(raw)?;
+        z.finish()
+    };
+    let head = |space: &str| {
+        dictionary! {
+            "Type" => "XObject", "Subtype" => "Image", "Width" => i64::from(w), "Height" => i64::from(h),
+            "ColorSpace" => space, "BitsPerComponent" => 8, "Filter" => "FlateDecode",
+        }
+    };
+    let mut dict = head("DeviceRGB");
+    if alpha.iter().any(|a| *a < 255) {
+        let mask = doc.add_object(Stream::new(head("DeviceGray"), pack(&alpha)?).with_compression(false));
+        dict.set("SMask", mask);
+    }
+    Ok(doc.add_object(Stream::new(dict, pack(&rgb)?).with_compression(false)))
+}
+
+/// Puts what was drawn over (or under) a page, with the fonts and pictures it needs, without touching those of another page.
+pub(crate) fn draw_on_page(doc: &mut Document, page_id: ObjectId, needs: &[(&str, String, ObjectId)], ops: String) -> NexusResult<()> {
+    let own = |doc: &Document, o: Option<Object>| -> Dictionary {
+        match o {
+            Some(Object::Dictionary(d)) => d,
+            Some(Object::Reference(r)) => doc.get_dictionary(r).cloned().unwrap_or_default(),
+            _ => Dictionary::new(),
+        }
+    };
+    let mut res = own(doc, lookup_inherited(doc, page_id, b"Resources").cloned());
+    for (kind, name, id) in needs {
+        let mut d = own(doc, res.get(kind.as_bytes()).ok().cloned());
+        d.set(name.as_str(), *id);
+        res.set(*kind, d);
+    }
+    let before: Vec<Object> = match doc.get_dictionary(page_id).map_err(|e| NexusError::Conversion(e.to_string()))?.get(b"Contents").cloned() {
+        Ok(Object::Reference(c)) => match doc.get_object(c) {
+            Ok(Object::Array(a)) => a.clone(),
+            _ => vec![Object::Reference(c)],
+        },
+        Ok(Object::Array(a)) => a,
+        Ok(Object::Stream(s)) => vec![Object::Reference(doc.add_object(s))],
+        _ => vec![],
+    };
+    let mut z = ZlibEncoder::new(Vec::new(), Compression::best());
+    z.write_all(ops.as_bytes())?;
+    let new = doc.add_object(Stream::new(dictionary! { "Filter" => "FlateDecode" }, z.finish()?).with_compression(false));
+    // What the page itself changes (a turn, a colour) ends before ours begins.
+    let q = doc.add_object(Stream::new(dictionary! {}, b"q\n".to_vec()));
+    let mut all = vec![Object::Reference(q)];
+    all.extend(before);
+    all.push(Object::Reference(new));
+    let page = doc.get_dictionary_mut(page_id).map_err(|e| NexusError::Conversion(e.to_string()))?;
+    page.set("Resources", res);
+    page.set("Contents", Object::Array(all));
+    Ok(())
 }
 
 fn attach_watermark_to_page(

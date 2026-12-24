@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { PdfInspectResult } from '../../types/nexus';
-import { nexusRpc, stageWorkspaceFile } from '../../api/client';
+import { getFileUrl, nexusRpc, NexusRpcError, stageWorkspaceFile } from '../../api/client';
 import { loadPdfDocument, renderPdfPageThumbnail } from '../../utils/pdfRenderer';
 
 /** The pages of one file as small pictures, drawn one after the other on demand. */
@@ -47,9 +47,22 @@ let count = 0;
 /** Hands the file to the engine and reads what is in it. Throws the reason. */
 export async function openPdf(file: File, onShare?: (share: number) => void): Promise<PdfDoc> {
   const up = await stageWorkspaceFile(file, onShare);
-  const info = await nexusRpc<PdfInspectResult>('pdf_inspect', { staged_path: up.staged_path, display_name: file.name });
+  const read = (path: string) => nexusRpc<PdfInspectResult>('pdf_inspect', { staged_path: path, display_name: file.name });
+  let path = up.staged_path, art = file, info: PdfInspectResult;
+  try { info = await read(path); } catch (e) {
+    if (!(e instanceof NexusRpcError) || e.code !== 'AUTH_ERROR') throw e;
+    const { askPassword } = await import('./AskPassword');
+    for (let wrong = false; ; wrong = true) {
+      const password = await askPassword(file.name, wrong);
+      if (password === null) throw new Error(`${file.name} is locked with a password.`);
+      try { path = (await nexusRpc<{ staged_path: string }>('pdf_open_locked', { source_path: up.staged_path, password })).staged_path; break; }
+      catch (x) { if (!(x instanceof NexusRpcError) || x.code !== 'AUTH_ERROR') throw x; }
+    }
+    art = new File([await (await fetch(getFileUrl(path, true))).arrayBuffer()], file.name, { type: 'application/pdf' });
+    info = await read(path);
+  }
   count += 1;
-  return { id: `d${count}`, name: file.name, size: file.size, path: up.staged_path, info, art: new PageArt(file) };
+  return { id: `d${count}`, name: file.name, size: file.size, path, info, art: new PageArt(art) };
 }
 
 /** Width to height as it is seen, after the turn stored in the page. */

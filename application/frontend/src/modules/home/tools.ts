@@ -18,7 +18,7 @@ export const GROUPS: Tool[][] = [
   [
     { id: 'converter', label: 'Convert', hint: 'Video, audio, pictures, documents', icon: RefreshCw },
     { id: 'compressor', label: 'Compress', hint: 'Smaller files and ZIP archives', icon: Minimize2 },
-    { id: 'images-pdf', label: 'PDF', hint: 'Merge, split, shrink, clean', icon: Layers },
+    { id: 'images-pdf', label: 'PDF', hint: 'Sign, join, shrink, lock', icon: Layers },
     { id: 'imgworkshop', label: 'Images', hint: 'Cut out backgrounds, design posters', icon: WandSparkles },
     { id: 'qr', label: 'QR', hint: 'Create and scan codes', icon: QrCode },
   ],
