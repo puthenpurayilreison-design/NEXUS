@@ -1,5 +1,5 @@
 /** File Converter page: choose files, choose what each becomes, convert. Shared parts are in modules/files/. */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHead } from '../components/PageHead';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown, ArrowRight, ArrowUp, Files, Scissors, SlidersHorizontal, Sparkles, SquareStack } from 'lucide-react';
@@ -107,7 +107,13 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
     setKeep(settings.preserve_metadata);
   }, [settings.default_conversion_quality, settings.preserve_metadata]);
 
-  const add = useCallback((list: Incoming[]) => bench.add(list, (ext) => firstTarget(ext, known)), []);
+  /** Asked for before there was a file: "take the sound out" holds for the films that come next. */
+  const wish = useRef<string | null>(null);
+  const add = useCallback((list: Incoming[]) => {
+    const to = wish.current;
+    wish.current = null;
+    bench.add(list, (ext) => (to && known && targetsFor(ext, known).some((g) => g.formats.includes(to)) ? to : firstTarget(ext, known)));
+  }, []);
   // Files that arrived before the list of formats did.
   useEffect(() => {
     if (!matrix) return;
@@ -115,7 +121,10 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
   }, [matrix, held]);
 
   useHandoff('converter', (h) => {
-    if (!h.files?.length) return;
+    if (!h.files?.length) {
+      wish.current = h.intent ?? null;
+      return;
+    }
     const list = asList(h.files);
     // "Take out the sound": what it becomes is already chosen.
     if (h.intent) bench.add(list, () => h.intent!);

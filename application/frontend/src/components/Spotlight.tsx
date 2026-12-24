@@ -4,6 +4,7 @@ import type { GlobalSearchHit, ModuleId } from '../types/nexus';
 import { copyTextToClipboard, nexusRpc } from '../api/client';
 import { handOff } from '../utils/handoff';
 import { fits, lately, measure, said, sum } from '../utils/ask';
+import { deedsFor } from '../utils/deeds';
 import { quick } from '../modules/count/quick';
 import { COUNTS_CHANGED, dayText, emptyPlan, type Count } from '../modules/count/model';
 import { GlassModal } from './GlassUI';
@@ -153,6 +154,13 @@ export const Spotlight: React.FC<{
       return fit || (hits.some((h) => h.kind === 'Navigation' && h.module === p.id) ? 1 : 0);
     };
     const last = q ? [] : lately();
+    // "firmare un pdf" is a thing to do, "pdf" is a place: then the place comes first.
+    const place = Boolean(q) && pages.some((p) => score(p) >= 4);
+    const deeds = () => deedsFor(q).forEach((x) => {
+      const Icon = pages.find((p) => p.id === x.module)?.icon ?? Sparkles;
+      out.push({ key: `deed-${x.id}`, title: x.title, subtitle: x.note, group: 'Do it now', icon: <Icon className="w-4 h-4" />, run: done(() => { handOff({ module: x.module, intent: x.intent }); onOpenPage(x.module); }) });
+    });
+    if (!place) deeds();
     [...last.flatMap((id) => pages.filter((p) => p.id === id)), ...pages.filter((p) => !last.includes(p.id))]
       .map((p) => ({ p, s: score(p) }))
       .filter((x) => x.s > 0)
@@ -168,6 +176,7 @@ export const Spotlight: React.FC<{
           run: done(() => onOpenPage(p.id)),
         });
       });
+    if (place) deeds();
     hits
       .filter((h) => h.kind !== 'Navigation')
       .forEach((h) => {

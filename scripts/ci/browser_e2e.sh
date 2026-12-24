@@ -179,6 +179,7 @@ run_suite menu 90 1
 run_suite drops 200 1
 start_host 4173 "$QA/d-next"
 run_suite next 500 1
+run_suite deeds 400 1
 start_host 4173 "$QA/d-documents"
 export NEXUS_DATA_DIR="$QA/d-documents"
 run_suite documents 400 1

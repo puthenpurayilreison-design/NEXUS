@@ -125,7 +125,11 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
     bench.add(list);
   }, []);
   useHandoff('compressor', (h) => {
-    if (!h.files?.length) return;
+    if (!h.files?.length) {
+      if (h.intent === 'zip') setWay('zip_bundle');
+      if (h.intent === 'fit') { setWay('files'); setPreset('fit'); }
+      return;
+    }
     const list = asList(h.files), tops = new Set(list.map((i) => (i.rel.includes('/') ? i.rel.split('/')[0] : '')));
     add(list, tops.size === 1 ? [...tops][0] || null : null);
     if (h.intent === 'zip') setWay('zip_bundle');

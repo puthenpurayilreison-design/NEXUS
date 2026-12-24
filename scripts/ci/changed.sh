@@ -26,6 +26,7 @@ while read -r f; do
     */unpack.rs|*/unpack/*|*/files/Unpack.tsx|*/utils/archives.ts|qa/unpack.mjs) case "$f" in *.rs) RUST=yes;; esac; add compressor "unpack files_real odd";;
     */power.rs|*/given.rs|*/clipboard.rs|*/play.rs|*/hotkey.rs|*/win32_around.rs|*/utils/around.ts|*/utils/given.ts|*/utils/offer.ts|*/utils/places.ts|*/state/power.ts|*WhenDone.tsx|*DropAnywhere.tsx|*/settings/Outside.tsx|qa/around.mjs) case "$f" in *.rs) RUST=yes;; esac; add "home settings" "around drops next";;
     */copies.rs|*/copies/*|*/settings/Copies.tsx|*/utils/restart.ts|qa/copies.mjs) case "$f" in *.rs) RUST=yes;; esac; add settings "copies vault_real";;
+    */utils/deeds.ts|*Spotlight.tsx|qa/deeds.mjs) add "home settings" "deeds next";;
     */screens.rs|*SmoothTest.tsx|*/utils/smooth.ts|*/settings/Smooth.tsx|*/smooth.css|qa/smooth.mjs) case "$f" in *.rs) RUST=yes;; esac; add settings smooth;;
     */inspect/*|scripts/ai/*|qa/table.mjs|qa/files.mjs|qa/mock_map.mjs|qa/demo_security.*|*/security-table.css|*assets/world.json|*assets/cities.json) case "$f" in */inspect/*) RUST=yes;; esac; add security "table security odd";;
     */live.rs|*/live_record.rs|*modules/live/*|*NexusLive.tsx|*/live-dock.css|qa/live.mjs|qa/mock_tv.mjs) case "$f" in *.rs) RUST=yes;; esac; add live "live pages";;
