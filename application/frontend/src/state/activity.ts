@@ -5,7 +5,7 @@ import type { ModuleId } from '../types/nexus';
 /** One thing NEXUS is working on, whatever module started it. */
 export interface ActivityItem {
   id: string;
-  module: Extract<ModuleId, 'transfers' | 'media' | 'downloads' | 'converter' | 'compressor' | 'cleaner'>;
+  module: Extract<ModuleId, 'transfers' | 'media' | 'downloads' | 'converter' | 'compressor' | 'cleaner' | 'live' | 'ai'>;
   title: string;
   status: 'running' | 'waiting' | 'paused';
   phase: string | null;
@@ -150,6 +150,7 @@ export async function cancelActivity(item: ActivityItem): Promise<void> {
     compressor: 'compressor_cancel',
     cleaner: null,
     live: 'live_record_stop',
+    ai: 'study_stop',
   }[item.module];
   if (cmd) await nexusRpc(cmd, { id: item.id });
   pokeActivity();
@@ -157,6 +158,7 @@ export async function cancelActivity(item: ActivityItem): Promise<void> {
 
 const PHASE: Record<string, string> = {
   uploading: 'Uploading',
+  asking: 'Making questions',
   waiting: 'Waiting for its turn',
   reading: 'Reading the link',
   connecting: 'Connecting',

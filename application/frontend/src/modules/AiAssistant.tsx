@@ -11,7 +11,7 @@ import { Showcase } from '../components/Showcase';
 import { BinaryScene, CalcScene, CodeScene, WavesScene } from '../components/showcaseScenes';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowUp, Bot, Check, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, PanelLeft, PenLine, Pencil, Pin, Plus, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, X, Zap, KeyRound,
+  ArrowUp, Bot, Check, FileType, GraduationCap, MessageCircle, Volume2, VolumeX, ChevronDown, CircleAlert, CircleCheck, Copy, Download, FileText, HardDriveDownload, ImagePlus, PanelLeft, PenLine, Pencil, Pin, Plus, PowerOff, RotateCcw, Search, SlidersHorizontal, Square, Trash2, X, Zap, KeyRound,
 } from 'lucide-react';
 import {
   AiAttachment,
@@ -22,7 +22,7 @@ import {
   OmniToolOutput,
   OmniToolTrace,
 } from '../types/nexus';
-import { formatBytes, nexusRpc, openExternalUrl } from '../api/client';
+import { formatBytes, nexusRpc, openExternalUrl, revealOutputFile } from '../api/client';
 import {
   isDeterministicLocalQuery,
   LiveOmniExecution,
@@ -37,6 +37,14 @@ import { Group, Pick, Row, SwitchRow } from '../components/Rows';
 import { NexusSlider } from '../components/NexusSlider';
 import { AiMarkdown } from '../components/AiMarkdown';
 import { LANG } from '../utils/lang';
+import '../styles/study.css';
+import { hush, speak, useSpeaking } from '../utils/speak';
+import { ChatHits } from './study/ChatHits';
+import type { Start } from './study/NewSet';
+
+const Study = React.lazy(() => import('./study/Study').then((m) => ({ default: m.Study })));
+/** Chat or Study, the one that was open last. */
+let lastPart: 'chat' | 'study' = 'chat';
 
 interface Props {
   settings: AppSettings;
@@ -149,10 +157,19 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     return () => window.removeEventListener('keydown', key);
   }, [listOpen]);
   const [convSearch, setConvSearch] = useState('');
+  const [part, setPartNow] = useState(lastPart);
+  const setPart = useCallback((p: 'chat' | 'study') => { lastPart = p; hush(); setPartNow(p); }, []);
+  const [studyStart, setStudyStart] = useState<Start | null>(null);
+  const spoken = useSpeaking();
+  useEffect(() => hush, []);
+  /** The message a search led to: shown, and lit for a moment. */
+  const [found, setFound] = useState<string | null>(null);
   const [humanize,setHumanize] = useState<string|null>(null);
   /** A question written on Home: a chat of its own, sent as soon as a model can answer. */
   const asked = useRef<string | null>(null);
   useHandoff('ai', (h) => {
+    if (h.intent === 'study') { setPart('study'); if (h.text || h.files?.length) setStudyStart({ text: h.text, files: h.files }); return; }
+    setPart('chat');
     if (h.intent === 'humanize') setHumanize('');
     if (!h.text) return;
     asked.current = h.intent === 'ask' ? h.text : null;
@@ -359,6 +376,15 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     if (!stickToBottomRef.current) return;
     el.scrollTop = el.scrollHeight;
   }, [messages, ai.generating, ai.liveExecution]);
+  useEffect(() => {
+    if (!found) return undefined;
+    const it = viewportRef.current?.querySelector(`[data-message="${found}"]`);
+    if (!it) return undefined;
+    stickToBottomRef.current = false;
+    it.scrollIntoView({ block: 'center' });
+    const t = window.setTimeout(() => setFound(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [found, messages]);
 
   const handleViewportScroll = () => {
     const el = viewportRef.current;
@@ -414,6 +440,11 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     }
   };
 
+  const saveAs = (format: 'docx' | 'pdf') => {
+    const c = ai.activeConversation;
+    if (!c) return;
+    void nexusRpc<{ path: string; note: string | null }>('ai_save', { id: c.id, format }).then((r) => { notify(r.note ?? 'Saved in Downloads › NEXUS Chats.', 'success'); void revealOutputFile(r.path); }).catch(fail);
+  };
   const handleExportMarkdown = () => {
     const conv = ai.activeConversation;
     if (!conv || conv.messages.length === 0) return;
@@ -466,6 +497,30 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   const time = (iso: string) => new Date(iso).toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit' });
   const tool = (label: string, icon: React.ReactNode, run: () => void, testId?: string) => <button type="button" className="nx-icon-btn" aria-label={label} title={label} data-testid={testId} onClick={run}>{icon}</button>;
   const pull = ai.pullState;
+  const aloud = (m: AiChatMessage) => tool(spoken === m.id ? 'Stop reading' : 'Read aloud', spoken === m.id ? <VolumeX size={15} /> : <Volume2 size={15} />, () => void speak(m.id, m.content).then((why) => { if (why) notify(why, 'info'); }), 'ai-msg-aloud');
+  const parts = (
+    <SegmentedGlassBar<'chat' | 'study'> ariaLabel="Part of NEXUS AI" size="sm" className="ai-parts" value={part} onChange={setPart} options={[{ id: 'chat', label: 'Chat', title: 'Chat', icon: <MessageCircle size={14} />, testId: 'ai-part-chat' }, { id: 'study', label: 'Study', title: 'Study', icon: <GraduationCap size={15} />, testId: 'ai-part-study' }]} />
+  );
+  if (part === 'study') {
+    return (
+      <div data-testid="ai-module" className="fw ai-page" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const files = Array.from(e.dataTransfer.files); if (files.length) setStudyStart({ files }); }}>
+        <section className="nx-card ai-work ai-solo">
+          <div className="ai-main">
+            <React.Suspense fallback={<div className="sy-wait"><Busy size={20} /></div>}>
+              <Study
+                head={(title, right) => <header className="sy-top"><div>{title}</div>{parts}{right}</header>}
+                model={apiChoice ? `${apiChoice.model.split('/').pop()} (${apiChoice.provider_name})` : selectedModel ? MODELS.find((x) => x.id === selectedModel.name)?.name ?? selectedModel.name : null}
+                start={studyStart}
+                onStarted={() => setStudyStart(null)}
+                notify={notify}
+                onChat={(text) => { setPart('chat'); void nexusAiStore.startNewConversation().then(() => { nexusAiStore.setComposerText(`${text}\n\n`); composerRef.current?.focus(); }); }}
+              />
+            </React.Suspense>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -512,7 +567,8 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                   )];
                 })}
               </AnimatePresence>
-              {filteredConversations.length === 0 && <li className="vt-none">{convSearch.trim() ? 'Nothing matches.' : 'Your conversations appear here.'}</li>}
+              {filteredConversations.length === 0 && !convSearch.trim() && <li className="vt-none">Your conversations appear here.</li>}
+              <ChatHits q={convSearch} onOpen={(c, m) => { stickToBottomRef.current = false; nexusAiStore.selectConversation(c).then(() => setFound(m)).catch(fail); if (listOver()) setListOpen(false); }} />
             </ul>
           </div>
         </aside>
@@ -539,6 +595,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                 )}
               </div>
             </div>
+            {parts}
             <button type="button" className="nx-icon-btn" aria-label="New conversation" title="New conversation" data-testid="ai-new-chat-btn" onClick={() => { void nexusAiStore.startNewConversation(); composerRef.current?.focus(); }}><PenLine size={18} /></button>
             <ActionMenu
               label="More for NEXUS AI"
@@ -552,7 +609,12 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                 ...(selectedModel && !ai.generating ? [selectedModel.loaded
                   ? { id: 'free', label: 'Free the memory', icon: PowerOff, apart: true, run: () => void nexusAiStore.unloadSelectedModel().then(() => notify('The model left the memory.', 'success')).catch(fail) }
                   : { id: 'load', label: 'Prepare the model', icon: Zap, apart: true, run: () => void nexusAiStore.loadSelectedModel().then(() => notify('The model is ready.', 'success')).catch(fail) }] : []),
-                ...(messages.length ? [{ id: 'save', label: 'Save this conversation', icon: Download, run: handleExportMarkdown }] : []),
+                ...(messages.length ? [
+                  { id: 'word', label: 'Save as Word', icon: FileType, apart: true, run: () => saveAs('docx') },
+                  { id: 'pdf', label: 'Save as PDF', icon: FileText, run: () => saveAs('pdf') },
+                  { id: 'save', label: 'Save as text', icon: Download, run: handleExportMarkdown },
+                  { id: 'study', label: 'Make questions from it', icon: GraduationCap, run: () => { setStudyStart({ title: conv?.title, text: messages.filter((m) => m.role === 'assistant').map((m) => m.content.trim()).filter(Boolean).join('\n\n') }); setPart('study'); } },
+                ] : []),
               ]}
             />
           </header>
@@ -591,7 +653,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                   const busy = m.status === 'generating';
                   if (m.role === 'user') {
                     return (
-                      <motion.article key={m.id} data-testid="ai-msg-user" className="ai-mine" initial={still || Date.now() - new Date(m.created_at).getTime() > 4000 ? false : { opacity: 0, y: 26, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', ...SPRING.quick }}>
+                      <motion.article key={m.id} data-testid="ai-msg-user" data-message={m.id} data-found={found === m.id || undefined} className="ai-mine" initial={still || Date.now() - new Date(m.created_at).getTime() > 4000 ? false : { opacity: 0, y: 26, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', ...SPRING.quick }}>
                         {m.attachments.length > 0 && (
                           <div className="ai-with">
                             {m.attachments.map((a) => a.kind === 'image' && a.preview_data_url
@@ -623,7 +685,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                     );
                   }
                   return (
-                    <article key={m.id} data-testid="ai-msg-assistant" className="ai-theirs" data-busy={busy || undefined}>
+                    <article key={m.id} data-testid="ai-msg-assistant" data-message={m.id} data-found={found === m.id || undefined} className="ai-theirs" data-busy={busy || undefined}>
                       <Thoughts text={m.thinking} busy={busy && !m.content.trim()} ms={m.metadata?.ttft_ms} />
                       {busy && !m.content && !m.thinking && <span role="status" aria-label="Working on the answer"><AiOrb busy size={34} /></span>}
                       {m.content && (
@@ -637,6 +699,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
                         <footer>
                           {m.content.trim() && tool('Humanize', <PenLine size={15}/>, ()=>setHumanize(m.content), 'ai-msg-humanize')}
                           {tool('Copy', copiedMsgId === m.id ? <Check size={15} /> : <Copy size={15} />, () => copyMsg(m), 'ai-msg-copy-btn')}
+                          {m.content.trim() && aloud(m)}
                           {!ai.generating && tool('Answer again', <RotateCcw size={15} />, () => void nexusAiStore.regenerateMessage(m.id).catch(fail), 'ai-msg-regenerate-btn')}
                           {!ai.generating && tool('Delete', <Trash2 size={15} />, () => void nexusAiStore.deleteMessage(m.conversation_id, m.id).catch(fail), 'ai-msg-delete-btn')}
                           {!ai.generating && (m.status === 'cancelled' || m.status === 'interrupted') && m.content.trim() && <button type="button" className="rw-btn" data-testid="ai-msg-continue-btn" onClick={() => void nexusAiStore.continueMessage(m.id).catch(fail)}>Go on from here</button>}

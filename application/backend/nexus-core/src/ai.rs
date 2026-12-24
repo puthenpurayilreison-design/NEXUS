@@ -767,6 +767,66 @@ impl Drop for ActiveStreamDropGuard {
     }
 }
 
+/// About 160 letters around the first word that was looked for, and where the words are in them.
+fn excerpt(content: &str, words: &[String]) -> Option<(String, Vec<(usize, usize)>)> {
+    // Without the signs of Markdown: `|---|` says nothing.
+    let flat: Vec<char> = content
+        .split_whitespace()
+        .map(|w| w.trim_matches(['*', '`', '#', '|', '>']))
+        .filter(|w| !w.is_empty() && !w.chars().all(|c| matches!(c, '-' | ':' | '|')))
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .filter(|c| !matches!(c, '*' | '`'))
+        .collect();
+    // One letter stays one letter, so that the places are the same in both.
+    let low: Vec<char> = flat.iter().map(|c| crate::study::fold(&c.to_string()).chars().next().unwrap_or(' ')).collect();
+    let find = |w: &[char], from: usize| (from..=low.len().checked_sub(w.len())?).find(|i| low[*i..*i + w.len()] == *w);
+    let words: Vec<Vec<char>> = words.iter().map(|w| w.chars().collect()).collect();
+    let mut first = usize::MAX;
+    for w in &words {
+        first = first.min(find(w, 0)?);
+    }
+    let from = first.saturating_sub(48);
+    // Not in the middle of a word.
+    let from = if from == 0 { 0 } else { (from..first).find(|i| flat[*i] == ' ').map_or(first, |i| i + 1) };
+    let to = (from + 170).min(flat.len());
+    let mut marks: Vec<(usize, usize)> = vec![];
+    for w in &words {
+        let mut at = from;
+        while let Some(i) = find(w, at).filter(|i| i + w.len() <= to) {
+            marks.push((i - from, i - from + w.len()));
+            at = i + w.len();
+        }
+    }
+    marks.sort_unstable();
+    marks.dedup_by(|b, a| b.0 < a.1);
+    let more = usize::from(from > 0);
+    let line = format!("{}{}{}", if from > 0 { "…" } else { "" }, flat[from..to].iter().collect::<String>(), if to < flat.len() { "…" } else { "" });
+    Some((line, marks.into_iter().map(|(a, b)| (a + more, b + more)).collect()))
+}
+
+/// A conversation as a Word file, a PDF or plain text with signs (Markdown), without the thoughts of the model.
+pub fn save_conversation(conv: &AiConversationDetail, format: &str, dir: &Path) -> NexusResult<Value> {
+    if !["docx", "pdf", "md"].contains(&format) {
+        return Err(NexusError::Validation("Save it as Word, PDF or text.".into()));
+    }
+    let day = |s: &str| chrono::DateTime::parse_from_rfc3339(s).map(|d| d.with_timezone(&chrono::Local).format("%d/%m/%Y, %H:%M").to_string()).unwrap_or_default();
+    let mut text = format!("# {}\n\n{}\n\n", conv.title, day(&conv.created_at));
+    for m in conv.messages.iter().filter(|m| m.role != "system" && !(m.content.trim().is_empty() && m.attachments.is_empty())) {
+        let who = if m.role == "user" { "You".to_string() } else { m.model.rsplit([':', '/']).next().filter(|s| s.len() > 3).map_or("NEXUS AI".into(), |_| format!("NEXUS AI ({})", m.model.trim_start_matches("api:"))) };
+        text += &format!("---\n\n**{who}**\n\n");
+        for a in &m.attachments {
+            text += &format!("- {}\n", a.filename);
+        }
+        text += &format!("\n{}\n\n", m.content.trim());
+    }
+    std::fs::create_dir_all(dir)?;
+    let to = crate::names::free(dir, &format!("{}.{format}", crate::names::safe(&conv.title, 80).unwrap_or_else(|| "Conversation".into())));
+    let note = crate::pages::save(&conv.title, &text, format, &to)?;
+    Ok(serde_json::json!({ "path": to, "note": note }))
+}
+
 #[derive(Clone)]
 pub struct AiManager {
     db: Database,
@@ -1473,6 +1533,36 @@ impl AiManager {
                 list.push(r?);
             }
             Ok(list)
+        })
+    }
+
+    /// Every word of `q` in the same message, newest first, capitals and accents aside. A phrase in quotes as it is.
+    pub fn search(&self, q: &str) -> NexusResult<Value> {
+        let want = crate::study::fold(q);
+        let words: Vec<String> = match want.trim().strip_prefix('"').and_then(|w| w.strip_suffix('"')) {
+            Some(whole) => vec![whole.trim().to_string()],
+            None => want.split_whitespace().map(str::to_string).collect(),
+        };
+        let words: Vec<String> = words.into_iter().filter(|w| w.chars().count() >= 2).take(8).collect();
+        if words.is_empty() {
+            return Ok(serde_json::json!([]));
+        }
+        self.db.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT m.id, m.conversation_id, c.title, m.role, m.content, m.created_at FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id
+                 WHERE m.role != 'system' AND m.content != '' ORDER BY m.created_at DESC",
+            )?;
+            let mut rows = stmt.query([])?;
+            let mut out = Vec::new();
+            while let Some(r) = rows.next()? {
+                let content: String = r.get(4)?;
+                let Some((line, marks)) = excerpt(&content, &words) else { continue };
+                out.push(serde_json::json!({ "message_id": r.get::<_, String>(0)?, "conversation_id": r.get::<_, String>(1)?, "title": r.get::<_, String>(2)?, "role": r.get::<_, String>(3)?, "at": r.get::<_, String>(5)?, "line": line, "marks": marks }));
+                if out.len() >= 60 {
+                    break;
+                }
+            }
+            Ok(Value::Array(out))
         })
     }
 
@@ -5184,5 +5274,37 @@ mod tests {
                     .as_deref()
                     .is_some_and(|e| e.contains("length limit"))
         }));
+    }
+
+    #[test]
+    fn words_are_found_inside_a_message() {
+        let text = "## Il pallet\n\nÈ una **piattaforma** su cui si appoggia la merce.\n\n| Tipo | Misura |\n|---|---|\n| EUR | 800 × 1200 mm |";
+        let (line, marks) = excerpt(text, &["piattaforma".into(), "merce".into()]).unwrap();
+        assert_eq!(line, "Il pallet È una piattaforma su cui si appoggia la merce. Tipo Misura EUR 800 × 1200 mm");
+        let c: Vec<char> = line.chars().collect();
+        assert_eq!(marks.iter().map(|(a, b)| c[*a..*b].iter().collect::<String>()).collect::<Vec<_>>(), ["piattaforma", "merce"]);
+        // Accents and capitals do not matter, but every word has to be there.
+        assert!(excerpt("Perché CITTÀ", &["perche".into(), "citta".into()]).is_some() && excerpt(text, &["pallet".into(), "nave".into()]).is_none());
+        let long = format!("{} ecco lo scaffale {}", "parola ".repeat(200), "altro ".repeat(200));
+        let (line, marks) = excerpt(&long, &["scaffale".into()]).unwrap();
+        assert!(line.starts_with('…') && line.ends_with('…') && line.chars().count() < 190);
+        assert_eq!(line.chars().skip(marks[0].0).take(marks[0].1 - marks[0].0).collect::<String>(), "scaffale");
+    }
+
+    #[test]
+    fn a_conversation_becomes_a_file() {
+        let d = tempfile::tempdir().unwrap();
+        let say = |role: &str, content: &str| -> AiChatMessage { serde_json::from_value(serde_json::json!({"id": role, "conversation_id": "c", "seq": 1, "role": role, "content": content, "thinking": "SEGRETO", "model": "qwen3.5:9b", "attachments": [], "stats": null, "metadata": null, "status": "completed", "error_msg": null, "created_at": "2026-12-24T06:00:00Z"})).unwrap() };
+        let conv = AiConversationDetail { id: "c".into(), title: "Pallet: misure?".into(), model: "x".into(), system_prompt: String::new(), pinned: false, created_at: "2026-12-24T06:00:00Z".into(), updated_at: "2026-12-24T06:00:00Z".into(), messages: vec![say("user", "Quanto misura?"), say("assistant", "**800 × 1200 mm**")] };
+        for f in ["docx", "pdf", "md"] {
+            let r = save_conversation(&conv, f, d.path()).unwrap();
+            let p = r["path"].as_str().unwrap();
+            assert!(std::fs::metadata(p).unwrap().len() > 100, "{p}");
+            if f != "pdf" {
+                let t = if f == "md" { std::fs::read_to_string(p).unwrap() } else { crate::documents::read(Path::new(p), "docx").unwrap().to_text() };
+                assert!(t.contains("800 × 1200 mm") && t.contains("Quanto misura?") && !t.contains("SEGRETO"), "{t}");
+            }
+        }
+        assert!(save_conversation(&conv, "exe", d.path()).is_err());
     }
 }

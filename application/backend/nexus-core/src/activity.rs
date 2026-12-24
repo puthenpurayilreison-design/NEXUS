@@ -141,6 +141,20 @@ impl NexusEngine {
             });
         }
 
+        for (id, title, share, since) in self.study.making() {
+            out.push(ActivityItem {
+                id,
+                module: "ai",
+                title,
+                status: "running",
+                phase: Some("asking".into()),
+                progress_pct: Some(share * 100.0),
+                started_at: since,
+                can_cancel: true,
+                ..Default::default()
+            });
+        }
+
         // Steps that belong to a media job are already part of its row.
         let owned = self.media.owned_job_ids();
 
@@ -262,7 +276,15 @@ impl NexusEngine {
     /// How the jobs a client was following have ended. Rows that are still
     /// running are left out.
     pub fn settled(&self, ids: &[String]) -> NexusResult<Vec<SettledItem>> {
-        const SOURCES: [(&str, &str); 5] = [
+        const SOURCES: [(&str, &str); 7] = [
+            (
+                "live",
+                "SELECT COALESCE(json_extract(data_json, '$.title'), json_extract(data_json, '$.channel')), CASE json_extract(data_json, '$.state') WHEN 'done' THEN 'completed' ELSE json_extract(data_json, '$.state') END, json_extract(data_json, '$.note') FROM live_recordings WHERE id = ?1",
+            ),
+            (
+                "ai",
+                "SELECT title, CASE state WHEN 'ready' THEN 'completed' WHEN 'stopped' THEN CASE WHEN said IS NULL THEN 'cancelled' ELSE 'failed' END ELSE state END, said FROM study_sets WHERE id = ?1",
+            ),
             (
                 "transfers",
                 "SELECT name, CASE status WHEN 'ready' THEN 'completed' ELSE status END, error FROM transfers WHERE id=?1",

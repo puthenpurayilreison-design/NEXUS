@@ -1,6 +1,6 @@
 /** Everything that can lie on Home: what it is called, the sizes it can have, how much it matters, and who draws it. */
 import React from 'react';
-import { Activity, AppWindow, BatteryFull, Bot, CalendarClock, CalendarDays, CalendarHeart, Clock3, CloudSun, Earth, FileClock, Gauge, HardDrive, Hourglass, Images, LayoutGrid, ListTodo, Lock, Mail, Palette, School, Sparkles, StickyNote, Timer, TimerReset, TrendingUp, Wifi, Loader } from 'lucide-react';
+import { Activity, AppWindow, BatteryFull, Bot, CalendarClock, CalendarDays, CalendarHeart, Clock3, CloudSun, Earth, FileClock, Gauge, GraduationCap, HardDrive, Hourglass, Images, LayoutGrid, ListTodo, Lock, Mail, Palette, School, Sparkles, StickyNote, Timer, TimerReset, TrendingUp, Wifi, Loader } from 'lucide-react';
 import { lastOverview } from '../../state/overview';
 import { FINE } from './grid';
 import { BatteryFace, CleanerFace, MetricFace, NetworkFace, ProcessesFace, StorageFace } from './faces/Computer';
@@ -8,7 +8,7 @@ import { ListFace, NextFace, RingFace } from './faces/Count';
 import type { FaceProps, Icon } from './faces/parts';
 import { ClockFace, FocusFace, MonthFace, ProgressFace, TimetableFace, WorldFace } from './faces/Time';
 import { WeatherFace } from './faces/Weather';
-import { AskFace, MailFace, NoteFace, PhotoFace, TodoFace, ToolsFace } from './faces/Yours';
+import { AskFace, MailFace, NoteFace, PhotoFace, StudyFace, TodoFace, ToolsFace } from './faces/Yours';
 
 export const TOPICS = ['Time', 'Yours', 'This computer', 'Tools', 'Files'] as const;
 type Box = [number, number];
@@ -65,6 +65,7 @@ export const KINDS: Kind[] = [
   k('tools', 'Your tools', 3, AppWindow, 'One tool as a large button, or a few together.', WI, { face: ToolsFace, asks: true, least: [2, 4], most: [12, 24], weight: 56, give: 5 }),
   k('quick_launch', 'All tools', 3, LayoutGrid, 'Every tool, one tap away.', [12, 7], { own: true, least: [6, 5], most: [12, 40], sizes: [[8, 12], [10, 12], [12, 7]], weight: 48, give: 2 }),
   k('ask', 'Ask the AI', 3, Bot, 'A question, answered on the AI page.', [6, 5], { face: AskFace, least: [3, 5], most: [12, 10], sizes: [[4, 5], [6, 5], [12, 5]], weight: 52, give: 3 }),
+  k('study', 'Study', 3, GraduationCap, 'The questions to go over today, and how many days are left before a test.', SM, { face: StudyFace, sizes: [SM, WI, LA], least: [2, 6], most: [8, 24], weight: 55, give: 5 }),
   k('vault', 'Private Vault', 3, Lock, 'Whether it is locked, and what is inside.', [6, 8], { own: true, least: [3, 5], most: [12, 40], sizes: [[4, 8], [6, 8], [12, 6]], weight: 34, give: 5 }),
   k('mail', 'Temp Mail', 3, Mail, 'Your throwaway address, and what has arrived.', WI, { face: MailFace, least: [3, 7], most: [8, 24], weight: 26, give: 8 }),
   k('downloads', 'In progress', 4, Loader, 'What NEXUS is working on.', [6, 8], { own: true, least: [4, 6], most: [12, 60], sizes: [[4, 8], [6, 8], [12, 8]], weight: 57, give: 6 }),

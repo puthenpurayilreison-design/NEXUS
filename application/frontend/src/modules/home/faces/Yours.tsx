@@ -1,6 +1,6 @@
 /** Widgets of your own things: a note, things to do, pictures, the tools you choose, a question for the AI, the throwaway mailbox. */
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Bot, Check, Copy, ImagePlus, ListTodo, Mail, Plus, StickyNote, X } from 'lucide-react';
+import { ArrowUp, Bot, Check, Copy, GraduationCap, ImagePlus, ListTodo, Mail, Plus, StickyNote, X } from 'lucide-react';
 import { copyTextToClipboard, getFileUrl, nexusRpc, stageWorkspaceFile } from '../../../api/client';
 import type { ModuleId, TempMailStateSnapshot } from '../../../types/nexus';
 import { handOff } from '../../../utils/handoff';
@@ -150,6 +150,32 @@ export const AskFace: React.FC<FaceProps> = ({ go }) => {
     <div className="hx hx-ask">
       <Top icon={Bot}>NEXUS AI</Top>
       <form onSubmit={ask}><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask something" aria-label="Ask NEXUS AI" data-testid="home-ask" autoComplete="off" /><button type="submit" className="hx-round" data-main disabled={!text.trim()} aria-label="Ask"><ArrowUp size={16} /></button></form>
+    </div>
+  );
+};
+
+/* ---------------------------------------------------------------- questions to go over */
+
+interface StudyDay { due: number; fresh: number; answered: number; days: number; sets: number; tests: { id: string; title: string; exam: string; known: number }[] }
+export const StudyFace: React.FC<FaceProps> = ({ go, w, h }) => {
+  const [s, setS] = useState<StudyDay | null | undefined>(undefined);
+  useEffect(() => {
+    let here = true;
+    const look = () => { if (!document.hidden) nexusRpc<StudyDay>('study_today').then((v) => here && setS(v), () => here && setS((o) => o ?? null)); };
+    look();
+    const t = window.setInterval(look, 60_000);
+    document.addEventListener('visibilitychange', look);
+    return () => { here = false; window.clearInterval(t); document.removeEventListener('visibilitychange', look); };
+  }, []);
+  const open = () => { handOff({ module: 'ai', intent: 'study' }); go('ai'); };
+  if (s === undefined) return <div className="hx" />;
+  if (!s?.sets) return <Blank icon={GraduationCap} title="Your notes, as questions" text="One at a time, again on the right days" act="Make some" onAct={open} />;
+  const n = s.due || s.fresh, tests = [...s.tests].sort((a, b) => a.exam.localeCompare(b.exam));
+  return (
+    <div className="hx hx-study">
+      <Top icon={GraduationCap} right={s.days > 1 ? <b title="Days in a row">{s.days}</b> : undefined}>Study</Top>
+      <button type="button" onClick={open} data-testid="home-study"><strong className="hx-big">{n}</strong><small>{s.due ? `${n === 1 ? 'question' : 'questions'} to go over` : s.fresh ? `new ${n === 1 ? 'question' : 'questions'}` : 'Nothing waits today'}</small></button>
+      {(w >= 4 || h >= 12) && tests.length > 0 && <ul>{tests.slice(0, h >= 12 ? 4 : 2).map((x) => <li key={x.id}><span>{x.title}</span><small data-late={near(x.exam).late || undefined}>{near(x.exam).text}, {Math.round(x.known * 100)}%</small></li>)}</ul>}
     </div>
   );
 };

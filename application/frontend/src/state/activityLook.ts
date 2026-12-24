@@ -1,9 +1,9 @@
-import { ArrowDownToLine, Globe, Minimize2, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowDownToLine, Bot, Globe, Minimize2, RefreshCw, Sparkles, Tv } from 'lucide-react';
 import type React from 'react';
 import { formatEta, formatSpeed } from '../api/client';
 import { phaseLabel, type ActivityItem } from './activity';
 
-const ICON: Record<ActivityItem['module'], React.FC<{ className?: string }>> = { transfers: ArrowDownToLine, media: Globe, downloads: ArrowDownToLine, converter: RefreshCw, compressor: Minimize2, cleaner: Sparkles };
+const ICON: Record<ActivityItem['module'], React.FC<{ className?: string }>> = { transfers: ArrowDownToLine, media: Globe, downloads: ArrowDownToLine, converter: RefreshCw, compressor: Minimize2, cleaner: Sparkles, live: Tv, ai: Bot };
 export const activityIcon = (m: ActivityItem['module']) => ICON[m];
 
 /** Second line of a row: what is happening, how fast, how long still. */

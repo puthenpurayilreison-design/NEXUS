@@ -75,10 +75,27 @@ pub(crate) async fn ask(
     user: &str,
     temperature: f32,
 ) -> NexusResult<Value> {
+    ask_long(cfg, target, system, user, temperature, 1500, 120)
+        .await?
+        .ok_or_else(|| {
+            invalid("The model did not answer with a style. Try again, or describe it differently.")
+        })
+}
+
+/// The same with room for a longer answer. `None`: it answered, but not with an object.
+pub(crate) async fn ask_long(
+    cfg: &AiRuntimeConfig,
+    target: &Target,
+    system: &str,
+    user: &str,
+    temperature: f32,
+    tokens: u32,
+    secs: u64,
+) -> NexusResult<Option<Value>> {
     let http = crate::http()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(120))
+        .timeout(Duration::from_secs(secs))
         .build()?;
     let content = match target {
         Target::Local => {
@@ -91,7 +108,7 @@ pub(crate) async fn ask(
                 .json(&body)
                 .send()
                 .await
-                .map_err(|e| if e.is_timeout() { invalid("The local model took more than 2 minutes. Try again or choose a smaller model.") } else { invalid("Ollama did not answer.") })?;
+                .map_err(|e| if e.is_timeout() { invalid(&format!("The local model took more than {} minutes and did not answer. Try again or choose a smaller model.", secs.div_ceil(60))) } else { invalid("Ollama did not answer.") })?;
             if res.status().as_u16() == 404 {
                 return Err(invalid(&format!(
                     "The model “{model}” is not installed in Ollama."
@@ -115,7 +132,7 @@ pub(crate) async fn ask(
             model,
             name,
         } => {
-            let body = json!({"model":model,"stream":false,"temperature":temperature,"max_tokens":1500,
+            let body = json!({"model":model,"stream":false,"temperature":temperature,"max_tokens":tokens,
                 "messages":[{"role":"system","content":format!("{system}\nAnswer with the JSON object only.")},{"role":"user","content":user}]});
             let mut r = http
                 .post(format!("{}/chat/completions", base.trim_end_matches('/')))
@@ -148,9 +165,7 @@ pub(crate) async fn ask(
                 .to_string()
         }
     };
-    json_in(&content).ok_or_else(|| {
-        invalid("The model did not answer with a style. Try again, or describe it differently.")
-    })
+    Ok(json_in(&content))
 }
 
 /// The system prompt of the typography studio: the model picks among the fonts we have.

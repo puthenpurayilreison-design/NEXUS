@@ -407,7 +407,7 @@ html[data-user-motion-off='true'] :is(.lv-rec i, .lv-dot) { animation: none; }
 .lv-lists > button[aria-checked='true'], .lv-lists > span:has([aria-checked='true']) { background: var(--mat-active-pill-bg); }
 .lv-lists button[aria-checked='true'] { color: var(--text-primary); }
 .lv-lists button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lv-lists em { margin-left: 9px; font-style: normal; font-weight: 400; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.lv-lists em { margin-left: 9px; font-style: normal; font-weight: 400; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .lv-lists .nx-icon-btn { margin-right: 4px; }
 .lv-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .lv-tools .nx-field { flex: 1 1 200px; height: 40px; border-radius: var(--r-md); }

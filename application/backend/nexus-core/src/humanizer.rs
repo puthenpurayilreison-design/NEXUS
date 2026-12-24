@@ -131,6 +131,7 @@ fn setup() -> NexusError {
 }
 
 /// Who edits: the model on this computer (Ollama) or one of your own AI services.
+#[derive(Clone)]
 pub(crate) enum Target {
     Local,
     Api {

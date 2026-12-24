@@ -195,6 +195,7 @@ html[data-user-motion-off='true'] .ai-work { transition: none; }
 .ai-list li:not(.vt-none) { border-radius: var(--r-xs); margin: 0 0 1px; }
 .ai-list li > button:first-child { padding: 5px 2px 6px 9px; border-radius: var(--r-xs); font-size: var(--t-3); }
 .ai-list li[data-on='true'] { background: color-mix(in srgb, var(--nexus-accent-ink) 22%, transparent); }
+.ai-list li[data-on='true'] small { color: var(--text-secondary); }
 .ai-list li.ai-day { padding: 12px 9px 4px; font-size: var(--t-1); font-weight: 600; letter-spacing: .01em; }
 .ai-list .nx-field { height: 28px; border-radius: var(--r-xs); font-size: var(--t-3); }
 .ai-main > header { min-height: 52px; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); }
@@ -227,3 +228,8 @@ html[data-user-motion-off='true'] :is(.myai-models, .myai-wait i) { animation: n
 }
 @keyframes ai-shade-in { from { opacity: 0; } }
 html[data-user-motion-off='true'] .ai-list-shade { animation: none; }
+/* Found inside a message (modules/study/ChatHits.tsx), and the message it leads to. */
+.ai-list .ai-hit small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.4; }
+.ai-list mark { border-radius: 3px; color: inherit; font-weight: 600; background: color-mix(in srgb, var(--nexus-accent) 34%, transparent); }
+[data-message][data-found] { border-radius: var(--r-md); animation: ai-found 2.4s ease-out; }
+@keyframes ai-found { 0%, 55% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--nexus-accent) 22%, transparent); background: color-mix(in srgb, var(--nexus-accent) 22%, transparent); } }

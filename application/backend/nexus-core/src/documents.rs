@@ -264,7 +264,7 @@ fn docx_text(xml: &str) -> NexusResult<String> {
 
 /// Word refuses a whole file because of one control character, and PDF texts
 /// are full of them.
-fn xml_text(s: &str) -> String {
+pub(crate) fn xml_text(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 16);
     for c in s.chars() {
         match c {
@@ -346,19 +346,19 @@ fn write_docx(content: &Content, dst: &Path) -> NexusResult<()> {
 // ---- PDF ------------------------------------------------------------------------
 
 /// Signs the built-in fonts of every PDF reader can draw.
-fn built_in(c: char) -> bool {
+pub(crate) fn built_in(c: char) -> bool {
     matches!(c, '\u{20}'..='\u{7E}' | '\u{A0}'..='\u{FF}')
         || "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ".contains(c)
 }
 
 /// Scripts whose letters join or change places: drawing them one by one gives
 /// something nobody can read.
-fn needs_shaping(c: char) -> bool {
+pub(crate) fn needs_shaping(c: char) -> bool {
     matches!(c as u32, 0x0590..=0x08FF | 0x0900..=0x109F | 0x1780..=0x18AF | 0xA840..=0xA8FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF)
 }
 
 /// Width of a Helvetica glyph in thousandths of the size.
-fn helvetica(c: char) -> f32 {
+pub(crate) fn helvetica(c: char) -> f32 {
     const ASCII: [u16; 95] = [
         278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556,
         556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722,
@@ -384,20 +384,24 @@ fn helvetica(c: char) -> f32 {
     w as f32
 }
 
-struct Face {
-    data: Vec<u8>,
+pub(crate) struct Face {
+    pub data: Vec<u8>,
     /// Advance per character, in thousandths of the size.
-    width: std::collections::HashMap<char, f32>,
+    pub width: std::collections::HashMap<char, f32>,
 }
 
 /// A font of this computer that has every sign of the text.
 fn system_font(text: &str) -> Option<Face> {
+    system_font_like(text, false, false)
+}
+pub(crate) fn system_font_like(text: &str, bold: bool, code: bool) -> Option<Face> {
     use resvg::usvg::fontdb;
-    let mut need: Vec<char> = text.chars().filter(|c| !c.is_control()).collect();
+    let mut need: Vec<char> = text.chars().filter(|c| !c.is_control()).chain(" .0123456789•–".chars()).collect();
     need.sort_unstable();
     need.dedup();
     let mut db = fontdb::Database::new();
     db.load_system_fonts();
+    let mono = ["Consolas", "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", "Courier New"];
     let names = [
         "Segoe UI",
         "Arial",
@@ -411,9 +415,10 @@ fn system_font(text: &str) -> Option<Face> {
         "Yu Gothic",
         "Malgun Gothic",
     ];
-    for n in names {
+    for n in mono.iter().take(if code { 9 } else { 0 }).chain(&names) {
         let q = fontdb::Query {
             families: &[fontdb::Family::Name(n)],
+            weight: if bold { fontdb::Weight::BOLD } else { fontdb::Weight::NORMAL },
             ..Default::default()
         };
         let Some(id) = db.query(&q) else { continue };

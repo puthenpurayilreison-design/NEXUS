@@ -36,6 +36,8 @@ pub mod media_jobs;
 pub mod media_runner;
 pub mod names;
 mod ocr_layer;
+mod pages;
+pub mod study;
 mod omnibrain_chemistry;
 mod omnibrain_network;
 pub mod omnibrain_policy;
@@ -274,6 +276,7 @@ pub struct NexusEngine {
     pub media: MediaDownloaderManager,
     pub live: live::LiveManager,
     pub recorder: live_record::Recorder,
+    pub study: study::Study,
     pub qr: QrStudioManager,
     /// Phones paired to use NEXUS over the Wi-Fi (`phone.rs`).
     pub phone: Arc<phone::PhoneAccess>,
@@ -622,6 +625,7 @@ impl NexusEngine {
         );
         let live = live::LiveManager::new(db.clone(), data_dir)?;
         let recorder = live_record::Recorder::new(db.clone(), settings.clone(), logger.clone(), live.clone())?;
+        let study = study::Study::new(db.clone())?;
         let tempmail = TempMailEngine::new(db.clone(), logger.clone(), data_dir)?;
         // The alias section (addy.io) was removed: its key, if any, does not stay behind.
         if tempmail.keyring.has_secret("addy_api_key") {
@@ -662,6 +666,7 @@ impl NexusEngine {
 
         let engine = Self {
             recorder,
+            study,
             data_dir: data_dir.to_path_buf(),
             portable_mode,
             db,
@@ -2757,6 +2762,15 @@ impl NexusEngine {
                     self.ai.prepare_staged_attachment(&safe_staged, orig)?,
                 )?)
             }
+            "ai_search" => Ok(self.ai.search(args["q"].as_str().unwrap_or(""))?),
+            "ai_save" => {
+                let conv = self.ai.get_conversation(required_id(&args)?)?;
+                let format = args["format"].as_str().unwrap_or("docx").to_string();
+                let dir = PathBuf::from(self.settings.get()?.download_dir).join("NEXUS Chats");
+                tokio::task::spawn_blocking(move || ai::save_conversation(&conv, &format, &dir))
+                    .await
+                    .map_err(|_| NexusError::Internal("The conversation was not saved.".into()))?
+            }
             "ai_save_code_snippet" => {
                 let code = args
                     .get("code")
@@ -2835,6 +2849,12 @@ impl NexusEngine {
                 }
                 Err(first_err
                     .unwrap_or_else(|| NexusError::Validation("No model answered.".into())))
+            }
+            _ if cmd.starts_with("study_") => {
+                let cfg = self.ai.get_config()?;
+                let targets = self.ai_targets(&cfg).unwrap_or_else(|_| vec![humanizer::Target::Local]);
+                let dir = PathBuf::from(self.settings.get()?.download_dir).join("NEXUS Study");
+                self.study.handle(cmd, &args, cfg, targets, dir).await
             }
             "humanize" => {
                 let cfg = self.ai.get_config()?;

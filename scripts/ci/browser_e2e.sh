@@ -199,6 +199,10 @@ start_host 4173 "$QA/d-live"
 run_suite live 420 1 fresh
 unset NEXUS_LIVE_TEST
 
+# NEXUS AI › Study, with a pretend teacher
+start_host 4173 "$QA/d-study"
+run_suite study 420 1
+
 # settings, mail, numbers, live, ai; then the credits
 start_host 4173 "$QA/d-pages"
 run_suite pages 400 1

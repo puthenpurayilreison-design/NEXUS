@@ -24,6 +24,7 @@ while read -r f; do
     */clip.rs|*/fit.rs|*/converter.rs|*/compressor.rs|*modules/files/*|*FileConverter.tsx|*UniversalCompressor.tsx|*/clip.css|*/files.css|qa/clip.mjs) case "$f" in *.rs) RUST=yes;; esac; add "converter compressor" "clip files_real odd";;
     */inspect/*|scripts/ai/*|qa/table.mjs|qa/files.mjs|qa/mock_map.mjs|qa/demo_security.*|*/security-table.css|*assets/world.json|*assets/cities.json) case "$f" in */inspect/*) RUST=yes;; esac; add security "table security odd";;
     */live.rs|*/live_record.rs|*modules/live/*|*NexusLive.tsx|*/live-dock.css|qa/live.mjs|qa/mock_tv.mjs) case "$f" in *.rs) RUST=yes;; esac; add live "live pages";;
+    */study/*.rs|*/pages.rs|*/oneshot.rs|*modules/study/*|*/study.css|*/utils/speak.ts|qa/study.mjs|qa/mock_teacher.mjs) case "$f" in *.rs) RUST=yes;; esac; add ai "study imgworkshop";;
     */count.rs|*/count/*.rs|*modules/count/*|*NxCount.tsx|*/count.css|*modules/home/*idget*|*/home-widgets.css|qa/widgets.mjs|qa/count.mjs|qa/mock_tmdb.mjs) case "$f" in *.rs) RUST=yes;; esac; add count "count widgets";;
     */vault/documents.rs|*modules/vault/Doc*|*modules/vault/docs.ts|*/documents.css|*modules/vault/kindIcons.ts|qa/documents.mjs|qa/wallet.mjs) case "$f" in *.rs) RUST=yes;; esac; add vault "documents wallet vault_real";;
     */settings.rs|*/App.tsx|*SettingsCenter.tsx|qa/together.mjs) case "$f" in *.rs) RUST=yes;; esac; add "home settings" "pages next access together"; SHARED=yes;;
@@ -39,7 +40,7 @@ while read -r f; do
     application/frontend/src/*) case "${f,,}" in
       *media*) add media media_real;; *downloadmanager*|*dl*) add downloads dl_real;; *converter*|*modules/files/*|*styles/files*) add converter files_real;; *compressor*) add compressor files_real;;
       *pdf*) add images-pdf pdf_real;; *qr*) add qr qr_real;; *vault*) add vault "vault_real documents";; *cleaner*) add cleaner clean_real;; *analyzer*|*graphics*) add analyzer analyzer;; *livingart*) add home living;; *showcase*|*livechart*|*motionkit*) add "images-pdf compressor media home" "pages quiet";; *home*) add home "";;
-      *settings*) add settings pages;; *tempmail*) add tempmail pages;; *tempnumber*) add tempnumber pages;; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*) add ai "pages myai";;
+      *settings*) add settings pages;; *tempmail*) add tempmail pages;; *tempnumber*) add tempnumber pages;; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*) add ai "pages myai study";;
       *credits*|*aboutmodal*|*cosmos*|*tool3d*) add home "credits credits_life credits_film";; *) SHARED=yes;; esac;;
   esac
 done < "$1"
