@@ -317,7 +317,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `study/take.ts` | 40 | The words of a file for Study: documents by the engine, photos and scanned pages read here, on this computer. |
 | `SystemCleaner.tsx` | 265 | System Cleaner page: clean, X-ray of the disk, duplicates, tidy a folder, rename many files, and what was moved to the bin. |
 | `TempMail.tsx` | 1426 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
-| `TempNumber.tsx` | 818 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
+| `TempNumber.tsx` | 820 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
 | `transfers/Jobs.tsx` | 50 | Every link that was made: what it holds, until when, and what can be done with it. |
 | `transfers/LinkForm.tsx` | 50 | How the link is made: how long it lives, whether a password opens it, and which service keeps it. |
 | `transfers/model.ts` | 57 | What Transfers sends and what it knows about it. |
@@ -334,7 +334,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `vault/Documents.tsx` | 399 | Private Vault › DOCUMENTS: all documents as cards with their front, by person and by kind; opens one, exports, deletes. |
 | `vault/DocumentView.tsx` | 402 | Private Vault › DOCUMENTS: one document. |
 | `vault/Doors.tsx` | 36 | The door of the vault. |
-| `vault/Editor.tsx` | 226 | Makes a new entry or changes one. |
+| `vault/Editor.tsx` | 227 | Makes a new entry or changes one. |
 | `vault/Gate.tsx` | 158 | The vault while it is closed: make one, open it, or get back in. |
 | `vault/kindIcons.ts` | 6 | Private Vault › DOCUMENTS: the drawing of each kind. |
 | `vault/model.ts` | 202 | What is written on the entry, without the parts nobody types. |
@@ -608,7 +608,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `compressor.rs` | 3150 | Compressor: smaller pictures, videos and PDFs, and folders packed into a ZIP on every core. |
 | `converter.rs` | 1634 | File converter. |
 | `copies/tests.rs` | 343 |  |
-| `copies.rs` | 817 | A whole copy of NEXUS in one locked file: countdowns, the vault, chats, lists, pictures, settings and the keys of your services. |
+| `copies.rs` | 841 | A whole copy of NEXUS in one locked file: countdowns, the vault, chats, lists, pictures, settings and the keys of your services. |
 | `count/calendar.rs` | 1180 | NX COUNT: dates from elsewhere, and out again. |
 | `count/clocks.rs` | 98 | How far a clock is from UTC, with what countries decided after the time zones of chrono-tz were printed (IANA 2025b): taken from IANA 2026f. |
 | `count/movies.rs` | 389 | NX COUNT: films, from the official API of TMDB (developer.themoviedb.org) and nothing else. |
@@ -680,7 +680,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ocr_layer.rs` | 385 | Searchable PDFs: puts the words read by OCR (in the page, with Tesseract) under the original pages as invisible text, so the PDF can be searched, selected and copied while every page looks exactly as before. |
 | `omnibrain_chemistry.rs` | 222 | Table-based neutral-formula calculator. |
 | `omnibrain_network.rs` | 177 | Purely local network arithmetic and POSIX mode translation. |
-| `omnibrain_policy.rs` | 2332 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
+| `omnibrain_policy.rs` | 2336 | NEXUS OMNIBRAIN — DYNAMIC RESPONSE INTELLIGENCE POLICY ENGINE () Implements the "Dynamic Response Intelligence" engineering master prompt (REISON VISION) as REAL internal behaviour, not prompt-only ch |
 | `omnibrain_router.rs` | 1104 | NEXUS AI: chooses the model and the tools for a question, keeps the remembered facts, and checks how much memory the computer has free. |
 | `omnibrain_tools.rs` | 4422 | NEXUS AI's exact tools (calculator, dates, letters of a word, JSON, units, code reading and more). |
 | `omnibrain_verifier.rs` | 831 | NEXUS AI: compares the answer with what the tools computed, and marks it checked, corrected or written by the model alone. |
@@ -861,7 +861,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `phone_photo.mjs` | 43 | The photo of a telephone, HEIC and lying on its side as an iPhone writes it, wherever a photo can be given: it opens upright with its details. |
 | `phone.mjs` | 67 | Use from a phone: the door is shut until switched on, only a paired phone gets in, a code works once, the phone gets the phone layout, removing it shuts it out. |
 | `photo.mjs` | 70 | Image Editor with real files: what the screen shows of a photo is what is saved, many photos at once, photos handed on, posters from templates, many backgrounds and the brush. |
-| `pieces.mjs` | 36 | A part of the page that does not arrive: NEXUS was updated while a phone still shows the page of before, or it was closed. |
+| `pieces.mjs` | 37 | A part of the page that does not arrive: NEXUS was updated while a phone still shows the page of before, or it was closed. |
 | `qr_look.mjs` | 15 | Helper of the tests |
 | `qr_more.mjs` | 95 | QR Studio, the newer kinds: events, messages, transfers, bar codes, many at once, and reading every kind of code. |
 | `qr_real.mjs` | 51 | Every kind of code, made and saved in the window, then read by OpenCV and by NEXUS. |
@@ -895,7 +895,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ts.mjs` | 14 | Lets node read the page's own .ts files as they are: `import './grid'` finds grid.ts. |
 | `twice.mjs` | 21 | A double click, or a second click while the engine is still busy, must not do things twice. |
 | `ui_contrast.py` | 26 | Text that is hard to read, measured on the pictures of ui.mjs (WCAG: 4.5, or 3 for big text). |
-| `ui.mjs` | 254 | Looks for mistakes of the interface on every page, theme and size, with made-up data. |
+| `ui.mjs` | 260 | Looks for mistakes of the interface on every page, theme and size, with made-up data. |
 | `unpack.mjs` | 155 | Archives taken apart in the Compressor, as somebody would: everything, a few files, with a password, several at once, damaged, cut into pieces, from a finished download, and the folder thrown away again. |
 | `vault_codes.mjs` | 41 | Private Vault: 2FA codes held against the arithmetic of the standard, keys from letters, links, pictures and Google Authenticator, the check-up, the look into known leaks (a stand-in answers and keeps |
 | `vault_look.mjs` | 10 | Helper of the tests |
@@ -1268,4 +1268,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-748 files, 217,909 lines. Made from the code of version 1.0.0.73.
+748 files, 217,947 lines. Made from the code of version 1.0.0.73.

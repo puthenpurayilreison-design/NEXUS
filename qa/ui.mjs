@@ -32,13 +32,16 @@ const look = () => {
   // Behind an open dialog nothing is there to be read.
   const front = [...document.querySelectorAll('[aria-modal="true"]')].filter(seen).pop();
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  let node = 0;
+  let node = 0; const owner = new Map();
+  /** A menu or a panel that lies on the page hides what is under it, if it is whole or blurs it. */
+  const whole = (e) => { const s = getComputedStyle(e), m = s.backgroundColor.match(/[\d.]+/g) ?? []; return Number(m[3] ?? 1) > 0.985 || s.backdropFilter !== 'none'; };
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     node += 1;
     const s = n.textContent.trim(); const el = n.parentElement; if (!s || !el || /SCRIPT|STYLE|NOSCRIPT/.test(el.tagName) || (front && !front.contains(el)) || !seen(el) || el.closest('.sr-only') || !el.checkVisibility({ contentVisibilityAuto: true }) /* folded away */ || /^[\p{P}\p{S}\s]+$/u.test(s) /* a dot between two words */) continue;
     const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
     const c = getComputedStyle(el); const px = parseFloat(c.fontSize);
     if (px < 11 && !el.closest('[data-paper]')) out.push(`TINY ${px}px "${s.slice(0, 40)}" ${name(el)}`);
+    owner.set(node, el);
     const box = scrolls(n.parentElement.firstElementChild ?? n.parentElement) ?? el;
     const inside = el.scrollWidth > el.clientWidth + 2 && /hidden|clip/.test(c.overflowX) && c.textOverflow !== 'ellipsis' && c.display !== 'inline';
     if (inside) out.push(`CUT "${s.slice(0, 40)}" ${name(el)}`);
@@ -62,7 +65,10 @@ const look = () => {
   const live = texts.filter((t) => !t.covered);
   for (let i = 0; i < live.length; i += 1) for (let j = i + 1; j < live.length; j += 1) {
     const a = live[i]; const b = live[j]; if (a.n === b.n) continue; /* a cut text has two boxes, with and without its end */ const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x); const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-    if (ox > 3 && oy > Math.min(a.h, b.h) * 0.35) out.push(`OVER "${a.s}" / "${b.s}" ${a.el}`);
+    if (ox <= 3 || oy <= Math.min(a.h, b.h) * 0.35) continue;
+    const lid = document.elementFromPoint(Math.max(a.x, b.x) + ox / 2, Math.max(a.y, b.y) + oy / 2)?.closest('[role="menu"], .nexus-floating-surface');
+    if (lid && lid.contains(owner.get(a.n)) !== lid.contains(owner.get(b.n))) { if (!whole(lid)) out.push(`THROUGH "${(lid.contains(owner.get(a.n)) ? b : a).s}" is read through ${name(lid)}`); continue; }
+    out.push(`OVER "${a.s}" / "${b.s}" ${a.el}`);
   }
   return { out: [...new Set(out)], texts: live };
 };

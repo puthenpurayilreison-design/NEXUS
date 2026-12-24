@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Sparkles } from 'lucide-react';
 import type { GeneratedPassword, VaultItem } from '../../types/nexus';
 import { nexusRpc } from '../../api/client';
@@ -57,7 +57,8 @@ export const Editor: React.FC<{
   const [words, setWords] = useState(0);
   const put = (part: Partial<Draft>) => setD((x) => (x ? { ...x, ...part } : x));
 
-  useEffect(() => {
+  // Before anything is drawn: the entry that was open before would be seen for a moment.
+  useLayoutEffect(() => {
     if (!open) return;
     setShown(false);
     setMaking(false);
@@ -182,7 +183,7 @@ export const Editor: React.FC<{
             <span>Website</span>
             <input type="text" value={v.url} onChange={(e) => put({ url: e.target.value })} placeholder="example.com" autoComplete="off" spellCheck={false} />
           </label>
-          {v.kind !== 'access_key' && <KeyField value={v.otp} onBad={(m) => { keyWrong.current = m; }} onChange={(otp, k) => put({ otp, ...(k && !v.title ? { title: k.title } : {}), ...(k?.user && !v.username && !v.email ? (k.user.includes('@') ? { email: k.user } : { username: k.user }) : {}) })} />}
+          {v.kind !== 'access_key' && <KeyField value={v.otp} onBad={(m) => { keyWrong.current = m; }} onChange={(otp, k) => setD((x) => x && { ...x, otp, ...(k && !x.title ? { title: k.title } : {}), ...(k?.user && !x.username && !x.email ? (k.user.includes('@') ? { email: k.user } : { username: k.user }) : {}) })} />}
           <label className="pd-field" data-wide="true">
             <span>Notes</span>
             <textarea rows={3} value={v.notes} onChange={(e) => put({ notes: e.target.value })} data-testid="vault-item-notes" />

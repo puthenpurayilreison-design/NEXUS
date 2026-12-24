@@ -253,7 +253,7 @@ run_suite phone 120 1
 # the computer around NEXUS: files stand for what only Windows can say (keys, the clipboard, a game, the end of the day)
 export AROUND="$QA/around" NEXUS_HOST_BIN="$BIN"
 mkdir -p "$AROUND"
-export NEXUS_POWER_TEST="$AROUND/power.txt" NEXUS_POWER_WAIT=4 NEXUS_POWER_TOUCH="$AROUND/touch.txt" NEXUS_CLIP_TEST="$AROUND/clip.txt" NEXUS_PLAY_TEST="$AROUND/play.txt" NEXUS_AROUND_TEST=1
+export NEXUS_POWER_TEST="$AROUND/power.txt" NEXUS_POWER_WAIT=9 NEXUS_POWER_TOUCH="$AROUND/touch.txt" NEXUS_CLIP_TEST="$AROUND/clip.txt" NEXUS_PLAY_TEST="$AROUND/play.txt" NEXUS_AROUND_TEST=1
 start_host 4173 "$QA/d-around"
 run_suite around 420 1 fresh
 unset NEXUS_POWER_TEST NEXUS_POWER_WAIT NEXUS_POWER_TOUCH NEXUS_CLIP_TEST NEXUS_PLAY_TEST NEXUS_AROUND_TEST

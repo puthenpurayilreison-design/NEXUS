@@ -307,7 +307,9 @@ export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensit
   useHandoff('tempnumber', (h) => { if (h.intent?.startsWith('show:')) openInbox(h.intent.slice(5), null); });
   const waitFor = async (e164: string, whom = word) => {
     try {
-      setWait(await nexusRpc<Wait>('tempnumber_wait_start', { e164, word: whom.trim() }));
+      const begun = await nexusRpc<Wait>('tempnumber_wait_start', { e164, word: whom.trim() });
+      // The code may be there already: then the engine has told it before this answer was read.
+      setWait((w) => (w.e164 === begun.e164 && w.until_ms === begun.until_ms ? w : begun));
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), 'error');
     }

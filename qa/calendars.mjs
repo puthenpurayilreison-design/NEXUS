@@ -35,7 +35,7 @@ const shut = async () => { await p.keyboard.press('Escape'); await T('count-date
 await p.goto(`${BASE}/#count`); await T('count-empty').waitFor();
 
 console.log('a calendar');
-await T('count-empty-dates').click(); await T('count-dates-file').setInputFiles(`${OUT}/classe.ics`); await T('count-dates-list').waitFor(); await p.waitForTimeout(500); /* rows are only drawn once they are in sight */ let t = await T('count-dates').innerText();
+await T('count-empty-dates').click(); await T('count-dates-file').setInputFiles(`${OUT}/classe.ics`); await T('count-dates-list').waitFor(); let t = ''; /* rows are only drawn once they are in sight */ await soon(async () => { t = await T('count-dates').innerText(); return /Only the next one/.test(t) && /Verifica di storia[\s\S]*10:15/.test(t); });
 check('its name, what is to come and what is over', /Classe 1E/.test(t) && /To come 4/.test(t) && /Over 1/.test(t) && !/Annullata/.test(t), t);
 check('in words', /Verifica di storia[\s\S]*10:15/.test(t) && /Praga, Cechia/.test(t) && /Compleanno di Kenji[\s\S]*every year/.test(t) && /Rientro[\s\S]*Only the next one/.test(t), t); await p.screenshot({ path: `${OUT}/calendario.png` });
 check('all of them are ticked, few as they are', /4 chosen/.test(t) && /Count down to 4 dates/.test(t));

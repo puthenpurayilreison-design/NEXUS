@@ -70,4 +70,5 @@ NEXUS implements a two-tier **Envelope Encryption** architecture so users can ro
 - **Archives (`unpack.rs`):** names cannot leave the folder, links are left out, the sizes an archive states are not believed, and the free space is asked first. 7-Zip, WinRAR and the `tar` of Windows are started by their whole path under *Program Files* or *System32*, never found through `PATH`. What comes out of a downloaded archive keeps the mark "from the internet".
 - **Files given from outside (`given.rs`):** NEXUS may read exactly the files that were given to it; tools work on copies.
 - **Phones:** commands about the window, the clipboard, the copies and the files of the computer are refused when they come from a phone (`only_here` in `nexus-host/src/main.rs`).
+- **Photos no window opens (`pictures.rs`, `photo.rs`):** HEIC and TIFF are read by the engine, HEIC by FFmpeg through a file that is deleted at once, like the copy the page had brought. The Vault refuses HEIC: not even for a moment may a document lie open on the disk.
 - **PDF passwords (`pdf_lock.rs`):** AES-256 (PDF 2.0, revision 6). The password is never kept or logged.

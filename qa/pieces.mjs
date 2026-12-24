@@ -21,7 +21,8 @@ for (const m of (process.env.ONLY ?? '').split(',').filter(Boolean).length ? pro
   ok(!LOST.test(now) && now.length > 60 && (await x.p.evaluate(() => location.hash)).includes(m), `${m}: comes back where it was`, now.slice(0, 100)); await x.close();
 }
 { // an old page meets a new version: it only needs to be read again, and does it by itself
-  const x = await open(/QrStudio-/); await x.p.locator('main').waitFor(); await x.p.waitForTimeout(500); x.p.once('framenavigated', () => {}); x.p.on('load', () => { x.how.block = false; }); await x.p.locator('[data-module-id="qr"]').first().click();
+  const x = await open(/QrStudio-/); await x.p.locator('main').waitFor(); await x.p.waitForTimeout(500); // The new version is there from the moment the page is asked for again, not only once it has arrived.
+  await x.p.route((u) => !/^\/(assets|api)\//.test(u.pathname), (r) => { if (r.request().isNavigationRequest()) x.how.block = false; return r.continue(); }); await x.p.locator('[data-module-id="qr"]').first().click();
   ok((await soon(async () => x.reads() === 1 && /Wi-?Fi/i.test(await see(x.p).catch(() => '')), 20000)) && x.reads() === 1 && !LOST.test(await see(x.p)), 'an old page reads itself again and opens where it was going', `${x.reads()} ${(await see(x.p)).slice(0, 100)}`); await x.close();
 }
 { // the very first file: only the splash is there

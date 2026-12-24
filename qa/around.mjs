@@ -146,15 +146,15 @@ ok('chosen while a download runs', await soon(async () => (await power()).then =
 ok('it waits for the end', (await power()).phase === 'working' && done() === null);
 ok('then the minute stands in the island', await soon(async () => (await power()).phase === 'soon', 15000) && (await said('turns off')));
 await p.getByRole('button', { name: 'Not now' }).first().click();
-ok('no is no', await soon(async () => (await power()).then === 'nothing')); await p.waitForTimeout(5000);
+ok('no is no', await soon(async () => (await power()).then === 'nothing')); await p.waitForTimeout(10500); // longer than the pretended minute (NEXUS_POWER_WAIT)
 ok('and nothing happened', done() === null);
 await rpc('power_after', { then: 'sleep' });
 await get('nx-around-2.bin', 900);
 tell('touch.txt', '0');
-ok('somebody is here: it asks and waits', await soon(async () => (await power()).phase === 'held', 15000)); await p.waitForTimeout(5000);
+ok('somebody is here: it asks and waits', await soon(async () => (await power()).phase === 'held', 20000)); await p.waitForTimeout(10500);
 ok('for as long as they stay', (await power()).phase === 'held' && done() === null);
 tell('touch.txt', '900');
-ok('they left: it sleeps', await soon(() => done() === 'sleep', 15000), done() ?? 'nothing');
+ok('they left: it sleeps', await soon(() => done() === 'sleep', 25000), done() ?? 'nothing');
 ok('once', (await power()).then === 'nothing');
 tell('power.txt', null);
 

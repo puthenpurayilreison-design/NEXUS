@@ -729,7 +729,31 @@ fn place_here(was: &str, roofs: &[(&str, &str)], mine: &str) -> String {
         }
     }
     let p = Path::new(was);
-    if p.is_absolute() && std::fs::create_dir_all(p).is_ok() { was.to_string() } else { mine.to_string() }
+    if p.is_absolute() && !somebody_elses(p) && std::fs::create_dir_all(p).is_ok() { was.to_string() } else { mine.to_string() }
+}
+
+/// Where a path leads, also when its last parts are not there yet.
+fn real(p: &Path) -> PathBuf {
+    let (mut up, mut rest) = (p, vec![]);
+    loop {
+        if let Ok(r) = std::fs::canonicalize(up) {
+            return rest.iter().rev().fold(r, |a: PathBuf, n| a.join(n));
+        }
+        let (Some(above), Some(name)) = (up.parent(), up.file_name()) else { return p.to_path_buf() };
+        rest.push(name.to_owned());
+        up = above;
+    }
+}
+
+/// Windows: the folder of another person of this computer. An administrator could make folders in it, and even one for a person who does not exist.
+fn somebody_elses(p: &Path) -> bool {
+    if !cfg!(windows) {
+        return false; // the system says no by itself
+    }
+    let Some(home) = dirs::home_dir().map(|h| real(&h)) else { return false };
+    let Some(all) = home.parent().filter(|a| a.parent().is_some()) else { return false };
+    let p = real(p);
+    p.starts_with(all) && !p.starts_with(&home) && !p.starts_with(all.join("Public"))
 }
 
 /// Another program can hold a file for a moment (an antivirus that has just seen it).

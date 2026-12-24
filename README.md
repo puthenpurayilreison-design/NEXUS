@@ -43,7 +43,7 @@
 | | QR Studio | Codici QR e a barre di ogni tipo (link, Wi-Fi, eventi, bonifici…), anche molti insieme su fogli di etichette; li rilegge per controllo, legge quelli degli altri |
 | | Download Manager | Scarica da un link con più connessioni o tutti i file di una pagina, con pausa; se la linea cade riprende da solo |
 
-Si può usare anche **dall'iPhone**, sullo stesso Wi-Fi: Settings, Phone, poi inquadra il codice con la fotocamera.
+Si può usare anche **dall'iPhone**, sullo stesso Wi-Fi: Settings, Phone, poi inquadra il codice con la fotocamera. Le sue foto **HEIC** si aprono ovunque arriva una foto, e File Converter ne fa JPG.
 
 **Ctrl+K** trova strumenti, file e una quarantina di cose da fare, dette come le diresti tu («firmare un pdf», «togli lo sfondo»). File, link e immagini si incollano o si lasciano ovunque.
 

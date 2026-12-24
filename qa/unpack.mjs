@@ -52,7 +52,7 @@ await bring('gita.zip');
 ok('an archive is proposed to be unpacked', await soon(async () => (await T('compress-mode-unpack').getAttribute('aria-checked') ?? await T('compress-mode-unpack').getAttribute('aria-selected')) === 'true' && (await says()) === 'Unpack it'));
 const row = () => T('held-file').first().innerText();
 ok('what is in it is told before', await soon(async () => /ZIP, 43 files, .* when it is out/.test((await row()).replace(/\n/g, ' '))), (await row()).replace(/\n/g, ' '));
-ok('it opens inside its only folder', (await T('unpack-inside').innerText()).includes('lista.txt') && (await T('unpack-inside').innerText()).includes('foto'));
+ok('it opens inside its only folder', await soon(async () => { const t = await T('unpack-inside').innerText(); return t.includes('lista.txt') && t.includes('foto'); }), await T('unpack-inside').innerText());
 await go().click();
 let l = await over(1);
 ok('the folder keeps its name', l[0].status === 'completed' && l[0].output_path === path.join(U, 'Gita al mare'), l[0].output_path);
