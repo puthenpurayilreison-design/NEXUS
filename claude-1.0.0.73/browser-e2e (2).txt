@@ -1,0 +1,105 @@
+Process completed with exit code 1.
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed) in 18 s
+order: attempts=2
+order: PASS (33 ok, 0 failed) in 57 s
+ocr: PASS (13 ok, 0 failed) in 21 s
+security: PASS (25 ok, 0 failed) in 64 s
+table: PASS (59 ok, 0 failed) in 70 s
+documents: PASS (38 ok, 0 failed) in 80 s
+credits: PASS (24 ok, 0 failed) in 36 s
+living: PASS (103 ok, 0 failed) in 806 s
+analyzer: PASS (15 ok, 0 failed) in 47 s
+quiet: PASS (20 ok, 0 failed) in 98 s
+island: attempts=2
+island: CRASH exit=1 in 94 s
+--- the end of island ---
+# The page
+  FAIL a message comes down and opens [20008.699999999953,36,36,-44,0]
+  ok   with a little swing 
+  ok   without a jump in width 
+  FAIL the words stay inside 
+  ok   it closes and goes back up 
+  ok   and nothing of it is left 
+  ok   a download becomes a small pill 
+  ok   the number runs 
+  ok   the second thing is a bubble of its own 
+  ok   a click opens it 
+  ok   the body is as large as the list, once it rests 
+  ok   one can be stopped there 
+  ok   Escape closes it 
+  ok   a picture that does not exist leaves the icon 
+  ok   a thousand at once end as one line 
+  ok   soon 
+     storm: 16 pictures a second here, typical 76.8 ms, longest 191 ms
+  ok   faces do not pile up 
+  ok   after the storm it rests 
+  ok   nothing else on the page moved 
+  ok   no errors 
+  ok   it can be switched off 
+
+39 ok, 2 failed
+E2E_FAIL_TOTAL=1
+!!   FAIL a message comes down and opens [20008.699999999953,36,36,-44,0]
+!!   FAIL the words stay inside 
+   first try |   ok   faces do not pile up 
+   first try |   ok   after the storm it rests 
+   first try |   ok   nothing else on the page moved 
+   first try |   ok   no errors 
+   first try |   ok   it can be switched off 
+   first try | 
+   first try | 39 ok, 2 failed
+  ok   a thousand at once end as one line 
+  ok   soon 
+     storm: 16 pictures a second here, typical 76.8 ms, longest 191 ms
+  ok   faces do not pile up 
+  ok   after the storm it rests 
+  ok   nothing else on the page moved 
+  ok   no errors 
+  ok   it can be switched off 
+
+39 ok, 2 failed
+!!   FAIL a message comes down and opens [20008.699999999953,36,36,-44,0]
+!!   FAIL the words stay inside 
+=== E2E SUMMARY ===
+transfers: PASS (15 ok, 0 failed) in 18 s
+order: attempts=2
+order: PASS (33 ok, 0 failed) in 57 s
+ocr: PASS (13 ok, 0 failed) in 21 s
+security: PASS (25 ok, 0 failed) in 64 s
+table: PASS (59 ok, 0 failed) in 70 s
+documents: PASS (38 ok, 0 failed) in 80 s
+credits: PASS (24 ok, 0 failed) in 36 s
+living: PASS (103 ok, 0 failed) in 806 s
+analyzer: PASS (15 ok, 0 failed) in 47 s
+quiet: PASS (20 ok, 0 failed) in 98 s
+island: attempts=2
+island: CRASH exit=1 in 94 s
+--- the end of island ---
+# The page
+  FAIL a message comes down and opens [20008.699999999953,36,36,-44,0]
+  ok   with a little swing 
+  ok   without a jump in width 
+  FAIL the words stay inside 
+  ok   it closes and goes back up 
+  ok   and nothing of it is left 
+  ok   a download becomes a small pill 
+  ok   the number runs 
+  ok   the second thing is a bubble of its own 
+  ok   a click opens it 
+  ok   the body is as large as the list, once it rests 
+  ok   one can be stopped there 
+  ok   Escape closes it 
+  ok   a picture that does not exist leaves the icon 
+  ok   a thousand at once end as one line 
+  ok   soon 
+     storm: 16 pictures a second here, typical 76.8 ms, longest 191 ms
+  ok   faces do not pile up 
+  ok   after the storm it rests 
+  ok   nothing else on the page moved 
+  ok   no errors 
+  ok   it can be switched off 
+
+39 ok, 2 failed
+E2E_FAIL_TOTAL=1
+
