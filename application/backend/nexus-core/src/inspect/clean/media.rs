@@ -140,8 +140,10 @@ fn data_of(b: &[u8], trak: Range<usize>) -> Option<Vec<(u64, u64)>> {
     let inside = parts::boxes(b, trak.clone()).into_iter().find(|x| &x.name == b"trak")?.data;
     let s = down(down(down(inside, b"mdia")?, b"minf")?, b"stbl")?;
     let size = down(s.clone(), b"stsz")?;
-    let (one, count) = (be32(b, size.start + 4)?, be32(b, size.start + 8)?.min(size.len() / 4 + 1 << 20));
-    let of = |i: usize| if one > 0 { Some(one) } else { be32(b, size.start + 12 + i * 4).filter(|_| size.start + 16 + i * 4 <= size.end) };
+    // Either all its pieces are as long as `one`, or a list says how long each is.
+    let (one, count) = (be32(b, size.start + 4)?, be32(b, size.start + 8)?);
+    let count = if one > 0 { count } else { count.min(size.len() / 4) };
+    let of = |i: usize| be32(b, size.start + 12 + i * 4).filter(|_| size.start + 16 + i * 4 <= size.end).map(|x| x as u64);
     let (at, wide) = down(s.clone(), b"stco").map(|r| (r, false)).or_else(|| down(s.clone(), b"co64").map(|r| (r, true)))?;
     let chunks = be32(b, at.start + 4)?;
     let map = down(s, b"stsc")?;
@@ -151,14 +153,9 @@ fn data_of(b: &[u8], trak: Range<usize>) -> Option<Vec<(u64, u64)>> {
     for k in 0..chunks.min(at.len() / if wide { 8 } else { 4 }) {
         let from = if wide { u64::from_be_bytes(b.get(at.start + 8 + k * 8..at.start + 16 + k * 8)?.try_into().ok()?) } else { be32(b, at.start + 8 + k * 4)? as u64 };
         let n = rows.iter().rev().find(|r| r.0 <= k + 1)?.1;
-        let mut len = 0u64;
-        for _ in 0..n {
-            if sample >= count {
-                break;
-            }
-            len += of(sample)? as u64;
-            sample += 1;
-        }
+        let n = n.min(count - sample);
+        let len = if one > 0 { n as u64 * one as u64 } else { (sample..sample + n).map(of).sum::<Option<u64>>()? };
+        sample += n;
         out.push((from, len));
     }
     Some(out)
@@ -317,6 +314,8 @@ pub fn mp4(at: &Path, c: &Choice, says: &mut Says) -> Result<(), Stop> {
     for (from, n) in spots {
         if from.checked_add(n).is_some_and(|t| t <= whole) {
             zeros(&mut f, from, n)?;
+        } else {
+            say(says, "A track of data could not be followed to its end: some of it can still be in the film.");
         }
     }
     if whole > end && c.has(Sort::Hidden) {

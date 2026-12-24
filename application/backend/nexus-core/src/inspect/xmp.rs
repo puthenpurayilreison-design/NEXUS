@@ -9,6 +9,7 @@ use std::collections::HashMap;
 /// The names every program uses for the same things, whatever short name it gives them.
 const NAMES: &[(&str, &str)] = &[
     ("http://purl.org/dc/elements/1.1/", "dc"),
+    ("http://purl.org/dc/terms/", "dcterms"),
     ("http://ns.adobe.com/xap/1.0/", "xmp"),
     ("http://ns.adobe.com/xap/1.0/mm/", "xmpMM"),
     ("http://ns.adobe.com/xap/1.0/rights/", "xmpRights"),
@@ -158,6 +159,7 @@ pub fn known(path: &str) -> (&'static str, Group, Option<Sort>) {
         "photoshop:City" | "photoshop:State" | "photoshop:Country" | "Iptc4xmpCore:Location" | "Iptc4xmpCore:CountryCode" => ("Place", Privacy, place),
         "xmpMM:DocumentID" | "xmpMM:InstanceID" | "xmpMM:OriginalDocumentID" | "stRef:documentID" | "stRef:instanceID" | "stRef:originalDocumentID" | "exif:ImageUniqueID" | "photoshop:DocumentAncestors" => ("Number that follows the file", Privacy, id),
         "Iptc4xmpExt:DigitalSourceType" => ("How the picture was made", Image, None),
+        "dcterms:provenance" => ("Where its seal is", Privacy, id),
         l if l.starts_with("exif:GPS") => ("Place", Privacy, place),
         l if l.starts_with("exif:") || l.starts_with("exifEX:") || l.starts_with("aux:") => ("Camera detail", Camera, Some(Sort::Camera)),
         l if l.starts_with("Iptc4xmpCore:Ci") => ("Contact", Privacy, author),

@@ -111,12 +111,11 @@ pub fn read() -> Vitals {
         v.drives.push(Drive { model, bus: if n.starts_with("nvme") { "NVMe".into() } else { String::new() }, letters: vec![n], size_bytes: text(p.join("size")).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0) * 512, verdict: "unknown", celsius: warm.map(|t| t / 1000), ..Drive::default() });
     }
     v.drives.sort_by(|a, b| a.letters.cmp(&b.letters));
-    for e in std::fs::read_dir("/sys/class/power_supply").into_iter().flatten().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("BAT")) {
+    if let Some(e) = std::fs::read_dir("/sys/class/power_supply").into_iter().flatten().flatten().find(|e| e.file_name().to_string_lossy().starts_with("BAT")) {
         let number = |n: &str| text(e.path().join(n)).and_then(|s| s.parse::<f64>().ok());
         let (new, now) = (number("energy_full_design"), number("energy_full"));
         let share = new.zip(now).or_else(|| number("charge_full_design").zip(number("charge_full"))).filter(|(n, _)| *n > 0.0).map(|(n, h)| ((h / n * 1000.0).round() / 10.0).min(100.0) as f32);
         v.battery = Some(Battery { new_mwh: new.map(|n| (n / 1000.0) as u32), now_mwh: now.map(|n| (n / 1000.0) as u32), health_pct: share, cycles: number("cycle_count").map(|n| n as u32).filter(|n| *n > 0), flow_mw: number("power_now").map(|n| (n / 1000.0) as i32 * if text(e.path().join("status")).as_deref() == Some("Discharging") { -1 } else { 1 }), seconds_left: None });
-        break;
     }
     v
 }

@@ -155,6 +155,18 @@ fn compare(a: &Path, b: &Path, f: &Found, c: &Choice, tick: Tick) -> Option<(&'s
             let (p, q) = (super::tiff::main_picture(&x), super::tiff::main_picture(&y));
             Some(("raw photo", !p.is_empty() && p == q && p.iter().all(|r| x[r.clone()] == y[r.clone()])))
         }
+        "heic" | "avif" => {
+            // Nothing here can draw them. But nothing moves in them either: every byte that is not a text about the picture has to be what it was.
+            let (x, y) = (std::fs::read(a).ok()?, std::fs::read(b).ok()?);
+            let own = super::parts::about(&x)?;
+            let mut i = 0;
+            let mut same = x.len() == y.len();
+            for r in own.iter().chain([&(x.len()..x.len())]) {
+                same = same && x.get(i..r.start.max(i)) == y.get(i..r.start.max(i));
+                i = i.max(r.end);
+            }
+            Some(("picture", same))
+        }
         "mp4" | "mov" | "3gp" | "m4a" | "mp3" | "flac" | "wav" | "aiff" | "mkv" | "webm" | "avi" | "ogg" | "aac" | "asf" | "flv" | "ts" | "mpg" => {
             let x = streams(a, tick)?;
             let what = if f.kind.family == super::kind::Family::Video { "film" } else { "sound" };
@@ -367,6 +379,53 @@ fn checked(src: &Path, before: &Found, c: &Choice, part: &Path, say: &dyn Fn(&'s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A HEIC by hand: a piece of picture, EXIF and XMP, and the box that says where they are.
+    fn heic(at: Option<u32>) -> Vec<u8> {
+        let one = |name: &[u8; 4], d: &[u8]| [&((d.len() + 8) as u32).to_be_bytes()[..], name, d].concat();
+        let picture: Vec<u8> = (0..200u8).collect();
+        let exif = [&6u32.to_be_bytes()[..], b"Exif\0\0MM\0\x2A\0\0\0\x08\0\x01\x01\x0F\0\x02\0\0\0\x06\0\0\0\x1A\0\0\0\0NEXUS\0"].concat();
+        let sheet = b"<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:creator>Somebody Real</dc:creator></rdf:Description></rdf:RDF></x:xmpmeta>".to_vec();
+        let item = |id: u8, kind: &[u8; 4], more: &[u8]| one(b"infe", &[&[2, 0, 0, 0, 0, id, 0, 0][..], kind, b"\0", more].concat());
+        let list = one(b"iinf", &[&[0u8, 0, 0, 0, 0, 3][..], &item(1, b"hvc1", b""), &item(2, b"Exif", b""), &item(3, b"mime", b"application/rdf+xml\0")].concat());
+        let head = one(b"ftyp", b"heic\0\0\0\0mif1heic");
+        let places = |from: u32| {
+            let mut v = vec![0, 0, 0, 0, 0x44, 0, 0, 3];
+            let mut i = from;
+            for (id, d) in [(1u8, &picture), (2, &exif), (3, &sheet)] {
+                v.extend([0, id, 0, 0, 0, 1]);
+                v.extend(if id == 2 { at.unwrap_or(i) } else { i }.to_be_bytes());
+                v.extend((d.len() as u32).to_be_bytes());
+                i += d.len() as u32;
+            }
+            one(b"iloc", &v)
+        };
+        let meta = |from: u32| one(b"meta", &[&[0u8; 4][..], &list, &places(from)].concat());
+        let from = (head.len() + meta(0).len() + 8) as u32;
+        [head, meta(from), one(b"mdat", &[picture.clone(), exif.clone(), sheet.clone()].concat())].concat()
+    }
+
+    #[test]
+    fn a_heic_is_compared_byte_by_byte_where_the_picture_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("a.heic"), dir.path().join("b.heic"));
+        std::fs::write(&a, heic(None)).unwrap();
+        let before = look(&a, "a", "a.heic", None, &mut |_| true).unwrap();
+        assert!(before.fields.iter().any(|f| f.value.contains("Somebody Real")) && before.kind.id == "heic", "{:?}", before.fields);
+        let p = run(&a, &before, &Choice::all(), dir.path(), None, &|_| {}, &mut |_| true).unwrap();
+        assert!(p.same == Some(("picture", true)) && p.left.is_empty() && p.traces.is_empty() && p.untouched, "{p:?}");
+        let clean = std::fs::read(&p.path).unwrap();
+        assert!(clean.len() == heic(None).len() && !clean.windows(8).any(|w| w == b"Somebody"));
+        // One letter of the picture, or one byte more at the end: not the same.
+        let first = clean.windows(4).position(|w| w == [0, 1, 2, 3]).unwrap();
+        for wrong in [[&clean[..first + 50], &[1], &clean[first + 51..]].concat(), [&clean[..], &[0]].concat()] {
+            std::fs::write(&b, wrong).unwrap();
+            assert_eq!(compare(&a, &b, &before, &Choice::all(), &mut |_| true), Some(("picture", false)));
+        }
+        // A text that lies on the picture: nothing can be said about it.
+        std::fs::write(&a, heic(Some(first as u32 + 10))).unwrap();
+        assert_eq!(compare(&a, &a, &before, &Choice::all(), &mut |_| true), None);
+    }
 
     /// `NEXUS_LOOK=/in NEXUS_LOOK_OUT=/out.json NEXUS_CLEAN_TO=/dir [NEXUS_TAKE=location,device] cargo test clean_folder -- --ignored`:
     /// cleans every file of a folder, to be looked at by another program (ExifTool).

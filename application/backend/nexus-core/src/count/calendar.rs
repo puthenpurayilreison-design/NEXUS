@@ -4,7 +4,7 @@
 use super::when::{self, Repeat};
 use super::{MORNING_MS, Plan, Stop};
 use chrono::{DateTime, Datelike, Days, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Timelike, Utc, Weekday};
-use chrono_tz::{OffsetComponents, Tz};
+use chrono_tz::Tz;
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 
@@ -770,8 +770,8 @@ const FULL: &str = "%Y%m%dT%H%M%S";
 /// How a place moves its clocks in the years from `from` on, as a calendar has to be told.
 fn clocks(z: Tz, from: i32) -> String {
     let offset = |t: i64| {
-        let o = z.offset_from_utc_datetime(&DateTime::from_timestamp(t, 0).unwrap_or_default().naive_utc());
-        ((o.base_utc_offset() + o.dst_offset()).num_seconds(), !o.dst_offset().is_zero(), o.to_string())
+        let c = super::clocks::at(z, t);
+        (c.secs, c.summer, c.name)
     };
     let day = |y: i32| NaiveDate::from_ymd_opt(y, 1, 1).map_or(0, |d| d.and_time(NaiveTime::MIN).and_utc().timestamp());
     let sign = |s: i64| format!("{}{:02}{:02}", if s < 0 { '-' } else { '+' }, s.abs() / 3600, s.abs() % 3600 / 60);

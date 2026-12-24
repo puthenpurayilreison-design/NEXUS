@@ -286,6 +286,15 @@ pub struct Stored {
     pub mime: String,
     pub at: Vec<Range<usize>>,
 }
+/// Where a HEIC or AVIF keeps what is said about the picture, in order: everything else in the file is the picture. `None` when a
+/// text and a piece of the picture lie on each other.
+pub fn about(b: &[u8]) -> Option<Vec<Range<usize>>> {
+    let (text, picture): (Vec<Stored>, Vec<Stored>) = stored(b)?.into_iter().partition(|s| &s.kind == b"Exif" || (&s.kind == b"mime" && s.mime.contains("rdf+xml")));
+    let mut out: Vec<Range<usize>> = text.into_iter().flat_map(|s| s.at).chain(boxes(b, 0..b.len()).into_iter().filter(|x| &x.name == b"uuid" && [&super::media::XMP_UUID[..], &[0xD8, 0xFE, 0xC3, 0xD6]].iter().any(|u| b[x.data.clone()].starts_with(u))).map(|x| x.whole)).collect();
+    out.sort_by_key(|r| (r.start, r.end));
+    (!picture.iter().flat_map(|s| &s.at).any(|p| out.iter().any(|t| p.start < t.end && t.start < p.end))).then_some(out)
+}
+
 /// `None` when the box says something this does not understand; then nothing in it is touched.
 pub fn stored(b: &[u8]) -> Option<Vec<Stored>> {
     let meta = boxes(b, 0..b.len()).into_iter().find(|x| &x.name == b"meta")?;

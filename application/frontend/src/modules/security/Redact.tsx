@@ -13,6 +13,7 @@ import { asList, filesIn, usePageDrop, type Incoming } from '../files/bench';
 import { said } from '../files/JobList';
 import { loadPdfDocument, renderPdfPageHighDpi } from '../../utils/pdfRenderer';
 import { readText } from '../../utils/ocr';
+import { upright } from '../../utils/upright';
 
 type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
 type Tool = 'select' | 'blur' | 'pixel' | 'black' | 'arrow' | 'text';
@@ -183,7 +184,8 @@ export function privateWords(words: { t: string; b: [number, number, number, num
   return out;
 }
 
-async function pictureOf(file: File): Promise<HTMLCanvasElement> {
+async function pictureOf(given: File): Promise<HTMLCanvasElement> {
+  const file = await upright(given);
   const bmp = await createImageBitmap(file).catch(() => null);
   const c = document.createElement('canvas');
   if (bmp) {

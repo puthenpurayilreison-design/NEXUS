@@ -57,6 +57,9 @@ pub fn judge(f: &Found, pixels: Option<&RgbImage>) -> Verdict {
     if let Some(s) = &f.seal {
         let who = s.signer.clone().unwrap_or_else(|| "somebody without a name".into());
         let with = s.made_with.clone().map(|w| format!(", with {w}")).unwrap_or_default();
+        // What could not be checked, and what was found wrong, in the words of the checks.
+        let doubts = |only: Option<bool>| s.checks.iter().filter(|c| c.ok == only).map(|c| format!(" {}.", c.text)).collect::<String>();
+        let by = if s.checks.first().is_some_and(|c| c.ok == Some(false)) { "It names" } else { "Signed by" };
         let taken = s.steps.iter().any(|x| x.source.as_deref().is_some_and(|t| t.starts_with("Taken with")));
         let what = match s.ai {
             Some(Ai::All) => Some((Toward::Ai, "a trained model made it")),
@@ -69,15 +72,9 @@ pub fn judge(f: &Found, pixels: Option<&RgbImage>) -> Verdict {
                 sure = Some(format!("A seal that was checked says that {w}."));
                 signs.push(sign(to, Weight::Proof, &format!("A checked seal says that {w}"), format!("Signed by {who}{with}. The signature, every statement and the picture are as they were signed, and the signer is on the list of the C2PA."), vec![]));
             }
-            (Some((to, w)), Some(false), _) => signs.push(sign(to, Weight::Medium, &format!("A broken seal says that {w}"), format!("Signed by {who}{with}. The picture, or the seal, was changed after it was signed: somebody can also have moved the seal from another picture."), vec![])),
-            (Some((to, w)), _, on) => signs.push(sign(
-                to,
-                if to == Toward::Ai { Weight::Strong } else { Weight::Medium },
-                &format!("A seal says that {w}"),
-                format!("Signed by {who}{with}. {}", if on == Some(true) { "Whether the picture was changed since cannot be checked for this kind of seal." } else { "The signature is right, but the signer is not on the list of the C2PA: the name can be anything." }),
-                vec![],
-            )),
-            (None, Some(false), _) => signs.push(sign(Toward::Nobody, Weight::Medium, "The seal is broken", format!("Signed by {who}{with}. The picture, or the seal, was changed after it was signed."), vec![])),
+            (Some((to, w)), Some(false), _) => signs.push(sign(to, Weight::Medium, &format!("A broken seal says that {w}"), format!("{by} {who}{with}. The picture, or the seal, was changed after it was signed: somebody can also have moved the seal from another picture."), vec![])),
+            (Some((to, w)), ..) => signs.push(sign(to, if to == Toward::Ai { Weight::Strong } else { Weight::Medium }, &format!("A seal says that {w}"), format!("{by} {who}{with}.{}{}", doubts(Some(false)), doubts(None)), vec![])),
+            (None, Some(false), _) => signs.push(sign(Toward::Nobody, Weight::Medium, "The seal is broken", format!("{by} {who}{with}. The picture, or the seal, was changed after it was signed."), vec![])),
             (None, ..) => signs.push(sign(Toward::Nobody, Weight::Light, "A seal that does not say how the picture was made", format!("Signed by {who}{with}. It says what was done to the picture, not where it began."), s.steps.iter().take(5).map(|x| x.what.clone()).collect())),
         }
     }

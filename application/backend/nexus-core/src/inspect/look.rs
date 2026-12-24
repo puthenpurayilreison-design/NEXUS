@@ -125,6 +125,11 @@ pub fn look(path: &Path, id: &str, name: &str, modified: Option<i64>, tick: &mut
         Family::Text | Family::Code => f.note("info", "This text is too long to be read whole."),
         Family::Other => f.note("info", "What this kind of file says about itself is not read. Its kind, its size and its print are right."),
     }
+    // A seal can be left out of the file and kept by the program that made it.
+    let away = f.fields.iter().find(|x| x.id == "xmp.dcterms:provenance").and_then(|x| Some(x.value.strip_prefix("https://")?.split(['/', '?', '#']).next()?.to_string()));
+    if let Some(host) = away.filter(|h| f.seal.is_none() && !h.is_empty()) {
+        f.note("info", format!("The seal of this picture (C2PA) is not in the file, which says that it is kept online, at {host}. NEXUS does not ask for it: {host} would know that you have this picture."));
+    }
     for s in &said {
         f.say(format!("ai.{}", s.label.to_ascii_lowercase()), Group::Privacy, "Made with a program that makes pictures", &s.source, &s.label, Some(s.value.clone()), Some(Sort::Software));
     }
@@ -146,6 +151,29 @@ pub fn look(path: &Path, id: &str, name: &str, modified: Option<i64>, tick: &mut
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_seal_kept_online_is_told_and_not_asked_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let xmp = |to: &str| format!("http://ns.adobe.com/xap/1.0/\0<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description xmlns:t=\"http://purl.org/dc/terms/\" t:provenance=\"{to}\"/></rdf:RDF></x:xmpmeta>");
+        let told = |to: &str| {
+            let mut b = vec![];
+            image::RgbImage::new(8, 8).write_to(&mut std::io::Cursor::new(&mut b), image::ImageFormat::Jpeg).unwrap();
+            let x = xmp(to);
+            let mut part = vec![0xFF, 0xE1];
+            part.extend(((x.len() + 2) as u16).to_be_bytes());
+            part.extend(x.as_bytes());
+            b.splice(2..2, part);
+            let p = dir.path().join("a.jpg");
+            std::fs::write(&p, b).unwrap();
+            let f = look(&p, "a", "a.jpg", None, &mut |_| true).unwrap();
+            assert!(f.fields.iter().any(|x| x.id == "xmp.dcterms:provenance" && x.sort == Some(Sort::Identifier)), "{:?}", f.fields);
+            f.notes.iter().find(|n| n.text.contains("kept online")).map(|n| n.text.clone())
+        };
+        assert!(told("https://cai-manifests.adobe.com/manifests/urn-c2pa-1").unwrap().contains("at cai-manifests.adobe.com. NEXUS"));
+        // In the file, or a word that is no address.
+        assert_eq!((told("self#jumbf=/c2pa/x"), told("https://")), (None, None));
+    }
     /// `NEXUS_LOOK=/folder NEXUS_LOOK_OUT=/file.json cargo test show_folder -- --ignored`: everything found in a folder of real files, to be
     /// put beside what another program (ExifTool) finds in them.
     #[test]

@@ -19,6 +19,7 @@ import { keep, last } from './draft';
 import { frameIn, placeOf, Slot, type Framed, type Look } from './frame';
 import { BG, build, fontsOf, type Named, type Template } from './templates';
 import { Templates } from './Templates';
+import { upright } from '../../utils/upright';
 
 type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
 
@@ -259,7 +260,7 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     refresh();
   };
   const addPicture = useCallback(async (blob: Blob, name: string, into?: Slot | Framed | null) => {
-    const img = await FabricImage.fromURL(held(blob)).catch(() => null);
+    const img = await FabricImage.fromURL(held(await upright(blob))).catch(() => null);
     if (!img?.width || !img.height) {
       notify(`${name || 'This file'} is damaged, or it is not a picture.`, 'error');
       return false;

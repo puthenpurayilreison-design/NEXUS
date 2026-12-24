@@ -3,6 +3,7 @@
 // .nxsafe dropped back, wrong password told, right one opens); Settings › Sidebar renames and
 // moves pages; the credits end like an About window. Pictures go to s43/.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { launch, rpc, BASE, setTheme, soon } from './lib.mjs';
 let n = 0;
@@ -51,6 +52,21 @@ try {
   await t('sx-save').click();
   await t('sx-result').waitFor({ timeout: 30000 });
   ok(/\(hidden\)( \(\d+\))?\.png/.test(await t('sx-result').innerText()), 'saved as a new picture');
+
+  // ---- a WebP that lies on its side, as EXIF says ----
+  execFileSync('python3', ['-c', `
+from PIL import Image, ImageDraw
+im=Image.new('RGB',(400,240),'#3a7'); ImageDraw.Draw(im).rectangle((0,0,400,60),fill='#e33')
+for o in (3,6,8):
+    e=Image.Exif(); e[0x0112]=o; im.save(f's43/turn{o}.webp',exif=e.tobytes(),lossless=True)
+`]);
+  for (const [o, w, h, where] of [[6, 240, 400, [220, 200]], [3, 400, 240, [200, 220]], [8, 240, 400, [20, 200]]]) {
+    await t('sx-close').click();
+    await t('security-hide-drop-input').setInputFiles(`s43/turn${o}.webp`);
+    await t('sx-canvas').waitFor();
+    const got = await soon(() => t('sx-canvas').evaluate((el, [x, y]) => { const d = el.getContext('2d').getImageData(x, y, 1, 1).data; return d[3] ? [el.width, el.height, d[0] > 180 && d[1] < 120] : null; }, where));
+    ok(got && got[0] === w && got[1] === h && got[2], `a WebP turned by EXIF ${o} stands upright (${got})`);
+  }
 
   // ---- Lock ----
   await t('security-tab-lock').click();

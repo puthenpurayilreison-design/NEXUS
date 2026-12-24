@@ -2,9 +2,10 @@
 //! come back every week, month or year. Always reckoned from the first date, never from the last
 //! result, so the 31st stays the 31st and no error adds up.
 
+use super::clocks;
 use crate::error::{NexusError, NexusResult};
 use chrono::{
-    DateTime, Datelike, Days, Local, LocalResult, Months, NaiveDate, NaiveTime, TimeDelta, TimeZone,
+    DateTime, Datelike, Days, Local, LocalResult, Months, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, TimeZone,
 };
 use chrono_tz::Tz;
 
@@ -87,18 +88,13 @@ pub fn nth(first: NaiveDate, repeat: Repeat, n: u32) -> Option<NaiveDate> {
 
 /// Milliseconds since 1970 of a local date and time. An hour that summer time skips begins when
 /// the clock has moved; one that comes twice is the first of the two.
-fn moment<Z: TimeZone>(z: &Z, d: NaiveDate, t: NaiveTime) -> Option<i64> {
+fn moment(shows: impl Fn(&NaiveDateTime) -> Option<i64>, d: NaiveDate, t: NaiveTime) -> Option<i64> {
     let mut at = d.and_time(t);
     for _ in 0..=8 {
-        match z.from_local_datetime(&at) {
-            LocalResult::Single(x) | LocalResult::Ambiguous(x, _) => {
-                return Some(x.timestamp_millis());
-            }
-            LocalResult::None => {
-                at += TimeDelta::minutes(30)
-                    - TimeDelta::minutes(i64::from(chrono::Timelike::minute(&at)) % 30)
-            }
+        if let Some(t) = shows(&at) {
+            return Some(t * 1000);
         }
+        at += TimeDelta::minutes(30) - TimeDelta::minutes(i64::from(chrono::Timelike::minute(&at)) % 30);
     }
     None
 }
@@ -106,8 +102,16 @@ fn moment<Z: TimeZone>(z: &Z, d: NaiveDate, t: NaiveTime) -> Option<i64> {
 pub fn at(zone: Option<Tz>, d: NaiveDate, t: Option<NaiveTime>) -> Option<i64> {
     let t = t.unwrap_or(NaiveTime::MIN);
     match zone {
-        Some(z) => moment(&z, d, t),
-        None => moment(&Local, d, t),
+        Some(z) => moment(|l| clocks::shows(z, l), d, t),
+        // Here the clock of the computer knows, whatever its country decided.
+        None => moment(
+            |l| match Local.from_local_datetime(l) {
+                LocalResult::Single(x) | LocalResult::Ambiguous(x, _) => Some(x.timestamp()),
+                LocalResult::None => None,
+            },
+            d,
+            t,
+        ),
     }
 }
 

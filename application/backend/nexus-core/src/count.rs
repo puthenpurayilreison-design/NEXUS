@@ -7,6 +7,7 @@
 pub mod calendar;
 pub mod movies;
 pub mod when;
+mod clocks;
 
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};

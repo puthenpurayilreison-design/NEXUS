@@ -11,7 +11,7 @@ Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, v
 
 ## Dove siamo
 
-- **1.0.0.73 (Claude), branch `claude-1.0.0.73`, parte dalla 1.0.0.72.** Richiesta di Reison: correggere tutto quello che è rimasto aperto e ottimizzare tutta l'app, sicuramente sopra i 60 fps e senza scatti (ha un monitor a 200 Hz: 5 ms per immagine).
+- **1.0.0.73 (Claude), branch `claude-1.0.0.73`, parte dalla 1.0.0.72.** Richiesta di Reison: correggere tutto quello che è rimasto aperto e ottimizzare tutta l'app, sicuramente sopra i 60 fps e senza scatti, alla velocità vera dello schermo che c'è (su uno da 200 Hz ogni immagine ha 5 ms).
   - [x] Finestra di Windows: WebView2 parte sulla scheda grafica veloce quando il PC è alla corrente (`FAST_CARD` in `win32_webview.rs`); se non si apre, prova una volta nell'altro modo.
   - [x] Vetro: la luce della mano è un oggetto dietro le carte che cambia solo posto (`.gl-hand`); prima due variabili ereditate facevano ricalcolare tutta la pagina a ogni movimento (NX COUNT: 37 ms per immagine, ora 6).
   - Regola nata da qui: **mai scrivere a ogni movimento una variabile CSS ereditata su un contenitore**; si registra con `inherits: false` oppure si muove direttamente il pezzo (`utils/lean.ts`).

@@ -416,12 +416,14 @@ fn read_with(file: &[u8], list: &str) -> Option<Seal> {
         let day = leaf.as_ref().and_then(|c| seconds(c.from.as_deref()?));
         chain.first().is_some_and(|c| BEFORE.1.contains(&hex::encode(sha2::Sha256::digest(c)))) || listed(&chain, BEFORE.0, day) == Some(true)
     };
-    let on = if before { Some(true) } else { on };
+    // Anybody can put the papers of a known signer next to a signature that is not theirs.
+    let forged = sig_ok == Some(false);
+    let on = if forged { None } else if before { Some(true) } else { on };
     add(
         on,
         if before { "The signer is on the first list of the C2PA, used until 2025" } else { "The signer is on the list of the C2PA" },
         "The signer is not on the list of the C2PA: the name can be anything",
-        "Whether the signer is on the list of the C2PA cannot be checked",
+        if forged { "Who signed it cannot be known: the signature is not of the one it names" } else { "Whether the signer is on the list of the C2PA cannot be checked" },
     );
 
     let whole = match (sig_ok, prints, same) {
@@ -563,6 +565,8 @@ mod tests {
         assert_eq!((x.checks[0].ok, x.checks[2].ok), (Some(true), Some(false)), "{:?}", x.checks);
         let e = seal("E-sig-CA.jpg", TEST_LIST).unwrap();
         assert_eq!((e.whole, e.checks[0].ok), (Some(false), Some(false)), "{:?}", e.checks);
+        // The papers in it are those of a known signer, but the signature is not theirs.
+        assert!(e.listed.is_none() && e.checks.iter().any(|c| c.text.contains("cannot be known")), "{:?}", e.checks);
         assert!(seal("no_manifest.jpg", TEST_LIST).is_none());
         // One letter of the picture, changed here.
         let mut b = std::fs::read(format!("{}/tests/seals/CA.jpg", env!("CARGO_MANIFEST_DIR"))).unwrap();
