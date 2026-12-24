@@ -8,7 +8,14 @@ export function watchCopies(): () => void {
   document.addEventListener('click', note, true);
   return () => document.removeEventListener('click', note, true);
 }
+const heard = new Set<() => void>();
+/** Something was copied by NEXUS itself. */
+export function onCopied(f: () => void): () => void {
+  heard.add(f);
+  return () => void heard.delete(f);
+}
 export function saidCopied(): void {
+  heard.forEach((f) => f());
   if (!last || performance.now() - last.at > 4000) return;
   const { el } = last;
   last = null;

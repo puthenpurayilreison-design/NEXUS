@@ -9,7 +9,7 @@ import { GlassButton, SegmentedGlassBar } from '../components/GlassUI';
 import { pokeActivity } from '../state/activity';
 import { useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
-import { Bench, filesIn, filesOf, usePageDrop, useBench, type Incoming } from './files/bench';
+import { Bench, filesIn, filesOf, usePageDrop, useBench, type Incoming, asList } from './files/bench';
 import { Showcase } from '../components/Showcase';
 import { ToDocumentScene, ToPictureScene, ToSoundScene, ToVideoScene } from '../components/showcaseScenes';
 import { AddMore, DropCard } from './files/DropCard';
@@ -116,7 +116,7 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
 
   useHandoff('converter', (h) => {
     if (!h.files?.length) return;
-    const list = h.files.map((file) => ({ file, rel: file.name }));
+    const list = asList(h.files);
     // "Take out the sound": what it becomes is already chosen.
     if (h.intent) bench.add(list, () => h.intent!);
     else add(list);

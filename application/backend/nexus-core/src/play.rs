@@ -58,6 +58,9 @@ impl Play {
     pub fn set_window(&self, window: isize) {
         self.window.store(window, Ordering::Relaxed);
     }
+    pub fn window(&self) -> isize {
+        self.window.load(Ordering::Relaxed)
+    }
     pub fn now(&self) -> Option<Full> {
         self.lock().clone()
     }
@@ -101,7 +104,7 @@ mod sys {
         fn GetForegroundWindow() -> Handle;
         fn GetWindowThreadProcessId(window: Handle, pid: *mut u32) -> u32;
         fn MonitorFromWindow(window: Handle, flags: u32) -> *mut std::ffi::c_void;
-        fn GetMonitorInfoW(monitor: *mut std::ffi::c_void, info: *mut Screen) -> i32;
+        fn GetMonitorInfoW(monitor: *mut std::ffi::c_void, info: *mut std::ffi::c_void) -> i32;
         fn GetWindowRect(window: Handle, rect: *mut Rect) -> i32;
         fn IsZoomed(window: Handle) -> i32;
     }
@@ -121,7 +124,7 @@ mod sys {
     unsafe fn fills(window: Handle) -> bool {
         const NEAREST: u32 = 2;
         let (mut r, mut s) = (Rect::default(), Screen { size: size_of::<Screen>() as u32, ..Default::default() });
-        unsafe { IsZoomed(window) == 0 && GetWindowRect(window, &mut r) != 0 && GetMonitorInfoW(MonitorFromWindow(window, NEAREST), &mut s) != 0 && r == s.all }
+        unsafe { IsZoomed(window) == 0 && GetWindowRect(window, &mut r) != 0 && GetMonitorInfoW(MonitorFromWindow(window, NEAREST), std::ptr::from_mut(&mut s).cast()) != 0 && r == s.all }
     }
 
     /// Who fills the screen, and whether it is the screen of `ours`.

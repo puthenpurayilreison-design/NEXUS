@@ -74,6 +74,7 @@ export const NxCount: React.FC<{ notify: Notify }> = ({ notify }) => {
     // A date out of a code: straight into the form.
     if (h.intent === 'ics' && h.text) return void nexusRpc<{ found: Found[] }>('count_dates', { text: h.text }).then((r) => addNew(asPlan(r.found[0])), (e: unknown) => notify(said(e, 'This date could not be read.'), 'error'));
     if (h.intent === 'dates') return setDates('ask');
+    if (h.intent === 'new' && h.text) return addNew(quick(h.text));
     if (!h.intent?.startsWith('show:')) return;
     from.current = null;
     setFull(h.intent.slice(5));

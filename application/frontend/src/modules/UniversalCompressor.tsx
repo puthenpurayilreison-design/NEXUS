@@ -11,7 +11,7 @@ import { AnimatedNumber } from '../components/motionKit';
 import { pokeActivity } from '../state/activity';
 import { useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
-import { Bench, extOf, filesIn, usePageDrop, useBench, type Incoming } from './files/bench';
+import { asList, Bench, extOf, filesIn, usePageDrop, useBench, type Incoming } from './files/bench';
 import { CompareView } from './files/CompareView';
 import { Showcase } from '../components/Showcase';
 import { FilmSmallerScene, FolderScene, PhotoSmallerScene, SmallerScene } from '../components/showcaseScenes';
@@ -116,7 +116,8 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
   }, []);
   useHandoff('compressor', (h) => {
     if (!h.files?.length) return;
-    add(h.files.map((file) => ({ file, rel: file.name })), null);
+    const list = asList(h.files), tops = new Set(list.map((i) => (i.rel.includes('/') ? i.rel.split('/')[0] : '')));
+    add(list, tops.size === 1 ? [...tops][0] || null : null);
     if (h.intent === 'zip') setWay('zip_bundle');
   });
   usePageDrop((dt) => void filesIn(dt).then(({ list, folder }) => add(list, folder)), setOver);

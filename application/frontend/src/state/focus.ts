@@ -55,7 +55,7 @@ const set = (next: Focus) => {
 };
 
 /** Two soft notes. Made here, so there is no file to load. */
-function chime(): void {
+export function chime(): void {
   try {
     const a = new AudioContext(), t = a.currentTime;
     [[659.25, 0], [987.77, 0.16]].forEach(([f, d]) => {

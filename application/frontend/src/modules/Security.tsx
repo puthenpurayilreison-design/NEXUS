@@ -107,10 +107,13 @@ export const Security: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [where, setWhere] = useState<Where>('data'), [chosen, setChosen] = useState<string | null>(null), [given, setGiven] = useState<{ where: Where; files: File[] } | null>(null);
   const [over, setOver] = useState<string[] | null>(null), [from, setFrom] = useState<{ take: Source; check: Source }>({ take: 'files', check: 'files' });
   const part: Part = where === 'hide' || where === 'lock' ? 'data' : where, own = where === 'hide' || where === 'lock';
+  const [words, setWords] = useState({ n: 0, text: '' });
   const add = useCallback((l: Incoming[]) => table.add(l), []);
   useHandoff('security', (h) => {
     const to = (['lock', 'data', 'clean', 'take', 'check'] as Where[]).find((x) => x === h.intent) ?? (h.intent === 'hide' || !h.intent ? 'hide' : 'data');
     setWhere(to);
+    // An address or words brought here are only written into the field: looking is asked for by hand.
+    if (h.url || h.text) { setFrom((f) => ({ ...f, [to]: 'other' })); setWords((w) => ({ n: w.n + 1, text: h.url ?? h.text! })); }
     if (!h.files?.length) return;
     if (to === 'hide' || to === 'lock') setGiven({ where: to, files: h.files });
     else add(asList(h.files));
@@ -159,7 +162,7 @@ export const Security: React.FC<{ notify: Notify }> = ({ notify }) => {
             </div>
           )}
           {t.wrong && <p className="sw-wrong" role="alert">{t.wrong}</p>}
-          {other ? part === 'take' ? <WebPages t={t} notify={notify} /> : <Paste notify={notify} /> : empty ? (
+          {other ? part === 'take' ? <WebPages key={words.n} t={t} notify={notify} first={words.text} /> : <Paste key={words.n} notify={notify} first={words.text} /> : empty ? (
             <>
               <DropCard scene={e.scene} title={e.title} text={e.text} over={over !== null} folders onFiles={add} testId="sx-drop" />
               <ul className="sx-facts">{e.facts.map(([Icon, title, text]) => <li key={title}><Icon size={22} /><b>{title}</b><span>{text}</span></li>)}</ul>

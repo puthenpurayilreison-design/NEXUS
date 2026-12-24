@@ -1,6 +1,7 @@
 /** nexusRpc(): how the page asks the engine, over /api/rpc. Also links to files and small formatters of sizes and times. */
 import { endOf } from '../utils/finish';
 import { saidCopied } from '../utils/copied';
+import { placeOf } from '../utils/places';
 import { invoke } from '@tauri-apps/api/core';
 import { onPhone } from '../utils/phone';
 
@@ -352,6 +353,13 @@ export async function stageWorkspaceFile(
   onProgress?: (share: number) => void,
   signal?: AbortSignal
 ): Promise<StagedWorkspaceFile> {
+  const place = placeOf(file);
+  if (place) {
+    const r = await nexusRpc<StagedWorkspaceFile>('given_copy', { path: place });
+    if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+    onProgress?.(1);
+    return r;
+  }
   if (isTauriDesktop()) {
     return nexusRpc<StagedWorkspaceFile>('converter_stage_base64_file', {
       filename: file.name,

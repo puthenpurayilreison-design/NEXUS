@@ -46,7 +46,7 @@ export const BgRemover: React.FC<{ notify: Notify; active: boolean; given?: File
     if (!active) return undefined;
     const paste = (e: ClipboardEvent) => {
       const f = [...(e.clipboardData?.files ?? [])].filter((x) => x.type.startsWith('image/'));
-      if (f.length) take(asList(f.map((x) => new File([x], x.name || 'pasted.png', { type: x.type }))));
+      if (f.length) { e.preventDefault(); take(asList(f.map((x) => new File([x], x.name || 'pasted.png', { type: x.type })))); }
     };
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);

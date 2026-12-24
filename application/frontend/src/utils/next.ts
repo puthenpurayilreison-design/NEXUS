@@ -4,14 +4,12 @@
  */
 import { BrushCleaning, CalendarDays, EyeOff, Eraser, Layers, LockKeyhole, Minimize2, Music, QrCode, RefreshCw, ScanQrCode, ScanSearch, ScanText, Send, Signature, Smartphone, type LucideIcon, SlidersHorizontal } from 'lucide-react';
 import type { ModuleId } from '../types/nexus';
-import { getFileUrl } from '../api/client';
 import { fileKind } from '../components/QuickLook';
+import { asFiles } from './given';
 import { handOff } from './handoff';
 
 export interface Step { id: string; label: string; icon: LucideIcon; module: ModuleId; intent?: string }
 const MB = 1024 * 1024;
-/** Carried through the window: above this it would fill the memory. */
-const CARRY = 500 * MB;
 
 export function stepsFor(files: { name: string; size?: number | null }[], from?: ModuleId): Step[] {
   if (!files.length) return [];
@@ -39,17 +37,8 @@ export function stepsFor(files: { name: string; size?: number | null }[], from?:
 }
 
 /** Opens the tool with the file already in it. The page is the address: every page can do this. */
-export async function takeTo(step: Step, file: { path: string; name: string; size?: number | null }): Promise<boolean> {
-  const go = () => (window.location.hash = step.module);
-  if (step.module === 'transfers') {
-    handOff({ module: 'transfers', intent: step.intent, transfer: { path: file.path, name: file.name, size: file.size ?? null } });
-    go();
-    return true;
-  }
-  if ((file.size ?? 0) > CARRY) return false;
-  const r = await fetch(getFileUrl(file.path, true));
-  if (!r.ok) return false;
-  handOff({ module: step.module, intent: step.intent, files: [new File([await r.blob()], file.name)] });
-  go();
-  return true;
+export async function takeTo(step: Step, file: { path: string; name: string; size?: number | null }): Promise<void> {
+  if (step.module === 'transfers') handOff({ module: 'transfers', intent: step.intent, transfer: { path: file.path, name: file.name, size: file.size ?? null } });
+  else handOff({ module: step.module, intent: step.intent, files: await asFiles([file], step.module, step.intent) });
+  window.location.hash = step.module;
 }

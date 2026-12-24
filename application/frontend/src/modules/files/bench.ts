@@ -1,10 +1,11 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { stageWorkspaceFile } from '../../api/client';
+import { getFileUrl, stageWorkspaceFile } from '../../api/client';
+import { placeOf } from '../../utils/places';
 import type { Edit } from './edit';
 
 /** A file as it comes from a drop or a dialog, with its place in the folder. */
 /** Files handed over by another page, as if they were dropped here. */
-export const asList = (files: File[]): Incoming[] => files.map((file) => ({ file, rel: file.name }));
+export const asList = (files: File[]): Incoming[] => files.map((file) => ({ file, rel: file.webkitRelativePath || file.name }));
 export interface Incoming {
   file: File;
   rel: string;
@@ -86,7 +87,7 @@ export class Bench {
         path: '',
         share: 0,
         // A picture of 60 MB decoded for a thumbnail costs more than it gives.
-        preview: SHOWN_BY_BROWSER.has(ext) && file.size < 40e6 ? URL.createObjectURL(file) : undefined,
+        preview: SHOWN_BY_BROWSER.has(ext) && file.size < 40e6 ? (placeOf(file) ? getFileUrl(placeOf(file)!, true) : URL.createObjectURL(file)) : undefined,
         target: target?.(ext),
       };
     });

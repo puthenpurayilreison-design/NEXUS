@@ -246,6 +246,15 @@ export interface AppSettings {
   launch_on_startup: boolean;
   start_minimized: boolean;
   minimize_to_tray?: boolean;
+  /** The keys that open NEXUS from any program, "Ctrl+Alt+N"; empty when there are none. */
+  hotkey?: string;
+  send_to?: boolean;
+  clipboard_offers?: boolean;
+  keep_awake?: boolean;
+  play_aside?: boolean;
+  play_downloads_wait?: boolean;
+  copy_every?: 'never' | 'day' | 'week' | 'month';
+  copy_keep?: number;
   update_channel: 'stable' | 'beta';
   auto_check_updates: boolean;
 

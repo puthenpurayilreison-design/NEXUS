@@ -150,33 +150,35 @@ impl Given {
             .collect();
         Ok(json!({ "files": rows, "more": more }))
     }
+}
 
-    /// A copy in the folder where the tools take their files from, called as an upload is.
-    pub fn copy(&self, path: &str, staging: &Path) -> NexusResult<Value> {
-        let real = self.known(path)?;
-        let size = std::fs::metadata(&real)?.len();
-        std::fs::create_dir_all(staging)?;
-        crate::disk::room_for(staging, size)?;
-        let name = real.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
-        let safe = crate::names::safe(&name, 150).unwrap_or_else(|| "file".into());
-        let mark = uuid::Uuid::new_v4().simple().to_string();
-        let to = staging.join(format!("{}_{}_{safe}", &mark[..16], &mark[16..20]));
-        if let Err(e) = std::fs::copy(&real, &to) {
-            let _ = std::fs::remove_file(&to);
-            return Err(e.into());
-        }
-        // A copy of a protected file is protected too: the tools must be able to clear it away.
-        if let Ok(m) = std::fs::metadata(&to) {
-            let mut may = m.permissions();
-            if may.readonly() {
-                #[allow(clippy::permissions_set_readonly_false)]
-                may.set_readonly(false);
-                let _ = std::fs::set_permissions(&to, may);
-            }
-        }
-        // The day it was changed belongs to the file, not to the copy; the cleaning of old copies looks at it, so it stays today's.
-        Ok(json!({ "staged_path": to.to_string_lossy(), "size_bytes": size, "filename": safe, "original_filename": name }))
+/// A copy in the folder where the tools take their files from, called as an upload is.
+pub fn copy(real: &Path, staging: &Path) -> NexusResult<Value> {
+    let size = std::fs::metadata(real)?.len();
+    std::fs::create_dir_all(staging)?;
+    crate::disk::room_for(staging, size)?;
+    let name = crate::given_name(real);
+    let safe = crate::names::safe(&name, 150).unwrap_or_else(|| "file".into());
+    let mark = uuid::Uuid::new_v4().simple().to_string();
+    let to = staging.join(format!("{}_{}_{safe}", &mark[..16], &mark[16..20]));
+    if let Err(e) = std::fs::copy(real, &to) {
+        let _ = std::fs::remove_file(&to);
+        return Err(e.into());
     }
+    // A copy of a protected file is protected too: the tools must be able to clear it away.
+    if let Ok(m) = std::fs::metadata(&to) {
+        let mut may = m.permissions();
+        if may.readonly() {
+            #[allow(clippy::permissions_set_readonly_false)]
+            may.set_readonly(false);
+            let _ = std::fs::set_permissions(&to, may);
+        }
+    }
+    // The copy counts as made today: the cleaning of old copies looks at it.
+    if let Ok(f) = std::fs::File::options().write(true).open(&to) {
+        let _ = f.set_modified(std::time::SystemTime::now());
+    }
+    Ok(json!({ "staged_path": to.to_string_lossy(), "size_bytes": size, "filename": safe, "original_filename": name }))
 }
 
 /// What was written after the name of the program: files and folders, in any order with the switches.
@@ -214,14 +216,16 @@ mod tests {
         assert!(g.take().is_empty(), "shown once");
 
         let staging = dir.path().join("Staging");
-        let made = g.copy(&a.to_string_lossy(), &staging).unwrap();
-        let copy = PathBuf::from(made["staged_path"].as_str().unwrap());
-        assert_eq!(crate::given_name(&copy), "Caffè & latte.txt", "the tools show the name it had");
-        std::fs::write(&copy, "changed").unwrap();
+        let real = std::fs::canonicalize(&a).unwrap();
+        assert!(g.knows(&real) && !g.knows(&std::fs::canonicalize(&b).unwrap()), "only the first one was given");
+        let made = copy(&real, &staging).unwrap();
+        let there = PathBuf::from(made["staged_path"].as_str().unwrap());
+        assert_eq!(crate::given_name(&there), "Caffè & latte.txt", "the tools show the name it had");
+        std::fs::write(&there, "changed").unwrap();
         assert_eq!(std::fs::read_to_string(&a).unwrap(), "one", "the original is somewhere else");
-        assert!(g.copy(&b.to_string_lossy(), &staging).is_err(), "nobody gave this one");
         std::fs::remove_file(&a).unwrap();
-        assert!(g.copy(&a.to_string_lossy(), &staging).unwrap_err().said().contains("not there any more"));
+        assert!(copy(&real, &staging).is_err());
+        assert!(g.inside(&b.to_string_lossy()).is_err());
     }
 
     #[test]

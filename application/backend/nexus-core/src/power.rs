@@ -130,7 +130,8 @@ impl Power {
 
     /// Something worth a line in the answer to "what is going on": nothing when nobody asked.
     pub fn note(&self) -> Option<Value> {
-        (self.watch().then != Then::Nothing).then(|| self.state())
+        // In two steps: `state` takes the lock again.
+        self.is_asked().then(|| self.state())
     }
     pub fn is_asked(&self) -> bool {
         self.watch().then != Then::Nothing
@@ -458,6 +459,19 @@ mod tests {
             (515, Say::Changed, Phase::Soon),
             (575, Say::Now(Then::Off), Phase::Idle),
         ]);
+    }
+
+    #[test]
+    fn everybody_can_ask_at_the_same_time() {
+        let (tx, mut rx) = tokio::sync::broadcast::channel(8);
+        let p = Power::new(tx);
+        assert_eq!(p.note(), None);
+        p.watch().ask(Then::Off);
+        assert_eq!(p.note().unwrap()["then"], "off");
+        assert!(p.is_asked());
+        p.after(Then::Nothing).unwrap();
+        assert_eq!(rx.try_recv().unwrap()["power"]["then"], "nothing");
+        assert!(p.now().is_err() && p.tick(true).is_ok());
     }
 
     #[test]

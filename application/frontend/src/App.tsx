@@ -121,6 +121,7 @@ const MODULE_LOADERS = {
 
 /** Like the others below: a click in the sidebar must not draw again the whole page that is being left. */
 const HomeDashboard = React.memo(HomePage);
+const SmoothTest = React.lazy(() => import('./components/SmoothTest').then((m) => ({ default: m.SmoothTest })));
 const AboutModal = React.lazy(() => import('./components/AboutModal').then((m) => ({ default: m.AboutModal })));
 const Transfers = React.memo(React.lazy(MODULE_LOADERS.transfers));
 const AiAssistant = React.memo(React.lazy(MODULE_LOADERS.ai));
@@ -165,6 +166,9 @@ import { NAV_GROUPS, NAV_ITEMS } from './navItems';
 import { ToolNames } from './components/PageHead';
 import { Shortcuts } from './components/Shortcuts';
 import { DropAnywhere } from './components/DropAnywhere';
+import { WhenDone } from './components/WhenDone';
+import { useAround } from './utils/around';
+import { SMOOTH_TEST } from './utils/smooth';
 import { onPhone } from './utils/phone';
 import { liquidRef } from './utils/liquid';
 import { LANG } from './utils/lang';
@@ -265,6 +269,14 @@ const DEFAULT_SETTINGS: AppSettings = {
   launch_on_startup: false,
   start_minimized: false,
   minimize_to_tray: false,
+  hotkey: '',
+  send_to: true,
+  clipboard_offers: true,
+  keep_awake: true,
+  play_aside: true,
+  play_downloads_wait: false,
+  copy_every: 'never',
+  copy_keep: 5,
   update_channel: 'stable',
   auto_check_updates: true,
   dynamic_island: true,
@@ -769,6 +781,7 @@ export const App: React.FC = () => {
               );
               refreshOverview();
             }
+            if (parsed?.type === 'around') window.dispatchEvent(new CustomEvent('nexus:around', { detail: parsed }));
             if (parsed?.type === 'tempnumber_event') {
               window.dispatchEvent(
                 new CustomEvent('nexus:tempnumber-event', { detail: parsed })
@@ -909,6 +922,13 @@ export const App: React.FC = () => {
   useIslandSources({ on: islandOn, writing: aiWrites, page: pendingModule, clipboard: clipboardRemaining > 0 ? clipboardClock : null, wipeClipboard: clearSensitiveClipboardNow, go: (m) => navigateRef.current(m) });
   useCodes({ on: settings.notifications_enabled, live: islandOn, copyIt: settings.code_copy, system: settings.code_system, page: pendingModule, copy: handleSensitiveCopy, notify, open: (m, ref) => { if (ref) handOff({ module: m, intent: `show:${ref}` }); navigateRef.current(m); } });
   useCountReminders(settings.notifications_enabled, islandOn, (id) => { handOff({ module: 'count', intent: `show:${id}` }); navigateRef.current('count'); }, loadNotifications);
+  useAround({ offers: settings.clipboard_offers !== false && islandOn, search: { open: searchOpen, set: setSearchOpen }, go: (m) => navigateRef.current(m), notify });
+  const [smoothTest, setSmoothTest] = useState(false);
+  useEffect(() => {
+    const begin = () => setSmoothTest(true);
+    window.addEventListener(SMOOTH_TEST, begin);
+    return () => window.removeEventListener(SMOOTH_TEST, begin);
+  }, []);
   const [islandTest, setIslandTest] = useState(false);
   useEffect(() => {
     const show = () => setIslandTest(true);
@@ -1232,6 +1252,7 @@ export const App: React.FC = () => {
             )}
 
             <div ref={paneOfBar} className="nx-bar-group relative">
+            <WhenDone on={islandOn} notify={notify} />
             <div ref={themeMenuRef}>
               <motion.button
                 type="button"
@@ -1571,7 +1592,7 @@ export const App: React.FC = () => {
 
       <Moments />
       <LiveDockHost off={activeModule === 'live'} go={() => navigateRef.current('live')} />
-      {!onPhone && <DropAnywhere onNavigate={navigateToModule} />}
+      {!onPhone && <DropAnywhere onNavigate={navigateToModule} notify={notify} />}
 
       {/* About NEXUS & Credits Modal */}
       <Shortcuts open={keysOpen} onClose={() => setKeysOpen(false)} />
@@ -1826,6 +1847,7 @@ export const App: React.FC = () => {
       </AnimatePresence>
 
       {islandTest && islandOn && <TestBar onClose={() => setIslandTest(false)} />}
+      {smoothTest && <Suspense fallback={null}><SmoothTest theme={activeThemeDef.shortLabel} onNavigate={navigateToModule} onEnd={(done) => { setSmoothTest(false); navigateToModule('settings'); if (!done) notify('The test was stopped.', 'info'); }} /></Suspense>}
 
       {/* Floating Role-5 Toasts */}
       <div className="nx-toasts">

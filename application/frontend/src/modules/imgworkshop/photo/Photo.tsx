@@ -69,7 +69,7 @@ export const Photo: React.FC<{ notify: Notify; active: boolean; given?: File[] |
   usePageDrop((dt) => { if (active) void filesIn(dt).then(({ list }) => take(list.map((i) => i.file))); }, (t) => active && setOver(t !== null));
   useEffect(() => {
     if (!active) return undefined;
-    const paste = (v: ClipboardEvent) => { if ((v.target as HTMLElement)?.closest?.('input, textarea')) return; const f = [...(v.clipboardData?.files ?? [])].filter((x) => x.type.startsWith('image/')); if (f.length) void take(f.map((x) => new File([x], x.name || 'pasted.png', { type: x.type }))); };
+    const paste = (v: ClipboardEvent) => { if ((v.target as HTMLElement)?.closest?.('input, textarea')) return; const f = [...(v.clipboardData?.files ?? [])].filter((x) => x.type.startsWith('image/')); if (f.length) { v.preventDefault(); void take(f.map((x) => new File([x], x.name || 'pasted.png', { type: x.type }))); } };
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);
   }, [active, take]);

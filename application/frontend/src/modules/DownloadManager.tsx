@@ -184,6 +184,7 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
 
   useHandoff('downloads', (h) => {
     if (!h.url) return;
+    if (h.intent === 'page') return void lookAt(h.url);
     setText(h.url);
     setName('');
     setLater('');

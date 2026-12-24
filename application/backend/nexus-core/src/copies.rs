@@ -312,7 +312,7 @@ impl Copies {
             }
             Card {
                 nexus_copy: 1,
-                version: env!("CARGO_PKG_VERSION").into(),
+                version: crate::VERSION.into(),
                 made: Local::now().to_rfc3339(),
                 computer: computer(),
                 data: self.data_dir.to_string_lossy().into_owned(),
@@ -526,8 +526,8 @@ impl Copies {
                     (&mut e).take(1 << 20).read_to_end(&mut b)?;
                     card = Some(serde_json::from_slice(&b).ok().filter(|c: &Card| top == ABOUT && c.nexus_copy >= 1).ok_or_else(not_one)?);
                     let c = card.as_ref().expect("just read");
-                    if c.nexus_copy > 1 || numbers(&c.version) > numbers(env!("CARGO_PKG_VERSION")) {
-                        return Err(invalid(format!("This copy was made by NEXUS {}, and this is {}. Install the newer one first.", c.version, env!("CARGO_PKG_VERSION"))));
+                    if c.nexus_copy > 1 || numbers(&c.version) > numbers(crate::VERSION) {
+                        return Err(invalid(format!("This copy was made by NEXUS {}, and this is {}. Install the newer one first.", c.version, crate::VERSION)));
                     }
                     continue;
                 }
@@ -668,7 +668,10 @@ impl Copies {
         if !memory.is_object() || text.len() > 2 << 20 {
             return Err(invalid("This is not what a page remembers."));
         }
-        self.db.with_conn(|c| set_setting(c, PAGE, &text))
+        self.db.with_conn(|c| {
+            // A page that was open while a copy was put back tells what it knew before: first it hears what it knew then.
+            if setting(c, PAGE_BACK).is_some() { Ok(()) } else { set_setting(c, PAGE, &text) }
+        })
     }
     /// Once, after a copy was put back.
     pub fn page_back(&self) -> NexusResult<Option<Value>> {

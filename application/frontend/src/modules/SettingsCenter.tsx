@@ -5,8 +5,11 @@ import { TmdbAccount } from './settings/TmdbAccount';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AppWindow, ArrowDownToLine, Check, Info, Lock, Moon, Orbit, Palette, PanelLeft, RefreshCw, Smartphone, Sun } from 'lucide-react';
+import { AppWindow, ArchiveRestore, ArrowDownToLine, Check, Gauge, Info, Lock, Moon, Orbit, Palette, PanelLeft, RefreshCw, Smartphone, Sun, UserRound } from 'lucide-react';
 import { SidebarEditor } from './settings/SidebarEditor';
+import { Copies } from './settings/Copies';
+import { Outside } from './settings/Outside';
+import { Smooth } from './settings/Smooth';
 import { SponsorOptions } from './media/SponsorOptions';
 import { PixelAccount } from './settings/PixelAccount';
 import { PhonePanel } from './settings/PhonePanel';
@@ -42,8 +45,10 @@ const SECTIONS = [
   { id: 'downloads', label: 'Downloads', icon: ArrowDownToLine },
   { id: 'files', label: 'Conversions', icon: RefreshCw },
   { id: 'vault', label: 'Vault and privacy', icon: Lock },
-  { id: 'accounts', label: 'Accounts', icon: Lock },
+  { id: 'copies', label: 'Copies', icon: ArchiveRestore },
+  { id: 'accounts', label: 'Accounts', icon: UserRound },
   { id: 'phone', label: 'Phone', icon: Smartphone },
+  { id: 'smooth', label: 'Smoothness', icon: Gauge },
   { id: 'app', label: 'App and start-up', icon: AppWindow },
   { id: 'about', label: 'About', icon: Info },
 ] as const;
@@ -315,13 +320,13 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
           </Row>
           <SwitchRow title="Hide notes in the list" on={settings.redact_previews} onChange={(redact_previews) => change({ redact_previews })} />
         </Group>
-        <Group title="Backup">
-          <FolderRow title="Folder for backups" value={settings.backup_dir} onChange={(backup_dir) => change({ backup_dir })} onError={(m) => notify(m, 'error')} />
-        </Group>
       </>
     ),
+    copies: <Copies change={change} notify={notify} />,
+    smooth: <Smooth settings={settings} info={info} change={look} notify={notify} />,
     app: (
       <>
+        <Outside settings={settings} change={change} onSaved={onSettingsUpdated} notify={notify} />
         <Group title="Messages">
           <SwitchRow title="Show messages" note="Problems are always shown." on={settings.notifications_enabled} onChange={(notifications_enabled) => change({ notifications_enabled })} />
         </Group>

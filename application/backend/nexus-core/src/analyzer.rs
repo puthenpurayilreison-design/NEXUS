@@ -3665,7 +3665,7 @@ impl PcAnalyzer {
         let (filename, content) = if fmt == "json" {
             let payload = serde_json::json!({
                 "report": "This computer, by NEXUS",
-                "version": env!("CARGO_PKG_VERSION"),
+                "version": crate::VERSION,
                 "generated_at": generated_at,
                 "snapshot": snap,
                 "diagnostics": diag,

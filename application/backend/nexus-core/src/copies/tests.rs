@@ -128,6 +128,7 @@ fn a_copy_comes_back_whole_and_what_was_there_is_kept() {
     assert!(h.data.join("Counts/empty").exists() && !h.data.join("Counts/new.jpg").exists() && !h.data.join("Home").exists());
     let states: Vec<String> = db.with_conn(|k| Ok(k.prepare("SELECT status FROM downloads ORDER BY id")?.query_map([], |r| r.get(0))?.flatten().collect())).unwrap();
     assert_eq!(states, ["paused", "completed", "paused"], "nothing begins by itself");
+    c.remember_page(&json!({ "nexus.sea": "what a page that stayed open still knows" })).unwrap();
     assert_eq!(c.page_back().unwrap().unwrap()["nexus.sea"], "off");
     assert_eq!(c.page_back().unwrap(), None, "the page hears it once");
 

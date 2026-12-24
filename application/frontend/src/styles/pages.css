@@ -47,6 +47,10 @@
 .rw-path { display: flex; gap: 8px; }
 .rw-input, .rw-path input { flex: 1; min-width: 0; width: 100%; height: 40px; padding: 0 13px; border-radius: var(--r-sm); font-size: var(--t-4); color: var(--text-primary); background: var(--glass-input); border: 1px solid var(--solid-card-border); outline: none; transition: border-color var(--d-1), box-shadow var(--d-1); }
 .rw-input:focus, .rw-path input:focus { border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
+.pl-secret { display: flex; align-items: center; height: 44px; padding: 0 6px 0 14px; border-radius: var(--r-md); background: var(--glass-input); border: 1px solid var(--glass-border-strong); }
+.pl-secret:focus-within { border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
+.pl-secret[data-bad] { border-color: var(--status-danger-border); }
+.pl-secret input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; font-size: var(--t-4); color: var(--text-primary); background: none; }
 .rw-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: var(--r-sm); font-size: var(--t-3); font-weight: 600; white-space: nowrap; color: var(--text-primary); background: var(--mat-active-pill-bg); transition: filter var(--d-1), transform var(--d-1) var(--nexus-ease-spring); }
 .rw-btn:hover { filter: brightness(1.1); }
 [data-theme='light'] .rw-btn:hover { filter: brightness(0.97); }
@@ -105,6 +109,52 @@
 .st-log li { padding: 5px 0; overflow-wrap: anywhere; }
 .st-log b { font-weight: 600; color: var(--text-secondary); }
 .st-log li[data-level='error'] b { color: var(--status-danger-text); }
+/* the keys that open NEXUS */
+.st-keys { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 12px; }
+.st-keys small { max-width: 240px; font-size: var(--t-3); text-align: right; color: var(--status-warning-text); }
+.st-keys .rw-btn { min-width: 132px; }
+.st-keys .rw-btn[data-asking] { box-shadow: 0 0 0 2px var(--focus-ring-color); }
+.st-keys kbd { min-width: 24px; padding: 2px 7px; border-radius: 6px; font: 600 12px var(--font-sans, inherit); color: var(--text-primary); background: var(--solid-card-elevated); box-shadow: 0 0 0 1px var(--border-subtle), 0 1px 0 var(--border-subtle); }
+
+/* ---- Settings, Copies ---------------------------------------------------------- */
+.cy-say { display: flex; align-items: center; gap: 15px; padding: 16px; }
+.cy-say > i { flex-shrink: 0; }
+.cy-say p { font-size: var(--t-4); line-height: 1.5; color: var(--text-secondary); text-wrap: pretty; }
+.cy-warn { display: flex; align-items: flex-start; gap: 10px; margin: 4px 14px 12px; padding: 11px 14px; border-radius: var(--r-md); font-size: var(--t-3); line-height: 1.45; color: var(--text-secondary); background: var(--status-warning-bg); }
+.cy-warn svg { flex-shrink: 0; margin-top: 1px; color: var(--status-warning-text); }
+.cy-make, .cy-open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 6px 14px 14px; }
+.cy-make > div { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; }
+.cy-make small { font-size: var(--t-3); color: var(--text-muted); }
+.cy-now { display: flex; align-items: center; gap: 14px; padding: 8px 16px 16px; }
+.cy-now > .sea-tide { flex: 0 1 190px; }
+.cy-now p { flex: 1; min-width: 0; }
+.cy-now :is(strong, small) { display: block; font-size: var(--t-4); font-weight: 500; }
+.cy-now small { font-size: var(--t-3); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.cy-done { display: flex; align-items: center; gap: 10px; padding: 4px 14px 14px 16px; font-size: var(--t-4); }
+.cy-done span { flex: 1; }
+.cy-done > svg { color: var(--status-success-text); }
+.cy-none { padding: 18px 16px; font-size: var(--t-4); text-align: center; color: var(--text-muted); }
+.cy-ic { flex-shrink: 0; color: var(--nexus-accent-ink); }
+.cy-open { grid-template-columns: minmax(0, 1fr); padding: 0; }
+.cy-open .cy-warn, .cy-ready .cy-warn { margin: 0; }
+.cy-ready { display: grid; gap: 16px; }
+.cy-ready > p:first-child { font-size: var(--t-4); line-height: 1.5; color: var(--text-secondary); }
+.cy-ready table { width: 100%; border-collapse: collapse; font-size: var(--t-4); font-variant-numeric: tabular-nums; }
+.cy-ready :is(th, td) { padding: 8px 4px; font-weight: 400; text-align: right; border-bottom: 1px solid var(--border-subtle); }
+.cy-ready th:first-child { text-align: left; }
+.cy-ready thead th { font-size: var(--t-3); color: var(--text-muted); }
+.cy-ready tr[data-differs] td { font-weight: 650; color: var(--text-primary); }
+.cy-ready td { color: var(--text-secondary); }
+.cy-ready footer { display: flex; justify-content: flex-end; gap: 10px; }
+/* NEXUS closes and opens again */
+.nx-again { position: fixed; inset: 0; z-index: 400; display: grid; place-content: center; gap: 8px; padding: 24px; text-align: center; background: var(--solid-card-bg); animation: nx-again 260ms ease both; }
+.nx-again strong { font-size: var(--t-7); font-weight: 700; letter-spacing: -0.02em; }
+.nx-again span { font-size: var(--t-4); color: var(--text-muted); }
+@keyframes nx-again { from { opacity: 0; } }
+@container fw (max-width: 560px) {
+  .cy-make { grid-template-columns: minmax(0, 1fr); }
+  .cy-now { flex-wrap: wrap; }
+}
 @container fw (max-width: 800px) {
   .st-work { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .st-nav.nexus-card-standard { z-index: 12; display: flex; overflow-x: auto; scrollbar-width: none; padding: 7px; background: var(--solid-card-elevated); } /* it stays while the page passes below: solid, and above the switches (10) */

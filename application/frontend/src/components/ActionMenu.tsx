@@ -13,6 +13,8 @@ export interface MenuAction {
   danger?: boolean;
   /** Draws a line above. */
   apart?: boolean;
+  /** One of several that exclude each other, and whether it is the chosen one. */
+  on?: boolean;
   run: () => void;
 }
 
@@ -20,13 +22,14 @@ export interface MenuAction {
  * The "more" button of a row. The list opens in front of everything, so it is
  * never cut by a scrolling box, and works with the arrow keys.
  */
-export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; className?: string; testId?: string; icon?: React.ReactNode; off?: boolean }> = ({
+export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; className?: string; testId?: string; icon?: React.ReactNode; off?: boolean; title?: string }> = ({
   label,
   actions,
   className = '',
   testId,
   icon,
   off,
+  title,
 }) => {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -58,7 +61,7 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
     if (!open) return undefined;
     place();
     const plain = liquid(list.current);
-    list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    list.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]')?.focus({ preventScroll: true });
     const away = (e: PointerEvent) => {
       const t = e.target as Node;
       if (!list.current?.contains(t) && !button.current?.contains(t)) close(false);
@@ -91,7 +94,7 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
   }, [actions.length]);
 
   const onKey = (e: React.KeyboardEvent) => {
-    const rows = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+    const rows = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? []);
     const i = rows.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === 'Escape') {
       e.stopPropagation();
@@ -139,11 +142,14 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
               transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
               onKeyDown={onKey}
             >
+              {title && <p className="nx-menu-title" role="presentation">{title}</p>}
               {actions.map((a) => (
                 <button
                   key={a.id}
                   type="button"
-                  role="menuitem"
+                  role={a.on === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={a.on}
+                  data-testid={testId && `${testId}-${a.id}`}
                   tabIndex={-1}
                   className="nx-menu-row"
                   data-danger={a.danger}

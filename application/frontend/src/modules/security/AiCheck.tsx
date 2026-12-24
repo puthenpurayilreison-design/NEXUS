@@ -72,8 +72,8 @@ export const VerdictCard: React.FC<{ v: Verdict; title?: string; small?: boolean
 
 const LONG = 'nexus.security.paste';
 /** Words that are pasted are checked here and forgotten when you leave: they are not written anywhere. */
-export const Paste: React.FC<{ notify: Notify; onType?: (typed: boolean) => void }> = ({ notify }) => {
-  const [text, setText] = useState(''), [as_, setAs] = useState<'auto' | 'text' | 'code'>('auto'), [v, setV] = useState<Verdict | null>(null), [busy, setBusy] = useState(false);
+export const Paste: React.FC<{ notify: Notify; first?: string }> = ({ notify, first = '' }) => {
+  const [text, setText] = useState(first), [as_, setAs] = useState<'auto' | 'text' | 'code'>('auto'), [v, setV] = useState<Verdict | null>(null), [busy, setBusy] = useState(false);
   const n = useMemo(() => text.trim().split(/\s+/).filter(Boolean).length, [text]);
   const go = async () => {
     if (!n || busy) return;

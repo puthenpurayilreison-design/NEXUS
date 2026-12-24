@@ -103,9 +103,11 @@ main.nx-main :is(.st-nav, .pd-side) { top: 0; }
 .nx-bar .nx-search:hover { color: var(--text-primary); }
 .nx-bar .nx-search:active { scale: 0.985; }
 .nx-bar-group { display: flex; align-items: center; gap: 2px; height: 38px; padding: 2px; border-radius: var(--r-full); }
-.nx-bar-group > button, .nx-bar-group > div > button { position: relative; display: grid; place-items: center; width: 34px; height: 32px; border-radius: var(--r-full); color: var(--text-secondary); transition: color var(--d-1), background-color var(--d-1), scale var(--d-1) ease-out; }
-.nx-bar-group > button:hover, .nx-bar-group > div > button:is(:hover, [aria-expanded='true']) { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 9%, transparent); }
-.nx-bar-group > button:active, .nx-bar-group > div > button:active { scale: 0.9; }
+.nx-bar-group > button, .nx-bar-group > div > button, .nx-when > button { position: relative; display: grid; place-items: center; width: 34px; height: 32px; border-radius: var(--r-full); color: var(--text-secondary); transition: color var(--d-1), background-color var(--d-1), scale var(--d-1) ease-out; }
+.nx-bar-group > button:hover, :is(.nx-bar-group > div, .nx-when) > button:is(:hover, [aria-expanded='true']) { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 9%, transparent); }
+.nx-bar-group > button:active, :is(.nx-bar-group > div, .nx-when) > button:active { scale: 0.9; }
+.nx-when { display: contents; }
+.nx-when[data-on] > button { color: var(--nexus-accent-ink); background: color-mix(in srgb, var(--nexus-accent) 16%, transparent); }
 :is(.nx-bar .nx-search, .nx-bar-group button):focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
 
 /* ---- controls: one quiet, raised piece on a track, without halos ---- */

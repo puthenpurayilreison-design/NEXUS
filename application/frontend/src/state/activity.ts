@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { nexusRpc } from '../api/client';
 import type { ModuleId } from '../types/nexus';
+import { tellPower } from './power';
 
 /** One thing NEXUS is working on, whatever module started it. */
 export interface ActivityItem {
@@ -66,10 +67,11 @@ async function ask(): Promise<void> {
   asking = true;
   try {
     const watch = snap.items.map((i) => i.id).filter((id) => !id.startsWith('cleaner-'));
-    const r = await nexusRpc<{ items: ActivityItem[]; settled: Omit<SettledItem, 'at'>[]; link?: string | null }>(
+    const r = await nexusRpc<{ items: ActivityItem[]; settled: Omit<SettledItem, 'at'>[]; link?: string | null; power?: Parameters<typeof tellPower>[0] }>(
       'activity',
       { watch }
     );
+    tellPower(r.power);
     const now = Date.now();
     const ended: SettledItem[] = r.settled
       .filter((s) => s.status !== 'removed')

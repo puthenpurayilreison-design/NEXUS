@@ -1,7 +1,7 @@
 /** PDF Studio: a locked PDF was dropped on one of its tools. Its password is asked for once, and never kept. */
 import React, { useEffect, useState } from 'react';
 import { GlassButton, GlassModal } from '../../components/GlassUI';
-import { Secret } from './LockTab';
+import { Secret } from '../../components/Secret';
 
 interface Asked { name: string; wrong: boolean; answer: (p: string | null) => void }
 let show: ((a: Asked | null) => void) | null = null;

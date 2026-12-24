@@ -27,6 +27,8 @@ export function useFolder(notify: Notify, dates: boolean, deep: boolean) {
   return { path, setPath, look, wrong, busy, again };
 }
 let kept: string | null = null;
+/** A folder that somebody brought from outside: the next look is into it. */
+export const bringFolder = (path: string): void => void (kept = path);
 
 export const FolderPick: React.FC<{ value: string | null; onPick: (path: string) => void; notify: Notify; children?: React.ReactNode }> = ({ value, onPick, notify, children }) => {
   const [places, setPlaces] = useState<{ name: string; path: string }[]>([]), [picks, setPicks] = useState(false), [typing, setTyping] = useState(false), [text, setText] = useState('');

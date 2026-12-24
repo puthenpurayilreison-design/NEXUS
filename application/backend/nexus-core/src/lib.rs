@@ -64,6 +64,7 @@ pub mod programs;
 pub mod qr;
 pub mod readings;
 mod science;
+pub mod screens;
 pub mod security;
 pub mod services;
 pub mod settings;
@@ -104,6 +105,9 @@ use tempmail::{
 };
 use tempnumber::TempNumberManager;
 use vault::{PasswordGenOptions, VaultItemInput, VaultManager};
+
+/// As people say it: Cargo knows only three numbers.
+pub const VERSION: &str = concat!("1.0.0.", env!("CARGO_PKG_VERSION_PATCH"));
 
 /// The name somebody gave a file. Copies in the Staging folder carry a prefix
 /// that keeps equal names apart. It used to reach the results, so a converted
@@ -731,7 +735,7 @@ impl NexusEngine {
             "core",
             &format!(
                 "NEXUS Engine v{} initialized (portable_mode={})",
-                env!("CARGO_PKG_VERSION"),
+                VERSION,
                 portable_mode
             ),
         );
@@ -1324,7 +1328,7 @@ impl NexusEngine {
                 Ok(json!({
                     "name": "NEXUS",
                     "tagline": "Ultimate PC Toolbox",
-                    "version": env!("CARGO_PKG_VERSION"),
+                    "version": VERSION,
                     "portable_mode": self.portable_mode,
                     "data_dir": self.data_dir.to_string_lossy(),
                     "os": std::env::consts::OS,
@@ -1423,8 +1427,9 @@ impl NexusEngine {
                 Ok(apart(move || g.inside(&path)).await?)
             }
             "given_copy" => {
-                let (g, path, dir) = (self.given.clone(), need(&args, "path")?.to_string(), self.data_dir.join("Staging"));
-                Ok(apart(move || g.copy(&path, &dir)).await?)
+                // Given from outside, or finished by another tool: a file that the page may have, whatever its size.
+                let (real, dir) = (self.validate_permitted_path(Path::new(need(&args, "path")?))?, self.data_dir.join("Staging"));
+                Ok(apart(move || given::copy(&real, &dir)).await?)
             }
             // What somebody copied elsewhere. `null`: this system does not tell.
             "clipboard_look" => {
@@ -1439,6 +1444,11 @@ impl NexusEngine {
                 let to = clipboard::save_picture(&self.data_dir.join("Staging"))?;
                 Ok(json!({ "path": to.to_string_lossy(), "name": given_name(&to), "size": std::fs::metadata(&to)?.len() }))
             }
+            "screens" => {
+                let window = self.play.window();
+                Ok(json!({ "screens": apart(move || Ok(screens::all(window))).await? }))
+            }
+            "open_system_page" => screens::open_page(need(&args, "page")?).map(|()| json!({ "ok": true })),
             "play_now" => Ok(json!({ "full": self.play.now() })),
             "page_memory" => {
                 self.copies.remember_page(&args["memory"])?;

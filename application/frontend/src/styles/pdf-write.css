@@ -112,10 +112,6 @@ textarea.pw-field { resize: none; }
 .pl-ico { display: grid; place-items: center; justify-self: center; width: 76px; height: 76px; border-radius: 24px; color: #fff; background: linear-gradient(180deg, #ff9f43, #e06a00); box-shadow: 0 14px 26px -14px rgba(224, 106, 0, 0.8); }
 .pl-ico[data-open] { background: linear-gradient(180deg, #8e97ad, #515a72); box-shadow: 0 14px 26px -14px rgba(40, 50, 80, 0.8); }
 .pl-in > button { justify-self: stretch; }
-.pl-secret { display: flex; align-items: center; height: 44px; padding: 0 6px 0 14px; border-radius: var(--r-md); background: var(--glass-input); border: 1px solid var(--glass-border-strong); }
-.pl-secret:focus-within { border-color: var(--focus-ring-color); box-shadow: 0 0 0 3px var(--focus-ring-glow); }
-.pl-secret[data-bad] { border-color: var(--status-danger-border); }
-.pl-secret input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; font-size: var(--t-4); color: var(--text-primary); background: none; }
 .pl-meter { height: 4px; border-radius: 2px; overflow: hidden; background: var(--glass-border-strong); }
 .pl-meter i { display: block; height: 100%; border-radius: inherit; transform-origin: 0 50%; transition: transform var(--d-3) var(--e-out), background-color var(--d-3); background: var(--status-danger-text); }
 .pl-meter i[data-k='mid'] { background: var(--status-warning-text); }

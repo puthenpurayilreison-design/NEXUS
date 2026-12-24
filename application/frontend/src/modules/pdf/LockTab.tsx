@@ -1,8 +1,9 @@
 /** PDF Studio, Password: a copy that opens only with a password, or with limits; and one without, for who knows it. */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react';
+import { Lock, LockOpen } from 'lucide-react';
 import { nexusRpc, NexusRpcError, stageWorkspaceFile } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
+import { Secret, strength } from '../../components/Secret';
 import { Group, SwitchRow } from '../../components/Rows';
 import { AddMore, DropCard } from '../files/DropCard';
 import { said } from '../files/JobList';
@@ -12,17 +13,6 @@ import { InkScene } from './InkScene';
 import type { TabProps } from './types';
 import '../../styles/pdf-write.css';
 
-export const Secret: React.FC<{ value: string; onChange: (v: string) => void; label: string; testId: string; placeholder?: string; bad?: boolean; auto?: boolean }> = ({ value, onChange, label, testId, placeholder, bad, auto }) => {
-  const [shown, setShown] = useState(false);
-  return (
-    <span className="pl-secret" data-bad={bad || undefined}>
-      <input type={shown ? 'text' : 'password'} autoComplete="new-password" spellCheck={false} autoFocus={auto} aria-label={label} placeholder={placeholder} maxLength={127} data-testid={testId} value={value} onChange={(e) => onChange(e.target.value)} />
-      <button type="button" className="nx-icon-btn" aria-label={shown ? 'Hide it' : 'Show it'} title={shown ? 'Hide it' : 'Show it'} onClick={() => setShown(!shown)}>{shown ? <EyeOff size={16} /> : <Eye size={16} />}</button>
-    </span>
-  );
-};
-/** What makes a password long to guess is above all its length. */
-const strength = (p: string): { k: number; say: string } => { const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(p)).length, n = new Set(p).size, k = Math.min(1, (Math.min(p.length, n * 2) * (0.6 + kinds * 0.16)) / 18); return { k, say: !p ? '' : k < 0.4 ? 'Easy to guess' : k < 0.75 ? 'Fair' : 'Hard to guess' }; };
 
 export const LockTab: React.FC<TabProps> = ({ active, incoming, over, look, onMade, notify }) => {
   const [file, setFile] = useState<{ name: string; path: string; locked: boolean; pages: number } | null>(null), [reading, setReading] = useState('');

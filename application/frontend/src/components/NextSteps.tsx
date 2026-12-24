@@ -11,9 +11,9 @@ type Notify = (msg: string, tone?: 'success' | 'error' | 'info') => void;
 
 const go = async (s: Step, file: Made, notify: Notify): Promise<void> => {
   try {
-    if (!(await takeTo(s, file))) notify('This file is not there any more, or too large to be passed on. Open the tool and choose it there.', 'error');
-  } catch {
-    notify('The file could not be passed on.', 'error');
+    await takeTo(s, file);
+  } catch (e) {
+    notify(e instanceof Error ? e.message : 'The file could not be passed on.', 'error');
   }
 };
 /** The same steps as lines of a menu. */

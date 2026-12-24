@@ -97,8 +97,8 @@ const Report: React.FC<{ id: string; notify: Notify }> = ({ id, notify }) => {
   );
 };
 
-export const WebPages: React.FC<{ t: Table; notify: Notify }> = ({ t, notify }) => {
-  const [urls, setUrls] = useState(''), [open, setOpen] = useState<string | null>(null), [asking, setAsking] = useState(false);
+export const WebPages: React.FC<{ t: Table; notify: Notify; first?: string }> = ({ t, notify, first = '' }) => {
+  const [urls, setUrls] = useState(first), [open, setOpen] = useState<string | null>(null), [asking, setAsking] = useState(false);
   const shown = t.visits.find((v) => v.id === open) ?? t.visits[0] ?? null, list = urls.split(/\s+/).filter(Boolean);
   const go = async () => {
     if (!list.length || asking) return;

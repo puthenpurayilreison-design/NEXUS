@@ -170,7 +170,7 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   useHandoff('ai', (h) => {
     if (h.intent === 'study') { setPart('study'); if (h.text || h.files?.length) setStudyStart({ text: h.text, files: h.files }); return; }
     setPart('chat');
-    if (h.intent === 'humanize') setHumanize('');
+    if (h.intent === 'humanize') return setHumanize(h.text ?? '');
     if (!h.text) return;
     asked.current = h.intent === 'ask' ? h.text : null;
     void nexusAiStore.startNewConversation().then(() => nexusAiStore.setComposerText(h.text!));

@@ -8,6 +8,7 @@ import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar } from '../co
 import { said, type Notify } from './files/JobList';
 import { BinTab } from './cleaner/BinTab';
 import { CleanTab } from './cleaner/CleanTab';
+import { bringFolder } from './cleaner/Places';
 import { RenameTab } from './cleaner/RenameTab';
 import { TidyTab } from './cleaner/TidyTab';
 import { TwinsTab } from './cleaner/TwinsTab';
@@ -65,7 +66,16 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [look, notify]);
-  useHandoff('cleaner', (h) => { const t = TABS.find((x) => x === h.intent); if (t) setTab(t); });
+  const [brought, setBrought] = useState(0);
+  useHandoff('cleaner', (h) => {
+    const t = TABS.find((x) => x === h.intent);
+    if (!t) return;
+    setTab(t);
+    if (!h.text) return;
+    if (t === 'xray') return void lookInside([{ name: h.text.split(/[\\/]/).filter(Boolean).pop() ?? h.text, path: h.text }]);
+    bringFolder(h.text);
+    setBrought((n) => n + 1);
+  });
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
@@ -203,8 +213,8 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
       )}
       {tab === 'xray' && <XrayTab report={xray} trail={trail} scan={job === 'xray' ? c.scan : null} wrong={wrong} onOpen={(t) => void lookInside(t)} onStop={c.stopLook} onMove={moveOne} />}
       {tab === 'duplicates' && <TwinsTab report={report} looking={job === 'clean'} chosen={twins} setChosen={setTwins} busy={c.move !== null} onMove={moveTwins} onLook={() => void lookAround()} />}
-      {tab === 'tidy' && <TidyTab notify={notify} />}
-      {tab === 'rename' && <RenameTab notify={notify} />}
+      {tab === 'tidy' && <TidyTab key={brought} notify={notify} />}
+      {tab === 'rename' && <RenameTab key={brought} notify={notify} />}
       {tab === 'history' && <BinTab bin={c.bin} batches={c.batches} notify={notify} onUndo={undo} onEmpty={() => setEmptying(true)} onChanged={refreshBin} />}
 
       <GlassModal open={asking !== null} title={own.length === 1 ? `Move ${own[0].name} to the Recycle Bin?` : `Move ${own.length.toLocaleString(LANG)} files to the Recycle Bin?`} subtitle={`You can bring ${own.length === 1 ? 'it' : 'them'} back until the bin is emptied.${!viaBin && asked.length > own.length ? ` The other ${(asked.length - own.length).toLocaleString(LANG)} are made again by programs and are deleted for good.` : ''}`} onClose={() => setAsking(null)} testId="cleaner-confirm-modal">
