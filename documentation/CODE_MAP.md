@@ -154,7 +154,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `count/tilt.ts` | 58 | NX COUNT: the drawing of a card follows the pointer a little, near things more than far ones (utils/lean.ts). |
 | `DownloadManager.tsx` | 653 | Download Manager page: new download, the list with pause, resume and stop, fingerprints, the browser button. |
 | `downloads/PageFiles.tsx` | 44 | Download Manager: every file one web page leads to, to choose from. |
-| `FileConverter.tsx` | 439 | File Converter page: choose files, choose what each becomes, convert. |
+| `FileConverter.tsx` | 444 | File Converter page: choose files, choose what each becomes, convert. |
 | `files/bench.ts` | 267 | A file as it comes from a drop or a dialog, with its place in the folder. |
 | `files/ClipEditor.tsx` | 255 | The window of the scissors: a piece of a film or a sound, its size, its turn, its speed. |
 | `files/CompareView.tsx` | 109 | The original and the smaller picture in one frame. |
@@ -795,7 +795,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `css_order.mjs` | 26 | Rules for a narrow window that a later rule for every width takes back: the page is right in a large window and broken in a small one. |
 | `cv_old.mjs` | 8 | Helper of the tests |
 | `cv_probe.mjs` | 7 | Has: conv, sh, px |
-| `deeds.mjs` | 68 | The search as a list of things to do (utils/deeds.ts): how people would ask for each, in Italian and in English, and that every one of them really opens its part of the tool. |
+| `deeds.mjs` | 74 | The search as a list of things to do (utils/deeds.ts): how people would ask for each, in Italian and in English, and that every one of them really opens its part of the tool. |
 | `demo_around.mjs` | 46 | Made-up answers for what is around NEXUS: copies of it, the computer that goes off by itself, the screens, what was copied, given and paired. |
 | `demo_data.mjs` | 97 | Made-up answers for mail, numbers, TV and chat. |
 | `demo_record.mjs` | 27 | Writes demo_answers.json: what a fresh NEXUS answers to every page. |
@@ -1268,4 +1268,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-748 files, 217,947 lines. Made from the code of version 1.0.0.73.
+748 files, 217,958 lines. Made from the code of version 1.0.0.73.

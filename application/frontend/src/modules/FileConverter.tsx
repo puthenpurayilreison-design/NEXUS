@@ -74,6 +74,9 @@ function asJob(j: ConversionJob, m: SupportedFormatsMatrix | null): FileJob {
 
 const onlyPath = (t: string): boolean => /^"?([a-zA-Z]:[\\/]|\\\\|\/)[^\n]+\.[^./\\\s"]{1,10}"?$/.test(t.trim());
 
+/** What was asked for, if this file can become that, otherwise the likeliest. Empty as long as nobody knows what is possible. */
+const wished = (ext: string, to: string | null, m: SupportedFormatsMatrix | null): string | undefined => (to && m && targetsFor(ext, m).some((g) => g.formats.includes(to)) ? to : firstTarget(ext, m));
+
 /** Opens the dialog of the bench above. */
 const ask = () => document.querySelector<HTMLInputElement>('[data-testid="converter-dropzone-input"]')?.click();
 
@@ -111,13 +114,15 @@ export const FileConverter: React.FC<Props> = ({ settings, onNavigate, notify })
   const wish = useRef<string | null>(null);
   const add = useCallback((list: Incoming[]) => {
     const to = wish.current;
-    wish.current = null;
-    bench.add(list, (ext) => (to && known && targetsFor(ext, known).some((g) => g.formats.includes(to)) ? to : firstTarget(ext, known)));
+    if (known) wish.current = null;
+    bench.add(list, (ext) => wished(ext, to, known));
   }, []);
-  // Files that arrived before the list of formats did.
+  // Files that arrived before the list of formats did: what was asked for them still holds.
   useEffect(() => {
     if (!matrix) return;
-    for (const h of held) if (!h.target) bench.patch(h.id, { target: firstTarget(h.ext, matrix) });
+    const late = held.filter((h) => !h.target);
+    for (const h of late) bench.patch(h.id, { target: wished(h.ext, wish.current, matrix) });
+    if (late.length) wish.current = null;
   }, [matrix, held]);
 
   useHandoff('converter', (h) => {

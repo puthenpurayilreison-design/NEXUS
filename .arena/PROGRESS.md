@@ -1,13 +1,13 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 24 dicembre 2026: la 1.0.0.72 è consegnata (contiene anche la 1.0.0.71, che non è uscita da sola); in corso la 1.0.0.73. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 24 dicembre 2026: l'ultima versione è la 1.0.0.73, consegnata se è nella pagina Releases. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** Claude, 1.0.0.73, branch `claude-1.0.0.73` (dalla 1.0.0.72, `79a900f1`).
+- **Adesso:** nessuno, se la 1.0.0.73 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.73, branch `claude-1.0.0.73`.
 
 ## Dove siamo
 
