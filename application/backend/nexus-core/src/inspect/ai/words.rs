@@ -110,7 +110,7 @@ pub fn sentences(t: &[Token]) -> Vec<Range<usize>> {
 /// Small words that every text has, by language.
 const SMALL: &[(&str, &str)] = &[
     ("en", " the of and to in is that it for was with as on are be this by from have not they his which you were "),
-    ("it", " di che il la per un in non una sono del con le da si come della più alla anche gli nel dei è delle questo ha "),
+    ("it", " di che il la per un in non una sono del con le da si come della più alla anche gli nel dei è delle questo ha siamo abbiamo ieri oggi domani lo mi ti ci ma se io tu quando perché quella quello stato stata molto dal dalla nella sul al ai "),
     ("de", " der die und in den von zu das mit sich des auf für ist im dem nicht ein eine als auch es an werden aus "),
     ("fr", " de la le et les des en un du une que est pour qui dans par plus au sur ne pas ce il sont avec "),
     ("es", " de la que el en y los del se las por un para con no una su al lo como más pero sus le ya o este "),

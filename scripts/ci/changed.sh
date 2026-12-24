@@ -21,6 +21,7 @@ while read -r f; do
     */services.rs|*/humanizer.rs) RUST=yes; add ai "humanizer myai";;
     *MyAis.tsx|qa/myai.mjs) add ai myai;;
     */security.rs) RUST=yes; add security "security imgworkshop";;
+    */inspect/*|scripts/ai/*|qa/table.mjs|qa/files.mjs|qa/mock_map.mjs|qa/demo_security.*|*/security-table.css|*assets/world.json|*assets/cities.json) case "$f" in */inspect/*) RUST=yes;; esac; add security "table security odd";;
     */count.rs|*/count/*.rs|*modules/count/*|*NxCount.tsx|*/count.css|*modules/home/*idget*|*/home-widgets.css|qa/widgets.mjs|qa/count.mjs|qa/mock_tmdb.mjs) case "$f" in *.rs) RUST=yes;; esac; add count "count widgets";;
     */vault/documents.rs|*modules/vault/Doc*|*modules/vault/docs.ts|*/documents.css|*modules/vault/kindIcons.ts|qa/documents.mjs|qa/wallet.mjs) case "$f" in *.rs) RUST=yes;; esac; add vault "documents wallet vault_real";;
     */settings.rs|*/App.tsx|*SettingsCenter.tsx|qa/together.mjs) case "$f" in *.rs) RUST=yes;; esac; add "home settings" "pages next access together"; SHARED=yes;;
@@ -28,7 +29,7 @@ while read -r f; do
     */oneshot.rs) RUST=yes; add imgworkshop imgworkshop;;
     *modules/imgworkshop/*|*ImgWorkshop.tsx|*/imgworkshop.css|*imgly-assets.mjs|qa/imgworkshop.mjs) add imgworkshop imgworkshop;;
     qa/pieces.mjs|*/utils/missing.ts) add "home settings" pages;;
-    *modules/security/*|*Security.tsx|*/security.css|*sidebar-editor.css|*SidebarEditor.tsx|*types/sidebar.ts|*navItems.ts|*Credits*|*/credits.css|qa/security.mjs) add security "security pages credits credits_life credits_film";;
+    *modules/security/*|*Security.tsx|*/security.css|*sidebar-editor.css|*SidebarEditor.tsx|*types/sidebar.ts|*navItems.ts|*Credits*|*/credits.css|qa/security.mjs) add security "table security pages credits credits_life credits_film";;
     application/backend/*) RUST=yes; case "$f" in
       */media*) add media "media_api media_real";; */downloader*) add downloads dl_real;; */converter*|*/compressor*) add converter "files_real odd";;
       */pdf*) add images-pdf "pdf_real odd";; */qr*) add qr qr_real;; */vault*) add vault vault_real;; */cleaner*) add cleaner clean_real;; */analyzer*) add analyzer "";; *) add "home settings" pages;; esac;;

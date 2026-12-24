@@ -40,7 +40,7 @@ sleep 1
 BIN="${CARGO_TARGET_DIR:-$REPO/application/backend/target}/debug/nexus-host"
 [ -x "$BIN" ] || { echo "missing debug host at $BIN"; exit 92; }
 
-NEXT=""
+NEXT=""; LAST=""
 SUMMARY="/tmp/e2e-summary.txt"; : > "$SUMMARY"; : > /tmp/e2e-wrong.txt
 FAIL_TOTAL=0
 
@@ -49,7 +49,7 @@ start_host() { # start_host <port> <datadir>
 }
 
 really_start() {
-  set -- $NEXT; NEXT=""
+  LAST="$NEXT"; set -- $NEXT; NEXT=""
   pkill -x nexus-host 2>/dev/null || true
   # wait until the old port is really free, otherwise the new host binds a random one
   for _ in $(seq 1 20); do
@@ -72,8 +72,8 @@ really_start() {
   node seed.mjs >> /tmp/seed.log 2>&1 || echo "seed.mjs FAILED (see /tmp/seed.log)"
 }
 
-run_suite() { # run_suite <name> <timeout-seconds> [retries]
-  local name="$1" t="$2" retry="${3:-0}" log="/tmp/suite-$1.log" code bad attempt=1
+run_suite() { # run_suite <name> <timeout-seconds> [retries] [fresh: the second try finds an engine just started]
+  local name="$1" t="$2" retry="${3:-0}" fresh="${4:-}" log="/tmp/suite-$1.log" code bad attempt=1
   if [ -n "$ONLY" ] && [[ " $ONLY " != *" $name "* ]]; then return; fi
   if [ -n "$NEXT" ]; then really_start; fi
   echo "=== suite: $name (timeout ${t}s) ==="
@@ -87,6 +87,7 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries]
     attempt=$((attempt + 1))
     rm -rf "$QA/mdata/Nexus-Videos"  # the second try must find the same empty folder
     sleep 5
+    if [ -n "$fresh" ]; then NEXT="$LAST"; really_start; fi
   done
   tail -n 10 "$log"
   # surface every failed assertion of the suite in the aggregate output
@@ -137,8 +138,13 @@ start_host 4173 "$QA/d-pdf"
 run_suite pdf_real 600
 start_host 4173 "$QA/d-ocr"
 run_suite ocr 600
+# Stand-ins for the web and for OpenStreetMap: only a program built for tests listens to these two.
+export NEXUS_WEB_TEST="127.0.0.1:4197" NEXUS_MAP_API="http://127.0.0.1:4196"
 start_host 4173 "$QA/d-security"
 run_suite security 600
+start_host 4173 "$QA/d-table"
+DATA="$QA/d-table" run_suite table 500 1 fresh
+unset NEXUS_WEB_TEST NEXUS_MAP_API
 start_host 4173 "$QA/d-widgets"
 run_suite ai_widgets 300
 

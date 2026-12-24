@@ -20,14 +20,14 @@ const look = () => {
   const scrolls = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return p; return null; };
   for (const el of document.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [role="switch"], [role="tab"]')) {
     const r = el.getBoundingClientRect(); if (r.width < 1 || !seen(el) || el.closest('[aria-hidden="true"], [inert]')) continue;
-    const label = el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText?.trim() || el.placeholder || el.labels?.[0]?.innerText || el.getAttribute('aria-labelledby') || el.querySelector('img[alt]')?.alt;
+    const label = el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText?.trim() || el.textContent?.trim() /* a row not drawn yet (content-visibility) */ || el.placeholder || el.labels?.[0]?.innerText || el.getAttribute('aria-labelledby') || el.querySelector('img[alt]')?.alt;
     if (!label) out.push(`NAME ${name(el)} at ${Math.round(r.x)},${Math.round(r.y)}`);
     const t = el.labels?.[0]?.getBoundingClientRect(); const h = Math.max(r.height, t?.height ?? 0); const w = Math.max(r.width, t?.width ?? 0);
     if ((h < 24 || w < 24) && !/range|checkbox|radio|file|hidden/.test(el.type)) out.push(`SMALL ${name(el)} "${(label || '').slice(0, 30)}" ${Math.round(w)}x${Math.round(h)}`);
   }
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    const s = n.textContent.trim(); const el = n.parentElement; if (!s || !el || /SCRIPT|STYLE|NOSCRIPT/.test(el.tagName) || !seen(el) || el.closest('.sr-only')) continue;
+    const s = n.textContent.trim(); const el = n.parentElement; if (!s || !el || /SCRIPT|STYLE|NOSCRIPT/.test(el.tagName) || !seen(el) || el.closest('.sr-only') || !el.checkVisibility({ contentVisibilityAuto: true }) /* folded away */ || /^[\p{P}\p{S}\s]+$/u.test(s) /* a dot between two words */) continue;
     const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
     const c = getComputedStyle(el); const px = parseFloat(c.fontSize);
     if (px < 11) out.push(`TINY ${px}px "${s.slice(0, 40)}" ${name(el)}`);
@@ -39,10 +39,14 @@ const look = () => {
     const off = el.closest('[disabled], [aria-disabled="true"], :disabled');
     let clip = { l: 0, t: 0, r: W, b: H };
     for (let p = el; p && p !== document.body; p = p.parentElement) { const q = getComputedStyle(p); if (/(auto|scroll|hidden|clip)/.test(q.overflow)) { const b = p.getBoundingClientRect(); clip = { l: Math.max(clip.l, b.left), t: Math.max(clip.t, b.top), r: Math.min(clip.r, b.right), b: Math.min(clip.b, b.bottom) }; } }
-    for (const q of g.getClientRects()) {
+    // Words one by one where tabs and new lines are drawn: an empty tab is not a text.
+    const cuts = /[\t\n]/.test(n.textContent) && c.whiteSpaceCollapse !== 'collapse' ? [...n.textContent.matchAll(/\S+/g)].slice(0, 80).map((x) => { const w = document.createRange(); w.setStart(n, x.index); w.setEnd(n, x.index + x[0].length); return w; }) : [g];
+    for (const q of cuts.flatMap((x) => [...x.getClientRects()])) {
       const b = { x: q.x, y: q.y, w: q.width, h: q.height };
       if (q.width < 3 || q.left < clip.l - 1 || q.right > clip.r + 1 || q.top < clip.t - 1 || q.bottom > clip.b + 1) continue;
       const top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
+      // Rolled under the bar at the top, where the page fades out: not there to be read.
+      if (main.scrollTop > 2 && main.contains(el) && q.top < 72) continue;
       const covered = top && !el.contains(top) && !top.contains(el) && getComputedStyle(el).pointerEvents !== 'none';
       texts.push({ s: s.slice(0, 40), ...b, px, bold: +c.fontWeight >= 700, off: !!off, el: name(el), covered: covered ? name(top) : null });
     }
@@ -56,6 +60,12 @@ const look = () => {
 };
 const b = await launch(); const found = {}; const all = [];
 await rpc('settings_reset');
+/** Pages with more than one thing to see: each part is looked at, not only the first. */
+const PARTS = {
+  security: { data: async (p) => p.locator('[data-testid="sf-row"][data-name="mare.jpg"] > button').first().click(), everything: async (p) => p.getByTestId('sx-all').click(), clean: async (p) => p.getByTestId('security-tab-clean').click(), take: async (p) => { await p.getByTestId('security-tab-take').click(); await p.waitForTimeout(400); await p.locator('[data-testid="sf-row"][data-name="tesina.docx"] > button').first().click(); }, web: async (p) => p.getByTestId('sx-from-web').click(), check: async (p) => { await p.getByTestId('security-tab-check').click(); await p.waitForTimeout(400); await p.locator('[data-testid="sf-row"][data-name="luna.png"] > button').first().click(); }, empty: async (p) => { await p.getByTestId('sf-more').click(); await p.getByRole('menuitem', { name: 'Take everything off' }).click(); }, hide: async (p) => p.getByTestId('security-tab-hide').click(), lock: async (p) => p.getByTestId('security-tab-lock').click() },
+};
+/** Until what comes in has come in (what moves for ever does not count). */
+const still = async (p) => { for (let k = 0; k < 20; k += 1) { await p.waitForTimeout(150); if (!await p.evaluate(() => document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity))) return; } };
 for (const tm of themes) {
   const [t, m] = tm.split('-'); await setTheme(t, m, { motion_enabled: false, reduced_motion: true });
   for (const [w, h] of sizes) {
@@ -81,13 +91,18 @@ for (const tm of themes) {
         if (!clockFits) throw Error(`Clock overlaps or overflows at ${w}px (${tm})`);
       }
       if (act[g]) { await act[g](p); await p.waitForTimeout(400); }
-      const tall = await p.evaluate(() => { const x = document.querySelector('main'); return x.scrollHeight - x.clientHeight; });
-      for (let k = 0; k <= (tall > 60 ? 1 : 0); k += 1) {
-        if (k) { await p.evaluate(() => document.querySelector('main').scrollTo(0, 1e6)); await p.waitForTimeout(250); }
-        const r = await p.evaluate(look); const f = `ui/${g}-${w}-${tm}-${k}.png`;
-        await p.screenshot({ path: f }); all.push({ f, g, w, tm, texts: r.texts });
-        for (const x of r.out) (found[`${g} ${x}`] ??= new Set()).add(`${w}/${tm}`);
-      }
+      const see = async (g) => {
+        const tall = await p.evaluate(() => { const x = document.querySelector('main'); return x.scrollHeight - x.clientHeight; });
+        for (let k = 0; k <= (tall > 60 ? 1 : 0); k += 1) {
+          if (k) { await p.evaluate(() => document.querySelector('main').scrollTo(0, 1e6)); await p.waitForTimeout(250); }
+          const r = await p.evaluate(look); const f = `ui/${g}-${w}-${tm}-${k}.png`;
+          await p.screenshot({ path: f }); all.push({ f, g, w, tm, texts: r.texts });
+          for (const x of r.out) (found[`${g} ${x}`] ??= new Set()).add(`${w}/${tm}`);
+        }
+      };
+      await see(g);
+      // At the size between the two others the parts are laid out as in one of them.
+      if (w !== 1024) for (const [name, go] of Object.entries(PARTS[g] ?? {})) { await go(p); await p.waitForTimeout(600); await p.evaluate(() => document.querySelector('main').scrollTo(0, 0)); await still(p); await see(`${g}.${name}`); }
     }
     if (pages.includes('media') && w===1440) {
       await p.goto(`${BASE}/#media`);

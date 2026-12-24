@@ -13,7 +13,7 @@ for s in json.load(open('ui/texts.json')):
     for t in s['texts']:
         if t['off']: continue
         x0, y0, x1, y1 = max(0, int(t['x'])), max(0, int(t['y'])), min(W, int(t['x'] + t['w']) + 1), min(H, int(t['y'] + t['h']) + 1)
-        if x1 - x0 < 4 or y1 - y0 < 6: continue
+        if x1 - x0 < 6 or y1 - y0 < 6: continue  # a space at the end of a line is not a text
         L = lum(im[y0:y1, x0:x1].reshape(-1, 3))
         mid = np.median(L)
         lo, hi = np.percentile(L, 1), np.percentile(L, 99)

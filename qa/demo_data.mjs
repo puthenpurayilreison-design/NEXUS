@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs';
 // Made-up answers for mail, numbers, TV and chat. Used by look.mjs and by ./nexus demo.
 export const iso = (min) => new Date(Date.now() - min * 60e3).toISOString();
 const cap = { supports_custom_username: true, supports_domain_selection: true, supports_attachments: true, supports_remote_delete_message: true, supports_remote_delete_mailbox: true, supports_realtime_push: true, supports_session_recovery: true, is_public_inbox: false, retention_summary: 'Mail stays for 7 days.', attribution_label: 'Powered by Mail.tm', attribution_url: 'https://mail.tm', retention_details: 'Mail is deleted after 7 days. The address stays while it is used.', retention_source_url: 'https://docs.mail.tm', supports_official_extension: false, extension_note: 'The service has no way to make it last longer.' };
@@ -30,7 +31,21 @@ const weather = () => {
     hours: Array.from({ length: 24 }, (_, i) => ({ time: hour(i), temp: 6 + Math.sin(i / 3.6) * 3.4, code: [2, 2, 1, 0, 3, 61, 3, 2][i % 8], rain: (i * 13) % 80, day: new Date(now.getTime() + i * 3600000).getHours() > 7 && new Date(now.getTime() + i * 3600000).getHours() < 17 })),
     days: Array.from({ length: 7 }, (_, i) => ({ date: day(i), code: [2, 61, 3, 0, 1, 71, 45][i], max: [9, 8, 11, 12, 10, 4, 7][i], min: [2, 4, 3, 1, 2, -1, 3][i], rain: [10, 80, 20, 0, 5, 60, 15][i], sunrise: `${day(i)}T07:47`, sunset: `${day(i)}T16:35` })) };
 };
+// NEXUS Security: four files on the table and a page of the web, as the real engine described them once (demo_security.mjs).
+const SEC = JSON.parse(readFileSync(new URL('./demo_security.json', import.meta.url), 'utf8'));
+let table = structuredClone(SEC.state);
+const security = {
+  // A page that has just been opened asks with -1: it finds the table full again.
+  inspect_state: (a) => { if (a.since === -1) table = structuredClone(SEC.state); return a.since === table.version ? { version: table.version, same: true } : table; },
+  inspect_one: (a) => SEC.ones[a.id], inspect_page: () => SEC.page, inspect_words: () => SEC.words, inspect_picture: (a) => ({ url: SEC.pictures[a.id] ?? null }),
+  inspect_remove: (a) => { table = { ...table, version: table.version + 1, items: a.ids.length ? table.items.filter((i) => !a.ids.includes(i.id)) : [] }; return { removed: 1 }; },
+  inspect_forget: (a) => { table = { ...table, version: table.version + 1, visits: a.ids.length ? table.visits.filter((v) => !a.ids.includes(v.id)) : [] }; return { ok: true }; },
+  inspect_visit: () => ({ ids: SEC.state.visits.map((v) => v.id) }), inspect_cancel: () => ({ stopping: 0 }), inspect_take: (a) => ({ started: a.ids.length }), inspect_check: (a) => ({ started: a.ids.length }), inspect_clean: (a) => ({ started: a.ids.length, folder: 'C:\\NEXUS Security\\Clean' }),
+  inspect_report: (a) => ({ path: `C:\\NEXUS Security\\Reports\\Report mare.${a.format}`, name: `Report mare.${a.format}`, size: 9000 }), inspect_save: (a) => ({ path: `C:\\NEXUS Security\\Extracted\\tesina.${a.what}`, name: `tesina.${a.what}`, folder: false }), inspect_keep_page: (a) => ({ path: `C:\\NEXUS Security\\Extracted\\forno-rossi.example.${a.format}`, name: `forno-rossi.example.${a.format}`, size: 900 }),
+  inspect_address: () => ({ name: 'Via Inventata 12, Rimini, Italia', street: 'Via Inventata', number: '12', area: null, city: 'Rimini', region: 'Emilia-Romagna', country: 'Italia', credit: '\u00a9 OpenStreetMap contributors' }),
+};
 export const full = {
+  ...security,
   home_get: () => ({ home, old: null, dir: '' }), home_save: (a) => (home = a), weather_find: (a) => ({ places: PLACES.filter((p) => p.name.toLowerCase().startsWith(String(a.name).toLowerCase().slice(0, 3))) }), weather_at: weather,
   count_list: () => ({ counts: moments(), prefs: countPrefs, dir: '', movies: false, now_ms: Date.now() }), count_tick: () => ({ news: [], next_ms: null }), count_prefs: (a) => Object.assign(countPrefs, a),
   media_sponsor_get: () => ({ffmpeg:true,choice:{mode:'mark',categories:['sponsor','selfpromo','interaction']}}),

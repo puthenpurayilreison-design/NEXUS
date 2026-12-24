@@ -2,7 +2,7 @@
 //! numbers of its sources), and the way of writing, measured against thousands of texts of people and of models.
 
 use super::words::{self, Kind, Token};
-use super::{Measured, Part, Result_, Sign, Toward, Verdict, Weight, sign};
+use super::{Measured, Part, Result_, Sign, Toward, Verdict, Weight, sign, thousands};
 use regex::Regex;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -288,7 +288,7 @@ fn score(t: &str, lang: &str) -> Option<Score> {
             let Some(tok) = g.from.get(p).map(|i| &k[*i]).filter(|x| x.kind == Kind::Word) else { continue };
             let w = t[tok.at.clone()].to_lowercase();
             // Only words with something in them: `the` says nothing to a reader.
-            if *v > 0.03 && w.chars().count() > 5 && !liked.contains(&w) && liked.len() < 8 {
+            if *v > 0.03 && w.chars().count() > 5 && w.chars().all(char::is_alphabetic) && !liked.contains(&w) && liked.len() < 8 {
                 liked.push(w);
             }
         }
@@ -489,10 +489,10 @@ pub fn judge(name: &str, t: &str) -> Verdict {
         _ if size < FEWEST => format!("There are only {size} words: too few to say anything. At least {FEWEST} are needed."),
         _ if ai.is_none() => format!("NEXUS has not learned what is usual in {}, so it only looks for what a chat leaves behind, and found nothing.", words::called(lang)),
         _ if mixed => "Some parts look like the work of a model, others like that of a person.".into(),
-        _ => "There are signs in both directions, or none that is clear. That is the honest answer for most texts.".into(),
+        _ => super::unclear(&signs, "texts"),
     };
     let measured = l.report.get(lang).map(|r| Measured {
-        on: if r.unseen.models > 0 { format!("{} texts by people and {} by models in {}, of kinds the check had never seen", r.unseen.people, r.unseen.models, words::called(lang)) } else { format!("{} texts by people in {}. No texts by models were there to measure how many are found", r.unseen.people, words::called(lang)) },
+        on: if r.unseen.models > 0 { format!("{} texts by people and {} by models in {}, of kinds the check had never seen", thousands(r.unseen.people), thousands(r.unseen.models), words::called(lang)) } else { format!("{} texts by people in {}. No texts by models were there to measure how many are found", thousands(r.unseen.people), words::called(lang)) },
         people: r.unseen.people,
         wrong: r.unseen.wrong * 1000.0,
         models: r.unseen.models,
@@ -518,7 +518,8 @@ pub fn judge(name: &str, t: &str) -> Verdict {
         says,
         signs,
         parts,
-        language: Some(words::called(lang).into()),
+        // Of a few words nobody can tell the language for certain.
+        language: (size >= 12).then(|| words::called(lang).into()),
         size,
         measured,
         limits,

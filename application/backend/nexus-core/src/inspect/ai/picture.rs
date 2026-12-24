@@ -8,7 +8,7 @@
 use super::super::c2pa::Ai;
 use super::super::found::Found;
 use super::super::xmp::source_type;
-use super::{Measured, Result_, Sign, Toward, Verdict, Weight, mark, sign};
+use super::{Measured, Result_, Sign, Toward, Verdict, Weight, mark, sign, thousands};
 use image::RgbImage;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -169,7 +169,7 @@ pub fn judge(f: &Found, pixels: Option<&RgbImage>) -> Verdict {
         language: None,
         size: pixels.map_or(0, |p| p.width() as usize * p.height() as usize),
         measured: Some(Measured {
-            on: format!("{models} pictures by GPT-4o, Gemini, Stable Diffusion, FLUX, Qwen and other models, taken from public collections, and {people} photos"),
+            on: format!("{} pictures by GPT-4o, Gemini, Stable Diffusion, FLUX, Qwen and other models, taken from public collections, and {} photos", thousands(models), thousands(people)),
             people,
             wrong: wrong as f32 / people.max(1) as f32 * 1000.0,
             models,

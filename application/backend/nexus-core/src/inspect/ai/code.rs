@@ -1,7 +1,7 @@
 //! Code. The same two kinds of signs as for texts: what only a chat leaves behind, and habits (comments, names, spaces,
 //! empty lines) measured against thousands of files of people and of models, in eight languages.
 
-use super::{Measured, Part, Result_, Sign, Toward, Verdict, Weight, sign};
+use super::{Measured, Part, Result_, Sign, Toward, Verdict, Weight, sign, thousands};
 use regex::Regex;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -575,14 +575,14 @@ pub fn judge(name: &str, t: &str, lang: &str) -> Verdict {
         _ if size == 0 => "There is no code here.".into(),
         _ if size < FEWEST => format!("There are only {size} lines: too few to say anything. At least {FEWEST} are needed."),
         _ if value.is_some_and(|v| v < l.human) => "The habits in this code are those of people. That is not enough for an answer: assistants write whole projects in the same way.".into(),
-        _ => "There are signs in both directions, or none that is clear. That is the honest answer for most code.".into(),
+        _ => super::unclear(&signs, "code"),
     };
     let r = l.by.get(lang).unwrap_or(&l.all);
     let measured = Some(Measured {
         on: match (l.by.contains_key(lang), r.models) {
-            (true, 0) => format!("{} pieces of {lang} by people. No {lang} by models was there to measure how much is found", r.people),
-            (true, _) => format!("{} pieces of {lang} by people and {} by models", r.people, r.models),
-            _ => format!("{} pieces of code by people and {} by models, in other languages: {lang} was not measured", r.people, r.models),
+            (true, 0) => format!("{} pieces of {lang} by people. No {lang} by models was there to measure how much is found", thousands(r.people)),
+            (true, _) => format!("{} pieces of {lang} by people and {} by models", thousands(r.people), thousands(r.models)),
+            _ => format!("{} pieces of code by people and {} by models, in other languages: {lang} was not measured", thousands(r.people), thousands(r.models)),
         },
         people: r.people,
         wrong: r.wrong * 1000.0,

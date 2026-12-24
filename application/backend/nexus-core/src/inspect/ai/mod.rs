@@ -80,6 +80,30 @@ pub struct Verdict {
     pub limits: Vec<String>,
 }
 
+/// 25983 as people write it: 25,983.
+pub fn thousands(n: u32) -> String {
+    let s = n.to_string();
+    let mut o = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            o.push(',');
+        }
+        o.push(c);
+    }
+    o
+}
+
+/// What is said when the signs are not enough, by where they point.
+fn unclear(signs: &[Sign], what: &str) -> String {
+    let has = |t: Toward| signs.iter().any(|s| s.toward == t);
+    match (has(Toward::Ai), has(Toward::People)) {
+        (true, true) => format!("There are signs in both directions. That is the honest answer for most {what}."),
+        (true, false) => "Some things here are more usual for models, but not enough of them to say so.".into(),
+        (false, true) => "Some things here are more usual for people, but not enough of them to say so.".into(),
+        (false, false) => format!("No clear sign in either direction. That is the honest answer for most {what}."),
+    }
+}
+
 pub fn sign(toward: Toward, weight: Weight, title: &str, detail: impl Into<String>, examples: Vec<String>) -> Sign {
     Sign {
         toward,

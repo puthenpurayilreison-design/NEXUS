@@ -18,6 +18,7 @@ try {
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(BASE + '/#security');
   await t('security-module').waitFor();
+  await t('security-tab-hide').click(); // the page opens on Metadata since 1.0.0.73
   const order = await p.locator('[data-nav-item="true"]').evaluateAll((l) => l.map((x) => x.dataset.moduleId));
   ok(order.indexOf('security') === order.indexOf('images-pdf') + 1, 'NEXUS Security right under PDF Studio');
   await p.waitForTimeout(1200);

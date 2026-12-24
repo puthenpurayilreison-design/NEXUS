@@ -306,7 +306,7 @@ impl Desk {
             let same = others.get(f.sha256.as_str()).filter(|x| **x != i.id);
             json!({
                 "kind": f.kind, "fits": f.fits, "exposed": exposed(f), "able": f.cleaning.able,
-                "date": f.key.dates.iter().find(|d| d.role != super::found::When::File), "device": f.key.device.first(), "author": f.key.author.first(),
+                "date": f.key.dates.iter().find(|d| d.role != super::found::When::File), "device": f.key.device.iter().find(|d| d.label == "Model").or(f.key.device.first()), "author": f.key.author.first(),
                 "place": f.key.place.as_ref().map(|p| json!({"lat": p.lat, "lon": p.lon, "near": places::near(p.lat, p.lon, 1).first()})),
                 "warns": f.notes.iter().filter(|n| n.tone == "warn").count(), "seal": f.seal.as_ref().map(|s| s.whole),
                 "same_as": same,
