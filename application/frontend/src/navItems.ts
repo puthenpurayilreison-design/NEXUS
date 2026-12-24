@@ -15,7 +15,7 @@ export const NAV_ITEMS: readonly SidebarNavItemSpec[] = [
   { id: 'count', label: 'NX COUNT', subtitle: 'Countdowns to your moments', group: 'Core & Intelligence', icon: Hourglass },
   { id: 'media', label: 'Media Downloader', subtitle: 'Video and audio', group: 'Media & Transfers', icon: Globe },
   { id: 'transfers', label: 'Transfers', subtitle: 'Send a file with a link that expires', group: 'Media & Transfers', icon: Send },
-  { id: 'imgworkshop', label: 'Image Editor', subtitle: 'Cut out backgrounds, design posters', group: 'Media & Transfers', icon: WandSparkles },
+  { id: 'imgworkshop', label: 'Image Editor', subtitle: 'Better photos, cutouts, posters', group: 'Media & Transfers', icon: WandSparkles },
   { id: 'converter', label: 'File Converter', subtitle: 'Change the format', group: 'File & Document Studio', icon: RefreshCw },
   { id: 'compressor', label: 'Compressor', subtitle: 'Smaller files', group: 'File & Document Studio', icon: Minimize2 },
   { id: 'images-pdf', label: 'PDF Studio', subtitle: 'Everything for PDFs', group: 'File & Document Studio', icon: Layers },

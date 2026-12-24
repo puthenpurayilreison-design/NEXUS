@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, Circle, FabricImage, FabricObject, Rect, Shadow, type TPointerEventInfo } from 'fabric';
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, Circle as CircleIcon, Copy, Eraser, Eye, EyeOff, FileDown, ImagePlus,
-  Italic, Layers3, Lock, LockOpen, Maximize, Redo2, Sparkles, Square, Trash2, Type, Undo2, Wand2,
+  Italic, LayoutTemplate, Layers3, Lock, LockOpen, Maximize, Redo2, Sparkles, Square, Trash2, Type, Undo2, Wand2,
 } from 'lucide-react';
 import { nexusRpc, openOutputFile, revealOutputFile, stageWorkspaceFile } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
@@ -15,12 +15,12 @@ import { said } from '../files/JobList';
 import { applyStyle, EFFECTS, FxText, linear, PRESETS, type Effect, type TextStyle } from './fx';
 import { ensureFont, fontByName, FONTS, KINDS } from './fonts';
 import { cutout } from './cutout';
+import { keep, last } from './draft';
+import { frameIn, placeOf, Slot, type Framed, type Look } from './frame';
+import { BG, build, fontsOf, type Named, type Template } from './templates';
+import { Templates } from './Templates';
 
 type Notify = (message: string, tone?: 'info' | 'error' | 'success') => void;
-type Named = FabricObject & { layerName?: string };
-
-// Every layer keeps its name in the saved state (undo, redo).
-FabricObject.customProperties = ['layerName', 'lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation', 'selectable', 'evented'];
 
 export const SIZES = [
   { id: 'post', label: '1:1 Post', w: 1080, h: 1080 },
@@ -31,7 +31,6 @@ export const SIZES = [
   { id: 'custom', label: 'Custom', w: 1600, h: 1000 },
 ] as const;
 type SizeId = (typeof SIZES)[number]['id'];
-const BG = 'Background';
 
 const look = (o: FabricObject) =>
   o.set({ transparentCorners: false, cornerColor: '#ffffff', cornerStrokeColor: '#0a84ff', borderColor: '#0a84ff', cornerStyle: 'circle', cornerSize: 12, touchCornerSize: 28, padding: 6, borderScaleFactor: 1.6 });
@@ -58,11 +57,30 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
   const [saved, setSaved] = useState<string | null>(null);
   const guides = useRef<{ x: number[]; y: number[] }>({ x: [], y: [] });
   const fileInput = useRef<HTMLInputElement>(null);
+  const [sheet, setSheet] = useState(false);
+  /** The place on the poster the next chosen photo is for. */
+  const target = useRef<Slot | Framed | null>(null);
 
   const c = () => cv.current!;
   const bg = () => cv.current?.getObjects().find(isBg) as Rect | undefined;
   const sel = cv.current?.getActiveObject() as FabricObject | undefined;
   const text = sel instanceof FxText ? sel : null;
+  const framed = sel instanceof FabricImage && (sel as Framed).frame ? (sel as Framed) : null;
+
+  // ---- the poster waits while other tools are open ----
+  /** The pictures on the poster by their address: undo and the kept poster need them, so they go only with the page. */
+  const pictures = useRef(new Map<string, Blob>());
+  const held = (blob: Blob): string => {
+    const url = URL.createObjectURL(blob);
+    pictures.current.set(url, blob);
+    return url;
+  };
+  const keepTimer = useRef(0);
+  const keepNow = () => {
+    window.clearTimeout(keepTimer.current);
+    const state = past.current[past.current.length - 1];
+    if (state) void keep({ state, id: sizeRef.current.id, w: sizeRef.current.w, h: sizeRef.current.h, pictures: [...pictures.current].filter(([url]) => state.includes(url)).map(([url, blob]) => ({ url, blob })) });
+  };
 
   // ---- history ----
   const snapshot = () => JSON.stringify(c().toObject(['fx']));
@@ -77,23 +95,34 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
       past.current.push(s);
       if (past.current.length > 60) past.current.shift();
       future.current = [];
+      window.clearTimeout(keepTimer.current);
+      keepTimer.current = window.setTimeout(keepNow, 700);
       refresh();
     };
     if (now) commit();
     else saveTimer.current = window.setTimeout(commit, 250);
-  }, [refresh]);
+  }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Puts a kept state on the canvas, in the size it was made for. */
+  const show = async (state: string) => {
+    loading.current = true;
+    await c().loadFromJSON(JSON.parse(state));
+    if (!cv.current) return;
+    c().getObjects().forEach((o) => { look(o); if (isBg(o)) o.set({ selectable: false, evented: false, hoverCursor: 'default' }); });
+    const b = bg(), now = sizeRef.current;
+    if (b && (b.width !== now.w || b.height !== now.h)) sizeTo(SIZES.find((x) => x.w === b.width && x.h === b.height)?.id ?? 'custom', b.width, b.height);
+    c().requestRenderAll();
+    loading.current = false;
+    refresh();
+  };
+  const sizeTo = (id: SizeId, w: number, h: number) => { sizeRef.current = { id, w, h }; setSize(sizeRef.current); fit(); };
   const restore = async (from: React.MutableRefObject<string[]>, to: React.MutableRefObject<string[]>) => {
     if (from === past && past.current.length < 2) return;
     if (from === future && !future.current.length) return;
     loading.current = true;
     if (from === past) to.current.push(past.current.pop()!);
     else past.current.push(future.current.pop()!);
-    const state = past.current[past.current.length - 1];
-    await c().loadFromJSON(JSON.parse(state));
-    c().getObjects().forEach((o) => { look(o); if (isBg(o)) o.set({ selectable: false, evented: false, hoverCursor: 'default' }); });
-    c().requestRenderAll();
-    loading.current = false;
-    refresh();
+    await show(past.current[past.current.length - 1]);
+    keepTimer.current = window.setTimeout(keepNow, 700);
   };
   const undo = () => void restore(past, future);
   const redo = () => void restore(future, past);
@@ -173,14 +202,27 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
       ctx.stroke();
       ctx.restore();
     });
-    k.on('mouse:dblclick', (e: TPointerEventInfo) => { if (e.target instanceof FxText) { e.target.enterEditing(); e.target.selectAll(); } });
+    k.on('mouse:dblclick', (e: TPointerEventInfo) => {
+      if (e.target instanceof FxText) { e.target.enterEditing(); e.target.selectAll(); }
+      if (e.target instanceof Slot) choosePhoto(e.target);
+    });
 
     past.current = [];
-    window.setTimeout(() => { past.current = [snapshot()]; refresh(); }, 300);
+    loading.current = true;
+    void last().then(async (d) => {
+      if (!cv.current) return;
+      if (d) {
+        // The pictures get a new address each time NEXUS is opened.
+        const state = d.pictures.reduce((s, x) => s.replaceAll(x.url, held(x.blob)), d.state);
+        await show(state).catch(() => undefined);
+      }
+      loading.current = false;
+      if (cv.current) { past.current = [snapshot()]; refresh(); }
+    });
     const ro = new ResizeObserver(() => fit());
     ro.observe(wrap.current!);
     fit();
-    return () => { ro.disconnect(); void k.dispose(); cv.current = null; pictures.current.forEach((u) => URL.revokeObjectURL(u)); pictures.current = []; };
+    return () => { ro.disconnect(); window.clearTimeout(saveTimer.current); if (past.current.length > 1) keepNow(); void k.dispose(); cv.current = null; pictures.current.forEach((_, u) => URL.revokeObjectURL(u)); pictures.current = new Map(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- adding ----
@@ -193,13 +235,6 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     c().setActiveObject(o);
     c().requestRenderAll();
   };
-  /** The addresses of the pictures on the poster: undo needs them, so they go only with the page. */
-  const pictures = useRef<string[]>([]);
-  const held = (blob: Blob): string => {
-    const url = URL.createObjectURL(blob);
-    pictures.current.push(url);
-    return url;
-  };
   const addText = () => {
     const { w: W } = sizeRef.current;
     const t = new FxText('New text', { width: W * 0.7, fontSize: Math.round(W * 0.07), fontFamily: 'Montserrat Variable', fontWeight: 700, fill: '#ffffff', textAlign: 'center' });
@@ -209,20 +244,44 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     const { w: W } = sizeRef.current;
     place(kind === 'rect' ? new Rect({ width: W * 0.4, height: W * 0.25, rx: W * 0.02, ry: W * 0.02, fill: '#ffffff' }) : new Circle({ radius: W * 0.14, fill: '#ffd60a' }), kind === 'rect' ? 'Rectangle' : 'Circle');
   };
-  const addPicture = useCallback(async (blob: Blob, name: string) => {
+  const choosePhoto = (o: Slot | Framed) => { target.current = o; fileInput.current?.click(); };
+  /** A new layer in the place of an old one, as high up as that was. */
+  const swap = (from: FabricObject, to: FabricObject) => {
+    const k = c(), at = k.getObjects().indexOf(from);
+    look(to);
+    loading.current = true;
+    k.remove(from);
+    k.insertAt(at, to);
+    loading.current = false;
+    k.setActiveObject(to);
+    k.requestRenderAll();
+    remember(true);
+    refresh();
+  };
+  const addPicture = useCallback(async (blob: Blob, name: string, into?: Slot | Framed | null) => {
     const img = await FabricImage.fromURL(held(blob)).catch(() => null);
     if (!img?.width || !img.height) {
       notify(`${name || 'This file'} is damaged, or it is not a picture.`, 'error');
       return false;
     }
     const { w: W, h: H } = sizeRef.current;
+    // A place that waits for a photo gets it, cut to its shape.
+    const there = into && c().getObjects().includes(into) ? into : c().getObjects().find((o) => o instanceof Slot && o.visible) as Slot | undefined;
+    if (there) {
+      const f = placeOf(there);
+      frameIn(img as Framed, there instanceof Slot ? f : { ...f, x: 0.5, y: 0.35, near: 1 });
+      img.set({ left: there.left, top: there.top, angle: there.angle, opacity: there.opacity });
+      (img as Named).layerName = name.slice(0, 40) || 'Picture';
+      swap(there, img);
+      return true;
+    }
     img.scale(Math.min((W * 0.7) / img.width, (H * 0.7) / img.height, 1));
     place(img, name.slice(0, 40) || 'Picture');
     return true;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (incoming && cv.current) void addPicture(incoming.blob, incoming.name).then((there) => there && notify('The cutout is on the poster.', 'success'));
+    if (incoming && cv.current) void addPicture(incoming.blob, incoming.name).then((there) => there && notify('It is on the poster.', 'success'));
   }, [incoming, addPicture]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pictures dropped on the canvas or pasted come in as layers.
@@ -248,10 +307,23 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
       else o.set({ left: o.left * sx, top: o.top * sy, scaleX: o.scaleX * s, scaleY: o.scaleY * s });
       o.setCoords();
     }
-    setSize({ id, w: W, h: H });
-    sizeRef.current = { id, w: W, h: H };
-    fit();
+    sizeTo(id, W, H);
     remember(true);
+  };
+  const start = async (t: Template) => {
+    setSheet(false);
+    const to = SIZES.find((x) => x.id === t.size)!, k = c();
+    await fontsOf(t);
+    if (!cv.current) return;
+    k.discardActiveObject();
+    loading.current = true;
+    k.remove(...k.getObjects());
+    sizeTo(to.id, to.w, to.h);
+    build(t, to.w, to.h).forEach((o) => { look(o); k.add(o); });
+    loading.current = false;
+    k.requestRenderAll();
+    remember(true);
+    refresh();
   };
 
   // ---- the chosen layer ----
@@ -271,6 +343,8 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     remember();
     refresh();
   };
+  /** Another part of the photo in the same place, nearer or rounder. */
+  const reframe = (p: Partial<Look>) => { if (!framed) return; frameIn(framed, { ...placeOf(framed), ...p }); c().requestRenderAll(); remember(); refresh(); };
   const setFont = async (name: string) => {
     if (!text) return;
     const f = fontByName(name);
@@ -357,23 +431,19 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     }
   };
   /** The styled text as a picture layer: keeps every effect, background already transparent. */
-  const toGraphic = () => {
+  const toGraphic = async () => {
     if (!text) return;
-    const keep = text.shadow;
+    const shadow = text.shadow;
     const pad = text.fontSize * (text.fx.effect === 'neon' ? 1 : 0.6);
     // A wide invisible shadow makes room for the glow and the depth around the letters.
     text.shadow = new Shadow({ color: 'rgba(0,0,0,0)', blur: pad });
     const canvasEl = text.toCanvasElement({ multiplier: 2 });
-    text.shadow = keep;
-    const img = new FabricImage(canvasEl, { left: text.left, top: text.top, angle: text.angle, scaleX: text.scaleX / 2, scaleY: text.scaleY / 2 });
+    text.shadow = shadow;
+    const blob = await new Promise<Blob | null>((ok) => canvasEl.toBlob(ok, 'image/png')), img = blob && await FabricImage.fromURL(held(blob)).catch(() => null);
+    if (!img || !cv.current) { notify('This text could not become a picture.', 'error'); return; }
+    img.set({ left: text.left, top: text.top, angle: text.angle, scaleX: text.scaleX / 2, scaleY: text.scaleY / 2 });
     (img as Named).layerName = `Graphic “${text.text.slice(0, 18)}”`;
-    look(img);
-    const k = c();
-    const at = k.getObjects().indexOf(text);
-    k.remove(text);
-    k.insertAt(at, img);
-    k.setActiveObject(img);
-    k.requestRenderAll();
+    swap(text, img);
     notify('Now a picture layer, with every effect kept.', 'success');
   };
   const cutSelected = async () => {
@@ -389,14 +459,9 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
       const out = await cutout(blob);
       const img = await FabricImage.fromURL(held(out));
       img.set({ left: sel.left, top: sel.top, angle: sel.angle, scaleX: sel.scaleX, scaleY: sel.scaleY, flipX: sel.flipX, flipY: sel.flipY, opacity: sel.opacity });
+      if ((sel as Framed).frame) frameIn(img as Framed, placeOf(sel as Framed));
       (img as Named).layerName = `${nameOf(sel)} (cutout)`;
-      const k = c();
-      const at = k.getObjects().indexOf(sel);
-      k.remove(sel);
-      k.insertAt(at, img);
-      look(img);
-      k.setActiveObject(img);
-      k.requestRenderAll();
+      swap(sel, img);
     } catch (e) {
       notify(said(e, 'The background could not be removed.'), 'error');
     } finally {
@@ -411,8 +476,12 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
     const b = bg();
     const transparent = b?.fill === 'transparent';
     if (format === 'jpeg' && transparent) b!.set({ fill: '#ffffff' });
-    // Full size, straight from the canvas: no data: address (the app's policy refuses those).
+    // Full size, straight from the canvas: no data: address (the app's policy refuses those). A place still without a photo says nothing.
+    Slot.quiet = true;
+    k.getObjects().forEach((o) => { if (o instanceof Slot) o.dirty = true; });
     const out = k.toCanvasElement(1 / k.getZoom());
+    Slot.quiet = false;
+    k.getObjects().forEach((o) => { if (o instanceof Slot) o.dirty = true; });
     if (format === 'jpeg' && transparent) b!.set({ fill: 'transparent' });
     k.requestRenderAll();
     refresh();
@@ -490,13 +559,14 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
   return (
     <div className="iw-studio" data-testid="imgw-poster">
       <div className="iw-top" role="toolbar" aria-label="Poster">
+        <GlassButton size="sm" testId="iw-templates-open" onClick={() => setSheet(true)}><LayoutTemplate className="w-4 h-4" /> Templates</GlassButton>
         <div className="iw-seg">
           <button type="button" className="iw-tb" data-testid="iw-add-text" onClick={addText} title="Text (T)"><Type size={16} /><span>Text</span></button>
-          <button type="button" className="iw-tb" data-testid="iw-add-image" onClick={() => fileInput.current?.click()} title="Picture"><ImagePlus size={16} /><span>Picture</span></button>
+          <button type="button" className="iw-tb" data-testid="iw-add-image" onClick={() => { target.current = null; fileInput.current?.click(); }} title="Picture"><ImagePlus size={16} /><span>Picture</span></button>
           <button type="button" className="iw-tb" onClick={() => addShape('rect')} title="Rectangle"><Square size={16} /><span>Shape</span></button>
           <button type="button" className="iw-tb" onClick={() => addShape('circle')} title="Circle"><CircleIcon size={16} /></button>
         </div>
-        <input ref={fileInput} type="file" accept="image/*" multiple hidden data-testid="iw-image-input" onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; fs.forEach((f) => void addPicture(f, f.name.replace(/\.[^.]+$/, ''))); }} />
+        <input ref={fileInput} type="file" accept="image/*" multiple hidden data-testid="iw-image-input" onChange={(e) => { const fs = [...(e.target.files ?? [])], into = target.current; e.target.value = ''; target.current = null; void (async () => { for (const [i, f] of fs.entries()) await addPicture(f, f.name.replace(/\.[^.]+$/, ''), i ? null : into); })(); }} />
         <select className="iw-pick" aria-label="Size" data-testid="iw-size" value={size.id} onChange={(e) => resize(e.target.value as SizeId)}>
           {SIZES.map((s) => <option key={s.id} value={s.id}>{s.label}{s.id !== 'custom' ? ` · ${s.w}×${s.h}` : ''}</option>)}
         </select>
@@ -513,11 +583,12 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
         <GlassButton size="sm" variant="ghost" onClick={() => void copyPoster()}><Copy className="w-4 h-4" /> Copy</GlassButton>
         <div className="iw-export">
           {(['png', 'jpg', 'pdf'] as const).map((k) => (
-            <button key={k} type="button" data-testid={`iw-export-${k}`} disabled={!!busy} onClick={() => void exportAs(k)}><FileDown size={14} />{k.toUpperCase()}</button>
+            <button key={k} type="button" data-testid={`iw-export-${k}`} aria-label={`Export ${k.toUpperCase()}`} disabled={!!busy} onClick={() => void exportAs(k)}><FileDown size={14} />{k.toUpperCase()}</button>
           ))}
         </div>
       </div>
 
+      <Templates open={sheet} sizes={SIZES} onClose={() => setSheet(false)} onPick={(t) => void start(t)} />
       <div className="iw-body">
         <div ref={wrap} className="iw-stage" data-transparent={backMode === 'none' || undefined}
           onDragOver={(e) => e.preventDefault()}
@@ -526,7 +597,9 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
             e.stopPropagation();
             const all = [...e.dataTransfer.files], pics = all.filter((f) => f.type.startsWith('image/'));
             if (all.length && !pics.length) notify('Only pictures fit on a poster.', 'error');
-            pics.forEach((f) => void addPicture(f, f.name.replace(/\.[^.]+$/, '')));
+            const under = c().findTarget(e.nativeEvent as unknown as Parameters<Canvas['findTarget']>[0]) as unknown as { target?: FabricObject } | FabricObject | undefined, hit = under instanceof FabricObject ? under : under?.target;
+            const into = hit instanceof Slot || (hit instanceof FabricImage && (hit as Framed).frame) ? (hit as Slot | Framed) : null;
+            void (async () => { for (const [i, f] of pics.entries()) await addPicture(f, f.name.replace(/\.[^.]+$/, ''), i ? null : into); })();
           }}
         >
           <div className="iw-paper"><canvas ref={el} data-testid="iw-canvas" data-layers={layers.length} data-history={past.current.length} /></div>
@@ -582,13 +655,20 @@ export const PosterStudio: React.FC<{ notify: Notify; active: boolean; incoming:
                 {text.fx.effect !== 'none' && <input type="color" aria-label="Effect colour" value={text.fx.color} onChange={(e) => setFx({ color: e.target.value })} />}
               </label>
               {(text.fx.effect === 'extrude' || text.fx.effect === 'retro') && <Slider label="Depth" min={0.02} max={0.4} step={0.01} value={text.fx.depth} onChange={(v) => setFx({ depth: v })} />}
-              <GlassButton size="sm" variant="secondary" testId="iw-to-graphic" onClick={toGraphic}><Layers3 className="w-4 h-4" /> Make it a graphic layer</GlassButton>
+              <GlassButton size="sm" variant="secondary" testId="iw-to-graphic" onClick={() => void toGraphic()}><Layers3 className="w-4 h-4" /> Make it a graphic layer</GlassButton>
             </section>
           )}
 
           {sel && !isBg(sel) && (
             <section className="iw-card">
               <h4>{nameOf(sel)}</h4>
+              {(sel instanceof Slot || framed) && <GlassButton size="sm" variant={framed ? 'secondary' : 'primary'} testId="iw-slot-photo" onClick={() => choosePhoto((framed ?? sel) as Slot | Framed)}><ImagePlus className="w-4 h-4" /> {framed ? 'Another photo' : 'Choose the photo'}</GlassButton>}
+              {framed && <>
+                <Slider label="Nearer" min={1} max={4} step={0.02} value={framed.frame!.near} onChange={(near) => reframe({ near })} />
+                <Slider label="Across" min={0} max={1} step={0.01} value={framed.frame!.x} onChange={(x) => reframe({ x })} />
+                <Slider label="Up, down" min={0} max={1} step={0.01} value={framed.frame!.y} onChange={(y) => reframe({ y })} />
+                <Slider label="Corners" min={0} max={Math.round(Math.min(framed.getScaledWidth(), framed.getScaledHeight()) / 2)} step={1} value={placeOf(framed).r} onChange={(v) => reframe({ r: v })} />
+              </>}
               {sel instanceof FabricImage && <GlassButton size="sm" variant="secondary" testId="iw-cut-selected" disabled={!!busy} onClick={() => void cutSelected()}><Eraser className="w-4 h-4" /> Remove its background</GlassButton>}
               {!(sel instanceof FxText) && !(sel instanceof FabricImage) && (
                 <label className="iw-color"><span>Colour</span><input type="color" value={fillOf(sel).startsWith('#') ? fillOf(sel) : '#ffffff'} onChange={(e) => set({ fill: e.target.value })} /></label>

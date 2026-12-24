@@ -688,6 +688,11 @@ impl Security {
         )
     }
 
+    /// Where the Image Editor keeps what it makes.
+    pub fn pictures_dir(&self) -> NexusResult<PathBuf> {
+        self.out_dir_in("NEXUS ImgWorkshop", "")
+    }
+
     /// Keeps a hidden (redacted) picture or PDF made in the page.
     pub fn keep(&self, staged: &Path, name: &str, place: &str) -> NexusResult<Value> {
         if !staged.is_file() {
@@ -697,7 +702,7 @@ impl Security {
         }
         // Poster Studio and the background remover keep theirs apart.
         let dir = if place == "imgworkshop" {
-            self.out_dir_in("NEXUS ImgWorkshop", "")?
+            self.pictures_dir()?
         } else {
             self.out_dir("Hidden")?
         };

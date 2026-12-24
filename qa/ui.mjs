@@ -77,6 +77,15 @@ const vaultGroup = async (p, n) => { const b = p.locator('.vt-back:visible'); if
 /** A folder with made-up files of every kind, to be tidied. */
 const messy = () => { const d = `${process.cwd()}/ui-folder/Downloads`; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(`${d}/Pictures`, { recursive: true }); for (const [i, n] of ['IMG-20260512-WA0001.jpg', 'IMG-20260512-WA0002.jpg', 'Screenshot 2026-12-20 at 18.22.01.png', 'tramonto_sul_molo (1).JPG', 'Appunti di logistica.docx', 'Orario definitivo - copia.pdf', 'verifica_storia.pdf', 'Bilancio 2026.xlsx', 'Canzone preferita.mp3', 'Lezione registrata.mp4', 'Setup_7.2.1.exe', 'progetto.zip', 'modello supporto.stl', 'note', 'film.mkv.crdownload'].entries()) { fs.writeFileSync(`${d}/${n}`, 'x'.repeat(3000 * (i + 1))); fs.utimesSync(`${d}/${n}`, new Date(2026, i % 12, 4 + i), new Date(2026, i % 12, 4 + i)); } return d; };
 const PARTS = {
+  imgworkshop: {
+    photo: async (p) => { await p.getByTestId('photo-input').setInputFiles(['fixtures/ocr-page.png', 'fixtures/photo.jpg']); await p.locator('[data-testid="photo-thumb"]').nth(1).click(); await p.waitForTimeout(700); await p.getByTestId('photo-auto').click(); },
+    filters: async (p) => { await p.getByTestId('photo-tab-filter').click(); await p.waitForTimeout(700); await p.getByTestId('photo-filter-dawn').click(); },
+    crop: async (p) => { await p.getByTestId('photo-tab-crop').click(); await p.getByTestId('photo-ratio-4:5').click(); },
+    save: async (p) => p.getByTestId('photo-tab-save').click(),
+    poster: async (p) => { await p.getByTestId('imgw-tab-poster').click(); await p.waitForTimeout(500); await p.getByTestId('iw-templates-open').click(); await p.getByTestId('iw-template-sale').click(); await p.waitForTimeout(700); await p.getByTestId('iw-image-input').setInputFiles('fixtures/photo.jpg'); await p.getByText('Another photo').waitFor(); },
+    templates: async (p) => { await p.getByTestId('iw-templates-open').click(); await p.waitForTimeout(1500); },
+    many: async (p) => { await p.getByRole('dialog').getByRole('button', { name: 'Close' }).click(); await p.waitForTimeout(400); await p.getByTestId('imgw-tab-cut').click(); await p.getByTestId('imgw-bg-drop-input').setInputFiles(['fixtures/photo.jpg', 'fixtures/form.pdf', 'fixtures/ocr-page.png'].filter((f) => !f.endsWith('.pdf'))); await p.getByTestId('imgw-bg-many').waitFor(); },
+  },
   cleaner: {
     tidy: async (p) => { await p.getByTestId('cleaner-tab-tidy').click(); await p.getByTestId('order-other').click(); await p.getByTestId('order-path').fill(messy()); await p.keyboard.press('Enter'); await p.mouse.move(4, 4); await p.getByTestId('order-group').first().waitFor(); },
     group: async (p) => { await p.locator('.od-folder').first().click(); await p.getByTestId('order-rules').click(); if (!(await p.getByTestId('order-rule-words').count())) { await p.getByTestId('order-rule-new').click(); await p.getByTestId('order-rule-words').fill('logistica, magazzino'); await p.getByTestId('order-rule-folder').fill('Scuola/Logistica'); } },

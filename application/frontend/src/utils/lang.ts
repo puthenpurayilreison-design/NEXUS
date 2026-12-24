@@ -4,3 +4,5 @@
  * The hours stay as the system counts them, 15:04 or 3:04 PM.
  */
 export const LANG = /^h1[12]$/.test(new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle ?? '') ? 'en-US' : 'en-GB';
+/** For what NEXUS writes into the person's own things (a folder in Downloads, the words of a new poster) the language of the computer counts. */
+export const ITALIAN = /^it\b/i.test(navigator.language);

@@ -1,5 +1,5 @@
 /** System Cleaner › Tidy and Rename: the plan. Nothing here touches a file; the engine checks the plan once more and does it. */
-import { LANG } from '../../utils/lang';
+import { ITALIAN, LANG } from '../../utils/lang';
 
 export interface OneFile { name: string; size: number; changed: string; taken?: string; by?: 'camera' | 'name' }
 export interface Look { path: string; name: string; files: OneFile[]; left: [string, string][]; folders: string[]; more: boolean; careful?: string }
@@ -27,7 +27,7 @@ export const stemOf = (name: string): string => { const e = endOf(name); return 
 export const kindOf = (name: string): Kind => { const e = endOf(name).toLowerCase(); return KINDS.find((k) => k.ends.includes(e))?.id ?? 'other'; };
 /** When it was made if a camera or its name says so, or else when it was last changed: the two are never mixed up in words. */
 export const dayOf = (f: OneFile): string => f.taken ?? f.changed;
-export const LOCAL = LANG.startsWith('it') ? 'it' : 'en';
+const LOCAL = ITALIAN ? 'it' : 'en';
 
 export interface Group { key: string; folder: string; kind: Kind; files: OneFile[] }
 /** Which file goes where. A folder that is there already, in either language, is used again. */

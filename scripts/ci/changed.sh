@@ -30,7 +30,8 @@ while read -r f; do
     */settings.rs|*/App.tsx|*SettingsCenter.tsx|qa/together.mjs) case "$f" in *.rs) RUST=yes;; esac; add "home settings" "pages next access together"; SHARED=yes;;
     */archives.rs|*/pictures.rs|*/documents.rs|*/ffmpeg.rs|qa/odd.mjs) case "$f" in *.rs) RUST=yes;; esac; add "converter compressor" "files_real pdf_real odd";;
     */oneshot.rs) RUST=yes; add imgworkshop imgworkshop;;
-    *modules/imgworkshop/*|*ImgWorkshop.tsx|*/imgworkshop.css|*imgly-assets.mjs|qa/imgworkshop.mjs) add imgworkshop imgworkshop;;
+    */photo.rs|*/photo/tests.rs) RUST=yes; add imgworkshop photo;;
+    *modules/imgworkshop/*|*ImgWorkshop.tsx|*/imgworkshop.css|*/photo.css|*imgly-assets.mjs|qa/imgworkshop.mjs|qa/photo.mjs) add imgworkshop "imgworkshop photo";;
     qa/pieces.mjs|*/utils/missing.ts) add "home settings" pages;;
     *modules/security/*|*Security.tsx|*/security.css|*sidebar-editor.css|*SidebarEditor.tsx|*types/sidebar.ts|*navItems.ts|*Credits*|*/credits.css|qa/security.mjs) add security "table security pages credits credits_life credits_film";;
     application/backend/*) RUST=yes; case "$f" in

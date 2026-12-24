@@ -1231,7 +1231,11 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
     let mut pic = pictures::open(src)?;
     pic.image = shaped(pic.image, &job.edit);
     let exif = pic.exif.as_deref().filter(|_| job.preserve_metadata);
-    let q = job.quality_preset.as_str();
+    write_picture(&pic.image, exif, &job.target_format, &job.quality_preset, dst)
+}
+
+/// A picture as a file of one of the kinds NEXUS writes; also for the Image Editor.
+pub(crate) fn write_picture(image: &DynamicImage, exif: Option<&[u8]>, format: &str, q: &str, dst: &Path) -> NexusResult<()> {
     let eight = |i: &DynamicImage| -> DynamicImage {
         if i.color().has_alpha() {
             DynamicImage::ImageRgba8(i.to_rgba8())
@@ -1240,25 +1244,25 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
         }
     };
     // What a format can hold at most, on its longer side.
-    let most = match job.target_format.as_str() {
+    let most = match format {
         "webp" => 16_383,
         "jpg" => 65_500,
         "avif" => 65_536,
         _ => u32::MAX,
     };
-    let long = pic.image.width().max(pic.image.height());
+    let long = image.width().max(image.height());
     if long > most {
         return Err(NexusError::Conversion(format!(
             "A .{} picture can be {most} pixels long at most, and this one is {long}. PNG has room for it.",
-            job.target_format
+            format
         )));
     }
     let save = |i: &DynamicImage, f: image::ImageFormat| {
         i.save_with_format(dst, f)
             .map_err(|e| NexusError::Conversion(e.to_string()))
     };
-    match job.target_format.as_str() {
-        "png" => pictures::write_png(&pic.image, exif, q != "compact", dst),
+    match format {
+        "png" => pictures::write_png(image, exif, q != "compact", dst),
         "jpg" => {
             let n = match q {
                 "lossless" => 98,
@@ -1266,12 +1270,12 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
                 "compact" => 70,
                 _ => 85,
             };
-            pictures::write_jpeg(&pic.image, n, exif, dst)
+            pictures::write_jpeg(image, n, exif, dst)
         }
-        "bmp" => save(&eight(&pic.image), image::ImageFormat::Bmp),
+        "bmp" => save(&eight(image), image::ImageFormat::Bmp),
         // Greys with transparency have no place of their own in a TIFF.
-        "tiff" => match &pic.image {
-            DynamicImage::ImageLumaA8(_) => save(&eight(&pic.image), image::ImageFormat::Tiff),
+        "tiff" => match image {
+            DynamicImage::ImageLumaA8(_) => save(&eight(image), image::ImageFormat::Tiff),
             DynamicImage::ImageLumaA16(i) => save(
                 &DynamicImage::ImageRgba16(DynamicImage::ImageLumaA16(i.clone()).to_rgba16()),
                 image::ImageFormat::Tiff,
@@ -1280,10 +1284,10 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
         },
         "webp" => {
             if q == "lossless" || ConverterManager::find_binary("ffmpeg").is_none() {
-                return save(&eight(&pic.image), image::ImageFormat::WebP);
+                return save(&eight(image), image::ImageFormat::WebP);
             }
             let tmp = scratch_png()?;
-            pictures::write_png(&eight(&pic.image), None, false, &tmp)?;
+            pictures::write_png(&eight(image), None, false, &tmp)?;
             let n = match q {
                 "high" => "92",
                 "compact" => "65",
@@ -1303,7 +1307,7 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
         }
         "avif" => {
             let tmp = scratch_png()?;
-            pictures::write_png(&eight(&pic.image), None, false, &tmp)?;
+            pictures::write_png(&eight(image), None, false, &tmp)?;
             let crf = match q {
                 "lossless" => "12",
                 "high" => "20",
@@ -1324,7 +1328,7 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
             let mut args: Vec<&str> = vec!["-i", &i];
             let split =
                 format!("[0:v]split[c][m];[c]format={pix}[c2];[m]alphaextract,format=gray[a]");
-            if pictures::has_transparency(&pic.image) {
+            if pictures::has_transparency(image) {
                 args.extend(["-filter_complex", &split, "-map", "[c2]", "-map", "[a]"]);
             } else {
                 args.extend(["-pix_fmt", pix]);
@@ -1347,10 +1351,10 @@ fn convert_image(job: &ConversionJob, dst: &Path) -> NexusResult<()> {
         "svg" => {
             use base64::{Engine, engine::general_purpose::STANDARD};
             let mut png = std::io::Cursor::new(Vec::new());
-            pic.image
+            image
                 .write_to(&mut png, image::ImageFormat::Png)
                 .map_err(|e| NexusError::Conversion(e.to_string()))?;
-            let (w, h) = (pic.image.width(), pic.image.height());
+            let (w, h) = (image.width(), image.height());
             std::fs::write(
                 dst,
                 format!(

@@ -24,6 +24,7 @@ try {
   await t('imgworkshop-module').waitFor();
   const order = await p.locator('[data-nav-item="true"]').evaluateAll((l) => l.map((x) => x.dataset.moduleId));
   ok(order.indexOf('imgworkshop') === order.indexOf('transfers') + 1, 'under NEXUS Transfers');
+  await t('imgw-tab-cut').click(); // Photo is the first part (qa/photo.mjs)
   await p.waitForTimeout(1500);
   await p.screenshot({ path: 's43/imgw-empty.png' });
 

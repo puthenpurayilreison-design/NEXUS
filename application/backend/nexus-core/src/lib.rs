@@ -50,6 +50,7 @@ mod pdf_lock;
 pub mod pdf_studio;
 mod pdf_write;
 pub mod phone;
+mod photo;
 mod pictures;
 pub mod qr;
 pub mod readings;
@@ -286,6 +287,7 @@ pub struct NexusEngine {
     pub analyzer: PcAnalyzer,
     pub cleaner: CleanerManager,
     pub order: order::OrderManager,
+    photo: photo::PhotoDesk,
     pub ai: AiManager,
     humanizer: humanizer::Humanizer,
     pub tempmail: TempMailEngine,
@@ -689,6 +691,7 @@ impl NexusEngine {
             analyzer,
             cleaner,
             order,
+            photo: photo::PhotoDesk::default(),
             ai,
             humanizer: Default::default(),
             tempmail,
@@ -2396,6 +2399,20 @@ impl NexusEngine {
                     .unwrap_or(false);
                 PcAnalyzer::set_startup_app_enabled(id, enabled, confirmed)?;
                 Ok(json!({ "ok": true }))
+            }
+            "photo_open" => {
+                let (p, path, dir) = (self.photo.clone(), PathBuf::from(need(&args, "staged_path")?), self.data_dir.join("staged_uploads"));
+                tokio::task::spawn_blocking(move || p.open(&path, &dir)).await.map_err(|e| NexusError::Internal(e.to_string()))?
+            }
+            "photo_save" => {
+                let order: photo::Order = serde_json::from_value(args)?;
+                let dir = if order.pass { self.data_dir.join("staged_uploads") } else { self.security.pictures_dir()? };
+                Ok(serde_json::to_value(self.photo.save(order, dir)?)?)
+            }
+            "photo_job" => Ok(serde_json::to_value(self.photo.now())?),
+            "photo_stop" => {
+                self.photo.stop();
+                Ok(json!(true))
             }
             "order_open" => {
                 let dir = order::allowed(args["path"].as_str().unwrap_or(""))?;

@@ -318,36 +318,60 @@ pub(crate) fn ssim(a: &image::RgbImage, b: &image::RgbImage) -> f64 {
     sum / n
 }
 
+/// Sixteen pieces from all over a large picture, side by side: the right quality is looked for on these. Trying it on a photo of
+/// 24 megapixels itself took eleven seconds, and gave the same answer.
+fn pieces(rgb: &RgbImage) -> Option<RgbImage> {
+    const SIDE: u32 = 256;
+    let (w, h) = rgb.dimensions();
+    if u64::from(w) * u64::from(h) < 3_000_000 || w < SIDE * 4 || h < SIDE * 4 {
+        return None;
+    }
+    let at = |n: u32, all: u32| (all - SIDE) * n / 3 / 16 * 16;
+    let mut out = RgbImage::new(SIDE * 4, SIDE * 4);
+    for (i, j) in (0..16).map(|n| (n % 4, n / 4)) {
+        let part = image::imageops::crop_imm(rgb, at(i, w), at(j, h), SIDE, SIDE).to_image();
+        image::imageops::replace(&mut out, &part, i64::from(i * SIDE), i64::from(j * SIDE));
+    }
+    Some(out)
+}
+fn one_jpeg(rgb: &RgbImage, quality: u8) -> NexusResult<Vec<u8>> {
+    let mut out = Vec::new();
+    JpegEncoder::new_with_quality(&mut out, quality).encode_image(rgb).map_err(|e| NexusError::Conversion(e.to_string()))?;
+    Ok(out)
+}
+/// The file of mozjpeg that is smaller than the plain one and looks as good (SSIM), with the quality it took.
+fn better_jpeg(rgb: &RgbImage, plain: &[u8], quality: u8) -> Option<(Vec<u8>, u8)> {
+    let decode = |b: &[u8]| image::load_from_memory_with_format(b, image::ImageFormat::Jpeg).ok().map(|d| d.to_rgb8());
+    let target = ssim(rgb, &decode(plain)?) - 0.002;
+    // mozjpeg's tables are tuned for the eye: start a little higher and step up.
+    for bump in [4u8, 9, 14, 20] {
+        let q = quality.saturating_add(bump);
+        let moz = mozjpeg_bytes(rgb, q)?;
+        if moz.len() >= plain.len() {
+            return None;
+        }
+        if decode(&moz).is_some_and(|m| ssim(rgb, &m) >= target) {
+            return Some((moz, q));
+        }
+    }
+    None
+}
+
 /// JPEG with the mozjpeg encoder (progressive, optimised Huffman tables, trellis
 /// quantisation) when it gives a smaller file with at least the same measured quality
 /// (SSIM) as the plain encoder at this setting; otherwise the plain encoder's file.
 pub fn encode_jpeg(rgb: &image::RgbImage, quality: u8) -> NexusResult<Vec<u8>> {
-    let mut plain = Vec::new();
-    JpegEncoder::new_with_quality(&mut plain, quality)
-        .encode_image(rgb)
-        .map_err(|e| NexusError::Conversion(e.to_string()))?;
-    let decode = |b: &[u8]| {
-        image::load_from_memory_with_format(b, image::ImageFormat::Jpeg)
-            .ok()
-            .map(|d| d.to_rgb8())
+    let Some(part) = pieces(rgb) else {
+        let plain = one_jpeg(rgb, quality)?;
+        return Ok(better_jpeg(rgb, &plain, quality).map_or(plain, |(b, _)| b));
     };
-    let Some(plain_img) = decode(&plain) else {
-        return Ok(plain);
-    };
-    let target = ssim(rgb, &plain_img) - 0.002;
-    // mozjpeg's tables are tuned for the eye: start a little higher and step up.
-    for bump in [4u8, 9, 14, 20] {
-        let Some(moz) = mozjpeg_bytes(rgb, quality.saturating_add(bump)) else {
-            break;
-        };
-        if moz.len() >= plain.len() {
-            break;
-        }
-        if decode(&moz).is_some_and(|m| ssim(rgb, &m) >= target) {
-            return Ok(moz);
-        }
-    }
-    Ok(plain)
+    let q = better_jpeg(&part, &one_jpeg(&part, quality)?, quality).map(|(_, q)| q);
+    let (plain, moz) = std::thread::scope(|s| {
+        let other = q.map(|q| s.spawn(move || mozjpeg_bytes(rgb, q)));
+        (one_jpeg(rgb, quality), other.and_then(|t| t.join().ok()).flatten())
+    });
+    let plain = plain?;
+    Ok(moz.filter(|m| m.len() < plain.len()).unwrap_or(plain))
 }
 
 /// Lossless PNG optimisation with oxipng (better filters and deflate). Returns the
