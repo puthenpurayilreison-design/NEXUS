@@ -130,6 +130,7 @@ fn plain(ext: &str) -> String {
 
 impl ConverterManager {
     pub fn new(db: Database, settings: Arc<SettingsManager>, logger: StructuredLogger) -> Self {
+        crate::disk::sweep(&db, "conversions");
         Self {
             db,
             settings,
@@ -516,6 +517,7 @@ impl ConverterManager {
         let target = PathBuf::from(&job.output_path);
         let dir = target.parent().map(Path::to_path_buf).unwrap_or_default();
         let work = dir.join(format!(".nexus-{}.{}", &job.id[..8], job.target_format));
+        crate::disk::room_for(&dir, 0)?;
         let made = self.execute_job(job, &work, rx).await;
         let done = made.and_then(|note| {
             let size = std::fs::metadata(&work).map(|m| m.len()).unwrap_or(0);
@@ -785,7 +787,7 @@ impl ConverterManager {
         let count = tries.len();
         for (i, args) in tries.iter().enumerate() {
             match ffmpeg::run(args, long, rx, &mut *told).await {
-                Err(e) if i + 1 == count || matches!(e, NexusError::Cancelled) => return Err(e),
+                Err(e) if i + 1 == count || matches!(e, NexusError::Cancelled | NexusError::Io(_)) => return Err(e),
                 Err(_) => continue,
                 Ok(()) => break,
             }
@@ -832,6 +834,7 @@ impl ConverterManager {
                     })))
                 }
                 "archive" => {
+                    let guard = crate::disk::Guard::new(work.parent().unwrap_or(&work));
                     let mut last = 0.0;
                     let mut report = |p: f64| {
                         if p - last >= 0.5 {
@@ -843,9 +846,10 @@ impl ConverterManager {
                         total: 0,
                         done: 0,
                         report: &mut report,
-                        cancelled: &|| *rx.borrow(),
+                        cancelled: &|| *rx.borrow() || guard.full(),
                     };
-                    archives::convert(src, &job.source_format, &job.target_format, &work, &mut meter)
+                    let made = archives::convert(src, &job.source_format, &job.target_format, &work, &mut meter);
+                    if *rx.borrow() { made } else { guard.instead(made) }
                 }
                 other => Err(NexusError::Conversion(format!("Unsupported kind: {other}"))),
             }

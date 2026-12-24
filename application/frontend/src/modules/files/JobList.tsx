@@ -35,6 +35,8 @@ export interface FileJob {
   kind: Kind;
   ext: string;
   picture?: string | null;
+  /** What was made is a folder. */
+  folder?: boolean;
   more?: MenuAction[];
   side?: React.ReactNode;
 }
@@ -111,14 +113,16 @@ export const JobList: React.FC<{
     }
   };
   const again = (j: FileJob) => void send('retry', { id: j.id }, 'It could not be started again.');
+  const show = (j: FileJob) => void revealOutputFile(j.path).then((ok) => ok || notify('The folder could not be opened.', 'error'));
   const open = (j: FileJob) => {
+    if (j.folder) return show(j);
     if (LOOKS.has(fileKind(j.path)) || READS.has(j.ext)) setLook({ path: j.path, title: j.path.split(/[\\/]/).pop() ?? j.title, size: j.size });
     else void openOutputFile(j.path).catch((e: unknown) => notify(said(e, 'The file could not be opened.'), 'error'));
   };
   const remove = async (j: FileJob, file: boolean) => {
     try {
       const r = await nexusRpc<{ file_deleted: boolean }>(`${tool}_delete`, { id: j.id, delete_file: file });
-      if (file) notify(r.file_deleted ? 'The file is in the recycle bin.' : 'Removed from the list. The file was already gone.', 'success');
+      if (file) notify(r.file_deleted ? `The ${j.folder ? 'folder' : 'file'} is in the recycle bin.` : `Removed from the list. The ${j.folder ? 'folder' : 'file'} was already gone.`, 'success');
     } catch (e: unknown) {
       notify(said(e, 'It could not be removed.'), 'error');
     }
@@ -130,15 +134,14 @@ export const JobList: React.FC<{
     if (j.state === 'done') {
       list.push(
         ...(j.more ?? []),
-        ...(LOOKS.has(fileKind(j.path)) ? [{ id: 'play', label: 'Open in your own program', icon: Eye, run: () => void openOutputFile(j.path).catch((e: unknown) => notify(said(e, 'The file could not be opened.'), 'error')) }] : []),
-        { id: 'folder', label: 'Show in folder', icon: FolderOpen, run: () => void revealOutputFile(j.path).then((ok) => ok || notify('The folder could not be opened.', 'error')) },
-        { id: 'copy', label: 'Save a copy', icon: Download, run: () => void saveOutputFile(j.path, j.path.split(/[\\/]/).pop()).then((ok) => ok || notify('The file is not there any more.', 'error')) },
+        ...(!j.folder && LOOKS.has(fileKind(j.path)) ? [{ id: 'play', label: 'Open in your own program', icon: Eye, run: () => void openOutputFile(j.path).catch((e: unknown) => notify(said(e, 'The file could not be opened.'), 'error')) }] : []),
+        ...(j.folder ? [] : [{ id: 'folder', label: 'Show in folder', icon: FolderOpen, run: () => show(j) }, { id: 'copy', label: 'Save a copy', icon: Download, run: () => void saveOutputFile(j.path, j.path.split(/[\\/]/).pop()).then((ok) => ok || notify('The file is not there any more.', 'error')) }]),
         { id: 'again', label: againLabel, icon: RotateCcw, apart: true, run: () => again(j) }
       );
     }
     list.push({ id: 'remove', label: 'Remove from the list', icon: ListX, apart: j.state !== 'done' ? undefined : false, run: () => void remove(j, false) });
-    if (j.state === 'done') list.splice(-1, 0, ...nextActions({ path: j.path, name: nameOf(j), size: j.size }, tool, notify));
-    if (j.state === 'done') list.push({ id: 'delete', label: 'Delete the file', icon: Trash2, danger: true, run: () => setToDelete(j) });
+    if (j.state === 'done' && !j.folder) list.splice(-1, 0, ...nextActions({ path: j.path, name: nameOf(j), size: j.size }, tool, notify));
+    if (j.state === 'done') list.push({ id: 'delete', label: j.folder ? 'Delete the folder' : 'Delete the file', icon: Trash2, danger: true, run: () => setToDelete(j) });
     return list;
   };
 
@@ -185,7 +188,7 @@ export const JobList: React.FC<{
                 data-status={j.state === 'failed' ? 'failed' : j.state}
                 data-testid={rowTestId}
               >
-                <FileThumb kind={j.kind} ext={j.ext} src={j.picture}>
+                <FileThumb kind={j.kind} ext={j.ext} src={j.picture} folder={j.folder}>
                   {landed.has(j.id) && j.state === 'done' && <Flag />}
                   {j.state === 'failed' && (
                     <b className="fw-bad">
@@ -219,7 +222,7 @@ export const JobList: React.FC<{
                   )}
                   {!live && <ActionMenu label={`More for ${j.title}`} actions={actions(j)} />}
                 </span>
-                {j === newest && <NextSteps file={{ path: j.path, name: nameOf(j), size: j.size }} from={tool} notify={notify} />}
+                {j === newest && !j.folder && <NextSteps file={{ path: j.path, name: nameOf(j), size: j.size }} from={tool} notify={notify} />}
               </motion.li>
             );
           })}
@@ -233,9 +236,9 @@ export const JobList: React.FC<{
       <QuickLook item={look} onClose={() => setLook(null)} notify={notify} />
       <ConfirmDialog
         open={toDelete !== null}
-        title="Delete this file?"
+        title={shownDelete.current?.folder ? 'Delete this folder?' : 'Delete this file?'}
         message={`“${shownDelete.current?.path.split(/[\\/]/).pop() ?? ''}”${shownDelete.current?.size ? ` (${formatBytes(shownDelete.current.size)})` : ''} goes to the recycle bin. The file you started from stays where it is.`}
-        confirmLabel="Delete the file"
+        confirmLabel={shownDelete.current?.folder ? 'Delete the folder' : 'Delete the file'}
         cancelLabel="Keep it"
         onCancel={() => setToDelete(null)}
         onConfirm={() => {

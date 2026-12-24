@@ -23,6 +23,10 @@ while read -r f; do
     *MyAis.tsx|qa/myai.mjs) add ai myai;;
     */security.rs) RUST=yes; add security "security imgworkshop";;
     */clip.rs|*/fit.rs|*/converter.rs|*/compressor.rs|*modules/files/*|*FileConverter.tsx|*UniversalCompressor.tsx|*/clip.css|*/files.css|qa/clip.mjs) case "$f" in *.rs) RUST=yes;; esac; add "converter compressor" "clip files_real odd";;
+    */unpack.rs|*/unpack/*|*/files/Unpack.tsx|*/utils/archives.ts|qa/unpack.mjs) case "$f" in *.rs) RUST=yes;; esac; add compressor "unpack files_real odd";;
+    */power.rs|*/given.rs|*/clipboard.rs|*/play.rs|*/hotkey.rs|*/win32_around.rs|*/utils/around.ts|*/utils/given.ts|*/utils/offer.ts|*/utils/places.ts|*/state/power.ts|*WhenDone.tsx|*DropAnywhere.tsx|*/settings/Outside.tsx|qa/around.mjs) case "$f" in *.rs) RUST=yes;; esac; add "home settings" "around drops next";;
+    */copies.rs|*/copies/*|*/settings/Copies.tsx|*/utils/restart.ts|qa/copies.mjs) case "$f" in *.rs) RUST=yes;; esac; add settings "copies vault_real";;
+    */screens.rs|*SmoothTest.tsx|*/utils/smooth.ts|*/settings/Smooth.tsx|*/smooth.css|qa/smooth.mjs) case "$f" in *.rs) RUST=yes;; esac; add settings smooth;;
     */inspect/*|scripts/ai/*|qa/table.mjs|qa/files.mjs|qa/mock_map.mjs|qa/demo_security.*|*/security-table.css|*assets/world.json|*assets/cities.json) case "$f" in */inspect/*) RUST=yes;; esac; add security "table security odd";;
     */live.rs|*/live_record.rs|*modules/live/*|*NexusLive.tsx|*/live-dock.css|qa/live.mjs|qa/mock_tv.mjs) case "$f" in *.rs) RUST=yes;; esac; add live "live pages";;
     */study/*.rs|*/pages.rs|*/oneshot.rs|*modules/study/*|*/study.css|*/utils/speak.ts|qa/study.mjs|qa/mock_teacher.mjs) case "$f" in *.rs) RUST=yes;; esac; add ai "study imgworkshop";;

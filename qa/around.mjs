@@ -8,8 +8,8 @@ import path from 'node:path';
 import { BASE, launch, rpc, setTheme, soon, watch } from './lib.mjs';
 
 const TELLS = process.env.AROUND ?? '/tmp/secd', at = (n) => path.join(TELLS, n), DIR = fs.mkdtempSync('/tmp/nx-around-');
-let bad = 0;
-const ok = (name, yes, more = '') => { if (!yes) bad += 1; console.log(`${yes ? 'ok  ' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); return yes; };
+let good = 0, bad = 0;
+const ok = (name, yes, more = '') => { if (yes) good += 1; else bad += 1; console.log(`${yes ? 'ok  ' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); return yes; };
 const tell = (file, text) => { if (text === null) fs.rmSync(at(file), { force: true }); else { fs.writeFileSync(at(file), text); } };
 for (const f of ['clip.txt', 'play.txt', 'power.txt', 'touch.txt']) tell(f, null);
 
@@ -224,5 +224,5 @@ for (const f of ['clip.txt', 'play.txt', 'power.txt', 'touch.txt']) tell(f, null
 const wrong = sink.filter((l) => !/\b(403|404|ERR_|favicon|net::)|WebGL|GPU stall|swiftshader|AudioContext/i.test(l));
 ok('no error in the page', wrong.length === 0, wrong.slice(0, 3).join(' | '));
 await b.close(); slow.close(); fs.rmSync(DIR, { recursive: true, force: true });
-console.log(bad ? `\n${bad} FAILED` : '\nPASS around');
+console.log(`\n${good} ok, ${bad} failed`);
 process.exit(bad ? 1 : 0);

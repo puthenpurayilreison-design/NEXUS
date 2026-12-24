@@ -4,8 +4,10 @@
 // name, buttons too small, letters too small. ui_contrast.py reads the pictures and finds
 // text that is hard to read.
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import { launch, setTheme, rpc, MODULES, BASE } from './lib.mjs';
 import { mock, act } from './look.mjs';
+import { hold } from './demo_around.mjs';
 const sizes = (process.argv[2] || '1440x900,1024x700,390x844').split(',').map((x) => x.split('x').map(Number));
 const themes = (process.argv[3] || 'nexus-dark,nexus-light,glassmorphism-dark,glassmorphism-light,gold-dark,gold-light,classic-dark,classic-light').split(',');
 const pages = process.argv[4] ? process.argv[4].split(',') : [...MODULES];
@@ -78,9 +80,31 @@ const openVault = async (p) => {
   await p.reload(); await p.getByTestId('vault-item').first().waitFor();
 };
 const vaultGroup = async (p, n) => { const b = p.locator('.vt-back:visible'); if (await b.count()) await b.click(); await p.locator('.vt-work nav button', { hasText: n }).first().click(); };
+/** An archive with folders, a locked one and one that is no archive. */
+const archives = () => { const d = `${process.cwd()}/ui-folder/archives`; if (!fs.existsSync(d)) { fs.mkdirSync(`${d}/Vacanze a Rimini/Foto del mare`, { recursive: true }); const w = (n, k) => fs.writeFileSync(`${d}/Vacanze a Rimini/${n}`, 'x'.repeat(k)); w('lista della spesa.txt', 900); w('biglietti del treno.pdf', 84000); w('canzone.mp3', 3400000); for (const n of ['alba.jpg', 'alba dal molo.jpg', 'castello di sabbia.jpg', 'gelato.png', 'tramonto.mp4']) w(`Foto del mare/${n}`, 240000); execFileSync('zip', ['-qr', 'Vacanze a Rimini.zip', 'Vacanze a Rimini'], { cwd: d }); execFileSync('zip', ['-qrP', 'mare', 'Chiuso.zip', 'Vacanze a Rimini'], { cwd: d }); fs.writeFileSync(`${d}/Rotto.rar`, 'non e un archivio'); } return ['Vacanze a Rimini.zip', 'Chiuso.zip', 'Rotto.rar'].map((n) => `${d}/${n}`); };
 /** A folder with made-up files of every kind, to be tidied. */
 const messy = () => { const d = `${process.cwd()}/ui-folder/Downloads`; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(`${d}/Pictures`, { recursive: true }); for (const [i, n] of ['IMG-20260512-WA0001.jpg', 'IMG-20260512-WA0002.jpg', 'Screenshot 2026-12-20 at 18.22.01.png', 'tramonto_sul_molo (1).JPG', 'Appunti di logistica.docx', 'Orario definitivo - copia.pdf', 'verifica_storia.pdf', 'Bilancio 2026.xlsx', 'Canzone preferita.mp3', 'Lezione registrata.mp4', 'Setup_7.2.1.exe', 'progetto.zip', 'modello supporto.stl', 'note', 'film.mkv.crdownload'].entries()) { fs.writeFileSync(`${d}/${n}`, 'x'.repeat(3000 * (i + 1))); fs.utimesSync(`${d}/${n}`, new Date(2026, i % 12, 4 + i), new Date(2026, i % 12, 4 + i)); } return d; };
+const PASTE = (p, text) => p.evaluate((t) => { const d = new DataTransfer(); d.setData('text/plain', t); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, text);
+const AROUND = (p, detail) => p.evaluate((d) => window.dispatchEvent(new CustomEvent('nexus:around', { detail: d })), detail);
+/** The computer goes off: told by the event, and by every answer to "what is going on". */
+const POWER = async (p, power) => { p.nxPower = power; if (!p.nxPowerRoute) { p.nxPowerRoute = true; await p.route('**/api/rpc', async (r) => { if (r.request().postDataJSON()?.cmd !== 'activity') return r.fallback(); const a = await r.fetch().catch(() => null), j = await a?.json().catch(() => null); return j?.ok ? r.fulfill({ json: { ...j, data: { ...j.data, power: p.nxPower } } }).catch(() => {}) : r.abort().catch(() => {}); }); } await AROUND(p, { event: 'power', power }); };
+/** Two tests of smoothness, the last on a screen that is not used fully. */
+const SMOOTH = [[165, 82, 1, 96, 0.58, 38], [165, 165, 0, 141, 0.86, 22]].map(([hz, given, d, fps, kept, longest]) => ({ at: Date.now() - d * 864e5 - 36e5, hz, given, parts: ['scroll', 'glass', 'depth', 'pages'].map((id, i) => ({ id, fps: Math.min(hz, fps + (3 - i) * 20), kept: Math.min(1, kept + (3 - i) * 0.13), longest: longest - (3 - i) * 5 })), card: 'NVIDIA GeForce RTX 5050 Laptop GPU', byProcessor: false, battery: d === 1, theme: 'Glassmorphism', size: '1440 × 900, 125%' })).reverse();
 const PARTS = {
+  home: {
+    link: async (p) => { await PASTE(p, 'https://www.example.org/guida/porto-di-ravenna.pdf'); await p.getByTestId('drop-choices').waitFor(); },
+    given: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); let told = false; await p.route('**/api/rpc', async (r) => (!told && r.request().postDataJSON()?.cmd === 'given_take' ? (told = true, r).fulfill({ json: { ok: true, data: { things: [{ path: 'C:\\Users\\anna\\Pictures\\Vacanze', name: 'Vacanze', size: 512e6, folder: true, files: 214, more: false }] } } }) : r.fallback())); await AROUND(p, { event: 'given' }); await p.getByTestId('drop-choices').waitFor(); },
+    off: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await POWER(p, { then: 'off', phase: 'soon', left: 52000, span: 60000 }); await p.waitForTimeout(900); },
+    menu: async (p) => { await POWER(p, { then: 'sleep', phase: 'working', left: null, span: 60000 }); await p.waitForTimeout(700); await p.getByTestId('when-done').click(); },
+  },
+  settings: {
+    app: async (p) => p.getByTestId('settings-section-app').click(),
+    copies: async (p) => { await p.getByTestId('settings-section-copies').click(); await p.getByTestId('copies-password').waitFor(); await p.getByTestId('copies-password').fill('Mare-Luna-7'); await p.getByTestId('copies-again').fill('Mare-Lina'); },
+    copying: async (p) => { hold.at = 0.42; await p.getByTestId('copies-again').fill('Mare-Luna-7'); await p.getByTestId('copies-make').click(); await p.getByTestId('copies-making').waitFor(); await p.waitForTimeout(500); },
+    copy: async (p) => { hold.at = null; await p.getByTestId('copies-made').waitFor(); await p.getByTestId('copies-open').nth(1).click(); await p.getByTestId('copies-word').fill('Mare-Luna-7'); await p.getByTestId('copies-look').click(); await p.getByTestId('copies-ready').waitFor(); },
+    first: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.getByTestId('settings-section-smooth').click(); await p.getByTestId('smooth-start').waitFor(); },
+    smooth: async (p) => { await p.evaluate((l) => localStorage.setItem('nexus.smooth.v1', JSON.stringify(l)), SMOOTH); await p.reload(); await p.getByTestId('settings-section-smooth').click(); await p.getByTestId('smooth-result').waitFor(); },
+  },
   tempmail: {
     options: async (p) => { await p.getByTestId('tempmail-tab-providers').click(); await p.getByTestId('codes-copy').waitFor(); },
     phone: async (p) => { await p.getByTestId('tempmail-tab-inbox').click(); await p.getByTestId('tempmail-more').click(); await p.getByRole('menuitem', { name: 'Type it on the phone' }).click(); await p.locator('.as-code img').waitFor(); },
@@ -111,6 +135,11 @@ const PARTS = {
     ticket: async (p) => { await p.getByTestId('transfers-actions').nth(2).click(); await p.getByRole('menuitem', { name: 'Show QR' }).click(); await p.getByTestId('transfers-qr').waitFor(); },
     shut: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.getByTestId('transfers-tab-near').click(); await p.waitForTimeout(500); if (await p.getByTestId('nearby-close').count()) await p.getByTestId('nearby-close').click(); await p.getByTestId('nearby-open').waitFor(); },
     near: async (p) => { await p.getByTestId('nearby-open').click(); await p.getByTestId('nearby-qr').waitFor(); await p.getByRole('button', { name: 'The phone does not open it' }).click(); },
+  },
+  compressor: {
+    inside: async (p) => { await p.getByTestId('compressor-dropzone-input').setInputFiles(archives().slice(0, 1)); await p.getByTestId('unpack-inside').waitFor(); await p.waitForTimeout(400); await p.getByRole('checkbox', { name: 'Choose lista della spesa.txt' }).check(); },
+    find: async (p) => { await p.getByTestId('unpack-find').fill('alba'); await p.waitForTimeout(200); },
+    several: async (p) => { await p.getByTestId('compressor-file-input').or(p.locator('input[type=file]').first()).first().setInputFiles(archives().slice(1)); await p.getByTestId('unpack-word').waitFor(); await p.waitForTimeout(500); },
   },
   downloads: {
     new: async (p) => { await p.getByTestId('dl-new-btn').click(); await p.getByTestId('dl-modal-url-input').fill('https://example.com/corso/'); await p.getByTestId('dl-find').waitFor(); },

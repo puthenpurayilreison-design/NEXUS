@@ -72,6 +72,7 @@ mod sponsorblock;
 pub mod tempmail;
 pub mod tempnumber;
 mod transfers;
+mod unpack;
 pub mod vault;
 pub mod vitals;
 pub mod weather;
@@ -499,6 +500,10 @@ impl NexusEngine {
         if !Path::new(path).is_file() {
             return Ok(false);
         }
+        self.recycle_any(path).await
+    }
+    /// A file, or the folder that came out of an archive.
+    async fn recycle_any(&self, path: &str) -> NexusResult<bool> {
         let safe = self.validate_permitted_path(Path::new(path))?;
         let (data_dir, logger) = (self.data_dir.clone(), self.logger.clone());
         tokio::task::spawn_blocking(move || cleaner::recycle_file(&safe, &data_dir, &logger))
@@ -1965,6 +1970,16 @@ impl NexusEngine {
                     self.compressor.enqueue_zip_bundle(req)?,
                 )?)
             }
+            "unpack_look" => {
+                let path = self.validate_permitted_path(Path::new(need(&args, "path")?))?;
+                let (name, word) = (args["name"].as_str().unwrap_or("").to_string(), zeroize::Zeroizing::new(args["password"].as_str().unwrap_or("").to_string()));
+                Ok(serde_json::to_value(apart(move || unpack::look(&path, &name, &word)).await?)?)
+            }
+            "unpack_start" => {
+                let mut req: compressor::UnpackRequest = serde_json::from_value(args)?;
+                req.path = self.validate_permitted_path(Path::new(&req.path))?.to_string_lossy().into_owned();
+                Ok(serde_json::to_value(self.compressor.enqueue_unpack(req)?)?)
+            }
             "compressor_delete" => {
                 let id = required_id(&args)?;
                 let file = args
@@ -1974,10 +1989,12 @@ impl NexusEngine {
                 let path = self
                     .compressor
                     .get_job(id)?
+                    // A folder only when it is what came out of an archive.
                     .filter(|j| file && j.status == "completed")
-                    .map(|j| j.output_path);
+                    .map(|j| (j.folder, j.output_path));
                 let file_deleted = match path {
-                    Some(p) => self.recycle(&p).await?,
+                    Some((true, p)) => self.recycle_any(&p).await?,
+                    Some((false, p)) => self.recycle(&p).await?,
                     None => false,
                 };
                 self.compressor.delete_job(id)?;

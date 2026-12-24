@@ -12,7 +12,7 @@ import {
   CircleAlert,
   Clock,
   Copy,
-  Download,
+  Download, ExternalLink,
   FileText,
   Files,
   Film,
@@ -49,6 +49,8 @@ import { AnimatedNumber, ProgressRing } from '../components/motionKit';
 import { Flag, useLanded } from '../components/sea';
 import { pokeActivity } from '../state/activity';
 import { nextActions } from '../components/NextSteps';
+import { isArchive } from '../utils/archives';
+import { stepsFor, takeTo } from '../utils/next';
 import { handOff, offerTransfer, useHandoff } from '../utils/handoff';
 import { isMotionDisabled } from '../utils/motion';
 import { hostOf, linksIn } from './media/model';
@@ -290,17 +292,21 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
 
   const landed = useLanded(items.map((i) => ({ id: i.id, done: i.status === 'completed', made: i.created_at })));
 
+  /** Into the Compressor, which shows what is in it first. */
+  const unpack = (i: DownloadItem): Promise<void> => takeTo(stepsFor([{ name: i.filename }]).find((x) => x.id === 'unpack')!, { path: i.final_path, name: i.filename, size: i.total_bytes ?? i.downloaded_bytes });
+
   const actions = (i: DownloadItem): MenuAction[] => {
     const done = i.status === 'completed';
     const list: MenuAction[] = [];
     if (i.status === 'queued' && items.some((x) => x.status === 'queued' && x.created_at < i.created_at)) list.push({ id: 'first', label: 'This one next', icon: ArrowUpToLine, run: () => void act('downloads_first', i.id) });
     if (done) {
+      if (isArchive(i.filename)) list.push({ id: 'open', label: 'Open in your own program', icon: ExternalLink, run: () => void openOutputFile(i.final_path).catch((e: unknown) => notify(e instanceof Error ? e.message : 'The file could not be opened.', 'error')) });
       list.push(
         { id: 'transfer', label: 'Send with Transfers', icon: Send, run: () => offerTransfer(i.final_path,i.filename,i.total_bytes ?? i.downloaded_bytes) },
         { id: 'folder', label: 'Show in folder', icon: FolderOpen, run: () => void revealOutputFile(i.final_path).then((ok) => ok || notify('The folder could not be opened.', 'error')) },
         { id: 'copy', label: 'Save a copy', icon: Download, run: () => void saveOutputFile(i.final_path, i.filename).then((ok) => ok || notify('The file is not there any more.', 'error')) }
       );
-      list.push(...nextActions({ path: i.final_path, name: i.filename, size: i.total_bytes ?? i.downloaded_bytes }, 'downloads', notify, 2).filter((a) => a.id !== 'next-share'));
+      list.push(...nextActions({ path: i.final_path, name: i.filename, size: i.total_bytes ?? i.downloaded_bytes }, 'downloads', notify, 2).filter((a) => a.id !== 'next-share' && a.id !== 'next-unpack'));
       if (i.sha256) {
         list.push({
           id: 'sum',
@@ -506,8 +512,8 @@ export const DownloadManager: React.FC<Props> = ({ settings, onSettingsUpdated, 
                           </button>
                         )}
                         {i.status === 'completed' && (
-                          <button type="button" className="md-open" onClick={() => void openOutputFile(i.final_path).catch(() => void revealOutputFile(i.final_path).then((ok) => ok || notify('The file is not there any more.', 'error')))}>
-                            Open
+                          <button type="button" className="md-open" data-testid={isArchive(i.filename) ? 'dl-unpack' : undefined} onClick={() => void (isArchive(i.filename) ? unpack(i) : openOutputFile(i.final_path)).catch(() => void revealOutputFile(i.final_path).then((ok) => ok || notify('The file is not there any more.', 'error')))}>
+                            {isArchive(i.filename) ? 'Unpack' : 'Open'}
                           </button>
                         )}
                         {(live || i.status === 'paused' || i.status === 'scheduled') && (

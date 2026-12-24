@@ -38,7 +38,10 @@ pub struct CompressionJob {
     /// The original, while it is still there: for looking at both.
     #[serde(default)]
     pub source_path: Option<String>,
-    pub category: String, // pdf | image | video | archive | file
+    pub category: String, // pdf | image | video | archive | file | unpack
+    /// What came out of an archive is a folder, not a file.
+    #[serde(default)]
+    pub folder: bool,
     pub preset: String,   // high_quality | balanced | smallest_size
     pub original_bytes: u64,
     pub compressed_bytes: Option<u64>,
@@ -74,6 +77,17 @@ pub struct CompressZipBundleRequest {
     pub archive_name: String,
     pub items: Vec<ZipBundleItem>,
     pub preset: String, // high_quality | balanced | smallest_size
+}
+
+#[derive(Clone, Deserialize)]
+pub struct UnpackRequest {
+    pub path: String,
+    pub name: String,
+    #[serde(default)]
+    pub password: String,
+    /// Files, or folders with "/" at the end; empty for everything.
+    #[serde(default)]
+    pub picks: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -136,6 +150,14 @@ impl Drop for ActiveJobGuard {
 enum Work {
     File(PathBuf),
     Bundle(Vec<ZipBundleItem>),
+    /// Everything in it, or what was chosen. The password is never written down.
+    Unpack {
+        src: PathBuf,
+        #[serde(default)]
+        picks: Vec<String>,
+        #[serde(skip)]
+        password: zeroize::Zeroizing<String>,
+    },
 }
 
 #[derive(Clone)]
@@ -196,6 +218,7 @@ impl CompressorManager {
         logger: StructuredLogger,
         data_dir: PathBuf,
     ) -> Self {
+        crate::disk::sweep(&db, "compression_jobs");
         Self {
             db,
             settings,
@@ -310,6 +333,7 @@ impl CompressorManager {
                     compressed_bytes: row.get::<_, Option<i64>>(5)?.map(|v| v as u64),
                     saved_bytes: row.get::<_, Option<i64>>(6)?,
                     reduction_pct: row.get(7)?,
+                    folder: row.get::<_, String>(2)? == "unpack" && row.get::<_, String>(9)? == "completed" && !Path::new(&row.get::<_, String>(8)?).is_file(),
                     output_path: row.get(8)?,
                     status: row.get(9)?,
                     duration_ms: row.get::<_, Option<i64>>(10)?.map(|v| v as u64),
@@ -399,6 +423,7 @@ impl CompressorManager {
             compressed_bytes: None,
             saved_bytes: None,
             reduction_pct: None,
+            folder: false,
             output_path: out.to_string_lossy().into_owned(),
             status: "queued".into(),
             progress_pct: 0.0,
@@ -512,6 +537,54 @@ impl CompressorManager {
         Ok(job)
     }
 
+    /// Takes an archive apart into "Unpacked": one file or one folder keeps its name, several things get a folder with the name of the archive.
+    pub fn enqueue_unpack(&self, req: UnpackRequest) -> NexusResult<CompressionJob> {
+        let src = PathBuf::from(req.path.trim());
+        let bytes = std::fs::metadata(&src).ok().filter(|m| m.is_file()).ok_or_else(|| NexusError::NotFound(format!("{} is not there any more.", req.name)))?.len();
+        let name = crate::names::safe(&req.name, 200).unwrap_or_else(|| "archive".into());
+        let work = Work::Unpack { src, picks: req.picks, password: req.password.into() };
+        let job = {
+            let _one = self.naming.lock();
+            // Where it really goes is known when its first folder is.
+            let out = self.output_dir("Unpacked")?.join(crate::names::safe(&crate::unpack::stem(&name), 160).unwrap_or_else(|| "archive".into()));
+            let job = Self::new_job(name, "unpack", "balanced", bytes, &out);
+            self.insert_job(&job, &work)?;
+            job
+        };
+        self.start(job.clone(), work);
+        Ok(job)
+    }
+
+    async fn run_unpack(&self, job: &CompressionJob, src: PathBuf, picks: Vec<String>, password: zeroize::Zeroizing<String>, rx: watch::Receiver<bool>, mut report: impl FnMut(f64) + Send + 'static) -> NexusResult<(PathBuf, Option<String>)> {
+        let target = PathBuf::from(&job.output_path);
+        let dir = target.parent().map(Path::to_path_buf).unwrap_or_default();
+        let part = dir.join(format!(".nexus-{}", &job.id[..8]));
+        std::fs::create_dir_all(&part)?;
+        let (name, to) = (job.source_name.clone(), part.clone());
+        let made = tokio::task::spawn_blocking(move || {
+            let guard = crate::disk::Guard::new(&to);
+            let made = crate::unpack::take(&src, &name, &to, &picks, &password, &mut archives::Meter { total: 0, done: 0, report: &mut report, cancelled: &|| *rx.borrow() || guard.full() });
+            if *rx.borrow() { Err(NexusError::Cancelled) } else { guard.instead(made) }
+        })
+        .await
+        .map_err(|e| NexusError::Internal(e.to_string()))
+        .and_then(|r| r);
+        let done = made.and_then(|t| {
+            let _one = self.naming.lock();
+            let mut top: Vec<_> = std::fs::read_dir(&part)?.flatten().collect();
+            let alone = if top.len() == 1 { top.pop() } else { None };
+            let end = match &alone {
+                Some(e) => crate::names::free(&dir, &e.file_name().to_string_lossy()),
+                // A folder has no end to keep: "v1.2 (2)", not "v1 (2).2".
+                None => (1..).map(|n| if n == 1 { target.clone() } else { target.with_file_name(format!("{} ({n})", target.file_name().unwrap_or_default().to_string_lossy())) }).find(|p| !p.exists()).expect("there is always a next number"),
+            };
+            std::fs::rename(alone.map_or_else(|| part.clone(), |e| e.path()), &end)?;
+            Ok((end, Some(t.said())))
+        });
+        let _ = std::fs::remove_dir_all(&part);
+        done
+    }
+
     /// A list of files. One that cannot be used shows up as failed with the
     /// reason; it used to stop the whole list halfway.
     pub fn enqueue_all(&self, list: Vec<CompressFileRequest>) -> NexusResult<Vec<CompressionJob>> {
@@ -571,6 +644,7 @@ impl CompressorManager {
                 items,
                 preset: old.preset,
             })?,
+            Work::Unpack { src, picks, .. } => self.enqueue_unpack(UnpackRequest { path: src.to_string_lossy().into_owned(), name: old.source_name, password: String::new(), picks })?,
         };
         if matches!(old.status.as_str(), "failed" | "cancelled") {
             self.delete_job(id)?;
@@ -644,6 +718,7 @@ impl CompressorManager {
             .unwrap_or("bin")
             .to_string();
         let part = dir.join(format!(".nexus-{}.{ext}", &job.id[..8]));
+        crate::disk::room_for(&dir, 0)?;
         let mut last = 0.0;
         let me = self.clone();
         let id = job.id.clone();
@@ -653,13 +728,18 @@ impl CompressorManager {
                 me.set_progress(&id, p);
             }
         };
+        if let Work::Unpack { src, picks, password } = work {
+            return self.run_unpack(job, src, picks, password, rx, report).await;
+        }
         let made: NexusResult<Option<String>> = match work {
             // It fits already: nothing is better than the original itself.
             Work::File(src)
                 if crate::fit::limit_of(&job.preset).is_some_and(|n| job.original_bytes <= n)
                     && src.extension().is_some_and(|e| e.eq_ignore_ascii_case(&ext) || (ext == "jpg" && e.eq_ignore_ascii_case("jpeg"))) =>
             {
-                std::fs::copy(&src, &part).map(|_| Some("It fits already, so it was left as it is.".into())).map_err(NexusError::from)
+                crate::disk::room_for(&dir, job.original_bytes)
+                    .and_then(|()| std::fs::copy(&src, &part).map_err(NexusError::from))
+                    .map(|_| Some("It fits already, so it was left as it is.".into()))
             }
             Work::File(src) if job.category == "video" => match crate::fit::limit_of(&job.preset) {
                 Some(n) => crate::fit::film(&src, &part, n, &mut rx, &mut report).await,
@@ -669,9 +749,11 @@ impl CompressorManager {
                 let (p, preset, category) =
                     (part.clone(), job.preset.clone(), job.category.clone());
                 let watch = rx.clone();
+                let guard = crate::disk::Guard::new(&dir);
                 tokio::task::spawn_blocking(move || {
-                    let cancelled = || *watch.borrow();
-                    match work {
+                    let cancelled = || *watch.borrow() || guard.full();
+                    let made = match work {
+                        Work::Unpack { .. } => Err(NexusError::Internal("An archive is taken apart elsewhere.".into())),
                         Work::Bundle(items) => {
                             Self::pack_items(&items, &p, &preset, &mut report, &cancelled)
                                 .map(|_| None)
@@ -689,20 +771,16 @@ impl CompressorManager {
                                 Self::recompress_archive(&src, &p, &preset, &mut report, &cancelled)
                             }
                         },
-                    }
+                    };
+                    guard.instead(made)
                 })
                 .await
                 .map_err(|e| NexusError::Internal(e.to_string()))
                 .and_then(|r| r)
             }
         };
-        let made = made.and_then(|n| {
-            if *rx.borrow() {
-                Err(NexusError::Cancelled)
-            } else {
-                Ok(n)
-            }
-        });
+        // Stopped by hand is stopped, whatever else went wrong meanwhile.
+        let made = if *rx.borrow() { Err(NexusError::Cancelled) } else { made };
         let done = made.and_then(|note| {
             let _one = self.naming.lock();
             let end = if target.exists() {
@@ -732,6 +810,17 @@ impl CompressorManager {
     ) {
         let now = Utc::now().to_rfc3339();
         match result {
+            Ok((path, note)) if job.category == "unpack" => {
+                let size = if path.is_dir() { crate::unpack::weigh(&path).1 } else { std::fs::metadata(&path).map_or(0, |m| m.len()) };
+                let _ = self.db.with_conn(|c| {
+                    c.execute(
+                        "UPDATE compression_jobs SET status = 'completed', progress_pct = 100, compressed_bytes = ?1, duration_ms = ?2, completed_at = ?3, output_path = ?4, error_msg = ?5 WHERE id = ?6",
+                        params![size as i64, duration_ms as i64, now, path.to_string_lossy(), note, job.id],
+                    )?;
+                    Ok(())
+                });
+                let _ = self.db.push_notification("success", "Compressor", "Unpacked", &format!("{}: {}", job.source_name, note.unwrap_or_default()));
+            }
             Ok((path, note)) => {
                 let size = std::fs::metadata(&path)
                     .map(|m| m.len())
@@ -2835,6 +2924,35 @@ mod tests {
             })
             .collect();
         assert!(left.is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_full_disk_is_told_before_and_in_the_middle() {
+        let tmp = TempDir::new().unwrap();
+        let m = manager(&tmp);
+        // Bytes that nothing makes smaller, enough to be at it for a while.
+        let mut x = 7u64;
+        let noise: Vec<u8> = (0..60_000_000).map(|_| { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x as u8 }).collect();
+        let src = tmp.path().join("noise.txt");
+        std::fs::write(&src, &noise).unwrap();
+        let dir = m.output_dir("Compressed").unwrap();
+        let ask = || CompressZipBundleRequest { archive_name: "tutto.zip".into(), items: vec![ZipBundleItem { staged_path: src.to_string_lossy().into_owned(), relative_path: "noise.txt".into() }], preset: "smallest_size".into() };
+        crate::disk::tests::pretend(&dir, 30 << 20);
+        let job = settle(&m, &m.enqueue_zip_bundle(ask()).unwrap().id).await;
+        assert_eq!(job.status, "failed");
+        assert!(job.error_msg.as_deref().is_some_and(|e| e.starts_with("The disk is almost full: 30.0 MB")), "{:?}", job.error_msg);
+        // Now there is room, until somebody else takes it.
+        crate::disk::tests::pretend(&dir, 900 << 20);
+        let id = m.enqueue_zip_bundle(ask()).unwrap().id;
+        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        crate::disk::tests::pretend(&dir, 12 << 20);
+        let job = settle(&m, &id).await;
+        assert_eq!(job.status, "failed", "{:?}", job.error_msg);
+        assert!(job.error_msg.as_deref().is_some_and(|e| e.starts_with("The disk is almost full: 12.0 MB")), "{:?}", job.error_msg);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "no half file is left");
+        crate::disk::tests::pretend(&dir, 900 << 20);
+        let again = m.retry(&id).unwrap();
+        assert_eq!(settle(&m, &again.id).await.status, "completed");
     }
 
     #[tokio::test(flavor = "multi_thread")]

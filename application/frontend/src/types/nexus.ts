@@ -27,7 +27,9 @@ export interface CompressionJob {
   source_name: string;
   /** The original, while it is still there. */
   source_path: string | null;
-  category: 'pdf' | 'image' | 'video' | 'archive' | string;
+  category: 'pdf' | 'image' | 'video' | 'archive' | 'unpack' | string;
+  /** What came out of an archive is a folder, not a file. */
+  folder?: boolean;
   preset: CompressionPreset | string;
   original_bytes: number;
   compressed_bytes: number | null;

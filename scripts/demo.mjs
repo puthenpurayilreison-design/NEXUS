@@ -1,5 +1,5 @@
 // ./nexus demo: the real pages with made-up answers. Needs only Node: no Rust, no Windows.
-// Answers: qa/demo_data.mjs (mail, numbers, TV, chat), qa/fakepc.mjs (the PC), qa/demo_answers.json (the rest).
+// Answers: qa/demo_data.mjs (mail, numbers, TV, chat), qa/demo_around.mjs (copies, screens, power), qa/fakepc.mjs (the PC), qa/demo_answers.json (the rest).
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -26,6 +26,8 @@ const answers = {
   settings_change: (a) => (kept.settings_get = { ...kept.settings_get, ...a }),
   settings_save: (a) => (kept.settings_get = { ...kept.settings_get, ...(a.settings ?? a) }),
   settings_reset: () => (kept.settings_get = structuredClone(defaultSettings)),
+  window_keys: (a) => (kept.settings_get = { ...kept.settings_get, hotkey: a.keys }),
+  window_send_to: (a) => (kept.settings_get = { ...kept.settings_get, send_to: a.on }),
   dashboard_overview: () => ({ ...kept.dashboard_overview, system: snapshot() }),
   analyzer_snapshot: () => snapshot(),
   analyzer_startup_apps: () => startup,

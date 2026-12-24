@@ -15,6 +15,7 @@ import { PixelAccount } from './settings/PixelAccount';
 import { PhonePanel } from './settings/PhonePanel';
 import { useLaSettings } from '../livingArt/laSettings';
 import { SCENE_DEFS } from '../livingArt/scenes';
+import { useHandoff } from '../utils/handoff';
 import type { LaSceneChoice } from '../livingArt/laTypes';
 import { AppInfo, AppSettings, LogEntry, ThemeId } from '../types/nexus';
 import { nexusRpc } from '../api/client';
@@ -154,6 +155,14 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
     setAt(id);
     try { sessionStorage.setItem(PLACE, id); } catch { /* only a convenience */ }
   };
+
+  /** A copy of NEXUS that was brought here, and the part of the settings somebody asked for elsewhere. */
+  const [given, setGiven] = useState<File | null>(null);
+  useHandoff('settings', (h) => {
+    const id = SECTIONS.find((s) => s.id === h.intent)?.id;
+    if (id) open(id);
+    if (id === 'copies' && h.files?.length) setGiven(h.files[0]);
+  });
 
   const reset = async () => {
     setAskReset(false);
@@ -322,7 +331,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
         </Group>
       </>
     ),
-    copies: <Copies change={change} notify={notify} />,
+    copies: <Copies change={change} notify={notify} given={given} />,
     smooth: <Smooth settings={settings} info={info} change={look} notify={notify} />,
     app: (
       <>

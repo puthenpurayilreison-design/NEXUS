@@ -86,7 +86,7 @@ fn set_time(path: &Path, t: Option<SystemTime>) {
     }
 }
 
-fn zip_time(d: zip::DateTime) -> Option<SystemTime> {
+pub(crate) fn zip_time(d: zip::DateTime) -> Option<SystemTime> {
     use chrono::TimeZone;
     chrono::Local
         .with_ymd_and_hms(
@@ -210,8 +210,8 @@ pub fn unpack(src: &Path, format: &str, to: &Path, m: &mut Meter) -> NexusResult
             let cancelled = m.cancelled;
             // The first error of ours: the library passes on only its own.
             let mut why: Option<NexusError> = None;
-            sevenz_rust::decompress_file_with_extract_fn(src, to, |entry, reader, _| {
-                let stop = || sevenz_rust::Error::from(std::io::Error::other("stopped"));
+            sevenz_rust2::decompress_file_with_extract_fn(src, to, |entry, reader, _| {
+                let stop = || sevenz_rust2::Error::from(std::io::Error::other("stopped"));
                 if let Err(e) = crate::disk::room_for(to, entry.size()) {
                     why = Some(e);
                     return Err(stop());
@@ -245,7 +245,7 @@ pub fn unpack(src: &Path, format: &str, to: &Path, m: &mut Meter) -> NexusResult
                 Ok(true)
             })
             .map_err(|e| {
-                use sevenz_rust::Error as E;
+                use sevenz_rust2::Error as E;
                 if cancelled() {
                     return NexusError::Cancelled;
                 }
@@ -337,7 +337,7 @@ fn pack(
             }
             t.into_inner()?.flush()?;
         }
-        "7z" => sevenz_rust::compress_to_path(folder, dst)
+        "7z" => sevenz_rust2::compress_to_path(folder, dst)
             .map_err(|e| NexusError::Conversion(format!("The 7Z could not be written: {e}")))?,
         other => {
             return Err(NexusError::Conversion(format!(

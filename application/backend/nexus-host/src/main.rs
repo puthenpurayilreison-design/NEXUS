@@ -308,16 +308,21 @@ fn pick_folder(title: &str, start: &str) -> Result<Option<String>, String> {
     Ok((out.status.success() && !path.is_empty()).then_some(path))
 }
 
+/// What stays with the person at the computer, whatever phone is paired: who may come in, the computer around the window (its
+/// clipboard, its menus, files given from Explorer), and all of NEXUS in one file.
+fn only_here(cmd: &str) -> bool {
+    ["phone_", "window_", "clipboard_", "given_take", "given_inside", "copies_", "page_memory", "open_system_page"].iter().any(|p| cmd.starts_with(p)) && cmd != "window_info"
+}
+
 async fn handle_rpc(
     State(engine): State<NexusEngine>,
     phone: Option<axum::Extension<ViaPhone>>,
     Json(req): Json<RpcEnvelope>,
 ) -> impl IntoResponse {
     record_client_activity();
-    // Phones are paired and removed from the computer only.
-    let answer = if phone.is_some() && req.cmd.starts_with("phone_") {
+    let answer = if phone.is_some() && only_here(&req.cmd) {
         Err(nexus_core::error::NexusError::Validation(
-            "Phones are managed on the computer, in Settings.".into(),
+            "This is done on the computer itself.".into(),
         ))
     } else {
         match window_command(&engine, &req.cmd, &req.args).await {

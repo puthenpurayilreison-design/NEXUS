@@ -33,9 +33,9 @@ export const WhenDone: React.FC<{ on: boolean; notify: Notify }> = ({ on, notify
     const answer = (f: () => Promise<void>) => () => void f().catch((e) => notify(said(e), 'error'));
     const actions = [{ label: 'Not now', run: answer(() => after('nothing')) }, { label: WHAT[then].will, danger: then === 'off', run: answer(atOnce) }];
     const soon = phase === 'soon' && until !== null, title = soon ? `The computer ${WHAT[then].does}` : 'Everything is finished', text = soon ? 'Everything is finished' : `The computer ${WHAT[then].does} when you leave it`;
-    const time = soon ? { until: until!, span } : {};
-    island.update({ id: 'power', kind: 'power', title, text, actions, ...time });
-    island.alert({ id: 'power:now', kind: 'power', title, text, actions, ...time, ttl: soon ? Math.max(1200, until! - Date.now()) : 12_000 });
+    const time = soon ? { until: until!, span } : {}, kind = then === 'off' ? 'power.off' : 'power';
+    island.update({ id: 'power', kind, title, text, actions, ...time });
+    island.alert({ id: 'power:now', kind, title, text, actions, ...time, ttl: soon ? Math.max(1200, until! - Date.now()) : 12_000 });
     if (soon) chime();
     if (!on) notify(`${text}. ${title}${soon ? ' in one minute' : ''}.`, 'info');
   }, [armed, then, phase, until, span, on, notify]);

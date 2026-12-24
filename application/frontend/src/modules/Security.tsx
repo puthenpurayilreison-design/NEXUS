@@ -171,7 +171,7 @@ export const Security: React.FC<{ notify: Notify }> = ({ notify }) => {
           ) : (
             <div className="xb" data-over={over !== null || undefined}>
               <Files t={t} part={part} chosen={chosen} onChoose={setChosen} onAdd={add} />
-              <main>{view()}</main>
+              <div className="xb-view">{view()}</div>
             </div>
           )}
         </div>

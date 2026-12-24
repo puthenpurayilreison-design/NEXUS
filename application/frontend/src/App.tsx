@@ -875,12 +875,8 @@ export const App: React.FC = () => {
   const handleSensitiveCopy = useCallback(
     async (text: string, label: string, then?: { label: string; run: () => void }, quiet = false): Promise<boolean> => {
       const clearSecs = Math.max(5, settings.clipboard_auto_clear_secs || 25);
-      const native = await nexusRpc<{ native: boolean }>('clipboard_copy_secret', {
-        text,
-        clear_after_secs: clearSecs,
-      })
-        .then((r) => r.native)
-        .catch(() => false);
+      // On a phone it belongs on the clipboard of the phone, not on the one of the computer.
+      const native = !onPhone && (await nexusRpc<{ native: boolean }>('clipboard_copy_secret', { text, clear_after_secs: clearSecs }).then((r) => r.native, () => false));
       if (!native && !(await copyTextToClipboard(text))) {
         if (!quiet) notify(`${label} could not be copied.`, 'error');
         return false;

@@ -96,13 +96,13 @@ export class Bench {
   }
 
   /** A file that is named by its place on the disk: nothing is copied. */
-  addPath(path: string, target?: (ext: string) => string | undefined): void {
+  addPath(path: string, target?: (ext: string) => string | undefined, size = 0): void {
     const clean = path.trim().replace(/^"+|"+$/g, '');
     const name = clean.split(/[\\/]/).pop() ?? '';
     if (!name || this.items.some((i) => i.path === clean)) return;
     this.count += 1;
     const ext = extOf(name);
-    this.set([...this.items, { id: `h${this.count}`, name, rel: name, ext, size: 0, path: clean, share: 1, target: target?.(ext) }]);
+    this.set([...this.items, { id: `h${this.count}`, name, rel: name, ext, size, path: clean, share: 1, target: target?.(ext) }]);
   }
 
   private next(): void {

@@ -6,8 +6,8 @@ import { launch, soon, watch } from './lib.mjs';
 
 const DIR = fs.mkdtempSync('/tmp/nx-copies-'), STICK = path.join(DIR, 'Chiavetta USB'), WORD = 'il mare è calmo 26';
 const HOST = process.env.NEXUS_HOST_BIN ?? path.resolve('../../application/backend/target/debug/nexus-host'), WEB = path.resolve('../../application/frontend/web-bundle');
-let bad = 0;
-const ok = (name, yes, more = '') => { if (!yes) bad += 1; console.log(`${yes ? 'ok  ' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); return yes; };
+let good = 0, bad = 0;
+const ok = (name, yes, more = '') => { if (yes) good += 1; else bad += 1; console.log(`${yes ? 'ok  ' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); return yes; };
 const env = (port) => ({ ...process.env, NEXUS_PORT: String(port), NEXUS_DATA_DIR: path.join(DIR, `data-${port}`), NEXUS_SKIP_AUTO_YTDLP: '1', NEXUS_WEB_DIR: WEB, NO_PROXY: '127.0.0.1,localhost', HOME: path.join(DIR, 'home'), XDG_DATA_HOME: path.join(DIR, 'home', 'share') });
 const start = (port) => spawn(HOST, [], { env: env(port), stdio: 'ignore', detached: true }).unref();
 /** NEXUS starts itself again: its number changes, its folder does not. */
@@ -123,10 +123,21 @@ await q.getByTestId('copies-word').fill(WORD);
 await q.getByTestId('copies-look').click();
 ok('a file that is no copy is refused', await soon(async () => /not a file locked|not a copy/.test(await q.getByTestId('copies-dialog').innerText()), 20000));
 
+/* A copy let go anywhere in the window. */
+await q.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
+await q.goto('http://127.0.0.1:4335/#home'); await q.getByTestId('global-search-trigger').waitFor();
+const copyFile = fs.readdirSync(STICK).find((f) => /^NEXUS copy .*\.nxsafe$/.test(f));
+await q.evaluate(async ([name, bytes]) => { const t = new DataTransfer(); t.items.add(new File([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))], name)); window.dispatchEvent(new DragEvent('drop', { dataTransfer: t, bubbles: true, cancelable: true })); }, [copyFile, fs.readFileSync(path.join(STICK, copyFile)).toString('base64')]);
+await q.getByTestId('drop-copy').click();
+ok('a copy let go anywhere is brought to Settings, and asks for its password', await soon(async () => (await q.getByTestId('copies-word').count()) === 1 && (await q.getByTestId('copies-dialog').innerText()).includes(copyFile), 15000));
+await q.getByTestId('copies-word').fill(WORD); await q.getByTestId('copies-look').click();
+ok('and it opens', await q.getByTestId('copies-ready').waitFor({ timeout: 20000 }).then(() => true, () => false));
+ok('nothing else of the computer is read', await ask(4335, 'copies_open', { path: '/etc/passwd', password: 'x' }).then(() => false, (e) => /Bring this file in/.test(e.message)));
+
 const wrong = sink.filter((l) => !/ERR_CONNECTION|ERR_EMPTY|ERR_ABORTED|WebSocket|\[reqfail\]|\b(403|404)\b|favicon|WebGL|GPU stall|swiftshader|preload CSS|dynamically imported/i.test(l));
 ok('no error in the pages', wrong.length === 0, wrong.slice(0, 3).join(' | '));
 await b.close();
 mine().forEach((pid) => process.kill(pid, 'SIGKILL'));
 fs.rmSync(DIR, { recursive: true, force: true });
-console.log(bad ? `\n${bad} FAILED` : '\nPASS copies');
+console.log(`\n${good} ok, ${bad} failed`);
 process.exit(bad ? 1 : 0);

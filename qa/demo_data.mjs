@@ -1,4 +1,5 @@
 import { readFileSync } from 'fs';
+import { around } from './demo_around.mjs';
 // Made-up answers for mail, numbers, TV and chat. Used by look.mjs and by ./nexus demo.
 export const iso = (min) => new Date(Date.now() - min * 60e3).toISOString();
 const cap = { supports_custom_username: true, supports_domain_selection: true, supports_attachments: true, supports_remote_delete_message: true, supports_remote_delete_mailbox: true, supports_realtime_push: true, supports_session_recovery: true, is_public_inbox: false, retention_summary: 'Mail stays for 7 days.', attribution_label: 'Powered by Mail.tm', attribution_url: 'https://mail.tm', retention_details: 'Mail is deleted after 7 days. The address stays while it is used.', retention_source_url: 'https://docs.mail.tm', supports_official_extension: false, extension_note: 'The service has no way to make it last longer.' };
@@ -76,7 +77,7 @@ const sending = {
   nearby_state: () => near, nearby_close: () => (near = { open: false, problem: null }),
   nearby_open: (a) => (near = { open: true, url: 'http://192.168.1.20:4777/n/only-a-made-up-example', svg: code(), problem: null, addresses: ['192.168.1.20', '10.0.0.4'], closes_in: 1190, seen: { name: 'iPhone', here: true }, text: a.text ?? '', files: [['Orario.pdf', 8.1e5, 8.1e5], ['Mappa del porto.png', 4.2e6, 1.9e6], ['Lezione 4.mp3', 3.4e7, 0]].map(([name, size, given], i) => ({ id: `n${i}`, name, size, given })), came: [{ id: 'c1', name: 'IMG_2044.HEIC', size: 3.1e6, done: 2.2e6, state: 'coming', error: null, path: '' }, { id: 'c2', name: 'IMG_2043.HEIC', size: 2.9e6, done: 2.9e6, state: 'here', error: null, path: 'C:\\Users\\Anna\\Downloads\\Dal telefono\\IMG_2043.HEIC' }], said: [{ text: 'https://example.com/orari-dei-treni', at: Date.now() }] }),
 };
-export const full = { ...line, ...downloads,
+export const full = { ...line, ...downloads, ...around,
   ...security,
   home_get: () => ({ home, old: null, dir: '' }), home_save: (a) => (home = a), weather_find: (a) => ({ places: PLACES.filter((p) => p.name.toLowerCase().startsWith(String(a.name).toLowerCase().slice(0, 3))) }), weather_at: weather,
   count_list: () => ({ counts: moments(), prefs: countPrefs, dir: '', movies: false, now_ms: Date.now() }), count_calendar: (a) => ({ path: 'C:\\Users\\anna\\Downloads\\NEXUS\\Calendars\\NX COUNT.ics', count: a.ids?.length ?? 7, kept_back: a.ids ? 0 : 1 }), count_tick: () => ({ news: [], next_ms: null }), count_prefs: (a) => Object.assign(countPrefs, a),

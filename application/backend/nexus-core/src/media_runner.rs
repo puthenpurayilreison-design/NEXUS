@@ -115,7 +115,7 @@ impl From<NexusError> for JobError {
             NexusError::Network(m) | NexusError::MediaRestricted(m) | NexusError::Validation(m) => {
                 JobError::Failed(m)
             }
-            other => JobError::Failed(other.to_string()),
+            other => JobError::Failed(other.said()),
         }
     }
 }
@@ -1228,6 +1228,7 @@ impl MediaDownloaderManager {
         // Every job writes into its own folder and the verified file is moved to
         // the library at the end: a file can never be attributed to a wrong job.
         let staging = staging_dir_for(&out_dir, id);
+        crate::disk::room_for(&out_dir, 0)?;
         std::fs::create_dir_all(&staging).map_err(NexusError::from)?;
 
         let ffmpeg = ConverterManager::find_binary("ffmpeg");
@@ -1330,18 +1331,40 @@ impl MediaDownloaderManager {
         let out_task = self.read_engine_output(id, child.stdout.take());
         let err_task = self.read_engine_output(id, child.stderr.take());
 
-        let status = tokio::select! {
-            biased;
-            _ = cancel.cancelled() => {
-                if let Some(pid) = pid {
-                    jobs::kill_process_tree(pid).await;
+        let guard = crate::disk::Guard::new(&staging);
+        let mut look = tokio::time::interval(Duration::from_millis(500));
+        let status = loop {
+            let why = tokio::select! {
+                biased;
+                _ = cancel.cancelled() => JobError::Cancelled,
+                s = child.wait() => break s.map_err(|e| JobError::Failed(e.to_string()))?,
+                _ = look.tick() => {
+                    // The site says how heavy it is a moment before the first byte: what does not fit is told then.
+                    let mut needs = None;
+                    self.set_live(id, |l| needs = l.needs.take());
+                    let fits = match needs.filter(|_| !extras.cuts()) {
+                        Some(n) => crate::disk::room_for(&staging, n),
+                        None if guard.full() => guard.instead(Err(NexusError::Cancelled)),
+                        None => Ok(()),
+                    };
+                    match fits {
+                        Ok(()) => continue,
+                        Err(e) => JobError::Failed(e.said()),
+                    }
                 }
-                let _ = child.kill().await;
-                let _ = tokio::time::timeout(Duration::from_secs(3), async { let _ = out_task.await; let _ = err_task.await; }).await;
-                remove_staging(&staging);
-                return Err(JobError::Cancelled);
+            };
+            if let Some(pid) = pid {
+                jobs::kill_process_tree(pid).await;
             }
-            s = child.wait() => s.map_err(|e| JobError::Failed(e.to_string()))?,
+            let _ = child.kill().await;
+            let _ = tokio::time::timeout(Duration::from_secs(3), async { let _ = out_task.await; let _ = err_task.await; }).await;
+            return Err(match why {
+                JobError::Failed(m) => gave_up(&staging, m),
+                other => {
+                    remove_staging(&staging);
+                    other
+                }
+            });
         };
         let mut said = out_task.await.unwrap_or_default();
         let also = err_task.await.unwrap_or_default();
@@ -1355,6 +1378,12 @@ impl MediaDownloaderManager {
         let cosmetic_only = !status.success()
             && wanted_ext.is_some()
             && log.to_lowercase().contains("postprocessing");
+        // The last bytes went faster than anybody could look.
+        if !status.success()
+            && let Err(e) = crate::disk::room_for(&staging, 0)
+        {
+            return Err(gave_up(&staging, e.said()));
+        }
         if !status.success() && !cosmetic_only && from_note {
             // What was known is no longer true (a link that has run out, mostly).
             crate::media::forget(&plan.source_url);
@@ -1496,9 +1525,12 @@ impl MediaDownloaderManager {
         } else if let Some(p) = t.strip_prefix("NEXUS_META:") {
             got.facts = StreamFacts::parse(p);
             let bytes = got.facts.bytes;
+            // Picture and sound that come apart are joined into a third file before they go away.
+            let apart = p.split('|').nth(1).is_some_and(|s| s.trim().parse::<f64>().is_ok());
             self.set_live(id, |l| {
                 if bytes.is_some() {
                     l.expected_total = bytes;
+                    l.needs = bytes.map(|b| if apart { b * 2 } else { b });
                 }
             });
         } else if let Some(p) = t.strip_prefix("NEXUS_TITLE:") {
@@ -1867,6 +1899,13 @@ fn is_video_ext(ext: &str) -> bool {
         ext.to_ascii_lowercase().as_str(),
         "mp4" | "mkv" | "webm" | "mov" | "avi" | "m4v" | "ts" | "flv" | "mpg" | "mpeg"
     )
+}
+
+/// There is no more room: gigabytes of half a film would leave the computer without any.
+fn gave_up(staging: &Path, why: String) -> JobError {
+    let some = std::fs::read_dir(staging).is_ok_and(|d| d.flatten().next().is_some());
+    remove_staging(staging);
+    JobError::Failed(if some { format!("{why} What had arrived was removed.") } else { why })
 }
 
 fn remove_staging(staging: &Path) {

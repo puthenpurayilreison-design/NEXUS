@@ -11,6 +11,7 @@ import type { AppSettings } from '../../types/nexus';
 import { finish } from '../../utils/finish';
 import { LANG } from '../../utils/lang';
 import { startAgain } from '../../utils/restart';
+import { onPhone } from '../../utils/phone';
 
 type Notify = (msg: string, tone?: 'success' | 'error' | 'info') => void;
 type Every = 'never' | 'day' | 'week' | 'month';
@@ -30,7 +31,10 @@ function ago(iso: string): string {
 const NAMES: [string, string][] = [['counts', 'Countdowns'], ['vault', 'Things in the vault'], ['documents', 'Documents'], ['chats', 'AI chats'], ['study', 'Study sets'], ['channels', 'Live channels'], ['mailboxes', 'Mail addresses'], ['media', 'Saved media'], ['downloads', 'Downloads in the list'], ['codes', 'QR codes'], ['transfers', 'Links you sent']];
 const EVERY: { id: Every; label: string }[] = [{ id: 'never', label: 'Never' }, { id: 'day', label: 'Every day' }, { id: 'week', label: 'Every week' }, { id: 'month', label: 'Every month' }];
 
-export const Copies: React.FC<{ change: (p: Partial<AppSettings>) => void; notify: Notify }> = ({ change, notify }) => {
+export const Copies: React.FC<{ change: (p: Partial<AppSettings>) => void; notify: Notify; given: File | null }> = (p) =>
+  onPhone ? <Group title="Copies"><Row title="They are made on the computer" note="Open NEXUS there: a copy holds the keys of everything." icon={<HardDriveDownload size={18} className="cy-ic" />} /></Group> : <OnComputer {...p} />;
+
+const OnComputer: React.FC<{ change: (p: Partial<AppSettings>) => void; notify: Notify; given: File | null }> = ({ change, notify, given }) => {
   const [s, setS] = useState<State | null>(null), [pw, setPw] = useState(''), [again, setAgain] = useState('');
   const [ask, setAsk] = useState<{ path: string; name: string } | null>(null), [word, setWord] = useState(''), [ready, setReady] = useState<Ready | null>(null), [gone, setGone] = useState<{ what: 'copy' | 'before'; id: string; name: string } | null>(null), [going, setGoing] = useState(false);
   const file = useRef<HTMLInputElement>(null), was = useRef<Now['doing']>(null), lastAsk = useRef(ask);
@@ -62,6 +66,14 @@ export const Copies: React.FC<{ change: (p: Partial<AppSettings>) => void; notif
     }
   }, [doing, s, notify]);
 
+  // Brought from outside: asked for its password at once, one time.
+  const brought = useRef<File | null>(null), take = useRef<(f: File) => Promise<void>>(async () => undefined), known = s !== null;
+  useEffect(() => {
+    if (!given || !known || brought.current === given) return;
+    brought.current = given;
+    void take.current(given);
+  }, [given, known]);
+
   if (!s) return <p className="rw-note"><Busy size={16} /> Looking for your copies</p>;
   const st = strength(pw), fits = pw.length >= 8 && pw === again, made = s.now.done && !('ready' in s.now.done) ? s.now.done : null;
   const every = (id: Every) => {
@@ -69,10 +81,11 @@ export const Copies: React.FC<{ change: (p: Partial<AppSettings>) => void; notif
     return run('copies_every', { every: id, keep: s.keep, password: id !== 'never' && fits ? pw : undefined }, id === 'never' ? 'No more copies by themselves.' : `From now on ${EVERY.find((e) => e.id === id)!.label.toLowerCase()}.`);
   };
   const open = async (path: string, name: string) => { await call('copies_leave').catch(() => undefined); setReady(null); setWord(''); setAsk({ path, name }); };
-  const bring = async (f: File | undefined) => {
+  const bring = async (f: File | undefined): Promise<void> => {
     if (!f) return;
     try { const up = await stageWorkspaceFile(f); await open(up.staged_path, f.name); } catch (e) { notify(said(e, 'This file could not be read.'), 'error'); }
   };
+  take.current = bring;
   const leave = () => { setAsk(null); setReady(null); setWord(''); void call('copies_leave').catch(() => undefined); };
   const back = async (cmd: string, args: Record<string, unknown>) => {
     setGoing(true);

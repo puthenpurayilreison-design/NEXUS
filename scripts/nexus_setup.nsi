@@ -84,6 +84,8 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\NEXUS\Uninstall NEXUS.lnk"
   RMDir "$SMPROGRAMS\NEXUS"
   Delete "$DESKTOP\NEXUS.lnk"
+  ; "Send to > NEXUS", which NEXUS puts there itself (Settings > App)
+  Delete "$SENDTO\NEXUS.lnk"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXUS"
   DeleteRegKey HKLM "Software\NEXUS"
 SectionEnd

@@ -72,7 +72,7 @@ fn zip(path: &Path, found: &mut Found) {
         extra |= e.extra_data().is_some_and(|x| x.windows(2).step_by(1).any(|w| w == b"UT" || w == b"ux"));
         words += usize::from(!e.comment().is_empty());
         list.push(Row {
-            name: e.name().map(|n| n.into_owned()).unwrap_or_default(),
+            name: crate::unpack::zip_name(e.name_raw()),
             size: e.size(),
             packed: e.compressed_size(),
             folder: e.is_dir(),
@@ -166,7 +166,7 @@ pub fn read(path: &Path, found: &mut Found) {
             }
         }
         "gz" => gz(path, found),
-        "7z" => match sevenz_rust::SevenZReader::open(path, sevenz_rust::Password::empty()) {
+        "7z" => match sevenz_rust2::ArchiveReader::open(path, sevenz_rust2::Password::empty()) {
             Ok(z) => {
                 let list: Vec<Row> = z
                     .archive()

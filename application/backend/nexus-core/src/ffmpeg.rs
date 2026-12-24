@@ -221,10 +221,21 @@ pub async fn run(
         String::from_utf8_lossy(&v).into_owned()
     });
 
+    // The last word is the file that is written: its disk is looked at while it grows.
+    let grows = args.last().map(Path::new).filter(|p| p.is_absolute() && !p.starts_with("/dev")).and_then(Path::parent);
+    let guard = grows.map(crate::disk::Guard::new);
+    let mut look = tokio::time::interval(Duration::from_millis(700));
     let mut lines = BufReader::new(child.stdout.take().expect("piped")).lines();
     let mut listening = true;
     loop {
         tokio::select! {
+            _ = look.tick() => if let Some(g) = guard.as_ref().filter(|g| g.full()) {
+                if let Some(p) = pid {
+                    kill_process_tree(p).await;
+                }
+                let _ = child.kill().await;
+                return g.instead(Err(NexusError::Cancelled));
+            },
             changed = cancel.changed(), if listening => {
                 if changed.is_err() {
                     listening = false;
@@ -439,6 +450,27 @@ pub fn reason(stderr: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_film_stops_when_the_disk_gets_full() {
+        if ConverterManager::find_binary("ffmpeg").is_none() {
+            return;
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let out = tmp.path().join("long.mkv");
+        crate::disk::tests::pretend(tmp.path(), 900 << 20);
+        let args: Vec<String> = ["-f", "lavfi", "-i", "testsrc2=s=1280x720:d=3600:r=25", "-c:v", "libx264", out.to_str().unwrap()].map(String::from).into();
+        let (_stop, mut cancel) = watch::channel(false);
+        let place = tmp.path().to_path_buf();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(900)).await;
+            crate::disk::tests::pretend(&place, 20 << 20);
+        });
+        let began = std::time::Instant::now();
+        let said = run(&args, Some(3600.0), &mut cancel, |_| {}).await.unwrap_err();
+        assert!(matches!(&said, NexusError::Io(m) if m.starts_with("The disk is almost full: 20.0 MB are left")), "{said:?}");
+        assert!(began.elapsed() > Duration::from_millis(800) && began.elapsed() < Duration::from_secs(8), "{:?}", began.elapsed());
+    }
 
     #[test]
     fn a_film_cut_short_is_told_and_a_whole_one_is_not() {

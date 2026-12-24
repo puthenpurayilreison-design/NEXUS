@@ -141,6 +141,7 @@ run_suite clip 400 1
 run_suite together 120 1
 
 run_suite order 300 1
+DATA="$QA/d-files" run_suite unpack 420 1
 
 # 2. pdf studio
 start_host 4173 "$QA/d-pdf"
@@ -245,6 +246,18 @@ start_host 4173 "$QA/d-pages"
 run_suite quiet 300 1
 run_suite island 200 1
 run_suite phone 120 1
+
+# the computer around NEXUS: files stand for what only Windows can say (keys, the clipboard, a game, the end of the day)
+export AROUND="$QA/around" NEXUS_HOST_BIN="$BIN"
+mkdir -p "$AROUND"
+export NEXUS_POWER_TEST="$AROUND/power.txt" NEXUS_POWER_WAIT=4 NEXUS_POWER_TOUCH="$AROUND/touch.txt" NEXUS_CLIP_TEST="$AROUND/clip.txt" NEXUS_PLAY_TEST="$AROUND/play.txt" NEXUS_AROUND_TEST=1
+start_host 4173 "$QA/d-around"
+run_suite around 420 1 fresh
+unset NEXUS_POWER_TEST NEXUS_POWER_WAIT NEXUS_POWER_TOUCH NEXUS_CLIP_TEST NEXUS_PLAY_TEST NEXUS_AROUND_TEST
+# a whole copy of NEXUS and back, with programs of its own; then the smoothness test
+start_host 4173 "$QA/d-smooth"
+run_suite copies 420 1
+run_suite smooth 420 1
 
 # 2FA codes and the look into known leaks (a stand-in answers for Have I Been Pwned)
 export NEXUS_LEAK_API="http://127.0.0.1:4194"

@@ -1,9 +1,9 @@
-/** Compressor page: pictures, videos and PDFs made smaller, folders packed. Shared parts are in modules/files/. */
+/** Compressor page: pictures, videos and PDFs made smaller, folders packed, archives taken apart. Shared parts are in modules/files/. */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { PageHead } from '../components/PageHead';
 import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Files, Package, SplitSquareHorizontal } from 'lucide-react';
+import { Files, Package, PackageOpen, SplitSquareHorizontal } from 'lucide-react';
 import type { CompressionJob, CompressionPreset, ModuleId } from '../types/nexus';
 import { formatBytes, getFileUrl, nexusRpc } from '../api/client';
 import { GlassButton, GlassModal, SegmentedGlassBar } from '../components/GlassUI';
@@ -25,13 +25,16 @@ import { PressScene } from './files/Scenes';
 import { Tool3D } from '../tool3d/Tool3D';
 import type { PressData } from '../tool3d/list';
 import { PressLive, usePressJob } from './files/PressLive';
+import { asPicks, Contents, many, noteOf, useLooks, Word } from './files/Unpack';
+import { isArchive } from '../utils/archives';
+import { placeOf } from '../utils/places';
 
 interface Props {
   onNavigate: (mod: ModuleId) => void;
   notify: Notify;
 }
 
-type Way = 'files' | 'zip_bundle';
+type Way = 'files' | 'zip_bundle' | 'unpack';
 
 const STRENGTH: Record<CompressionPreset, { label: string; text: string; zip: string }> = {
   high_quality: {
@@ -106,6 +109,13 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
 
   const add = useCallback((list: Incoming[], folder: string | null) => {
     if (!list.length) return;
+    if (!folder && list.every((i) => isArchive(i.file.name))) {
+      setWay('unpack');
+      // An archive that is on this computer is opened where it is: its other pieces may lie beside it.
+      const there = list.filter((i) => placeOf(i.file));
+      there.forEach((i) => bench.addPath(placeOf(i.file)!, undefined, i.file.size));
+      return bench.add(list.filter((i) => !there.includes(i)));
+    }
     if (folder) {
       setWay('zip_bundle');
       setName((n) => n || folder);
@@ -122,7 +132,8 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
   });
   usePageDrop((dt) => void filesIn(dt).then(({ list, folder }) => add(list, folder)), setOver);
 
-  const zip = way === 'zip_bundle';
+  const packs = held.filter((h) => isArchive(h.name)), unpack = way === 'unpack' && packs.length > 0, zip = way === 'zip_bundle';
+  const { looks, ask: lookAgain, patch } = useLooks(packs, unpack);
   // A ZIP is as small as it gets: there is nothing to give up in it for a size.
   const fitting = preset === 'fit' && !zip, strength: CompressionPreset = preset === 'fit' ? 'balanced' : preset;
   const alone = held.filter((h) => kindFor(h.ext) === 'other');
@@ -130,11 +141,22 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
   const reading = held.filter((h) => !h.path && !h.error).length;
   const total = held.reduce((a, h) => a + h.size, 0);
 
+  // Locked ones wait for their password, damaged ones for nothing.
+  const open = packs.filter((h) => looks[h.id]?.inside?.opens), one = packs.length === 1 ? looks[packs[0].id] : undefined, chosen = one?.inside ? one.picks.size : 0;
+  const takeOut = async () => {
+    for (const h of open) {
+      const l = looks[h.id];
+      await nexusRpc('unpack_start', { path: h.path, name: h.name, password: l.word, picks: asPicks(l.inside!, l.picks) });
+      bench.remove(h.id);
+    }
+  };
   const start = async () => {
-    if (!ready.length || reading || sending) return;
+    if (!(unpack ? open : ready).length || reading || sending) return;
     setSending(true);
     try {
-      if (zip) {
+      if (unpack) {
+        await takeOut();
+      } else if (zip) {
         await nexusRpc('compressor_zip_bundle', {
           archive_name: name.trim() || (held.length === 1 ? held[0].name.replace(/\.[^.]+$/, '') : 'Archive'),
           preset: strength,
@@ -161,7 +183,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
     }
   };
 
-  const done = useMemo(() => (jobs ?? []).filter((j) => j.status === 'completed' && j.compressed_bytes !== null), [jobs]);
+  const done = useMemo(() => (jobs ?? []).filter((j) => j.status === 'completed' && j.compressed_bytes !== null && j.category !== 'unpack'), [jobs]);
   const before = done.reduce((a, j) => a + j.original_bytes, 0);
   const after = done.reduce((a, j) => a + Math.min(j.original_bytes, j.compressed_bytes ?? 0), 0);
 
@@ -170,7 +192,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
       (jobs ?? []).map((j): FileJob => {
         const out = j.output_path.split(/[\\/]/).pop() ?? '';
         const ext = extOf(out) || extOf(j.source_name);
-        const kind = j.category === 'pdf' ? 'document' : (['image', 'video', 'archive'].includes(j.category) ? (j.category as Kind) : 'other');
+        const out_of = j.category === 'unpack', kind = out_of && !j.folder ? lookOf(out) : j.category === 'pdf' ? 'document' : (['image', 'video', 'archive'].includes(j.category) || out_of ? (out_of ? 'archive' : (j.category as Kind)) : 'other');
         const state = ({ queued: 'waiting', compressing: 'running', completed: 'done', failed: 'failed', cancelled: 'stopped' } as const)[j.status];
         const saved = j.saved_bytes ?? 0;
         const now = j.compressed_bytes ?? j.original_bytes;
@@ -183,11 +205,12 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
           detail: {
             waiting: `${formatBytes(j.original_bytes)}, waiting for its turn`,
             running: j.progress_pct > 0 ? `${formatBytes(j.original_bytes)}, ${Math.floor(j.progress_pct)} %` : `${formatBytes(j.original_bytes)}, working on it`,
-            done: saved > 0 ? `${formatBytes(now)} now, ${formatBytes(j.original_bytes)} before` : `${formatBytes(now)}, it was already as small as it gets`,
+            done: out_of ? [j.folder ? (j.error_msg ?? '').split('. ')[0] : null, formatBytes(now)].filter(Boolean).join(', ') : saved > 0 ? `${formatBytes(now)} now, ${formatBytes(j.original_bytes)} before` : `${formatBytes(now)}, it was already as small as it gets`,
             failed: '',
             stopped: 'Stopped',
           }[state],
-          note: j.error_msg,
+          note: out_of && state === 'done' ? (j.error_msg ?? '').split('. ').slice(1).join('. ') || null : j.error_msg,
+          folder: Boolean(j.folder),
           pct: j.progress_pct > 0 ? j.progress_pct : null,
           path: j.output_path,
           size: j.compressed_bytes,
@@ -214,7 +237,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
   const c = lastCompare.current;
   return (
     <div className="fw" data-testid="universal-compressor-module">
-      <PageHead id="compressor" note="Smaller photos, films, PDFs and folders">
+      <PageHead id="compressor" note="Smaller files, folders packed, archives taken apart">
         <FileNav value="compressor" onNavigate={onNavigate} />
       </PageHead>
 
@@ -233,7 +256,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
             )
           }
           title="Drop files or a folder anywhere on this page"
-          text="Photos, films and PDFs get smaller one by one. A folder becomes one ZIP. Nothing leaves this computer, and your originals stay untouched."
+          text="Photos, films and PDFs get smaller one by one. A folder becomes one ZIP, and a ZIP, 7Z, RAR or TAR comes apart again. Nothing leaves this computer, and your originals stay untouched."
           over={over !== null}
           folders
           onFiles={add}
@@ -262,11 +285,12 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
                 layoutId="compressor-mode"
                 size="sm"
                 ariaLabel="What to make"
-                value={way}
+                value={unpack ? 'unpack' : zip ? 'zip_bundle' : 'files'}
                 onChange={setWay}
                 options={[
                   { id: 'files', label: 'Each file', icon: <Files className="w-3.5 h-3.5" />, testId: 'compress-mode-files' },
                   { id: 'zip_bundle', label: 'One ZIP', icon: <Package className="w-3.5 h-3.5" />, testId: 'compress-mode-folder-zip' },
+                  ...(packs.length ? [{ id: 'unpack' as const, label: 'Unpack', icon: <PackageOpen className="w-3.5 h-3.5" />, testId: 'compress-mode-unpack' }] : []),
                 ]}
               />
             </div>
@@ -277,13 +301,19 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
           </div>
           <ul className="fw-rows">
             <AnimatePresence initial={false} mode="popLayout">
-              {held.slice(0, SHOWN).map((h) => (
-                <HeldRow key={h.id} item={h} kind={lookOf(h.name)} note={!zip && kindFor(h.ext) === 'other' ? 'only fits into a ZIP' : undefined} onRemove={() => bench.remove(h.id)} />
-              ))}
+              {held.slice(0, SHOWN).map((h) => {
+                const l = looks[h.id], mine = unpack && isArchive(h.name);
+                return (
+                  <HeldRow key={h.id} item={h} kind={isArchive(h.name) ? 'archive' : lookOf(h.name)} problem={mine ? l?.error ?? undefined : undefined} note={unpack ? (mine ? noteOf(l) : 'not an archive: it stays here') : !zip && kindFor(h.ext) === 'other' ? 'only fits into a ZIP' : undefined} onRemove={() => bench.remove(h.id)}>
+                    {mine && l?.inside?.locked && !l.inside.opens && <Word item={h} look={l} onOpen={(word) => void lookAgain(h, word)} />}
+                  </HeldRow>
+                );
+              })}
             </AnimatePresence>
           </ul>
           {held.length > SHOWN && <p className="fw-rest">and {held.length - SHOWN} more</p>}
-          {!zip && alone.length > 0 && (
+          {unpack && one?.inside?.opens && one.inside.list.length > 1 && <Contents key={packs[0].id} inside={one.inside} picks={one.picks} onPicks={(picks) => patch(packs[0].id, { picks })} />}
+          {!zip && !unpack && alone.length > 0 && (
             <p className="fw-hint">
               {alone.length === held.length ? (held.length === 1 ? 'This file cannot get smaller on its own.' : 'These files cannot get smaller on their own.') : `${alone.length === 1 ? '1 file' : `${alone.length} files`} cannot get smaller on ${alone.length === 1 ? 'its' : 'their'} own.`}{' '}
               <button type="button" className="md-link" onClick={() => setWay('zip_bundle')}>
@@ -291,7 +321,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
               </button>
             </p>
           )}
-          <div className="fw-options">
+          {!unpack && <div className="fw-options">
             <div>
               <SegmentedGlassBar<CompressionPreset | 'fit'>
                 layoutId="compressor-preset"
@@ -323,10 +353,10 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
                 <em>.zip</em>
               </label>
             )}
-          </div>
+          </div>}
           <div className="fw-go">
-            <GlassButton variant="primary" size="lg" testId="compressor-start-btn" disabled={!ready.length || reading > 0} loading={sending} onClick={() => void start()}>
-              {reading > 0 ? `Reading ${held.length - reading + 1} of ${held.length}` : zip ? 'Make the ZIP' : ready.length > 1 ? `Make ${ready.length} files smaller` : 'Make it smaller'}
+            <GlassButton variant="primary" size="lg" testId="compressor-start-btn" disabled={!(unpack ? open : ready).length || reading > 0} loading={sending} onClick={() => void start()}>
+              {reading > 0 ? `Reading ${held.length - reading + 1} of ${held.length}` : unpack ? (chosen ? `Take out ${many(chosen)}` : open.length > 1 ? `Unpack ${open.length} archives` : 'Unpack it') : zip ? 'Make the ZIP' : ready.length > 1 ? `Make ${ready.length} files smaller` : 'Make it smaller'}
             </GlassButton>
           </div>
         </section>

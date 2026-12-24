@@ -2,7 +2,7 @@
 .sx-from { display: flex; justify-content: center; }
 .xb { display: grid; grid-template-columns: 272px minmax(0, 1fr); align-items: start; gap: 16px; border-radius: var(--r-lg); transition: box-shadow var(--d-2); }
 .xb[data-over] { box-shadow: 0 0 0 3px var(--focus-ring-glow), 0 0 0 1.5px var(--nexus-accent-ink); }
-.xb > main { min-width: 0; }
+.xb > .xb-view { min-width: 0; }
 .sw { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .sw-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; min-height: 36px; }
 .sw-bar > h3 { min-width: 0; padding-left: 4px; font-size: var(--t-6); font-weight: 600; letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

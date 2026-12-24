@@ -9,7 +9,7 @@ import type { AppInfo, AppSettings, FullSystemSnapshot } from '../../types/nexus
 import { cardOf } from '../../utils/card';
 import { shortCard } from '../../utils/hardware';
 import { LANG } from '../../utils/lang';
-import { asText, judge, results, SMOOTH_TEST, watchResults, WHAT, whole, type Smooth as Result, type Verdict } from '../../utils/smooth';
+import { asText, judge, results, shared, SMOOTH_TEST, watchResults, WHAT, whole, type Smooth as Result, type Verdict } from '../../utils/smooth';
 import '../../styles/smooth.css';
 
 type Notify = (msg: string, tone?: 'success' | 'error' | 'info') => void;
@@ -25,6 +25,7 @@ const page = (which: string, notify: Notify) => () => void nexusRpc('open_system
 function hints(s: Result, screens: Screen[], cards: string[], settings: AppSettings, change: (p: Partial<AppSettings>) => void, notify: Notify): Hint[] {
   const out: Hint[] = [], here = screens.find((x) => x.here) ?? screens.find((x) => x.main), bad = (id: string) => s.parts.some((p) => p.id === id && judge(p, s.hz) !== 'smooth');
   if (here && here.best > here.hz + 5) out.push({ id: 'screen', icon: Monitor, title: `Your screen can show ${here.best} pictures a second`, note: `Windows sends it ${here.hz}. In its settings: Display, Advanced display, Refresh rate.`, label: 'Open them', run: page('screen', notify) });
+  if (shared(s)) out.push({ id: 'shared', icon: Monitor, title: `Windows gives this window ${s.given} of ${s.hz} pictures`, note: 'A refresh rate that changes by itself does this, and so does the energy saver. In the settings of the screen, choose the number and not “Dynamic”.', label: 'Open them', run: page('screen', notify) });
   if (s.byProcessor) out.push({ id: 'driver', icon: Cpu, title: 'The processor draws this window', note: 'No graphics card helps it. A new driver from the maker of the card usually does.' });
   else {
     const mine = shortCard(s.card).toLowerCase(), other = cards.find((c) => !/intel|radeon\(?t?m?\)? graphics|vega|iris|uhd/i.test(c) && shortCard(c).toLowerCase() !== mine);

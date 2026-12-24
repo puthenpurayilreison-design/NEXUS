@@ -48,7 +48,7 @@
 }
 [data-tone='busy'] .home-lead::before { background: var(--nexus-accent); }
 [data-tone='warn'] .home-lead::before { background: var(--tone-amber); }
-.home-lead button { margin-left: 10px; font-weight: 600; color: var(--nexus-accent-ink); text-underline-offset: 3px; }
+.home-lead button { margin: -5px 0 -5px 6px; padding: 5px 4px; border-radius: var(--r-xs, 6px); font-weight: 600; color: var(--nexus-accent-ink); text-underline-offset: 3px; }
 .home-lead button:hover { text-decoration: underline; }
 .home-do { display: flex; gap: 8px; }
 

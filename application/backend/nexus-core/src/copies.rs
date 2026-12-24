@@ -488,6 +488,13 @@ impl Copies {
         crate::cleaner::recycle_file(Path::new(path), &self.data_dir, &self.logger)
     }
 
+    /// A copy from their folder, or a file the page has just brought in: nothing else of the computer is read.
+    fn may_open(&self, path: &str) -> NexusResult<PathBuf> {
+        let real = std::fs::canonicalize(path).map_err(|_| NexusError::NotFound("This file is not there any more.".into()))?;
+        let ours = [self.dir()?, self.data_dir.join("Staging")].iter().filter_map(|d| std::fs::canonicalize(d).ok()).any(|d| real.parent() == Some(d.as_path()));
+        if ours && real.is_file() { Ok(real) } else { Err(invalid("Bring this file in with “Open another file”.")) }
+    }
+
     /* ------------------------------------------------------------ putting it back */
 
     /// Opens a copy beside what is there and checks it. Nothing is changed before `put_back`.
@@ -692,7 +699,7 @@ impl Copies {
             "copies_stop" => self.stop(),
             "copies_every" => self.every(text("every").unwrap_or("never"), args["keep"].as_u64().unwrap_or(5) as usize, secret("password"))?,
             "copies_delete" => self.delete(text("path").ok_or_else(|| invalid("Which copy?"))?)?,
-            "copies_open" => self.open(PathBuf::from(text("path").ok_or_else(|| invalid("Which copy?"))?), secret("password").ok_or_else(|| invalid("Write the password of the copy."))?)?,
+            "copies_open" => self.open(self.may_open(text("path").ok_or_else(|| invalid("Which copy?"))?)?, secret("password").ok_or_else(|| invalid("Write the password of the copy."))?)?,
             "copies_leave" => self.leave(),
             "copies_put_back" => return self.put_back(),
             "copies_undo" => return self.undo(text("name").unwrap_or("")),

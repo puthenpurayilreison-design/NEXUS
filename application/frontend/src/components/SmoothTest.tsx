@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Bot, Clapperboard, Hourglass, Minimize2, RefreshCw, Square } from 'lucide-react';
 import type { ModuleId } from '../types/nexus';
 import { cardOf } from '../utils/card';
+import { nexusRpc } from '../api/client';
 import { onBattery } from '../utils/power';
 import { count, keep, named, rhythm, type Part, type Smooth } from '../utils/smooth';
 import { Tool3D } from '../tool3d/Tool3D';
@@ -46,8 +47,10 @@ export const SmoothTest: React.FC<{ onNavigate: (m: ModuleId) => void; theme: st
     };
     void (async () => {
       const parts: Part[] = [];
+      const told = nexusRpc<{ screens: { here: boolean; main: boolean; hz: number }[] }>('screens').then(({ screens: l }) => (l.find((x) => x.here) ?? l.find((x) => x.main))?.hz ?? 0, () => 0);
       await pause(500);
-      const hz = named(rhythm(await watch(900)));
+      // What Windows says of the screen comes first: a window that is late even when nothing moves would call itself smooth.
+      const given = named(rhythm(await watch(900))), hz = Math.max(given, named((await told) || given));
       if (off) return go.current.onEnd(false);
 
       setStep('scroll');
@@ -76,7 +79,7 @@ export const SmoothTest: React.FC<{ onNavigate: (m: ModuleId) => void; theme: st
       parts.push(count('pages', gaps, hz));
       if (off) return go.current.onEnd(false);
       const { name, byProcessor } = cardOf();
-      const s: Smooth = { at: Date.now(), hz, parts, card: name, byProcessor, battery: onBattery(), theme: go.current.theme, size: `${window.innerWidth} × ${window.innerHeight}, ${Math.round(window.devicePixelRatio * 100)}%` };
+      const s: Smooth = { at: Date.now(), hz, given, parts, card: name, byProcessor, battery: onBattery(), theme: go.current.theme, size: `${window.innerWidth} × ${window.innerHeight}, ${Math.round(window.devicePixelRatio * 100)}%` };
       keep(s);
       return go.current.onEnd(true);
     })();

@@ -992,6 +992,9 @@ input[type="radio"]:focus-visible,
   transform: translateY(-0.5px);
 }
 
+/* On white the pointer makes it darker: brighter, its white words would be harder to read. */
+[data-theme='light'] .accent-glow-btn:hover:not(:disabled) { filter: brightness(0.96); }
+
 .accent-glow-btn:active:not(:disabled) {
   filter: brightness(0.98);
   transform: scale(0.985);

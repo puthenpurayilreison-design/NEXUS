@@ -10,7 +10,10 @@ export interface Part {
 }
 export interface Smooth {
   at: number;
+  /** How many pictures a second the screen shows. */
   hz: number;
+  /** How many of them the window was given while nothing moved. */
+  given?: number;
   parts: Part[];
   /** The graphics card that draws the window, as the driver calls it. */
   card: string;
@@ -42,6 +45,12 @@ export function count(id: Part['id'], gaps: number[], hz: number): Part {
   const time = gaps.reduce((a, b) => a + b, 0), due = Math.max(1, Math.round((time / 1000) * hz));
   return { id, fps: Math.min(hz, Math.round((gaps.length / Math.max(1, time)) * 1000)), kept: Math.min(1, gaps.length / due), longest: Math.round(Math.max(0, ...gaps)) };
 }
+
+/** Windows shares out the pictures when a screen changes its speed by itself or energy is saved: exactly every second or third one. */
+export const shared = (s: Smooth): boolean => {
+  const each = s.hz / (s.given ?? s.hz);
+  return Math.round(each) >= 2 && Math.abs(each - Math.round(each)) < 0.06;
+};
 
 export type Verdict = 'smooth' | 'almost' | 'not';
 /** Smooth is what an eye does not notice: nearly every picture in time. 60 a second is the least on a faster screen. */

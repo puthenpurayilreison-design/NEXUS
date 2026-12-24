@@ -178,6 +178,8 @@ pub(crate) struct LiveMediaProgress {
     pub total_bytes: Option<u64>,
     /// Picture plus sound, known before the transfer starts.
     pub expected_total: Option<u64>,
+    /// What the disk needs for all of it, told once, just before the first byte.
+    pub needs: Option<u64>,
     pub speed_bps: Option<f64>,
     pub eta_secs: Option<u64>,
     /// Picture and sound arrive as two files and each restarts the counter.

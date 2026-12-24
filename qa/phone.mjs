@@ -40,6 +40,8 @@ ok((await status()).phones[0]?.name === 'iPhone', 'the computer lists it as an i
 const asks = (cmd) => p.evaluate(async (cmd) => (await fetch('/api/rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cmd, args: {} }) })).json(), cmd);
 ok((await asks('app_info')).ok === true, 'the paired phone uses the engine');
 ok((await asks('phone_new_code')).ok === false, 'but cannot pair other phones');
+for (const c of ['copies_state', 'clipboard_look', 'page_memory', 'window_restart', 'given_take']) ok(/on the computer itself/.test((await asks(c)).error?.message ?? ''), `nor do what belongs to the computer (${c})`);
+ok((await asks('window_info')).ok === true, 'it may ask what the window can do');
 
 await p.goto(`${door}/#settings`); await p.waitForTimeout(1200);
 await p.getByTestId('mobile-tab-more').waitFor();
