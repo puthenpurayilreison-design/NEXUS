@@ -292,6 +292,7 @@ pub struct NexusEngine {
     pub recorder: live_record::Recorder,
     pub study: study::Study,
     pub qr: QrStudioManager,
+    pub qr_many: qr::many::Many,
     /// Phones paired to use NEXUS over the Wi-Fi (`phone.rs`).
     pub phone: Arc<phone::PhoneAccess>,
     /// Files handed to a device on the same Wi-Fi, and taken from it (`nearby.rs`).
@@ -728,6 +729,7 @@ impl NexusEngine {
             media,
             live,
             qr,
+            qr_many: qr::many::Many::default(),
             nearby,
             phone,
             analyzer,
@@ -1907,6 +1909,26 @@ impl NexusEngine {
                     "format": format,
                     "verification": verification,
                 }))
+            }
+            "qr_many_count" => Ok(json!({ "lines": qr::many::count_up(args["pattern"].as_str().unwrap_or(""))? })),
+            "qr_many_table" => {
+                let path = self.validate_permitted_path(Path::new(need(&args, "path")?))?;
+                Ok(json!({ "rows": tokio::task::spawn_blocking(move || qr::many::table(&path)).await.map_err(|e| NexusError::Internal(e.to_string()))?? }))
+            }
+            "qr_many_preview" => {
+                let (qr, look, items) = (self.qr.clone(), args["look"].clone(), args["items"].as_array().cloned().unwrap_or_default());
+                Ok(json!(tokio::task::spawn_blocking(move || qr::many::preview(&qr, &look, &items)).await.map_err(|e| NexusError::Internal(e.to_string()))?))
+            }
+            "qr_many_start" => {
+                let ask: qr::many::Ask = serde_json::from_value(args).map_err(|_| NexusError::Validation("Choose what the codes hold.".into()))?;
+                let dir = PathBuf::from(self.settings.get()?.download_dir).join("QR-Exports");
+                self.qr_many.start(self.qr.clone(), ask, dir)?;
+                Ok(self.qr_many.state())
+            }
+            "qr_many_state" => Ok(self.qr_many.state()),
+            "qr_many_stop" => {
+                self.qr_many.stop();
+                Ok(self.qr_many.state())
             }
             "qr_scan_base64" => {
                 use base64::{Engine, engine::general_purpose::STANDARD as B64};

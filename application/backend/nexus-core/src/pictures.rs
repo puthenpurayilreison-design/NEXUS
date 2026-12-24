@@ -673,6 +673,18 @@ pub fn outline_words(text: &str, size: f32, bold: bool) -> Vec<Outline> {
     out
 }
 
+/// A drawing in exactly the pixels it asks for, with its words: bars and lines on whole pixels stay sharp.
+pub(crate) fn draw_as_large_as_it_says(svg: &str) -> NexusResult<image::RgbaImage> {
+    let mut res = resvg::usvg::Resolvers::default();
+    if svg.contains("<text") {
+        res.font = &*FONTS;
+    }
+    let tree = resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default(), &res).map_err(|e| NexusError::Internal(format!("drawing: {e}")))?;
+    let mut map = resvg::tiny_skia::Pixmap::new(tree.size().width().round() as u32, tree.size().height().round() as u32).ok_or_else(|| NexusError::Internal("drawing size".into()))?;
+    resvg::render(&tree, resvg::tiny_skia::Transform::identity(), &mut map.as_mut());
+    Ok(plain_pixels(&map))
+}
+
 fn draw_svg_data(bytes: &[u8], folder: Option<&Path>) -> NexusResult<DynamicImage> {
     let opt = resvg::usvg::Options {
         resources_dir: folder.map(Path::to_path_buf),

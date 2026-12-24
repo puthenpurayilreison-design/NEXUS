@@ -1,107 +1,47 @@
-/** QR Studio page: make a code (kind, fields, look), read codes from pictures or the camera, and the saved list. */
+/** QR Studio page: make a code (kind, fields, look), many at once, read codes of every kind, and the saved list. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { PageTitle } from '../components/PageHead';
-import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  Camera,
-  CircleAlert,
-  CircleCheck,
-  ClipboardPaste,
-  Contact,
-  Copy,
-  Download,
-  ExternalLink,
-  ImagePlus,
-  Link2,
-  ListPlus,
-  Mail,
-  MapPin,
-  Pencil,
-  Plus,
-  Phone,
-  QrCode,
-  Search,
-  Star,
-  Trash2,
-  Type,
-  Wifi,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
-import type { QrGenerateRequest, QrGenerateResponse, QrHistoryItem, QrSafetyReport, QrScanResult } from '../types/nexus';
+import { CircleAlert, CircleCheck, Copy, Download, ExternalLink, ListPlus, LayoutTemplate, Pencil, Plus, QrCode, Search, Star, Trash2 } from 'lucide-react';
+import type { QrGenerateResponse, QrHistoryItem, QrSafetyReport, QrScanResult } from '../types/nexus';
 import { copyTextToClipboard, fileToDataUrl, nexusRpc, openExternalUrl, saveOutputFile } from '../api/client';
 import { ActionMenu } from '../components/ActionMenu';
-import { Win } from '../components/Win';
-import { Morph } from './qr/Morph';
 import { ConfirmDialog, GlassButton, SegmentedGlassBar } from '../components/GlassUI';
-import { NexusSlider } from '../components/NexusSlider';
-import { isMotionDisabled } from '../utils/motion';
+import { PageTitle } from '../components/PageHead';
+import { Win } from '../components/Win';
+import { handOff, useHandoff } from '../utils/handoff';
+import { isMotionDisabled, SPRING } from '../utils/motion';
 import { usePageDrop } from './files/bench';
-import { useHandoff } from '../utils/handoff';
 import { said, type Notify } from './files/JobList';
-import { fieldsOf, readCode, shortly } from './qr/read';
-import { logoOf, outline } from './qr/shape';
+import { KindFields } from './qr/Fields';
+import { EMPTY, filled, holds, iconOf, KINDS, LOOKS, looks, tileOf, type Fields, type Kind, type Shape } from './qr/kinds';
+import { LookPane, type Style } from './qr/LookPane';
+import { Many } from './qr/Many';
+import { Morph } from './qr/Morph';
+import { fieldsOf, shortly } from './qr/read';
+import { Reader } from './qr/Reader';
 
-type Tab = 'create' | 'scan' | 'history';
-type Kind = QrGenerateRequest['qr_type'];
-type Shape = QrGenerateRequest['style'];
-
-const KINDS: { id: Kind; label: string; icon: LucideIcon; hint: string }[] = [
-  { id: 'url', label: 'Link', icon: Link2, hint: 'Write a link to see its code.' },
-  { id: 'text', label: 'Text', icon: Type, hint: 'Write something to see its code.' },
-  { id: 'wifi', label: 'Wi-Fi', icon: Wifi, hint: 'Write the name and the password of the network.' },
-  { id: 'contact', label: 'Contact', icon: Contact, hint: 'Write at least a name.' },
-  { id: 'email', label: 'Mail', icon: Mail, hint: 'Write an address to see its code.' },
-  { id: 'phone', label: 'Phone', icon: Phone, hint: 'Write a number to see its code.' },
-  { id: 'geo', label: 'Place', icon: MapPin, hint: 'Write both coordinates.' },
-];
-const iconOf = (k: string): LucideIcon => KINDS.find((x) => x.id === k)?.icon ?? QrCode;
-
-const LOOKS: { id: string; label: string; shape: Shape; fg: string; to: string | null; bg: string }[] = [
-  { id: 'classic', label: 'Classic', shape: 'square', fg: '#000000', to: null, bg: '#FFFFFF' },
-  { id: 'modern', label: 'Soft', shape: 'rounded', fg: '#0F172A', to: null, bg: '#FFFFFF' },
-  { id: 'branded', label: 'Dots', shape: 'dots', fg: '#1D4ED8', to: null, bg: '#FFFFFF' },
-  { id: 'gradient', label: 'Two colours', shape: 'rounded', fg: '#1D4ED8', to: '#7C3AED', bg: '#FFFFFF' },
-];
-
-const EMPTY = {
-  url: 'https://example.com', text: '', ssid: '', password: '', security: 'WPA', hidden: false, to: '', subject: '', body: '',
-  name: '', org: '', tel: '', mail: '', site: '', phone: '', lat: '', lng: '',
+type Tab = 'create' | 'many' | 'scan' | 'history';
+/** A picture as a file, without asking anybody for it: the window may only fetch from its own engine. */
+const fileOf = (dataUrl: string, name: string): File => {
+  const raw = atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+  return new File([bytes], name, { type: 'image/png' });
 };
-type Fields = typeof EMPTY;
-
-/** "44,41" is how half of Europe writes it, and 0 is a place, too. */
-const degrees = (t: string): number | undefined => {
-  const n = Number(t.trim().replace(',', '.'));
-  return t.trim() && Number.isFinite(n) ? n : undefined;
-};
-const filled = (k: Kind, f: Fields): boolean =>
-  ({
-    url: f.url.trim() !== '',
-    text: f.text.trim() !== '',
-    wifi: f.ssid.trim() !== '' && (f.security === 'nopass' || f.password !== ''),
-    contact: f.name.trim() !== '',
-    email: f.to.includes('@'),
-    phone: /\d/.test(f.phone),
-    geo: degrees(f.lat) !== undefined && degrees(f.lng) !== undefined,
-  })[k];
+/** What was being made stays while another tool is open. A password does not: it is asked again. */
+const kept: { tab: Tab; kind: Kind; f: Fields; style: Style } = { tab: 'create', kind: 'url', f: EMPTY, style: { look: LOOKS[1], logo: null, logoSize: 17, clear: false } };
 
 export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
-  const [tab, setTab] = useState<Tab>('create');
-  const [kind, setKind] = useState<Kind>('url');
-  const [f, setF] = useState<Fields>(EMPTY);
-  const [look, setLook] = useState(LOOKS[1]);
-  const [logo, setLogo] = useState<string | null>(null);
-  const [logoSize, setLogoSize] = useState(17);
-  const [clear, setClear] = useState(false);
+  const [tab, setTab] = useState<Tab>(kept.tab);
+  const [kind, setKind] = useState<Kind>(kept.kind);
+  const [f, setF] = useState<Fields>(kept.f);
+  const [style, setStyle] = useState<Style>(kept.style);
+  Object.assign(kept, { tab, kind, f: { ...f, password: '' }, style });
   const [size, setSize] = useState('1024');
   const [made, setMade] = useState<QrGenerateResponse | null>(null);
   const [wrong, setWrong] = useState<string | null>(null);
   const [scan, setScan] = useState<QrScanResult | null>(null);
   const [scanWrong, setScanWrong] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [camera, setCamera] = useState(false);
   const [over, setOver] = useState(false);
   const [doubt, setDoubt] = useState<QrSafetyReport | null>(null);
   const lastDoubt = useRef<QrSafetyReport | null>(null);
@@ -111,52 +51,20 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [only, setOnly] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; label: string } | null>(null);
   useHandoff('qr', (h) => {
+    if (h.intent === 'many' || h.intent === 'scan') setTab(h.intent);
+    if (h.files?.length) void read(h.files[0]);
     if (!h.text) return;
     const link = /^https?:\/\/\S+$/i.test(h.text);
     setTab('create');
     setKind(link ? 'url' : 'text');
     setF({ ...EMPTY, [link ? 'url' : 'text']: h.text });
   });
-  const video = useRef<HTMLVideoElement>(null);
-  const picture = useRef<HTMLInputElement>(null);
-  const logoInput = useRef<HTMLInputElement>(null);
-  const still = isMotionDisabled();
-  const put = (part: Partial<Fields>) => setF((x) => ({ ...x, ...part }));
-  const ready = filled(kind, f);
+  const still = isMotionDisabled(), bars = kind === 'barcode', ready = filled(kind, f);
+  const { look, logo, logoSize, clear } = style;
 
   const request = useCallback(
-    (save: boolean, px: number): Record<string, unknown> => ({
-      qr_type: kind,
-      url: f.url,
-      text: f.text,
-      wifi_ssid: f.ssid,
-      wifi_password: f.password,
-      wifi_encryption: f.security,
-      wifi_hidden: f.hidden,
-      email_to: f.to,
-      email_subject: f.subject,
-      email_body: f.body,
-      contact_name: f.name,
-      contact_org: f.org,
-      contact_phone: f.tel,
-      contact_email: f.mail,
-      contact_url: f.site,
-      phone: f.phone,
-      geo_lat: degrees(f.lat),
-      geo_lng: degrees(f.lng),
-      fg_color: look.fg,
-      bg_color: look.bg,
-      fg_gradient_to: look.to,
-      style: look.shape,
-      size_px: px,
-      logo_data_url: logo,
-      logo_scale_pct: logo ? logoSize : null,
-      logo_padding_units: logo ? 1 : null,
-      quiet_zone: 4,
-      transparent_bg: clear,
-      save_to_history: save,
-    }),
-    [kind, f, look, logo, logoSize, clear]
+    (save: boolean, px: number): Record<string, unknown> => ({ ...holds(kind, f), ...looks(look, bars ? null : logo, logoSize, clear), size_px: px, save_to_history: save }),
+    [kind, f, look, logo, logoSize, clear, bars]
   );
 
   // What you see belongs to what you wrote a moment ago: until the new one is there, nobody may say that it works.
@@ -219,11 +127,20 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
   const copyPicture = async () => {
     if (!made) return;
     try {
-      const blob = await (await fetch(made.png_data_url)).blob();
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': fileOf(made.png_data_url, 'code.png') })]);
       notify('The picture is copied.', 'success');
     } catch {
       notify('This window may not copy pictures. Save the PNG instead.', 'error');
+    }
+  };
+  /** In its full size on a poster: with a price, the words of an invitation, a photo. */
+  const toPoster = async () => {
+    try {
+      const r = await nexusRpc<QrGenerateResponse>('qr_generate', request(false, 1024));
+      handOff({ module: 'imgworkshop', intent: 'poster', files: [fileOf(r.png_data_url, bars ? 'Bar code.png' : 'QR code.png')] });
+      window.location.hash = 'imgworkshop';
+    } catch (e: unknown) {
+      notify(said(e, 'The code could not be made.'), 'error');
     }
   };
   const keep = async () => {
@@ -235,8 +152,6 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
       notify(said(e, 'It could not be added.'), 'error');
     }
   };
-
-  /* ---- reading ------------------------------------------------------------- */
 
   const read = useCallback(async (file: Blob | undefined) => {
     if (!file) return;
@@ -263,81 +178,6 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);
   }, [read]);
-  const fromClipboard = async () => {
-    try {
-      for (const item of await navigator.clipboard.read()) {
-        const type = item.types.find((t) => t.startsWith('image/'));
-        if (type) {
-          await read(await item.getType(type));
-          return;
-        }
-      }
-      notify('There is no picture in the clipboard.', 'info');
-    } catch {
-      notify('This window may not read the clipboard. Press Ctrl+V instead.', 'info');
-    }
-  };
-
-  useEffect(() => {
-    if (tab !== 'scan') setCamera(false);
-  }, [tab]);
-  useEffect(() => {
-    if (!camera) return undefined;
-    let gone = false;
-    let stream: MediaStream | null = null;
-    let timer = 0;
-    const canvas = document.createElement('canvas');
-    const look_ = async () => {
-      const v = video.current;
-      if (gone) return;
-      if (v && v.videoWidth && !document.hidden) {
-        const k = Math.min(1, 900 / Math.max(v.videoWidth, v.videoHeight));
-        canvas.width = Math.round(v.videoWidth * k);
-        canvas.height = Math.round(v.videoHeight * k);
-        canvas.getContext('2d', { alpha: false })?.drawImage(v, 0, 0, canvas.width, canvas.height);
-        try {
-          const r = await nexusRpc<QrScanResult>('qr_scan_base64', { image_b64: canvas.toDataURL('image/jpeg', 0.85) });
-          if (!gone) {
-            setScan(r);
-            setScanWrong(null);
-            setCamera(false);
-          }
-          return;
-        } catch {
-          // Nothing in the picture yet.
-        }
-      }
-      if (!gone) timer = window.setTimeout(() => void look_(), 260);
-    };
-    navigator.mediaDevices
-      ?.getUserMedia({ video: { facingMode: 'environment' } })
-      .then((s) => {
-        if (gone) {
-          s.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        stream = s;
-        if (video.current) {
-          video.current.srcObject = s;
-          void video.current.play().catch(() => undefined);
-        }
-        void look_();
-      })
-      .catch(() => {
-        if (gone) return;
-        setCamera(false);
-        setScanWrong('No camera was found, or NEXUS may not use it.');
-      });
-    if (!navigator.mediaDevices) {
-      setCamera(false);
-      setScanWrong('This window has no access to a camera.');
-    }
-    return () => {
-      gone = true;
-      window.clearTimeout(timer);
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-  }, [camera]);
 
   const follow = async (payload: string) => {
     try {
@@ -350,17 +190,16 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
     }
   };
   const again = (h: QrHistoryItem) => {
-    const known = KINDS.some((k) => k.id === h.qr_type);
+    const known = KINDS.some((k) => k.id === tileOf(h.qr_type));
     setKind(known ? (h.qr_type as Kind) : 'text');
     setF({ ...EMPTY, ...fieldsOf(h.payload, known ? h.qr_type : 'text') });
-    setLook({ id: LOOKS.find((l) => !l.to && l.shape === h.style && l.fg === h.fg_color.toUpperCase())?.id ?? 'own', label: '', shape: h.style as Shape, fg: h.fg_color.toUpperCase(), to: null, bg: h.bg_color.toUpperCase() });
+    setStyle((s) => ({ ...s, look: { id: LOOKS.find((l) => !l.to && l.shape === h.style && l.fg === h.fg_color.toUpperCase())?.id ?? 'own', label: '', shape: h.style as Shape, fg: h.fg_color.toUpperCase(), to: null, bg: h.bg_color.toUpperCase() } }));
     setTab('create');
   };
   const copy = (text: string, what: string) => void copyTextToClipboard(text).then((ok) => notify(ok ? `${what} copied.` : 'It could not be copied.', ok ? 'success' : 'error'));
 
-  const reading = scan ? readCode(scan.payload, scan.qr_type) : null;
   const status = made?.validation.status;
-  const Hint = KINDS.find((k) => k.id === kind)!;
+  const Hint = KINDS.find((k) => k.id === tileOf(kind)) ?? KINDS[0];
 
   return (
     <div className="fw" data-testid="qr-studio-module">
@@ -374,6 +213,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
             onChange={setTab}
             options={[
               { id: 'create', label: 'Make', testId: 'qr-tab-create' },
+              { id: 'many', label: 'Many', testId: 'qr-tab-many' },
               { id: 'scan', label: 'Read', testId: 'qr-tab-scan' },
               { id: 'history', label: 'Your list', badge: list.length || undefined, testId: 'qr-tab-history' },
             ]}
@@ -388,162 +228,36 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
       >
       {tab === 'create' && (
         <div className="qr-panes">
-            <div className="qr-kinds" role="radiogroup" aria-label="What is inside">
-              {KINDS.map((k) => (
-                <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} data-kind={k.id} data-testid={`qr-type-${k.id}`} onClick={() => setKind(k.id)}>
-                  <i className="nx-tile"><k.icon /></i>
-                  <span>{k.label}</span>
-                </button>
-              ))}
-            </div>
+          <div className="qr-kinds" role="radiogroup" aria-label="What is inside">
+            {KINDS.map((k) => (
+              <button key={k.id} type="button" role="radio" aria-checked={tileOf(kind) === k.id} data-kind={k.id} data-testid={`qr-type-${k.id}`} onClick={() => setKind(k.id)}>
+                <i className="nx-tile"><k.icon /></i>
+                <span>{k.label}</span>
+              </button>
+            ))}
+          </div>
           <section className="qr-form">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={kind}
+                key={tileOf(kind)}
                 className="qr-fields pd-side"
                 initial={still ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={still ? undefined : { opacity: 0, y: -6 }}
                 transition={{ duration: still ? 0 : 0.14 }}
               >
-                {kind === 'url' && <Field label="Link" value={f.url} onChange={(url) => put({ url })} placeholder="https://example.com" testId="qr-url-input" wide />}
-                {kind === 'text' && <Field label="Text" value={f.text} onChange={(text) => put({ text })} placeholder="A message, a code, anything" testId="qr-text-input" area wide />}
-                {kind === 'wifi' && (
-                  <>
-                    <Field label="Network" value={f.ssid} onChange={(ssid) => put({ ssid })} placeholder="Name of the Wi-Fi" testId="qr-wifi-ssid" />
-                    <Field label="Password" value={f.password} onChange={(password) => put({ password })} placeholder={f.security === 'nopass' ? 'Not needed' : ''} disabled={f.security === 'nopass'} testId="qr-wifi-password" />
-                    <div className="pd-field">
-                      <span>Security</span>
-                      <SegmentedGlassBar<string>
-                        layoutId="qr-wifi-security"
-                        size="sm"
-                        fullWidth
-                        ariaLabel="Security"
-                        value={f.security}
-                        onChange={(security) => put({ security })}
-                        options={[
-                          { id: 'WPA', label: 'WPA', title: 'WPA, WPA2 and WPA3', testId: 'qr-wifi-sec-wpa' },
-                          { id: 'WEP', label: 'WEP', testId: 'qr-wifi-sec-wep' },
-                          { id: 'nopass', label: 'Open', testId: 'qr-wifi-sec-nopass' },
-                        ]}
-                      />
-                    </div>
-                    <label className="fw-keep qr-check">
-                      <input type="checkbox" checked={f.hidden} onChange={(e) => put({ hidden: e.target.checked })} />
-                      <span>
-                        Hidden network
-                        <small>Its name is not shown in the list of networks</small>
-                      </span>
-                    </label>
-                  </>
-                )}
-                {kind === 'contact' && (
-                  <>
-                    <Field label="Name" value={f.name} onChange={(name) => put({ name })} placeholder="Anna Conti" testId="qr-contact-name" />
-                    <Field label="Company" value={f.org} onChange={(org) => put({ org })} />
-                    <Field label="Phone" value={f.tel} onChange={(tel) => put({ tel })} placeholder="+39 333 1234567" type="tel" />
-                    <Field label="Mail" value={f.mail} onChange={(mail) => put({ mail })} placeholder="anna@example.com" type="email" />
-                    <Field label="Website" value={f.site} onChange={(site) => put({ site })} wide />
-                  </>
-                )}
-                {kind === 'email' && (
-                  <>
-                    <Field label="To" value={f.to} onChange={(to) => put({ to })} placeholder="anna@example.com" type="email" testId="qr-email-to" />
-                    <Field label="Subject" value={f.subject} onChange={(subject) => put({ subject })} />
-                    <Field label="Text" value={f.body} onChange={(body) => put({ body })} area wide />
-                  </>
-                )}
-                {kind === 'phone' && <Field label="Number" value={f.phone} onChange={(phone) => put({ phone })} placeholder="+39 0544 123456" type="tel" testId="qr-phone-input" wide />}
-                {kind === 'geo' && (
-                  <>
-                    <Field label="Latitude" value={f.lat} onChange={(lat) => put({ lat })} placeholder="44.4184" testId="qr-geo-lat" />
-                    <Field label="Longitude" value={f.lng} onChange={(lng) => put({ lng })} placeholder="12.2035" testId="qr-geo-lng" />
-                  </>
-                )}
+                <KindFields kind={kind} f={f} put={(part) => setF((x) => ({ ...x, ...part }))} onKind={setKind} />
               </motion.div>
             </AnimatePresence>
-
-            <h3>Look</h3>
-            <div className="qr-looks" role="radiogroup" aria-label="Look">
-              {LOOKS.map((l) => (
-                <button key={l.id} type="button" role="radio" aria-checked={look.id === l.id} data-testid={`qr-preset-${l.id}`} onClick={() => setLook(l)}>
-                  <svg viewBox="0 0 10 10" aria-hidden="true">
-                    <defs>
-                      <linearGradient id={`qr-l-${l.id}`} gradientUnits="userSpaceOnUse" x1="1.5" y1="1.5" x2="8.5" y2="8.5">
-                        <stop offset="0" stopColor={l.fg} />
-                        <stop offset="1" stopColor={l.to ?? l.fg} />
-                      </linearGradient>
-                    </defs>
-                    <rect width="10" height="10" rx="1.9" fill={l.bg} />
-                    <path transform="translate(1.5 1.5)" d={outline(l.shape)} fill={`url(#qr-l-${l.id})`} />
-                  </svg>
-                  {l.label}
-                </button>
-              ))}
-            </div>
-            <div className="qr-tune">
-              <label className="qr-well">
-                <i style={{ background: look.fg }} />
-                Code
-                <input type="color" value={look.fg} aria-label="Colour of the code" onChange={(e) => setLook({ ...look, id: 'own', fg: e.target.value.toUpperCase() })} />
-              </label>
-              {look.to && (
-                <label className="qr-well">
-                  <i style={{ background: look.to }} />
-                  Second colour
-                  <input type="color" value={look.to} aria-label="Second colour" onChange={(e) => setLook({ ...look, id: 'own', to: e.target.value.toUpperCase() })} />
-                </label>
-              )}
-              <label className="qr-well" data-off={clear}>
-                <i style={{ background: look.bg }} />
-                Background
-                <input type="color" value={look.bg} aria-label="Colour of the background" onChange={(e) => setLook({ ...look, id: 'own', bg: e.target.value.toUpperCase() })} />
-              </label>
-              <label className="fw-keep qr-check">
-                <input type="checkbox" checked={clear} onChange={(e) => setClear(e.target.checked)} />
-                <span>No background</span>
-              </label>
-            </div>
-            <div className="qr-logo">
-              {logo ? (
-                <>
-                  <img src={logo} alt="" />
-                  <div className="pd-field">
-                    <span>
-                      Size of the logo <em>{logoSize} %</em>
-                    </span>
-                    <NexusSlider variant="mechanical" size="sm" min={10} max={20} step={1} value={logoSize} onChange={setLogoSize} ariaLabel="Size of the logo" formatValue={(v) => `${v} %`} testId="qr-logo-scale" className="w-full" />
-                  </div>
-                  <button type="button" className="nx-icon-btn" aria-label="Remove the logo" title="Remove" onClick={() => setLogo(null)}>
-                    <X className="w-4 h-4" />
-                  </button>
-                </>
-              ) : (
-                <GlassButton size="sm" onClick={() => logoInput.current?.click()}>
-                  <ImagePlus className="w-4 h-4" /> Put a logo in the middle
-                </GlassButton>
-              )}
-              <input
-                ref={logoInput}
-                type="file"
-                hidden
-                accept="image/*"
-                data-testid="qr-logo-input"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (file) void logoOf(file).then(setLogo).catch(() => notify('This picture cannot be opened as a logo.', 'error'));
-                }}
-              />
-            </div>
+            <LookPane s={style} onChange={(part) => setStyle((s) => ({ ...s, ...part }))} bars={bars} onError={(m) => notify(m, 'error')} />
           </section>
 
           <aside className="pd-side qr-result" data-old={(old && Boolean(made)) || undefined}>
-            <div className="qr-code" data-clear={clear}>
+            <div className="qr-code" data-clear={clear} data-bars={(bars && Boolean(made)) || undefined}>
               <AnimatePresence mode="popLayout" initial={false}>
                 {made ? (
-                  <motion.div key="code" initial={still ? false : { opacity: 0, scale: 0.8, rotateX: 40 }} animate={{ opacity: 1, scale: 1, rotateX: 0 }} exit={still ? undefined : { opacity: 0, scale: 0.9, transition: { duration: 0.14 } }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}>
-                    <Morph src={made.png_data_url} checked={status === 'verified'} />
+                  <motion.div key={bars ? 'bars' : 'code'} initial={still ? false : { opacity: 0, scale: 0.8, rotateX: 40 }} animate={{ opacity: 1, scale: 1, rotateX: 0 }} exit={still ? undefined : { opacity: 0, scale: 0.9, transition: { duration: 0.14 } }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.move }}>
+                    {bars ? <img src={made.png_data_url} alt={`Bar code: ${made.payload}`} data-testid="qr-bars" /> : <Morph src={made.png_data_url} checked={status === 'verified'} />}
                   </motion.div>
                 ) : (
                   <motion.p key="hint" data-tone={wrong ? 'bad' : undefined} initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -558,7 +272,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
               <span>
                 {!made ? ' ' : status === 'verified' ? 'Read back by NEXUS: it works' : status === 'warning' ? 'It works, with care' : 'Phones will not read this'}
                 {made && status !== 'verified' && <small>{made.validation.notes[made.validation.notes.length - 1]}</small>}
-                {made && made.safety.warnings.length > 0 && <small>{made.safety.warnings[0]}</small>}
+                {made && made.safety.warnings.length > 0 && kind !== 'pay' && <small>{made.safety.warnings[0]}</small>}
               </span>
             </div>
             <div className="pd-field">
@@ -592,132 +306,17 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
               <GlassButton size="sm" variant="ghost" disabled={!made} onClick={() => void copyPicture()}>
                 <Copy className="w-4 h-4" /> Copy the picture
               </GlassButton>
+              <GlassButton size="sm" variant="ghost" disabled={!made?.verified_scannable} onClick={() => void toPoster()} testId="qr-to-poster">
+                <LayoutTemplate className="w-4 h-4" /> On a poster
+              </GlassButton>
             </div>
           </aside>
         </div>
       )}
 
-      {tab === 'scan' && (
-        <div className="qr-panes" data-two="true">
-          <section className="qr-read" data-over={over}>
-            {camera ? (
-              <div className="qr-camera">
-                <video ref={video} muted playsInline />
-                <i />
-                <p>Hold the code in front of the camera</p>
-              </div>
-            ) : (
-              <div className="qr-drop">
-                <span className="qr-target">
-                  <i />
-                  <QrCode className="w-14 h-14" strokeWidth={1.3} />
-                </span>
-                <h3>{over ? 'Let go anywhere' : busy ? 'Reading the picture' : 'Drop or paste a picture of a code'}</h3>
-                <p>It is read on this computer. NEXUS shows what is inside before anything opens.</p>
-              </div>
-            )}
-            <div className="qr-read-do">
-              {camera ? (
-                <GlassButton onClick={() => setCamera(false)}>Stop the camera</GlassButton>
-              ) : (
-                <>
-                  <GlassButton variant="primary" loading={busy} onClick={() => picture.current?.click()}>
-                    Choose a picture
-                  </GlassButton>
-                  <GlassButton onClick={() => void fromClipboard()} testId="qr-paste-scan-btn">
-                    <ClipboardPaste className="w-4 h-4" /> Paste
-                  </GlassButton>
-                  <GlassButton
-                    onClick={() => {
-                      setScanWrong(null);
-                      setCamera(true);
-                    }}
-                  >
-                    <Camera className="w-4 h-4" /> Camera
-                  </GlassButton>
-                </>
-              )}
-            </div>
-            <input
-              ref={picture}
-              type="file"
-              hidden
-              accept="image/*"
-              data-testid="qr-scan-file-input"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                void read(file);
-              }}
-            />
-          </section>
-          <aside className="pd-side qr-found" aria-live="polite">
-            {!scan || !reading ? (
-              <p className="qr-nothing" data-tone={scanWrong ? 'bad' : undefined}>
-                {scanWrong ?? 'What the code says appears here.'}
-              </p>
-            ) : (
-              <div className="qr-found-in" data-testid="qr-scan-result">
-                <h3>{reading.title}</h3>
-                {reading.lines.length > 0 ? (
-                  <dl>
-                    {reading.lines.map((l) => (
-                      <div key={l.label}>
-                        <dt>{l.label}</dt>
-                        <dd>{l.value}</dd>
-                        <button type="button" className="nx-icon-btn" aria-label={`Copy ${l.label.toLowerCase()}`} title="Copy" onClick={() => copy(l.value, l.label)}>
-                          <Copy className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </dl>
-                ) : (
-                  <p className="qr-text">{scan.payload}</p>
-                )}
-                {scan.safety.warnings.length > 0 && (
-                  <ul className="md-notice">
-                    <CircleAlert className="w-4 h-4" />
-                    <span>
-                      {scan.safety.warnings.map((w) => (
-                        <li key={w}>{w}</li>
-                      ))}
-                    </span>
-                  </ul>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  {scan.safety.is_url && (
-                    <GlassButton variant="primary" onClick={() => void follow(scan.payload)}>
-                      <ExternalLink className="w-4 h-4" /> Open the link
-                    </GlassButton>
-                  )}
-                  <GlassButton onClick={() => copy(scan.payload, 'Content')}>
-                    <Copy className="w-4 h-4" /> Copy
-                  </GlassButton>
-                </div>
-                {(scan.all_payloads?.length ?? 0) > 1 && (
-                  <div className="qr-others" data-testid="qr-scan-multi-list">
-                    <h4>{scan.all_payloads!.length} codes in this picture</h4>
-                    {scan.all_payloads!.map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        aria-pressed={p === scan.payload}
-                        onClick={() =>
-                          void nexusRpc<QrSafetyReport>('qr_evaluate_safety', { payload: p }).then((safety) =>
-                            setScan({ ...scan, payload: p, safety, qr_type: /^wifi:/i.test(p) ? 'wifi' : /^begin:vcard/i.test(p) ? 'contact' : /^mailto:/i.test(p) ? 'email' : /^tel:/i.test(p) ? 'phone' : /^geo:/i.test(p) ? 'geo' : /^https?:/i.test(p) ? 'url' : 'text' })
-                          )
-                        }
-                      >
-                        {p}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </aside>
-        </div>
-      )}
+      {tab === 'many' && <Many style={style} onStyle={(part) => setStyle((s) => ({ ...s, ...part }))} notify={notify} />}
+
+      {tab === 'scan' && <Reader scan={scan} wrong={scanWrong} busy={busy} over={over} notify={notify} onScan={setScan} onWrong={setScanWrong} onPicture={(b) => void read(b)} onFollow={(p) => void follow(p)} onCopy={copy} />}
 
       {tab === 'history' && (
         <section className="qr-list">
@@ -734,6 +333,7 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
                   {k.label}
                 </option>
               ))}
+              <option value="whatsapp">WhatsApp</option>
             </select>
           </div>
           {list.length === 0 ? (
@@ -830,25 +430,3 @@ export const QrStudio: React.FC<{ notify: Notify }> = ({ notify }) => {
     </div>
   );
 };
-
-const Field: React.FC<{
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  type?: string;
-  testId?: string;
-  area?: boolean;
-  wide?: boolean;
-  disabled?: boolean;
-}> = ({ label, value, onChange, placeholder, type = 'text', testId, area, wide, disabled }) => (
-  <label className="pd-field" data-wide={wide}>
-    <span>{label}</span>
-    {area ? (
-      <textarea rows={3} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} data-testid={testId} />
-    ) : (
-      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} data-testid={testId} disabled={disabled} spellCheck={false} autoComplete="off" />
-    )}
-  </label>
-);
-

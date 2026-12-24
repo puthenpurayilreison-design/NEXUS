@@ -751,7 +751,7 @@ export interface QrExportVerification {
 }
 
 export interface QrGenerateRequest {
-  qr_type: 'url' | 'text' | 'wifi' | 'email' | 'contact' | 'phone' | 'geo';
+  qr_type: 'url' | 'text' | 'wifi' | 'email' | 'contact' | 'phone' | 'geo' | 'event' | 'sms' | 'whatsapp' | 'pay' | 'barcode';
   label?: string;
   payload_override?: string;
   url?: string;
@@ -822,6 +822,10 @@ export interface QrScanResult {
   qr_type: string;
   safety: QrSafetyReport;
   all_payloads?: string[];
+  /** "QR code", "EAN-13", "Aztec"… */
+  format?: string;
+  /** What the number of a bar code says: [label, words]. */
+  facts?: [string, string][];
 }
 
 export interface VaultStatus {

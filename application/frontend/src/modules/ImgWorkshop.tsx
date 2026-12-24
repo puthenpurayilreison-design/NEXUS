@@ -20,15 +20,16 @@ export const ImgWorkshop: React.FC<{ notify: Notify }> = ({ notify }) => {
   left = part;
   const [incoming, setIncoming] = useState<{ blob: Blob; name: string; n: number } | null>(null);
   const [given, setGiven] = useState<File[] | null>(null), [photos, setPhotos] = useState<File[] | null>(null);
-  useHandoff('imgworkshop', (h) => {
-    const want: Part = h.intent === 'photo' || h.intent === 'poster' ? h.intent : 'cut';
-    if (h.intent || h.files?.length) setPart(want);
-    if (h.files?.length) (want === 'photo' ? setPhotos : setGiven)(h.files);
-  });
   const send = useCallback((blob: Blob, name: string) => {
     setIncoming((p) => ({ blob, name, n: (p?.n ?? 0) + 1 }));
     setPart('poster');
   }, []);
+  useHandoff('imgworkshop', (h) => {
+    const want: Part = h.intent === 'photo' || h.intent === 'poster' ? h.intent : 'cut';
+    if (h.intent || h.files?.length) setPart(want);
+    if (h.files?.length && want === 'poster') send(h.files[0], h.files[0].name.replace(/\.[^.]+$/, ''));
+    else if (h.files?.length) (want === 'photo' ? setPhotos : setGiven)(h.files);
+  });
   return (
     <div className="iw" data-testid="imgworkshop-module" data-part={part}>
       <PageHead id="imgworkshop" note="Better photos, clean cutouts and posters. All on this computer.">

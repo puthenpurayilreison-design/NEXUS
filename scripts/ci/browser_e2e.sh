@@ -188,6 +188,7 @@ unset NEXUS_DATA_DIR
 # 3. qr studio
 start_host 4173 "$QA/d-qr"
 run_suite qr_real 600
+run_suite qr_more 420
 
 # 4. media downloader (page + batch against the fake site)
 start_host 4173 "$QA/d-media"

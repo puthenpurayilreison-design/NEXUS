@@ -1,6 +1,10 @@
 //! QR Studio: makes QR codes, reads each back to check it, reads codes from pictures,
 //! and keeps the list.
 
+pub mod bars;
+pub mod contents;
+pub mod many;
+
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
@@ -109,6 +113,16 @@ pub struct QrGenerateRequest {
     /// Transparent background for PNG export (SVG keeps an explicit bg rect
     /// only when this is false).
     pub transparent_bg: Option<bool>,
+
+    // What the kinds since 1.0.0.73 hold (qr/contents.rs, qr/bars.rs).
+    #[serde(default)]
+    pub event: Option<contents::Event>,
+    #[serde(default)]
+    pub message: Option<contents::Message>,
+    #[serde(default)]
+    pub pay: Option<contents::Pay>,
+    #[serde(default)]
+    pub bars: Option<bars::Bars>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -147,6 +161,12 @@ pub struct QrScanResult {
     /// `payload` is the first successfully decoded grid.
     #[serde(default)]
     pub all_payloads: Vec<String>,
+    /// "QR code", "EAN-13", "Aztec"…
+    #[serde(default)]
+    pub format: String,
+    /// What the number of a bar code says to a person: (label, words).
+    #[serde(default)]
+    pub facts: Vec<(String, String)>,
 }
 
 /// r18: independent verification result for an EXPORTED file on disk.
@@ -154,6 +174,40 @@ pub struct QrScanResult {
 pub struct QrExportVerification {
     pub status: String, // verified | warning | failed | not_raster_tested
     pub notes: Vec<String>,
+}
+
+/// The picture in greys. See-through areas are paper: taken as they are they turn black, and a code saved without a
+/// background could not be read back.
+fn on_paper(img: &RgbaImage) -> image::GrayImage {
+    let mut page = image::GrayImage::new(img.width(), img.height());
+    for (to, p) in page.pixels_mut().zip(img.pixels()) {
+        let [r, g, b, a] = p.0.map(u32::from);
+        let light = (r * 218 + g * 732 + b * 74) >> 10;
+        to.0[0] = ((light * a + 255 * (255 - a)) / 255) as u8;
+    }
+    page
+}
+/// The other codes in a picture: as it is, then smaller, where a large photo shows the grain of the paper.
+fn other_codes(img: &RgbaImage) -> Vec<bars::Found> {
+    let page = on_paper(img);
+    let long = page.width().max(page.height());
+    for side in [2000u32, 1100, 640] {
+        if side != 2000 && long <= side {
+            break;
+        }
+        let k = (side as f32 / long as f32).min(1.0);
+        let size = |v: u32| ((v as f32 * k).round() as u32).max(1);
+        let found = bars::read(&if k < 1.0 { image::imageops::thumbnail(&page, size(page.width()), size(page.height())) } else { page.clone() });
+        if !found.is_empty() {
+            return found;
+        }
+    }
+    Vec::new()
+}
+
+/// A name given by hand goes before the one it makes by itself.
+fn named(req: &QrGenerateRequest, made: NexusResult<(String, String)>) -> NexusResult<(String, String)> {
+    made.map(|(payload, own)| (payload, req.label.clone().filter(|l| !l.trim().is_empty()).unwrap_or(own)))
 }
 
 #[derive(Clone)]
@@ -354,6 +408,11 @@ impl QrStudioManager {
                 let lbl = req.label.clone().unwrap_or_else(|| ph.to_string());
                 Ok((payload, lbl))
             }
+            "event" => named(req, req.event.clone().unwrap_or_default().write()),
+            "sms" => named(req, req.message.clone().unwrap_or_default().sms()),
+            "whatsapp" => named(req, req.message.clone().unwrap_or_default().whatsapp()),
+            "pay" => named(req, req.pay.clone().unwrap_or_default().write()),
+            "barcode" => named(req, req.bars.clone().unwrap_or_default().write().map(|b| (b.payload, b.shown))),
             other => Err(NexusError::Validation(format!(
                 "Unsupported QR code type: {}",
                 other
@@ -548,6 +607,10 @@ impl QrStudioManager {
                 code
             });
         }
+        // The rules for bank transfers ask for exactly this much repair data (EPC069-12).
+        if payload.starts_with("BCD\n") {
+            return QrCode::with_error_correction_level(data, EcLevel::M).map_err(|_| too_long());
+        }
         let base = [EcLevel::M, EcLevel::L]
             .into_iter()
             .find_map(|l| QrCode::with_error_correction_level(data, l).ok())
@@ -736,14 +799,7 @@ impl QrStudioManager {
     /// that draws the codes look at it: the one used by most phones finds
     /// tilted, uneven and rounded codes, the other one fills its gaps.
     pub fn decode_all_rgba(img: &RgbaImage) -> Vec<String> {
-        // See-through areas are paper. Taken as they are they turn black, and
-        // a code saved without a background could not be read back.
-        let mut page = image::GrayImage::new(img.width(), img.height());
-        for (to, p) in page.pixels_mut().zip(img.pixels()) {
-            let [r, g, b, a] = p.0.map(u32::from);
-            let light = (r * 218 + g * 732 + b * 74) >> 10;
-            to.0[0] = ((light * a + 255 * (255 - a)) / 255) as u8;
-        }
+        let mut page = on_paper(img);
         let mut out: Vec<String> = Vec::new();
         let mut add = |text: String| {
             if !text.is_empty() && !out.contains(&text) {
@@ -826,25 +882,32 @@ impl QrStudioManager {
         };
 
         let size_px = req.size_px.unwrap_or(512);
-        let (rgba, svg_markup, obstruction_pct) = Self::render_qr_png_and_svg(
-            &payload,
-            fg,
-            bg,
-            req.style.as_str(),
-            size_px,
-            req.logo_data_url.as_deref(),
-            &QrRenderOptions {
-                quiet_zone: quiet_zone as usize,
-                gradient_to,
-                transparent_bg: req.transparent_bg.unwrap_or(false),
-                logo_scale_pct,
-                logo_pad_units,
-            },
-        )?;
+        let bars = req.bars.as_ref().filter(|_| req.qr_type == "barcode");
+        let (rgba, svg_markup, obstruction_pct) = if let Some(b) = bars {
+            let paper = (!req.transparent_bg.unwrap_or(false)).then_some(req.bg_color.as_str());
+            let (svg, ..) = b.write()?.draw(b.words, &req.fg_color, paper, size_px.clamp(256, 4096));
+            (crate::pictures::draw_as_large_as_it_says(&svg)?, svg, 0.0)
+        } else {
+            Self::render_qr_png_and_svg(
+                &payload,
+                fg,
+                bg,
+                req.style.as_str(),
+                size_px,
+                req.logo_data_url.as_deref(),
+                &QrRenderOptions {
+                    quiet_zone: quiet_zone as usize,
+                    gradient_to,
+                    transparent_bg: req.transparent_bg.unwrap_or(false),
+                    logo_scale_pct,
+                    logo_pad_units,
+                },
+            )?
+        };
 
         // Pre-export verification using real rqrr decoder
         let width_px = rgba.width();
-        let decoded = Self::decode_rgba_image(&rgba);
+        let decoded = if bars.is_some() { bars::read(&on_paper(&rgba)).into_iter().next().map(|f| f.text) } else { Self::decode_rgba_image(&rgba) };
         let verified_scannable = decoded.as_deref() == Some(payload.as_str());
 
         let mut png_bytes = Vec::new();
@@ -885,6 +948,11 @@ impl QrStudioManager {
         if req.transparent_bg.unwrap_or(false) {
             notes.push("Without a background the code needs a light surface behind it.".into());
         }
+        // The scanner of a till shines red: what is red to us is white to it.
+        let red_bars = bars.is_some() && fg[0] > 130 && fg[1] < 130 && fg[2] < 130;
+        if red_bars {
+            notes.push("Many scanners shine red light and do not see red bars. Black, blue or green work.".into());
+        }
         // NEXUS reads these, many phones do not.
         let light_on_dark = Self::relative_luminance(fg) > Self::relative_luminance(bg);
         if light_on_dark {
@@ -899,6 +967,7 @@ impl QrStudioManager {
             // and therefore fully compliant — it degrades nothing.
             status: if verified_scannable {
                 if contrast < 3.0
+                    || red_bars
                     || light_on_dark
                     || logo_obstruction.map(|p| p > 12.0).unwrap_or(false)
                     || req.transparent_bg.unwrap_or(false)
@@ -974,7 +1043,7 @@ impl QrStudioManager {
 
     /// Opens a saved file again and reads the code in it: the picture, the
     /// drawing, or the picture inside the PDF.
-    pub fn verify_exported_file(path: &Path, format: &str, expected: &str) -> QrExportVerification {
+    pub fn verify_exported_file(path: &Path, format: &str, expected: &str, bars: bool) -> QrExportVerification {
         let picture = match format {
             "png" => image::open(path).ok(),
             "svg" => crate::pictures::draw_svg(path).ok(),
@@ -982,9 +1051,8 @@ impl QrStudioManager {
             _ => None,
         };
         let right = picture.is_some_and(|p| {
-            Self::decode_all_rgba(&p.to_rgba8())
-                .iter()
-                .any(|c| c == expected)
+            let p = p.to_rgba8();
+            if bars { other_codes(&p).iter().any(|c| c.text == expected) } else { Self::decode_all_rgba(&p).iter().any(|c| c == expected) }
         });
         QrExportVerification {
             status: if right { "verified" } else { "failed" }.into(),
@@ -1016,7 +1084,7 @@ impl QrStudioManager {
             .collect();
         let words: Vec<&str> = clean.split_whitespace().collect();
         let short: String = words.join(" ").chars().take(60).collect();
-        Ok(format!("QR {}", short.trim_end_matches(['.', ' ']))
+        Ok(format!("{} {}", if req.qr_type == "barcode" { "Barcode" } else { "QR" }, short.trim_end_matches(['.', ' ']))
             .trim_end()
             .to_string())
     }
@@ -1069,7 +1137,7 @@ impl QrStudioManager {
             let (payload, label) = Self::build_payload(&req)?;
             self.remember(&req, &payload, &label, &made.safety.status)?;
         }
-        let verification = Self::verify_exported_file(output_path, format, &made.payload);
+        let verification = Self::verify_exported_file(output_path, format, &made.payload, req.qr_type == "barcode");
         Ok((output_path.to_string_lossy().into_owned(), verification))
     }
 
@@ -1082,18 +1150,28 @@ impl QrStudioManager {
             })?
             .to_rgba8();
 
-        let all = Self::decode_all_rgba(&img);
+        let mut all = Self::decode_all_rgba(&img);
+        // A shelf, a parcel or a ticket shows bars, and sometimes both.
+        let others = other_codes(&img);
+        let bar = others.first().cloned().filter(|_| all.is_empty());
+        all.extend(others.into_iter().map(|f| f.text));
         let payload = all.first().cloned().ok_or_else(|| {
             NexusError::NotFound("There is no readable code in this picture.".into())
         })?;
 
-        let qr_type = Self::infer_payload_type(&payload);
-        let safety = Self::evaluate_safety(&payload);
+        let mut safety = Self::evaluate_safety(&payload);
+        let qr_type = if let Some(b) = &bar && !matches!(b.format, "PDF417" | "Aztec" | "Data Matrix") { "barcode".into() } else { Self::infer_payload_type(&payload) };
+        if qr_type == "pay" {
+            safety.status = "caution".into();
+            safety.warnings.push("Money goes to whoever this code names. Compare the name and the IBAN with what you were told, not with what is printed beside it.".into());
+        }
         Ok(QrScanResult {
-            payload,
             qr_type,
             safety,
             all_payloads: all,
+            format: bar.as_ref().map_or("QR code", |b| b.format).into(),
+            facts: bar.as_ref().map(bars::facts).unwrap_or_default(),
+            payload,
         })
     }
 
@@ -1115,6 +1193,14 @@ impl QrStudioManager {
             "phone"
         } else if upper.starts_with("GEO:") {
             "geo"
+        } else if upper.contains("BEGIN:VEVENT") {
+            "event"
+        } else if upper.starts_with("SMSTO:") || upper.starts_with("SMS:") {
+            "sms"
+        } else if ["https://wa.me/", "https://api.whatsapp.com/send"].iter().any(|w| p.starts_with(w)) {
+            "whatsapp"
+        } else if p.starts_with("BCD\n") || p.starts_with("BCD\r\n") {
+            "pay"
         } else if p.starts_with("http://") || p.starts_with("https://") {
             "url"
         } else {
@@ -1265,10 +1351,14 @@ fn a4_sheet(picture: &image::RgbImage, caption: &str) -> NexusResult<Vec<u8>> {
         let _ = s.compress();
         doc.add_object(s)
     };
-    let bottom = (H - SIDE) / 2.0 + 30.0;
-    let left = (W - SIDE) / 2.0;
+    // Bars are wide and low: they keep their shape.
+    let (pw, ph) = (picture.width() as f32, picture.height() as f32);
+    let k = SIDE / pw.max(ph);
+    let (w, h) = (pw * k, ph * k);
+    let bottom = (H - h) / 2.0 + 30.0;
+    let left = (W - w) / 2.0;
     let mut things = dictionary! { "Code" => add(&mut doc, picture) };
-    let mut ops = format!("q {SIDE} 0 0 {SIDE} {left} {bottom} cm /Code Do Q\n").into_bytes();
+    let mut ops = format!("q {w} 0 0 {h} {left} {bottom} cm /Code Do Q\n").into_bytes();
 
     let mut words: String = caption.split_whitespace().collect::<Vec<_>>().join(" ");
     if words.chars().count() > 90 {
@@ -1323,16 +1413,14 @@ fn a4_sheet(picture: &image::RgbImage, caption: &str) -> NexusResult<Vec<u8>> {
     Ok(out)
 }
 
-/// The square picture in a PDF written by `a4_sheet`.
+/// The picture of the code in a PDF written by `a4_sheet`: the one the page calls "Code".
 fn picture_in_pdf(path: &Path) -> Option<image::DynamicImage> {
     let doc = lopdf::Document::load(path).ok()?;
-    let found = doc.objects.values().find_map(|o| {
+    let code = doc.objects.values().find_map(|o| o.as_dict().ok()?.get(b"Resources").ok()?.as_dict().ok()?.get(b"XObject").ok()?.as_dict().ok()?.get(b"Code").ok()?.as_reference().ok())?;
+    let found = doc.objects.get(&code).and_then(|o| {
         let s = o.as_stream().ok()?;
         let side = |k: &[u8]| s.dict.get(k).ok()?.as_i64().ok();
         let (w, h) = (side(b"Width")?, side(b"Height")?);
-        if w != h {
-            return None;
-        }
         // The reader refuses to unpack anything that calls itself a picture.
         let mut plain = s.clone();
         plain.dict.remove(b"Subtype");
@@ -1383,6 +1471,10 @@ mod tests {
             logo_scale_pct: None,
             logo_padding_units: None,
             transparent_bg: None,
+            event: None,
+            message: None,
+            pay: None,
+            bars: None,
         }
     }
 

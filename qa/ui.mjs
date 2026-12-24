@@ -77,6 +77,17 @@ const vaultGroup = async (p, n) => { const b = p.locator('.vt-back:visible'); if
 /** A folder with made-up files of every kind, to be tidied. */
 const messy = () => { const d = `${process.cwd()}/ui-folder/Downloads`; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(`${d}/Pictures`, { recursive: true }); for (const [i, n] of ['IMG-20260512-WA0001.jpg', 'IMG-20260512-WA0002.jpg', 'Screenshot 2026-12-20 at 18.22.01.png', 'tramonto_sul_molo (1).JPG', 'Appunti di logistica.docx', 'Orario definitivo - copia.pdf', 'verifica_storia.pdf', 'Bilancio 2026.xlsx', 'Canzone preferita.mp3', 'Lezione registrata.mp4', 'Setup_7.2.1.exe', 'progetto.zip', 'modello supporto.stl', 'note', 'film.mkv.crdownload'].entries()) { fs.writeFileSync(`${d}/${n}`, 'x'.repeat(3000 * (i + 1))); fs.utimesSync(`${d}/${n}`, new Date(2026, i % 12, 4 + i), new Date(2026, i % 12, 4 + i)); } return d; };
 const PARTS = {
+  qr: {
+    event: async (p) => { await p.getByTestId('qr-type-event').click(); await p.getByTestId('qr-event-title').fill('Festa di fine anno'); await p.getByTestId('qr-event-start').fill('2027-06-05T18:30'); await p.getByTestId('qr-event-place').fill('Lido di Classe'); await p.waitForTimeout(500); },
+    message: async (p) => { await p.getByTestId('qr-type-sms').click(); await p.getByTestId('qr-by-whatsapp').click(); await p.getByTestId('qr-message-to').fill('+39 333 1234567'); await p.getByTestId('qr-message-text').fill('Ciao, vorrei prenotare per due.'); await p.waitForTimeout(500); },
+    transfer: async (p) => { await p.getByTestId('qr-type-pay').click(); await p.getByTestId('qr-pay-name').fill('Associazione Vela'); await p.getByTestId('qr-pay-iban').fill('IT60X0542811101000000123456'); await p.getByTestId('qr-pay-amount').fill('12,50'); await p.getByTestId('qr-pay-reason').fill('Gita scolastica'); await p.waitForTimeout(500); },
+    bars: async (p) => { await p.getByTestId('qr-type-barcode').click(); await p.getByTestId('qr-bar-kind').selectOption('ean13'); await p.getByTestId('qr-bar-value').fill('800123456789'); await p.waitForTimeout(500); },
+    wrong: async (p) => { await p.getByTestId('qr-bar-value').fill('8001234567891'); await p.waitForTimeout(500); },
+    many: async (p) => { await p.getByTestId('qr-tab-many').click(); await p.getByTestId('qr-many-text').fill(Array.from({ length: 30 }, (_, i) => `https://example.com/aula/${i + 1}; Aula ${i + 1}`).join('\n')); await p.waitForTimeout(900); },
+    shelves: async (p) => { await p.getByTestId('qr-many-what-barcode').click(); await p.getByTestId('qr-many-count').click(); await p.getByTestId('qr-many-pattern').fill('{A..C}-{01..10}'); await p.getByTestId('qr-many-paper').selectOption('21'); await p.waitForTimeout(900); },
+    pictures: async (p) => { await p.getByTestId('qr-many-png').click(); await p.waitForTimeout(500); },
+    read: async (p) => { await p.getByTestId('qr-tab-scan').click(); await p.getByTestId('qr-scan-file-input').setInputFiles('fixtures/codes/ean.png'); await p.getByTestId('qr-scan-result').waitFor(); },
+  },
   transfers: {
     many: async (p) => { await p.getByTestId('transfers-file').setInputFiles(['fixtures/photo.jpg', 'fixtures/ocr-page.png']); await p.getByTestId('transfers-lock').click({ force: true }); await p.getByTestId('transfers-password').fill('Mare-Luna-Forno-Vela7'); },
     ticket: async (p) => { await p.getByTestId('transfers-actions').nth(2).click(); await p.getByRole('menuitem', { name: 'Show QR' }).click(); await p.getByTestId('transfers-qr').waitFor(); },
