@@ -1,0 +1,20 @@
+# A key, from the site to the code
+  ok   no codes yet, no group for them 
+  ok   it says which site could ask for one 
+  ok   a code is not a key, and it says where the key is 
+  ok   and is not saved 
+  ok   the letters give the code the site asks for 
+  ok   it stands with the entry 
+  ok   and is copied 
+  ok   after the password the code is offered 
+  ok   and is one press away 
+  ok   C copies the password 
+  ok   U the user name 
+  ok   K the code 
+  ok   and the right button has them all 
+# From pictures and from Google Authenticator
+  FAIL the picture of a QR code gives name and user, too 
+  ok   eight numbers, SHA-256, every minute 
+  FAIL the test stopped: TimeoutError: locator.waitFor: Timeout 30000ms exceeded. Call log:   - waiting for getByTestId('vault-save-item-btn') to be detached     63 × locator resolved to visible <button tabindex="0" type="submit" data-size="md" data-variant="primary" data-testid="vault-save-item-btn" class="nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:opacity-45 disabled:pointer-events-none px-4 py-2 text-sm rounded-xl gap-2 accent-glow-btn font-semibold ">…</button> 
+  ok   nothing wrong in the console 
+15 ok, 2 failed

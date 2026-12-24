@@ -1,0 +1,37 @@
+# A list
+  ok   five channels 
+# It plays
+  ok   an HLS channel 
+  ok   with what is on now 
+  ok   a raw stream, that the page alone cannot play 
+  ok   MPEG-2 and AC-3, as older channels send 
+  ok   one line to the provider, not two 
+  ok   a channel that is not there says so 
+  ok   and the line of the one before is closed 
+# The next channel, sound, keys
+  ok   one button to the next channel 
+  ok   and a key back 
+  ok   M takes the sound away 
+# Two beside each other
+  ok   both play 
+  ok   the new one has the sound 
+  ok   a click gives it to the other 
+# Over the other tools
+  ok   it goes on in a small window 
+  ok   the one without sound rests 
+  ok   thrown into a corner it stays there 
+  ok   and back on its page both play again 
+  ok   one is taken away 
+# Off by itself
+  ok   the island counts down 
+# Recording
+  ok   the time runs 
+  ok   a film with the name of the programme 
+  ok   a line that breaks is taken up again, and it is said 
+  ok   a channel that is not there ends with the reason 
+  ok   the next programme is planned 
+  ok   and begins by itself 
+  ok   stopped from the list 
+  ok   and can be watched 
+  ok   nothing wrong in the console 
+29 ok, 0 failed

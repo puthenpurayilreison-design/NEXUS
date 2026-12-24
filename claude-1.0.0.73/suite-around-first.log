@@ -1,0 +1,42 @@
+ok   a link pasted anywhere is asked about
+ok   with its site as a name
+ok   and becomes a code
+ok   a pasted picture goes to the editor
+ok   words go to NEXUS AI, and are not sent
+ok   in a field a paste is only a paste
+ok   a page that takes files keeps doing it
+ok   words copied elsewhere are not offered
+ok   nor what a password manager marks
+ok   a link is offered
+ok   and one click puts it in the Download Manager
+ok   the same link is not offered twice
+ok   copied files are offered by name
+ok   and open the same question
+ok   a copied picture too
+ok   switched off, nobody looks
+ok   the keys open the search
+ok   pressed again they send NEXUS away
+ok   switched on in Settings
+ok   keys of every program are refused
+ok   others are taken (Ctrl+Shift+F9)
+ok   the engine refuses them, too
+ok   nothing runs: the moon is not there
+ok   chosen while a download runs
+ok   it waits for the end
+FAIL then the minute stands in the island
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByRole('button', { name: 'Not now' }).first()
+
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/around.mjs:148:58 {
+  log: [
+    "  - waiting for getByRole('button', { name: 'Not now' }).first()"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0

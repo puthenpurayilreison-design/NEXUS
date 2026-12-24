@@ -1,0 +1,37 @@
+ok   an archive is proposed to be unpacked
+ok   what is in it is told before (ZIP gita.zip 14.9 KB, ZIP, 43 files, 40.8 KB when it is out)
+FAIL it opens inside its only folder
+ok   the folder keeps its name (/tmp/nx-unpack-RhaOf9/out/Unpacked/Gita al mare)
+ok   and everything is the same, byte by byte
+ok   the row says how many (Gita al mare 43 files, 40.8 KB Open)
+ok   no half thing is left beside it
+ok   one file found by its name and chosen
+ok   its folder shows that something in it is chosen
+ok   two files come out with what sets them apart (/tmp/nx-unpack-RhaOf9/out/Unpacked/gita: alba/due è.txt,uno.jpg)
+ok   a whole folder of a TAR.XZ
+ok   comes out as it is, with its name (42 files /tmp/nx-unpack-RhaOf9/out/Unpacked/foto)
+ok   one file alone needs no folder
+ok   loose files get the name of the archive, without what a Mac leaves (["a.txt","b/c.txt"])
+ok   a locked one asks for its password
+ok   a wrong one is told
+ok   the right one opens it
+ok   and it comes out (2 files)
+ok   its password is written nowhere
+ok   again, without the password, it says so (This archive is protected with a password.)
+ok   several at once: each tells its own (ZIP rotto.zip 88.2 KB, ZIP, 3 files, 87.9 KB when it is out | ZIP trappola.zip This archive tries to write outside its own folder. It was not opened. | RAR nota.rar This is not an archive NEXUS can open. | ZIP solo.zip 14.8 KB, ZIP, 1 file, 14.6 KB when it is out)
+ok   what is no archive is told, too (RAR nota.rar This is not an archive NEXUS can open.)
+ok   only the good ones are counted
+ok   a damaged file does not take the others with it (2 files. Damaged and left out: cattivo.bin)
+ok   and the page says it
+ok   the same name again gets a number
+ok   nothing was written outside
+ok   the bad ones wait on the bench
+ok   a folder goes to the recycle bin
+ok   the archive is where it was
+ok   a finished download offers it, and brings it here
+ok   it is opened where it lies ("completed")
+ok   and the download is still there
+ok   let go anywhere, unpacking is the first thing proposed (What to do with it?  sparsi.zip, 309 B  Unpack it Compressor Send with a link Transfers To a phone nearby Transfers Lock)
+ok   no error in the page
+
+34 ok, 1 failed

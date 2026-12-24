@@ -1,0 +1,39 @@
+mail
+  ok an address of the stand-in
+  ok copied
+  ok with another tool open the code comes into the island
+    after 5.3 s
+  ok from whom, and what to do
+  ok one click copies it
+  ok the first address is still looked at, though another one is open now
+  ok "Open the mail" goes to that address and that mail
+  ok the list says what each address was used for
+  ok both switches are kept
+  ok copied by itself
+  ok and told by the system, once
+  ok nobody hears of the same mail twice
+  ok two addresses are looked at 4 times in 11 seconds, not more
+  ok after a service that did not answer it goes on
+  ok the address as a code for the phone
+a public number
+  ok it waits, and says for whom and until when
+  ok a code for somebody else is not mine
+  ok mine comes into the island from another tool
+  ok and stands on the page of the number
+  ok copied with a click
+  ok "Not mine" looks for the next one, not for the same
+  ok stopped is stopped
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('tempnumber-found-done').first()
+
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/codes.mjs:52:295 {
+  log: [ "  - waiting for getByTestId('tempnumber-found-done').first()" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0

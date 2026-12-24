@@ -1,0 +1,62 @@
+# One photo
+  ok   four photos on the desk, the damaged one is not 
+  ok   and it says which 
+  ok   untouched: the file is the picture on the screen 
+  ok   in full size 
+  ok   without anything about the camera 
+  ok   thirteen sliders: the file is the picture on the screen 
+  ok   with sharpness and grain: the file is the picture on the screen 
+  ok   each slider is one step back 
+  ok   and all are at zero again 
+  ok   and forward 
+  ok   a double click puts a slider back 
+  ok   then nothing is left to put back 
+# Filters
+  FAIL twelve filters and the plain photo, each with its own picture [16449,16753,16330,18812,17028,16510,15109,15853,16995,13697,17453,14819,0]
+  ok   cinema: the file is the picture on the screen 
+  ok   coal: the file is the picture on the screen 
+  ok   dawn: the file is the picture on the screen 
+  ok   a filter at 40%: the file is the picture on the screen 
+# Shape
+  ok   a square: the file is the picture on the screen 
+  ok   as large as the photo allows 
+  ok   set straight: the file is the picture on the screen 
+  ok   still a square, and inside the photo 
+  ok   and as large as before when it is turned back 
+  ok   the frame can be pulled and moved, never out of the photo 
+  ok   a free crop: the file is the picture on the screen 
+  ok   turned to the right: the file is the picture on the screen 
+  ok   turned, mirrored and set straight: the file is the picture on the screen 
+# Other files
+  ok   a photo the camera says is turned: the file is the picture on the screen 
+  ok   upright 
+  ok   the camera stays only when asked 
+  ok   what is transparent stays so 
+  ok   a dark photo becomes lighter by itself 
+  ok   the original shows while the button is pressed 
+# Many
+  ok   one look on all 
+  ok   all four saved 
+  ok   in the size that was asked, none made larger 
+  ok   nothing was written over 
+# Handed on
+  ok   the photo as it is now is a layer of the poster 
+# Templates
+  ok   fifteen templates, each with its picture 
+  ok   one of them, in its own size 
+  ok   undo brings back the poster before, in the size it had 
+  ok   a photo goes into the place that waits for it 
+  ok   and can be moved inside it, or changed 
+  ok   the poster is still there after another tool 
+  ok   and after NEXUS was closed 
+# Many backgrounds
+  ok   three done one after the other, the damaged one says so 
+  ok   all saved at once 
+  ok   square, on white, with the thing in the middle 
+  ok   the brush starts from what the model made 
+  ok   it brings back what was there 
+  ok   or takes away 
+  ok   one step back at a time 
+  ok   and it is in the result 
+  ok   nothing wrong in the console 
+52 ok, 1 failed

@@ -1,0 +1,20 @@
+# File Converter
+  ok   to JPG, upright 
+  ok   it is in the list of what goes in 
+# Home
+  ok   it is a photo, and offered as one 
+# Image Editor
+  ok   Remove background shows it upright 
+  ok   a scan in TIFF opens there, too 
+  ok   it goes on a poster 
+  ok   Photo knows its size 
+# NEXUS Security
+  ok   names and faces can be hidden on it 
+# PDF Studio
+  ok   its page shows it 
+  ok   and becomes a page as high as it is 
+  ok   the scan is seen in the PDF, too 
+  ok   no copy of it is left behind 
+  ok   and what is shown lies where NEXUS clears up 
+  ok   nothing wrong in the console 
+14 ok, 0 failed

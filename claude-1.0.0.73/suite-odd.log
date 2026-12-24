@@ -1,0 +1,27 @@
+# The engine
+  ok   converter: mezza.jpg to png 
+  ok   converter: icona.ico to png 
+  ok   converter: mossa.png to jpg 
+  ok   converter: testo.png to jpg 
+  ok   converter: foto to jpg 
+  ok   converter: buono.pdf to txt 
+  ok   converter: mezzo.pdf to txt 
+  ok   converter: finto.pdf to txt 
+  ok   converter: rotto.zip to tar 
+  ok   converter: città.txt to csv 
+  ok   letters of old Windows 
+  ok   compressor: mezza.jpg 
+  ok   compressor: mossa.png 
+  ok   compressor: vuota.jpg 
+  ok   compressor: finto.pdf 
+# The pages
+  ok   background: a file that is no picture 
+  ok   and no empty frame stays 
+  ok   poster: a file that is no picture 
+  ok   and no layer of it 
+  ok   hide: the page keeps its size, turned as it is seen 
+  ok   hide: no words are left under the picture 
+  ok   hide: no second copy in PDF Studio 
+  ok   no errors 
+
+23 ok, 0 failed
