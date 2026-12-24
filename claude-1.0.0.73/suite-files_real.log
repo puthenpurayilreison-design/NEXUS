@@ -1,0 +1,17 @@
+    window still after 9 frames in 972 ms
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('[data-testid="home-intake-converter-0"]')
+
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/files_real.mjs:72:252 {
+  log: [
+    `  - waiting for locator('[data-testid="home-intake-converter-0"]')`
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0

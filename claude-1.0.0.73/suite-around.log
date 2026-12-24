@@ -1,0 +1,52 @@
+ok   a link pasted anywhere is asked about
+ok   with its site as a name
+ok   and becomes a code
+ok   a pasted picture goes to the editor
+ok   words go to NEXUS AI, and are not sent
+ok   in a field a paste is only a paste
+ok   a page that takes files keeps doing it
+ok   words copied elsewhere are not offered
+ok   nor what a password manager marks
+ok   a link is offered
+ok   and one click puts it in the Download Manager
+ok   the same link is not offered twice
+ok   copied files are offered by name
+ok   and open the same question
+ok   a copied picture too
+ok   switched off, nobody looks
+ok   the keys open the search
+ok   pressed again they send NEXUS away
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.check: Clicking the checkbox did not change its state
+Call log:
+  - waiting for getByTestId('settings-hotkey-on')
+    - locator resolved to <input disabled id="_r_1k_" role="switch" type="checkbox" data-testid="settings-hotkey-on"/>
+  - attempting click action
+    - scrolling into view if needed
+    - done scrolling
+    - forcing action
+    - performing click action
+    - click action done
+    - waiting for scheduled navigations to finish
+    - navigations have finished
+
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/around.mjs:123:43 {
+  log: [
+    "  - waiting for getByTestId('settings-hotkey-on')",
+    '    - locator resolved to <input disabled id="_r_1k_" role="switch" type="checkbox" data-testid="settings-hotkey-on"/>',
+    '  - attempting click action',
+    '    - scrolling into view if needed',
+    '    - done scrolling',
+    '    - forcing action',
+    '    - performing click action',
+    '    - click action done',
+    '    - waiting for scheduled navigations to finish',
+    '    - navigations have finished'
+  ],
+  name: 'Error'
+}
+
+Node.js v24.24.0

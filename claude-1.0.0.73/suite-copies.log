@@ -1,0 +1,31 @@
+ok   a short password is refused
+ok   two different ones, too
+ok   a copy is made and read again (Made and read again: 471.7 KB, 1 file.)
+ok   it is where it was wanted (NEXUS copy runnervmee2he 2026-12-24 15.46.nxsafe)
+ok   nothing in it can be read
+ok   it is in the list
+ok   a wrong password is said
+ok   it shows what is in it and what is here (Made December 24, 2026 at 03:46 PM on runnervmee2he, with NEXUS 1.0.0.73. What In the copy Here now Countdowns 2 3 Things in the vault 1 1 NEXUS close)
+ok   nothing has changed yet
+ok   NEXUS says that it starts again
+ok   and it does, by itself (7509 then 7698)
+ok   the countdowns of then are back (Esame,Mare)
+ok   and the look of then
+ok   the page comes back, too, with what it remembered
+ok   the vault opens with its own password
+ok   it is told
+ok   back to what was here before (Ancora dopo,Dopo la copia,Esame)
+ok   nothing was thrown away
+ok   without a password it asks for one
+ok   every day from now on
+ok   the password is in no list
+ok   on another computer everything is there (Esame,Mare)
+ok   its vault, too
+ok   its folders are the ones of that computer (/tmp/nx-copies-6iqTcs/data-4335/Converted)
+ok   a file that is no copy is refused
+ok   a copy let go anywhere is brought to Settings, and asks for its password
+ok   and it opens
+ok   nothing else of the computer is read
+ok   no error in the pages
+
+29 ok, 0 failed

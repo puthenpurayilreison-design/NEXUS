@@ -1,0 +1,76 @@
+-- the Home of before
+FAIL the widgets of the version before are all there
+FAIL in the same place, on twice as many columns (0, 6)
+  ok the art stays at the right (8, 4)
+  ok nothing on anything 
+  ok it shows the nearest event by itself
+  ok a nearer one takes its place at once
+  ok the wheel goes on to the one after it
+-- a page to begin with, and everything in order
+  ok the everyday page has its ten widgets 
+  ok a mess, made on purpose (65% empty)
+  ok one press, and there is no hole left (0.0%)
+  ok nothing on anything 
+  ok pressed again, it stays as it is
+  ok the way “used”: in order, too (0.0% empty) 
+  ok the way “small”: in order, too (0.0% empty) 
+  ok the way “topic”: in order, too (0.0% empty) 
+  ok undo goes back, step by step, to the mess
+-- the gallery
+  ok the widgets about time are shown, with their real look
+  ok a word finds one
+  ok added in the size that was chosen
+  ok in a free place 
+  ok a block that is there already cannot be added twice
+  ok pulled out of the gallery, it lies where it was let go (1, 2)
+  ok and the others made room 
+  ok Escape closes the gallery first, and the arranging goes on
+-- in the hand
+  ok holding one lifts it, and all the others shake, the blocks of NEXUS too (12,11)
+  ok the page stays under the finger (282 332)
+  ok its next place is shown
+  ok moved (6, 8 → 2, 8)
+  ok the others made room 
+  ok Escape in the middle of it puts it back
+-- any size
+  ok the lower edge makes it higher (8 → 13)
+  ok and that is its size from now on
+  ok the right edge makes it wider (2 → 4)
+  ok there was room, or it was made 
+  ok it does not get smaller than what can be read (2 × 5)
+  ok a block of NEXUS is never lower than what is in it (517,530)
+  ok a tap on the corner is the next size (2×8 → 4×8)
+-- with the keys
+  ok an arrow moves it (2,8 → 2,12)
+  ok Shift with an arrow changes its size (4 → 5)
+  ok Ctrl+Z takes it back
+  ok Ctrl+Y does it again
+  ok Delete takes it away
+  ok and Ctrl+Z brings it back
+  ok what happened is said for who does not see it
+-- what each one can be told
+  ok the ring counts to what was chosen
+  ok the clock has hands
+  ok of another city
+  ok the note is yellow
+  ok and has the size of the panel
+  ok two cities with this name
+  ok the weather of the city that was chosen
+FAIL only its coordinates were sent (?latitude=1.00&longitude=1.00&current=te…)
+  ok and when the service says nonsense, the widget says so
+FAIL the gallery does not lie on what it has just brought
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('widget-inspector') to be visible
+
+    at options (/home/runner/work/NEXUS/NEXUS/.run/qa/widgets.mjs:92:185)
+    at async file:///home/runner/work/NEXUS/NEXUS/.run/qa/widgets.mjs:101:1 {
+  log: [ "  - waiting for getByTestId('widget-inspector') to be visible" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0

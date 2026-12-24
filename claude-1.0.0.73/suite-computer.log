@@ -1,0 +1,21 @@
+# The line
+  ok   it says whom it talks to, before 
+  ok   and asked nobody by itself 
+  ok   the curve grows while it fetches 
+  ok   it goes on while another tool is open 
+  ok   then it sends 
+  ok   as fast as the line is 
+  ok   and as quick to answer 
+  ok   in words of every day 
+  ok   with the time a game takes 
+  ok   stopped, it keeps no half result 
+  ok   a poor line, with little data 
+  ok   is called poor 
+  ok   both are kept to compare 
+  ok   one can go 
+  ok   too many tests: it says so 
+# A program
+  FAIL a busy program is in the list 
+  FAIL the test stopped: TimeoutError: locator.click: Timeout 30000ms exceeded. Call log:   - waiting for locator('.pc-live-list button').filter({ hasText: 'nxconta' }) 
+  ok   nothing wrong in the console 
+16 ok, 2 failed

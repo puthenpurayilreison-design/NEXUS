@@ -1,0 +1,39 @@
+ok   an archive is proposed to be unpacked
+ok   what is in it is told before (ZIP gita.zip 14.9 KB, ZIP, 43 files, 40.8 KB when it is out)
+FAIL it opens inside its only folder
+ok   the folder keeps its name (/tmp/nx-unpack-JrU4bA/out/Unpacked/Gita al mare)
+ok   and everything is the same, byte by byte
+ok   the row says how many (Gita al mare 43 files, 40.8 KB Open)
+ok   no half thing is left beside it
+ok   one file found by its name and chosen
+ok   its folder shows that something in it is chosen
+ok   two files come out with what sets them apart (/tmp/nx-unpack-JrU4bA/out/Unpacked/gita: alba/due è.txt,uno.jpg)
+ok   a whole folder of a TAR.XZ
+ok   comes out as it is, with its name (42 files /tmp/nx-unpack-JrU4bA/out/Unpacked/foto)
+ok   one file alone needs no folder
+ok   loose files get the name of the archive, without what a Mac leaves (["a.txt","b/c.txt"])
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByRole('button', { name: 'Remove all' })
+    - locator resolved to <button tabindex="0" type="button" data-size="sm" data-variant="ghost" class="nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:opacity-45 disabled:pointer-events-none px-3 py-1.5 text-xs rounded-xl gap-1.5 bg-transparent glass-hover text-[var(--text-secondary)] hover:text-[var(--text-primary)] ">…</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+
+    at bring (/home/runner/work/NEXUS/NEXUS/.run/qa/unpack.mjs:46:156)
+    at async file:///home/runner/work/NEXUS/NEXUS/.run/qa/unpack.mjs:93:1 {
+  log: [
+    "  - waiting for getByRole('button', { name: 'Remove all' })",
+    '    - locator resolved to <button tabindex="0" type="button" data-size="sm" data-variant="ghost" class="nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:opacity-45 disabled:pointer-events-none px-3 py-1.5 text-xs rounded-xl gap-1.5 bg-transparent glass-hover text-[var(--text-secondary)] hover:text-[var(--text-primary)] ">…</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '  - element was detached from the DOM, retrying'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0

@@ -1,0 +1,42 @@
+  ok nothing is there before the user writes it
+  ok age reckoned from the year: 29
+  ok five kinds by hand
+  ok the way back is kept
+  ok a name of blanks is refused, the form stays
+  ok a line with a date is understood
+  ok Enter adds it
+  ok N makes a new one, / searches
+  ok found with Ctrl+K and opened large
+  ok the next one in Home opens it
+  ok the days of the school year are ready to choose
+  ok the next break comes every day of school
+  ok a wrong key is told
+  ok the key never comes back to the page
+  ok films that come out next, without the old ones
+  ok two films with the same name and one without a date
+  ok a date still to come is filled in
+  ok too many questions, nonsense and nothing found are told
+  ok poster, wide picture and director are kept here
+  ok own picture, and a broken one changes nothing
+  ok the seconds go
+  ok and are right to the second
+  ok a second does not draw the page again
+  ok pinned first
+  ok own order
+  ok moved with the mouse
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: duplicated
+    at ok (file:///home/runner/work/NEXUS/NEXUS/.run/qa/count.mjs:9:31)
+    at file:///home/runner/work/NEXUS/NEXUS/.run/qa/count.mjs:199:3 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.24.0
