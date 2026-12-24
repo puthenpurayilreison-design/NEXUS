@@ -8,13 +8,17 @@ struct Home {
     _dir: tempfile::TempDir,
     data: PathBuf,
     out: PathBuf,
+    /// On Windows the keys of every test lie in the same drawer of the system: one test after the other.
+    _alone: MutexGuard<'static, ()>,
 }
+static ONE: Mutex<()> = Mutex::new(());
 
 fn home() -> Home {
+    let alone = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let dir = tempfile::tempdir().unwrap();
     let (data, out) = (dir.path().join("NEXUS"), dir.path().join("Copies on a stick"));
     std::fs::create_dir_all(&data).unwrap();
-    Home { data, out, _dir: dir }
+    Home { data, out, _dir: dir, _alone: alone }
 }
 
 impl Home {
@@ -309,7 +313,7 @@ fn by_itself_when_it_is_time_and_only_the_newest_stay() {
     ago(9);
     assert_eq!(c.state().unwrap()["late"], true);
     // The stick is not there: nothing happens, and nothing is made somewhere else.
-    c.settings.change(&json!({ "backup_dir": "/proc/nowhere/copies" })).unwrap();
+    c.settings.change(&json!({ "backup_dir": if cfg!(windows) { r"Q:\nowhere\copies" } else { "/proc/nowhere/copies" } })).unwrap();
     assert!(!c.when_due().unwrap());
     c.every("never", 2, None).unwrap();
     assert!(!c.keyring.has_secret(PASSWORD), "the password goes with the habit");
@@ -331,7 +335,7 @@ fn folders_find_their_place_on_another_computer() {
     let new = d.path().to_string_lossy().into_owned();
     let roofs = [("C:\\Users\\Old\\AppData\\Local\\NEXUS", new.as_str()), ("C:\\Users\\Old", "/home/new")];
     assert_eq!(place_here("C:\\Users\\Old\\AppData\\Local\\NEXUS\\Converted", &roofs, "x"), d.path().join("Converted").to_string_lossy());
-    assert_eq!(place_here("C:/Users/Old/Downloads/NEXUS", &roofs, "x"), "/home/new/Downloads/NEXUS");
+    assert_eq!(place_here("C:/Users/Old/Downloads/NEXUS", &roofs, "x").replace('\\', "/"), "/home/new/Downloads/NEXUS");
     assert_eq!(place_here("C:\\Users\\Older\\Downloads", &roofs, "mine"), "mine", "a name that only begins the same is somebody else");
     let there = d.path().join("elsewhere").to_string_lossy().into_owned();
     assert_eq!(place_here(&there, &roofs, "mine"), there);

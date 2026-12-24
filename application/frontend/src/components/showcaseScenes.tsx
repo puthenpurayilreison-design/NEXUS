@@ -180,6 +180,21 @@ export const FolderScene = () => (
   </Stage>
 );
 
+/** The same folder with its zip pulled down: what was packed comes out. */
+export const UnpackScene = () => (
+  <Stage>
+    <g transform={at(120, 78)}>
+      <path className="sc-folder-back" d="M-54 -28h34l9 9h65a6 6 0 0 1 6 6v49a6 6 0 0 1 -6 6h-108a6 6 0 0 1 -6 -6v-58a6 6 0 0 1 6 -6z" />
+      <g className="sc-a sc-rise" style={d(260)}><g transform={at(-35, -27, -12)}><Page tone={BLUE} w={36} h={48} lines={2} /></g></g>
+      <g className="sc-a sc-rise" style={d(560)}><g transform={at(36, -26, 12)}><Page tone={PINK} w={36} h={48} lines={2} /></g></g>
+      <g className="sc-a sc-rise" style={d(410)}><g transform={at(0, -38, -2)}><Photo id="unp" w={48} h={38} warm /></g></g>
+      <path className="sc-folder" d="M-60 -6h42l18 23l18 -23h42v42a6 6 0 0 1 -6 6h-108a6 6 0 0 1 -6 -6z" />
+      <path className="sc-zip" d="M0 17V42" pathLength="25" />
+      <g className="sc-a sc-pop" style={d(80)}><rect x="-6" y="12" width="12" height="15" rx="4" fill="#fff" /><circle cy="21" r="2.4" fill={AMBER} /></g>
+    </g>
+  </Stage>
+);
+
 /* ---- Converter ---- */
 export const Turn: React.FC<{ from: string; to: string; tone: string; x: number; y: number }> = ({ from, to, tone, x, y }) => (
   <g transform={at(x, y)}>

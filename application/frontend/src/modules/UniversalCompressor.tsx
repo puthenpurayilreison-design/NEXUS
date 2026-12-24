@@ -14,7 +14,7 @@ import { isMotionDisabled } from '../utils/motion';
 import { asList, Bench, extOf, filesIn, usePageDrop, useBench, type Incoming } from './files/bench';
 import { CompareView } from './files/CompareView';
 import { Showcase } from '../components/Showcase';
-import { FilmSmallerScene, FolderScene, PhotoSmallerScene, SmallerScene } from '../components/showcaseScenes';
+import { FilmSmallerScene, FolderScene, PhotoSmallerScene, SmallerScene, UnpackScene } from '../components/showcaseScenes';
 import { AddMore, DropCard } from './files/DropCard';
 import { FileNav } from './files/FileNav';
 import type { Kind } from './files/formats';
@@ -274,6 +274,7 @@ export const UniversalCompressor: React.FC<Props> = ({ onNavigate, notify }) => 
             { id: 'film', title: 'Films', text: 'Encoded again, ready to send.', scene: <FilmSmallerScene />, run: () => ask('compressor-dropzone-input') },
             { id: 'pdf', title: 'PDFs', text: 'The pictures inside shrink, the text stays text.', scene: <SmallerScene id="cmp" />, run: () => ask('compressor-dropzone-input') },
             { id: 'folder', title: 'Whole folders', text: 'Everything in one ZIP.', scene: <FolderScene />, run: () => ask('compressor-dropzone-folder') },
+            { id: 'unpack', title: 'Archives', text: 'ZIP, 7Z, RAR and TAR come apart, all or a few files.', scene: <UnpackScene />, run: () => ask('compressor-dropzone-input') },
           ]}
         />
         </>

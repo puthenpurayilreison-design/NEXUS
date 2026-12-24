@@ -2204,7 +2204,8 @@ mod tests {
         let (url, asked, data) = moody(1).await;
         let ask = |folder: Option<&str>| EnqueueDownloadRequest { url: url.clone(), destination_dir: Some(dir.path().to_string_lossy().into_owned()), folder: folder.map(str::to_string), ..Default::default() };
         let it = m.enqueue(ask(Some("Una pagina: con nome?"))).unwrap();
-        assert!(it.final_path.contains("Una pagina") && !it.final_path.contains(':'), "{}", it.final_path);
+        let folder = Path::new(&it.final_path).parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        assert!(folder.starts_with("Una pagina") && !folder.contains([':', '?']), "{}", it.final_path);
         let w = until(&m, &it.id, |i| i.waiting).await;
         assert_eq!((w.status.as_str(), w.downloaded_bytes), ("scheduled", 120_000), "{w:?}");
         assert_eq!(w.error_msg.as_deref(), Some("Transfer interrupted: the connection broke."));

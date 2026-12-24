@@ -2,13 +2,15 @@ use super::*;
 use axum::{Router, body::Body, extract::Query, response::IntoResponse, routing::{get, post}};
 use std::collections::HashMap;
 
+/// The clock of Windows wakes who sleeps up to 16 ms late: what was not let through meanwhile is made up for, or the line would be a slower one.
+const LATE: Duration = Duration::from_millis(40);
 /// A line that lets through so many bytes in a second, however many share it.
 #[derive(Clone)]
 struct Pipe(Arc<tokio::sync::Mutex<Instant>>, f64);
 impl Pipe {
     fn of(mbps: f64) -> Self { Self(Arc::new(tokio::sync::Mutex::new(Instant::now())), mbps * 1e6 / 8.0) }
     async fn pass(&self, n: usize) {
-        let until = { let mut free = self.0.lock().await; *free = (*free).max(Instant::now()) + Duration::from_secs_f64(n as f64 / self.1); *free };
+        let until = { let mut free = self.0.lock().await; *free = (*free).max(Instant::now() - LATE) + Duration::from_secs_f64(n as f64 / self.1); *free };
         tokio::time::sleep_until(until.into()).await;
     }
 }
@@ -60,8 +62,8 @@ async fn it_stops_keeps_its_runs_and_says_what_is_wrong() {
     assert!(n.start(true).unwrap().running, "one at a time");
     for _ in 0..200 { if !n.now().running { break; } tokio::time::sleep(Duration::from_millis(100)).await; }
     let run = n.now().run.expect("a result");
-    // The light one keeps its promise, but for what was on its way when it ended.
-    assert!(run.light && run.bytes < 26 * MB && run.down > 40.0, "{run:?}");
+    // The light one keeps its promise of twenty megabytes, but for what was on its way when it ended.
+    assert!(run.light && run.bytes <= 21 * MB && run.down > 40.0 && run.up > 40.0, "{run:?}");
     assert_eq!(n.runs().unwrap(), vec![run.clone()]);
     n.start(false).unwrap();
     tokio::time::sleep(Duration::from_millis(700)).await;
@@ -84,6 +86,8 @@ fn only_the_steady_part_counts() {
     assert!((average(&marks, 1.0) - 80.0).abs() < 0.5);
     assert!((average(&marks[..12], 5.0) - 22.4).abs() < 0.5, "a short one keeps its second half: {}", average(&marks[..12], 5.0));
     assert_eq!((average(&[], 1.0), average(&[(0.0, 0)], 1.0)), (0.0, 0.0));
+    // The last look came just after the one before: that is no time to measure in.
+    assert!((average(&[(0.0, 0), (0.1, 5_000_000), (0.2, 10_000_000), (0.225, 11_250_000)], 0.5) - 400.0).abs() < 0.5);
     let mut h = header::HeaderMap::new();
     h.insert("server-timing", "cfL4;desc=\"?\", cfRequestDuration;dur=12.99, x;dur=9".parse().unwrap());
     assert_eq!(thought(&h), 12.99);

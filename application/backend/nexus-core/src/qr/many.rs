@@ -434,7 +434,7 @@ mod tests {
         let paper = |cols, rows, wide, high| Sheet { cols, rows, wide, high, left: (210.0 - cols as f32 * wide) / 2.0, top: (297.0 - rows as f32 * high) / 2.0, gap_x: 0.0, gap_y: 0.0, words: true, cut: true, skip: 2 };
         let s = run("sheet", Some(paper(3, 8, 70.0, 37.0)));
         let file = s["path"].as_str().unwrap().to_string();
-        assert!(file.ends_with(".pdf") && !file.contains(':'), "{file}");
+        assert!(std::path::Path::new(&file).file_name().is_some_and(|n| n.to_string_lossy().ends_with(".pdf") && !n.to_string_lossy().contains(':')), "{file}");
         // Two fields are left out on the first sheet: 34 fields are two pages of 24.
         assert_eq!(lopdf::Document::load(&file).unwrap().get_pages().len(), 2);
         assert!(Many::default().start(qr.clone(), Ask { look: look.clone(), items: items.clone(), out: "sheet".into(), sheet: Some(paper(4, 8, 70.0, 37.0)), name: String::new() }, d.path().into()).is_err());

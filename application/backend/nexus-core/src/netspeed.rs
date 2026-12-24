@@ -104,7 +104,9 @@ fn average(marks: &[(f64, u64)], warm: f64) -> f64 {
     let Some(&(end, all)) = marks.last() else { return 0.0 };
     // A test that ended early keeps at least its second half.
     let from = warm.min(end / 2.0);
-    let &(t, b) = marks.iter().find(|m| m.0 >= from).unwrap_or(&marks[0]);
+    // From a moment that is long enough ago to say something: a very fast line fills a short test in a blink.
+    let ago = |m: &&(f64, u64)| end - m.0 >= 0.05;
+    let &(t, b) = marks.iter().filter(ago).find(|m| m.0 >= from).or_else(|| marks.iter().rev().find(ago)).unwrap_or(&marks[0]);
     if end - t < 0.05 { 0.0 } else { (all - b) as f64 * 8.0 / 1e6 / (end - t) }
 }
 /// The same curve with at most forty points.
@@ -233,19 +235,27 @@ impl NetSpeed {
         });
         let (started, before) = (Instant::now(), self.now().bytes);
         let mut marks = vec![(0.0, 0)];
-        let mut tick = tokio::time::interval(Duration::from_millis(100));
+        // Not at once: a few bytes in no time would be the fastest line of the world.
+        let every = Duration::from_millis(25);
+        let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let (mut looks, mut last) = (0u32, 0);
         let end = loop {
             tokio::select! {
                 _ = tick.tick() => {
                     let (t, b) = (started.elapsed().as_secs_f64(), moved.load(Ordering::Relaxed));
-                    marks.push((t, b));
-                    // The last moment: calm enough to look at, quick enough to be true. What is sent counts in whole pieces, so it takes longer.
-                    let &(t0, b0) = &marks[marks.len().saturating_sub(if up { 11 } else { 5 })];
-                    let mbps = if t > t0 { (b - b0) as f64 * 8.0 / 1e6 / (t - t0) } else { 0.0 };
-                    self.note(|n| { n.bytes = before + b; if up { n.up.push(round(mbps)) } else { n.down.push(round(mbps)) } });
+                    // A fast line moves megabytes between two looks: the end comes before the promise would be broken, not after.
+                    let over = t >= plan.time.as_secs_f64() || b + (b - last) > plan.most;
+                    (looks, last) = (looks + 1, b);
+                    if looks % 4 == 0 || over {
+                        marks.push((t, b));
+                        // The last moment: calm enough to look at, quick enough to be true. What is sent counts in whole pieces, so it takes longer.
+                        let &(t0, b0) = &marks[marks.len().saturating_sub(if up { 11 } else { 5 })];
+                        let mbps = if t > t0 { (b - b0) as f64 * 8.0 / 1e6 / (t - t0) } else { 0.0 };
+                        self.note(|n| { n.bytes = before + b; if up { n.up.push(round(mbps)) } else { n.down.push(round(mbps)) } });
+                    }
                     if self.stop.load(Ordering::Relaxed) { break Err(NexusError::Cancelled); }
-                    if t >= plan.time.as_secs_f64() || b >= plan.most { break Ok(()); }
+                    if over { break Ok(()); }
                 }
                 Some(r) = lanes.join_next() => break Err(match r { Ok(e) => e, Err(e) => NexusError::Internal(e.to_string()) }),
             }

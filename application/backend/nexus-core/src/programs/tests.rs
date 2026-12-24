@@ -12,12 +12,13 @@ fn what_the_system_needs_is_never_ended() {
 #[test]
 fn a_program_is_closed_or_ended() {
     use std::os::unix::process::ExitStatusExt;
-    // A copy of `sleep` under a name of its own, so that only this one is meant.
+    // A shell that waits for a word, under a name of its own, so that only this one is meant. (`sleep` of a new Ubuntu is one program with
+    // many names: under another name it does nothing.)
     let d = tempfile::tempdir().unwrap();
     let me = format!("nx{}", std::process::id());
     let file = d.path().join(&me);
-    std::fs::copy("/bin/sleep", &file).unwrap();
-    let go = || { let c = std::process::Command::new(&file).arg("60").spawn().unwrap(); for _ in 0..200 { if look(&me).is_ok_and(|p| p.pids.contains(&c.id())) { break; } std::thread::sleep(std::time::Duration::from_millis(20)); } c };
+    std::fs::copy(std::fs::canonicalize("/bin/sh").unwrap(), &file).unwrap();
+    let go = || { let c = std::process::Command::new(&file).args(["-c", "read x; :"]).stdin(std::process::Stdio::piped()).spawn().unwrap(); for _ in 0..200 { if look(&me).is_ok_and(|p| p.pids.contains(&c.id())) { break; } std::thread::sleep(std::time::Duration::from_millis(20)); } c };
     let (mut a, mut b) = (go(), go());
     let p = look(&me).unwrap();
     assert_eq!((p.pids.len(), p.stuck, p.kept), (2, false, None));
