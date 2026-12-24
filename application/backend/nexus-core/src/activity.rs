@@ -124,6 +124,23 @@ impl NexusEngine {
             });
         }
 
+        for r in self.recorder.running() {
+            let now = chrono::Utc::now();
+            let span = r.ends_at.map(|e| (now - r.starts_at, e - r.starts_at, e - now));
+            out.push(ActivityItem {
+                id: r.id,
+                module: "live",
+                title: r.title.map_or(r.channel.clone(), |t| format!("{}: {t}", r.channel)),
+                status: "running",
+                phase: Some(if r.state == crate::live_record::State::Joining { "finalizing" } else { "recording" }.into()),
+                progress_pct: span.filter(|_| r.state == crate::live_record::State::Recording).map(|(gone, all, _)| (gone.num_seconds() as f64 / all.num_seconds().max(1) as f64 * 100.0).clamp(0.0, 100.0)),
+                eta_secs: span.map(|(_, _, left)| left.num_seconds().max(0) as u64),
+                started_at: r.starts_at.to_rfc3339(),
+                can_cancel: true,
+                ..Default::default()
+            });
+        }
+
         // Steps that belong to a media job are already part of its row.
         let owned = self.media.owned_job_ids();
 

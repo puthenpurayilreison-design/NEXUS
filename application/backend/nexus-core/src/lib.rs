@@ -26,6 +26,7 @@ pub mod home;
 pub mod inspect;
 mod humanizer;
 pub mod live;
+pub mod live_record;
 pub mod logging;
 mod many;
 pub mod media;
@@ -272,6 +273,7 @@ pub struct NexusEngine {
     pub pdf_studio: PdfStudioManager,
     pub media: MediaDownloaderManager,
     pub live: live::LiveManager,
+    pub recorder: live_record::Recorder,
     pub qr: QrStudioManager,
     /// Phones paired to use NEXUS over the Wi-Fi (`phone.rs`).
     pub phone: Arc<phone::PhoneAccess>,
@@ -619,6 +621,7 @@ impl NexusEngine {
             data_dir.to_path_buf(),
         );
         let live = live::LiveManager::new(db.clone(), data_dir)?;
+        let recorder = live_record::Recorder::new(db.clone(), settings.clone(), logger.clone(), live.clone())?;
         let tempmail = TempMailEngine::new(db.clone(), logger.clone(), data_dir)?;
         // The alias section (addy.io) was removed: its key, if any, does not stay behind.
         if tempmail.keyring.has_secret("addy_api_key") {
@@ -658,6 +661,7 @@ impl NexusEngine {
         );
 
         let engine = Self {
+            recorder,
             data_dir: data_dir.to_path_buf(),
             portable_mode,
             db,
@@ -695,7 +699,15 @@ impl NexusEngine {
 
     /// Stops helper programs before the process ends.
     pub async fn shutdown(&self) {
+        // A film is put together before the lights go out; what does not make it is rescued at the next start.
+        self.recorder.stop_all();
         self.media.shutdown().await;
+        for _ in 0..80 {
+            if !self.recorder.is_busy() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
         self.desk.clear();
     }
 
@@ -1431,6 +1443,28 @@ impl NexusEngine {
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| NexusError::Validation("Channel id is required.".into()))?;
                 Ok(self.live.check_channel(id).await?)
+            }
+            "live_record_start" => {
+                let ask: live_record::Ask = serde_json::from_value(args).map_err(|_| NexusError::Validation("Choose a channel to record.".into()))?;
+                Ok(serde_json::to_value(self.recorder.start(ask)?)?)
+            }
+            "live_record_stop" => {
+                self.recorder.stop(required_id(&args)?, args["keep"].as_bool().unwrap_or(true))?;
+                Ok(serde_json::json!({ "ok": true }))
+            }
+            "live_record_list" => Ok(serde_json::to_value(self.recorder.list()?)?),
+            "live_film_delete" => {
+                let id = required_id(&args)?;
+                let path = self.recorder.list()?.into_iter().find(|r| r.id == id).and_then(|r| r.path);
+                let deleted = match path {
+                    Some(p) => self.recycle(&p).await?,
+                    None => false,
+                };
+                Ok(serde_json::json!({ "file_deleted": deleted }))
+            }
+            "live_record_forget" => {
+                self.recorder.forget(required_id(&args)?)?;
+                Ok(serde_json::json!({ "ok": true }))
             }
             "live_channel_diag" => {
                 let id = args

@@ -55,6 +55,7 @@ import {
 } from './components/GlassUI';
 import { HomeDashboard as HomePage } from './modules/HomeDashboard';
 import { IslandView } from './island/IslandView';
+import { LiveDockHost } from './modules/live/DockHost';
 import { island } from './island';
 import { TestBar } from './island/TestBar';
 import { useIslandSources } from './island/sources';
@@ -1558,6 +1559,7 @@ export const App: React.FC = () => {
       />
 
       <Moments />
+      <LiveDockHost off={activeModule === 'live'} go={() => navigateRef.current('live')} />
       {!onPhone && <DropAnywhere onNavigate={navigateToModule} />}
 
       {/* About NEXUS & Credits Modal */}

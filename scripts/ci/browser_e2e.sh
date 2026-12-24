@@ -193,6 +193,12 @@ run_suite media_api 900 1
 start_host 4173 "$QA/d-dl"
 run_suite dl_real 900
 
+# NEXUS LIVE with a made-up provider: only a program built for tests may ask this computer for a channel
+export NEXUS_LIVE_TEST="127.0.0.1:4195"
+start_host 4173 "$QA/d-live"
+run_suite live 420 1 fresh
+unset NEXUS_LIVE_TEST
+
 # settings, mail, numbers, live, ai; then the credits
 start_host 4173 "$QA/d-pages"
 run_suite pages 400 1

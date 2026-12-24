@@ -161,7 +161,7 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
             </motion.div>
           )}
         </AnimatePresence>,
-        document.body
+        document.fullscreenElement ?? document.body
       )}
     </>
   );
@@ -207,6 +207,6 @@ export const PointMenu: React.FC<{ at: { x: number; y: number } | null; label: s
         </motion.div>
       )}
     </AnimatePresence>,
-    document.body
+    document.fullscreenElement ?? document.body
   );
 };

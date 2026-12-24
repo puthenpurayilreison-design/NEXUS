@@ -632,6 +632,29 @@ async fn handle_live_hls(
     }
 }
 
+/// A channel in the one form every browser plays, made by FFmpeg while it is watched. It ends with the page that asked.
+async fn handle_live_play(State(engine): State<NexusEngine>, Query(q): Query<LiveProxyQuery>) -> Response {
+    use tokio::io::AsyncReadExt;
+    let ch = q.ch.as_deref().map(str::trim).unwrap_or("");
+    let mut child = match engine.recorder.play(ch).await {
+        Ok(c) => c,
+        Err(e) => return (StatusCode::BAD_GATEWAY, e.said()).into_response(),
+    };
+    let Some(out) = child.stdout.take() else { return StatusCode::BAD_GATEWAY.into_response() };
+    // The child travels with the stream: when the page goes away both are dropped, and FFmpeg stops.
+    let stream = futures_util::stream::unfold((child, out), |(child, mut out)| async move {
+        let mut buf = vec![0u8; 64 * 1024];
+        match out.read(&mut buf).await {
+            Ok(0) | Err(_) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok::<Bytes, std::io::Error>(Bytes::from(buf)), (child, out)))
+            }
+        }
+    });
+    ([(header::CONTENT_TYPE, "video/mp4"), (header::CACHE_CONTROL, "no-store")], Body::from_stream(stream)).into_response()
+}
+
 /// r35: same-origin logo proxy with bounded cache + image-only enforcement.
 async fn handle_live_logo(
     State(engine): State<NexusEngine>,
@@ -1269,6 +1292,7 @@ fn has_active_background_work(engine: &NexusEngine) -> bool {
         || engine.cleaner.is_busy()
         || engine.ai.active_count() > 0
         || engine.is_sending()
+        || engine.recorder.is_busy()
 }
 
 #[cfg(target_os = "windows")]
@@ -1372,6 +1396,7 @@ async fn main() {
     #[cfg(target_os = "windows")]
     let lifecycle_engine = engine.clone();
     let stop_engine = engine.clone();
+    let recorder = engine.recorder.clone();
 
     // While a window is open the history goes on, whatever page it shows.
     let sampler = engine.clone();
@@ -1442,6 +1467,7 @@ async fn main() {
         .route("/capture", get(handle_capture))
         .route("/api/file", get(handle_file_download))
         .route("/api/live/hls", get(handle_live_hls))
+        .route("/api/live/play", get(handle_live_play))
         .route("/api/live/logo", get(handle_live_logo))
         .route(
             "/api/heartbeat",
@@ -1531,6 +1557,9 @@ async fn main() {
 
     let bound_addr = listener.local_addr().expect("bound addr");
     println!("NEXUS Host listening on http://{}", bound_addr);
+    // FFmpeg asks NEXUS itself for the channels it films and shows.
+    nexus_core::live_record::set_home(bound_addr.port());
+    recorder.wake();
 
     #[cfg(target_os = "windows")]
     {

@@ -149,6 +149,7 @@ export async function cancelActivity(item: ActivityItem): Promise<void> {
     converter: 'converter_cancel',
     compressor: 'compressor_cancel',
     cleaner: null,
+    live: 'live_record_stop',
   }[item.module];
   if (cmd) await nexusRpc(cmd, { id: item.id });
   pokeActivity();
@@ -170,6 +171,7 @@ const PHASE: Record<string, string> = {
   compressing: 'Compressing',
   scanning: 'Scanning',
   cleaning: 'Cleaning',
+  recording: 'Recording',
 };
 
 export const phaseLabel = (phase: string | null | undefined): string =>

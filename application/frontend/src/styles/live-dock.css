@@ -1,0 +1,22 @@
+/* NEXUS LIVE over the other tools (modules/live/Dock.tsx): a film in a corner. Dark in every theme, like the stage. */
+.ld { position: fixed; z-index: 60; width: 320px; aspect-ratio: 16 / 9; border-radius: var(--r-md); overflow: hidden; color: #fff; background: #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 18px 48px -10px rgba(0, 0, 0, 0.6); cursor: grab; touch-action: none; }
+.ld:active { cursor: grabbing; }
+.ld[data-wide] { width: min(480px, calc(100vw - 32px)); }
+.ld[data-corner='br'] { right: 20px; bottom: 20px; }
+.ld[data-corner='bl'] { left: 20px; bottom: 20px; }
+.ld[data-corner='tr'] { right: 20px; top: 72px; }
+.ld[data-corner='tl'] { left: 20px; top: 72px; }
+.ld video { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.lv-film { position: absolute; inset: 0; }
+.ld-mid { position: absolute; inset: 0; display: grid; place-items: center; }
+.ld-mid button { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: var(--r-full); font-size: var(--t-3); font-weight: 600; background: rgba(255, 255, 255, 0.18); }
+:is(.ld-top, .ld-bar) { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 2px; padding: 6px 8px; opacity: 0; transition: opacity var(--d-2); }
+.ld-top { top: 0; padding-left: 14px; background: linear-gradient(rgba(0, 0, 0, 0.7), transparent); }
+.ld-bar { bottom: 0; background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); }
+.ld:is(:hover, :focus-within) :is(.ld-top, .ld-bar), html.nexus-touch .ld :is(.ld-top, .ld-bar) { opacity: 1; }
+.ld-top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-3); font-weight: 600; }
+.ld-bar i { flex: 1; }
+:is(.ld-top, .ld-bar) button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; transition: background-color var(--d-1); }
+:is(.ld-top, .ld-bar) button:hover { background: rgba(255, 255, 255, 0.2); }
+.ld button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+@media (max-width: 640px) { .ld { width: min(240px, 62vw); } .ld[data-corner^='b'] { bottom: calc(84px + env(safe-area-inset-bottom)); } }

@@ -12,9 +12,8 @@ import { Busy } from '../components/sea';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Showcase } from '../components/Showcase';
 import { ChannelsScene, GuideScene, TvScene } from '../components/showcaseTools';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Activity, CalendarClock, CircleAlert, Clock, Eye, FolderMinus, Globe, Heart, Languages, Maximize2, Pause, PictureInPicture2, Play, Plus, RefreshCw, Search, Settings2, Trash2, Tv, Volume2, VolumeX, X,
+  Activity, CalendarClock, Clock, Columns2, Eye, FolderMinus, Globe, Heart, Languages, Play, Plus, RefreshCw, Search, Settings2, Trash2, Tv,
 } from 'lucide-react';
 import { ConfirmDialog, GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
 import { ActionMenu } from '../components/ActionMenu';
@@ -23,7 +22,11 @@ import { Pick, Row, SwitchRow } from '../components/Rows';
 import { nexusRpc } from '../api/client';
 import { stageWorkspaceFile } from '../api/client';
 import type { ModuleId } from '../types/nexus';
-import { LANG } from '../utils/lang';
+import { Stage } from './live/Stage';
+import { Recorded } from './live/Recorded';
+import { runs, useRecordings } from './live/recordings';
+import { beside, MOST, useWall, watch } from './live/wall';
+import type { ChannelState, EpgNowRow, Lang, LiveChannel } from './live/types';
 
 // ---------------------------------------------------------------------------
 // Types (mirror backend JSON)
@@ -47,27 +50,6 @@ interface LivePlaylist {
   updated_at: string;
 }
 
-type ChannelState = 'untested' | 'reachable' | 'unavailable' | 'temporary_error' | 'unsupported';
-
-interface LiveChannel {
-  id: string;
-  playlist_id: string;
-  name: string;
-  tvg_id: string | null;
-  tvg_name: string | null;
-  logo_url: string | null;
-  group: string | null;
-  country: string | null;
-  language: string | null;
-  state: ChannelState;
-  state_detail: string | null;
-  last_checked_at: string | null;
-  favorite: boolean;
-  play_count: number;
-  last_played_at: string | null;
-  playlist_name: string;
-}
-
 interface Facet {
   value: string;
   count: number;
@@ -78,21 +60,6 @@ interface GroupRow {
   group: string;
   count: number;
   hidden: boolean;
-}
-
-interface EpgNowEntry {
-  start?: string;
-  stop?: string;
-  title?: string;
-  description?: string;
-}
-
-interface EpgNowRow {
-  channel_id: string;
-  channel_name: string;
-  tvg_id: string;
-  now: EpgNowEntry | null;
-  next: EpgNowEntry | null;
 }
 
 interface ImportReport {
@@ -111,7 +78,6 @@ interface Props {
 // Strings (EN / IT) — module-local, switchable in the header
 // ---------------------------------------------------------------------------
 
-type Lang = 'en' | 'it';
 const STRINGS = {
   en: {
     title: 'NEXUS LIVE',
@@ -337,151 +303,7 @@ function countryFlag(code: string | null | undefined): string | null {
   );
 }
 
-// ===========================================================================
-// r35: same-origin proxy plumbing + honest error classification + logo engine
-// ===========================================================================
-//
-// The WebView is a secure context with CSP `connect-src 'self'`, so provider
-// URLs can never be fetched directly by the player (that was the universal
-// manifestLoadError). All playback now flows through the backend HLS proxy
-// and all logos through the backend logo proxy (same origin, CSP-safe).
-// Raw provider URLs (which can embed portal credentials) never reach the DOM.
-
-const liveHlsProxyChannel = (channelId: string) =>
-  `/api/live/hls?ch=${encodeURIComponent(channelId)}`;
-const liveLogoProxy = (raw: string) =>
-  `/api/live/logo?url=${encodeURIComponent(raw)}`;
-
-type PlayerErrorKind =
-  | 'manifest-load'
-  | 'manifest-parse'
-  | 'level-load'
-  | 'frag-load'
-  | 'network'
-  | 'media'
-  | 'unsupported'
-  | 'auth'
-  | 'expired'
-  | 'unknown';
-
-interface PlayerFailure {
-  kind: PlayerErrorKind;
-  transient: boolean;
-  code?: number;
-  /** Technical hls.js detail shown alongside the human message. */
-  detail?: string;
-}
-
-interface DiagStep {
-  name: string;
-  ok: boolean;
-  detail: string;
-}
-
-interface DiagResult {
-  channel_id: string;
-  steps: DiagStep[];
-  stream_type: string;
-  summary: string;
-  logo_url_available: boolean;
-}
-
-const FAILURE_TEXT: Record<PlayerErrorKind, { en: string; it: string }> = {
-  'manifest-load': {
-    en: 'Could not load the stream playlist (network error or provider blocking).',
-    it: 'Impossibile caricare la playlist del canale (errore di rete o blocco del provider).',
-  },
-  'manifest-parse': {
-    en: 'The server responded, but the playlist is not a valid HLS manifest.',
-    it: 'Il server ha risposto, ma la playlist non è un manifest HLS valido.',
-  },
-  'level-load': {
-    en: 'A variant playlist could not be reloaded.',
-    it: 'Ricaricamento di una playlist variante non riuscito.',
-  },
-  'frag-load': {
-    en: 'A media segment could not be loaded.',
-    it: 'Caricamento di un segmento multimediale non riuscito.',
-  },
-  network: {
-    en: 'The provider is temporarily unreachable — try again shortly.',
-    it: 'Il provider è momentaneamente irraggiungibile — riprova tra poco.',
-  },
-  media: {
-    en: 'The media could not be decoded (unsupported codec or corrupted stream).',
-    it: 'Flusso non decodificabile (codec non supportato o stream corrotto).',
-  },
-  unsupported: {
-    en: 'This stream format or container is not supported by the in-app engine.',
-    it: 'Questo formato o contenitore non è supportato dal player interno.',
-  },
-  auth: {
-    en: 'The stream server rejected access — credentials may be wrong or expired.',
-    it: 'Il server ha negato l’accesso — credenziali errate o scadute.',
-  },
-  expired: {
-    en: 'The stream URL no longer exists (the channel may have moved).',
-    it: 'L’URL del canale non esiste più (il canale potrebbe essere stato spostato).',
-  },
-  unknown: {
-    en: 'Playback failed.',
-    it: 'Riproduzione non riuscita.',
-  },
-};
-
-function describeFailure(failure: PlayerFailure, lang: Lang): string {
-  const pack = FAILURE_TEXT[failure.kind] ?? FAILURE_TEXT.unknown;
-  const base = lang.startsWith('it') ? pack.it : pack.en;
-  let out = failure.code ? `${base} (HTTP ${failure.code})` : base;
-  if (failure.detail && failure.detail !== 'unknown') {
-    out += ` [${failure.detail}]`;
-  }
-  return out;
-}
-
-/** hls.js fatal error details → honest class + recovery policy. */
-function classifyHlsError(details: string, responseCode?: number): PlayerFailure {
-  const code = responseCode ?? 0;
-  switch (details) {
-    case 'manifestParsingError':
-      return { kind: 'manifest-parse', transient: false };
-    case 'manifestLoadTimeOut':
-      return { kind: 'network', transient: true };
-    case 'manifestLoadError':
-      if (code === 401 || code === 403) return { kind: 'auth', transient: false, code };
-      if (code === 404 || code === 410) return { kind: 'expired', transient: false, code };
-      return { kind: 'manifest-load', transient: true, code: code || undefined };
-    case 'levelLoadError':
-    case 'levelLoadTimeOut':
-      return { kind: 'level-load', transient: true };
-    case 'fragLoadError':
-    case 'fragLoadTimeOut':
-    case 'fragParsingError':
-      return { kind: 'frag-load', transient: true };
-    case 'keyLoadError':
-      return { kind: 'unsupported', transient: false };
-    case 'manifestIncompatibleCodecsError':
-    case 'bufferAddCodecError':
-    case 'bufferIncompatibleCodecsError':
-      // MSE rejected the codecs (e.g. proprietary-codec-less browser builds):
-      // a real capability limit of the environment, not a network problem.
-      return { kind: 'unsupported', transient: false };
-    case 'bufferStalledError':
-    case 'bufferNudgeOnStall':
-      return { kind: 'media', transient: true };
-    case 'mediaError':
-      return { kind: 'media', transient: false };
-    default:
-      return { kind: 'unknown', transient: false };
-  }
-}
-
-/** Proxy probe HTTP status → honest class. */
-function classifyHttpFailure(code: number): PlayerFailure {
-  if (code === 401 || code === 403) return { kind: 'auth', transient: false, code };
-  if (code === 404 || code === 410) return { kind: 'expired', transient: false, code };
-  return { kind: 'network', transient: true, code };
-}
+const liveLogoProxy = (raw: string) => `/api/live/logo?url=${encodeURIComponent(raw)}`;
 
 /**
  * Channel logo with a guaranteed non-empty render: initials are always shown
@@ -505,19 +327,6 @@ function initialsFor(name: string): string {
   return words.map((w) => (w[0] ?? '').toUpperCase()).join('') || 'TV';
 }
 
-/** Short localized clock time for EPG rows. */
-function fmtTime(iso: string | undefined, lang: Lang): string {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleTimeString(lang === 'it' ? 'it-IT' : LANG, {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return '';
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -534,7 +343,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
   const [selectedPlaylist, setSelectedPlaylist] = useState<string>('all');
 
   // --- catalog -------------------------------------------------------------
-  const [view, setView] = useState<'all' | 'favorites' | 'recent'>('all');
+  const [view, setView] = useState<'all' | 'favorites' | 'recent' | 'recorded'>('all');
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [group, setGroup] = useState('');
@@ -578,28 +387,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
   const [removeConfirm, setRemoveConfirm] = useState(false);
 
   // --- player --------------------------------------------------------------
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const hlsRef = useRef<{ destroy: () => void } | null>(null);
-  const retryTimerRef = useRef<number | null>(null);
-  const [playing, setPlaying] = useState<LiveChannel | null>(null);
-  const [paused, setPaused] = useState(false);
-  const [awake, setAwake] = useState(true);
-  const awakeTimer = useRef<number | null>(null);
-  const [playerStatus, setPlayerStatus] = useState<'idle' | 'connecting' | 'buffering' | 'playing' | 'error'>('idle');
-  const [playerError, setPlayerError] = useState('');
-  const [muted, setMuted] = useState(false);
-  const [volume, setVolume] = useState(0.85);
-  const [attempts, setAttempts] = useState(0);
-  const [pipSupported, setPipSupported] = useState(false);
-  const [playerFailureKind, setPlayerFailureKind] = useState<PlayerErrorKind>('unknown');
-  const [diag, setDiag] = useState<DiagResult | null>(null);
-  const [diagBusy, setDiagBusy] = useState(false);
-  const playGenRef = useRef(0);
-  const hlsRecoverRef = useRef(false);
-  const playedLoggedRef = useRef<string | null>(null);
-
-  // --- EPG -----------------------------------------------------------------
+  const wall = useWall();
   const [epgNow, setEpgNow] = useState<Record<string, EpgNowRow>>({});
   const [epgBusy, setEpgBusy] = useState(false);
 
@@ -657,7 +445,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
       try {
         const res = await rpc<{ total: number; channels: LiveChannel[] }>('live_channels', {
           playlist_id: selectedPlaylist === 'all' ? undefined : selectedPlaylist,
-          view,
+          view: view === 'recorded' ? 'all' : view,
           search: search || undefined,
           group: group || undefined,
           country: country || undefined,
@@ -739,279 +527,11 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
     return () => window.clearInterval(id);
   }, [playlists, rpc, loadPlaylists]);
 
-  // Player capability probe (real PiP support detection)
-  useEffect(() => {
-    setPipSupported(
-      typeof document !== 'undefined' &&
-        'pictureInPictureEnabled' in document &&
-        Boolean((document as Document & { pictureInPictureEnabled?: boolean }).pictureInPictureEnabled)
-    );
-  }, []);
-
   // Search debounce
   useEffect(() => {
     const id = window.setTimeout(() => setSearch(searchInput.trim()), 350);
     return () => window.clearTimeout(id);
   }, [searchInput]);
-
-  // =========================================================================
-  // Player (real HLS with graceful native fallback + bounded retry)
-  // =========================================================================
-
-  const teardownPlayer = useCallback(() => {
-    if (retryTimerRef.current !== null) {
-      window.clearTimeout(retryTimerRef.current);
-      retryTimerRef.current = null;
-    }
-    const video = videoRef.current;
-    if (video) {
-      try {
-        video.pause();
-      } catch {
-        /* already stopped */
-      }
-      video.removeAttribute('src');
-      try {
-        video.load();
-      } catch {
-        /* no-op */
-      }
-    }
-    if (hlsRef.current) {
-      try {
-        hlsRef.current.destroy();
-      } catch {
-        /* already destroyed */
-      }
-      hlsRef.current = null;
-    }
-  }, []);
-
-  const startPlayback = useCallback(
-    async (channel: LiveChannel, attempt: number) => {
-      const gen = ++playGenRef.current;
-      teardownPlayer();
-      setPlaying(channel);
-      setPlayerStatus('connecting');
-      setPlayerError('');
-      setPlayerFailureKind('unknown');
-      setAttempts(attempt);
-      setDiag(null);
-      try {
-        // Resolve first (credential substitution happens server-side), then
-        // route ALL playback through the same-origin proxy: CSP-safe, CORS-free
-        // and credential-free (the raw URL never reaches this component).
-        const resolved = await rpc<{ url: string }>('live_channel_resolve', { id: channel.id });
-        if (gen !== playGenRef.current) return;
-        const rootUrl = liveHlsProxyChannel(channel.id);
-        const video = videoRef.current;
-        if (!video) return;
-
-        // Probe through the proxy: the backend sniffs the upstream body and
-        // reports honestly whether this is HLS or a direct stream, so the
-        // player never guesses and direct TS never becomes manifestLoadError.
-        let streamType = 'hls';
-        let probeCode = 0;
-        try {
-          const probe = await fetch(rootUrl, { headers: { Range: 'bytes=0-255' } });
-          probeCode = probe.status;
-          streamType = probe.headers.get('x-nexus-stream-type') ?? (probe.ok ? 'hls' : 'direct');
-          try {
-            await probe.arrayBuffer();
-          } catch {
-            /* socket release is best-effort */
-          }
-          if (!probe.ok) {
-            if (gen !== playGenRef.current) return;
-            const failure = classifyHttpFailure(probeCode);
-            setPlayerFailureKind(failure.kind);
-            setPlayerError(describeFailure(failure, lang));
-            setPlayerStatus('error');
-            return;
-          }
-        } catch {
-          if (gen !== playGenRef.current) return;
-          const failure: PlayerFailure = { kind: 'network', transient: true };
-          setPlayerFailureKind(failure.kind);
-          setPlayerError(describeFailure(failure, lang));
-          setPlayerStatus('error');
-          return;
-        }
-        if (gen !== playGenRef.current) return;
-
-        const HlsMod = await import('hls.js');
-        const Hls = HlsMod.default;
-        const logPlayed = () => {
-          if (playedLoggedRef.current === channel.id) return;
-          playedLoggedRef.current = channel.id;
-          void rpc('live_channel_played', { id: channel.id }).catch(() => undefined);
-          void loadPlaylists();
-        };
-
-        if (streamType === 'hls') {
-          if (Hls.isSupported()) {
-            const hls = new Hls({
-              maxBufferLength: 30,
-              maxMaxBufferLength: 60,
-              manifestLoadingTimeOut: 15_000,
-              manifestLoadingMaxRetry: 2,
-              fragLoadingTimeOut: 20_000,
-            });
-            hlsRef.current = hls;
-            hlsRecoverRef.current = false;
-            hls.attachMedia(video);
-            hls.on(Hls.Events.MEDIA_ATTACHED, () => hls.loadSource(rootUrl));
-            hls.on(Hls.Events.MANIFEST_PARSED, () => {
-              if (gen !== playGenRef.current) return;
-              void video.play().catch(() => undefined);
-            });
-            hls.on(Hls.Events.FRAG_BUFFERED, () => {
-              if (gen !== playGenRef.current) return;
-              logPlayed();
-              setPlayerStatus((s) => (s === 'error' ? s : 'playing'));
-            });
-            hls.on(Hls.Events.ERROR, (_evt, data) => {
-              if (gen !== playGenRef.current || !data.fatal) return;
-              // One bounded media-decode recovery before giving up.
-              if (
-                data.type === Hls.ErrorTypes.MEDIA_ERROR &&
-                !hlsRecoverRef.current
-              ) {
-                hlsRecoverRef.current = true;
-                try {
-                  hls.recoverMediaError();
-                } catch {
-                  /* classified below */
-                }
-                return;
-              }
-              const failure = classifyHlsError(
-                String(data.details),
-                (data as { response?: { code?: number } }).response?.code
-              );
-              failure.detail = String(data.details);
-              if (failure.transient && attempt < 2) {
-                setPlayerStatus('connecting');
-                const backoff = 1000 * Math.pow(2, attempt);
-                retryTimerRef.current = window.setTimeout(() => {
-                  void startPlayback(channel, attempt + 1);
-                }, backoff);
-                return;
-              }
-              setPlayerFailureKind(failure.kind);
-              setPlayerError(describeFailure(failure, lang));
-              setPlayerStatus('error');
-            });
-          } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-            // Native HLS fallback (still proxied, CSP-safe).
-            video.src = rootUrl;
-            void video.play().catch(() => undefined);
-          } else {
-            const failure: PlayerFailure = { kind: 'unsupported', transient: false };
-            setPlayerFailureKind(failure.kind);
-            setPlayerError(describeFailure(failure, lang));
-            setPlayerStatus('error');
-          }
-        } else {
-          // Direct stream (non-HLS body sniffed server-side).
-          if (resolved.url && /\.(mp4|m4v|webm|mov)(\?|$)/i.test(resolved.url)) {
-            video.src = rootUrl;
-            try {
-              await video.play();
-              logPlayed();
-            } catch {
-              /* autoplay may be blocked; user can press play */
-            }
-          } else {
-            const failure: PlayerFailure = {
-              kind: 'unsupported',
-              transient: false,
-            };
-            setPlayerFailureKind(failure.kind);
-            setPlayerError(describeFailure(failure, lang));
-            setPlayerStatus('error');
-          }
-        }
-      } catch (e) {
-        if (gen !== playGenRef.current) return;
-        setPlayerFailureKind('unknown');
-        setPlayerError(e instanceof Error ? e.message : String(e));
-        setPlayerStatus('error');
-      }
-    },
-    [rpc, teardownPlayer, lang, loadPlaylists]
-  );
-
-  const handlePlay = useCallback(
-    (channel: LiveChannel) => {
-      void startPlayback(channel, 0);
-    },
-    [startPlayback]
-  );
-
-  const handleRetry = useCallback(() => {
-    if (playing) void startPlayback(playing, Math.min(attempts + 1, 2));
-  }, [playing, attempts, startPlayback]);
-
-  useEffect(() => () => teardownPlayer(), [teardownPlayer]);
-
-  // r35: independent stream diagnostics — auto-run when playback fails so the
-  // user sees exactly which stage broke. Logo metadata is reported separately
-  // and never conflates with stream health.
-  useEffect(() => {
-    if (playerStatus !== 'error' || !playing) return;
-    let cancelled = false;
-    setDiagBusy(true);
-    void rpc<DiagResult>('live_channel_diag', { id: playing.id })
-      .then((d) => {
-        if (!cancelled) setDiag(d);
-      })
-      .catch(() => {
-        if (!cancelled) setDiag(null);
-      })
-      .finally(() => {
-        if (!cancelled) setDiagBusy(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [playerStatus, playing, rpc]);
-
-  const toggleMute = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.muted = !video.muted;
-    setMuted(video.muted);
-  };
-
-  const changeVolume = (v: number) => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.volume = v;
-    if (v > 0 && video.muted) {
-      video.muted = false;
-      setMuted(false);
-    }
-    setVolume(v);
-  };
-
-  const goFullscreen = () => {
-    const el = containerRef.current;
-    if (el?.requestFullscreen) void el.requestFullscreen();
-  };
-
-  const goPip = async () => {
-    const video = videoRef.current as
-      | (HTMLVideoElement & { requestPictureInPicture?: () => Promise<unknown> })
-      | null;
-    if (video?.requestPictureInPicture) {
-      try {
-        await video.requestPictureInPicture();
-      } catch {
-        notify(t.player.pip, 'info');
-      }
-    }
-  };
 
   // =========================================================================
   // Actions
@@ -1330,32 +850,11 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
 
   const still = isMotionDisabled();
   const it = lang === 'it';
-  const stage = playing !== null;
-  const current = playing ? channels.find((c) => c.id === playing.id) ?? playing : null;
-  const programme = playing ? epgNow[playing.id] : undefined;
   const filtered = Boolean(group || country || language);
-
-  const wake = useCallback(() => {
-    setAwake(true);
-    if (awakeTimer.current) window.clearTimeout(awakeTimer.current);
-    awakeTimer.current = window.setTimeout(() => setAwake(false), 2600);
-  }, []);
-  useEffect(() => () => { if (awakeTimer.current) window.clearTimeout(awakeTimer.current); }, []);
-  useEffect(() => { if (videoRef.current) videoRef.current.volume = volume; }, [volume]);
-  const stop = () => {
-    playGenRef.current += 1;
-    teardownPlayer();
-    setPlaying(null);
-    setPlayerStatus('idle');
-    if (document.fullscreenElement) void document.exitFullscreen();
-  };
-  const toggle = () => {
-    const v = videoRef.current;
-    if (!v || playerStatus === 'connecting' || playerStatus === 'error') return;
-    if (v.paused) void v.play().catch(() => undefined);
-    else v.pause();
-    wake();
-  };
+  const films = useRecordings();
+  /** What is on the wall, and whether it is really moving. */
+  const onAir = new Map(wall.screens.map((s) => [s.channel.id, s.status === 'playing' && !s.paused]));
+  const filmed = new Set(films.filter(runs).map((r) => r.channel_id));
   const askGuideFile = (pid: string) => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -1376,60 +875,7 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
         </div>
       </PageHead>
 
-      {/* The video element is always here, the stage only opens with a channel. */}
-      <div className="lv-open" data-open={stage} data-testid="nexus-live-player">
-        <div>
-          <div
-            ref={containerRef}
-            className="lv-stage"
-            data-awake={awake || paused || playerStatus !== 'playing'}
-            tabIndex={stage ? 0 : -1}
-            role="group"
-            aria-label={playing?.name}
-            onPointerMove={wake}
-            onPointerLeave={() => setAwake(false)}
-            onDoubleClick={goFullscreen}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === ' ' || e.key === 'k') { e.preventDefault(); toggle(); }
-              if (e.key === 'f') goFullscreen();
-              if (e.key === 'm') toggleMute();
-            }}
-          >
-            <video ref={videoRef} playsInline data-testid="live-video" onClick={toggle} onPlaying={() => { setPaused(false); setPlayerStatus('playing'); wake(); }} onWaiting={() => setPlayerStatus('buffering')} onPause={() => setPaused(true)} onPlay={() => setPaused(false)} />
-            <AnimatePresence>
-              {(playerStatus === 'connecting' || playerStatus === 'buffering') && (
-                <motion.div key="wait" className="lv-mid" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: still ? 0 : 0.2 } }} exit={{ opacity: 0 }}>
-                  <Busy size={34} /><span>{playerStatus === 'connecting' ? t.player.connecting : t.player.buffering}</span>
-                </motion.div>
-              )}
-              {playerStatus === 'error' && (
-                <motion.div key="bad" className="lv-mid" data-testid={`live-error-kind-${playerFailureKind}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <CircleAlert size={34} />
-                  <strong>{t.player.failed}</strong>
-                  <span>{playerError}</span>
-                  <GlassButton variant="primary" onClick={handleRetry} testId="live-player-retry">{t.player.retry}</GlassButton>
-                  <small data-testid="live-diag">{diagBusy ? <Busy size={14} /> : diag && diag.summary.includes(' ') ? diag.summary : null}</small>
-                </motion.div>
-              )}
-            </AnimatePresence>
-            <div className="lv-top">
-              <div><strong>{playing?.name}</strong><small>{programme?.now?.title ? `${programme.now.title}, ${fmtTime(programme.now.start, lang)}` : t.player.noEpg}{programme?.next?.title ? `. ${t.player.next}: ${programme.next.title}` : ''}</small></div>
-              <button type="button" aria-label={it ? 'Chiudi' : 'Close'} title={it ? 'Chiudi' : 'Close'} data-testid="live-player-close" onClick={stop}><X size={19} /></button>
-            </div>
-            <div className="lv-bar">
-              <button type="button" data-testid="live-player-pause" aria-label={paused ? t.play : it ? 'Pausa' : 'Pause'} onClick={toggle}>{paused ? <Play size={21} fill="currentColor" /> : <Pause size={21} fill="currentColor" />}</button>
-              <button type="button" aria-label={t.player.mute} aria-pressed={muted} title={t.player.mute} onClick={toggleMute}>{muted || volume === 0 ? <VolumeX size={19} /> : <Volume2 size={19} />}</button>
-              <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} style={{ '--at': `${(muted ? 0 : volume) * 100}%` } as React.CSSProperties} aria-label="Volume" onChange={(e) => changeVolume(Number(e.target.value))} />
-              <i />
-              {current && <button type="button" aria-label={t.favorites} aria-pressed={current.favorite} title={t.favorites} onClick={() => void toggleFavorite(current)}><Heart size={18} fill={current.favorite ? 'currentColor' : 'none'} /></button>}
-              {pipSupported && <button type="button" aria-label={t.player.pip} title={t.player.pip} onClick={() => void goPip()}><PictureInPicture2 size={18} /></button>}
-              <button type="button" aria-label={t.player.fullscreen} title={t.player.fullscreen} onClick={goFullscreen}><Maximize2 size={18} /></button>
-            </div>
-          </div>
-        </div>
-      </div>
-
+      <Stage lang={lang} guide={epgNow} list={channels} notify={notify} onFavorite={(c) => void toggleFavorite(c)} />
       </div>
 
       {playlistsLoading ? (
@@ -1469,7 +915,8 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
           </div>
 
           <div className="lv-tools" data-testid="nexus-live-filters">
-            <SegmentedGlassBar<'all' | 'favorites' | 'recent'> ariaLabel={t.viewAll} size="sm" value={view} onChange={setView} options={[{ id: 'all', label: t.viewAll, testId: 'live-view-all' }, { id: 'favorites', label: t.viewFavorites, testId: 'live-view-favorites' }, { id: 'recent', label: t.viewRecent, testId: 'live-view-recent' }]} />
+            <SegmentedGlassBar<'all' | 'favorites' | 'recent' | 'recorded'> ariaLabel={t.viewAll} size="sm" value={view} onChange={setView} options={[{ id: 'all', label: t.viewAll, testId: 'live-view-all' }, { id: 'favorites', label: t.viewFavorites, testId: 'live-view-favorites' }, { id: 'recent', label: t.viewRecent, testId: 'live-view-recent' }, { id: 'recorded', label: it ? 'Registrati' : 'Recorded', testId: 'live-view-recorded' }]} />
+            {view !== 'recorded' && <>
             <label className="nx-field"><Search size={16} /><input data-testid="live-search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder={t.search} aria-label={t.search} /></label>
             {visibleGroups.length > 1 && (
               <Pick testId="live-filter-group" aria-label={t.category} value={group} onChange={(e) => setGroup(e.target.value)}>
@@ -1501,12 +948,13 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
                 ...(listed ?? playlists[0] ? [{ id: 'guide', label: it ? 'Aggiungi la guida TV da un file' : 'Add the TV guide from a file', icon: CalendarClock, run: () => askGuideFile((listed ?? playlists[0]).id) }] : []),
               ]}
             />
+            </>}
           </div>
-          {(healthBusy || healthReport) && (
+          {view !== 'recorded' && (healthBusy || healthReport) && (
             <p className="lv-health">{healthBusy ? <><Busy size={14} /> {t.health.checking}</> : it ? `${totals.ok} funzionano, ${totals.bad} no` : `${totals.ok} work, ${totals.bad} do not`}</p>
           )}
 
-          {channels.length === 0 && !channelsLoading ? (
+          {view === 'recorded' ? <Recorded lang={lang} notify={notify} /> : channels.length === 0 && !channelsLoading ? (
             <p className="vt-none" data-testid="nexus-live-empty-filters">{view === 'favorites' && !search && !filtered ? (it ? 'Tocca il cuore su un canale per tenerlo qui.' : 'Press the heart on a channel to keep it here.') : t.emptyFilters}</p>
           ) : (
             <section className="lv-grid" data-testid="nexus-live-catalog" aria-busy={channelsLoading}>
@@ -1514,17 +962,19 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
                 const now = epgNow[c.id]?.now;
                 const checking = checkingIds.has(c.id);
                 return (
-                  <article key={c.id} data-testid={`live-channel-${c.id}`} data-on={playing?.id === c.id || undefined}>
-                    <button type="button" className="lv-tile" data-testid="live-play-btn" aria-label={`${t.play}: ${c.name}`} onClick={() => { handlePlay(c); containerRef.current?.closest('main')?.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); }}>
+                  <article key={c.id} data-testid={`live-channel-${c.id}`} data-on={onAir.has(c.id) || undefined}>
+                    <button type="button" className="lv-tile" data-testid="live-play-btn" aria-label={`${t.play}: ${c.name}`} onClick={(e) => { watch(c); e.currentTarget.closest('main')?.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); }}>
                       <LiveLogo url={c.logo_url} name={c.name} />
                       <span className="lv-play"><Play size={20} fill="currentColor" /></span>
-                      {playing?.id === c.id && playerStatus === 'playing' && !paused && <span className="lv-eq"><i /><i /><i /></span>}
+                      {onAir.get(c.id) && <span className="lv-eq"><i /><i /><i /></span>}
+                      {filmed.has(c.id) && <span className="lv-dot" title={it ? 'Sto registrando' : 'Recording'} />}
                     </button>
                     <div>
                       <strong title={c.name}>{c.state !== 'untested' && <i className="tm-dot" data-state={c.state === 'reachable' ? 'good' : c.state === 'temporary_error' ? 'wait' : 'bad'} title={c.state_detail ?? t.states[c.state]} />}{c.name}</strong>
                       <small title={now?.title}>{now?.title ?? [countryFlag(c.country), c.group].filter(Boolean).join(' ')}</small>
                     </div>
                     <button type="button" className="nx-icon-btn lv-heart" data-testid={`live-fav-${c.id}`} aria-pressed={c.favorite} aria-label={t.favorites} title={t.favorites} onClick={() => void toggleFavorite(c)}><Heart size={16} fill={c.favorite ? 'currentColor' : 'none'} /></button>
+                    {wall.screens.length > 0 && !onAir.has(c.id) && <button type="button" className="nx-icon-btn lv-beside" data-testid={`live-beside-${c.id}`} aria-label={it ? `Guarda ${c.name} accanto` : `Watch ${c.name} beside`} title={it ? 'Guarda accanto' : 'Watch beside'} onClick={(e) => { if (beside(c)) e.currentTarget.closest('main')?.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); else notify(it ? `Al massimo ${MOST} canali insieme.` : `At most ${MOST} channels at once.`, 'info'); }}><Columns2 size={15} /></button>}
                     <button type="button" className="nx-icon-btn lv-check" data-testid={`live-check-${c.id}`} disabled={checking} aria-label={t.checkVisible} title={t.checkVisible} onClick={() => void checkChannel(c)}>{checking ? <Busy size={15} /> : <Activity size={15} />}</button>
                   </article>
                 );
@@ -1532,8 +982,8 @@ export const NexusLive: React.FC<Props> = ({ notify }) => {
             </section>
           )}
           <div ref={sentinelRef} className="h-1" />
-          {channelsLoading && <p className="vt-none"><Busy size={22} className="mx-auto" /></p>}
-          {channels.length > 0 && <p className="lv-health">{channels.length.toLocaleString(lang)} / {total.toLocaleString(lang)} {t.ofChannels}</p>}
+          {view !== 'recorded' && channelsLoading && <p className="vt-none"><Busy size={22} className="mx-auto" /></p>}
+          {view !== 'recorded' && channels.length > 0 && <p className="lv-health">{channels.length.toLocaleString(lang)} / {total.toLocaleString(lang)} {t.ofChannels}</p>}
         </>
       )}
 

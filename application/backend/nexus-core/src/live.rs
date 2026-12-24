@@ -109,6 +109,11 @@ pub fn validate_public_http_url(raw: &str) -> Result<String, NexusError> {
         .host_str()
         .filter(|h| !h.trim().is_empty())
         .ok_or_else(|| NexusError::Validation("URL has no host.".into()))?;
+    // Only a program built for tests has one more address that counts as public: a stand-in for a provider.
+    #[cfg(debug_assertions)]
+    if std::env::var("NEXUS_LIVE_TEST").is_ok_and(|t| t == format!("{host}:{}", parsed.port_or_known_default().unwrap_or(80))) {
+        return Ok(parsed.to_string());
+    }
     if is_private_or_loopback_host(host) {
         return Err(NexusError::Validation(
             "Blocked: this address points to a private/loopback network.".into(),
@@ -1477,6 +1482,10 @@ impl LiveManager {
             )));
         }
         Ok(json!({ "url": url, "scheme": scheme }))
+    }
+
+    pub fn channel_name(&self, id: &str) -> NexusResult<String> {
+        self.db.with_conn(|c| c.query_row("SELECT name FROM live_channels WHERE id = ?1", [id], |r| r.get(0)).map_err(|_| NexusError::Validation("Channel not found.".into())))
     }
 
     /// Health probe for ONE channel: ranged GET, bounded timeout.

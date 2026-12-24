@@ -65,7 +65,8 @@ html[data-user-motion-off='true'] .nx-nav-pill { transition: none; }
 .nx-nav .nx-nav-title { min-height: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 9px 5px; font-size: var(--t-1); font-weight: 600; color: var(--text-muted); }
 .nx-nav-more svg { width: 15px; height: 15px; transition: rotate var(--d-3) var(--nexus-ease-spring); }
 .nx-nav-more[aria-expanded='false'] svg { rotate: -90deg; }
-.nx-nav-more:hover { color: var(--text-primary); }
+.nx-nav-more:hover, .nx-nav-more[data-here] { color: var(--text-primary); }
+.nx-nav-more[data-here] span::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; vertical-align: 1px; background: var(--nexus-accent); }
 .nx-nav-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--d-3) var(--e-move); }
 .nx-nav-fold[data-open='true'] { grid-template-rows: 1fr; }
 .nx-nav-fold > div { min-height: 0; overflow: hidden; }
