@@ -815,7 +815,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `hard.mjs` | 60 | Every page with data that is right but awkward: very long names without a space, letters that go from right to left, emoji, enormous numbers, empty texts. |
 | `humanizer.mjs` | 79 | English/Italian edits go through the real local-model client. |
 | `imgworkshop.mjs` | 112 | NEXUS ImgWorkshop through the real host: the background of a made-up photo goes away with the real model (shipped in the app, no internet), the slider, export, the cutout sent to Poster Studio; there  |
-| `island.mjs` | 37 | The island: first its engine alone with a clock of our own, then the real page. |
+| `island.mjs` | 40 | The island: first its engine alone with a clock of our own, then the real page. |
 | `jelly.mjs` | 2 | Helper of the tests |
 | `leaks.mjs` | 15 | Does NEXUS grow when it is used for hours? |
 | `lib.mjs` | 52 | SLOW=8: every page on a processor eight times slower, like the worst computer of GitHub. |
@@ -924,7 +924,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `build-opener.mjs` | 32 | Builds the two pages that open a locked file (application/frontend/opener/): the one the engine puts around the locked content ("Opens anywhere"), and share/open.html, where a link with a password leads. |
 | `ci/apt.sh` | 15 | Installs packages on GitHub's computers: bash scripts/ci/apt.sh name name… A mirror that stops answering once held a release for three quarters of an hour. |
 | `ci/browser_e2e.sh` | 300 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
-| `ci/changed.sh` | 58 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
+| `ci/changed.sh` | 59 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 176 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 105 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
@@ -1268,4 +1268,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-748 files, 218,009 lines. Made from the code of version 1.0.0.73.
+748 files, 218,013 lines. Made from the code of version 1.0.0.73.

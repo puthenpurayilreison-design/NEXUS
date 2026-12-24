@@ -57,7 +57,7 @@ await p.getByTestId('converter-dropzone-input').setInputFiles('cv/duelingue.mkv'
 ok('the film that comes next becomes a sound', await soon(async () => (await p.getByTestId('converter-target-select').first().getAttribute('data-value')) === 'mp3'));
 /* The same on a slow computer: the film is there before NEXUS knows what it can become. */
 await p.route('**/api/rpc', async (r) => { if (r.request().postDataJSON()?.cmd === 'converter_formats') await new Promise((ok) => setTimeout(ok, 2500)); return r.continue().catch(() => undefined); });
-await p.goto(`${BASE}/?slow=1#home`); await p.keyboard.press('Control+k'); await p.getByTestId('global-search-input').fill('video in mp3'); await p.getByTestId('spotlight-deed-mp3').click();
+await p.goto(`${BASE}/?slow=1#home`); await p.getByTestId('global-search-trigger').click(); await p.getByTestId('global-search-input').fill('video in mp3'); await p.getByTestId('spotlight-deed-mp3').click();
 await p.getByTestId('converter-dropzone-input').setInputFiles('cv/duelingue.mkv');
 ok('also when it comes before the list of formats', await soon(async () => (await p.getByTestId('converter-target-select').first().getAttribute('data-value').catch(() => '')) === 'mp3'));
 await p.unroute('**/api/rpc');
