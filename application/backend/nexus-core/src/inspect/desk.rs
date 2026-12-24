@@ -194,6 +194,12 @@ impl Desk {
         }
     }
 
+    /// Something is looked at, cleaned or taken out.
+    pub fn is_busy(&self) -> bool {
+        let t = self.inner.table();
+        t.items.iter().flat_map(|i| i.jobs.values()).any(Job::busy) || t.visits.iter().any(|v| v.job.busy())
+    }
+
     /// Puts a job in the row of a file. It waits until the file was looked at, and for its turn.
     fn begin(&self, id: &str, what: What, f: impl FnOnce(&Hand, Option<Arc<Found>>, &Path) -> Result<Done, Stop> + Send + 'static) {
         let job = Job::new();

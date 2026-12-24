@@ -76,11 +76,11 @@ pub struct Item {
 }
 
 #[derive(Serialize, Deserialize)]
-struct About {
-    name: String,
-    kind: String,
-    size: u64,
-    files: usize,
+pub(crate) struct About {
+    pub name: String,
+    pub kind: String,
+    pub size: u64,
+    pub files: usize,
 }
 
 fn derive(
@@ -120,6 +120,30 @@ fn derive(
         .hash_password_into(password.as_bytes(), salt, out.as_mut())
         .map_err(|e| NexusError::Crypto(format!("Argon2id: {e}")))?;
     Ok(out)
+}
+
+/// A second key from the first one, for something inside that not everybody who opens the file has to read (`copies.rs`).
+fn beside(key: &[u8; 32], what: &str) -> Zeroizing<[u8; 32]> {
+    let mut h = Sha256::new();
+    h.update(what.as_bytes());
+    h.update([0]);
+    h.update(key);
+    Zeroizing::new(h.finalize().into())
+}
+
+/// Something short, closed with a key that is there already: 24 random bytes and what they close.
+pub(crate) fn close_small(key: &[u8; 32], msg: &[u8]) -> NexusResult<Vec<u8>> {
+    let mut n = [0u8; 24];
+    crate::os_rng().fill_bytes(&mut n);
+    let c = XChaCha20Poly1305::new(&Key::try_from(&key[..]).expect("32 bytes"));
+    let shut = c.encrypt(&XNonce::try_from(&n[..]).expect("24 bytes"), msg).map_err(|_| NexusError::Crypto("Encryption failed".into()))?;
+    Ok([&n[..], &shut].concat())
+}
+pub(crate) fn open_small(key: &[u8; 32], closed: &[u8]) -> NexusResult<Zeroizing<Vec<u8>>> {
+    let damaged = || invalid("This file is damaged.");
+    let (n, shut) = closed.split_at_checked(24).ok_or_else(damaged)?;
+    let c = XChaCha20Poly1305::new(&Key::try_from(&key[..]).expect("32 bytes"));
+    c.decrypt(&XNonce::try_from(n).expect("24 bytes"), shut).map(Zeroizing::new).map_err(|_| damaged())
 }
 
 fn nonce(prefix: &[u8], i: u64, kind: u8) -> [u8; 24] {
@@ -183,15 +207,19 @@ fn read_record(
 }
 
 /// Writes a locked file while its content passes through. What comes in never lies on the disk unlocked.
-struct Sealer<W: Write> {
+pub(crate) struct Sealer<W: Write> {
     w: W,
     c: XChaCha20Poly1305,
     header: Vec<u8>,
     i: u64,
     held: Zeroizing<Vec<u8>>,
+    key: Zeroizing<[u8; 32]>,
 }
 impl<W: Write> Sealer<W> {
-    fn new(mut w: W, about: &About, password: &str, key_file: Option<&Path>, cost: Cost) -> NexusResult<Self> {
+    pub(crate) fn key_for(&self, what: &str) -> Zeroizing<[u8; 32]> {
+        beside(&self.key, what)
+    }
+    pub(crate) fn new(mut w: W, about: &About, password: &str, key_file: Option<&Path>, cost: Cost) -> NexusResult<Self> {
         let mut header = Vec::with_capacity(HEADER);
         header.extend_from_slice(MAGIC);
         header.extend_from_slice(&cost.memory_kib.to_le_bytes());
@@ -208,10 +236,10 @@ impl<W: Write> Sealer<W> {
         let c = XChaCha20Poly1305::new(&Key::try_from(&(key.as_ref())[..]).expect("32 bytes"));
         w.write_all(&header)?;
         write_record(&mut w, &c, &header, 0, 2, &serde_json::to_vec(about)?)?;
-        Ok(Self { w, c, header, i: 1, held: Zeroizing::new(Vec::with_capacity(PART)) })
+        Ok(Self { w, c, header, i: 1, held: Zeroizing::new(Vec::with_capacity(PART)), key })
     }
     /// The part that is held back becomes the last one, and says so.
-    fn finish(mut self) -> NexusResult<W> {
+    pub(crate) fn finish(mut self) -> NexusResult<W> {
         write_record(&mut self.w, &self.c, &self.header, self.i, 1, &self.held)?;
         self.w.flush()?;
         Ok(self.w)
@@ -237,6 +265,112 @@ impl<W: Write> Write for Sealer<W> {
     }
 }
 
+/// Reads a locked file from the front to the end. What comes out has been checked, part by part; what was changed, cut short or
+/// added is an error, and nothing comes out after it.
+pub(crate) struct Opener<R: Read> {
+    r: R,
+    c: XChaCha20Poly1305,
+    header: Vec<u8>,
+    i: u64,
+    now: Zeroizing<Vec<u8>>,
+    at: usize,
+    end: bool,
+    key: Zeroizing<[u8; 32]>,
+    pub about: About,
+    /// Why reading stopped, in words for a person.
+    pub fault: Option<NexusError>,
+}
+impl<R: Read> Opener<R> {
+    pub(crate) fn key_for(&self, what: &str) -> Zeroizing<[u8; 32]> {
+        beside(&self.key, what)
+    }
+    pub(crate) fn new(mut r: R, password: &str, key_file: Option<&Path>) -> NexusResult<Self> {
+        let (header, cost, wants_key) = read_header(&mut r)?;
+        if wants_key && key_file.is_none() {
+            return Err(invalid(
+                "This file was locked with a key file too. Choose it and try again.",
+            ));
+        }
+        let key = derive(password, key_file.filter(|_| wants_key), &header[21..37], cost)?;
+        let c = XChaCha20Poly1305::new(&Key::try_from(&(key.as_ref())[..]).expect("32 bytes"));
+        let about = read_record(&mut r, &c, &header, 0, 2)?.ok_or(NexusError::InvalidCredentials)?;
+        let about = serde_json::from_slice(&about).map_err(|_| invalid("This file is damaged."))?;
+        Ok(Self { r, c, header, i: 1, now: Zeroizing::new(Vec::new()), at: 0, end: false, key, about, fault: None })
+    }
+
+    /// The next part, or nothing after the last one.
+    fn next(&mut self) -> NexusResult<bool> {
+        if self.end {
+            return Ok(false);
+        }
+        let cut = || invalid("This file is cut short: part of it is missing.");
+        let mut len = [0u8; 4];
+        self.r.read_exact(&mut len).map_err(|_| cut())?;
+        let len = u32::from_le_bytes(len) as usize;
+        if !(16..=PART + 16).contains(&len) {
+            return Err(invalid("This file is damaged."));
+        }
+        let mut ct = vec![0u8; len];
+        self.r.read_exact(&mut ct).map_err(|_| cut())?;
+        // Each part is tried as an ordinary and as the last one: only the right one opens.
+        for kind in [0u8, 1u8] {
+            let n = nonce(&self.header[37..52], self.i, kind);
+            let read = self.c.decrypt(&XNonce::try_from(&n[..]).expect("24 bytes"), Payload { msg: &ct, aad: &self.header });
+            if let Ok(plain) = read {
+                self.now = Zeroizing::new(plain);
+                self.at = 0;
+                self.i += 1;
+                self.end = kind == 1;
+                if self.end && self.r.read(&mut [0u8; 1])? != 0 {
+                    return Err(invalid(
+                        "This file has something added after its end. It was not opened.",
+                    ));
+                }
+                return Ok(true);
+            }
+        }
+        Err(invalid(
+            "This file was changed after it was locked. It was not opened.",
+        ))
+    }
+}
+impl<R: Read> Read for Opener<R> {
+    fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+        while self.at == self.now.len() {
+            match self.next() {
+                Ok(true) => {}
+                Ok(false) => return Ok(0),
+                Err(e) => {
+                    let said = e.said();
+                    self.fault.get_or_insert(e);
+                    return Err(std::io::Error::other(said));
+                }
+            }
+        }
+        let n = into.len().min(self.now.len() - self.at);
+        into[..n].copy_from_slice(&self.now[self.at..self.at + n]);
+        self.at += n;
+        Ok(n)
+    }
+}
+
+/// The lines before a file in a tar: the builder writes the names, long ones too; the bytes of the file are written by who has them.
+pub(crate) fn tar_head(mut h: tar::Header, name: &str, len: u64) -> NexusResult<Vec<u8>> {
+    let rel: PathBuf = name.split(['/', '\\']).filter(|p| !p.is_empty() && *p != "." && *p != "..").collect();
+    h.set_size(0);
+    let mut t = tar::Builder::new(Vec::new());
+    t.append_data(&mut h, &rel, std::io::empty())?;
+    let mut raw = t.get_ref().clone();
+    // The last block is the entry itself: now with its true length.
+    let at = raw.len() - 512;
+    let mut last = tar::Header::new_gnu();
+    last.as_mut_bytes().copy_from_slice(&raw[at..]);
+    last.set_size(len);
+    last.set_cksum();
+    raw[at..].copy_from_slice(last.as_bytes());
+    Ok(raw)
+}
+
 /// Locks what was chosen into `out`: one file as it is, several or a folder with their names and their shape.
 /// `tick` hears how many bytes were read, and stops the work with an error.
 #[allow(clippy::too_many_arguments)]
@@ -250,22 +384,9 @@ pub(crate) fn seal(items: &[Item], folder: bool, name: &str, password: &str, key
         // A folder is packed as a tar on its way in.
         let head = |to: &mut Sealer<BufWriter<File>>, it: &Item, f: &File| -> NexusResult<u64> {
             let m = f.metadata()?;
-            let rel: PathBuf = it.relative_path.split(['/', '\\']).filter(|p| !p.is_empty() && *p != "." && *p != "..").collect();
-            // The builder writes the names, long ones too; the bytes pass through the loop below, which can be stopped.
             let mut h = tar::Header::new_gnu();
             h.set_metadata_in_mode(&m, tar::HeaderMode::Complete);
-            h.set_size(0);
-            let mut t = tar::Builder::new(Vec::new());
-            t.append_data(&mut h, &rel, std::io::empty())?;
-            let mut raw = t.get_ref().clone();
-            // The last block is the entry itself: now with its true length.
-            let at = raw.len() - 512;
-            let mut last = tar::Header::new_gnu();
-            last.as_mut_bytes().copy_from_slice(&raw[at..]);
-            last.set_size(m.len());
-            last.set_cksum();
-            raw[at..].copy_from_slice(last.as_bytes());
-            to.write_all(&raw)?;
+            to.write_all(&tar_head(h, &it.relative_path, m.len())?)?;
             Ok(m.len())
         };
         for it in items {
@@ -409,108 +530,30 @@ fn open_sealed(
     password: &str,
     key_file: Option<&Path>,
 ) -> NexusResult<About> {
-    let mut r = BufReader::new(File::open(source)?);
-    let (header, cost, wants_key) = read_header(&mut r)?;
-    if wants_key && key_file.is_none() {
-        return Err(invalid(
-            "This file was locked with a key file too. Choose it and try again.",
-        ));
-    }
-    let key = derive(
-        password,
-        key_file.filter(|_| wants_key),
-        &header[21..37],
-        cost,
-    )?;
-    let c = XChaCha20Poly1305::new(&Key::try_from(&(key.as_ref())[..]).expect("32 bytes"));
-    let about = read_record(&mut r, &c, &header, 0, 2)?
-        .ok_or_else(|| invalid("Wrong password (or key file)."))?;
-    let about: About =
-        serde_json::from_slice(&about).map_err(|_| invalid("This file is damaged."))?;
+    let mut from = Opener::new(BufReader::new(File::open(source)?), password, key_file).map_err(|e| match e {
+        NexusError::InvalidCredentials => invalid("Wrong password (or key file)."),
+        e => e,
+    })?;
     let tmp = out_file.with_extension("nxsafe-open");
     let result = (|| -> NexusResult<()> {
         let mut w = BufWriter::new(File::create(&tmp)?);
-        let mut i = 1u64;
-        loop {
-            // Each part is tried as an ordinary and as the last one: only the right one opens.
-            let pos_len = {
-                let mut len = [0u8; 4];
-                if r.read_exact(&mut len).is_err() {
-                    return Err(invalid("This file is cut short: part of it is missing."));
-                }
-                u32::from_le_bytes(len) as usize
-            };
-            if !(16..=PART + 16).contains(&pos_len) {
-                return Err(invalid("This file is damaged."));
-            }
-            let mut ct = vec![0u8; pos_len];
-            r.read_exact(&mut ct)
-                .map_err(|_| invalid("This file is cut short: part of it is missing."))?;
-            let mut done = None;
-            for kind in [0u8, 1u8] {
-                let n = nonce(&header[37..52], i, kind);
-                if let Ok(pt) = c.decrypt(
-                    &XNonce::try_from(&(&n)[..]).expect("24 bytes"),
-                    Payload {
-                        msg: &ct,
-                        aad: &header,
-                    },
-                ) {
-                    let pt = Zeroizing::new(pt);
-                    w.write_all(&pt)?;
-                    done = Some(kind == 1);
-                    break;
-                }
-            }
-            match done {
-                None => {
-                    return Err(invalid(
-                        "This file was changed after it was locked. It was not opened.",
-                    ));
-                }
-                Some(true) => break,
-                Some(false) => i += 1,
-            }
+        let copied = std::io::copy(&mut from, &mut w);
+        if let Some(why) = from.fault.take() {
+            return Err(why);
         }
-        let mut extra = [0u8; 1];
-        if r.read(&mut extra)? != 0 {
-            return Err(invalid(
-                "This file has something added after its end. It was not opened.",
-            ));
-        }
+        copied?;
         w.flush()?;
         Ok(())
     })();
     match result {
         Ok(()) => {
             std::fs::rename(&tmp, out_file)?;
-            Ok(about)
+            Ok(from.about)
         }
         Err(e) => {
             let _ = std::fs::remove_file(&tmp);
             Err(e)
         }
-    }
-}
-
-fn first_check(source: &Path, password: &str, key_file: Option<&Path>) -> NexusResult<()> {
-    let mut r = BufReader::new(File::open(source)?);
-    let (header, cost, wants_key) = read_header(&mut r)?;
-    if wants_key && key_file.is_none() {
-        return Err(invalid(
-            "This file was locked with a key file too. Choose it and try again.",
-        ));
-    }
-    let key = derive(
-        password,
-        key_file.filter(|_| wants_key),
-        &header[21..37],
-        cost,
-    )?;
-    let c = XChaCha20Poly1305::new(&Key::try_from(&(key.as_ref())[..]).expect("32 bytes"));
-    match read_record(&mut r, &c, &header, 0, 2)? {
-        Some(_) => Ok(()),
-        None => Err(NexusError::InvalidCredentials),
     }
 }
 
@@ -672,11 +715,6 @@ impl Security {
     ) -> NexusResult<Value> {
         let (source, _copy) = content_of(source, &self.data_dir.join("staged_uploads"))?;
         let source = source.as_path();
-        // Wrong password: said at once, before anything is written.
-        first_check(source, password, key_file).map_err(|e| match e {
-            NexusError::InvalidCredentials => invalid("Wrong password (or key file)."),
-            e => e,
-        })?;
         let dir = self.out_dir("Unlocked")?;
         let tmp = dir.join(format!(".{}.open", uuid::Uuid::new_v4()));
         let about = open_sealed(source, &tmp, password, key_file)?;

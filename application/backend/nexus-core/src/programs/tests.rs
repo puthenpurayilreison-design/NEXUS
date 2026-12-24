@@ -32,3 +32,28 @@ fn a_program_is_closed_or_ended() {
     assert_eq!(b.wait().unwrap().signal(), Some(libc::SIGKILL));
     assert_eq!(rpc("program_look", &json!({ "name": me })).unwrap(), Value::Null);
 }
+
+#[test]
+fn only_what_nexus_has_started_steps_back() {
+    let all: Vec<(u32, u32, String)> = [(0, 0, ""), (4, 0, "System"), (10, 4, "NEXUS.exe"), (11, 10, "ffmpeg.exe"), (12, 10, "yt-dlp.exe"), (13, 12, "ffmpeg.exe"), (14, 10, "msedgewebview2.exe"), (20, 4, "game.exe"), (21, 20, "ffmpeg.exe"), (10, 13, "NEXUS.exe")]
+        .into_iter().map(|(p, q, n)| (p, q, n.to_string())).collect();
+    let mut got = mine(&all, 10);
+    got.sort();
+    assert_eq!(got.iter().map(|(p, n)| (*p, n.as_str())).collect::<Vec<_>>(), [(11, "ffmpeg"), (12, "yt-dlp"), (13, "ffmpeg"), (14, "msedgewebview2")]);
+}
+
+#[test]
+fn the_system_tells_who_started_whom() {
+    let sleep = if cfg!(windows) { ("ping", vec!["-n", "20", "127.0.0.1"]) } else { ("sleep", vec!["20"]) };
+    let mut child = crate::std_cmd_no_window(sleep.0).args(sleep.1).stdout(std::process::Stdio::null()).spawn().unwrap();
+    let mine = mine(&sys::parents(), std::process::id());
+    let there = mine.iter().any(|(p, _)| *p == child.id());
+    // Aside and back: it goes on living.
+    sys::turn(child.id(), true);
+    sys::turn(child.id(), false);
+    let alive = child.try_wait().unwrap().is_none();
+    let _ = child.kill();
+    let _ = child.wait();
+    assert!(there, "{mine:?}");
+    assert!(alive);
+}

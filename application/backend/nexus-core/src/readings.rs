@@ -315,10 +315,8 @@ mod win {
         }
     }
 
-    /// Every running program: number, name, processor time in 100 ns, memory of
-    /// its own. One question for all of them, and the same memory the Task
-    /// Manager shows.
-    pub fn processes() -> Vec<(u32, String, u64, u64)> {
+    /// One question for all the running programs; `each` reads what it needs from every answer.
+    unsafe fn each_process(mut each: impl FnMut(*const u8)) {
         const SYSTEM_PROCESS_INFORMATION: u32 = 5;
         const TOO_SMALL: i32 = 0xC000_0004u32 as i32;
         let mut raw = vec![0u64; 1 << 16];
@@ -342,14 +340,32 @@ mod win {
             }
         });
         if !filled {
-            return Vec::new();
+            return;
         }
-        let (mut out, mut offset, end) = (Vec::new(), 0usize, raw.len() * 8);
+        let (mut offset, end) = (0usize, raw.len() * 8);
         while offset + 0x98 <= end {
             unsafe {
                 let e = raw.as_ptr().cast::<u8>().add(offset);
+                each(e);
+                match at::<u32>(e, 0) as usize {
+                    0 => break,
+                    next => offset += next,
+                }
+            }
+        }
+    }
+    unsafe fn name_of(e: *const u8) -> String {
+        unsafe { wide_text(at::<*const u16>(e, 0x40), at::<u16>(e, 0x38) as usize / 2) }
+    }
+
+    /// Every running program: number, name, processor time in 100 ns, memory of
+    /// its own, the same memory the Task Manager shows.
+    pub fn processes() -> Vec<(u32, String, u64, u64)> {
+        let mut out = Vec::new();
+        unsafe {
+            each_process(|e| {
                 let pid = at::<usize>(e, 0x50) as u32;
-                let name = wide_text(at::<*const u16>(e, 0x40), at::<u16>(e, 0x38) as usize / 2);
+                let name = name_of(e);
                 let time = at::<i64>(e, 0x28).max(0) as u64 + at::<i64>(e, 0x30).max(0) as u64;
                 let own = at::<i64>(e, 0x08).max(0) as u64;
                 let memory = if own > 0 {
@@ -360,11 +376,18 @@ mod win {
                 if pid != 0 && !name.is_empty() {
                     out.push((pid, name, time, memory));
                 }
-                match at::<u32>(e, 0) as usize {
-                    0 => break,
-                    next => offset += next,
-                }
-            }
+            });
+        }
+        out
+    }
+
+    /// Every running program with the one that started it: number, parent, name.
+    pub fn parents() -> Vec<(u32, u32, String)> {
+        let mut out = Vec::new();
+        unsafe {
+            each_process(|e| {
+                out.push((at::<usize>(e, 0x50) as u32, at::<usize>(e, 0x58) as u32, name_of(e)));
+            });
         }
         out
     }

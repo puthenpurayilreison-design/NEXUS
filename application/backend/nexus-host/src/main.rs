@@ -8,6 +8,8 @@
 )]
 
 #[cfg(target_os = "windows")]
+mod win32_around;
+#[cfg(target_os = "windows")]
 mod win32_webview;
 mod nearby;
 
@@ -68,6 +70,7 @@ async fn handle_ws_presence(
     let mut tempmail_rx = engine.tempmail.subscribe_events();
     // The messages of public numbers were told to nobody: only the mail was passed on.
     let mut tempnumber_rx = engine.tempnumber.subscribe_events();
+    let mut around_rx = engine.around.subscribe();
     ws.on_upgrade(move |mut socket: WebSocket| async move {
         let _guard = WsPresenceGuard::new();
         let mut ping_interval = tokio::time::interval(std::time::Duration::from_secs(20));
@@ -85,6 +88,11 @@ async fn handle_ws_presence(
                     }
                 }
                 Ok(evt) = tempnumber_rx.recv() => {
+                    if socket.send(Message::Text(evt.to_string().into())).await.is_err() {
+                        break;
+                    }
+                }
+                Ok(evt) = around_rx.recv() => {
                     if socket.send(Message::Text(evt.to_string().into())).await.is_err() {
                         break;
                     }
@@ -129,7 +137,7 @@ struct RpcResponse {
 
 /// What only the window around the page can do. Everything else is the
 /// engine's business and answers `None` here.
-async fn window_command(cmd: &str, args: &Value) -> Option<nexus_core::error::NexusResult<Value>> {
+async fn window_command(engine: &NexusEngine, cmd: &str, args: &Value) -> Option<nexus_core::error::NexusResult<Value>> {
     use nexus_core::error::NexusError;
     let text = |k: &str| {
         args.get(k)
@@ -143,7 +151,9 @@ async fn window_command(cmd: &str, args: &Value) -> Option<nexus_core::error::Ne
             let (zoom, picks) = (win32_webview::zoom(), win32_webview::zoom().is_some());
             #[cfg(not(target_os = "windows"))]
             let (zoom, picks) = (None::<u32>, folder_program().is_some());
-            Ok(json!({ "native": zoom.is_some(), "zoom": zoom, "can_pick_folder": picks }))
+            // `around`: what only the window of Windows can do outside the page (keys, Send to, the clipboard, games).
+            let around = cfg!(target_os = "windows") && zoom.is_some() || cfg!(debug_assertions) && std::env::var_os("NEXUS_AROUND_TEST").is_some();
+            Ok(json!({ "native": zoom.is_some(), "zoom": zoom, "can_pick_folder": picks, "around": around }))
         }
         "window_pick_folder" => {
             let (title, start) = (text("title"), text("start"));
@@ -180,8 +190,87 @@ async fn window_command(cmd: &str, args: &Value) -> Option<nexus_core::error::Ne
         }
         #[cfg(not(target_os = "windows"))]
         "window_zoom" | "window_colours" | "window_act" => Ok(json!({ "ok": false })),
+        // Tried at the window first: keys that another program has are not kept.
+        "window_keys" => window_keys(engine, &text("keys")).await,
+        "window_send_to" => {
+            let on = args.get("on").and_then(|v| v.as_bool()).unwrap_or(true);
+            match send_to(on) {
+                Ok(()) => engine.settings.change(&json!({ "send_to": on })).and_then(|s| Ok(serde_json::to_value(s)?)),
+                Err(e) => Err(NexusError::Validation(e)),
+            }
+        }
+        // NEXUS closes and comes back by itself: a copy is put in place while nothing is open.
+        "window_restart" => start_again(engine).map(|()| json!({ "ok": true })).map_err(NexusError::Internal),
         _ => return None,
     })
+}
+
+async fn window_keys(engine: &NexusEngine, said: &str) -> nexus_core::error::NexusResult<Value> {
+    use nexus_core::error::NexusError;
+    let keys = nexus_core::hotkey::tidy(said).ok_or_else(|| {
+        NexusError::Validation("These keys belong to the program in front. Use two of Ctrl, Alt, Shift and Windows with another key.".into())
+    })?;
+    #[cfg(target_os = "windows")]
+    {
+        let want = nexus_core::hotkey::parse(&keys);
+        let ours = tokio::task::spawn_blocking(move || win32_webview::set_keys(want)).await.ok().flatten();
+        if ours != Some(true) {
+            // What worked before works again.
+            let before = engine.settings.get()?.hotkey;
+            let _ = tokio::task::spawn_blocking(move || win32_webview::set_keys(nexus_core::hotkey::parse(&before))).await;
+            return Err(NexusError::Validation(format!("Another program has {keys}. Choose other keys.")));
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    if !keys.is_empty() && !cfg!(debug_assertions) {
+        return Err(NexusError::Validation("This works in the Windows app.".into()));
+    }
+    Ok(serde_json::to_value(engine.settings.change(&json!({ "hotkey": keys }))?)?)
+}
+
+#[cfg(target_os = "windows")]
+fn send_to(on: bool) -> Result<(), String> {
+    win32_around::set_send_to(on)
+}
+#[cfg(not(target_os = "windows"))]
+fn send_to(_on: bool) -> Result<(), String> {
+    if cfg!(debug_assertions) { Ok(()) } else { Err("This works in the Windows app.".into()) }
+}
+
+/// The same program again, which waits until this one has gone.
+fn start_again(engine: &NexusEngine) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut next = nexus_core::std_cmd_no_window(exe);
+    next.args(["--after", &std::process::id().to_string()]);
+    next.spawn().map_err(|e| format!("NEXUS could not start itself again ({e}). Close it and open it."))?;
+    let engine = engine.clone();
+    tokio::spawn(async move {
+        // The page has its answer first.
+        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        #[cfg(target_os = "windows")]
+        if win32_webview::quit() {
+            return; // the window closes everything on its way out
+        }
+        engine.shutdown().await;
+        std::process::exit(0);
+    });
+    Ok(())
+}
+
+/// "--after 1234": started again by a NEXUS that is still closing.
+fn wait_for_the_other(args: &[String]) {
+    let Some(pid) = args.iter().position(|a| a == "--after").and_then(|i| args.get(i + 1)).and_then(|p| p.parse::<u32>().ok()) else { return };
+    #[cfg(target_os = "windows")]
+    win32_around::wait_for(pid);
+    #[cfg(not(target_os = "windows"))]
+    for _ in 0..300 {
+        // One that has ended and that nobody has asked about yet still has a number.
+        let gone = std::fs::read_to_string(format!("/proc/{pid}/stat")).map_or(true, |s| s.rsplit_once(')').is_some_and(|(_, r)| r.trim_start().starts_with('Z')));
+        if gone {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -231,7 +320,7 @@ async fn handle_rpc(
             "Phones are managed on the computer, in Settings.".into(),
         ))
     } else {
-        match window_command(&req.cmd, &req.args).await {
+        match window_command(&engine, &req.cmd, &req.args).await {
             Some(a) => a,
             // A mistake in one command is told like any other error: the page gets an answer and
             // the rest of the engine goes on.
@@ -1285,14 +1374,55 @@ fn origin_host_matches(host_hdr: &str, origin: &str) -> bool {
 
 #[cfg(target_os = "windows")]
 fn has_active_background_work(engine: &NexusEngine) -> bool {
-    engine.downloader.active_count() > 0
-        || engine.media.active_count() > 0
-        || engine.converter.active_count() > 0
-        || engine.compressor.active_count() > 0
-        || engine.cleaner.is_busy()
-        || engine.ai.active_count() > 0
-        || engine.is_sending()
-        || engine.recorder.is_busy()
+    engine.is_working()
+}
+
+/// What the window hears and what it has to do: the keys that open it, files from another NEXUS, a game that covers it, the
+/// minute before the computer goes off.
+#[cfg(target_os = "windows")]
+fn tie_window(engine: &NexusEngine) {
+    let (given, around) = (engine.given.clone(), engine.around.clone());
+    win32_webview::on_heard(move |h| match h {
+        win32_webview::Heard::Called { front } => { let _ = around.send(json!({ "type": "around", "event": "called", "front": front })); }
+        win32_webview::Heard::Files(paths) => { given.add(paths); }
+    });
+    let e = engine.clone();
+    tokio::spawn(async move {
+        let (mut keys, mut menu) = (None::<String>, None::<bool>);
+        let mut tick = tokio::time::interval(std::time::Duration::from_millis(1500));
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            tick.tick().await;
+            let window = win32_webview::handle();
+            if window == 0 {
+                continue;
+            }
+            e.play.set_window(window);
+            win32_webview::covered(e.play.covers());
+            let Ok(s) = e.settings.get() else { continue };
+            // Also when they were changed from a phone, or put back to the start.
+            if keys.as_ref() != Some(&s.hotkey) {
+                let want = nexus_core::hotkey::parse(&s.hotkey);
+                let _ = tokio::task::spawn_blocking(move || win32_webview::set_keys(want)).await;
+                keys = Some(s.hotkey.clone());
+            }
+            if menu != Some(s.send_to) && !e.portable_mode {
+                menu = Some(s.send_to);
+                if let Err(why) = win32_around::set_send_to(s.send_to) {
+                    e.logger.warn("window", &why);
+                }
+            }
+        }
+    });
+    let mut said = engine.around.subscribe();
+    tokio::spawn(async move {
+        while let Ok(v) = said.recv().await {
+            if v["event"] == "power" && v["power"]["phase"] == "soon" {
+                let what = match v["power"]["then"].as_str() { Some("off") => "turns off", Some("hibernate") => "hibernates", _ => "goes to sleep" };
+                win32_webview::tell("Everything is finished", &format!("The computer {what} in one minute. Move the mouse to stop the clock, or open NEXUS to say no."));
+            }
+        }
+    });
 }
 
 #[cfg(target_os = "windows")]
@@ -1360,7 +1490,11 @@ fn cannot_start(why: &str) -> ! {
 
 #[tokio::main]
 async fn main() {
-    let start_minimized_arg = std::env::args().any(|a| a == "--minimized");
+    let words: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
+    let start_minimized_arg = words.iter().any(|a| a == "--minimized");
+    wait_for_the_other(&words);
+    // "Send to" and files let go on the icon: they come after the name of the program.
+    let handed = nexus_core::given::from_words(std::env::args_os().skip(1));
     let preferred_port: u16 = std::env::var("NEXUS_PORT")
         .ok()
         .and_then(|s| s.parse().ok())
@@ -1375,6 +1509,12 @@ async fn main() {
             && std::env::var("NEXUS_PORT").is_err()
             && check_existing_nexus_instance(preferred_port).await
         {
+            if !handed.is_empty() {
+                if !win32_webview::hand_files(&handed) {
+                    win32_webview::say("NEXUS did not take the files", "Open NEXUS and drop them into its window.");
+                }
+                return;
+            }
             if !start_minimized_arg && !win32_webview::focus_existing_nexus_window() {
                 let ui_url = format!(
                     "http://127.0.0.1:{}/?v={}",
@@ -1393,6 +1533,10 @@ async fn main() {
         Err(e) => cannot_start(&e.said()),
     };
     let data_dir = engine.data_dir.clone();
+    if !handed.is_empty() {
+        let given = engine.given.clone();
+        std::thread::spawn(move || given.add(handed));
+    }
     #[cfg(target_os = "windows")]
     let lifecycle_engine = engine.clone();
     let stop_engine = engine.clone();
@@ -1569,6 +1713,7 @@ async fn main() {
             let ui_url = format!("http://127.0.0.1:{}/?v={}", local_port, NEXUS_BUILD_STAMP);
             let ui_data_dir = data_dir.clone();
             let win_engine = lifecycle_engine.clone();
+            tie_window(&lifecycle_engine);
             let native_fallback_mode = std::sync::Arc::new(AtomicBool::new(false));
             let fallback_flag_ui = native_fallback_mode.clone();
 

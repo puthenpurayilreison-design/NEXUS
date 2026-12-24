@@ -207,6 +207,23 @@ impl DownloadManager {
         self.active_count.load(Ordering::SeqCst)
     }
 
+    /// When the next one begins that somebody planned for later.
+    pub fn next_planned(&self) -> Option<DateTime<Utc>> {
+        let all: Vec<String> = self
+            .db
+            .with_conn(|c| {
+                let mut s = c.prepare("SELECT scheduled_at FROM downloads WHERE status = 'scheduled' AND scheduled_at IS NOT NULL")?;
+                let rows = s.query_map([], |r| r.get(0))?.flatten().collect();
+                Ok(rows)
+            })
+            .unwrap_or_default();
+        all.iter().filter_map(|s| DateTime::parse_from_rfc3339(s).ok()).map(|d| d.with_timezone(&Utc)).min()
+    }
+
+    pub fn is_paused(&self, id: &str) -> bool {
+        self.get_item(id).ok().flatten().is_some_and(|d| d.status == "paused")
+    }
+
     fn recover_interrupted(&self) -> NexusResult<()> {
         self.db.with_conn(|conn| {
             conn.execute(

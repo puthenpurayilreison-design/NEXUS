@@ -155,6 +155,42 @@ impl CredentialVault {
             .unwrap_or(false)
     }
 
+    /// Every secret, as the JSON of a map: only for a copy of NEXUS, which closes it at once (`copies.rs`).
+    pub(crate) fn all(&self) -> NexusResult<Zeroizing<Vec<u8>>> {
+        let _guard = self.lock.lock().map_err(|_| NexusError::Crypto("Keyring mutex poisoned".into()))?;
+        #[allow(unused_mut)]
+        let mut map = self.load_sealed_map()?;
+        #[cfg(target_os = "windows")]
+        for name in win32_cred::names("NEXUS:TempMail:") {
+            if let (Some(key), Ok(Some(value))) = (name.strip_prefix("NEXUS:TempMail:"), win32_cred::read_generic_secret(&name)) {
+                map.insert(key.to_string(), value.to_string());
+            }
+        }
+        let json = Zeroizing::new(serde_json::to_vec(&map)?);
+        for (_, mut v) in map {
+            v.zeroize();
+        }
+        Ok(json)
+    }
+    /// The other way round. How many there were.
+    pub(crate) fn put_all(&self, json: &[u8]) -> NexusResult<usize> {
+        let map: HashMap<String, String> = serde_json::from_slice(json)?;
+        let n = map.len();
+        for (key, mut value) in map {
+            let done = self.put_secret(&key, &value);
+            value.zeroize();
+            done?;
+        }
+        Ok(n)
+    }
+    /// Closes something with the key of this computer, for a moment on its disk.
+    pub(crate) fn shut(&self, what: &[u8]) -> NexusResult<Vec<u8>> {
+        crate::security::close_small(&*self.load_or_create_master_key()?, what)
+    }
+    pub(crate) fn unshut(&self, closed: &[u8]) -> NexusResult<Zeroizing<Vec<u8>>> {
+        crate::security::open_small(&*self.load_or_create_master_key()?, closed)
+    }
+
     pub fn put_mailbox_secret(&self, mailbox_id: &str, secret: &MailboxSecret) -> NexusResult<()> {
         let json = Zeroizing::new(serde_json::to_string(secret)?);
         self.put_secret(&format!("mbx:{}", mailbox_id), &json)
@@ -295,6 +331,7 @@ mod win32_cred {
         ) -> i32;
         fn CredDeleteW(target_name: *const u16, cred_type: u32, flags: u32) -> i32;
         fn CredFree(buffer: *mut c_void);
+        fn CredEnumerateW(filter: *const u16, flags: u32, count: *mut u32, credentials: *mut *mut *mut CREDENTIALW) -> i32;
     }
 
     #[link(name = "kernel32")]
@@ -365,6 +402,30 @@ mod win32_cred {
             Zeroizing::new(s)
         };
         Ok(Some(result))
+    }
+
+    /// The names of those that begin so.
+    pub fn names(begin: &str) -> Vec<String> {
+        let filter = to_wide(&format!("{begin}*"));
+        let (mut n, mut list) = (0u32, null_mut::<*mut CREDENTIALW>());
+        if unsafe { CredEnumerateW(filter.as_ptr(), 0, &mut n, &mut list) } == 0 || list.is_null() {
+            return vec![];
+        }
+        unsafe {
+            let names = std::slice::from_raw_parts(list, n as usize)
+                .iter()
+                .filter_map(|c| {
+                    let at = (**c).target_name;
+                    if at.is_null() {
+                        return None;
+                    }
+                    let len = (0..).take_while(|i| *at.add(*i) != 0).count();
+                    Some(String::from_utf16_lossy(std::slice::from_raw_parts(at, len)))
+                })
+                .collect();
+            CredFree(list as *mut c_void);
+            names
+        }
     }
 
     pub fn delete_generic_secret(target: &str) -> Result<(), String> {

@@ -73,6 +73,38 @@ pub fn stuck() -> HashSet<u32> {
     sys::stuck()
 }
 
+/// The file a program was started from.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn file_of(pid: u32) -> Option<String> {
+    sys::file(pid)
+}
+
+/// What NEXUS has started, and what that has started.
+fn mine(all: &[(u32, u32, String)], me: u32) -> Vec<(u32, String)> {
+    let mut out: Vec<(u32, String)> = Vec::new();
+    let mut from = vec![me];
+    while let Some(parent) = from.pop() {
+        for (pid, _, name) in all.iter().filter(|(pid, p, _)| *p == parent && *pid != parent && *pid != 0) {
+            // A number is used again: nobody is his own grandfather.
+            if *pid != me && !out.iter().any(|(o, _)| o == pid) {
+                out.push((*pid, plain(name)));
+                from.push(*pid);
+            }
+        }
+    }
+    out
+}
+
+/// What NEXUS has started gets only the time that nobody else needs, or its usual time again. The window is not one of them.
+pub(crate) fn aside(on: bool) {
+    let me = std::process::id();
+    let all = sys::parents();
+    for (pid, _) in mine(&all, me).into_iter().filter(|(_, n)| n != "msedgewebview2") {
+        sys::turn(pid, on);
+    }
+    sys::turn_self(on);
+}
+
 pub fn rpc(cmd: &str, args: &Value) -> NexusResult<Value> {
     let name = args["name"].as_str().filter(|n| !n.trim().is_empty()).ok_or_else(|| NexusError::Validation("Which program?".into()))?;
     Ok(match cmd {
@@ -114,6 +146,8 @@ mod sys {
         fn TerminateProcess(process: isize, code: u32) -> i32;
         fn QueryFullProcessImageNameW(process: isize, flags: u32, name: *mut u16, size: *mut u32) -> i32;
         fn CloseHandle(h: isize) -> i32;
+        fn GetCurrentProcess() -> isize;
+        fn SetPriorityClass(process: isize, class: u32) -> i32;
     }
     unsafe extern "system" fn each(window: isize, list: isize) -> i32 {
         let mut pid = 0;
@@ -160,6 +194,18 @@ mod sys {
     pub fn end(pid: u32) -> bool {
         with(pid, 0x0001, |h| unsafe { TerminateProcess(h, 1) } != 0).unwrap_or(false)
     }
+    pub fn parents() -> Vec<(u32, u32, String)> {
+        crate::readings::parents()
+    }
+    const USUAL: u32 = 0x20;
+    pub fn turn(pid: u32, aside: bool) {
+        const IDLE: u32 = 0x40;
+        with(pid, 0x0200, |h| unsafe { SetPriorityClass(h, if aside { IDLE } else { USUAL }) });
+    }
+    pub fn turn_self(aside: bool) {
+        const BELOW: u32 = 0x4000;
+        unsafe { SetPriorityClass(GetCurrentProcess(), if aside { BELOW } else { USUAL }) };
+    }
 }
 
 #[cfg(not(windows))]
@@ -192,6 +238,17 @@ mod sys {
     pub fn end(pid: u32) -> bool {
         tell(pid, libc::SIGKILL)
     }
+    pub fn parents() -> Vec<(u32, u32, String)> {
+        all().into_iter().filter_map(|(p, n)| Some((p, stat(p, 1)?.parse().ok()?, n))).collect()
+    }
+    /// Going back up needs the rights of the system on some computers: then it stays behind until it is finished.
+    pub fn turn(pid: u32, aside: bool) {
+        #[cfg(target_os = "linux")]
+        unsafe { libc::setpriority(libc::PRIO_PROCESS, pid, if aside { 19 } else { 0 }) };
+        #[cfg(not(target_os = "linux"))]
+        let _ = (pid, aside);
+    }
+    pub fn turn_self(_aside: bool) {}
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ pub mod clip;
 pub mod clipboard;
 pub mod compressor;
 pub mod converter;
+pub mod copies;
 pub mod count;
 pub mod db;
 pub mod disk;
@@ -21,8 +22,10 @@ pub mod error;
 mod ffmpeg;
 mod fit;
 mod gallery;
+pub mod given;
 pub mod gpu_counter;
 pub mod home;
+pub mod hotkey;
 pub mod inspect;
 mod humanizer;
 pub mod live;
@@ -55,6 +58,8 @@ pub mod nearby;
 pub mod phone;
 mod photo;
 mod pictures;
+pub mod play;
+pub mod power;
 pub mod programs;
 pub mod qr;
 pub mod readings;
@@ -175,6 +180,11 @@ fn opens_without_running_code(p: &Path) -> bool {
         .and_then(|e| e.to_str())
         .map(|e| FINE.contains(&e.to_ascii_lowercase().as_str()))
         .unwrap_or(false)
+}
+
+/// Work for the disk or the processor, away from the threads that answer.
+async fn apart<T: Send + 'static>(f: impl FnOnce() -> NexusResult<T> + Send + 'static) -> NexusResult<T> {
+    tokio::task::spawn_blocking(f).await.map_err(|e| NexusError::Internal(e.to_string()))?
 }
 
 fn required_id(args: &Value) -> NexusResult<&str> {
@@ -317,6 +327,12 @@ pub struct NexusEngine {
     pub weather: weather::Weather,
     /// A link the browser handed over, until a window shows it.
     offered_link: Arc<std::sync::Mutex<Option<(String, std::time::Instant)>>>,
+    /// What the page hears at once: files given from outside, the end of everything, a game (`type: "around"`).
+    pub around: tokio::sync::broadcast::Sender<Value>,
+    pub power: power::Power,
+    pub given: given::Given,
+    pub play: play::Play,
+    pub copies: copies::Copies,
 }
 
 fn need<'a>(args: &'a Value, name: &str) -> NexusResult<&'a str> {
@@ -519,7 +535,7 @@ impl NexusEngine {
                 .map(|c_root| canon.starts_with(&c_root))
                 .unwrap_or(false)
         });
-        if !permitted {
+        if !permitted && !self.given.knows(&canon) {
             return Err(NexusError::Validation(
                 "Path is outside permitted NEXUS workspace directories.".into(),
             ));
@@ -537,7 +553,7 @@ impl NexusEngine {
                 let known: bool = self.db.with_conn(|c| Ok(c.query_row(
                     "SELECT EXISTS(SELECT 1 FROM downloads WHERE final_path=?1 AND status='completed' UNION ALL SELECT 1 FROM media_history WHERE output_path=?1 AND status='completed')",
                     [raw], |r| r.get(0))?))?;
-                if !known && !self.nearby.knows(&path) {
+                if !known && !self.nearby.knows(&path) && !self.given.knows(&path) {
                     return Err(NexusError::Validation("Choose a file or select a finished download.".into()));
                 }
             }
@@ -619,8 +635,15 @@ impl NexusEngine {
         std::fs::create_dir_all(&staging_dir)?;
         Self::purge_stale_staging_files(&staging_dir, std::time::Duration::from_secs(24 * 3600));
 
+        // Before anything is open: a copy that was asked for takes the place of what is here.
+        let put_back = copies::at_the_start(data_dir);
         let db_path = data_dir.join("nexus.db");
         let db = Database::open(&db_path)?;
+        match put_back {
+            Some(Ok(said)) => { let _ = db.push_notification("success", "settings", "Your copy is back", &said); }
+            Some(Err(said)) => { let _ = db.push_notification("error", "settings", "The copy was not put back", &said); }
+            None => {}
+        }
         let logger = StructuredLogger::new();
         let settings = Arc::new(SettingsManager::new(db.clone(), data_dir.to_path_buf()));
         let cur_settings = settings.get()?;
@@ -713,7 +736,14 @@ impl NexusEngine {
             ),
         );
 
+        let (around, _) = tokio::sync::broadcast::channel(32);
+        let copies = copies::Copies::new(db.clone(), settings.clone(), tempmail.keyring.clone(), logger.clone(), data_dir);
         let engine = Self {
+            power: power::Power::new(around.clone()),
+            given: given::Given::new(around.clone()),
+            play: play::Play::new(around.clone()),
+            around,
+            copies,
             recorder,
             study,
             data_dir: data_dir.to_path_buf(),
@@ -752,12 +782,103 @@ impl NexusEngine {
         };
         if !cfg!(test) {
             engine.keep_a_copy();
+            engine.look_around();
         }
         Ok(engine)
     }
 
+    /// Something of NEXUS is at work now.
+    pub fn is_working(&self) -> bool {
+        self.downloader.active_count() > 0
+            || self.media.active_count() > 0
+            || self.converter.active_count() > 0
+            || self.compressor.active_count() > 0
+            || self.cleaner.is_busy()
+            || self.ai.active_count() > 0
+            || self.is_sending()
+            || self.recorder.is_busy()
+            || !self.study.making().is_empty()
+            || !self.nearby.moving().is_empty()
+            || self.copies.is_busy()
+            || self.desk.is_busy()
+    }
+
+    /// Something is at work, in the queue, waiting for the line, or planned for the next day and a half: not finished.
+    fn is_unfinished(&self) -> bool {
+        let soon = chrono::Utc::now() + chrono::Duration::hours(36);
+        self.is_working()
+            || self.activity().is_ok_and(|l| l.iter().any(|i| i.status != "paused"))
+            || self.recorder.list().is_ok_and(|l| l.iter().any(|r| r.state == live_record::State::Planned && r.starts_at < soon))
+            || self.downloader.next_planned().is_some_and(|at| at < soon)
+    }
+
+    /// Once a second: the computer stays awake while something works, goes off when everything is finished and somebody asked for
+    /// it, and NEXUS steps back while a game fills the screen.
+    fn look_around(&self) {
+        let Ok(handle) = tokio::runtime::Handle::try_current() else { return };
+        let me = self.clone();
+        handle.spawn(async move {
+            let mut turn = 0u64;
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                turn += 1;
+                let e = me.clone();
+                let _ = tokio::task::spawn_blocking(move || e.one_look(turn)).await;
+            }
+        });
+    }
+
+    fn one_look(&self, turn: u64) {
+        let Ok(s) = self.settings.get() else { return };
+        power::stay_awake(s.keep_awake && self.is_working());
+        if let Err(e) = self.power.tick(self.power.is_asked() && self.is_unfinished()) {
+            self.logger.error("power", &e.said());
+            let _ = self.db.push_notification("error", "core", "The computer stayed on", &e.said());
+            let _ = self.around.send(json!({ "type": "around", "event": "power_failed", "said": e.said() }));
+        }
+        if turn % 3 == 0 {
+            match self.play.tick(s.play_aside) {
+                play::Turn::Began if s.play_downloads_wait => self.hold_downloads(),
+                play::Turn::Over => self.let_downloads_go(),
+                play::Turn::Same if turn == 3 => self.let_downloads_go(), // left waiting by a NEXUS that was closed in a game
+                _ => {}
+            }
+        }
+        // Not in the first minutes, not in a game, not while something else needs the disk.
+        if turn % 300 == 0 && self.play.game().is_none() && !self.is_working() {
+            match self.copies.when_due() {
+                Ok(_) => {}
+                Err(e) => self.logger.error("copies", &e.said()),
+            }
+        }
+    }
+
+    const HELD: &str = "downloads_held_by_a_game";
+    fn hold_downloads(&self) {
+        let ids: Vec<String> = self.downloader.overview().map(|o| o.items.into_iter().filter(|d| d.status == "downloading" || d.status == "queued").map(|d| d.id).collect()).unwrap_or_default();
+        let held: Vec<&String> = ids.iter().filter(|id| self.downloader.pause(id).is_ok()).collect();
+        if held.is_empty() {
+            return;
+        }
+        let list = json!(held).to_string();
+        let _ = self.db.with_conn(|c| Ok(c.execute("INSERT OR REPLACE INTO settings (key, value_json, updated_at) VALUES (?1, ?2, ?3)", [Self::HELD, &list, &chrono::Utc::now().to_rfc3339()])?));
+        let _ = self.around.send(json!({ "type": "around", "event": "downloads_wait", "n": held.len(), "game": self.play.game() }));
+    }
+    fn let_downloads_go(&self) {
+        let list: Option<String> = self.db.with_conn(|c| Ok(c.query_row("SELECT value_json FROM settings WHERE key = ?1", [Self::HELD], |r| r.get(0)).ok())).ok().flatten();
+        let Some(list) = list else { return };
+        let _ = self.db.with_conn(|c| Ok(c.execute("DELETE FROM settings WHERE key = ?1", [Self::HELD])?));
+        let ids: Vec<String> = serde_json::from_str(&list).unwrap_or_default();
+        // Only those that still wait: one that was stopped or started by hand meanwhile is left alone.
+        let n = ids.iter().filter(|id| self.downloader.is_paused(id)).filter(|id| self.downloader.resume(id).is_ok()).count();
+        if n > 0 {
+            let _ = self.around.send(json!({ "type": "around", "event": "downloads_go", "n": n }));
+        }
+    }
+
     /// Stops helper programs before the process ends.
     pub async fn shutdown(&self) {
+        power::stay_awake(false);
         // A film is put together before the lights go out; what does not make it is rescued at the next start.
         self.recorder.stop_all();
         self.media.shutdown().await;
@@ -1271,6 +1392,7 @@ impl NexusEngine {
                     "items": self.activity()?,
                     "settled": self.settled(&watch)?,
                     "link": self.take_offered_link(),
+                    "power": self.power.note(),
                 }))
             }
 
@@ -1290,6 +1412,43 @@ impl NexusEngine {
                 Ok(json!({ "ok": true }))
             }
             "logs_recent" => Ok(serde_json::to_value(self.logger.recent(100))?),
+
+            // The computer around NEXUS (power.rs, given.rs, clipboard.rs, play.rs, copies.rs)
+            "power_state" => Ok(json!({ "can": power::can(), "power": self.power.state(), "working": self.is_unfinished() })),
+            "power_after" => self.power.after(serde_json::from_value(args["then"].clone()).map_err(|_| NexusError::Validation("Sleep, hibernate or off?".into()))?),
+            "power_now" => self.power.now(),
+            "given_take" => Ok(json!({ "things": self.given.take() })),
+            "given_inside" => {
+                let (g, path) = (self.given.clone(), need(&args, "path")?.to_string());
+                Ok(apart(move || g.inside(&path)).await?)
+            }
+            "given_copy" => {
+                let (g, path, dir) = (self.given.clone(), need(&args, "path")?.to_string(), self.data_dir.join("Staging"));
+                Ok(apart(move || g.copy(&path, &dir)).await?)
+            }
+            // What somebody copied elsewhere. `null`: this system does not tell.
+            "clipboard_look" => {
+                let since = args["since"].as_u64().unwrap_or(0) as u32;
+                Ok(serde_json::to_value(if self.settings.get()?.clipboard_offers || args["asked"] == true { clipboard::look(since) } else { None })?)
+            }
+            "clipboard_files" => {
+                self.given.add(clipboard::files());
+                Ok(json!({ "things": self.given.take() }))
+            }
+            "clipboard_picture" => {
+                let to = clipboard::save_picture(&self.data_dir.join("Staging"))?;
+                Ok(json!({ "path": to.to_string_lossy(), "name": given_name(&to), "size": std::fs::metadata(&to)?.len() }))
+            }
+            "play_now" => Ok(json!({ "full": self.play.now() })),
+            "page_memory" => {
+                self.copies.remember_page(&args["memory"])?;
+                Ok(json!({ "ok": true }))
+            }
+            "page_memory_back" => Ok(json!({ "memory": self.copies.page_back()? })),
+            c if c.starts_with("copies_") => {
+                let (copies, c, args) = (self.copies.clone(), cmd.to_string(), args.clone());
+                Ok(apart(move || copies.rpc(&c, &args)).await?)
+            }
 
             // Settings
             "settings_get" => Ok(serde_json::to_value(self.settings.get()?)?),

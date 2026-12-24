@@ -6,6 +6,7 @@
 //! Eliminates `msedge.exe --app=...` browser chrome and Edge right-click context menus
 //! while delegating all external http/https links to the user's default OS browser (e.g. Firefox).
 
+use crate::win32_around as around;
 use core::ffi::c_void;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -73,9 +74,19 @@ const WM_APP_WORK: UINT = 0x8006;
 const WM_APP_PAGE_LOST: UINT = 0x8007;
 /// The page could not be opened: once more, started in the other way.
 const WM_APP_OPEN_AGAIN: UINT = 0x8008;
+/// New keys that open NEXUS from any program: what is held with them, and the key. Answers 1 when they are ours.
+const WM_APP_KEYS: UINT = 0x8009;
+/// Something fills the screen of this window, or does not any more.
+const WM_APP_COVERED: UINT = 0x800A;
+/// One line of Windows from the icon beside the clock: a `Box<(String, String)>`.
+const WM_APP_TELL: UINT = 0x800B;
+const WM_APP_QUIT: UINT = 0x800C;
+const WM_SETFOCUS: UINT = 0x0007;
 const TIMER_STILL_NEEDED: usize = 1;
 /// Out of sight for a while: the page gives its memory back.
 const TIMER_REST: usize = 2;
+/// The icon that came only to say something goes away again.
+const TIMER_TOLD: usize = 3;
 
 const GWLP_USERDATA: i32 = -21;
 const IMAGE_ICON: UINT = 1;
@@ -797,6 +808,60 @@ pub fn act(what: &str) {
     }
 }
 
+/// Hears what happens at the window: `called` (the keys were pressed; with whether it was in front) and the files another NEXUS
+/// was given.
+pub enum Heard {
+    Called { front: bool },
+    Files(Vec<PathBuf>),
+}
+static HEARS: std::sync::OnceLock<Box<dyn Fn(Heard) + Send + Sync>> = std::sync::OnceLock::new();
+pub fn on_heard(f: impl Fn(Heard) + Send + Sync + 'static) {
+    let _ = HEARS.set(Box::new(f));
+}
+
+/// The number of the window, for who only compares it.
+pub fn handle() -> isize {
+    WINDOW.load(Ordering::SeqCst)
+}
+
+/// The keys that open NEXUS from any program. `None`: there is no window yet. `Some(false)`: another program has them.
+pub fn set_keys(keys: Option<nexus_core::hotkey::Keys>) -> Option<bool> {
+    let k = keys.map_or(0, |k| (k.with as usize) << 16 | k.key as usize);
+    around::ask(window()?, WM_APP_KEYS, k, 0).map(|a| a == 1)
+}
+
+/// While something fills the screen of this window it draws nothing.
+pub fn covered(on: bool) {
+    static LAST: AtomicBool = AtomicBool::new(false);
+    if let Some(hwnd) = window() {
+        if LAST.swap(on, Ordering::Relaxed) != on {
+            unsafe { PostMessageW(hwnd, WM_APP_COVERED, usize::from(on), 0) };
+        }
+    }
+}
+
+/// A message of Windows, also over other programs.
+pub fn tell(title: &str, text: &str) {
+    if let Some(hwnd) = window() {
+        let said = Box::into_raw(Box::new((title.to_string(), text.to_string())));
+        if unsafe { PostMessageW(hwnd, WM_APP_TELL, 0, said as LPARAM) } == 0 {
+            drop(unsafe { Box::from_raw(said) });
+        }
+    }
+}
+
+/// Closes for good, whatever is set for the cross.
+pub fn quit() -> bool {
+    window().is_some_and(|hwnd| unsafe { PostMessageW(hwnd, WM_APP_QUIT, 0, 0) } != 0)
+}
+
+/// Hands files to a NEXUS that already runs.
+pub fn hand_files(paths: &[PathBuf]) -> bool {
+    let cls = to_wide(WINDOW_CLASS_NAME);
+    let hwnd = unsafe { FindWindowW(cls.as_ptr(), null()) };
+    !hwnd.is_null() && around::hand_over(hwnd, paths)
+}
+
 /// What the button in the taskbar shows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Work {
@@ -958,6 +1023,8 @@ struct WindowShellState {
     stays: Box<dyn Fn() -> Stay>,
     icon: HICON,
     in_tray: bool,
+    /// The icon is there for a message, not because the window is away.
+    only_to_tell: bool,
     told: bool,
     quitting: bool,
     /// Sent by Windows when the bar with the icons was built anew.
@@ -1148,6 +1215,15 @@ impl WindowShellState {
         }
     }
 
+    /// The keyboard goes to the page, where it was the last time.
+    unsafe fn focus_page(&self) {
+        const AS_IT_WAS: i32 = 0;
+        if !self.controller.is_null() {
+            let vtbl = *(self.controller as *mut *const ICoreWebView2ControllerVtbl);
+            let _ = ((*vtbl).move_focus)(self.controller, AS_IT_WAS);
+        }
+    }
+
     unsafe fn apply_zoom(&self) {
         ZOOM.store(self.kept.zoom, Ordering::Relaxed);
         if !self.controller.is_null() {
@@ -1218,6 +1294,8 @@ impl WindowShellState {
 
     unsafe fn come_back(&mut self) {
         KillTimer(self.hwnd, TIMER_STILL_NEEDED);
+        KillTimer(self.hwnd, TIMER_TOLD);
+        self.only_to_tell = false;
         if self.in_tray {
             self.tray(false, None);
         }
@@ -1961,6 +2039,16 @@ unsafe extern "system" fn nexus_wnd_proc(
                 KillTimer(hwnd, TIMER_REST);
                 (*state_ptr).rest(true);
             }
+            if w_param == TIMER_TOLD && !state_ptr.is_null() {
+                KillTimer(hwnd, TIMER_TOLD);
+                let st = &mut *state_ptr;
+                if st.only_to_tell {
+                    st.only_to_tell = false;
+                    if IsWindowVisible(hwnd) != 0 {
+                        st.tray(false, None);
+                    }
+                }
+            }
             if w_param == TIMER_STILL_NEEDED
                 && !state_ptr.is_null()
                 && ((*state_ptr).stays)() == Stay::No
@@ -1984,6 +2072,63 @@ unsafe extern "system" fn nexus_wnd_proc(
             if !state_ptr.is_null() {
                 (*state_ptr).come_back();
             }
+            0
+        }
+        // Coming back with Alt+Tab the keyboard was with the empty window behind the page, until somebody clicked.
+        WM_SETFOCUS => {
+            if !state_ptr.is_null() {
+                (*state_ptr).focus_page();
+            }
+            0
+        }
+        around::WM_HOTKEY => {
+            if !state_ptr.is_null() {
+                let front = around::is_in_front(hwnd);
+                (*state_ptr).come_back();
+                (*state_ptr).focus_page();
+                if let Some(hear) = HEARS.get() {
+                    hear(Heard::Called { front });
+                }
+            }
+            0
+        }
+        around::WM_COPYDATA => {
+            let Some(paths) = around::received(l_param) else { return 0 };
+            if !state_ptr.is_null() {
+                (*state_ptr).come_back();
+            }
+            if let Some(hear) = HEARS.get() {
+                // Looking through a folder takes a moment: the other NEXUS does not wait for it.
+                std::thread::spawn(move || hear(Heard::Files(paths)));
+            }
+            1
+        }
+        WM_APP_KEYS => {
+            let keys = (w_param != 0).then_some(nexus_core::hotkey::Keys { with: (w_param >> 16) as u32, key: w_param as u32 & 0xFFFF });
+            LRESULT::from(around::set_keys(hwnd, keys))
+        }
+        WM_APP_COVERED => {
+            if !state_ptr.is_null() {
+                (*state_ptr).show_page(w_param == 0 && IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0);
+            }
+            0
+        }
+        WM_APP_TELL => {
+            let said = Box::from_raw(l_param as *mut (String, String));
+            if !state_ptr.is_null() {
+                let st = &mut *state_ptr;
+                st.only_to_tell = !st.in_tray || st.only_to_tell;
+                st.tray(true, Some((&said.0, &said.1)));
+                SetTimer(hwnd, TIMER_TOLD, 20_000, null_mut());
+            }
+            0
+        }
+        WM_APP_QUIT => {
+            if !state_ptr.is_null() {
+                (*state_ptr).remember_place();
+                (*state_ptr).quitting = true;
+            }
+            DestroyWindow(hwnd);
             0
         }
         WM_APP_COLOURS => {
@@ -2211,6 +2356,7 @@ pub fn run_native_desktop_window(
             stays,
             icon: icon_small,
             in_tray: false,
+            only_to_tell: false,
             told: false,
             quitting: false,
             bar_is_new: RegisterWindowMessageW(to_wide("TaskbarCreated").as_ptr()),
@@ -2370,6 +2516,7 @@ mod tests {
                 stays: Box::new(|| Stay::No),
                 icon: null_mut(),
                 in_tray: false,
+                only_to_tell: false,
                 told: true,
                 quitting: false,
                 bar_is_new: 0,
@@ -2443,6 +2590,7 @@ mod tests {
                 stays: Box::new(|| Stay::No),
                 icon: null_mut(),
                 in_tray: false,
+                only_to_tell: false,
                 told: true,
                 quitting: false,
                 bar_is_new: 0,

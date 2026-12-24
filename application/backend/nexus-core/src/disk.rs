@@ -48,6 +48,24 @@ fn ask(dir: &Path) -> Option<(u64, u64)> {
     (ok != 0).then_some((mine, total))
 }
 
+/// Both lie on the same disk: if it breaks, both are gone. What cannot be told counts as different.
+pub fn same(a: &Path, b: &Path) -> bool {
+    let there = |p: &Path| p.ancestors().find(|p| p.exists()).map(Path::to_path_buf);
+    let (Some(a), Some(b)) = (there(a), there(b)) else { return false };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let dev = |p: &Path| std::fs::metadata(p).ok().map(|m| m.dev());
+        dev(&a).is_some() && dev(&a) == dev(&b)
+    }
+    #[cfg(not(unix))]
+    {
+        // "C:" or "\\server\share"
+        let first = |p: &Path| std::fs::canonicalize(p).ok().and_then(|p| p.components().next().map(|c| c.as_os_str().to_string_lossy().to_lowercase()));
+        first(&a).is_some() && first(&a) == first(&b)
+    }
+}
+
 /// What stays free for the lists of NEXUS and for the system: 64 MB, less on a tiny disk.
 fn kept(total: u64) -> u64 {
     (total / 50).min(64 * 1024 * 1024)

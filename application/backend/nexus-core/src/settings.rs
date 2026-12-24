@@ -13,6 +13,12 @@ pub const REGISTERED_APPEARANCES: &[&str] = &["dark", "light"];
 fn default_true() -> bool {
     true
 }
+fn never() -> String {
+    "never".into()
+}
+fn five() -> usize {
+    5
+}
 
 fn default_share_base() -> String {
     "https://puthenpurayilreison-design.github.io/NEXUS/".into()
@@ -85,6 +91,31 @@ pub struct AppSettings {
     pub start_minimized: bool,
     #[serde(default)]
     pub minimize_to_tray: bool,
+
+    /// The keys that open NEXUS from any program, "Ctrl+Alt+N"; empty when there are none (`hotkey.rs`).
+    #[serde(default)]
+    pub hotkey: String,
+    /// NEXUS in the "Send to" menu of the files in Windows.
+    #[serde(default = "default_true")]
+    pub send_to: bool,
+    /// When the window comes back, what was copied meanwhile is offered: a link, files, a picture.
+    #[serde(default = "default_true")]
+    pub clipboard_offers: bool,
+    /// The computer does not fall asleep while something is not finished.
+    #[serde(default = "default_true")]
+    pub keep_awake: bool,
+    /// While a game fills the screen what NEXUS does works only in the time that is left over.
+    #[serde(default = "default_true")]
+    pub play_aside: bool,
+    /// And the downloads wait until it is over.
+    #[serde(default)]
+    pub play_downloads_wait: bool,
+    /// A copy of everything NEXUS knows, by itself: never | day | week | month (`copies.rs`).
+    #[serde(default = "never")]
+    pub copy_every: String,
+    /// How many of those copies stay.
+    #[serde(default = "five")]
+    pub copy_keep: usize,
     pub update_channel: String,
     pub auto_check_updates: bool,
 
@@ -135,6 +166,14 @@ impl AppSettings {
             launch_on_startup: false,
             start_minimized: false,
             minimize_to_tray: false,
+            hotkey: String::new(),
+            send_to: true,
+            clipboard_offers: true,
+            keep_awake: true,
+            play_aside: true,
+            play_downloads_wait: false,
+            copy_every: never(),
+            copy_keep: five(),
             update_channel: "stable".to_string(),
             auto_check_updates: false,
 
@@ -210,6 +249,14 @@ impl AppSettings {
             self.animation_intensity = "fluid".to_string();
             changed = true;
         }
+        if crate::hotkey::tidy(&self.hotkey).as_ref() != Some(&self.hotkey) {
+            self.hotkey = crate::hotkey::tidy(&self.hotkey).unwrap_or_default();
+            changed = true;
+        }
+        if !crate::copies::EVERY.iter().any(|e| e.0 == self.copy_every) {
+            self.copy_every = never();
+            changed = true;
+        }
         changed
     }
 
@@ -278,6 +325,14 @@ impl AppSettings {
             return Err(NexusError::Validation(
                 "Clipboard auto-clear timeout must be between 5 and 300 seconds.".into(),
             ));
+        }
+        if crate::hotkey::tidy(&self.hotkey).is_none() {
+            return Err(NexusError::Validation(
+                "These keys belong to the program in front. Use two of Ctrl, Alt, Shift and Windows with another key.".into(),
+            ));
+        }
+        if !crate::copies::EVERY.iter().any(|e| e.0 == self.copy_every) || !(1..=60).contains(&self.copy_keep) {
+            return Err(NexusError::Validation("Keep between 1 and 60 copies.".into()));
         }
         if !matches!(
             self.default_conversion_quality.as_str(),
