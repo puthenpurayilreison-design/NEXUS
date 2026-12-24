@@ -108,6 +108,17 @@
 .md-notice > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 .md-pick { display: grid; gap: 12px; transition: opacity var(--d-2); }
 .md-pick[data-busy='true'] { opacity: 0.5; pointer-events: none; }
+/* Beside the quality (media/Extras.tsx): a piece, the subtitles, the chapters. */
+.md-piece { display: grid; gap: 10px; padding: 2px 16px 14px 4px; }
+.md-piece .cl-strip { height: 34px; background: linear-gradient(90deg, color-mix(in srgb, var(--nexus-accent) 26%, var(--surface-code)), var(--surface-code)); }
+.md-piece > div:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-left: 12px; }
+.md-piece .rw-pick { max-width: 220px; }
+.md-langs { display: flex; flex-wrap: wrap; gap: 6px; }
+.md-langs button:not(.md-link) { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--r-full); font-size: var(--t-3); font-weight: 600; color: var(--text-secondary); background: var(--mat-interactive-hover-bg); transition: background-color var(--d-1), transform var(--d-2) var(--e-spring); }
+.md-langs button:not(.md-link):active { transform: scale(0.96); }
+.md-langs button[aria-pressed='true'] { background: var(--control-checked-bg); color: var(--control-checked-fg); }
+.md-langs button small { font-weight: 500; opacity: 0.8; }
+.md-langs button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 
 /* One rounded list with lines inside, the way system settings do it. */
 .md-choices { border-radius: var(--r-md); background: color-mix(in srgb, var(--solid-card-elevated) 78%, transparent); border: 1px solid var(--solid-card-border); overflow: auto; max-height: 264px; }

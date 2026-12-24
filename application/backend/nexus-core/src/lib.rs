@@ -30,6 +30,7 @@ pub mod logging;
 mod many;
 pub mod media;
 pub mod media_engine;
+pub mod media_extras;
 pub mod media_jobs;
 pub mod media_runner;
 pub mod names;

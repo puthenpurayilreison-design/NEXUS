@@ -17,6 +17,7 @@ use crate::media::{
     candidate_media_files, classify_staging_artifacts, file_nonempty, parse_ytdlp_progress_line,
     probe_media_file, push_stream_lines, redact_url_for_log, staging_dir_for, unique_destination,
 };
+use crate::media_extras::MediaExtras;
 use crate::media_jobs::{self as jobs, CancelSignal, PictureLimit};
 use chrono::Utc;
 use futures_util::FutureExt;
@@ -31,7 +32,7 @@ use uuid::Uuid;
 
 const COLUMNS: &str = "id, platform, source_url, title, author, thumbnail_url, quality, \
      audio_only, output_path, status, error_msg, created_at, size_bytes, completed_at, \
-     format_id, audio_format, cover_path, stream_info, duration_secs, sponsor_summary";
+     format_id, audio_format, cover_path, stream_info, duration_secs, sponsor_summary, extras_json, extras_said";
 
 /// Interrupted transfers keep their partial data this long, so Retry resumes.
 const PARTIAL_KEEP: Duration = Duration::from_secs(72 * 3600);
@@ -66,6 +67,8 @@ struct JobPlan {
     format_id: String,
     audio_format: Option<String>,
     source: JobSource,
+    /// A piece, subtitles, chapters. Only the engine can do them.
+    extras: MediaExtras,
 }
 
 impl JobPlan {
@@ -381,6 +384,8 @@ fn row_to_entry(r: &Row) -> rusqlite::Result<MediaHistoryEntry> {
         stream_info: r.get(17)?,
         sponsor_summary: r.get(19)?,
         duration_secs: r.get::<_, Option<i64>>(18)?.map(|v| v.max(0) as u64),
+        extras: r.get::<_, Option<String>>(20)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
+        extras_said: r.get(21)?,
         ..Default::default()
     })
 }
@@ -534,7 +539,9 @@ impl MediaDownloaderManager {
                 extract_to: audio.clone().filter(|_| needs_extract),
             }
         };
+        let extras = if matches!(source, JobSource::Engine { .. }) { req.extras.clone().checked()? } else { MediaExtras::default() };
         Ok(JobPlan {
+            extras,
             platform: meta.platform.clone(),
             source_url: req.source_url.clone(),
             title: meta.title.clone(),
@@ -597,7 +604,14 @@ impl MediaDownloaderManager {
                     .filter(|a| !(already_sound && ext.eq_ignore_ascii_case(a))),
             }
         };
+        // For every video of a list the same languages; a piece belongs to one video.
+        let extras = if matches!(source, JobSource::Engine { .. }) {
+            MediaExtras { from: None, to: None, ..req.extras.clone().checked().unwrap_or_default() }
+        } else {
+            MediaExtras::default()
+        };
         JobPlan {
+            extras,
             platform: meta.platform.clone(),
             source_url: item.media_url.clone(),
             title: item.title.clone(),
@@ -706,6 +720,7 @@ impl MediaDownloaderManager {
             };
             let audio = extract_audio.then(|| audio_format.clone().unwrap_or_else(|| "mp3".into()));
             let plan = JobPlan {
+                extras: MediaExtras::default(),
                 platform: self
                     .detect_platform(parsed.as_str())
                     .unwrap_or_else(|_| "Direct / Web Media".into()),
@@ -738,6 +753,7 @@ impl MediaDownloaderManager {
                     extract_audio,
                     audio_format: audio,
                     selected_collection_indices: None,
+                    extras: MediaExtras::default(),
                 }),
             );
             queued.push(entry);
@@ -758,7 +774,7 @@ impl MediaDownloaderManager {
         self.db.with_conn(|c| {
             c.execute(
                 "UPDATE media_history SET status = 'queued', error_msg = NULL, output_path = NULL, \
-                 size_bytes = NULL, completed_at = NULL, sponsor_summary=NULL, stream_info = NULL, created_at = ?1 WHERE id = ?2",
+                 size_bytes = NULL, completed_at = NULL, sponsor_summary=NULL, extras_said=NULL, stream_info = NULL, created_at = ?1 WHERE id = ?2",
                 params![Utc::now().to_rfc3339(), id],
             )?;
             Ok(())
@@ -771,6 +787,7 @@ impl MediaDownloaderManager {
                 extract_audio: entry.audio_only,
                 audio_format: entry.audio_format.clone(),
                 selected_collection_indices: None,
+                extras: entry.extras.clone(),
             }),
         );
         self.get_entry(id)?
@@ -962,8 +979,8 @@ impl MediaDownloaderManager {
         self.db.with_conn(|c| {
             c.execute(
                 "INSERT INTO media_history (id, platform, source_url, title, author, thumbnail_url, \
-                 quality, audio_only, status, created_at, format_id, audio_format) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'queued', ?9, ?10, ?11)",
+                 quality, audio_only, status, created_at, format_id, audio_format, extras_json) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'queued', ?9, ?10, ?11, ?12)",
                 params![
                     id,
                     p.platform,
@@ -976,6 +993,7 @@ impl MediaDownloaderManager {
                     Utc::now().to_rfc3339(),
                     p.format_id,
                     p.audio_format,
+                    (!p.extras.is_empty()).then(|| serde_json::to_string(&p.extras).unwrap_or_default()),
                 ],
             )?;
             Ok(())
@@ -1252,7 +1270,14 @@ impl MediaDownloaderManager {
             cmd.arg("--limit-rate").arg(format!("{limit_kbps}K"));
         }
         let sponsors = crate::sponsorblock::Choice::get(&self.db)?;
-        cmd.args(sponsors.args(&plan.platform, audio.is_some(), ffmpeg.is_some()));
+        // The marks of SponsorBlock count from the beginning of the whole video: with a piece of it, or with its chapters
+        // as files, they would point somewhere else.
+        let extras = if ffmpeg.is_some() { plan.extras.clone() } else { MediaExtras::default() };
+        let whole = !extras.cuts() && !extras.chapters;
+        if whole {
+            cmd.args(sponsors.args(&plan.platform, audio.is_some(), ffmpeg.is_some()));
+        }
+        cmd.args(extras.args(audio.is_some(), &staging));
         match audio {
             Some(target) => {
                 cmd.args(jobs::audio_args(target, ffmpeg.is_some()));
@@ -1295,7 +1320,8 @@ impl MediaDownloaderManager {
 
         self.set_live(id, |l| {
             l.phase = "connecting".into();
-            l.expected_total = *expected_bytes;
+            // Of a piece nobody knows how heavy it is.
+            l.expected_total = expected_bytes.filter(|_| !extras.cuts());
         });
         let mut child = cmd
             .spawn()
@@ -1371,17 +1397,28 @@ impl MediaDownloaderManager {
         })
         .await
         .unwrap_or_else(|e| Err(e.to_string()));
+        if let Ok(p) = &committed {
+            extras.finish(&staging, p).await;
+        }
+        let beside = committed.as_ref().map(|p| extras.bring_home(&staging, p)).unwrap_or_default();
         remove_staging(&staging);
         let path = committed.map_err(|why| {
             JobError::Failed(format!("The download ended without a playable file. {why}"))
         })?;
 
         // The library shows what was really saved.
+        let parts = beside.iter().filter(|p| p.parent() != path.parent()).count();
+        let mut told = extras.said(parts);
+        // A site may offer a language and then not send it.
+        if extras.beside && beside.len() == parts {
+            told = Some(format!("{}, but the site did not send the subtitles", told.unwrap_or_default()));
+        }
         let sponsor_summary =
             sponsors.summary(said.sponsor_chapters.as_ref(), said.original, said.finished);
         let facts = said.facts;
         let title = said.title.filter(|t| !t.trim().is_empty());
         let _ = self.db.with_conn(|c| {
+            c.execute("UPDATE media_history SET extras_said = ?1 WHERE id = ?2", params![told, id])?;
             if let Some(t) = &title {
                 c.execute("UPDATE media_history SET title = ?1 WHERE id = ?2", params![t, id])?;
             }
@@ -1956,6 +1993,7 @@ mod tests {
             extract_audio: false,
             audio_format: None,
             selected_collection_indices: None,
+            extras: MediaExtras::default(),
         }
     }
 

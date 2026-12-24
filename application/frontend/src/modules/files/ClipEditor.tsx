@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlipHorizontal2, Pause, Play, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { getFileUrl, nexusRpc } from '../../api/client';
 import { GlassButton, GlassModal, SegmentedGlassBar } from '../../components/GlassUI';
-import { Group, Pick, Row, SwitchRow } from '../../components/Rows';
+import { Group, Pick as Choose, Row, SwitchRow } from '../../components/Rows';
 import { Busy } from '../../components/sea';
 import { said as why } from './JobList';
 import { clean, clock, seconds, type Edit, type Look } from './edit';
@@ -15,7 +15,7 @@ const FILM_SIZES = [2160, 1440, 1080, 720, 480, 360, 240];
 const PICTURE_SIZES = [4000, 2560, 1920, 1280, 800, 400];
 
 /** The strip with its two handles. Arrows move a handle by a tenth of a second, with Shift by one. */
-const Strip: React.FC<{ look: Look; long: number; from: number; to: number; at: number; onFrom: (s: number) => void; onTo: (s: number) => void; onAt: (s: number) => void }> = ({ look, long, from, to, at, onFrom, onTo, onAt }) => {
+export const Strip: React.FC<{ look: Pick<Look, 'kind' | 'strip' | 'wave'>; long: number; from: number; to: number; at: number; onFrom: (s: number) => void; onTo: (s: number) => void; onAt: (s: number) => void }> = ({ look, long, from, to, at, onFrom, onTo, onAt }) => {
   const box = useRef<HTMLDivElement>(null);
   const held = useRef<'from' | 'to' | 'at' | null>(null);
   const move = (e: React.PointerEvent) => {
@@ -75,7 +75,7 @@ const Strip: React.FC<{ look: Look; long: number; from: number; to: number; at: 
 };
 
 /** A moment written by hand: it takes "1:23", "83" and "1h 2m". */
-const Moment: React.FC<{ label: string; value: number; onChange: (s: number) => void; testId: string }> = ({ label, value, onChange, testId }) => {
+export const Moment: React.FC<{ label: string; value: number; onChange: (s: number) => void; testId: string }> = ({ label, value, onChange, testId }) => {
   const [text, setText] = useState(clock(value));
   useEffect(() => setText(clock(value)), [value]);
   const keep = () => {
@@ -183,10 +183,10 @@ export const ClipEditor: React.FC<{ open: boolean; path: string; name: string; k
   );
   const sizeRow = sizes.length > 0 && (
     <Row title={picture ? 'Longer side' : 'Size'} note={picture ? `Now ${seen.w} × ${seen.h}` : `Now ${look?.width} × ${look?.height}`}>
-      <Pick testId="clip-size" aria-label="Size" value={e.size ?? ''} onChange={(x) => set({ size: Number(x.target.value) || undefined })}>
+      <Choose testId="clip-size" aria-label="Size" value={e.size ?? ''} onChange={(x) => set({ size: Number(x.target.value) || undefined })}>
         <option value="">As it is</option>
         {sizes.map((s) => <option key={s} value={s}>{picture ? `${s} pixels` : `${s}p`}</option>)}
-      </Pick>
+      </Choose>
     </Row>
   );
   return (
@@ -222,17 +222,17 @@ export const ClipEditor: React.FC<{ open: boolean; path: string; name: string; k
             {(picture || isFilm) && turnButtons}
             {isFilm && (look?.fps ?? 0) > 12 && (
               <Row title="Pictures a second" note={`Now ${Math.round(look!.fps * 100) / 100}`}>
-                <Pick testId="clip-fps" aria-label="Pictures a second" value={e.fps ?? ''} onChange={(x) => set({ fps: Number(x.target.value) || undefined })}>
+                <Choose testId="clip-fps" aria-label="Pictures a second" value={e.fps ?? ''} onChange={(x) => set({ fps: Number(x.target.value) || undefined })}>
                   <option value="">As it is</option>
                   {[60, 30, 24, 15, 10].filter((f) => f < look!.fps - 0.5).map((f) => <option key={f} value={f}>{f}</option>)}
-                </Pick>
+                </Choose>
               </Row>
             )}
             {!picture && (
               <Row title="Speed">
-                <Pick testId="clip-speed" aria-label="Speed" value={e.speed ?? 1} onChange={(x) => set({ speed: Number(x.target.value) === 1 ? undefined : Number(x.target.value) })}>
+                <Choose testId="clip-speed" aria-label="Speed" value={e.speed ?? 1} onChange={(x) => set({ speed: Number(x.target.value) === 1 ? undefined : Number(x.target.value) })}>
                   {SPEEDS.map((s) => <option key={s} value={s}>{s === 1 ? 'As it is' : `${s}×`}</option>)}
-                </Pick>
+                </Choose>
               </Row>
             )}
             {isFilm && look?.sound && (

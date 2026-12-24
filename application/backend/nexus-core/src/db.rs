@@ -572,6 +572,8 @@ impl Database {
                 "stream_info TEXT",
                 "sponsor_summary TEXT",
                 "duration_secs INTEGER",
+                "extras_json TEXT",
+                "extras_said TEXT",
             ] {
                 let _ = conn.execute(
                     &format!("ALTER TABLE media_history ADD COLUMN {column}"),

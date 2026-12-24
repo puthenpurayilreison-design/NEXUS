@@ -1,10 +1,11 @@
+import { Extras } from './Extras';
 import { SponsorOptions } from './SponsorOptions';
 import { SPRING } from '../../utils/motion';
 /** Media Downloader: what was found at a link, with the choice of format and quality. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ExternalLink, Film, Image as ImageIcon, Info, Music } from 'lucide-react';
-import type { MediaFormatOption, MediaHistoryEntry, MediaMetadata } from '../../types/nexus';
+import type { MediaFormatOption, MediaHistoryEntry, MediaExtras, MediaMetadata } from '../../types/nexus';
 import { formatClock, formatSpeed, nexusRpc, openExternalUrl, revealOutputFile } from '../../api/client';
 import { GlassButton, SegmentedGlassBar } from '../../components/GlassUI';
 import { LiveChart } from '../../components/LiveChart';
@@ -111,6 +112,7 @@ export const ResultCard = React.forwardRef<
   const [picked, setPicked] = useState<Set<number>>(() => new Set(meta.collection_items.map((c) => c.index)));
   const [ratio, setRatio] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
+  const [extras, setExtras] = useState<MediaExtras>({});
   const still = isMotionDisabled();
 
   // A link that is already on its way shows its progress instead of a button
@@ -161,6 +163,8 @@ export const ResultCard = React.forwardRef<
   const image = groups.image.find((f) => f.id === imageId) ?? groups.image[0];
   const chosen: MediaFormatOption | undefined = mode === 'video' ? video : mode === 'audio' ? audioOption : image;
 
+  // A plain file has nothing beside it; the engine and FFmpeg do the rest.
+  const extrasFit = !collection && mode !== 'image' && Boolean((chosen ?? video)?.requires_ytdlp) && store.engine?.ffmpeg_available !== false;
   const take = async () => {
     if (starting || state.step === 'busy') return;
     if (collection && (pictures || mode !== 'image') && !picked.size) {
@@ -176,6 +180,7 @@ export const ResultCard = React.forwardRef<
         audio_format: mode === 'audio' ? audio : null,
         selected_collection_indices:
           collection && (mode !== 'image' || pictures) ? [...picked].sort((a, b) => a - b) : null,
+        extras: extrasFit ? { ...extras, chapters: extras.from || extras.to ? undefined : extras.chapters, subtitles: mode === 'audio' ? undefined : extras.subtitles } : {},
       });
       setJobs(entries);
       addActive(entries);
@@ -345,6 +350,7 @@ export const ResultCard = React.forwardRef<
                   })}
                 />
               )}
+              {extrasFit && <Extras meta={meta} audio={mode === 'audio'} value={extras} onChange={(e) => { setExtras(e); reset(); }} />}
               {mode === 'image' && (
                 <Choices
                   label="Cover"

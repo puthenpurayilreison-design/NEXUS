@@ -7,6 +7,7 @@ use crate::downloader::DownloadManager;
 use crate::error::{NexusError, NexusResult};
 use crate::logging::StructuredLogger;
 use crate::media_engine::{Component, MediaEngine};
+use crate::media_extras::MediaExtras;
 use crate::media_jobs as jobs;
 use crate::settings::SettingsManager;
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, USER_AGENT};
@@ -80,6 +81,11 @@ pub struct MediaMetadata {
     pub collection_total: Option<usize>,
     #[serde(default)]
     pub is_live: bool,
+    /// What can be asked beside the quality (media_extras.rs).
+    #[serde(default)]
+    pub subtitles: Vec<crate::media_extras::Subtitle>,
+    #[serde(default)]
+    pub chapters: Vec<crate::media_extras::Chapter>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -89,6 +95,8 @@ pub struct MediaDownloadRequest {
     pub extract_audio: bool,
     pub audio_format: Option<String>, // mp3 | m4a | wav
     pub selected_collection_indices: Option<Vec<usize>>,
+    #[serde(default)]
+    pub extras: MediaExtras,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -145,6 +153,11 @@ pub struct MediaHistoryEntry {
     pub stream_info: Option<String>,
     #[serde(default)]
     pub sponsor_summary: Option<String>,
+    /// What was asked beside the quality, and in words what came of it.
+    #[serde(default, skip_serializing_if = "MediaExtras::is_empty")]
+    pub extras: MediaExtras,
+    #[serde(default)]
+    pub extras_said: Option<String>,
     #[serde(default)]
     pub duration_secs: Option<u64>,
     /// r43: finished, but the file was moved or deleted outside NEXUS.
@@ -637,6 +650,8 @@ async fn inspect_with_ytdlp(
         ytdlp_available: true,
         collection_total,
         is_live,
+        subtitles: if is_live || is_playlist { Vec::new() } else { crate::media_extras::subtitles(&val) },
+        chapters: if is_live || is_playlist { Vec::new() } else { crate::media_extras::chapters(&val) },
     })
 }
 

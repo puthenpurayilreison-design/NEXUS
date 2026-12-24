@@ -148,6 +148,19 @@ cat > site/og.html <<'HTML'
 <meta property="og:image" content="http://127.0.0.1:8899/cover.jpg">
 </head><body><p>pagina con og:video</p></body></html>
 HTML
+# A film with subtitles in two languages and three chapters.
+printf 'WEBVTT\n\n00:01.000 --> 00:04.000\nSi parte dal porto.\n\n00:06.000 --> 00:09.000\nIl mare è calmo.\n' > site/parti-it.vtt
+printf 'WEBVTT\n\n00:01.000 --> 00:04.000\nWe leave the harbour.\n\n00:06.000 --> 00:09.000\nThe sea is calm.\n' > site/parti-en.vtt
+python3 - <<'PY'
+s = open('site/man.mpd').read()
+sub = lambda i, l: f'<AdaptationSet id="{i}" contentType="text" mimeType="text/vtt" lang="{l}"><Representation id="sub-{l}" bandwidth="300"><BaseURL>http://127.0.0.1:8899/parti-{l}.vtt</BaseURL></Representation></AdaptationSet>'
+open('site/parti.mpd', 'w').write(s.replace('</Period>', sub(8, 'it') + sub(9, 'en') + '</Period>'))
+PY
+cat > site/parti.html <<'HTML'
+<!doctype html><html lang="it"><head><meta charset="utf-8"><title>La traversata</title>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"La traversata","description":"Dal porto al largo.","duration":"PT12S","uploadDate":"2026-05-01","thumbnailUrl":"http://127.0.0.1:8899/cover.jpg","contentUrl":"http://127.0.0.1:8899/parti.mpd","hasPart":[{"@type":"Clip","name":"Il porto","startOffset":0,"endOffset":4,"url":"http://127.0.0.1:8899/parti.html?t=0"},{"@type":"Clip","name":"Il largo","startOffset":4,"endOffset":8,"url":"http://127.0.0.1:8899/parti.html?t=4"},{"@type":"Clip","name":"L'arrivo","startOffset":8,"endOffset":12,"url":"http://127.0.0.1:8899/parti.html?t=8"}]}</script>
+</head><body>La traversata</body></html>
+HTML
 cat > site/player.html <<'HTML'
 <!doctype html><html lang="it"><head><meta charset="utf-8"><title>Player incorporato</title></head><body><div id="player" data-src="blob:http://127.0.0.1:8899/xyz"></div><script>/* player solo JS: nessun file e nessun og — "Nothing to save" */</script></body></html>
 HTML

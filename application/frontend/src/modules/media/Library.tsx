@@ -46,6 +46,7 @@ const Tile: React.FC<{
         <span className="min-w-0">
           <strong title={e.title}>{e.title}</strong>
           {e.sponsor_summary && <small>{e.sponsor_summary}</small>}
+          {e.extras_said && <small>{e.extras_said}</small>}
           <small title={e.stream_info ?? undefined}>
             {platform && <SuppliedPlatformLogo platform={platform} size={13} />}
             <span>{gone ? 'Moved or deleted' : facts}</span>

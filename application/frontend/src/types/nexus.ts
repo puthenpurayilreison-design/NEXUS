@@ -614,6 +614,17 @@ export interface MediaMetadata {
   /** Real length of a list; `collection_items` is capped. */
   collection_total?: number | null;
   is_live?: boolean;
+  subtitles?: { lang: string; name: string; /** Written by a machine from what is said. */ auto: boolean }[];
+  chapters?: { title: string; start: number; end: number }[];
+}
+
+/** What can be asked beside the quality (engine: media_extras.rs). */
+export interface MediaExtras {
+  from?: number;
+  to?: number;
+  subtitles?: string[];
+  beside?: boolean;
+  chapters?: boolean;
 }
 
 export interface MediaEngineStatus {
@@ -669,6 +680,8 @@ export interface MediaHistoryEntry {
   /** What was really saved: "1920 × 1080, H.264, 30 fps". */
   stream_info?: string | null;
   sponsor_summary?: string | null;
+  extras?: MediaExtras;
+  extras_said?: string | null;
   duration_secs?: number | null;
   /** Finished, but the file was moved or deleted outside NEXUS. */
   file_missing?: boolean;
