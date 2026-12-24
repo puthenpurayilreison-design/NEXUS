@@ -92,7 +92,8 @@ html[data-user-motion-off='true'] .nx-nav-fold { transition: none; }
 }
 [data-nexus-theme='gold'] .nx-bar::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(var(--solid-card-bg) 70%, transparent); }
 .nx-bar[data-over='true']::before { opacity: 1; }
-main.nx-main { padding-top: 76px; scroll-padding-top: 76px; overflow-wrap: break-word; } /* a name without spaces goes on a new line, wherever it is */
+/* The bar for scrolling has its place also when there is nothing to scroll: a page that just fits does not become narrower, longer, and shorter again. */
+main.nx-main { scrollbar-gutter: stable; padding-top: 76px; scroll-padding-top: 76px; overflow-wrap: break-word; } /* a name without spaces goes on a new line, wherever it is */
 main.nx-main :is(.st-nav, .pd-side) { top: 0; }
 .nx-bar .nx-search { display: flex; align-items: center; gap: 9px; width: min(320px, 100%); height: 36px; padding: 0 9px 0 13px; border-radius: var(--r-full); font-size: var(--t-3); color: var(--text-secondary); }
 .nx-search > span { flex: 1; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }

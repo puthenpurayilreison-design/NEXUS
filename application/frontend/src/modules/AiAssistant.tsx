@@ -150,7 +150,14 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
   }, [listOpen]);
   const [convSearch, setConvSearch] = useState('');
   const [humanize,setHumanize] = useState<string|null>(null);
-  useHandoff('ai', h=>{if(h.intent==='humanize')setHumanize('');});
+  /** A question written on Home: a chat of its own, sent as soon as a model can answer. */
+  const asked = useRef<string | null>(null);
+  useHandoff('ai', (h) => {
+    if (h.intent === 'humanize') setHumanize('');
+    if (!h.text) return;
+    asked.current = h.intent === 'ask' ? h.text : null;
+    void nexusAiStore.startNewConversation().then(() => nexusAiStore.setComposerText(h.text!));
+  });
   const [configOpen, setConfigOpen] = useState(false);
   const [cardMemory, setCardMemory] = useState<{name:string; gib:number}|null>(null);
   useEffect(() => {
@@ -359,6 +366,17 @@ export const AiAssistant: React.FC<Props> = ({ notify }) => {
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     stickToBottomRef.current = distanceFromBottom < 96;
   };
+
+  useEffect(() => {
+    const text = asked.current;
+    if (!text || ai.generating || !canSend(text)) return undefined;
+    const t = window.setTimeout(() => {
+      if (asked.current !== text || nexusAiStore.getSnapshot().composerText !== text) return;
+      asked.current = null;
+      void handleSend();
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [canSend, ai.generating, ai.activeConversationId]);
 
   const handleSend = async () => {
     if (ai.generating || !canSend(nexusAiStore.getSnapshot().composerText)) return;

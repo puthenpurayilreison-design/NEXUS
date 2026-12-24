@@ -58,7 +58,7 @@ html[data-user-motion-off='true'] .gl-hand { display: none; }
 @property --lit-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --lit-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
 :where(.nexus-card-standard, .nexus-floating-surface) { position: relative; }
-[data-nexus-theme='glassmorphism'] :is(.nx-card, .nexus-card-standard, .nexus-floating-surface, .md-stage)::after {
+[data-nexus-theme='glassmorphism'] :is(.nx-card, .hw-card, .nexus-card-standard, .nexus-floating-surface, .md-stage)::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -71,7 +71,7 @@ html[data-user-motion-off='true'] .gl-hand { display: none; }
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-[data-nexus-theme='glassmorphism'] :is(.nx-card, .nexus-card-standard, .nexus-floating-surface, .md-stage)[data-lit]::after {
+[data-nexus-theme='glassmorphism'] :is(.nx-card, .hw-card, .nexus-card-standard, .nexus-floating-surface, .md-stage)[data-lit]::after {
   --lit-x: inherit;
   --lit-y: inherit;
   /* A sheet of its own while it changes: what is written in the card is not drawn again with it. */

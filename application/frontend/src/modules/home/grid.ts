@@ -1,5 +1,5 @@
 /** The grid of Home: where everything lies, what makes room, and nothing on top of anything else. Only numbers here. */
-export const COLS = 6;
+export const COLS = 12;
 /** Rows in the height of a small widget with the gap under it. */
 export const FINE = 8;
 export interface Box { id: string; x: number; y: number; w: number; h: number }
@@ -83,7 +83,7 @@ export function freePlace(list: Box[], w: number, h: number): { x: number; y: nu
 export function flow<T extends Box>(list: T[], cols: number, heights: Record<string, number>): T[] {
   const out: T[] = [];
   for (const b of [...list].sort(byPlace)) {
-    const w = b.w >= 3 ? cols : Math.min(cols, b.w), h = heights[b.id] ?? b.h, end = Math.max(0, ...out.map((o) => o.y + o.h));
+    const w = b.w > COLS / 2 - 1 ? cols : Math.min(cols, b.w), h = heights[b.id] ?? b.h, end = Math.max(0, ...out.map((o) => o.y + o.h));
     let at = { x: 0, y: end };
     search: for (let y = 0; y <= end; y += 1) for (let x = 0; x + w <= cols; x += 1) if (!out.some((o) => hits({ id: b.id, x, y, w, h }, o))) { at = { x, y }; break search; }
     out.push({ ...b, ...at, w, h });

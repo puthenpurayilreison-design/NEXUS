@@ -32,6 +32,10 @@ export function onOverview(f: (o: DashboardOverview) => void): () => void {
   });
 }
 
+/** The whole reading, for who shows something that is new every time. */
+export function useReading(): DashboardOverview | null {
+  return useSyncExternalStore(listen, lastOverview, lastOverview);
+}
 /** One part of the reading. The same value as before while it says the same, also if the engine sent it anew. */
 export function useOverview<T>(pick: (o: DashboardOverview | null, wrong: string | null) => T): T {
   const kept = useRef<{ from: Told; text: string; value: T } | null>(null);

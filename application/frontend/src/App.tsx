@@ -1135,6 +1135,8 @@ export const App: React.FC = () => {
       className="nexus-ambient-bg h-screen w-screen overflow-hidden flex select-none"
       style={{ height: '100dvh' }}
     >
+      {/* Where Home puts the background you chose (modules/home/Backdrop.tsx): under everything. */}
+      <div className="nx-back" aria-hidden="true" />
       {activeThemeId === 'glassmorphism' && <GlassLights page={navIndex(pendingModule)} />}
       <Tips />
       <motion.aside

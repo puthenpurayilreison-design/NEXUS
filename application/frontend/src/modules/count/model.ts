@@ -59,10 +59,10 @@ export interface Prefs {
   home: HomeWidget[];
   home_placed: boolean;
 }
-/** What lies on Home and where: columns of six, rows an eighth of a small widget. `pick` is one countdown; without it, the next one. */
+/** How Home was kept before it had pages of its own (1.0.0.72 and older): six columns, together with NX COUNT. */
 export interface HomeWidget {
   id: string;
-  kind: 'next' | 'ring' | 'list' | PanelKind;
+  kind: string;
   size: 'small' | 'medium' | 'large';
   pick: string | null;
   x: number;
@@ -70,7 +70,6 @@ export interface HomeWidget {
   w: number;
   h: number;
 }
-export type PanelKind = 'art' | 'telemetry' | 'downloads' | 'vault' | 'quick_launch' | 'recent_files';
 export interface Shelf {
   counts: Count[];
   prefs: Prefs;

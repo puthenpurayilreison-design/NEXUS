@@ -20,7 +20,7 @@ if (typeof window !== 'undefined') {
   );
 }
 
-const SURFACES = '.nx-card, .nexus-card-standard, .nexus-floating-surface, .md-stage';
+const SURFACES = '.nx-card, .hw-card, .nexus-card-standard, .nexus-floating-surface, .md-stage';
 /** How far from the pointer an edge still catches its light. */
 const REACH = 220;
 

@@ -1,24 +1,21 @@
-/** The three widgets of NX COUNT for Home, each in the sizes it can have. They only show; Widgets.tsx moves them. */
+/** The three widgets of NX COUNT for Home, each in the sizes it can have. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarHeart } from 'lucide-react';
-import { isMotionDisabled } from '../../utils/motion';
-import { Clock } from '../count/Clock';
-import { ICONS } from '../count/icons';
-import { dayText, everySecond, labelOf, left, pictureOf, turnText, type Count, type HomeWidget } from '../count/model';
-import { partOf, Scene } from '../count/Scene';
+import { handOff } from '../../../utils/handoff';
+import { isMotionDisabled } from '../../../utils/motion';
+import { Clock } from '../../count/Clock';
+import { ICONS } from '../../count/icons';
+import { dayText, everySecond, labelOf, left, pictureOf, turnText, type Count } from '../../count/model';
+import { partOf, Scene } from '../../count/Scene';
+import { comingOf } from '../coming';
+import { useShelf } from '../store';
+import { words, type FaceProps } from './parts';
 
-export type Kind = 'next' | 'ring' | 'list';
-export type Size = HomeWidget['size'];
-export const KINDS: { id: Kind; label: string; text: string; sizes: Size[]; first: Size; picks: boolean }[] = [
-  { id: 'next', label: 'Next up', text: 'Always the nearest event, with its picture or poster. Scroll on it to look further ahead.', sizes: ['small', 'medium', 'large'], first: 'medium', picks: true },
-  { id: 'ring', label: 'Ring', text: 'The days left, and how much of the wait is over.', sizes: ['small', 'medium', 'large'], first: 'small', picks: true },
-  { id: 'list', label: 'Coming up', text: 'What comes next, one after the other.', sizes: ['medium', 'large'], first: 'large', picks: false },
-];
-
-/** Not over yet, the nearest first. What is happening now stays until it is over. */
-export const comingOf = (counts: Count[], now = Date.now()): Count[] => counts.filter((c) => c.until_ms > now).sort((a, b) => a.target_ms - b.target_ms);
-interface Shown { counts: Count[]; dir: string; size: Size; pick: string | null; onOpen?: (c: Count) => void }
+export type Size = 'small' | 'medium' | 'large';
+/** How much there is room for: a square, a line, or four squares. */
+export const sizeOf = (w: number, h: number): Size => (w >= 4 && h >= 14 ? 'large' : w < 3 ? 'small' : 'medium');
+interface Shown { counts: Count[]; dir: string; size: Size; pick: string | null; rows: number; onOpen?: (c: Count) => void }
 
 const Empty: React.FC = () => (
   <div className="hw-empty"><CalendarHeart size={26} /><strong>Nothing to wait for</strong><small>Make a countdown in NX COUNT</small></div>
@@ -114,8 +111,9 @@ const Ring: React.FC<Shown> = ({ counts, size, pick }) => {
   );
 };
 
-const List: React.FC<Shown> = ({ counts, dir, size, onOpen }) => {
-  const [, again] = useState(0), list = comingOf(counts).slice(0, size === 'large' ? 5 : 2);
+const List: React.FC<Shown> = ({ counts, dir, rows, onOpen }) => {
+  // As many as fit: a line is a little under two and a half rows high.
+  const [, again] = useState(0), titled = rows >= 11, list = comingOf(counts).slice(0, Math.max(1, Math.floor((rows - (titled ? 2.2 : 0.5)) / 2.45)));
   useEffect(() => {
     const t = window.setInterval(() => again((n) => n + 1), 30_000);
     return () => window.clearInterval(t);
@@ -123,7 +121,7 @@ const List: React.FC<Shown> = ({ counts, dir, size, onOpen }) => {
   if (!list.length) return <Empty />;
   return (
     <div className="hw-list">
-      {size === 'large' && <h3>Coming up</h3>}
+      {titled && <h3>Coming up</h3>}
       <ul>
         {list.map((c) => {
           const Icon = ICONS[c.category], l = left(c.target_ms, Date.now()), here = c.target_ms <= Date.now();
@@ -143,4 +141,16 @@ const List: React.FC<Shown> = ({ counts, dir, size, onOpen }) => {
   );
 };
 
-export const Face: React.FC<Shown & { kind: Kind }> = ({ kind, ...rest }) => (kind === 'ring' ? <Ring {...rest} /> : kind === 'list' ? <List {...rest} /> : <Next {...rest} />);
+/** Opens the countdown itself, large, in NX COUNT. */
+const useOpen = (p: FaceProps) => (c: Count) => { handOff({ module: 'count', intent: `show:${c.id}` }); p.go('count'); };
+const useIt = (p: FaceProps) => { const { counts, dir } = useShelf(), open = useOpen(p); return { counts, dir, size: sizeOf(p.w, p.h), rows: p.h, pick: words(p.options.pick) || null, onOpen: p.live ? open : undefined }; };
+/** A tap on the picture or on the ring opens the countdown it shows now. */
+const Tap: React.FC<{ p: FaceProps; children: React.ReactNode }> = ({ p, children }) => {
+  const { counts } = useShelf(), open = useOpen(p);
+  return (
+    <div className="hx-tap" role="button" tabIndex={p.live ? 0 : -1} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} onClick={(e) => { if (!p.live) return; const id = e.currentTarget.querySelector<HTMLElement>('[data-hw-count]:last-of-type')?.dataset.hwCount, c = counts.find((v) => v.id === id); if (c) open(c); else p.go('count'); }}>{children}</div>
+  );
+};
+export const NextFace: React.FC<FaceProps> = (p) => <Tap p={p}><Next {...useIt(p)} /></Tap>;
+export const RingFace: React.FC<FaceProps> = (p) => <Tap p={p}><Ring {...useIt(p)} /></Tap>;
+export const ListFace: React.FC<FaceProps> = (p) => <List {...useIt(p)} />;

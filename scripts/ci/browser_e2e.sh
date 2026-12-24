@@ -150,8 +150,13 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" count "* ]]; then
   run_suite count 500 1
   kill "$TMDB_PID" 2>/dev/null || true
 fi
+# Home (a stand-in answers for Open-Meteo)
+export NEXUS_WEATHER_API="http://127.0.0.1:4198/v1"
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" widgets "* ]]; then node mock_weather.mjs & WEATHER_PID=$!; fi
+run_suite tidy 200
 start_host 4173 "$QA/d-home-widgets"
-run_suite widgets 600 1
+run_suite widgets 900 1
+kill "${WEATHER_PID:-}" 2>/dev/null || true
 run_suite access 300 1
 run_suite menu 90 1
 run_suite drops 200 1

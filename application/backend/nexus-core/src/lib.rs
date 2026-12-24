@@ -20,6 +20,7 @@ pub mod error;
 mod ffmpeg;
 mod gallery;
 pub mod gpu_counter;
+pub mod home;
 mod humanizer;
 pub mod live;
 pub mod logging;
@@ -51,6 +52,7 @@ pub mod tempmail;
 pub mod tempnumber;
 mod transfers;
 pub mod vault;
+pub mod weather;
 
 use ai::{AiManager, AiRuntimeConfig, AiStreamChatRequest};
 use analyzer::PcAnalyzer;
@@ -281,6 +283,8 @@ pub struct NexusEngine {
     pub tempnumber: TempNumberManager,
     /// Countdowns (`count.rs`).
     pub counts: count::Counts,
+    pub home: home::HomePages,
+    pub weather: weather::Weather,
     /// A link the browser handed over, until a window shows it.
     offered_link: Arc<std::sync::Mutex<Option<(String, std::time::Instant)>>>,
 }
@@ -621,6 +625,7 @@ impl NexusEngine {
         let security = security::Security::new(settings.clone(), data_dir.to_path_buf());
         ai.set_services(services.clone());
         let counts = count::Counts::new(db.clone(), tempmail.keyring.clone(), data_dir)?;
+        let home = home::HomePages::new(db.clone(), data_dir)?;
         let tempnumber = TempNumberManager::new(db.clone(), logger.clone(), data_dir)?;
         tempnumber.spawn_public_sms_poller();
 
@@ -671,6 +676,8 @@ impl NexusEngine {
             security,
             tempnumber,
             counts,
+            home,
+            weather: weather::Weather::new(),
             offered_link: Arc::default(),
         };
         if !cfg!(test) {
@@ -2150,6 +2157,32 @@ impl NexusEngine {
                     serde_json::from_value(args.get("items").cloned().unwrap_or_default())?;
                 let (added, same) = self.vault.import_items(items)?;
                 Ok(json!({ "added": added, "already_there": same }))
+            }
+
+            // Home
+            "home_get" => self.home.get(&self.counts),
+            "home_save" => Ok(serde_json::to_value(
+                self.home.save(serde_json::from_value(args)?)?,
+            )?),
+            "home_picture" => {
+                let from = self.validate_permitted_path(Path::new(need(&args, "path")?))?;
+                let (h, at) = (self.home.clone(), from.clone());
+                let kept = tokio::task::spawn_blocking(move || h.take_picture(&at))
+                    .await
+                    .map_err(|e| NexusError::Internal(e.to_string()))?;
+                if from.starts_with(self.data_dir.join("Staging")) {
+                    let _ = std::fs::remove_file(from);
+                }
+                kept
+            }
+
+            "weather_find" => {
+                let language = args["language"].as_str().unwrap_or("en");
+                Ok(json!({ "places": self.weather.find(need(&args, "name")?, language).await? }))
+            }
+            "weather_at" => {
+                let point = |k: &str| args[k].as_f64().unwrap_or(f64::NAN);
+                self.weather.at(point("lat"), point("lon")).await
             }
 
             // NX COUNT

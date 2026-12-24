@@ -166,3 +166,47 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
     </>
   );
 };
+
+/** The same list where the pointer is: for a click with the right button. */
+export const PointMenu: React.FC<{ at: { x: number; y: number } | null; label: string; actions: MenuAction[]; onClose: () => void; testId?: string }> = ({ at, label, actions, onClose, testId }) => {
+  const list = useRef<HTMLDivElement>(null), before = useRef<Element | null>(null), still = isMotionDisabled(), [place, setPlace] = useState({ left: 0, top: 0 });
+  useLayoutEffect(() => {
+    if (!at) return undefined;
+    before.current = document.activeElement;
+    const w = list.current?.offsetWidth ?? 220, h = list.current?.offsetHeight ?? 40 * actions.length;
+    setPlace({ left: Math.max(10, Math.min(at.x, window.innerWidth - w - 10)), top: Math.max(10, Math.min(at.y, window.innerHeight - h - 10)) });
+    const plain = liquid(list.current);
+    list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const away = (e: Event) => !list.current?.contains(e.target as Node) && onClose();
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('scroll', away, true);
+    window.addEventListener('resize', onClose);
+    return () => {
+      plain();
+      window.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('scroll', away, true);
+      window.removeEventListener('resize', onClose);
+    };
+  }, [at]);
+  const onKey = (e: React.KeyboardEvent) => {
+    const rows = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []), i = rows.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      onClose();
+      (before.current as HTMLElement | null)?.focus?.({ preventScroll: true });
+    } else if (e.key === 'ArrowDown') rows[(i + 1) % rows.length]?.focus();
+    else if (e.key === 'ArrowUp') rows[(i - 1 + rows.length) % rows.length]?.focus();
+    else return;
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  return createPortal(
+    <AnimatePresence>
+      {at && (
+        <motion.div ref={list} role="menu" aria-label={label} data-testid={testId} className="nx-menu nexus-floating-surface" style={{ ...place, transformOrigin: 'top left' }} initial={still ? false : { opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: still ? 0 : 0.1 } }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
+          {actions.map((a) => <button key={a.id} type="button" role="menuitem" tabIndex={-1} className="nx-menu-row" data-danger={a.danger} data-apart={a.apart} data-testid={`menu-${a.id}`} onClick={() => { onClose(); a.run(); }}><a.icon className="w-4 h-4" />{a.label}</button>)}
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+};
