@@ -20,6 +20,7 @@ import { lookOf, newId, type HomePage } from './home/board';
 import { Gallery } from './home/Gallery';
 import { HomeGrid, type GridApi } from './home/HomeGrid';
 import { Inspector, PageSheet } from './home/Inspector';
+import { SheetLeft } from './home/Sheet';
 import { kindOf } from './home/kinds';
 import { Pages } from './home/Pages';
 import { change, changePage, homeNow, loadHome, pageNow, redo, tellHome, undo, useHomeStore } from './home/store';
@@ -228,6 +229,21 @@ const Board: React.FC<{ page: HomePage; go: Props }> = ({ page, go }) => {
     { id: 'arrange', label: 'Customize Home', icon: SlidersHorizontal, apart: true, run: () => setEditing(true) },
   ] : [];
 
+  /** A panel goes to the other side of the page when it would lie on the widget it has just brought, or is about. */
+  const [left, setLeft] = useState<number | null>(null);
+  const clear = useCallback((id: string | null) => {
+    if (!id) return undefined;
+    const t = window.setTimeout(() => {
+      const w = document.querySelector(`[data-widget="${id}"]`)?.getBoundingClientRect(), p = document.querySelector('.hs')?.getBoundingClientRect(), m = document.querySelector('main')?.getBoundingClientRect();
+      if (!w || !p || !m || m.width < 860) return;
+      const over = Math.min(w.right, p.right) - Math.max(w.left, p.left);
+      if (over > w.width * 0.3) setLeft((l) => (l === null ? m.left + 16 : null));
+    }, still ? 60 : 380);
+    return () => window.clearTimeout(t);
+  }, [still]);
+  useEffect(() => clear(chosen?.id ?? null), [chosen?.id, clear]);
+  useEffect(() => { if (!sheet) setLeft(null); }, [sheet]);
+
   return (
     <>
       <Backdrop look={look} />
@@ -248,12 +264,14 @@ const Board: React.FC<{ page: HomePage; go: Props }> = ({ page, go }) => {
         </motion.div>
       </div>
       <PointMenu at={menu && asked ? menu : null} label={k?.label ?? 'Widget'} actions={actions} onClose={() => setMenu(null)} testId="widget-menu" />
+      <SheetLeft.Provider value={left}>
       <AnimatePresence>
         {(editing || ordering) && <Bar key="bar" editing={editing} ordering={ordering} way={page.way} onWay={order} onOrder={() => (ordering ? setOrdering(false) : order(page.way))} onAdd={() => setSheet(sheet === 'widgets' ? null : 'widgets')} onPage={() => setSheet(sheet === 'page' ? null : 'page')} onDone={() => { setOrdering(false); setEditing(false); }} />}
-        {sheet === 'widgets' && <Gallery key="widgets" on={page.items.map((i) => i.kind)} onAdd={(kind, box) => { grid.current?.add(kind, box); }} onTake={(kind, box, e) => grid.current?.take(kind, box, e)} onClose={() => setSheet(null)} />}
+        {sheet === 'widgets' && <Gallery key="widgets" on={page.items.map((i) => i.kind)} onAdd={(kind, box) => { clear(grid.current?.add(kind, box) ?? null); }} onTake={(kind, box, e) => grid.current?.take(kind, box, e)} onClose={() => setSheet(null)} />}
         {sheet === 'page' && <PageSheet key="page" page={page} notify={go.notify} onTidy={() => grid.current?.organize(homeNow().home ? pageNow(homeNow().home)!.way : 'best')} onClose={() => setSheet(null)} />}
         {chosen && kindOf(chosen.kind) && <Inspector key="one" w={chosen} notify={go.notify} onSize={(w, h) => grid.current?.resize(chosen.id, w, h)} onRemove={() => { grid.current?.remove(chosen.id); setSheet(null); }} onClose={() => setSheet(null)} />}
       </AnimatePresence>
+      </SheetLeft.Provider>
     </>
   );
 };

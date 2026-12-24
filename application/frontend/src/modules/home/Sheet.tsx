@@ -1,13 +1,16 @@
 /** A panel at the side of Home: what is changed in it is seen at once on the page behind, which goes on working. */
-import React, { useEffect, useId, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { isMotionDisabled } from '../../utils/motion';
 import type { Icon } from './faces/parts';
 
+/** Where its left edge is when it stands on the left of the page, so that it does not lie on what it is about. */
+export const SheetLeft = createContext<number | null>(null);
+
 export const Sheet: React.FC<{ title: string; icon?: Icon; onClose: () => void; children: React.ReactNode; testId?: string }> = ({ title, icon: I, onClose, children, testId }) => {
-  const box = useRef<HTMLElement>(null), id = useId(), still = isMotionDisabled(), close = useRef(onClose);
+  const box = useRef<HTMLElement>(null), id = useId(), still = isMotionDisabled(), close = useRef(onClose), left = useContext(SheetLeft);
   close.current = onClose;
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -32,6 +35,9 @@ export const Sheet: React.FC<{ title: string; icon?: Icon; onClose: () => void; 
       aria-labelledby={id}
       data-testid={testId}
       className="hs nexus-floating-surface"
+      layout={still ? false : 'position'}
+      layoutDependency={left}
+      style={left === null ? undefined : { left, right: 'auto' }}
       initial={still ? false : { opacity: 0, x: 36 }}
       animate={{ opacity: 1, x: 0 }}
       exit={still ? undefined : { opacity: 0, x: 36, transition: { duration: 0.16 } }}

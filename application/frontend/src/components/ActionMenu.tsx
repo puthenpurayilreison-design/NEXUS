@@ -178,13 +178,17 @@ export const PointMenu: React.FC<{ at: { x: number; y: number } | null; label: s
     const plain = liquid(list.current);
     list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
     const away = (e: Event) => !list.current?.contains(e.target as Node) && onClose();
+    // What it was opened on has moved away under it. A small list that scrolls by itself somewhere else is no reason to close.
+    const under = document.elementFromPoint(at.x, at.y), was = new Map<EventTarget, number>();
+    for (let n: Element | null = under; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight) was.set(n, n.scrollTop);
+    const moved = (e: Event) => { const n = (e.target === document ? document.scrollingElement : e.target) as Element, from = was.get(n); if (from !== undefined && Math.abs(n.scrollTop - from) > 24) onClose(); };
     window.addEventListener('pointerdown', away, true);
-    window.addEventListener('scroll', away, true);
+    window.addEventListener('scroll', moved, true);
     window.addEventListener('resize', onClose);
     return () => {
       plain();
       window.removeEventListener('pointerdown', away, true);
-      window.removeEventListener('scroll', away, true);
+      window.removeEventListener('scroll', moved, true);
       window.removeEventListener('resize', onClose);
     };
   }, [at]);
