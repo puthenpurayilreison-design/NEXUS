@@ -1,0 +1,43 @@
+# A key, from the site to the code
+  ok   no codes yet, no group for them 
+  ok   it says which site could ask for one 
+  ok   a code is not a key, and it says where the key is 
+  ok   and is not saved 
+  ok   the letters give the code the site asks for 
+  ok   it stands with the entry 
+  ok   and is copied 
+  ok   after the password the code is offered 
+  ok   and is one press away 
+  ok   C copies the password 
+  ok   U the user name 
+  ok   K the code 
+  ok   and the right button has them all 
+# From pictures and from Google Authenticator
+  ok   the picture of a QR code gives name and user, too 
+  ok   eight numbers, SHA-256, every minute 
+  ok   a picture without a code is named 
+  ok   each key finds its entry, or gets one 
+  ok   kept where they belong 
+# All codes
+  ok   four entries with their codes 
+  ok   copied from the list 
+  ok   and it changes with the time 
+# The check-up
+  ok   counted here, without asking anybody 
+  ok   nobody was asked 
+  ok   three different passwords, one by one 
+  ok   five letters of a fingerprint and nothing else 
+  ok   and what it means is said 
+  ok   with the number of times 
+  ok   or only those used twice 
+# A new one, of words
+  ok   six words, a capital letter and a number 
+  ok   and called what it is 
+  ok   what was wrong with the old one is gone with it 
+  ok   the one before can still be found 
+  ok   saved 
+# Nothing of it stays
+  ok   a closed vault gives no codes 
+  ok   and nothing of it is readable in the data files 
+  ok   nothing wrong in the console 
+36 ok, 0 failed
