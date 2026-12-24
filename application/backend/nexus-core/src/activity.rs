@@ -85,19 +85,19 @@ impl NexusEngine {
                     id: r.id,
                     module: "transfers",
                     title: r.name,
-                    status: "running",
-                    phase: Some("uploading".into()),
-                    progress_pct: Some(100.0 * r.sent as f64 / r.size.max(1) as f64),
+                    status: if r.phase == Some("line") { "waiting" } else { "running" },
+                    phase: r.phase.map(str::to_string),
+                    progress_pct: (r.total > 0).then(|| 100.0 * r.sent.min(r.total) as f64 / r.total as f64),
                     speed_bps: r.speed_bps,
-                    eta_secs: r
-                        .speed_bps
-                        .filter(|v| *v > 0.)
-                        .map(|v| (r.size.saturating_sub(r.sent) as f64 / v).ceil() as u64),
+                    eta_secs: r.speed_bps.filter(|v| *v > 0.).map(|v| (r.total.saturating_sub(r.sent) as f64 / v).ceil() as u64),
                     started_at: r.created_at,
                     can_cancel: true,
                     ..Default::default()
                 });
             }
+        }
+        for (id, title, progress_pct) in self.nearby.moving() {
+            out.push(ActivityItem { id, module: "transfers", title, status: "running", phase: Some("arriving".into()), progress_pct, ..Default::default() });
         }
         for e in self.media.active_entries()? {
             let waiting = e.status == "queued";

@@ -67,9 +67,9 @@ try {
   const slow = (await rpc('transfers_send', { path })).id;
   const measured = await until(async () => {
     const r = await status(slow);
-    return r?.sent > 0 && r.sent < r.size && r;
+    return r?.sent > 0 && r.sent < r.size && r.speed_bps && r;
   });
-  ok(measured.speed_bps > 0, 'measured speed');
+  ok(measured.speed_bps > 0 && measured.phase === 'uploading' && measured.total === measured.size, 'measured speed');
   await until(async () => {
     const r = await status(slow);
     return r.sent > measured.sent && r.sent < r.size;

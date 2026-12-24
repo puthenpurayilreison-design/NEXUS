@@ -1,11 +1,10 @@
 <!doctype html>
-<!-- NEXUS-OPENS-ANYWHERE 1
-     This file is locked. Open it in any browser and type its password: no program and no connection needed.
+<!-- %MARK%
      Inside: hash-wasm (MIT, Dani Biro) and noble-ciphers (MIT, Paul Miller). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '%HASH%' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src blob:; media-src blob:; frame-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '%HASH%' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src blob:; media-src blob:; frame-src blob:; connect-src %CONNECT%; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
@@ -15,7 +14,7 @@
 @media (prefers-color-scheme: dark) { :root { --bg: #0a0d14; --card: #161b26; --ink: #f3f5fa; --soft: #a2abbc; --line: #ffffff1f; --go: #2f86ff; --good: #37c98f; --bad: #ff7a70; } }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-body { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: radial-gradient(90vmax 60vmax at 50% -20%, #2f86ff26, transparent 70%), var(--bg); }
+body { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px 16px; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: radial-gradient(90vmax 60vmax at 50% -20%, #2f86ff26, transparent 70%), var(--bg); }
 main { width: 100%; max-width: 420px; }
 body[data-open] main { max-width: 760px; }
 section { padding: 34px 28px 28px; border-radius: 26px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 24px 60px -24px #0006; text-align: center; }
@@ -41,7 +40,9 @@ button { min-height: 44px; border: 0; font: inherit; color: inherit; background:
 #go:disabled { opacity: .6; }
 button:focus-visible, label:focus-within { outline: 3px solid color-mix(in srgb, var(--go) 60%, transparent); outline-offset: 2px; }
 #keyrow { display: block; margin-top: 10px; padding: 13px; border-radius: 15px; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; overflow-wrap: anywhere; }
-#keyrow input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#keyrow input, #pick { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#hand { display: grid; gap: 8px; margin-top: 14px; }
+#hand .do { display: grid; place-items: center; min-height: 48px; padding: 8px 16px; color: inherit; text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
 #said { min-height: 24px; margin: 14px 0 0 !important; font-size: 14px; }
 body[data-wrong] #said { color: var(--bad); }
 #track { height: 3px; margin-top: 10px; border-radius: 3px; overflow: hidden; }
@@ -67,8 +68,8 @@ li b { display: block; font-weight: 560; overflow-wrap: anywhere; }
 <main>
   <section id="gate">
     <svg viewBox="0 0 84 96" aria-hidden="true"><path class="shackle" d="M18 46V29a24 24 0 0 1 48 0v17"/><rect class="body" x="6" y="42" width="72" height="52" rx="16"/><circle class="hole" cx="42" cy="63" r="6.5"/><rect class="hole" x="39" y="65" width="6" height="14" rx="3"/></svg>
-    <h1>This file is locked</h1>
-    <p>Type its password. It opens here, on this device, and nothing is sent anywhere.</p>
+    <h1 id="title">This file is locked</h1>
+    <p id="note">Type its password. It opens here, on this device, and nothing is sent anywhere.</p>
     <form id="form">
       <div class="field"><input id="pw" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Password" placeholder="Password" required autofocus><button id="eye" type="button">Show</button></div>
       <label id="keyrow" hidden><span id="keyname">Choose the key file</span><input id="key" type="file"></label>
@@ -76,6 +77,7 @@ li b { display: block; font-weight: 560; overflow-wrap: anywhere; }
     </form>
     <p id="said" role="status"></p>
     <div id="track"><div id="bar"></div></div>
+    <div id="hand" hidden><a id="get" class="do" rel="noreferrer" target="_blank"></a><label class="do"><span id="pickname"></span><input id="pick" type="file"></label></div>
     <noscript><p>This browser does not run the opener. Save the file and open it with Chrome, Edge, Firefox or Safari.</p></noscript>
   </section>
   <section id="inside" hidden>
@@ -85,7 +87,6 @@ li b { display: block; font-weight: 560; overflow-wrap: anywhere; }
     <div id="look"></div>
   </section>
 </main>
-<script type="text/plain" id="d">%DATA%</script>
-<script>%CODE%</script>
+%HOLD%<script>%CODE%</script>
 </body>
 </html>

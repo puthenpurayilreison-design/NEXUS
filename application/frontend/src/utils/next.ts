@@ -2,7 +2,7 @@
  * What makes sense next with a file, whichever tool it comes from: one list for Home, for finished jobs,
  * for the library and for the search. The most useful comes first, from the kind and the size of the file.
  */
-import { BrushCleaning, EyeOff, Eraser, Layers, LockKeyhole, Minimize2, Music, RefreshCw, ScanSearch, ScanText, Send, Signature, type LucideIcon, SlidersHorizontal } from 'lucide-react';
+import { BrushCleaning, EyeOff, Eraser, Layers, LockKeyhole, Minimize2, Music, RefreshCw, ScanSearch, ScanText, Send, Signature, Smartphone, type LucideIcon, SlidersHorizontal } from 'lucide-react';
 import type { ModuleId } from '../types/nexus';
 import { getFileUrl } from '../api/client';
 import { fileKind } from '../components/QuickLook';
@@ -19,7 +19,7 @@ export function stepsFor(files: { name: string; size?: number | null }[], from?:
   const total = files.reduce((n, f) => n + (f.size ?? 0), 0), one = files.length === 1;
   const smaller: Step = { id: 'smaller', label: 'Make smaller', icon: Minimize2, module: 'compressor' }, convert: Step = { id: 'convert', label: 'Convert', icon: RefreshCw, module: 'converter' };
   const lock: Step = { id: 'lock', label: 'Lock with a password', icon: LockKeyhole, module: 'security', intent: 'lock' }, zip: Step = { id: 'zip', label: 'Pack into a ZIP', icon: Minimize2, module: 'compressor', intent: 'zip' };
-  const share: Step[] = one ? [{ id: 'share', label: 'Send with a link', icon: Send, module: 'transfers' }] : [];
+  const share: Step[] = [{ id: 'share', label: 'Send with a link', icon: Send, module: 'transfers' }, { id: 'near', label: 'To a phone nearby', icon: Smartphone, module: 'transfers', intent: 'nearby' }];
   // What a photo or a document tells about you is worth a look before it goes to somebody.
   const about: Step[] = kinds.has('archive') || kinds.has('other') ? [] : [{ id: 'clean', label: 'Take out private details', icon: BrushCleaning, module: 'security', intent: 'clean' }, ...(one ? [{ id: 'says', label: 'See what it says about you', icon: ScanSearch, module: 'security' as ModuleId, intent: 'data' }] : [])];
   let list: Step[];
@@ -37,7 +37,7 @@ export function stepsFor(files: { name: string; size?: number | null }[], from?:
 export async function takeTo(step: Step, file: { path: string; name: string; size?: number | null }): Promise<boolean> {
   const go = () => (window.location.hash = step.module);
   if (step.module === 'transfers') {
-    handOff({ module: 'transfers', transfer: { path: file.path, name: file.name, size: file.size ?? null } });
+    handOff({ module: 'transfers', intent: step.intent, transfer: { path: file.path, name: file.name, size: file.size ?? null } });
     go();
     return true;
   }

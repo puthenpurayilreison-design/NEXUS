@@ -9,6 +9,7 @@
 
 #[cfg(target_os = "windows")]
 mod win32_webview;
+mod nearby;
 
 use axum::middleware::{self, Next};
 use axum::{
@@ -995,6 +996,11 @@ async fn phone_guard_layer(
     next: Next,
 ) -> Response {
     let path = req.uri().path().to_string();
+    // Transfers › Nearby: a door of its own, opened by its own code, that leads to the files put there and to nothing else.
+    if path.starts_with("/n/") {
+        let agent = req.headers().get(header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+        return nearby::answer(&engine, req, &agent).await;
+    }
     if !engine.phone.is_open() {
         return phone_page(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -1078,44 +1084,24 @@ fn lan_address() -> Option<IpAddr> {
         .filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
 }
 
-/// Opens and closes the phone door when the setting changes.
+/// Opens and closes the door to the Wi-Fi: for paired phones while the setting is on, for Transfers › Nearby while its code is shown.
 fn watch_phone_door(engine: NexusEngine, app: Router) {
     tokio::spawn(async move {
-        let first: u16 = std::env::var("NEXUS_PHONE_PORT")
-            .ok()
-            .and_then(|p| p.parse().ok())
-            .unwrap_or(4777);
-        let mut open: Option<(
-            tokio::task::JoinHandle<()>,
-            tokio::sync::oneshot::Sender<()>,
-        )> = None;
+        let first: u16 = std::env::var("NEXUS_PHONE_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(4777);
+        let mut open: Option<(tokio::task::JoinHandle<()>, tokio::sync::oneshot::Sender<()>, u16)> = None;
+        // What was told last: (port, addresses). The network can change while the door is open.
+        let mut told: Option<(u16, Vec<IpAddr>)> = None;
         loop {
-            let want = engine
-                .settings
-                .get()
-                .map(|s| s.phone_access)
-                .unwrap_or(false);
-            if open.as_ref().is_some_and(|(h, _)| h.is_finished()) {
-                open = None;
+            let (phones, near) = (engine.settings.get().map(|s| s.phone_access).unwrap_or(false), engine.nearby.is_open());
+            if open.as_ref().is_some_and(|(h, ..)| h.is_finished()) {
+                (open, told) = (None, None);
             }
-            if want && open.is_none() {
-                let mut bound = None;
-                for port in first..first.saturating_add(10) {
-                    if let Ok(l) =
-                        tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await
-                    {
-                        bound = Some((l, port));
-                        break;
-                    }
-                }
-                match (bound, lan_address()) {
-                    (Some((listener, port)), Some(ip)) => {
-                        engine
-                            .phone
-                            .set_address(Some(format!("http://{ip}:{port}")), None);
-                        let service = app
-                            .clone()
-                            .into_make_service_with_connect_info::<SocketAddr>();
+            if phones || near {
+                let mut problem = None;
+                if open.is_none() {
+                    for port in first..first.saturating_add(10) {
+                        let Ok(listener) = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await else { continue };
+                        let service = app.clone().into_make_service_with_connect_info::<SocketAddr>();
                         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
                         let serving = tokio::spawn(async move {
                             let _ = axum::serve(listener, service)
@@ -1124,25 +1110,33 @@ fn watch_phone_door(engine: NexusEngine, app: Router) {
                                 })
                                 .await;
                         });
-                        open = Some((serving, stop));
+                        open = Some((serving, stop, port));
+                        break;
                     }
-                    (None, _) => engine.phone.set_address(
-                        None,
-                        Some(format!(
-                            "Ports {first} to {} are all in use by other programs.",
-                            first + 9
-                        )),
-                    ),
-                    (_, None) => engine.phone.set_address(
-                        None,
-                        Some("This computer is not connected to a network.".into()),
-                    ),
+                    if open.is_none() {
+                        problem = Some(format!("Ports {first} to {} are all in use by other programs.", first + 9));
+                    }
                 }
-            } else if !want {
+                let hosts = nexus_core::nearby::addresses(lan_address());
+                if problem.is_none() && hosts.is_empty() {
+                    problem = Some("This computer is not connected to a network.".into());
+                }
+                let now = open.as_ref().map(|(_, _, port)| (*port, hosts.clone())).filter(|_| problem.is_none());
+                // Each side hears only its own: a code that is shown does not open NEXUS to phones, and the other way round.
+                if phones && (now != told || !engine.phone.is_open()) {
+                    engine.phone.set_address(now.as_ref().map(|(port, hosts)| format!("http://{}:{port}", hosts[0])), problem.clone());
+                } else if !phones && engine.phone.is_open() {
+                    engine.phone.set_address(None, None);
+                }
+                engine.nearby.set_door(now.as_ref().map(|(port, _)| *port), hosts, problem);
+                told = now;
+            } else {
                 // Refused at once by the guard; idle connections are closed, and
                 // anything still running after three seconds is stopped.
                 engine.phone.set_address(None, None);
-                if let Some((h, stop)) = open.take() {
+                engine.nearby.set_door(None, vec![], None);
+                told = None;
+                if let Some((h, stop, _)) = open.take() {
                     let _ = stop.send(());
                     tokio::spawn(async move {
                         tokio::time::sleep(std::time::Duration::from_secs(3)).await;
@@ -1150,7 +1144,8 @@ fn watch_phone_door(engine: NexusEngine, app: Router) {
                     });
                 }
             }
-            tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+            // The addresses are asked for only while it is open, and then not often.
+            tokio::time::sleep(std::time::Duration::from_millis(if told.is_some() { 1500 } else { 400 })).await;
         }
     });
 }

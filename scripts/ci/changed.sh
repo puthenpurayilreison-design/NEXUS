@@ -5,9 +5,10 @@ PAGES=(); SUITES=(); RUST=no; SHARED=no
 add() { PAGES+=($1); SUITES+=($2); }
 while read -r f; do
   case "$f" in
-    share/*|qa/share_page.mjs) add "" share_page;;
-    */transfers.rs|*/transfers/jobs.rs) RUST=yes; add transfers transfers;;
-    *Transfers.tsx|*/transfers.css|qa/transfers.mjs) add transfers transfers;;
+    share/open.html|*/frontend/opener/*|*/security_opener.html|*/build-opener.mjs) add "security transfers" "security send_more";;
+    share/*|qa/share_page.mjs) add "" "share_page send_more";;
+    */transfers.rs|*/transfers/*.rs|*/nearby.rs) RUST=yes; add transfers "transfers send_more phone";;
+    *Transfers.tsx|*/modules/transfers/*|*/transfers.css|*/nearby.html|*/nearby.js|qa/transfers.mjs|qa/send_more.mjs) add transfers "transfers send_more";;
     */humanizer.rs|*/data/humanizer/*) RUST=yes; add ai humanizer;;
     *HumanizeDialog.tsx|*/humanizer.css|qa/humanizer.mjs) add ai humanizer;;
     qa/ai_exam/*|*/data/science/*) RUST=yes; add ai pages;;
@@ -17,7 +18,7 @@ while read -r f; do
     *SearchTab.tsx|*/utils/ocr.ts|qa/ocr.mjs|qa/fixtures/ocr-*|application/frontend/public/ocr/*) add images-pdf ocr;;
     */science/*) RUST=yes; add ai pages;;
     *AiWidgets.tsx|*/widgets.css|qa/ai_widgets.mjs) add ai ai_widgets;;
-    qa/mock_services.mjs) add "transfers ai" "transfers humanizer myai";;
+    qa/mock_services.mjs) add "transfers ai" "transfers send_more humanizer myai";;
     */services.rs|*/humanizer.rs) RUST=yes; add ai "humanizer myai";;
     *MyAis.tsx|qa/myai.mjs) add ai myai;;
     */security.rs) RUST=yes; add security "security imgworkshop";;

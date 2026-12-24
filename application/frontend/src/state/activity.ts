@@ -158,6 +158,9 @@ export async function cancelActivity(item: ActivityItem): Promise<void> {
 
 const PHASE: Record<string, string> = {
   uploading: 'Uploading',
+  packing: 'Packing',
+  locking: 'Locking',
+  arriving: 'Coming from the phone',
   asking: 'Making questions',
   waiting: 'Waiting for its turn',
   reading: 'Reading the link',

@@ -9,7 +9,8 @@ export async function tellMoment(s: SettledItem): Promise<void> {
   const name = s.title;
   if (s.module === 'media') return finish({ kind: 'video', title: 'Ready to play', text: name });
   if (s.module === 'downloads') return finish({ kind: 'download', title: 'Download finished', text: name });
-  if (s.module === 'transfers') return finish({ kind: 'send', title: 'Your link is ready', text: name });
+  // Its own page shows the link itself, with its code: two celebrations would stand in each other’s way.
+  if (s.module === 'transfers') return window.location.hash.startsWith('#transfers') ? undefined : finish({ kind: 'send', title: 'Your link is ready', text: name });
   if (s.module === 'converter') {
     const m = /^(.*)\.(\w{1,5}) to (\w{1,5})$/i.exec(name);
     return finish({ kind: 'convert', title: m ? `It is a ${m[3].toUpperCase()} now` : 'Converted', text: m ? m[1] : name, from: m?.[2].toUpperCase(), to: m?.[3].toUpperCase() });

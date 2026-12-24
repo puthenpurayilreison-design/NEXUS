@@ -589,6 +589,10 @@ impl Database {
             for column in ["tries INTEGER NOT NULL DEFAULT 0", "last_bytes INTEGER NOT NULL DEFAULT 0", "referer TEXT", "owner TEXT"] {
                 let _ = conn.execute(&format!("ALTER TABLE downloads ADD COLUMN {column}"), []);
             }
+            // Several files in one parcel, a password, and what it was made of: to send it again. Since 1.0.0.73.
+            for column in ["files INTEGER NOT NULL DEFAULT 1", "locked INTEGER NOT NULL DEFAULT 0", "work TEXT"] {
+                let _ = conn.execute(&format!("ALTER TABLE transfers ADD COLUMN {column}"), []);
+            }
             // What is changed on the way (clip.rs), since 1.0.0.73.
             let _ = conn.execute("ALTER TABLE conversions ADD COLUMN edit_json TEXT", []);
             // NEX-6: Vault multi-method authentication (email+password / pin+password /

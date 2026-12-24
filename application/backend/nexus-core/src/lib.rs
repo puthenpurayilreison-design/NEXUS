@@ -51,6 +51,7 @@ pub(crate) mod oneshot;
 mod pdf_lock;
 pub mod pdf_studio;
 mod pdf_write;
+pub mod nearby;
 pub mod phone;
 mod photo;
 mod pictures;
@@ -183,6 +184,11 @@ fn required_id(args: &Value) -> NexusResult<&str> {
         .ok_or_else(|| NexusError::Validation("Missing id.".into()))
 }
 
+/// Something nobody else may read, wiped from memory after use. `None` when it was not given.
+fn secret_arg(args: &Value, key: &str) -> Option<zeroize::Zeroizing<String>> {
+    args[key].as_str().filter(|s| !s.is_empty()).map(|s| zeroize::Zeroizing::new(s.to_string()))
+}
+
 fn sync_os_autostart(enabled: bool, start_minimized: bool, portable_mode: bool) {
     if portable_mode || std::env::var("NEXUS_HEADLESS").ok().as_deref() == Some("1") {
         return;
@@ -288,6 +294,8 @@ pub struct NexusEngine {
     pub qr: QrStudioManager,
     /// Phones paired to use NEXUS over the Wi-Fi (`phone.rs`).
     pub phone: Arc<phone::PhoneAccess>,
+    /// Files handed to a device on the same Wi-Fi, and taken from it (`nearby.rs`).
+    pub nearby: nearby::Nearby,
     pub analyzer: PcAnalyzer,
     pub cleaner: CleanerManager,
     pub order: order::OrderManager,
@@ -518,6 +526,32 @@ impl NexusEngine {
         Ok(canon)
     }
 
+    /// The files a page hands over to be sent: `path`, or `items` with the place each has in its folder. The page puts picked
+    /// files into Staging; any other must be what a finished download left, not just a file inside the NEXUS folders.
+    fn given_files(&self, args: &Value) -> NexusResult<Vec<security::Item>> {
+        let staged = std::fs::canonicalize(self.data_dir.join("Staging")).ok();
+        let one = |raw: &str, name: &str| -> NexusResult<security::Item> {
+            let path = self.validate_permitted_path(Path::new(raw))?;
+            if staged.as_deref() != path.parent() {
+                let known: bool = self.db.with_conn(|c| Ok(c.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM downloads WHERE final_path=?1 AND status='completed' UNION ALL SELECT 1 FROM media_history WHERE output_path=?1 AND status='completed')",
+                    [raw], |r| r.get(0))?))?;
+                if !known && !self.nearby.knows(&path) {
+                    return Err(NexusError::Validation("Choose a file or select a finished download.".into()));
+                }
+            }
+            let name = if name.trim().is_empty() { given_name(&path) } else { name.to_string() };
+            Ok(security::Item { staged_path: path.to_string_lossy().into_owned(), relative_path: name })
+        };
+        if let Some(list) = args["items"].as_array() {
+            if list.len() > 20_000 {
+                return Err(NexusError::Validation("These are more than 20,000 files. Pack them into one archive first.".into()));
+            }
+            return list.iter().map(|i| one(i["path"].as_str().unwrap_or(""), i["name"].as_str().unwrap_or(""))).collect();
+        }
+        Ok(vec![one(args["path"].as_str().ok_or_else(|| NexusError::Validation("Choose a file.".into()))?, "")?])
+    }
+
     /// The countdown made from a document follows its expiry date.
     fn document_date(&self, d: vault::documents::Document) -> NexusResult<Value> {
         if let Some(c) = &d.count_id {
@@ -626,6 +660,7 @@ impl NexusEngine {
         }
         let qr = QrStudioManager::new(db.clone());
         let phone = Arc::new(phone::PhoneAccess::new(data_dir));
+        let nearby = nearby::Nearby::new(data_dir);
         let analyzer = PcAnalyzer::with_storage(db.clone(), data_dir.to_path_buf());
         let cleaner = CleanerManager::new(db.clone(), logger.clone(), data_dir.to_path_buf());
         let order = order::OrderManager::new(db.clone());
@@ -645,7 +680,7 @@ impl NexusEngine {
             let _ = tempmail.keyring.delete_secret("addy_api_key");
         }
         let transfers =
-            transfers::jobs::Jobs::new(db.clone(), tempmail.keyring.clone(), settings.clone())?;
+            transfers::jobs::Jobs::new(db.clone(), tempmail.keyring.clone(), settings.clone(), data_dir)?;
         let services = services::Services::new(db.clone(), tempmail.keyring.clone())?;
         let security = security::Security::new(settings.clone(), data_dir.to_path_buf());
         let desk = inspect::desk::Desk::new(security.clone(), data_dir);
@@ -693,6 +728,7 @@ impl NexusEngine {
             media,
             live,
             qr,
+            nearby,
             phone,
             analyzer,
             cleaner,
@@ -1256,6 +1292,18 @@ impl NexusEngine {
             // Settings
             "settings_get" => Ok(serde_json::to_value(self.settings.get()?)?),
             // Only from the computer: the program refuses these when they come from a phone.
+            "nearby_open" => {
+                let items = if args["items"].as_array().is_some_and(|l| l.is_empty()) { vec![] } else { self.given_files(&args)? };
+                let folder = names::safe(args["folder"].as_str().unwrap_or(""), 60).unwrap_or_else(|| "From nearby".into());
+                let dir = PathBuf::from(self.settings.get()?.download_dir).join(folder);
+                self.nearby.open(items, args["name"].as_str().unwrap_or(""), args["text"].as_str().unwrap_or("").to_string(), dir)?;
+                Ok(self.nearby.state(0))
+            }
+            "nearby_state" => Ok(self.nearby.state(args["host"].as_u64().unwrap_or(0) as usize)),
+            "nearby_close" => {
+                self.nearby.close();
+                Ok(self.nearby.state(0))
+            }
             "phone_status" => Ok(self.phone.status(self.settings.get()?.phone_access)),
             "phone_new_code" => {
                 self.phone.new_code();
@@ -2973,35 +3021,14 @@ impl NexusEngine {
                 Ok(json!({"choice":choice,"ffmpeg":ffmpeg}))
             }
             "transfers_send" => {
-                let raw = args["path"]
-                    .as_str()
-                    .ok_or_else(|| NexusError::Validation("Choose a file.".into()))?;
-                let path = self.validate_permitted_path(Path::new(raw))?;
-                // The UI stages picked files. Other paths must be the recorded output of
-                // a finished download, not an arbitrary file inside the NEXUS data root.
-                let staged = std::fs::canonicalize(self.data_dir.join("Staging")).ok();
-                if staged.as_deref() != path.parent() {
-                    let known: bool = self.db.with_conn(|c| Ok(c.query_row(
-                        "SELECT EXISTS(SELECT 1 FROM downloads WHERE final_path=?1 AND status='completed' UNION ALL SELECT 1 FROM media_history WHERE output_path=?1 AND status='completed')",
-                        [raw], |r| r.get(0))?))?;
-                    if !known {
-                        return Err(NexusError::Validation(
-                            "Choose a file or select a finished download.".into(),
-                        ));
-                    }
-                }
-                let opt = |k: &str, fallback: &'static str| match args.get(k) {
-                    None | Some(Value::Null) => Ok(fallback),
-                    Some(v) => v
-                        .as_str()
-                        .ok_or_else(|| NexusError::Validation("Invalid transfer option.".into())),
+                let opt = |k: &str, fallback: &str| match args.get(k) {
+                    None | Some(Value::Null) => Ok(fallback.to_string()),
+                    Some(v) => v.as_str().map(str::to_string).ok_or_else(|| NexusError::Validation("Invalid transfer option.".into())),
                 };
-                let id = self
-                    .transfers
-                    .send(&path, opt("service", "auto")?, opt("expiry", "24h")?)
-                    .await?;
-                Ok(json!({"id":id}))
+                let ask = transfers::jobs::Ask { items: self.given_files(&args)?, name: opt("name", "")?, service: opt("service", "auto")?, expiry: opt("expiry", "24h")? };
+                Ok(json!({"id": self.transfers.send(ask, secret_arg(&args, "password")).await?}))
             }
+            "transfers_again" => Ok(json!({"id": self.transfers.again(required_id(&args)?, secret_arg(&args, "password")).await?})),
             "transfers_cancel" => {
                 self.transfers.cancel(required_id(&args)?)?;
                 Ok(Value::Null)

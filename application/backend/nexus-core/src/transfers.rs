@@ -3,6 +3,7 @@
 //! Pixeldrain official api_file.md/api_user.md: GET /user, PUT /file/{name} (raw
 //! body), DELETE /file/{id}. A retention policy is not a guaranteed expiry date.
 pub(crate) mod jobs;
+pub(crate) mod parcel;
 use crate::error::{NexusError, NexusResult};
 use chrono::{DateTime, Utc};
 use futures_util::stream;
@@ -13,14 +14,11 @@ use std::{
     path::Path,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::Duration,
 };
-use tokio::{
-    fs::File,
-    io::{AsyncReadExt, AsyncSeekExt},
-};
+use tokio::{fs::File, io::AsyncReadExt};
 use url::Url;
 
 const GIB: u64 = 1024 * 1024 * 1024;
@@ -49,60 +47,30 @@ impl Service {
             Self::Pixeldrain => "pixeldrain",
         }
     }
-    pub(crate) fn select(
-        request: &str,
-        size: u64,
-        litter_limit: u64,
-        has_key: bool,
-        name: &str,
-    ) -> NexusResult<Self> {
+    /// Litterbox asks for no programs and no Word files. What is inside a parcel counts too: the wish is about the
+    /// content, not about the name on the outside.
+    fn refused<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+        names.into_iter().find(|n| {
+            let ext = Path::new(n).extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
+            matches!(ext.as_str(), "exe" | "scr" | "cpl" | "doc" | "docx" | "docm" | "jar" | "html" | "htm" | "svg" | "lnk" | "bat" | "cmd" | "msi")
+        })
+    }
+    pub(crate) fn select<'a>(request: &str, size: u64, litter_limit: u64, has_key: bool, names: impl IntoIterator<Item = &'a str>) -> NexusResult<Self> {
         if size == 0 {
             return Err(invalid("Choose a file that is not empty."));
         }
-        let service = match request {
-            "auto" if size <= litter_limit => Self::Litterbox,
-            "auto" | "pixeldrain" => Self::Pixeldrain,
-            "litterbox" if size <= litter_limit => Self::Litterbox,
-            "litterbox" => {
-                return Err(invalid(
-                    "This file is too large for Litterbox. Choose Pixeldrain.",
-                ));
-            }
-            _ => return Err(invalid("Choose Automatic, Litterbox or Pixeldrain.")),
-        };
-        if service == Self::Pixeldrain && !has_key {
-            return Err(invalid(
-                "Add a Pixeldrain key in Settings › Accounts to send this file.",
-            ));
+        const OTHERWISE: &str = "Add a Pixeldrain key in Settings › Accounts, or hand it over nearby, on the same Wi-Fi.";
+        let (large, refused) = (size > litter_limit, Self::refused(names));
+        match request {
+            "auto" | "litterbox" if !large && refused.is_none() => Ok(Self::Litterbox),
+            "auto" | "pixeldrain" if has_key => Ok(Self::Pixeldrain),
+            "pixeldrain" => Err(invalid("Add a Pixeldrain key in Settings › Accounts to send this file.")),
+            "auto" | "litterbox" => Err(invalid(&match refused {
+                Some(n) if !large => format!("Litterbox does not take programs and Word files ({n}). {}", if has_key { "Choose Pixeldrain instead." } else { OTHERWISE }),
+                _ => format!("This is more than Litterbox takes ({}). {}", crate::downloader::human_bytes(litter_limit), if has_key { "Choose Pixeldrain instead." } else { OTHERWISE }),
+            })),
+            _ => Err(invalid("Choose Automatic, Litterbox or Pixeldrain.")),
         }
-        if service == Self::Litterbox {
-            let ext = Path::new(name)
-                .extension()
-                .and_then(|s| s.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            if matches!(
-                ext.as_str(),
-                "exe"
-                    | "scr"
-                    | "cpl"
-                    | "doc"
-                    | "docx"
-                    | "jar"
-                    | "html"
-                    | "htm"
-                    | "svg"
-                    | "lnk"
-                    | "bat"
-                    | "cmd"
-                    | "msi"
-            ) {
-                return Err(invalid(
-                    "This file type cannot be sent with Litterbox. Choose Pixeldrain instead.",
-                ));
-            }
-        }
-        Ok(service)
     }
 }
 fn endpoint(var: &str, official: &str) -> NexusResult<Url> {
@@ -272,11 +240,26 @@ impl Transport {
             Err(unexpected())
         }
     }
+    /// Does the link open? Asked once it is there, so that nobody gets one that leads nowhere. Only a clear no counts:
+    /// a service may refuse to answer a program and still serve everybody else.
+    async fn opens(&self, direct: &str) -> bool {
+        if self.litter.scheme() == "http" {
+            return true; // the stand-in of the tests has no such address
+        }
+        for wait in [0, 2, 5] {
+            tokio::time::sleep(Duration::from_secs(wait)).await;
+            match self.http.head(direct).timeout(Duration::from_secs(12)).send().await {
+                Ok(r) if matches!(r.status().as_u16(), 404 | 410) => {}
+                _ => return true,
+            }
+        }
+        false
+    }
     // Dropping this future drops the request and the open file. Only a bounded
     // chunk is read per poll; the counter tracks bytes supplied to the HTTP body.
     pub(crate) async fn upload(
         &self,
-        mut file: File,
+        file: File,
         name: &str,
         size: u64,
         service: Service,
@@ -285,45 +268,31 @@ impl Transport {
         sent: Arc<AtomicU64>,
     ) -> NexusResult<Receipt> {
         let hours = expiry_hours(expiry)?;
-        Service::select(service.name(), size, self.litter_limit, key.is_some(), name)?;
         if let Some(k) = key.filter(|_| service == Service::Pixeldrain) {
             if self.pixel_limit(k).await?.is_some_and(|max| size > max) {
                 return Err(invalid("This file exceeds your Pixeldrain plan limit."));
             }
         }
-        let mut hash = Sha256::new();
-        let mut buf = vec![0; CHUNK];
-        let mut count = 0u64;
-        loop {
-            let n = file.read(&mut buf).await?;
-            if n == 0 {
-                break;
-            }
-            hash.update(&buf[..n]);
-            count += n as u64;
-        }
-        if count != size {
-            return Err(invalid("The file changed. Select it again."));
-        }
-        let sha256 = hex::encode(hash.finalize());
-        file.rewind().await?;
+        // Its fingerprint is taken while it goes out: a large file is read once.
+        let (hash, short) = (Arc::new(std::sync::Mutex::new(Sha256::new())), Arc::new(AtomicBool::new(false)));
         let body = reqwest::Body::wrap_stream(stream::try_unfold(
-            (file, sent.clone(), size),
-            |(mut f, progress, left)| async move {
+            (file, sent.clone(), size, hash.clone(), short.clone()),
+            |(mut f, progress, left, hash, short)| async move {
                 if left == 0 {
                     return Ok::<_, std::io::Error>(None);
                 }
                 let mut buf = vec![0; left.min(CHUNK as u64) as usize];
                 let n = f.read(&mut buf).await?;
                 if n == 0 {
+                    short.store(true, Ordering::SeqCst);
                     return Err(std::io::ErrorKind::UnexpectedEof.into());
                 }
                 buf.truncate(n);
+                if let Ok(mut h) = hash.lock() {
+                    h.update(&buf);
+                }
                 progress.fetch_add(n as u64, Ordering::Relaxed);
-                Ok(Some((
-                    bytes::Bytes::from(buf),
-                    (f, progress, left - n as u64),
-                )))
+                Ok(Some((bytes::Bytes::from(buf), (f, progress, left - n as u64, hash, short))))
             },
         ));
         let req = match service {
@@ -343,10 +312,12 @@ impl Transport {
                 .header("content-length", size)
                 .body(body),
         };
-        let data = response_bytes(req.send().await.map_err(|_| unavailable())?).await?;
+        let answer = req.send().await.map_err(|_| if short.load(Ordering::SeqCst) { invalid("The file changed while it was sent. Choose it again.") } else { unavailable() })?;
+        let data = response_bytes(answer).await?;
         if sent.load(Ordering::Relaxed) != size {
             return Err(unexpected());
         }
+        let sha256 = hash.lock().map(|h| hex::encode(h.clone().finalize())).map_err(|_| unexpected())?;
         let (direct, expires) = match service {
             Service::Litterbox => (
                 litter_link(&data)?,
@@ -363,6 +334,9 @@ impl Transport {
                 )
             }
         };
+        if !self.opens(&direct).await {
+            return Err(NexusError::Network("The service took the file, but its link does not open. Try again later.".into()));
+        }
         Ok(Receipt {
             direct,
             sha256,
@@ -386,17 +360,15 @@ mod tests {
 
     #[test]
     fn service_selection_and_strict_receipts() {
-        assert_eq!(
-            Service::select("auto", GIB, GIB, false, "a.mp4").unwrap(),
-            Service::Litterbox
-        );
-        assert_eq!(
-            Service::select("auto", 3 * GIB, GIB, true, "a.mp4").unwrap(),
-            Service::Pixeldrain
-        );
-        assert!(Service::select("auto", GIB + 1, GIB, false, "a.mp4").is_err());
-        assert!(Service::select("litterbox", GIB + 1, GIB, true, "a.mp4").is_err());
-        assert!(Service::select("auto", 21, GIB, false, "a.EXE").is_err());
+        assert_eq!(Service::select("auto", GIB, GIB, false, ["a.mp4"]).unwrap(), Service::Litterbox);
+        assert_eq!(Service::select("auto", 3 * GIB, GIB, true, ["a.mp4"]).unwrap(), Service::Pixeldrain);
+        assert!(Service::select("auto", GIB + 1, GIB, false, ["a.mp4"]).is_err());
+        assert!(Service::select("litterbox", GIB + 1, GIB, true, ["a.mp4"]).is_err());
+        assert!(Service::select("auto", 21, GIB, false, ["a.EXE"]).is_err());
+        // Also inside a parcel; and with a key it goes where it is welcome.
+        assert!(Service::select("auto", 21, GIB, false, ["a.txt", "Relazione.docx"]).unwrap_err().said().contains("Relazione.docx"));
+        assert_eq!(Service::select("auto", 21, GIB, true, ["a.txt", "Relazione.docx"]).unwrap(), Service::Pixeldrain);
+        assert!(Service::select("litterbox", 21, GIB, true, ["Relazione.docx"]).is_err());
         assert!(expiry_hours("2h").is_err());
         for bad in [
             "https://files.catbox.moe.bad.test/x",

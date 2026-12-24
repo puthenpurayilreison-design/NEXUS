@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- What a phone sees after it scanned the code of Transfers › Nearby (nexus-core/src/nearby.rs). It talks to this computer only. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>NEXUS</title>
+<style>
+:root { --bg: #eef2f8; --card: #fff; --ink: #0f172a; --soft: #526077; --line: #0f172a1a; --go: #0a63e8; --fill: #0f172a0f; --good: #0f7d53; --bad: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #090d16; --card: #151b28; --ink: #f2f5fb; --soft: #a5b0c5; --line: #ffffff1c; --go: #3b82f6; --fill: #ffffff14; --good: #4ad5a0; --bad: #ff8f86; } }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+body { min-height: 100svh; padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); font: 17px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+main { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+header { display: flex; align-items: center; gap: 12px; padding: 4px 4px 2px; }
+header svg { flex-shrink: 0; width: 44px; height: 44px; }
+h1 { font-size: 22px; line-height: 1.2; letter-spacing: -.01em; }
+header p, small, .none { color: var(--soft); font-size: 14px; }
+section { padding: 18px; border-radius: 24px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+h2 { font-size: 17px; margin-bottom: 10px; }
+ul { list-style: none; padding: 0; display: grid; gap: 2px; }
+li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--line); }
+li:first-child { border-top: 0; }
+li > div { flex: 1; min-width: 0; }
+li b { display: block; font-weight: 560; font-size: 16px; overflow-wrap: anywhere; }
+li img { width: 46px; height: 46px; border-radius: 11px; object-fit: cover; background: var(--fill); flex-shrink: 0; }
+button, .btn { min-height: 48px; padding: 0 18px; border: 0; border-radius: 15px; font: inherit; font-weight: 600; color: var(--ink); background: var(--fill); display: inline-grid; place-items: center; text-align: center; text-decoration: none; cursor: pointer; }
+.go { width: 100%; min-height: 54px; color: #fff; background: var(--go); }
+.wide { width: 100%; margin-top: 10px; }
+button:disabled { opacity: .5; }
+:is(button, .btn, textarea):focus-visible, label:focus-within { outline: 3px solid var(--go); outline-offset: 2px; }
+input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+textarea { width: 100%; min-height: 84px; margin: 10px 0; padding: 13px 14px; border: 1px solid var(--line); border-radius: 15px; font: inherit; color: inherit; background: var(--bg); resize: vertical; }
+.bar { height: 5px; margin-top: 7px; border-radius: 5px; background: var(--fill); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 5px; background: var(--go); transform-origin: 0 50%; transform: scaleX(0); }
+li[data-state=done] small { color: var(--good); } li[data-state=bad] small { color: var(--bad); }
+#files:not(:empty) ~ #textBox { margin-top: 14px; }
+#text { padding: 13px 14px; border-radius: 15px; background: var(--fill); overflow-wrap: anywhere; white-space: pre-wrap; max-height: 40vh; overflow: auto; -webkit-user-select: text; user-select: text; }
+#text a { color: var(--go); }
+#look { position: fixed; inset: 0; z-index: 5; display: grid; grid-template-rows: 1fr auto; gap: 12px; padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); background: #000; color: #fff; text-align: center; }
+#look > div { min-height: 0; display: grid; place-items: center; }
+#look img, #look video { max-width: 100%; max-height: 100%; object-fit: contain; }
+#look small { color: #c9d2e3; display: block; margin-bottom: 10px; }
+#look button, #look .btn { color: #fff; background: #ffffff2b; }
+#gone { text-align: center; padding: 34px 22px; }
+@media (prefers-reduced-motion: no-preference) { section { animation: in .42s cubic-bezier(.16, 1, .3, 1) both; } section:nth-of-type(2) { animation-delay: .06s; } .bar i { transition: transform .25s linear; } }
+@keyframes in { from { opacity: 0; transform: translateY(14px); } }
+</style>
+</head>
+<body>
+<main id="main">
+  <header>
+    <svg viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#38bdf8"/><stop offset="1" stop-color="#4f46e5"/></linearGradient></defs><rect width="44" height="44" rx="13" fill="url(#g)"/><path d="M14 31V13l16 18V13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h1 id="title"></h1><p id="sub"></p></div>
+  </header>
+  <section id="take" hidden>
+    <h2 id="takeTitle"></h2>
+    <ul id="files"></ul>
+    <button id="all" class="wide" hidden></button>
+    <div id="textBox" hidden><p id="text"></p><button id="copy" class="wide"></button></div>
+  </section>
+  <section>
+    <h2 id="giveTitle"></h2>
+    <label class="btn go"><span id="pickLabel"></span><input id="pick" type="file" multiple></label>
+    <ul id="sent"></ul>
+    <form id="say"><textarea id="words" maxlength="20000"></textarea><button id="sayGo" class="wide" style="margin-top:0"></button></form>
+  </section>
+</main>
+<section id="gone" hidden><h1 id="goneTitle"></h1><p id="goneText" class="none"></p></section>
+<div id="look" role="dialog" aria-modal="true" hidden><div id="lookIn"></div><footer><small id="lookNote"></small><button id="lookClose"></button> <a id="lookSave" class="btn"></a></footer></div>
+<script>%CODE%</script>
+</body>
+</html>

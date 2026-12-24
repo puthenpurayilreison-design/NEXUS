@@ -1,7 +1,8 @@
 // Loopback-only provider fixtures: exercise the real host, without accounts or external traffic.
 import http from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
-const files = new Map();
+const files = new Map(), stored = new Map();
+let shaken = 0;
 const fixtureKey = 'Basic ' + Buffer.from(':fixture-pixel-key').toString('base64');
 const server = http.createServer(async (req, res) => {
   const send = (code, data) => {
@@ -30,23 +31,38 @@ const server = http.createServer(async (req, res) => {
     });
   }
   if (path.startsWith('/openai/')) return openai(req, res, path, send);
+  // The page on the web, and what it says it understands (share/index.html).
   if (path === '/share/') {
     res.writeHead(200, { 'content-type': 'text/html' });
-    res.end('<title>NEXUS</title>');
+    res.end('<title>NEXUS</title><meta name="nexus-receiver" content="2" />');
+    return;
+  }
+  // What was sent to Litterbox, to be looked at.
+  if (path.startsWith('/stored/')) {
+    const f = stored.get(path.slice(8));
+    if (!f) return send(404);
+    res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': f.data.length, 'x-sent-as': encodeURIComponent(f.name) });
+    res.end(f.data);
     return;
   }
   if (path === '/missing/') return send(404);
   if (path === '/litter' && req.method === 'POST') {
-    let head = '',
-      length = 0;
+    const parts = [];
+    let length = 0;
     for await (const chunk of req) {
+      parts.push(chunk);
       length += chunk.length;
-      if (head.length < 2048) head += chunk.toString('latin1', 0, 2048 - head.length);
+      // A line that breaks in the middle, twice, and then holds.
+      if (length > 20000 && parts[0].includes('traballa') && (shaken += 1) <= 2) return req.socket.destroy();
     }
+    const body = Buffer.concat(parts), head = body.toString('latin1', 0, 2048);
     if (!length || !['fileupload', 'name="time"', 'name="fileToUpload"'].every((s) => head.includes(s))) return send(400);
     if (head.includes('offline.txt')) return send(503);
+    const at = body.indexOf('\r\n\r\n', body.indexOf('name="fileToUpload"')) + 4, name = Buffer.from(/name="fileToUpload"; filename="([^"]*)"/.exec(head)?.[1] ?? 'file', 'latin1').toString('utf8');
+    const id = `${randomUUID().slice(0, 6)}.${name.split('.').pop()}`;
+    stored.set(id, { name, data: body.subarray(at, body.lastIndexOf('\r\n--')) });
     res.writeHead(200, { 'content-type': 'text/plain' });
-    res.end(head.includes('broken.txt') ? 'not a URL' : 'https://files.catbox.moe/test123.txt');
+    res.end(head.includes('broken.txt') ? 'not a URL' : `https://litter.catbox.moe/${id}`);
     return;
   }
   if (path.startsWith('/pixel/')) {

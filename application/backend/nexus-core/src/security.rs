@@ -69,7 +69,7 @@ fn invalid(m: &str) -> NexusError {
     NexusError::Validation(m.into())
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Item {
     pub staged_path: String,
     pub relative_path: String,
@@ -182,63 +182,121 @@ fn read_record(
     .map(Zeroizing::new))
 }
 
-/// Seals `source` (one file) into `out`, with `about` inside the first record.
-fn seal(
-    source: &Path,
-    out: &Path,
-    about: &About,
-    password: &str,
-    key_file: Option<&Path>,
-    cost: Cost,
-) -> NexusResult<()> {
-    let mut header = Vec::with_capacity(HEADER);
-    header.extend_from_slice(MAGIC);
-    header.extend_from_slice(&cost.memory_kib.to_le_bytes());
-    header.extend_from_slice(&cost.passes.to_le_bytes());
-    header.extend_from_slice(&cost.lanes.to_le_bytes());
-    header.push(u8::from(key_file.is_some()));
-    let mut salt = [0u8; 16];
-    let mut prefix = [0u8; 15];
-    crate::os_rng().fill_bytes(&mut salt);
-    crate::os_rng().fill_bytes(&mut prefix);
-    header.extend_from_slice(&salt);
-    header.extend_from_slice(&prefix);
-    let key = derive(password, key_file, &salt, cost)?;
-    let c = XChaCha20Poly1305::new(&Key::try_from(&(key.as_ref())[..]).expect("32 bytes"));
-    let tmp = out.with_extension("nxsafe-part");
-    let result = (|| -> NexusResult<()> {
-        let mut w = BufWriter::new(File::create(&tmp)?);
+/// Writes a locked file while its content passes through. What comes in never lies on the disk unlocked.
+struct Sealer<W: Write> {
+    w: W,
+    c: XChaCha20Poly1305,
+    header: Vec<u8>,
+    i: u64,
+    held: Zeroizing<Vec<u8>>,
+}
+impl<W: Write> Sealer<W> {
+    fn new(mut w: W, about: &About, password: &str, key_file: Option<&Path>, cost: Cost) -> NexusResult<Self> {
+        let mut header = Vec::with_capacity(HEADER);
+        header.extend_from_slice(MAGIC);
+        header.extend_from_slice(&cost.memory_kib.to_le_bytes());
+        header.extend_from_slice(&cost.passes.to_le_bytes());
+        header.extend_from_slice(&cost.lanes.to_le_bytes());
+        header.push(u8::from(key_file.is_some()));
+        let mut salt = [0u8; 16];
+        let mut prefix = [0u8; 15];
+        crate::os_rng().fill_bytes(&mut salt);
+        crate::os_rng().fill_bytes(&mut prefix);
+        header.extend_from_slice(&salt);
+        header.extend_from_slice(&prefix);
+        let key = derive(password, key_file, &salt, cost)?;
+        let c = XChaCha20Poly1305::new(&Key::try_from(&(key.as_ref())[..]).expect("32 bytes"));
         w.write_all(&header)?;
         write_record(&mut w, &c, &header, 0, 2, &serde_json::to_vec(about)?)?;
-        let mut r = BufReader::new(File::open(source)?);
-        let mut buf = Zeroizing::new(vec![0u8; PART]);
-        let mut next = Zeroizing::new(vec![0u8; PART]);
-        let mut have = fill(&mut r, &mut buf)?;
-        let mut i = 1u64;
-        loop {
-            let more = if have == PART {
-                fill(&mut r, &mut next)?
-            } else {
-                0
-            };
-            let last = more == 0;
-            write_record(&mut w, &c, &header, i, u8::from(last), &buf[..have])?;
-            if last {
-                break;
-            }
-            std::mem::swap(&mut buf, &mut next);
-            have = more;
-            i += 1;
+        Ok(Self { w, c, header, i: 1, held: Zeroizing::new(Vec::with_capacity(PART)) })
+    }
+    /// The part that is held back becomes the last one, and says so.
+    fn finish(mut self) -> NexusResult<W> {
+        write_record(&mut self.w, &self.c, &self.header, self.i, 1, &self.held)?;
+        self.w.flush()?;
+        Ok(self.w)
+    }
+}
+impl<W: Write> Write for Sealer<W> {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        if data.is_empty() {
+            return Ok(0);
         }
-        w.flush()?;
-        w.get_ref().sync_all()?;
+        // A full part goes out only when more follows: until then it may be the last.
+        if self.held.len() == PART {
+            write_record(&mut self.w, &self.c, &self.header, self.i, 0, &self.held).map_err(|e| std::io::Error::other(e.said()))?;
+            self.i += 1;
+            self.held.clear();
+        }
+        let n = data.len().min(PART - self.held.len());
+        self.held.extend_from_slice(&data[..n]);
+        Ok(n)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Locks what was chosen into `out`: one file as it is, several or a folder with their names and their shape.
+/// `tick` hears how many bytes were read, and stops the work with an error.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn seal(items: &[Item], folder: bool, name: &str, password: &str, key_file: Option<&Path>, cost: Cost, out: &Path, tick: &mut dyn FnMut(u64) -> NexusResult<()>) -> NexusResult<()> {
+    let size = items.iter().filter_map(|i| std::fs::metadata(&i.staged_path).ok()).map(|m| m.len()).sum();
+    let about = About { name: name.into(), kind: if folder { "folder" } else { "file" }.into(), size, files: items.len() };
+    let tmp = out.with_extension("nxsafe-part");
+    let result = (|| -> NexusResult<()> {
+        let mut to = Sealer::new(BufWriter::new(File::create(&tmp)?), &about, password, key_file, cost)?;
+        let mut buf = Zeroizing::new(vec![0u8; 256 * 1024]);
+        // A folder is packed as a tar on its way in.
+        let head = |to: &mut Sealer<BufWriter<File>>, it: &Item, f: &File| -> NexusResult<u64> {
+            let m = f.metadata()?;
+            let rel: PathBuf = it.relative_path.split(['/', '\\']).filter(|p| !p.is_empty() && *p != "." && *p != "..").collect();
+            // The builder writes the names, long ones too; the bytes pass through the loop below, which can be stopped.
+            let mut h = tar::Header::new_gnu();
+            h.set_metadata_in_mode(&m, tar::HeaderMode::Complete);
+            h.set_size(0);
+            let mut t = tar::Builder::new(Vec::new());
+            t.append_data(&mut h, &rel, std::io::empty())?;
+            let mut raw = t.get_ref().clone();
+            // The last block is the entry itself: now with its true length.
+            let at = raw.len() - 512;
+            let mut last = tar::Header::new_gnu();
+            last.as_mut_bytes().copy_from_slice(&raw[at..]);
+            last.set_size(m.len());
+            last.set_cksum();
+            raw[at..].copy_from_slice(last.as_bytes());
+            to.write_all(&raw)?;
+            Ok(m.len())
+        };
+        for it in items {
+            let mut f = File::open(&it.staged_path).map_err(|_| NexusError::NotFound(format!("{} is not there any more.", it.relative_path)))?;
+            let want = if folder { Some(head(&mut to, it, &f)?) } else { None };
+            let mut left = want.unwrap_or(u64::MAX);
+            while left > 0 {
+                let most = buf.len().min(usize::try_from(left).unwrap_or(usize::MAX));
+                let n = f.read(&mut buf[..most])?;
+                if n == 0 {
+                    break;
+                }
+                to.write_all(&buf[..n])?;
+                left -= n as u64;
+                tick(n as u64)?;
+            }
+            if let Some(len) = want {
+                if left > 0 {
+                    return Err(invalid(&format!("{} changed while it was read. Try again.", it.relative_path)));
+                }
+                to.write_all(&[0u8; 512][..(512 - (len % 512) as usize) % 512])?;
+            }
+        }
+        if folder {
+            to.write_all(&[0u8; 1024])?;
+        }
+        to.finish()?.get_ref().sync_all()?;
         Ok(())
     })();
     match result {
-        Ok(()) => {
-            std::fs::rename(&tmp, out)?;
-            Ok(())
-        }
+        Ok(()) => Ok(std::fs::rename(&tmp, out)?),
         Err(e) => {
             let _ = std::fs::remove_file(&tmp);
             Err(e)
@@ -587,50 +645,13 @@ impl Security {
         } else {
             target.clone()
         };
-        if folder {
-            // Packed first, so the names and the shape of the folder are locked too.
-            let tar_path = dir.join(format!(".{}.tar-part", uuid::Uuid::new_v4()));
-            let result = (|| -> NexusResult<()> {
-                let mut t = tar::Builder::new(BufWriter::new(File::create(&tar_path)?));
-                for it in items {
-                    let rel: PathBuf = it
-                        .relative_path
-                        .split(['/', '\\'])
-                        .filter(|p| !p.is_empty() && *p != "." && *p != "..")
-                        .collect();
-                    t.append_path_with_name(&it.staged_path, rel)?;
-                }
-                t.into_inner()?.flush()?;
-                let about = About {
-                    name: stem.clone(),
-                    kind: "folder".into(),
-                    size,
-                    files: items.len(),
-                };
-                seal(&tar_path, &out, &about, password, key_file, cost)
-            })();
-            let _ = std::fs::remove_file(&tar_path);
-            result?;
+        // The names and the shape of a folder are locked too.
+        let name = if folder {
+            stem.clone()
         } else {
-            let original = Path::new(&items[0].relative_path)
-                .file_name()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_else(|| stem.clone());
-            let about = About {
-                name: clean(&original),
-                kind: "file".into(),
-                size,
-                files: 1,
-            };
-            seal(
-                Path::new(&items[0].staged_path),
-                &out,
-                &about,
-                password,
-                key_file,
-                cost,
-            )?;
-        }
+            clean(&Path::new(&items[0].relative_path).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| stem.clone()))
+        };
+        seal(items, folder, &name, password, key_file, cost, &out, &mut |_| Ok(()))?;
         if anywhere {
             let wrapped = wrap(&out, &target);
             let _ = std::fs::remove_file(&out);
@@ -789,6 +810,37 @@ mod tests {
         cfg.conversion_output_dir = dir.join("out").to_string_lossy().into_owned();
         let _ = s.settings.save(&cfg);
         s
+    }
+
+    #[test]
+    fn a_folder_of_every_size_and_name_comes_back_the_same() {
+        let d = tempfile::tempdir().unwrap();
+        let s = sec(d.path());
+        let long = format!("{}/{}.txt", "una cartella con un nome lungo".repeat(4), "è un nome davvero molto lungo, più di cento lettere in tutto ".repeat(3));
+        // Empty, one block, one byte more, a whole part, a part and a bit.
+        let mut items = Vec::new();
+        for (i, (name, len)) in [("vuoto.txt", 0usize), ("blocco.bin", 512), ("quasi.bin", 513), (long.as_str(), 77), ("sotto/parte.bin", PART), ("sotto/altra/più.bin", PART * 2 + 9)].into_iter().enumerate() {
+            let p = d.path().join(format!("in{i}"));
+            std::fs::write(&p, (0..len).map(|k| (k * 7 + i) as u8).collect::<Vec<u8>>()).unwrap();
+            items.push(Item { staged_path: p.to_string_lossy().into_owned(), relative_path: name.into() });
+        }
+        for anywhere in [false, true] {
+            let r = s.lock(&items, "Cartella", "una password", None, anywhere).unwrap();
+            let back = s.unlock(Path::new(r["path"].as_str().unwrap()), "una password", None).unwrap();
+            assert_eq!((back["kind"].as_str(), back["files"].as_u64()), (Some("folder"), Some(6)));
+            for it in &items {
+                let there = std::fs::read(Path::new(back["path"].as_str().unwrap()).join(&it.relative_path)).unwrap();
+                assert!(there == std::fs::read(&it.staged_path).unwrap(), "{}", it.relative_path);
+            }
+        }
+        // Nothing readable is left beside it.
+        let left: Vec<String> = std::fs::read_dir(d.path().join("out/NEXUS Security/Locked")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(left.len(), 2, "{left:?}");
+        // Stopped in the middle: nothing stays.
+        let out = d.path().join("stopped.nxsafe");
+        let mut n = 0;
+        let e = seal(&items, true, "x", "una password", None, LIGHT, &out, &mut |k| { n += k; if n > PART as u64 { Err(NexusError::Cancelled) } else { Ok(()) } });
+        assert!(matches!(e, Err(NexusError::Cancelled)) && !out.exists() && !d.path().join("stopped.nxsafe-part").exists());
     }
 
     #[test]

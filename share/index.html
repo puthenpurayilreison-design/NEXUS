@@ -3,13 +3,15 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- What this page understands: NEXUS reads it before it makes a link (transfers/jobs.rs). 2: litter.catbox.moe, and locked files in open.html. -->
+    <meta name="nexus-receiver" content="2" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex,nofollow" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://litterbox.catbox.moe https://files.catbox.moe https://pixeldrain.com; media-src https://litterbox.catbox.moe https://files.catbox.moe https://pixeldrain.com; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://litterbox.catbox.moe https://litter.catbox.moe https://files.catbox.moe https://pixeldrain.com; media-src https://litterbox.catbox.moe https://litter.catbox.moe https://files.catbox.moe https://pixeldrain.com; base-uri 'none'; form-action 'none'"
     />
     <title>Someone sent you a file with NEXUS</title>
     <meta property="og:title" content="Ti hanno mandato un file con NEXUS" />
@@ -239,7 +241,7 @@
           u.username ||
           u.password ||
           u.port ||
-          !['files.catbox.moe', 'litterbox.catbox.moe', 'pixeldrain.com'].includes(u.hostname) ||
+          !['files.catbox.moe', 'litterbox.catbox.moe', 'litter.catbox.moe', 'pixeldrain.com'].includes(u.hostname) ||
           u.search ||
           u.hash
         )

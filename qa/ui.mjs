@@ -77,6 +77,12 @@ const vaultGroup = async (p, n) => { const b = p.locator('.vt-back:visible'); if
 /** A folder with made-up files of every kind, to be tidied. */
 const messy = () => { const d = `${process.cwd()}/ui-folder/Downloads`; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(`${d}/Pictures`, { recursive: true }); for (const [i, n] of ['IMG-20260512-WA0001.jpg', 'IMG-20260512-WA0002.jpg', 'Screenshot 2026-12-20 at 18.22.01.png', 'tramonto_sul_molo (1).JPG', 'Appunti di logistica.docx', 'Orario definitivo - copia.pdf', 'verifica_storia.pdf', 'Bilancio 2026.xlsx', 'Canzone preferita.mp3', 'Lezione registrata.mp4', 'Setup_7.2.1.exe', 'progetto.zip', 'modello supporto.stl', 'note', 'film.mkv.crdownload'].entries()) { fs.writeFileSync(`${d}/${n}`, 'x'.repeat(3000 * (i + 1))); fs.utimesSync(`${d}/${n}`, new Date(2026, i % 12, 4 + i), new Date(2026, i % 12, 4 + i)); } return d; };
 const PARTS = {
+  transfers: {
+    many: async (p) => { await p.getByTestId('transfers-file').setInputFiles(['fixtures/photo.jpg', 'fixtures/ocr-page.png']); await p.getByTestId('transfers-lock').click({ force: true }); await p.getByTestId('transfers-password').fill('Mare-Luna-Forno-Vela7'); },
+    ticket: async (p) => { await p.getByTestId('transfers-actions').nth(2).click(); await p.getByRole('menuitem', { name: 'Show QR' }).click(); await p.getByTestId('transfers-qr').waitFor(); },
+    shut: async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.getByTestId('transfers-tab-near').click(); await p.waitForTimeout(500); if (await p.getByTestId('nearby-close').count()) await p.getByTestId('nearby-close').click(); await p.getByTestId('nearby-open').waitFor(); },
+    near: async (p) => { await p.getByTestId('nearby-open').click(); await p.getByTestId('nearby-qr').waitFor(); await p.getByRole('button', { name: 'The phone does not open it' }).click(); },
+  },
   downloads: {
     new: async (p) => { await p.getByTestId('dl-new-btn').click(); await p.getByTestId('dl-modal-url-input').fill('https://example.com/corso/'); await p.getByTestId('dl-find').waitFor(); },
     page: async (p) => { await p.getByTestId('dl-find').click(); await p.getByTestId('dl-page').waitFor(); await p.locator('[data-testid="dl-page-list"] label').nth(3).click(); },

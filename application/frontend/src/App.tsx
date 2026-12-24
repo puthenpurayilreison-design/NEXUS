@@ -1422,7 +1422,7 @@ export const App: React.FC = () => {
                 {activeModule === 'ai' && (
                   <AiAssistant settings={settings} notify={notify} />
                 )}
-                {activeModule === 'transfers' && <Transfers/>}
+                {activeModule === 'transfers' && <Transfers notify={notify} />}
                 {activeModule === 'media' && (
                   <MediaDownloader
                     onNavigate={navigateToModule}

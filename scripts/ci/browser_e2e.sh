@@ -106,7 +106,7 @@ run_suite() { # run_suite <name> <timeout-seconds> [retries] [fresh: the second 
 }
 
 # File and AI services are fakes on loopback, in this process tree.
-if [ -z "$ONLY" ] || [[ " $ONLY " == *" transfers "* || " $ONLY " == *" humanizer "* || " $ONLY " == *" myai "* || " $ONLY " == *" imgworkshop "* || " $ONLY " == *" photo "* ]]; then
+if [ -z "$ONLY" ] || [[ " $ONLY " == *" transfers "* || " $ONLY " == *" send_more "* || " $ONLY " == *" humanizer "* || " $ONLY " == *" myai "* || " $ONLY " == *" imgworkshop "* || " $ONLY " == *" photo "* ]]; then
   export NEXUS_ADDY_URL="http://127.0.0.1:8897"
   export NEXUS_LITTERBOX_URL="$NEXUS_ADDY_URL/litter" NEXUS_PIXELDRAIN_URL="$NEXUS_ADDY_URL/pixel" NEXUS_TEST_LITTER_LIMIT=4096
   node mock_services.mjs & MOCK_PID=$!
@@ -114,6 +114,11 @@ if [ -z "$ONLY" ] || [[ " $ONLY " == *" transfers "* || " $ONLY " == *" humanize
   curl --retry 5 --retry-connrefused -fsS "$NEXUS_ADDY_URL/health" >/dev/null || exit 93
   start_host 4173 "$QA/d-transfers"
   run_suite transfers 300
+  # many files, a password, a line that breaks, a phone nearby: more room than the 4 KB of the one before
+  export NEXUS_TEST_LITTER_LIMIT=60000000 NEXUS_LINE_TEST="$QA/line-send.txt" NEXUS_OPEN_HTML="$REPO/share/open.html"
+  start_host 4173 "$QA/d-send"
+  run_suite send_more 420 1 fresh
+  unset NEXUS_TEST_LITTER_LIMIT NEXUS_LINE_TEST NEXUS_OPEN_HTML
   start_host 4173 "$QA/d-humanizer"
   run_suite humanizer 240
   start_host 4173 "$QA/d-myai"
