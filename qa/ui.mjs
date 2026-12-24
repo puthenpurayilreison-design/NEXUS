@@ -81,6 +81,14 @@ const vaultGroup = async (p, n) => { const b = p.locator('.vt-back:visible'); if
 /** A folder with made-up files of every kind, to be tidied. */
 const messy = () => { const d = `${process.cwd()}/ui-folder/Downloads`; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(`${d}/Pictures`, { recursive: true }); for (const [i, n] of ['IMG-20260512-WA0001.jpg', 'IMG-20260512-WA0002.jpg', 'Screenshot 2026-12-20 at 18.22.01.png', 'tramonto_sul_molo (1).JPG', 'Appunti di logistica.docx', 'Orario definitivo - copia.pdf', 'verifica_storia.pdf', 'Bilancio 2026.xlsx', 'Canzone preferita.mp3', 'Lezione registrata.mp4', 'Setup_7.2.1.exe', 'progetto.zip', 'modello supporto.stl', 'note', 'film.mkv.crdownload'].entries()) { fs.writeFileSync(`${d}/${n}`, 'x'.repeat(3000 * (i + 1))); fs.utimesSync(`${d}/${n}`, new Date(2026, i % 12, 4 + i), new Date(2026, i % 12, 4 + i)); } return d; };
 const PARTS = {
+  tempmail: {
+    options: async (p) => { await p.getByTestId('tempmail-tab-providers').click(); await p.getByTestId('codes-copy').waitFor(); },
+    phone: async (p) => { await p.getByTestId('tempmail-tab-inbox').click(); await p.getByTestId('tempmail-more').click(); await p.getByRole('menuitem', { name: 'Type it on the phone' }).click(); await p.locator('.as-code img').waitFor(); },
+  },
+  tempnumber: {
+    wait: async (p) => { if (await p.getByTestId('tempnumber-waiting').count()) await p.getByRole('button', { name: 'Stop', exact: true }).click(); await p.getByTestId('tempnumber-wait-word').fill('Discord'); await p.getByTestId('tempnumber-wait-start').click(); await p.getByTestId('tempnumber-waiting').waitFor(); },
+    found: async (p) => { await p.evaluate(() => window.dispatchEvent(new CustomEvent('nexus:tempnumber-event', { detail: { event: 'code_for_you', payload: { on: false, e164: '+15550100123', word: 'Discord', until_ms: Date.now() + 5e5, looked_ms: Date.now(), others: 3, error: null, found: { id: 'x1', code: '771204', sender: 'DSC***', body: 'Your Discord verification code is 771204. Do not share it.' } } } }))); await p.getByTestId('tempnumber-found').waitFor(); await p.waitForTimeout(700); },
+  },
   count: {
     dates: async (p) => { await p.getByTestId('count-dates-menu').first().click(); await p.getByRole('menuitem', { name: 'Take dates in' }).click(); await p.getByTestId('count-dates-file').waitFor({ state: 'attached' }); },
     choose: async (p) => { await p.getByTestId('count-dates-file').setInputFiles('fixtures/classe.ics'); await p.getByTestId('count-dates-list').waitFor(); },

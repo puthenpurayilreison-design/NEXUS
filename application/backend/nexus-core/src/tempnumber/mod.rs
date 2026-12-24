@@ -38,6 +38,7 @@ use tokio::sync::broadcast;
 
 pub mod models;
 pub mod sources;
+pub mod wait;
 #[cfg(test)]
 mod tests;
 
@@ -91,6 +92,7 @@ pub struct TempNumberManager {
     poll_started: Arc<Mutex<bool>>,
     poll_state: Arc<Mutex<PollState>>,
     data_dir: PathBuf,
+    waits: Arc<Mutex<wait::Waiting>>,
 }
 
 impl Clone for TempNumberManager {
@@ -112,6 +114,7 @@ impl Clone for TempNumberManager {
             ws_tx: self.ws_tx.clone(),
             poll_started: self.poll_started.clone(),
             poll_state: self.poll_state.clone(),
+            waits: self.waits.clone(),
             data_dir: self.data_dir.clone(),
         }
     }
@@ -123,7 +126,14 @@ impl TempNumberManager {
         logger: StructuredLogger,
         data_dir: &std::path::Path,
     ) -> NexusResult<Self> {
-        Self::with_endpoints(db, logger, data_dir, TempNumberEndpoints::default())
+        #[allow(unused_mut)]
+        let mut at = TempNumberEndpoints::default();
+        // Only a program built for tests reads a stand-in in the place of the sites.
+        #[cfg(debug_assertions)]
+        if let Ok(b) = std::env::var("NEXUS_SMS_TEST") {
+            at = TempNumberEndpoints { smstome_base: b.clone(), receivesms_base: format!("{b}/co") };
+        }
+        Self::with_endpoints(db, logger, data_dir, at)
     }
 
     pub fn with_endpoints(
@@ -163,6 +173,7 @@ impl TempNumberManager {
                 last_source_request: HashMap::new(),
             })),
             data_dir: data_dir.to_path_buf(),
+            waits: Arc::default(),
         };
         mgr.migrate_legacy_rental_tables()?;
         mgr.ensure_tables()?;
@@ -1173,9 +1184,14 @@ impl TempNumberManager {
         let mut inserted = 0usize;
         let mut updated = 0usize;
         let mut total = 0usize;
+        // The same words twice on one page (a code that was sent again): the newest, at the top, says when it came.
+        let mut here = std::collections::HashSet::new();
         for sms in incoming {
-            total += 1;
             let hash = content_hash(&sms.sender, &sms.body);
+            if !here.insert(hash.clone()) {
+                continue;
+            }
+            total += 1;
             let approx = sms.received_rel.as_deref().and_then(rel_time_to_rfc3339);
             let exists: i64 = self.db.with_conn(|conn| {
                 Ok(conn

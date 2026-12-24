@@ -115,7 +115,7 @@ const Actions: React.FC<{ list: Action[]; done: () => void }> = ({ list, done })
 export const Alert: React.FC<{ m: Message; waiting: number; done: () => void }> = ({ m, waiting, done }) => {
   const value = useValue(m);
   return (
-    <div className="is-alert" data-tone={m.tone}>
+    <div className="is-alert" data-tone={m.tone} data-kind={m.kind === 'code' ? 'code' : undefined}>
       <Thumb m={m} size={42} />
       <div>
         <strong>{m.title}</strong>

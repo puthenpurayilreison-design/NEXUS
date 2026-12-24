@@ -193,6 +193,12 @@ run_suite qr_more 420 1
 run_suite calendars 300 1 fresh
 unset NEXUS_WEB_TEST
 
+# throwaway mail and public numbers: a code finds the person wherever they are (qa/mock_codes.mjs answers)
+export NEXUS_MAIL_TEST="http://127.0.0.1:4191" NEXUS_SMS_TEST="http://127.0.0.1:4191"
+start_host 4173 "$QA/d-codes"
+run_suite codes 420 1 fresh
+unset NEXUS_MAIL_TEST NEXUS_SMS_TEST
+
 # 4. media downloader (page + batch against the fake site)
 start_host 4173 "$QA/d-media"
 run_suite media_real 900

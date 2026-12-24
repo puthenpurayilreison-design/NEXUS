@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { nexusRpc } from '../../api/client';
 import { island } from '../../island';
 import { finishBig } from '../../utils/finish';
+import { tellSystem } from '../../utils/system';
 import { COUNTS_CHANGED, everySecond, labelOf, type Category, type Count } from './model';
 
 interface News {
@@ -13,25 +14,7 @@ interface News {
   reached: boolean;
 }
 
-export type SystemState = 'on' | 'ask' | 'blocked' | 'none';
-/** What the system itself answers, not what we would like. */
-export const systemState = (): SystemState => (!('Notification' in window) ? 'none' : Notification.permission === 'granted' ? 'on' : Notification.permission === 'denied' ? 'blocked' : 'ask');
-
-/** Resolves to true only when the system says that it showed it. */
-export const tellSystem = (title: string, body: string): Promise<boolean> =>
-  new Promise((done) => {
-    if (systemState() !== 'on') return done(false);
-    try {
-      const n = new Notification(title, { body, tag: `nx-count:${title}` });
-      n.onshow = () => done(true);
-      n.onerror = () => done(false);
-      n.onclick = () => window.focus();
-      window.setTimeout(() => done(false), 4000);
-    } catch {
-      done(false);
-    }
-    return undefined;
-  });
+export { systemState, tellSystem, type SystemState } from '../../utils/system';
 
 const HOUR = 3_600_000;
 const told = new Set<string>();

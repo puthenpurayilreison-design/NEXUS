@@ -66,6 +66,8 @@ async fn handle_ws_presence(
     ws: WebSocketUpgrade,
 ) -> impl IntoResponse {
     let mut tempmail_rx = engine.tempmail.subscribe_events();
+    // The messages of public numbers were told to nobody: only the mail was passed on.
+    let mut tempnumber_rx = engine.tempnumber.subscribe_events();
     ws.on_upgrade(move |mut socket: WebSocket| async move {
         let _guard = WsPresenceGuard::new();
         let mut ping_interval = tokio::time::interval(std::time::Duration::from_secs(20));
@@ -78,6 +80,11 @@ async fn handle_ws_presence(
                     }
                 }
                 Ok(evt) = tempmail_rx.recv() => {
+                    if socket.send(Message::Text(evt.to_string().into())).await.is_err() {
+                        break;
+                    }
+                }
+                Ok(evt) = tempnumber_rx.recv() => {
                     if socket.send(Message::Text(evt.to_string().into())).await.is_err() {
                         break;
                     }

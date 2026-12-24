@@ -239,6 +239,10 @@ export interface AppSettings {
   auto_backup_enabled: boolean;
 
   notifications_enabled: boolean;
+  /** A code that arrives by mail or message is copied by itself. */
+  code_copy: boolean;
+  /** And told by the system when NEXUS is not in front. */
+  code_system: boolean;
   launch_on_startup: boolean;
   start_minimized: boolean;
   minimize_to_tray?: boolean;
@@ -1451,6 +1455,8 @@ export interface TempMailMailbox {
   capabilities: TempMailProviderCapabilities;
   is_active: boolean;
   is_private_domain: boolean;
+  /** The last ones who wrote to it, up to three. */
+  used_for?: string[];
 }
 
 export interface TempMailOtpCandidate {

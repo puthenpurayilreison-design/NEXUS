@@ -94,6 +94,8 @@ pub struct MailboxRecord {
     pub capabilities: ProviderCapabilities,
     pub is_active: bool,
     pub is_private_domain: bool,
+    /// The last ones who wrote to it, up to three.
+    pub used_for: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

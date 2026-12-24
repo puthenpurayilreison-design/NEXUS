@@ -59,6 +59,7 @@ import { LiveDockHost } from './modules/live/DockHost';
 import { island } from './island';
 import { TestBar } from './island/TestBar';
 import { useIslandSources } from './island/sources';
+import { useCodes } from './island/codes';
 import { useCountReminders } from './modules/count/reminders';
 import { NotificationPanel } from './components/NotificationPanel';
 import { revealLook } from './utils/reveal';
@@ -258,7 +259,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   redact_previews: true,
   backup_dir: '',
   auto_backup_enabled: false,
-  notifications_enabled: true,
+  code_copy: false,
+    code_system: false,
+    notifications_enabled: true,
   launch_on_startup: false,
   start_minimized: false,
   minimize_to_tray: false,
@@ -857,7 +860,7 @@ export const App: React.FC = () => {
   }, [clipboardDue, wipeClipboard]);
 
   const handleSensitiveCopy = useCallback(
-    async (text: string, label: string, then?: { label: string; run: () => void }) => {
+    async (text: string, label: string, then?: { label: string; run: () => void }, quiet = false): Promise<boolean> => {
       const clearSecs = Math.max(5, settings.clipboard_auto_clear_secs || 25);
       const native = await nexusRpc<{ native: boolean }>('clipboard_copy_secret', {
         text,
@@ -866,8 +869,8 @@ export const App: React.FC = () => {
         .then((r) => r.native)
         .catch(() => false);
       if (!native && !(await copyTextToClipboard(text))) {
-        notify(`${label} could not be copied.`, 'error');
-        return;
+        if (!quiet) notify(`${label} could not be copied.`, 'error');
+        return false;
       }
       saidCopied();
       secretRef.current = { text, native };
@@ -875,7 +878,8 @@ export const App: React.FC = () => {
       setClipboardDue(false);
       setClipboardRemaining(clearSecs);
       // One message for whatever was copied last: the one before makes room at once.
-      if (islandRef.current && notificationsEnabledRef.current) island.alert({ id: 'copied', kind: 'note', title: `${label} copied`, text: `It leaves the clipboard in ${clearSecs} seconds.`, ttl: then ? 9000 : 2800, actions: then ? [then] : undefined });
+      if (quiet) island.dismiss('copied');
+      else if (islandRef.current && notificationsEnabledRef.current) island.alert({ id: 'copied', kind: 'note', title: `${label} copied`, text: `It leaves the clipboard in ${clearSecs} seconds.`, ttl: then ? 9000 : 2800, actions: then ? [then] : undefined });
       else notify(`${label} copied. It leaves the clipboard in ${clearSecs} seconds.`, 'info');
       const end = Date.now() + clearSecs * 1000;
       setClipboardClock({ until: end, span: clearSecs * 1000 });
@@ -889,6 +893,7 @@ export const App: React.FC = () => {
         setClipboardRemaining(0);
         setClipboardDue(true);
       }, 1000);
+      return true;
     },
     [notify, settings.clipboard_auto_clear_secs, stopClipboardClock]
   );
@@ -902,6 +907,7 @@ export const App: React.FC = () => {
 
   const aiWrites = useNexusAiPart((s) => s.generating);
   useIslandSources({ on: islandOn, writing: aiWrites, page: pendingModule, clipboard: clipboardRemaining > 0 ? clipboardClock : null, wipeClipboard: clearSensitiveClipboardNow, go: (m) => navigateRef.current(m) });
+  useCodes({ on: settings.notifications_enabled, live: islandOn, copyIt: settings.code_copy, system: settings.code_system, page: pendingModule, copy: handleSensitiveCopy, notify, open: (m, ref) => { if (ref) handOff({ module: m, intent: `show:${ref}` }); navigateRef.current(m); } });
   useCountReminders(settings.notifications_enabled, islandOn, (id) => { handOff({ module: 'count', intent: `show:${id}` }); navigateRef.current('count'); }, loadNotifications);
   const [islandTest, setIslandTest] = useState(false);
   useEffect(() => {
@@ -1479,13 +1485,16 @@ export const App: React.FC = () => {
                   <TempMail
                     settings={settings}
                     onNavigate={navigateToModule}
-                    onCopySensitive={handleSensitiveCopy}
+                    onCopySensitive={(text, label) => void handleSensitiveCopy(text, label)}
+                    onSettings={setSettings}
                     notify={notify}
                   />
                 )}
                 {activeModule === 'tempnumber' && (
                   <TempNumber
                     settings={settings}
+                    onSettings={setSettings}
+                    onCopySensitive={(text, label) => void handleSensitiveCopy(text, label)}
                     notify={notify}
                   />
                 )}

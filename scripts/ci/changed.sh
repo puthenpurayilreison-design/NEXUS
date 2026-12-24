@@ -42,7 +42,7 @@ while read -r f; do
     application/frontend/src/*) case "${f,,}" in
       *media*) add media media_real;; *downloadmanager*|*modules/downloads/*|*dl*) add downloads "dl_real dl_more";; *converter*|*modules/files/*|*styles/files*) add converter files_real;; *compressor*) add compressor files_real;;
       *pdf*) add images-pdf "pdf_real pdf_write";; *qr*) add qr "qr_real qr_more";; *vault*) add vault "vault_real vault_codes documents";; *cleaner*|*order.css) add cleaner "clean_real order";; *analyzer*|*graphics*) add analyzer "analyzer computer";; *livingart*) add home living;; *showcase*|*livechart*|*motionkit*) add "images-pdf compressor media home" "pages quiet";; *home*) add home "";;
-      *settings*) add settings pages;; *tempmail*) add tempmail pages;; *tempnumber*) add tempnumber pages;; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*) add ai "pages myai study";;
+      *settings*) add settings pages;; *tempmail*) add tempmail "pages codes";; *tempnumber*) add tempnumber "pages codes";; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*) add ai "pages myai study";;
       *credits*|*aboutmodal*|*cosmos*|*tool3d*) add home "credits credits_life credits_film";; *) SHARED=yes;; esac;;
   esac
 done < "$1"

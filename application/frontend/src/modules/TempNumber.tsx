@@ -6,7 +6,7 @@ import { SPRING } from '../utils/motion';
 import { Showcase } from '../components/Showcase';
 import { CountriesScene, OtpScene, PhoneScene } from '../components/showcaseTools';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Globe, Link2, MessageCircle, RefreshCw, Search, Star, Trash2, Wand2, X,
+import { BellRing, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Globe, KeyRound, Link2, MessageCircle, QrCode, RefreshCw, Search, Star, Trash2, Wand2, X,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -24,6 +24,9 @@ import { CountryFlag } from '../components/CountryFlag';
 import { nexusRpc, openExternalUrl } from '../api/client';
 import { GlassButton, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
 import { ActionMenu } from '../components/ActionMenu';
+import { AsCode } from '../components/AsCode';
+import { CodeOptions } from '../components/CodeOptions';
+import { useHandoff } from '../utils/handoff';
 import { Win } from '../components/Win';
 import { Group, Pick, SwitchRow } from '../components/Rows';
 import { LANG } from '../utils/lang';
@@ -32,6 +35,8 @@ type TempNumberTabId = 'numbers' | 'explorer' | 'providers';
 
 interface Props {
   settings: AppSettings;
+  onSettings: (s: AppSettings) => void;
+  onCopySensitive?: (text: string, label: string) => void;
   onNavigate?: (mod: ModuleId) => void;
   notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
 }
@@ -89,7 +94,13 @@ const WHY: Record<string, string> = {
   favourite: 'it is in your list',
 };
 
-export const TempNumber: React.FC<Props> = ({ notify }) => {
+/** One message among those for everybody else (tempnumber/wait.rs). */
+interface Wait { on: boolean; e164?: string; word?: string; until_ms?: number; looked_ms?: number | null; others?: number; found?: { id: string; code: string | null; sender: string; body: string } | null; error?: string | null }
+
+export const TempNumber: React.FC<Props> = ({ settings, onSettings, onCopySensitive, notify }) => {
+  const [asCode, setAsCode] = useState<string | null>(null);
+  const [wait, setWait] = useState<Wait>({ on: false });
+  const [word, setWord] = useState('');
   const [activeTab, setActiveTab] = useState<TempNumberTabId>('numbers');
   const [snapshot, setSnapshot] = useState<TempNumberStateSnapshot | null>(null);
   const [bootLoading, setBootLoading] = useState(true);
@@ -245,7 +256,11 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
         event?: string;
         payload?: { e164?: string; count?: number };
       };
-      if (detail?.event === 'new_public_sms' && detail.payload?.e164) {
+      if (detail?.event === 'wait_looked' || detail?.event === 'wait_over' || detail?.event === 'code_for_you') {
+        const w = detail.payload as Wait;
+        setWait(w);
+        if (w.e164 && w.e164 === activeInbox?.e164) void loadInbox(w.e164, undefined, false);
+      } else if (detail?.event === 'new_public_sms' && detail.payload?.e164) {
         if (notifications) {
           notify(`New message on ${detail.payload.e164}.`, 'info');
         }
@@ -286,6 +301,19 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
     },
     [notify],
   );
+
+  // Waiting goes on in the engine while another tool is open.
+  useEffect(() => { void nexusRpc<Wait>('tempnumber_wait_state').then((w) => { setWait(w); if (w.word) setWord(w.word); }, () => undefined); }, []);
+  useHandoff('tempnumber', (h) => { if (h.intent?.startsWith('show:')) openInbox(h.intent.slice(5), null); });
+  const waitFor = async (e164: string, whom = word) => {
+    try {
+      setWait(await nexusRpc<Wait>('tempnumber_wait_start', { e164, word: whom.trim() }));
+    } catch (err) {
+      notify(err instanceof Error ? err.message : String(err), 'error');
+    }
+  };
+  const stopWait = () => void nexusRpc<Wait>('tempnumber_wait_stop').then((w) => { setWait(w); setWord(''); }, () => undefined);
+  const copyCode = (code: string, key: string) => (onCopySensitive ? (onCopySensitive(code, 'Code'), setCopiedKey(key)) : handleCopy(code, 'Code', key));
 
   const toggleFavorite = useCallback(
     async (e164: string, country: TempNumberCountry | null) => {
@@ -482,7 +510,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
           options={[
             { id: 'numbers', label: 'Messages', testId: 'tempnumber-tab-numbers' },
             { id: 'explorer', label: 'Find a number', testId: 'tempnumber-tab-explorer' },
-            { id: 'providers', label: 'Sources', testId: 'tempnumber-tab-providers' },
+            { id: 'providers', label: 'Options', testId: 'tempnumber-tab-providers' },
           ]}
         />
       )}
@@ -612,12 +640,36 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
                   <ActionMenu
                     label="More for this number"
                     actions={[
+                      { id: 'code', label: 'Type it on the phone', icon: QrCode, run: () => setAsCode(open.e164) },
                       { id: 'auto', label: autoRefresh ? 'Stop checking by itself' : 'Check by itself', icon: RefreshCw, run: () => setAutoRefresh((v) => !v) },
                       { id: 'tell', label: notifications ? 'Do not tell me about new ones' : 'Tell me about new ones', icon: MessageCircle, run: () => setNotifications((v) => !v) },
                       { id: 'erase', label: 'Erase what is kept here', icon: Trash2, danger: true, apart: true, run: () => void eraseCached(open.e164) },
                     ]}
                   />
                 </header>
+                {wait.e164 === open.e164 && wait.found ? (
+                  <div className="tm-found tn-found" data-testid="tempnumber-found">
+                    <button type="button" className="tm-big" onClick={() => wait.found!.code ? copyCode(wait.found!.code, 'found') : handleCopy(wait.found!.body, 'Message', 'found')} data-testid="tempnumber-found-copy">
+                      <KeyRound size={20} />
+                      <span><code>{wait.found.code ?? wait.word}</code><small>{wait.found.body}</small></span>
+                      <b>{copyIcon('found')} {copiedKey === 'found' ? 'Copied' : 'Copy'}</b>
+                    </button>
+                    <p>Anyone may have asked {wait.word || 'for this'} for a code just now. <button type="button" className="md-link" data-testid="tempnumber-found-other" onClick={() => void waitFor(open.e164, wait.word ?? '')}>Not mine, look again</button> <button type="button" className="md-link" data-testid="tempnumber-found-done" onClick={stopWait}>Done</button></p>
+                  </div>
+                ) : wait.on && wait.e164 === open.e164 ? (
+                  <div className="tn-wait" data-on="true" data-testid="tempnumber-waiting" role="status">
+                    <Busy size={18} />
+                    <span><strong>Waiting for {wait.word ? `a message from ${wait.word}` : 'the next code'}</strong><small>{wait.error ? 'The site does not answer now, NEXUS keeps trying' : `Looks every 20 seconds until ${new Date(wait.until_ms ?? 0).toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit' })}, also while you are elsewhere`}{wait.others ? `. ${wait.others} for other people` : ''}</small></span>
+                    <GlassButton size="sm" onClick={stopWait}>Stop</GlassButton>
+                  </div>
+                ) : (
+                  <form className="tn-wait" data-testid="tempnumber-wait-form" onSubmit={(e) => { e.preventDefault(); void waitFor(open.e164); }}>
+                    <BellRing size={18} />
+                    <label><span>Waiting for a code? From whom?</span><input value={word} onChange={(e) => setWord(e.target.value)} placeholder="Discord, Google, Telegram…" maxLength={40} spellCheck={false} data-testid="tempnumber-wait-word" /></label>
+                    <GlassButton size="sm" type="submit" variant="primary" testId="tempnumber-wait-start">Tell me</GlassButton>
+                  </form>
+                )}
+                {wait.e164 === open.e164 && Boolean(wait.until_ms) && !wait.on && !wait.found && <p className="tn-why" data-testid="tempnumber-wait-over">Nothing from {wait.word || 'anybody'} in ten minutes. Ask the site to send it again, or take another number: many sites refuse public ones.</p>}
                 {reasons.length > 0 && <p className="tn-why" data-testid="tempnumber-auto-decision">Chosen because {reasons.length > 1 ? `${reasons.slice(0, -1).join(', ')} and ${reasons[reasons.length - 1]}` : reasons[0]}.</p>}
                 {inbox?.notice && <p className="tn-why">{inbox.notice}</p>}
                 {(shown.length > 3 || searchResults) && (
@@ -637,7 +689,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
                   <ul className="tn-bubbles" data-testid="tempnumber-inbox-messages">
                     <AnimatePresence initial={false}>
                       {shown.map((m, i) => (
-                        <motion.li key={m.id} layout={!still} data-testid={`tempnumber-sms-${m.id}`} initial={still ? false : { opacity: 0, scale: 0.86, y: -14 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}>
+                        <motion.li key={m.id} layout={!still} data-testid={`tempnumber-sms-${m.id}`} data-mine={wait.found?.id === m.id || undefined} initial={still ? false : { opacity: 0, scale: 0.86, y: -14 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}>
                           <small><b data-testid="tempnumber-sms-sender">{m.sender || 'Unknown sender'}</b> {m.received_rel || relTime(m.fetched_at)}</small>
                           <p data-testid="tempnumber-sms-body">{m.body}</p>
                           {(m.otp_candidates.length > 0 || m.links.length > 0) && (
@@ -736,6 +788,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
 
       {activeTab === 'providers' && (
         <div className="tm-services" data-testid="tempnumber-providers-view">
+          <CodeOptions settings={settings} onSettings={onSettings} notify={notify} />
           <Group title="Where the numbers come from" note="NEXUS reads public pages that allow it, slowly and without an account. When a site changes or closes, it says so here. Messages carry only a rough time, because the sites show nothing more.">
             {(snapshot?.sources ?? []).map((s) => {
               const h = HEALTH[s.health] ?? { label: 'not checked yet', dot: 'idle' };
@@ -758,6 +811,7 @@ export const TempNumber: React.FC<Props> = ({ notify }) => {
       )}
         </>
       )}
+      <AsCode text={asCode} title="The number, on the phone" onClose={() => setAsCode(null)} />
     </div>
   );
 };

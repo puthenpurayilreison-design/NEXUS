@@ -8,7 +8,7 @@ import { AliasScene, CodeMailScene, InboxScene } from '../components/showcaseToo
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight, AtSign, Check, ChevronLeft, CircleAlert, Copy, Download, FileText, Globe, Image as ImageIcon, Inbox, KeyRound, Link2,
-  ListChecks, Paperclip, Plus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Trash2, WifiOff, X,
+  ListChecks, Paperclip, Plus, QrCode, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Trash2, WifiOff, X,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -30,6 +30,9 @@ import {
 } from '../api/client';
 import { GlassButton, GlassModal, SegmentedGlassBar, isMotionDisabled } from '../components/GlassUI';
 import { ActionMenu } from '../components/ActionMenu';
+import { AsCode } from '../components/AsCode';
+import { CodeOptions } from '../components/CodeOptions';
+import { useHandoff } from '../utils/handoff';
 import { Win, tint } from '../components/Win';
 import { Group, Pick, Row, SwitchRow } from '../components/Rows';
 import { LANG } from '../utils/lang';
@@ -112,6 +115,9 @@ const IFRAME_BRIDGE_SCRIPT = `(function(){
 /** The same value stands in `nexus-host/build.rs`: the frame inherits the policy of the page. */
 const IFRAME_BRIDGE_SHA256 = 'sha256-KEz5CPzq0vUZGrL3oPN0CBJbed6mNxNV7w1af95c6jo=';
 
+/** What a person can make of it; the words of the server stay in the tip. */
+const plainly = (e: string): string => /429|rate|too many/i.test(e) ? 'It asks to slow down. NEXUS tries it again later.' : /key|account|401|403/i.test(e) ? 'It does not let NEXUS in at the moment.' : 'It did not answer the last time. NEXUS uses another one.';
+
 function formatRelativeTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const dt = new Date(iso);
@@ -130,14 +136,18 @@ interface Props {
   settings: AppSettings;
   onNavigate?: (mod: ModuleId) => void;
   onCopySensitive?: (text: string, label: string) => void;
+  onSettings: (s: AppSettings) => void;
   notify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
 export const TempMail: React.FC<Props> = ({
   settings,
   onCopySensitive,
+  onSettings,
   notify,
 }) => {
+  const [asCode, setAsCode] = useState<string | null>(null);
+  const wantedUntil = useRef(0);
   const [activeTab, setActiveTab] = useState<TempMailTabId>('inbox');
   const [bootLoading, setBootLoading] = useState(true);
   const [bootError, setBootError] = useState<string | null>(null);
@@ -251,6 +261,8 @@ export const TempMail: React.FC<Props> = ({
     loadInitialState(false);
   }, [loadInitialState]);
 
+  const openIdRef = useRef<string | null>(null);
+  openIdRef.current = activeMailbox?.id ?? null;
   const syncActiveMailbox = useCallback(
     async (mailboxId: string, quiet = true) => {
       if (inFlightSyncRef.current) return;
@@ -264,24 +276,18 @@ export const TempMail: React.FC<Props> = ({
           synced_at: string;
         }>('tempmail_sync_mailbox', { mailbox_id: mailboxId });
 
-        setActiveMailbox(res.mailbox);
         setMailboxes((prev) =>
           prev.map((m) => (m.id === res.mailbox.id ? res.mailbox : m))
         );
+        // The answer for an address that is not open any more used to take the place of the one that is.
+        if (openIdRef.current !== mailboxId) return;
+        setActiveMailbox(res.mailbox);
         setMessages(res.messages);
         setLastSyncedAt(Date.now());
 
         if (res.new_messages.length > 0) {
+          // Told by the island, on every page (island/codes.ts).
           lastActivityTsRef.current = Date.now();
-          const first = res.new_messages[0];
-          if (first.top_otp) {
-            notify(
-              `Your code is ${first.top_otp.code}. ${first.subject}`,
-              'success'
-            );
-          } else {
-            notify(`New mail: ${first.subject}`, 'info');
-          }
         }
       } catch (err: unknown) {
         // Refresh local state so degraded/expired badge reflects honest status
@@ -324,7 +330,8 @@ export const TempMail: React.FC<Props> = ({
       const detail = custom.detail;
       if (!detail) return;
       if (detail.event === 'new_messages' || detail.event === 'mailbox_switched') {
-        if (detail.event === 'mailbox_switched') {
+        // Not when a certain mail is being opened: it is in the address that was just switched to.
+        if (detail.event === 'mailbox_switched' && Date.now() > wantedUntil.current) {
           setSelectedMessageId(null);
           setMessageDetail(null);
         }
@@ -436,6 +443,12 @@ export const TempMail: React.FC<Props> = ({
     return () => window.removeEventListener('message', handleIframeMessage);
   }, [messageDetail]);
 
+  /** An address that is copied is about to be used: from now on the engine looks for what arrives there. */
+  const copyAddress = (key: string, m: TempMailMailbox) => {
+    markCopied(key, m.address, 'Address');
+    void nexusRpc('tempmail_watch', { mailbox_id: m.id }).catch(() => undefined);
+  };
+
   const selectedMessageReqRef = useRef<number>(0);
 
   // Open full message detail when user selects an inbox row
@@ -485,6 +498,15 @@ export const TempMail: React.FC<Props> = ({
     },
     [notify]
   );
+
+  // "Open the mail" in the island: the address it came to, then the mail.
+  useHandoff('tempmail', (h) => {
+    const [boxId, id] = (h.intent?.startsWith('show:') ? h.intent.slice(5) : '').split('/');
+    if (!id) return;
+    wantedUntil.current = Date.now() + 4000;
+    setActiveTab('inbox');
+    void nexusRpc('tempmail_switch_mailbox', { mailbox_id: boxId }).then(() => loadInitialState(false)).then(() => handleSelectMessage(id)).catch(() => notify('This mail is not there any more.', 'info'));
+  });
 
   // Filter domains matching selected provider
   const filteredDomainOptions = useMemo(() => {
@@ -982,7 +1004,7 @@ ${htmlPayload}
           onChange={setActiveTab}
           options={[
             { id: 'inbox', label: 'Mail', badge: box?.unread_count || undefined, testId: 'tempmail-tab-inbox' },
-            { id: 'providers', label: 'Services', testId: 'tempmail-tab-providers' },
+            { id: 'providers', label: 'Options', testId: 'tempmail-tab-providers' },
           ]}
         />
       )}
@@ -998,12 +1020,12 @@ ${htmlPayload}
                     {box.address}
                   </motion.code>
                 </AnimatePresence>
-                <small>{box.status === 'active' ? (box.realtime_mode === 'adaptive_poll' ? 'Checks for new mail by itself' : 'New mail appears at once') : box.status === 'expired' ? 'This address has ended' : 'The service does not answer, NEXUS keeps trying'}</small>
+                <small>{box.status === 'active' ? (box.realtime_mode === 'adaptive_poll' ? 'Looks for new mail by itself, also while you are elsewhere' : 'New mail appears at once, also while you are elsewhere') : box.status === 'expired' ? 'This address has ended' : 'The service does not answer, NEXUS keeps trying'}</small>
               </div>
               <button type="button" className="nx-icon-btn tm-sync" aria-label="Check now" title={lastSyncedAt ? `Checked ${formatRelativeTime(new Date(lastSyncedAt).toISOString()).toLowerCase()}` : 'Check now'} data-testid="tempmail-sync-btn" disabled={syncing} data-busy={syncing || undefined} onClick={() => { lastActivityTsRef.current = Date.now(); void syncActiveMailbox(box.id, false); }}>
                 <RefreshCw size={16} />
               </button>
-              <button type="button" className="tm-url-copy" data-testid="tempmail-copy-address-btn" onClick={() => markCopied('hero-addr', box.address, 'Address')}>
+              <button type="button" className="tm-url-copy" data-testid="tempmail-copy-address-btn" onClick={() => copyAddress('hero-addr', box)}>
                 {copyIcon('hero-addr', 15)} {copiedKey === 'hero-addr' ? 'Copied' : 'Copy'}
               </button>
             </div>
@@ -1020,6 +1042,7 @@ ${htmlPayload}
             testId="tempmail-more"
             actions={[
               { id: 'own', label: 'Choose the address', icon: SlidersHorizontal, run: () => setGeneratorOpen(true) },
+              ...(box ? [{ id: 'code', label: 'Type it on the phone', icon: QrCode, run: () => setAsCode(box.address) }] : []),
               ...(box ? [{ id: 'drop', label: 'Remove this address', icon: Trash2, danger: true, apart: true, run: () => setDeleteTargetMailbox(box) }] : []),
               { id: 'tidy', label: 'Remove several addresses', icon: ListChecks, run: () => { setHistorySelection(new Set()); setTidyOpen(true); } },
             ]}
@@ -1062,6 +1085,7 @@ ${htmlPayload}
       {shell(
         activeTab === 'providers' ? (
         <div className="tm-services" data-testid="tempmail-providers-view">
+          <CodeOptions settings={settings} onSettings={onSettings} notify={notify} />
           <Group
             title="Services"
             end={<button type="button" className="rw-btn" disabled={refreshingProviders} data-testid="tempmail-refresh-providers-btn" onClick={() => void handleRefreshProviders()}><RefreshCw size={14} className={refreshingProviders ? 'animate-spin' : ''} /> Check</button>}
@@ -1077,7 +1101,7 @@ ${htmlPayload}
                     {p.capabilities.is_public_inbox ? ' Anyone can read it.' : ''}
                     {p.radar_status === 'listed' ? ' Often refused by sites.' : p.radar_status === 'partial' ? ' Sometimes refused by sites.' : ''}
                   </small>
-                  {p.last_error && <small data-tone="warn">{p.last_error}</small>}
+                  {p.last_error && <small data-tone="warn" title={p.last_error}>{plainly(p.last_error)}</small>}
                 </div>
                 <span className="tm-ping">{p.circuit_state === 'open' ? `again in ${p.cooldown_remaining_secs} s` : p.latency_ms !== null ? `${p.latency_ms} ms` : 'not used yet'}</span>
               </div>
@@ -1120,7 +1144,7 @@ ${htmlPayload}
               <h3>Addresses</h3>
               {mailboxes.map((m) => (
                 <button key={m.id} type="button" aria-pressed={m.id === box.id} data-tone={m.status === 'expired' ? 'warn' : undefined} data-testid={`tempmail-history-item-${m.id}`} title={m.address} onClick={() => m.id !== box.id && void handleSwitchMailbox(m.id)}>
-                  <span>{m.local_part}<small>@{m.domain}</small></span>
+                  <span>{m.local_part}<small>@{m.domain}</small>{(m.used_for?.length ?? 0) > 0 && <small className="tm-for">{m.used_for!.join(', ')}</small>}</span>
                   {m.unread_count > 0 && <em className="tm-count">{m.unread_count}</em>}
                 </button>
               ))}
@@ -1204,7 +1228,7 @@ ${htmlPayload}
                     <h3>{unread ? `${unread} ${unread === 1 ? 'mail' : 'mails'} to read` : messages.length ? 'All read' : 'Ready for mail'}</h3>
                     <p>{box.address}</p>
                     <div>
-                      <GlassButton variant="primary" onClick={() => markCopied('glance', box.address, 'Address')}>{copyIcon('glance', 15)} {copiedKey === 'glance' ? 'Copied' : 'Copy address'}</GlassButton>
+                      <GlassButton variant="primary" onClick={() => copyAddress('glance', box)}>{copyIcon('glance', 15)} {copiedKey === 'glance' ? 'Copied' : 'Copy address'}</GlassButton>
                       {messages.length > 0 && <GlassButton onClick={() => void handleSelectMessage((messages.find((m) => !m.is_read) ?? messages[0]).id)}>{unread ? 'Read the newest' : 'Open the last one'}</GlassButton>}
                     </div>
                   </motion.div>
@@ -1319,6 +1343,7 @@ ${htmlPayload}
         )
       )}
 
+      <AsCode text={asCode} title="Your address, on the phone" onClose={() => setAsCode(null)} />
       <GlassModal open={generatorOpen} onClose={() => setGeneratorOpen(false)} title="Choose the address" maxWidth="max-w-md">
         <div className="tm-sheet" data-testid="tempmail-generator-panel">
           <div className="rw-box tm-inner">

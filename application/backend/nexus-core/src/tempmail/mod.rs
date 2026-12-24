@@ -15,6 +15,7 @@ pub mod models;
 pub mod otp;
 pub mod providers;
 pub mod security;
+pub mod waiting;
 
 use crate::db::Database;
 use crate::error::{NexusError, NexusResult};
@@ -68,11 +69,20 @@ pub struct TempMailEngine {
     ws_tx: broadcast::Sender<Value>,
     sync_locks: Arc<Mutex<HashMap<String, Arc<AsyncMutex<()>>>>>,
     realtime_worker: Arc<Mutex<Option<ActiveRealtimeHandle>>>,
+    /// Addresses somebody is waiting at (waiting.rs).
+    pub watch: waiting::Watch,
 }
 
 impl TempMailEngine {
     pub fn new(db: Database, logger: StructuredLogger, data_dir: &Path) -> NexusResult<Self> {
-        Self::with_custom_config(db, logger, data_dir, ProviderEndpoints::default())
+        #[allow(unused_mut)]
+        let mut at = ProviderEndpoints::default();
+        // Only a program built for tests asks a stand-in in the place of the services.
+        #[cfg(debug_assertions)]
+        if let Ok(b) = std::env::var("NEXUS_MAIL_TEST") {
+            at = ProviderEndpoints { mail_tm_api: format!("{b}/tm"), mail_tm_mercure: format!("{b}/tm/live"), mail_gw_api: format!("{b}/gw"), mail_gw_mercure: format!("{b}/gw/live"), dropmail_base: format!("{b}/drop"), guerrilla_ajax: format!("{b}/ajax.php"), maildrop_graphql: format!("{b}/md"), temp_mail_io_api: format!("{b}/io"), tempmail_plus_api: format!("{b}/plus"), tempmail_lol_api: format!("{b}/lol") };
+        }
+        Self::with_custom_config(db, logger, data_dir, at)
     }
 
     pub fn with_custom_config(
@@ -109,10 +119,12 @@ impl TempMailEngine {
             ws_tx,
             sync_locks: Arc::new(Mutex::new(HashMap::new())),
             realtime_worker: Arc::new(Mutex::new(None)),
+            watch: waiting::Watch::default(),
         };
         // Official-lifetime keep-alive: DropMail sessions stay alive forever while
         // periodically accessed; the keeper refreshes the active mailbox every 5 min.
         engine.spawn_retention_keeper();
+        engine.spawn_watch();
         Ok(engine)
     }
 
@@ -423,6 +435,7 @@ impl TempMailEngine {
 
         let record = self.get_mailbox_by_id(&mailbox_id)?;
         self.ensure_realtime_listener(&record);
+        self.watch.sit(&record.id);
         self.emit_ws_event("mailbox_created", json!({ "mailbox_id": record.id }));
 
         Ok(CreateMailboxResponse {
@@ -489,6 +502,7 @@ impl TempMailEngine {
         })?;
         let updated = self.get_mailbox_by_id(mailbox_id)?;
         self.ensure_realtime_listener(&updated);
+        self.watch.sit(&updated.id);
         self.emit_ws_event("mailbox_switched", json!({ "mailbox_id": updated.id }));
         let msgs = self.list_messages_for_mailbox(mailbox_id)?;
         Ok((updated, msgs))
@@ -528,7 +542,10 @@ impl TempMailEngine {
                 let updated_mbx = self.get_mailbox_by_id(mailbox_id)?;
                 let all_msgs = self.list_messages_for_mailbox(mailbox_id)?;
 
+                self.watch.looked(mailbox_id, true);
                 if !inserted.is_empty() {
+                    // Where one mail came the next is often not far.
+                    self.watch.sit(mailbox_id);
                     self.notify_incoming_messages(&updated_mbx, &inserted);
                 }
 
@@ -540,6 +557,7 @@ impl TempMailEngine {
                 })
             }
             Err(err) => {
+                self.watch.looked(mailbox_id, false);
                 // Preserve existing mailbox identity — NEVER replace its provider!
                 let next_status = match &err {
                     NexusError::Auth(_) => "expired",
@@ -700,11 +718,11 @@ impl TempMailEngine {
                 "Sender"
             };
             let title = if let Some(ref otp) = msg.top_otp {
-                format!("OTP {} • {}", otp.code, sender)
+                format!("{} is your code from {}", otp.code, sender)
             } else {
-                format!("New Mail • {}", sender)
+                format!("New mail from {}", sender)
             };
-            let body = format!("[{}] {}", mbx.address, msg.subject);
+            let body = format!("{}. To {}", msg.subject.trim_end_matches('.'), mbx.address);
             let _ = self
                 .db
                 .push_notification("info", "Temp Mail", &title, &body);
@@ -948,6 +966,7 @@ impl TempMailEngine {
         let _ = self.keyring.delete_mailbox_secret(&req.mailbox_id);
         let _ = std::fs::remove_dir_all(self.attachments_root.join(&req.mailbox_id));
 
+        self.watch.leave(&req.mailbox_id);
         let next_active_id: Option<String> = self.db.with_conn(|conn| {
             conn.execute(
                 "DELETE FROM tempmail_messages WHERE mailbox_id = ?1",
@@ -1273,12 +1292,27 @@ impl TempMailEngine {
             Ok(vec)
         })?;
 
+        // Who wrote to each of them: that is what an address was used for.
+        let mut used: HashMap<String, Vec<String>> = HashMap::new();
+        self.db.with_conn(|conn| {
+            let mut s = conn.prepare("SELECT mailbox_id, COALESCE(NULLIF(TRIM(from_name), ''), from_address) AS who, MAX(received_at) FROM tempmail_messages GROUP BY mailbox_id, who ORDER BY 3 DESC")?;
+            for row in s.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+                let (id, who) = row?;
+                let list = used.entry(id).or_default();
+                if list.len() < 3 && !who.is_empty() {
+                    list.push(who);
+                }
+            }
+            Ok(())
+        })?;
+
         Ok(rows
             .into_iter()
             .map(|r| {
                 let rt = self.realtime_mode_label(&r.4);
                 let caps = ProviderRegistry::capabilities_for(&r.4);
                 MailboxRecord {
+                    used_for: used.remove(&r.0).unwrap_or_default(),
                     id: r.0,
                     address: r.1,
                     local_part: r.2,

@@ -3200,7 +3200,16 @@ impl NexusEngine {
                     .ok_or_else(|| NexusError::Validation("Missing enabled.".into()))?;
                 self.tempnumber.set_source_enabled(source_id, enabled)
             }
+            // One message among those for everybody else: whose code it is, and for how long.
+            "tempnumber_wait_start" => self.tempnumber.wait_start(need(&args, "e164")?, args["word"].as_str().unwrap_or("")),
+            "tempnumber_wait_state" => Ok(self.tempnumber.wait_state()),
+            "tempnumber_wait_stop" => Ok(self.tempnumber.wait_stop()),
             "tempmail_refresh_providers" => Ok(self.tempmail.refresh_providers().await?),
+            // The address was copied: from now on somebody waits for what arrives there.
+            "tempmail_watch" => {
+                self.tempmail.watch.sit(&self.tempmail.get_mailbox_by_id(need(&args, "mailbox_id")?)?.id);
+                Ok(json!({ "watching": self.tempmail.watch.count() }))
+            }
             "tempmail_set_provider_api_key" => {
                 let provider_id = args
                     .get("provider_id")

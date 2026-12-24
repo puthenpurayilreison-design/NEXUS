@@ -75,6 +75,12 @@ pub struct AppSettings {
     pub auto_backup_enabled: bool,
 
     pub notifications_enabled: bool,
+    /// A code that arrives by mail or message is copied by itself.
+    #[serde(default)]
+    pub code_copy: bool,
+    /// And told by the system, too, when NEXUS is not in front.
+    #[serde(default)]
+    pub code_system: bool,
     pub launch_on_startup: bool,
     pub start_minimized: bool,
     #[serde(default)]
@@ -124,6 +130,8 @@ impl AppSettings {
             auto_backup_enabled: false,
 
             notifications_enabled: true,
+            code_copy: false,
+            code_system: false,
             launch_on_startup: false,
             start_minimized: false,
             minimize_to_tray: false,
