@@ -1,0 +1,48 @@
+# The engine
+  ok   one is shown, the other waits 
+  ok   then the next 
+  ok   and nothing is left running 
+  ok   the important one comes first 
+  ok   an urgent one does not wait 
+  ok   the same id changes what is shown 
+  ok   a hundred steps in a row are one drawing 
+  ok   a number that makes no sense does no harm 
+  ok   the end is said 
+  ok   and the other goes on 
+  ok   six mails are one message 
+  ok   100,000 different messages taken in 38 ms 
+  ok   one drawing, none lost 
+  ok   the important one is not buried 
+  ok   the rest becomes one line 
+  ok   and it is over 
+  ok   time stands still under the hand 
+  ok   and goes on after 
+  ok   what is put away does not come back 
+  ok   20,000 random steps: never two clocks, always back to rest 
+# The page
+     the hand took 1769 ms; pointerdown at 1758, heard 3 ms later; click at 1758, heard 3 ms later; the island opened at 2978 ms, was last open at 5166, 27 pictures of 30 in 5166 ms; 0 waiting, 0 going on, 7 fps, longest 633 ms
+     1917: 100.0 100.0 -44.0 | 2456: 41.1 38.3 -42.0 | 2632: 90.5 52.0 -25.2 | 2978: 156.1 68.5 -6.7 | 2996: 213.0 82.3 6.3 | 3058: 228.1 86.0 9.1 | 3165: 260.5 94.5 14.2 | 3260: 276.5 99.5 15.8 | 3348: 280.8 102.3 15.7 | 3421: 279.7 103.1 15.1 | 3469: 276.7 102.8 14.5 | 3531: 273.8 102.0 14.2 | 3613: 271.6 101.2 14.0 | 3687: 270.3 100.6 13.9 | 4309: 269.6 100.2 13.9 | 4376: 269.5 100.0 14.0 | 4442: 269.5 99.9 14.0 | 4493: 269.7 99.9 14.0 | 4569: 269.8 99.9 14.0 | 4629: 269.9 99.9 14.0 | 4684: 270.0 100.0 14.0
+  ok   a message comes down and opens 
+  ok   with a little swing 
+  ok   without a jump in width 
+  ok   the words stay inside 
+  ok   it closes and goes back up 
+  ok   and nothing of it is left 
+  ok   a download becomes a small pill 
+  ok   the number runs 
+  ok   the second thing is a bubble of its own 
+  ok   a click opens it 
+  ok   the body is as large as the list, once it rests 
+  ok   one can be stopped there 
+  ok   Escape closes it 
+  ok   a picture that does not exist leaves the icon 
+  ok   a thousand at once end as one line 
+  ok   soon 
+     storm: 25 pictures a second here, typical 50.3 ms, longest 79 ms
+  ok   faces do not pile up 
+  ok   after the storm it rests 
+  ok   nothing else on the page moved 
+  ok   no errors 
+  ok   it can be switched off 
+
+41 ok, 0 failed

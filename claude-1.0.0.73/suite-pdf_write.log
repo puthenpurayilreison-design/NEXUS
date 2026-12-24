@@ -1,0 +1,48 @@
+# A form
+  ok   its boxes can be written in 
+  ok   nothing to save yet 
+  ok   a box for sixteen letters takes sixteen 
+  ok   of a group one is chosen 
+# Signed
+  ok   an empty signature is none 
+  ok   the signature stands on its line 
+  ok   and is kept, because it was asked 
+# Written on
+  ok   words, a tick, a cross, a circle, a marker, a line and a cover 
+  ok   taken back 
+  ok   and put back 
+  ok   eleven points to the right with the keys 
+  ok   and twenty with the hand 
+  ok   another one like it 
+  ok   and gone 
+  ok   the keys take back too 
+  ok   it waits while other tools are open 
+  ok   saved as "modulo signed.pdf" 
+  ok   the original is as it was 
+  ok   a sound file 
+  ok   other programs read every word 
+  ok   at the place where it was written 
+  ok   the page in the file is the page on the screen 
+  ok   nothing left to change in it 
+  ok   or still a form, with what was written in it 
+# On the page that lies on its side
+  ok   it is shown as one reads it 
+  ok   and written on the same way 
+  ok   one thing on every page 
+# Numbers
+  ok   from the second page on, with a line of words 
+  ok   at the edge that was chosen 
+  ok   also where the page lies on its side 
+# With a password
+  ok   nothing to do without a password or a limit 
+  ok   typed twice, it has to be the same 
+  ok   other programs ask for it 
+  ok   copying is not allowed, and the cipher is AES-256 
+  ok   a wrong one is said to be wrong 
+  ok   the right one gives a copy without 
+  ok   the other tabs ask for it, too 
+  ok   and then show its pages 
+  ok   drawn, not only counted 
+  ok   or say why not 
+  ok   nothing wrong in the console 
+41 ok, 0 failed

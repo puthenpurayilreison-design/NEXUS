@@ -1,0 +1,39 @@
+  ok two pictures of a card are its front and its back
+  ok saved with both pages; the name writes itself
+  ok the picture is kept to the last byte
+  ok the number is covered
+  ok and shown when asked
+  ok zoom with the wheel
+  ok the page cannot be dragged out of sight
+  ok fits again
+  ok arrows change the page
+  ok the card turns over
+  ok on its side it still fits
+  ok a PDF comes in as one picture a page
+  ok pages in another order
+  ok one page less
+  ok another picture in the same place
+  ok a broken picture and a wrong file change nothing, and are told
+  ok a name that says nothing private
+  ok nothing leaves the vault before a yes
+  ok only the name and the date are in NX COUNT
+  ok the countdown follows the new date
+  ok grouped by person
+  ok what expires soon or has expired
+  ok one person, by kind
+  ok found by its number
+  ok what expires first comes first
+  ok found with Ctrl+K while the vault is open
+  ok exported only after the warning
+  ok nothing sticks out at 1024
+  ok nothing sticks out at 390
+  ok the copy is closed too
+  ok the countdown goes with its document
+  ok a deleted document comes back from the copy, whole
+  ok nothing of it is left on the page
+  ok the picture that was open cannot be read any more
+  ok the engine answers nothing while locked
+  ok no picture went through the folder for uploads
+  ok 4 files (3.0 MB) of the data folder searched: nothing readable
+  ok no errors on the page: 
+documents: 38 ok, 0 failed

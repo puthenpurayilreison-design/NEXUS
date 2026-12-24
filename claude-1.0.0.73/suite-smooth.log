@@ -1,0 +1,32 @@
+ok   before the first test it says what it does
+ok   and has nothing to copy
+ok   it goes through its five parts (still,scroll,glass,depth,pages in 20.9 s)
+ok   and comes back to its numbers
+ok   four parts are counted ([{"id":"scroll","fps":3,"kept":0.04597701149425287,"longest":567},{"id":"glass","fps":2,"kept":0.025157232704402517,"longest":983},{"id":"depth","fps":60,"kept":1,"longest":17},{"id":"pages","fps":2,"kept":0.04120879120879121,"longest":1567}])
+ok   no number is impossible
+ok   scroll: the same as counted on the side (NEXUS 3, beside it 3.1)
+ok   glass: the same as counted on the side (NEXUS 2, beside it 1.5)
+ok   depth: the same as counted on the side (NEXUS 60, beside it 57.8)
+ok   pages: the same as counted on the side (NEXUS 2, beside it 2.7)
+ok   the big number is the least of the four (2 a second Not smooth yet  Your screen shows 60 pictures a second. Too many pictures came )
+ok   no graphics card here: it says that the processor draws
+ok   the numbers can be sent to somebody (NEXUS 1.0.0.73, 2026-12-24 20:39)
+ok   with nothing about whose computer it is
+ok   a computer fourteen times slower has worse numbers ([["scroll",2,750],["glass",8,700],["depth",58,117],["pages",4,733]])
+ok   and is not called smooth
+ok   "Use Gold" really changes the theme
+ok   both are still there after a restart, the newest first
+ok   a screen of 165 driven at 60 is told, for the screen it is on
+ok   a screen twice as fast as the window is not called smooth ([120,60])
+ok   and it says who shares the pictures out
+ok   Esc stops it at once
+ok   half a test is not kept
+ok   Settings are there again, where they were
+ok   the button stops it at once
+ok   half a test is not kept
+ok   Settings are there again, where they were
+ok   stopped on another page, it comes back to Settings
+ok   with animations off it says why it cannot
+ok   no error in the page
+
+30 ok, 0 failed
