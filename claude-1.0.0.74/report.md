@@ -3,16 +3,12 @@
 - OK: engine-tests-linux
 - OK: engine-tests-windows
 - OK: wine-shutdown
-- FAILED: browser-e2e
+- OK: browser-e2e
 - OK: build-linux
 - OK: build-windows
 - OK: official-shots
-- not done: collect
+- OK: collect
 - OK: wine-final
-- not done: publish
+- OK: publish
 
-## What failed
-```
-living: CRASH exit=1 in 1399 s
-!!   FAIL moon: moves again after another page 20705 ms
-```
+The exe is in installers/ (git pull) and on the Releases page.
