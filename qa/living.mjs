@@ -49,8 +49,10 @@ for (const sc of scenes) {
   is(Object.entries(top).every(([k, v]) => k === 'full' || few || v < Math.max(9, calm * 6)), `${sc}: no jumps${few ? ' (not judged here: too few pictures a second, see world_steps.mjs)' : ''}`, `normal ${calm.toFixed(2)}, worst ${JSON.stringify(top)}, frames ${all.length}`);
   is(dark > 0.6, `${sc}: never goes black`, dark.toFixed(2)); is(err.length === 0, `${sc}: no errors`, err[0] ?? '');
   // away and back, and from one scene to the next
+  // How it is drawn when the page is left: at the first look a slow computer still shows the flat picture, while the 3D one is made.
+  const was = await dbg();
   await p.evaluate(() => { location.hash = 'settings'; }); await p.waitForTimeout(900); await p.evaluate(() => { location.hash = 'home'; }); const t0 = Date.now(); let moved = false;
-  while (!moved && Date.now() - t0 < 20000) { const x = await dbg(); await p.waitForTimeout(700); const y = await dbg(); moved = x?.state === 'running' && y?.state === 'running' && y.frames > x.frames && x.r === a.r; }
+  while (!moved && Date.now() - t0 < 20000) { const x = await dbg(); await p.waitForTimeout(700); const y = await dbg(); moved = x?.state === 'running' && y?.state === 'running' && y.frames > x.frames && x.r === was.r; }
   is(moved, `${sc}: moves again after another page`, `${Date.now() - t0} ms`);
   await p.locator('[data-testid="living-art-stage"]').screenshot({ path: `living/${sc}.png` });
   await ctx.close();

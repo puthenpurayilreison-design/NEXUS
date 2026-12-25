@@ -826,7 +826,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `leaks.mjs` | 15 | Does NEXUS grow when it is used for hours? |
 | `lib.mjs` | 53 | SLOW=8: every page on a processor eight times slower, like the worst computer of GitHub. |
 | `live.mjs` | 49 | NEXUS LIVE against a made-up provider (mock_tv.mjs): plays what the page can play and, through the engine, what it cannot; two channels beside each other; the small window over other tools; the timer; |
-| `living.mjs` | 66 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
+| `living.mjs` | 68 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
 | `look.mjs` | 16 | Pages with made-up data. |
 | `looks.mjs` | 11 | The parts of the pages that begin with a file or a password, photographed with the real engine behind them (ui.mjs does the rest of the pages with the demo): an archive from inside, a form to fill in, |
 | `media_anim.mjs` | 10 | What the stage does, frame by frame, when the address of a platform is typed. |
@@ -1277,4 +1277,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-757 files, 219,316 lines. Made from the code of version 1.0.0.76.
+757 files, 219,318 lines. Made from the code of version 1.0.0.76.
