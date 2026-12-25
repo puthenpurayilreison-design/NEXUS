@@ -35,7 +35,7 @@ const Shown: React.FC<{ look: Wall; veil: number; own: boolean }> = ({ look, vei
 /** One for the whole app, in App.tsx. `page`: the tool that is open. */
 export const Backdrop: React.FC<{ page: string; mode: 'dark' | 'light' }> = ({ page, mode }) => {
   const home = useHomeStore((s) => s.home), here = page === 'home' ? pageNow(home) : null;
-  useEffect(() => { if (!homeNow().home) void loadHome(); }, []);
+  useEffect(() => { if (!homeNow().home) void loadHome(true); }, []);
   // A page of Home with a background of its own: its words have their own colours, so the veil is only the one chosen.
   const mine = here && lookOf(here), own = mine?.back && (mine.back !== 'photo' || mine.photo) ? mine : null;
   const wall = own ?? wallOf(home, page), on = Boolean(wall.back && (wall.back !== 'photo' || wall.photo));

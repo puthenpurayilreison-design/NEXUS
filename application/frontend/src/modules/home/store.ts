@@ -49,10 +49,14 @@ function first(old: HomeWidget[] | null, counts: Count[]): HomeState {
   return { pages: [p], at: p.id };
 }
 
-let asking: Promise<void> | null = null;
-export function loadHome(): Promise<void> {
+let asking: Promise<void> | null = null, only = false;
+/** `look`: only what is kept already, for the background. The first Home is made when Home is opened, with what there is by then. */
+export function loadHome(look = false): Promise<void> {
+  if (asking && only && !look) return asking.then(() => (now.home ? undefined : loadHome()));
+  if (!asking) only = look;
   asking ??= Promise.all([nexusRpc<{ home: HomeState | null; old: HomeWidget[] | null; dir: string }>('home_get'), loadShelf()])
     .then(([r]) => {
+      if (!r.home && look) return show({ dir: r.dir });
       const home = r.home ?? first(r.old, shelf.counts);
       past = [];
       future = [];

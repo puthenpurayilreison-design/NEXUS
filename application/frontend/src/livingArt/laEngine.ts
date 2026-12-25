@@ -373,7 +373,8 @@ export class LivingArtEngine {
     const cssW = this.canvas.clientWidth;
     const cssH = this.canvas.clientHeight;
     if (cssW < 8 || cssH < 8) return; // hidden: keep what there is
-    const dpr = tierDpr(this.tier);
+    // Without a graphics card every point costs: the pane is larger than the circle of before, the picture is not.
+    const dpr = drawnByProcessor() ? Math.min(tierDpr(this.tier), Math.sqrt(110_000 / (cssW * cssH))) : tierDpr(this.tier);
     if (cssW === this.cssW && cssH === this.cssH && dpr === this.dpr && this.canvas.width === Math.round(cssW * dpr)) return;
     this.holdPicture(0.3);
     this.dpr = dpr;

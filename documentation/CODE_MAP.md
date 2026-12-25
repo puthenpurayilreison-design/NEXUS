@@ -196,7 +196,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `home/PerformancePanel.tsx` | 313 | Tiles, chart and detail of one resource. |
 | `home/RecentShelf.tsx` | 132 | The last finished files, with a picture where there is one. |
 | `home/Sheet.tsx` | 71 | A panel at the side of Home: what is changed in it is seen at once on the page behind, which goes on working. |
-| `home/store.ts` | 181 | Home as it is now, for whoever draws a part of it. |
+| `home/store.ts` | 185 | Home as it is now, for whoever draws a part of it. |
 | `home/tidy.ts` | 152 | The button that puts Home in order. |
 | `home/tools.ts` | 41 | Every tool as it is called on Home, in the groups of the dock. |
 | `home/VaultPanel.tsx` | 64 | Is the vault open, and for how long still. |
@@ -556,7 +556,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `laEngine.ts` | 955 | Living Art engine (/core, NVT integration). |
+| `laEngine.ts` | 956 | Living Art engine (/core, NVT integration). |
 | `laSettings.ts` | 94 | What was chosen for Living Art, kept in this window's storage. |
 | `laTypes.ts` | 132 | NEXUS PROJECT HOMING — Living Art type contracts. |
 | `laUtils.ts` | 408 | Living Art shared procedural utilities — seeded RNG, value noise, glow sprites, starfields and theme-aware backdrop painting. |
@@ -1277,4 +1277,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-757 files, 219,311 lines. Made from the code of version 1.0.0.76.
+757 files, 219,316 lines. Made from the code of version 1.0.0.76.
