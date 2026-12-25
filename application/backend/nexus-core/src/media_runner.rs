@@ -582,7 +582,7 @@ impl MediaDownloaderManager {
             }
         } else {
             let ext = extension_in_url(&item.media_url)
-                .unwrap_or_else(|| if is_image { "jpg".into() } else { "mp4".into() });
+                .unwrap_or_else(|| if is_image { "jpg".into() } else if item.media_type == "audio" { "mp3".into() } else { "mp4".into() });
             let already_sound = item.media_type == "audio" || !is_video_ext(&ext);
             JobSource::Direct {
                 url: item.media_url.clone(),
@@ -1100,6 +1100,7 @@ impl MediaDownloaderManager {
         };
 
         let cover = self.spawn_cover_from_web(id, &plan);
+        let stop = signal.watch();
         let out = match &plan.source {
             JobSource::Engine { .. } => {
                 match self.run_engine(id, &plan, signal.clone(), true).await {
@@ -1109,6 +1110,10 @@ impl MediaDownloaderManager {
             }
             JobSource::Direct { .. } => self.run_direct(id, &plan, signal).await,
         };
+        let out = match out {
+            Ok(path) if !plan.audio_only => self.smooth(id, path, stop).await,
+            other => other,
+        };
         if let Some(h) = cover {
             if out.is_err() {
                 h.abort();
@@ -1117,6 +1122,49 @@ impl MediaDownloaderManager {
             }
         }
         out.map(|p| (p, plan))
+    }
+
+    /// Whatever the site, a video is only ready when it plays without stumbling (smooth.rs).
+    async fn smooth(&self, id: &str, path: PathBuf, mut stop: tokio::sync::watch::Receiver<bool>) -> Result<PathBuf, JobError> {
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if !is_video_ext(&ext) {
+            return Ok(path);
+        }
+        self.set_live(id, |l| {
+            l.phase = "verifying".into();
+            l.detail = None;
+            l.speed_bps = None;
+            l.eta_secs = None;
+        });
+        let Some(t) = crate::smooth::look(&path).await else { return Ok(path) };
+        self.set_live(id, |l| {
+            l.phase = "smoothing".into();
+            l.progress_pct = 0.0;
+        });
+        match crate::smooth::make(&path, &t, &mut stop, |p| self.set_live(id, |l| l.progress_pct = p)).await {
+            Ok(new) => {
+                self.logger.info("media", &format!("Made smooth: {} {}", t.format.as_deref().unwrap_or("H.264"), if t.pace.is_some() { "with uneven pictures" } else { "" }));
+                // The Download Manager knows the same file.
+                let (size, sum) = (std::fs::metadata(&new).map(|m| m.len()).unwrap_or(0), crate::media_engine::sha256_file(&new).ok());
+                let _ = self.db.with_conn(|c| {
+                    c.execute(
+                        "UPDATE downloads SET final_path = ?1, filename = ?2, total_bytes = ?3, downloaded_bytes = ?3, sha256 = ?4 WHERE final_path = ?5 AND status = 'completed'",
+                        params![new.to_string_lossy(), new.file_name().map(|n| n.to_string_lossy().into_owned()), size as i64, sum, path.to_string_lossy()],
+                    )?;
+                    Ok(())
+                });
+                Ok(new)
+            }
+            Err(_) if *stop.borrow() => {
+                let _ = std::fs::remove_file(&path);
+                Err(JobError::Cancelled)
+            }
+            // It could not be done: the video as the site gave it is better than none.
+            Err(e) => {
+                self.logger.warn("media", &format!("Kept as it came: {}", e.said()));
+                Ok(path)
+            }
+        }
     }
 
     async fn settle(&self, id: &str, result: Result<(PathBuf, JobPlan), JobError>) {

@@ -239,7 +239,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/Library.tsx` | 227 | The last things saved, in one row, under an empty link field. |
 | `media/LinkStage.tsx` | 340 | Media Downloader: the link field, Paste, and the stage that recognises the platform. |
 | `media/mediaStore.ts` | 181 | What the Media Downloader knows. |
-| `media/model.ts` | 267 | Media Downloader helpers: names of formats and qualities, the last choice, and errors of sites in plain words. |
+| `media/model.ts` | 268 | Media Downloader helpers: names of formats and qualities, the last choice, and errors of sites in plain words. |
 | `media/PlaylistPicker.tsx` | 132 | Every item of a playlist, or every picture of a page. |
 | `media/QueuePanel.tsx` | 211 | The ring of a download in the colour of where it comes from. |
 | `media/ResultCard.tsx` | 443 | Media Downloader: what was found at a link, with the choice of format and quality. |
@@ -365,7 +365,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `LiveChart.tsx` | 690 | Live chart of one or more measurements over time. |
 | `MediaTransport.tsx` | 327 | MediaTransport — custom video/audio playback controls wired to the real HTMLMediaElement state (no simulated playback, no fake buffering). |
 | `Moment.tsx` | 140 | The moment when something ends: a small stage at the bottom of the window shows the file itself and what was done to it, in depth; a spark, a check, and it is drawn up into the island, which swallows it. |
-| `MomentScenes.tsx` | 48 | The twelve scenes of Moment.tsx, one for each kind of work: the file itself, as a thing with a front, a back and a thickness, and what was done to it. |
+| `MomentScenes.tsx` | 49 | The twelve scenes of Moment.tsx, one for each kind of work: the file itself, as a thing with a front, a back and a thickness, and what was done to it. |
 | `motionKit.tsx` | 215 | Small shared helpers for motion: sizes that follow content, visibility, springs. |
 | `NextSteps.tsx` | 38 | What to do next with a finished file: a few buttons under the newest one, and the same in every "more" menu. |
 | `NexusSlider.tsx` | 381 | NexusSlider () — the shared continuous-slider architecture. |
@@ -413,7 +413,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `activity.ts` | 186 | One thing NEXUS is working on, whatever module started it. |
+| `activity.ts` | 187 | One thing NEXUS is working on, whatever module started it. |
 | `activityLook.ts` | 17 | Second line of a row: what is happening, how fast, how long still. |
 | `focus.ts` | 119 | The study timer: work, a break, work again. |
 | `graphics.ts` | 71 | Which graphics card the app talks about. |
@@ -456,7 +456,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media-stage.css` | 88 | Media Downloader: the stage with the link, the shelf of cards, and the cover while its file arrives. |
 | `media.css` | 444 | Media Downloader. |
 | `micro.css` | 201 | Small answers of the interface, the same on every page and in every theme. |
-| `moment.css` | 169 | the moment when something ends (components/Moment.tsx) |
+| `moment.css` | 179 | the moment when something ends (components/Moment.tsx) |
 | `moves.css` | 207 | Every thing that comes into view does it in its own way. |
 | `order.css` | 114 | System Cleaner › Tidy and Rename (modules/cleaner/TidyTab.tsx, RenameTab.tsx, Places.tsx). |
 | `pages.css` | 569 | Rows in a box: Settings, Temp Mail, Temp Number, NEXUS LIVE, NEXUS AI |
@@ -516,7 +516,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `choices.ts` | 44 | Groups of choices (`role="radiogroup"`) under the keyboard, as in every Mac and Windows app: Tab goes into the group once, on the one that is chosen, and the arrows go from one to the next. |
 | `copied.ts` | 26 | The button that copied something says so itself, in every tool: its icon turns into a check for a moment. |
 | `deeds.ts` | 74 | Things one can do, each a part of some tool: found with Ctrl+K by what somebody would call them, in English and in Italian ("firmare un pdf", "togli lo sfondo", "spegni il computer quando hai finito"). |
-| `finish.ts` | 91 | Something has really ended: a download, a conversion, a clean-up, a countdown. |
+| `finish.ts` | 96 | Something has really ended: a download, a conversion, a clean-up, a countdown. |
 | `given.ts` | 57 | Files that are on this computer already: given from outside the window (right click › Send to, copied in Explorer) or made by another tool. |
 | `handoff.ts` | 51 | Passes files or a link from one page to another inside the window, so a file dropped on Home is already loaded when the Converter opens. |
 | `hardware.ts` | 87 | Names the way people say them: "Intel(R) Core(TM) i7-12700K CPU @ 3.60GHz" is an Intel Core i7-12700K. |
@@ -540,7 +540,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `restart.ts` | 23 | NEXUS closes and opens again by itself. |
 | `reveal.ts` | 45 | Changes the look of the whole window: the new one opens as a circle from the place that was clicked. |
 | `sea.ts` | 31 | The sea details: a compass while something is looked for, water that rises while something is made, a small boat on the way there, a flag where it lands. |
-| `settledMoment.ts` | 24 | A job of the engine that has ended (state/activity.ts), as a moment to look at. |
+| `settledMoment.ts` | 32 | A job of the engine that has ended (state/activity.ts), as a moment to look at. |
 | `smooth.ts` | 95 | Is NEXUS smooth on this computer? |
 | `sparks.ts` | 117 | Small light, drawn on a canvas: the sparks of a finished job, and the fireworks of a day that has come. |
 | `speak.ts` | 79 | Reads a text aloud with the voices of this computer. |
@@ -667,16 +667,16 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `inspect/text.rs` | 324 | Text, web pages, drawings and code: how it is written, who says to have written it, and what cannot be seen in it. |
 | `inspect/tiff.rs` | 445 | Takes fields out of a block of camera data (EXIF, or a TIFF and the raw photos made like one) without moving anything else: the entry disappears from its list and its bytes become zeros. |
 | `inspect/xmp.rs` | 359 | XMP: the sheet of paper that programs keep inside pictures, PDFs and films. |
-| `lib.rs` | 3675 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
+| `lib.rs` | 3676 | The engine as one object (`NexusEngine`): it starts every part and answers every command of the page in `dispatch`. |
 | `live_record.rs` | 682 | NEXUS LIVE, with FFmpeg: a channel filmed now or when a programme begins, as it comes and without encoding it again; and a channel handed to the page in the one form every browser plays, when its own  |
 | `live.rs` | 2952 | NEXUS LIVE — Part B. |
 | `logging.rs` | 122 | Logs of the engine, with passwords, keys and recovery keys removed before writing. |
 | `many.rs` | 442 | One file over several connections. |
 | `media_engine.rs` | 696 | the tools behind the Media Downloader, managed in one place. |
 | `media_extras.rs` | 373 | Media Downloader, what can be asked beside the quality: only a piece of a video, its subtitles, one file for each chapter. |
-| `media_jobs.rs` | 1095 | job control and format facts for the Media Downloader. |
-| `media_runner.rs` | 2232 | lifecycle of a media download: queue, run, cancel, retry, library. |
-| `media.rs` | 3370 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
+| `media_jobs.rs` | 1100 | job control and format facts for the Media Downloader. |
+| `media_runner.rs` | 2280 | lifecycle of a media download: queue, run, cancel, retry, library. |
+| `media.rs` | 3420 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
 | `names.rs` | 120 | Names of files that come from outside: an address, a server, a mail, a title. |
 | `nearby.rs` | 426 | Files handed to a phone, or to any device, on the same Wi-Fi, and taken from it. |
 | `netspeed/tests.rs` | 97 |  |
@@ -723,6 +723,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `security.rs` | 1044 | NEXUS Security › Lock: files and folders sealed with a password (and, if you want, a key file) into one `.nxsafe` file. |
 | `services.rs` | 485 | Your own AI services for NEXUS AI ("My AIs"): any OpenAI-compatible API — NVIDIA, OpenRouter, Groq, Mistral, OpenAI, Gemini, xAI, DeepSeek, Together, Ollama or a custom address. |
 | `settings.rs` | 806 | Settings: the saved choices of the user, with their limits checked. |
+| `smooth.rs` | 222 | A video that has been downloaded is looked at before anybody is told that it is ready. |
 | `sponsorblock.rs` | 192 | User-controlled yt-dlp chapter marking or removal, restricted to YouTube video jobs. |
 | `study/ask.rs` | 172 | What NEXUS asks a model for Study, and what of its answers is kept: only what is in the notes. |
 | `study/memory.rs` | 93 | When a question comes back: FSRS-6, the open method (MIT, Open Spaced Repetition) that Anki uses too, with its published numbers. |
@@ -828,7 +829,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `look.mjs` | 16 | Pages with made-up data. |
 | `looks.mjs` | 11 | The parts of the pages that begin with a file or a password, photographed with the real engine behind them (ui.mjs does the rest of the pages with the demo): an archive from inside, a form to fill in, |
 | `media_anim.mjs` | 10 | What the stage does, frame by frame, when the address of a platform is typed. |
-| `media_api.mjs` | 65 | engine job through the throttled server |
+| `media_api.mjs` | 69 | engine job through the throttled server |
 | `media_build.mjs` | 20 | The cover under frosted glass while a download runs, with made-up numbers: does it follow them, and leave the page as it was? |
 | `media_extras.mjs` | 48 | Change the real host preference without contacting YouTube or SponsorBlock. |
 | `media_real.mjs` | 62 | Helper of the tests |
@@ -848,7 +849,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `monkey.mjs` | 55 | Opens every page and presses every button, tab and menu that is there, one after the other. |
 | `moves_vault.mjs` | 3 | The movements of the vault, on the real engine (qa/moves.mjs does the others on the demo). |
-| `moves.mjs` | 66 | The movements with a name (t-…): counted in the code, and seen really happening. |
+| `moves.mjs` | 75 | The movements with a name (t-…): counted in the code, and seen really happening. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
 | `myai.mjs` | 133 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
 | `next.mjs` | 54 | What to do next with a file, the search that understands, the sea details and the small answers. |
@@ -931,7 +932,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ci/apt.sh` | 15 | Installs packages on GitHub's computers: bash scripts/ci/apt.sh name name… A mirror that stops answering once held a release for three quarters of an hour. |
 | `ci/browser_e2e.sh` | 302 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
 | `ci/changed.sh` | 59 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
-| `ci/mkfixtures.sh` | 176 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
+| `ci/mkfixtures.sh` | 181 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 105 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
 | `ci/qa_copy.sh` | 13 | Copies qa/ to .run/qa with the paths of this machine, and prints where it is. |
 | `ci/report.sh` | 23 | report.sh <folder> <running/green/red>: puts the folder on the branch ci-reports, where ./nexus wait reads it with git alone. |
@@ -1114,7 +1115,7 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 | `media_engine_status` | `modules/media/mediaStore.ts` |
 | `media_install_engine` | `modules/media/mediaStore.ts` |
 | `media_activity` | `modules/media/mediaStore.ts` |
-| `media_history` | `modules/media/mediaStore.ts`, `modules/Transfers.tsx` |
+| `media_history` | `modules/media/mediaStore.ts`, `modules/Transfers.tsx`, `utils/settledMoment.ts` |
 | `media_cancel` | `modules/media/mediaStore.ts`, `state/activity.ts` |
 | `media_retry` | `modules/media/mediaStore.ts` |
 | `media_remove` | `modules/media/mediaStore.ts` |
@@ -1274,4 +1275,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-754 files, 218,686 lines. Made from the code of version 1.0.0.74.
+755 files, 219,056 lines. Made from the code of version 1.0.0.75.

@@ -4,7 +4,16 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.74 (attuale)
+## 1.0.0.75 (attuale)
+
+Media Downloader corretto, su ogni sito.
+
+- **I video non vanno più a scatti.** TikTok e altri siti danno spesso la versione migliore in HEVC, VP9 o AV1, o con fotogrammi a ritmo irregolare, e NEXUS la salvava senza guardarla. Adesso ogni video scaricato viene controllato: se serve diventa H.264 con un fotogramma a ogni battito, con la scheda grafica quando c'è, e l'audio AAC o MP3 resta lo stesso. Nella coda si legge "Making it play smoothly". Un video già buono non viene toccato, nemmeno di un byte. Restano com'erano gli HDR, i film oltre i 20 minuti e quelli lunghi e grandi.
+- **Alla fine compare il sito giusto.** Ogni video finiva su uno schermo rosso con il triangolo, che sembrava YouTube. Ora TikTok, Instagram, Facebook, X e YouTube hanno il loro logo, i loro colori e la forma del loro schermo; gli altri siti hanno una freccia, e l'audio una nota.
+- **I TikTok di sole foto** si salvano come foto, con la loro musica. Prima uscivano come un video senza immagini.
+- Prove nuove: video HEVC e irregolari scaricati per intero (`media_api`), il logo di ogni sito (`moves`), i casi del motore (`smooth.rs`).
+
+## 1.0.0.74
 
 Solo movimento. Nessuna funzione cambiata: **193 animazioni e transizioni nuove**, ognuna con il suo nome e il suo carattere. Muovono solo quello che la scheda grafica sposta da sola, partono una volta e poi stanno ferme. Con le animazioni spente non ne parte nessuna.
 

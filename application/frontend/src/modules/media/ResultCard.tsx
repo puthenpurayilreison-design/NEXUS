@@ -250,7 +250,7 @@ export const ResultCard = React.forwardRef<
             <CoverBuild
               pct={starting && state.step !== 'busy' ? null : state.pct}
               done={state.step === 'done'}
-              joining={known.some((e) => ['merging', 'extracting_audio', 'tagging', 'finalizing', 'verifying'].includes(e.phase ?? ''))}
+              joining={known.some((e) => ['merging', 'extracting_audio', 'tagging', 'finalizing', 'verifying', 'smoothing'].includes(e.phase ?? ''))}
             />
           )}
           {meta.duration_secs ? <span className="md-art-time">{formatClock(meta.duration_secs)}</span> : null}

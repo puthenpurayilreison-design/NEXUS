@@ -103,7 +103,7 @@ impl NexusEngine {
             let waiting = e.status == "queued";
             let phase = e.phase.clone().unwrap_or_default();
             let measured =
-                matches!(phase.as_str(), "downloading" | "paused") && e.total_bytes.is_some();
+                (matches!(phase.as_str(), "downloading" | "paused") && e.total_bytes.is_some()) || (phase == "smoothing" && e.progress_pct > 0.0);
             out.push(ActivityItem {
                 id: e.id,
                 module: "media",

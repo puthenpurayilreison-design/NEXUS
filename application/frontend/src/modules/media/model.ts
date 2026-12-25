@@ -134,6 +134,7 @@ export function entryKind(e: MediaHistoryEntry): Mode {
 /** Percent of the file that is here, or `null` while nothing measures it. */
 export function measured(e: MediaHistoryEntry): number | null {
   const phase = e.phase ?? '';
+  if (phase === 'smoothing') return e.progress_pct || null;
   return (phase === 'downloading' || phase === 'paused') && e.total_bytes ? (e.progress_pct ?? 0) : null;
 }
 

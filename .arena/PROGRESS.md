@@ -7,9 +7,11 @@ La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** nessuno, se la 1.0.0.74 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.74, branch `claude-1.0.0.74`.
+- **Adesso:** nessuno, se la 1.0.0.75 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.75, branch `claude-1.0.0.75`.
 
 ## Dove siamo
+
+- **1.0.0.75 (Claude), branch `claude-1.0.0.75`, parte dalla 1.0.0.74.** Richiesta di Reison: i TikTok scaricati andavano a scatti in VLC e alla fine compariva il logo di YouTube. `smooth.rs` guarda ogni video scaricato e lo rifà in H.264 se serve; `settledMoment.ts` + `MomentScenes.tsx` mostrano il sito giusto; `tiktok_photos` in `media.rs`. TikTok da qui non si raggiunge: provato con video finti uguali per formato, non con un TikTok vero.
 
 - **1.0.0.74 (Claude), branch `claude-1.0.0.74`, parte dalla 1.0.0.73.** Richiesta di Reison: solo animazioni e transizioni, almeno cento nuove. Sono 193, nome `t-…`.
   - Dove: `styles/moves.css` (tutta l'app, in uno strato `@layer moves`: un'animazione scritta altrove vince sempre), `styles/vault-door.css` + `vault/Doors.tsx` (portello), `styles/documents.css` + `DocumentView.tsx`, `styles/moment.css` + `MomentScenes.tsx` (fine lavoro), `utils/arrivals.ts` (entrata di ogni strumento), `HomeGrid.tsx` (widget in mano).

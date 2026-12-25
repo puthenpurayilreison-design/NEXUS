@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import type { Finish, FinishKind } from '../utils/finish';
+import { SUPPLIED_PLATFORM_LOGOS } from '../utils/platformDetect';
 
 type V = React.CSSProperties & Record<`--${string}`, string | number>;
 const many = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
@@ -21,8 +22,8 @@ const Card: React.FC<{ label: string; back?: string; name?: string; tone?: boole
 const SCENES: Record<FinishKind, (f: Finish) => React.ReactNode> = {
   // It falls out of the light onto a plate of water, which gives way.
   download: (f) => <><i className="ms-beam" />{many(3).map((i) => <i key={i} className="ms-ripple" style={{ '--n': i } as V} />)}<Card name="ms-fall" label={endingOf(f, 'FILE')} tone /></>,
-  // A strip of film runs through and stops at the right picture.
-  video: () => <><div className="ms-reel"><div className="ms-strip">{many(7).map((i) => <span key={i} style={{ '--n': i } as V} />)}</div></div><div className="ms-screen"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z" /></svg></div></>,
+  // A strip of film runs through and stops at the right picture: a screen of the shape of its site, with the logo of its site.
+  video: (f) => <><div className="ms-reel"><div className="ms-strip">{many(7).map((i) => <span key={i} style={{ '--n': i } as V} />)}</div></div><div className="ms-screen" data-site={f.site ?? 'other'}>{f.site ? <img src={SUPPLIED_PLATFORM_LOGOS[f.site].assetPath} alt="" draggable={false} data-testid="moment-logo" data-platform={f.site} /> : <svg viewBox="0 0 24 24"><path d={f.sound ? 'M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 9 17.5zm10-2a2.5 2.5 0 1 1-2.5-2.5 2.5 2.5 0 0 1 2.5 2.5z' : 'M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14'} className="ms-line" /></svg>}</div></>,
   // It turns in the air while a hoop goes over it: another format on the other side.
   convert: (f) => <><i className="ms-hoop ms-hoop-far" /><Card name="ms-turn" label={f.from ?? 'OLD'} back={f.to ?? 'NEW'} /><i className="ms-hoop ms-hoop-near" /></>,
   // Two plates, three blows, as far as it really became smaller.

@@ -146,6 +146,11 @@ impl CancelSignal {
         }
     }
 
+    /// The same signal, for the tools that watch it themselves.
+    pub fn watch(&self) -> watch::Receiver<bool> {
+        self.0.clone()
+    }
+
     pub fn is_cancelled(&self) -> bool {
         *self.0.borrow()
     }

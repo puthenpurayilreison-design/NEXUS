@@ -105,6 +105,11 @@ ffmpeg -y -loglevel error -f lavfi -i testsrc2=s=1280x720:d=12:r=30 -f lavfi -i 
 ffmpeg -y -loglevel error -i site/clip720.mp4 -vf scale=640:360 -c:v libx264 -pix_fmt yuv420p -c:a aac site/clip360.mp4
 ffmpeg -y -loglevel error -f lavfi -i testsrc2=s=1920x804:d=12:r=30 -f lavfi -i sine=f=550:d=12 \
   -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest site/scope1080.mp4
+# Tall videos as TikTok and the others really send them: HEVC at 60 pictures a second, and one whose pictures come unevenly.
+ffmpeg -y -loglevel error -f lavfi -i testsrc2=s=1080x1920:d=6:r=60 -f lavfi -i sine=f=440:d=6 \
+  -c:v libx265 -preset ultrafast -x265-params log-level=none -pix_fmt yuv420p -tag:v hvc1 -c:a aac -shortest site/tall_hevc.mp4
+ffmpeg -y -loglevel error -f lavfi -i testsrc2=s=576x1024:d=6:r=30 -f lavfi -i sine=f=440:d=6 -vf "select='gte(mod(n,11),2)'" -fps_mode vfr \
+  -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest site/tall_uneven.mp4
 cp site/clip720.mp4 "site/Il mio video è qui.mp4"
 ffmpeg -y -loglevel error -f lavfi -i sine=f=330:d=20 -c:a libmp3lame -metadata title="Canzone base" -metadata artist="Demo" site/canzone.mp3
 ffmpeg -y -loglevel error -f lavfi -i testsrc2=s=640x360:d=3 -frames:v 1 site/cover.jpg

@@ -174,6 +174,7 @@ const PHASE: Record<string, string> = {
   tagging: 'Adding title and cover',
   finalizing: 'Finishing',
   verifying: 'Checking the file',
+  smoothing: 'Making it play smoothly',
   converting: 'Converting',
   compressing: 'Compressing',
   scanning: 'Scanning',

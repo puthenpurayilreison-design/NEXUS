@@ -2,6 +2,8 @@
  * Something has really ended: a download, a conversion, a clean-up, a countdown. One place says it for every
  * tool, and components/Moment.tsx draws it. Nothing is announced before the engine has answered.
  */
+import type { SupportedPlatformLogoId } from './platformDetect';
+
 export type FinishKind = 'video' | 'download' | 'convert' | 'compress' | 'pdf' | 'lock' | 'open' | 'send' | 'clean' | 'image' | 'keep' | 'many';
 export interface Finish {
   kind: FinishKind;
@@ -12,6 +14,9 @@ export interface Finish {
   to?: string;
   /** How much smaller, from 0 to 1: the block is pressed that far. */
   share?: number;
+  /** Where the video comes from: its own logo and colours, and a screen of its own shape. */
+  site?: SupportedPlatformLogoId;
+  sound?: boolean;
 }
 export interface BigFinish { title: string; text: string; open?: () => void }
 
@@ -82,7 +87,7 @@ export function endOf(cmd: string, answer: unknown, args: Record<string, unknown
 export const sizeText = size;
 
 const SHOWS: Finish[] = [
-  { kind: 'video', title: 'Ready to play', text: 'Made up, to look at' }, { kind: 'compress', title: '62% smaller', text: 'Made up, to look at', share: 0.62 }, { kind: 'convert', title: 'It is a JPG now', text: 'Made up, to look at', from: 'PNG', to: 'JPG' }, { kind: 'download', title: 'Download finished', text: 'Made up, to look at' },
+  { kind: 'video', title: 'Ready to play', text: 'Made up, to look at', site: 'tiktok' }, { kind: 'compress', title: '62% smaller', text: 'Made up, to look at', share: 0.62 }, { kind: 'convert', title: 'It is a JPG now', text: 'Made up, to look at', from: 'PNG', to: 'JPG' }, { kind: 'download', title: 'Download finished', text: 'Made up, to look at' },
   { kind: 'pdf', title: 'PDF ready', text: 'Made up, to look at' }, { kind: 'lock', title: 'Locked', text: 'Made up, to look at' }, { kind: 'clean', title: '1.4 GB freed', text: 'Made up, to look at' }, { kind: 'send', title: 'Your link is ready', text: 'Made up, to look at' }, { kind: 'image', title: 'Background removed', text: 'Made up, to look at' }, { kind: 'keep', title: 'In your vault', text: 'Made up, to look at' }, { kind: 'open', title: 'Open again', text: 'Made up, to look at' },
 ];
 let nth = 0;

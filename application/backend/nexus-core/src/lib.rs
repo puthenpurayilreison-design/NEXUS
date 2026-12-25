@@ -68,6 +68,7 @@ pub mod screens;
 pub mod security;
 pub mod services;
 pub mod settings;
+mod smooth;
 mod sponsorblock;
 pub mod tempmail;
 pub mod tempnumber;

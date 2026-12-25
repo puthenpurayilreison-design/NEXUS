@@ -89,7 +89,7 @@ const Small: React.FC<{ f: Finish }> = ({ f }) => {
     };
   }, []);
   return (
-    <div className="mo" data-kind={f.kind} ref={root} data-testid="moment" aria-hidden="true">
+    <div className="mo" data-kind={f.kind} data-site={f.kind === 'video' ? f.site ?? 'other' : undefined} ref={root} data-testid="moment" aria-hidden="true">
       <div className="mo-fly">
         <canvas ref={canvas} />
         <i className="mo-wave" /><i className="mo-wave mo-wave-2" />

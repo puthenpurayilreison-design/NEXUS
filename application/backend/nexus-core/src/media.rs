@@ -786,6 +786,41 @@ impl PlatformAdapter for YouTubeAdapter {
     }
 }
 
+/// A post of photos: `play` is only its music there, and used to be saved as a video without a picture.
+fn tiktok_photos(data: &serde_json::Value, source: &Url, title: &str, author: Option<String>, cover: Option<String>) -> Option<MediaMetadata> {
+    let link = |v: &serde_json::Value| v.as_str().filter(|s| s.starts_with("http")).map(String::from);
+    let item = |index: usize, ext: &str, kind: &str, url: String, thumb: Option<String>| MediaCollectionItem {
+        index,
+        title: format!("TikTok {index:03}.{ext}"),
+        media_url: url,
+        media_type: kind.into(),
+        thumbnail_url: thumb,
+        author: author.clone(),
+        duration_secs: None,
+        requires_ytdlp: false,
+    };
+    let mut items: Vec<_> = data.get("images")?.as_array()?.iter().filter_map(link).enumerate().map(|(i, u)| item(i + 1, "jpg", "image", u.clone(), Some(u))).collect();
+    if items.is_empty() {
+        return None;
+    }
+    if let Some(sound) = data.get("music").and_then(link) {
+        items.push(item(items.len() + 1, "mp3", "audio", sound, None));
+    }
+    Some(MediaMetadata {
+        platform: "TikTok".into(),
+        source_url: source.to_string(),
+        title: title.into(),
+        thumbnail_url: cover.or_else(|| items[0].thumbnail_url.clone()),
+        author,
+        is_playlist: true,
+        collection_total: Some(items.len()),
+        collection_items: items,
+        formats: vec![MediaFormatOption { id: "gallery-original".into(), quality: "Original".into(), ..Default::default() }],
+        ytdlp_available: true,
+        ..Default::default()
+    })
+}
+
 async fn inspect_tiktok_public_api(
     source_url: &Url,
     client: &reqwest::Client,
@@ -842,6 +877,10 @@ async fn inspect_tiktok_public_api(
         .or_else(|| data.get("cover"))
         .and_then(|v| v.as_str())
         .map(String::from);
+
+    if let Some(album) = tiktok_photos(data, source_url, &title, author.clone(), thumbnail_url.clone()) {
+        return Ok(album);
+    }
 
     let mut formats = Vec::new();
     if let Some(hd_url) = data
@@ -2833,6 +2872,17 @@ impl MediaDownloaderManager {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn a_tiktok_of_photos_is_photos_and_a_video_is_not() {
+        let u = Url::parse("https://www.tiktok.com/@u/photo/1").unwrap();
+        let v = serde_json::json!({ "play": "https://a.example/m.mp3", "music": "https://a.example/m.mp3", "images": ["https://a.example/1.jpeg", "https://a.example/2.jpeg"] });
+        let m = tiktok_photos(&v, &u, "Two photos", None, None).unwrap();
+        assert_eq!(m.collection_items.iter().map(|i| i.media_type.as_str()).collect::<Vec<_>>(), ["image", "image", "audio"]);
+        assert!(m.formats.iter().all(|f| f.id == "gallery-original"));
+        assert!(tiktok_photos(&serde_json::json!({ "play": "https://a.example/v.mp4", "images": [] }), &u, "", None, None).is_none());
+        assert!(tiktok_photos(&serde_json::json!({ "play": "https://a.example/v.mp4" }), &u, "", None, None).is_none());
+    }
 
     #[test]
     fn r20_secondary_platforms_detection_is_spoof_resistant() {

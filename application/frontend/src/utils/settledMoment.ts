@@ -1,13 +1,21 @@
 /** A job of the engine that has ended (state/activity.ts), as a moment to look at. */
 import { nexusRpc } from '../api/client';
 import type { SettledItem } from '../state/activity';
-import type { CompressionJob } from '../types/nexus';
+import type { CompressionJob, MediaHistoryEntry } from '../types/nexus';
+import { detectMediaPlatform, SUPPLIED_PLATFORM_LOGOS, type SupportedPlatformLogoId } from './platformDetect';
 import { finish, finishesOn, sizeText } from './finish';
 
 export async function tellMoment(s: SettledItem): Promise<void> {
   if (s.status !== 'completed' || !finishesOn()) return;
   const name = s.title;
-  if (s.module === 'media') return finish({ kind: 'video', title: 'Ready to play', text: name });
+  if (s.module === 'media') {
+    const e = await nexusRpc<MediaHistoryEntry[]>('media_history', { limit: 60 }).then((l) => l.find((x) => x.id === s.id), () => undefined);
+    const by = e?.platform.toLowerCase().split(/[^a-z]/)[0] ?? '';
+    const site = by === 'twitter' ? 'x' : by in SUPPLIED_PLATFORM_LOGOS ? (by as SupportedPlatformLogoId) : e ? detectMediaPlatform(e.source_url) ?? undefined : undefined;
+    // A photo is not something to play.
+    const file = e?.output_path ?? '', sound = /\.(mp3|m4a|wav|flac|ogg|opus|aac)$/i.test(file), picture = /\.(jpe?g|png|webp|gif|avif|heic)$/i.test(file);
+    return finish({ kind: 'video', title: picture ? 'Saved' : sound ? 'Ready to listen' : 'Ready to play', text: name, site, sound });
+  }
   if (s.module === 'downloads') return finish({ kind: 'download', title: 'Download finished', text: name });
   // Its own page shows the link itself, with its code: two celebrations would stand in each other’s way.
   if (s.module === 'transfers') return window.location.hash.startsWith('#transfers') ? undefined : finish({ kind: 'send', title: 'Your link is ready', text: name });
