@@ -25,7 +25,7 @@ const probe = () => {
 for (const sc of scenes) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); // Windows: animation effects off
   const p = await ctx.newPage(); const err = []; p.on('pageerror', (e) => err.push(e.message));
-  await p.addInitScript((s) => localStorage.setItem('nexus.livingart.v1', JSON.stringify({ enabled: true, scene: s, size: 'medium', side: 'right', intensity: 'balanced', quality: 'auto', autoEvolve: true })), sc);
+  await p.addInitScript((s) => localStorage.setItem('nexus.livingart.v1', JSON.stringify({ enabled: true, scene: s, intensity: 'balanced', quality: 'auto', autoEvolve: true })), sc);
   await p.goto(`${BASE}/?l${sc}#nvt-debug`); await p.waitForSelector('[data-testid="living-art-stage"]'); await p.waitForTimeout(4500);
   const dbg = () => p.evaluate(() => { const d = window.__NEXUS_LA_DEBUG; return d ? { state: d.state, r: d.renderer, frames: d.frames, gl: d.glStatus, tier: d.tier, err: d.frameErrors } : null; });
   const a = await dbg(); await p.waitForTimeout(2500); const z = await dbg();
@@ -57,7 +57,7 @@ for (const sc of scenes) {
 }
 { // the switch in NEXUS is the one that stops it
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage();
-  await p.addInitScript(() => localStorage.setItem('nexus.livingart.v1', JSON.stringify({ enabled: true, scene: 'moon', size: 'medium', side: 'right', intensity: 'balanced', quality: 'auto', autoEvolve: true, reducedMotion: true })));
+  await p.addInitScript(() => localStorage.setItem('nexus.livingart.v1', JSON.stringify({ enabled: true, scene: 'moon', intensity: 'balanced', quality: 'auto', autoEvolve: true, reducedMotion: true })));
   await p.goto(`${BASE}/?still`); await p.waitForSelector('[data-testid="living-art-stage"][data-shown]'); await p.waitForTimeout(3500);
   const a = await p.evaluate(() => window.__NEXUS_LA_DEBUG); await p.waitForTimeout(1500); const z = await p.evaluate(() => window.__NEXUS_LA_DEBUG);
   is(z.state === 'paused-motion' && z.frames === a.frames, 'Still picture: it stands still', z.renderer); await p.locator('[data-testid="living-art-stage"]').screenshot({ path: 'living/still.png' }); await ctx.close();

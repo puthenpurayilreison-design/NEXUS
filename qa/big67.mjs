@@ -7,7 +7,7 @@ await rpc('settings_reset'); await setTheme('glassmorphism', 'dark'); const b = 
 for (const id of (process.argv[2] ?? 'wolf,blackhole,clockwork').split(',')) {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const p = await ctx.newPage(); const err = [];
   p.on('pageerror', (e) => err.push(e.message)); p.on('console', (m) => { if (/Living Art: this|3D picture|shader error|not valid/i.test(m.text())) err.push(m.text().slice(0, 300)); });
-  await p.addInitScript((s) => localStorage.setItem('nexus.livingart.v1', JSON.stringify({ enabled: true, scene: s, size: 'medium', side: 'right', quality: 'medium', autoEvolve: true })), id);
+  await p.addInitScript((s) => localStorage.setItem('nexus.livingart.v1', JSON.stringify({ enabled: true, scene: s, quality: 'medium', autoEvolve: true })), id);
   await p.goto(`${BASE}/?${id}#home`); await p.waitForSelector('[data-testid="living-art-stage"][data-shown]', { timeout: 60000 }); await p.waitForTimeout(id === 'wolf' ? 14000 : 5000);
   const dbg = () => p.evaluate(() => { const d = window.__NEXUS_LA_DEBUG; return { s: d.scene, r: d.renderer, st: d.state, f: d.frames, e: d.frameErrors }; });
   const d = await dbg(); is(d.r === 'nvt3d' && d.s === id && d.st === 'running' && !d.e, `${id}: 3D on Home`, JSON.stringify(d)); await shot(p, `${id}-home`);

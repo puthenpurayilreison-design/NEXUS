@@ -6,7 +6,6 @@ import { Boxes, Copy, CornerUpRight, LayoutGrid, SlidersHorizontal, Sparkles, Sq
 import type { AppSettings, ModuleId } from '../types/nexus';
 import { nexusRpc } from '../api/client';
 import { GlassButton } from '../components/GlassUI';
-import { useLaSettings } from '../livingArt/laSettings';
 import { useActivity } from '../state/activity';
 import { onOverview, useOverview, useReading } from '../state/overview';
 import { ActivityPanel } from './home/ActivityPanel';
@@ -14,7 +13,6 @@ import { IntakeBar } from './home/IntakeBar';
 import { Launchpad } from './home/Launchpad';
 import { PointMenu, type MenuAction } from '../components/ActionMenu';
 import { isMotionDisabled } from '../utils/motion';
-import { Backdrop } from './home/Backdrop';
 import { Bar } from './home/Bar';
 import { lookOf, newId, type HomePage } from './home/board';
 import { Gallery } from './home/Gallery';
@@ -23,9 +21,8 @@ import { Inspector, PageSheet } from './home/Inspector';
 import { SheetLeft } from './home/Sheet';
 import { kindOf } from './home/kinds';
 import { Pages } from './home/Pages';
-import { change, changePage, homeNow, loadHome, pageNow, redo, tellHome, undo, useHomeStore } from './home/store';
+import { change, changePage, homeNow, loadHome, orderOwed, pageNow, redo, tellHome, undo, useHomeStore } from './home/store';
 import type { Way } from './home/tidy';
-import { NexusCore } from './home/NexusCore';
 import { PerformancePanel } from './home/PerformancePanel';
 import { RecentShelf } from './home/RecentShelf';
 import { VaultPanel } from './home/VaultPanel';
@@ -63,18 +60,6 @@ const useSystem = () => {
   const { s: system, card, choose } = useCard(useReading()?.system ?? null);
   const metrics = useMemo(() => (system ? metricsOf(system) : []), [system]);
   return { system, metrics, card, choose };
-};
-
-const ArtBlock: React.FC = () => {
-  const { settings } = useShared(), { pointed, setPointed, setFocus } = useSeen();
-  const [la] = useLaSettings();
-  const { system, metrics } = useSystem();
-  if (!system) return null;
-  return (
-    <div className="home-duo-art" data-testid="home-duo-art" data-size={la.size}>
-      <NexusCore metrics={metrics} settings={settings} artOn={la.enabled} specs={system.specs} focus={pointed} onPoint={setPointed} onPick={setFocus} />
-    </div>
-  );
 };
 
 const TelemetryBlock: React.FC = () => {
@@ -130,7 +115,6 @@ const RecentBlock: React.FC = () => {
 };
 
 const BLOCKS: Record<string, React.ReactElement> = {
-  art: <ArtBlock />,
   telemetry: <TelemetryBlock />,
   downloads: <ActivityBlock />,
   vault: <VaultBlock />,
@@ -195,6 +179,7 @@ const Board: React.FC<{ page: HomePage; go: Props }> = ({ page, go }) => {
     grid.current?.organize(way);
     setOrdering(true);
   }, []);
+  useEffect(() => { if (orderOwed()) window.setTimeout(() => grid.current?.organize(page.way), 260); }, []);
   // The ways are offered for a while, then they go by themselves.
   useEffect(() => {
     window.clearTimeout(hide.current);
@@ -226,8 +211,8 @@ const Board: React.FC<{ page: HomePage; go: Props }> = ({ page, go }) => {
   const actions: MenuAction[] = asked && k ? [
     { id: 'edit', label: 'Options', icon: SquarePen, run: () => edit(asked.id) },
     ...k.sizes.map(([w, h], i) => ({ id: `size-${i}`, label: `${(k.sizes.length === 2 ? ['Small', 'Wide'] : ['Small', 'Medium', 'Large'])[i]} size`, icon: LayoutGrid, apart: i === 0, run: () => grid.current?.resize(asked.id, w, k.own ? 1 : h) })),
-    ...(k.own ? [] : [{ id: 'double', label: 'Duplicate', icon: Copy, apart: true, run: () => changePage((g) => ({ ...g, items: [...g.items, { ...asked, id: newId(), x: 0, y: Math.max(...g.items.map((i) => i.y + i.h)) }] })) }]),
-    ...home.pages.filter((p) => p.id !== page.id && !(k.own && p.items.some((i) => i.kind === asked.kind))).slice(0, 4).map((p, i) => ({ id: `to-${p.icon}`, label: `Move to “${p.name}”`, icon: CornerUpRight, apart: i === 0 && Boolean(k.own), run: () => change((h) => ({ ...h, pages: h.pages.map((v) => (v.id === page.id ? { ...v, items: v.items.filter((x) => x.id !== asked.id) } : v.id === p.id ? { ...v, items: [...v.items, { ...asked, x: 0, y: Math.max(0, ...v.items.map((x) => x.y + x.h)) }] } : v)) })) })),
+    ...(k.one ? [] : [{ id: 'double', label: 'Duplicate', icon: Copy, apart: true, run: () => changePage((g) => ({ ...g, items: [...g.items, { ...asked, id: newId(), x: 0, y: Math.max(...g.items.map((i) => i.y + i.h)) }] })) }]),
+    ...home.pages.filter((p) => p.id !== page.id && !(k.one && p.items.some((i) => i.kind === asked.kind))).slice(0, 4).map((p, i) => ({ id: `to-${p.icon}`, label: `Move to “${p.name}”`, icon: CornerUpRight, apart: i === 0 && Boolean(k.one), run: () => change((h) => ({ ...h, pages: h.pages.map((v) => (v.id === page.id ? { ...v, items: v.items.filter((x) => x.id !== asked.id) } : v.id === p.id ? { ...v, items: [...v.items, { ...asked, x: 0, y: Math.max(0, ...v.items.map((x) => x.y + x.h)) }] } : v)) })) })),
     { id: 'away', label: 'Take away', icon: Trash2, danger: true, apart: true, run: () => grid.current?.remove(asked.id) },
     { id: 'arrange', label: 'Customize Home', icon: SlidersHorizontal, apart: true, run: () => setEditing(true) },
   ] : [];
@@ -258,7 +243,6 @@ const Board: React.FC<{ page: HomePage; go: Props }> = ({ page, go }) => {
 
   return (
     <>
-      <Backdrop look={look} />
       <div className="home" data-gap={look.gap} data-over={look.back ? (look.back === 'photo' && look.photo && look.photo.light * (1 - look.veil / 100) > 150 ? 'light' : 'dark') : undefined}>
         <Head says={look.greeting} editing={editing} onOrder={() => order(page.way)} onArrange={() => setEditing(!editing)} />
         <Pages pages={home.pages} at={page.id} editing={editing} onNew={() => { setSheet(null); window.setTimeout(() => grid.current?.organize('best'), 80); }} />

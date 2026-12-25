@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { nexusRpc } from '../../api/client';
 import { COUNTS_CHANGED, type Count, type HomeWidget, type Shelf } from '../count/model';
 import { comingOf } from './coming';
-import { fromOld, item, page, STARTS, type HomePage, type HomeState, type Item, type Options } from './board';
+import { fromOld, item, page, STARTS, type HomePage, type HomeState, type Item, type Options, type Wall } from './board';
 
 interface Store {
   home: HomeState | null;
@@ -85,7 +85,7 @@ const step = (from: 'past' | 'future') => {
   if (!to || !now.home) return;
   // What was written in the meantime stays written: only the arrangement goes back.
   const words = new Map(now.home.pages.flatMap((p) => p.items).map((i) => [i.id, i.options]));
-  const back = { ...to, pages: to.pages.map((p) => ({ ...p, items: p.items.map((i) => (WRITTEN.has(i.kind) && words.has(i.id) ? { ...i, options: words.get(i.id)! } : i)) })) };
+  const back = { ...to, backs: now.home.backs, shelf: now.home.shelf, pages: to.pages.map((p) => ({ ...p, items: p.items.map((i) => (WRITTEN.has(i.kind) && words.has(i.id) ? { ...i, options: words.get(i.id)! } : i)) })) };
   if (from === 'past') {
     past = past.slice(0, -1);
     future = [...future, now.home];
@@ -109,6 +109,35 @@ export function changePage(make: (p: HomePage) => HomePage, quiet = false): void
     return next === p ? h : { ...h, pages: h.pages.map((v) => (v.id === p.id ? next : v)) };
   }, quiet);
 }
+/** The size of a widget wherever it lies; what is around it makes room by itself. */
+let owed = false;
+/** Something changed its size away from Home: when Home opens it closes the holes, once. */
+export const orderOwed = (): boolean => owed && ((owed = false), true);
+export const sizeAll = (kind: string, [w, h]: [number, number]): void => {
+  owed = true;
+  change((s) => ({ ...s, pages: s.pages.map((p) => ({ ...p, items: p.items.map((i) => (i.kind === kind ? { ...i, w, h, own_w: w, own_h: h, x: Math.min(i.x, 12 - w) } : i)) })) }));
+};
+
+/* ---------------------------------------------------------------- the background of every tool */
+
+const PLAIN: Wall = { back: '', photo: null, veil: 20, blur: false };
+/** What lies behind a tool: its own, or the one of the whole app. */
+export const wallOf = (h: HomeState | null, id: string): Wall => (h?.backs?.[id]?.back ? h.backs[id] : h?.backs?.all ?? PLAIN);
+export const ownWall = (h: HomeState | null, id: string): Wall | null => h?.backs?.[id] ?? null;
+export function setWall(id: string, patch: Partial<Wall> | null): void {
+  change((h) => {
+    const backs = { ...h.backs };
+    if (patch) backs[id] = { ...PLAIN, ...backs[id], ...patch };
+    else delete backs[id];
+    return { ...h, backs };
+  }, true);
+}
+export const oneWall = (): void => change((h) => ({ ...h, backs: Object.fromEntries(Object.entries(h.backs ?? {}).filter(([k]) => k === 'all')) }), true);
+export const keepPictures = (p: NonNullable<HomeState['shelf']>): void => change((h) => ({ ...h, shelf: [...p, ...(h.shelf ?? [])].slice(0, 40) }), true);
+export function dropPicture(name: string): void {
+  change((h) => ({ ...h, shelf: h.shelf?.filter((p) => p.name !== name), backs: Object.fromEntries(Object.entries(h.backs ?? {}).filter(([, w]) => !(w.back === 'photo' && w.photo?.name === name))) }), true);
+}
+
 export const setItems = (items: Item[], quiet = false): void => changePage((p) => ({ ...p, items }), quiet);
 /** What a widget keeps for itself. It can be on any page. */
 export function setOptions(id: string, patch: Options, quiet = true): void {

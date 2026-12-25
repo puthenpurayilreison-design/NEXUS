@@ -891,8 +891,6 @@ export class LivingArtEngine {
       },
       la: {
         sceneChoice: la.scene,
-        size: la.size,
-        side: la.side,
         intensity: la.intensity,
         quality: la.quality,
         autoEvolve: la.autoEvolve,

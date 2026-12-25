@@ -43,10 +43,6 @@ export const LA_SCENE_IDS: readonly LaSceneId[] = [
   ...WORLD_IDS,
 ] as const;
 
-/** r42: compact artwork footprint (px side, CSS) */
-export type LaSizeMode = 'small' | 'medium' | 'large';
-/** r42: which side of the two-sided Home composition hosts the artwork */
-export type LaSide = 'left' | 'right';
 /**
  * r42: 'auto' lets the engine rotate through all scenes with seeded,
  * non-repeating cadence (Living Rhythm scene evolution).
@@ -74,10 +70,6 @@ export type LaRuntimeState =
 export interface LaSettings {
   enabled: boolean;
   scene: LaSceneChoice;
-  /** compact artwork footprint (r42: replaced the old stage size union) */
-  size: LaSizeMode;
-  /** r42: two-sided Home composition side (widgets take the opposite side) */
-  side: LaSide;
   intensity: LaIntensity;
   quality: LaQuality;
   /** NVT Living Rhythm: automatic phase choreography AND scene rotation */

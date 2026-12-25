@@ -49,7 +49,7 @@ Si può usare anche **dall'iPhone**, sullo stesso Wi-Fi: Settings, Phone, poi in
 
 In alto c'è la **Dynamic Island**: download, conversioni, email e codici in una sola pillola che si apre. Si spegne nelle impostazioni.
 
-Quattro temi (NEXUS, Glassmorphism, Gold, Apple Classic), ognuno chiaro e scuro. Glassmorphism ha il vetro liquido, che piega ciò che passa dietro.
+Quattro temi (NEXUS, Glassmorphism, Gold, Apple Classic), ognuno chiaro e scuro. Glassmorphism ha il vetro liquido, che piega ciò che passa dietro. Dietro a tutta l'app, o a ogni pagina, può stare un'immagine tua.
 
 Ogni strumento mostra il suo lavoro con un disegno che segue i numeri veri: la copertina che si schiarisce durante un download, il file che si svuota in quello nuovo, il sonar di un invio, la porta della cassaforte. Le animazioni si riducono o si spengono in Settings, Appearance.
 
@@ -63,13 +63,13 @@ Tutte le pagine: [screenshots](documentation/screenshots/current).
 
 | File | Per chi |
 |---|---|
-| `NEXUS-Setup-1.0.0.75.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
-| `NEXUS-Portable-1.0.0.75.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
-| `NEXUS-Linux-1.0.0.75.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
+| `NEXUS-Setup-1.0.0.76.exe` | Windows 10 (1809 o dopo) e 11, con installazione |
+| `NEXUS-Portable-1.0.0.76.zip` | Windows 10 e 11, senza installazione: estrai e apri `Launch-NEXUS-Portable.bat` |
+| `NEXUS-Linux-1.0.0.76.zip` | Linux con glibc 2.39 o più recente (Ubuntu 24.04) |
 
 Sono nella pagina [Releases](https://github.com/puthenpurayilreison-design/NEXUS/releases/latest) e in [`installers/`](installers).
 
-**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.75.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
+**Windows mostra un avviso?** Succede perché l'exe non ha una firma a pagamento. Controlla l'impronta del file con quella in `SHA256SUMS-1.0.0.76.txt`, poi scegli **Ulteriori informazioni** e **Esegui comunque**.
 
 Alcune funzioni usano programmi esterni gratuiti: **FFmpeg** per video e audio, **yt-dlp** per i siti video, **Ollama** per l'AI. Il resto funziona da solo.
 

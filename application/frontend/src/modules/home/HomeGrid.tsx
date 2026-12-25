@@ -113,7 +113,7 @@ const Shown = React.memo<{ w: Item; cols: number; rows: number; live: boolean; h
  */
 const Tile = React.memo<TileProps>(({ w, at, box, held, chosen, editing, flying, fresh, skin, panel, onHeight, hands, places }) => {
   const still = isMotionDisabled(), k = kindOf(w.kind)!, el = useRef<HTMLElement>(null), here = useRef<Box | null>(null), run = useRef<{ a: Animation; from: Box } | null>(null);
-  const [there, gone] = usePresence(), [isNew] = useState(fresh);
+  const leaving = useRef(0), [there, gone] = usePresence(), [isNew] = useState(fresh);
   /** Where it is seen now, also in the middle of a movement: worked out, not asked of the page, which would have to be laid out for every widget. */
   const seen = (): Box => {
     const to = here.current ?? box, r = run.current;
@@ -149,7 +149,15 @@ const Tile = React.memo<TileProps>(({ w, at, box, held, chosen, editing, flying,
   }, [held, box.x, box.y, box.width, box.height]);
   // Taken away: it fades where it was.
   useEffect(() => {
-    if (there) return;
+    if (there) {
+      // Back while it was still going (undone at once, or drawn again): it is there again, whole.
+      const own = el.current?.querySelector<HTMLElement>('.hw-body');
+      own?.getAnimations().forEach((x) => x.id === 't-widget-away' && x.cancel());
+      own?.style.removeProperty('transform-origin');
+      el.current?.querySelector('.hw-puff')?.remove();
+      window.clearTimeout(leaving.current);
+      return;
+    }
     if (still || !el.current) return gone();
     // t-widget-away: pulled into its own minus, and a little dust is left. t-widget-puff
     const body = el.current.querySelector<HTMLElement>('.hw-body')!, dust = document.createElement('span');
@@ -158,7 +166,7 @@ const Tile = React.memo<TileProps>(({ w, at, box, held, chosen, editing, flying,
     el.current.append(dust);
     body.style.transformOrigin = '0 0';
     body.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.03)', opacity: 1, offset: 0.2 }, { transform: 'scale(0.06) rotate(-10deg)', opacity: 0 }], { duration: 300, easing: 'cubic-bezier(0.5, 0, 0.7, 0.4)', fill: 'forwards', id: 't-widget-away' });
-    window.setTimeout(gone, 430);
+    leaving.current = window.setTimeout(gone, 430);
   }, [there]);
   const own = Boolean(k.own), alone = editing;
   return (
@@ -241,7 +249,7 @@ export const HomeGrid: React.FC<{
     }
     return out;
   }, [items, heights, rowsOf]);
-  const placed = useMemo(() => (wide ? level(settle(items, needs), (b) => Boolean(kindOf(b.kind)?.own) && b.kind !== 'art') : flow(items, cols, needs)), [items, needs, wide, cols]);
+  const placed = useMemo(() => (wide ? level(settle(items, needs), (b) => Boolean(kindOf(b.kind)?.own) || b.kind === 'art') : flow(items, cols, needs)), [items, needs, wide, cols]);
   const now = useRef({ placed, col, row, wide, GAP, editing, page });
   now.current = { placed, col, row, wide, GAP, editing, page };
   const px = (b: { x: number; y: number; w: number; h: number }): Box => ({ x: b.x * (col + GAP), y: b.y * row, width: b.w * col + (b.w - 1) * GAP, height: b.h * row - GAP });
@@ -259,7 +267,8 @@ export const HomeGrid: React.FC<{
       const k = kindOf(i.kind)!, like = i.own_w || k.first[0], rows = (w: number) => Math.ceil(((known(i.kind, w) ?? 0) + s.GAP) / s.row);
       return {
         id: i.id,
-        widths: widthsOf(k).includes(like) ? widthsOf(k) : [...widthsOf(k), like].sort((a, b) => a - b),
+        // The size you chose for the art is kept: made narrow to fill a hole, it would be a strip.
+        widths: i.kind === 'art' ? (i.own_w ? [i.own_w] : [4, 5, 6]) : widthsOf(k).includes(like) ? widthsOf(k) : [...widthsOf(k), like].sort((a, b) => a - b),
         like,
         high: (w) => (k.own ? Math.max(i.own_h, known(i.kind, w) ? rows(w) : k.first[1]) : i.own_h || k.first[1]),
         give: k.give,
@@ -628,7 +637,9 @@ export const HomeGrid: React.FC<{
     return () => window.clearTimeout(t);
   }, [width, whole]);
   useEffect(() => { begun.current = whole; }, [whole]);
-  const drawn = whole ? placed : placed.filter((b) => b.y * row < window.innerHeight - 120);
+  // One that has been drawn stays: moved further down by the real height of its neighbour, it was taken away and brought back.
+  const once = useRef(new Set<string>());
+  const drawn = whole ? placed : placed.filter((b) => once.current.has(b.id) || (b.y * row < window.innerHeight - 120 && Boolean(once.current.add(b.id))));
 
   const bottom = Math.max(0, ...placed.map((b) => b.y + b.h)) * row, spring = still ? { duration: 0 } : MOVE;
   return (

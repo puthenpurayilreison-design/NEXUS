@@ -2,7 +2,7 @@
 //!
 //! TikTok, Instagram and the others often publish their best version as HEVC, VP9 or AV1, or with pictures that do not
 //! come at a steady pace. Many players stumble over these. Such a file is written again as H.264, the one that plays
-//! everywhere, with a picture at every beat; the sound is copied as it is. What is fine already is not touched, HDR
+//! everywhere, with a picture at every beat, not much larger than it came, and with a sound without holes. What is fine already is not touched, HDR
 //! is left alone (it would lose its colours), and so is what is too long to be worth the wait.
 
 use crate::converter::ConverterManager;
@@ -27,8 +27,9 @@ pub struct Trouble {
     pub pace: Option<(u32, u32)>,
     pub seconds: f64,
     odd: bool,
-    copy_sound: bool,
     sound: bool,
+    /// Not faster than this, in bits a second: the same picture, and not a file fifteen times as large.
+    most: u64,
 }
 
 /// The usual paces; what is measured is one of these, a little off.
@@ -89,20 +90,28 @@ pub async fn look(path: &Path) -> Option<Trouble> {
     if plain && pace.is_none() {
         return None;
     }
-    let sound = p.first(Kind::Audio);
+    let came = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0) as f64 * 8.0 / seconds.max(0.5);
     Some(Trouble {
         format: (!plain).then(|| crate::media_jobs::codec_name(&v.codec).map(String::from).unwrap_or_else(|| v.codec.to_uppercase())),
         pace,
         seconds,
         odd: v.width % 2 == 1 || v.height % 2 == 1,
-        copy_sound: sound.is_some_and(|a| matches!(a.codec.as_str(), "aac" | "mp3")),
-        sound: sound.is_some(),
+        sound: p.first(Kind::Audio).is_some(),
+        most: room(came, v.width as f64 * v.height as f64, v.fps),
     })
+}
+
+/// H.264 needs about twice the room of HEVC for the same picture. Never so little that a large picture becomes blocks,
+/// never more than a screen shows.
+fn room(came: f64, dots: f64, fps: f64) -> u64 {
+    let least = dots * fps.clamp(24.0, 60.0) * 0.035;
+    (came * 2.2).clamp(least.max(600_000.0), 24_000_000.0) as u64
 }
 
 fn arguments(from: &Path, to: &Path, t: &Trouble) -> Vec<String> {
     let mut a: Vec<String> = vec!["-i".into(), from.to_string_lossy().into_owned()];
-    a.extend(["-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "0", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p"].map(String::from));
+    a.extend(["-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "0", "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p"].map(String::from));
+    a.extend(["-maxrate".into(), t.most.to_string(), "-bufsize".into(), (t.most * 2).to_string()]);
     if t.odd {
         a.extend(["-vf".into(), "scale=trunc(iw/2)*2:trunc(ih/2)*2".into()]);
     }
@@ -111,8 +120,9 @@ fn arguments(from: &Path, to: &Path, t: &Trouble) -> Vec<String> {
     }
     // A whole picture at least every two seconds: jumping about in it is quick.
     a.extend(["-force_key_frames".into(), "expr:gte(t,n_forced*2)".into()]);
+    // Written again without holes: a player that comes to one goes on with the pictures, and stays without sound.
     if t.sound {
-        a.extend(if t.copy_sound { vec!["-c:a", "copy"] } else { vec!["-c:a", "aac", "-b:a", "192k"] }.into_iter().map(String::from));
+        a.extend(["-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"].map(String::from));
     }
     a.extend(["-movflags".into(), "+faststart".into(), to.to_string_lossy().into_owned()]);
     a
@@ -130,6 +140,11 @@ pub async fn make(path: &Path, t: &Trouble, cancel: &mut watch::Receiver<bool>, 
     let mut done = Err(NexusError::Conversion(String::new()));
     if let Some(card) = ffmpeg::card_encoder().await.and_then(|c| ffmpeg::on_card(&args, c)) {
         done = ffmpeg::run(&card, Some(t.seconds), cancel, &mut on_pct).await;
+        // Not every card keeps to the limit: then the processor does it.
+        let is = std::fs::metadata(&made).map(|m| m.len()).unwrap_or(0) as f64 * 8.0 / t.seconds.max(0.5);
+        if done.is_ok() && is > (t.most + 192_000) as f64 * 1.35 {
+            done = Err(NexusError::Conversion(String::new()));
+        }
     }
     // The processor does what the graphics card does not want to do.
     if done.is_err() && !*cancel.borrow() {
@@ -208,6 +223,14 @@ mod tests {
             let p = ffmpeg::probe(&new).await.unwrap();
             assert_eq!((p.first(Kind::Video).unwrap().width, p.first(Kind::Video).unwrap().height), (270, 480));
             assert!(p.first(Kind::Audio).is_some() && (p.duration.unwrap() - 3.0).abs() < 0.2);
+        }
+        // A light file with much going on in it does not become a giant.
+        if let Some(is) = film("noise.mp4", "720x1280", "-vf noise=alls=40:allf=t -c:v libx265 -b:v 1500k -pix_fmt yuv420p -c:a aac") {
+            let was = std::fs::metadata(&is).unwrap().len();
+            let t = look(&is).await.unwrap();
+            let new = make(&is, &t, &mut rx, |_| {}).await.unwrap();
+            let size = std::fs::metadata(&new).unwrap().len();
+            assert!(size < was * 3, "{was} became {size}");
         }
         // Nothing is left over, and what was stopped half way leaves the first file as it was.
         let is = film("stop.mp4", "270x480", "-c:v libx264 -pix_fmt yuv444p -c:a aac").unwrap();

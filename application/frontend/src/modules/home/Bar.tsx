@@ -7,6 +7,9 @@ import { GlassButton, SegmentedGlassBar } from '../../components/GlassUI';
 import { isMotionDisabled } from '../../utils/motion';
 import { redo, undo, useHomeStore } from './store';
 import type { Way } from './tidy';
+import { liquidRef } from '../../utils/liquid';
+
+const glass = liquidRef({ edge: 20, bend: 58, blur: 5, split: 0.08 });
 
 export const WAYS: { id: Way; label: string; text: string; icon: React.FC<{ className?: string }> }[] = [
   { id: 'best', label: 'Best fit', text: 'No holes, straight edges, what matters most at the top', icon: Sparkles },
@@ -26,13 +29,13 @@ export const Bar: React.FC<{ editing: boolean; ordering: boolean; way: Way; onWa
       transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}
     >
       {ordering && (
-        <div className="hw-bar nexus-floating-surface" role="group" aria-label="How to put it in order" data-testid="home-ways">
+        <div ref={glass} className="hw-bar nexus-floating-surface" role="group" aria-label="How to put it in order" data-testid="home-ways">
           <SegmentedGlassBar<Way> layoutId="home-way" size="sm" ariaLabel="How to put it in order" value={way} onChange={onWay} options={WAYS.map((w) => ({ id: w.id, label: w.label, icon: <w.icon className="w-3.5 h-3.5" />, testId: `home-way-${w.id}` }))} />
           {!editing && <><GlassButton size="sm" variant="ghost" disabled={!past} onClick={undo} testId="home-undo"><Undo2 className="w-4 h-4" /> Undo</GlassButton><GlassButton size="sm" variant="primary" onClick={onDone} testId="home-way-done">Done</GlassButton></>}
         </div>
       )}
       {editing && (
-        <div className="hw-bar nexus-floating-surface" role="toolbar" aria-label="Customize Home">
+        <div ref={glass} className="hw-bar nexus-floating-surface" role="toolbar" aria-label="Customize Home">
           <GlassButton size="sm" variant="secondary" onClick={onAdd} testId="widget-add"><Plus className="w-4 h-4" /> Widgets</GlassButton>
           <GlassButton size="sm" variant="ghost" onClick={onOrder} testId="widget-order"><Boxes className="w-4 h-4" /> Organize</GlassButton>
           <GlassButton size="sm" variant="ghost" onClick={onPage} testId="widget-page"><Settings2 className="w-4 h-4" /> This page</GlassButton>

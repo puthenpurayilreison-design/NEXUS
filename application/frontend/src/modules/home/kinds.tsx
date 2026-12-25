@@ -8,6 +8,7 @@ import { ListFace, NextFace, RingFace } from './faces/Count';
 import type { FaceProps, Icon } from './faces/parts';
 import { ClockFace, FocusFace, MonthFace, ProgressFace, TimetableFace, WorldFace } from './faces/Time';
 import { WeatherFace } from './faces/Weather';
+import { ArtFace } from './faces/Art';
 import { AskFace, MailFace, NoteFace, PhotoFace, StudyFace, TodoFace, ToolsFace } from './faces/Yours';
 
 export const TOPICS = ['Time', 'Yours', 'This computer', 'Tools', 'Files'] as const;
@@ -29,6 +30,8 @@ export interface Kind {
   weight: number;
   /** A block of NEXUS: as high as what is in it, drawn by the page, one of each. */
   own?: boolean;
+  /** One of each on a page is enough. */
+  one?: boolean;
   /** Something can be chosen for it. */
   asks?: boolean;
   /** With a picture or a colour of its own: the material of the page does not change it. */
@@ -37,8 +40,10 @@ export interface Kind {
   /** Why it cannot be added now, if it cannot. */
   not?: () => string | null;
 }
+/** Living Art: small, medium, large. Also chosen in Settings. */
+export const ART: Box[] = [[4, FINE], [6, 13], [8, 20]];
 const S = FINE, SM: Box = [2, S], WI: Box = [4, S], LA: Box = [4, 2 * S];
-const k = (id: string, label: string, topic: number, icon: Icon, text: string, first: Box, rest: Partial<Kind>): Kind => ({ id, label, topic, icon, text, first, least: [2, S], most: [12, 40], sizes: [SM, WI, LA], give: 5, weight: 40, ...rest });
+const k = (id: string, label: string, topic: number, icon: Icon, text: string, first: Box, rest: Partial<Kind>): Kind => ({ id, label, topic, icon, text, first, one: rest.own, least: [2, S], most: [12, 40], sizes: [SM, WI, LA], give: 5, weight: 40, ...rest });
 
 export const KINDS: Kind[] = [
   k('next', 'Next up', 0, CalendarHeart, 'Always the nearest event, with its picture or poster. Scroll on it to look further ahead.', WI, { face: NextFace, asks: true, full: true, weight: 80, give: 6, most: [8, 24] }),
@@ -56,7 +61,7 @@ export const KINDS: Kind[] = [
   k('photo', 'Pictures', 1, Images, 'One of your pictures, or many that take turns.', [4, 12], { face: PhotoFace, asks: true, full: true, sizes: [SM, WI, LA], most: [12, 40], weight: 36, give: 24 }),
   k('metric', 'One reading', 2, Gauge, 'Processor, graphics, memory or storage, on its own.', SM, { face: MetricFace, asks: true, sizes: [SM, WI, [4, 12]], most: [8, 20], weight: 46, give: 3 }),
   k('telemetry', 'Performance', 2, Activity, 'Processor, graphics, memory and storage, with the last minutes.', [8, 22], { own: true, least: [6, S], most: [12, 60], sizes: [[6, 22], [8, 22], [12, 22]], weight: 86, give: 10 }),
-  k('art', 'Living Art', 2, Palette, 'The art with the rings of this computer, and the time.', [4, 20], { own: true, least: [4, S], most: [6, 60], sizes: [[4, 20], [5, 20], [6, 20]], weight: 88, give: 16 }),
+  k('art', 'Living Art', 1, Palette, 'A small world in 3D, alive on your page. A tap opens it in the whole window.', ART[1], { one: true, face: ArtFace, full: true, least: [2, 6], most: [12, 40], sizes: ART, weight: 88, give: 16 }),
   k('network', 'Network', 2, Wifi, 'What comes in and what goes out, now.', WI, { face: NetworkFace, least: [3, 6], most: [8, 20], sizes: [[3, S], WI, [6, 10]], weight: 38, give: 6 }),
   k('storage', 'Drives', 2, HardDrive, 'How much room every drive has left.', WI, { face: StorageFace, least: [3, 6], most: [8, 24], weight: 34, give: 8 }),
   k('processes', 'Programs', 2, TrendingUp, 'What works the most, or holds the most memory.', [4, 12], { face: ProcessesFace, asks: true, least: [3, 7], most: [8, 28], sizes: [WI, [4, 12], LA], weight: 32, give: 8 }),

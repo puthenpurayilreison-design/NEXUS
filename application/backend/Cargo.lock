@@ -3079,7 +3079,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nexus-core"
-version = "1.0.75"
+version = "1.0.76"
 dependencies = [
  "argon2",
  "axum",
@@ -3142,7 +3142,7 @@ dependencies = [
 
 [[package]]
 name = "nexus-desktop"
-version = "1.0.75"
+version = "1.0.76"
 dependencies = [
  "nexus-core",
  "serde_json",
@@ -3154,7 +3154,7 @@ dependencies = [
 
 [[package]]
 name = "nexus-host"
-version = "1.0.75"
+version = "1.0.76"
 dependencies = [
  "axum",
  "futures-util",

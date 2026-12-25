@@ -21,7 +21,7 @@ const Preview: React.FC<{ kind: Kind; box: [number, number] }> = ({ kind, box })
   );
 };
 const Card: React.FC<{ kind: Kind; there: boolean; onAdd: (k: string, box: [number, number]) => void; onTake: (k: string, box: [number, number], e: PointerEvent) => void }> = ({ kind, there, onAdd, onTake }) => {
-  const [at, setAt] = useState(() => Math.max(0, kind.sizes.findIndex(([w, h]) => w === kind.first[0] && h === kind.first[1]))), box = kind.sizes[at] ?? kind.first, not = there && kind.own ? 'Already on this page' : kind.not?.() ?? null;
+  const [at, setAt] = useState(() => Math.max(0, kind.sizes.findIndex(([w, h]) => w === kind.first[0] && h === kind.first[1]))), box = kind.sizes[at] ?? kind.first, not = there && kind.one ? 'Already on this page' : kind.not?.() ?? null;
   const down = (e: React.PointerEvent) => {
     if (e.button !== 0 || not || e.pointerType === 'touch') return;
     const x = e.clientX, y = e.clientY;

@@ -9,7 +9,6 @@
 .hw-panel { height: 100%; }
 .hw-panel > * { width: 100%; }
 .hw-panel > .nx-card { border-radius: var(--round); }
-.hw-panel > .home-duo-art { padding-top: 22px; }
 .hw-body { position: absolute; inset: 0; border-radius: var(--round); touch-action: pan-y; transition: scale var(--d-2) var(--nx-bounce), box-shadow var(--d-2), rotate 620ms var(--nx-bounce); }
 .hw-tile[data-lifted] .hw-body { transition: scale var(--d-2) var(--nx-bounce), box-shadow var(--d-2); }
 html:not([data-user-motion-off='true']) .hw-tile[data-fresh] .hw-inner { animation: t-widget-born 620ms var(--nx-spring); }
@@ -56,11 +55,14 @@ html[data-user-motion-off='true'] .hw-body { animation: none !important; }
 /* ---- what it is made of ---- */
 .hw-tile[data-skin='clear'] { --w-face: color-mix(in srgb, var(--solid-card-bg) 52%, transparent); }
 .hw-tile[data-skin='clear'][data-panel] .hw-panel > .nx-card { background: color-mix(in srgb, var(--solid-card-bg) 52%, transparent); }
+.hw-plain { position: absolute; inset: 0; border-radius: var(--round); background: var(--mat-standard-bg); box-shadow: inset 0 0 0 1px var(--mat-standard-border); }
+/* Living Art is one pane: it casts its own shadow and is not cut when it leans. */
+.hw-tile[data-kind='art'] .hw-card { overflow: visible; background: none; box-shadow: none; }
 .hw-tile[data-skin='bare']:not([data-full]) { --w-face: none; }
 .hw-tile[data-skin='bare']:not([data-full]) .hw-card { box-shadow: none; }
 .hw-tile[data-skin='bare'][data-panel] .hw-panel > .nx-card { background: none; border-color: transparent; box-shadow: none; }
-.home[data-over='dark'] .hw-tile[data-skin='bare']:not([data-full]), .home[data-over='dark'] :is(.home-top, .home-nothing, .home-duo-art) { --text-primary: #fff; --text-secondary: rgba(255, 255, 255, 0.88); --text-muted: rgba(255, 255, 255, 0.8); --nexus-accent-ink: #fff; color: #fff; }
-.home[data-over='light'] .hw-tile[data-skin='bare']:not([data-full]), .home[data-over='light'] :is(.home-top, .home-nothing, .home-duo-art) { --text-primary: #11141c; --text-secondary: rgba(17, 20, 28, 0.84); --text-muted: rgba(17, 20, 28, 0.74); --nexus-accent-ink: #11141c; color: #11141c; }
+.home[data-over='dark'] .hw-tile[data-skin='bare']:not([data-full]), .home[data-over='dark'] :is(.home-top, .home-nothing) { --text-primary: #fff; --text-secondary: rgba(255, 255, 255, 0.88); --text-muted: rgba(255, 255, 255, 0.8); --nexus-accent-ink: #fff; color: #fff; }
+.home[data-over='light'] .hw-tile[data-skin='bare']:not([data-full]), .home[data-over='light'] :is(.home-top, .home-nothing) { --text-primary: #11141c; --text-secondary: rgba(17, 20, 28, 0.84); --text-muted: rgba(17, 20, 28, 0.74); --nexus-accent-ink: #11141c; color: #11141c; }
 [data-tint] { --wa: #1f6fd6; --wb: #124a99; }
 [data-tint='violet'] { --wa: #7350db; --wb: #452ba6; }
 [data-tint='rose'] { --wa: #c9366b; --wb: #8c1f4b; }
@@ -86,10 +88,22 @@ html[data-user-motion-off='true'] .hw-body { animation: none !important; }
 /* ---- behind Home ---- */
 .nx-back { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .hb { position: absolute; inset: 0; }
+[data-back='w-dusk'] { background: url('../assets/walls/dusk.webp') center / cover; }
+[data-back='w-lagoon'] { background: url('../assets/walls/lagoon.webp') center / cover; }
+[data-back='w-copper'] { background: url('../assets/walls/copper.webp') center / cover; }
+[data-back='w-steel'] { background: url('../assets/walls/steel.webp') center / cover; }
+:is([data-mini], [data-blur], .hs-backs > button)[data-back='w-dusk'] { background-image: url('../assets/walls/dusk-s.webp'); }
+:is([data-mini], [data-blur], .hs-backs > button)[data-back='w-lagoon'] { background-image: url('../assets/walls/lagoon-s.webp'); }
+:is([data-mini], [data-blur], .hs-backs > button)[data-back='w-copper'] { background-image: url('../assets/walls/copper-s.webp'); }
+:is([data-mini], [data-blur], .hs-backs > button)[data-back='w-steel'] { background-image: url('../assets/walls/steel-s.webp'); }
+.hb[data-back^='w-'][data-blur]::before { content: ''; position: absolute; inset: 0; background: inherit; filter: blur(26px); transform: scale(1.1); }
+/* The veil goes toward the theme, so that its words stay readable over any picture. */
 .hb img, .hb > i { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .hb img[data-blur] { transform: scale(1.06); }
 .hb > i { background: #05070d; }
-[data-theme='light'] .hb > i { background: #0b0f18; }
+[data-theme='light'] .hb > i { background: #f3f7fd; }
+[data-theme='light'] .hb[data-own] > i { background: #0b0f18; }
+html[data-wall] .gl-lights { display: none; }
 [data-back='dawn'] { background: radial-gradient(90% 70% at 78% 8%, rgba(255, 190, 140, 0.42), transparent 70%), linear-gradient(168deg, #322a57 0%, #7b4066 48%, #b3624c 100%); }
 [data-back='dusk'] { background: radial-gradient(80% 60% at 20% 0%, rgba(110, 120, 240, 0.34), transparent 70%), linear-gradient(165deg, #12173a 0%, #3b2b63 52%, #7a3f68 100%); }
 [data-back='deep'] { background: radial-gradient(80% 70% at 84% 12%, rgba(64, 190, 220, 0.32), transparent 70%), linear-gradient(160deg, #03102a 0%, #0a3560 55%, #0c5a74 100%); }

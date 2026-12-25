@@ -5,9 +5,12 @@ import { TmdbAccount } from './settings/TmdbAccount';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SPRING } from '../utils/motion';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AppWindow, ArchiveRestore, ArrowDownToLine, Check, Gauge, Info, Lock, Moon, Orbit, Palette, PanelLeft, RefreshCw, Smartphone, Sun, UserRound } from 'lucide-react';
+import { AppWindow, ArchiveRestore, ArrowDownToLine, Check, Gauge, Image as ImageIcon, Info, Lock, Moon, Orbit, Palette, PanelLeft, RefreshCw, Smartphone, Sun, UserRound } from 'lucide-react';
 import { SidebarEditor } from './settings/SidebarEditor';
+import { Background } from './settings/Background';
 import { Copies } from './settings/Copies';
+import { ART } from './home/kinds';
+import { homeNow, loadHome, sizeAll, useHomeStore } from './home/store';
 import { Outside } from './settings/Outside';
 import { Smooth } from './settings/Smooth';
 import { SponsorOptions } from './media/SponsorOptions';
@@ -24,6 +27,7 @@ import { ConfirmDialog, GlassButton, NexusLogoMark, SegmentedGlassBar } from '..
 import { FolderRow, Group, Pick, Row, Stepper, SwitchRow } from '../components/Rows';
 import { isMotionDisabled } from '../utils/motion';
 import { revealLook } from '../utils/reveal';
+import { bendNow, cardsRest, setBend, watchBend, type Bend } from '../utils/liquid';
 
 const ACCENTS = [
   { name: 'Cyan', hex: '#38BDF8' },
@@ -39,8 +43,10 @@ const SCENES: { id: LaSceneChoice; label: string }[] = [
   ...SCENE_DEFS.map((d) => ({ id: d.id as LaSceneChoice, label: d.label })),
 ];
 
+const SIZES = ['small', 'medium', 'large'] as const;
 const SECTIONS = [
   { id: 'look', label: 'Appearance', icon: Palette },
+  { id: 'back', label: 'Background', icon: ImageIcon },
   { id: 'sidebar', label: 'Sidebar', icon: PanelLeft },
   { id: 'art', label: 'Living Art', icon: Orbit },
   { id: 'downloads', label: 'Downloads', icon: ArrowDownToLine },
@@ -106,6 +112,10 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [askReset, setAskReset] = useState(false);
   const [la, setLa] = useLaSettings();
+  // How large it is belongs to its widget; by hand it can have any size, and then none of the three is chosen.
+  const art = useHomeStore((s) => s.home?.pages.flatMap((p) => p.items).find((i) => i.kind === 'art')), artSize = SIZES[ART.findIndex(([w, h]) => w === art?.w && h === art.h)] ?? null;
+  useEffect(() => { if (!homeNow().home) void loadHome(); }, []);
+  const bend = useSyncExternalStore(watchBend, bendNow), rests = useSyncExternalStore(watchBend, cardsRest);
   const sea = useSea();
   const moments = useSyncExternalStore(watchFinishes, finishesOn);
   const still = isMotionDisabled();
@@ -194,6 +204,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
   };
 
   const pages: Record<SectionId, React.ReactNode> = {
+    back: <Background notify={notify} />,
     accounts: <><TmdbAccount notify={notify} /><PixelAccount/></>,
     sidebar: <SidebarEditor layout={settings.sidebar_layout} onChange={(sidebar_layout) => change({ sidebar_layout })} />,
     look: (
@@ -230,6 +241,11 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
             </div>
           </Row>
         </Group>
+        <Group title="Liquid glass">
+          <Row title="Edges bend the background" off={themeId !== 'glassmorphism'} note={themeId !== 'glassmorphism' ? 'For the glass theme.' : rests ? 'The cards rest now: bending was too much for this graphics card. “Strong” does it all the same.' : 'Like thick glass. It shows best over a picture of yours. Auto stops it on the cards if this computer slows down.'}>
+            <SegmentedGlassBar<Bend> ariaLabel="Liquid glass" size="sm" value={bend} onChange={setBend} options={[{ id: 'auto', label: 'Auto', testId: 'settings-bend-auto' }, { id: 'strong', label: 'Strong', testId: 'settings-bend-strong' }, { id: 'soft', label: 'Soft', testId: 'settings-bend-soft' }, { id: 'off', label: 'Off', testId: 'settings-bend-off' }]} />
+          </Row>
+        </Group>
         <Group title="Motion">
           <Row title="Animations" note="How much things move in the whole app.">
             <SegmentedGlassBar<AppSettings['animation_intensity']>
@@ -262,7 +278,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
     ),
     art: (
       <>
-        <Group note="The animated picture beside the charts on Home. Changes are visible at once." testId="settings-living-art-card">
+        <Group note="A small world in 3D on your Home, and nothing around it. A tap on it opens the whole window." testId="settings-living-art-card">
           <SwitchRow title="Show it on Home" on={la.enabled} onChange={(enabled) => setLa({ enabled })} testId="settings-la-enabled" />
         </Group>
         <Group title="Picture">
@@ -276,8 +292,8 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
           <SwitchRow title="Changes over time" note="Colours and movement follow the minutes." on={la.autoEvolve} off={!la.enabled} onChange={(autoEvolve) => setLa({ autoEvolve })} testId="settings-la-evolution" />
         </Group>
         <Group title="Size and quality">
-          <Row title="Size" off={!la.enabled}>
-            <SegmentedGlassBar<'small' | 'medium' | 'large'> ariaLabel="Size" size="sm" value={la.size} onChange={(size) => setLa({ size })} options={[{ id: 'small', label: 'Small', testId: 'settings-la-size-small' }, { id: 'medium', label: 'Medium', testId: 'settings-la-size-medium' }, { id: 'large', label: 'Large', testId: 'settings-la-size-large' }]} />
+          <Row title="Size" note={art ? "On Home its corner can be pulled to any other size." : "Put Living Art on Home first: Customize, then Add widgets."} off={!la.enabled || !art}>
+            <SegmentedGlassBar<'small' | 'medium' | 'large'> ariaLabel="Size" size="sm" value={artSize} onChange={(size) => sizeAll('art', ART[SIZES.indexOf(size)])} options={[{ id: 'small', label: 'Small', testId: 'settings-la-size-small' }, { id: 'medium', label: 'Medium', testId: 'settings-la-size-medium' }, { id: 'large', label: 'Big', testId: 'settings-la-size-large' }]} />
           </Row>
           <Row title="Movement" off={!la.enabled}>
             <SegmentedGlassBar<'low' | 'balanced' | 'high'> ariaLabel="Movement" size="sm" value={la.intensity} onChange={(intensity) => setLa({ intensity })} options={[{ id: 'low', label: 'Calm', testId: 'settings-la-intensity-low' }, { id: 'balanced', label: 'Balanced', testId: 'settings-la-intensity-balanced' }, { id: 'high', label: 'Lively', testId: 'settings-la-intensity-high' }]} />

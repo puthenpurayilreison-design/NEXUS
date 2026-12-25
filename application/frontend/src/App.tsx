@@ -54,6 +54,7 @@ import {
   isDialogOpen,
 } from './components/GlassUI';
 import { HomeDashboard as HomePage } from './modules/HomeDashboard';
+import { Backdrop } from './modules/home/Backdrop';
 import { IslandView } from './island/IslandView';
 import { LiveDockHost } from './modules/live/DockHost';
 import { island } from './island';
@@ -170,10 +171,11 @@ import { WhenDone } from './components/WhenDone';
 import { useAround } from './utils/around';
 import { SMOOTH_TEST } from './utils/smooth';
 import { onPhone } from './utils/phone';
-import { liquidRef } from './utils/liquid';
+import { bendCards, liquidRef } from './utils/liquid';
 import { LANG } from './utils/lang';
 
-const paneOfBar = liquidRef({ edge: 13, bend: 40, blur: 5 });
+const paneOfBar = liquidRef({ edge: 14, bend: 46, blur: 4, split: 0.1 });
+const paneOfSide = liquidRef({ edge: 26, bend: 70, blur: 7 });
 
 /** Names that fit under an icon on a phone. */
 const SHORT_LABEL: Partial<Record<ModuleId, string>> = { media: 'Media', downloads: 'Downloads', vault: 'Vault', cleaner: 'Cleaner', converter: 'Converter' };
@@ -1061,6 +1063,7 @@ export const App: React.FC = () => {
   );
   // A new page begins at its top, in the same picture in which it appears.
   const scrolled = useRef(false);
+  useEffect(() => bendCards(mainScrollRef.current), []);
   useEffect(() => {
     const el = mainScrollRef.current;
     if (!el) return undefined;
@@ -1160,11 +1163,11 @@ export const App: React.FC = () => {
       className="nexus-ambient-bg h-screen w-screen overflow-hidden flex select-none"
       style={{ height: '100dvh' }}
     >
-      {/* Where Home puts the background you chose (modules/home/Backdrop.tsx): under everything. */}
-      <div className="nx-back" aria-hidden="true" />
+      <Backdrop page={pendingModule} mode={normalizeAppearance(settings.theme)} />
       {activeThemeId === 'glassmorphism' && <GlassLights page={navIndex(pendingModule)} />}
       <Tips />
       <motion.aside
+        ref={paneOfSide}
         data-testid="nexus-sidebar"
         data-surface="liquid-glass-nav"
         data-material-role="elevated"

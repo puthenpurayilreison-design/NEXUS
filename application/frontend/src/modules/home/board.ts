@@ -48,9 +48,13 @@ export interface HomePage {
   way: Way;
   look: Partial<Look>;
 }
+export type Wall = Pick<Look, 'back' | 'photo' | 'veil' | 'blur'>;
 export interface HomeState {
   pages: HomePage[];
   at: string;
+  /** The background of every tool, by its name; `all` is the one of the whole app. And the pictures to choose from. */
+  backs?: Record<string, Wall>;
+  shelf?: NonNullable<Look['photo']>[];
 }
 
 export const LOOK: Look = { back: '', photo: null, veil: 34, blur: false, gap: 'normal', corners: 'normal', skin: 'solid', size: 'normal', wide: false, greeting: true, link: true };
@@ -61,7 +65,8 @@ export const MOST_ITEMS = 48;
 /** Colours for a widget. The names are kept, the colours themselves are in home-widgets.css. */
 export const TINTS = ['', 'sky', 'violet', 'rose', 'ember', 'sun', 'leaf', 'teal', 'ink'] as const;
 /** Backgrounds made of colours only: nothing to load, nothing that moves. */
-export const BACKS = ['', 'dawn', 'dusk', 'deep', 'mist', 'pine', 'ember', 'graphite'] as const;
+export const GLASS = ['w-dusk', 'w-lagoon', 'w-copper', 'w-steel'] as const;
+export const BACKS = ['', ...GLASS, 'dawn', 'dusk', 'deep', 'mist', 'pine', 'ember', 'graphite'] as const;
 
 export const newId = (): string => (crypto.randomUUID ? crypto.randomUUID() : `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 export const item = (kind: string, x: number, y: number, w: number, h: number, options: Options = {}, more: Partial<Item> = {}): Item => ({ id: newId(), kind, x, y, w, h, own_w: 0, own_h: 0, skin: '', tint: '', options, ...more });

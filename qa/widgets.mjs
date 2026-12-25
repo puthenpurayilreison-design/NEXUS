@@ -89,7 +89,8 @@ await body.focus(); await p.keyboard.press('Delete'); await still(600); ok(!(awa
 ok((await p.locator('.hw > [aria-live="polite"]').count()) === 1, 'what happened is said for who does not see it');
 
 console.log('-- what each one can be told');
-const options = async (kind) => { await middle(t(`home-widget-${kind}`)); await t(`home-widget-${kind}`).getByTestId('widget-edit').click({ force: true }); await t('widget-inspector').waitFor(); await still(300); };
+// The open sheet may lie on the next widget: it is closed first, as a hand would do.
+const options = async (kind) => { const shut = t('widget-inspector').getByRole('button', { name: 'Close' }); if (await shut.count()) { await shut.first().click(); await soon(async () => !(await t('widget-inspector').count())); } await middle(t(`home-widget-${kind}`)); await t(`home-widget-${kind}`).getByTestId('widget-edit').click({ force: true }); await t('widget-inspector').waitFor(); await still(300); };
 await options('ring'); await t('widget-pick').filter({ hasText: 'Trip to Lisbon' }).click(); ok(await soon(async () => /Trip to Lisbon/.test(await t('home-widget-ring').innerText())), 'the ring counts to what was chosen');
 await options('clock'); await t('clock-face-dial').click(); ok(await soon(async () => (await t('home-widget-clock').locator('.hx-dial').count()) === 1), 'the clock has hands'); await t('widget-zone').fill('tokyo'); await p.locator('.hs-seek ul button').first().click(); ok(await soon(async () => (await item('clock')).options.zone === 'Asia/Tokyo'), 'of another city');
 await options('note'); await t('tint-sun').click(); ok(await soon(async () => { const i = await item('note'); return i.tint === 'sun' && i.skin === 'color'; }), 'the note is yellow'); await t('inspector-size-1').click(); ok(await soon(async () => (await item('note')).w === 4), 'and has the size of the panel');

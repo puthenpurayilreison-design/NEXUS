@@ -44,8 +44,8 @@ export const Inspector: React.FC<{ w: Item; notify: FaceProps['notify']; onSize:
         {k.full && <p className="hs-hint">It has a picture or a colour of its own.</p>}
       </section>
       <section className="hs-do">
-        {!k.own && <GlassButton variant="ghost" size="sm" onClick={double} testId="widget-double"><Copy className="w-4 h-4" /> Duplicate</GlassButton>}
-        {pages.filter((p) => p.id !== at && !(k.own && p.items.some((i) => i.kind === w.kind))).map((p) => <GlassButton key={p.id} variant="ghost" size="sm" onClick={() => send(p.id)}><CornerUpRight className="w-4 h-4" /> To “{p.name}”</GlassButton>)}
+        {!k.one && <GlassButton variant="ghost" size="sm" onClick={double} testId="widget-double"><Copy className="w-4 h-4" /> Duplicate</GlassButton>}
+        {pages.filter((p) => p.id !== at && !(k.one && p.items.some((i) => i.kind === w.kind))).map((p) => <GlassButton key={p.id} variant="ghost" size="sm" onClick={() => send(p.id)}><CornerUpRight className="w-4 h-4" /> To “{p.name}”</GlassButton>)}
         <GlassButton variant="ghost" size="sm" onClick={onRemove} testId="inspector-remove"><Trash2 className="w-4 h-4" /> Take away</GlassButton>
       </section>
     </Sheet>
@@ -69,7 +69,7 @@ export const PageSheet: React.FC<{ page: HomePage; notify: FaceProps['notify']; 
       <section>
         <h3>Background</h3>
         <div className="hs-backs" role="radiogroup" aria-label="Background">
-          {BACKS.map((b) => <button key={b || 'theme'} type="button" role="radio" aria-checked={look.back === b} aria-label={b || 'The one of the theme'} title={b || 'The one of the theme'} data-back={b || 'theme'} data-testid={`back-${b || 'theme'}`} onClick={() => set({ back: b })} />)}
+          {BACKS.map((b) => <button key={b || 'theme'} type="button" role="radio" aria-checked={look.back === b} aria-label={b || 'The one chosen in Settings'} title={b || 'The one chosen in Settings'} data-back={b || 'theme'} data-testid={`back-${b || 'theme'}`} onClick={() => set({ back: b })} />)}
           {look.photo && <button type="button" role="radio" aria-checked={look.back === 'photo'} aria-label="Your picture" style={{ backgroundImage: `url("${getFileUrl(`${dir}/${look.photo.soft}`, true)}")` }} onClick={() => set({ back: 'photo' })} />}
           <button type="button" className="hs-plus" aria-label="A picture of yours" title="A picture of yours" data-testid="back-picture" onClick={() => input.current?.click()}><ImagePlus size={18} /></button>
         </div>

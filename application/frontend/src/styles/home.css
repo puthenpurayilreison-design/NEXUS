@@ -77,27 +77,8 @@
 .home-chips .home-chips-sum { background: none; padding: 0 4px; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
 
 /* ---- core and first block -------------------------------------------------- */
-.home .home-duo { max-width: none; padding: 0; gap: 18px 26px; align-items: flex-start; }
-.home-duo-art { padding-top: 22px; }
 /* The words under the rings never decide the width: they change under the pointer, and
    the whole page used to jump sideways with them, out from under the pointer, and back. */
-.home-core { display: grid; grid-template-columns: max-content; justify-items: center; gap: 4px; }
-.home-core-stage { position: relative; margin-bottom: 30px; }
-.home-core-rings { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
-.home-core-ring { cursor: pointer; transition: opacity var(--d-2); pointer-events: auto; }
-.home-core-ring[data-front='false'] { opacity: 0.26; }
-.home-core-track { opacity: 0.17; }
-.home-core-arc { transition: stroke-dashoffset 1100ms var(--nexus-ease-spring); }
-.home-core-art { position: relative; border-radius: 50%; }
-.home-core-art .la-compact { gap: 0; }
-.home-core-art .la-caption { position: absolute; top: calc(100% + 56px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
-.home-core-number { display: grid; place-content: center; justify-items: center; width: 236px; height: 236px; color: var(--text-muted); font-size: var(--t-4); }
-.home-duo-art[data-size='small'] .home-core-number { width: 172px; height: 172px; }
-.home-duo-art[data-size='large'] .home-core-number { width: 300px; height: 300px; }
-.home-core-big { font-size: 60px; line-height: 1; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--text-primary); }
-.home-core-read { display: grid; justify-items: center; align-content: start; height: 60px; width: 0; min-width: 100%; overflow: hidden; text-align: center; }
-.home-core-read strong { font-size: var(--t-4); font-weight: 600; color: var(--text-primary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-core-read span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; overflow: hidden; text-wrap: balance; font-size: var(--t-3); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* ---- performance ------------------------------------------------------------ */
 .home-perf { padding: 12px 18px 16px; }
@@ -142,7 +123,6 @@
 .home-more:hover svg { transform: translateX(3px); }
 .home-more:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 3px; }
 
-.home-cores { width: 100%; }
 
 .home-parts { display: grid; gap: 10px; }
 .home-parts-bar { display: flex; gap: 2px; height: 14px; border-radius: var(--r-xs); overflow: hidden; }
@@ -238,18 +218,12 @@
 
 /* ---- narrower pages ------------------------------------------------------------------ */
 @container home (max-width: 1010px) {
-  .home-duo-art .la-artwork { width: 176px; height: 176px; }
-  .home-duo-art .home-core-number { width: 176px; height: 176px; }
-  .home-duo-art .home-core-big { font-size: 46px; }
-  .home-duo { gap: 18px; }
   .home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container home (max-width: 760px) {
   .home-pair { grid-template-columns: minmax(0, 1fr); }
 }
 @container home (max-width: 640px) {
-  .home .home-duo { flex-direction: column; }
-  .home-duo-art, .home-duo-widgets { width: 100%; }
   .home-do { width: 100%; }
   .home-intake-row { flex-wrap: wrap; }
   .home-intake input[type='text'] { flex-basis: 60%; }
@@ -261,7 +235,6 @@
 }
 
 html[data-user-motion-off='true'] .home-app-icon,
-html[data-user-motion-off='true'] .home-core-arc,
 html[data-user-motion-off='true'] .home-tile-meter i,
 
 /* ---- Activity rings on the tiles (components/ActivityRing.tsx) ----
@@ -281,9 +254,6 @@ html[data-user-motion-off='true'] :is(.nx-aring-arc, .home-tile-ring) { transiti
 @container (max-width: 560px) { .home-tile { padding-right: 14px; } .home-tile-note { margin-right: 0; } .home-tile-ring { display: none; } .home-tile-meter { display: block; } }
 
 /* The clock under the art (NexusCore.tsx). */
-.home-core-clock { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 0; min-width: 100%; margin: 2px 0 6px; color: var(--text-secondary); text-align: center; }
-.home-core-clock b { font-size: var(--t-7); line-height: 1.1; font-weight: 300; letter-spacing: -0.01em; white-space: nowrap; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.home-core-clock span { font-size: var(--t-3); line-height: 1.3; text-wrap: balance; max-width: 100%; }
 
 /* The block can be wide or narrow: its names are never cut, it takes more lines instead. */
 .hw-panel { container: home-panel / inline-size; }

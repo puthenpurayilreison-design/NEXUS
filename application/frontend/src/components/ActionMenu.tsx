@@ -63,7 +63,7 @@ export const ActionMenu: React.FC<{ label: string; actions: MenuAction[]; classN
   useLayoutEffect(() => {
     if (!open) return undefined;
     place();
-    const plain = liquid(list.current);
+    const plain = liquid(list.current, { edge: 18, bend: 52, split: 0.08 });
     list.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]')?.focus({ preventScroll: true });
     const away = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -184,7 +184,7 @@ export const PointMenu: React.FC<{ at: { x: number; y: number } | null; label: s
     before.current = document.activeElement;
     const w = list.current?.offsetWidth ?? 220, h = list.current?.offsetHeight ?? 40 * actions.length;
     setPlace({ left: Math.max(10, Math.min(at.x, window.innerWidth - w - 10)), top: Math.max(10, Math.min(at.y, window.innerHeight - h - 10)) });
-    const plain = liquid(list.current);
+    const plain = liquid(list.current, { edge: 18, bend: 52, split: 0.08 });
     list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
     const away = (e: Event) => !list.current?.contains(e.target as Node) && onClose();
     // What it was opened on has moved away under it. A small list that scrolls by itself somewhere else is no reason to close.

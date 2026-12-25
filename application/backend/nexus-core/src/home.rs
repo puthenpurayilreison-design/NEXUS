@@ -18,6 +18,8 @@ use uuid::Uuid;
 const COLS: u32 = 12;
 const MOST_PAGES: usize = 9;
 const MOST_ITEMS: usize = 48;
+/// Pictures of one's own that wait to be a background.
+const MOST_SHELF: usize = 40;
 /// What a widget may keep for itself (the words of a note, a list of things to do).
 const MOST_OPTIONS: usize = 24 * 1024;
 const MOST_PICTURE: u64 = 40 * 1024 * 1024;
@@ -63,6 +65,9 @@ pub struct Home {
     pub pages: Vec<Page>,
     /// The page that was open last.
     pub at: String,
+    /// The background of every tool (`all`: of the whole app), and the pictures that were taken in for them.
+    pub backs: Map<String, Value>,
+    pub shelf: Vec<Value>,
 }
 
 fn invalid(m: &str) -> NexusError {
@@ -117,6 +122,10 @@ fn checked(mut home: Home) -> Home {
             within(&mut i.options);
         }
     }
+    within(&mut home.backs);
+    home.backs.retain(|k, v| word(k) && v.is_object());
+    home.shelf.truncate(MOST_SHELF);
+    home.shelf.retain(|v| v["name"].as_str().is_some_and(|n| n.starts_with("home-") && n.len() < 80));
     if !home.pages.iter().any(|p| p.id == home.at) {
         home.at = home.pages.first().map(|p| p.id.clone()).unwrap_or_default();
     }
@@ -300,6 +309,7 @@ mod tests {
                     page("b", vec![item("later", "a_kind_of_tomorrow")]),
                 ],
                 at: "gone".into(),
+                ..Default::default()
             })
             .unwrap();
         assert_eq!(saved.pages.len(), 2, "one page for each name");
@@ -323,6 +333,7 @@ mod tests {
         let home = Home {
             pages: vec![page("a", vec![note])],
             at: String::new(),
+            ..Default::default()
         };
         assert!(h.save(home).unwrap().pages[0].items[0].options.is_empty());
     }
@@ -354,10 +365,22 @@ mod tests {
         h.save(Home {
             pages: vec![page("a", vec![photo])],
             at: "a".into(),
+            ..Default::default()
         })
         .unwrap();
         assert!(h.dir.join(a).exists() && h.dir.join(one["soft"].as_str().unwrap()).exists());
         assert!(!h.dir.join(b).exists() && !h.dir.join(two["soft"].as_str().unwrap()).exists());
+        // A picture kept as a background stays; what is not one of ours is left out.
+        let three = h.take_picture(&big).unwrap();
+        let c = three["name"].as_str().unwrap();
+        std::fs::File::options().write(true).open(h.dir.join(c)).unwrap().set_modified(day).unwrap();
+        let kept = h.save(Home {
+            pages: vec![page("a", vec![])],
+            at: "a".into(),
+            backs: serde_json::from_value(json!({ "all": { "back": "photo", "photo": three }, "vault": 4 })).unwrap(),
+            shelf: vec![three.clone(), json!({ "name": "../secret.jpg" })],
+        }).unwrap();
+        assert!(h.dir.join(c).exists() && kept.shelf.len() == 1 && kept.backs.len() == 1);
         std::fs::write(d.path().join("bad.png"), b"not a picture").unwrap();
         assert!(h.take_picture(&d.path().join("bad.png")).is_err());
     }

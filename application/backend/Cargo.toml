@@ -11,7 +11,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "1.0.75"
+version = "1.0.76"
 edition = "2024"
 authors = ["NEXUS Engineering Team"]
 license = "MIT"

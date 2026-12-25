@@ -1,15 +1,22 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 24 dicembre 2026: l'ultima versione è la 1.0.0.73, consegnata se è nella pagina Releases. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 25 dicembre 2026: l'ultima versione è la 1.0.0.76, consegnata se è nella pagina Releases. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** nessuno, se la 1.0.0.75 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.75, branch `claude-1.0.0.75`.
+- **Adesso:** nessuno, se la 1.0.0.76 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.76, branch `claude-1.0.0.76`.
 
 ## Dove siamo
+
+- **1.0.0.76 (Claude), branch `claude-1.0.0.76`, parte dalla 1.0.0.75.** Richieste di Reison: audio del player interno, Living Art solo come rettangolo 3D, vetro liquido con distorsione vera, sfondi propri per ogni pagina.
+  - Sfondi: `modules/settings/Background.tsx` (scelta), `modules/home/Backdrop.tsx` (uno solo, in `App.tsx`), `backs` e `shelf` in `home.rs`; le immagini stanno in `Home/` come quelle dei widget. `veilOf` calcola il velo che serve alle parole: mai toglierlo.
+  - Vetro: `utils/liquid.ts` (`lens`, `bendCards`). Si applica solo ai riquadri più esterni e solo con uno sfondo (`html[data-wall]`): un riquadro dentro un altro non vede niente dietro di sé. `split` (frange di colore) solo poco e solo su pezzi piccoli.
+  - Living Art: `modules/home/faces/Art.tsx` + `LivingArtStage.tsx`. La misura è quella del widget (`ART` in `kinds.tsx`), non più nelle impostazioni dell'arte.
+  - Audio del player: il difetto non si è potuto riprodurre qui (provati in Chrome file con buchi, salti e pacchetti lontani, fino a 45 Mb/s). Il rimedio in `MediaTransport.tsx` guarda `webkitAudioDecodedByteCount`. Se succede ancora, chiedere a Reison il file e se cambiano le cuffie o l'uscita audio.
+  - Da vedere su un PC vero: la fluidità del vetro con la grafica Intel.
 
 - **1.0.0.75 (Claude), branch `claude-1.0.0.75`, parte dalla 1.0.0.74.** Richiesta di Reison: i TikTok scaricati andavano a scatti in VLC e alla fine compariva il logo di YouTube. `smooth.rs` guarda ogni video scaricato e lo rifà in H.264 se serve; `settledMoment.ts` + `MomentScenes.tsx` mostrano il sito giusto; `tiktok_photos` in `media.rs`. TikTok da qui non si raggiunge: provato con video finti uguali per formato, non con un TikTok vero.
 

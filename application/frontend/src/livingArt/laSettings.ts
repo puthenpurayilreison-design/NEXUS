@@ -1,13 +1,6 @@
 /**
- * Living Art preferences — persisted in localStorage (no backend schema
- * change). Global motion policy from AppSettings (reduced_motion /
- * animation_intensity) is applied on top at the engine level; r42 adds a
- * Living-Art-specific reduced-motion switch that ORs with it.
- *
- * r42 (compact redesign): scene gains 'auto' (seeded rotation), size becomes
- * the compact artwork footprint (small/medium/large), side selects the
- * two-sided Home composition, ambient is removed (no ambient strip anymore),
- * reducedMotion added. Legacy persisted values migrate safely.
+ * What was chosen for Living Art, kept in this window's storage. How large it is belongs to its widget on Home
+ * (modules/home). The motion switch of NEXUS counts on top of the one here (laEngine.ts).
  */
 import { useSyncExternalStore } from 'react';
 import type { LaSceneChoice, LaSceneId, LaSettings } from './laTypes';
@@ -19,8 +12,6 @@ const CHANGE_EVENT = 'nexus-livingart-change';
 export const DEFAULT_LA_SETTINGS: LaSettings = {
   enabled: true,
   scene: 'auto',
-  size: 'medium',
-  side: 'right',
   intensity: 'balanced',
   quality: 'auto',
   autoEvolve: true,
@@ -42,21 +33,9 @@ function load(): LaSettings {
         : typeof parsed.scene === 'string' && LA_SCENE_IDS.includes(parsed.scene as LaSceneId)
           ? (parsed.scene as LaSceneId)
           : DEFAULT_LA_SETTINGS.scene;
-    // size: legacy 'centerpiece'→'large', 'compact'→'medium'
-    const legacySize = parsed.size;
-    const size =
-      parsed.size === 'small' || parsed.size === 'medium' || parsed.size === 'large'
-        ? parsed.size
-        : legacySize === 'compact'
-          ? 'medium'
-          : legacySize === 'centerpiece'
-            ? 'large'
-            : DEFAULT_LA_SETTINGS.size;
     return {
       enabled: parsed.enabled !== false,
       scene,
-      size,
-      side: parsed.side === 'left' ? 'left' : 'right',
       intensity:
         parsed.intensity === 'low' || parsed.intensity === 'high'
           ? parsed.intensity

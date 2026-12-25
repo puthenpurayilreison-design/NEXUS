@@ -4,7 +4,35 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.75 (attuale)
+## 1.0.0.76 (attuale)
+
+Il tuo sfondo dietro a tutto, e vetro che piega davvero quello che c'è dietro.
+
+### Sfondi
+
+- **Impostazioni › Sfondo.** Un'immagine tua dietro a tutta l'app, oppure una diversa per ogni strumento: si scelgono o si trascinano lì, anche tante insieme, e restano pronte. Una pagina senza uno sfondo suo mostra quello di tutte.
+- Quattro sfondi già pronti di onde di vetro (Dusk, Lagoon, Copper, Steel) e sette di soli colori. Velo e sfocatura si regolano.
+- **Le parole si leggono sempre:** NEXUS guarda quanto è chiara l'immagine e aggiunge da solo il velo che manca, scuro nei temi scuri e chiaro in quelli chiari. Le immagini vengono copiate in NEXUS e non escono dal computer.
+
+### Vetro liquido
+
+- **Sopra uno sfondo tuo tutti i riquadri del tema Glassmorphism sono lenti:** piatti al centro, e sul bordo e negli angoli piegano quello che passa dietro, con la luce sullo spigolo. Anche la barra laterale. Barra in alto, menu e comandi del player piegano di più di prima.
+- **Una goccia di vetro** porta la scelta da una scheda all'altra e piega le parole mentre passa; la stessa goccia sta sotto la mano sui cursori.
+- Impostazioni › Aspetto › Liquid glass: Auto, Strong, Soft, Off. In Auto, se il computer rallenta, i riquadri tornano vetro semplice da soli. Il tema Gold resta senza sfocature.
+
+### Living Art
+
+- **Rifatta: solo un riquadro 3D con gli angoli tondi.** Via il cerchio, gli anelli, l'ora, la data e i nomi. Si inclina verso il puntatore come una lastra di vetro. Tre misure (piccola, media, grande) dalle Impostazioni o dal widget, e con l'angolo qualsiasi altra; la Home richiude i buchi da sola. Un tocco la apre a tutta finestra.
+
+### Corretto
+
+- **Il player interno che restava senza audio.** Se il suono smette di arrivare mentre le immagini vanno avanti, il player fa da solo il piccolo salto che lo riporta. E l'audio dei video resi fluidi viene riscritto senza buchi.
+- **I video resi fluidi non pesano più dieci volte tanto.** Nella 1.0.0.75 un TikTok da 8,8 MB poteva diventare di 131 MB: ora c'è un tetto legato al file di partenza, anche con la scheda grafica.
+- **Riquadri invisibili nella Home.** Con alcune misure della finestra «In progress» e «Private Vault» restavano vuoti: adesso si vedono sempre.
+- Il pannello delle opzioni di un widget non copre più la barra in basso quando si apre a sinistra.
+- Prova nuova: `walls` (sfondi, contrasto, vetro, misure di Living Art, player). Il peso dei video è in `smooth.rs`.
+
+## 1.0.0.75
 
 Media Downloader corretto, su ogni sito.
 

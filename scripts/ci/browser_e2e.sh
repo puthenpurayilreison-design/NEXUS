@@ -176,6 +176,8 @@ run_suite tidy 200
 start_host 4173 "$QA/d-home-widgets"
 run_suite widgets 900 1 fresh
 kill "${WEATHER_PID:-}" 2>/dev/null || true
+start_host 4173 "$QA/d-walls"
+run_suite walls 420 1 fresh
 run_suite access 300 1
 run_suite menu 90 1
 run_suite drops 200 1

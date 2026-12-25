@@ -17,8 +17,8 @@ import { liquidRef } from '../utils/liquid';
 import { NexusSlider } from './NexusSlider';
 import { Waveform } from './Waveform';
 
-const knob = liquidRef({ edge: 16, bend: 52, blur: 2.5, always: true });
-const pane = liquidRef({ edge: 16, bend: 48, blur: 4, always: true });
+const knob = liquidRef({ edge: 18, bend: 58, blur: 2, always: true, split: 0.12 });
+const pane = liquidRef({ edge: 18, bend: 54, blur: 4, always: true, split: 0.1 });
 
 export type MediaTransportKind = 'video' | 'audio';
 
@@ -123,6 +123,34 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
       m.removeEventListener('volumechange', onVolume);
     };
   }, [refreshBuffered, scheduleTimeSync]);
+
+  // The sound of some files stops at a hole in it, while the pictures go on; a jump brings it back. So when no more
+  // sound is read although there is some to come, the player makes that jump itself, to where it already is.
+  useEffect(() => {
+    if (!playing) return undefined;
+    let bytes = -1, at = 0, quiet = 0, tries = 0;
+    const t = window.setInterval(() => {
+      const m = mediaRef.current as (HTMLMediaElement & { webkitAudioDecodedByteCount?: number }) | null;
+      const now = m?.webkitAudioDecodedByteCount;
+      if (!m || now === undefined || m.paused || m.seeking || scrubbingRef.current) return;
+      const moved = m.currentTime - at;
+      at = m.currentTime;
+      if (now !== bytes) {
+        if (bytes > 0 && now > bytes) tries = quiet > 2 ? tries : 0;
+        bytes = now;
+        quiet = 0;
+        return;
+      }
+      // Without any sound from the start there is nothing to bring back; near the end all of it has been read.
+      if (now <= 0 || moved < 0.2 || m.duration - m.currentTime < 3) return;
+      quiet += 1;
+      if (quiet < 3 || tries >= 3) return;
+      quiet = 0;
+      tries += 1;
+      m.currentTime += 0.02;
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [playing]);
 
   const togglePlay = useCallback(() => {
     const m = mediaRef.current;

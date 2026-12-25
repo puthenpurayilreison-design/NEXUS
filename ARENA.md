@@ -35,7 +35,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.76` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.77` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -48,7 +48,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.76
+./nexus new 1.0.0.77
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -175,7 +175,8 @@ Percorsi da `application/frontend/src/`.
 | Quando le decorazioni si fermano | `utils/motion.ts`, `isCalm()` |
 | Stile di una pagina | `styles/<pagina>.css`; Settings, LIVE, Temp e Crediti in `styles/pages.css` |
 | Scene tonde della Home (14: Jellyfish, Sun, Moon, Planets, Butterflies, Lifeforms, Aurora, Nebula, Koi pond, Humpback, Starlings, Night forest, Crystal, Stardust) | `livingArt/scenes/<scena>.ts`. Una scena nuova va scritta in quattro posti: `laTypes.ts` (`LaSceneId` e `LA_SCENE_IDS`), `scenes/index.ts` (nome), `nvt/nvtPhaseGraphs.ts` (fasi calma/vivace), e la lista di `qa/living.mjs` e `qa/scenes.mjs`. Si prova con `./nexus test living`: niente scatti, mai nera, nessun errore |
-| Orologio sotto la scena della Home | `modules/home/NexusCore.tsx` (`Clock`), `.home-core-clock` in `styles/home.css` |
+| Sfondo dell'app o di una pagina | `modules/settings/Background.tsx`, `modules/home/Backdrop.tsx`, immagini pronte in `src/assets/walls/` |
+| Living Art sulla Home | `modules/home/faces/Art.tsx`, `livingArt/LivingArtStage.tsx`, `.la-pane` in `styles/root.css` |
 
 ### Motore, finestra, pacchetti
 
@@ -213,7 +214,7 @@ Dalla 1.0.0.48 tutta l'app segue lo stesso disegno, in stile Apple. Per una cosa
 | il carico di ogni core nel tempo | `<CoreGraph values columns />` da `components/CoreGraph.tsx` (come la Cronologia CPU di Monitoraggio Attività; la storia viene da `modules/analyzer/coreLog.ts`) |
 | far vedere cosa fa uno strumento (schermata vuota) | `<Showcase items />` da `components/Showcase.tsx` con le scene di `components/showcaseScenes.tsx` e `components/showcaseTools.tsx` (SVG 240 × 132, i movimenti sono classi di `styles/showcase.css`; niente animazioni infinite) |
 | un'icona che si disegna tratto dopo tratto | la classe `nx-draw` su un'icona di lucide (`styles/player.css`); le spunte lo fanno da sole |
-| vetro liquido su un pezzo piccolo che sta sopra qualcosa | `liquidRef()` o `liquid(el)` da `utils/liquid.ts`, e nel CSS `backdrop-filter: var(--liquid, blur(…))`. Mai su superfici grandi, mai nel tema Gold |
+| vetro liquido su un pezzo piccolo che sta sopra qualcosa | `liquidRef()` o `liquid(el)` da `utils/liquid.ts`, e nel CSS `backdrop-filter: var(--liquid, blur(…))`. I riquadri grandi li tratta solo `bendCards`, mai nel tema Gold |
 | un numero che cambia | `<AnimatedNumber value format />` da `components/motionKit.tsx`: le cifre rotolano, il testo resta testo vero |
 | una luce fatta con uno shader | `<ShaderView body />` da `components/ShaderView.tsx`: si ferma da sola quando non si vede e non parte senza scheda grafica |
 | materiali e disegni degli strumenti al lavoro | `styles/materials.css`; `modules/files/MorphLive.tsx` (Converter), `modules/vault/Doors.tsx`, `components/Waveform.tsx`, `Sonar` in `modules/Transfers.tsx`, `SpeedDial` in `modules/DownloadManager.tsx`, `Vortex` in `modules/cleaner/Ring.tsx` |

@@ -1,30 +1,21 @@
 /**
- * Living Art — compact living signature (r42).
- *
- * The oversized Home stage and ambient strip are gone: Living Art renders as
- * a small, borderless, soft-masked artwork that lives beside the Home widgets
- * (two-sided composition; placement side is a Settings choice).
- *
- * Home exposes NO configuration — every control lives in Settings Center.
- * The only UI element here is a truthful runtime badge: the component binds
- * to the ENGINE's runtime state (frames actually advancing), never to the
- * settings intent, so "ON but not animating" is impossible to misread.
+ * Living Art: one pane with round corners, and nothing around it. It is as large as its widget on Home, leans toward
+ * the pointer like a piece of glass, and grows to the whole window with a tap. Everything that can be chosen is in
+ * Settings. What it says about itself (data-la-state) comes from the engine, never from the settings.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import type { AppSettings } from '../types/nexus';
 import { useLaSettings } from './laSettings';
 import { LivingArtEngine } from './laEngine';
 import { LA_SCENE_IDS } from './laTypes';
 import { SCENE_DEFS } from './scenes';
 import type { LaRuntimeState, LaSceneId } from './laTypes';
 import { isWorld, WORLDS } from './worlds/list';
+import { liquidRef } from '../utils/liquid';
 import { isMotionDisabled, NX_SPRING } from '../utils/motion';
 
-function globalMotionOff(settings: AppSettings): boolean {
-  return settings.reduced_motion || settings.animation_intensity === 'none';
-}
+const glass = liquidRef({ edge: 20, bend: 60, blur: 3, always: true, split: 0.1 });
 
 const STATE_LABEL: Record<LaRuntimeState, string> = {
   running: 'Living',
@@ -45,7 +36,7 @@ interface UiMirror {
   framesAdvancing: boolean;
 }
 
-export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }) => {
+export const LivingArtStage: React.FC = () => {
   const [la] = useLaSettings();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fadeRef = useRef<HTMLCanvasElement>(null);
@@ -53,8 +44,6 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
   const engineRef = useRef<LivingArtEngine | null>(null);
   const laRef = useRef(la);
   laRef.current = la;
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
 
   // Engine runtime truth mirrored into React at 2Hz — never per frame (§25).
   const [ui, setUi] = useState<UiMirror>({
@@ -66,7 +55,7 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
   });
   const [failed, setFailed] = useState(false);
   const [shown, setShown] = useState(false);
-  // A world that takes a moment to be made: its sky is there meanwhile, never an empty circle.
+  // A world that takes a moment to be made: its sky is there meanwhile, never an empty pane.
   const [late, setLate] = useState(false);
   useEffect(() => {
     const t = window.setTimeout(() => setLate(true), 500);
@@ -74,7 +63,7 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
   }, []);
 
   // The picture lives in a box of its own that is moved, not made again, between Home and
-  // the full window: the same scene goes on, and the small circle grows into the page.
+  // the full window: the same scene goes on, and the pane grows into the page.
   const slot = useRef<HTMLDivElement>(null);
   const [box] = useState(() => {
     const d = document.createElement('div');
@@ -94,9 +83,8 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
     if (!a || isMotionDisabled()) return;
     const b = box.getBoundingClientRect();
     if (full) {
-      const x = a.left + a.width / 2 - b.left, y = a.top + a.height / 2 - b.top;
-      const far = Math.hypot(Math.max(x, b.width - x), Math.max(y, b.height - y));
-      box.animate([{ clipPath: `circle(${a.width / 2}px at ${x}px ${y}px)` }, { clipPath: `circle(${far}px at ${x}px ${y}px)` }], { duration: 620, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+      const t = a.top - b.top, r = b.right - a.right, d = b.bottom - a.bottom, l = a.left - b.left;
+      box.animate([{ clipPath: `inset(${t}px ${r}px ${d}px ${l}px round 28px)` }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], { duration: 620, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
     } else {
       box.animate([{ transform: 'scale(1.35)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: NX_SPRING });
     }
@@ -137,7 +125,7 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
       engine = new LivingArtEngine(canvas, {
         key: 'main',
         getSettings: () => laRef.current,
-        isGlobalMotionOff: () => globalMotionOff(settingsRef.current),
+        isGlobalMotionOff: isMotionDisabled,
         fadeCanvas: fade,
         glCanvas: glCanvasRef.current,
         takesClicks: () => fullSlot.current !== null,
@@ -176,7 +164,7 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
   // Non-scene settings → engine re-apply (live, no restart).
   useEffect(() => {
     engineRef.current?.applySettings();
-  }, [la.enabled, la.intensity, la.quality, la.reducedMotion, la.autoEvolve, la.size, la.side, settings.reduced_motion, settings.animation_intensity]);
+  }, [la.enabled, la.intensity, la.quality, la.reducedMotion, la.autoEvolve]);
 
   // 2Hz runtime mirror — the ONLY React state that follows the engine.
   useEffect(() => {
@@ -208,15 +196,29 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
   const meta = SCENE_DEFS.find((d) => d.id === ui.sceneId) ?? SCENE_DEFS[0];
   const showBadge = failed;
   const badgeLabel = failed ? STATE_LABEL.failed : STATE_LABEL[ui.state] ?? ui.state;
-  const sizeClass = la.size === 'small' ? 'la-art-sm' : la.size === 'large' ? 'la-art-lg' : 'la-art-md';
+  /** It leans toward the pointer, a few degrees, and the light on it goes the other way. */
+  const lean = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'mouse' || isMotionDisabled()) return;
+    const el = e.currentTarget, r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty('--lx', x.toFixed(3));
+    el.style.setProperty('--ly', y.toFixed(3));
+    el.dataset.near = 'true';
+  };
+  const level = (e: React.PointerEvent<HTMLElement>) => {
+    delete e.currentTarget.dataset.near;
+    e.currentTarget.style.setProperty('--lx', '0');
+    e.currentTarget.style.setProperty('--ly', '0');
+  };
 
   return (
     <section
-      className="la-compact"
+      className="la-pane"
+      onPointerMove={lean}
+      onPointerLeave={level}
       data-testid="living-art-section"
       aria-label={`Living Art — ${meta.label}`}
     >
-      <div className={`la-artwork ${sizeClass}`} data-shown={shown || late || undefined} ref={slot}>
+      <div className="la-artwork" data-shown={shown || late || undefined} ref={slot}>
         <button type="button" className="la-open" aria-label={`Open ${meta.label} in the whole window`} data-testid="la-open" onClick={() => show(true)} />
       </div>
       {createPortal(
@@ -247,7 +249,7 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
         createPortal(
           <div className="la-full" role="dialog" aria-modal="true" aria-label={meta.label} data-testid="la-full">
             <div className="la-full-slot" ref={fullSlot} />
-            <div className="la-full-bar">
+            <div className="la-full-bar" ref={glass}>
               <button type="button" onClick={() => go(-1)} aria-label="Scene before">
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -265,11 +267,6 @@ export const LivingArtStage: React.FC<{ settings: AppSettings }> = ({ settings }
           </div>,
           document.body
         )}
-
-      <div className="la-caption" data-testid="la-caption">
-        <span className="la-caption-dot" data-state={failed ? 'failed' : ui.state} aria-hidden="true" />
-        <span className="la-caption-scene">{meta.label}</span>
-      </div>
     </section>
   );
 };

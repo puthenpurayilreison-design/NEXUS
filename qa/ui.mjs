@@ -210,14 +210,6 @@ for (const tm of themes) {
     await menu.waitFor({state:'hidden'});
     for (const g of pages) {
       await p.goto(`${BASE}/?${g}#${g}`); await p.waitForTimeout(g === 'analyzer' ? 2500 : 900);
-      if (g === 'home') {
-        const clock = p.getByTestId('home-clock'); await clock.waitFor();
-        const clockFits = await clock.evaluate(el => {
-          const box=el.getBoundingClientRect(), time=el.querySelector('b').getBoundingClientRect(), read=el.parentElement.querySelector('.home-core-read').getBoundingClientRect();
-          return time.left >= box.left-1 && time.right <= box.right+1 && box.bottom <= read.top+1;
-        });
-        if (!clockFits) throw Error(`Clock overlaps or overflows at ${w}px (${tm})`);
-      }
       if (act[g]) { await act[g](p); await p.waitForTimeout(400); }
       const see = async (g) => {
         const tall = await p.evaluate(() => { const x = document.querySelector('main'); return x.scrollHeight - x.clientHeight; });

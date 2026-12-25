@@ -18,6 +18,7 @@ import { isMotionDisabled, NX_SNAP, NX_SPRING } from '../utils/motion';
 import { lastPress } from '../utils/pointerLight';
 import { isMissing, readAgain } from '../utils/missing';
 import { takeZoom } from '../utils/zoom';
+import { liquidRef } from '../utils/liquid';
 import { ARRIVALS, easeOf } from '../utils/arrivals';
 import { LiveChart } from './LiveChart';
 
@@ -435,6 +436,9 @@ export interface SegmentedOption<T extends string> {
   accent?: string;
 }
 
+/** The drop that carries the choice over the words: it bends them as it passes, and is gone when it arrives. */
+const segDrop = liquidRef({ edge: 11, bend: 20, blur: 0.2, always: true });
+
 export function SegmentedGlassBar<T extends string>({
   options,
   value,
@@ -476,6 +480,7 @@ export function SegmentedGlassBar<T extends string>({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const btnRefs = useRef<Map<T, HTMLButtonElement>>(new Map());
   const pillRef = useRef<HTMLSpanElement | null>(null);
+  const dropRef = useRef<HTMLSpanElement | null>(null);
   const optionsRef = useRef(options);
   const valueRef = useRef<T | null>(value);
   const onChangeRef = useRef(onChange);
@@ -558,6 +563,9 @@ export function SegmentedGlassBar<T extends string>({
     pill.style.width = `${s.width}px`;
     pill.style.top = `${s.top}px`;
     pill.style.height = `${s.height}px`;
+    // As large as where it goes, from the start: only moved, never drawn again on the way.
+    const drop = dropRef.current;
+    if (drop && s.running) drop.style.transform = `translate3d(${s.left + (s.width - s.tWidth) / 2}px, ${s.top}px, 0) scale(${1.06 + Math.min(0.14, Math.abs(s.vLeft) * 0.0004)}, ${1.12 - Math.min(0.1, Math.abs(s.vLeft) * 0.0003)})`;
   };
 
   // ---- r22 dynamic color fusion ----
@@ -665,6 +673,7 @@ export function SegmentedGlassBar<T extends string>({
 
   const stopLoop = (s: typeof springRef.current) => {
     s.running = false;
+    dropRef.current?.removeAttribute('data-live');
     if (s.raf) {
       window.cancelAnimationFrame(s.raf);
       s.raf = 0;
@@ -675,6 +684,12 @@ export function SegmentedGlassBar<T extends string>({
     if (s.running || reduced) return;
     s.running = true;
     s.lastT = 0;
+    const drop = dropRef.current;
+    if (drop && s.tWidth && Math.abs(s.tLeft - s.left) + Math.abs(s.tTop - s.top) > 6) {
+      drop.style.width = `${Math.round(s.tWidth)}px`;
+      drop.style.height = `${Math.round(s.tHeight)}px`;
+      drop.setAttribute('data-live', '');
+    } else if (drop && s.dragging) drop.setAttribute('data-live', '');
     s.raf = window.requestAnimationFrame(stepLoop);
   };
 
@@ -1180,6 +1195,7 @@ export function SegmentedGlassBar<T extends string>({
         />
         <span className="seg-sheen" aria-hidden="true" />
       </span>
+      {!reduced && <span ref={(el) => { dropRef.current = el; return segDrop(el); }} className="seg-drop" aria-hidden="true" />}
       {trailing ? <div role="tablist" aria-label={ariaLabel} className="contents">{tabs}</div> : tabs}
       {trailing}
     </div>

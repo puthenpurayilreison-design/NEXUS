@@ -37,7 +37,8 @@ export const Sheet: React.FC<{ title: string; icon?: Icon; onClose: () => void; 
       className="hs nexus-floating-surface"
       layout={still ? false : 'position'}
       layoutDependency={left}
-      style={left === null ? undefined : { left, right: 'auto' }}
+      // On this side the bar of Home is under it: it ends above the bar.
+      style={left === null ? undefined : { left, right: 'auto', bottom: 96 }}
       initial={still ? false : { opacity: 0, x: 36 }}
       animate={{ opacity: 1, x: 0 }}
       exit={still ? undefined : { opacity: 0, x: 36, transition: { duration: 0.16 } }}
