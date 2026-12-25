@@ -1,0 +1,103 @@
+Process completed with exit code 1.
+=== E2E SUMMARY ===
+humanizer: PASS (7 ok, 0 failed) in 55 s
+files_real: PASS (35 ok, 0 failed) in 56 s
+phone_photo: PASS (14 ok, 0 failed) in 23 s
+pdf_real: PASS (26 ok, 0 failed) in 42 s
+walls: attempts=2
+walls: PASS (27 ok, 0 failed) in 238 s
+access: PASS (11 ok, 0 failed) in 83 s
+deeds: PASS (211 ok, 0 failed) in 45 s
+wallet: attempts=2
+wallet: PASS (37 ok, 0 failed) in 325 s
+moves_vault: attempts=2
+moves_vault: CRASH exit=1 in 51 s
+qr_real: PASS (31 ok, 0 failed) in 87 s
+study: PASS (39 ok, 0 failed) in 61 s
+computer: PASS (30 ok, 0 failed) in 54 s
+vault_real: PASS (51 ok, 0 failed) in 269 s
+--- the end of moves_vault ---
+  ok   the hatch opens and is gone 
+  ok   pulled over with the hand it turns 
+  ok   let go too early it falls back 
+  ok   and the other way, too 
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.screenshot: Protocol error (Page.captureScreenshot): Unable to capture screenshot
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+    at pic (/home/runner/work/NEXUS/NEXUS/.run/qa/moves.mjs:34:230)
+    at async file:///home/runner/work/NEXUS/NEXUS/.run/qa/moves.mjs:42:264 {
+  log: [
+    '  - taking page screenshot',
+    '  - waiting for fonts to load...',
+    '  - fonts loaded'
+  ],
+  name: 'Error'
+}
+  ok   said as it is, and nothing for one that says nothing 
+  ok   the battery, too 
+  ok   nothing wrong in the console 
+30 ok, 0 failed
+host 4180 (/home/runner/work/NEXUS/NEXUS/.run/qa/h2/d): HEALTH OK
+=== suite: vault_real (timeout 900s) ===
+  ok F5
+  ok Ctrl+R
+  ok scrolling
+  ok Cancel closes it
+  ok an empty one closes with Escape
+  ok typing and scrolling keep it open
+  ok without use it locks itself
+  ok the open window is gone, too
+
+51 ok, 0 failed
+=== E2E SUMMARY ===
+humanizer: PASS (7 ok, 0 failed) in 55 s
+files_real: PASS (35 ok, 0 failed) in 56 s
+phone_photo: PASS (14 ok, 0 failed) in 23 s
+pdf_real: PASS (26 ok, 0 failed) in 42 s
+walls: attempts=2
+walls: PASS (27 ok, 0 failed) in 238 s
+access: PASS (11 ok, 0 failed) in 83 s
+deeds: PASS (211 ok, 0 failed) in 45 s
+wallet: attempts=2
+wallet: PASS (37 ok, 0 failed) in 325 s
+moves_vault: attempts=2
+moves_vault: CRASH exit=1 in 51 s
+qr_real: PASS (31 ok, 0 failed) in 87 s
+study: PASS (39 ok, 0 failed) in 61 s
+computer: PASS (30 ok, 0 failed) in 54 s
+vault_real: PASS (51 ok, 0 failed) in 269 s
+--- the end of moves_vault ---
+  ok   the hatch opens and is gone 
+  ok   pulled over with the hand it turns 
+  ok   let go too early it falls back 
+  ok   and the other way, too 
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.screenshot: Protocol error (Page.captureScreenshot): Unable to capture screenshot
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+    at pic (/home/runner/work/NEXUS/NEXUS/.run/qa/moves.mjs:34:230)
+    at async file:///home/runner/work/NEXUS/NEXUS/.run/qa/moves.mjs:42:264 {
+  log: [
+    '  - taking page screenshot',
+    '  - waiting for fonts to load...',
+    '  - fonts loaded'
+  ],
+  name: 'Error'
+}
+
+Node.js v24.24.0
+E2E_FAIL_TOTAL=1
+

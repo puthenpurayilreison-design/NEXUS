@@ -1,0 +1,84 @@
+Process completed with exit code 1.
+=== E2E SUMMARY ===
+odd: PASS (23 ok, 0 failed) in 25 s
+together: PASS (6 ok, 0 failed) in 14 s
+ocr: PASS (13 ok, 0 failed) in 17 s
+table: PASS (59 ok, 0 failed) in 68 s
+documents: PASS (38 ok, 0 failed) in 68 s
+qr_more: PASS (49 ok, 0 failed) in 78 s
+credits: PASS (24 ok, 0 failed) in 34 s
+living: attempts=2
+living: CRASH exit=1 in 1979 s
+analyzer: PASS (13 ok, 0 failed) in 31 s
+quiet: PASS (20 ok, 0 failed) in 98 s
+island: PASS (41 ok, 0 failed) in 33 s
+--- the end of living ---
+  ok   stardust: moves again after another page 2122 ms
+wolf {"state":"running","r":"nvt3d","frames":24,"gl":"ready","tier":"low","err":0}
+  ok   wolf: it moves, also with Windows animations off 10 frames in 2.5 seconds
+  ok   wolf: draws while nobody touches it 
+  ok   wolf: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.33, worst {"alone":0.97,"pointer":1.61,"full":3.56,"size":1.04,"phase":0.59,"theme":0.32}, frames 150
+  ok   wolf: never goes black 0.94
+  ok   wolf: no errors 
+  ok   wolf: moves again after another page 4266 ms
+blackhole {"state":"running","r":"nvt3d","frames":23,"gl":"ready","tier":"low","err":0}
+  ok   blackhole: it moves, also with Windows animations off 8 frames in 2.5 seconds
+  ok   blackhole: draws while nobody touches it 
+  ok   blackhole: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.04, worst {"alone":0.04,"pointer":0.5,"full":5.54,"size":1.26,"phase":0.25,"theme":0.08}, frames 139
+  ok   blackhole: never goes black 0.93
+  ok   blackhole: no errors 
+  ok   blackhole: moves again after another page 3965 ms
+clockwork {"state":"running","r":"nvt3d","frames":24,"gl":"ready","tier":"low","err":0}
+  ok   clockwork: it moves, also with Windows animations off 13 frames in 2.5 seconds
+  ok   clockwork: draws while nobody touches it 
+  ok   clockwork: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.74, worst {"alone":1.41,"pointer":2.27,"full":6,"size":1.03,"phase":1.01,"theme":0.48}, frames 155
+  ok   clockwork: never goes black 0.66
+  ok   clockwork: no errors 
+  ok   clockwork: moves again after another page 7420 ms
+  ok   Still picture: it stands still nvt3d
+
+102 ok, 1 failed
+E2E_FAIL_TOTAL=1
+!!   FAIL moon: moves again after another page 20379 ms
+  ok   settings: the window sleeps between two drawings 0/s
+  ok   settings: the chart draws only what can be seen 0/s
+vault: drawing process 61% of a core, chart drawn 0/s, frames asked 0/s, endless none, blurred 16% of the window
+  ok   vault: nothing moves without a reason 
+  ok   vault: little blur 16%
+  ok   vault: the window sleeps between two drawings 0/s
+  ok   vault: the chart draws only what can be seen 0/s
+
+20 ok, 0 failed
+=== suite: island (timeout 200s) ===
+  ok   a thousand at once end as one line 
+  ok   soon 
+     storm: 13 pictures a second here, typical 104.1 ms, longest 169 ms
+  ok   faces do not pile up 
+  ok   after the storm it rests 
+  ok   nothing else on the page moved 
+  ok   no errors 
+  ok   it can be switched off 
+
+41 ok, 0 failed
+=== E2E SUMMARY ===
+odd: PASS (23 ok, 0 failed) in 25 s
+together: PASS (6 ok, 0 failed) in 14 s
+ocr: PASS (13 ok, 0 failed) in 17 s
+table: PASS (59 ok, 0 failed) in 68 s
+documents: PASS (38 ok, 0 failed) in 68 s
+qr_more: PASS (49 ok, 0 failed) in 78 s
+credits: PASS (24 ok, 0 failed) in 34 s
+living: attempts=2
+living: CRASH exit=1 in 1979 s
+analyzer: PASS (13 ok, 0 failed) in 31 s
+quiet: PASS (20 ok, 0 failed) in 98 s
+island: PASS (41 ok, 0 failed) in 33 s
+--- the end of living ---
+  ok   stardust: moves again after another page 2122 ms
+wolf {"state":"running","r":"nvt3d","frames":24,"gl":"ready","tier":"low","err":0}
+  ok   wolf: it moves, also with Windows animations off 10 frames in 2.5 seconds
+  ok   wolf: draws while nobody touches it 
+  ok   wolf: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.33, worst {"alone":0.97,"pointer":1.61,"full":3.56,"size":1.04,"phase":0.59,"theme":0.32}, frames 150
+  ok   wolf: never goes black 0.94
+  ok   wolf: no errors 
+  ok   wolf: moves aga
