@@ -848,7 +848,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `mockmedia.mjs` | 41 | Made-up media data for looking at the design. |
 | `monkey.mjs` | 55 | Opens every page and presses every button, tab and menu that is there, one after the other. |
 | `moves_vault.mjs` | 3 | The movements of the vault, on the real engine (qa/moves.mjs does the others on the demo). |
-| `moves.mjs` | 65 | The movements with a name (t-…): counted in the code, and seen really happening. |
+| `moves.mjs` | 66 | The movements with a name (t-…): counted in the code, and seen really happening. |
 | `mu.mjs` | 29 | node mu.mjs <theme-mode> <w>x<h> <outprefix> <steps,...> |
 | `myai.mjs` | 133 | NEXUS AI › My AIs through the real host: a service with its own key (a wrong key is told plainly), models chosen from its list, an answer in NEXUS AI from that model, the key never back in the page, a |
 | `next.mjs` | 54 | What to do next with a file, the search that understands, the sea details and the small answers. |
@@ -1274,4 +1274,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-754 files, 218,685 lines. Made from the code of version 1.0.0.74.
+754 files, 218,686 lines. Made from the code of version 1.0.0.74.
