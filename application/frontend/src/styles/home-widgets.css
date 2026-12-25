@@ -10,9 +10,18 @@
 .hw-panel > * { width: 100%; }
 .hw-panel > .nx-card { border-radius: var(--round); }
 .hw-panel > .home-duo-art { padding-top: 22px; }
-.hw-body { position: absolute; inset: 0; border-radius: var(--round); touch-action: pan-y; transition: scale var(--d-2) var(--nx-bounce), box-shadow var(--d-2); }
-html:not([data-user-motion-off='true']) .hw-tile[data-fresh] .hw-inner { animation: hw-in 320ms var(--e-out); }
-@keyframes hw-in { from { opacity: 0; scale: 0.82; } }
+.hw-body { position: absolute; inset: 0; border-radius: var(--round); touch-action: pan-y; transition: scale var(--d-2) var(--nx-bounce), box-shadow var(--d-2), rotate 620ms var(--nx-bounce); }
+.hw-tile[data-lifted] .hw-body { transition: scale var(--d-2) var(--nx-bounce), box-shadow var(--d-2); }
+html:not([data-user-motion-off='true']) .hw-tile[data-fresh] .hw-inner { animation: t-widget-born 620ms var(--nx-spring); }
+@keyframes t-widget-born { from { opacity: 0; transform: perspective(900px) translate3d(0, 40px, 0) rotateX(-34deg) scale(0.6); } }
+/* Another page of Home comes from the side where it lies: near things faster than far ones. */
+html:not([data-user-motion-off='true']) .home-board[data-way] .hw-tile:not([data-fresh]) .hw-inner { animation: 620ms calc(var(--late) * -0.55) var(--nx-spring) backwards; }
+html:not([data-user-motion-off='true']) .home-board[data-way='next'] .hw-tile:not([data-fresh]) .hw-inner { animation-name: t-home-next; } html:not([data-user-motion-off='true']) .home-board[data-way='before'] .hw-tile:not([data-fresh]) .hw-inner { animation-name: t-home-before; }
+@keyframes t-home-next { from { opacity: 0; transform: translate3d(140px, 0, 0) scale(0.94); } }
+@keyframes t-home-before { from { opacity: 0; transform: translate3d(-140px, 0, 0) scale(0.94); } }
+.hw-puff { position: absolute; top: 0; left: 0; pointer-events: none; }
+.hw-puff i { position: absolute; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: color-mix(in srgb, var(--text-primary) 34%, transparent); opacity: 0; animation: t-widget-puff 300ms 130ms var(--e-out) backwards; }
+@keyframes t-widget-puff { from { opacity: 0.9; transform: rotate(var(--a)) translateX(4px); } to { opacity: 0; transform: rotate(var(--a)) translateX(38px) scale(0.3); } }
 .hw-body:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 3px; }
 .hw-card { position: absolute; inset: 0; overflow: hidden; border-radius: var(--round); color: var(--text-primary); background: var(--w-face, var(--mat-standard-bg)); box-shadow: inset 0 0 0 1px var(--mat-standard-border), var(--mat-standard-shadow); container-type: size; }
 .hw-tile[data-lifted] { z-index: 10; }

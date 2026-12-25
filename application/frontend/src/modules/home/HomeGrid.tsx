@@ -151,8 +151,14 @@ const Tile = React.memo<TileProps>(({ w, at, box, held, chosen, editing, flying,
   useEffect(() => {
     if (there) return;
     if (still || !el.current) return gone();
-    const a = el.current.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: 'ease-out', fill: 'forwards' });
-    a.onfinish = gone;
+    // t-widget-away: pulled into its own minus, and a little dust is left. t-widget-puff
+    const body = el.current.querySelector<HTMLElement>('.hw-body')!, dust = document.createElement('span');
+    dust.className = 'hw-puff';
+    dust.append(...Array.from({ length: 7 }, (_, i) => { const d = document.createElement('i'); d.style.setProperty('--a', `${i * 51}deg`); return d; }));
+    el.current.append(dust);
+    body.style.transformOrigin = '0 0';
+    body.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.03)', opacity: 1, offset: 0.2 }, { transform: 'scale(0.06) rotate(-10deg)', opacity: 0 }], { duration: 300, easing: 'cubic-bezier(0.5, 0, 0.7, 0.4)', fill: 'forwards', id: 't-widget-away' });
+    window.setTimeout(gone, 430);
   }, [there]);
   const own = Boolean(k.own), alone = editing;
   return (
@@ -268,6 +274,8 @@ export const HomeGrid: React.FC<{
   };
   const fly = () => {
     setFlying(true);
+    // t-widget-shuffle: put in order, each is lifted a little, leans, and is laid down where it goes.
+    if (!still) grid.current?.querySelectorAll<HTMLElement>('.hw-inner').forEach((e, i) => e.animate([{ transform: 'none' }, { transform: `scale(0.93) rotate(${i % 2 ? 1.6 : -1.6}deg)`, offset: 0.35 }, { transform: 'none' }], { duration: 660, delay: Math.min(130, i * 11), easing: 'ease-in-out', id: 't-widget-shuffle' }));
     window.setTimeout(() => setFlying(false), 900);
   };
   const organize = (way: Way) => {
@@ -324,6 +332,21 @@ export const HomeGrid: React.FC<{
     let scrolled = first;
     const onScroll = () => void (scrolled = scroller?.scrollTop ?? first);
     scroller?.addEventListener('scroll', onScroll, { passive: true });
+    // t-widget-tilt: held at one point, it hangs from it: moved quickly it lags behind, and swings back when the hand stops.
+    let lean = 0, lastX = Number.NaN;
+    const held = () => grid.current?.querySelector<HTMLElement>(`[data-widget="${w.id}"] .hw-body`);
+    const hang = (left: number) => {
+      const b = still ? null : held();
+      if (!b) return;
+      const v = Number.isNaN(lastX) ? 0 : left - lastX, was = lean;
+      lastX = left;
+      lean += (Math.max(-7, Math.min(7, v * 0.42)) - lean) * 0.16;
+      if (Math.abs(lean) < 0.02) lean = 0;
+      if (lean !== was) {
+        b.style.transformOrigin = `${dx}px ${dy}px`;
+        b.style.rotate = `${lean.toFixed(2)}deg`;
+      }
+    };
     const seek = (left: number, top: number, px0: number, py0: number) => {
       const s = now.current;
       if (!s.col) return;
@@ -353,6 +376,7 @@ export const HomeGrid: React.FC<{
       if (!place) return;
       const left = mx - dx - g.left, top = my - dy - above, is = place.at();
       if (is.x !== left || is.y !== top) place.move(left, top);
+      hang(left);
       seek(left, top, mx - g.left, my - above);
     };
     setLift({ id: w.id, how: 'move' });
@@ -368,6 +392,8 @@ export const HomeGrid: React.FC<{
       window.removeEventListener('pointerup', drop);
       window.removeEventListener('pointercancel', drop);
       window.removeEventListener('keydown', back, true);
+      const b = held();
+      if (b) b.style.rotate = '';
       setLift(null);
     };
     const drop = () => {
@@ -377,6 +403,7 @@ export const HomeGrid: React.FC<{
       setOwn(null);
       // Put somewhere by hand: from now on the page stays as you leave it.
       changePage((p) => ({ ...p, items: next, tidy: false }), fresh);
+      land(w.id, 'land');
     };
     // Escape puts it back where it was; something new goes away again.
     const back = (e: KeyboardEvent) => {
@@ -391,6 +418,25 @@ export const HomeGrid: React.FC<{
     window.addEventListener('pointerup', drop);
     window.addEventListener('pointercancel', drop);
     window.addEventListener('keydown', back, true);
+  };
+  /** t-widget-land, t-widget-ripple: it is put down with its weight, and the ones around feel it, the near ones first. */
+  const land = (id: string, how: 'land' | 'jelly') => {
+    if (still) return;
+    window.requestAnimationFrame(() => {
+      const s = now.current, me = s.placed.find((v) => v.id === id);
+      if (!me || !s.col) return;
+      const mid = (b: Item) => [(b.x + b.w / 2) * (s.col + s.GAP), (b.y + b.h / 2) * s.row], [cx, cy] = mid(me), inner = (v: string) => grid.current?.querySelector<HTMLElement>(`[data-widget="${v}"] .hw-inner`);
+      inner(id)?.animate(how === 'land'
+        ? [{ transform: 'scale(1.035)' }, { transform: 'scale(1.022, 0.962)', offset: 0.36 }, { transform: 'scale(0.992, 1.014)', offset: 0.66 }, { transform: 'none' }]
+        : [{ transform: 'none' }, { transform: 'scale(1.026, 0.97)', offset: 0.24 }, { transform: 'scale(0.984, 1.022)', offset: 0.5 }, { transform: 'scale(1.007, 0.993)', offset: 0.76 }, { transform: 'none' }], { duration: how === 'land' ? 460 : 620, easing: 'ease-out', id: `t-widget-${how}` });
+      if (how === 'jelly') return;
+      for (const v of s.placed) {
+        const [x, y] = mid(v), far = Math.hypot(x - cx, y - cy);
+        if (v.id === id || far > 760 || !far) continue;
+        const by = 8 * (1 - far / 760);
+        inner(v.id)?.animate([{ transform: 'none' }, { transform: `translate3d(${((x - cx) / far) * by}px, ${((y - cy) / far) * by}px, 0) scale(0.988)`, offset: 0.4 }, { transform: 'none' }], { duration: 440, delay: 70 + far * 0.24, easing: 'ease-in-out', id: 't-widget-ripple' });
+      }
+    });
   };
   const down = (w: Item, e: React.PointerEvent<HTMLElement>) => {
     const t = e.target as HTMLElement;
@@ -485,6 +531,7 @@ export const HomeGrid: React.FC<{
       // A tap on the corner is the next size.
       if (Math.hypot(u.clientX - x0, u.clientY - y0) < 5) return next(w);
       if (last !== from) after(last);
+      land(w.id, 'jelly');
     };
     window.addEventListener('pointermove', go_);
     window.addEventListener('pointerup', end);

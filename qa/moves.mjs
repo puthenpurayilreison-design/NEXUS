@@ -1,0 +1,64 @@
+// The movements with a name (t-…): counted in the code, and seen really happening. Each may change only what the graphics card moves by
+// itself, none goes on for ever, none plays with animations off.
+//   BASE=http://127.0.0.1:4175 node moves.mjs          on the demo: everything but the vault
+//   BASE=http://127.0.0.1:4310 node moves.mjs vault    on the real engine: the vault and its documents
+import fs from 'node:fs'; import path from 'node:path'; import { launch, rpc, BASE, setTheme, soon } from './lib.mjs';
+const VAULT = process.argv[2] === 'vault', mine = (n) => /^t-(vault|gate|doc|key)-/.test(n) === VAULT; let bad = 0, good = 0;
+const ok = (v, m, x = '') => { v ? good++ : bad++; console.log(v ? '  ok  ' : '  FAIL', m, v ? '' : JSON.stringify(x)); };
+// ---- in the code ----
+const root = ['../application/frontend/src', '../../application/frontend/src'].map((x) => path.resolve(import.meta.dirname, x)).find((x) => fs.existsSync(x)), names = new Map();
+if (root) {
+  const files = fs.readdirSync(root, { recursive: true }).filter((f) => /\.(css|tsx?)$/.test(f)).map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8')]), css = files.filter(([f]) => f.endsWith('.css')), twice = [], heavy = [], unused = [];
+  const all = css.map(([, s]) => s.replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+  for (const [f, s] of css) for (const m of s.matchAll(/@keyframes (t-[\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)) {
+    if (names.has(m[1])) twice.push(m[1]); names.set(m[1], f);
+    const what = [...m[2].matchAll(/([\w-]+)\s*:/g)].map((x) => x[1]).filter((x) => !/^(opacity|transform|translate|scale|rotate|stroke-dashoffset|offset-distance)$/.test(x)); if (what.length) heavy.push([m[1], what]);
+    if (!new RegExp(`animation(-name)?:[^;{}]*\\b${m[1]}\\b(?!-)`).test(all)) unused.push(m[1]);
+  }
+  for (const [f, s] of files.filter(([f]) => !f.endsWith('.css'))) for (const m of s.matchAll(/id:[^,;\n]*?'(t-[\w-]+)'(?:\s*:\s*'(t-[\w-]+)')?/g)) for (const n of [m[1], m[2]]) if (n) names.set(n, f);
+  for (const n of ['t-widget-land', 't-widget-jelly']) names.set(n, 'modules/home/HomeGrid.tsx');
+  ok(names.size >= 100, `${names.size} movements with a name of their own`, names.size); ok(!twice.length, 'no name is used twice', twice); ok(!heavy.length, 'only what the graphics card moves by itself', heavy); ok(!unused.length, 'each is used', unused);
+}
+// ---- on the screen ----
+const b = await launch(); const seen = new Set(), errs = [];
+const room = async (size = { width: 1440, height: 900 }) => {
+  const c = await b.newContext({ viewport: size }); await c.exposeFunction('__told', (n) => void seen.add(n));
+  await c.addInitScript(() => { const told = new Set(), tell = (n) => { if (/^t-/.test(n) && !told.has(n)) { told.add(n); window.__told(n); } }; addEventListener('animationstart', (e) => tell(e.animationName), true); const a = Element.prototype.animate; Element.prototype.animate = function (k, o) { if (o?.id) tell(o.id); return a.call(this, k, o); }; });
+  const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); return p;
+};
+await setTheme('nexus', 'dark', { reduced_motion: false, animation_intensity: 'fluid' }); const p = await room(), t = (id) => p.getByTestId(id), rest = (ms) => p.waitForTimeout(ms), go = async (id) => { await p.goto(`${BASE}/#${id}`); await rest(1100); };
+const press = async (sel, n = 0) => { const l = p.locator(sel).nth(n); if (await l.count()) await l.click({ timeout: 2500, force: true }).catch(() => {}); await rest(420); };
+if (VAULT) {
+  const PW = 'Correct-Horse-9-Battery'; if (!(await rpc('vault_status')).initialized) await rpc('vault_initialize', { master_password: PW }); await rpc('vault_unlock', { master_password: PW }).catch(() => undefined);
+  for (const d of (await rpc('vault_documents_list')).documents) await rpc('vault_document_delete', { id: d.id });
+  const pic = async (tone) => { const q = await (await b.newContext({ viewport: { width: 856, height: 540 } })).newPage(); await q.setContent(`<body style="margin:0;height:100vh;background:${tone}">SPECIMEN`); const s = (await q.screenshot({ type: 'jpeg' })).toString('base64'); await q.context().close(); return s; };
+  const add = async (facts, sides) => { const d = await rpc('vault_document_save', { id: null, facts }); for (const [s, c] of sides) await rpc('vault_document_add_page', { id: d.id, data_b64: await pic(c), side: s, instead_of: null }); };
+  await add({ name: 'A card', category: 'Library card', holder: 'Zenobia', number: 'INV-1', expires: '2031-01-01' }, [['front', '#cde'], ['back', '#edc']]); await add({ name: 'A book', category: 'Passport' }, [['', '#dcb'], ['', '#bdc'], ['', '#cbd']]);
+  await rpc('vault_upsert_item', { id: null, category: 'Website Logins', folder: 'General', favorite: true, tags: [], data: { title: 'Library', username: 'anna', email: '', password: 'x9!Kd-2kLm-pq', url: '', notes: '', credential_type: 'email_password', custom_fields: {}, totp_secret: '', otp: '' } });
+  await rpc('vault_lock'); await go('vault'); await t('vault-unlock-pass').fill(PW); await t('vault-unlock-btn').click(); await t('vault-doors').waitFor(); ok(await soon(async () => !(await t('vault-doors').count())), 'the hatch opens and is gone'); await press('[data-testid="vault-item"]');
+  await t('vault-part-documents').click(); await p.locator('[data-doc]').first().waitFor(); await rest(500); await p.locator('[data-doc]', { hasText: 'A card' }).locator('.dc-card').click(); await p.locator('.dc-side[data-now] .dc-sheet').waitFor(); await rest(900);
+  const box = await t('doc-stage').boundingBox(), cx = box.x + box.width / 2, cy = box.y + box.height / 2, back = () => t('doc-show-back').getAttribute('aria-pressed'), hand = async (by, steps = 10) => { await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + by, cy, { steps }); await rest(60); await p.mouse.up(); await rest(1000); };
+  await hand(230); ok((await back()) === 'true', 'pulled over with the hand it turns'); await rest(250); await hand(60); ok((await back()) === 'true', 'let go too early it falls back'); await hand(-240); ok((await back()) === 'false', 'and the other way, too');
+  await press('[data-testid="doc-reveal"]'); await t('doc-edit').click(); await rest(500); await press('[data-kind="Health card"]'); await p.locator('[data-testid="doc-pictures-input"]').setInputFiles([{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(await pic('#abc'), 'base64') }]).catch(() => {}); await rest(700); await p.keyboard.press('Escape'); await press('[aria-label="Close dialog"]');
+  await p.reload(); await t('vault-part-documents').click(); await p.locator('[data-doc]', { hasText: 'A book' }).locator('.dc-card').click(); await p.locator('.dc-side[data-now] .dc-sheet').waitFor(); await rest(800); await t('doc-next-page').click(); await rest(1300); await t('doc-stage').focus(); await p.keyboard.press('ArrowLeft'); await rest(1500); ok(!(await p.locator('.dc-leaf').count()), 'no page is left lying around');
+  await t('vault-lock-btn').click(); ok(await p.evaluate(() => !document.querySelector('.dc-sheet, .vt-open')), 'locked: what was open is gone before the hatch is shut'); await t('vault-doors').waitFor(); await t('vault-unlock-pass').fill('x'); ok(await soon(async () => !(await t('vault-doors').count())), 'the hatch shuts, and one can already write');
+} else {
+  const first = await room(); await first.goto(`${BASE}/#home`); await first.waitForTimeout(1800); await first.close();
+  await go('home'); for (const m of ['ai', 'analyzer', 'count', 'media', 'transfers', 'converter', 'compressor', 'images-pdf', 'security', 'imgworkshop', 'vault', 'cleaner', 'settings', 'live', 'tempmail', 'tempnumber', 'qr', 'downloads', 'home']) await go(m);
+  // Home in the hand
+  await t('customize-dashboard-btn').click(); await rest(600); const one = p.locator('.hw-tile:not([data-panel]) .hw-body').first(); await one.evaluate((x) => x.scrollIntoView({ block: 'center' })); await rest(200); const r = await one.boundingBox(); if (r) { await p.mouse.move(r.x + 40, r.y + 40); await p.mouse.down(); for (let i = 1; i < 14; i += 1) { await p.mouse.move(r.x + 40 + i * 26, r.y + 40 + i * 3); await rest(16); } await p.mouse.up(); await rest(900); }
+  const e = await p.locator('.hw-tile:not([data-panel]) .hw-edge[data-side="rb"]').first().boundingBox(); if (e) { await p.mouse.move(e.x + 14, e.y + 14); await p.mouse.down(); await p.mouse.move(e.x + 170, e.y + 60, { steps: 12 }); await rest(80); await p.mouse.up(); await rest(900); }
+  await press('[data-testid="home-add-btn"], [data-testid="home-widgets-btn"], .hb button:has-text("Widgets"), button:has-text("Widgets")'); await rest(400);
+  for (let i = 0; i < 7; i += 1) { await press(`[data-testid="widget-topic-${i}"]`); for (const c of await p.locator('[data-testid="widget-add-confirm"]:not([disabled])').all()) { await c.click({ timeout: 1500 }).catch(() => {}); await rest(120); } }
+  await p.keyboard.press('Escape'); await rest(300); await press('[data-testid="widget-remove"]'); await rest(500); await press('[data-testid="home-page-new"]'); await press('[data-testid="start-school"]'); await rest(1200); await press('[data-testid="home-pages"] [role="tab"], [data-testid="home-pages"] button', 0); await rest(1000); await press('[data-testid="home-pages"] [role="tab"], [data-testid="home-pages"] button', 1); await rest(900); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await press('[data-testid="home-organize-btn"]'); await rest(700);
+  // What depends on what one has (a city, a battery, one's own pictures, something that went wrong): the same markup, made up.
+  await p.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<span class="hx-is"><svg width="9" height="9"></svg></span><ul class="hx-hours"><li>1</li></ul><ul class="hx-week"><li>1</li></ul><div class="hx-photo"><img alt=""></div><div class="hx-battery"><span class="hx-cell">1</span></div><div class="md-notice"><svg width="9" height="9"></svg></div><div class="md-empty"><svg width="9" height="9"></svg><h3>a</h3><p>b</p><button>c</button></div><div class="nx-menu"><p class="nx-menu-title">a</p></div><i class="nx-island"></i>'; document.body.append(d); setTimeout(() => d.remove(), 600); }); await rest(750);
+  await go('settings'); for (const x of await p.locator('.st-nav button').all()) { await x.click(); await rest(260); if (await t('settings-moments-try').count()) break; } for (let i = 0; i < 11; i += 1) { await t('settings-moments-try').evaluate((x) => x.click()); await p.locator('.mo').waitFor(); await p.locator('.mo').waitFor({ state: 'detached', timeout: 12000 }); }
+  // Two different things at once are one hand of cards.
+  await p.evaluate(() => { const x = document.querySelector('[data-testid="settings-moments-try"]'); for (let i = 0; i < 4; i += 1) x.click(); }); await p.locator('.mo[data-kind="many"]').waitFor(); await p.locator('.mo').waitFor({ state: 'detached', timeout: 12000 });
+  await go('downloads'); await press('.dl-row .nx-icon-btn[aria-haspopup="menu"]'); await p.keyboard.press('Escape'); await press('.md-head .nx-btn'); await p.keyboard.press('Escape'); await go('live'); await press('.lv-heart[aria-pressed="false"]'); await go('ai'); await press('.ai-fold > button');
+}
+const want = [...names.keys()].filter(mine), missed = want.filter((n) => !seen.has(n)); console.log(`  seen ${want.length - missed.length} of ${want.length}`); ok(!missed.length, 'each of them was seen happening', missed);
+// ---- animations off ----
+seen.clear(); await setTheme('nexus', 'dark', { reduced_motion: true }); const q = await room(); await q.goto(`${BASE}/#home`); await q.waitForTimeout(1500); seen.clear(); for (const m of VAULT ? ['vault'] : ['home', 'settings', 'downloads', 'live', 'count', 'tempmail']) { await q.goto(`${BASE}/#${m}`); await q.waitForTimeout(700); } ok(!seen.size, 'with animations off none of them plays', [...seen]);
+await setTheme('nexus', 'dark', { reduced_motion: false }); ok(!errs.length, 'no error on the way', errs); await b.close(); console.log(`${good} ok, ${bad} failed`); process.exit(bad ? 1 : 0);

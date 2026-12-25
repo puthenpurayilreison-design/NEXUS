@@ -23,11 +23,17 @@ const Face: React.FC<{ doc: Doc; page: Page | undefined; at: number; back: boole
   return (
     <div className="dc-side" data-back={back || undefined} data-now={now || undefined} aria-hidden={!now}>
       {page && (shown ? <img className="dc-sheet" key={page.id} src={shown} alt={now ? `${doc.facts.name}, ${nameOf(page, at)}` : ''} draggable={false} onLoad={onReady} style={{ aspectRatio: `${page.width} / ${page.height}` }} /> : wrong ? <p className="vt-none">{wrong}</p> : <span className="dc-ghost" style={{ aspectRatio: `${page.width} / ${page.height}` }} aria-label="Opening" />)}
+      <span className="dc-shine-box" aria-hidden="true"><i className="dc-shine" /></span>
     </div>
   );
 };
 
 const MOST = 8;
+/** The picture that lies on the table now, once it is really there. */
+const leafOf = (stage: HTMLElement | null): HTMLImageElement | null => {
+  const i = stage?.querySelector<HTMLImageElement>('.dc-side[data-now] .dc-sheet');
+  return i?.complete && i.naturalWidth ? i : null;
+};
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 /** `other`: the side behind this one. `blank`: the empty back of a card that has only a front. `from`: where the card was in the list. */
 const Viewer: React.FC<{ doc: Doc; page: Page; at: number; other?: Page; canBlank: boolean; blank: boolean; from: DOMRect | null; busy: boolean; onStep: (by: number) => void; onFlip: () => void; onAddBack: () => void }> = ({ doc, page, at, other, canBlank, blank, from: came, busy, onStep, onFlip, onAddBack }) => {
@@ -88,12 +94,51 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; other?: Page; canBlan
     view.current = { k: 1, x: 0, y: 0 };
     draw(true);
   }, [turn, draw]);
+  const back = useRef<(() => void) | null>(null);
+  /** A picture as large as the page that lies there, on top of it. */
+  const paperOf = (img?: HTMLImageElement) => {
+    const el = document.createElement('div');
+    el.className = 'dc-leaf';
+    el.style.cssText = `width:${sheetSize.current.w}px;height:${sheetSize.current.h}px`;
+    if (img) {
+      img.className = '';
+      img.removeAttribute('style');
+      el.append(img);
+    }
+    return el;
+  };
+  /** t-doc-leaf, t-doc-leaf-back: a page of a book turns on its left edge and shows its empty back; going back it comes over again. */
+  const leaf = (way: 1 | -1, img?: HTMLImageElement, under?: HTMLElement) => {
+    back.current = null;
+    const el = lift.current;
+    if (!el || !img) return under?.remove();
+    const box = paperOf(), page = paperOf(img), ms = way > 0 ? 640 : 580, ease = 'cubic-bezier(0.45, 0.05, 0.25, 1)';
+    page.append(document.createElement('i'), document.createElement('b'));
+    page.className = 'dc-leaf-page';
+    box.append(page);
+    el.append(box);
+    const from_ = 'perspective(1900px) rotateY(0deg)', over = 'perspective(1900px) rotateY(-172deg)';
+    page.animate([{ transform: way > 0 ? from_ : over }, { transform: way > 0 ? over : from_ }], { duration: ms, easing: ease, fill: 'both', id: way > 0 ? 't-doc-leaf' : 't-doc-leaf-back' });
+    page.lastElementChild!.animate([{ opacity: 0 }, { opacity: 0.42, offset: 0.4 }, { opacity: 0 }], { duration: ms, id: 't-doc-leaf-dark' });
+    // It fades as a whole, outside of what turns: a see-through page would show its picture from behind.
+    moving.current = box.animate(way > 0 ? [{ opacity: 1 }, { opacity: 1, offset: 0.62 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1 }], { duration: ms });
+    const away = () => (box.remove(), under?.remove());
+    moving.current.onfinish = away;
+    moving.current.oncancel = away;
+    return undefined;
+  };
   // Other pages come in from the side they are on. The turn itself is a transition of the angle (documents.css): pressed
   // again half-way, it goes back from where it is. The card comes a little off the table while it turns.
   const was = useRef({ side: page.side, at, blank });
   const lift = useRef<HTMLDivElement>(null);
   const moving = useRef<Animation | null>(null);
   const flat = was.current.at !== at && !(was.current.side && page.side && was.current.side !== page.side);
+  /** Half turns, counted: pressed on its left it turns that way, and never the long way round. */
+  const half = useRef(behind ? 1 : 0), side = useRef<1 | -1>(1), turnRef = useRef<HTMLDivElement>(null);
+  if ((((half.current % 2) + 2) % 2 === 1) !== behind) half.current = flat ? (behind ? 1 : 0) : half.current + side.current;
+  const angle = `rotateY(${half.current * 180}deg)`;
+  /** The picture that was on the table: a page that is turned is really this one. */
+  const sheet = useRef<HTMLImageElement | null>(null);
   useEffect(() => {
     const b = was.current;
     was.current = { side: page.side, at, blank };
@@ -105,16 +150,45 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; other?: Page; canBlan
     if (!el || isMotionDisabled()) return;
     const way = at >= b.at ? 1 : -1, turned = b.blank !== blank || (b.side && page.side && b.side !== page.side);
     moving.current?.cancel();
-    moving.current = turned
-      ? el.animate([{ transform: 'none' }, { transform: 'translateY(-7px) scale(0.955)', offset: 0.42 }, { transform: 'none' }], { duration: 640, easing: 'ease-in-out' })
-      : el.animate([{ transform: `translateX(${way * 46}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: EASE });
+    const old = sheet.current;
+    if (turned) {
+      // t-doc-lift: it leaves the table, leans the way it goes, and is put down again. t-doc-shade: its shadow, and t-doc-shine: the light that runs over it.
+      const w = side.current;
+      moving.current = el.animate([{ transform: 'none' }, { transform: `translate3d(0, -16px, 0) scale(0.93) rotateX(9deg) rotateZ(${w * -1.6}deg)`, offset: 0.42 }, { transform: 'translate3d(0, 2px, 0) scale(1.004)', offset: 0.86 }, { transform: 'none' }], { duration: 760, easing: 'cubic-bezier(0.4, 0, 0.3, 1)', id: 't-doc-lift' });
+      stage.current?.querySelector('.dc-shade')?.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(26px) scale(0.5, 0.8)', opacity: 0.5, offset: 0.42 }, { transform: 'none', opacity: 1 }], { duration: 760, easing: 'ease-in-out', id: 't-doc-shade' });
+      for (const s of el.querySelectorAll('.dc-shine')) s.animate([{ transform: `translateX(${w * -120}%)`, opacity: 0 }, { opacity: 0.9, offset: 0.5 }, { transform: `translateX(${w * 120}%)`, opacity: 0 }], { duration: 760, easing: 'ease-in-out', id: 't-doc-shine' });
+    } else if (old && !old.isConnected && old.complete && old.naturalWidth) {
+      if (way > 0) leaf(1, old);
+      else {
+        // Going back, the page that is left stays on the table until the other one covers it.
+        const under = paperOf(old);
+        el.append(under);
+        const done = window.setTimeout(() => under.remove(), 2500);
+        back.current = () => { window.clearTimeout(done); leaf(-1, leafOf(stage.current)?.cloneNode() as HTMLImageElement | undefined, under); };
+        if (leafOf(stage.current)) back.current();
+      }
+    } else moving.current = el.animate([{ transform: `translateX(${way * 46}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: EASE });
     // Only another page does this, not a new order of the same ones.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page.id, blank]);
+  // Remembered for the next turn: the picture and how large it lies there.
+  const sheetSize = useRef({ w: 0, h: 0 });
+  const remember = () => {
+    const img = stage.current?.querySelector<HTMLImageElement>('.dc-side[data-now] img.dc-sheet');
+    if (!img) return;
+    sheet.current = img;
+    const w = img.offsetWidth, h = img.offsetHeight;
+    if (w) sheetSize.current = { w, h };
+    // Its thickness, its shadow and the light on it are as large as it is.
+    lift.current?.parentElement?.style.setProperty('--cw', `${w}px`);
+    lift.current?.parentElement?.style.setProperty('--ch', `${h}px`);
+  };
   // The card that was pressed in the list grows into this one.
   const grown = useRef(false);
   const landed = () => {
     draw();
+    if (back.current && leafOf(stage.current)) back.current();
+    remember();
     const el = lift.current, img = stage.current?.querySelector<HTMLElement>('.dc-side[data-now] .dc-sheet');
     if (grown.current || !el || !img) return;
     grown.current = true;
@@ -122,7 +196,7 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; other?: Page; canBlan
     const r = img.getBoundingClientRect(), s = stage.current!.getBoundingClientRect();
     if (!r.width || !came.width) return;
     const x = came.left + came.width / 2 - (s.left + s.width / 2), y = came.top + came.height / 2 - (s.top + s.height / 2), k = Math.min(came.width / r.width, came.height / r.height);
-    moving.current = el.animate([{ transform: `translate(${x}px, ${y}px) scale(${k})` }, { transform: 'none' }], { duration: 420, easing: EASE });
+    moving.current = el.animate([{ transform: `translate3d(${x}px, ${y}px, 0) scale(${k}) rotateX(0deg)` }, { transform: `translate3d(${x * 0.3}px, ${y * 0.3 - 14}px, 0) scale(${k + (1 - k) * 0.74}) rotateX(13deg) rotateY(${x > 0 ? -9 : 9}deg)`, offset: 0.46 }, { transform: 'none' }], { duration: 560, easing: EASE, id: 't-doc-open' });
   };
   const from = (x: number, y: number) => {
     const r = stage.current!.getBoundingClientRect();
@@ -138,7 +212,7 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; other?: Page; canBlan
       zoom(view.current.k * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0022)), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
     };
     el.addEventListener('wheel', wheel, { passive: false });
-    const ro = new ResizeObserver(() => draw());
+    const ro = new ResizeObserver(() => { draw(); remember(); });
     ro.observe(el);
     return () => {
       el.removeEventListener('wheel', wheel);
@@ -152,6 +226,15 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; other?: Page; canBlan
     if (other) {
       const d0 = Math.hypot(was.x - other.x, was.y - other.y), d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y);
       if (d0 > 0) zoom((view.current.k * d1) / d0, ...from((e.clientX + other.x) / 2, (e.clientY + other.y) / 2));
+    } else if (turns && view.current.k === 1 && press.current && !isMotionDisabled()) {
+      // t-doc-hand: whole on the table, it turns in the hand.
+      const by = e.clientX - press.current.x, el = turnRef.current;
+      if (el && (dragged.current || Math.abs(by) > 6)) {
+        dragged.current = true;
+        moving.current?.cancel();
+        el.style.transition = 'none';
+        el.style.transform = `rotateY(${half.current * 180 + Math.max(-176, Math.min(176, by * 0.52))}deg)`;
+      }
     } else {
       view.current.x += e.clientX - was.x;
       view.current.y += e.clientY - was.y;
@@ -161,11 +244,30 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; other?: Page; canBlan
   };
   /** A press that did not move turns the card over, when it lies whole on the table. */
   const press = useRef<{ x: number; y: number; t: number } | null>(null);
+  const dragged = useRef(false);
   const let_ = (e: React.PointerEvent) => {
     hold.current.delete(e.pointerId);
     const p = press.current;
     press.current = null;
-    if (e.type === 'pointerup' && p && turns && view.current.k === 1 && !(e.target as HTMLElement).closest('button') && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6 && performance.now() - p.t < 500) onFlip();
+    if (dragged.current) {
+      dragged.current = false;
+      const el = turnRef.current, by = p ? e.clientX - p.x : 0, speed = p ? by / Math.max(40, performance.now() - p.t) : 0;
+      if (el) {
+        void el.offsetWidth;
+        el.style.transition = '';
+        el.style.transform = angle;
+      }
+      // Far enough, or thrown: it goes over. Otherwise it falls back.
+      if (e.type === 'pointerup' && (Math.abs(by) > 170 || (Math.abs(speed) > 0.55 && Math.abs(by) > 40))) {
+        side.current = by > 0 ? 1 : -1;
+        onFlip();
+      }
+      return;
+    }
+    if (e.type === 'pointerup' && p && turns && view.current.k === 1 && !(e.target as HTMLElement).closest('button') && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6 && performance.now() - p.t < 500) {
+      side.current = from(e.clientX, 0)[0] < 0 ? -1 : 1;
+      onFlip();
+    }
   };
   const key = (e: React.KeyboardEvent) => {
     const v = view.current;
@@ -205,8 +307,10 @@ const Viewer: React.FC<{ doc: Doc; page: Page; at: number; other?: Page; canBlan
         onDoubleClick={(e) => (turns && k === 1 ? undefined : k > 1 ? zoom(1, 0, 0, true) : zoom(2.6, ...from(e.clientX, e.clientY), true))}
         onKeyDown={key}
       >
+        <span className="dc-shade" aria-hidden="true" />
         <div ref={lift} className="dc-lift">
-          <div className="dc-turn" data-over={behind || undefined} data-flat={flat || undefined} data-testid="doc-card-3d">
+          <div ref={turnRef} className="dc-turn" style={turns ? { transform: angle } : undefined} data-over={behind || undefined} data-flat={flat || undefined} data-testid="doc-card-3d">
+            {turns && [0, 1, 2].map((n) => <i key={n} className="dc-core" style={{ transform: `translateZ(${(n - 1) * 1.4}px)` }} aria-hidden="true" />)}
             <Face doc={doc} page={frontPage} at={frontPage ? doc.pages.indexOf(frontPage) : 0} back={false} now={!behind} onReady={landed} />
             {(backPage || canBlank) && (backPage ? <Face doc={doc} page={backPage} at={doc.pages.indexOf(backPage)} back now={behind} onReady={landed} /> : (
               <div className="dc-side" data-back data-now={behind || undefined} aria-hidden={!behind}><button type="button" className="dc-missing" style={{ aspectRatio: `${page.width} / ${page.height}` }} tabIndex={behind ? 0 : -1} disabled={busy} onClick={onAddBack} data-testid="doc-add-back"><ImagePlus className="w-7 h-7" strokeWidth={1.5} /><strong>No picture of the back</strong><span>Add it</span></button></div>

@@ -187,6 +187,8 @@ export NEXUS_DATA_DIR="$QA/d-documents"
 run_suite documents 400 1
 # the same wallet as something one holds: kinds, turning cards, the lock, four hundred documents
 run_suite wallet 1100 1
+# the hatch of the vault, cards in the hand, pages that are leafed: every movement with a name, seen happening
+run_suite moves_vault 240 1
 unset NEXUS_DATA_DIR
 
 # 3. qr studio

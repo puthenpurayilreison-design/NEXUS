@@ -1,35 +1,72 @@
 /**
- * The door of the vault. Once the password fits: the wheel turns, the six bolts draw back into the
- * door, light comes through the gap, and the two heavy leaves swing open towards you.
- * Only transforms and opacity move, so it stays smooth while the entries are drawn behind it.
+ * The door of the vault: the dial of the gate grows into a round steel hatch in a wall. Opening, its rings turn against
+ * each other, the bolts draw back, it comes loose, swings on its hinge, and you go through the opening. Locking is the
+ * same thing backwards: what was inside is already gone when it starts. Only transforms and opacity move.
  */
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useLayoutEffect, useRef } from 'react';
+import '../../styles/vault-door.css';
 
-const OUT = [0.16, 1, 0.3, 1] as const;
-const BOLTS = [-1, 0, 1];
+/** Where the dial of the gate is, so that the hatch starts from it, or ends in it. */
+export type DialPlace = { x: number; y: number; size: number };
+export const dialPlace = (): DialPlace | null => {
+  const r = document.querySelector('.vt-dial')?.getBoundingClientRect();
+  return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, size: r.width } : null;
+};
 
-export const Doors: React.FC<{ onGone: () => void }> = ({ onGone }) => (
-  <motion.div className="vt-doors" aria-hidden="true" data-testid="vault-doors" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.3, delay: 1.35 }} onAnimationComplete={onGone}>
-    <motion.u initial={{ opacity: 0, scaleX: 0.02 }} animate={{ opacity: [0, 1, 1, 0], scaleX: [0.02, 0.05, 1, 1.5] }} transition={{ duration: 1.25, delay: 0.3, times: [0, 0.2, 0.62, 1], ease: 'easeOut' }} />
-    {([-1, 1] as const).map((side) => (
-      <motion.i
-        key={side}
-        data-side={side < 0 ? 'left' : 'right'}
-        initial={{ x: 0, rotateY: 0 }}
-        animate={{ x: [0, side * 5, `${side * 104}%`], rotateY: [0, side * 2, side * -52] }}
-        transition={{ duration: 1.05, delay: 0.42, times: [0, 0.16, 1], ease: [0.6, 0, 0.18, 1] }}
-      >
-        {BOLTS.map((b) => (
-          <motion.s key={b} style={{ top: `calc(50% + ${b * 64}px - 7px)` }} initial={{ x: 0 }} animate={{ x: side * 30 }} transition={{ duration: 0.26, delay: 0.16 + Math.abs(b) * 0.05, ease: [0.5, 0, 0.2, 1] }} />
-        ))}
-        <em><motion.svg viewBox="0 0 200 200" initial={{ rotate: 0 }} animate={{ rotate: 150 }} transition={{ duration: 0.5, ease: OUT }}>
-          <circle cx="100" cy="100" r="92" className="vt-wheel-rim" />
-          <circle cx="100" cy="100" r="78" className="vt-wheel-face" />
-          {[0, 60, 120, 180, 240, 300].map((a) => <g key={a} transform={`rotate(${a} 100 100)`}><path d="M100 100V34" className="vt-wheel-arm" /><circle cx="100" cy="34" r="9" className="vt-wheel-grip" /></g>)}
-          <circle cx="100" cy="100" r="22" className="vt-wheel-hub" />
-        </motion.svg></em>
-      </motion.i>
-    ))}
-  </motion.div>
-);
+const BOLTS = Array.from({ length: 12 }, (_, i) => i * 30);
+const STEPS = Array.from({ length: 48 }, (_, i) => i * 7.5);
+const HATCH = 340;
+
+export const Doors: React.FC<{ way: 'open' | 'shut'; from: DialPlace | null; onGone: () => void }> = ({ way, from, onGone }) => {
+  const root = useRef<HTMLDivElement>(null), gone = useRef(onGone);
+  gone.current = onGone;
+  useLayoutEffect(() => {
+    const el = root.current, at = from ?? dialPlace();
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (at) {
+      el.style.setProperty('--dx', `${at.x - r.left - r.width / 2}px`);
+      el.style.setProperty('--dy', `${at.y - r.top - Math.min(r.height, innerHeight - Math.max(0, r.top)) / 2}px`);
+      el.style.setProperty('--dk', `${at.size / HATCH}`);
+    }
+    // The middle of what is seen, not of a page that is longer than the window.
+    el.style.setProperty('--mid', `${Math.min(r.height, innerHeight - Math.max(0, r.top)) / 2}px`);
+  }, [from]);
+  return (
+    <div ref={root} className="vd" data-way={way} aria-hidden="true" data-testid="vault-doors" onAnimationEnd={(e) => e.target === e.currentTarget && gone.current()}>
+      <div className="vd-camera">
+        <div className="vd-wall" />
+        <u />
+        <div className="vd-hinge">
+          <div className="vd-hatch">
+            {/* The thickness: discs behind the first, seen from the side when it swings. */}
+            {[1, 2, 3, 4, 5, 6].map((n) => <i key={n} className="vd-disc" style={{ transform: `translateZ(${n * -6}px)` }} />)}
+            {BOLTS.map((a, n) => <span key={a} className="vd-bolt" style={{ '--a': `${a}deg`, '--n': n } as React.CSSProperties}><b /></span>)}
+            <svg className="vd-face" viewBox="0 0 340 340">
+              <defs>
+                <linearGradient id="vd-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="vd-s1" /><stop offset="0.45" className="vd-s2" /><stop offset="1" className="vd-s3" /></linearGradient>
+                <linearGradient id="vd-steel-2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" className="vd-s1" /><stop offset="1" className="vd-s3" /></linearGradient>
+              </defs>
+              <circle cx="170" cy="170" r="168" fill="url(#vd-steel)" className="vd-rim" />
+              <g className="vd-ring vd-ring-a">
+                <circle cx="170" cy="170" r="142" fill="url(#vd-steel-2)" className="vd-rim" />
+                {STEPS.map((a, n) => <path key={a} d={n % 4 ? 'M170 34v7' : 'M170 34v14'} transform={`rotate(${a} 170 170)`} className="vd-tick" />)}
+              </g>
+              <g className="vd-ring vd-ring-b">
+                <circle cx="170" cy="170" r="108" fill="url(#vd-steel)" className="vd-rim" />
+                {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => <circle key={a} cx="170" cy="78" r="6" transform={`rotate(${a} 170 170)`} className="vd-rivet" />)}
+              </g>
+              <circle cx="170" cy="170" r="74" className="vd-well" />
+              <circle cx="170" cy="170" r="74" pathLength="1" className="vd-light" />
+              <g className="vd-ring vd-wheel">
+                {[0, 72, 144, 216, 288].map((a) => <g key={a} transform={`rotate(${a} 170 170)`}><path d="M170 170V110" className="vd-arm" /><circle cx="170" cy="108" r="9" className="vd-grip" /></g>)}
+                <circle cx="170" cy="170" r="19" className="vd-grip" />
+                <circle cx="170" cy="170" r="8" className="vd-well" />
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

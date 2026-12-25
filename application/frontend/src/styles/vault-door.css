@@ -1,0 +1,82 @@
+/* The hatch of the vault (modules/vault/Doors.tsx). Every movement has its own name, t-vault-…: qa/moves.mjs counts and watches them. */
+.vt { position: relative; }
+.vd { --s1: #46516d; --s2: #232c44; --s3: #121829; --wall: #0f1525; --wall-2: #1a2238; --line: rgba(255, 255, 255, 0.16); --bright: #cfd9ee; --mid: 50%;
+  position: absolute; inset: -10px -14px -14px; z-index: 20; overflow: hidden; border-radius: var(--r-lg); pointer-events: none; perspective: 1300px; perspective-origin: 50% var(--mid); }
+[data-theme='light'] .vd { --s1: #ffffff; --s2: #e3e9f3; --s3: #bcc6d8; --wall: #dde4ef; --wall-2: #f1f4f9; --line: rgba(60, 76, 112, 0.24); --bright: #4b5874; }
+[data-nexus-theme='gold'][data-theme='dark'] .vd { --s1: #7d6331; --s2: #3b2d14; --s3: #1a130a; --wall: #15100a; --wall-2: #241b0f; --line: rgba(236, 204, 130, 0.3); --bright: #ecd08c; }
+[data-nexus-theme='gold'][data-theme='light'] .vd { --s1: #fffaf0; --s2: #eedfba; --s3: #cbb27a; --wall: #ebe0c6; --wall-2: #faf4e4; --line: rgba(120, 90, 30, 0.3); --bright: #7a5a1c; }
+.vd-camera { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 50% var(--mid); will-change: transform; }
+/* The wall has a round opening in it: nothing is cut out of the page, it is only painted around it. */
+.vd-wall { position: absolute; inset: 0; background: radial-gradient(circle at 50% var(--mid), transparent 163px, var(--line) 164px, var(--s3) 166px, var(--s2) 178px, var(--line) 179px, var(--wall-2) 181px, var(--wall) 74%); }
+.vd u { position: absolute; left: calc(50% - 170px); top: calc(var(--mid) - 170px); width: 340px; height: 340px; border-radius: 50%; opacity: 0; background: radial-gradient(circle, color-mix(in srgb, var(--nexus-accent) 34%, #fff) 8%, color-mix(in srgb, var(--nexus-accent) 42%, transparent) 52%, transparent 71%); }
+.vd-hinge { position: absolute; left: calc(50% - 170px); top: calc(var(--mid) - 170px); width: 340px; height: 340px; transform-style: preserve-3d; }
+.vd-hatch { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: -8px 50%; }
+.vd-face { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; }
+.vd-disc { position: absolute; inset: 1px; border-radius: 50%; background: linear-gradient(100deg, var(--s1), var(--s2) 40%, var(--s3)); box-shadow: inset 0 0 0 1.5px var(--line); }
+.vd-s1 { stop-color: var(--s1); } .vd-s2 { stop-color: var(--s2); } .vd-s3 { stop-color: var(--s3); }
+.vd-rim { stroke: var(--line); stroke-width: 1.6; }
+.vd-tick { stroke: var(--bright); stroke-width: 2.4; stroke-linecap: round; opacity: 0.62; }
+.vd-rivet { fill: var(--s3); stroke: var(--line); stroke-width: 1.5; }
+.vd-well { fill: var(--s3); stroke: var(--line); stroke-width: 1.5; }
+.vd-light { fill: none; stroke: var(--nexus-accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; transform: rotate(-90deg); transform-origin: 170px 170px; }
+.vd-arm { stroke: var(--bright); stroke-width: 11; stroke-linecap: round; }
+.vd-grip { fill: var(--bright); }
+.vd-ring { transform-origin: 170px 170px; transform-box: view-box; }
+/* Twelve bolts: seen while they reach over the edge into the wall. */
+.vd-bolt { position: absolute; left: calc(50% - 9px); top: calc(50% - 9px); width: 18px; height: 18px; transform: rotate(var(--a)) translateY(-170px) translateZ(-3px); }
+.vd-bolt b { display: block; width: 18px; height: 44px; margin-top: -22px; border-radius: 5px; background: linear-gradient(90deg, var(--s3), var(--bright) 42%, var(--s2)); }
+
+/* ---- opening ---- */
+.vd[data-way='open'] { animation: t-vault-end 240ms 1290ms ease-in forwards; }
+@keyframes t-vault-end { to { opacity: 0; } }
+.vd[data-way='open'] .vd-wall { animation: t-vault-wall 200ms ease-out backwards; }
+@keyframes t-vault-wall { from { opacity: 0; } }
+.vd[data-way='open'] .vd-hinge { animation: t-vault-grow 420ms var(--e-move) backwards; }
+@keyframes t-vault-grow { from { transform: translate(var(--dx, 0), var(--dy, 0)) scale(var(--dk, 0.6)); } }
+.vd[data-way='open'] .vd-wheel { animation: t-vault-wheel 640ms 90ms cubic-bezier(0.5, 0, 0.16, 1) both; }
+@keyframes t-vault-wheel { from { transform: none; } to { transform: rotate(288deg); } }
+.vd[data-way='open'] .vd-ring-a { animation: t-vault-ring-out 560ms 160ms cubic-bezier(0.5, 0, 0.16, 1) both; }
+@keyframes t-vault-ring-out { from { transform: none; } to { transform: rotate(-60deg); } }
+.vd[data-way='open'] .vd-ring-b { animation: t-vault-ring-in 560ms 220ms cubic-bezier(0.5, 0, 0.16, 1) both; }
+@keyframes t-vault-ring-in { from { transform: none; } to { transform: rotate(90deg); } }
+.vd[data-way='open'] .vd-light { animation: t-vault-charge 560ms 120ms ease-in-out backwards; }
+@keyframes t-vault-charge { from { stroke-dashoffset: 1; } }
+.vd[data-way='open'] .vd-bolt b { animation: t-vault-bolt 210ms calc(370ms + var(--n) * 12ms) cubic-bezier(0.6, 0, 0.3, 1) forwards; }
+@keyframes t-vault-bolt { to { transform: translateY(32px); } }
+.vd[data-way='open'] u { animation: t-vault-glow 900ms 530ms ease-out both; }
+@keyframes t-vault-glow { 0% { opacity: 0; transform: scale(0.9); } 30% { opacity: 0.85; } 100% { opacity: 0; transform: scale(1.06); } }
+.vd[data-way='open'] .vd-hatch { animation: t-vault-swing 820ms 530ms cubic-bezier(0.5, 0, 0.2, 1) both; }
+@keyframes t-vault-swing { 0% { transform: none; } 9% { transform: scale(0.982); } 24% { transform: translateZ(20px) rotateY(-3deg); } 100% { transform: translateZ(30px) rotateY(-112deg); } }
+.vd[data-way='open'] .vd-camera { animation: t-vault-through 700ms 830ms cubic-bezier(0.55, 0, 0.75, 0.4) forwards; }
+@keyframes t-vault-through { to { transform: scale(6.4); } }
+/* The room behind comes nearer while you go in. */
+.vt-open[data-coming] > .nx-win { animation: t-vault-room 900ms 770ms var(--e-out) both; }
+@keyframes t-vault-room { from { opacity: 0; transform: scale(0.9); } }
+
+/* ---- locking ---- */
+.vd[data-way='shut'] { animation: t-vault-reveal 240ms 1080ms ease-out forwards; }
+@keyframes t-vault-reveal { to { opacity: 0; } }
+.vd[data-way='shut'] .vd-camera { animation: t-vault-back 400ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
+@keyframes t-vault-back { from { transform: scale(2.4); } }
+.vd[data-way='shut'] .vd-wall { background: radial-gradient(circle at 50% var(--mid), var(--s3) 163px, var(--line) 164px, var(--s3) 166px, var(--s2) 178px, var(--line) 179px, var(--wall-2) 181px, var(--wall) 74%); }
+.vd[data-way='shut'] .vd-hatch { animation: t-vault-close 520ms 60ms cubic-bezier(0.5, 0, 0.3, 1) backwards; }
+@keyframes t-vault-close { 0% { transform: translateZ(30px) rotateY(-104deg); } 82% { transform: translateZ(0) rotateY(0); } 91% { transform: scale(0.982); } }
+.vd[data-way='shut'] .vd-bolt b { animation: t-vault-shoot 170ms calc(560ms + var(--n) * 9ms) cubic-bezier(0.3, 0, 0.4, 1.5) backwards; }
+@keyframes t-vault-shoot { from { transform: translateY(32px); } }
+.vd[data-way='shut'] .vd-wheel { animation: t-vault-tighten 480ms 520ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes t-vault-tighten { from { transform: rotate(216deg); } to { transform: none; } }
+.vd[data-way='shut'] .vd-ring-a { animation: t-vault-scramble 440ms 540ms cubic-bezier(0.4, 0, 0.2, 1) backwards; }
+@keyframes t-vault-scramble { from { transform: rotate(-90deg); } }
+.vd[data-way='shut'] .vd-light { animation: t-vault-dark 420ms 560ms ease-in-out forwards; }
+@keyframes t-vault-dark { to { stroke-dashoffset: 1; } }
+.vd[data-way='shut'] .vd-hinge { animation: t-vault-dial 300ms 980ms var(--e-move) forwards; }
+@keyframes t-vault-dial { to { transform: translate(var(--dx, 0), var(--dy, 0)) scale(var(--dk, 0.6)); } }
+
+/* ---- the gate ---- */
+.vt-gate form > * { animation: t-gate-line 420ms calc(60ms + var(--n, 0) * 45ms) var(--e-out) backwards; }
+.vt-gate form > :nth-child(2) { --n: 1; } .vt-gate form > :nth-child(3) { --n: 2; } .vt-gate form > :nth-child(4) { --n: 3; } .vt-gate form > :nth-child(n + 5) { --n: 4; }
+@keyframes t-gate-line { from { opacity: 0; transform: translateY(12px); } }
+.vt-gate .vt-dial svg { animation: t-gate-dial 620ms var(--nx-spring) backwards; }
+@keyframes t-gate-dial { from { opacity: 0; transform: scale(0.86) rotate(-40deg); } }
+.vt-strength[data-score] i { transition: background-color var(--d-2), transform var(--d-3) var(--nx-bounce); }
+html[data-user-motion-off='true'] :is(.vd, .vd *, .vt-gate form > *, .vt-gate .vt-dial svg, .vt-open > .nx-win) { animation: none !important; }

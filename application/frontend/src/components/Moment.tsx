@@ -1,6 +1,6 @@
 /**
- * The moment when something ends: a small stage at the bottom of the window plays what was done, its ring
- * closes, a spark, a check, and it flies up into the island. For a countdown that arrives, the whole window.
+ * The moment when something ends: a small stage at the bottom of the window shows the file itself and what
+ * was done to it, in depth; a spark, a check, and it is drawn up into the island, which swallows it. For a countdown that arrives, the whole window.
  * It never takes a click, never lasts longer than it is worth, and several at once become one.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -12,7 +12,7 @@ import { MomentScene } from './MomentScenes';
 import { GlassButton } from './GlassUI';
 import '../styles/moment.css';
 
-/** When the ring is closed, when it leaves, when it is gone. */
+/** When it is done, when it leaves, when it is gone. */
 const HIT = 1020, LEAVE = 2650, GONE = 3080, BIG = 6200;
 const WORDS: Partial<Record<Finish['kind'], string>> = { video: 'videos and sounds are here', download: 'downloads are here', convert: 'files converted', compress: 'files made smaller', pdf: 'PDFs are ready', send: 'links are ready' };
 
@@ -77,8 +77,10 @@ const Small: React.FC<{ f: Finish }> = ({ f }) => {
       if (!el || !r) return;
       const x = isle ? isle.left + isle.width / 2 : innerWidth / 2, y = isle ? isle.top + isle.height / 2 : 24;
       el.style.setProperty('--fx', `${x - (r.left + r.width / 2)}px`);
-      el.style.setProperty('--fy', `${y - (r.top + 74)}px`);
+      el.style.setProperty('--fy', `${y - (r.top + 100)}px`);
       el.dataset.leave = '';
+      // t-end-gulp: the island takes it.
+      document.querySelector('.nx-island')?.animate([{ scale: 1 }, { scale: '1.09 0.9', offset: 0.35 }, { scale: '0.97 1.05', offset: 0.66 }, { scale: 1 }], { duration: 420, delay: 330, easing: 'ease-out', id: 't-end-gulp' });
     }, LEAVE);
     return () => {
       window.clearTimeout(hit);
@@ -90,10 +92,9 @@ const Small: React.FC<{ f: Finish }> = ({ f }) => {
     <div className="mo" data-kind={f.kind} ref={root} data-testid="moment" aria-hidden="true">
       <div className="mo-fly">
         <canvas ref={canvas} />
-        <i className="mo-wave" />
-        <div className="mo-disc">
+        <i className="mo-wave" /><i className="mo-wave mo-wave-2" />
+        <div className="mo-stage">
           <MomentScene f={f} />
-          <svg className="mo-ring" viewBox="0 0 132 132"><circle cx="66" cy="66" r="62" /><circle cx="66" cy="66" r="62" pathLength="1" /></svg>
           <span className="mo-check"><svg viewBox="0 0 24 24"><path d="M5.5 12.6 10 17l8.6-9.4" pathLength="1" /></svg></span>
         </div>
       </div>

@@ -18,6 +18,7 @@ import { isMotionDisabled, NX_SNAP, NX_SPRING } from '../utils/motion';
 import { lastPress } from '../utils/pointerLight';
 import { isMissing, readAgain } from '../utils/missing';
 import { takeZoom } from '../utils/zoom';
+import { ARRIVALS, easeOf } from '../utils/arrivals';
 import { LiveChart } from './LiveChart';
 
 export { clientFormatBytes as formatBytes };
@@ -243,17 +244,23 @@ export const ToolCascadeStage: React.FC<{
   useLayoutEffect(() => {
     const el = stageRef.current;
     if (reduced || !el || typeof el.animate !== 'function') return undefined;
-    // The page comes from where it sits in the sidebar, on a spring, rising a little toward you.
+    // Every tool arrives in its own way (utils/arrivals.ts); in a calmer look it only rises from where it sits in the sidebar.
+    const own = subtle ? undefined : ARRIVALS[moduleKey as keyof typeof ARRIVALS];
     const far = (subtle ? 10 : 30) * wayRef.current;
+    if (own?.o) el.style.transformOrigin = own.o;
+    // Lists that can be put in another order come in only now (styles/moves.css).
+    el.dataset.arriving = '';
+    const settled = window.setTimeout(() => delete el.dataset.arriving, 2400);
     const slide = el.animate(
-      [{ transform: `translate3d(0, ${far}px, 0) scale(${subtle ? 1 : 0.988})` }, { transform: 'translate3d(0, 0, 0) scale(1)' }],
-      { duration: subtle ? 300 : 560, easing: subtle ? NX_SNAP : NX_SPRING }
+      own ? [{ transform: own.from }, ...(own.via ? [{ transform: own.via, offset: 0.6 }] : []), { transform: 'none' }] : [{ transform: `translate3d(0, ${far}px, 0) scale(${subtle ? 1 : 0.988})` }, { transform: 'translate3d(0, 0, 0) scale(1)' }],
+      { duration: own?.ms ?? (subtle ? 300 : 560), easing: own ? (own.via ? 'cubic-bezier(0.22, 1, 0.36, 1)' : easeOf(own)) : subtle ? NX_SNAP : NX_SPRING, id: own?.id }
     );
     const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: subtle ? 160 : 240, easing: 'ease-out' });
     // Finished is not gone: left here, they would keep the page's way out off the graphics card.
-    slide.onfinish = () => slide.cancel();
+    slide.onfinish = () => { slide.cancel(); el.style.transformOrigin = ''; };
     fade.onfinish = () => fade.cancel();
     return () => {
+      window.clearTimeout(settled);
       slide.cancel();
       fade.cancel();
     };

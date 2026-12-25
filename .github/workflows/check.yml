@@ -69,7 +69,7 @@ jobs:
             try node smoke.mjs; try node explain_test.mjs; try node css_order.mjs
             try node hard.mjs long nexus-dark 1280x800; try node hard.mjs rtl gold-light 1024x640; try node hard.mjs big classic-dark 853x533
             try node broken.mjs refuse; try node broken.mjs slow; try node twice.mjs count,transfers,live,ai; try node leaks.mjs
-            try node reach.mjs; try node bars.mjs; try node pieces.mjs
+            try node reach.mjs; try node bars.mjs; try node pieces.mjs; try node moves.mjs
             try env TABS=1 node hard.mjs plain glassmorphism-light 1000x640; try env TABS=1 node hard.mjs long nexus-dark 390x844
             echo "$OK" > /tmp/ok
           } > >(tee -a /tmp/report/pages.txt) 2>&1

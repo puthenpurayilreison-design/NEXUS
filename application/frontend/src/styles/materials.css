@@ -79,27 +79,9 @@ html[data-user-motion-off='true'] .nx-digit::before { transition: none; }
 
 /* ---- Vault: the door ---- */
 .vt-open { position: relative; }
-.vt-doors { position: absolute; inset: -10px -14px -14px; z-index: 20; overflow: hidden; border-radius: var(--r-lg); pointer-events: none; display: grid; place-items: center; }
-.vt-doors { --leaf-drop: rgba(2, 6, 20, 0.6); --leaf: #161e33; --leaf-2: #0e1424; --leaf-line: rgba(255, 255, 255, 0.2); }
-[data-theme='light'] .vt-doors { --leaf-drop: rgba(40, 56, 96, 0.22); --leaf: #f4f7fc; --leaf-2: #dfe6f2; --leaf-line: rgba(255, 255, 255, 0.95); }
-[data-nexus-theme='gold'][data-theme='dark'] .vt-doors { --leaf: #261e11; --leaf-2: #17120a; --leaf-line: rgba(232, 197, 120, 0.4); }
-[data-nexus-theme='gold'][data-theme='light'] .vt-doors { --leaf: #fbf5e6; --leaf-2: #ebe0c6; }
-.vt-doors { perspective: 1500px; }
-/* Each leaf carries its half of the wheel. */
-.vt-doors > i { position: absolute; inset: 0 50% 0 0; overflow: hidden; transform-origin: 0 50%; will-change: transform; background: repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--leaf-line) 9%, transparent) 3px 4px), linear-gradient(98deg, var(--leaf-2), var(--leaf) 62%, var(--leaf-2)); box-shadow: inset -2px 0 0 var(--leaf-line), inset 0 0 0 1px var(--border-subtle); }
-.vt-doors > i[data-side='right'] { inset: 0 0 0 50%; transform-origin: 100% 50%; box-shadow: inset 2px 0 0 var(--leaf-line), inset 0 0 0 1px var(--border-subtle); }
-.vt-doors em { position: absolute; top: calc(50% - 116px); right: -116px; width: 232px; height: 232px; }
-.vt-doors i[data-side='right'] em { right: auto; left: -116px; }
-.vt-doors em svg { display: block; width: 100%; height: 100%; }
-.vt-wheel-rim { fill: none; stroke: var(--leaf-line); stroke-width: 5; }
-.vt-wheel-face { fill: var(--leaf-2); stroke: var(--leaf-line); stroke-width: 1.5; }
-.vt-wheel-arm { stroke: color-mix(in srgb, var(--text-primary) 62%, var(--leaf)); stroke-width: 9; stroke-linecap: round; }
-.vt-wheel-grip, .vt-wheel-hub { fill: color-mix(in srgb, var(--text-primary) 80%, var(--leaf)); }
-/* The bolts reach over the gap until the wheel has turned. */
-.vt-doors s { position: absolute; right: -14px; z-index: 1; width: 42px; height: 14px; border-radius: 5px; background: linear-gradient(color-mix(in srgb, var(--text-primary) 78%, var(--leaf)), color-mix(in srgb, var(--text-primary) 36%, var(--leaf))); }
-.vt-doors i[data-side='right'] s { right: auto; left: -14px; }
-/* The light behind the door. */
-.vt-doors > u { position: absolute; inset: 0; background: radial-gradient(ellipse 50% 78% at 50% 50%, color-mix(in srgb, var(--nexus-accent) 30%, #ffffff), color-mix(in srgb, var(--nexus-accent) 58%, transparent) 42%, transparent 72%); }
+
+
+
 
 /* ---- Security: the light that reads the page ---- */
 .sx-beam { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); position: absolute; inset: 18px; z-index: 2; overflow: hidden; pointer-events: none; }

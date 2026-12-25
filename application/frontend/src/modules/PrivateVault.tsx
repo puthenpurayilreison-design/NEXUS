@@ -1,5 +1,5 @@
 /** Private Vault page: the closed gate, then the passwords (groups, list, detail) or the DOCUMENTS. Parts in modules/vault/. */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PageTitle } from '../components/PageHead';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArchiveRestore, CircleAlert, Clock, Copy, Download, ExternalLink, FileUp, FolderPlus, KeyRound, LifeBuoy, Lock, LockKeyhole, Pencil, Plus, QrCode, Search, ShieldCheck, Star, Trash2, UserRound, type LucideIcon } from 'lucide-react';
@@ -17,7 +17,7 @@ import { BringKeys, CodeFace, useCodes } from './vault/Codes';
 import { Avatar, Detail } from './vault/Detail';
 import { Editor } from './vault/Editor';
 import { Documents } from './vault/Documents';
-import { Doors } from './vault/Doors';
+import { dialPlace, Doors, type DialPlace } from './vault/Doors';
 import { Gate } from './vault/Gate';
 import { KeySheet, Sheets, type Sheet } from './vault/Sheets';
 import { has, healthOf, linkOf, toChange, whoOf, type Trouble } from './vault/model';
@@ -56,7 +56,13 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
   const still = isMotionDisabled();
   const open = Boolean(status?.unlocked);
   // The door is seen opening only when it was closed in front of you.
-  const [doors, setDoors] = useState(false);
+  const [doors, setDoors] = useState<{ way: 'open' | 'shut'; from: DialPlace | null } | null>(null);
+  // It is seen closing whenever it locks, by hand or by itself. What was in it has gone before.
+  const wasOpen = useRef(open);
+  useLayoutEffect(() => {
+    if (wasOpen.current && !open && !isMotionDisabled()) setDoors({ way: 'shut', from: null });
+    wasOpen.current = open;
+  }, [open]);
   const [part, setPart] = useState<'passwords' | 'documents'>('passwords');
   const [adding, setAdding] = useState(0);
   // A copy that was restored may have brought documents: they are read again.
@@ -279,20 +285,20 @@ export const PrivateVault: React.FC<Props> = ({ settings, initialStatus = null, 
     <div className="vt" ref={root}>
       <KeySheet issued={issued} onCopy={onCopySensitive} onDone={() => setIssued(null)} />
       <Sheets sheet={sheet} notify={notify} onClose={() => setSheet(null)} onKey={setIssued} onChanged={async () => { await refresh(); setRound((n) => n + 1); }} />
+      {doors && doors.way === (open ? 'open' : 'shut') && <Doors key={doors.way} way={doors.way} from={doors.from} onGone={() => setDoors(null)} />}
       {!open ? (
         <Gate
           status={status}
           onKey={setIssued}
           onOpened={async () => {
             // A new vault shows its recovery key first: no door in front of that.
-            if (!still && status.initialized) setDoors(true);
+            if (!still && status.initialized) setDoors({ way: 'open', from: dialPlace() });
             await refresh();
             onVaultStateChanged();
           }}
         />
       ) : (
-        <motion.div className="vt-open" data-testid="vault-unlocked-workspace" initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: still ? 0 : 0.16 }}>
-          {doors && <Doors onGone={() => setDoors(false)} />}
+        <motion.div className="vt-open" data-coming={doors?.way === 'open' || undefined} data-testid="vault-unlocked-workspace" initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: still ? 0 : 0.16 }}>
           <Win
             left={<div><PageTitle id="vault" /><p>Locks itself after {status.auto_lock_minutes} {status.auto_lock_minutes === 1 ? 'minute' : 'minutes'} without use</p></div>}
             middle={

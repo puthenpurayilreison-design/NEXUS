@@ -57,7 +57,7 @@ export const Gate: React.FC<{
       else await nexusRpc<VaultStatus>('vault_unlock', { master_password: pw });
       setState('open');
       // The lock is seen opening before the page changes.
-      if (!still) await new Promise((r) => window.setTimeout(r, 430));
+      if (!still) await new Promise((r) => window.setTimeout(r, 280));
       setPw('');
       setAgain('');
       setKey('');

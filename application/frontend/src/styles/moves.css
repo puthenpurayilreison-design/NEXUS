@@ -1,0 +1,206 @@
+/*
+ * Every thing that comes into view does it in its own way. One line for each: what it is, from where, how long.
+ *
+ * They are in a layer of their own: whatever a page already says about a movement counts more than this file, so nothing here
+ * can take the place of an animation that means something. Only opacity and transform move, each plays once and is gone, and
+ * in a list only the first ones wait for each other. A list that can be put in another order (downloads, counts, transfers)
+ * comes in only with its page: a line that is moved is a new one for the browser, and would come in again. Count and check: node qa/moves.mjs.
+ */
+@property --k { syntax: '<integer>'; inherits: false; initial-value: 0; }
+@layer moves {
+
+  /* ---- The window around everything: head of a page, menus, dialogs, messages ---- */
+  html:not([data-user-motion-off='true']) :is(.nexus-module-header-badge) { animation: t-head-badge 560ms var(--nx-bounce) backwards; }
+  @keyframes t-head-badge { from { opacity: 0; transform: scale(0.5) rotate(-24deg); } }
+  html:not([data-user-motion-off='true']) :is(.md-head h2, .nx-win-bar h2:not(.sr-only)) { animation: t-head-title 460ms 40ms var(--e-out) backwards; }
+  @keyframes t-head-title { from { opacity: 0; transform: translateX(-14px); } }
+  html:not([data-user-motion-off='true']) :is(.md-head > div p, .nx-win-bar > div > div > p) { animation: t-head-text 460ms 100ms var(--e-out) backwards; }
+  @keyframes t-head-text { from { opacity: 0; transform: translateX(-10px); } }
+  html:not([data-user-motion-off='true']) :is(.nx-menu > .nx-menu-row) { animation: t-menu-row 300ms calc(0ms + var(--k) * 22ms) var(--e-out) backwards; }
+  @keyframes t-menu-row { from { opacity: 0; transform: translateX(12px); } }
+  html:not([data-user-motion-off='true']) :is(.nx-menu > .nx-menu-title) { animation: t-menu-title 260ms var(--e-out) backwards; }
+  @keyframes t-menu-title { from { opacity: 0; transform: translateY(-6px); } }
+  html:not([data-user-motion-off='true']) :is(.nx-modal-head h3) { animation: t-dialog-title 380ms 60ms var(--e-out) backwards; }
+  @keyframes t-dialog-title { from { opacity: 0; transform: translateY(10px); } }
+  html:not([data-user-motion-off='true']) :is(.nx-modal-head p) { animation: t-dialog-text 380ms 100ms var(--e-out) backwards; }
+  @keyframes t-dialog-text { from { opacity: 0; transform: translateY(10px); } }
+  html:not([data-user-motion-off='true']) :is(.nx-modal-body > *) { animation: t-dialog-body 420ms calc(90ms + var(--k) * 34ms) var(--e-out) backwards; }
+  @keyframes t-dialog-body { from { opacity: 0; transform: translateY(16px); } }
+  html:not([data-user-motion-off='true']) :is(.nx-modal-head > button svg) { animation: t-dialog-close 480ms 140ms var(--nx-bounce) backwards; }
+  @keyframes t-dialog-close { from { opacity: 0; transform: rotate(-120deg) scale(0.4); } }
+  html:not([data-user-motion-off='true']) :is(.md-empty > svg) { animation: t-empty-icon 560ms 60ms var(--nx-bounce) backwards; }
+  @keyframes t-empty-icon { from { opacity: 0; transform: translateY(14px) scale(0.6); } }
+  html:not([data-user-motion-off='true']) :is(.md-empty > h3) { animation: t-empty-title 420ms 120ms var(--e-out) backwards; }
+  @keyframes t-empty-title { from { opacity: 0; transform: translateY(12px); } }
+  html:not([data-user-motion-off='true']) :is(.md-empty > p) { animation: t-empty-text 420ms 170ms var(--e-out) backwards; }
+  @keyframes t-empty-text { from { opacity: 0; transform: translateY(12px); } }
+  html:not([data-user-motion-off='true']) :is(.md-empty > :is(button, div)) { animation: t-empty-do 460ms 230ms var(--nx-spring) backwards; }
+  @keyframes t-empty-do { from { opacity: 0; transform: translateY(10px) scale(0.94); } }
+  html:not([data-user-motion-off='true']) :is(.md-notice) { animation: t-notice 380ms var(--nx-spring) backwards; }
+  @keyframes t-notice { from { opacity: 0; transform: translateY(-12px) scaleY(0.9); } }
+  html:not([data-user-motion-off='true']) :is(.md-notice > svg) { animation: t-notice-icon 520ms 120ms var(--nx-bounce) backwards; }
+  @keyframes t-notice-icon { from { opacity: 0; transform: rotate(-30deg) scale(0.6); } }
+  html:not([data-user-motion-off='true']) :is(.sc > *) { animation: t-example 520ms calc(80ms + var(--k) * 52ms) var(--nx-spring) backwards; }
+  @keyframes t-example { from { opacity: 0; transform: translateY(26px) rotateX(-24deg); } }
+  html:not([data-user-motion-off='true']) :is(.fw-drop-text > *) { animation: t-drop-text 440ms calc(90ms + var(--k) * 50ms) var(--e-out) backwards; }
+  @keyframes t-drop-text { from { opacity: 0; transform: translateY(14px); } }
+  html:not([data-user-motion-off='true']) :is(.pd-side > .pd-field) { animation: t-field 380ms calc(40ms + var(--k) * 36ms) var(--e-out) backwards; }
+  @keyframes t-field { from { opacity: 0; transform: translateX(16px); } }
+  html:not([data-user-motion-off='true']) :is(.tm-swap > *) { animation: t-copied-tick 280ms var(--e-out) backwards; }
+  @keyframes t-copied-tick { from { opacity: 0; transform: translateY(8px); } }
+  /* ---- Home and its widgets ---- */
+  html:not([data-user-motion-off='true']) :is(.home-title) { animation: t-home-title 560ms var(--nx-spring) backwards; }
+  @keyframes t-home-title { from { opacity: 0; transform: translateY(20px); } }
+  html:not([data-user-motion-off='true']) :is(.home-lead) { animation: t-home-lead 520ms 90ms var(--e-out) backwards; }
+  @keyframes t-home-lead { from { opacity: 0; transform: translateY(14px); } }
+  html:not([data-user-motion-off='true']) :is(.home-do > *) { animation: t-home-do 460ms calc(60ms + var(--k) * 45ms) var(--nx-spring) backwards; }
+  @keyframes t-home-do { from { opacity: 0; transform: translateX(22px); } }
+  html:not([data-user-motion-off='true']) :is(.home-dock-group > *) { animation: t-home-dock 480ms calc(120ms + var(--k) * 26ms) var(--nx-bounce) backwards; }
+  @keyframes t-home-dock { from { opacity: 0; transform: translateY(18px) scale(0.7); } }
+  html:not([data-user-motion-off='true']) :is(.home-pages > *) { animation: t-home-page-tab 420ms calc(60ms + var(--k) * 40ms) var(--nx-spring) backwards; }
+  @keyframes t-home-page-tab { from { opacity: 0; transform: translateY(-14px); } }
+  html:not([data-user-motion-off='true']) :is(.hx-digits > *) { animation: t-face-digits 620ms calc(140ms + var(--k) * 60ms) var(--nx-spring) backwards; }
+  @keyframes t-face-digits { from { opacity: 0; transform: translateY(34%); } }
+  html:not([data-user-motion-off='true']) :is(.hx-dial > svg) { animation: t-face-dial 900ms 100ms var(--e-out) backwards; }
+  @keyframes t-face-dial { from { opacity: 0; transform: rotate(-150deg) scale(0.86); } }
+  html:not([data-user-motion-off='true']) :is(.hx-is > svg) { animation: t-face-sky 760ms 180ms var(--nx-bounce) backwards; }
+  @keyframes t-face-sky { from { opacity: 0; transform: rotate(-90deg) scale(0.3); } }
+  html:not([data-user-motion-off='true']) :is(.hx-hours > li) { animation: t-face-hour 440ms calc(140ms + var(--k) * 36ms) var(--nx-spring) backwards; }
+  @keyframes t-face-hour { from { opacity: 0; transform: translateY(18px); } }
+  html:not([data-user-motion-off='true']) :is(.hx-week > li) { animation: t-face-day 440ms calc(140ms + var(--k) * 42ms) var(--e-out) backwards; }
+  @keyframes t-face-day { from { opacity: 0; transform: translateX(-18px); } }
+  html:not([data-user-motion-off='true']) :is(.hx-days > *) { animation: t-face-month 380ms calc(120ms + var(--k) * 11ms) var(--e-out) backwards; }
+  @keyframes t-face-month { from { opacity: 0; transform: rotateY(90deg); } }
+  html:not([data-user-motion-off='true']) :is(.hx-ring > svg, .hw-ring > div) { animation: t-face-ring 820ms 100ms var(--e-out) backwards; }
+  @keyframes t-face-ring { from { opacity: 0; transform: rotate(-100deg) scale(0.8); } }
+  html:not([data-user-motion-off='true']) :is(.hx-bar > em) { animation: t-face-bar 820ms 160ms var(--e-out) backwards; }
+  @keyframes t-face-bar { from { opacity: 0; transform: scaleX(0); } }
+  html:not([data-user-motion-off='true']) :is(svg.hx-spark, .hx-spark > svg) { animation: t-face-spark 640ms 140ms var(--nx-spring) backwards; }
+  @keyframes t-face-spark { from { opacity: 0; transform: scaleY(0); } }
+  html:not([data-user-motion-off='true']) :is(.hw-list li, .hx-todo li, .hx-lessons .hx-lesson) { animation: t-face-line 420ms calc(120ms + var(--k) * 44ms) var(--e-out) backwards; }
+  @keyframes t-face-line { from { opacity: 0; transform: translateX(-16px); } }
+  html:not([data-user-motion-off='true']) :is(.hw-text > *) { animation: t-face-next 480ms calc(120ms + var(--k) * 50ms) var(--e-out) backwards; }
+  @keyframes t-face-next { from { opacity: 0; transform: translateY(14px); } }
+  html:not([data-user-motion-off='true']) :is(.hx-photo img) { animation: t-face-photo 1100ms 60ms var(--e-out) backwards; }
+  @keyframes t-face-photo { from { opacity: 0; transform: scale(1.14); } }
+  html:not([data-user-motion-off='true']) :is(.hx-note-card > *) { animation: t-face-paper 560ms calc(100ms + var(--k) * 60ms) var(--nx-spring) backwards; }
+  @keyframes t-face-paper { from { opacity: 0; transform: rotateX(-50deg); } }
+  html:not([data-user-motion-off='true']) :is(.hx-battery .hx-cell) { animation: t-face-battery 560ms 120ms var(--nx-bounce) backwards; }
+  @keyframes t-face-battery { from { opacity: 0; transform: scaleX(0.7); } }
+  html:not([data-user-motion-off='true']) :is(.hx-big) { animation: t-face-number 560ms 120ms var(--nx-spring) backwards; }
+  @keyframes t-face-number { from { opacity: 0; transform: translateY(16px) scale(0.92); } }
+  html:not([data-user-motion-off='true']) :is(.hg-list > .hg-card) { animation: t-gallery-card 460ms calc(60ms + var(--k) * 55ms) var(--nx-spring) backwards; }
+  @keyframes t-gallery-card { from { opacity: 0; transform: translateY(30px) scale(0.94); } }
+  html:not([data-user-motion-off='true']) :is(.hs-pick [aria-checked='true'], .hs-pick [aria-selected='true']) { animation: t-gallery-size 320ms var(--nx-bounce) backwards; }
+  @keyframes t-gallery-size { from { opacity: 0; transform: scale(0.84); } }
+  html:not([data-user-motion-off='true']) :is(.hs-in > *:not(.hg-list)) { animation: t-sheet-row 400ms calc(70ms + var(--k) * 30ms) var(--e-out) backwards; }
+  @keyframes t-sheet-row { from { opacity: 0; transform: translateX(20px); } }
+  html:not([data-user-motion-off='true']) :is(.hs-starts > button) { animation: t-start-card 460ms calc(100ms + var(--k) * 45ms) var(--nx-spring) backwards; }
+  @keyframes t-start-card { from { opacity: 0; transform: translateY(18px) scale(0.95); } }
+  html:not([data-user-motion-off='true']) :is(.hw-minus) { animation: t-widget-minus 420ms 60ms var(--nx-bounce) backwards; }
+  @keyframes t-widget-minus { from { opacity: 0; transform: scale(0) rotate(-180deg); } }
+  html:not([data-user-motion-off='true']) :is(.hw-more-btn) { animation: t-widget-options 420ms 120ms var(--nx-bounce) backwards; }
+  @keyframes t-widget-options { from { opacity: 0; transform: scale(0) rotate(120deg); } }
+  html:not([data-user-motion-off='true']) :is(.hw-cols) { animation: t-widget-lines 420ms var(--e-out) backwards; }
+  @keyframes t-widget-lines { from { opacity: 0; transform: scaleY(0.86); } }
+  html:not([data-user-motion-off='true']) :is(.hw-hole) { animation: t-widget-hole 220ms var(--e-out) backwards; }
+  @keyframes t-widget-hole { from { opacity: 0; } }
+  /* ---- NEXUS AI and studying ---- */
+  html:not([data-user-motion-off='true']) :is(.ai-flow > .ai-mine) { animation: t-ai-mine 460ms var(--nx-spring) backwards; }
+  @keyframes t-ai-mine { from { opacity: 0; transform: translateX(34px) scale(0.92); } }
+  html:not([data-user-motion-off='true']) :is(.ai-flow > .ai-theirs) { animation: t-ai-theirs 460ms 60ms var(--e-out) backwards; }
+  @keyframes t-ai-theirs { from { opacity: 0; transform: translateY(18px); } }
+  html:not([data-user-motion-off='true']) :is(.ai-list .ai-day, .ai-list li) { animation: t-ai-day 360ms calc(40ms + var(--k) * 24ms) var(--e-out) backwards; }
+  @keyframes t-ai-day { from { opacity: 0; transform: translateX(-14px); } }
+  html:not([data-user-motion-off='true']) :is(.ai-fold[data-open='true'] > :not(button)) { animation: t-ai-fold 340ms var(--e-out) backwards; }
+  @keyframes t-ai-fold { from { opacity: 0; transform: translateY(-10px); } }
+  html:not([data-user-motion-off='true']) :is(.ai-send svg) { animation: t-ai-send 380ms var(--nx-bounce) backwards; }
+  @keyframes t-ai-send { from { opacity: 0; transform: translateY(10px); } }
+  /* ---- Files, downloads, films ---- */
+  html:not([data-user-motion-off='true']) .nx-page[data-arriving] .dl-list > .dl-row { animation: t-download-row 440ms calc(60ms + var(--k) * 34ms) var(--nx-spring) backwards; }
+  @keyframes t-download-row { from { opacity: 0; transform: translateX(-26px); } }
+  html:not([data-user-motion-off='true']) :is(.dl-dial > svg) { animation: t-download-dial 760ms 60ms var(--e-out) backwards; }
+  @keyframes t-download-dial { from { opacity: 0; transform: rotate(-70deg) scale(0.86); } }
+  html:not([data-user-motion-off='true']) :is(.md-fan-row > .md-card > *) { animation: t-media-card 420ms 120ms var(--e-out) backwards; }
+  @keyframes t-media-card { from { opacity: 0; transform: translateY(12px); } }
+  html:not([data-user-motion-off='true']) :is(.lv-grid > *) { animation: t-tv-tile 420ms calc(60ms + var(--k) * 24ms) var(--nx-spring) backwards; }
+  @keyframes t-tv-tile { from { opacity: 0; transform: scale(0.86); } }
+  html:not([data-user-motion-off='true']) :is(.lv-heart[aria-pressed='true'] svg) { animation: t-tv-heart 460ms var(--nx-bounce) backwards; }
+  @keyframes t-tv-heart { from { opacity: 0; transform: scale(0.4); } }
+  html:not([data-user-motion-off='true']) :is(.sf-row) { animation: t-security-row 400ms calc(60ms + var(--k) * 38ms) var(--e-out) backwards; }
+  @keyframes t-security-row { from { opacity: 0; transform: translateX(-22px); } }
+  html:not([data-user-motion-off='true']) :is(.xb-view .nx-card) { animation: t-security-card 480ms calc(80ms + var(--k) * 70ms) var(--nx-spring) backwards; }
+  @keyframes t-security-card { from { opacity: 0; transform: translateY(24px); } }
+  html:not([data-user-motion-off='true']) :is(.qr-kinds > *) { animation: t-qr-kind 360ms calc(40ms + var(--k) * 24ms) var(--e-out) backwards; }
+  @keyframes t-qr-kind { from { opacity: 0; transform: translateX(-18px); } }
+  html:not([data-user-motion-off='true']) :is(.qr-sheet > :is(svg, img, canvas)) { animation: t-qr-code 460ms 60ms var(--nx-spring) backwards; }
+  @keyframes t-qr-code { from { opacity: 0; transform: scale(0.9) rotate(-3deg); } }
+  html:not([data-user-motion-off='true']) :is(.qr-looks > *) { animation: t-qr-look 380ms calc(120ms + var(--k) * 26ms) var(--nx-bounce) backwards; }
+  @keyframes t-qr-look { from { opacity: 0; transform: scale(0.7); } }
+  html:not([data-user-motion-off='true']) :is(.tr-pick-do > *) { animation: t-transfer-pick 420ms calc(120ms + var(--k) * 50ms) var(--nx-spring) backwards; }
+  @keyframes t-transfer-pick { from { opacity: 0; transform: translateY(14px); } }
+  html:not([data-user-motion-off='true']) .nx-page[data-arriving] .tr-layout .tr-job { animation: t-transfer-row 440ms calc(80ms + var(--k) * 40ms) var(--nx-spring) backwards; }
+  @keyframes t-transfer-row { from { opacity: 0; transform: translateX(26px); } }
+  /* ---- Vault, counts, mail, numbers ---- */
+  html:not([data-user-motion-off='true']) :is(.vt-list li) { animation: t-key-row 360ms calc(40ms + var(--k) * 22ms) var(--e-out) backwards; }
+  @keyframes t-key-row { from { opacity: 0; transform: translateX(-16px); } }
+  html:not([data-user-motion-off='true']) :is(.vt-work > nav button) { animation: t-key-group 380ms calc(30ms + var(--k) * 26ms) var(--nx-spring) backwards; }
+  @keyframes t-key-group { from { opacity: 0; transform: translateY(12px); } }
+  html:not([data-user-motion-off='true']) :is(.vt-detail > *) { animation: t-key-detail 380ms calc(40ms + var(--k) * 32ms) var(--e-out) backwards; }
+  @keyframes t-key-detail { from { opacity: 0; transform: translateY(12px); } }
+  html:not([data-user-motion-off='true']) :is(button[aria-pressed='true'] > svg.lucide-star) { animation: t-key-star 560ms var(--nx-bounce) backwards; }
+  @keyframes t-key-star { from { opacity: 0; transform: scale(0.3) rotate(-72deg); } }
+  html:not([data-user-motion-off='true']) .nx-page[data-arriving] .nc-grid > .nc-card { animation: t-count-card 560ms calc(40ms + var(--k) * 48ms) var(--nx-spring) backwards; }
+  @keyframes t-count-card { from { opacity: 0; transform: translateY(34px) scale(0.95); } }
+  html:not([data-user-motion-off='true']) :is(.nc-chips > *) { animation: t-count-chip 380ms calc(60ms + var(--k) * 28ms) var(--nx-spring) backwards; }
+  @keyframes t-count-chip { from { opacity: 0; transform: translateY(-12px); } }
+  html:not([data-user-motion-off='true']) :is(.nc-text > *) { animation: t-count-text 420ms calc(240ms + var(--k) * 40ms) var(--e-out) backwards; }
+  @keyframes t-count-text { from { opacity: 0; transform: translateY(10px); } }
+  html:not([data-user-motion-off='true']) :is(.nc-bar) { animation: t-count-bar 900ms 300ms var(--e-out) backwards; }
+  @keyframes t-count-bar { from { opacity: 0; transform: scaleX(0); } }
+  html:not([data-user-motion-off='true']) :is(.tm-url) { animation: t-mail-address 440ms 60ms var(--nx-spring) backwards; }
+  @keyframes t-mail-address { from { opacity: 0; transform: translateY(-12px); } }
+  html:not([data-user-motion-off='true']) :is(.tm-code) { animation: t-mail-code 460ms 80ms var(--nx-bounce) backwards; }
+  @keyframes t-mail-code { from { opacity: 0; transform: scale(0.7); } }
+  html:not([data-user-motion-off='true']) :is(.tm-now > *) { animation: t-mail-last 420ms calc(80ms + var(--k) * 50ms) var(--e-out) backwards; }
+  @keyframes t-mail-last { from { opacity: 0; transform: translateX(-14px); } }
+  html:not([data-user-motion-off='true']) :is(.tm-idle > .tm-art) { animation: t-mail-art 640ms 100ms var(--nx-bounce) backwards; }
+  @keyframes t-mail-art { from { opacity: 0; transform: translateY(18px) rotate(-10deg) scale(0.8); } }
+  html:not([data-user-motion-off='true']) :is(.tm-idle > :not(.tm-art)) { animation: t-mail-words 420ms calc(160ms + var(--k) * 45ms) var(--e-out) backwards; }
+  @keyframes t-mail-words { from { opacity: 0; transform: translateY(12px); } }
+  /* ---- The computer and the settings ---- */
+  html:not([data-user-motion-off='true']) :is(.pc-board > *) { animation: t-part 520ms calc(40ms + var(--k) * 60ms) var(--nx-spring) backwards; }
+  @keyframes t-part { from { opacity: 0; transform: translateZ(60px) scale(1.04); } }
+  html:not([data-user-motion-off='true']) :is(.pc-facts > *) { animation: t-part-fact 360ms calc(80ms + var(--k) * 24ms) var(--e-out) backwards; }
+  @keyframes t-part-fact { from { opacity: 0; transform: translateY(10px); } }
+  html:not([data-user-motion-off='true']) :is(.cl-ring > svg, .cl-ring-in > svg) { animation: t-clean-ring 900ms 40ms var(--e-out) backwards; }
+  @keyframes t-clean-ring { from { opacity: 0; transform: rotate(-140deg) scale(0.84); } }
+  html:not([data-user-motion-off='true']) :is(.cl-say > *) { animation: t-clean-words 460ms calc(120ms + var(--k) * 50ms) var(--e-out) backwards; }
+  @keyframes t-clean-words { from { opacity: 0; transform: translateX(18px); } }
+  html:not([data-user-motion-off='true']) :is(.cl-bar > *) { animation: t-clean-bar 820ms calc(200ms + var(--k) * 40ms) var(--e-out) backwards; }
+  @keyframes t-clean-bar { from { opacity: 0; transform: scaleX(0); } }
+  html:not([data-user-motion-off='true']) :is(.st-section > .rw-group) { animation: t-settings-group 500ms calc(40ms + var(--k) * 70ms) var(--nx-spring) backwards; }
+  @keyframes t-settings-group { from { opacity: 0; transform: translateY(26px); } }
+  html:not([data-user-motion-off='true']) :is(.rw-box > .rw-row) { animation: t-settings-row 380ms calc(100ms + var(--k) * 26ms) var(--e-out) backwards; }
+  @keyframes t-settings-row { from { opacity: 0; transform: translateX(12px); } }
+  html:not([data-user-motion-off='true']) :is(.st-themes > *) { animation: t-settings-theme 560ms calc(80ms + var(--k) * 60ms) var(--nx-spring) backwards; }
+  @keyframes t-settings-theme { from { opacity: 0; transform: rotateY(-38deg) scale(0.92); } }
+  html:not([data-user-motion-off='true']) :is(.st-dots > *) { animation: t-settings-colour 420ms calc(160ms + var(--k) * 30ms) var(--nx-bounce) backwards; }
+  @keyframes t-settings-colour { from { opacity: 0; transform: scale(0); } }
+  /* ---- who waits for whom ---- */
+  :is(.ai-list .ai-day, .ai-list li, .cl-bar > *, .cl-say > *, .dl-list > .dl-row, .fw-drop-text > *, .hg-list > .hg-card, .home-do > *, .home-dock-group > *, .home-pages > *, .hs-in > *:not(.hg-list), .hs-starts > button, .hw-list li, .hx-todo li, .hx-lessons .hx-lesson, .hw-text > *, .hx-days > *, .hx-digits > *, .hx-hours > li, .hx-note-card > *, .hx-week > li, .lv-grid > *, .nc-chips > *, .nc-grid > .nc-card, .nc-text > *, .nx-menu > .nx-menu-row, .nx-modal-body > *, .pc-board > *, .pc-facts > *, .pd-side > .pd-field, .qr-kinds > *, .qr-looks > *, .rw-box > .rw-row, .sc > *, .sf-row, .st-dots > *, .st-section > .rw-group, .st-themes > *, .tm-idle > :not(.tm-art), .tm-now > *, .tr-layout .tr-job, .tr-pick-do > *, .vt-detail > *, .vt-list li, .vt-work > nav button, .xb-view .nx-card):nth-child(2) { --k: 1; }
+  :is(.ai-list .ai-day, .ai-list li, .cl-bar > *, .cl-say > *, .dl-list > .dl-row, .fw-drop-text > *, .hg-list > .hg-card, .home-do > *, .home-dock-group > *, .home-pages > *, .hs-in > *:not(.hg-list), .hs-starts > button, .hw-list li, .hx-todo li, .hx-lessons .hx-lesson, .hw-text > *, .hx-days > *, .hx-digits > *, .hx-hours > li, .hx-note-card > *, .hx-week > li, .lv-grid > *, .nc-chips > *, .nc-grid > .nc-card, .nc-text > *, .nx-menu > .nx-menu-row, .nx-modal-body > *, .pc-board > *, .pc-facts > *, .pd-side > .pd-field, .qr-kinds > *, .qr-looks > *, .rw-box > .rw-row, .sc > *, .sf-row, .st-dots > *, .st-section > .rw-group, .st-themes > *, .tm-idle > :not(.tm-art), .tm-now > *, .tr-layout .tr-job, .tr-pick-do > *, .vt-detail > *, .vt-list li, .vt-work > nav button, .xb-view .nx-card):nth-child(3) { --k: 2; }
+  :is(.ai-list .ai-day, .ai-list li, .cl-bar > *, .cl-say > *, .dl-list > .dl-row, .fw-drop-text > *, .hg-list > .hg-card, .home-dock-group > *, .hs-in > *:not(.hg-list), .hs-starts > button, .hw-list li, .hx-todo li, .hx-lessons .hx-lesson, .hw-text > *, .hx-days > *, .hx-hours > li, .hx-week > li, .lv-grid > *, .nc-chips > *, .nc-grid > .nc-card, .nc-text > *, .nx-menu > .nx-menu-row, .nx-modal-body > *, .pc-board > *, .pc-facts > *, .pd-side > .pd-field, .qr-kinds > *, .qr-looks > *, .rw-box > .rw-row, .sc > *, .sf-row, .st-dots > *, .st-section > .rw-group, .st-themes > *, .tm-idle > :not(.tm-art), .tr-layout .tr-job, .vt-detail > *, .vt-list li, .vt-work > nav button, .xb-view .nx-card):nth-child(4) { --k: 3; }
+  :is(.ai-list .ai-day, .ai-list li, .cl-bar > *, .cl-say > *, .dl-list > .dl-row, .hg-list > .hg-card, .home-dock-group > *, .hs-in > *:not(.hg-list), .hs-starts > button, .hw-list li, .hx-todo li, .hx-lessons .hx-lesson, .hw-text > *, .hx-days > *, .hx-hours > li, .hx-week > li, .lv-grid > *, .nc-chips > *, .nc-grid > .nc-card, .nx-menu > .nx-menu-row, .nx-modal-body > *, .pc-board > *, .pc-facts > *, .pd-side > .pd-field, .qr-kinds > *, .qr-looks > *, .rw-box > .rw-row, .sc > *, .sf-row, .st-dots > *, .st-section > .rw-group, .tr-layout .tr-job, .vt-detail > *, .vt-list li, .vt-work > nav button, .xb-view .nx-card):nth-child(5) { --k: 4; }
+  :is(.ai-list .ai-day, .ai-list li, .dl-list > .dl-row, .hg-list > .hg-card, .home-dock-group > *, .hs-in > *:not(.hg-list), .hs-starts > button, .hw-list li, .hx-todo li, .hx-lessons .hx-lesson, .hx-days > *, .hx-hours > li, .hx-week > li, .lv-grid > *, .nc-chips > *, .nc-grid > .nc-card, .nx-menu > .nx-menu-row, .nx-modal-body > *, .pc-board > *, .pc-facts > *, .pd-side > .pd-field, .qr-kinds > *, .qr-looks > *, .rw-box > .rw-row, .sc > *, .sf-row, .st-dots > *, .st-section > .rw-group, .tr-layout .tr-job, .vt-detail > *, .vt-list li, .vt-work > nav button, .xb-view .nx-card):nth-child(6) { --k: 5; }
+  :is(.ai-list .ai-day, .ai-list li, .dl-list > .dl-row, .home-dock-group > *, .hs-in > *:not(.hg-list), .hx-days > *, .hx-hours > li, .hx-week > li, .lv-grid > *, .nc-chips > *, .nc-grid > .nc-card, .nx-menu > .nx-menu-row, .pc-facts > *, .pd-side > .pd-field, .qr-kinds > *, .qr-looks > *, .rw-box > .rw-row, .sc > *, .sf-row, .st-dots > *, .tr-layout .tr-job, .vt-detail > *, .vt-list li, .vt-work > nav button):nth-child(7) { --k: 6; }
+  :is(.ai-list .ai-day, .ai-list li, .dl-list > .dl-row, .home-dock-group > *, .hs-in > *:not(.hg-list), .hx-days > *, .hx-hours > li, .lv-grid > *, .nc-chips > *, .nc-grid > .nc-card, .nx-menu > .nx-menu-row, .pc-facts > *, .qr-kinds > *, .qr-looks > *, .rw-box > .rw-row, .sc > *, .sf-row, .st-dots > *, .tr-layout .tr-job, .vt-detail > *, .vt-list li, .vt-work > nav button):nth-child(8) { --k: 7; }
+  :is(.ai-list .ai-day, .ai-list li, .dl-list > .dl-row, .hs-in > *:not(.hg-list), .hx-days > *, .lv-grid > *, .nc-chips > *, .nc-grid > .nc-card, .nx-menu > .nx-menu-row, .pc-facts > *, .qr-kinds > *, .qr-looks > *, .rw-box > .rw-row, .sc > *, .sf-row, .st-dots > *, .vt-list li, .vt-work > nav button):nth-child(9) { --k: 8; }
+  :is(.ai-list .ai-day, .ai-list li, .dl-list > .dl-row, .hx-days > *, .lv-grid > *, .nc-chips > *, .nc-grid > .nc-card, .nx-menu > .nx-menu-row, .pc-facts > *, .qr-kinds > *, .qr-looks > *, .rw-box > .rw-row, .sf-row, .st-dots > *, .vt-list li, .vt-work > nav button):nth-child(10) { --k: 9; }
+  :is(.ai-list .ai-day, .ai-list li, .dl-list > .dl-row, .hx-days > *, .lv-grid > *, .pc-facts > *, .qr-kinds > *, .vt-list li, .vt-work > nav button):nth-child(11) { --k: 10; }
+  :is(.ai-list .ai-day, .ai-list li, .dl-list > .dl-row, .hx-days > *, .lv-grid > *, .pc-facts > *, .qr-kinds > *, .vt-list li, .vt-work > nav button):nth-child(12) { --k: 11; }
+  .hx-days > :nth-child(n + 13) { --k: 16; } .hx-days > :nth-child(n + 22) { --k: 24; } .hx-days > :nth-child(n + 32) { --k: 32; }
+  /* A long list does not make anybody wait: what comes after the first ones is simply there. */
+  :is(.dl-list, .lv-grid, .nc-grid, .vt-list ul, .ai-list ul) > :nth-child(n + 17) { animation: none !important; }
+  :is(.hx-spark, .hx-spark > svg) { transform-origin: 50% 100%; } .hx-bar > em, .nc-bar, .cl-bar > * { transform-origin: 0 50%; } .hx-note-card { perspective: 600px; } .pc-board, .st-themes, .sc { perspective: 1200px; }
+}

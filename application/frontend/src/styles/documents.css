@@ -91,7 +91,7 @@
 html[data-user-motion-off='true'] .dc-face img { animation: none; }
 
 /* ---- turning ---- */
-.dc-pan { perspective: 1400px; }
+.dc-pan { perspective: 2000px; }
 .dc-card { perspective: 700px; }
 .dc-card:hover .dc-face { transform: rotateX(5deg); }
 .dc-face { transition: translate var(--d-3) var(--nx-bounce), transform var(--d-3) var(--e-out), box-shadow var(--d-2); }
@@ -104,7 +104,7 @@ html[data-user-motion-off='true'] .dc-card:hover .dc-face { transform: none; tra
    Both sides are there, back to back, and only the angle moves: pressed again half-way it goes back from where it is.
    The face that looks away is never drawn, so nothing is ever seen mirrored. */
 .dc-lift { grid-area: 1 / 1; width: 100%; height: 100%; min-height: 0; transform-style: preserve-3d; }
-.dc-turn { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 640ms cubic-bezier(0.3, 1.18, 0.42, 1); }
+.dc-turn { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 760ms cubic-bezier(0.36, 0.02, 0.2, 1.06); }
 .dc-turn[data-over] { transform: rotateY(180deg); }
 .dc-turn[data-flat] { transition: none; }
 .dc-side { position: absolute; inset: 0; display: grid; place-items: center; min-height: 0; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
@@ -156,3 +156,42 @@ html[data-user-motion-off='true'] .dc-facts dd[data-shown] { animation: none; }
 .dc-kinds button:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 9%, transparent); }
 .dc-kinds button[aria-pressed='true'] { color: var(--text-primary); box-shadow: inset 0 0 0 2px var(--nexus-accent); }
 .dc-kinds button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+
+/* ---- a card has a thickness, a shadow of its own, and light on it (DocumentView.tsx) ---- */
+.dc-stage .dc-side { transform: translateZ(2.6px); }
+.dc-stage .dc-side[data-back] { transform: rotateY(180deg) translateZ(2.6px); }
+.dc-core { position: absolute; left: calc(50% - var(--cw, 0px) / 2); top: calc(50% - var(--ch, 0px) / 2); width: var(--cw, 0); height: var(--ch, 0); border-radius: 10px; background: color-mix(in srgb, var(--text-primary) 46%, var(--solid-card)); }
+.dc-shade { position: absolute; left: calc(50% - var(--cw, 0px) / 2 + 10px); top: calc(50% + var(--ch, 0px) / 2 - 16px); width: calc(var(--cw, 0px) - 20px); height: 26px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(2, 8, 28, 0.46), transparent); }
+.dc-stage[data-zoomed='true'] :is(.dc-shade, .dc-core) { visibility: hidden; }
+.dc-stage[data-turns] .dc-sheet { box-shadow: none; }
+.dc-shine-box { position: absolute; left: calc(50% - var(--cw, 0px) / 2); top: calc(50% - var(--ch, 0px) / 2); width: var(--cw, 0); height: var(--ch, 0); overflow: hidden; border-radius: 10px; pointer-events: none; }
+.dc-face .dc-shine-box { display: none; }
+.dc-shine { position: absolute; inset: -20% 0; opacity: 0; background: linear-gradient(104deg, transparent 30%, rgba(255, 255, 255, 0.42) 48%, rgba(255, 255, 255, 0.1) 56%, transparent 70%); }
+/* A page of a book, while it is turned. */
+.dc-leaf { position: absolute; left: 50%; top: 50%; translate: -50% -50% 5px; z-index: 3; pointer-events: none; }
+.dc-leaf-page > img { width: 100%; height: 100%; border-radius: 10px; }
+.dc-leaf-page { position: absolute; inset: 0; transform-origin: 0 50%; transform-style: preserve-3d; }
+.dc-leaf-page > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.dc-leaf-page > i { transform: rotateY(180deg); background: linear-gradient(90deg, #dfe3ea, #f7f8fa 30%, #eceff4); box-shadow: inset 0 0 0 1px rgba(20, 30, 50, 0.12); }
+.dc-leaf-page > b { opacity: 0; background: linear-gradient(90deg, rgba(4, 8, 20, 0.6), transparent 60%); }
+
+/* ---- cards of the list, facts, strip ---- */
+.dc-grid > .dc-item:nth-child(-n + 16) { animation: t-doc-deal 460ms calc(var(--n, 0) * 34ms) var(--nx-spring) backwards; }
+.dc-grid > .dc-item:nth-child(4n + 2) { --n: 1; } .dc-grid > .dc-item:nth-child(4n + 3) { --n: 2; } .dc-grid > .dc-item:nth-child(4n + 4) { --n: 3; }
+.dc-grid > .dc-item:nth-child(n + 5) { --n: 4; } .dc-grid > .dc-item:nth-child(n + 9) { --n: 6; }
+@keyframes t-doc-deal { from { opacity: 0; transform: translateY(34px) rotate(-3deg) scale(0.94); } }
+.dc-facts dl > div { animation: t-doc-fact 380ms calc(80ms + var(--n, 0) * 38ms) var(--e-out) backwards; }
+.dc-facts dl > :nth-child(2) { --n: 1; } .dc-facts dl > :nth-child(3) { --n: 2; } .dc-facts dl > :nth-child(4) { --n: 3; } .dc-facts dl > :nth-child(5) { --n: 4; } .dc-facts dl > :nth-child(n + 6) { --n: 5; }
+@keyframes t-doc-fact { from { opacity: 0; transform: translateX(18px); } }
+.dc-facts dd[data-shown] { animation: t-doc-secret 360ms var(--e-out); }
+@keyframes t-doc-secret { from { opacity: 0; transform: perspective(300px) rotateX(-74deg); } }
+.dc-strip > button:not(.nx-icon-btn) { animation: t-doc-strip 380ms calc(var(--n, 0) * 30ms) var(--nx-snap) backwards; }
+.dc-strip > :nth-child(2) { --n: 1; } .dc-strip > :nth-child(3) { --n: 2; } .dc-strip > :nth-child(n + 4) { --n: 3; }
+@keyframes t-doc-strip { from { opacity: 0; transform: translateY(16px); } }
+.dc-expiry svg { animation: t-doc-expiry 620ms 260ms var(--nx-bounce) backwards; }
+@keyframes t-doc-expiry { from { transform: rotate(-24deg) scale(0.6); } }
+.dc-new figure { animation: t-doc-photo 420ms var(--nx-spring) backwards; }
+@keyframes t-doc-photo { from { opacity: 0; transform: scale(0.7) rotate(-6deg); } }
+.dc-kinds button[aria-pressed='true'] svg { animation: t-doc-kind 380ms var(--nx-bounce); }
+@keyframes t-doc-kind { from { transform: scale(0.6) rotate(-16deg); } }
+html[data-user-motion-off='true'] :is(.dc-item, .dc-facts *, .dc-strip *, .dc-expiry svg, .dc-new figure, .dc-kinds svg) { animation: none !important; }

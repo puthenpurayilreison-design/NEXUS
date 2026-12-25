@@ -4,7 +4,33 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.73 (attuale)
+## 1.0.0.74 (attuale)
+
+Solo movimento. Nessuna funzione cambiata: **193 animazioni e transizioni nuove**, ognuna con il suo nome e il suo carattere. Muovono solo quello che la scheda grafica sposta da sola, partono una volta e poi stanno ferme. Con le animazioni spente non ne parte nessuna.
+
+### Private Vault
+
+- **Il portello.** Il quadrante cresce e diventa una porta rotonda d'acciaio: la ruota gira, gli anelli vanno uno contro l'altro, dodici perni rientrano, il portello ruota sul cardine con il suo spessore e si passa attraverso l'apertura. Chiudendo succede il contrario e il portello torna a essere il quadrante. Quello che c'era dentro sparisce prima, e si può già scrivere la password.
+- **I documenti si girano davvero.** Hanno uno spessore, un'ombra che si stacca dal tavolo e una luce che ci passa sopra. Si possono prendere e girare con la mano, da una parte o dall'altra: lasciati troppo presto ricadono, lanciati vanno dall'altra parte.
+- **Le pagine si sfogliano** come in un libro, avanti e indietro, con il retro della carta. Le tessere arrivano come carte date in mano.
+
+### Quando qualcosa finisce
+
+- **Dodici scene in 3D**, con il file come oggetto vero e la sua estensione scritta sopra: il download cade nella luce su uno specchio d'acqua, la compressione è una pressa che batte tre volte (tanto quanto si è rimpicciolito davvero), la conversione gira dentro un cerchio e cambia formato, i fogli del PDF si riuniscono e prendono il timbro, il lucchetto si chiude in due metà, il link fa il giro della morte su un aereo di carta, lo sfondo si stacca come un adesivo. Poi l'isola se lo mangia.
+
+### Home
+
+- **I widget hanno un peso.** In mano pendono dal punto in cui li tieni; posati si schiacciano un po' e quelli intorno lo sentono, prima i vicini. Tirati a un'altra misura tremano come gelatina; tolti finiscono nel loro meno, con un po' di polvere.
+- Le pagine della Home arrivano dal lato in cui stanno. Dentro i widget le lancette girano fino all'ora, le barre si riempiono, i giorni del mese si voltano.
+
+### Tutta l'app
+
+- **Ogni strumento entra a modo suo:** il PDF come una pagina, il Compressor schiacciato, NEXUS LIVE come una TV che si accende, NX COUNT come un foglio di calendario.
+- Finestre, menu, avvisi, elenchi, schede, impostazioni e pagine vuote arrivano pezzo per pezzo, i primi uno dopo l'altro; un elenco lungo non fa aspettare.
+- Fluidità misurata passando per tutti gli strumenti, senza scheda grafica: come la 1.0.0.73 (17 ms l'immagine tipica, 33 e 50–67 le più lente). Il calcolo degli stili costa circa il 18% in più.
+- Prova nuova `qa/moves.mjs`: conta le transizioni nel codice e controlla che ognuna si veda partire.
+
+## 1.0.0.73
 
 Ogni strumento fa molto di più, e tutta l'app è più leggera. Una Home che si sistema da sola, NEXUS Security che legge, pulisce e controlla i file, e in ogni pagina le cose che mancavano davvero: tagliare un video, firmare un PDF, aprire un archivio, registrare un canale, studiare dai propri appunti, un codice a sei cifre che ti trova ovunque sei. Tutto resta sul computer: quello che chiede qualcosa a Internet lo dice prima e lo fa solo quando premi.
 

@@ -7,9 +7,13 @@ La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** nessuno, se la 1.0.0.73 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.73, branch `claude-1.0.0.73`.
+- **Adesso:** nessuno, se la 1.0.0.74 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.74, branch `claude-1.0.0.74`.
 
 ## Dove siamo
+
+- **1.0.0.74 (Claude), branch `claude-1.0.0.74`, parte dalla 1.0.0.73.** Richiesta di Reison: solo animazioni e transizioni, almeno cento nuove. Sono 193, nome `t-…`.
+  - Dove: `styles/moves.css` (tutta l'app, in uno strato `@layer moves`: un'animazione scritta altrove vince sempre), `styles/vault-door.css` + `vault/Doors.tsx` (portello), `styles/documents.css` + `DocumentView.tsx`, `styles/moment.css` + `MomentScenes.tsx` (fine lavoro), `utils/arrivals.ts` (entrata di ogni strumento), `HomeGrid.tsx` (widget in mano).
+  - Regole nate da qui: un movimento nuovo ha un nome `t-…` ed entra da solo in `qa/moves.mjs` (demo) o `moves_vault` (motore); **mai animare l'opacità di un pezzo con due facce** (`preserve-3d`): il browser lo appiattisce e il retro diventa il davanti allo specchio.
 
 - **1.0.0.73 (Claude), branch `claude-1.0.0.73`, parte dalla 1.0.0.72.** Richieste di Reison: correggere tutto quello che è rimasto aperto e ottimizzare tutta l'app alla velocità vera dello schermo che c'è; Home dieci volte migliore; NEXUS Security con lettura, pulizia, estrazione e controllo dei file; ogni strumento nettamente migliore, con tutti i casi possibili pensati prima; tutto in una versione sola. Il dettaglio è in `CHANGELOG.md`, dove sta ogni cosa in `ARENA.md` (sezione 4), le regole di sicurezza in `documentation/SECURITY_ARCHITECTURE.md` (sezione 5).
   - Pezzi nuovi, ognuno con la sua spiegazione in cima al file: `inspect/` (Security), `home.rs` + `modules/home/`, `study/`, `clip.rs`, `fit.rs`, `unpack.rs`, `live_record.rs`, `media_extras.rs`, `pdf_write.rs`, `pdf_lock.rs`, `photo.rs`, `order.rs`, `netspeed.rs`, `vitals.rs`, `programs.rs`, `online.rs`, `nearby.rs`, `transfers/parcel.rs`, `qr/`, `count/calendar.rs`, `count/clocks.rs`, `tempmail/waiting.rs`, `tempnumber/wait.rs`, `vault/codes.rs`, `vault/leaks.rs`, `copies.rs`, `power.rs`, `given.rs`, `clipboard.rs`, `play.rs`, `hotkey.rs`, `screens.rs`.

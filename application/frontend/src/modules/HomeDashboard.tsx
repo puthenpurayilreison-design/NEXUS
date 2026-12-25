@@ -181,6 +181,9 @@ const Head: React.FC<{ says: boolean; editing: boolean; onOrder: () => void; onA
 const Board: React.FC<{ page: HomePage; go: Props }> = ({ page, go }) => {
   const [editing, setEditing_] = useState(false), [ordering, setOrdering] = useState(false), [sheet, setSheet] = useState<'widgets' | 'page' | string | null>(null), [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const grid = useRef<GridApi>(null), home = useHomeStore((s) => s.home)!, look = lookOf(page), hide = useRef(0), still = isMotionDisabled();
+  // From which side the page comes. The first one is simply there.
+  const place = home.pages.findIndex((p) => p.id === page.id), came = useRef({ id: page.id, place, way: undefined as 'next' | 'before' | undefined });
+  if (came.current.id !== page.id) came.current = { id: page.id, place, way: place >= came.current.place ? 'next' : 'before' };
   const setEditing = useCallback((on: boolean) => {
     setEditing_(on);
     if (!on) {
@@ -260,7 +263,7 @@ const Board: React.FC<{ page: HomePage; go: Props }> = ({ page, go }) => {
         <Head says={look.greeting} editing={editing} onOrder={() => order(page.way)} onArrange={() => setEditing(!editing)} />
         <Pages pages={home.pages} at={page.id} editing={editing} onNew={() => { setSheet(null); window.setTimeout(() => grid.current?.organize('best'), 80); }} />
         {look.link && <IntakeBar onNavigate={go.onNavigate} />}
-        <motion.div key={page.id} initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+        <motion.div key={page.id} className="home-board" data-way={came.current.way} initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
           <HomeGrid page={page} editing={editing} chosen={chosen?.id ?? null} setEditing={setEditing} onEdit={edit} onMenu={(id, x, y) => setMenu({ id, x, y })} panel={block} go={go.onNavigate} notify={go.notify} api={grid} />
           {!page.items.length && (
             <div className="home-nothing" data-testid="home-nothing">

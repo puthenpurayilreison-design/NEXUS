@@ -34,6 +34,7 @@ import './styles/phone.css';
 import './styles/classic.css';
 import './styles/materials.css';
 import './styles/sea.css';
+import './styles/moves.css';
 import './styles/access.css'; // last: what the system asks for wins
 
 // NEX-6 r24: auto-recognize platform (site / iOS / PC) before first paint
