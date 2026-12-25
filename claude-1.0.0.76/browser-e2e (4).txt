@@ -1,0 +1,94 @@
+Process completed with exit code 1.
+=== E2E SUMMARY ===
+humanizer: PASS (7 ok, 0 failed) in 54 s
+files_real: PASS (35 ok, 0 failed) in 57 s
+phone_photo: PASS (14 ok, 0 failed) in 24 s
+pdf_real: PASS (26 ok, 0 failed) in 43 s
+walls: attempts=2
+walls: CRASH exit=1 in 246 s
+access: PASS (11 ok, 0 failed) in 81 s
+deeds: PASS (211 ok, 0 failed) in 45 s
+wallet: attempts=2
+wallet: CRASH exit=1 in 320 s
+moves_vault: PASS (14 ok, 0 failed) in 37 s
+qr_real: PASS (31 ok, 0 failed) in 87 s
+study: PASS (39 ok, 0 failed) in 65 s
+computer: PASS (30 ok, 0 failed) in 57 s
+vault_real: PASS (51 ok, 0 failed) in 268 s
+--- the end of walls ---
+  ok   both are kept in NEXUS 
+  ok   home-14f2d368dc864bfd91ccab90001603f9.jpg is in the folder of NEXUS 
+  ok   home-56a0cb0083444d3a819f311b50b20e54.jpg is in the folder of NEXUS 
+  ok   what is not a picture is refused 
+  ok   Media has its own 
+  ok   the others have the one of every page 
+  ok   also Home 
+  ok   white on a white picture: still 4.5 to 1 9.6
+  ok   every card bends what is behind it 
+  ok   and so does the menu 
+  ok   Gold has no blur and no bend 
+  ok   but the background, too, and after a new start 
+  ok   Living Art has no words around it 
+  ok   it is a rectangle with round corners {"r":24,"w":388,"h":538,"mask":"none"}
+  ok   as large as its place 
+  ok   small, medium and big [[388,187],[589,312],[789,488]]
+  FAIL and the page closes the holes by itself 0%, 23%, 26% empty
+  ok   a tap opens the whole window, Escape closes it 
+  ok   a picture that is removed is not behind anything any more 
+  ok   when the sound stops the player brings it back by itself 
+  ok   once, and the film goes on {"at":10.950785,"n":1,"on":true}
+  ok   every widget of Home is seen, at every size of the window 
+  ok   no errors 
+
+!!   FAIL and the page closes the holes by itself 0%, 23%, 26% empty
+!!   FAIL it really turns [0,0,0,0,180,180,180,180,180]
+wallet: attempts=2
+wallet: CRASH exit=1 in 320 s
+moves_vault: PASS (14 ok, 0 failed) in 37 s
+qr_real: PASS (31 ok, 0 failed) in 87 s
+study: PASS (39 ok, 0 failed) in 65 s
+computer: PASS (30 ok, 0 failed) in 57 s
+vault_real: PASS (51 ok, 0 failed) in 268 s
+--- the end of walls ---
+  ok   both are kept in NEXUS 
+  ok   home-14f2d368dc864bfd91ccab90001603f9.jpg is in the folder of NEXUS 
+  ok   home-56a0cb0083444d3a819f311b50b20e54.jpg is in the folder of NEXUS 
+  ok   what is not a picture is refused 
+  ok   Media has its own 
+  ok   the others have the one of every page 
+  ok   also Home 
+  ok   white on a white picture: still 4.5 to 1 9.6
+  ok   every card bends what is behind it 
+  ok   and so does the menu 
+  ok   Gold has no blur and no bend 
+  ok   but the background, too, and after a new start 
+  ok   Living Art has no words around it 
+  ok   it is a rectangle with round corners {"r":24,"w":388,"h":538,"mask":"none"}
+  ok   as large as its place 
+  ok   small, medium and big [[388,187],[589,312],[789,488]]
+  FAIL and the page closes the holes by itself 0%, 23%, 26% empty
+  ok   a tap opens the whole window, Escape closes it 
+  ok   a picture that is removed is not behind anything any more 
+  ok   when the sound stops the player brings it back by itself 
+  ok   once, and the film goes on {"at":10.950785,"n":1,"on":true}
+  ok   every widget of Home is seen, at every size of the window 
+  ok   no errors 
+
+26 ok, 1 failed
+--- the end of wallet ---
+  ok   left in the middle of a turn: the list is whole 
+  ok   a card turns over in the list, too 
+  ok   nothing of it is cut off 
+  ok   a back that is not there is asked for 
+  ok   and what is chosen there is the back 
+  ok   which page is always said 
+  ok   fourteen large pages are not all kept in memory 
+  ok   after the last comes the first 
+  ok   locked in the middle of a turn, with a slow engine: nothing of it in the next picture 
+  ok   and no picture in memory 
+  ok   and no word of it 
+  ok   locked from another window: gone within seconds 
+     412 documents: first card after 875 ms, 60 cards on the page
+  ok   only as many cards as are needed 
+  ok   found among four hundred 
+     long tasks while sorting and searching: [62,56,

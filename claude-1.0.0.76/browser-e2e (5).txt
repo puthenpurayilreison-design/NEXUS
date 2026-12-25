@@ -1,0 +1,100 @@
+Process completed with exit code 1.
+=== E2E SUMMARY ===
+send_more: PASS (53 ok, 0 failed) in 54 s
+myai: PASS (19 ok, 0 failed) in 30 s
+imgworkshop: PASS (12 ok, 0 failed) in 46 s
+photo: PASS (53 ok, 0 failed) in 169 s
+count: attempts=2
+count: CRASH exit=1 in 130 s
+tidy: PASS (5609 ok, 0 failed) in 10 s
+widgets: PASS (86 ok, 0 failed) in 256 s
+pages: PASS (57 ok, 0 failed) in 115 s
+copies: PASS (29 ok, 0 failed) in 36 s
+smooth: PASS (30 ok, 0 failed) in 130 s
+looks: PASS (266 ok, 0 failed) in 571 s
+clean_real: PASS (27 ok, 0 failed) in 60 s
+--- the end of count ---
+  ok nothing is there before the user writes it
+  ok age reckoned from the year: 29
+  ok five kinds by hand
+  ok the way back is kept
+  ok a name of blanks is refused, the form stays
+  ok a line with a date is understood
+  ok Enter adds it
+  ok N makes a new one, / searches
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('home-widget-next') to be visible
+
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/count.mjs:82:31 {
+  log: [ "  - waiting for getByTestId('home-widget-next') to be visible" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0
+E2E_FAIL_TOTAL=1
+ok   stopped on another page, it comes back to Settings
+ok   with animations off it says why it cannot
+ok   no error in the page
+
+30 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-looks): HEALTH OK
+=== suite: looks (timeout 900s) ===
+
+0 things to look at, 266 pictures
+
+266 ok, 0 failed
+=== suite: clean_real (timeout 900s) ===
+  ok three clean-ups listed
+  ok a single file comes back
+  ok the bin is empty
+  ok the list says what is gone
+  ok deleted for good and free at once
+  ok nothing of it lies in the bin
+  ok documents are untouched
+  ok looking again finds nothing of it
+
+27 ok, 0 failed
+=== E2E SUMMARY ===
+send_more: PASS (53 ok, 0 failed) in 54 s
+myai: PASS (19 ok, 0 failed) in 30 s
+imgworkshop: PASS (12 ok, 0 failed) in 46 s
+photo: PASS (53 ok, 0 failed) in 169 s
+count: attempts=2
+count: CRASH exit=1 in 130 s
+tidy: PASS (5609 ok, 0 failed) in 10 s
+widgets: PASS (86 ok, 0 failed) in 256 s
+pages: PASS (57 ok, 0 failed) in 115 s
+copies: PASS (29 ok, 0 failed) in 36 s
+smooth: PASS (30 ok, 0 failed) in 130 s
+looks: PASS (266 ok, 0 failed) in 571 s
+clean_real: PASS (27 ok, 0 failed) in 60 s
+--- the end of count ---
+  ok nothing is there before the user writes it
+  ok age reckoned from the year: 29
+  ok five kinds by hand
+  ok the way back is kept
+  ok a name of blanks is refused, the form stays
+  ok a line with a date is understood
+  ok Enter adds it
+  ok N makes a new one, / searches
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('home-widget-next') to be visible
+
+    at /home/runner/work/NEXUS/NEXUS/.run/qa/count.mjs:82:31 {
+  log: [ "  - waiting for getByTestId('home-widget-next') to be visible" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0
+E2E_FAIL_TOTAL=1
+
