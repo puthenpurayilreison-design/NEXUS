@@ -12,6 +12,7 @@ Video e suono insieme, VLC senza scatti, e una goccia di vetro su ogni cursore.
 
 - **Suono e immagini insieme nel player di NEXUS.** Misura quanto le immagini arrivano in ritardo e fa aspettare il suono altrettanto. Con l'orologino nella barra si regola anche a mano, da 0 a 500 millesimi: resta così per i video dopo.
 - **Mentre un video va, dietro non si muove niente:** sfocature, animazioni e Living Art si fermano e il video ha tutto il computer per sé.
+- I comandi del player non spariscono più mentre tieni un cursore o regoli il suono.
 - **VLC.** «Open in your player», quando il programma dei video è VLC, lo apre con la decodifica sul processore e un secondo e mezzo di riserva, solo per quella volta: le sue impostazioni non cambiano.
 - I video resi fluidi hanno sempre un passo costante, per ogni sito, con un fotogramma intero dove serve per saltare avanti, anche fatti con la scheda NVIDIA o Intel.
 

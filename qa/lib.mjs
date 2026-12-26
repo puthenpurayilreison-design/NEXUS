@@ -64,8 +64,9 @@ export async function everyDrop(p, within = 'body') {
     await el.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(120); const r = await el.boundingBox(), name = await el.evaluate((e) => e.getAttribute('aria-label') || e.dataset.testid || e.className); if (!r) continue;
     // A handle that moves itself is taken in its middle; a rail a little beside it.
     const small = r.width < 60, x0 = r.x + r.width * (small ? 0.5 : 0.35), y0 = r.y + Math.min(r.height / 2, 160), x1 = small ? x0 + (x0 > 700 ? -40 : 40) : r.x + r.width * 0.65;
-    if (!(await p.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('input[type="range"], [role="slider"], .iw-compare, .fw-compare')), [x0, y0]))) { wrong.push(`${name}: it cannot be reached with the mouse`); continue; }
-    names.push(name); await p.mouse.move(x0, y0); await p.mouse.down(); let d;
+    // The controls over a film are away until the mouse moves.
+    if (!(await soon(async () => { await p.mouse.move(x0 + 5, y0); await p.mouse.move(x0, y0); return p.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('input[type="range"], [role="slider"], .iw-compare, .fw-compare')), [x0, y0]); }, 5000))) { wrong.push(`${name}: it cannot be reached with the mouse`); continue; }
+    names.push(name); await p.mouse.move(x0 + 3, y0); await p.mouse.move(x0, y0); await p.waitForTimeout(250); await p.mouse.down(); let d;
     if (!(await soon(async () => { d = await drop(); return d.on && d.o > 0.95 && (gold || /url\(/.test(d.f)); }, 6000))) wrong.push(`${name}: no drop ${JSON.stringify(d)}`);
     const step = await el.evaluate((e) => (e.tagName === 'INPUT' ? Number(e.step || 1) / (Number(e.max || 100) - Number(e.min || 0) || 1) : 0.05)).catch(() => 0.05), room = 16 + (small ? 14 : Math.min(60, step * r.width));
     await soon(async () => { d = await drop(); return Math.abs(d.x - x0) <= room; }, 1500);

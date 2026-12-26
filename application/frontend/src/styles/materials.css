@@ -39,7 +39,7 @@ html[data-wall][data-glass-theme='true'] .nx-page[data-leaving] [data-lens] { op
 /* What the hand holds is the drop: the handle under it steps back, and the rail is seen through the glass. */
 .nxsl[data-held] .nxsl-thumb-core { opacity: 0; transition: opacity 90ms ease; }
 input[type='range'][data-held]::-webkit-slider-thumb { opacity: 0; }
-[data-nexus-theme='gold'] .seg-drop { display: none; }
+[data-nexus-theme='gold'] .seg-drop { display: none; backdrop-filter: none; }
 [data-nexus-theme='gold'] .nx-drop { backdrop-filter: none; background: color-mix(in srgb, var(--nexus-accent) 30%, transparent); box-shadow: inset 0 0 0 1.5px var(--nexus-accent); }
 html[data-user-motion-off='true'] :is(.seg-drop, .nx-drop) { display: none; }
 

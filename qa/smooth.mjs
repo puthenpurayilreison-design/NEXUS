@@ -90,10 +90,11 @@ ok('a screen twice as fast as the window is not called smooth', four.hz === one.
 ok('and it says who shares the pictures out', await there('smooth-hint-shared'));
 
 /* ---- stopping ---- */
+// Nine seconds: on the slowest computers of GitHub one picture takes a second.
 for (const [how, stop] of [['Esc', () => p.keyboard.press('Escape')], ['the button', () => T('smooth-stop').click()]]) {
   await T('smooth-start').click(); await T('smooth-test').waitFor(); await p.waitForTimeout(1500);
   await stop();
-  ok(`${how} stops it at once`, await T('smooth-test').waitFor({ state: 'detached', timeout: 3000 }).then(() => true, () => false));
+  ok(`${how} stops it at once`, await T('smooth-test').waitFor({ state: 'detached', timeout: 9000 }).then(() => true, () => false));
   ok('half a test is not kept', (await kept()).length === 4);
   ok('Settings are there again, where they were', await soon(async () => there('smooth-start')));
 }

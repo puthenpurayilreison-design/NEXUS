@@ -224,11 +224,13 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
 
   // Over a film the controls go away while it plays and nobody moves.
   const [awake, setAwake] = useState(true);
-  const sleep = useRef(0);
+  const sleep = useRef(0), film = useRef<HTMLDivElement>(null);
   const wake = useCallback(() => {
     setAwake(true);
     window.clearTimeout(sleep.current);
-    sleep.current = window.setTimeout(() => setAwake(false), 2200);
+    // Never from under the hand: not while a slider is held, nor while the delay of the sound is being set.
+    const rest = () => { if (film.current?.querySelector('[data-held], .nx-pl-later')) sleep.current = window.setTimeout(rest, 600); else setAwake(false); };
+    sleep.current = window.setTimeout(rest, 2200);
   }, []);
   useEffect(() => {
     wake();
@@ -324,6 +326,7 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
   if (kind === 'video')
     return (
       <div
+        ref={film}
         className="nx-player nx-player-film"
         data-awake={awake || !playing}
         onKeyDown={(e) => {

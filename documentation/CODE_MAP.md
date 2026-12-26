@@ -364,7 +364,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `GlassLights.tsx` | 30 | The soft lights behind the glass theme. |
 | `GlassUI.tsx` | 2229 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
 | `LiveChart.tsx` | 690 | Live chart of one or more measurements over time. |
-| `MediaTransport.tsx` | 381 | MediaTransport — custom video/audio playback controls wired to the real HTMLMediaElement state (no simulated playback, no fake buffering). |
+| `MediaTransport.tsx` | 384 | MediaTransport — custom video/audio playback controls wired to the real HTMLMediaElement state (no simulated playback, no fake buffering). |
 | `Moment.tsx` | 140 | The moment when something ends: a small stage at the bottom of the window shows the file itself and what was done to it, in depth; a spark, a check, and it is drawn up into the island, which swallows it. |
 | `MomentScenes.tsx` | 49 | The twelve scenes of Moment.tsx, one for each kind of work: the file itself, as a thing with a front, a back and a thickness, and what was done to it. |
 | `motionKit.tsx` | 215 | Small shared helpers for motion: sizes that follow content, visibility, springs. |
@@ -828,7 +828,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `island.mjs` | 42 | The island: first its engine alone with a clock of our own, then the real page. |
 | `jelly.mjs` | 2 | Helper of the tests |
 | `leaks.mjs` | 15 | Does NEXUS grow when it is used for hours? |
-| `lib.mjs` | 79 | SLOW=8: every page on a processor eight times slower, like the worst computer of GitHub. |
+| `lib.mjs` | 80 | SLOW=8: every page on a processor eight times slower, like the worst computer of GitHub. |
 | `live.mjs` | 49 | NEXUS LIVE against a made-up provider (mock_tv.mjs): plays what the page can play and, through the engine, what it cannot; two channels beside each other; the small window over other tools; the timer; |
 | `living.mjs` | 68 | The living scenes: do they start, also with Windows animations off, and do they ever jump? |
 | `look.mjs` | 16 | Pages with made-up data. |
@@ -893,7 +893,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `sliders.mjs` | 57 | The drop of glass on every bar and every slider of NEXUS, picture by picture: it is one piece with what is chosen, it never stops half way, never jumps, and is gone when it has arrived. |
 | `slow.py` | 43 | tiny range-capable server with a speed limit: /slow/<kbps>/<file> |
 | `smoke.mjs` | 41 | Opens every page: no errors, nothing outside the edges, not empty. |
-| `smooth.mjs` | 116 | Settings › Smoothness: the numbers of the test against pictures counted on the side, a slow computer that is told so, a screen that Windows does not use fully, stopping in the middle, and nothing to t |
+| `smooth.mjs` | 117 | Settings › Smoothness: the numbers of the test against pictures counted on the side, a slow computer that is told so, a screen that Windows does not use fully, stopping in the middle, and nothing to t |
 | `speed.mjs` | 8 | How long from a click to a page that can be used, and which questions to the engine are slow. |
 | `start.sh` | 10 | start.sh <port> <datadir> [webdir] -> prints pid |
 | `start3.sh` | 4 | Helper of the tests |
@@ -1282,4 +1282,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-762 files, 219,891 lines. Made from the code of version 1.0.0.77.
+762 files, 219,896 lines. Made from the code of version 1.0.0.77.
