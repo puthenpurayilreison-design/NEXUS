@@ -185,6 +185,15 @@ struct FileFacts {
     duration_secs: Option<u64>,
 }
 
+/// Whether a file that should be sound is that: a sound, and no film around it.
+async fn sounds(path: &Path) -> bool {
+    let path = path.to_path_buf();
+    match tokio::task::spawn_blocking(move || FileFacts::read(&path)).await {
+        Ok(Some(f)) => f.audio_codec.is_some() && !f.has_picture,
+        _ => true,
+    }
+}
+
 /// Whether there is a picture or a sound in it. Without ffprobe, or for a file of another kind, nothing can be said against it.
 async fn plays(path: &Path) -> bool {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -1125,6 +1134,11 @@ impl MediaDownloaderManager {
         };
         let out = match out {
             Ok(path) if !plan.audio_only => self.smooth(id, path, stop).await,
+            // The engine calls it done also when there was no sound to take out, and leaves the film.
+            Ok(path) if !sounds(&path).await => {
+                let _ = std::fs::remove_file(&path);
+                Err(JobError::Failed("There is no sound in this video.".into()))
+            }
             other => other,
         };
         if let Some(h) = cover {
@@ -2166,6 +2180,7 @@ mod tests {
             assert!(crate::std_cmd_no_window(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", from]).arg(to).status().unwrap().success());
         }
         assert!(!plays(&fake).await);
+        assert!(sounds(&song).await && !sounds(&film).await && !sounds(&fake).await);
         assert!(plays(&film).await && plays(&song).await && plays(&other).await);
         // The end of the film is missing: its index was there.
         let whole = std::fs::read(&film).unwrap();

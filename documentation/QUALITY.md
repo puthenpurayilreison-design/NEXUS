@@ -14,6 +14,8 @@ Kept from version to version: what was found, how sure we are, what is still ope
 | Vault: one damaged entry or page stopped a whole backup; a backup was not read back | VERIFIED, engine test |
 | Vault: restoring kept the damaged entry instead of the good one of the copy | VERIFIED, engine test |
 | Media Downloader: a plain link that answers with something else was "completed" | VERIFIED, engine test |
+| Media Downloader: only the sound of a silent video saved the film and was "completed" | VERIFIED on Instagram by `sites`, engine test |
+| Media Downloader: X did not offer only the sound | VERIFIED on X by `sites` |
 | Glass: the drop vanished when a bar was still | VERIFIED, `sliders` |
 | Sidebar: a lens higher than its row bent the icons, the rows beside it and the space between two groups; the drop went about 10 px past its place | VERIFIED picture by picture, `hand` |
 | Tests: `sliders`, `hard` and `monkey` put the theme in an address that nobody reads; `sliders` had only ever seen Glassmorphism dark, also when 1.0.0.77 and 1.0.0.78 said four themes | VERIFIED, now `wear` in `qa/lib.mjs` |

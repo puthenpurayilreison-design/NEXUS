@@ -379,6 +379,8 @@ pub struct AudioFacts {
     pub is_aac: bool,
     /// Every stream the source listed is sound (podcasts, music platforms).
     pub audio_only_source: bool,
+    /// The source says of every stream that it has no sound.
+    pub silent: bool,
 }
 
 /// Reads an extractor format table. Sizes include the audio track whenever the
@@ -401,6 +403,8 @@ pub fn quality_tiers(meta: &Value, can_merge: bool) -> (Vec<QualityTier>, AudioF
     audio.audio_only_source = !fmts.is_empty()
         && fmts.iter().all(says_no_video)
         && fmts.iter().any(|f| !codec_is_none(f, "acodec"));
+    // Only what is said counts: a stream that does not name its sound may well have one.
+    audio.silent = !fmts.is_empty() && fmts.iter().all(|f| f.get("acodec").and_then(|a| a.as_str()) == Some("none"));
     for f in fmts {
         if says_no_video(f) && !codec_is_none(f, "acodec") {
             let exact = num(f, "filesize");
@@ -616,6 +620,10 @@ pub fn format_options(
             class_name(t.class),
             t,
         ));
+    }
+
+    if audio.silent {
+        return out;
     }
 
     let audio_option =
@@ -895,6 +903,16 @@ mod tests {
         assert_eq!(video.len(), 1);
         assert_eq!(video[0].id, "best-mp4");
         assert!(opts.iter().all(|o| o.filesize_bytes.is_none()));
+    }
+
+    #[test]
+    fn a_silent_video_offers_no_sound() {
+        let offered = |acodec: Value| {
+            let (t, a) = quality_tiers(&json!({"formats":[{"ext":"mp4","vcodec":"avc1.640028","acodec":acodec,"width":720,"height":1280}]}), true);
+            format_options(&t, &a, Some(5), true).iter().any(|o| o.is_audio_only)
+        };
+        assert!(!offered(json!("none")));
+        assert!(offered(json!("mp4a.40.2")) && offered(Value::Null), "nothing said is not silence");
     }
 
     #[test]

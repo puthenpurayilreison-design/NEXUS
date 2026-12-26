@@ -18,6 +18,8 @@ Niente giochi nuovi: il Vault protegge di più, un download è finito solo se il
 ### Media Downloader
 
 - **Un download diretto è «completato» solo se dentro c'è un video o un suono.** Prima bastava che arrivasse qualcosa: una pagina con il nome di un film passava per buona. Ora lo dice, e il file sbagliato non resta.
+- **Solo l'audio di un video muto:** prima salvava il video e diceva «completato». Ora l'audio non viene offerto, e se manca lo dice.
+- **X:** si può salvare anche solo l'audio di un video.
 
 ### Private Vault
 

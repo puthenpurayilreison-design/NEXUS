@@ -1186,6 +1186,20 @@ async fn inspect_x_public_api(
             }
         }
 
+        // The sound of the first video. What X calls a GIF is a film without any.
+        let film = media_obj.get("videos").and_then(|v| v.as_array()).and_then(|v| v.first()).filter(|v| v.get("type").and_then(|t| t.as_str()) != Some("gif"));
+        if let Some(url) = film.and_then(|_| formats.iter().find(|f| f.id.starts_with("x-video-"))).and_then(|f| f.direct_url.clone()) {
+            formats.push(MediaFormatOption {
+                id: "extract-mp3".into(),
+                label: "Plays everywhere".into(),
+                quality: "MP3 320 kbps".into(),
+                container: "mp3".into(),
+                direct_url: Some(url),
+                is_audio_only: true,
+                ..Default::default()
+            });
+        }
+
         // 2. Photos / Carousels
         if let Some(photos) = media_obj.get("photos").and_then(|p| p.as_array()) {
             for (p_idx, ph) in photos.iter().enumerate() {
