@@ -402,7 +402,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `engine.ts` | 333 | The engine of the island: what is shown, for how long, and what waits. |
 | `Face.tsx` | 168 | A picture only once it is complete; until then, or if it never comes, the icon. |
 | `index.ts` | 8 | The one island of the app. |
-| `IslandView.tsx` | 341 | The island. The engine says what to show; here the springs take the black body from one size to the next. |
+| `IslandView.tsx` | 343 | The island. The engine says what to show; here the springs take the black body from one size to the next. |
 | `kinds.ts` | 67 | How each kind of message looks and how much it matters. |
 | `Shape.tsx` | 34 | The black body. |
 | `sources.ts` | 92 | What NEXUS itself tells the island: work that goes on, its end, the AI, the clipboard. |
@@ -1285,4 +1285,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-765 files, 220,369 lines. Made from the code of version 1.0.0.78.
+765 files, 220,371 lines. Made from the code of version 1.0.0.78.

@@ -62,7 +62,7 @@ export class Motor {
   }
   private tick = (now: number): void => {
     // After a pause of the window the movement goes on, it does not leap.
-    const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
+    const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60;
     this.last = now;
     this.rest += dt;
     const all = this.springs();

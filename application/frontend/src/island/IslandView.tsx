@@ -184,6 +184,8 @@ export const IslandView: React.FC = () => {
     return () => ro.disconnect();
   }, [mode, main?.id, settle, on, level]);
 
+  // A new line around the edge has no size until it is drawn, and at rest nothing draws.
+  useLayoutEffect(draw, [draw, mode, main?.id]);
   useLayoutEffect(() => {
     s.current.q.tune(sided ? 0.5 : 0.32, sided ? 0.66 : 0.95).aim(sided ? 1 : 0);
     if (still) { s.current.q.jump(sided ? 1 : 0); draw(); } else if (s.current.shown) motor.current?.wake();
