@@ -19,6 +19,7 @@ Niente giochi nuovi: il Vault protegge di più, un download è finito solo se il
 
 - **Un download diretto è «completato» solo se dentro c'è un video o un suono.** Prima bastava che arrivasse qualcosa: una pagina con il nome di un film passava per buona. Ora lo dice, e il file sbagliato non resta.
 - **Solo l'audio di un video muto:** prima salvava il video e diceva «completato». Ora l'audio non viene offerto, e se manca lo dice.
+- **TikTok, solo audio:** ora è il suono del video in un vero MP3. Prima era il file della canzone, spesso più corto, e in un altro formato.
 - **X:** si può salvare anche solo l'audio di un video.
 
 ### Private Vault

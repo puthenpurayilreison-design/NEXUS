@@ -15,6 +15,7 @@ Kept from version to version: what was found, how sure we are, what is still ope
 | Vault: restoring kept the damaged entry instead of the good one of the copy | VERIFIED, engine test |
 | Media Downloader: a plain link that answers with something else was "completed" | VERIFIED, engine test |
 | Media Downloader: only the sound of a silent video saved the film and was "completed" | VERIFIED on Instagram by `sites`, engine test |
+| Media Downloader: only the sound of a TikTok was the song (13 s of a 27 s video), AAC inside a file called .mp3 | VERIFIED on TikTok by `sites` |
 | Media Downloader: X did not offer only the sound | VERIFIED on X by `sites` |
 | Glass: the drop vanished when a bar was still | VERIFIED, `sliders` |
 | Sidebar: a lens higher than its row bent the icons, the rows beside it and the space between two groups; the drop went about 10 px past its place | VERIFIED picture by picture, `hand` |

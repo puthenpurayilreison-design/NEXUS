@@ -681,7 +681,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media_extras.rs` | 373 | Media Downloader, what can be asked beside the quality: only a piece of a video, its subtitles, one file for each chapter. |
 | `media_jobs.rs` | 1118 | job control and format facts for the Media Downloader. |
 | `media_runner.rs` | 2337 | lifecycle of a media download: queue, run, cancel, retry, library. |
-| `media.rs` | 3434 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
+| `media.rs` | 3425 | Media Downloader, reading side: what a link contains (formats, playlists, subtitles), through yt-dlp, kept ten minutes so the download does not read it again. |
 | `names.rs` | 120 | Names of files that come from outside: an address, a server, a mail, a title. |
 | `nearby.rs` | 426 | Files handed to a phone, or to any device, on the same Wi-Fi, and taken from it. |
 | `netspeed/tests.rs` | 97 |  |
@@ -893,7 +893,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `share_page.mjs` | 81 | Static receiver on touch and desktop devices, without requests to any real file service. |
 | `sheet.py` | 8 | Helper of the tests |
 | `shot.mjs` | 16 | node shot.mjs <module> <theme-mode> <w>x<h> <out> [js-file/-] [wait] |
-| `sites.mjs` | 51 | The real sites, with the real NEXUS: from one public, short video of each it takes the video and the sound, and looks inside of what was saved. |
+| `sites.mjs` | 53 | The real sites, with the real NEXUS: from one public, short video of each it takes the video and the sound, and looks inside of what was saved. |
 | `sliders.mjs` | 57 | The drop of glass on every bar and every slider of NEXUS, picture by picture: it is one piece with what is chosen, it never stops half way, never jumps, and is gone when it has arrived. |
 | `slow.py` | 43 | tiny range-capable server with a speed limit: /slow/<kbps>/<file> |
 | `smoke.mjs` | 41 | Opens every page: no errors, nothing outside the edges, not empty. |
@@ -1287,4 +1287,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-767 files, 220,699 lines. Made from the code of version 1.0.0.79.
+767 files, 220,692 lines. Made from the code of version 1.0.0.79.

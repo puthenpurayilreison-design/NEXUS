@@ -821,6 +821,19 @@ fn tiktok_photos(data: &serde_json::Value, source: &Url, title: &str, author: Op
     })
 }
 
+/// The sound taken out of a video that is a plain file.
+fn sound_of(url: String) -> MediaFormatOption {
+    MediaFormatOption {
+        id: "extract-mp3".into(),
+        label: "Plays everywhere".into(),
+        quality: "MP3 320 kbps".into(),
+        container: "mp3".into(),
+        direct_url: Some(url),
+        is_audio_only: true,
+        ..Default::default()
+    }
+}
+
 async fn inspect_tiktok_public_api(
     source_url: &Url,
     client: &reqwest::Client,
@@ -921,23 +934,9 @@ async fn inspect_tiktok_public_api(
             ..Default::default()
         });
     }
-    if let Some(music_url) = data
-        .get("music")
-        .and_then(|v| v.as_str())
-        .filter(|s| !s.is_empty())
-    {
-        formats.push(MediaFormatOption {
-            id: "audio-mp3".into(),
-            label: "Original sound".into(),
-            quality: "MP3".into(),
-            container: "mp3".into(),
-            direct_url: Some(music_url.to_string()),
-            filesize_bytes: None,
-            is_audio_only: true,
-            is_image: false,
-            requires_ytdlp: false,
-            ..Default::default()
-        });
+    // The sound that is heard in the video. "music" is another file: the whole song or a piece of it, often of another length.
+    if let Some(url) = formats.last().and_then(|f| f.direct_url.clone()) {
+        formats.push(sound_of(url));
     }
     if let Some(ref thumb) = thumbnail_url {
         formats.push(MediaFormatOption {
@@ -1188,16 +1187,8 @@ async fn inspect_x_public_api(
 
         // The sound of the first video. What X calls a GIF is a film without any.
         let film = media_obj.get("videos").and_then(|v| v.as_array()).and_then(|v| v.first()).filter(|v| v.get("type").and_then(|t| t.as_str()) != Some("gif"));
-        if let Some(url) = film.and_then(|_| formats.iter().find(|f| f.id.starts_with("x-video-"))).and_then(|f| f.direct_url.clone()) {
-            formats.push(MediaFormatOption {
-                id: "extract-mp3".into(),
-                label: "Plays everywhere".into(),
-                quality: "MP3 320 kbps".into(),
-                container: "mp3".into(),
-                direct_url: Some(url),
-                is_audio_only: true,
-                ..Default::default()
-            });
+        if let Some(url) = film.and_then(|_| formats.iter().find(|f| f.id.starts_with("x-vid"))).and_then(|f| f.direct_url.clone()) {
+            formats.push(sound_of(url));
         }
 
         // 2. Photos / Carousels

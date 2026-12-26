@@ -22,13 +22,15 @@ const streams = (f) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show
 const settings = await rpc('settings_get'); await rpc('settings_save', { ...settings, media_dir: OUT, max_simultaneous_downloads: 1 });
 console.log('engine', JSON.stringify(await rpc('media_install_engine').catch((e) => String(e))).slice(0, 200)); for (let i = 0; i < 60 && !(await rpc('media_engine_status')).ytdlp_version; i += 1) await nap(2000);
 console.log('engine', (await rpc('media_engine_status')).ytdlp_version);
-const get = async (ask, sound) => {
+const get = async (ask, sound, long) => {
   const [job] = await rpc('media_download', { extract_audio: false, ...ask }); let e, high = 0, back = 0;
   for (let i = 0; i < 300; i += 1) { await nap(500); e = (await rpc('media_history')).find((x) => x.id === job.id); if (!e || !['queued', 'downloading'].includes(e.status)) break; if (e.phase === 'downloading') { if (e.progress_pct < high - 1) back += 1; high = Math.max(high, e.progress_pct ?? 0); } }
   if (e?.status !== 'completed') { if (e) await rpc('media_cancel', { id: job.id }).catch(() => {}); throw new Error(e?.error_msg || `still ${e?.status} after 150 seconds`); }
   const s = streams(e.output_path), has = (t) => s.streams.some((x) => x.codec_type === t), pic = s.streams.find((x) => x.codec_type === 'video');
   execFileSync('ffmpeg', ['-v', 'error', '-xerror', '-i', e.output_path, '-map', '0:a?', '-map', '0:V?', '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'] });
   if (sound ? !has('audio') : !has('video') || !(Number(s.format.duration) > 0.5)) throw new Error('WRONG FILE: ' + JSON.stringify(s));
+  if (sound && Math.abs(Number(s.format.duration) - long) > 2.5) throw new Error(`WRONG FILE: a sound of ${s.format.duration} s, the video lasts ${long}`);
+  if (sound && (/\.mp3$/.test(e.output_path) !== s.streams.some((x) => x.codec_name === 'mp3'))) throw new Error('WRONG FILE: the name says another format ' + JSON.stringify(s.streams));
   return `${sound ? s.streams.find((x) => x.codec_type === 'audio').codec_name : `${pic.width}x${pic.height} ${pic.codec_name}${has('audio') ? ' + sound' : ', no sound'}`}, ${Number(s.format.duration).toFixed(0)} s${back ? `, the progress went back ${back} times` : ''}`;
 };
 const said = []; let bad = 0;
@@ -39,7 +41,7 @@ const one = async (url) => {
     if (!small) throw new Error(m.restriction_notice || 'no video offered, not available');
     const film = await get({ source_url: url, format_id: small.id }); text = `video ${film} (asked ${small.quality || small.id})`;
     if (!song && !/no sound/.test(film)) throw new Error('WRONG: the video has a sound and it is not offered');
-    text += song ? `; sound ${await get({ source_url: url, format_id: song.id, extract_audio: true, audio_format: /mp3/.test(song.id) ? 'mp3' : 'm4a' }, true)}` : '; it has no sound, and none is offered';
+    text += song ? `; sound ${await get({ source_url: url, format_id: song.id, extract_audio: true, audio_format: /mp3/.test(song.id) ? 'mp3' : 'm4a' }, true, Number(/, (\d+) s/.exec(film)[1]))}` : '; it has no sound, and none is offered';
     return ['VERIFIED', text];
   } catch (e) { const why = String(e.message ?? e).replace(/\s+/g, ' ').slice(0, 260); return [/WRONG/.test(why) || text ? 'FAILED' : REFUSED.test(why) ? 'BLOCKED' : 'FAILED', `${text} ${why}`]; }
 };
