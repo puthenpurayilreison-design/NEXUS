@@ -197,3 +197,26 @@ html[data-user-motion-off='true'] .vt-dial-light { animation: none; transition: 
   .vt-form > * { grid-column: 1 / -1; }
   .vt-strength { grid-template-columns: repeat(5, 20px) minmax(0, 1fr); }
 }
+
+/* ---- the password while it is written (modules/vault/Beads.tsx) ---- */
+.vt-gate .vt-pill input[data-beads] { color: transparent; caret-color: transparent; }
+.vt-beads { position: absolute; inset: 0; pointer-events: none; }
+.vt-beads > i { position: absolute; left: calc(50% - 5px); top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff 8%, color-mix(in srgb, var(--nexus-accent) 38%, #fff) 34%, var(--nexus-accent) 78%); box-shadow: 0 1px 5px -1px color-mix(in srgb, var(--nexus-accent) 70%, transparent), inset 0 -1px 1px rgba(255, 255, 255, 0.4); }
+[data-theme='light'] .vt-beads > i { background: radial-gradient(circle at 34% 28%, #fff 6%, color-mix(in srgb, var(--nexus-accent) 62%, #fff) 30%, color-mix(in srgb, var(--nexus-accent) 84%, #000) 82%); }
+.vt-beads > b { position: absolute; left: 50%; top: calc(50% - 9px); width: 1.5px; height: 18px; border-radius: 1px; background: var(--text-primary); transition: transform 130ms var(--e-out); animation: t-vault-caret 1.06s steps(1) infinite; }
+@keyframes t-vault-caret { 50% { opacity: 0; } }
+/* While the lock tries the key a wave goes through them. */
+.vt-beads[data-busy] > i { animation: t-vault-wave 0.8s calc(var(--i) * 45ms) ease-in-out infinite; }
+@keyframes t-vault-wave { 40% { translate: 0 -6px; } 80% { translate: 0 0; } }
+.vt-spark { position: fixed; left: -5px; top: -5px; z-index: 60; width: 10px; height: 10px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff, var(--nexus-accent) 45%, transparent 72%); }
+.vt-caps { justify-self: center; font-size: var(--t-3); font-weight: 600; color: var(--status-warning-text); }
+/* The dial answers each key: a ring runs out of it, its marks near the light stand up, the lock is pressed. */
+.vt-ripple { fill: none; stroke: var(--nexus-accent); stroke-width: 1.6; transform-origin: 100px 100px; animation: t-vault-ripple 620ms 250ms var(--e-out) both; }
+@keyframes t-vault-ripple { from { opacity: 0.75; transform: scale(0.46); } to { opacity: 0; transform: scale(0.95); } }
+.vt-lock { transform-origin: 100px 112px; animation: t-vault-press 260ms 230ms var(--nx-bounce); }
+@keyframes t-vault-press { 45% { transform: scale(0.93) translateY(1.5px); } }
+.vt-mark { stroke: var(--nexus-accent); stroke-width: 2.4; stroke-linecap: round; transition: opacity 260ms 240ms ease; opacity: 0; }
+.vt-mark[data-lit] { opacity: 1; }
+.vt-keyhole { stroke: var(--nexus-accent); stroke-width: 9; stroke-linecap: round; opacity: calc(var(--full) * 0.5); transition: opacity 320ms ease; }
+html[data-user-motion-off='true'] :is(.vt-ripple, .vt-lock, .vt-beads *) { animation: none; }
+html[data-user-motion-off='true'] .vt-ripple { display: none; }

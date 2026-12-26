@@ -80,9 +80,9 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    // Nothing is looked at until the button is pressed.
     void refreshBin();
-    if (!kept) void lookAround();
-  }, [refreshBin, lookAround]);
+  }, [refreshBin]);
 
   const lookInside = useCallback(
     async (next: Place[]) => {
@@ -177,7 +177,7 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
               { id: 'history', label: 'Removed', testId: 'cleaner-tab-history' },
             ]}
           />
-          {(tab === 'cleanup' || tab === 'duplicates') && (
+          {(tab === 'cleanup' || tab === 'duplicates') && report && (
             <button type="button" className="nx-icon-btn" aria-label="Look again" title="Look again" disabled={job !== null || c.move !== null} onClick={() => void lookAround()} data-testid="cleaner-run-scan-btn">
               <RefreshCw className="w-[18px] h-[18px]" />
             </button>

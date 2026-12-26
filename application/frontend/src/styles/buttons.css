@@ -1,0 +1,31 @@
+/* Every button is a piece of glass. `data-g` is written by utils/pointerLight.ts: `full` has a body, `thin` is an icon
+   alone, `none` is a word or a row, that becomes glass under the hand. All of it is one shadow: nothing is blurred, and
+   what a button uses its own layers for stays as it is. */
+:root { --g-rim: inset 0 0 0 0.75px rgba(255, 255, 255, 0.13), inset 0 1px 0.5px rgba(255, 255, 255, 0.46), inset 0 -1px 0.5px rgba(255, 255, 255, 0.17), inset 0 10px 12px -10px rgba(255, 255, 255, 0.34), inset 0 -9px 12px -10px rgba(0, 4, 20, 0.36), 0 5px 12px -7px rgba(0, 4, 20, 0.7);
+  --g-thin: inset 0 0 0 0.75px rgba(255, 255, 255, 0.1), inset 0 1px 0.5px rgba(255, 255, 255, 0.24), inset 0 -1px 0.5px rgba(255, 255, 255, 0.08);
+  --g-light: rgba(196, 220, 255, 0.15); --g-light-in: rgba(214, 232, 255, 0.3); --g-edge: inset 0 0 0 0.75px rgba(255, 255, 255, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.5), inset 0 -1px 1px rgba(255, 255, 255, 0.2); }
+[data-theme='light'] { --g-rim: inset 0 0 0 0.75px rgba(24, 48, 96, 0.13), inset 0 1.5px 0.5px rgba(255, 255, 255, 0.92), inset 0 -8px 10px -9px rgba(24, 56, 120, 0.24), inset 0 9px 10px -9px rgba(255, 255, 255, 0.85), 0 4px 9px -5px rgba(20, 40, 84, 0.34);
+  --g-thin: inset 0 0 0 0.75px rgba(24, 48, 96, 0.12), inset 0 1px 0.5px rgba(255, 255, 255, 0.9);
+  --g-light: color-mix(in srgb, var(--nexus-accent) 15%, transparent); --g-light-in: color-mix(in srgb, var(--nexus-accent) 24%, transparent); --g-edge: inset 0 0 0 0.75px rgba(24, 48, 96, 0.16), inset 0 1px 1px #fff, inset 0 -1px 1px rgba(255, 255, 255, 0.8), 0 3px 9px -5px rgba(20, 40, 84, 0.36); }
+/* Gold is polished metal: a gilded edge, and no glass. */
+[data-nexus-theme='gold'][data-theme='dark'] { --g-rim: inset 0 0 0 0.75px rgba(236, 204, 130, 0.24), inset 0 1px 0.5px rgba(255, 234, 182, 0.42), inset 0 -8px 12px -10px rgba(0, 0, 0, 0.4), 0 4px 10px -7px rgba(0, 0, 0, 0.7); --g-thin: inset 0 0 0 0.75px rgba(236, 204, 130, 0.18); --g-light: rgba(236, 204, 130, 0.11); --g-light-in: rgba(255, 226, 158, 0.22); --g-edge: inset 0 0 0 1px rgba(236, 204, 130, 0.42); }
+[data-nexus-theme='gold'][data-theme='light'] { --g-rim: inset 0 0 0 0.75px rgba(128, 92, 24, 0.26), inset 0 1.5px 0.5px rgba(255, 252, 240, 0.9), 0 3px 8px -5px rgba(96, 68, 16, 0.4); --g-thin: inset 0 0 0 0.75px rgba(128, 92, 24, 0.2); --g-edge: inset 0 0 0 1px rgba(128, 92, 24, 0.36); }
+
+/* Said four times: a tool may write its own shadow on its button, and the glass still wins. What is chosen or has the keyboard keeps its ring. */
+html [data-g='full'][data-g][data-g][data-g]:not(:disabled, :focus-visible, [aria-checked='true'], [aria-selected='true'], [aria-pressed='true'], .nx-card, .nx-nav-row) { box-shadow: var(--g-rim); }
+html [data-g='thin'][data-g][data-g][data-g]:not(:disabled, :focus-visible, [aria-pressed='true']) { box-shadow: var(--g-thin); background-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+html [data-g='full']:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true']):not(.nx-card, .nx-nav-row, :focus-visible) { background-image: linear-gradient(rgba(255, 255, 255, 0.2), transparent 46%); }
+
+/* The light under the hand. It lies over the page and catches nothing. */
+.nx-glow, .nx-press { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; will-change: transform; }
+.nx-glow { z-index: 2147482000; width: 104px; height: 104px; contain: strict; background: radial-gradient(52px circle at var(--gx, 50%) var(--gy, 50%), var(--g-light), transparent); transition: opacity 220ms ease; }
+.nx-glow[data-on] { opacity: 1; }
+.nx-glow::after { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; background: radial-gradient(64px circle at var(--gx, 50%) var(--gy, 50%), var(--g-light-in), transparent); box-shadow: var(--g-edge); transition: opacity 160ms ease; }
+.nx-glow[data-in]::after { opacity: 1; }
+html[data-film] .nx-glow { display: none; }
+/* The lens that holds a pressed button. */
+.nx-press { z-index: 2147482001; border-radius: 999px; transition: opacity 260ms ease; backdrop-filter: var(--liquid, none); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -1px 1px rgba(255, 255, 255, 0.26), inset 0 0 0 0.75px rgba(255, 255, 255, 0.3), 0 8px 18px -8px rgba(0, 6, 24, 0.5); }
+[data-theme='light'] .nx-press { box-shadow: inset 0 1px 1px #fff, inset 0 -1px 1px rgba(255, 255, 255, 0.8), inset 0 0 0 0.75px rgba(24, 48, 96, 0.2), 0 8px 18px -8px rgba(20, 40, 84, 0.45); }
+.nx-press[data-on] { opacity: 1; transition-duration: 40ms; }
+[data-nexus-theme='gold'] .nx-press { backdrop-filter: none; background: color-mix(in srgb, var(--nexus-accent) 16%, transparent); box-shadow: inset 0 0 0 1.25px var(--nexus-accent); }
+html[data-user-motion-off='true'] :is(.nx-glow, .nx-press) { display: none; }

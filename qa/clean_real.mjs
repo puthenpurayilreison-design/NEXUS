@@ -7,7 +7,9 @@ const count = (d) => +execFileSync('bash', ['-c', `find "${H}/${d}" -type f | wc
 execFileSync('python3', ['mkhome.py', H]);
 const b = await launch(); const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage(); const log = []; watch(p, log);
 const T = (id) => p.locator(`[data-testid="${id}"]`).first(); const shot = (n) => p.screenshot({ path: `${OUT}-${n}.png` });
-await p.goto(`${BASE}/#cleaner`); await T('cleaner-summary').waitFor({ timeout: 20000 }); await p.waitForTimeout(1100); await shot('1clean');
+let looks = 0; p.on('request', (r) => { if (r.url().includes('/api/rpc') && /"cleaner_scan"/.test(r.postData() ?? '')) looks += 1; });
+await p.goto(`${BASE}/#cleaner`); await T('cleaner-ready').waitFor(); await p.waitForTimeout(2500); check('nothing is looked at before the button is pressed', looks === 0 && (await T('cleaner-run-scan-btn').count()) === 0, looks);
+await T('cleaner-tab-duplicates').click(); await T('cleaner-twins-start-btn').waitFor(); await p.waitForTimeout(600); check('nor for the duplicates', looks === 0, looks); await T('cleaner-tab-cleanup').click(); await T('cleaner-start-btn').click(); await T('cleaner-summary').waitFor({ timeout: 20000 }); await p.waitForTimeout(1100); await shot('1clean');
 const say = () => p.locator('.cl-hero').innerText(); check('safe files are chosen by themselves', /Delete 1,690 files/.test(await say()), await say()); await T('cleaner-via-bin').check(); await p.waitForTimeout(300); check('or first to the bin, if you want', /Move 1,690 files/.test(await say()), await say());
 await T('cleaner-pile-browsers').locator('button').first().click(); await p.waitForTimeout(500); await shot('2open'); check('the explanation is there', /stay signed in/.test(await T('cleaner-pile-browsers').innerText()));
 await T('cleaner-pile-browsers').locator('[data-testid="cleaner-item-checkbox"]').first().click(); await p.waitForTimeout(700); check('one file less', /1,689 files/.test(await say()), await say()); await T('cleaner-pile-browsers').locator('[data-testid="cleaner-item-checkbox"]').first().click();

@@ -27,6 +27,16 @@ export const TwinsTab: React.FC<{
   };
   const every = () => setChosen(new Set(count === copies ? [] : groups.flatMap((g) => g.files.filter((f) => !f.keep_primary).map((f) => f.path))));
 
+  if (!looking && !report) {
+    return (
+      <div className="nx-card md-empty" data-testid="cleaner-twins-ready">
+        <Copy className="w-9 h-9" strokeWidth={1.5} />
+        <h3>Is something on the disk twice?</h3>
+        <p>NEXUS compares your downloads and the temporary folders when you say so.</p>
+        <GlassButton variant="primary" onClick={onLook} testId="cleaner-twins-start-btn">Start searching</GlassButton>
+      </div>
+    );
+  }
   if (looking || !report) {
     return (
       <div className="nx-card cl-wait">

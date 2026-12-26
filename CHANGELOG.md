@@ -4,7 +4,37 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.77 (attuale)
+## 1.0.0.78 (attuale)
+
+Ogni bottone è di vetro, la luce segue la mano, e il Vault risponde a ogni tasto.
+
+### Bottoni e luce
+
+- **Ogni bottone dell'app è un pezzo di vetro**, nei quattro temi, chiaro e scuro: bordo che prende la luce, corpo che ha spessore. Nel tema Gold è metallo lucido, senza vetro. Vale anche per i bottoni fatti domani.
+- **Una luce piccola segue il mouse**, al posto di quella enorme sullo sfondo. In viaggio si allunga come una goccia; sopra un bottone prende la sua forma e lo accende da dentro.
+- **Il bottone premuto sta in una lente** che piega i bordi e segue un po' il dito.
+- **Living Art non si illumina più** quando ci passi sopra il mouse: solo il bordo prende un filo di luce.
+
+### Private Vault
+
+- **La password si scrive con perle di vetro**, una per carattere, che non dicono mai quale. Ogni tasto manda una scintilla sul quadrante, accende una tacca e preme il lucchetto.
+- Password sbagliata: le perle cadono. Giusta: volano nel lucchetto.
+- Avvisa se il blocco delle maiuscole è acceso. Il quadrante ora gira attorno al suo centro.
+
+### Dynamic Island
+
+- **Una luce corre lungo il bordo** e dice a che punto è il lavoro; quando finisce fa il giro completo, verde o rossa.
+- Con più cose in corso, tirala di lato o usa la rotella per passare dall'una all'altra. Le cifre rotolano e l'isola si piega verso il mouse.
+
+### System Cleaner
+
+- **Non cerca più da solo:** parte quando premi «Start searching», anche per i doppioni.
+
+### Prove
+
+- Nuova: `hand` (bottoni di tutte le pagine, luce, lente, Living Art, perle). `island` e `clean_real` provano le novità.
+
+## 1.0.0.77
 
 Video e suono insieme, VLC senza scatti, e una goccia di vetro su ogni cursore.
 

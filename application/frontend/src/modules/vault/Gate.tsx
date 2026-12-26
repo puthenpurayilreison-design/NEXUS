@@ -7,6 +7,7 @@ import { nexusRpc } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
 import { isMotionDisabled } from '../../utils/motion';
 import { said } from '../files/JobList';
+import { Beads } from './Beads';
 import { Dial, StrengthBar } from './Dial';
 import { strengthOf } from './model';
 
@@ -24,6 +25,7 @@ export const Gate: React.FC<{
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<string | null>(null);
   const [state, setState] = useState<'closed' | 'wrong' | 'open'>('closed');
+  const [caps, setCaps] = useState(false);
   const first = useRef<HTMLInputElement>(null);
   const still = isMotionDisabled();
   const making = fresh || page === 'recover';
@@ -88,6 +90,8 @@ export const Gate: React.FC<{
       <AnimatePresence mode="wait" initial={false}>
         <motion.form
           key={page}
+          onKeyDown={(e) => setCaps(e.getModifierState('CapsLock'))}
+          onKeyUp={(e) => setCaps(e.getModifierState('CapsLock'))}
           onSubmit={(e) => void submit(e)}
           initial={still ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -117,6 +121,7 @@ export const Gate: React.FC<{
               data-testid={fresh ? 'vault-setup-pass' : page === 'recover' ? 'vault-recover-pass' : 'vault-unlock-pass'}
             />
             {making && <StrengthBar {...strength} />}
+            {!making && <Beads count={pw.length} state={state} busy={busy} input={first} />}
             {!making && (
               <button type="submit" aria-label="Open" title="Open" disabled={busy || !pw} data-testid="vault-unlock-btn">
                 {busy ? <Busy size={18} /> : <ArrowRight size={18} />}
@@ -129,6 +134,7 @@ export const Gate: React.FC<{
               <input type="password" required value={again} onChange={write(setAgain)} aria-label="The same password again" autoComplete="new-password" data-testid={fresh ? 'vault-setup-confirm' : 'vault-recover-confirm'} />
             </label>
           )}
+          {caps && <p className="vt-caps" role="status">Caps Lock is on</p>}
           <p className="vt-wrong" role="alert">
             {wrong ?? (fresh ? 'NEXUS cannot look this password up for you. In the next step you get a key for the day you forget it.' : '')}
           </p>

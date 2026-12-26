@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSy
 import { AnimatePresence, motion } from 'framer-motion';
 import { isMotionDisabled } from '../utils/motion';
 import { island } from './index';
-import { Alert, Open, Peek, Ring, Small, useLastMinute } from './Face';
+import { Alert, Open, Peek, Ring, Small, useLastMinute, useShare } from './Face';
 import { kindOf } from './kinds';
 import { shape, Shape } from './Shape';
 import { Motor, Spring } from './spring';
@@ -15,6 +15,9 @@ import { Motor, Spring } from './spring';
  * Coming: a drop falls from the upper edge and opens. Going: the words go first, it
  * closes to a drop and slips back up. The second thing going on leaves the body
  * through a neck that gets thinner until it tears.
+ *
+ * How far a thing is runs as light along its edge. It leans to the hand, and pulled to a side (or with the wheel) it
+ * goes to the next thing that goes on.
  */
 type Mode = 'off' | 'small' | 'alert' | 'open';
 const SMALL = 36;
@@ -34,11 +37,13 @@ export const IslandView: React.FC = () => {
   const words = useRef<HTMLDivElement>(null);
   const face = useRef<HTMLDivElement>(null);
   const hit = useRef<HTMLButtonElement>(null);
-  const from = useRef<{ y: number } | null>(null);
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const pulled = useRef(false);
+  const orbit = useRef<SVGSVGElement>(null);
   const side = useRef<HTMLDivElement>(null);
   const neck = useRef<SVGSVGElement>(null);
   const size = useRef({ w: SMALL, h: SMALL });
-  const s = useRef({ y: new Spring(HIDDEN, 0.42, 0.72), w: new Spring(SMALL, 0.44, 0.74), h: new Spring(SMALL, 0.4, 0.76), r: new Spring(SMALL / 2, 0.4, 0.9), p: new Spring(1, 0.26, 0.6), q: new Spring(0, 0.5, 0.68), shown: false });
+  const s = useRef({ y: new Spring(HIDDEN, 0.42, 0.72), w: new Spring(SMALL, 0.44, 0.74), h: new Spring(SMALL, 0.4, 0.76), r: new Spring(SMALL / 2, 0.4, 0.9), p: new Spring(1, 0.26, 0.6), q: new Spring(0, 0.5, 0.68), x: new Spring(0, 0.34, 0.62), shown: false });
 
   // Small has three sizes of its own. Nothing new for a while: only the ring and the number. Something
   // new, or a hand on it: the name, too. The last minute of a countdown, or a hand that stays: all of it.
@@ -46,7 +51,11 @@ export const IslandView: React.FC = () => {
   const mode: Mode = view.mode === 'off' ? 'off' : open && view.mode === 'small' ? 'open' : view.mode;
   const modeNow = useRef<Mode>(mode);
   modeNow.current = mode;
-  const main = view.main;
+  // Which of several things is in front: the engine says so, until the hand chooses another.
+  const [front, setFront] = useState<string | null>(null);
+  const [way, setWay] = useState(0);
+  const lives = view.lives;
+  const main = (view.mode === 'small' && lives.find((m) => m.id === front)) || view.main;
   // What was shown last stays written while it goes away.
   const kept = useRef(main);
   const news = `${main?.id}|${main?.title}|${main?.text?.split(',')[0] ?? ''}`;
@@ -70,18 +79,19 @@ export const IslandView: React.FC = () => {
     return () => window.clearTimeout(less);
   }, [view.mode, news, hand, lastMinute, still]);
   if (main) kept.current = main;
-  const sided = mode === 'small' ? view.side : null;
+  const sided = mode === 'small' ? lives.find((m) => m.id !== main?.id) ?? null : null;
+  const share = useShare(main?.live ? main : null);
   const keptSide = useRef(sided);
   if (sided) keptSide.current = sided;
 
   const draw = useCallback(() => {
-    const { y, w, h, r, p, q } = s.current;
+    const { y, w, h, r, p, q, x: lean } = s.current;
     if (!body.current) return;
     // Falling and rising stretch it a little, like a drop.
     const pull = Math.max(-0.1, Math.min(0.16, Math.abs(y.speed) / 5200));
     // It is a drop of something thick: what it gains in one direction it lacks for a moment in the other.
     const flow = Math.max(-0.07, Math.min(0.07, w.speed / 26000 - h.speed / 9000));
-    body.current.style.transform = `translate3d(0,${y.v.toFixed(2)}px,0) scale(${(p.v * (1 - pull * 0.55 + flow * 0.35)).toFixed(4)},${(p.v * (1 + pull - flow)).toFixed(4)})`;
+    body.current.style.transform = `translate3d(${lean.v.toFixed(2)}px,${y.v.toFixed(2)}px,0) scale(${(p.v * (1 - pull * 0.55 + flow * 0.35)).toFixed(4)},${(p.v * (1 + pull - flow)).toFixed(4)})`;
     const W = Math.max(8, w.v);
     const H = Math.max(8, h.v);
     const out = Math.max(0, q.v);
@@ -89,6 +99,11 @@ export const IslandView: React.FC = () => {
     const x = -(out * (SMALL + 8)) / 2;
     shape(black.current, x, W, H, r.v);
     shape(edge.current, x, W, H, r.v, 1);
+    if (orbit.current) {
+      const o = orbit.current, R = Math.min(r.v, W / 2, H / 2) - 1.5;
+      o.style.transform = `translate3d(${(x - W / 2).toFixed(2)}px,0,0)`;
+      for (const line of o.children) for (const [k, v] of [['width', W - 3], ['height', H - 3], ['rx', R]] as const) line.setAttribute(k, Math.max(1, v).toFixed(1));
+    }
     // The words never leave the body: they are as small as it is.
     const fit = Math.min(1, W / size.current.w, H / size.current.h);
     if (words.current) words.current.style.transform = `translate3d(${x}px,0,0) scale(${fit.toFixed(4)})`;
@@ -103,14 +118,14 @@ export const IslandView: React.FC = () => {
     }
   }, []);
   const motor = useRef<Motor | null>(null);
-  motor.current ??= new Motor(() => { const { y, w, h, r, p, q } = s.current; return [y, w, h, r, p, q]; }, draw);
+  motor.current ??= new Motor(() => { const { y, w, h, r, p, q, x } = s.current; return [y, w, h, r, p, q, x]; }, draw);
   useEffect(() => () => motor.current?.stop(), []);
 
   /** Sends the body to the size of what is written in it. */
   const settle = useCallback((now: Mode) => {
     const t = s.current;
     const go = (): void => {
-      if (still) { for (const k of ['y', 'w', 'h', 'r', 'p', 'q'] as const) t[k].jump(t[k].to); draw(); } else motor.current?.wake();
+      if (still) { for (const k of ['y', 'w', 'h', 'r', 'p', 'q', 'x'] as const) t[k].jump(t[k].to); draw(); } else motor.current?.wake();
     };
     const { w, h } = size.current;
     if (now === 'off') {
@@ -222,12 +237,32 @@ export const IslandView: React.FC = () => {
       island.hold(false);
       from.current = null;
       s.current.p.tune(0.36, 0.5).aim(1);
+      s.current.x.tune(0.4, 0.55).aim(0);
       motor.current?.wake();
     };
   }, [hand]);
   useEffect(() => { if (view.mode === 'off') setHand(false); }, [view.mode]);
 
   const press = (by: number) => { if (still) return; s.current.p.tune(by < 1 ? 0.22 : 0.36, by < 1 ? 0.9 : 0.5).aim(by); motor.current?.wake(); };
+  /** The next of the things that go on. */
+  const next = (by: number) => {
+    if (mode !== 'small' || lives.length < 2) return;
+    const at = lives.findIndex((m) => m.id === main?.id);
+    setWay(by);
+    setFront(lives[(at + by + lives.length) % lives.length].id);
+    if (!still) { s.current.x.speed = -by * 260; motor.current?.wake(); }
+  };
+  const lean = (e: React.PointerEvent) => {
+    if (still || e.pointerType === 'touch' && !from.current) return;
+    const box = hit.current?.getBoundingClientRect();
+    if (!box) return;
+    const d = from.current ? e.clientX - from.current.x : 0;
+    if (Math.abs(d) > 9) pulled.current = true;
+    // Pulled, it goes with the hand, harder and harder; else it only leans to it.
+    s.current.x.tune(0.24, 0.8).aim(from.current ? Math.sign(d) * 46 * (1 - 1 / (1 + Math.abs(d) / 60)) : ((e.clientX - box.left) / box.width - 0.5) * 7);
+    motor.current?.wake();
+  };
+  const wheeled = useRef(0);
   const m = main ?? kept.current;
   const b = sided ?? keptSide.current;
   if (!m) return <div ref={root} className="is-root" />;
@@ -242,6 +277,8 @@ export const IslandView: React.FC = () => {
       style={{ '--tint': kindOf(m.kind).tint[0] } as React.CSSProperties}
       data-testid="island-root"
       onPointerEnter={() => { setHand(true); if (mode === 'small') press(1.045); }}
+      onPointerMove={lean}
+      onWheel={(e) => { const by = e.deltaY || e.deltaX; if (Math.abs(by) < 8 || performance.now() - wheeled.current < 260) return; wheeled.current = performance.now(); next(by > 0 ? 1 : -1); }}
     >
       <span className="sr-only" role={view.mode === 'alert' && m.tone === 'bad' ? 'alert' : 'status'}>{view.mode === 'alert' ? `${m.title}. ${m.text ?? ''}` : ''}</span>
       <div ref={body} className="is-body" style={{ transform: `translate3d(0,${HIDDEN}px,0)` }}>
@@ -249,6 +286,10 @@ export const IslandView: React.FC = () => {
         <svg ref={neck} className="is-neck" width="28" height="36" viewBox="0 0 28 36" aria-hidden="true"><path d="M0 2C6 2 9 10 14 10S22 2 28 2V34C22 34 19 26 14 26S6 34 0 34Z" /></svg>
         <div ref={side} className="is-side">{b && mode !== 'alert' && mode !== 'open' && <Ring m={b} size={24} />}{view.lives.length > 2 && mode === 'small' && <em>{view.lives.length - 1}</em>}</div>
         <Shape ref={black} />
+        {/* The light along the edge: as far as the thing is, or once around when it is done. */}
+        <svg ref={orbit} className="is-orbit" data-way={mode === 'alert' ? (m.tone === 'good' ? 'done' : m.tone === 'bad' ? 'bad' : 'none') : mode === 'off' ? 'none' : share === null ? 'busy' : 'part'} style={{ '--share': share ?? 0 } as React.CSSProperties} aria-hidden="true">
+          <rect x="1.5" y="1.5" pathLength={1} /><rect key={mode === 'alert' ? m.id : 'line'} x="1.5" y="1.5" pathLength={1} />
+        </svg>
         <button
           ref={hit}
           type="button"
@@ -257,9 +298,20 @@ export const IslandView: React.FC = () => {
           aria-expanded={open}
           aria-label={view.mode === 'alert' ? `${m.title.replace(/[.!]$/, '')}. Put it away` : `Going on: ${m.title}`}
           tabIndex={mode === 'off' ? -1 : 0}
-          onPointerDown={(e) => { from.current = { y: e.clientY }; press(0.95); }}
-          onPointerUp={(e) => { press(1); if (from.current && from.current.y - e.clientY > 14) island.dismiss(); from.current = null; }}
+          onPointerDown={(e) => { from.current = { x: e.clientX, y: e.clientY }; pulled.current = false; e.currentTarget.setPointerCapture(e.pointerId); press(0.95); }}
+          onPointerUp={(e) => {
+            press(1);
+            const d = from.current ? { x: e.clientX - from.current.x, y: from.current.y - e.clientY } : null;
+            from.current = null;
+            if (!d) return;
+            s.current.x.tune(0.4, 0.55).aim(0);
+            if (d.y > 14 && d.y > Math.abs(d.x)) island.dismiss();
+            else if (Math.abs(d.x) > 32) next(d.x < 0 ? 1 : -1);
+          }}
+          onPointerCancel={() => { from.current = null; s.current.x.aim(0); press(1); }}
           onClick={() => {
+            // It was pulled, not pressed.
+            if (pulled.current) { pulled.current = false; return; }
             if (view.mode === 'alert') { m.open?.(); island.dismiss(m.id); } else setOpen((o) => !o);
           }}
         />
@@ -272,8 +324,8 @@ export const IslandView: React.FC = () => {
                 className="is-face"
                 data-mode={mode}
                 data-testid={mode === 'alert' ? 'nexus-toast' : undefined}
-                initial={still ? false : { opacity: 0, scale: 0.72, filter: 'blur(9px)' }}
-                animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+                initial={still ? false : { opacity: 0, scale: 0.72, x: way * 26, filter: 'blur(9px)' }}
+                animate={{ opacity: 1, scale: 1, x: 0, filter: 'blur(0px)' }}
                 exit={still ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: 0.86, filter: 'blur(6px)', transition: { duration: 0.13 } }}
                 transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 24, delay: 0.05, opacity: { duration: 0.24, delay: 0.06 }, filter: { duration: 0.3, delay: 0.05 } }}
               >

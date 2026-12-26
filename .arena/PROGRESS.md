@@ -1,15 +1,21 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 26 dicembre 2026: l'ultima versione è la 1.0.0.77, consegnata se è nella pagina Releases. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 26 dicembre 2026: l'ultima versione è la 1.0.0.78, consegnata se è nella pagina Releases. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** nessuno, se la 1.0.0.77 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.77, branch `claude-1.0.0.77`.
+- **Adesso:** nessuno, se la 1.0.0.78 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.78, branch `claude-1.0.0.78`.
 
 ## Dove siamo
+
+- **1.0.0.78 (Claude), branch `claude-1.0.0.78`, parte dalla 1.0.0.77.** Richieste di Reison: bottoni tutti di vetro, luce piccola che segue il mouse, Living Art che non abbaglia, isola e Vault più vivi, Cleaner che parte da un bottone.
+  - `utils/pointerLight.ts` fa tutto quello che risponde alla mano e scrive `data-g` su ogni bottone; il vetro è una sola ombra in `styles/buttons.css`, niente sfocature. Un bottone con un'ombra sua che indica "scelto" usa `aria-checked/selected/pressed` e la tiene.
+  - Perle della password: `modules/vault/Beads.tsx`. Luce sul bordo dell'isola: `is-orbit` in `IslandView.tsx`.
+  - **VLC resta aperto:** a Reison scatta anche con la decodifica sul processore ("Planar 4:2:0 YUV" confermato), quindi `player.rs` non risolve. Da provare: uscita video, Hz del monitor, il suo file.
+  - Prova del motore `order::tests::a_folder_is_looked_at`: dipende dall'ordine dei file sul disco, a volte cade.
 
 - **1.0.0.77 (Claude), branch `claude-1.0.0.77`, parte dalla 1.0.0.76.** Richieste di Reison: suono prima delle immagini nel player, scatti in VLC, vetro in ritardo quando si cambia strumento, goccia di vetro perfetta su ogni cursore.
   - Suono: `utils/inTime.ts` misura con `requestVideoFrameCallback` e ritarda con WebAudio. Il file non c'entra: prima e dopo la conversione lo scarto è 0 ms. `html[data-film]` ferma quello che sta dietro.

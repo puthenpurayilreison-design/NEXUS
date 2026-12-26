@@ -239,6 +239,8 @@ pub fn look(path: &str, dates: bool, deep: bool) -> NexusResult<Look> {
     }
     out.files.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     out.folders.sort_by_key(|n| n.to_lowercase());
+    // The disk gives them in any order: the same folder has to look the same twice.
+    out.left.sort_by_key(|(n, _)| n.to_lowercase());
     if dates {
         // Four at a time: most of the wait is for the disk.
         let size = out.files.len().div_ceil(4).max(1);

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, CircleAlert, CircleCheck, FolderOpen, Lock, RotateCcw, Trash2 } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleCheck, FolderOpen, Lock, RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { CleanerCandidateItem, CleanerExecuteProgress, CleanerScanProgress, CleanerScanReport } from '../../types/nexus';
 import { formatBytes, nexusRpc } from '../../api/client';
 import { GlassButton } from '../../components/GlassUI';
@@ -92,6 +92,18 @@ const FileLine = React.memo<{ item: CleanerCandidateItem; on: boolean; onOne: (p
   </li>
 ));
 
+/** Before anything was looked at: a magnifier that wanders over dust, and makes larger what it passes. */
+const DUST = Array.from({ length: 34 }, (_, i) => { const a = i * 2.39996, r = 13 + 60 * Math.sqrt((i + 0.5) / 34); return [100 + Math.cos(a) * r, 100 + Math.sin(a) * r, 1.2 + ((i * 7) % 5) * 0.55, i % 4] as const; });
+const Dust: React.FC = () => <>{DUST.map(([x, y, r, k], i) => <circle key={i} cx={x} cy={y} r={r} data-k={k} />)}</>;
+const Glass: React.FC = () => (
+  <svg className="cl-glass" viewBox="0 0 200 200" aria-hidden="true">
+    <defs><clipPath id="cl-eye"><circle cx="100" cy="100" r="27" className="cl-wander" /></clipPath></defs>
+    <g className="cl-dust"><Dust /></g>
+    <g clipPath="url(#cl-eye)"><rect width="200" height="200" className="cl-eye-back" /><g className="cl-dust cl-near"><Dust /></g></g>
+    <g className="cl-wander cl-tool"><path d="M120 120l21 21" /><circle cx="100" cy="100" r="27" /><path d="M84 90a19 19 0 0 1 14-9" className="cl-shine" /></g>
+  </svg>
+);
+
 export const CleanTab: React.FC<{
   report: CleanerScanReport | null;
   scan: CleanerScanProgress | null;
@@ -146,14 +158,16 @@ export const CleanTab: React.FC<{
     setChosen(next);
   };
 
-  const looking = scan !== null || (!report && !move);
+  const looking = scan !== null, ready = !looking && !report && !move;
   const found = slices.reduce((s, x) => s + x.value, 0);
   const share = (v: number) => (drive ? `${(v / drive.total_bytes) * 100}%` : '0%');
   return (
     <>
-      <section className="nx-card cl-hero" data-testid={looking ? 'cleaner-live-progress' : 'cleaner-summary'}>
+      <section className="nx-card cl-hero" data-ready={ready || undefined} data-testid={looking ? 'cleaner-live-progress' : ready ? 'cleaner-ready' : 'cleaner-summary'}>
         <Ring slices={slices} looking={looking} progress={move ? move.percent : null}>
-          {looking ? (
+          {ready ? (
+            <Glass />
+          ) : looking ? (
             <>
               <strong>{formatBytes(scan?.bytes_walked ?? 0)}</strong>
               <small>looked through</small>
@@ -173,7 +187,15 @@ export const CleanTab: React.FC<{
           )}
         </Ring>
         <div className="cl-say">
-          {looking ? (
+          {ready ? (
+            <>
+              <h3>What can go from this computer?</h3>
+              <p>NEXUS looks through temporary files, caches and your downloads. It only looks: you choose what goes.</p>
+              <GlassButton variant="primary" size="lg" onClick={onLook} testId="cleaner-start-btn">
+                <Search className="w-[18px] h-[18px]" /> Start searching
+              </GlassButton>
+            </>
+          ) : looking ? (
             <>
               <h3>Looking for what can go</h3>
               <p className="cl-path">{scan?.current_path || 'Starting'}</p>

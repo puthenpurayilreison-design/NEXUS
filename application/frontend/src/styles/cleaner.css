@@ -24,6 +24,23 @@
 .cl-arm { position: absolute; inset: 5.4%; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 62%, color-mix(in srgb, var(--nexus-accent) 6%, transparent) 64%, color-mix(in srgb, var(--nexus-accent) 62%, transparent) 99.4%, var(--nexus-accent) 100%); -webkit-mask: radial-gradient(closest-side, transparent 83%, #000 83.6%); mask: radial-gradient(closest-side, transparent 83%, #000 83.6%); animation: cl-sweep 1.9s linear infinite; }
 @keyframes cl-sweep { to { transform: rotate(360deg); } }
 html[data-user-motion-off='true'] .cl-arm { animation-duration: 9s; }
+/* Before the search: the magnifier. */
+.cl-glass { width: min(100%, 196px); overflow: visible; }
+.cl-dust circle { fill: var(--text-muted); opacity: 0.5; }
+.cl-dust [data-k='1'] { fill: var(--nexus-accent); } .cl-dust [data-k='2'] { fill: var(--tone-emerald); }
+.cl-near { transform: scale(1.7); }
+.cl-near circle { opacity: 1; }
+.cl-eye-back { fill: var(--solid-card-elevated); }
+.cl-tool > * { fill: none; stroke: var(--text-primary); stroke-width: 5; stroke-linecap: round; }
+.cl-tool > .cl-shine { stroke-width: 2.5; opacity: 0.6; }
+.cl-tool circle { stroke-width: 4; }
+.cl-wander { animation: t-clean-wander 11s ease-in-out infinite; }
+.cl-near { animation: t-clean-near 11s ease-in-out infinite; transform-origin: 100px 100px; }
+@keyframes t-clean-wander { 0%, 100% { transform: translate(-30px, -14px); } 22% { transform: translate(20px, -32px); } 48% { transform: translate(32px, 16px); } 74% { transform: translate(-16px, 30px); } }
+/* What is seen in it is larger around its own middle: moved against it by as much as it grows. */
+@keyframes t-clean-near { 0%, 100% { transform: translate(21px, 9.8px) scale(1.7); } 22% { transform: translate(-14px, 22.4px) scale(1.7); } 48% { transform: translate(-22.4px, -11.2px) scale(1.7); } 74% { transform: translate(11.2px, -21px) scale(1.7); } }
+html[data-calm='true'] :is(.cl-wander, .cl-near) { animation-play-state: paused; }
+html[data-user-motion-off='true'] :is(.cl-wander, .cl-near) { animation: none; }
 .cl-say { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: center; min-height: 206px; }
 .cl-say h3 { display: flex; align-items: center; gap: 10px; font-size: var(--t-7); font-weight: 700; letter-spacing: -0.025em; line-height: 1.18; }
 .cl-say h3 svg { color: var(--status-success-text); flex-shrink: 0; }

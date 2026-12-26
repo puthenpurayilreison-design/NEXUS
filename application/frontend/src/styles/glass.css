@@ -24,10 +24,6 @@
 .gl-lights i:nth-child(2) { background: radial-gradient(circle, var(--gl-b), transparent 64%); }
 .gl-lights i:nth-child(3) { background: radial-gradient(circle, var(--gl-c), transparent 64%); }
 html[data-user-motion-off='true'] .gl-lights i { transition: none; }
-/* The light of the hand shines from behind: moving it draws nothing again. */
-.gl-hand { position: absolute; left: -420px; top: -420px; width: 840px; height: 840px; border-radius: 50%; background: radial-gradient(circle, var(--gl-sheen), transparent 70%); opacity: 0; transition: opacity 400ms ease; will-change: transform; }
-.gl-hand[data-on] { opacity: 1; }
-html[data-user-motion-off='true'] .gl-hand { display: none; }
 
 [data-nexus-theme='glassmorphism'][data-theme='dark'] {
   --gl-a: rgba(92, 96, 240, 0.34);
@@ -36,8 +32,7 @@ html[data-user-motion-off='true'] .gl-hand { display: none; }
   --gl-edge-hi: rgba(255, 255, 255, 0.5);
   --gl-edge-lo: rgba(255, 255, 255, 0.05);
   --gl-edge-end: rgba(255, 255, 255, 0.2);
-  --gl-spot: rgba(214, 232, 255, 0.95);
-  --gl-sheen: rgba(150, 192, 255, 0.17);
+  --gl-spot: rgba(214, 232, 255, 0.7);
 }
 [data-nexus-theme='glassmorphism'][data-theme='light'] {
   --gl-a: rgba(120, 130, 255, 0.36);
@@ -47,7 +42,6 @@ html[data-user-motion-off='true'] .gl-hand { display: none; }
   --gl-edge-lo: rgba(255, 255, 255, 0.3);
   --gl-edge-end: rgba(255, 255, 255, 0.85);
   --gl-spot: color-mix(in srgb, var(--nexus-accent) 70%, #ffffff);
-  --gl-sheen: rgba(255, 255, 255, 0.72);
 }
 
 /* Accent text sits on tinted glass here: a lighter step keeps it readable. */
@@ -77,7 +71,7 @@ html[data-user-motion-off='true'] .gl-hand { display: none; }
   /* A sheet of its own while it changes: what is written in the card is not drawn again with it. */
   will-change: transform;
   background:
-    radial-gradient(220px circle at var(--lit-x) var(--lit-y), var(--gl-spot), transparent 70%),
+    radial-gradient(110px circle at var(--lit-x) var(--lit-y), var(--gl-spot), transparent 70%),
     linear-gradient(150deg, var(--gl-edge-hi), var(--gl-edge-lo) 26%, transparent 62%, var(--gl-edge-end));
 }
 html[data-user-motion-off='true'] [data-lit]::after { background: linear-gradient(150deg, var(--gl-edge-hi), var(--gl-edge-lo) 26%, transparent 62%, var(--gl-edge-end)); }

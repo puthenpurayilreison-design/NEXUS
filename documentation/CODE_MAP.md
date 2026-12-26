@@ -92,7 +92,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `App.tsx` | 1898 | The shell of the app: sidebar, top bar, Dynamic Island, the page that is open, search (Ctrl+K) and messages. |
 | `index.css` | 57 | Base of the styles: Tailwind, the theme variables and the shared surfaces. |
-| `main.tsx` | 50 | Start of the page: reads the theme before the first paint and mounts App. |
+| `main.tsx` | 51 | Start of the page: reads the theme before the first paint and mounts App. |
 | `navItems.ts` | 43 | The pages of NEXUS as they ship: the sidebar, search and the phone bar read this list. |
 | `platform.ts` | 67 | NEX-6 — Platform auto-recognition (site / iOS / PC). |
 
@@ -129,14 +129,14 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `analyzer/Startup.tsx` | 135 | PC Analyzer, Startup: the programs that start with the computer, switch them off or on. |
 | `analyzer/Vitals.tsx` | 44 | PC Analyzer, Health: what the drives and the battery write down about themselves. |
 | `cleaner/BinTab.tsx` | 119 | What was removed, what still lies in the bin, and the way back. |
-| `cleaner/CleanTab.tsx` | 347 | One kind of file: a tick for all, and the single files behind the arrow. |
+| `cleaner/CleanTab.tsx` | 369 | One kind of file: a tick for all, and the single files behind the arrow. |
 | `cleaner/kinds.ts` | 71 | Files that share their data on the disk count once. |
 | `cleaner/order.ts` | 109 | System Cleaner › Tidy and Rename: the plan. |
 | `cleaner/Places.tsx` | 98 | Tidy and Rename: which folder, and the rounds that were done there, each with its way back. |
 | `cleaner/RenameTab.tsx` | 96 | System Cleaner › Rename: many files get new names at once. |
 | `cleaner/Ring.tsx` | 100 | Dust drawn into the middle for as long as files are really being taken away. |
 | `cleaner/TidyTab.tsx` | 98 | System Cleaner › Tidy: the files of a folder go into folders by kind, by month or by your own rules. |
-| `cleaner/TwinsTab.tsx` | 105 | The same file in several places. |
+| `cleaner/TwinsTab.tsx` | 115 | The same file in several places. |
 | `cleaner/useCleaner.ts` | 143 | Takes what was moved out of a list, so the page needs no new scan. |
 | `cleaner/XrayTab.tsx` | 263 | Fills a rectangle with pieces as square as they can be, the largest first. |
 | `count/Clock.tsx` | 54 | NX COUNT: the digits. |
@@ -326,17 +326,18 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `transfers/Picker.tsx` | 76 | What to send: files and folders, dropped or chosen, with their names and sizes. |
 | `Transfers.tsx` | 194 | Files on their way to somebody: as a link that expires, or straight to a phone on the same Wi-Fi. |
 | `UniversalCompressor.tsx` | 420 | Compressor page: pictures, videos and PDFs made smaller, folders packed, archives taken apart. |
+| `vault/Beads.tsx` | 76 | The password while it is written: a bead of glass for every character, never the character itself. |
 | `vault/Checkup.tsx` | 71 | Private Vault: what is worth changing. |
 | `vault/Codes.tsx` | 169 | Private Vault: the codes with six numbers. |
 | `vault/Detail.tsx` | 179 | Digits and signs in their own colour, so O and 0 cannot be mixed up. |
-| `vault/Dial.tsx` | 73 | The lock of the vault. |
+| `vault/Dial.tsx` | 79 | The lock of the vault. |
 | `vault/docs.ts` | 208 | Private Vault › DOCUMENTS: what a document is, when it expires, and its pictures, which live only in memory. |
 | `vault/DocumentEditor.tsx` | 184 | Private Vault › DOCUMENTS: writes a new document or changes one. |
 | `vault/Documents.tsx` | 399 | Private Vault › DOCUMENTS: all documents as cards with their front, by person and by kind; opens one, exports, deletes. |
 | `vault/DocumentView.tsx` | 506 | Private Vault › DOCUMENTS: one document. |
 | `vault/Doors.tsx` | 73 | The door of the vault: the dial of the gate grows into a round steel hatch in a wall. |
 | `vault/Editor.tsx` | 227 | Makes a new entry or changes one. |
-| `vault/Gate.tsx` | 158 | The vault while it is closed: make one, open it, or get back in. |
+| `vault/Gate.tsx` | 164 | The vault while it is closed: make one, open it, or get back in. |
 | `vault/kindIcons.ts` | 6 | Private Vault › DOCUMENTS: the drawing of each kind. |
 | `vault/model.ts` | 202 | What is written on the entry, without the parts nobody types. |
 | `vault/Sheets.tsx` | 293 | The key for the day the password is forgotten. |
@@ -361,7 +362,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `creditsFilm.ts` | 117 | The clock of the credits. |
 | `CreditsShow.tsx` | 89 | The words of the credits, over the flight through space (tool3d/cosmos.ts). |
 | `DropAnywhere.tsx` | 176 | "What to do with it?" for everything that arrives and belongs to no page: files, a link or words let go or pasted anywhere, files and folders sent from Explorer, what was copied in another program. |
-| `GlassLights.tsx` | 30 | The soft lights behind the glass theme. |
+| `GlassLights.tsx` | 28 | The soft lights behind the glass theme. |
 | `GlassUI.tsx` | 2229 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
 | `LiveChart.tsx` | 690 | Live chart of one or more measurements over time. |
 | `MediaTransport.tsx` | 384 | MediaTransport — custom video/audio playback controls wired to the real HTMLMediaElement state (no simulated playback, no fake buffering). |
@@ -399,9 +400,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 |---|---:|---|
 | `codes.ts` | 61 | A code or a mail that arrives, told wherever one is: in the island with "Copy", and by the system when NEXUS is behind another window. |
 | `engine.ts` | 333 | The engine of the island: what is shown, for how long, and what waits. |
-| `Face.tsx` | 159 | A picture only once it is complete; until then, or if it never comes, the icon. |
+| `Face.tsx` | 168 | A picture only once it is complete; until then, or if it never comes, the icon. |
 | `index.ts` | 8 | The one island of the app. |
-| `IslandView.tsx` | 289 | The island. The engine says what to show; here the springs take the black body from one size to the next. |
+| `IslandView.tsx` | 341 | The island. The engine says what to show; here the springs take the black body from one size to the next. |
 | `kinds.ts` | 67 | How each kind of message looks and how much it matters. |
 | `Shape.tsx` | 34 | The black body. |
 | `sources.ts` | 92 | What NEXUS itself tells the island: work that goes on, its end, the AI, the clipboard. |
@@ -438,20 +439,21 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `access.css` | 31 | What the system asks for on top of the theme (Apple: Reduce Transparency, Increase Contrast), and the marks of the browser in the colours of the theme. |
 | `ai.css` | 236 | NEXUS AI: one window, from the bar above to the bottom edge. |
 | `analyzer.css` | 334 | the drawing of the computer |
+| `buttons.css` | 32 | Every button is a piece of glass. |
 | `classic.css` | 56 | Apple Classic: the look of a Mac app. |
-| `cleaner.css` | 192 | System Cleaner |
+| `cleaner.css` | 209 | System Cleaner |
 | `clip.css` | 49 | The scissors of the Converter (modules/files/ClipEditor.tsx): the film, its strip with two handles, the choices. |
 | `count.css` | 348 | NX COUNT (modules/NxCount.tsx). |
 | `credits.css` | 150 | The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front. |
 | `documents.css` | 198 | Private Vault › DOCUMENTS (modules/vault/Documents.tsx). |
 | `files.css` | 257 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
-| `glass.css` | 110 | Glassmorphism. |
+| `glass.css` | 104 | Glassmorphism. |
 | `home-widgets.css` | 581 | Home (modules/home/): the page the widgets lie on, their materials, and what is in them. |
 | `home.css` | 268 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
 | `humanizer.css` | 49 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `imgworkshop.css` | 187 | NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right. |
-| `island.css` | 99 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
+| `island.css` | 114 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
 | `live-dock.css` | 23 | NEXUS LIVE over the other tools (modules/live/Dock.tsx): a film in a corner. |
 | `materials.css` | 181 | The materials every page shares (glass that bends, corners like Apple's, digits that roll) and one drawing for each tool. |
 | `media-stage.css` | 88 | Media Downloader: the stage with the link, the shelf of cards, and the cover while its file arrives. |
@@ -482,7 +484,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `transfers.css` | 59 | Transfers: what goes out on the left, what became of it on the right. |
 | `vault-codes.css` | 84 | Private Vault: 2FA codes, the check-up, the passwords before (modules/vault/Codes.tsx, Checkup.tsx). |
 | `vault-door.css` | 83 | The hatch of the vault (modules/vault/Doors.tsx). |
-| `vault.css` | 200 | Private Vault |
+| `vault.css` | 223 | Private Vault |
 | `widgets.css` | 76 | Pictures inside NEXUS AI answers (components/AiWidgets.tsx). |
 
 ### Page: texts and data
@@ -538,7 +540,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `phone.ts` | 7 | NEXUS opened from a phone, through the address of the computer on the Wi-Fi, and not inside its own window on the computer. |
 | `places.ts` | 8 | A File that stands for a file of this computer: its place is known, so its bytes need not pass through the window. |
 | `platformDetect.ts` | 304 | Returns `true` only when `rawInput` contains a valid HTTP(S)/domain host explicitly followed by `/` (e.g. |
-| `pointerLight.ts` | 72 | Where the pointer is, for two things: - a light behind the glass, and the edge of the card under it that catches it (`--lit-x`, `--lit-y`, see glass.css); - windows and theme changes start from the la |
+| `pointerLight.ts` | 226 | What answers the hand, once for the whole window: - a small light that follows the pointer. |
 | `power.ts` | 18 | Plugged in or on battery: on battery what only decorates rests sooner, and the small graphics card is asked for. |
 | `restart.ts` | 23 | NEXUS closes and opens again by itself. |
 | `reveal.ts` | 45 | Changes the look of the whole window: the new one opens as a circle from the place that was clicked. |
@@ -694,7 +696,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `oneshot.rs` | 211 | One question, one JSON answer, from the model chosen in NEXUS AI (the local one, or one of your AIs with the others as backups). |
 | `online.rs` | 93 | Is there a way to the internet right now, and does every megabyte cost? |
 | `order/tests.rs` | 161 |  |
-| `order.rs` | 546 | System Cleaner › Tidy and Rename: puts the files of one folder into folders, or gives many files new names. |
+| `order.rs` | 548 | System Cleaner › Tidy and Rename: puts the files of one folder into folders, or gives many files new names. |
 | `pages.rs` | 688 | A text with headings, lists, tables and code (Markdown, as NEXUS AI writes it) as a Word file or a PDF: for a conversation, the questions of Study, a report. |
 | `pdf_lock.rs` | 263 | PDF Studio › Password: a PDF only who knows the password opens (AES-256, the strongest a PDF has), and a copy without it for who knows it. |
 | `pdf_studio.rs` | 2921 | PDF Studio: join and cut, pictures to PDF, PDF to pictures, smaller PDFs, watermark and removal of hidden details. |
@@ -791,7 +793,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `broken.mjs` | 24 | Every page when the engine does not help: it refuses everything, answers after seconds, says nothing useful, dies and comes back. |
 | `calendars.mjs` | 101 | NX COUNT and calendars: dates in from a calendar, contacts, a table, an address and a code; a calendar file out, read by another program (python icalendar and recurring_ical_events) that has to find t |
 | `clean_look.mjs` | 10 | Helper of the tests |
-| `clean_real.mjs` | 33 | own files need a second yes |
+| `clean_real.mjs` | 35 | own files need a second yes |
 | `clip.mjs` | 89 | Converter and Compressor, the scissors: a piece of a film, smaller, faster, turned; several files as one; a GIF; a photo turned and made smaller; and "at most so many MB". |
 | `codes.mjs` | 55 | Temp Mail and Temp Number: a code finds the person wherever they are. |
 | `computer.mjs` | 30 | PC Analyzer: the speed of the internet against a line that is known, a program closed or ended, and what drives and battery say. |
@@ -822,10 +824,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `files_real.mjs` | 74 | The converter and the compressor, used like a person would, against the real engine. |
 | `files.mjs` | 107 | Files made here, with data that belong to nobody, for the tests of NEXUS Security. |
 | `gl.mjs` | 18 | Helper of the tests |
+| `hand.mjs` | 47 | The hand: every button is glass, the light under the pointer is small and becomes the button, a pressed one is held in a lens, the picture of Living Art does not get brighter, and the password of the  |
 | `hard.mjs` | 60 | Every page with data that is right but awkward: very long names without a space, letters that go from right to left, emoji, enormous numbers, empty texts. |
 | `humanizer.mjs` | 79 | English/Italian edits go through the real local-model client. |
 | `imgworkshop.mjs` | 112 | NEXUS ImgWorkshop through the real host: the background of a made-up photo goes away with the real model (shipped in the app, no internet), the slider, export, the cutout sent to Poster Studio; there  |
-| `island.mjs` | 42 | The island: first its engine alone with a clock of our own, then the real page. |
+| `island.mjs` | 48 | The island: first its engine alone with a clock of our own, then the real page. |
 | `jelly.mjs` | 2 | Helper of the tests |
 | `leaks.mjs` | 15 | Does NEXUS grow when it is used for hours? |
 | `lib.mjs` | 80 | SLOW=8: every page on a processor eight times slower, like the worst computer of GitHub. |
@@ -937,7 +940,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `ai_exam.py` | 271 | ── math (≥12) |
 | `build-opener.mjs` | 32 | Builds the two pages that open a locked file (application/frontend/opener/): the one the engine puts around the locked content ("Opens anywhere"), and share/open.html, where a link with a password leads. |
 | `ci/apt.sh` | 15 | Installs packages on GitHub's computers: bash scripts/ci/apt.sh name name… A mirror that stops answering once held a release for three quarters of an hour. |
-| `ci/browser_e2e.sh` | 305 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
+| `ci/browser_e2e.sh` | 306 | browser_e2e.sh <repo-root> [suite] (simpler: ./nexus test [suite]) Runs the browser suites of qa/ (all pages except PC Analyzer) against the debug host. |
 | `ci/changed.sh` | 59 | changed.sh <files.txt>: from the changed files to PAGES (pictures), SUITES (tests), RUST (yes/no). |
 | `ci/mkfixtures.sh` | 181 | mkfixtures.sh <qa-dir> Rebuilds the QA fixtures that existed only on Claude's machine: 1. |
 | `ci/official_shots.mjs` | 105 | Screenshot ufficiali per il repo GitHub (documentation/screenshots/current), fatte a ogni release. |
@@ -1282,4 +1285,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-762 files, 219,896 lines. Made from the code of version 1.0.0.77.
+765 files, 220,369 lines. Made from the code of version 1.0.0.78.

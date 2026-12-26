@@ -35,7 +35,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.78` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.79` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -48,7 +48,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.78
+./nexus new 1.0.0.79
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -168,6 +168,7 @@ Percorsi da `application/frontend/src/`.
 | La copertina che si schiarisce durante un download | `modules/media/CoverBuild.tsx`, `styles/media-stage.css` (`.md-build`) |
 | Il player di video e musica | `components/MediaTransport.tsx`, `styles/player.css`; suono in tempo con le immagini: `utils/inTime.ts` |
 | Aprire un video in VLC | `player.rs` |
+| Vetro dei bottoni, luce del mouse, lente del bottone premuto | `styles/buttons.css`, `utils/pointerLight.ts` |
 | La goccia di vetro sui cursori | `utils/drop.ts`; sulle barre `SegmentedGlassBar` in `components/GlassUI.tsx` |
 | **Crediti: nomi, ruoli, frasi, loghi** | `content/credits.ts`, un file solo. Le immagini sono in `application/frontend/public/credits/` |
 | Crediti: movimento | `components/AboutModal.tsx`, `components/CreditsFace.tsx` (le icone che rispondono al puntatore), `components/CreditsShow.tsx` (le parole), `creditsFilm.ts` (l'orologio di tutto) |
@@ -296,6 +297,7 @@ Li lancia GitHub, da solo, per le pagine che hai cambiato. Sono in `qa/`. Chi ha
 | `phone` | uso dal telefono: porta chiusa, abbinamento, aspetto iPhone, telefono rimosso, interruttore spento |
 | `vault_real` | Private Vault |
 | `ui` | errori dell'interfaccia in tutti i temi e grandezze: bordi, testi tagliati, sovrapposti o poco leggibili. `./nexus test ui 1440x900 gold-dark media` ne prova una parte |
+| `hand` | bottoni di vetro, luce e lente della mano, perle della password |
 | `clean_real` | System Cleaner, con una cartella finta: cestino, ritorno e cancellazione definitiva |
 | `switch` | quanto è fluido il cambio di strumento (misura, non passa e non fallisce) |
 | `engine` | il motore Rust, con l'esame di NEXUS AI (`science::tests::exam`: 202 domande, 11 campi più domande trabocchetto) |

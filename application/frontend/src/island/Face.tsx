@@ -61,6 +61,16 @@ export function useLastMinute(until: number | undefined, span: number | undefine
 }
 const clock = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+/** Digits that roll into the next one; what is not a digit stands still. */
+const Roll: React.FC<{ text: string }> = ({ text }) => <span className="nx-roll">{[...text].map((c, i) => (/\d/.test(c) ? <i key={text.length - i} className="nx-digit" style={{ '--d': c } as React.CSSProperties}>{c}</i> : c))}</span>;
+
+/** How far it is, 0 to 1; null when nobody can say. */
+export function useShare(m: Message | null): number | null {
+  const left = useLeft(m?.until);
+  if (!m) return null;
+  return left !== null ? Math.min(1, (left * 1000) / (left <= 60 ? 60_000 : m.span ?? 60_000)) : typeof m.progress === 'number' ? m.progress / 100 : null;
+}
+
 /** A ring that fills up (or runs empty, for a countdown). */
 export const Ring: React.FC<{ m: Message; size: number }> = ({ m, size }) => {
   const left = useLeft(m.until);
@@ -87,7 +97,7 @@ export const Small: React.FC<{ m: Message; room: number; tiny?: boolean }> = ({ 
     <div className="is-small">
       {m.image && safe(m.image) ? <Thumb m={m} size={24} /> : <Ring m={m} size={24} />}
       {room > 190 && !tiny && <strong style={{ maxWidth: room - 108 }}>{m.title}</strong>}
-      {value && <em>{value}</em>}
+      {value && <em><Roll text={value} /></em>}
     </div>
   );
 };
@@ -95,14 +105,13 @@ export const Small: React.FC<{ m: Message; room: number; tiny?: boolean }> = ({ 
 /** The same, with room for what it is doing. */
 export const Peek: React.FC<{ m: Message }> = ({ m }) => {
   const value = useValue(m);
-  const left = useLeft(m.until);
   // The last minute has the whole bar.
-  const share = left !== null ? (left * 1000) / (left <= 60 ? 60_000 : m.span ?? 60_000) : typeof m.progress === 'number' ? m.progress / 100 : null;
+  const share = useShare(m);
   return (
     <div className="is-peek is-small">
       <Thumb m={m} size={38} />
       <div><strong>{m.title}</strong><small>{m.text || m.value || 'Going on'}</small><i data-busy={share === null || undefined}><i style={{ transform: `scaleX(${share ?? 0.3})`, background: kindOf(m.kind).tint[0] }} /></i></div>
-      {value && <em>{value}</em>}
+      {value && <em><Roll text={value} /></em>}
     </div>
   );
 };
@@ -150,7 +159,7 @@ const Line: React.FC<{ m: Message; close: () => void }> = ({ m, close }) => {
           <small>{[m.text, m.progress !== undefined && m.progress !== null ? m.value : null].filter(Boolean).join(', ')}</small>
           <i data-busy={share === null || undefined}><i style={{ transform: `scaleX(${share ?? 0.3})`, background: kindOf(m.kind).tint[0] }} /></i>
         </span>
-        {value && <em>{value}</em>}
+        {value && <em><Roll text={value} /></em>}
       </button>
       {stop && <button type="button" className="is-stop" aria-label={`${stop.label}: ${m.title}`} title={stop.label} onClick={stop.run}><X size={15} strokeWidth={2.6} /></button>}
     </li>
