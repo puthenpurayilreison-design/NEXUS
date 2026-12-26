@@ -11,10 +11,19 @@ const W = 46, H = 30, SLIDERS = 'input[type="range"], [role="slider"]';
 const FIELDS = '.iw-compare, .fw-compare:not([data-near="true"])';
 
 let drop: HTMLElement | null = null;
-let held: { el: HTMLElement; id: number; y: number } | null = null;
+let held: { el: HTMLElement; id: number; x: number; y: number } | null = null;
 let raf = 0;
 
 const between = (v: number, a: number, b: number): number => Math.min(Math.max(v, a), Math.max(a, b));
+
+/** Where the drop is: under the finger. The handle itself comes a picture later, and in steps; the drop does neither, as long as they are together. */
+function place(el: HTMLElement, x: number, y: number): [number, number] {
+  const [mx, my] = middle(el, y), r = el.getBoundingClientRect();
+  if (r.width < 60 || el.closest('.fw-compare-line') || el.closest('[aria-orientation="vertical"]')) return [mx, my];
+  const step = el instanceof HTMLInputElement ? Number(el.step || 1) / (Number(el.max || 100) - Number(el.min || 0) || 1) : 0.05;
+  const at = between(x, r.left + 9, r.right - 9);
+  return [Math.abs(at - mx) <= Math.max(28, step * r.width) ? at : mx, my];
+}
 
 /** The middle of the handle, on the window. */
 function middle(el: HTMLElement, y: number): [number, number] {
@@ -37,7 +46,7 @@ function follow(): void {
   raf = 0;
   if (!held || !drop) return;
   if (!held.el.isConnected) return leave();
-  const [x, y] = middle(held.el, held.y);
+  const [x, y] = place(held.el, held.x, held.y);
   drop.style.transform = `translate3d(${(x - W / 2).toFixed(2)}px, ${(y - H / 2).toFixed(2)}px, 0)`;
   raf = requestAnimationFrame(follow);
 }
@@ -57,7 +66,7 @@ function take(e: PointerEvent): void {
   // In a film over the whole screen only what is inside of it is seen.
   const over = document.fullscreenElement ?? document.body;
   if (drop.parentElement !== over) over.append(drop);
-  held = { el, id: e.pointerId, y: e.clientY };
+  held = { el, id: e.pointerId, x: e.clientX, y: e.clientY };
   el.setAttribute('data-held', '');
   // The handle goes to the hand in the next picture: the drop is shown when it is there.
   raf = requestAnimationFrame(() => {
@@ -73,7 +82,7 @@ export function startDrop(): () => void {
   drop.setAttribute('aria-hidden', 'true');
   document.body.append(drop);
   const stop = liquid(drop, { edge: 13, bend: 26, blur: 0, always: true });
-  const move = (e: PointerEvent) => { if (held && e.pointerId === held.id) { held.y = e.clientY; if (e.buttons === 0) leave(); } };
+  const move = (e: PointerEvent) => { if (held && e.pointerId === held.id) { held.x = e.clientX; held.y = e.clientY; if (e.buttons === 0) leave(); } };
   const up = (e: PointerEvent) => { if (held && e.pointerId === held.id) leave(); };
   const all: [string, (e: never) => void][] = [['pointerdown', take], ['pointermove', move], ['pointerup', up], ['pointercancel', up], ['blur', leave]];
   for (const [k, f] of all) window.addEventListener(k, f as EventListener, k === 'blur' ? undefined : { capture: true, passive: true });

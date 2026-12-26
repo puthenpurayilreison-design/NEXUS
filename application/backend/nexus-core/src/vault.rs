@@ -87,7 +87,21 @@ pub struct VaultSecretPayload {
     pub before: Vec<Earlier>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub leaked: Option<Leak>,
+    /// Where it stands: sealed with the rest since 1.0.0.79. Before, the name of a folder could be read without the password.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Place>,
 }
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct Place {
+    pub category: String,
+    pub folder: String,
+    pub tags: Vec<String>,
+}
+/// What stands in the columns that used to say it. The seal of an entry is tied to this word, too.
+const SEALED: &str = "sealed";
+/// The names of your own categories, sealed: this, the nonce and the rest in base64.
+const OWN_SEALED: &str = "v1:";
 
 /// A password that was used until `until`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -261,6 +275,8 @@ struct BackupPlaintextBundle {
 struct UnlockedSession {
     dek: Zeroizing<[u8; 32]>,
     last_activity: Instant,
+    /// Known only while it is open.
+    folders: Vec<String>,
 }
 
 // r20: brute-force throttle ladder bounds (see throttle helpers in impl).
@@ -302,6 +318,105 @@ impl VaultManager {
             damaged: Arc::default(),
             leaks: Arc::default(),
         }
+    }
+
+    /// Opens it, and sees that it is shut in time: the key used to stay in memory until somebody asked for something.
+    fn open_session(&self, dek: Zeroizing<[u8; 32]>) {
+        if let Err(e) = self.seal_places(&dek) {
+            self.logger.warn("vault", &format!("The folders and categories stay as they were: {}", e.said()));
+        }
+        // What was written about the key goes to the disk now: after a power cut the old password would open it again.
+        self.db.settle();
+        let first = {
+            let Ok(mut guard) = self.session.lock() else { return };
+            guard.replace(UnlockedSession { dek, last_activity: Instant::now(), folders: vec![] }).is_none()
+        };
+        if !first {
+            return;
+        }
+        let (session, mins, logger) = (Arc::downgrade(&self.session), Arc::downgrade(&self.auto_lock_minutes), self.logger.clone());
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(2));
+            let (Some(session), Some(mins)) = (session.upgrade(), mins.upgrade()) else { return };
+            let wait = Duration::from_secs(mins.lock().map(|m| *m).unwrap_or(15).saturating_mul(60));
+            let Ok(mut guard) = session.lock() else { return };
+            match guard.as_ref() {
+                None => return,
+                Some(s) if s.last_activity.elapsed() > wait => {
+                    *guard = None;
+                    logger.info("vault", "Private Vault automatically locked due to inactivity.");
+                    return;
+                }
+                Some(_) => {}
+            }
+        });
+    }
+
+    /// Entries written before 1.0.0.79 had their category, folder and tags beside the seal. All of them or none.
+    fn seal_places(&self, dek: &[u8; 32]) -> NexusResult<()> {
+        self.db.with_conn_mut(|c| {
+            let t = c.transaction()?;
+            type Row = (String, String, String, String, String, String);
+            let old: Vec<Row> = t
+                .prepare("SELECT id, category, folder, tags_json, ciphertext_b64, nonce_b64 FROM vault_items WHERE category <> ?1")?
+                .query_map(params![SEALED], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
+                .collect::<Result<_, _>>()?;
+            let any = !old.is_empty();
+            for (id, category, folder, tags, ct, nonce) in old {
+                // One that is damaged stays as it is, and is told in the list.
+                let Some(mut d) = Self::open_payload(dek, &id, &category, &ct, &nonce) else { continue };
+                d.place = Some(Place { category, folder, tags: serde_json::from_str(&tags).unwrap_or_default() });
+                let plain = Zeroizing::new(serde_json::to_vec(&d)?);
+                d.zeroize();
+                let (ct, nonce) = Self::encrypt_aead(dek, &plain, Self::item_name(&id, SEALED).as_bytes())?;
+                t.execute(
+                    "UPDATE vault_items SET category = ?2, folder = '', tags_json = '[]', ciphertext_b64 = ?3, nonce_b64 = ?4 WHERE id = ?1",
+                    params![id, SEALED, B64.encode(ct), B64.encode(nonce)],
+                )?;
+            }
+            let own: Option<String> = t.query_row("SELECT custom_categories_json FROM vault_meta WHERE id = 1", [], |r| r.get(0)).optional()?;
+            if let Some(own) = own.filter(|o| !o.starts_with(OWN_SEALED) && o != "[]") {
+                let names: Vec<String> = serde_json::from_str(&own).unwrap_or_default();
+                Self::write_own_categories(&t, dek, &names)?;
+            }
+            t.commit()?;
+            // Once: what stood there before lies in the empty places of the file, and those go.
+            if any {
+                let _ = c.execute_batch("VACUUM");
+            }
+            Ok(())
+        })
+    }
+
+    fn item_name(id: &str, category: &str) -> String {
+        format!("nexus-vault-item-v1:{id}:{category}")
+    }
+
+    fn open_payload(dek: &[u8; 32], id: &str, category: &str, ct: &str, nonce: &str) -> Option<VaultSecretPayload> {
+        let (ct, nonce) = (B64.decode(ct).ok()?, B64.decode(nonce).ok()?);
+        let pt = Self::decrypt_aead(dek, &ct, &nonce, Self::item_name(id, category).as_bytes()).ok()?;
+        serde_json::from_slice(&pt).ok()
+    }
+
+    fn write_own_categories(c: &rusqlite::Connection, dek: &[u8; 32], names: &[String]) -> NexusResult<()> {
+        let (ct, nonce) = Self::encrypt_aead(dek, &serde_json::to_vec(names)?, b"nexus-vault-categories-v1")?;
+        c.execute(
+            "UPDATE vault_meta SET custom_categories_json = ?1, updated_at = ?2 WHERE id = 1",
+            params![format!("{OWN_SEALED}{}:{}", B64.encode(nonce), B64.encode(ct)), Utc::now().to_rfc3339()],
+        )?;
+        Ok(())
+    }
+
+    fn own_categories(c: &rusqlite::Connection, dek: &[u8; 32]) -> NexusResult<Vec<String>> {
+        let raw: Option<String> = c.query_row("SELECT custom_categories_json FROM vault_meta WHERE id = 1", [], |r| r.get(0)).optional()?;
+        let raw = raw.unwrap_or_default();
+        let Some(rest) = raw.strip_prefix(OWN_SEALED) else { return Ok(serde_json::from_str(&raw).unwrap_or_default()) };
+        let open = || -> Option<Vec<String>> {
+            let (nonce, ct) = rest.split_once(':')?;
+            let pt = Self::decrypt_aead(dek, &B64.decode(ct).ok()?, &B64.decode(nonce).ok()?, b"nexus-vault-categories-v1").ok()?;
+            serde_json::from_slice(&pt).ok()
+        };
+        Ok(open().unwrap_or_default())
     }
 
     pub fn set_auto_lock_minutes(&self, mins: u64) {
@@ -690,32 +805,15 @@ impl VaultManager {
             .map(|m| m.as_str().to_string())
             .unwrap_or(auth_method_raw);
 
-        let (item_count, custom_cats, folders) = self.db.with_conn(|conn| {
-            let count: i64 =
-                conn.query_row("SELECT COUNT(*) FROM vault_items", [], |r| r.get(0))?;
-            let custom_json: Option<String> = conn
-                .query_row(
-                    "SELECT custom_categories_json FROM vault_meta WHERE id = 1",
-                    [],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            let custom: Vec<String> = custom_json
-                .and_then(|s| serde_json::from_str(&s).ok())
-                .unwrap_or_default();
-
-            let mut stmt =
-                conn.prepare("SELECT DISTINCT folder FROM vault_items ORDER BY folder ASC")?;
-            let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
-            let mut flds = vec!["General".to_string()];
-            for r in rows {
-                let f = r?;
-                if !flds.contains(&f) {
-                    flds.push(f);
-                }
-            }
-            Ok((count as usize, custom, flds))
-        })?;
+        let item_count = self.db.with_conn(|c| Ok(c.query_row("SELECT COUNT(*) FROM vault_items", [], |r| r.get::<_, i64>(0))? as usize))?;
+        // The names somebody chose say something about that person: only while it is open.
+        let known = self.session.lock().ok().and_then(|g| g.as_ref().map(|s| (Zeroizing::new(*s.dek), s.folders.clone())));
+        let mut folders = vec!["General".to_string()];
+        let mut custom_cats = vec![];
+        if let Some((dek, more)) = known.filter(|_| unlocked) {
+            custom_cats = self.db.with_conn(|c| Self::own_categories(c, &dek))?;
+            folders.extend(more.into_iter().filter(|f| f != "General"));
+        }
 
         let mut categories: Vec<String> = DEFAULT_CATEGORIES
             .iter()
@@ -925,12 +1023,7 @@ impl VaultManager {
             Ok(())
         })?;
 
-        if let Ok(mut guard) = self.session.lock() {
-            *guard = Some(UnlockedSession {
-                dek,
-                last_activity: Instant::now(),
-            });
-        }
+        self.open_session(dek);
 
         self.logger.info(
             "vault",
@@ -1035,12 +1128,7 @@ impl VaultManager {
         let mut dek = Zeroizing::new([0u8; 32]);
         dek.copy_from_slice(&dek_vec);
 
-        if let Ok(mut guard) = self.session.lock() {
-            *guard = Some(UnlockedSession {
-                dek,
-                last_activity: Instant::now(),
-            });
-        }
+        self.open_session(dek);
         self.logger.info("vault", "Private Vault unlocked.");
         self.status()
     }
@@ -1076,6 +1164,7 @@ impl VaultManager {
                 Ok(())
             })
         })?;
+        self.db.settle();
         self.logger.info("vault", "The recovery key was replaced.");
         Ok(VaultInitResponse {
             recovery_key: key,
@@ -1308,12 +1397,7 @@ impl VaultManager {
         access_key: Option<&str>,
     ) -> NexusResult<VaultStatus> {
         let dek = self.unwrap_dek_with_credentials(email, password, pin, access_key)?;
-        if let Ok(mut guard) = self.session.lock() {
-            *guard = Some(UnlockedSession {
-                dek,
-                last_activity: Instant::now(),
-            });
-        }
+        self.open_session(dek);
         self.logger
             .info("vault", "Private Vault unlocked (method credentials).");
         self.status()
@@ -1492,12 +1576,7 @@ impl VaultManager {
         })?;
 
         // Keep the vault unlocked with the same DEK (migration is transparent).
-        if let Ok(mut guard) = self.session.lock() {
-            *guard = Some(UnlockedSession {
-                dek,
-                last_activity: Instant::now(),
-            });
-        }
+        self.open_session(dek);
         self.logger.info(
             "vault",
             &format!("Vault authentication method changed to '{}'.", m.as_str()),
@@ -1568,10 +1647,18 @@ impl VaultManager {
             .decode(nonce_b64)
             .map_err(|_| NexusError::Crypto("Corrupted DEK nonce".into()))?;
 
+        // The same wait as at the door: here one could try as many passwords as one liked.
+        let (_, wait) = self.throttle_status("master")?;
+        if wait > 0 {
+            return Err(NexusError::Auth(format!("Too many wrong attempts. Try again in {wait} seconds.")));
+        }
         let current_kek =
             Self::derive_kek(current_password.as_bytes(), &salt, m_cost, t_cost, p_cost)?;
-        let dek_vec =
-            Self::decrypt_aead(&current_kek, &wrapped, &nonce, b"nexus-vault-dek-master-v1")?;
+        let Ok(dek_vec) = Self::decrypt_aead(&current_kek, &wrapped, &nonce, b"nexus-vault-dek-master-v1") else {
+            self.throttle_record_failure("master")?;
+            return Err(NexusError::Auth("The password now is wrong.".into()));
+        };
+        self.throttle_reset("master")?;
 
         if dek_vec.len() != 32 {
             return Err(NexusError::Crypto("Invalid unwrapped DEK length".into()));
@@ -1581,12 +1668,13 @@ impl VaultManager {
 
         let mut new_salt = [0u8; 16];
         crate::os_rng().fill_bytes(&mut new_salt);
+        // With the costs it was made with: the recovery key is worked out with the same ones, and would not fit any more.
         let new_kek = Self::derive_kek(
             new_master_password.as_bytes(),
             &new_salt,
-            self.argon2_m_cost,
-            ARGON2_T_COST,
-            ARGON2_P_COST,
+            m_cost,
+            t_cost,
+            p_cost,
         )?;
         let (new_wrapped, new_nonce) =
             Self::encrypt_aead(&new_kek, dek.as_ref(), b"nexus-vault-dek-master-v1")?;
@@ -1599,31 +1687,20 @@ impl VaultManager {
                 SET salt_master_b64 = ?1,
                     wrapped_dek_master_b64 = ?2,
                     nonce_master_b64 = ?3,
-                    argon2_m_cost = ?4,
-                    argon2_t_cost = ?5,
-                    argon2_p_cost = ?6,
-                    updated_at = ?7
+                    updated_at = ?4
                 WHERE id = 1
                 "#,
                 params![
                     B64.encode(new_salt),
                     B64.encode(new_wrapped),
                     B64.encode(new_nonce),
-                    self.argon2_m_cost as i64,
-                    ARGON2_T_COST as i64,
-                    ARGON2_P_COST as i64,
                     now,
                 ],
             )?;
             Ok(())
         })?;
 
-        if let Ok(mut guard) = self.session.lock() {
-            *guard = Some(UnlockedSession {
-                dek,
-                last_activity: Instant::now(),
-            });
-        }
+        self.open_session(dek);
 
         self.logger.info(
             "vault",
@@ -1781,12 +1858,7 @@ impl VaultManager {
             Ok(())
         })?;
 
-        if let Ok(mut guard) = self.session.lock() {
-            *guard = Some(UnlockedSession {
-                dek,
-                last_activity: Instant::now(),
-            });
-        }
+        self.open_session(dek);
         self.logger.info(
             "vault",
             "Private Vault recovered successfully; auth method reset to 'password' and recovery credentials rotated.",
@@ -1805,25 +1877,13 @@ impl VaultManager {
                 "Category name must be between 1 and 48 characters.".into(),
             ));
         }
-        self.with_active_dek(|_| {
+        self.with_active_dek(|dek| {
             self.db.with_conn(|conn| {
-                let raw: String = conn.query_row(
-                    "SELECT custom_categories_json FROM vault_meta WHERE id = 1",
-                    [],
-                    |r| r.get(0),
-                )?;
-                let mut cats: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
-                if !cats.iter().any(|c| c.eq_ignore_ascii_case(trimmed))
-                    && !DEFAULT_CATEGORIES
-                        .iter()
-                        .any(|c| c.eq_ignore_ascii_case(trimmed))
-                {
+                let mut cats = Self::own_categories(conn, dek)?;
+                let known = |c: &str| c.eq_ignore_ascii_case(trimmed);
+                if !cats.iter().any(|c| known(c)) && !DEFAULT_CATEGORIES.iter().any(|c| known(c)) {
                     cats.push(trimmed.to_string());
-                    let updated = serde_json::to_string(&cats)?;
-                    conn.execute(
-                        "UPDATE vault_meta SET custom_categories_json = ?1, updated_at = ?2 WHERE id = 1",
-                        params![updated, Utc::now().to_rfc3339()],
-                    )?;
+                    Self::write_own_categories(conn, dek, &cats)?;
                 }
                 Ok(())
             })
@@ -1840,11 +1900,7 @@ impl VaultManager {
         let row = self.db.with_conn(|c| {
             Ok(c.query_row("SELECT category, ciphertext_b64, nonce_b64, updated_at FROM vault_items WHERE id = ?1", params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?))).optional()?)
         })?;
-        Ok(row.and_then(|(cat, ct, nonce, at)| {
-            let (ct, nonce) = (B64.decode(ct).ok()?, B64.decode(nonce).ok()?);
-            let pt = Self::decrypt_aead(dek, &ct, &nonce, format!("nexus-vault-item-v1:{id}:{cat}").as_bytes()).ok()?;
-            Some((serde_json::from_slice(&pt).ok()?, at))
-        }))
+        Ok(row.and_then(|(cat, ct, nonce, at)| Some((Self::open_payload(dek, id, &cat, &ct, &nonce)?, at))))
     }
 
     /// Everything that can be opened, by id.
@@ -1921,10 +1977,15 @@ impl VaultManager {
                 }
             }
 
-            let aad = format!("nexus-vault-item-v1:{}:{}", id, input.category.trim());
+            data.place = Some(Place { category: input.category.trim().to_string(), folder: folder.clone(), tags: input.tags.clone() });
             let serialized = Zeroizing::new(serde_json::to_vec(&data)?);
-            let (ciphertext, nonce) = Self::encrypt_aead(dek, &serialized, aad.as_bytes())?;
-            let tags_json = serde_json::to_string(&input.tags)?;
+            data.place = None;
+            let (ciphertext, nonce) = Self::encrypt_aead(dek, &serialized, Self::item_name(&id, SEALED).as_bytes())?;
+            if let Some(s) = self.session.lock().ok().as_mut().and_then(|g| g.as_mut())
+                && !s.folders.contains(&folder)
+            {
+                s.folders.push(folder.clone());
+            }
 
             let created_at = self.db.with_conn(|conn| {
                 let existing: Option<String> = conn
@@ -1951,10 +2012,10 @@ impl VaultManager {
                     "#,
                     params![
                         id,
-                        input.category.trim(),
-                        folder,
+                        SEALED,
+                        "",
                         if input.favorite { 1 } else { 0 },
-                        tags_json,
+                        "[]",
                         B64.encode(ciphertext),
                         B64.encode(nonce),
                         created,
@@ -2024,31 +2085,17 @@ impl VaultManager {
                 if favorites_only && !fav {
                     continue;
                 }
-                if let Some(c) = category {
-                    if !c.is_empty() && c != "All" && !cat.eq_ignore_ascii_case(c) {
-                        continue;
-                    }
-                }
-                if let Some(f) = folder {
-                    if !f.is_empty() && f != "All" && !fld.eq_ignore_ascii_case(f) {
-                        continue;
-                    }
-                }
-
                 // One damaged entry used to keep every other one locked away.
-                let aad = format!("nexus-vault-item-v1:{}:{}", id, cat);
-                let opened = B64
-                    .decode(ct_b64)
-                    .ok()
-                    .zip(B64.decode(nonce_b64).ok())
-                    .and_then(|(ct, nonce)| Self::decrypt_aead(dek, &ct, &nonce, aad.as_bytes()).ok())
-                    .and_then(|pt| serde_json::from_slice::<VaultSecretPayload>(&pt).ok());
-                let Some(data) = opened else {
+                let Some(mut data) = Self::open_payload(dek, &id, &cat, &ct_b64, &nonce_b64) else {
                     self.logger.warn("vault", &format!("The entry {id} is damaged and was left out."));
                     damaged += 1;
                     continue;
                 };
-                let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
+                let Place { category: cat, folder: fld, tags } = data.place.take().unwrap_or_else(|| Place { category: cat, folder: fld, tags: serde_json::from_str(&tags_json).unwrap_or_default() });
+                let other = |wanted: Option<&str>, has: &str| wanted.is_some_and(|w| !w.is_empty() && w != "All" && !has.eq_ignore_ascii_case(w));
+                if other(category, &cat) || other(folder, &fld) {
+                    continue;
+                }
 
                 if !q.is_empty() {
                     let haystack = format!(
@@ -2080,6 +2127,12 @@ impl VaultManager {
             }
             if all {
                 self.damaged.store(damaged, std::sync::atomic::Ordering::Relaxed);
+                let mut folders: Vec<String> = items.iter().map(|i| i.folder.clone()).collect();
+                folders.sort();
+                folders.dedup();
+                if let Some(s) = self.session.lock().ok().as_mut().and_then(|g| g.as_mut()) {
+                    s.folders = folders;
+                }
             }
             Ok(items)
         })
@@ -2094,7 +2147,9 @@ impl VaultManager {
                 }
                 Ok(())
             })
-        })
+        })?;
+        self.db.settle();
+        Ok(())
     }
 
     pub fn generate_password(opts: &PasswordGenOptions) -> NexusResult<GeneratedPassword> {
@@ -2208,26 +2263,22 @@ impl VaultManager {
         &self,
         backup_password: &str,
         output_path: &std::path::Path,
-    ) -> NexusResult<String> {
+    ) -> NexusResult<(String, usize)> {
         if backup_password.chars().count() < 10 {
             return Err(NexusError::Validation(
                 "The password of the copy needs at least 10 characters.".into(),
             ));
         }
         let items = self.list_items(None, None, None, false)?;
-        let custom_categories: Vec<String> = self.db.with_conn(|conn| {
-            let raw: String = conn.query_row(
-                "SELECT custom_categories_json FROM vault_meta WHERE id = 1",
-                [],
-                |r| r.get(0),
-            )?;
-            Ok(serde_json::from_str(&raw).unwrap_or_default())
-        })?;
+        let mut left_out = self.damaged.load(std::sync::atomic::Ordering::Relaxed);
+        let custom_categories = self.with_active_dek(|dek| self.db.with_conn(|c| Self::own_categories(c, dek)))?;
+        let (documents, lost) = self.copy_documents()?;
+        left_out += lost;
 
         let bundle = BackupPlaintextBundle {
             custom_categories,
             items,
-            documents: self.copy_documents()?,
+            documents,
         };
         let plaintext = Zeroizing::new(serde_json::to_vec(&bundle)?);
 
@@ -2257,18 +2308,31 @@ impl VaultManager {
         if let Some(parent) = output_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let serialized = serde_json::to_vec_pretty(&envelope)?;
-        std::fs::write(output_path, serialized)?;
+        // Beside its place first, and read back: a copy that was cut short must never stand where a good one is expected.
+        let beside = output_path.with_extension("nxvault.part");
+        let made = (|| {
+            {
+                let mut f = std::fs::File::create(&beside)?;
+                std::io::Write::write_all(&mut f, &serde_json::to_vec_pretty(&envelope)?)?;
+                f.sync_all()?;
+            }
+            let back = Self::open_copy(backup_password, &beside)?;
+            if back.items.len() != bundle.items.len() || back.documents.len() != bundle.documents.len() {
+                return Err(NexusError::Internal("The copy could not be read back whole. Try another disk.".into()));
+            }
+            std::fs::rename(&beside, output_path)?;
+            Ok(())
+        })();
+        if let Err(e) = made {
+            let _ = std::fs::remove_file(&beside);
+            return Err(e);
+        }
         self.logger
             .info("vault", "Encrypted Private Vault backup exported.");
-        Ok(output_path.to_string_lossy().into_owned())
+        Ok((output_path.to_string_lossy().into_owned(), left_out))
     }
 
-    pub fn restore_encrypted_backup(
-        &self,
-        backup_password: &str,
-        backup_path: &std::path::Path,
-    ) -> NexusResult<(usize, usize)> {
+    fn open_copy(backup_password: &str, backup_path: &std::path::Path) -> NexusResult<BackupPlaintextBundle> {
         let meta = std::fs::metadata(backup_path)?;
         if meta.len() > 1536 * 1024 * 1024 {
             return Err(NexusError::Validation(
@@ -2312,19 +2376,27 @@ impl VaultManager {
             envelope.argon2_t_cost,
             envelope.argon2_p_cost,
         )?;
-        let pt = Self::decrypt_aead(&kek, &ct, &nonce, b"NEXUS-VAULT-BACKUP-V1")?;
-        let bundle: BackupPlaintextBundle = serde_json::from_slice(&pt)?;
+        let pt = Self::decrypt_aead(&kek, &ct, &nonce, b"NEXUS-VAULT-BACKUP-V1")
+            .map_err(|_| NexusError::Auth("The password of the copy is wrong, or the file is damaged.".into()))?;
+        Ok(serde_json::from_slice(&pt)?)
+    }
+
+    pub fn restore_encrypted_backup(
+        &self,
+        backup_password: &str,
+        backup_path: &std::path::Path,
+    ) -> NexusResult<(usize, usize)> {
+        // Locked: said before the work.
+        self.with_active_dek(|_| Ok(()))?;
+        let bundle = Self::open_copy(backup_password, backup_path)?;
 
         for cat in &bundle.custom_categories {
             let _ = self.add_custom_category(cat);
         }
 
-        // An old copy must not undo a password changed since then.
-        let mine: HashMap<String, String> = self.db.with_conn(|conn| {
-            let mut stmt = conn.prepare("SELECT id, updated_at FROM vault_items")?;
-            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            Ok(rows.collect::<Result<_, _>>()?)
-        })?;
+        // An old copy must not undo a password changed since then. One that is damaged here does not count: the copy is
+        // what brings it back.
+        let mine: HashMap<String, String> = self.list_items(None, None, None, false)?.into_iter().map(|i| (i.id, i.updated_at)).collect();
         let (mut restored, mut kept) = (0usize, 0usize);
         for item in bundle.items {
             if mine.get(&item.id).is_some_and(|at| *at >= item.updated_at) {
@@ -2418,6 +2490,136 @@ pub(crate) mod tests {
 
     use super::*;
     use tempfile::tempdir;
+
+    fn placed(title: &str, folder: &str) -> VaultItemInput {
+        let mut e = entry(title, "https://x.example", "anna", "Segreta-1-lunga");
+        (e.folder, e.category, e.tags) = (folder.into(), "Cose di Marta".into(), vec!["etichettaprivata".into()]);
+        e
+    }
+    fn raw(db: &Database) -> Vec<u8> {
+        let p = db.path().to_path_buf();
+        let mut all = std::fs::read(&p).unwrap();
+        for end in ["-wal", "-shm"] {
+            all.extend(std::fs::read(format!("{}{end}", p.display())).unwrap_or_default());
+        }
+        all
+    }
+    fn holds(all: &[u8], what: &str) -> bool {
+        all.windows(what.len()).any(|w| w == what.as_bytes())
+    }
+
+    #[test]
+    fn where_an_entry_stands_is_sealed_too() {
+        let (_d, v) = test_vault(15);
+        v.initialize("Una-frase-lunga-1").unwrap();
+        v.add_custom_category("Cose di Marta").unwrap();
+        let a = v.upsert_item(placed("Clinica", "Avvocato Rossi")).unwrap();
+        assert_eq!((a.folder.as_str(), a.category.as_str(), a.data.place.is_none()), ("Avvocato Rossi", "Cose di Marta", true));
+        let one = v.list_items(None, Some("Cose di Marta"), Some("Avvocato Rossi"), false).unwrap();
+        assert_eq!((one.len(), one[0].tags.clone()), (1, vec!["etichettaprivata".to_string()]));
+        assert!(v.list_items(None, None, Some("Altro"), false).unwrap().is_empty());
+        let open = v.status().unwrap();
+        assert!(open.folders.contains(&"Avvocato Rossi".into()) && open.categories.contains(&"Cose di Marta".into()));
+        let shut = v.lock().unwrap();
+        assert!(!shut.folders.contains(&"Avvocato Rossi".into()) && !shut.categories.contains(&"Cose di Marta".into()));
+        let all = raw(&v.db);
+        for w in ["Avvocato", "Marta", "etichettaprivata", "Clinica", "Segreta-1"] {
+            assert!(!holds(&all, w), "{w} can be read without the password");
+        }
+    }
+
+    #[test]
+    fn entries_of_older_versions_are_sealed_when_it_is_opened() {
+        let (_d, v) = test_vault(15);
+        v.initialize("Una-frase-lunga-1").unwrap();
+        let a = v.upsert_item(placed("Posta", "Scuola")).unwrap();
+        // As 1.0.0.78 wrote it.
+        v.with_active_dek(|dek| {
+            let (mut d, _) = v.open_one(dek, &a.id)?.unwrap();
+            d.place = None;
+            let (ct, n) = VaultManager::encrypt_aead(dek, &serde_json::to_vec(&d)?, VaultManager::item_name(&a.id, "Cose di Marta").as_bytes())?;
+            v.db.with_conn(|c| {
+                c.execute("UPDATE vault_items SET category = 'Cose di Marta', folder = 'Avvocato Rossi', tags_json = '[\"etichettaprivata\"]', ciphertext_b64 = ?1, nonce_b64 = ?2", params![B64.encode(ct), B64.encode(n)])?;
+                c.execute("UPDATE vault_meta SET custom_categories_json = '[\"Cose di Marta\"]'", [])?;
+                Ok(())
+            })
+        }).unwrap();
+        v.db.settle();
+        assert!(holds(&raw(&v.db), "Avvocato"));
+        v.lock().unwrap();
+        v.unlock("Una-frase-lunga-1").unwrap();
+        let i = v.list_items(None, None, None, false).unwrap().remove(0);
+        assert_eq!((i.folder.as_str(), i.category.as_str(), i.tags.len(), i.updated_at.clone(), i.data.password.as_str()), ("Avvocato Rossi", "Cose di Marta", 1, a.updated_at, "Segreta-1-lunga"));
+        assert!(v.status().unwrap().categories.contains(&"Cose di Marta".into()));
+        v.db.settle();
+        let all = raw(&v.db);
+        assert!(!holds(&all, "Avvocato") && !holds(&all, "Marta") && !holds(&all, "etichettaprivata"));
+    }
+
+    #[test]
+    fn an_old_password_is_of_no_use_and_cannot_be_guessed_from_inside() {
+        let (d, v) = test_vault(15);
+        let key = v.initialize("Una-frase-lunga-1").unwrap().recovery_key;
+        let was: String = v.db.with_conn(|c| Ok(c.query_row("SELECT wrapped_dek_master_b64 FROM vault_meta", [], |r| r.get(0))?)).unwrap();
+        assert!(holds(&raw(&v.db), &was));
+        // A newer NEXUS may work with other costs: the recovery key has to go on working.
+        let mut newer = VaultManager::new_for_test(Database::open(&d.path().join("vault.db")).unwrap(), StructuredLogger::new(), 15);
+        newer.argon2_m_cost = 24_000;
+        newer.change_master_password("Una-frase-lunga-1", "Una-frase-nuova-2").unwrap();
+        v.db.settle();
+        assert!(!holds(&raw(&v.db), &was), "the key locked with the old password is still in the file");
+        v.lock().unwrap();
+        assert!(v.unlock("Una-frase-lunga-1").is_err());
+        v.recover_with_key(&key, "Una-frase-nuova-3").unwrap();
+        for _ in 0..3 {
+            assert!(v.change_master_password("sbagliata", "Una-frase-nuova-4").is_err());
+        }
+        let e = v.change_master_password("Una-frase-nuova-3", "Una-frase-nuova-4").unwrap_err().to_string();
+        assert!(e.contains("Too many wrong attempts"), "{e}");
+    }
+
+    #[test]
+    fn a_copy_is_whole_or_it_is_not_there() {
+        let (d, v) = test_vault(15);
+        v.initialize("Una-frase-lunga-1").unwrap();
+        let a = v.upsert_item(placed("Posta", "Scuola")).unwrap();
+        let b = v.upsert_item(placed("Banca", "Casa")).unwrap();
+        let file = d.path().join("copia.nxvault");
+        assert_eq!(v.export_encrypted_backup("Password-della-copia", &file).unwrap().1, 0);
+        let good = std::fs::read(&file).unwrap();
+        // It cannot be written: the good one stays, and nothing half done is left.
+        let beside = d.path().join("copia.nxvault.part");
+        std::fs::create_dir(&beside).unwrap();
+        assert!(v.export_encrypted_backup("Password-della-copia", &file).is_err());
+        assert_eq!(std::fs::read(&file).unwrap(), good);
+        std::fs::remove_dir(&beside).unwrap();
+        // What is damaged is told, and comes back from the copy.
+        v.db.with_conn(|c| Ok(c.execute("UPDATE vault_items SET ciphertext_b64 = 'AAAA' WHERE id = ?1", params![a.id])?)).unwrap();
+        let second = d.path().join("seconda.nxvault");
+        assert_eq!(v.export_encrypted_backup("Password-della-copia", &second).unwrap().1, 1);
+        assert!(v.restore_encrypted_backup("un'altra-password", &file).unwrap_err().to_string().contains("password of the copy"));
+        assert_eq!(v.restore_encrypted_backup("Password-della-copia", &file).unwrap(), (1, 1));
+        let mut back: Vec<_> = v.list_items(None, None, None, false).unwrap().into_iter().map(|i| (i.data.title, i.folder)).collect();
+        back.sort();
+        assert_eq!(back, [("Banca".to_string(), "Casa".to_string()), ("Posta".into(), "Scuola".into())]);
+        assert_eq!(v.status().unwrap().damaged_count, 0);
+        v.delete_item(&b.id).unwrap();
+        v.lock().unwrap();
+        assert!(matches!(v.restore_encrypted_backup("Password-della-copia", &file), Err(NexusError::VaultLocked)));
+    }
+
+    #[test]
+    fn it_shuts_itself_also_when_nobody_asks() {
+        let (_d, v) = test_vault(15);
+        v.initialize("Una-frase-lunga-1").unwrap();
+        let Some(long_ago) = Instant::now().checked_sub(Duration::from_secs(16 * 60)) else { return };
+        v.session.lock().unwrap().as_mut().unwrap().last_activity = long_ago;
+        let end = Instant::now() + Duration::from_secs(12);
+        while v.session.lock().unwrap().is_some() && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert!(v.session.lock().unwrap().is_none(), "the key is still in memory");
+    }
 
     #[test]
     fn vault_full_lifecycle_tamper_and_recovery() {

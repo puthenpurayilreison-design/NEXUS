@@ -1,15 +1,21 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 26 dicembre 2026: l'ultima versione è la 1.0.0.78, consegnata se è nella pagina Releases. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 26 dicembre 2026: l'ultima versione è la 1.0.0.79, consegnata se è nella pagina Releases. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** nessuno, se la 1.0.0.78 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.78, branch `claude-1.0.0.78`.
+- **Adesso:** nessuno, se la 1.0.0.79 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.79, branch `claude-1.0.0.79`.
 
 ## Dove siamo
+
+- **1.0.0.79 (Claude), branch `claude-1.0.0.79`, parte dalla 1.0.0.78.** Richieste di Reison: qualità invece di funzioni, Vault e Media Downloader per primi; goccia di vetro anche da ferma; via la luce del mouse; barra laterale e cursori senza difetti. **Il registro dei difetti e i prossimi passi stanno in `documentation/QUALITY.md`: si aggiorna a ogni versione.**
+  - Vault: ogni sessione nasce in `open_session`; categoria, cartella ed etichette stanno nel contenuto cifrato (`Place`), le colonne dicono `sealed`. Dopo una cancellazione si chiama `db.settle()`.
+  - Goccia: `data-chosen` sulla barra e `data-drop` sul bottone scelto. Nella barra laterale niente lente, niente allungamento, niente rimbalzo: le righe si toccano e tra i gruppi c'è vuoto.
+  - **Nella demo `?theme=` non fa niente:** per un tema si usa `wear` di `qa/lib.mjs`, che controlla.
+  - Siti veri: `qa/sites.mjs` con `.github/workflows/sites.yml`; il risultato è nelle annotazioni. Non ferma una versione.
 
 - **1.0.0.78 (Claude), branch `claude-1.0.0.78`, parte dalla 1.0.0.77.** Richieste di Reison: bottoni tutti di vetro, luce piccola che segue il mouse, Living Art che non abbaglia, isola e Vault più vivi, Cleaner che parte da un bottone.
   - `utils/pointerLight.ts` fa tutto quello che risponde alla mano e scrive `data-g` su ogni bottone; il vetro è una sola ombra in `styles/buttons.css`, niente sfocature. Un bottone con un'ombra sua che indica "scelto" usa `aria-checked/selected/pressed` e la tiene.

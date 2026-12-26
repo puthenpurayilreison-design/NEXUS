@@ -2351,8 +2351,8 @@ impl NexusEngine {
                         chrono::Local::now().format("%Y%m%d_%H%M%S")
                     ))
                 };
-                let path_str = self.vault.export_encrypted_backup(pw, &out_path)?;
-                Ok(json!({ "backup_path": path_str }))
+                let (path_str, left_out) = self.vault.export_encrypted_backup(pw, &out_path)?;
+                Ok(json!({ "backup_path": path_str, "left_out": left_out }))
             }
             "vault_restore_backup" => {
                 let pw = args

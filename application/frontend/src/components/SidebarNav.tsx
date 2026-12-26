@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Unlock } from 'lucide-react';
 import { ModuleId } from '../types/nexus';
 
@@ -77,6 +77,10 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
     return () => ro.disconnect();
   }, [place, items, groups, moreOpen]);
 
+  // Read ahead only where the hand stops: passing over the list used to load every page of it, and the pointer stumbled.
+  const rest = useRef(0);
+  const rests = (id: ModuleId) => { window.clearTimeout(rest.current); rest.current = window.setTimeout(() => onPreload(id), 110); };
+  useEffect(() => () => window.clearTimeout(rest.current), []);
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const rows = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button')).filter((b) => !b.closest('[inert]'));
@@ -103,7 +107,8 @@ export const SidebarNav: React.FC<Props> = React.memo(({ items, groups, pendingM
         aria-current={pendingModule === item.id ? 'page' : undefined}
         aria-label={railed ? item.label : undefined}
         title={railed ? item.label : undefined}
-        onPointerEnter={() => onPreload(item.id)}
+        onPointerEnter={() => rests(item.id)}
+        onPointerLeave={() => window.clearTimeout(rest.current)}
         onFocus={() => onPreload(item.id)}
         onClick={(e) => {
           if (e.detail > 0) e.currentTarget.blur();

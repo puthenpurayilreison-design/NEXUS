@@ -1,6 +1,6 @@
 /* ==========================================================================
    Glassmorphism. Colours and blur: src/theme/themeRegistry.ts, "glassmorphism".
-   Here: the lights behind the glass, its edge, and how it answers the pointer.
+   Here: the lights behind the glass, and its edge.
    ========================================================================== */
 
 /* ---- lights behind the glass (GlassLights.tsx) ---- */
@@ -32,7 +32,6 @@ html[data-user-motion-off='true'] .gl-lights i { transition: none; }
   --gl-edge-hi: rgba(255, 255, 255, 0.5);
   --gl-edge-lo: rgba(255, 255, 255, 0.05);
   --gl-edge-end: rgba(255, 255, 255, 0.2);
-  --gl-spot: rgba(214, 232, 255, 0.7);
 }
 [data-nexus-theme='glassmorphism'][data-theme='light'] {
   --gl-a: rgba(120, 130, 255, 0.36);
@@ -41,16 +40,12 @@ html[data-user-motion-off='true'] .gl-lights i { transition: none; }
   --gl-edge-hi: #ffffff;
   --gl-edge-lo: rgba(255, 255, 255, 0.3);
   --gl-edge-end: rgba(255, 255, 255, 0.85);
-  --gl-spot: color-mix(in srgb, var(--nexus-accent) 70%, #ffffff);
 }
 
 /* Accent text sits on tinted glass here: a lighter step keeps it readable. */
 [data-nexus-theme='glassmorphism'][data-theme='dark'] { --nexus-accent-ink: color-mix(in srgb, var(--nexus-accent) 58%, #ffffff) !important; }
 
-/* ---- the edge: bright where the light comes from, and under the pointer ---- */
-/* Not inherited: otherwise everything in the card is worked out again at every movement of the hand. */
-@property --lit-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@property --lit-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
+/* ---- the edge: bright where the light comes from ---- */
 :where(.nexus-card-standard, .nexus-floating-surface) { position: relative; }
 [data-nexus-theme='glassmorphism'] :is(.nx-card, .hw-card, .nexus-card-standard, .nexus-floating-surface, .md-stage)::after {
   content: '';
@@ -65,16 +60,6 @@ html[data-user-motion-off='true'] .gl-lights i { transition: none; }
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-[data-nexus-theme='glassmorphism'] :is(.nx-card, .hw-card, .nexus-card-standard, .nexus-floating-surface, .md-stage)[data-lit]::after {
-  --lit-x: inherit;
-  --lit-y: inherit;
-  /* A sheet of its own while it changes: what is written in the card is not drawn again with it. */
-  will-change: transform;
-  background:
-    radial-gradient(110px circle at var(--lit-x) var(--lit-y), var(--gl-spot), transparent 70%),
-    linear-gradient(150deg, var(--gl-edge-hi), var(--gl-edge-lo) 26%, transparent 62%, var(--gl-edge-end));
-}
-html[data-user-motion-off='true'] [data-lit]::after { background: linear-gradient(150deg, var(--gl-edge-hi), var(--gl-edge-lo) 26%, transparent 62%, var(--gl-edge-end)); }
 
 /* The stage of Media Downloader uses ::after for its grain: here it is the edge instead. */
 [data-nexus-theme='glassmorphism'] .md-stage::after { opacity: 1; background-size: auto; }

@@ -1,0 +1,43 @@
+# The real sites of the Media Downloader (qa/sites.mjs). By hand, and when the test itself changes: sites change on their own,
+# so a red one here never stops a release.
+name: sites
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude-*", "arena/**", "antigravity-*"]
+    paths: ["qa/sites.mjs", ".github/workflows/sites.yml"]
+permissions:
+  contents: read
+jobs:
+  sites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: bash scripts/ci/apt.sh ffmpeg
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            application/backend/target
+          key: rust-${{ hashFiles('application/backend/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-${{ hashFiles('application/backend/Cargo.lock') }}-
+      - run: cargo build -p nexus-host
+        working-directory: application/backend
+      - name: one video and one sound from every site
+        shell: bash
+        env:
+          NEXUS_PORT: "4173"
+          NEXUS_HEADLESS: "1"
+          BASE: http://127.0.0.1:4173
+          OUT: ${{ runner.temp }}/sites
+        run: |
+          export NEXUS_DATA_DIR="$RUNNER_TEMP/data" NEXUS_WEB_DIR="$PWD/application/frontend/web-bundle"; mkdir -p "$NEXUS_DATA_DIR"
+          application/backend/target/debug/nexus-host > "$RUNNER_TEMP/host.log" 2>&1 &
+          for i in $(seq 60); do curl -s http://127.0.0.1:4173/api/health > /dev/null && break; sleep 0.5; done
+          EC=0; (cd qa && node sites.mjs) > "$RUNNER_TEMP/said.txt" 2>&1 || EC=$?; cat "$RUNNER_TEMP/said.txt"
+          echo "::notice title=real sites::$(tail -n 12 "$RUNNER_TEMP/said.txt" | sed -e 's/%/%25/g' -e 's/$/%0A/' | tr -d '\n' | head -c 6000)"
+          exit "$EC"

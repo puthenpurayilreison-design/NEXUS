@@ -1,7 +1,7 @@
 // The drop of glass on every bar and every slider of NEXUS, picture by picture: it is one piece with what is chosen, it
 // never stops half way, never jumps, and is gone when it has arrived.
 //   node sliders.mjs [theme] [mode]     on the demo
-import { everyDrop, launch, BASE, MODULES, soon } from './lib.mjs';
+import { wear, everyDrop, launch, BASE, MODULES, soon } from './lib.mjs';
 const theme = process.argv[2] ?? 'glassmorphism', mode = process.argv[3] ?? 'dark', gold = theme === 'gold';
 let good = 0, bad = 0; const said = new Set(); const ok = (c, m, x = '') => { if (c) { good += 1; return; } bad += 1; const k = `${m} ${x}`; if (!said.has(k)) { said.add(k); console.log('  FAIL', m, x); } };
 const b = await launch(), p = await (await b.newContext({ viewport: { width: 1500, height: 900 } })).newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.message));
@@ -9,8 +9,8 @@ await p.addInitScript(() => { localStorage.setItem('nexus.livingart.v1', '{"enab
   // Every picture of a movement is written down: where the pill is, where the drop is.
   window.__watch = (s, ms = 6000) => new Promise((done) => { const out = [], pill = s.querySelector('.liquid-active-pill'), drop = s.querySelector('.seg-drop'), t0 = performance.now(); let calm = 0, moved = false; const step = () => { const a = pill.getBoundingClientRect(), d = drop?.getBoundingClientRect(), on = s.hasAttribute('data-moving'); moved ||= on; const o = s.getBoundingClientRect(); out.push({ l: o.x, r: o.right, x: a.x, w: a.width, y: a.y, h: a.height, on, dx: d?.x, dw: d?.width, dy: d?.y, dh: d?.height, f: drop ? getComputedStyle(drop).backdropFilter : '' }); calm = on ? 0 : calm + 1; if ((moved && calm > 14) || (!moved && calm > 40) || performance.now() - t0 > ms) done(out); else requestAnimationFrame(step); }; requestAnimationFrame(step); });
 });
-await p.goto(`${BASE}/?theme=${theme}&mode=${mode}#home`); await p.waitForTimeout(2500);
-const where = (s) => s.evaluate((e) => { const c = e.querySelector('[role="tab"][aria-selected="true"]')?.getBoundingClientRect(), a = e.querySelector('.liquid-active-pill').getBoundingClientRect(), d = e.querySelector('.seg-drop'); return { off: c ? Math.max(Math.abs(c.x - a.x), Math.abs(c.width - a.width), Math.abs(c.y - a.y)) : 0, on: e.hasAttribute('data-moving'), seen: d ? Number(getComputedStyle(d).opacity) : 0, v: e.querySelector('[role="tab"][aria-selected="true"]')?.textContent }; });
+await p.goto(`${BASE}/#home`); await p.waitForTimeout(2500); await wear(p, theme, mode);
+const where = (s) => s.evaluate((e) => { const c = e.querySelector('[role="tab"][aria-selected="true"]')?.getBoundingClientRect(), a = e.querySelector('.liquid-active-pill').getBoundingClientRect(), d = e.querySelector('.seg-drop'); return { off: c ? Math.max(Math.abs(c.x - a.x), Math.abs(c.width - a.width), Math.abs(c.y - a.y)) : 0, on: e.hasAttribute('data-moving'), still: !d, seen: d ? Number(getComputedStyle(d).opacity) : 0, rim: d ? Math.max(Math.abs(d.getBoundingClientRect().x + 3 - a.x), Math.abs(d.getBoundingClientRect().width - 6 - a.width)) : 0, v: e.querySelector('[role="tab"][aria-selected="true"]')?.textContent }; });
 /** What must be true of every single picture. */
 const whole = (name, f, box) => {
   const on = f.filter((x) => x.on), itself = /Liquid glass|Animations/.test(name);
@@ -20,7 +20,7 @@ const whole = (name, f, box) => {
 };
 const bar = async (s, name) => {
   await s.scrollIntoViewIfNeeded().catch(() => {}); const tabs = s.locator('[role="tab"]:not([disabled])'), n = await tabs.count(); if (n < 2 || !(await s.isVisible())) return false;
-  const rest = async (what) => { let w; ok(await soon(async () => { w = await where(s); return w.off < 1.2 && !w.on && w.seen < 0.02; }, 9000), `${what}: it lies exactly on the word, and the glass is gone`, `${name} ${JSON.stringify(w)}`); return w; };
+  const rest = async (what) => { let w; ok(await soon(async () => { w = await where(s); return w.off < 1.2 && !w.on && (w.v === undefined || gold || w.still || (w.seen > 0.98 && w.rim < 1.6)); }, 9000), `${what}: it lies exactly on the word, and is still a drop of glass`, `${name} ${JSON.stringify(w)}`); return w; };
   await rest('at first'); const box = await s.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, right: r.right, y: r.y, h: r.height }; });
   // 1. a click on the last one, then on the first
   for (const i of [n - 1, 0]) { const h = await s.elementHandle(); if (!(await tabs.nth(i).isVisible().catch(() => false))) continue; const film = h.evaluate((e) => window.__watch(e)); await tabs.nth(i).click({ timeout: 4000 }).catch(() => {}); const f = await film.catch(() => null); if (!f || !(await s.count()) || !(await s.isVisible())) return true; whole(name, f, box);

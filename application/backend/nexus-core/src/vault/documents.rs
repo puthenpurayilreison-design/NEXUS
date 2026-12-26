@@ -446,6 +446,7 @@ impl VaultManager {
                 Ok(count)
             })
         })
+        .inspect(|_| self.db.settle())
     }
 
     pub fn tie_document(&self, id: &str, count_id: Option<String>) -> NexusResult<Document> {
@@ -540,9 +541,10 @@ impl VaultManager {
         Ok(out)
     }
 
-    pub(super) fn copy_documents(&self) -> NexusResult<Vec<DocumentCopy>> {
+    /// Also gives how much is damaged and is not in it.
+    pub(super) fn copy_documents(&self) -> NexusResult<(Vec<DocumentCopy>, usize)> {
         use base64::Engine;
-        let (all, _) = self.list_documents()?;
+        let (all, mut lost) = self.list_documents()?;
         // A copy that is too large to be read back would be worse than none.
         if all
             .iter()
@@ -555,21 +557,24 @@ impl VaultManager {
                 "The pictures of the documents are more than 750 MB: too much for one copy. Export some documents and delete them, then try again.",
             ));
         }
-        all.into_iter()
-            .map(|document| {
-                let pages_b64 = document
-                    .pages
-                    .iter()
-                    .map(|p| {
-                        Ok(super::B64.encode(&*self.document_page(&document.id, &p.id, false)?.1))
-                    })
-                    .collect::<NexusResult<_>>()?;
-                Ok(DocumentCopy {
-                    document,
-                    pages_b64,
-                })
-            })
-            .collect()
+        let mut out = Vec::with_capacity(all.len());
+        for mut document in all {
+            // One page that is damaged used to keep the whole vault from being copied.
+            let (mut pages, mut pages_b64) = (vec![], vec![]);
+            for p in std::mem::take(&mut document.pages) {
+                match self.document_page(&document.id, &p.id, false) {
+                    Ok((_, bytes)) => {
+                        pages_b64.push(super::B64.encode(&*bytes));
+                        pages.push(p);
+                    }
+                    Err(NexusError::VaultLocked) => return Err(NexusError::VaultLocked),
+                    Err(_) => lost += 1,
+                }
+            }
+            document.pages = pages;
+            out.push(DocumentCopy { document, pages_b64 });
+        }
+        Ok((out, lost))
     }
 
     /// Brings documents back. One that was changed after the copy stays as it is.

@@ -4,7 +4,38 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.78 (attuale)
+## 1.0.0.79 (attuale)
+
+Niente giochi nuovi: il Vault protegge di più, un download è finito solo se il file si apre, e il vetro non ha più difetti sotto la mano.
+
+### Vetro, cursori e barra laterale
+
+- **La goccia di vetro resta anche da ferma**, su ogni barra e su ogni bottone scelto: prima si vedeva solo mentre si muoveva.
+- **Via la luce che seguiva il mouse.** Resta la lente sul bottone premuto.
+- **Barra laterale:** la goccia va dritta alla voce, sempre della stessa misura, senza finire negli spazi tra i gruppi. Niente più lente storta che piegava le icone e le righe vicine. Passarci sopra col mouse non carica più tutte le pagine.
+- **Cursori:** la goccia sta sotto il dito dal primo istante e la maniglia non torna più indietro.
+
+### Media Downloader
+
+- **Un download diretto è «completato» solo se dentro c'è un video o un suono.** Prima bastava che arrivasse qualcosa: una pagina con il nome di un film passava per buona. Ora lo dice, e il file sbagliato non resta.
+
+### Private Vault
+
+- **Categorie, cartelle ed etichette sono cifrate** come il resto. Le voci che hai già si sistemano da sole alla prima apertura.
+- **Si blocca davvero allo scadere del tempo**, anche se nessuno tocca NEXUS: prima la chiave restava in memoria fino al comando dopo.
+- **Quello che cancelli viene sovrascritto** nel database, e anche il suo diario viene svuotato.
+- **Ogni copia viene riletta e confrontata** prima di dire che è fatta. Una voce o una pagina rovinata non ferma più tutta la copia: viene detto cosa manca.
+- **Il ripristino recupera le voci rovinate qui**, se nella copia sono sane.
+- Cambiare la password principale ha gli stessi freni ai tentativi dello sblocco.
+
+### Prove
+
+- Motore: prove nuove per tutto quello che sta in «Private Vault» e per i file che non si aprono.
+- **Corretto un errore delle prove:** `sliders` credeva di girare in più temi e vedeva sempre Glassmorphism scuro. Ora mette davvero il tema e si ferma se non c'è.
+- `sites` prova i siti veri da GitHub e dice quali funzionano e quali rifiutano quel computer.
+- Nuovo registro dei difetti, dei limiti e dei prossimi passi: [`documentation/QUALITY.md`](documentation/QUALITY.md).
+
+## 1.0.0.78
 
 Ogni bottone è di vetro, la luce segue la mano, e il Vault risponde a ogni tasto.
 

@@ -185,6 +185,19 @@ struct FileFacts {
     duration_secs: Option<u64>,
 }
 
+/// Whether there is a picture or a sound in it. Without ffprobe, or for a file of another kind, nothing can be said against it.
+async fn plays(path: &Path) -> bool {
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if !is_video_ext(&ext) && !matches!(ext.as_str(), "mp3" | "m4a" | "aac" | "wav" | "flac" | "ogg" | "opus") {
+        return true;
+    }
+    let path = path.to_path_buf();
+    match tokio::task::spawn_blocking(move || FileFacts::read(&path)).await {
+        Ok(Some(f)) => f.has_picture || f.audio_codec.is_some(),
+        _ => true,
+    }
+}
+
 impl FileFacts {
     fn read(path: &Path) -> Option<Self> {
         let ffprobe = ConverterManager::find_binary("ffprobe")?;
@@ -1671,6 +1684,17 @@ impl MediaDownloaderManager {
             ));
         }
 
+        // A plain link can answer with something that only has the name of a film.
+        if !plays(&file).await {
+            let _ = self.downloader.discard(&dl.id);
+            if extract_to.is_some() {
+                remove_staging(&staging);
+            }
+            return Err(JobError::Failed(
+                "What arrived is not a video or a sound that can be played. Try again, or open the link in the browser to see what is there.".into(),
+            ));
+        }
+
         let Some(target) = extract_to else {
             return Ok(file);
         };
@@ -2129,6 +2153,24 @@ mod tests {
             FileFacts::from_json(&serde_json::json!({})).describe(),
             None
         );
+    }
+
+    #[tokio::test]
+    async fn a_file_with_only_the_name_of_a_film_does_not_play() {
+        let Some(ffmpeg) = ConverterManager::find_binary("ffmpeg").filter(|_| ConverterManager::find_binary("ffprobe").is_some()) else { return };
+        let dir = tempfile::tempdir().unwrap();
+        let (fake, film, song, other) = (dir.path().join("a.mp4"), dir.path().join("b.mp4"), dir.path().join("c.mp3"), dir.path().join("d.zip"));
+        std::fs::write(&fake, b"<!doctype html><title>Sign in</title>").unwrap();
+        std::fs::write(&other, b"not a film, and nobody said so").unwrap();
+        for (from, to) in [("testsrc=d=1:s=64x64", &film), ("sine=d=1", &song)] {
+            assert!(crate::std_cmd_no_window(&ffmpeg).args(["-v", "error", "-f", "lavfi", "-i", from]).arg(to).status().unwrap().success());
+        }
+        assert!(!plays(&fake).await);
+        assert!(plays(&film).await && plays(&song).await && plays(&other).await);
+        // The end of the film is missing: its index was there.
+        let whole = std::fs::read(&film).unwrap();
+        std::fs::write(&film, &whole[..whole.len() / 2]).unwrap();
+        assert!(!plays(&film).await);
     }
 
     #[test]

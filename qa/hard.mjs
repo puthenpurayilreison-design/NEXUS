@@ -1,7 +1,7 @@
 // Every page with data that is right but awkward: very long names without a space, letters that go from right to left, emoji, enormous
 // numbers, empty texts. The answers of the engine are bent on their way to the page: nothing may stick out, cover its neighbour or break.
 //   BASE=http://127.0.0.1:4175 node hard.mjs [long|rtl|empty|big] [theme-mode] [WxH] [page,page]      pictures in ./hard/
-import fs from 'fs'; import { launch, MODULES, BASE, setTheme, bendData } from './lib.mjs';
+import fs from 'fs'; import { launch, MODULES, BASE, setTheme, wear, bendData } from './lib.mjs';
 const [kind = 'long', tm = 'nexus-dark', size = '1280x800', which = MODULES.join()] = process.argv.slice(2); const [theme, mode] = tm.split('-'); const [W, H] = size.split('x').map(Number); fs.mkdirSync('hard', { recursive: true });
 await setTheme(theme, mode); const b = await launch(); const c = await b.newContext({ viewport: { width: W, height: H }, reducedMotion: 'reduce', /* the computer of who uses it */ locale: 'it-IT', timezoneId: 'Europe/Rome' }); const p = await c.newPage(); const errs = []; let bad = 0; const say = (m, w) => { bad += 1; console.log(`  FAIL ${kind} ${tm} ${size} ${m}: ${w}`); };
 p.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
@@ -40,8 +40,9 @@ const look = () => p.evaluate(() => {
     const hit = (px) => { if (!shown(e, px, r.top + r.height / 2)) return true; const o = document.elementFromPoint(px, r.top + r.height / 2); return !o || stuck(o) || o === e || e.contains(o) || o.contains(e) || o.closest('label')?.contains(e); }; const over = [r.left + 6, r.left + r.width / 2, r.right - 6].filter((px) => !hit(px)); if (over.length) { const o = document.elementFromPoint(over[0], r.top + r.height / 2); out.push(`covered ${id(e)} by ${id(o)}`); } }
   return [...new Set(out)].slice(0, 8);
 });
+await p.goto(`${BASE}/#home`); await p.waitForTimeout(1500); await wear(p, theme, mode);
 for (const m of which.split(',')) {
-  errs.length = 0; await p.goto(`${BASE}/?theme=${theme}&mode=${mode}&hard=${kind}#${m}`); await p.waitForTimeout(1500); await p.screenshot({ path: `hard/${kind}-${tm}-${W}-${m}.png` }).catch(() => {});
+  errs.length = 0; await p.goto(`${BASE}/?hard=${kind}#${m}`); await p.waitForTimeout(1500); await p.screenshot({ path: `hard/${kind}-${tm}-${W}-${m}.png` }).catch(() => {});
   const wrong = new Set(await look()); // and the same further down, wherever the page scrolls
   for (let i = 0; i < 6; i += 1) { const more = await p.evaluate(() => { const all = [document.querySelector('main'), ...document.querySelectorAll('main, main *')].filter((e) => e && e.scrollHeight > e.clientHeight + 40 && e.clientHeight > 200 && /auto|scroll/.test(getComputedStyle(e).overflowY)); const e = all.sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0] ?? document.scrollingElement; const was = e.scrollTop; e.scrollTop += Math.max(200, e.clientHeight - 140); return e.scrollTop > was + 4; }); if (!more) break; await p.waitForTimeout(350); if (i < 2) await p.screenshot({ path: `hard/${kind}-${tm}-${W}-${m}-${i + 2}.png` }).catch(() => {}); for (const w of await look()) wrong.add(w); }
   for (const w of wrong) say(m, w); for (const e of new Set(errs)) say(m, `error ${e}`);
@@ -49,7 +50,7 @@ for (const m of which.split(',')) {
   // Every part of the page: the switches at the top, the sections of Settings, the kinds of QR.
   const tabs = 'main :is([role="tab"], [role="tablist"] button, .st-nav button, .qr-kinds button, .pd-tabs button, .nx-seg button)'; const all = await p.locator(tabs).count();
   for (let i = 0; i < Math.min(all, 18); i += 1) {
-    errs.length = 0; await p.goto(`${BASE}/?theme=${theme}&mode=${mode}&hard=${kind}&tab=${i}#${m}`); await p.waitForTimeout(1200); const t = p.locator(tabs).nth(i); if (!(await t.count()) || !(await t.isVisible()) || (await t.isDisabled())) continue; const n = (await t.innerText()).trim() || (await t.getAttribute('aria-label')) || `part ${i}`;
+    errs.length = 0; await p.goto(`${BASE}/?hard=${kind}&tab=${i}#${m}`); await p.waitForTimeout(1200); const t = p.locator(tabs).nth(i); if (!(await t.count()) || !(await t.isVisible()) || (await t.isDisabled())) continue; const n = (await t.innerText()).trim() || (await t.getAttribute('aria-label')) || `part ${i}`;
     let why = ''; if (!(await t.click({ timeout: 8000 }).then(() => true, (e) => { why = String(e).match(/(<[^>]{0,120}>)?[^\n]{0,60}intercepts pointer events|not stable|outside of the viewport|not visible|not enabled/)?.[0] ?? ''; return false; }))) { say(m, `the part "${n.split('\n')[0].slice(0, 20)}" cannot be pressed ${why}`); continue; }
     await p.waitForTimeout(700); await p.screenshot({ path: `hard/${kind}-${tm}-${W}-${m}-tab${i}.png` }).catch(() => {}); for (const w of await look()) say(`${m} › ${n.split('\n')[0].slice(0, 20)}`, w); for (const e of new Set(errs)) say(`${m} › ${n}`, `error ${e}`);
     const more = await p.evaluate(() => { const e = [document.querySelector('main'), ...document.querySelectorAll('main *')].filter((x) => x && x.scrollHeight > x.clientHeight + 40 && x.clientHeight > 200 && /auto|scroll/.test(getComputedStyle(x).overflowY)).sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0]; if (!e) return false; e.scrollTop += e.clientHeight - 140; return true; });

@@ -142,9 +142,11 @@ export const Sheets: React.FC<{
         onClose();
         onKey(r.recovery_key);
       } else if (s === 'copy') {
-        const r = await nexusRpc<{ backup_path: string }>('vault_export_backup', { backup_password: b });
+        const r = await nexusRpc<{ backup_path: string; left_out?: number }>('vault_export_backup', { backup_password: b });
         if (!(await saveOutputFile(r.backup_path, r.backup_path.split(/[\\/]/).pop()))) throw new Error('The copy was made, but it could not be saved from this window.');
-        notify('The copy is saved. Put it on another disk or a USB stick.', 'success');
+        const out = r.left_out ?? 0;
+        if (out) notify(`The copy is saved without ${out === 1 ? 'one thing that is' : `${out} things that are`} damaged here. Keep your older copies: they may still have ${out === 1 ? 'it' : 'them'}.`, 'error');
+        else notify('The copy is saved and was read back whole. Put it on another disk or a USB stick.', 'success');
         onClose();
       } else if (s === 'restore' && file) {
         const staged = await stageWorkspaceFile(file);

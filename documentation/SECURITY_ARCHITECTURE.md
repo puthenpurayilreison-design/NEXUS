@@ -1,12 +1,12 @@
 # NEXUS Security & Cryptographic Architecture
 
-Up to date with **1.0.0.73**.
+Up to date with **1.0.0.79**.
 
 ## 1. Core Security Principles
 
 1. **Standard, Audited Primitives Only:** NEXUS never invents custom ciphers or ad-hoc hashing schemes. All cryptographic operations use audited RustCrypto crates (`argon2`, `chacha20poly1305`, `rand::rngs::OsRng`, `sha2`, `subtle`, `zeroize`).
-2. **Zero Plaintext Secrets at Rest:** Neither the Master Password, the Emergency Recovery Key, nor any Vault item payload (`title`, `username`, `email`, `password`, `url`, `notes`, `custom_fields`) is ever written in plaintext to SQLite or log files.
-3. **Explicit Memory Zeroization:** Master Keys, Recovery Keys, and the unlocked 256-bit Data Encryption Key (DEK) are wrapped in `Zeroizing<[u8; 32]>` and wiped from RAM immediately upon Vault lock, inactivity timeout, or drop.
+2. **Zero Plaintext Secrets at Rest:** Neither the Master Password, the Emergency Recovery Key, nor any Vault item payload (`title`, `username`, `email`, `password`, `url`, `notes`, `custom_fields`, and since 1.0.0.79 the category, the folder and the tags) is ever written in plaintext to SQLite or log files.
+3. **Explicit Memory Zeroization:** Master Keys, Recovery Keys, and the unlocked 256-bit Data Encryption Key (DEK) are wrapped in `Zeroizing<[u8; 32]>` and wiped from RAM immediately upon Vault lock, inactivity timeout, or drop. This covers the keys, not everything: while the Vault is open, the entries on the screen are also in the memory of the page.
 4. **Honest Security Posture:** NEXUS does not claim external third-party security certifications that have not been formally obtained.
 
 ---
@@ -36,14 +36,14 @@ NEXUS implements a two-tier **Envelope Encryption** architecture so users can ro
 - If a user loses **both** their Master Password and their Emergency Recovery Key, the 256-bit DEK cannot be recovered—there is no backdoor, telemetry server, or master key escrow.
 
 ### Encrypted `.nxvault` Backups
-- Exporting a backup encrypts the full Vault snapshot with an independent Argon2id + XChaCha20-Poly1305 envelope keyed by a user-chosen backup password (`version: 1`, `magic: "NEXUS_VAULT_BACKUP"`), allowing safe archival or migration across machines.
+- Exporting a backup encrypts the full Vault snapshot with an independent Argon2id + XChaCha20-Poly1305 envelope keyed by a user-chosen backup password (`version: 1`, `magic: "NEXUS-VAULT-BACKUP-V1"`), allowing safe archival or migration across machines.
 
 ---
 
 ## 3. Application-Wide Security Controls
 
 - **Clipboard Hygiene:** Copying a sensitive Vault field starts a visible countdown timer in the top command bar (configurable `5–300s`, default `25s`) that automatically overwrites the system clipboard when it expires or when clicked immediately.
-- **Auto-Lock on Inactivity:** Every Vault operation updates the last-activity timestamp; once `vault_auto_lock_minutes` elapses, `VaultManager` automatically zeroizes the in-memory DEK and locks the session.
+- **Auto-Lock on Inactivity:** Every Vault operation updates the last-activity timestamp; once `vault_auto_lock_minutes` elapses, a watching thread wipes the in-memory DEK and locks the session, even if nothing asks (before 1.0.0.79 it happened at the next command).
 - **Structured Log Secret Redaction (`logging.rs`):** All log messages pass through regex/key-value sanitization that redacts fields matching `password`, `master_password`, `secret`, `token`, `recovery_key`, or `NXRC-*` patterns before touching memory buffers or log files.
 - **File Serving Path Sandbox (`nexus-host`):** `/api/file` canonicalizes requested paths, blocks `nexus.db*` unconditionally, and verifies the canonical path resides strictly inside configured NEXUS data/download/conversion/backup directories (`HTTP 403 Forbidden` on `/etc/passwd` or `..` traversal).
 - **QR Unsafe URL Gate (`qr.rs` & `QrStudio.tsx`):** Scanned or generated URLs are inspected for cleartext `http://`, raw IPv4/IPv6 hosts, punycode (`xn--`) homograph domains, embedded `@` credentials, URL shorteners, and executableschemes (`javascript:`, `data:`), requiring explicit user confirmation before opening flagged URLs.
@@ -72,3 +72,19 @@ NEXUS implements a two-tier **Envelope Encryption** architecture so users can ro
 - **Phones:** commands about the window, the clipboard, the copies and the files of the computer are refused when they come from a phone (`only_here` in `nexus-host/src/main.rs`).
 - **Photos no window opens (`pictures.rs`, `photo.rs`):** HEIC and TIFF are read by the engine, HEIC by FFmpeg through a file that is deleted at once, like the copy the page had brought. The Vault refuses HEIC: not even for a moment may a document lie open on the disk.
 - **PDF passwords (`pdf_lock.rs`):** AES-256 (PDF 2.0, revision 6). The password is never kept or logged.
+
+## 6. The Vault since 1.0.0.79: what it protects and what it does not
+
+- **One door:** `open_session` in `vault.rs` is the only place where a session begins. It moves old entries to the new form in one transaction, empties the journal of the database and starts the thread that locks.
+- **Place of an entry:** category, folder and tags lie inside the encrypted payload; the old columns say `sealed`. The names of your own categories are encrypted too.
+- **Deleted things:** `secure_delete` overwrites them in the database and `settle()` empties the journal (WAL). On an SSD the drive itself may keep old blocks: nothing in a program can promise otherwise.
+- **Copies:** written beside, flushed to the disk, read back and compared, then given their name. An interrupted copy never replaces a good one. What was damaged and left out is told.
+- **Changing the password** seals the same data key again: it is quick and safe, but a copy made before still opens with the password it was made with.
+
+**It protects against:** someone who has the file of the database or a copy of it, but not the password; a changed, swapped or cut entry; guessing at the window (delays after three mistakes).
+
+**It does not protect against:** a program that is already on the computer while the Vault is open (it can read the memory, the screen and the keyboard); a weak master password tried offline, which Argon2id only makes slow; someone who sits down in front of an open Vault.
+
+**Readable without the password:** how many entries and documents there are, their dates and which are favourites. Copies of the whole database made by an older NEXUS still show the old categories.
+
+No encryption is unbreakable, and nobody from outside has examined this one.

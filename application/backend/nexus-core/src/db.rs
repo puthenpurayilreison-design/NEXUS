@@ -50,6 +50,8 @@ impl Database {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        // What is deleted is written over: an old password of the vault, or a page of it, does not stay in the empty places.
+        conn.pragma_update(None, "secure_delete", "ON")?;
         conn.busy_timeout(std::time::Duration::from_millis(5000))?;
         // `has_text(where, what)`: what a search box means. LIKE takes % and _ for wildcards and
         // knows upper and lower case only in English: "città" did not find "CITTÀ".
@@ -102,6 +104,12 @@ impl Database {
     {
         let mut guard = self.conn.lock().unwrap_or_else(|p| p.into_inner());
         self.noticed(f(&mut guard))
+    }
+
+    /// All that was written goes into the file itself, now, and the journal beside it is emptied. When something else is
+    /// reading, it happens later by itself.
+    pub fn settle(&self) {
+        let _ = self.with_conn(|c| Ok(c.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?));
     }
 
     fn migrate(&self) -> NexusResult<()> {

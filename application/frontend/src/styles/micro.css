@@ -40,9 +40,8 @@
 @keyframes nx-draw { from { stroke-dashoffset: 40; } }
 
 /* ---- icons answer, each in its own way ---- */
-[data-nav-item='true'] svg, .st-nav svg, .nx-menu-row svg { transition: transform var(--d-3) var(--nx-bounce), color var(--d-1); }
-[data-nav-item='true']:hover svg, .st-nav button:hover svg { transform: scale(1.16) rotate(-4deg); }
-[data-nav-item='true']:active svg, .st-nav button:active svg { transform: scale(0.86); transition-duration: 90ms; }
+.nx-menu-row svg, .st-nav svg { transition: transform var(--d-3) var(--nx-bounce), color var(--d-1); }
+.st-nav button:active svg { transform: scale(0.86); transition-duration: 90ms; }
 .nx-menu-row:is(:hover, :focus-visible) svg { transform: translateX(1px) scale(1.12); }
 .nx-menu-row[data-danger='true']:is(:hover, :focus-visible) svg { animation: nx-shake 360ms ease; }
 @keyframes nx-shake { 25% { transform: rotate(-11deg); } 60% { transform: rotate(8deg); } }

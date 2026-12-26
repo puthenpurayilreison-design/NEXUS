@@ -77,3 +77,14 @@ export async function everyDrop(p, within = 'body') {
   }
   return { n: names.length, names, wrong };
 }
+
+/** The theme on a page of the demo, through its own menu: an address with ?theme= does nothing, and a test that trusted it only ever saw one theme. */
+export async function wear(p, theme, mode) {
+  await p.getByTestId('topbar-theme-picker-btn').click();
+  await p.getByTestId(`topbar-select-theme-${theme}`).click();
+  await p.keyboard.press('Escape');
+  const now = () => p.evaluate(() => [document.documentElement.dataset.nexusTheme, document.documentElement.dataset.theme].join(' '));
+  await p.waitForTimeout(500);
+  if (!(await now()).endsWith(mode)) { await p.getByRole('button', { name: /^Switch to .* appearance/ }).click(); await p.waitForTimeout(700); }
+  if ((await now()) !== `${theme} ${mode}`) throw new Error(`asked for ${theme} ${mode}, the page wears ${await now()}`);
+}

@@ -578,7 +578,7 @@ export function SegmentedGlassBar<T extends string>({
     pill.style.height = `${s.height}px`;
     // The drop is the same piece: the pill with a rim of glass around it, never of a size of its own.
     const drop = dropRef.current;
-    if (!drop || !s.running) return;
+    if (!drop) return;
     const dw = Math.round(w + DROP_RIM * 2), dh = Math.round(s.height + DROP_RIM * 2);
     drop.style.width = `${dw}px`;
     drop.style.height = `${dh}px`;
@@ -687,6 +687,12 @@ export function SegmentedGlassBar<T extends string>({
       }
     }
     return best;
+  };
+
+  /** Something is chosen: the piece is there, and the drop of glass around it, too, moving or not. */
+  const seen = (yes: boolean) => {
+    if (pillRef.current) pillRef.current.style.opacity = yes ? '1' : '0';
+    containerRef.current?.toggleAttribute('data-chosen', yes);
   };
 
   const stopLoop = (s: typeof springRef.current) => {
@@ -831,7 +837,7 @@ export function SegmentedGlassBar<T extends string>({
       places.current.clear();
       // The page behind it changes with the choice, and the strip a little with it: a movement on its way goes on, to where the word is now.
       if (valueRef.current !== null && !s.dragging) snapTo(s.running ? pendingRef.current ?? valueRef.current : valueRef.current, { instant: !s.running });
-      if (pillRef.current) pillRef.current.style.opacity = valueRef.current !== null && geomFor(valueRef.current) ? '1' : '0';
+      seen(valueRef.current !== null && geomFor(valueRef.current) !== null);
     });
     if (containerRef.current) ro.observe(containerRef.current);
     btnRefs.current.forEach((el) => el && ro.observe(el));
@@ -847,9 +853,7 @@ export function SegmentedGlassBar<T extends string>({
     const s = springRef.current;
     setPendingVal(value);
     if (!s.placed && value !== null) return; // the first place comes from the observer above
-    if (pillRef.current) {
-      pillRef.current.style.opacity = geomFor(value as T) ? '1' : '0';
-    }
+    seen(value !== null && geomFor(value) !== null);
     if (s.dragging) {
       s.pendingTarget = value;
       return;

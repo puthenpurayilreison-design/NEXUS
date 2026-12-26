@@ -182,12 +182,14 @@ export const NexusSlider: React.FC<NexusSliderProps> = ({
   // Measure + paint on mount, resizes and every external value/prop change.
   useLayoutEffect(() => {
     measure();
-    paint(value);
+    // In the hand it stands where the hand is: an answer that comes late from the page would pull it back for a moment.
+    if (!dragRef.current.active) paint(value);
     const track = trackRef.current;
     if (!track) return undefined;
     const ro = new ResizeObserver(() => {
       measure();
-      paint(valueRef.current);
+      if (dragRef.current.active) dragRef.current.trackRect = track.getBoundingClientRect();
+      else paint(valueRef.current);
     });
     ro.observe(track);
     return () => ro.disconnect();

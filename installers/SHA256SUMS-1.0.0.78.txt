@@ -1,3 +1,0 @@
-620be94a5d796a5de7ced7d7e54621bde31faaced921bda2fdb47775d1798491  installers/NEXUS-Portable-1.0.0.78.zip
-3a38eea62227b17edccca0f9e8a308876544f717fbc185b88d83e8fa8a67ae21  installers/NEXUS-Setup-1.0.0.78.exe
-49c15e3136c264d292ae36f0b170505be3ff4b949c65792b017f68afc292746c  installers/NEXUS-Linux-1.0.0.78.zip
