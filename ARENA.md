@@ -35,7 +35,7 @@ Non puoi leggere i log e gli artefatti di GitHub Actions: sono su un altro sito,
 |---|---|---|
 | sapere cosa ho e cosa no | `./nexus doctor` | subito |
 | preparare tutto, una volta sola | `./nexus setup` | 1 minuto |
-| iniziare una versione nuova | `./nexus new 1.0.0.77` | subito |
+| iniziare una versione nuova | `./nexus new 1.0.0.78` | subito |
 | sapere quale file aprire | `./nexus find crediti` | subito |
 | far vedere l'app nell'anteprima | `./nexus demo`, porta 4173, con dati finti | 30 secondi |
 | controllare prima di mandare | `./nexus check` | 30 secondi |
@@ -48,7 +48,7 @@ Il giro completo:
 
 ```bash
 ./nexus setup
-./nexus new 1.0.0.77
+./nexus new 1.0.0.78
 # …modifiche, poi la riga in CHANGELOG.md…
 ./nexus ship "Crediti: nome cambiato"
 ./nexus wait                                  # rosso? correggi TUTTO quello che elenca, poi di nuovo ship
@@ -166,7 +166,9 @@ Percorsi da `application/frontend/src/`.
 | Nomi e ordine delle pagine (lista `NAV_ITEMS`), barra in alto, messaggi | `App.tsx` |
 | Le cinque schede del Media Downloader (una per sito) | `modules/media/StageScene.tsx` (`Shelf`: posto, forma e movimento), colori e forma di ogni sito in `modules/media/stageThemes.ts` (`light`, `card`), aspetto in `styles/media-stage.css`. Solo CSS e framer-motion: niente WebGL, niente disegno continuo |
 | La copertina che si schiarisce durante un download | `modules/media/CoverBuild.tsx`, `styles/media-stage.css` (`.md-build`) |
-| Il player di video e musica | `components/MediaTransport.tsx`, `styles/player.css` |
+| Il player di video e musica | `components/MediaTransport.tsx`, `styles/player.css`; suono in tempo con le immagini: `utils/inTime.ts` |
+| Aprire un video in VLC | `player.rs` |
+| La goccia di vetro sui cursori | `utils/drop.ts`; sulle barre `SegmentedGlassBar` in `components/GlassUI.tsx` |
 | **Crediti: nomi, ruoli, frasi, loghi** | `content/credits.ts`, un file solo. Le immagini sono in `application/frontend/public/credits/` |
 | Crediti: movimento | `components/AboutModal.tsx`, `components/CreditsFace.tsx` (le icone che rispondono al puntatore), `components/CreditsShow.tsx` (le parole), `creditsFilm.ts` (l'orologio di tutto) |
 | Scenette animate degli strumenti | disegni in `components/showcaseScenes.tsx`, movimenti in `styles/showcase.css`, riquadri in `components/Showcase.tsx` |

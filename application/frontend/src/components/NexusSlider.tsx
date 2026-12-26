@@ -36,9 +36,6 @@ import React, {
   useState,
 } from 'react';
 import { isMotionDisabled } from './GlassUI';
-import { liquidRef } from '../utils/liquid';
-
-const drop = liquidRef({ edge: 12, bend: 20, blur: 0.2, always: true });
 
 export type NexusSliderVariant =
   | 'mechanical'
@@ -374,8 +371,6 @@ export const NexusSlider: React.FC<NexusSliderProps> = ({
             </div>
             <div ref={thumbRef} className="nxsl-thumb" aria-hidden="true">
               <span className="nxsl-thumb-core" />
-              {/* In the hand it is a drop of glass, and the rail bends under it. */}
-              {dragging && <span className="nxsl-drop" ref={drop} />}
             </div>
           </>
         )}

@@ -12,13 +12,14 @@
  * NexusSlider, J/K/L and ±5s shortcuts on the transport root.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Music, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
+import { Music, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX, Minus, Plus, Timer } from 'lucide-react';
+import { keepInTime, laterNow, setLater } from '../utils/inTime';
 import { liquidRef } from '../utils/liquid';
 import { NexusSlider } from './NexusSlider';
 import { Waveform } from './Waveform';
 
-const knob = liquidRef({ edge: 18, bend: 58, blur: 2, always: true, split: 0.12 });
-const pane = liquidRef({ edge: 18, bend: 54, blur: 4, always: true, split: 0.1 });
+const knob = liquidRef({ edge: 18, bend: 58, blur: 2, always: true });
+const pane = liquidRef({ edge: 18, bend: 54, blur: 3, always: true });
 
 export type MediaTransportKind = 'video' | 'audio';
 
@@ -151,6 +152,23 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
     }, 500);
     return () => window.clearInterval(t);
   }, [playing]);
+
+  // The pictures and the sound together, and nothing else moving behind the film: every picture that the graphics card
+  // spends on the page is one that the film gets late.
+  const [later, putLater] = useState(laterNow), [tuning, setTuning] = useState(false), timing = useRef<ReturnType<typeof keepInTime> | null>(null);
+  useEffect(() => {
+    const m = mediaRef.current;
+    if (!(m instanceof HTMLVideoElement)) return undefined;
+    const t = (timing.current = keepInTime(m));
+    return () => { timing.current = null; t.stop(); };
+  }, []);
+  useEffect(() => {
+    if (!playing || kind !== 'video') return undefined;
+    const root = document.documentElement;
+    root.setAttribute('data-film', '');
+    return () => root.removeAttribute('data-film');
+  }, [playing, kind]);
+  const wait = (ms: number) => { const v = Math.min(500, Math.max(0, ms)); putLater(v); setLater(v); timing.current?.later(v); };
 
   const togglePlay = useCallback(() => {
     const m = mediaRef.current;
@@ -332,6 +350,14 @@ export const MediaTransport: React.FC<MediaTransportProps> = ({
           {line}
           <div className="nx-pl-row">
             {times}
+            {tuning && (
+              <span className="nx-pl-later" role="group" aria-label="Sound later">
+                <button type="button" aria-label="Sound earlier" data-testid={id('later-less')} disabled={later <= 0} onClick={() => wait(later - 20)}><Minus /></button>
+                <b data-testid={id('later')}>{later ? `Sound ${later} ms later` : 'In time'}</b>
+                <button type="button" aria-label="Sound later" data-testid={id('later-more')} disabled={later >= 500} onClick={() => wait(later + 20)}><Plus /></button>
+              </span>
+            )}
+            <button type="button" className="nx-pl-tune" aria-pressed={tuning} aria-label="Sound and picture together" title="Sound comes before the picture? Make it wait" data-testid={id('tune')} onClick={() => setTuning((x) => !x)}><Timer /></button>
             {sound}
           </div>
         </div>

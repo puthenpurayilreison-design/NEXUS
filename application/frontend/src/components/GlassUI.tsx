@@ -1,6 +1,6 @@
 /** The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. */
 import { Busy } from './sea';
-import React, {
+import React, { useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -18,7 +18,7 @@ import { isMotionDisabled, NX_SNAP, NX_SPRING } from '../utils/motion';
 import { lastPress } from '../utils/pointerLight';
 import { isMissing, readAgain } from '../utils/missing';
 import { takeZoom } from '../utils/zoom';
-import { liquidRef } from '../utils/liquid';
+import { capsule, look } from '../utils/liquid';
 import { ARRIVALS, easeOf } from '../utils/arrivals';
 import { LiveChart } from './LiveChart';
 
@@ -256,14 +256,17 @@ export const ToolCascadeStage: React.FC<{
       own ? [{ transform: own.from }, ...(own.via ? [{ transform: own.via, offset: 0.6 }] : []), { transform: 'none' }] : [{ transform: `translate3d(0, ${far}px, 0) scale(${subtle ? 1 : 0.988})` }, { transform: 'translate3d(0, 0, 0) scale(1)' }],
       { duration: own?.ms ?? (subtle ? 300 : 560), easing: own ? (own.via ? 'cubic-bezier(0.22, 1, 0.36, 1)' : easeOf(own)) : subtle ? NX_SNAP : NX_SPRING, id: own?.id }
     );
-    const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: subtle ? 160 : 240, easing: 'ease-out' });
+    // Glass inside something that fades sees nothing of what lies behind it. Over a background of yours each card fades
+    // by itself, and bends it from the first picture on.
+    look();
+    const lenses = [...el.querySelectorAll<HTMLElement>('[data-lens]')], soft = { duration: subtle ? 160 : 240, easing: 'ease-out' };
+    const fades = (lenses.length ? lenses : [el]).map((x) => { const a = x.animate([{ opacity: 0 }, { opacity: 1 }], soft); a.onfinish = () => a.cancel(); return a; });
     // Finished is not gone: left here, they would keep the page's way out off the graphics card.
     slide.onfinish = () => { slide.cancel(); el.style.transformOrigin = ''; };
-    fade.onfinish = () => fade.cancel();
     return () => {
       window.clearTimeout(settled);
       slide.cancel();
-      fade.cancel();
+      fades.forEach((a) => a.cancel());
     };
   }, [moduleKey, reduced, subtle]);
 
@@ -420,6 +423,9 @@ const parseHexColor = (c: string): [number, number, number] | null => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
+/** How far the glass stands out around the pill while it moves. */
+const DROP_RIM = 3;
+
 export interface SegmentedOption<T extends string> {
   id: T;
   label: string;
@@ -435,9 +441,6 @@ export interface SegmentedOption<T extends string> {
    * cross-fades to a theme-coherent mix of this color when selected. */
   accent?: string;
 }
-
-/** The drop that carries the choice over the words: it bends them as it passes, and is gone when it arrives. */
-const segDrop = liquidRef({ edge: 11, bend: 20, blur: 0.2, always: true });
 
 export function SegmentedGlassBar<T extends string>({
   options,
@@ -472,6 +475,8 @@ export function SegmentedGlassBar<T extends string>({
   const reduced = isMotionDisabled();
   const [hoveredId, setHoveredId] = useState<T | null>(null);
   const [pendingVal, setPendingVal] = useState<T | null>(value);
+  const pendingRef = useRef(pendingVal);
+  pendingRef.current = pendingVal;
   const switchTimerRef = useRef<number | null>(null);
   /** A choice made and not yet told to the page. */
   const owed = useRef<(() => void) | null>(null);
@@ -481,6 +486,9 @@ export function SegmentedGlassBar<T extends string>({
   const btnRefs = useRef<Map<T, HTMLButtonElement>>(new Map());
   const pillRef = useRef<HTMLSpanElement | null>(null);
   const dropRef = useRef<HTMLSpanElement | null>(null);
+  const glassRef = useRef<ReturnType<typeof capsule> | null>(null);
+  const strayRef = useRef<(() => void) | null>(null);
+  const refusedRef = useRef(0);
   const optionsRef = useRef(options);
   const valueRef = useRef<T | null>(value);
   const onChangeRef = useRef(onChange);
@@ -507,6 +515,8 @@ export function SegmentedGlassBar<T extends string>({
     dragX: 0,
     dragPointerRel: null as number | null,
     dragMoved: false,
+    /** Where along the pill the finger holds it, 0 to 1. */
+    grip: 0.5,
     suppressClick: false,
     pendingTarget: null as T | null,
     placed: false,
@@ -559,13 +569,21 @@ export function SegmentedGlassBar<T extends string>({
   const applyPill = (s: typeof springRef.current) => {
     const pill = pillRef.current;
     if (!pill) return;
-    pill.style.transform = `translate3d(${s.left}px, 0, 0)`;
-    pill.style.width = `${s.width}px`;
+    // On the way it is a little longer, on both sides alike. At rest it is exactly where the chosen word is.
+    const more = s.running ? s.width * Math.min(0.09, Math.abs(s.vLeft) * 0.00012) : 0;
+    const w = Math.max(8, s.width + more), x = s.left - more / 2;
+    pill.style.transform = `translate3d(${x}px, 0, 0)`;
+    pill.style.width = `${w}px`;
     pill.style.top = `${s.top}px`;
     pill.style.height = `${s.height}px`;
-    // As large as where it goes, from the start: only moved, never drawn again on the way.
+    // The drop is the same piece: the pill with a rim of glass around it, never of a size of its own.
     const drop = dropRef.current;
-    if (drop && s.running) drop.style.transform = `translate3d(${s.left + (s.width - s.tWidth) / 2}px, ${s.top}px, 0) scale(${1.06 + Math.min(0.14, Math.abs(s.vLeft) * 0.0004)}, ${1.12 - Math.min(0.1, Math.abs(s.vLeft) * 0.0003)})`;
+    if (!drop || !s.running) return;
+    const dw = Math.round(w + DROP_RIM * 2), dh = Math.round(s.height + DROP_RIM * 2);
+    drop.style.width = `${dw}px`;
+    drop.style.height = `${dh}px`;
+    drop.style.transform = `translate3d(${x + w / 2 - dw / 2}px, ${s.top + s.height / 2 - dh / 2}px, 0)`;
+    glassRef.current?.size(dw, dh);
   };
 
   // ---- r22 dynamic color fusion ----
@@ -673,7 +691,7 @@ export function SegmentedGlassBar<T extends string>({
 
   const stopLoop = (s: typeof springRef.current) => {
     s.running = false;
-    dropRef.current?.removeAttribute('data-live');
+    containerRef.current?.removeAttribute('data-moving');
     if (s.raf) {
       window.cancelAnimationFrame(s.raf);
       s.raf = 0;
@@ -681,15 +699,13 @@ export function SegmentedGlassBar<T extends string>({
   };
 
   const startLoop = (s: typeof springRef.current) => {
-    if (s.running || reduced) return;
+    if (reduced) return;
+    // Also when it is moving already: a little way may have become a long one.
+    if (s.dragging || Math.abs(s.tLeft - s.left) + Math.abs(s.tTop - s.top) > 6) containerRef.current?.setAttribute('data-moving', '');
+    if (s.running) return;
     s.running = true;
     s.lastT = 0;
-    const drop = dropRef.current;
-    if (drop && s.tWidth && Math.abs(s.tLeft - s.left) + Math.abs(s.tTop - s.top) > 6) {
-      drop.style.width = `${Math.round(s.tWidth)}px`;
-      drop.style.height = `${Math.round(s.tHeight)}px`;
-      drop.setAttribute('data-live', '');
-    } else if (drop && s.dragging) drop.setAttribute('data-live', '');
+    applyPill(s); // the glass has its size before it is seen
     s.raf = window.requestAnimationFrame(stepLoop);
   };
 
@@ -706,20 +722,23 @@ export function SegmentedGlassBar<T extends string>({
     const s = springRef.current;
     if (!s.running) return;
     if (!s.lastT) s.lastT = now;
-    const dt = Math.min(0.032, Math.max(0.001, (now - s.lastT) / 1000));
+    const passed = Math.min(0.064, Math.max(0.001, (now - s.lastT) / 1000));
     s.lastT = now;
 
     // While dragging, the target follows the pointer with edge resistance.
     if (s.dragging) {
       const c = containerRef.current;
       const cw = c ? reach(c) : s.tLeft + s.tWidth;
-      let desired = s.baseLeft + s.dragX;
+      // As wide as the word under the finger, and held where it was taken.
+      const over = pendingPreviewRef.current === null ? null : geomFor(pendingPreviewRef.current);
+      const wide = over?.width ?? s.baseWidth;
+      let desired = (s.dragPointerRel ?? s.baseLeft + s.dragX) - wide * s.grip;
       const minLeft = 0;
-      const maxLeft = Math.max(0, cw - s.baseWidth);
+      const maxLeft = Math.max(0, cw - wide);
       if (desired < minLeft) desired = minLeft - rubberBand(minLeft - desired, cw);
       if (desired > maxLeft) desired = maxLeft + rubberBand(desired - maxLeft, cw);
       s.tLeft = desired;
-      s.tWidth = s.baseWidth;
+      s.tWidth = wide;
       // Horizontal drag: vertical target stays pinned to the active row.
       s.tTop = s.top;
       s.tHeight = s.height;
@@ -727,28 +746,22 @@ export function SegmentedGlassBar<T extends string>({
 
     // Damped harmonic oscillator — frame-rate independent, settles cleanly.
     // While dragging, a stiffer setup keeps the pill close to the pointer.
-    const STIFFNESS = s.dragging ? 460 : 270;
-    const DAMPING = s.dragging ? 32 : 26;
-    const forceLeft = (s.tLeft - s.left) * STIFFNESS - s.vLeft * DAMPING;
-    s.vLeft += forceLeft * dt;
-    s.left += s.vLeft * dt;
-    const forceWidth = (s.tWidth - s.width) * STIFFNESS - s.vWidth * DAMPING;
-    s.vWidth += forceWidth * dt;
-    s.width += s.vWidth * dt;
-    const forceTop = (s.tTop - s.top) * STIFFNESS - s.vTop * DAMPING;
-    s.vTop += forceTop * dt;
-    s.top += s.vTop * dt;
-    const forceHeight = (s.tHeight - s.height) * STIFFNESS - s.vHeight * DAMPING;
-    s.vHeight += forceHeight * dt;
-    s.height += s.vHeight * dt;
-
-    // Subtle directional stretch while the pill is in fast motion (≤7%).
-    const speed = Math.min(0.11, Math.abs(s.vLeft) * 0.00042);
-    applyPill(s);
-    const pill = pillRef.current;
-    if (pill) {
-      pill.style.width = `${s.width * (1 + speed)}px`;
+    const STIFFNESS = s.dragging ? 900 : 380;
+    const DAMPING = s.dragging ? 56 : 33;
+// In steps of four thousandths, however long the picture took: in one long step the spring threw the pill off its bar.
+    for (let left = passed; left > 0; left -= 0.004) {
+      const dt = Math.min(0.004, left);
+      s.vLeft += ((s.tLeft - s.left) * STIFFNESS - s.vLeft * DAMPING) * dt;
+      s.left += s.vLeft * dt;
+      s.vWidth += ((s.tWidth - s.width) * STIFFNESS - s.vWidth * DAMPING) * dt;
+      s.width += s.vWidth * dt;
+      s.vTop += ((s.tTop - s.top) * STIFFNESS - s.vTop * DAMPING) * dt;
+      s.top += s.vTop * dt;
+      s.vHeight += ((s.tHeight - s.height) * STIFFNESS - s.vHeight * DAMPING) * dt;
+      s.height += s.vHeight * dt;
     }
+
+    applyPill(s);
     applyFusedAccent(s);
 
     const settled =
@@ -776,15 +789,15 @@ export function SegmentedGlassBar<T extends string>({
       s.vWidth = 0;
       s.vTop = 0;
       s.vHeight = 0;
+      stopLoop(s);
       applyPill(s);
       syncSettledAccent();
-      stopLoop(s);
       return;
     }
     s.raf = window.requestAnimationFrame(stepLoop);
   };
 
-  const snapTo = (id: T, opts?: { instant?: boolean; impulse?: number }) => {
+  const snapTo = (id: T, opts?: { instant?: boolean }) => {
     const s = springRef.current;
     const g = geomFor(id);
     if (!g) return;
@@ -807,7 +820,6 @@ export function SegmentedGlassBar<T extends string>({
       syncSettledAccent();
       return;
     }
-    if (opts?.impulse) s.vLeft += opts.impulse;
     startLoop(s);
   };
 
@@ -817,7 +829,8 @@ export function SegmentedGlassBar<T extends string>({
     // The first answer comes in this same picture, right after the browser has laid the page out: nothing is measured before.
     const ro = new ResizeObserver(() => {
       places.current.clear();
-      if (valueRef.current !== null) snapTo(valueRef.current, { instant: true });
+      // The page behind it changes with the choice, and the strip a little with it: a movement on its way goes on, to where the word is now.
+      if (valueRef.current !== null && !s.dragging) snapTo(s.running ? pendingRef.current ?? valueRef.current : valueRef.current, { instant: !s.running });
       if (pillRef.current) pillRef.current.style.opacity = valueRef.current !== null && geomFor(valueRef.current) ? '1' : '0';
     });
     if (containerRef.current) ro.observe(containerRef.current);
@@ -841,7 +854,10 @@ export function SegmentedGlassBar<T extends string>({
       s.pendingTarget = value;
       return;
     }
-    if (value === null) return;
+    if (value === null) {
+      s.placed = false; // the next one appears where it is, and does not fly in from the edge
+      return;
+    }
     snapTo(value);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
@@ -850,6 +866,8 @@ export function SegmentedGlassBar<T extends string>({
     return () => {
       // A page closed right after a choice: the choice counts all the same.
       owed.current?.();
+      strayRef.current?.();
+      window.clearTimeout(refusedRef.current);
     };
   }, []);
 
@@ -864,17 +882,8 @@ export function SegmentedGlassBar<T extends string>({
       onChangeRef.current(nextId);
       return;
     }
-    // Tactile lead-in: the pill visibly glides first, then state commits.
-    const g = geomFor(nextId);
-    const s = springRef.current;
-    if (g) {
-      s.tLeft = g.left;
-      s.tWidth = g.width;
-      s.tTop = g.top;
-      s.tHeight = g.height;
-      s.vLeft += (g.left - s.left) * 4.5;
-      startLoop(s);
-    }
+    // The pill glides first, then the page is told.
+    snapTo(nextId);
     if (switchTimerRef.current !== null) {
       window.clearTimeout(switchTimerRef.current);
       switchTimerRef.current = null;
@@ -889,6 +898,14 @@ export function SegmentedGlassBar<T extends string>({
       switchTimerRef.current = null;
       owed.current = null;
       onChangeRef.current(nextId);
+      // The page may say no, or could not save it: then the pill goes back to what counts.
+      window.clearTimeout(refusedRef.current);
+      refusedRef.current = window.setTimeout(() => {
+        const s = springRef.current;
+        if (s.dragging || valueRef.current === null || valueRef.current === pendingRef.current) return;
+        setPendingVal(valueRef.current);
+        snapTo(valueRef.current);
+      }, 1500);
     };
     // The click that ends a drag on this same strip is not a new action.
     const next = (e: Event) => { if (e.type === 'keydown' || !containerRef.current?.contains(e.target as Node)) commit(); };
@@ -916,18 +933,46 @@ export function SegmentedGlassBar<T extends string>({
     s.dragStartX = e.clientX;
     s.dragX = 0;
     const dr = containerRef.current?.getBoundingClientRect();
-    s.dragPointerRel = dr ? e.clientX - dr.left : null;
+    s.dragPointerRel = dr ? e.clientX - dr.left - (containerRef.current?.clientLeft ?? 0) + (containerRef.current?.scrollLeft ?? 0) : null;
     pendingPreviewRef.current = valueRef.current;
     const g = valueRef.current === null ? null : geomFor(valueRef.current);
     if (g) {
       s.baseLeft = s.left;
       s.baseWidth = s.width;
+      // Taken by the pill it stays under the finger where it was taken; from another word it comes to the finger.
+      const at = s.dragPointerRel === null ? 0.5 : (s.dragPointerRel - s.left) / Math.max(1, s.width);
+      s.grip = at >= 0 && at <= 1 ? at : 0.5;
     }
+    // Let go outside, before it was a drag: nobody told the strip, and the pill hung on to the mouse afterwards.
+    strayRef.current?.();
+    const id = e.pointerId, stray = (u: PointerEvent) => {
+      if (u.pointerId !== id) return;
+      strayRef.current?.();
+      if (springRef.current.dragging && !containerRef.current?.contains(u.target as Node)) cancelDrag();
+    };
+    window.addEventListener('pointerup', stray);
+    window.addEventListener('pointercancel', stray);
+    strayRef.current = () => {
+      window.removeEventListener('pointerup', stray);
+      window.removeEventListener('pointercancel', stray);
+      strayRef.current = null;
+    };
+  };
+
+  /** Nothing was chosen: back to the word it belongs to. */
+  const cancelDrag = () => {
+    const s = springRef.current;
+    s.dragging = false;
+    s.dragX = 0;
+    pendingPreviewRef.current = null;
+    setPendingVal(valueRef.current);
+    if (valueRef.current !== null) snapTo(valueRef.current);
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const s = springRef.current;
     if (!s.dragging) return;
+    if (e.buttons === 0) return cancelDrag();
     s.dragX = e.clientX - s.dragStartX;
     if (Math.abs(s.dragX) > 4) {
       if (!s.dragMoved) {
@@ -943,7 +988,7 @@ export function SegmentedGlassBar<T extends string>({
       // Live preview of the option the pointer is over (visual only) —
       // wrap-aware 2D hit testing (rows share X ranges when wrapped).
       const dr2 = containerRef.current?.getBoundingClientRect();
-      s.dragPointerRel = dr2 ? e.clientX - dr2.left : null;
+      s.dragPointerRel = dr2 ? e.clientX - dr2.left - (containerRef.current?.clientLeft ?? 0) + (containerRef.current?.scrollLeft ?? 0) : null;
       const overId = hitOptionFor(e.clientX, e.clientY);
       if (overId && overId !== pendingPreviewRef.current) {
         pendingPreviewRef.current = overId;
@@ -956,6 +1001,7 @@ export function SegmentedGlassBar<T extends string>({
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     const s = springRef.current;
     if (!s.dragging) return;
+    strayRef.current?.();
     s.dragging = false;
     try {
       containerRef.current?.releasePointerCapture(e.pointerId);
@@ -992,17 +1038,8 @@ export function SegmentedGlassBar<T extends string>({
     }
     if (best.id !== valueRef.current) {
       commitSelect(best.id, false);
-      const g = geomFor(best.id);
-      if (g) {
-        s.tLeft = g.left;
-        s.tWidth = g.width;
-        s.tTop = g.top;
-        s.tHeight = g.height;
-        s.vLeft += (g.left - s.left) * 2.5;
-        startLoop(s);
-      }
     } else {
-      snapTo(best.id, { impulse: (s.tLeft - s.left) * 2.5 });
+      snapTo(best.id);
     }
     if (s.dragMoved) s.suppressClick = true;
     window.setTimeout(() => {
@@ -1073,6 +1110,20 @@ export function SegmentedGlassBar<T extends string>({
     }
   };
 
+  // The same function every time: another one at each drawing would take the glass away and make it again.
+  const applyRef = useRef(applyPill);
+  applyRef.current = applyPill;
+  const dropAt = useCallback((el: HTMLSpanElement | null) => {
+    dropRef.current = el;
+    if (!el) return undefined;
+    const g = (glassRef.current = capsule(el));
+    applyRef.current(springRef.current); // movement was just switched on, perhaps in the middle of one
+    return () => {
+      dropRef.current = glassRef.current = null;
+      g.stop();
+    };
+  }, []);
+
   // Dynamic accent cross-fade: the overlay inside the pill (plain color) is
   // transitioned by CSS when the active option — and thus its accent — changes.
   const activeOption = options.find((o) => o.id === value);
@@ -1112,8 +1163,6 @@ export function SegmentedGlassBar<T extends string>({
             title={opt.title}
             aria-label={opt.label ? undefined : opt.title}
             data-testid={opt.testId}
-            whileTap={reduced || opt.disabled ? undefined : { scale: 0.94 }}
-            transition={APPLE_SPRING_SNAPPY}
             onMouseEnter={() => setHoveredId(opt.id)}
             onClick={(e) => commitSelect(opt.id, e.detail > 0, e.currentTarget)}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition-colors select-none ${padClass} ${
@@ -1134,7 +1183,7 @@ export function SegmentedGlassBar<T extends string>({
                 <motion.span
                   layoutId={`${groupLayoutId}-hover`}
                   transition={{ type: 'spring', ...SPRING.quick }}
-                  className="absolute inset-0 rounded-xl bg-[var(--mat-interactive-hover-bg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-none"
+                  className="seg-hint absolute inset-0 rounded-xl bg-[var(--mat-interactive-hover-bg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-none"
                 />
               </PresenceContext.Provider>
             )}
@@ -1160,7 +1209,8 @@ export function SegmentedGlassBar<T extends string>({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
-      onPointerCancel={endDrag}
+      onPointerCancel={cancelDrag}
+      onLostPointerCapture={() => springRef.current.dragging && cancelDrag()}
       aria-label={trailing ? undefined : ariaLabel}
       style={{ touchAction: 'pan-y', ...style }}
       onClickCapture={onContainerClick}
@@ -1195,7 +1245,7 @@ export function SegmentedGlassBar<T extends string>({
         />
         <span className="seg-sheen" aria-hidden="true" />
       </span>
-      {!reduced && <span ref={(el) => { dropRef.current = el; return segDrop(el); }} className="seg-drop" aria-hidden="true" />}
+      {!reduced && <span ref={dropAt} className="seg-drop" aria-hidden="true" />}
       {trailing ? <div role="tablist" aria-label={ariaLabel} className="contents">{tabs}</div> : tabs}
       {trailing}
     </div>

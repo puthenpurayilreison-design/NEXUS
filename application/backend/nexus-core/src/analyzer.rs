@@ -701,7 +701,7 @@ pub(crate) fn networks_now() -> Vec<NetworkInterfaceStats> {
 }
 
 #[cfg(target_os = "windows")]
-mod win32_ffi {
+pub(crate) mod win32_ffi {
     use super::*;
     use std::ffi::OsString;
     use std::os::windows::ffi::{OsStrExt, OsStringExt};

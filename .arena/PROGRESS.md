@@ -1,15 +1,21 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 25 dicembre 2026: l'ultima versione è la 1.0.0.76, consegnata se è nella pagina Releases. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 26 dicembre 2026: l'ultima versione è la 1.0.0.77, consegnata se è nella pagina Releases. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** nessuno, se la 1.0.0.76 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.76, branch `claude-1.0.0.76`.
+- **Adesso:** nessuno, se la 1.0.0.77 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.77, branch `claude-1.0.0.77`.
 
 ## Dove siamo
+
+- **1.0.0.77 (Claude), branch `claude-1.0.0.77`, parte dalla 1.0.0.76.** Richieste di Reison: suono prima delle immagini nel player, scatti in VLC, vetro in ritardo quando si cambia strumento, goccia di vetro perfetta su ogni cursore.
+  - Suono: `utils/inTime.ts` misura con `requestVideoFrameCallback` e ritarda con WebAudio. Il file non c'entra: prima e dopo la conversione lo scarto è 0 ms. `html[data-film]` ferma quello che sta dietro.
+  - VLC: `player.rs`. Qui VLC 3.0.20 con il processore suona i file senza fotogrammi in ritardo; il difetto con la scheda grafica di Reison (Intel + NVIDIA) non si è potuto vedere, è l'ipotesi più probabile.
+  - Goccia: `utils/drop.ts` (una per la finestra, per ogni `input[type=range]` e `role=slider`) e `SegmentedGlassBar` in `GlassUI.tsx`: goccia e voce si disegnano nella stessa funzione, `applyPill`, mai separate.
+  - Un pezzo con opacità sotto 1 non lascia vedere lo sfondo al vetro che ha dentro: una pagina che entra sfuma i suoi riquadri, non sé stessa.
 
 - **1.0.0.76 (Claude), branch `claude-1.0.0.76`, parte dalla 1.0.0.75.** Richieste di Reison: audio del player interno, Living Art solo come rettangolo 3D, vetro liquido con distorsione vera, sfondi propri per ogni pagina.
   - Sfondi: `modules/settings/Background.tsx` (scelta), `modules/home/Backdrop.tsx` (uno solo, in `App.tsx`), `backs` e `shelf` in `home.rs`; le immagini stanno in `Home/` come quelle dei widget. `veilOf` calcola il velo che serve alle parole: mai toglierlo.

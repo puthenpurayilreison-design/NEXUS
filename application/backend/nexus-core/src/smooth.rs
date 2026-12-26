@@ -25,6 +25,8 @@ pub struct Trouble {
     pub format: Option<String>,
     /// The steady pace that the pictures should have had.
     pub pace: Option<(u32, u32)>,
+    /// The pace it has anyway. Written on every picture: many sites give times that are a little off.
+    beat: Option<(u32, u32)>,
     pub seconds: f64,
     odd: bool,
     sound: bool,
@@ -34,6 +36,11 @@ pub struct Trouble {
 
 /// The usual paces; what is measured is one of these, a little off.
 const PACES: [(u32, u32); 9] = [(24000, 1001), (24, 1), (25, 1), (30000, 1001), (30, 1), (48, 1), (50, 1), (60000, 1001), (60, 1)];
+
+/// The usual pace that this one is. `None`: it is none of them, and its times stay as they are.
+fn usual(fps: f64) -> Option<(u32, u32)> {
+    PACES.iter().copied().map(|p| (p, (p.0 as f64 / p.1 as f64 - fps).abs())).filter(|(_, d)| *d / fps.max(1.0) < 0.004).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(p, _)| p)
+}
 
 /// `Some(pace)` when the pictures come unevenly: more than three in a hundred are early or late by a third of a beat.
 fn uneven(mut at: Vec<f64>) -> Option<(u32, u32)> {
@@ -94,6 +101,7 @@ pub async fn look(path: &Path) -> Option<Trouble> {
     Some(Trouble {
         format: (!plain).then(|| crate::media_jobs::codec_name(&v.codec).map(String::from).unwrap_or_else(|| v.codec.to_uppercase())),
         pace,
+        beat: usual(v.fps),
         seconds,
         odd: v.width % 2 == 1 || v.height % 2 == 1,
         sound: p.first(Kind::Audio).is_some(),
@@ -115,7 +123,7 @@ fn arguments(from: &Path, to: &Path, t: &Trouble) -> Vec<String> {
     if t.odd {
         a.extend(["-vf".into(), "scale=trunc(iw/2)*2:trunc(ih/2)*2".into()]);
     }
-    if let Some((n, d)) = t.pace {
+    if let Some((n, d)) = t.pace.or(t.beat) {
         a.extend(["-fps_mode".into(), "cfr".into(), "-r".into(), format!("{n}/{d}")]);
     }
     // A whole picture at least every two seconds: jumping about in it is quick.

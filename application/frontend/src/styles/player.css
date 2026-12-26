@@ -60,3 +60,12 @@ html:not([data-user-motion-off='true']) :is(.nx-draw, .nexus-module-header-badge
 :is(.nx-draw, .nexus-module-header-badge > svg, .nx-nav-row .nx-tile > svg) > :nth-child(3) { --draw-wait: 140ms; }
 :is(.nx-draw, .nexus-module-header-badge > svg, .nx-nav-row .nx-tile > svg) > :nth-child(n + 4) { --draw-wait: 200ms; }
 @keyframes nx-draw { from { stroke-dasharray: 90; stroke-dashoffset: 90; } to { stroke-dasharray: 90; stroke-dashoffset: 0; } }
+
+/* While a film plays nothing behind it is bent, blurred or moved: the graphics card belongs to the film. */
+html[data-film] :is(.nx-side, .nx-bar *, .hw-bar, [data-lens], .liquid-segmented-strip, .nexus-floating-surface):not(.nx-player *) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-film] main *:not(.nx-player, .nx-player *) { animation-play-state: paused !important; }
+.nx-player-film[data-awake='false'] :is(.nx-pl-main, .nx-pl-bar) { visibility: hidden; transition: opacity var(--d-3) ease, translate var(--d-3) var(--e-out), visibility 0s 320ms; }
+.nx-pl-later { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+.nx-pl-later b { min-width: 118px; text-align: center; font-size: var(--t-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.nx-pl-later button:disabled { opacity: 0.35; }
+.nx-pl-tune[aria-pressed='true'] { background: rgba(255, 255, 255, 0.18); }

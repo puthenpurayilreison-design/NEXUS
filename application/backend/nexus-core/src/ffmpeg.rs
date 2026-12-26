@@ -312,6 +312,9 @@ impl CardEncoder {
                 "0",
                 "-spatial-aq",
                 "1",
+                // A picture that was asked to be whole can be jumped to.
+                "-forced-idr",
+                "1",
                 "-pix_fmt",
                 "yuv420p",
             ],
@@ -322,6 +325,8 @@ impl CardEncoder {
                 "medium",
                 "-global_quality",
                 crf,
+                "-forced_idr",
+                "1",
                 "-pix_fmt",
                 "nv12",
             ],

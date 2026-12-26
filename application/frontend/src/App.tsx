@@ -172,6 +172,7 @@ import { useAround } from './utils/around';
 import { SMOOTH_TEST } from './utils/smooth';
 import { onPhone } from './utils/phone';
 import { bendCards, liquidRef } from './utils/liquid';
+import { startDrop } from './utils/drop';
 import { LANG } from './utils/lang';
 
 const paneOfBar = liquidRef({ edge: 14, bend: 46, blur: 4, split: 0.1 });
@@ -1064,6 +1065,7 @@ export const App: React.FC = () => {
   // A new page begins at its top, in the same picture in which it appears.
   const scrolled = useRef(false);
   useEffect(() => bendCards(mainScrollRef.current), []);
+  useEffect(startDrop, []);
   useEffect(() => {
     const el = mainScrollRef.current;
     if (!el) return undefined;

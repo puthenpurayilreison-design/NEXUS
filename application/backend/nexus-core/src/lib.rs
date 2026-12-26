@@ -58,6 +58,7 @@ pub mod nearby;
 pub mod phone;
 mod photo;
 mod pictures;
+pub mod player;
 pub mod play;
 pub mod power;
 pub mod programs;
@@ -2950,7 +2951,9 @@ impl NexusEngine {
                         "NEXUS opens media, documents and archives. This kind of file can only be shown in its folder.".into(),
                     ));
                 }
-                self.open_directory_in_file_manager(&canonical)?;
+                if !player::open(&canonical) {
+                    self.open_directory_in_file_manager(&canonical)?;
+                }
                 Ok(json!({ "opened": true }))
             }
 

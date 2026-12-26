@@ -20,14 +20,28 @@ html:not([data-nexus-theme='gold']) .nx-player-film .nx-pl-main button:hover { b
 [data-nexus-theme='glassmorphism'] [data-lens] { backdrop-filter: var(--liquid, none); }
 [data-nexus-theme='glassmorphism'][data-theme='dark'] [data-lens] { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 1.5px 1.5px 1px -0.5px rgba(255, 255, 255, 0.5), inset -1.5px -1.5px 1px -0.5px rgba(255, 255, 255, 0.28), inset 0 0 16px rgba(255, 255, 255, 0.055), 0 16px 34px -22px rgba(0, 3, 18, 0.8); }
 [data-nexus-theme='glassmorphism'][data-theme='light'] [data-lens] { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 1.5px 1.5px 1px -0.5px #fff, inset -1.5px -1.5px 1px -0.5px rgba(255, 255, 255, 0.9), inset 0 0 18px rgba(255, 255, 255, 0.5), 0 14px 30px -20px rgba(20, 40, 80, 0.4); }
-/* The drop that carries a choice over the words, and the one under the hand on a slider. Only while they move. */
-.seg-drop { position: absolute; top: 0; left: 0; z-index: 20; width: 0; height: 0; border-radius: 999px; pointer-events: none; opacity: 0; transition: opacity 160ms ease; box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -1px 1px rgba(255, 255, 255, 0.24), inset 0 0 0 0.5px rgba(255, 255, 255, 0.3), 0 5px 14px -5px rgba(0, 6, 24, 0.5); }
-.seg-drop[data-live] { opacity: 1; transition-duration: 60ms; backdrop-filter: var(--liquid, none); }
-.nxsl-drop { position: absolute; top: 50%; left: 50%; width: 42px; height: 28px; margin: -14px -21px; border-radius: 999px; backdrop-filter: var(--liquid, none); background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7), inset 0 -1px 1px rgba(255, 255, 255, 0.3), inset 0 0 0 0.5px rgba(255, 255, 255, 0.34), 0 6px 16px -5px rgba(0, 6, 24, 0.55); animation: t-drop-in 260ms var(--nx-bounce); }
-.nxsl--dragging:has(.nxsl-drop) .nxsl-thumb-core { opacity: 0; }
-@keyframes t-drop-in { from { opacity: 0; transform: scale(0.4); } }
-:is([data-nexus-theme='gold'], html[data-user-motion-off='true']) :is(.seg-drop, .nxsl-drop) { display: none; }
-:is([data-nexus-theme='gold'], html[data-user-motion-off='true']) .nxsl--dragging .nxsl-thumb-core { opacity: 1; }
+/* Glass on a page that leaves or comes: what holds it must not fade, or the glass sees nothing behind it. */
+html[data-wall][data-glass-theme='true'] .nx-page[data-leaving]:has([data-lens]) { opacity: 1; }
+html[data-wall][data-glass-theme='true'] .nx-page[data-leaving] [data-lens] { opacity: 0.45; transition: opacity 140ms ease-out; }
+
+/* The drop. On a bar it is the chosen piece itself, with a rim of glass around it, for as long as it moves. On a slider it
+   is what the hand holds (utils/drop.ts): one for the whole window. */
+.seg-drop, .nx-drop { pointer-events: none; border-radius: 999px; box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.62), inset 0 -1px 1px rgba(255, 255, 255, 0.26), inset 0 0 0 0.75px rgba(255, 255, 255, 0.34), 0 5px 14px -5px rgba(0, 6, 24, 0.5); }
+.seg-drop { position: absolute; top: 0; left: 0; z-index: 20; width: 0; height: 0; opacity: 0; transition: opacity 180ms ease; backdrop-filter: var(--liquid, none); }
+[data-moving] > .seg-drop { opacity: 1; transition-duration: 50ms; }
+[data-moving] > .liquid-active-pill { border-radius: 999px; }
+.liquid-segmented-strip > .liquid-active-pill { transition: background-color var(--d-3) ease, box-shadow var(--d-3) ease, opacity var(--d-2) ease, border-radius 220ms ease; }
+/* One shape at a time: no hint and no ring of the keyboard while it is on its way. */
+[data-moving] .seg-hint { opacity: 0; }
+[data-moving] button[role='tab']:focus-visible { outline-color: transparent; box-shadow: none; }
+.nx-drop { position: fixed; top: 0; left: 0; z-index: 2147483000; width: 46px; height: 30px; opacity: 0; scale: 0.5; transition: opacity 150ms ease, scale 260ms var(--nx-bounce); backdrop-filter: var(--liquid, none); }
+.nx-drop[data-on] { opacity: 1; scale: 1; transition-duration: 70ms, 260ms; }
+/* What the hand holds is the drop: the handle under it steps back, and the rail is seen through the glass. */
+.nxsl[data-held] .nxsl-thumb-core { opacity: 0; transition: opacity 90ms ease; }
+input[type='range'][data-held]::-webkit-slider-thumb { opacity: 0; }
+[data-nexus-theme='gold'] .seg-drop { display: none; }
+[data-nexus-theme='gold'] .nx-drop { backdrop-filter: none; background: color-mix(in srgb, var(--nexus-accent) 30%, transparent); box-shadow: inset 0 0 0 1.5px var(--nexus-accent); }
+html[data-user-motion-off='true'] :is(.seg-drop, .nx-drop) { display: none; }
 
 /* ---- digits ---- */
 .nx-roll { font-variant-numeric: tabular-nums; white-space: pre; }

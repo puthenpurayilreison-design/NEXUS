@@ -4,7 +4,32 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.76 (attuale)
+## 1.0.0.77 (attuale)
+
+Video e suono insieme, VLC senza scatti, e una goccia di vetro su ogni cursore.
+
+### Video
+
+- **Suono e immagini insieme nel player di NEXUS.** Misura quanto le immagini arrivano in ritardo e fa aspettare il suono altrettanto. Con l'orologino nella barra si regola anche a mano, da 0 a 500 millesimi: resta così per i video dopo.
+- **Mentre un video va, dietro non si muove niente:** sfocature, animazioni e Living Art si fermano e il video ha tutto il computer per sé.
+- **VLC.** «Open in your player», quando il programma dei video è VLC, lo apre con la decodifica sul processore e un secondo e mezzo di riserva, solo per quella volta: le sue impostazioni non cambiano.
+- I video resi fluidi hanno sempre un passo costante, per ogni sito, con un fotogramma intero dove serve per saltare avanti, anche fatti con la scheda NVIDIA o Intel.
+
+### Goccia di vetro
+
+- **Su ogni barra e ogni cursore dell'app:** Impostazioni, editor di immagini, password, filigrana, taglio dei video, confronti, volume e tempo del player. È una sola per tutta la finestra: anche un cursore fatto domani ce l'ha.
+- **Non resta più a metà tra due voci.** La goccia e la voce scelta sono un pezzo solo, seguono la mano, non superano la barra e si fermano esattamente sulla parola, anche con il computer lento, due clic di fila o il mouse lasciato fuori.
+- Tema Gold: senza vetro, come sempre. Con le animazioni spente non c'è.
+
+### Cambio di strumento
+
+- **Vetro e sfondo pronti dal primo istante.** Prima il vetro compariva dopo un quarto di secondo, perché tutta la pagina entrava in trasparenza. Gli sfondi degli altri strumenti sono già letti prima di aprirli.
+
+### Prove
+
+- Nuove: `sliders` (ogni barra, fotogramma per fotogramma) e `drops_real` (i cursori che si vedono solo con un file aperto). `walls` prova anche il ritardo del suono.
+
+## 1.0.0.76
 
 Il tuo sfondo dietro a tutto, e vetro che piega davvero quello che c'è dietro.
 

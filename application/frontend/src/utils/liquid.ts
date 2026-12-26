@@ -25,7 +25,7 @@ function lensOf(w: number, h: number, r: number, edge: number): string {
   const key = `${w}x${h}x${Math.round(r)}x${edge}`;
   let url = drawn.get(key);
   if (!url) {
-    url = lens(w, h, r, edge);
+    url = lens(w, h, r, edge) as string;
     if (drawn.size > 80) drawn.delete(drawn.keys().next().value!);
     drawn.set(key, url);
   }
@@ -36,7 +36,7 @@ function lensOf(w: number, h: number, r: number, edge: number): string {
  * The bend of a thick pane with a round edge: flat in the middle, and steeper and steeper toward the border, where it
  * shows what lies further inside. Only the border is worked out. Large panes at half the size: the bend is soft.
  */
-function lens(width: number, height: number, radius: number, border: number): string {
+function lens(width: number, height: number, radius: number, border: number, raw = false): string | HTMLCanvasElement {
   const by = width * height > 90_000 ? 0.5 : 1, w = Math.max(2, Math.round(width * by)), h = Math.max(2, Math.round(height * by)), r = radius * by, edge = border * by;
   const c = document.createElement('canvas');
   c.width = w;
@@ -63,7 +63,7 @@ function lens(width: number, height: number, radius: number, border: number): st
       img.data[i + 1] = 128 - Math.sign(py) * ny * bend;
     }
   g.putImageData(img, 0, 0);
-  return c.toDataURL();
+  return raw ? c : c.toDataURL();
 }
 
 /* How much: chosen in Settings › Appearance. By itself it is strong, and the cards let go of it where it costs too much. */
@@ -92,35 +92,75 @@ export function setBend(v: Bend): void {
   look();
 }
 
-/** Makes `el` liquid glass for as long as it lives. Gives back how to stop. `always`: also in the themes without glass (the bar over a film). `split`: how far the edge takes the colours apart, as a prism does; for small panes, it bends three times. */
-export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number; blur?: number; always?: boolean; split?: number; large?: boolean } = {}): () => void {
-  if (!el || !able()) return () => undefined;
-  const id = `nx-liquid-${(count += 1)}`;
+function defs(): SVGSVGElement {
   if (!home) {
     home = document.createElementNS(NS, 'svg');
     home.setAttribute('aria-hidden', 'true');
     home.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
     document.body.append(home);
   }
+  return home;
+}
+
+/* The browser reads the picture of a bend a moment after it is given: a filter that is kept has it already. So a page
+   that is opened again bends from its first picture. */
+const kept = new Map<string, { el: SVGFilterElement; users: number }>();
+interface Bent { w: number; h: number; r: number; edge: number; bend: number; blur: number; split: number }
+function filterFor(p: Bent): string {
+  const key = [p.w, p.h, Math.round(p.r), p.edge, p.bend, p.blur, p.split].join('-');
+  const known = kept.get(key);
+  if (known) {
+    // The last one used stays longest.
+    kept.delete(key);
+    kept.set(key, known);
+    known.users += 1;
+    return key;
+  }
   const f = document.createElementNS(NS, 'filter');
-  f.id = id;
-  home.append(f);
-  let last = '', wait = 0, asked = 0;
+  f.id = `nx-liquid-${(count += 1)}`;
+  for (const [k, v] of Object.entries({ x: 0, y: 0, width: p.w, height: p.h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, String(v));
+  const only = (c: number, from: string, to: string) => `<feColorMatrix in="${from}" values="${[0, 1, 2].map((i) => (i === c ? [0, 1, 2].map((j) => (j === c ? 1 : 0)).join(' ') + ' 0 0' : '0 0 0 0 0')).join(' ')} 0 0 0 1 0" result="${to}"/>`;
+  const move = (by: number, to: string) => `<feDisplacementMap in="b" in2="m" scale="${by}" xChannelSelector="R" yChannelSelector="G" result="${to}"/>`;
+  f.innerHTML =
+    `<feGaussianBlur in="SourceGraphic" stdDeviation="${p.blur}" result="b"/>` +
+    `<feImage href="${lensOf(p.w, p.h, p.r, p.edge)}" x="0" y="0" width="${p.w}" height="${p.h}" preserveAspectRatio="none" result="m"/>` +
+    (p.split
+      ? move(p.bend * (1 + p.split), 'r0') + only(0, 'r0', 'r') + move(p.bend, 'g0') + only(1, 'g0', 'g') + move(p.bend * (1 - p.split), 'b0') + only(2, 'b0', 'bl') +
+        '<feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="bl" mode="screen" result="d"/>'
+      : move(p.bend, 'd')) +
+    `<feColorMatrix in="d" type="saturate" values="1.5"/>`;
+  defs().append(f);
+  kept.set(key, { el: f, users: 1 });
+  if (kept.size > 140)
+    for (const [k, v] of kept) {
+      if (v.users > 0) continue;
+      v.el.remove();
+      kept.delete(k);
+      if (kept.size <= 120) break;
+    }
+  return key;
+}
+const letGo = (key: string): void => {
+  const k = kept.get(key);
+  if (k) k.users -= 1;
+};
+
+/** Makes `el` liquid glass for as long as it lives. Gives back how to stop. `always`: also in the themes without glass (the bar over a film). `split`: how far the edge takes the colours apart, as a prism does; for small panes, it bends three times. `now`: measured at once, for what must be there with the first picture. */
+export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number; blur?: number; always?: boolean; split?: number; large?: boolean; now?: boolean } = {}): () => void {
+  if (!el || !able()) return () => undefined;
+  let last = '', wait = 0, asked = 0, mine = '';
+  const plain = () => {
+    el.style.removeProperty('--liquid');
+    if (mine) letGo(mine);
+    mine = last = '';
+  };
   const make = (): void => {
     if (!o.always && !glassy()) return;
-    if (chosen === 'off') {
-      el.style.removeProperty('--liquid');
-      last = '';
-      return;
-    }
+    if (chosen === 'off') return plain();
     const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
     // Large panes would cost more than they show.
     window.clearTimeout(wait);
-    if (w < 24 || h < 24 || w * h > (o.large ? 2_400_000 : 300_000)) {
-      el.style.removeProperty('--liquid');
-      last = '';
-      return;
-    }
+    if (w < 24 || h < 24 || w * h > (o.large ? 2_400_000 : 300_000)) return plain();
     const key = `${w}x${h}${chosen}`;
     if (key === last) return;
     // A large pane that is changing size is drawn again once, when it stands still.
@@ -131,22 +171,12 @@ export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number
     }
     asked = performance.now();
     last = key;
-    const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
-    const edge = Math.min(o.edge ?? 14, h / 2);
-    for (const [k, v] of Object.entries({ x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, String(v));
-    const k = (o.bend ?? 44) * (chosen === 'soft' ? 0.5 : 1), s = o.split ?? 0;
-    const only = (c: number, from: string, to: string) => `<feColorMatrix in="${from}" values="${[0, 1, 2].map((i) => (i === c ? [0, 1, 2].map((j) => (j === c ? 1 : 0)).join(' ') + ' 0 0' : '0 0 0 0 0')).join(' ')} 0 0 0 1 0" result="${to}"/>`;
-    const move = (by: number, to: string) => `<feDisplacementMap in="b" in2="m" scale="${by}" xChannelSelector="R" yChannelSelector="G" result="${to}"/>`;
-    f.innerHTML =
-      `<feGaussianBlur in="SourceGraphic" stdDeviation="${o.blur ?? 5}" result="b"/>` +
-      `<feImage href="${lensOf(w, h, r, edge)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/>` +
-      (s
-        ? move(k * (1 + s), 'r0') + only(0, 'r0', 'r') + move(k, 'g0') + only(1, 'g0', 'g') + move(k * (1 - s), 'b0') + only(2, 'b0', 'bl') +
-          '<feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="bl" mode="screen" result="d"/>'
-        : move(k, 'd')) +
-      `<feColorMatrix in="d" type="saturate" values="1.5"/>`;
-    el.style.setProperty('--liquid', `url(#${id})`);
+    const was = mine;
+    mine = filterFor({ w, h, r: Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2), edge: Math.min(o.edge ?? 14, h / 2), bend: (o.bend ?? 44) * (chosen === 'soft' ? 0.5 : 1), blur: o.blur ?? 5, split: o.split ?? 0 });
+    if (was) letGo(was);
+    el.style.setProperty('--liquid', `url(#${kept.get(mine)!.el.id})`);
   };
+  if (o.now) make();
   // The first answer comes in the same picture, after the browser has laid the page out by itself.
   const ro = new ResizeObserver(make);
   ro.observe(el);
@@ -170,9 +200,65 @@ export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number
     panes.delete(again);
     window.clearTimeout(wait);
     ro.disconnect();
-    f.remove();
-    el.style.removeProperty('--liquid');
+    plain();
   };
+}
+
+/* ---------------------------------------------------------------- a drop that changes its width while it moves */
+
+const parts = new Map<string, [string, string, string]>();
+/** The two round ends and one column of the middle, which is only made wider: so no width needs a picture of its own. */
+function drop3(h: number, edge: number, cap: number): [string, string, string] {
+  const key = `${h}-${edge}`;
+  const known = parts.get(key);
+  if (known) return known;
+  const w = cap * 2 + 1, whole = lens(w, h, h / 2, edge, true) as HTMLCanvasElement;
+  const cut = (x: number, n: number) => {
+    const c = document.createElement('canvas');
+    c.width = n;
+    c.height = h;
+    c.getContext('2d')!.drawImage(whole, x, 0, n, h, 0, 0, n, h);
+    return c.toDataURL();
+  };
+  const out: [string, string, string] = [cut(0, cap), cut(cap, 1), cut(cap + 1, cap)];
+  parts.set(key, out);
+  return out;
+}
+
+/** `size` is asked at every picture: nothing is loaded or drawn then, three numbers change. */
+export function capsule(el: HTMLElement, o: { edge?: number; bend?: number } = {}): { size: (w: number, h: number) => void; stop: () => void } {
+  if (!able()) return { size: () => undefined, stop: () => undefined };
+  const f = document.createElementNS(NS, 'filter');
+  f.id = `nx-liquid-${(count += 1)}`;
+  for (const [k, v] of Object.entries({ x: 0, y: 0, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, String(v));
+  let high = 0, wide = 0, how = '', cap = 0;
+  const size = (w: number, h: number): void => {
+    if (chosen === 'off') return void el.style.removeProperty('--liquid');
+    if (h < 14 || h > 120) return;
+    if (h !== high || how !== chosen) {
+      const edge = Math.min(Math.round(o.edge ?? 11), Math.floor(h / 2));
+      cap = Math.ceil(Math.max(h / 2, edge)) + 1;
+      const [l, m, r] = drop3(h, edge, cap);
+      const img = (href: string, x: number, n: number, to: string) => `<feImage href="${href}" x="${x}" y="0" width="${n}" height="${h}" preserveAspectRatio="none" result="${to}"/>`;
+      f.innerHTML =
+        img(m, cap - 1, 10, 'c') + img(l, 0, cap, 'l') + img(r, 0, cap, 'r') +
+        '<feFlood flood-color="rgb(128,128,128)" result="g"/><feMerge result="m"><feMergeNode in="g"/><feMergeNode in="c"/><feMergeNode in="l"/><feMergeNode in="r"/></feMerge>' +
+        `<feDisplacementMap in="SourceGraphic" in2="m" scale="${(o.bend ?? 20) * (chosen === 'soft' ? 0.5 : 1)}" xChannelSelector="R" yChannelSelector="G"/>`;
+      f.setAttribute('height', String(h));
+      high = h;
+      how = chosen;
+      wide = 0;
+      if (!f.isConnected) defs().append(f);
+      el.style.setProperty('--liquid', `url(#${f.id})`);
+    }
+    const n = Math.max(cap * 2, Math.round(w));
+    if (n === wide) return;
+    wide = n;
+    f.setAttribute('width', String(n));
+    f.children[0].setAttribute('width', String(n - cap * 2 + 2));
+    f.children[2].setAttribute('x', String(n - cap));
+  };
+  return { size, stop: () => { f.remove(); el.style.removeProperty('--liquid'); } };
 }
 
 /** For a `ref`: glass while the element is on the page. */
@@ -183,12 +269,23 @@ export const liquidRef = (o?: Parameters<typeof liquid>[1]) => (el: HTMLElement 
 /** Every card that lies on the background, not the ones on another card: those have nothing behind them to bend. */
 const CARDS = '.nx-card, .md-stage, .nexus-card-standard, .hw-tile:not([data-full], [data-skin="bare"], [data-skin="color"]) .hw-card';
 const cards = new Map<HTMLElement, () => void>();
-let tired = false, soon = 0, main: HTMLElement | null = null;
+let tired = false, main: HTMLElement | null = null;
 const wanted = (): boolean => able() && glassy() && chosen !== 'off' && !tired && document.documentElement.hasAttribute('data-wall');
 
-function look(): void {
-  window.clearTimeout(soon);
-  soon = 0;
+/**
+ * What fades hides from the glass inside of it all that lies behind (the browser draws it apart): a list or a group that
+ * comes in fading would show its cards without the background for that time. Such an entrance is ended; the card has its own.
+ */
+function uncover(el: HTMLElement): void {
+  for (let q = el.parentElement; q && q !== main; q = q.parentElement)
+    for (const a of q.getAnimations()) {
+      const e = a.effect as KeyframeEffect | null;
+      if (a instanceof CSSAnimation && e?.getTiming().iterations === 1 && e.getKeyframes().some((k) => 'opacity' in k)) a.cancel();
+    }
+}
+
+/** The glass of every card on the page, now. */
+export function look(): void {
   const on = wanted();
   for (const [el, stop] of cards)
     if (!on || !el.isConnected) {
@@ -201,7 +298,8 @@ function look(): void {
     if (cards.has(el) || el.parentElement?.closest(CARDS)) continue;
     const small = el.offsetWidth * el.offsetHeight < 110_000;
     el.setAttribute('data-lens', '');
-    cards.set(el, liquid(el, { edge: small ? 30 : 40, bend: small ? 96 : 130, blur: 1.4, split: small ? 0.05 : 0, large: true }));
+    uncover(el);
+    cards.set(el, liquid(el, { edge: small ? 30 : 40, bend: small ? 96 : 130, blur: 1.4, split: small ? 0.05 : 0, large: true, now: true }));
   }
 }
 
@@ -212,8 +310,10 @@ function look(): void {
 export function bendCards(page: HTMLElement | null): () => void {
   if (!page || !able()) return () => undefined;
   main = page;
-  const later = () => { soon ||= window.setTimeout(look, 60); };
-  const born = new MutationObserver(later), root = new MutationObserver(look);
+  // Told before the next picture is drawn: what is new gets its glass in time for it. Only what holds elements counts, not every number that changes.
+  const born = new MutationObserver((all) => {
+    if (all.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1 && ((n as Element).matches(CARDS) || (n as Element).querySelector(CARDS))))) look();
+  }), root = new MutationObserver(look);
   born.observe(page, { childList: true, subtree: true });
   root.observe(document.documentElement, { attributes: true, attributeFilter: ['data-wall', 'data-glass-theme'] });
   look();

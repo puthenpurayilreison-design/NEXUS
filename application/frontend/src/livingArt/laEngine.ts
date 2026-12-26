@@ -298,6 +298,7 @@ export class LivingArtEngine {
     }
 
     this.mo = new MutationObserver(() => {
+      this.updateRunning();
       const prev = this.theme;
       this.theme = readTheme();
       this.night = { ...this.theme, appearance: 'dark' };
@@ -312,7 +313,7 @@ export class LivingArtEngine {
     });
     this.mo.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-nexus-theme', 'data-glass-theme', 'data-user-motion-off'],
+      attributeFilter: ['data-theme', 'data-nexus-theme', 'data-glass-theme', 'data-user-motion-off', 'data-film'],
     });
   }
 
@@ -543,7 +544,7 @@ export class LivingArtEngine {
     const la = this.opts.getSettings();
     const motionOff =
       this.opts.isGlobalMotionOff() || this.theme.motionReduced || la.reducedMotion || !la.enabled;
-    return !motionOff && this.inView && document.visibilityState === 'visible';
+    return !motionOff && this.inView && document.visibilityState === 'visible' && !document.documentElement.hasAttribute('data-film');
   }
 
   private updateRunning(): void {
@@ -819,6 +820,9 @@ export class LivingArtEngine {
     }
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
       return { state: 'paused-hidden', reason: 'application hidden or minimized' };
+    }
+    if (document.documentElement.hasAttribute('data-film')) {
+      return { state: 'paused-hidden', reason: 'a film is playing' };
     }
     if (!this.inView) {
       return { state: 'paused-offscreen', reason: 'artwork outside the viewport' };

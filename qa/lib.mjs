@@ -50,3 +50,29 @@ const bend = (kind, k, v) => {
 const walk = (kind, x, k = '') => (Array.isArray(x) ? x.map((y) => walk(kind, y, k)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([a, b]) => [a, b && typeof b === 'object' ? walk(kind, b, a) : bend(kind, a, b)])) : bend(kind, k, x));
 const SKIP = /^(settings_|app_info|converter_formats|window_info|vault_status|media_engine_status|ai_status|ai_get_config|phone_)/;
 export const bendData = (page, kind) => page.route('**/api/rpc', async (r) => { const q = r.request().postDataJSON() ?? {}; const a = await r.fetch().catch(() => null); if (!a) return r.abort().catch(() => {}); const j = await a.json().catch(() => null); if (!j?.ok || SKIP.test(q.cmd ?? '')) return r.fulfill({ response: a }).catch(() => {}); return r.fulfill({ response: a, json: { ...j, data: walk(kind, j.data) } }).catch(() => {}); });
+
+/**
+ * Takes every slider that is seen on the page now into the hand, pulls it a little and lets it go: each must become a drop of glass where
+ * the hand is, go with it, and be gone at the end. Gives back what was wrong, and how many there were.
+ */
+export async function everyDrop(p, within = 'body') {
+  const wrong = [], names = [], all = p.locator(within).locator('input[type="range"]:visible, [role="slider"]:visible'), n = await all.count();
+  const drop = () => p.evaluate(() => { const d = document.querySelector('.nx-drop'), r = d.getBoundingClientRect(), s = getComputedStyle(d); return { on: d.hasAttribute('data-on'), x: r.x + r.width / 2, y: r.y + r.height / 2, o: Number(s.opacity), f: s.backdropFilter, held: document.querySelectorAll('[data-held]').length }; });
+  const gold = await p.evaluate(() => document.documentElement.dataset.nexusTheme === 'gold');
+  for (let i = 0; i < n; i += 1) {
+    const el = all.nth(i); if (await el.evaluate((e) => e.matches(':disabled, [aria-disabled="true"]')).catch(() => true)) continue;
+    await el.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(120); const r = await el.boundingBox(), name = await el.evaluate((e) => e.getAttribute('aria-label') || e.dataset.testid || e.className); if (!r) continue;
+    // A handle that moves itself is taken in its middle; a rail a little beside it.
+    const small = r.width < 60, x0 = r.x + r.width * (small ? 0.5 : 0.35), y0 = r.y + Math.min(r.height / 2, 160), x1 = small ? x0 + (x0 > 700 ? -40 : 40) : r.x + r.width * 0.65;
+    if (!(await p.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('input[type="range"], [role="slider"], .iw-compare, .fw-compare')), [x0, y0]))) { wrong.push(`${name}: it cannot be reached with the mouse`); continue; }
+    names.push(name); await p.mouse.move(x0, y0); await p.mouse.down(); let d;
+    if (!(await soon(async () => { d = await drop(); return d.on && d.o > 0.95 && (gold || /url\(/.test(d.f)); }, 6000))) wrong.push(`${name}: no drop ${JSON.stringify(d)}`);
+    const step = await el.evaluate((e) => (e.tagName === 'INPUT' ? Number(e.step || 1) / (Number(e.max || 100) - Number(e.min || 0) || 1) : 0.05)).catch(() => 0.05), room = 16 + (small ? 14 : Math.min(60, step * r.width));
+    await soon(async () => { d = await drop(); return Math.abs(d.x - x0) <= room; }, 1500);
+    if (Math.abs(d.x - x0) > room) wrong.push(`${name}: the drop is ${Math.round(d.x - x0)} px from the hand`);
+    await p.mouse.move((x0 + x1) / 2, y0, { steps: 5 }); await p.mouse.move(x1, y0, { steps: 5 });
+    if (!(await soon(async () => { d = await drop(); return d.on && Math.abs(d.x - x1) <= room; }, 3000))) wrong.push(`${name}: it does not go with the hand, ${Math.round(d.x - x1)} px`);
+    await p.mouse.up(); if (!(await soon(async () => { d = await drop(); return !d.on && d.o < 0.02 && !d.held; }, 5000))) wrong.push(`${name}: it stays after the hand is gone ${JSON.stringify(d)}`);
+  }
+  return { n: names.length, names, wrong };
+}
