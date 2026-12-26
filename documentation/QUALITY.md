@@ -35,7 +35,19 @@ Kept from version to version: what was found, how sure we are, what is still ope
 
 The whole way (video, sound, quality, progress, stop, retry, list) is tried at every version against made-up sites on this computer (`media_api`, `media_real`). The real ones answer only from outside: `qa/sites.mjs`, workflow "sites". A site that refuses the computers of GitHub is BLOCKED: it says nothing about a home connection. NEXUS never signs in and never goes around a refusal.
 
-The first results of `sites` are not in yet.
+27 December 2026, yt-dlp 2026.12.12, one public video each, in a low quality; every file was read to its end:
+
+| Site | Video | Only the sound |
+|---|---|---|
+| TikTok | VERIFIED | VERIFIED |
+| Facebook | VERIFIED | VERIFIED |
+| X | VERIFIED | VERIFIED |
+| Internet Archive | VERIFIED | VERIFIED |
+| Instagram | VERIFIED | NOT TESTED, the video that was tried is silent |
+| YouTube | BLOCKED, "confirm you're not a bot" | BLOCKED |
+| Vimeo | BLOCKED | BLOCKED |
+
+Lists of a real site: NOT TESTED.
 
 ## Next versions
 
