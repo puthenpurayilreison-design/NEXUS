@@ -1,0 +1,277 @@
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+npm warn deprecated prebuild-install@7.1.3: No longer maintained. Please contact the author of the relevant native addon; alternatives are available.
+
+added 227 packages in 10s
+npm warn install-scripts 4 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   canvas@3.2.5 (install: prebuild-install -r napi || node-gyp rebuild)
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)
+npm warn install-scripts   tesseract.js@7.0.0 (postinstall: opencollective-postinstall || true)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+imgly-assets: 15 files, 77 MB (15 copied)
+[36mvite v8.4.4 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 3277 modules transformed.
+rendering chunks...
+computing gzip size...
+web-bundle/assets/rolldown-runtime-I1t7kcUN.js                                     0.41 kB
+web-bundle/assets/coatKit-Dscr7znC.js                                              2.37 kB
+web-bundle/assets/swimmer-yZvXuD50.js                                              3.44 kB
+web-bundle/assets/gb-DooewDkT.png                                                  4.52 kB
+web-bundle/assets/audiowide-latin-ext-400-normal-DBgo3hnO.woff2                    7.17 kB
+web-bundle/assets/abril-fatface-latin-ext-400-normal-Ctcf6qDM.woff2                7.71 kB
+web-bundle/assets/monoton-latin-ext-400-normal-CgkMCLzF.woff2                      7.78 kB
+web-bundle/assets/shrikhand-latin-ext-400-normal-7QjthHjq.woff2                    7.93 kB
+web-bundle/assets/bebas-neue-latin-ext-400-normal-DWiEslNC.woff2                   8.92 kB
+web-bundle/assets/righteous-latin-ext-400-normal-rbdiPHGJ.woff2                    9.70 kB
+web-bundle/assets/press-start-2p-latin-ext-400-normal-DpfYvR5A.woff2               9.85 kB
+web-bundle/assets/bungee-latin-ext-400-normal-DWzJMwsA.woff2                      10.71 kB
+web-bundle/assets/dm-serif-display-latin-ext-400-normal-p18AlW_x.woff2            10.80 kB
+web-bundle/assets/orbitron-latin-wght-normal-Du7j2Vp2.woff2                       11.80 kB
+web-bundle/assets/press-start-2p-latin-400-normal-_wFEWmAB.woff2                  12.51 kB
+web-bundle/assets/righteous-latin-400-normal-DIzXvQUm.woff2                       12.75 kB
+web-bundle/assets/abril-fatface-latin-400-normal-utNZUC9m.woff2                   13.15 kB
+web-bundle/assets/bebas-neue-latin-400-normal-9mHNbWWO.woff2                      13.76 kB
+web-bundle/assets/audiowide-latin-400-normal-6GFCX7ni.woff2                       14.13 kB
+web-bundle/assets/bodoni-moda-latin-ext-wght-normal-BlIE6rrN.woff2                14.13 kB
+web-bundle/assets/archivo-black-latin-ext-400-normal-DQAASfvW.woff2               14.33 kB
+web-bundle/assets/bungee-latin-400-normal-Dfnurram.woff2                          14.34 kB
+web-bundle/assets/cinzel-latin-ext-wght-normal-CG36JvV6.woff2                     14.54 kB
+web-bundle/assets/syne-latin-ext-wght-normal-JjI8ZrW1.woff2                       14.72 kB
+web-bundle/assets/outfit-latin-ext-wght-normal-DdQaqQDo.woff2                     14.80 kB
+web-bundle/assets/shrikhand-latin-400-normal-PjOFgsiX.woff2                       15.94 kB
+web-bundle/assets/monoton-latin-400-normal--Xn4BnFH.woff2                         16.49 kB
+web-bundle/assets/archivo-black-latin-400-normal-BTVu2TQR.woff2                   18.60 kB
+web-bundle/assets/anton-latin-400-normal-Byf51wtH.woff2                           18.61 kB
+web-bundle/assets/space-grotesk-latin-ext-wght-normal-D9tNdqV9.woff2              18.94 kB
+web-bundle/assets/alfa-slab-one-latin-400-normal-CbTZiZTW.woff2                   19.05 kB
+web-bundle/assets/rubik-latin-ext-wght-normal-OacczzuJ.woff2                      19.40 kB
+web-bundle/assets/alfa-slab-one-latin-ext-400-normal-DZhSYPC8.woff2               19.49 kB
+web-bundle/assets/snake-BW2svkGY.js                                               20.04 kB
+web-bundle/assets/lora-latin-ext-wght-normal-C2Wlntb9.woff2                       20.08 kB
+web-bundle/assets/playfair-display-latin-ext-wght-normal-CT1r92Rl.woff2           21.14 kB
+web-bundle/assets/space-grotesk-latin-wght-normal-BhU9QXUp.woff2                  22.28 kB
+web-bundle/assets/dancing-script-latin-ext-wght-normal-DJGK6qJa.woff2             22.65 kB
+web-bundle/assets/spider-D4NY1GP3.js                                              22.86 kB
+web-bundle/assets/fish-B8PkoWBB.js                                                23.19 kB
+web-bundle/assets/oswald-latin-ext-wght-normal-Dj_1K-Kw.woff2                     23.95 kB
+web-bundle/assets/dm-serif-display-latin-400-normal-C5_t9oOD.woff2                24.74 kB
+web-bundle/assets/bodoni-moda-latin-wght-normal-BIFT5Qnz.woff2                    25.88 kB
+web-bundle/assets/cinzel-latin-wght-normal-DMUuCU8H.woff2                         25.90 kB
+web-bundle/assets/quicksand-latin-ext-wght-normal-CrJ75Ewg.woff2                  26.61 kB
+web-bundle/assets/lobster-latin-ext-400-normal-CBN1Kyd4.woff2                     27.91 kB
+web-bundle/assets/shark-DuXJY2am.js                                               28.21 kB
+web-bundle/assets/quicksand-latin-wght-normal-Buj9m_3d.woff2                      28.24 kB
+web-bundle/assets/oswald-latin-wght-normal-CzS3kehr.woff2                         28.48 kB
+web-bundle/assets/big-shoulders-display-latin-ext-wght-normal-EP2r9iG4.woff2      28.68 kB
+web-bundle/assets/caveat-latin-ext-wght-normal-Byk3UhVp.woff2                     29.47 kB
+web-bundle/assets/permanent-marker-latin-400-normal-BF23djCy.woff2                29.56 kB
+web-bundle/assets/exo-2-latin-ext-wght-normal-B5pmZ151.woff2                      30.83 kB
+web-bundle/assets/pacifico-latin-ext-400-normal-Ba3kv-va.woff2                    31.08 kB
+web-bundle/assets/anton-latin-ext-400-normal-SyiqE2Jt.woff2                       31.35 kB
+web-bundle/assets/raleway-latin-ext-wght-normal-CwtNDoQR.woff2                    31.48 kB
+web-bundle/assets/pacifico-latin-400-normal-7HIToT7q.woff2                        32.28 kB
+web-bundle/assets/outfit-latin-wght-normal-Bc-8i84L.woff2                         32.29 kB
+web-bundle/assets/eagle-CKgcF_7h.js                                               32.76 kB
+web-bundle/assets/fox-UGAElBgR.js                                                 33.23 kB
+web-bundle/assets/fraunces-latin-ext-wght-normal-BEz0SrGU.woff2                   33.50 kB
+web-bundle/assets/lobster-latin-400-normal-VmWungf4.woff2                         33.84 kB
+web-bundle/assets/syne-latin-wght-normal-BVsvWWA4.woff2                           34.60 kB
+web-bundle/assets/rubik-latin-wght-normal-CnQIisVs.woff2                          35.34 kB
+web-bundle/assets/big-shoulders-display-latin-wght-normal-Bn_gnr7w.woff2          35.50 kB
+web-bundle/assets/frog-BIEkBpWG.js                                                35.72 kB
+web-bundle/assets/fraunces-latin-wght-normal-rT_7SC_4.woff2                       36.44 kB
+web-bundle/assets/lora-latin-wght-normal-BiLcIKcI.woff2                           37.78 kB
+web-bundle/assets/montserrat-latin-wght-normal-l_AIctKy.woff2                     37.95 kB
+web-bundle/assets/playfair-display-latin-wght-normal-BOwq7MWX.woff2               38.40 kB
+web-bundle/assets/worker-BxstM-A7.js                                              38.85 kB
+web-bundle/assets/horse-D6apieCu.js                                               39.10 kB
+web-bundle/assets/wolf-8v6S9jsV.js                                                39.58 kB
+web-bundle/index.html                                                             39.82 kB │ gzip:    28.13 kB
+web-bundle/assets/exo-2-latin-wght-normal-CQ1lLIdm.woff2                          40.89 kB
+web-bundle/assets/dancing-script-latin-wght-normal-CyISZbeS.woff2                 42.70 kB
+web-bundle/assets/great-vibes-latin-400-normal-q5-78SH_.woff2                     42.80 kB
+web-bundle/assets/bear-Bb5HuFZt.js                                                44.70 kB
+web-bundle/assets/steel-C-KGslLA.webp                                             48.21 kB
+web-bundle/assets/raleway-latin-wght-normal-CSF1BaNN.woff2                        48.26 kB
+web-bundle/assets/nexus-mark-DbNgmL8t.png                                         48.29 kB
+web-bundle/assets/inter-latin-wght-normal-B-_oQOMI.woff2                          48.36 kB
+web-bundle/assets/unbounded-latin-wght-normal-D5afBTBx.woff2                      50.90 kB
+web-bundle/assets/cat-CTxlDVux.js                                                 51.01 kB
+web-bundle/assets/lagoon-Bt0IwJaE.webp                                            54.61 kB
+web-bundle/assets/dusk-B4TeZxrb.webp                                              58.25 kB
+web-bundle/assets/lion-BFdgQxZ1.js                                                58.25 kB
+web-bundle/assets/copper-Cjh4m4bA.webp                                            58.30 kB
+web-bundle/assets/great-vibes-latin-ext-400-normal-CsjMq8GN.woff2                 66.48 kB
+web-bundle/assets/montserrat-latin-ext-wght-normal-BsZE-iaG.woff2                 70.68 kB
+web-bundle/assets/caveat-latin-wght-normal-C1hSzPvX.woff2                         74.93 kB
+web-bundle/assets/cutout.worker-B0SzQUSC.js                                       82.81 kB
+web-bundle/assets/inter-latin-ext-wght-normal-D1UEuuI2.woff2                      85.16 kB
+web-bundle/assets/actions-DZo9ge9j.js                                             99.09 kB
+web-bundle/assets/unbounded-latin-ext-wght-normal-D6H-S6MW.woff2                 118.34 kB
+web-bundle/assets/ort.bundle.min-BxraO_Xz.js                                     392.61 kB
+web-bundle/assets/ort.webgpu.bundle.min-BOBztYek.js                              392.62 kB
+web-bundle/assets/ort.bundle.min-OfoG_cy9.mjs                                    399.90 kB
+web-bundle/assets/ort.webgpu.bundle.min-CEayb2S6.mjs                             399.92 kB
+web-bundle/assets/pdf.worker.min-CIqJB0yW.mjs                                  1,271.91 kB
+web-bundle/assets/ort-wasm-simd-threaded.jsep-D5Jk56-t.wasm                   23,914.39 kB │ gzip: 5,743.61 kB
+web-bundle/assets/Dock-Dnn2VMZU.css                                                1.75 kB │ gzip:     0.80 kB
+web-bundle/assets/SettingsCenter-htOCGHlb.css                                      2.02 kB │ gzip:     0.79 kB
+web-bundle/assets/smooth-DBJfKNW-.css                                              4.30 kB │ gzip:     1.39 kB
+web-bundle/assets/mediaStore-Dqpo632v.css                                          4.50 kB │ gzip:     1.51 kB
+web-bundle/assets/Transfers-B_q9_jEH.css                                           8.12 kB │ gzip:     2.18 kB
+web-bundle/assets/SystemCleaner-D7ug2KVn.css                                      10.45 kB │ gzip:     2.79 kB
+web-bundle/assets/AboutModal--dpphCJO.css                                         10.71 kB │ gzip:     3.19 kB
+web-bundle/assets/PdfStudio-DSpg_9ow.css                                          12.16 kB │ gzip:     3.37 kB
+web-bundle/assets/PrivateVault-CarfwjAH.css                                       13.06 kB │ gzip:     3.67 kB
+web-bundle/assets/fonts-Br5eyY-h.css                                              22.68 kB │ gzip:     1.69 kB
+web-bundle/assets/AiAssistant-Ckzctg6G.css                                        23.02 kB │ gzip:     5.32 kB
+web-bundle/assets/ImgWorkshop-BHdlkOh6.css                                        29.54 kB │ gzip:     6.32 kB
+web-bundle/assets/Security-D7WRaTHb.css                                           53.77 kB │ gzip:    10.52 kB
+web-bundle/assets/index-BK-9f3gx.css                                             573.60 kB │ gzip:   118.07 kB
+web-bundle/assets/pipeline-CCjgqJbW.js                                             0.05 kB │ gzip:     0.07 kB
+web-bundle/assets/lettering-Vpj5i0qp.js                                            0.33 kB │ gzip:     0.19 kB
+web-bundle/assets/Win-Cfvhk60Z.js                                                  0.46 kB │ gzip:     0.31 kB
+web-bundle/assets/smooth-DYNaZKaS.js                                               0.55 kB │ gzip:     0.38 kB
+web-bundle/assets/Secret-1zc6YQI2.js                                               0.93 kB │ gzip:     0.60 kB
+web-bundle/assets/NextSteps-CV6Mgfd6.js                                            0.99 kB │ gzip:     0.60 kB
+web-bundle/assets/AskPassword-Czpr9uaD.js                                          1.06 kB │ gzip:     0.65 kB
+web-bundle/assets/HeldRow-DN68TmHG.js                                              1.24 kB │ gzip:     0.73 kB
+web-bundle/assets/rolldown-runtime-DUjHZjTj.js                                     1.35 kB │ gzip:     0.73 kB
+web-bundle/assets/ocr-Dj4jVxwA.js                                                  1.45 kB │ gzip:     0.80 kB
+web-bundle/assets/DropCard-BFFjYadI.js                                             1.65 kB │ gzip:     0.75 kB
+web-bundle/assets/preload-helper-R788qrqa.js                                       1.71 kB │ gzip:     0.88 kB
+web-bundle/assets/RoundedBoxGeometry-DaFcvWJf.js                                   1.72 kB │ gzip:     0.80 kB
+web-bundle/assets/motion-JyDOBpg7.js                                               1.73 kB │ gzip:     0.85 kB
+web-bundle/assets/SponsorOptions-bGEbrSDK.js                                       1.75 kB │ gzip:     0.96 kB
+web-bundle/assets/CodeOptions-BVJwT3_r.js                                          1.99 kB │ gzip:     1.12 kB
+web-bundle/assets/RoomEnvironment-BsvWxIy_.js                                      2.05 kB │ gzip:     0.89 kB
+web-bundle/assets/doc-CYyciMr6.js                                                  2.05 kB │ gzip:     1.12 kB
+web-bundle/assets/quadruped-DmAhc_cx.js                                            2.22 kB │ gzip:     0.82 kB
+web-bundle/assets/fonts-Cmx8itgG.js                                                2.91 kB │ gzip:     0.81 kB
+web-bundle/assets/pdfRenderer-B7YSimSt.js                                          3.17 kB │ gzip:     1.50 kB
+web-bundle/assets/Dock-CmNXe_xg.js                                                 3.23 kB │ gzip:     1.44 kB
+web-bundle/assets/swimmer-DnI40m_R.js                                              3.44 kB │ gzip:     1.62 kB
+web-bundle/assets/Rows-BkUeoJ1D.js                                                 3.52 kB │ gzip:     1.41 kB
+web-bundle/assets/common-CTXCEHs-.js                                               3.73 kB │ gzip:     1.60 kB
+web-bundle/assets/Scenes-CWJv_w1l.js                                               3.88 kB │ gzip:     1.65 kB
+web-bundle/assets/bench-C581xbOi.js                                                4.28 kB │ gzip:     1.93 kB
+web-bundle/assets/BufferGeometryUtils-BYgmw0PE.js                                  4.29 kB │ gzip:     1.18 kB
+web-bundle/assets/SmoothTest-B8BSue--.js                                           4.36 kB │ gzip:     2.06 kB
+web-bundle/assets/laUtils-D6GVaL8y.js                                              4.59 kB │ gzip:     2.04 kB
+web-bundle/assets/wolf-BqCoYTDa.js                                                 5.18 kB │ gzip:     2.72 kB
+web-bundle/assets/FilmPicker-Dhhd21Nz.js                                           5.37 kB │ gzip:     2.21 kB
+web-bundle/assets/press-BZdWcZAs.js                                                6.57 kB │ gzip:     3.10 kB
+web-bundle/assets/JobList-rwmBNhcD.js                                              6.82 kB │ gzip:     2.92 kB
+web-bundle/assets/rig-CGJiHqZm.js                                                  7.03 kB │ gzip:     3.20 kB
+web-bundle/assets/pace-DoKaZxIg.js                                                 7.35 kB │ gzip:     3.01 kB
+web-bundle/assets/liquid-C3Bl7F64.js                                               7.37 kB │ gzip:     3.37 kB
+web-bundle/assets/model-DUrpuULe.js                                                7.43 kB │ gzip:     3.57 kB
+web-bundle/assets/hourglass-CAZol9QZ.js                                            7.60 kB │ gzip:     3.50 kB
+web-bundle/assets/blackhole-BJwywDzV.js                                            8.22 kB │ gzip:     3.82 kB
+web-bundle/assets/moon3d-C9Rx2G5e.js                                               8.34 kB │ gzip:     3.34 kB
+web-bundle/assets/sun3d-BwGe2Xx7.js                                                8.73 kB │ gzip:     3.22 kB
+web-bundle/assets/clockwork-XUlNjHiY.js                                           10.02 kB │ gzip:     4.41 kB
+web-bundle/assets/Stage-15nZHPjA.js                                               10.35 kB │ gzip:     4.08 kB
+web-bundle/assets/planets3d-CPfdpWum.js                                           10.50 kB │ gzip:     3.57 kB
+web-bundle/assets/client-B_R-91tR.js                                              10.65 kB │ gzip:     4.48 kB
+web-bundle/assets/jellyfish3d-XZNqMOKK.js                                         11.24 kB │ gzip:     4.05 kB
+web-bundle/assets/AboutModal-gG6XsB7V.js                                          13.41 kB │ gzip:     5.48 kB
+web-bundle/assets/mediaStore-4vzauhZ_.js                                          13.69 kB │ gzip:     5.58 kB
+web-bundle/assets/kit-CvED4CZz.js                                                 14.14 kB │ gzip:     6.36 kB
+web-bundle/assets/showcaseTools-B0mH1x4g.js                                       15.18 kB │ gzip:     3.70 kB
+web-bundle/assets/src-DWDuPnTx.js                                                 17.22 kB │ gzip:     7.29 kB
+web-bundle/assets/FileConverter-DwNTwxwh.js                                       18.38 kB │ gzip:     7.37 kB
+web-bundle/assets/showcaseScenes-BCUAZ3fl.js                                      18.90 kB │ gzip:     5.36 kB
+web-bundle/assets/nvtPhaseGraphs-tP8p5fc6.js                                      19.99 kB │ gzip:     3.39 kB
+web-bundle/assets/snake-DgeTnGBF.js                                               20.04 kB │ gzip:     8.85 kB
+web-bundle/assets/eagle-DXP0BWmF.js                                               20.31 kB │ gzip:     8.86 kB
+web-bundle/assets/voyage-Q0WjfVVX.js                                              20.74 kB │ gzip:     8.49 kB
+web-bundle/assets/spider-bw6tqVCT.js                                              20.74 kB │ gzip:     9.28 kB
+web-bundle/assets/UniversalCompressor-7sik9ahc.js                                 22.31 kB │ gzip:     8.70 kB
+web-bundle/assets/fish-UwC4gNdE.js                                                23.19 kB │ gzip:    10.10 kB
+web-bundle/assets/DownloadManager-S9znXjMk.js                                     23.78 kB │ gzip:     8.54 kB
+web-bundle/assets/cosmos-CY2qXVGK.js                                              24.22 kB │ gzip:     9.31 kB
+web-bundle/assets/Transfers-D7jMndXy.js                                           24.93 kB │ gzip:     8.87 kB
+web-bundle/assets/shark-C97aOykG.js                                               28.26 kB │ gzip:    12.53 kB
+web-bundle/assets/Study-BNThRAuI.js                                               30.87 kB │ gzip:    10.22 kB
+web-bundle/assets/NexusLive-BiiokWmw.js                                           31.01 kB │ gzip:    10.23 kB
+web-bundle/assets/TempNumber-DmKxGKzj.js                                          32.19 kB │ gzip:    12.41 kB
+web-bundle/assets/fox-aQpKzOpF.js                                                 33.28 kB │ gzip:    14.11 kB
+web-bundle/assets/LivingArtStage-C4FcX6fs.js                                      33.34 kB │ gzip:    10.34 kB
+web-bundle/assets/frog-D7QAjdhC.js                                                35.75 kB │ gzip:    14.96 kB
+web-bundle/assets/TempMail-CqOKg0j6.js                                            37.87 kB │ gzip:    12.40 kB
+web-bundle/assets/horse-ChwR-6jE.js                                               38.99 kB │ gzip:    16.41 kB
+web-bundle/assets/wolf-Dacozbqp.js                                                39.60 kB │ gzip:    16.52 kB
+web-bundle/assets/NxCount-BOl2alWi.js                                             42.89 kB │ gzip:    14.40 kB
+web-bundle/assets/bear-BGMvolyF.js                                                44.77 kB │ gzip:    18.38 kB
+web-bundle/assets/cat-C-3Bcr-E.js                                                 51.05 kB │ gzip:    21.41 kB
+web-bundle/assets/QrStudio-COsKlne6.js                                            52.39 kB │ gzip:    18.17 kB
+web-bundle/assets/GlassUI-D9CG5P9J.js                                             52.86 kB │ gzip:    19.63 kB
+web-bundle/assets/SettingsCenter-DvJpMEKT.js                                      53.45 kB │ gzip:    18.29 kB
+web-bundle/assets/lion-rZuX9m7s.js                                                58.28 kB │ gzip:    23.63 kB
+web-bundle/assets/SystemCleaner-7h4PLBQq.js                                       62.13 kB │ gzip:    19.96 kB
+web-bundle/assets/MediaDownloader-CZ-svSlK.js                                     68.60 kB │ gzip:    22.59 kB
+web-bundle/assets/PcAnalyzer-BIpKIB9F.js                                          71.77 kB │ gzip:    25.48 kB
+web-bundle/assets/scenes-2ev1KbwI.js                                              75.82 kB │ gzip:    24.95 kB
+web-bundle/assets/AiAssistant-BaHPpLQp.js                                         88.10 kB │ gzip:    29.36 kB
+web-bundle/assets/PdfStudio-DpzgolON.js                                           98.54 kB │ gzip:    31.18 kB
+web-bundle/assets/PrivateVault-BPMBbJRx.js                                       105.70 kB │ gzip:    33.67 kB
+web-bundle/assets/cities-40vxPQtX.js                                             113.87 kB │ gzip:    54.46 kB
+web-bundle/assets/Security-DQg96npM.js                                           124.70 kB │ gzip:    40.46 kB
+web-bundle/assets/motion-ui-CWmB4ctK.js                                          279.38 kB │ gzip:    92.19 kB
+web-bundle/assets/world-DsMw_9_Q.js                                              289.96 kB │ gzip:   188.59 kB
+web-bundle/assets/three.module-CkO779mc.js                                       364.42 kB │ gzip:    88.48 kB
+web-bundle/assets/three.core-Cj_N4fgv.js                                         384.22 kB │ gzip:   102.23 kB
+web-bundle/assets/ImgWorkshop-DVn9l1Ik.js                                        390.42 kB │ gzip:   126.01 kB
+web-bundle/assets/pdf-engine-DcRyq7wW.js                                         442.91 kB │ gzip:   133.21 kB
+web-bundle/assets/procedural-animals-DZpjcbqY.js                                 484.91 kB │ gzip:   175.89 kB
+web-bundle/assets/hls-CvPRXs4x.js                                                578.21 kB │ gzip:   180.22 kB
+web-bundle/assets/index-CD2ZQ_IG.js                                              628.78 kB │ gzip:   205.21 kB
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] src/vendor/procedural-animals/core/build/pipeline.js is dynamically imported by src/vendor/procedural-animals/build.js but also statically imported by src/vendor/procedural-animals/bake.js, src/vendor/procedural-animals/build.js, src/vendor/procedural-animals/core/render/animalObject.js, src/vendor/procedural-animals/index.js, src/vendor/procedural-animals/species/spider/sculpt.js, dynamic import will not move module into another chunk.
+[39m
+[32m✓ built in 2.41s[39m
+== node smoke.mjs
+ok   home         text 208, outside the edge 0, errors 0 
+ok   ai           text 631, outside the edge 0, errors 0 
+ok   analyzer     text 606, outside the edge 0, errors 0 
+ok   count        text 720, outside the edge 0, errors 0 
+ok   media        text 535, outside the edge 0, errors 0 
+ok   transfers    text 863, outside the edge 0, errors 0 
+FAIL converter    text 475, outside the edge 9, errors 0 
+FAIL compressor   text 607, outside the edge 12, errors 0 
+ok   images-pdf   text 818, outside the edge 0, errors 0 
+ok   security     text 944, outside the edge 0, errors 0 
+ok   imgworkshop  text 308, outside the edge 0, errors 0 
+ok   vault        text 292, outside the edge 0, errors 0 
+ok   cleaner      text 270, outside the edge 0, errors 0 
+ok   settings     text 964, outside the edge 0, errors 0 
+ok   live         text 475, outside the edge 0, errors 0 
+ok   tempmail     text 668, outside the edge 0, errors 0 
+ok   tempnumber   text 438, outside the edge 0, errors 0 
+ok   qr           text 324, outside the edge 0, errors 0 
+ok   downloads    text 981, outside the edge 0, errors 0 
+ok   labels of the icons
+
+18 ok, 2 failed
+  FAIL node smoke.mjs
+== node explain_test.mjs
+model ok
+== node css_order.mjs
+760 rules for a size of the window, 0 failed
+1723 names, 0 used twice
+== node hard.mjs long nexus-dark 1280x800
+19 pages, 0 failed
+== node hard.mjs rtl gold-light 1024x640
+19 pages, 0 failed
+== node hard.mjs big classic-dark 853x533
+19 pages, 0 failed
+== node broken.mjs refuse
+  FAIL refuse cleaner: nobody says why
+19 pages, 1 failed
+  FAIL node broken.mjs refuse
+== node broken.mjs slow
+19 pages, 0 failed
+== node twice.mjs count,transfers,live,ai
