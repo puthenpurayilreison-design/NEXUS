@@ -1,0 +1,85 @@
+Process completed with exit code 1.
+=== E2E SUMMARY ===
+humanizer: PASS (7 ok, 0 failed) in 60 s
+phone_photo: PASS (14 ok, 0 failed) in 24 s
+ocr: PASS (13 ok, 0 failed) in 24 s
+table: PASS (59 ok, 0 failed) in 90 s
+walls: attempts=2
+walls: CRASH exit=1 in 294 s
+documents: PASS (38 ok, 0 failed) in 87 s
+moves_vault: PASS (14 ok, 0 failed) in 37 s
+study: PASS (39 ok, 0 failed) in 66 s
+credits: PASS (24 ok, 0 failed) in 39 s
+living: PASS (103 ok, 0 failed) in 1117 s
+analyzer: PASS (13 ok, 0 failed) in 42 s
+quiet: PASS (20 ok, 0 failed) in 99 s
+--- the end of walls ---
+  ok   compressor: its glass is there from the first picture 4 pictures, 0 without, 0 hidden
+  ok   settings: its glass is there from the first picture 3 pictures, 0 without, 0 hidden
+  ok   converter: its glass is there from the first picture 3 pictures, 0 without, 0 hidden
+  ok   compressor: its glass is there from the first picture 3 pictures, 0 without, 0 hidden
+  ok   Gold has no blur and no bend gold | 0
+  ok   but the background, too, and after a new start {"back":"w-lagoon","veil":0.18,"img":0}
+  ok   Living Art has no words around it 
+  ok   it is a rectangle with round corners {"r":24,"w":388,"h":538,"mask":"none"}
+  ok   as large as its place 
+  ok   small, medium and big [[388,187],[589,312],[789,488]]
+  ok   and the page closes the holes by itself 0%, 0%, 0% empty
+  ok   a tap opens the whole window, Escape closes it 
+  ok   a picture that is removed is not behind anything any more 
+  ok   when the sound stops the player brings it back by itself 
+  ok   once, and the film goes on {"at":10.963004,"n":1,"on":true}
+  FAIL the place in the film and the volume are drops of glass in the hand Playback volume Playback position: it cannot be reached with the mouse
+  ok   while it plays nothing behind it is bent 
+  ok   the controls do not go away while they are being used 
+  ok   the sound can be made to wait Sound 120 ms later
+  ok   and the film goes on 
+  ok   and it is kept 
+  ok   every widget of Home is seen, at every size of the window 
+  ok   no errors 
+
+36 ok, 1 failed
+E2E_FAIL_TOTAL=1
+!!   FAIL the place in the film and the volume are drops of glass in the hand Playback volume Playback position: it cannot be reached with the mouse
+  ok   arrow keys go through both cards 
+  ok   the memory map fills its space exactly 1.000
+  ok   Home shows the card you chose 
+  ok   and you can choose it there 
+  ok   no errors 
+
+13 ok, 0 failed
+host 4173 (/home/runner/work/NEXUS/NEXUS/.run/qa/d-pages): HEALTH OK
+=== suite: quiet (timeout 300s) ===
+  ok   settings: little blur 16%
+  ok   settings: the window sleeps between two drawings 0/s
+  ok   settings: the chart draws only what can be seen 0/s
+vault: drawing process 68% of a core, chart drawn 0/s, frames asked 0/s, endless none, blurred 16% of the window
+  ok   vault: nothing moves without a reason 
+  ok   vault: little blur 16%
+  ok   vault: the window sleeps between two drawings 0/s
+  ok   vault: the chart draws only what can be seen 0/s
+
+20 ok, 0 failed
+=== E2E SUMMARY ===
+humanizer: PASS (7 ok, 0 failed) in 60 s
+phone_photo: PASS (14 ok, 0 failed) in 24 s
+ocr: PASS (13 ok, 0 failed) in 24 s
+table: PASS (59 ok, 0 failed) in 90 s
+walls: attempts=2
+walls: CRASH exit=1 in 294 s
+documents: PASS (38 ok, 0 failed) in 87 s
+moves_vault: PASS (14 ok, 0 failed) in 37 s
+study: PASS (39 ok, 0 failed) in 66 s
+credits: PASS (24 ok, 0 failed) in 39 s
+living: PASS (103 ok, 0 failed) in 1117 s
+analyzer: PASS (13 ok, 0 failed) in 42 s
+quiet: PASS (20 ok, 0 failed) in 99 s
+--- the end of walls ---
+  ok   compressor: its glass is there from the first picture 4 pictures, 0 without, 0 hidden
+  ok   settings: its glass is there from the first picture 3 pictures, 0 without, 0 hidden
+  ok   converter: its glass is there from the first picture 3 pictures, 0 without, 0 hidden
+  ok   compressor: its glass is there from the first picture 3 pictures, 0 without, 0 hidden
+  ok   Gold has no blur and no bend gold | 0
+  ok   but the background, too, and after a new start {"back":"w-lagoon","veil":0.18,"img":0}
+  ok   Living Art has no words around it 
+  ok   it is a rectangl
