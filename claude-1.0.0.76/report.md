@@ -13,6 +13,6 @@
 
 ## What failed
 ```
-widgets: CRASH exit=1 in 517 s
+widgets: CRASH exit=1 in 513 s
 !! FAIL a block of NEXUS is never lower than what is in it (517,110)
 ```
