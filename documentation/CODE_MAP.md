@@ -910,7 +910,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `vault_real.mjs` | 70 | The whole life of a vault, by hand: make, fill, check, lock, recover, copy, restore, import. |
 | `wallet.mjs` | 55 | Private Vault › DOCUMENTS as a wallet: every kind with its own form, cards that turn over (also pressed fast, interrupted, with the keyboard, in the list), pages, the missing back, the lock in the mid |
 | `walls.mjs` | 61 | Backgrounds (Settings), Living Art as a plain pane, glass that bends, and the player that brings its sound back. |
-| `widgets.mjs` | 138 | Home: its pages and widgets. |
+| `widgets.mjs` | 140 | Home: its pages and widgets. |
 | `world_cost.mjs` | 24 | What each world of Living Art costs, on this computer's processor: node qa/world_cost.mjs [ids] [WxH] [tier] [name of the pictures] Needs vite on 5199, like world.mjs. |
 | `world_steps.mjs` | 15 | The jump test at an exact 60 pictures a second, whatever the speed of this computer: node world_steps.mjs wolf,clockwork (vite on 5199, like world.mjs) |
 | `world.mjs` | 28 | Pictures of the worlds of Living Art, frame by frame, without the app and without a graphics card. |
@@ -1277,4 +1277,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-757 files, 219,318 lines. Made from the code of version 1.0.0.76.
+757 files, 219,320 lines. Made from the code of version 1.0.0.76.

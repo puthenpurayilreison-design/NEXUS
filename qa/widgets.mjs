@@ -78,7 +78,9 @@ const pullTo = async (kind, side, dx, dy) => { const l = t(`home-widget-${kind}`
 let n0 = await item('note'); await pullTo('note', 'b', 0, 120); let n1 = await item('note'); ok(n1.h >= n0.h + 4 && n1.w === n0.w, `the lower edge makes it higher (${n0.h} → ${n1.h})`); ok(n1.own_h === n1.h, 'and that is its size from now on');
 await pullTo('note', 'r', 170, 0); let n2 = await item('note'); ok(n2.w > n1.w && n2.h === n1.h, `the right edge makes it wider (${n1.w} → ${n2.w})`); ok(await clear(), `there was room, or it was made ${await apart()}`);
 await pullTo('note', 'rb', -2000, -2000); n1 = await item('note'); ok(n1.w === 2 && n1.h === 5, `it does not get smaller than what can be read (${n1.w} × ${n1.h})`);
-await pullTo('telemetry', 'b', 0, -600); w = await t('home-widget-telemetry').evaluate((e) => [e.querySelector('.hw-panel').firstElementChild.scrollHeight, e.getBoundingClientRect().height]); ok(w[1] >= w[0] - 2, `a block of NEXUS is never lower than what is in it (${w.map(Math.round)})`);
+await pullTo('telemetry', 'b', 0, -600); 
+// While it is pulled it follows the hand; let go, it comes back to what is in it.
+const own = () => t('home-widget-telemetry').evaluate((e) => [e.querySelector('.hw-panel').firstElementChild.scrollHeight, e.getBoundingClientRect().height]); await soon(async () => { const [a, b] = await own(); return b >= a - 2; }); w = await own(); ok(w[1] >= w[0] - 2, `a block of NEXUS is never lower than what is in it (${w.map(Math.round)})`);
 { const l = t('home-widget-clock'); await middle(l); const s0 = await item('clock'), e = await t('home-widget-clock').getByTestId('widget-size').boundingBox(); await p.mouse.click(e.x + 20, e.y + 20); await still(700); const s1 = await item('clock'); ok(s1.w !== s0.w || s1.h !== s0.h, `a tap on the corner is the next size (${s0.w}×${s0.h} → ${s1.w}×${s1.h})`); }
 
 console.log('-- with the keys');
