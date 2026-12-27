@@ -4,7 +4,31 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.79 (attuale)
+## 1.0.0.80 (attuale)
+
+Ogni bottone è di vetro liquido del suo colore, e i crediti scorrono come un solo movimento di telecamera.
+
+### Bottoni di vetro colorato
+
+- **Ogni bottone è una lastra spessa di vetro del suo colore:** traslucida, con il bordo chiaro smussato, la luce sopra e la profondità sotto. Il rosso di YouTube resta rosso, il rosa di Instagram resta rosa, X resta bianco con le parole scure: cambia il materiale, non il colore.
+- **Il bottone di download di ogni sito** è di quel vetro in ogni stato: pronto, mentre scarica (anello di stop), finito (Open), fallito (Try again) e disattivato. Lo stesso per Read, Paste, la X che cancella il link, Engine ready e l'icona che apre il link.
+- **Tutti gli altri bottoni** (principali, colorati, secondari, di pericolo, fantasma, solo icona) nelle pagine, nelle schede, nei menu, nelle finestre, nei widget di Home, in Settings, Vault, Player e Dynamic Island usano la stessa ricetta. Quelli grandi in vista piegano davvero quello che c'è dietro al bordo; i piccoli e quelli ripetuti hanno lo stesso aspetto disegnato, perché centinaia di lenti vere costerebbero la pagina.
+- **La barra laterale non è cambiata:** stesso aspetto, stessa goccia, stesso movimento, nessuna lente sulle righe. E la luce che seguiva il mouse non è tornata.
+- **Temi:** in Gold niente sfocatura e niente piega, solo il bordo dorato lucido sul colore del bottone; con «meno trasparenza» i bottoni diventano pieni. La forza della piega (forte, morbida, spenta) si rispetta.
+- **Media Downloader:** sulla barra Video / Audio / Cover restava un contorno arancione intorno a Video anche scegliendo Audio con il mouse. Era l'anello del fuoco da tastiera rimasto acceso dopo il trascinamento: ora con il mouse sparisce, con la tastiera si vede ancora.
+
+### Crediti
+
+- **Da una parte all'altra è un solo movimento:** le parole che vanno via e quelle che arrivano si sovrappongono nella stessa direzione della telecamera, senza buco, senza salto e senza attesa. Telecamera, parole, sfondo e luce si muovono insieme.
+- **Premere in mezzo a un passaggio** (frecce, clic, pausa e ripresa, pressioni veloci) continua da dove le cose sono adesso: niente ritorno indietro, niente ripartenza. Anche aprire e chiudere è morbido allo stesso modo.
+- Stesse scene, stessi testi, stessi nomi, stessi colori e stessa lunghezza. Con il movimento spento tutto sta fermo; senza 3D e in Gold le immagini ferme si dissolvono nello stesso tempo del volo.
+
+### Prove
+
+- Nuova prova: ogni bottone visibile di ogni pagina ha il vetro, con l'elenco esplicito delle eccezioni, e la barra laterale è identica a prima.
+- Crediti provati fotogramma per fotogramma in avanti, indietro e interrotti a metà.
+
+## 1.0.0.79
 
 Niente giochi nuovi: il Vault protegge di più, un download è finito solo se il file si apre, e il vetro non ha più difetti sotto la mano.
 
