@@ -143,7 +143,9 @@ html[data-wall] .gl-lights { display: none; }
 .hw-dots i[data-on] { background: #fff; scale: 1.25; }
 
 /* ---- Ring ---- */
-.hw-ring { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 7px; padding: 14px 12px 12px; color: #fff; background: linear-gradient(155deg, var(--c1), var(--c0)); }
+/* The one column is the card, never the longest title: without it the implicit
+   column took the title's whole width and pushed the days out of the card. */
+.hw-ring { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 7px; padding: 14px 12px 12px; color: #fff; background: linear-gradient(155deg, var(--c1), var(--c0)); }
 .hw-ring > div { position: relative; height: 100%; aspect-ratio: 1; }
 .hw-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .hw-ring > div circle { fill: none; stroke: rgba(255, 255, 255, 0.17); stroke-width: 9; stroke-linecap: round; }
@@ -151,9 +153,9 @@ html[data-wall] .gl-lights { display: none; }
 .hw-ring > div > span { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; }
 .hw-ring b { font-size: 29px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .hw-ring span small { font-size: var(--t-2); font-weight: 600; color: rgba(255, 255, 255, 0.86); }
-.hw-ring p { display: flex; align-items: center; gap: 5px; max-width: 100%; font-size: var(--t-3); }
+.hw-ring p { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; font-size: var(--t-3); }
 .hw-ring p svg { width: 14px; height: 14px; flex-shrink: 0; transform: none; }
-.hw-ring p strong { max-width: 100%; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.hw-ring p strong { min-width: 0; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 [data-size='medium'] > .hw-body .hw-ring, [data-size='medium'] > .hw-card .hw-ring { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 17px 18px; }
 [data-size='medium'] .hw-ring p, [data-size='large'] .hw-ring p { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 3px; }
 [data-size='large'] .hw-ring p { justify-items: center; text-align: center; }
@@ -170,15 +172,15 @@ html[data-wall] .gl-lights { display: none; }
 [data-size='large'] .hw-list { justify-content: flex-start; }
 /* The lines share the height there is: on a narrow window a row of the grid is fewer pixels,
    and lines of a fixed height, centred, were cut above and below the card. */
-.hw-list ul { flex: 1; min-height: 0; min-width: 0; display: grid; grid-auto-rows: minmax(0, 56px); align-content: center; }
+.hw-list ul { flex: 1; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 56px); align-content: center; }
 [data-size='large'] .hw-list ul { align-content: start; }
-.hw-list li { min-height: 0; min-width: 0; display: grid; }
+.hw-list li { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .hw-list li button { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; min-height: 0; min-width: 0; padding: 6px 9px; border-radius: var(--r-md); text-align: left; }
 .hw-list li button:hover { background: var(--mat-interactive-hover-bg); }
 .hw-list li button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
 .hw-list .nc-dot { overflow: hidden; }
 .hw-list .nc-dot img { width: 100%; height: 100%; object-fit: cover; }
-.hw-list li span { flex: 1; min-width: 0; display: grid; }
+.hw-list li span { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .hw-list li :is(strong, span > small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hw-list li strong { font-size: var(--t-4); font-weight: 600; }
 .hw-list li small { font-size: var(--t-2); color: var(--text-secondary); }

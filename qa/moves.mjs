@@ -26,7 +26,42 @@ const room = async (size = { width: 1440, height: 900 }) => {
   await c.addInitScript(() => { const told = new Set(), tell = (n) => { if (/^t-/.test(n) && !told.has(n)) { told.add(n); window.__told(n); } }; addEventListener('animationstart', (e) => tell(e.animationName), true); const a = Element.prototype.animate; Element.prototype.animate = function (k, o) { if (o?.id) tell(o.id); return a.call(this, k, o); }; });
   const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); return p;
 };
-await setTheme('nexus', 'dark', { reduced_motion: false, animation_intensity: 'fluid' }); const p = await room(), t = (id) => p.getByTestId(id), rest = (ms) => p.waitForTimeout(ms), go = async (id) => { await p.goto(`${BASE}/#${id}`); await rest(1100); };
+await setTheme('nexus', 'dark', { reduced_motion: false, animation_intensity: 'fluid' }); const p = await room(), t = (id) => p.getByTestId(id), rest = (ms) => p.waitForTimeout(ms);
+// Wait for the fact, not for a time: a fixed 1100 ms after going to a page left the pages whose content arrives on its own
+// (the media shelf and its examples, the security table, the QR code, the count cards, the mail, the parts of the computer)
+// before that content -- and its movements -- ever existed: 136 of 154 seen. go() now waits until the page's own content is
+// present, the very elements whose movements are counted below, inside main[data-tool] so the page before cannot answer for
+// it, and only then keeps the old 1100 ms so those movements are really seen happening. The limit is declared, 15 s: after
+// it go() goes on anyway and the count below fails as before. Every page says how long its content took, and over 5 s is
+// written as a speed defect, not hidden by the wait. Nothing is lowered: still each of them seen happening.
+// Content present is not yet a movement seen: on a slow computer the animations stand running at time 0 while no frame is
+// drawn, and going on to the next page unmounts them before their start is ever told. So for the pages whose movements were
+// the ones missed, go() also waits for those very movements to be seen, the same declared 15 s, before the 1100 ms: if they
+// never happen the wait ends, the page says so, and the count below fails as before.
+const CONTENT = {
+  home: ['.hw-tile'], ai: ['.ai-fold'], analyzer: ['.pc-board > *', '.pc-facts > *'],
+  count: ['.nc-grid > .nc-card', '.nc-chips > *', '.nc-text > *', '.nc-bar'],
+  media: ['.md-fan-row > .md-card > *', '.sc > *'], transfers: ['.tr-layout .tr-job, .sc > *'],
+  converter: ['.sc > *, .fw-bench'], compressor: ['.sc > *, .fw-bench'], 'images-pdf': ['.pd-view'],
+  security: ['.sf-row', '.xb-view .nx-card'], imgworkshop: ['.iw-view:not([hidden])'],
+  vault: ['.vt-gate, .vt-work'], cleaner: ['[data-testid="cleaner-start-btn"], .cl-pile'], settings: ['.st-nav button'],
+  live: ['.lv-grid > *'], tempmail: ['.tm-url', '.tm-code', '.tm-now > *', '.tm-idle > .tm-art', '.tm-idle > :not(.tm-art)'],
+  tempnumber: ['.tm-idle > .tm-art, .sc > *'], qr: ['.qr-sheet > :is(svg, img, canvas)', '.qr-kinds > *'],
+  downloads: ['.dl-list > .dl-row, .sc > *'],
+}, EXPECT = {
+  analyzer: ['t-part', 't-part-fact'], count: ['t-count-card', 't-count-chip', 't-count-text', 't-count-bar'],
+  media: ['t-media-card', 't-example'], security: ['t-security-row', 't-security-card'], qr: ['t-qr-code'],
+  tempmail: ['t-mail-address', 't-mail-code', 't-mail-last', 't-mail-art', 't-mail-words'],
+}, CONTENT_LIMIT = 15000, SPEED_DEFECT = 5000, slowPages = [];
+const go = async (id) => {
+  const t0 = Date.now(); await p.goto(`${BASE}/#${id}`);
+  const left = CONTENT_LIMIT - (Date.now() - t0);
+  const present = left > 0 && await p.waitForFunction(([tool, sels]) => { const main = document.querySelector(`main[data-tool="${tool}"]`); return Boolean(main) && sels.every((s) => main.querySelector(s)); }, [id, CONTENT[id] ?? ['.nx-page']], { timeout: left, polling: 100 }).then(() => true, () => false);
+  const ms = Date.now() - t0; if (ms > SPEED_DEFECT) slowPages.push(`${id} ${ms} ms`);
+  const want = EXPECT[id] ?? [], happened = !want.length || await soon(() => want.every((n) => seen.has(n)), CONTENT_LIMIT);
+  console.log(`  ${id}: content ${present ? `present after ${ms} ms` : `NOT present in ${CONTENT_LIMIT} ms`}${ms > SPEED_DEFECT ? ' SPEED DEFECT (>5 s)' : ''}${want.length ? `, movements ${happened ? `seen after ${Date.now() - t0} ms` : `NOT seen in ${CONTENT_LIMIT} ms: ${want.filter((n) => !seen.has(n)).join(',')}`}` : ''}`);
+  await rest(1100);
+};
 const press = async (sel, n = 0) => { const l = p.locator(sel).nth(n); if (await l.count()) await l.click({ timeout: 2500, force: true }).catch(() => {}); await rest(420); };
 if (VAULT) {
   const PW = 'Correct-Horse-9-Battery'; if (!(await rpc('vault_status')).initialized) await rpc('vault_initialize', { master_password: PW }); await rpc('vault_unlock', { master_password: PW }).catch(() => undefined);
@@ -50,7 +85,7 @@ if (VAULT) {
   const e = await p.locator('.hw-tile:not([data-panel]) .hw-edge[data-side="rb"]').first().boundingBox(); if (e) { await p.mouse.move(e.x + 14, e.y + 14); await p.mouse.down(); await p.mouse.move(e.x + 170, e.y + 60, { steps: 12 }); await rest(80); await p.mouse.up(); await rest(900); }
   await press('[data-testid="home-add-btn"], [data-testid="home-widgets-btn"], .hb button:has-text("Widgets"), button:has-text("Widgets")'); await rest(400);
   for (let i = 0; i < 7; i += 1) { await press(`[data-testid="widget-topic-${i}"]`); for (const c of await p.locator('[data-testid="widget-add-confirm"]:not([disabled])').all()) { await c.click({ timeout: 1500 }).catch(() => {}); await rest(120); } }
-  await p.keyboard.press('Escape'); await rest(300); await press('[data-testid="widget-remove"]'); await rest(500); await press('[data-testid="home-page-new"]'); await press('[data-testid="start-school"]'); await rest(1200); await press('[data-testid="home-pages"] [role="tab"], [data-testid="home-pages"] button', 0); await rest(1000); await press('[data-testid="home-pages"] [role="tab"], [data-testid="home-pages"] button', 1); await rest(900); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await press('[data-testid="home-organize-btn"]'); await rest(700);
+  await p.keyboard.press('Escape'); await rest(300); await press('[data-testid="widget-remove"]'); await soon(() => seen.has('t-widget-puff'), CONTENT_LIMIT); await rest(500); await press('[data-testid="home-page-new"]'); await press('[data-testid="start-school"]'); await rest(1200); await press('[data-testid="home-pages"] [role="tab"], [data-testid="home-pages"] button', 0); await rest(1000); await press('[data-testid="home-pages"] [role="tab"], [data-testid="home-pages"] button', 1); await rest(900); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await press('[data-testid="home-organize-btn"]'); await rest(700);
   // What depends on what one has (a city, a battery, one's own pictures, something that went wrong): the same markup, made up.
   await p.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<span class="hx-is"><svg width="9" height="9"></svg></span><ul class="hx-hours"><li>1</li></ul><ul class="hx-week"><li>1</li></ul><div class="hx-photo"><img alt=""></div><div class="hx-battery"><span class="hx-cell">1</span></div><div class="md-notice"><svg width="9" height="9"></svg></div><div class="md-empty"><svg width="9" height="9"></svg><h3>a</h3><p>b</p><button>c</button></div><div class="nx-menu"><p class="nx-menu-title">a</p></div>'; document.body.append(d); setTimeout(() => d.remove(), 600); }); await rest(750);
   // The drop of glass under the hand, on a slider.
@@ -68,9 +103,9 @@ if (VAULT) {
   await p.unroute(rpcs);
   // Two different things at once are one hand of cards.
   await p.evaluate(() => { const x = document.querySelector('[data-testid="settings-moments-try"]'); for (let i = 0; i < 4; i += 1) x.click(); }); await p.locator('.mo[data-kind="many"]').waitFor(); await p.locator('.mo').waitFor({ state: 'detached', timeout: 12000 });
-  await go('downloads'); await press('.dl-row .nx-icon-btn[aria-haspopup="menu"]'); await p.keyboard.press('Escape'); await press('.md-head .nx-btn'); await p.keyboard.press('Escape'); await go('live'); await press('.lv-heart[aria-pressed="false"]'); await go('ai'); await press('.ai-fold > button');
+  await go('downloads'); await press('.dl-row .nx-icon-btn[aria-haspopup="menu"]'); await p.keyboard.press('Escape'); await press('.md-head .nx-btn'); await p.keyboard.press('Escape'); await go('live'); await press('.lv-heart[aria-pressed="false"]'); await go('ai'); await press('.ai-fold > button'); await soon(() => seen.has('t-ai-fold'), CONTENT_LIMIT);
 }
-const want = [...names.keys()].filter(mine), missed = want.filter((n) => !seen.has(n)); console.log(`  seen ${want.length - missed.length} of ${want.length}`); ok(!missed.length, 'each of them was seen happening', missed);
+const want = [...names.keys()].filter(mine), missed = want.filter((n) => !seen.has(n)); console.log(`  seen ${want.length - missed.length} of ${want.length}`); if (slowPages.length) console.log(`  SPEED DEFECT: content over 5 s on ${slowPages.join(', ')}`); ok(!missed.length, 'each of them was seen happening', missed);
 // ---- animations off ----
 seen.clear(); await setTheme('nexus', 'dark', { reduced_motion: true }); const q = await room(); await q.goto(`${BASE}/#home`); await q.waitForTimeout(1500); seen.clear(); for (const m of VAULT ? ['vault'] : ['home', 'settings', 'downloads', 'live', 'count', 'tempmail']) { await q.goto(`${BASE}/#${m}`); await q.waitForTimeout(700); } ok(!seen.size, 'with animations off none of them plays', [...seen]);
 await setTheme('nexus', 'dark', { reduced_motion: false }); ok(!errs.length, 'no error on the way', errs); await b.close(); console.log(`${good} ok, ${bad} failed`); process.exit(bad ? 1 : 0);

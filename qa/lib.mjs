@@ -54,18 +54,49 @@ export const bendData = (page, kind) => page.route('**/api/rpc', async (r) => { 
 /**
  * Takes every slider that is seen on the page now into the hand, pulls it a little and lets it go: each must become a drop of glass where
  * the hand is, go with it, and be gone at the end. Gives back what was wrong, and how many there were.
+ * The list is taken once, by identity, of the sliders truly present: one in a settings section that is already on its way out
+ * (aria-hidden while its successor stands beside it) is a picture of where you were, not a slider to take; it is declared
+ * disappeared by name, with its section, and not counted as taken. A slider that was truly present and then disappears is
+ * declared disappeared and is wrong: nothing here navigates, so it had no business going. Every slider on the list is
+ * accounted for at the end (taken, disappeared, or disabled): the count after is never fewer than the count before.
  */
 export async function everyDrop(p, within = 'body') {
-  const wrong = [], names = [], all = p.locator(within).locator('input[type="range"]:visible, [role="slider"]:visible'), n = await all.count();
+  const wrong = [], names = [], all = p.locator(within).locator('input[type="range"]:visible, [role="slider"]:visible');
+  const listed = await all.evaluateAll((els) => {
+    document.querySelectorAll('[data-every-drop]').forEach((e) => e.removeAttribute('data-every-drop'));
+    const out = [];
+    for (const e of els) {
+      const name = e.getAttribute('aria-label') || e.dataset.testid || e.className, sec = e.closest('.st-section');
+      if (sec?.getAttribute('aria-hidden') === 'true') {
+        // Legit only while the section that replaced it is standing there; hidden with no successor is a slider taken away.
+        const successor = [...document.querySelectorAll('.st-section')].some((s) => s !== sec && s.getAttribute('aria-hidden') !== 'true');
+        out.push({ name, section: sec.querySelector('h2')?.textContent ?? '', ...(successor ? { leaving: true } : { gone: true }) });
+        continue;
+      }
+      e.dataset.everyDrop = String(out.length);
+      out.push({ name, section: sec?.querySelector('h2')?.textContent ?? '' });
+    }
+    return out;
+  });
   const drop = () => p.evaluate(() => { const d = document.querySelector('.nx-drop'), r = d.getBoundingClientRect(), s = getComputedStyle(d); return { on: d.hasAttribute('data-on'), x: r.x + r.width / 2, y: r.y + r.height / 2, o: Number(s.opacity), f: s.backdropFilter, held: document.querySelectorAll('[data-held]').length }; });
   const gold = await p.evaluate(() => document.documentElement.dataset.nexusTheme === 'gold');
-  for (let i = 0; i < n; i += 1) {
-    const el = all.nth(i); if (await el.evaluate((e) => e.matches(':disabled, [aria-disabled="true"]')).catch(() => true)) continue;
-    await el.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(120); const r = await el.boundingBox(), name = await el.evaluate((e) => e.getAttribute('aria-label') || e.dataset.testid || e.className); if (!r) continue;
+  let accounted = 0;
+  for (let i = 0; i < listed.length; i += 1) {
+    const { name, section, gone, leaving } = listed[i], where = section ? ` in ${section}` : '';
+    if (leaving) { accounted += 1; console.log(`     (${name}: disappeared${where}, its section was already on its way out and the next one stands in its place)`); continue; }
+    if (gone) { accounted += 1; wrong.push(`${name}: disappeared${where}, hidden with no section in its place`); continue; }
+    const el = p.locator(`[data-every-drop="${i}"]`);
+    // Asked of the document, not of the locator: a locator waits for its element to come back, and a disappeared one never does.
+    const present = () => p.evaluate((k) => { const e = document.querySelector(`[data-every-drop="${k}"]`); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, i).catch(() => false);
+    if (!(await present())) { accounted += 1; wrong.push(`${name}: disappeared${where} while it was truly present`); continue; }
+    if (await p.evaluate((k) => document.querySelector(`[data-every-drop="${k}"]`)?.matches(':disabled, [aria-disabled="true"]') ?? true, i).catch(() => true)) { accounted += 1; continue; }
+    await el.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(120);
+    const r = await el.boundingBox({ timeout: 5000 }).catch(() => null);
+    if (!r) { accounted += 1; wrong.push((await present()) ? `${name}: it cannot be measured${where}` : `${name}: disappeared${where} while it was truly present`); continue; }
     // A handle that moves itself is taken in its middle; a rail a little beside it.
     const small = r.width < 60, x0 = r.x + r.width * (small ? 0.5 : 0.35), y0 = r.y + Math.min(r.height / 2, 160), x1 = small ? x0 + (x0 > 700 ? -40 : 40) : r.x + r.width * 0.65;
     // The controls over a film are away until the mouse moves.
-    if (!(await soon(async () => { await p.mouse.move(x0 + 5, y0); await p.mouse.move(x0, y0); return p.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('input[type="range"], [role="slider"], .iw-compare, .fw-compare')), [x0, y0]); }, 5000))) { wrong.push(`${name}: it cannot be reached with the mouse`); continue; }
+    if (!(await soon(async () => { await p.mouse.move(x0 + 5, y0); await p.mouse.move(x0, y0); return p.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('input[type="range"], [role="slider"], .iw-compare, .fw-compare')), [x0, y0]); }, 5000))) { accounted += 1; wrong.push(`${name}: it cannot be reached with the mouse`); continue; }
     names.push(name); await p.mouse.move(x0 + 3, y0); await p.mouse.move(x0, y0); await p.waitForTimeout(250); await p.mouse.down(); let d;
     if (!(await soon(async () => { d = await drop(); return d.on && d.o > 0.95 && (gold || /url\(/.test(d.f)); }, 6000))) wrong.push(`${name}: no drop ${JSON.stringify(d)}`);
     const step = await el.evaluate((e) => (e.tagName === 'INPUT' ? Number(e.step || 1) / (Number(e.max || 100) - Number(e.min || 0) || 1) : 0.05)).catch(() => 0.05), room = 16 + (small ? 14 : Math.min(60, step * r.width));
@@ -74,8 +105,10 @@ export async function everyDrop(p, within = 'body') {
     await p.mouse.move((x0 + x1) / 2, y0, { steps: 5 }); await p.mouse.move(x1, y0, { steps: 5 });
     if (!(await soon(async () => { d = await drop(); return d.on && Math.abs(d.x - x1) <= room; }, 3000))) wrong.push(`${name}: it does not go with the hand, ${Math.round(d.x - x1)} px`);
     await p.mouse.up(); if (!(await soon(async () => { d = await drop(); return !d.on && d.o < 0.02 && !d.held; }, 5000))) wrong.push(`${name}: it stays after the hand is gone ${JSON.stringify(d)}`);
+    accounted += 1;
   }
-  return { n: names.length, names, wrong };
+  if (accounted < listed.length) wrong.push(`only ${accounted} of the ${listed.length} sliders listed were accounted for`);
+  return { n: names.length, names, wrong, listed: listed.length, accounted };
 }
 
 /** The theme on a page of the demo, through its own menu: an address with ?theme= does nothing, and a test that trusted it only ever saw one theme. */

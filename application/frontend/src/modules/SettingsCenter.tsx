@@ -4,7 +4,7 @@ import { finishBig, finishesOn, setFinishes, tryFinish, watchFinishes } from '..
 import { TmdbAccount } from './settings/TmdbAccount';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SPRING } from '../utils/motion';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
 import { AppWindow, ArchiveRestore, ArrowDownToLine, Check, Gauge, Image as ImageIcon, Info, Lock, Moon, Orbit, Palette, PanelLeft, RefreshCw, Smartphone, Sun, UserRound } from 'lucide-react';
 import { SidebarEditor } from './settings/SidebarEditor';
 import { Background } from './settings/Background';
@@ -60,6 +60,32 @@ const SECTIONS = [
   { id: 'about', label: 'About', icon: Info },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
+
+/** One settings section. The one on its way out is only a picture of where you were: it says so
+ *  (aria-hidden, inert), so nothing in it is offered as if it were still there to be used. */
+const Section: React.FC<{ way: number; still: boolean; title: string; children: React.ReactNode }> = ({ way, still, title, children }) => {
+  const present = useIsPresent();
+  return (
+    <motion.div
+      custom={way}
+      variants={{
+        from: (w: number) => ({ opacity: 0, y: still ? 0 : 22 * w }),
+        here: { opacity: 1, y: 0 },
+        gone: (w: number) => ({ opacity: 0, y: still ? 0 : -14 * w, transition: { duration: still ? 0 : 0.12 } }),
+      }}
+      initial="from"
+      animate="here"
+      exit="gone"
+      transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
+      className="st-section"
+      aria-hidden={!present || undefined}
+      inert={!present}
+    >
+      <h2>{title}</h2>
+      {children}
+    </motion.div>
+  );
+};
 const PLACE = 'nexus.settings.section';
 const remembered = (): SectionId => {
   try {
@@ -408,23 +434,7 @@ export const SettingsCenter: React.FC<Props> = ({ settings, onSettingsUpdated, n
         </nav>
         <div className="st-page">
           <AnimatePresence mode="popLayout" initial={false} custom={way}>
-            <motion.div
-              key={at}
-              custom={way}
-              variants={{
-                from: (w: number) => ({ opacity: 0, y: still ? 0 : 22 * w }),
-                here: { opacity: 1, y: 0 },
-                gone: (w: number) => ({ opacity: 0, y: still ? 0 : -14 * w, transition: { duration: still ? 0 : 0.12 } }),
-              }}
-              initial="from"
-              animate="here"
-              exit="gone"
-              transition={still ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
-              className="st-section"
-            >
-              <h2>{title}</h2>
-              {pages[at]}
-            </motion.div>
+            <Section key={at} way={way} still={still} title={title}>{pages[at]}</Section>
           </AnimatePresence>
         </div>
       </div>
