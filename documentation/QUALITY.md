@@ -4,6 +4,15 @@ Kept from version to version: what was found, how sure we are, what is still ope
 
 **VERIFIED** seen and reproduced, or proved by a test · **OBSERVED** read in the code or seen once · **HYPOTHESIS** likely, not proved · **BLOCKED** cannot be tried from here · **NOT TESTED** nobody has tried.
 
+## Closed in 1.0.0.80
+
+| What | How sure |
+|---|---|
+| Buttons were flat coloured blocks with only an edge shadow; now every button is a translucent pane of its own colour, hero buttons bend the backdrop | OBSERVED in code, `hand` glass test; pictures from GitHub |
+| Sidebar could still be tagged/lensed in its brand/about/header buttons | VERIFIED by exclusion in pointerLight + CSS, `hand` sidebar snapshot |
+| Orange outline stayed on Video when Audio was chosen with the mouse (focus ring left after drag/wheel) | OBSERVED in code, keyboard ring kept |
+| Credits: ~0.94 s with no words between parts, leaving direction never flipped backwards, same-act click snapped camera, fast presses unmounted leaving words mid-fade, galaxy/ring/pair/sweep state snapped on interrupt | OBSERVED in code, `credits_film`/`credits_life` extended |
+
 ## Closed in 1.0.0.79
 
 | What | How sure |
@@ -51,7 +60,7 @@ Lists of a real site: NOT TESTED.
 
 ## Next versions
 
-1. **1.0.0.80 Media Downloader:** what `sites` finds, and retry without losing the first file.
+1. **1.0.0.81 Media Downloader:** what `sites` finds, and retry without losing the first file.
 2. **1.0.0.81 Private Vault:** other files on an entry, encrypted dates.
 3. **1.0.0.82 Player and films:** VLC with the data from the real PC, sound and picture in time.
 4. **1.0.0.83 Home and Dynamic Island:** same words, same states, same answers in every tool.

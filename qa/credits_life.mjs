@@ -33,6 +33,66 @@ for (const [w, h] of [[390, 844], [700, 420], [2560, 1080]]) { const r = await r
   for (let i = 0; i < 12; i += 1) { await r.open(); await soon(async () => (await on()) === 'true', 60000); if (i % 3 === 0) await r.p.keyboard.press('ArrowRight'); await r.close(); if (i % 4 === 3) { await r.p.waitForTimeout(600); marks.push(await heap()); } }
   ok(await alive() <= g0, 'no graphics context is left behind after 12 openings', [g0, await alive()]); ok(marks[2] - marks[0] < 4, `memory stays: ${marks.map((x) => x.toFixed(1)).join(', ')} MB`, marks); ok(!r.errs.length, 'no errors with 3D', r.errs.slice(0, 3)); await r.shut();
 }
+{ // passages overlap, turn around, pause and reopen without a cut (no 3D: the same film)
+  await setTheme('glassmorphism', 'dark', { reduced_motion: false, animation_intensity: 'fluid' }); const r = await room(); await r.open(); await r.p.waitForTimeout(1700);
+  const round = () => r.t('nexus-about-modal').getAttribute('data-round');
+  // the words of one part are still there while the next one's arrive: never a moment without words
+  const hole = await r.p.evaluate(async () => {
+    document.querySelector('[data-testid="credits-act-pair"]').click();
+    let worst = 1;
+    for (let t = 0; t < 1800; t += 30) {
+      await new Promise((res) => setTimeout(res, 30));
+      let best = 0;
+      for (const sec of document.querySelectorAll('.cr-sequence')) {
+        const so = Number(getComputedStyle(sec).opacity);
+        for (const el of sec.querySelectorAll('.cr-letter, .cr-person, .cr-note')) best = Math.max(best, so * Number(getComputedStyle(el).opacity));
+      }
+      if (t > 60) worst = Math.min(worst, best);
+    }
+    return worst;
+  });
+  ok(hole > 0.25, 'no moment without words in a passage', hole);
+  // pressing the part it is already flying to does nothing; pressing it once landed replays it
+  await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(400); const r1 = await round();
+  await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(150);
+  ok(await round() === r1 && await r.act() === 'assistants', 'the part it is flying to, pressed again, goes on', [r1, await round()]);
+  ok(await soon(async () => (await r.p.locator('.cr-sequence').count()) === 1, 4000), 'and lands with one text');
+  await r.p.waitForTimeout(1900); await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(150);
+  ok(Number(await round()) === Number(r1) + 1, 'pressed once landed, it replays', [r1, await round()]);
+  // forth and back faster than a fade: the part called back is itself again, never two of it
+  await r.t('credits-act-pair').click(); await r.p.waitForTimeout(250);
+  await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(250);
+  await r.t('credits-act-pair').click(); await r.p.waitForTimeout(250);
+  const parts = await r.p.evaluate(() => [...document.querySelectorAll('.cr-sequence')].map((e) => e.dataset.part));
+  ok(await r.act() === 'pair' && new Set(parts).size === parts.length && parts.length <= 4, 'called back mid-fade, no part twice', parts);
+  ok(await soon(async () => (await r.p.locator('.cr-sequence').count()) === 1, 4000), 'and the stack settles to one text');
+  // paused in the middle of a passage, the leaving words stand exactly where they were
+  await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(300); await r.t('credits-play').click(); await r.p.waitForTimeout(200);
+  const fade = () => r.p.evaluate(() => { const e = document.querySelector('[data-leaving]'); return e ? getComputedStyle(e).opacity : 'gone'; });
+  const f1 = await fade(); await r.p.waitForTimeout(700);
+  ok(f1 !== 'gone' && await fade() === f1 && await r.act() === 'assistants', 'paused mid-passage, the fade stands still', [f1, await fade()]);
+  await r.t('credits-play').click();
+  ok(await soon(async () => (await r.p.locator('[data-leaving]').count()) === 0, 3000), 'and finishes when it goes on');
+  // closed and opened again inside the fade: the same part goes on; after the fade, the film starts anew
+  await r.t('credits-act-pair').click(); await r.p.waitForTimeout(600);
+  await r.p.keyboard.press('Escape'); await r.p.waitForTimeout(120);
+  await r.p.evaluate(() => document.querySelector('[data-testid="settings-open-credits-btn"]').click());
+  await r.p.waitForTimeout(700);
+  ok(await r.act() === 'pair', 'reopened inside the closing fade, the same part goes on', await r.act());
+  await r.close(); await r.open(); await r.p.waitForTimeout(300);
+  ok(await r.act() === 'name', 'opened after closing, it begins again', await r.act());
+  ok(!r.errs.length, 'no errors through the passages', r.errs); await r.shut();
+}
+{ // Gold without 3D: the same passages, the standing pictures melt over a whole flight
+  await setTheme('gold', 'dark', { reduced_motion: false, animation_intensity: 'fluid' }); const r = await room(); await r.open();
+  ok(await r.p.evaluate(() => document.querySelector('.cr').hasAttribute('data-gold')), 'gold credits');
+  await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(300);
+  const melt = await r.p.evaluate(() => [...document.querySelectorAll('.cr-night img')].map((i) => i.getAnimations().map((a) => a.effect.getTiming().duration)));
+  ok(melt.length >= 2 && melt.flat().includes(2600), 'the pictures melt over the passage, together', melt);
+  await r.t('credits-act-pair').click(); await r.p.waitForTimeout(150);
+  ok(await r.t('nexus-about-modal').getAttribute('data-way') === '-1', 'backwards is backwards in gold too');
+  ok(!r.errs.length, 'no errors in gold without 3D', r.errs); await r.shut();
+}
 { // motion off: it stands, complete
   await setTheme('gold', 'dark', { reduced_motion: true }); const r = await room(); await r.open(); ok(await r.p.locator('[data-testid^="credit-row-"]').count() === 3 && !(await r.p.locator('.cr canvas').count()) && !(await r.p.locator('.cr-nav').count()), 'with motion off everything stands on one page'); ok(await soon(async () => !(await r.p.evaluate(() => document.querySelector('.cr').getAnimations({ subtree: true }).some((x) => x.playState === 'running'))), 1500), 'and nothing moves'); await r.shut();
 }

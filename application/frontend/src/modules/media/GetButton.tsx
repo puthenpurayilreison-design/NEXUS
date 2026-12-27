@@ -7,6 +7,7 @@ import { GlassButton } from '../../components/GlassUI';
 import { AnimatedNumber, ProgressRing } from '../../components/motionKit';
 import { phaseLabel } from '../../state/activity';
 import { isMotionDisabled } from '../../utils/motion';
+import { heroGlass } from '../../utils/pointerLight';
 import { amount, explain, isActive, measured } from './model';
 
 export type GetStep = 'idle' | 'busy' | 'done' | 'failed';
@@ -92,16 +93,22 @@ export const GetButton: React.FC<{
 }> = ({ state, label, size, disabled, starting, look, color, onStart, onStop, onOpen, onFolder }) => {
   const still = isMotionDisabled();
   const step: GetStep = starting && state.step !== 'busy' ? 'busy' : state.step;
+  const main = React.useRef<HTMLButtonElement>(null);
+  // The one filled button of the page bends what is behind it at its edge,
+  // in every step but busy: a ring that is shrinking keeps the drawn pane.
+  React.useEffect(() => heroGlass(main.current, step !== 'busy' && !(step === 'idle' && disabled)), [step, disabled]);
   const anim = still ? { transition: { duration: 0 } } : swap;
   const multi = state.entries.length > 1;
 
   return (
     <div className="md-get" data-step={step}>
       <button
+        ref={main}
         type="button"
         data-testid="media-download-btn"
+        data-step={step}
         className="md-get-main"
-        style={step === 'busy' ? undefined : look}
+        style={look}
         disabled={step === 'idle' && disabled}
         aria-label={step === 'busy' ? 'Stop' : undefined}
         title={step === 'busy' ? 'Stop' : undefined}

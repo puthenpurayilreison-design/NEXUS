@@ -23,4 +23,6 @@ await film('all of it', 'name', 25000);
 await film('pressed fast', 'name', 9000, { 1000: 'pair', 1500: 'assistants', 2000: 'cast', 2500: 'pair', 3000: 'name' });
 await film('backwards', 'cast', 16000, { 4000: 'assistants', 8000: 'pair', 12000: 'name' });
 await film('again', 'cast', 9500, { 5000: 'name' });
+// turned around mid-flight, pressed again where it already stands, sent across and back: still one flight
+await film('interrupted', 'name', 11000, { 700: 'pair', 1400: 'pair', 2100: 'name', 2800: 'cast', 3500: 'assistants', 4200: 'assistants', 4900: 'pair', 5600: 'name', 6300: 'cast' });
 await rpc('settings_reset'); await b.close(); console.log(`\n${good} ok, ${bad} failed`); process.exit(bad ? 1 : 0);

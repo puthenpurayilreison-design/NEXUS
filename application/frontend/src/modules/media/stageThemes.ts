@@ -1,4 +1,5 @@
 /** Media Downloader: what the link stage says and wears for each platform. */
+import type React from 'react';
 import type { SupportedPlatformLogoId } from '../../utils/platformDetect';
 
 /**
@@ -18,16 +19,25 @@ export interface PlatformStageTheme {
   light: readonly [string, string];
   /** Width and height of a card: the shape of what the site publishes. */
   card: readonly [number, number];
-  /** The button: plain, one colour. */
+  /** The button: one colour, worn as coloured glass (styles/buttons.css). */
   button: string;
 }
 
-/** The button that starts something, readable on both appearances. */
-export function buttonLook(t: PlatformStageTheme | null, light: boolean) {
-  if (!t) return { background: 'var(--cta-gradient)', color: '#FFFFFF', borderColor: 'rgba(255, 255, 255, 0.16)' };
-  // X is white on dark, and white on white is not a button.
-  if (t.id === 'x' && !light) return { background: '#F2F4F7', color: '#0B0D13', borderColor: 'transparent' };
-  return { background: t.button, color: '#FFFFFF', borderColor: t.id === 'tiktok' && !light ? 'rgba(255, 255, 255, 0.26)' : 'transparent' };
+/**
+ * The button that starts something, readable on both appearances. It does not
+ * paint itself: it hands its colour to the glass recipe (--g-tint), which
+ * makes a translucent pane of it — bright bevel, light on top, depth below —
+ * over a dark floor, so the white words keep their contrast (every site
+ * colour reads at 4.9:1 or better solid, and the floor only darkens it).
+ */
+export function buttonLook(t: PlatformStageTheme | null, light: boolean): React.CSSProperties {
+  const glass = (tint: string, color: string, floor: string) =>
+    ({ '--g-tint': tint, '--g-tint-2': tint, '--g-fill': '84%', '--g-floor': floor, color }) as React.CSSProperties;
+  if (!t) return glass('var(--cta-fill, var(--nexus-royal))', 'var(--cta-text, #FFFFFF)', 'var(--cta-floor, #020617)');
+  // X is white on dark, and white on white is not a button: a white pane,
+  // dark words, a white floor so a dark page cannot grey it.
+  if (t.id === 'x' && !light) return glass('#F2F4F7', '#0B0D13', '#FFFFFF');
+  return glass(t.button, '#FFFFFF', '#020617');
 }
 
 export const PLATFORM_STAGE_THEMES: Record<SupportedPlatformLogoId, PlatformStageTheme> = {

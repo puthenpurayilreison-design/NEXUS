@@ -932,7 +932,8 @@ input[type="radio"]:focus-visible,
 
 /* Never flash focus ring on mouse/touch pointer clicks in Sidebar (even right after Escape/Ctrl+K);
    keyboard Tab / Arrow navigation clears data-pointer-focus and retains full :focus-visible ring */
-[data-nav-item="true"][data-pointer-focus="true"]:focus-visible {
+[data-nav-item="true"][data-pointer-focus="true"]:focus-visible,
+.liquid-segmented-strip[data-pointer-focus="true"] [role="tab"]:focus-visible {
   outline: none;
 }
 

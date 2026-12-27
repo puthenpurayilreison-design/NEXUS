@@ -1,13 +1,15 @@
 /* The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front.
    What moves here moves by opacity and transform only. The film is paused with data-held on .cr. */
-.cr { position: fixed; inset: 0; z-index: 70; display: grid; grid-template: auto / minmax(0, 1fr); overflow: hidden auto; outline: none; user-select: none; background: #04050c; color: #f4f6fc; --text-primary: #f4f6fc; --text-secondary: rgba(232, 238, 252, 0.78); --text-muted: rgba(232, 238, 252, 0.62); --nexus-accent-ink: #9cc9ff; --glow: #6fb1ff; --e-land: cubic-bezier(0.16, 1, 0.3, 1); --e-go: cubic-bezier(0.5, 0, 0.75, 0.2); }
+.cr { position: fixed; inset: 0; z-index: 70; display: grid; grid-template: auto / minmax(0, 1fr); overflow: hidden auto; outline: none; user-select: none; background: #04050c; color: #f4f6fc; --text-primary: #f4f6fc; --text-secondary: rgba(232, 238, 252, 0.78); --text-muted: rgba(232, 238, 252, 0.62); --nexus-accent-ink: #9cc9ff; --glow: #6fb1ff; --e-land: cubic-bezier(0.22, 1, 0.36, 1); --e-go: cubic-bezier(0.5, 0, 0.75, 0.2); --dir: 1; --leave: 900ms; }
 .cr[data-gold] { --nexus-accent-ink: #f0cf8a; --glow: #ffcf7a; }
 .cr button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .cr[data-held] *, .cr[data-held] *::before, .cr[data-held] *::after { animation-play-state: paused !important; }
 
 /* ---- behind ---- */
 .cr-space { position: fixed; inset: 0; }
-.cr .t3 > canvas { transition: opacity 700ms ease; }
+.cr .t3 > canvas { opacity: 0; }
+.cr .t3[data-on='true'] > canvas { animation: cr-canvas 700ms ease both; }
+@keyframes cr-canvas { from { opacity: 0; } to { opacity: 1; } }
 /* Words stay readable whatever flies behind them. */
 .cr-space::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(3, 4, 12, 0.88), rgba(3, 4, 12, 0.62) 30%, transparent 56%); }
 .cr-space::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 900ms ease; background: linear-gradient(to top, rgba(3, 4, 12, 0.9), transparent 22%), radial-gradient(560px 82% at 50% 46%, rgba(3, 4, 12, 0.76), rgba(3, 4, 12, 0.5) 55%, transparent); }
@@ -15,12 +17,17 @@
 .cr-night { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(38, 74, 190, 0.3), transparent 70%), radial-gradient(52vmax 38vmax at 14% 86%, rgba(26, 104, 140, 0.26), transparent 70%), #04050c; }
 .cr[data-gold] .cr-night { background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(150, 96, 30, 0.26), transparent 70%), #0b0804; }
 .cr-night img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.cr-night[data-moving] img { animation: cr-melt 1400ms var(--e-land) both, cr-drift 16s ease-out both; }
-@keyframes cr-melt { from { opacity: 0; } }
-@keyframes cr-drift { from { transform: scale(1.09); } to { transform: scale(1.01); } }
+.cr-night[data-moving] { animation: cr-drift 16s ease-in-out infinite alternate; }
+.cr-night[data-moving] img { animation: cr-melt 2600ms var(--e-land) both; }
+.cr-night[data-moving] img[data-first] { animation: cr-first 700ms ease both; }
+.cr-night[data-moving] img[data-out] { animation: cr-out 2600ms var(--e-land) both; }
+@keyframes cr-melt { from { opacity: 0; transform: translateX(calc(var(--dir) * 3%)) scale(1.05); } }
+@keyframes cr-first { from { opacity: 0; } }
+@keyframes cr-out { to { transform: translateX(calc(var(--dir) * -3%)) scale(1.05); } }
+@keyframes cr-drift { from { transform: scale(1.09); } to { transform: scale(1.02); } }
 
 /* ---- the words ---- */
-.cr-sequence { grid-area: 1 / 1; position: relative; align-self: end; display: grid; justify-items: center; min-width: 0; padding: 64px 18px clamp(76px, 11vh, 128px); text-align: center; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.75); --wait: 1.5s; }
+.cr-sequence { grid-area: 1 / 1; position: relative; align-self: end; display: grid; justify-items: center; min-width: 0; padding: 64px 18px clamp(76px, 11vh, 128px); text-align: center; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.75); --wait: 0.35s; }
 .cr-sequence[data-part='name'] { --wait: 0.4s; }
 .cr-sequence[data-final] { align-self: center; padding-bottom: 86px; }
 .cr-sequence[data-quiet] { gap: 18px; }
@@ -83,21 +90,21 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 @keyframes cr-lit { from { opacity: 0; transform: translateY(0.32em) scale(0.92); } }
 /* 2. Two halves come from the two worlds and meet. */
 [data-part='pair'] .cr-letter { animation: cr-meet 1000ms var(--e-land) var(--wait) both; }
-@keyframes cr-meet { from { opacity: 0; transform: translateX(calc(var(--c) * 1.6em)); } }
+@keyframes cr-meet { from { opacity: 0; transform: translateX(calc(var(--c) * var(--dir) * 1.6em)); } }
 /* 3. The letters rise one after the other, like the moons. */
 [data-part='assistants'] .cr-letter { animation: cr-rise 820ms var(--e-land) calc(var(--wait) + var(--n) * 38ms) both; }
 @keyframes cr-rise { from { opacity: 0; transform: translateY(0.7em) rotate(7deg); } }
 /* 4. The name opens out of the heart of the galaxy. */
 [data-part='cast'] .cr-letter { animation: cr-open 1300ms var(--e-land) calc(var(--wait) + 200ms) both; }
-@keyframes cr-open { from { opacity: 0; transform: translateX(calc(var(--c) * -0.95em)) scale(0.7); } }
+@keyframes cr-open { from { opacity: 0; transform: translateX(calc(var(--c) * var(--dir) * -0.95em)) scale(0.7); } }
 
 [data-part='name'] .cr-person { animation: cr-land 1000ms var(--e-land) calc(var(--wait) + 460ms) both; }
 @keyframes cr-land { from { opacity: 0; transform: translateY(34px) scale(0.72); } }
 [data-part='pair'] .cr-person { animation: cr-side 1150ms var(--e-land) calc(var(--wait) + 300ms) both; }
-@keyframes cr-side { from { opacity: 0; transform: translateX(calc(var(--way) * 130px)) scale(0.72); } }
+@keyframes cr-side { from { opacity: 0; transform: translateX(calc(var(--way) * var(--dir) * 130px)) scale(0.72); } }
 /* On an arc: the whole turns around a point below, and each one turns back to stay upright. */
 [data-part='assistants'] .cr-person { transform-origin: 50% 420px; animation: cr-arc 1250ms var(--e-land) calc(var(--wait) + 320ms + var(--k) * 150ms) both; }
-@keyframes cr-arc { from { opacity: 0; transform: rotate(-30deg); } }
+@keyframes cr-arc { from { opacity: 0; transform: rotate(calc(var(--dir) * -30deg)); } }
 .cr-ring { stroke-dasharray: 1; }
 [data-part] .cr-ring { animation: cr-draw 1400ms var(--e-land) calc(var(--wait) + 620ms + var(--k) * 150ms) both; }
 @keyframes cr-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
@@ -111,34 +118,39 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 [data-part] .cr-note { animation: cr-lift 900ms var(--e-land) calc(var(--wait) + 1050ms) both; }
 @keyframes cr-lift { from { opacity: 0; transform: translateY(12px); } }
 [data-part='cast'] .cr-icon { animation: cr-born 1300ms var(--e-land) calc(var(--wait) - 150ms) both; }
-@keyframes cr-born { from { opacity: 0; transform: scale(0.3) rotate(-24deg); } }
+@keyframes cr-born { from { opacity: 0; transform: scale(0.3) rotate(calc(var(--dir) * -24deg)); } }
 [data-part='cast'] :is(.cr-ver, .cr-list, .cr-oss, .cr-copy) { animation: cr-lift2 900ms var(--e-land) calc(var(--wait) + 700ms + var(--i) * 140ms) both; }
 @keyframes cr-lift2 { from { opacity: 0; transform: translateY(30px); } }
 
-/* ---- and how it leaves: it follows the camera, and is gone before the next one speaks ---- */
+/* ---- and how it leaves: it follows the camera while the next one is already arriving ---- */
 .cr-sequence[data-leaving] { pointer-events: none; }
-[data-leaving][data-part='name'] { transform-origin: 50% 20%; animation: cr-past 560ms var(--e-go) both; }
-@keyframes cr-past { to { opacity: 0; transform: translateY(46px) scale(1.16); } }
-[data-leaving][data-part='pair'] { animation: cr-aside 560ms var(--e-go) both; }
-@keyframes cr-aside { to { opacity: 0; transform: translateX(110px) scale(1.04); } }
-[data-leaving][data-part='assistants'] { transform-origin: 50% 0; animation: cr-below 560ms var(--e-go) both; }
-@keyframes cr-below { to { opacity: 0; transform: translateY(70px) rotate(-2.5deg); } }
-[data-leaving][data-part='cast'] { animation: cr-back 560ms var(--e-go) both; }
-@keyframes cr-back { to { opacity: 0; transform: scale(0.86); } }
+[data-part='name']:is([data-leaving], [data-returning]) { transform-origin: 50% 20%; animation: cr-past var(--leave) var(--e-go) both; }
+@keyframes cr-past { to { opacity: 0; transform: translate(calc(var(--out) * -60px), 46px) scale(1.16); } }
+[data-part='pair']:is([data-leaving], [data-returning]) { animation: cr-aside var(--leave) var(--e-go) both; }
+@keyframes cr-aside { to { opacity: 0; transform: translateX(calc(var(--out) * 110px)) scale(1.04); } }
+[data-part='assistants']:is([data-leaving], [data-returning]) { transform-origin: 50% 0; animation: cr-below var(--leave) var(--e-go) both; }
+@keyframes cr-below { to { opacity: 0; transform: translate(calc(var(--out) * 50px), 70px) rotate(calc(var(--out) * -2.5deg)); } }
+[data-part='cast']:is([data-leaving], [data-returning]) { animation: cr-back var(--leave) var(--e-go) both; }
+@keyframes cr-back { to { opacity: 0; transform: translateX(calc(var(--out) * -50px)) scale(0.86); } }
+/* A leaving that begins part-way out, and a returning that retraces its fade from where it had got to. */
+.cr-sequence[data-leaving] { animation-delay: calc(-1 * var(--skip, 0ms)); }
+.cr-sequence[data-returning] { animation-direction: reverse; animation-delay: calc(var(--back, 0ms) - var(--leave)); }
 
 /* ---- controls ---- */
 .cr-close { position: fixed; z-index: 2; right: 18px; top: 18px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; background: rgba(20, 26, 46, 0.72); transition: background-color var(--d-1), transform var(--d-2) var(--nexus-ease-spring); }
 .cr-close:hover { background: rgba(52, 62, 96, 0.86); }
 .cr-close:active { transform: scale(0.9); }
-.cr-nav { position: fixed; z-index: 2; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; transition: background-color 600ms ease; }
+.cr-nav { position: fixed; z-index: 2; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; transition: background-color 600ms ease, box-shadow 600ms ease; }
 .cr[data-act='cast'] .cr-nav { background: rgba(12, 16, 32, 0.94); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 .cr-nav button { display: grid; place-items: center; min-width: 28px; height: 36px; padding: 0 5px; border-radius: var(--r-md); }
-.cr-nav button:not(.cr-key) i { position: relative; display: block; width: 9px; height: 9px; border-radius: var(--r-xs); overflow: hidden; background: rgba(255, 255, 255, 0.42); }
+.cr-nav button:not(.cr-key) i { position: relative; display: block; width: 9px; height: 9px; border-radius: var(--r-xs); overflow: hidden; background: rgba(255, 255, 255, 0.42); transition: width 650ms var(--e-land), background-color 400ms ease; }
 .cr-nav button:not(.cr-key):hover i { background: rgba(255, 255, 255, 0.7); }
 .cr-nav button[aria-current] i { width: 46px; }
 .cr-nav button[aria-current] i:not([data-run]) { background: #fff; }
 .cr-nav i[data-run]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; transform-origin: 0 50%; animation: cr-fill var(--ms) linear both; }
+.cr-nav i[data-run][data-even]::after { animation-name: cr-fill-b; }
 @keyframes cr-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes cr-fill-b { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .cr-key { margin-right: 6px; width: 36px; color: #fff; }
 .cr-key:hover { background: rgba(255, 255, 255, 0.12); }
 

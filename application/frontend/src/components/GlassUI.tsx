@@ -15,7 +15,7 @@ import { AlertTriangle, Check, ChevronDown, Copy, RefreshCw, X } from 'lucide-re
 import NEXUS_MARK from '../assets/nexus-mark.png';
 import { formatBytes as clientFormatBytes } from '../api/client';
 import { isMotionDisabled, NX_SNAP, NX_SPRING } from '../utils/motion';
-import { lastPress } from '../utils/pointerLight';
+import { heroGlass, lastPress } from '../utils/pointerLight';
 import { isMissing, readAgain } from '../utils/missing';
 import { takeZoom } from '../utils/zoom';
 import { capsule, look } from '../utils/liquid';
@@ -875,6 +875,22 @@ export function SegmentedGlassBar<T extends string>({
     };
   }, []);
 
+  // A choice made with the hand must not leave the keyboard ring standing on
+  // the word that was chosen before (the orange outline around Video while
+  // Audio was chosen): while the hand is on the strip the ring is held back,
+  // and letting go blurs the tab, as a plain click already did. The keyboard
+  // clears the mark and keeps its ring.
+  const pointerFocus = (on: boolean) => {
+    const c = containerRef.current;
+    if (!c) return;
+    if (on) c.dataset.pointerFocus = 'true';
+    else delete c.dataset.pointerFocus;
+  };
+  const blurTab = () => {
+    const a = document.activeElement;
+    if (a instanceof HTMLElement && a.getAttribute('role') === 'tab' && containerRef.current?.contains(a)) a.blur();
+  };
+
   const commitSelect = (nextId: T, isPointerClick: boolean, el?: HTMLButtonElement) => {
     if (isPointerClick) el?.blur();
     // r22: no early-return for the already-selected option — modules may rely
@@ -932,6 +948,7 @@ export function SegmentedGlassBar<T extends string>({
       if (el === btn) { isOption = true; break; }
     }
     if (!isOption) return;
+    pointerFocus(true);
     s.dragging = true;
     s.dragMoved = false;
     s.dragStartX = e.clientX;
@@ -966,6 +983,8 @@ export function SegmentedGlassBar<T extends string>({
   /** Nothing was chosen: back to the word it belongs to. */
   const cancelDrag = () => {
     const s = springRef.current;
+    blurTab();
+    pointerFocus(false);
     s.dragging = false;
     s.dragX = 0;
     pendingPreviewRef.current = null;
@@ -1040,6 +1059,8 @@ export function SegmentedGlassBar<T extends string>({
         }
       }
     }
+    blurTab();
+    pointerFocus(false);
     if (best.id !== valueRef.current) {
       commitSelect(best.id, false);
     } else {
@@ -1078,7 +1099,10 @@ export function SegmentedGlassBar<T extends string>({
     wheelAccRef.current = now;
     if (next !== idx && !opts[next].disabled) {
       const el = btnRefs.current.get(opts[next].id);
+      pointerFocus(true);
+      blurTab();
       commitSelect(opts[next].id, false, el ?? undefined);
+      pointerFocus(false);
     }
   };
 
@@ -1095,6 +1119,7 @@ export function SegmentedGlassBar<T extends string>({
   }, []);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    pointerFocus(false);
     const opts = optionsRef.current;
     const idx = opts.findIndex((o) => o.id === valueRef.current);
     let next = -1;
@@ -1281,6 +1306,14 @@ export const GlassButton: React.FC<
 }) => {
   const [pulseKey, setPulseKey] = useState(0);
   const reduced = isMotionDisabled();
+  const self = useRef<HTMLButtonElement>(null);
+  // A primary button is a filled pane that bends what is behind it at its
+  // edge, while it is on screen (utils/pointerLight.ts). The other variants
+  // wear the same pane drawn, so a page of them stays light.
+  useEffect(
+    () => heroGlass(self.current, variant === 'primary' && !disabled && !loading),
+    [variant, disabled, loading],
+  );
 
   const sizeStyles = {
     sm: 'px-3 py-1.5 text-xs rounded-xl gap-1.5',
@@ -1307,6 +1340,7 @@ export const GlassButton: React.FC<
 
   return (
     <motion.button
+      ref={self}
       type={type}
       title={title}
       data-testid={testId}
@@ -1326,7 +1360,7 @@ export const GlassButton: React.FC<
       transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
       data-variant={variant}
       data-size={size}
-      className={`nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:opacity-45 disabled:pointer-events-none ${sizeStyles} ${variantStyles} ${className}`}
+      className={`nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:pointer-events-none ${sizeStyles} ${variantStyles} ${className}`}
       {...(rest as Record<string, unknown>)}
     >
       {!reduced && pulseKey > 0 && (

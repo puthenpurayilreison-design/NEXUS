@@ -1487,6 +1487,12 @@ export function resolveThemeVariables(
     '--cta-gradient': hasCustomNonDefaultAccent
       ? `linear-gradient(135deg, ${resolveAccessibleCtaFillStop(s.royalHex, s.ctaText, 4.85)} 0%, ${resolveAccessibleCtaFillStop(activeAccentHex, s.ctaText, 4.85)} 100%)`
       : s.ctaGradient,
+    // The two stops on their own, for a primary button made of coloured
+    // glass (styles/buttons.css): the same accessible fills as the gradient,
+    // never the raw accent, and the floor its words are read against.
+    '--cta-fill': resolveAccessibleCtaFillStop(s.royalHex, s.ctaText, 4.85),
+    '--cta-fill-2': resolveAccessibleCtaFillStop(activeAccentHex, s.ctaText, 4.85),
+    '--cta-floor': relativeLuminance(parseHexRgb(s.ctaText)) < 0.35 ? '#FFF6DE' : '#020617',
     '--cta-border': s.ctaBorder,
     '--cta-shadow': s.ctaShadow,
     '--cta-text': s.ctaText,

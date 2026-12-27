@@ -306,12 +306,12 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
       void main() { float r = length(position.xz), a = uT * (0.016 + 0.05 / (1.0 + r * 0.35)); float s = sin(a), k = cos(a); vec3 p = vec3(position.x * k - position.z * s, position.y, position.x * s + position.z * k);
         float dim = 1.0;
         if (uGo < 1.0) {
-          float w = uStar > 0.5 ? r / 60.0 : aRing.w * 0.38, e = clamp((uGo - w) / 0.62, 0.0, 1.0); e = e * e * e * (e * (e * 6.0 - 15.0) + 10.0);
+          float w = mix(aRing.w * 0.38, r / 60.0, uStar), e = clamp((uGo - w) / 0.62, 0.0, 1.0); e = e * e * e * (e * (e * 6.0 - 15.0) + 10.0);
           float b = aRing.x + uT * 0.02 + e * 1.1;
-          vec3 from = uStar > 0.5 ? uSun + normalize(position + vec3(0.001)) * 2.4 : (uRing * vec4(cos(b) * aRing.y, sin(b) * aRing.y, aRing.z, 1.0)).xyz;
+          vec3 from = mix((uRing * vec4(cos(b) * aRing.y, sin(b) * aRing.y, aRing.z, 1.0)).xyz, uSun + normalize(position + vec3(0.001)) * 2.4, uStar);
           float lift = e * (1.0 - e) * 4.0;
-          p = mix(from, p, e) + vec3(sin(aRing.x), 0.55 + aRing.w, cos(aRing.x)) * lift * (uStar > 0.5 ? 3.0 : 7.0);
-          dim = uStar > 0.5 ? smoothstep(0.0, 0.2, e) : smoothstep(0.0, 0.16, uGo) * mix(0.13, 1.0, e * e);
+          p = mix(from, p, e) + vec3(sin(aRing.x), 0.55 + aRing.w, cos(aRing.x)) * lift * mix(7.0, 3.0, uStar);
+          dim = mix(smoothstep(0.0, 0.16, uGo) * mix(0.13, 1.0, e * e), smoothstep(0.0, 0.2, e), uStar);
         }
         vec4 m = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m; float d = max(0.1, -m.z);
         gl_PointSize = clamp(aS * uH * 0.72 / d, 1.0, 22.0); vC = color * uShow * dim * smoothstep(0.6, 3.0, d); }`,
@@ -369,14 +369,20 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
     { by: [9, -3, 5], look: [-2, 2, -6], lean: -0.14 },
   ];
   const HOME = { by: [0, 26, 34] as [number, number, number], look: [0, 0, 0] as [number, number, number], lean: 0.1 };
-  let act = first.act, from = act, tall = 1, wide = 1, passed = false, mine = 99, soft = 0;
-  /** What the picture was like when a passage began, so that one cut short flows into the next. */
+  let act = first.act, from = act, tall = 1, tallTo = 1, wide = 1, wideTo = 1, sized = false, passed = false, replay = false, mine = 99, soft = 0;
+  /** The picture's own slow time: it stops with the film, so pausing or closing freezes the worlds too. */
+  let tt = -1, seenTime: (() => number) | undefined;
+  /** What the picture was like when a passage began, so that one cut short flows into the next: every light and
+   *  veil is captured where it stands and blended into the new passage, never switched. */
   let fov0 = 42, lean0 = 0, lean = 0, day0 = 1, day = 1, calm0 = 1, calm = 1;
+  let galGo = 1, galGo0 = 1, galShow = 0, galShow0 = 0, starMix = 0, star0 = 0, ringFade = 1, ringFade0 = 1;
+  let pairR = 3.5, pairR0 = 3.5, sweepK = 0, sweepK0 = 0, sweepP = 0, sweepP0 = 0, sweepWay = 1, sweepWay0 = 1;
+  let heartOf = 0, heart0 = 0, flare = 0, flare0 = 0;
   const stays = [false, false, false, false];
   let swing = SWING[0], back = 1;
   const V = (a: [number, number, number]) => new THREE.Vector3(...a);
   const at = V(STOPS[act].at), to = V(STOPS[act].to), p0 = at.clone(), v0 = new THREE.Vector3(), l0 = to.clone(), w0 = new THREE.Vector3(), p1 = new THREE.Vector3(), l1 = new THREE.Vector3(), by = new THREE.Vector3(), look = new THREE.Vector3(), before = at.clone(), wasTo = to.clone(), speed = new THREE.Vector3(), turnBy = new THREE.Vector3(), p = new THREE.Vector3(), hold = new THREE.Vector3(), q = new THREE.Quaternion();
-  const ringAt = new THREE.Matrix4(), inGalaxy = new THREE.Matrix4(), size = new THREE.Vector2(), warmLight = new THREE.Color('#ffb36a'), blueLight = new THREE.Color(warm ? '#ffcf7a' : '#4f86ff');
+  const ringAt = new THREE.Matrix4(), inGalaxy = new THREE.Matrix4(), size = new THREE.Vector2(), warmLight = new THREE.Color('#ffb36a'), blueLight = new THREE.Color(warm ? '#ffcf7a' : '#4f86ff'), sweepC0 = new THREE.Color(), raw = new THREE.Vector3(), fwd = new THREE.Vector3(), rel = new THREE.Vector3();
   galaxy.updateMatrixWorld(true);
   inGalaxy.copy(galaxy.matrixWorld).invert();
   galM.uniforms.uSun.value.copy(sun.position).applyMatrix4(inGalaxy);
@@ -403,42 +409,69 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
       galG.setDrawRange(0, Math.round(NG * share));
     },
     resize(w, h) {
-      wide = w / h;
-      tall = Math.max(1, Math.min(1.75, 1.35 / wide));
+      wideTo = w / h;
+      tallTo = Math.max(1, Math.min(1.75, 1.35 / wideTo));
+      if (!sized) { sized = true; wide = wideTo; tall = tallTo; }
       starM.uniforms.uSize.value = Math.max(1.4, h / 420);
       galM.uniforms.uH.value = renderer.getDrawingBufferSize(size).y;
-      sweepM.uniforms.uA.value = wide;
     },
     update(f, d) {
-      if (d.act !== act) {
+      const since = d.time ? d.time() : 99, step = Math.max(0, since - (since < mine ? 0 : mine));
+      mine = since;
+      if (tt < 0) tt = f.t;
+      else if (!d.held) tt += f.dt;
+      // A new shape for the window is flown to, not jumped to, and only while the film runs.
+      if (step > 0) { const g = follow(2.5, step); tall += (tallTo - tall) * g; wide += (wideTo - wide) * g; }
+      // A part asked for again where it stands: the clock of the film began anew (a new reading of it), so the
+      // camera glides out from where it is and back to the same place instead of snapping to its start.
+      const again = d.act === act && !!d.time && !!seenTime && d.time !== seenTime;
+      seenTime = d.time;
+      if (d.act !== act || again) {
+        const s1 = STOPS[d.act];
+        l1.set(s1.to[0], s1.to[1], s1.to[2]);
+        p1.set(s1.at[0], s1.at[1], s1.at[2]).sub(l1).multiplyScalar(tall).add(l1);
         from = act;
         act = d.act;
+        replay = again;
         passed = false;
         p0.copy(at);
         l0.copy(to);
         // Never faster than a flight is: a click in the middle of a jump of the clock must not throw the camera away.
-        v0.copy(speed).clampLength(0, 60);
-        w0.copy(turnBy).clampLength(0, 60);
+        // Speed that points away from where it is now going is damped, so turning around bends instead of jerking.
+        v0.copy(speed).clampLength(0, 90);
+        w0.copy(turnBy).clampLength(0, 90);
+        const damp = (v: T.Vector3, a: T.Vector3, b: T.Vector3): void => {
+          rel.copy(b).sub(a);
+          if (rel.lengthSq() < 0.01) return;
+          rel.normalize();
+          const par = v.dot(rel);
+          if (par < 0) v.addScaledVector(rel, -par * 0.65);
+        };
+        damp(v0, p0, p1);
+        damp(w0, l0, l1);
+        w0.multiplyScalar(1 / 1.12); // the look runs a little ahead of the flight; its speed is still the speed it had
         fov0 = camera.fov;
         lean0 = lean;
         day0 = day;
         calm0 = calm;
+        galGo0 = galGo; galShow0 = galShow; star0 = starMix; ringFade0 = ringFade;
+        pairR0 = pairR; sweepK0 = sweepK; sweepP0 = sweepP; sweepWay0 = sweepWay;
+        sweepC0.copy(sweepM.uniforms.uC.value);
+        heart0 = heartOf; flare0 = flare;
         // What is in the picture does not vanish because somebody pressed twice: it goes out of sight by itself.
         stays[0] = sun.visible;
         stays[1] = pair.visible;
         stays[2] = giant.visible;
         stays[3] = galaxy.visible;
         const near = Math.abs(act - from) === 1, i = Math.min(act, from);
-        swing = near ? SWING[i] : HOME;
-        back = near && act < from ? -1 : 1;
+        swing = replay ? (act < 3 ? SWING[act] : HOME) : near ? SWING[i] : HOME;
+        back = !replay && near && act < from ? -1 : 1;
         paintFor(act);
       } else if (f.dt && todo.length) todo.shift()!.paint();
-      const since = d.time ? d.time() : 99, step = Math.max(0, since - (since < mine ? 0 : mine));
-      mine = since;
-      const s = STOPS[act], k = passed ? 1 : clamp01(since / LONG);
+      const s = STOPS[act], k = passed ? 1 : clamp01(since / LONG), homeAct = act === from, flying = !homeAct || replay;
       l1.set(s.to[0], s.to[1], s.to[2]);
       p1.set(s.at[0], s.at[1], s.at[2]).sub(l1).multiplyScalar(tall).add(l1);
-      if (act === from) {
+      if (!flying) {
         at.copy(p1);
         to.copy(l1);
         // The opening comes a little nearer, slowly.
@@ -450,67 +483,77 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
         if (k >= 1) passed = true;
       }
       if (act === 3) at.z -= 9 * smooth(0, 1, clamp01((since - LONG) / 16)) * (d.time ? 1 : 0);
-      const fresh = act === from ? 0 : 1 - smooth(0, 0.4, k);
-      lean = act === from ? 0 : swing.lean * back * Math.sin(k * Math.PI) ** 2 + lean0 * fresh;
-      calm = act === from ? smooth(0, 2, since) : Math.max(calm0 * fresh, smooth(LONG * 0.75, LONG + 1.4, since));
-      if (step > 0.0005) {
-        speed.copy(at).sub(before).divideScalar(step);
-        turnBy.copy(to).sub(wasTo).divideScalar(step);
-      } else if (!d.time) speed.set(0, 0, 0);
+      const fresh = flying ? 1 - smooth(0, 0.4, k) : 0, blend = flying ? 1 - fresh : 1;
+      lean = flying ? swing.lean * back * Math.sin(k * Math.PI) ** 2 + lean0 * fresh : 0;
+      calm = !flying ? smooth(0, 2, since) : Math.max(calm0 * fresh, smooth(LONG * 0.75, LONG + 1.4, since));
+      if (d.held || !d.time) { speed.set(0, 0, 0); turnBy.set(0, 0, 0); }
+      else if (step > 0.0005) {
+        // Speed smoothed over a few pictures: one long picture must not read as a lurch, nor be captured as one.
+        const g = 1 - Math.exp(-step / 0.07);
+        speed.lerp(raw.copy(at).sub(before).divideScalar(step), g);
+        turnBy.lerp(raw.copy(to).sub(wasTo).divideScalar(step), g);
+      }
       before.copy(at);
       wasTo.copy(to);
       camera.position.copy(at);
-      camera.position.x += (f.px * 1.1 + Math.sin(f.t * 0.17) * 0.5) * calm;
-      camera.position.y += (f.py * 0.7 + Math.sin(f.t * 0.23) * 0.3) * calm;
+      camera.position.x += (f.px * 1.1 + Math.sin(tt * 0.17) * 0.5) * calm;
+      camera.position.y += (f.py * 0.7 + Math.sin(tt * 0.23) * 0.3) * calm;
       camera.lookAt(to);
       if (lean) camera.quaternion.multiply(q.setFromAxisAngle(hold.set(0, 0, 1), lean));
-      const go = act === from ? 0 : Math.sin(k * Math.PI) ** 2, fast = Math.min(1, speed.length() / 90) * (k < 1 ? 1 : 0);
+      const go = flying ? Math.sin(k * Math.PI) ** 2 : 0, fast = Math.min(1, speed.length() / 90) * (k < 1 ? 1 : 0);
       camera.fov = 42 + go * 17 + (fov0 - 42) * fresh;
       camera.updateProjectionMatrix();
       sky.position.copy(camera.position);
-      sky.rotation.y = f.t * 0.0015;
+      sky.rotation.y = tt * 0.0015;
       starM.uniforms.uCam.value.copy(camera.position);
       starM.uniforms.uGo.value.copy(speed).multiplyScalar(-0.05 * fast);
       lines.visible = fast > 0.02;
 
-      const over = act === from ? 1 : k;
-      const near = (i: number): boolean => act === i || ((from === i || stays[i]) && over < 1);
-      sun.visible = near(0);
-      pair.visible = near(1);
-      giant.visible = near(2);
+      const over = flying ? k : 1;
+      fwd.copy(to).sub(at).normalize();
+      const behind = (o: T.Object3D): boolean => rel.copy(o.position).sub(at).dot(fwd) < 0;
+      const near = (i: number, o: T.Object3D): boolean => act === i || ((from === i || stays[i]) && (over < 1 || !behind(o)));
+      sun.visible = near(0, sun);
+      pair.visible = near(1, pair);
+      giant.visible = near(2, giant);
       for (const m of moons) m.g.visible = giant.visible;
-      galaxy.visible = near(3) || act === 2;
+      galaxy.visible = near(3, galaxy) || act === 2;
 
       /* light */
       const first01 = Math.min(act, from) === 0 && Math.max(act, from) === 1 && act !== from;
-      sweep.visible = go > 0.001;
+      const swept = sweepP0 > 0.001, sweepTo = k * k * (3 - 2 * k), wayTo = back > 0 ? 1 : -1;
+      sweepK = mix(swept ? sweepK0 : sweepTo, sweepTo, blend);
+      sweepP = mix(sweepP0, go * (first01 ? 1 : 0.55), blend);
+      sweepWay = mix(swept ? sweepWay0 : wayTo, wayTo, blend);
+      sweep.visible = sweepP > 0.001;
       if (sweep.visible) {
-        sweepM.uniforms.uK.value = k * k * (3 - 2 * k);
-        sweepM.uniforms.uP.value = go * (first01 ? 1 : 0.55);
-        sweepM.uniforms.uWay.value = back > 0 ? 1 : -1;
-        sweepM.uniforms.uC.value.copy(first01 ? warmLight : blueLight);
+        sweepM.uniforms.uK.value = sweepK;
+        sweepM.uniforms.uP.value = sweepP;
+        sweepM.uniforms.uWay.value = sweepWay;
+        sweepM.uniforms.uA.value = wide;
+        sweepM.uniforms.uC.value.lerpColors(sweepC0, first01 ? warmLight : blueLight, swept ? blend : 1);
       }
       // Dawn on the worlds that come: their day begins when the camera arrives.
-      day = act === from ? 1 : 1 - 0.75 * smooth(0, 0.3, k) * (1 - smooth(0.42, 1, k)) + (day0 - 1) * fresh;
+      day = homeAct ? 1 : 1 - 0.75 * smooth(0, 0.3, k) * (1 - smooth(0.42, 1, k)) + (day0 - 1) * fresh;
       light.intensity = dayLight * day;
 
+      flare = mix(flare0, act === 0 && d.time ? Math.exp(-Math.max(0, since - (homeAct ? 0.25 : LONG * 0.8)) * 1.5) * smooth(0, homeAct ? 0.35 : LONG * 0.9, since) : 0, blend);
       if (sun.visible) {
-        const flare = act === 0 && d.time ? Math.exp(-Math.max(0, since - (act === from ? 0.25 : LONG * 0.8)) * 1.5) * smooth(0, act === from ? 0.35 : LONG * 0.9, since) : 0;
-        sunM.uniforms.uT.value = corona.uniforms.uT.value = f.t;
+        sunM.uniforms.uT.value = corona.uniforms.uT.value = tt;
         corona.uniforms.uF.value = 1 + flare * 0.5;
         sunLight.intensity = sunShine * (1 + flare * 0.5);
-        for (const x of small) x.o.rotation.y = x.a + f.t * x.w;
-        for (let i = 0; i < arcs.length; i += 1) arcs[i].scale.y = 1 + 0.035 * Math.sin(f.t * 0.9 + i * 2) + flare * 0.2;
-        sun.rotation.y = f.t * 0.02;
+        for (const x of small) x.o.rotation.y = x.a + tt * x.w;
+        for (let i = 0; i < arcs.length; i += 1) arcs[i].scale.y = 1 + 0.035 * Math.sin(tt * 0.9 + i * 2) + flare * 0.2;
+        sun.rotation.y = tt * 0.02;
       }
       if (pair.visible) {
-        const a = Math.sin(f.t * 0.16) * 0.55 + 0.12, R = act === 1 ? mix(5.4, 3.5, smooth(LONG * 0.3, LONG + 1.4, since)) : 3.5;
+        const a = Math.sin(tt * 0.16) * 0.55 + 0.12, R = pairR = mix(pairR0, act === 1 ? mix(5.4, 3.5, smooth(LONG * 0.3, LONG + 1.4, since)) : 3.5, blend);
         blue.position.set(Math.cos(a) * -R, 0, Math.sin(a) * -R * 0.62);
         amber.position.set(Math.cos(a) * R, 0, Math.sin(a) * R * 0.62);
-        blue.children[0].rotation.y = f.t * 0.12;
-        amber.children[0].rotation.y = -f.t * 0.1;
+        blue.children[0].rotation.y = tt * 0.12;
+        amber.children[0].rotation.y = -tt * 0.1;
         for (let i = 0; i < NB; i += 1) {
-          const u = seed[i * 3] * TAU + f.t * (0.5 + seed[i * 3 + 1] * 0.25), den = 1 + Math.sin(u) ** 2, x = (Math.cos(u) / den) * R * 1.72, z = ((Math.sin(u) * Math.cos(u)) / den) * R * 1.65, j = seed[i * 3 + 2] - 0.5, w = 0.42 + 0.3 * Math.abs(Math.sin(u));
+          const u = seed[i * 3] * TAU + tt * (0.5 + seed[i * 3 + 1] * 0.25), den = 1 + Math.sin(u) ** 2, x = (Math.cos(u) / den) * R * 1.72, z = ((Math.sin(u) * Math.cos(u)) / den) * R * 1.65, j = seed[i * 3 + 2] - 0.5, w = 0.42 + 0.3 * Math.abs(Math.sin(u));
           bp[i * 3] = x * Math.cos(a) - z * Math.sin(a) * 0.62 + j * w;
           bp[i * 3 + 1] = Math.sin(u * 2 + a) * 0.5 + (seed[i * 3 + 1] - 0.5) * w;
           bp[i * 3 + 2] = x * Math.sin(a) * 0.62 + z * Math.cos(a) + (seed[i * 3] * 7 % 1 - 0.5) * w;
@@ -522,41 +565,46 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
         bg.attributes.position.needsUpdate = bg.attributes.color.needsUpdate = true;
       }
       if (giant.visible) {
-        big.children[0].rotation.y = f.t * 0.05;
-        belt.rotation.y = f.t * 0.018;
+        big.children[0].rotation.y = tt * 0.05;
+        belt.rotation.y = tt * 0.018;
         rings.updateWorldMatrix(true, false);
         ringM.uniforms.uL.value.copy(light.position).applyQuaternion(rings.getWorldQuaternion(q).invert());
         for (const m of moons) {
-          const a = m.a + f.t * m.w * 0.5;
+          const a = m.a + tt * m.w * 0.5;
           m.g.position.set(giant.position.x + Math.cos(a) * m.r, giant.position.y + m.y * Math.sin(a + 0.6), giant.position.z + Math.abs(Math.sin(a)) * m.r * 0.8 + 2);
-          m.g.children[0].rotation.y = f.t * 0.1;
+          m.g.children[0].rotation.y = tt * 0.1;
         }
       }
       /* the galaxy: out of the rings, or back into them; to begin again, into the star */
       const u = galM.uniforms, rise = act === 3 && from === 2, fall = act === 2 && from === 3, home = act === 0 && from === 3;
       const formed = rise ? clamp01(since / (LONG + 1.1)) : fall ? 1 - over : home ? 1 - clamp01(k * 1.15) : 1;
-      u.uGo.value = formed;
-      u.uStar.value = home ? 1 : 0;
-      if (rise || fall) {
+      galGo = mix(galGo0, formed, blend);
+      starMix = mix(star0, home ? 1 : 0, blend);
+      u.uGo.value = galGo;
+      u.uStar.value = starMix;
+      if (galaxy.visible && galGo < 1) {
         giant.updateMatrixWorld(true);
         u.uRing.value.copy(ringAt.multiplyMatrices(inGalaxy, rings.matrixWorld));
       }
-      const show = rise || fall || home ? 1 : act === 3 ? (act === from ? 1 : smooth(0.35, 0.95, k)) : from === 3 ? 1 - smooth(0, 0.6, k) : 0.2;
+      const show = rise || fall || home ? 1 : act === 3 ? (homeAct ? 1 : smooth(0.35, 0.95, k)) : from === 3 ? 1 - smooth(0, 0.6, k) : 0.2;
       soft = act === 2 && !fall ? 0.2 : show;
-      u.uT.value = f.t;
-      u.uShow.value = fall ? mix(2.4, 0.3, smooth(0, 0.8, k)) : home ? 2.4 : from === 3 && act !== 3 ? 2.4 * soft : soft * (act === 3 ? 1.5 + 0.9 * smooth(0.4, 1, k) : 1.5);
-      const heartOf = (rise ? smooth(0.55, 1, formed) : home ? 1 - smooth(0.1, 0.5, k) : fall ? 1 - k : 1) * soft;
+      u.uT.value = tt;
+      galShow = mix(galShow0, fall ? mix(2.4, 0.3, smooth(0, 0.8, k)) : home ? 2.4 : from === 3 && act !== 3 ? 2.4 * soft : soft * (act === 3 ? 1.5 + 0.9 * smooth(0.4, 1, k) : 1.5), blend);
+      u.uShow.value = galShow;
+      if (galShow < 0.01 && act !== 2 && act !== 3) galaxy.visible = false;
+      heartOf = mix(heart0, (rise ? smooth(0.55, 1, formed) : home ? 1 - smooth(0.1, 0.5, k) : fall ? 1 - k : 1) * soft, blend);
       heart.material.opacity = heartOf * 0.46;
       heart2.material.opacity = heartOf * 0.62;
-      ringM.uniforms.uFade.value = rise ? 1 - smooth(0.05, 0.5, k) * 0.75 : 1;
+      ringFade = mix(ringFade0, rise ? 1 - smooth(0.05, 0.5, k) * 0.75 : 1, blend);
+      ringM.uniforms.uFade.value = ringFade;
 
       // The probe travels with the camera, off to a side, and changes side while the picture is busy with something else.
-      probeAt.lerp(p.set(...PROBE[act]), act === from || !d.time ? 1 : follow(2.2, f.dt));
+      probeAt.lerp(p.set(...PROBE[act]), homeAct || !d.time ? 1 : follow(2.2, step));
       p.copy(probeAt);
       p.x *= Math.min(1.25, wide / 1.6);
-      p.y += Math.sin(f.t * 0.6) * 0.12;
+      p.y += Math.sin(tt * 0.6) * 0.12;
       probe.position.copy(p.applyMatrix4(camera.matrixWorld));
-      probe.rotation.set(0.5 + Math.sin(f.t * 0.3) * 0.1, f.t * 0.16, 0.35);
+      probe.rotation.set(0.5 + Math.sin(tt * 0.3) * 0.1, tt * 0.16, 0.35);
       return !d.held;
     },
   };

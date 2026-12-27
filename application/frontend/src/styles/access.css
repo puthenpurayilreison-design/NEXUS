@@ -12,6 +12,10 @@
   }
   *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .nx-side, .nx-bar .nx-search, .nx-bar-group, .nx-menu, .ai-list > div, .ai-main > header { background-color: var(--solid-card-elevated) !important; }
+  /* A glass button in one full colour: the floor under its tint becomes
+     solid, so the pane is opaque and a wash stays a wash over the card. */
+  [data-g='full'] { --g-floor-p: 100%; --g-top: 10%; --g-bot: 6%; }
+  [data-g='thin'] { background-color: var(--solid-card-elevated) !important; }
 }
 
 /* More contrast: quiet text becomes text, hairlines become lines. */
@@ -26,5 +30,6 @@
 /* The high-contrast colours of Windows: what a background said, a border says. */
 @media (forced-colors: active) {
   :is(.nx-card, .hw-card, .nx-menu, [role='dialog']) { border: 1px solid CanvasText; }
+  :is([data-g='full'], [data-g='thin']) { border: 1px solid ButtonText; }
   :is([aria-pressed='true'], [aria-current], [aria-checked='true'], [aria-selected='true']) { outline: 2px solid Highlight; outline-offset: -2px; }
 }

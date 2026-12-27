@@ -46,13 +46,13 @@ while read -r f; do
       */pdf*) add images-pdf "pdf_real pdf_write odd";; */qr*) add qr "qr_real qr_more";; */vault*) add vault "vault_real vault_codes";; */cleaner*) add cleaner clean_real;; */order.rs|*/order/*) add cleaner order;; */analyzer*|*/netspeed*|*/vitals*|*/programs*) add analyzer computer;; *) add "home settings" pages;; esac;;
     application/frontend/web-bundle/*|application/frontend/public/*) ;;
     application/frontend/src/*) case "${f,,}" in
-      *media*) add media media_real;; *downloadmanager*|*modules/downloads/*|*dl*) add downloads "dl_real dl_more";; *converter*|*modules/files/*|*styles/files*) add converter files_real;; *compressor*) add compressor files_real;;
+      *media*) add media "media_real hand";; *downloadmanager*|*modules/downloads/*|*dl*) add downloads "dl_real dl_more";; *converter*|*modules/files/*|*styles/files*) add converter files_real;; *compressor*) add compressor files_real;;
       *pdf*) add images-pdf "pdf_real pdf_write";; *qr*) add qr "qr_real qr_more";; *vault*) add vault "vault_real vault_codes documents";; *cleaner*|*order.css) add cleaner "clean_real order";; *analyzer*|*graphics*) add analyzer "analyzer computer";; *livingart*) add home living;; *showcase*|*livechart*|*motionkit*) add "images-pdf compressor media home" "pages quiet";; *home*) add home "";;
       *settings*) add settings pages;; *tempmail*) add tempmail "pages codes";; *tempnumber*) add tempnumber "pages codes";; *nexuslive*) add live pages;; *aiassistant*|*aimarkdown*|*aiservice*) add ai "pages myai study";;
       *credits*|*aboutmodal*|*cosmos*|*tool3d*) add home "credits credits_life credits_film";; *) SHARED=yes;; esac;;
   esac
 done < "$1"
-if [ "$SHARED" = yes ]; then add "home settings media vault" "pages next access drops menu"; fi
+if [ "$SHARED" = yes ]; then add "home settings media vault" "pages next access drops menu hand"; fi
 if [ "$SHARED" = yes ] || [ "$RUST" = yes ]; then SUITES+=(looks); fi
 uniq_list() { printf '%s\n' "$@" | tr ' ' '\n' | sed '/^$/d' | awk '!s[$0]++' | paste -sd, -; }
 echo "PAGES=$(uniq_list "${PAGES[@]:-}")"; echo "SUITES=$(uniq_list "${SUITES[@]:-}" | tr , ' ')"; echo "RUST=$RUST"; echo "SHARED=$SHARED"

@@ -77,6 +77,9 @@ try {
   /* a private window: as it comes */
 }
 const told = new Set<() => void>();
+/* Said on <html> too, so plain CSS can honour "off" without a lens to remove. */
+const sayBend = (): void => { document.documentElement.dataset.bend = chosen; };
+sayBend();
 export const bendNow = (): Bend => chosen;
 export const watchBend = (f: () => void): (() => void) => (told.add(f), () => void told.delete(f));
 export function setBend(v: Bend): void {
@@ -87,6 +90,7 @@ export function setBend(v: Bend): void {
   } catch {
     /* kept until the window closes */
   }
+  sayBend();
   panes.forEach((ask) => ask());
   told.forEach((f) => f());
   look();

@@ -11,15 +11,86 @@ const b = await launch(), p = await (await b.newContext({ viewport: { width: 144
 await p.addInitScript(() => localStorage.setItem('nexus.livingart.v1', JSON.stringify({ enabled: true, scene: 'crystal', size: 'medium', side: 'right', autoEvolve: false })));
 
 console.log('# Every button');
-let n = 0; const plain = [];
+// The explicit exceptions, and only these: the sidebar (never touched), the
+// tabs of a segmented strip (the pill is their glass), the island, the
+// player, Living Art full screen and the window lights. Everything else is
+// tagged: full (a coloured pane), thin (an icon or ghost), none (a word or
+// a row, glass under the hand) or rim (a drawing: swatch, photo, card).
+let n = 0, heroes = 0; const plain = [], kinds = {};
 for (const m of MODULES.map((x) => x.id ?? x)) {
   await p.goto(`${BASE}/?${m}#${m}`); await p.waitForTimeout(1300);
-  const r = await p.evaluate(() => { const own = '.liquid-segmented-strip *, .nx-light, .nx-island, .is-root *, .nx-player *'; const all = [...document.querySelectorAll('button')].filter((e) => e.offsetWidth && !e.matches(own)); return { n: all.length, not: all.filter((e) => !e.dataset.g).map((e) => e.className), flat: all.filter((e) => e.dataset.g === 'full' && !e.disabled && e !== document.activeElement && !e.matches('[aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], .nx-card, .nx-nav-row') && !/inset/.test(getComputedStyle(e).boxShadow)).map((e) => e.className) }; });
-  n += r.n; for (const x of [...r.not, ...r.flat]) plain.push(`${m}: ${x}`);
+  const r = await p.evaluate(() => {
+    const own = '.nx-side *, .st-nav *, .liquid-segmented-strip [role="tab"], .liquid-segmented-strip .liquid-active-pill, .nx-light, .nx-island, .is-root *, .nx-player *, .la-full *';
+    const alpha = (c) => { const v = /(?:rgba?|color|oklch|oklab)\(([^)]+)\)/.exec(c); if (!v) return 1; const q = v[1].replace(/^srgb\s+/, '').split(/[\s,/]+/).filter(Boolean).map((x) => (x.endsWith('%') ? parseFloat(x) / 100 : Number(x))); return q[3] ?? 1; };
+    const all = [...document.querySelectorAll('button')].filter((e) => e.offsetWidth && !e.matches(own));
+    const bad = [];
+    for (const e of all) {
+      const s = getComputedStyle(e), g = e.dataset.g;
+      if (!['full', 'thin', 'none', 'rim'].includes(g)) bad.push(`untagged ${e.className}`);
+      else if (g === 'full' || g === 'thin') {
+        // A pane, not a flat fill: translucent, light drawn over it, a bevel.
+        if (!(alpha(s.backgroundColor) > 0.2 && alpha(s.backgroundColor) < 0.995)) bad.push(`opaque ${g} ${e.className} ${s.backgroundColor}`);
+        if (!/linear-gradient/.test(s.backgroundImage)) bad.push(`no light ${g} ${e.className}`);
+        if (!/inset/.test(s.boxShadow)) bad.push(`no bevel ${g} ${e.className}`);
+      } else if (g === 'rim' && !e.matches('[aria-checked="true"], [aria-selected="true"]') && !/inset/.test(s.boxShadow)) bad.push(`rim without bevel ${e.className}`);
+    }
+    const side = [...document.querySelectorAll('.nx-side button')];
+    return { n: all.length, bad, kinds: all.reduce((k, e) => ((k[e.dataset.g] = (k[e.dataset.g] ?? 0) + 1), k), {}),
+      heroes: document.querySelectorAll('[data-g-hero]').length,
+      sideTouched: side.filter((e) => e.dataset.g || e.hasAttribute('data-drop') || e.hasAttribute('data-g-hero')).map((e) => e.className) };
+  });
+  n += r.n; heroes += r.heroes;
+  for (const [k, v] of Object.entries(r.kinds)) kinds[k] = (kinds[k] ?? 0) + v;
+  for (const x of r.bad) plain.push(`${m}: ${x}`);
+  for (const x of r.sideTouched) plain.push(`${m}: sidebar touched ${x}`);
 }
-is(n > 300 && !plain.length, `${n} buttons on ${MODULES.length} pages, each one is glass`, plain.slice(0, 8).join(' | '));
+is(n > 300 && !plain.length, `${n} buttons on ${MODULES.length} pages, each one is glass ${JSON.stringify(kinds)}, sidebar untouched`, plain.slice(0, 8).join(' | '));
+is(gold ? heroes === 0 : heroes > 0, `hero buttons ${gold ? 'wear no lens in Gold' : 'bend their edge'} (${heroes} seen)`, 'none on any page');
+
+// The Media Downloader at rest: Read (disabled), Paste, the clear cross,
+// Engine ready and More are panes; a drag across the site strip leaves no
+// keyboard ring standing on the word chosen before.
+await p.goto(`${BASE}/?media#media`); await p.waitForTimeout(1300);
+const media = await p.evaluate(() => ['media-inspect-btn', 'media-paste-url-btn', 'media-clear-url-btn', 'platform-chip-more'].map((id) => {
+  const e = document.querySelector(`[data-testid="${id}"]`); return e ? `${id}=${e.dataset.g}` : `${id}=missing`;
+}).concat([document.querySelector('[data-testid^="media-engine-"]')?.dataset.g ?? 'no-engine']));
+is(media[0].endsWith('=full') && media[1].endsWith('=full') && media[2].endsWith('=thin') && media[3].endsWith('=thin') && (media[4] === 'full' || media[4] === 'no-engine'),
+  'media: Read, Paste, clear, More and Engine ready are glass', media.join(' '));
+const tabA = await t('platform-chip-youtube').boundingBox(), tabB = await t('platform-chip-tiktok').boundingBox();
+await p.mouse.move(tabA.x + tabA.width / 2, tabA.y + tabA.height / 2); await p.mouse.down();
+await p.mouse.move(tabB.x + tabB.width / 2, tabB.y + tabB.height / 2, { steps: 8 }); await p.mouse.up();
+await p.waitForTimeout(700);
+const ring = await p.evaluate(() => ({ focus: document.activeElement?.getAttribute('role'), outlined: [...document.querySelectorAll('.liquid-segmented-strip [role="tab"]')].filter((e) => getComputedStyle(e).outlineStyle !== 'none' && parseFloat(getComputedStyle(e).outlineWidth) > 0).length }));
+is(ring.focus !== 'tab' && !ring.outlined, 'a drag across the strip leaves no ring on the old word', JSON.stringify(ring));
+await p.evaluate(() => document.querySelector('.liquid-segmented-strip [role="tab"][aria-selected="true"]')?.focus());
+await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);
+const keyRing = await p.evaluate(() => { const e = document.activeElement; return { role: e?.getAttribute('role'), outline: e ? getComputedStyle(e).outlineStyle : '', marked: !!document.querySelector('.liquid-segmented-strip[data-pointer-focus]') }; });
+is(keyRing.role === 'tab' && keyRing.outline !== 'none' && !keyRing.marked, 'the keyboard keeps its ring on the strip', JSON.stringify(keyRing));
+
+// Bend off means off, on the hero lens too; then back as it was.
+await p.goto(`${BASE}/?home#home`); await p.waitForTimeout(1300);
+const heroFilter = () => p.evaluate(() => { const e = document.querySelector('[data-g-hero]'); return e ? getComputedStyle(e).backdropFilter : 'no-hero'; });
+is(gold ? (await heroFilter()) === 'none' || (await heroFilter()) === 'no-hero' : /url\(/.test(await heroFilter()), `a hero button ${gold ? 'wears no lens in Gold' : 'really bends'}`, await heroFilter());
+await p.evaluate(() => localStorage.setItem('nexus.glass.v1', 'off')); await p.reload(); await p.waitForTimeout(1300);
+is(await p.evaluate(() => document.documentElement.dataset.bend === 'off') && !/url\(/.test(await heroFilter()), 'bend off: no lens anywhere', await heroFilter());
+await p.evaluate(() => localStorage.removeItem('nexus.glass.v1')); await p.reload(); await p.waitForTimeout(900);
 await p.evaluate(() => { const x = document.createElement('button'); x.id = 'fresh'; x.textContent = 'New'; x.style.cssText = 'position:fixed;left:600px;top:420px;width:120px;height:40px;border-radius:20px;background:#345;z-index:99'; const h = document.createElement('div'); h.id = 'holder'; h.append(x); document.body.append(h); });
-is(await soon(() => p.evaluate(() => /inset/.test(getComputedStyle(document.getElementById('fresh')).boxShadow))), 'and so is one that nobody told about');
+is(await soon(() => p.evaluate(() => { const e = document.getElementById('fresh'), s = getComputedStyle(e); return e.dataset.g === 'full' && /inset/.test(s.boxShadow) && /linear-gradient/.test(s.backgroundImage); })), 'and so is one that nobody told about');
+// A flat red button nobody told about keeps its red as a pane, and its white
+// words still read over a white page behind it.
+await p.evaluate(() => { const x = document.createElement('button'); x.id = 'red'; x.textContent = 'Download MP3'; x.style.cssText = 'position:fixed;left:600px;top:480px;width:180px;height:48px;border-radius:16px;background:#D9262B;color:#fff;z-index:99'; document.getElementById('holder').append(x); });
+const red = await soon(async () => p.evaluate(() => {
+  const e = document.getElementById('red'); if (!e?.dataset.g) return null;
+  const s = getComputedStyle(e), raw = /(rgba?|color)\(([^)]+)\)/.exec(s.backgroundColor);
+  const q = raw[2].replace(/^srgb\s+/, '').split(/[\s,/]+/).filter(Boolean).map((x) => (x.endsWith('%') ? parseFloat(x) / 100 : Number(x)));
+  const rgb = raw[1] === 'color' ? q.slice(0, 3).map((v) => v * 255) : q.slice(0, 3);
+  const a = q[3] ?? 1, eff = rgb.map((v) => v * a + 255 * (1 - a));
+  const lum = eff.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const ratio = 1.05 / (0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2] + 0.05);
+  return { g: e.dataset.g, tint: e.style.getPropertyValue('--g-tint-auto'), a, ratio };
+}));
+is(red && red.g === 'full' && /217/.test(red.tint) && red.a < 0.99 && red.ratio >= 4.5, 'a red button stays red glass, words readable over white', JSON.stringify(red));
+await p.evaluate(() => document.getElementById('red').remove());
 
 console.log('# The light');
 is(!(await p.locator('.gl-hand, .nx-glow, [data-lit]').count()), 'no light follows the hand');

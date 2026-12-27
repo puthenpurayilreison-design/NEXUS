@@ -235,9 +235,9 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/CoverBuild.tsx` | 81 | The cover while its file arrives: under frosted glass, that draws back as far as the download really is. |
 | `media/EngineDialog.tsx` | 128 | The programs behind the downloader: what they are for and how old they are. |
 | `media/Extras.tsx` | 81 | Media Downloader, beside the quality: only a piece of the video, its subtitles, one file for each chapter. |
-| `media/GetButton.tsx` | 166 | One answer for one or many files asked for together. |
+| `media/GetButton.tsx` | 173 | One answer for one or many files asked for together. |
 | `media/Library.tsx` | 227 | The last things saved, in one row, under an empty link field. |
-| `media/LinkStage.tsx` | 340 | Media Downloader: the link field, Paste, and the stage that recognises the platform. |
+| `media/LinkStage.tsx` | 345 | Media Downloader: the link field, Paste, and the stage that recognises the platform. |
 | `media/mediaStore.ts` | 181 | What the Media Downloader knows. |
 | `media/model.ts` | 268 | Media Downloader helpers: names of formats and qualities, the last choice, and errors of sites in plain words. |
 | `media/PlaylistPicker.tsx` | 132 | Every item of a playlist, or every picture of a page. |
@@ -245,7 +245,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/ResultCard.tsx` | 443 | Media Downloader: what was found at a link, with the choice of format and quality. |
 | `media/SponsorOptions.tsx` | 98 | One saved YouTube chapter preference shared by the media card and Settings. |
 | `media/StageScene.tsx` | 126 | Media Downloader: the shelf behind the link. |
-| `media/stageThemes.ts` | 97 | Media Downloader: what the link stage says and wears for each platform. |
+| `media/stageThemes.ts` | 107 | Media Downloader: what the link stage says and wears for each platform. |
 | `MediaDownloader.tsx` | 391 | Media Downloader page: the link, the world of its platform, the options, the queue and the library. |
 | `mediaProviderTheme.ts` | 118 | Part E — Brand-aware provider design tokens for the Media Downloader. |
 | `MyAis.tsx` | 168 | My AIs: your own AI services with their API key. |
@@ -348,7 +348,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `AboutModal.tsx` | 120 | The credits: a film in four parts through space, with its controls. |
+| `AboutModal.tsx` | 168 | The credits: a film in four parts through space, with its controls. |
 | `ActionMenu.tsx` | 226 | The "more" button of a row. |
 | `ActivityRing.tsx` | 34 | A ring like the Activity rings on a Mac or an Apple Watch, made for NEXUS: a soft track, a gradient arc with round ends that fills on a spring, and the end of the arc a little brighter so the direction reads at a glance. |
 | `AiMarkdown.tsx` | 1219 | The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. |
@@ -359,11 +359,11 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `CoreGraph.tsx` | 171 | Every core as its own little history, like the CPU History window of Activity Monitor: one cell per core, the last `span` milliseconds as thin bars that rise from the bottom, the newest on the right,  |
 | `CountryFlag.tsx` | 91 | Bundled country-flag assets (user-provided, ). |
 | `CreditsFace.tsx` | 92 | The icons of the credits answer the hand: they grow when it comes near, like a Dock, lean towards it, give way when pressed and turn over when let go. |
-| `creditsFilm.ts` | 117 | The clock of the credits. |
-| `CreditsShow.tsx` | 89 | The words of the credits, over the flight through space (tool3d/cosmos.ts). |
+| `creditsFilm.ts` | 211 | The clock of the credits. |
+| `CreditsShow.tsx` | 92 | The words of the credits, over the flight through space (tool3d/cosmos.ts). |
 | `DropAnywhere.tsx` | 176 | "What to do with it?" for everything that arrives and belongs to no page: files, a link or words let go or pasted anywhere, files and folders sent from Explorer, what was copied in another program. |
 | `GlassLights.tsx` | 28 | The soft lights behind the glass theme. |
-| `GlassUI.tsx` | 2233 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
+| `GlassUI.tsx` | 2267 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
 | `LiveChart.tsx` | 690 | Live chart of one or more measurements over time. |
 | `MediaTransport.tsx` | 384 | MediaTransport — custom video/audio playback controls wired to the real HTMLMediaElement state (no simulated playback, no fake buffering). |
 | `Moment.tsx` | 140 | The moment when something ends: a small stage at the bottom of the window shows the file itself and what was done to it, in depth; a spark, a check, and it is drawn up into the island, which swallows it. |
@@ -428,7 +428,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `themeRegistry.ts` | 1653 | The four themes (NEXUS, Glassmorphism, Gold, Apple Classic), light and dark: every colour and surface as CSS variables. |
+| `themeRegistry.ts` | 1659 | The four themes (NEXUS, Glassmorphism, Gold, Apple Classic), light and dark: every colour and surface as CSS variables. |
 
 ### Page: styles
 
@@ -436,15 +436,15 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `access.css` | 31 | What the system asks for on top of the theme (Apple: Reduce Transparency, Increase Contrast), and the marks of the browser in the colours of the theme. |
+| `access.css` | 36 | What the system asks for on top of the theme (Apple: Reduce Transparency, Increase Contrast), and the marks of the browser in the colours of the theme. |
 | `ai.css` | 236 | NEXUS AI: one window, from the bar above to the bottom edge. |
 | `analyzer.css` | 334 | the drawing of the computer |
-| `buttons.css` | 29 | Every button is a piece of glass. |
+| `buttons.css` | 204 | Every button is a piece of coloured glass, keeping its own colour. |
 | `classic.css` | 56 | Apple Classic: the look of a Mac app. |
 | `cleaner.css` | 209 | System Cleaner |
 | `clip.css` | 49 | The scissors of the Converter (modules/files/ClipEditor.tsx): the film, its strip with two handles, the choices. |
 | `count.css` | 348 | NX COUNT (modules/NxCount.tsx). |
-| `credits.css` | 150 | The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front. |
+| `credits.css` | 162 | The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front. |
 | `documents.css` | 198 | Private Vault › DOCUMENTS (modules/vault/Documents.tsx). |
 | `files.css` | 257 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
@@ -468,7 +468,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `phone.css` | 46 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
 | `photo.css` | 91 | Image Editor › Photo (modules/imgworkshop/photo/). |
 | `player.css` | 72 | The player (components/MediaTransport.tsx): glass over a film, the cover as the page for music. |
-| `root.css` | 1990 | The theme variables and the shared surfaces (they were the second part of index.css). |
+| `root.css` | 1991 | The theme variables and the shared surfaces (they were the second part of index.css). |
 | `sea.css` | 53 | the sea details (components/sea.tsx) |
 | `security-table.css` | 489 | NEXUS Security › Metadata, Clean, Extract, AI check: the table of files and what is said about them. |
 | `security.css` | 130 | NEXUS Security (modules/Security.tsx): Hide, an editor like Preview's markup bar, and Lock, a sheet like the password fields of macOS. |
@@ -529,7 +529,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `lean.ts` | 67 | Things that lean a little toward the pointer, near ones more than far ones. |
 | `lettering.ts` | 13 | The text of a file in whatever alphabet it was saved: UTF-8, UTF-16, or the one of old Windows, which Excel still writes. |
 | `links.ts` | 13 | The address in a piece of text, when the text is an address and nothing else. |
-| `liquid.ts` | 349 | Liquid Glass: the edge of a small pane bends what passes behind it, as thick glass does. |
+| `liquid.ts` | 353 | Liquid Glass: the edge of a small pane bends what passes behind it, as thick glass does. |
 | `missing.ts` | 22 | A piece of the page that did not arrive. |
 | `motion.ts` | 65 | The one answer to "may this move?". |
 | `next.ts` | 49 | What makes sense next with a file, whichever tool it comes from: one list for Home, for finished jobs, for the library and for the search. |
@@ -540,7 +540,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `phone.ts` | 7 | NEXUS opened from a phone, through the address of the computer on the Wi-Fi, and not inside its own window on the computer. |
 | `places.ts` | 8 | A File that stands for a file of this computer: its place is known, so its bytes need not pass through the window. |
 | `platformDetect.ts` | 304 | Returns `true` only when `rawInput` contains a valid HTTP(S)/domain host explicitly followed by `/` (e.g. |
-| `pointerLight.ts` | 140 | What answers the hand, once for the whole window: - a pressed button is held in a lens, that bends its edge and leans to the finger (`.nx-press`); - every button is told whether it has a body of its o |
+| `pointerLight.ts` | 344 | What answers the hand, once for the whole window: - a pressed button is held in a lens, that bends its edge and leans to the finger (`.nx-press`); - every button is told what kind of glass it is (`dat |
 | `power.ts` | 18 | Plugged in or on battery: on battery what only decorates rests sooner, and the small graphics card is asked for. |
 | `restart.ts` | 23 | NEXUS closes and opens again by itself. |
 | `reveal.ts` | 45 | Changes the look of the whole window: the new one opens as a circle from the place that was clicked. |
@@ -799,8 +799,8 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `computer.mjs` | 30 | PC Analyzer: the speed of the internet against a line that is known, a program closed or ended, and what drives and battery say. |
 | `copies.mjs` | 144 | Settings › Copies: everything in one locked file, put back here and on another computer, and back again. |
 | `count.mjs` | 288 | NX COUNT through the real engine: adds every kind by hand, finds a film (qa/mock_tmdb.mjs in the place of TMDB), changes, copies, pins, orders, searches, deletes; the clock, the moment itself with its |
-| `credits_film.mjs` | 27 | The whole film of the credits in 3D, picture by picture, with a clock the test moves: no flash, no black picture, no jump, neither when it runs by itself nor when the parts are pressed one after the o |
-| `credits_life.mjs` | 40 | The credits as a thing that lives: opened again and again, paused, hidden, pressed like mad, resized, without 3D, without its pictures, with the graphics card taken away. |
+| `credits_film.mjs` | 29 | The whole film of the credits in 3D, picture by picture, with a clock the test moves: no flash, no black picture, no jump, neither when it runs by itself nor when the parts are pressed one after the o |
+| `credits_life.mjs` | 100 | The credits as a thing that lives: opened again and again, paused, hidden, pressed like mad, resized, without 3D, without its pictures, with the graphics card taken away. |
 | `credits_stills.mjs` | 11 | The four standing pictures of the credits (application/frontend/public/credits/scene-N.webp and -gold), taken from the 3D itself: seen while it gets ready, and the whole film on a computer without 3D. |
 | `credits.mjs` | 25 | Verify the editorial sequence, keyboard controls and actual visible dimensions of the original logos. |
 | `css_order.mjs` | 26 | Rules for a narrow window that a later rule for every width takes back: the page is right in a large window and broken in a small one. |
@@ -824,7 +824,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `files_real.mjs` | 74 | The converter and the compressor, used like a person would, against the real engine. |
 | `files.mjs` | 107 | Files made here, with data that belong to nobody, for the tests of NEXUS Security. |
 | `gl.mjs` | 18 | Helper of the tests |
-| `hand.mjs` | 46 | The hand: every button is glass, no light follows the pointer, a pressed one is held in a lens, the picture of Living Art does not get brighter, and the password of the vault is beads that never say what they stand for. |
+| `hand.mjs` | 117 | The hand: every button is glass, no light follows the pointer, a pressed one is held in a lens, the picture of Living Art does not get brighter, and the password of the vault is beads that never say what they stand for. |
 | `hard.mjs` | 61 | Every page with data that is right but awkward: very long names without a space, letters that go from right to left, emoji, enormous numbers, empty texts. |
 | `humanizer.mjs` | 79 | English/Italian edits go through the real local-model client. |
 | `imgworkshop.mjs` | 112 | NEXUS ImgWorkshop through the real host: the background of a made-up photo goes away with the real model (shipped in the app, no internet), the slider, export, the cutout sent to Poster Studio; there  |
@@ -1287,4 +1287,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-767 files, 220,692 lines. Made from the code of version 1.0.0.79.
+767 files, 221,433 lines. Made from the code of version 1.0.0.80.

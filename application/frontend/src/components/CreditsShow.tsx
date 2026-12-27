@@ -1,7 +1,8 @@
 /**
  * The words of the credits, over the flight through space (tool3d/cosmos.ts). Everything here moves with CSS animations
  * of opacity and transform only: the graphics card draws them, so they stay smooth while the planets are being drawn.
- * The part that leaves stays for a moment (`data-leaving`) and hands over to the next one.
+ * A part that leaves stays for a moment (`data-leaving`) and hands over to the next one; one called back while it is
+ * still leaving (`data-returning`) retraces its fade from exactly as far as it had got, in the same section.
  */
 import React from 'react';
 import { NexusLogoMark } from './GlassUI';
@@ -30,15 +31,17 @@ const Letters: React.FC<{ text: string }> = ({ text }) => {
 /** What each part of the flight is, in space. */
 const NOTE: Record<Act, string> = { name: 'The star everything turns around', pair: 'Two worlds, one orbit', assistants: 'Three moons that lit the way', cast: '' };
 
-export function CreditsShow({ act, quiet, version, leaving = false }: { act: Act; quiet: boolean; version: string; leaving?: boolean }) {
+export function CreditsShow({ act, quiet, version, leaving = false, skip = 0, back = null, dir = 1, out = 1 }: { act: Act; quiet: boolean; version: string; leaving?: boolean; /** ms into its fade this leaving begins */ skip?: number; /** ms into its fade this part had got when it was called back */ back?: number | null; /** the way this part arrived, fixed when it mounted */ dir?: number; /** the way it leaves, or was leaving when called back */ out?: number }) {
   const final = act === 'cast', rows = quiet ? ROLES : final ? [] : [ROLES[ACTS.indexOf(act)]];
   return (
     <section
       className="cr-sequence"
+      style={at({ '--dir': dir, '--out': out, ...(leaving ? { '--skip': `${skip}ms` } : back !== null ? { '--back': `${back}ms` } : {}) })}
       data-part={quiet ? undefined : act}
       data-final={final || undefined}
       data-quiet={quiet || undefined}
       data-leaving={leaving || undefined}
+      data-returning={(!leaving && back !== null) || undefined}
       aria-hidden={leaving || undefined}
       aria-live={leaving ? undefined : 'polite'}
       data-testid={leaving ? 'credits-leaving' : final ? 'about-credits-section' : act === 'pair' ? 'credits-pair' : undefined}

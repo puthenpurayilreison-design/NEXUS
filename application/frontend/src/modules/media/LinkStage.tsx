@@ -8,6 +8,7 @@ import { SegmentedGlassBar } from '../../components/GlassUI';
 import { detectMediaPlatform, hasUrlSlashAfterHost, type SupportedPlatformLogoId } from '../../utils/platformDetect';
 import { fireButtonFx } from '../../utils/buttonFx';
 import { isMotionDisabled, SPRING } from '../../utils/motion';
+import { heroGlass } from '../../utils/pointerLight';
 import { hostOf } from './model';
 import { buttonLook, PLATFORM_ORDER, PLATFORM_STAGE_THEMES } from './stageThemes';
 import { Shelf, STAGE_EASE, StageWords, SuppliedPlatformLogo, UrlLeadingIcon } from './StageScene';
@@ -63,6 +64,9 @@ export const LinkStage: React.FC<LinkStageProps> = ({
   const theme = platform ? PLATFORM_STAGE_THEMES[platform] : null;
   const light = document.documentElement.dataset.theme === 'light';
   const look = buttonLook(theme, light);
+  const readRef = useRef<HTMLButtonElement>(null);
+  // Read wears the site colour as glass and bends its edge; Read again is quiet.
+  useEffect(() => heroGlass(readRef.current, !read && hasLink && reading === null), [read, hasLink, reading]);
   const site = !platform && hasLink ? hostOf(url) : null;
 
   useEffect(() => {
@@ -295,6 +299,7 @@ export const LinkStage: React.FC<LinkStageProps> = ({
         </div>
 
         <button
+          ref={readRef}
           type={read ? 'button' : 'submit'}
           data-testid="media-inspect-btn"
           disabled={reading !== null || !hasLink}

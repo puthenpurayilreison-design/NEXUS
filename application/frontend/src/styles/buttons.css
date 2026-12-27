@@ -1,24 +1,199 @@
-/* Every button is a piece of glass. `data-g` is written by utils/pointerLight.ts: `full` has a body, `thin` is an icon
-   alone, `none` is a word or a row, that becomes glass under the hand. All of it is one shadow: nothing is blurred, and
-   what a button uses its own layers for stays as it is. */
+/* Every button is a piece of coloured glass, keeping its own colour.
+   `data-g` is written by utils/pointerLight.ts:
+     full  a body of its own: the pane recipe below, tinted by --g-tint
+           (a family class, buttonLook, or the colour the button already wore,
+            read once by pointerLight into --g-tint-auto);
+     thin  an icon or a ghost: the same pane, thinner, tinted by its own ink;
+     none  a word or a row: no body at rest, glass under the hand or when chosen;
+     rim   a drawing (a swatch, a photo, a card): its picture stays, the bevel is added.
+   The sidebar (.nx-side), the segmented strips, the island and the player have
+   a glass of their own and are never tagged: nothing here may reach them.
+   One recipe: a translucent tinted fill over a floor of the card colour (so
+   white words stay readable over a bright wallpaper), light caught on the top
+   bevel, depth at the bottom, a bright tinted edge. Hero buttons also bend
+   what is behind them (data-g-hero, utils/liquid.ts); the rest wear the same
+   look drawn with gradients, because hundreds of lenses would cost the page. */
 :root { --g-rim: inset 0 0 0 0.75px rgba(255, 255, 255, 0.13), inset 0 1px 0.5px rgba(255, 255, 255, 0.46), inset 0 -1px 0.5px rgba(255, 255, 255, 0.17), inset 0 10px 12px -10px rgba(255, 255, 255, 0.34), inset 0 -9px 12px -10px rgba(0, 4, 20, 0.36), 0 5px 12px -7px rgba(0, 4, 20, 0.7);
-  --g-thin: inset 0 0 0 0.75px rgba(255, 255, 255, 0.1), inset 0 1px 0.5px rgba(255, 255, 255, 0.24), inset 0 -1px 0.5px rgba(255, 255, 255, 0.08);}
+  --g-thin: inset 0 0 0 0.75px rgba(255, 255, 255, 0.1), inset 0 1px 0.5px rgba(255, 255, 255, 0.24), inset 0 -1px 0.5px rgba(255, 255, 255, 0.08);
+  /* The pane, in pieces a family may tune. --g-neutral is the colour of a
+     button with no colour of its own, in the theme of the moment. */
+  --g-neutral: color-mix(in srgb, var(--text-primary) 7%, var(--solid-card-elevated));
+  --g-edge-mix: rgba(255, 255, 255, 0.34);
+  --g-top: 30%; --g-bot: 20%; }
 [data-theme='light'] { --g-rim: inset 0 0 0 0.75px rgba(24, 48, 96, 0.13), inset 0 1.5px 0.5px rgba(255, 255, 255, 0.92), inset 0 -8px 10px -9px rgba(24, 56, 120, 0.24), inset 0 9px 10px -9px rgba(255, 255, 255, 0.85), 0 4px 9px -5px rgba(20, 40, 84, 0.34);
-  --g-thin: inset 0 0 0 0.75px rgba(24, 48, 96, 0.12), inset 0 1px 0.5px rgba(255, 255, 255, 0.9);}
-/* Gold is polished metal: a gilded edge, and no glass. */
-[data-nexus-theme='gold'][data-theme='dark'] { --g-rim: inset 0 0 0 0.75px rgba(236, 204, 130, 0.24), inset 0 1px 0.5px rgba(255, 234, 182, 0.42), inset 0 -8px 12px -10px rgba(0, 0, 0, 0.4), 0 4px 10px -7px rgba(0, 0, 0, 0.7); --g-thin: inset 0 0 0 0.75px rgba(236, 204, 130, 0.18); }
-[data-nexus-theme='gold'][data-theme='light'] { --g-rim: inset 0 0 0 0.75px rgba(128, 92, 24, 0.26), inset 0 1.5px 0.5px rgba(255, 252, 240, 0.9), 0 3px 8px -5px rgba(96, 68, 16, 0.4); --g-thin: inset 0 0 0 0.75px rgba(128, 92, 24, 0.2); }
+  --g-thin: inset 0 0 0 0.75px rgba(24, 48, 96, 0.12), inset 0 1px 0.5px rgba(255, 255, 255, 0.9);
+  --g-edge-mix: rgba(255, 255, 255, 0.72); --g-top: 42%; --g-bot: 13%; }
+/* Gold is polished metal: a gilded edge, and no glass. The button keeps its
+   colour, matte, with the gold rim doing the work of the bevel. */
+[data-nexus-theme='gold'][data-theme='dark'] { --g-rim: inset 0 0 0 0.75px rgba(236, 204, 130, 0.24), inset 0 1px 0.5px rgba(255, 234, 182, 0.42), inset 0 -8px 12px -10px rgba(0, 0, 0, 0.4), 0 4px 10px -7px rgba(0, 0, 0, 0.7); --g-thin: inset 0 0 0 0.75px rgba(236, 204, 130, 0.18); --g-edge-mix: rgba(236, 204, 130, 0.55); --g-top: 20%; }
+[data-nexus-theme='gold'][data-theme='light'] { --g-rim: inset 0 0 0 0.75px rgba(128, 92, 24, 0.26), inset 0 1.5px 0.5px rgba(255, 252, 240, 0.9), 0 3px 8px -5px rgba(96, 68, 16, 0.4); --g-thin: inset 0 0 0 0.75px rgba(128, 92, 24, 0.2); --g-edge-mix: rgba(190, 150, 70, 0.55); --g-top: 26%; }
+/* Apple Classic: the same pane, quieter, as a Mac button is. */
+[data-nexus-theme='classic'] { --g-top: 22%; --g-bot: 10%; }
 
-/* Said four times: a tool may write its own shadow on its button, and the glass still wins. What is chosen or has the keyboard keeps its ring. */
-html [data-g='full'][data-g][data-g][data-g]:not(:disabled, :focus-visible, [aria-checked='true'], [aria-selected='true'], [aria-pressed='true'], .nx-card, .nx-nav-row) { box-shadow: var(--g-rim); }
-html [data-g='thin'][data-g][data-g][data-g]:not(:disabled, :focus-visible, [aria-pressed='true']) { box-shadow: var(--g-thin); background-color: color-mix(in srgb, var(--text-primary) 6%, transparent); }
-html [data-g='full']:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true']):not(.nx-card, .nx-nav-row, :focus-visible) { background-image: linear-gradient(rgba(255, 255, 255, 0.2), transparent 46%); }
+/* ---- the families: what colour each shared button is -------------------- */
+/* Primary wears the accessible CTA stops (themeRegistry), never the raw accent. */
+:is(.nx-btn[data-variant='primary'], .accent-glow-btn, .hx-pill[data-main], .hx-round[data-main], .hs-pick button:is([aria-checked='true'], [aria-selected='true']), .hs-icons button[aria-checked='true']) {
+  --g-tint: var(--cta-fill, var(--nexus-royal)); --g-tint-2: var(--cta-fill-2, var(--cta-fill, var(--nexus-royal)));
+  --g-fill: 84%; --g-floor: var(--cta-floor, #020617); }
+:is(.nx-btn[data-variant='tinted'], .liquid-cta-tinted, .accent-pill) { --g-tint: var(--nexus-accent); --g-fill: 24%; --g-floor-p: 88%; }
+.nx-btn[data-variant='secondary'] { --g-tint: var(--g-neutral); --g-fill: 72%; }
+:is(.nx-btn[data-variant='danger'], .tone-danger-badge) { --g-tint: var(--tone-rose); --g-fill: 26%; --g-floor-p: 88%; }
+.tone-success-badge { --g-tint: var(--tone-emerald); --g-fill: 24%; --g-floor-p: 88%; }
+.tone-warning-badge { --g-tint: var(--tone-amber); --g-fill: 24%; --g-floor-p: 88%; }
+.tone-info-badge { --g-tint: var(--tone-indigo); --g-fill: 24%; --g-floor-p: 88%; }
+.rw-btn { --g-tint: var(--nexus-accent); --g-tint-2: var(--nexus-royal); --g-fill: 30%; --g-floor-p: 88%; }
+.rw-btn.tm-red { --g-tint: var(--tone-rose); --g-fill: 26%; --g-floor-p: 88%; }
+:is(.md-langs button[aria-pressed='true'], .reel .rw-btn[aria-pressed='true'], .nc-chips button[aria-pressed='true'], .fw-format-grid button[aria-checked='true'], .fw-fit button[aria-checked='true']) {
+  --g-tint: var(--control-checked-bg); --g-fill: 84%; --g-floor: #020617; }
+/* Chosen in a wash of the accent, or in white on a film. */
+:is(.cl-places > button[aria-pressed='true'], .pc-runs li > button[aria-pressed='true'], .nc-kinds button[aria-checked='true'], .ai-prefs-nav button[aria-current='page']) {
+  --g-tint: var(--nexus-accent); --g-fill: 30%; --g-floor-p: 88%; }
+.dc-where button[aria-pressed='true'] { --g-tint: #ffffff; --g-fill: 84%; --g-floor: #ffffff; }
+.nx-search { --g-tint: var(--glass-input); --g-fill: 58%; }
+/* Media Downloader, the quiet pieces around the coloured one. */
+:is(.md-engine-pill, .md-field-btn, .md-more, .md-open, .md-langs button:not([aria-pressed='true'])) {
+  --g-tint: var(--g-neutral); --g-fill: 58%; }
+.md-read[data-quiet='true'] { --g-tint: var(--g-neutral); --g-fill: 66%; }
+/* A download that is busy is a ring in a round pane of the site colour:
+   GetButton keeps the look on it, this only thins the fill. */
+.md-get[data-step='busy'] .md-get-main { --g-fill: 30% !important; }
 
-/* What is chosen is a drop of glass, also when nothing moves. */
-html [data-g][data-drop][data-drop][data-drop][data-drop]:not(:focus-visible) { box-shadow: var(--g-rim); }
-html:not([data-nexus-theme='gold']) [data-drop]:not(.nx-card, [role='tab']) { background-image: linear-gradient(rgba(255, 255, 255, 0.16), transparent 46%); }
+/* ---- full: the pane ------------------------------------------------------ */
+/* Said three times: a tool may write its own background on its button, and
+   the glass still wins. The sidebar is excluded a second time here, in case
+   a button inside it is ever tagged by mistake. */
+html [data-g='full'][data-g][data-g]:not(.nx-side *) {
+  --g-boost: 0%;
+  background-color: color-mix(in srgb,
+    var(--g-tint, var(--g-tint-auto, var(--g-neutral))) calc(var(--g-fill, var(--g-fill-auto, 76%)) + var(--g-boost)),
+    color-mix(in srgb, var(--g-floor, var(--g-floor-auto, var(--solid-card-bg))) var(--g-floor-p, var(--g-floor-p-auto, 55%)), transparent));
+  background-image:
+    linear-gradient(180deg,
+      color-mix(in srgb, #fff var(--g-top), transparent),
+      color-mix(in srgb, #fff calc(var(--g-top) * 0.28), transparent) 20%,
+      transparent 44%,
+      color-mix(in srgb, #000 var(--g-bot), transparent) 100%),
+    linear-gradient(128deg,
+      color-mix(in srgb, var(--g-tint-2, var(--g-tint-2-auto, var(--g-tint, var(--g-tint-auto, var(--g-neutral))))) 34%, transparent),
+      transparent 58%);
+  border-color: color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 42%, var(--g-edge-mix));
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in srgb, #fff 62%, var(--g-tint, var(--g-tint-auto, var(--g-neutral)))),
+    inset 0 -1px 0.5px color-mix(in srgb, #fff 26%, transparent),
+    inset 1px 0 0.5px rgba(255, 255, 255, 0.16),
+    inset -1px 0 0.5px rgba(255, 255, 255, 0.16),
+    inset 0 0 0 0.75px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 48%, var(--g-edge-mix)),
+    inset 0 13px 15px -13px rgba(255, 255, 255, 0.5),
+    inset 0 -13px 15px -13px rgba(0, 0, 0, 0.42),
+    0 7px 16px -9px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 52%, rgba(0, 4, 20, 0.72));
+}
+[data-theme='light'] [data-g='full'][data-g][data-g]:not(.nx-side *) {
+  box-shadow:
+    inset 0 1.5px 0.5px color-mix(in srgb, #fff 78%, var(--g-tint, var(--g-tint-auto, var(--g-neutral)))),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.55),
+    inset 1px 0 0.5px rgba(255, 255, 255, 0.5),
+    inset -1px 0 0.5px rgba(255, 255, 255, 0.5),
+    inset 0 0 0 0.75px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 40%, rgba(24, 48, 96, 0.22)),
+    inset 0 13px 15px -13px rgba(255, 255, 255, 0.75),
+    inset 0 -13px 15px -13px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 34%, transparent),
+    0 6px 14px -8px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 40%, rgba(20, 40, 84, 0.5));
+}
+/* Gold: no bend, no blur, the rim is the polished edge. */
+[data-nexus-theme='gold'] [data-g='full'][data-g][data-g]:not(.nx-side *) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in srgb, #fff 40%, var(--g-edge-mix)),
+    inset 0 -1px 0.5px color-mix(in srgb, #000 30%, var(--g-edge-mix)),
+    inset 0 0 0 0.75px var(--g-edge-mix),
+    inset 0 11px 13px -12px rgba(255, 240, 200, 0.4),
+    inset 0 -11px 13px -12px rgba(0, 0, 0, 0.4),
+    0 6px 14px -9px rgba(0, 0, 0, 0.65);
+}
+/* Under the hand the pane fills a little and catches more light; pressed, the
+   light goes down into it. Transform and opacity stay with each button. */
+html [data-g='full']:hover:not(:disabled, [aria-disabled='true'], .nx-side *) { --g-boost: 4%; --g-top: 38%; }
+[data-theme='light'] [data-g='full']:hover:not(:disabled, [aria-disabled='true']) { --g-top: 52%; }
+html [data-g='full']:active:not(:disabled, [aria-disabled='true'], .nx-side *) { --g-boost: 7%; --g-top: 16%; --g-bot: 26%; }
+html[data-nexus-theme='gold'] [data-g='full']:hover:not(:disabled) { --g-top: 26%; }
+html[data-nexus-theme='classic'] [data-g='full']:hover:not(:disabled) { --g-top: 30%; }
+/* Chosen is fuller than its neighbours, with the sheen of a drop. */
+html [data-g='full']:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true']):not(.nx-side *) { --g-boost: 9%; }
+/* Not possible yet: the colour leaves, the pane stays, the words stay readable.
+   No faded opacity on top of it. */
+html [data-g='full']:disabled:not(.nx-side *), html [data-g='full'][aria-disabled='true']:not(.nx-side *) {
+  --g-tint: var(--g-neutral) !important; --g-tint-2: var(--g-neutral) !important;
+  --g-fill: 58% !important; --g-top: 16%; --g-bot: 8%;
+  color: var(--text-muted) !important; opacity: 1; box-shadow: var(--g-thin);
+}
+/* The hero lens: the edge really bends what is behind the button. Only a few
+   on screen at once (pointerLight), never in Gold, never with the bend off,
+   and while a film plays the graphics card belongs to the film. */
+html:not([data-nexus-theme='gold']) [data-g-hero]:not(.nx-side *) {
+  -webkit-backdrop-filter: var(--liquid, none); backdrop-filter: var(--liquid, none);
+}
+html[data-bend='off'] [data-g-hero], html[data-film] [data-g-hero] {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+
+/* ---- thin: an icon, a ghost ---------------------------------------------- */
+html [data-g='thin'][data-g][data-g]:not(.nx-side *) {
+  --g-thin-p: 11%;
+  background-color: color-mix(in srgb, currentColor var(--g-thin-p),
+    color-mix(in srgb, var(--solid-card-bg) 58%, transparent));
+  background-image: linear-gradient(180deg, color-mix(in srgb, #fff calc(var(--g-top) * 0.55), transparent), transparent 48%, color-mix(in srgb, #000 calc(var(--g-bot) * 0.5), transparent));
+  border-color: color-mix(in srgb, currentColor 16%, var(--g-edge-mix));
+  box-shadow: var(--g-thin), inset 0 0 0 0.75px color-mix(in srgb, currentColor 13%, transparent),
+    0 4px 10px -7px rgba(0, 4, 20, 0.55);
+}
+html [data-g='thin']:hover:not(:disabled, [aria-disabled='true'], .nx-side *) { --g-thin-p: 18%; }
+html [data-g='thin']:active:not(:disabled, [aria-disabled='true'], .nx-side *) { --g-thin-p: 24%; }
+html [data-g='thin']:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true']):not(.nx-side *) { --g-thin-p: 22%; }
+html [data-g='thin']:disabled:not(.nx-side *), html [data-g='thin'][aria-disabled='true']:not(.nx-side *) {
+  --g-thin-p: 6%; color: var(--text-muted); opacity: 1; box-shadow: var(--g-thin);
+}
+/* Inside the top bar's own pane, a thinner pane still. */
+.nx-bar [data-g='thin'] { --g-thin-p: 7%; }
+.nx-bar [data-g='thin']:hover:not(:disabled) { --g-thin-p: 14%; }
+
+/* ---- none: a word or a row, glass under the hand -------------------------- */
+html [data-g='none'][data-g]:is(:hover, :focus-visible):not(:disabled, [aria-disabled='true'], .nx-side *),
+html [data-g='none'][data-g]:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true'], [aria-current]:not([aria-current='false'])):not(.nx-side *) {
+  background-color: color-mix(in srgb, currentColor 9%,
+    color-mix(in srgb, var(--solid-card-bg) 52%, transparent));
+  background-image: linear-gradient(180deg, color-mix(in srgb, #fff calc(var(--g-top) * 0.5), transparent), transparent 50%);
+  box-shadow: var(--g-thin);
+}
+html [data-g='none']:disabled:not(.nx-side *) { opacity: 0.55; }
+
+/* ---- rim: a drawing keeps its picture, gains the bevel -------------------- */
+html [data-g='rim'][data-g]:not(:disabled, :focus-visible, [aria-checked='true'], [aria-selected='true'], .nx-side *) {
+  box-shadow: var(--g-rim);
+}
+html [data-g='rim']:disabled:not(.nx-side *) { opacity: 0.55; }
+
+/* What is chosen is a drop of glass, also when nothing moves. A pane already
+   says it with its fill; this is for the words and rows. */
+html [data-g][data-drop][data-drop][data-drop][data-drop]:not(:focus-visible, [data-g='full'], [data-g='thin'], .nx-side *) { box-shadow: var(--g-rim); }
+html:not([data-nexus-theme='gold']) [data-drop]:not(.nx-card, [role='tab'], [data-g='full'], [data-g='thin'], .nx-side *) { background-image: linear-gradient(rgba(255, 255, 255, 0.16), transparent 46%); }
 html :is(.nx-nav .nx-nav-row, .nx-nav-pill, .st-nav button, .liquid-active-pill) { corner-shape: round; }
 html .nx-nav-pill.nx-nav-pill { border-radius: 999px; box-shadow: var(--g-rim); }
+
+/* ---- glass of their own: the island, the player, the switch --------------- */
+/* The island is a black pane; its actions are white glass on it. */
+.is-actions button, .is-stop {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent 48%, rgba(0, 0, 0, 0.18));
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.5), inset 0 -1px 0.5px rgba(255, 255, 255, 0.18), inset 0 0 0 0.75px rgba(255, 255, 255, 0.16);
+}
+.is-stop { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 48%, rgba(0, 0, 0, 0.16)); }
+/* Music controls sit on the cover's light: a thin pane each, as over a film. */
+.nx-player-music .nx-pl-main button {
+  background-color: color-mix(in srgb, var(--solid-card-bg) 42%, transparent);
+  background-image: linear-gradient(180deg, color-mix(in srgb, #fff calc(var(--g-top) * 0.6), transparent), transparent 50%);
+  box-shadow: var(--g-thin), 0 5px 12px -8px rgba(0, 4, 20, 0.6);
+}
+[data-nexus-theme='gold'] .nx-player-music .nx-pl-main button { background-color: color-mix(in srgb, var(--solid-card-bg) 78%, transparent); }
+/* The switch: a glass track, a bead with a bevel. */
+.nx-switch { box-shadow: inset 0 1px 2px rgba(0, 4, 20, 0.28), inset 0 0 0 0.75px color-mix(in srgb, currentColor 10%, var(--g-edge-mix)); }
+.nx-switch span { box-shadow: inset 0 1px 0.5px #fff, inset 0 -1px 1px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.35); }
 
 /* The lens that holds a pressed button. */
 .nx-press { position: fixed; left: 0; top: 0; z-index: 2147482001; opacity: 0; pointer-events: none; will-change: transform; border-radius: 999px; transition: opacity 260ms ease; backdrop-filter: var(--liquid, none); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -1px 1px rgba(255, 255, 255, 0.26), inset 0 0 0 0.75px rgba(255, 255, 255, 0.3), 0 8px 18px -8px rgba(0, 6, 24, 0.5); }
