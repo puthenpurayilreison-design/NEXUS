@@ -359,7 +359,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `CoreGraph.tsx` | 171 | Every core as its own little history, like the CPU History window of Activity Monitor: one cell per core, the last `span` milliseconds as thin bars that rise from the bottom, the newest on the right,  |
 | `CountryFlag.tsx` | 91 | Bundled country-flag assets (user-provided, ). |
 | `CreditsFace.tsx` | 92 | The icons of the credits answer the hand: they grow when it comes near, like a Dock, lean towards it, give way when pressed and turn over when let go. |
-| `creditsFilm.ts` | 211 | The clock of the credits. |
+| `creditsFilm.ts` | 215 | The clock of the credits. |
 | `CreditsShow.tsx` | 92 | The words of the credits, over the flight through space (tool3d/cosmos.ts). |
 | `DropAnywhere.tsx` | 176 | "What to do with it?" for everything that arrives and belongs to no page: files, a link or words let go or pasted anywhere, files and folders sent from Explorer, what was copied in another program. |
 | `GlassLights.tsx` | 28 | The soft lights behind the glass theme. |
@@ -446,13 +446,13 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `count.css` | 348 | NX COUNT (modules/NxCount.tsx). |
 | `credits.css` | 162 | The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front. |
 | `documents.css` | 198 | Private Vault › DOCUMENTS (modules/vault/Documents.tsx). |
-| `files.css` | 257 | Converter and Compressor: one bench for both |
+| `files.css` | 262 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 89 | Glassmorphism. |
 | `home-widgets.css` | 600 | Home (modules/home/): the page the widgets lie on, their materials, and what is in them. |
 | `home.css` | 268 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
 | `humanizer.css` | 49 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
-| `imgworkshop.css` | 187 | NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right. |
+| `imgworkshop.css` | 192 | NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right. |
 | `island.css` | 114 | The island. The parts of its body are moved and scaled by IslandView.tsx; nothing here may animate a width, a height or a place in the page. |
 | `live-dock.css` | 23 | NEXUS LIVE over the other tools (modules/live/Dock.tsx): a film in a corner. |
 | `materials.css` | 184 | The materials every page shares (glass that bends, corners like Apple's, digits that roll) and one drawing for each tool. |
@@ -468,7 +468,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `phone.css` | 46 | NEXUS on a phone: touch screens under 1024px, and above all the iPhone in Safari or from its Home Screen (`utils/phone.ts`, `platform.ts`). |
 | `photo.css` | 91 | Image Editor › Photo (modules/imgworkshop/photo/). |
 | `player.css` | 72 | The player (components/MediaTransport.tsx): glass over a film, the cover as the page for music. |
-| `root.css` | 1991 | The theme variables and the shared surfaces (they were the second part of index.css). |
+| `root.css` | 2000 | The theme variables and the shared surfaces (they were the second part of index.css). |
 | `sea.css` | 53 | the sea details (components/sea.tsx) |
 | `security-table.css` | 489 | NEXUS Security › Metadata, Clean, Extract, AI check: the table of files and what is said about them. |
 | `security.css` | 130 | NEXUS Security (modules/Security.tsx): Hide, an editor like Preview's markup bar, and Lock, a sheet like the password fields of macOS. |
@@ -824,7 +824,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `files_real.mjs` | 74 | The converter and the compressor, used like a person would, against the real engine. |
 | `files.mjs` | 107 | Files made here, with data that belong to nobody, for the tests of NEXUS Security. |
 | `gl.mjs` | 18 | Helper of the tests |
-| `hand.mjs` | 117 | The hand: every button is glass, no light follows the pointer, a pressed one is held in a lens, the picture of Living Art does not get brighter, and the password of the vault is beads that never say what they stand for. |
+| `hand.mjs` | 137 | The hand: every button is glass, no light follows the pointer, a pressed one is held in a lens, the picture of Living Art does not get brighter, and the password of the vault is beads that never say what they stand for. |
 | `hard.mjs` | 61 | Every page with data that is right but awkward: very long names without a space, letters that go from right to left, emoji, enormous numbers, empty texts. |
 | `humanizer.mjs` | 79 | English/Italian edits go through the real local-model client. |
 | `imgworkshop.mjs` | 112 | NEXUS ImgWorkshop through the real host: the background of a made-up photo goes away with the real model (shipped in the app, no internet), the slider, export, the cutout sent to Poster Studio; there  |
@@ -1287,4 +1287,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-767 files, 221,877 lines. Made from the code of version 1.0.0.80.
+767 files, 221,920 lines. Made from the code of version 1.0.0.80.

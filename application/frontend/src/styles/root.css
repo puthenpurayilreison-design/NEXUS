@@ -1841,6 +1841,15 @@ html[data-user-motion-off='true'] .bfx-layer { display: none; }
 }
 
 /* ---- GOLD THEME: matte — no optical blur anywhere ---- */
+/* Settings groups and rows arrive standing still in Gold: their entrance
+   (moves.css) holds the whole group at opacity 0 while it rises, and over
+   the background pictures that repaint starved every frame on a software
+   renderer — the Veil slider sat invisible inside an opacity-0 row and
+   group long after the section opened (sliders gold light, 30s stop). */
+html[data-nexus-theme='gold']:not([data-user-motion-off='true']) .st-section > .rw-group,
+html[data-nexus-theme='gold']:not([data-user-motion-off='true']) .rw-box > .rw-row {
+  animation: none;
+}
 [data-nexus-theme="gold"] .nxsl--crystal .nxsl-thumb-core {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;

@@ -5,7 +5,12 @@
 /* Also named fw: the shared DropCard (files/) collapses under @container fw,
    and every other page that hosts it has an fw root. As only iw it never
    collapsed, so at phone width its text was squeezed against the right edge. */
-.iw { container: iw fw / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.iw { container: iw fw / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; overflow-x: clip; }
+/* ImgWorkshop arrives turned and enlarged (arrivals.ts rotate(1.4deg) scale(1.05))
+   and its view slides in from the right: together they pushed the page past both
+   edges of the window. The clip above keeps the view inside; these 6px keep the
+   turned page itself inside the padding of the window. */
+@media (min-width: 900px) { .nx-page:has(> .iw) { margin-inline: 6px; } }
 .iw .md-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .iw-view { display: grid; gap: 16px; }
 .iw-view[hidden] { display: none; }

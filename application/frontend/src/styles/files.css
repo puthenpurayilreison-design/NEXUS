@@ -2,6 +2,11 @@
    r43 Converter and Compressor: one bench for both
    ========================================================================== */
 .fw { container: fw / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+/* The Compressor arrives pressed wide (arrivals.ts scale(1.05, 0.88)) while its
+   example tiles rise in perspective: the last tile is pushed past the right edge
+   of the page for the length of the arrival. Clip the row to its own box, so the
+   arrival never makes the page wider than the window. */
+[data-testid='compressor-showcase'] { overflow-x: clip; }
 
 /* Each kind of file keeps its colour in every list. */
 .fw-thumb, .fw-face { --kind: var(--fk-other); }

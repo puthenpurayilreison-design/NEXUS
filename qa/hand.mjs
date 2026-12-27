@@ -17,10 +17,29 @@ console.log('# Every button');
 // tagged: full (a coloured pane), thin (an icon or ghost), none (a word or
 // a row, glass under the hand) or rim (a drawing: swatch, photo, card).
 let n = 0, heroes = 0; const plain = [], kinds = {};
+const OWN = '.nx-side *, .st-nav *, .liquid-segmented-strip [role="tab"], .liquid-segmented-strip .liquid-active-pill, .nx-light, .nx-island, .is-root *, .nx-player *, .la-full *';
+// Wait for the fact, not for a time: lists arrive after the page, and on a slow
+// computer a fixed 1300 ms counts a half-drawn page (222 buttons one try, 240
+// the next, none of them plain). Poll the visible count until two readings in
+// a row agree, never sooner than the old 1300 ms, giving up after a declared
+// 15 s and counting what is there anyway: the >300 and plain checks below do
+// not move. SLOW throttles the page CPU (lib.mjs), not this clock, so the
+// settle, the gap between readings and the timeout all grow with it.
+const SLOW = Math.max(1, Number(process.env.SLOW ?? 0) || 1);
+const SETTLE = 1300 * SLOW, GAP = 300 * SLOW, STABLE_TIMEOUT = 15000 * SLOW;
+const visible = () => p.evaluate((own) => [...document.querySelectorAll('button')].filter((e) => e.offsetWidth && !e.matches(own)).length, OWN);
 for (const m of MODULES.map((x) => x.id ?? x)) {
-  await p.goto(`${BASE}/?${m}#${m}`); await p.waitForTimeout(1300);
-  const r = await p.evaluate(() => {
-    const own = '.nx-side *, .st-nav *, .liquid-segmented-strip [role="tab"], .liquid-segmented-strip .liquid-active-pill, .nx-light, .nx-island, .is-root *, .nx-player *, .la-full *';
+  await p.goto(`${BASE}/?${m}#${m}`);
+  const t0 = Date.now(), readings = []; let stable = false;
+  for (;;) {
+    readings.push(await visible());
+    const [a, b] = readings.slice(-2);
+    if (readings.length > 1 && a === b && a > 0 && Date.now() - t0 >= SETTLE) { stable = true; break; }
+    if (Date.now() - t0 >= STABLE_TIMEOUT) break;
+    await p.waitForTimeout(GAP);
+  }
+  const waited = Date.now() - t0;
+  const r = await p.evaluate((own) => {
     const alpha = (c) => { const v = /(?:rgba?|color|oklch|oklab)\(([^)]+)\)/.exec(c); if (!v) return 1; const q = v[1].replace(/^srgb\s+/, '').split(/[\s,/]+/).filter(Boolean).map((x) => (x.endsWith('%') ? parseFloat(x) / 100 : Number(x))); return q[3] ?? 1; };
     const all = [...document.querySelectorAll('button')].filter((e) => e.offsetWidth && !e.matches(own));
     const bad = [];
@@ -38,7 +57,8 @@ for (const m of MODULES.map((x) => x.id ?? x)) {
     return { n: all.length, bad, kinds: all.reduce((k, e) => ((k[e.dataset.g] = (k[e.dataset.g] ?? 0) + 1), k), {}),
       heroes: document.querySelectorAll('[data-g-hero]').length,
       sideTouched: side.filter((e) => e.dataset.g || e.hasAttribute('data-drop') || e.hasAttribute('data-g-hero')).map((e) => e.className) };
-  });
+  }, OWN);
+  console.log(`  ${m}: ${r.n} buttons (${stable ? `stable after ${waited} ms` : `NOT stable in ${STABLE_TIMEOUT} ms`}, readings ${readings.join(',')})`);
   n += r.n; heroes += r.heroes;
   for (const [k, v] of Object.entries(r.kinds)) kinds[k] = (kinds[k] ?? 0) + v;
   for (const x of r.bad) plain.push(`${m}: ${x}`);

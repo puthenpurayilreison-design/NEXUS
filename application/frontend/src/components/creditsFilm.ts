@@ -127,7 +127,11 @@ export function useFilm(open: boolean, still: boolean): Film {
     if (to !== i) show(ACTS[to]);
   }, [show]);
 
-  // The clock stands still as long as anything holds it, and goes on from where it stood.
+  // The clock stands still as long as anything holds it, and goes on from where it stood. A fresh start stops the
+  // clock and holds it for loading, but ready() can clear that hold in the same batch, so held never renders true
+  // and this would never run to start the clock again: time() would stand at zero for the whole film, the leaving
+  // parts would never grow old enough to go, and they would pile up to four. The round changes on every fresh
+  // start (and every part asked for), so it asks again here too.
   useEffect(() => {
     const c = clock.current;
     if (held && c.stopped === null) c.stopped = performance.now();
@@ -135,7 +139,7 @@ export function useFilm(open: boolean, still: boolean): Film {
       c.began += performance.now() - c.stopped;
       c.stopped = null;
     }
-  }, [held]);
+  }, [held, at.round]);
 
   useEffect(() => {
     if (!open) {
