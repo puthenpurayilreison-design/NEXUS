@@ -1,0 +1,55 @@
+# Every button
+  home: 19 checked, 42 total, main text 715 (stable after 4303 ms, readings checked/total/text 25/48/208,19/42/715,19/42/715)
+  ai: 17 checked, 40 total, main text 441 (stable after 3814 ms, readings checked/total/text 5/28/24,15/38/382,15/38/382)
+  analyzer: 16 checked, 39 total, main text 553 (stable after 3460 ms, readings checked/total/text 5/28/24,6/29/99,6/29/99)
+  count: 16 checked, 39 total, main text 387 (stable after 1675 ms, readings checked/total/text 5/28/24,16/39/387,16/39/387)
+  media: 14 checked, 36 total, main text 535 (stable after 3707 ms, readings checked/total/text 5/28/24,13/35/522,14/36/535,14/36/535)
+  transfers: 8 checked, 31 total, main text 327 (stable after 3771 ms, readings checked/total/text 5/28/24,8/31/327,8/31/327)
+  converter: 11 checked, 34 total, main text 475 (stable after 3706 ms, readings checked/total/text 5/28/24,11/34/475,11/34/475)
+  compressor: 12 checked, 35 total, main text 607 (stable after 2377 ms, readings checked/total/text 5/28/24,5/28/24,5/28/24,12/35/607,12/35/607)
+  images-pdf: 15 checked, 38 total, main text 818 (stable after 3930 ms, readings checked/total/text 5/28/24,15/38/818,15/38/818)
+  security: 7 checked, 30 total, main text 615 (stable after 2880 ms, readings checked/total/text 5/28/24,7/30/615,7/30/615)
+  imgworkshop: 6 checked, 29 total, main text 308 (stable after 1920 ms, readings checked/total/text 5/28/24,6/29/308,6/29/308)
+  vault: 7 checked, 30 total, main text 69 (stable after 2794 ms, readings checked/total/text 5/28/24,7/30/69,7/30/69)
+  cleaner: 6 checked, 29 total, main text 270 (stable after 2287 ms, readings checked/total/text 5/28/24,6/29/270,6/29/270)
+  settings: 18 checked, 54 total, main text 964 (stable after 2973 ms, readings checked/total/text 5/28/24,18/54/964,18/54/964)
+  live: 18 checked, 41 total, main text 432 (stable after 2601 ms, readings checked/total/text 5/28/24,13/36/57,18/41/432,18/41/432)
+  tempmail: 10 checked, 33 total, main text 388 (stable after 3071 ms, readings checked/total/text 5/28/24,5/28/43,5/28/43,10/33/388,10/33/388)
+  tempnumber: 11 checked, 34 total, main text 602 (stable after 3238 ms, readings checked/total/text 5/28/24,11/34/602,11/34/602)
+  qr: 27 checked, 50 total, main text 327 (stable after 3191 ms, readings checked/total/text 5/28/24,27/50/327,27/50/327)
+  downloads: 7 checked, 30 total, main text 242 (stable after 3402 ms, readings checked/total/text 5/28/24,7/30/242,7/30/242)
+  ok   694 buttons on 19 pages counted as in 1.0.0.79, 245 checked outside the sidebar, each one is glass {"full":64,"thin":110,"rim":58,"none":13}, sidebar untouched, no page empty 
+  ok   hero buttons bend their edge (19 seen) 
+  ok   media: Read, Paste, clear, More and Engine ready are glass 
+  ok   a drag across the strip leaves no ring on the old word 
+  ok   the keyboard keeps its ring on the strip 
+  ok   a hero button really bends, Strong chosen 
+  ok   bend off: no lens anywhere 
+  ok   and so is one that nobody told about 
+  ok   a red button stays red glass, words readable over white 
+# The light
+  ok   no light follows the hand 
+  ok   pressed, a lens holds it 
+  ok   and lets it go 
+  ok   the click arrives, once 
+  ok   a button that goes away leaves no lens behind 
+  ok   to cleaner: straight, whole, never past its row 
+  ok   to media: straight, whole, never past its row 
+  ok   to settings: straight, whole, never past its row 
+  ok   to home: straight, whole, never past its row 
+# Living Art
+  ok   it does not light up under the hand: 33.5 to 33.7 of 255 
+# The password
+  ok   a bead for every character 
+  ok   and nothing says which 
+  ok   the dial has a light for each 
+  ok   one is taken back 
+  ok   the caret in the middle: the field shows its own dots 
+  ok   at the end the beads are back 
+  ok   a wrong one is told 
+  ok   the beads are gone 
+  ok   they fell 
+  ok   the dial turns around its middle 
+  ok   the right one opens it 
+  ok   no errors 
+31 ok, 0 failed
