@@ -5,6 +5,8 @@
 .cl input[type='checkbox'] { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--nexus-accent); cursor: pointer; }
 .cl input[type='checkbox']:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 .cl-chevron { flex-shrink: 0; color: var(--text-muted); transition: transform var(--d-2) var(--nexus-ease-spring); }
+/* Why the bin could not be read: on the page, under the head, not only in a message that goes away. */
+.cl-why { padding: 12px 16px; border-radius: var(--r-md); font-size: var(--t-4); line-height: 1.45; color: var(--status-danger-text, var(--text-primary)); background: var(--mat-interactive-hover-bg); box-shadow: inset 0 0 0 1px var(--border-subtle); overflow-wrap: anywhere; }
 [aria-expanded='true'] > .cl-chevron { transform: rotate(180deg); }
 
 /* ---- the ring ---- */

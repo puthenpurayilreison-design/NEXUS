@@ -10,6 +10,8 @@ const NS = 'http://www.w3.org/2000/svg';
 let works: boolean | null = null;
 const able = (): boolean =>
   (works ??= typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url(#a)') && /Chrome\//.test(navigator.userAgent));
+/** Whether this browser can bend a backdrop at all; elsewhere the drawn pane is the whole look. */
+export const canLiquid = (): boolean => able();
 
 /** Only the glass theme reads the bend: in the others nothing is drawn, and nothing is measured. */
 const glassy = (): boolean => document.documentElement.dataset.glassTheme === 'true';
@@ -315,8 +317,15 @@ export function bendCards(page: HTMLElement | null): () => void {
   if (!page || !able()) return () => undefined;
   main = page;
   // Told before the next picture is drawn: what is new gets its glass in time for it. Only what holds elements counts, not every number that changes.
+  // A page being built adds cards in many pieces; they are looked at once,
+  // in the picture they first appear in, not once per piece.
+  let queued = 0;
+  const soon = () => {
+    if (queued) return;
+    queued = requestAnimationFrame(() => { queued = 0; look(); });
+  };
   const born = new MutationObserver((all) => {
-    if (all.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1 && ((n as Element).matches(CARDS) || (n as Element).querySelector(CARDS))))) look();
+    if (all.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1 && ((n as Element).matches(CARDS) || (n as Element).querySelector(CARDS))))) soon();
   }), root = new MutationObserver(look);
   born.observe(page, { childList: true, subtree: true });
   root.observe(document.documentElement, { attributes: true, attributeFilter: ['data-wall', 'data-glass-theme'] });
@@ -342,6 +351,7 @@ export function bendCards(page: HTMLElement | null): () => void {
   }, 4000);
   return () => {
     window.clearInterval(timer);
+    if (queued) cancelAnimationFrame(queued);
     born.disconnect();
     root.disconnect();
     main = null;

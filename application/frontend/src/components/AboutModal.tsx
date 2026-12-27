@@ -17,15 +17,19 @@ const stillOf = (act: number, gold: boolean) => `./credits/scene-${act + 1}${gol
 /**
  * The same places as standing pictures: what is seen while the 3D gets ready, and the whole film without it.
  * One melts into the next over the length of a passage, arriving from where the camera is going while the one
- * before it drifts the other way; the whole picture keeps one slow drift of its own, never restarted per part.
+ * before it drifts the other way; the whole picture drifts slowly out while the film runs, never restarted per
+ * part, and comes back to rest over the last passage, so the end stands still.
  */
-const Night: React.FC<{ act: number; gold: boolean; moving: boolean; way: number }> = ({ act, gold, moving, way }) => {
+const Night: React.FC<{ act: number; gold: boolean; moving: boolean; drift: boolean; held: boolean; way: number }> = ({ act, gold, moving, drift, held, way }) => {
   const [list, setList] = useState([{ id: 0, act, way, out: null as number | null, first: true }]);
+  // The drift is a transition, so it needs a first picture at rest to go out from, and it returns from wherever it got to.
+  const [go, setGo] = useState(false);
+  useEffect(() => { if (drift && !held) setGo(true); }, [drift, held]);
   useEffect(() => setList((l) => (l[l.length - 1].act === act
     ? l
     : [...l.slice(-2).map((x) => (x.out === null ? { ...x, out: way } : x)), { id: l[l.length - 1].id + 1, act, way, out: null, first: false }])), [act, way]);
   return (
-    <div className="cr-night" data-moving={moving || undefined}>
+    <div className="cr-night" data-moving={moving || undefined} data-drift={(drift && go) || undefined}>
       {list.map((x) => (
         <img
           key={x.id}
@@ -144,7 +148,7 @@ export const AboutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ o
           exit={{ opacity: 0, transition: { duration: still ? 0 : 0.5, ease: [0.16, 1, 0.3, 1] } }}
           transition={{ duration: still ? 0 : 0.5, ease: [0.16, 1, 0.3, 1] }}
         >
-          <div className="cr-space" aria-hidden="true">{still ? <Night act={3} gold={gold} moving={false} way={1} /> : <Tool3D id="cosmos" data={flight} testId="credits-space" keep onReady={ready}><Night act={place} gold={gold} moving way={way} /></Tool3D>}</div>
+          <div className="cr-space" aria-hidden="true">{still ? <Night act={3} gold={gold} moving={false} drift={false} held={false} way={1} /> : <Tool3D id="cosmos" data={flight} testId="credits-space" keep onReady={ready}><Night act={place} gold={gold} moving drift={!end} held={held} way={way} /></Tool3D>}</div>
           {!still && sections.map((s) => <CreditsShow key={s.key} act={s.act} quiet={false} version={version} leaving={s.leaving} skip={s.skip} back={s.back} dir={s.dir} out={s.out} />)}
           {still && <CreditsShow key={film.key} act={act} quiet version={version} />}
 

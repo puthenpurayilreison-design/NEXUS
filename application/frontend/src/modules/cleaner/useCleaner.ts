@@ -43,6 +43,8 @@ export function useCleaner(notify: Notify) {
   const [bin, setBin] = useState<{ items: number; bytes: number } | null>(null);
   const [batches, setBatches] = useState<CleanerBatch[]>([]);
   const [moved, setMoved] = useState<Moved | null>(null);
+  /** Why the bin could not be read, said on the page: it is the first thing asked, and silence looks like an empty bin. */
+  const [binWrong, setBinWrong] = useState<string | null>(null);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -52,13 +54,19 @@ export function useCleaner(notify: Notify) {
   }, []);
 
   const refreshBin = useCallback(async () => {
+    let wrong: string | null = null;
+    const note = (e: unknown) => {
+      wrong ??= said(e, 'NEXUS could not look around.');
+      return null;
+    };
     const [b, list] = await Promise.all([
-      nexusRpc<{ items: number; bytes: number } | null>('cleaner_bin').catch(() => null),
-      nexusRpc<CleanerBatch[]>('cleaner_batches').catch(() => null),
+      nexusRpc<{ items: number; bytes: number } | null>('cleaner_bin').catch(note),
+      nexusRpc<CleanerBatch[]>('cleaner_batches').catch(note),
     ]);
     if (!alive.current) return;
     setBin(b);
     if (list) setBatches(list);
+    setBinWrong(wrong);
   }, []);
 
   /** Looks through the usual places, or through one folder. */
@@ -138,5 +146,5 @@ export function useCleaner(notify: Notify) {
     }
   }, [notify, refreshBin]);
 
-  return { scan, move, bin, batches, moved, setMoved, refreshBin, look, stopLook, toBin, stopMove, undo, emptyBin };
+  return { scan, move, bin, batches, binWrong, moved, setMoved, refreshBin, look, stopLook, toBin, stopMove, undo, emptyBin };
 }

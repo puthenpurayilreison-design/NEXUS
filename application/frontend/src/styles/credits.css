@@ -14,17 +14,17 @@
 .cr-space::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(3, 4, 12, 0.88), rgba(3, 4, 12, 0.62) 30%, transparent 56%); }
 .cr-space::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 900ms ease; background: linear-gradient(to top, rgba(3, 4, 12, 0.9), transparent 22%), radial-gradient(560px 82% at 50% 46%, rgba(3, 4, 12, 0.76), rgba(3, 4, 12, 0.5) 55%, transparent); }
 .cr[data-act='cast'] .cr-space::before { opacity: 1; transition-delay: 700ms; }
-.cr-night { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(38, 74, 190, 0.3), transparent 70%), radial-gradient(52vmax 38vmax at 14% 86%, rgba(26, 104, 140, 0.26), transparent 70%), #04050c; }
+.cr-night { position: absolute; inset: 0; overflow: hidden; transform: scale(1); transition: transform 2600ms var(--e-land); background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(38, 74, 190, 0.3), transparent 70%), radial-gradient(52vmax 38vmax at 14% 86%, rgba(26, 104, 140, 0.26), transparent 70%), #04050c; }
 .cr[data-gold] .cr-night { background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(150, 96, 30, 0.26), transparent 70%), #0b0804; }
 .cr-night img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.cr-night[data-moving] { animation: cr-drift 16s ease-in-out infinite alternate; }
+/* One slow drift out while the film runs, and back to rest over the last passage: the end stands still. */
+.cr-night[data-drift] { transform: scale(1.07); transition: transform 16s ease-in-out; }
 .cr-night[data-moving] img { animation: cr-melt 2600ms var(--e-land) both; }
 .cr-night[data-moving] img[data-first] { animation: cr-first 700ms ease both; }
 .cr-night[data-moving] img[data-out] { animation: cr-out 2600ms var(--e-land) both; }
 @keyframes cr-melt { from { opacity: 0; transform: translateX(calc(var(--dir) * 3%)) scale(1.05); } }
 @keyframes cr-first { from { opacity: 0; } }
 @keyframes cr-out { to { transform: translateX(calc(var(--dir) * -3%)) scale(1.05); } }
-@keyframes cr-drift { from { transform: scale(1.09); } to { transform: scale(1.02); } }
 
 /* ---- the words ---- */
 .cr-sequence { grid-area: 1 / 1; position: relative; align-self: end; display: grid; justify-items: center; min-width: 0; padding: 64px 18px clamp(76px, 11vh, 128px); text-align: center; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.75); --wait: 0.35s; }

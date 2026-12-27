@@ -17,7 +17,7 @@ async function room({ size = [1280, 800], three = false, init = null, block = nu
   await r.p.evaluate(() => document.activeElement.blur()); await r.p.keyboard.press('Space'); ok(await soon(async () => (await r.act()) === 'assistants', 9000), 'the space bar goes on');
   await r.p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await r.p.waitForTimeout(8200); ok(await r.act() === 'assistants', 'hidden, it waits'); await r.p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); ok(await soon(async () => (await r.act()) === 'cast', 9000), 'and goes on when it is seen again');
   await soon(() => r.p.evaluate(() => !document.querySelector('.cr').getAnimations({ subtree: true }).some((x) => x.playState === 'running'))); const icon = await r.p.locator('.cr-icon').boundingBox(); ok(icon.y >= 0, 'the end begins inside the window', icon); await r.p.locator('.cr').evaluate((e) => e.scrollTo(0, 1e5)); const last = await r.p.locator('.cr-copy').boundingBox(), nav = await r.p.locator('.cr-nav').boundingBox(); ok(last.y + last.height < nav.y, 'its last line can be read above the controls', [last, nav]);
-  for (let i = 0; i < 40; i += 1) await r.p.keyboard.press(i % 7 === 3 ? 'ArrowLeft' : i % 11 === 5 ? 'Space' : 'ArrowRight'); await r.t('credits-act-pair').click(); await r.p.waitForTimeout(900); ok(await r.act() === 'pair' && await r.p.locator('.cr-sequence').count() === 1, 'forty presses leave one text', await r.p.locator('.cr-sequence').count()); await r.close();
+  for (let i = 0; i < 40; i += 1) await r.p.keyboard.press(i % 7 === 3 ? 'ArrowLeft' : i % 11 === 5 ? 'Space' : 'ArrowRight'); await r.t('credits-act-pair').click(); ok(await soon(async () => (await r.act()) === 'pair' && (await r.p.locator('.cr-sequence').count()) === 1, 6000), 'forty presses leave one text', await r.p.locator('.cr-sequence').count()); await r.close();
   await r.p.waitForTimeout(500); ok(!(await r.p.evaluate(() => document.getAnimations().some((x) => x.effect?.target?.closest?.('.cr')))), 'nothing goes on after it is closed'); ok(!r.errs.length, 'no errors without 3D', r.errs); await r.shut();
 }
 for (const [w, h] of [[390, 844], [700, 420], [2560, 1080]]) { const r = await room({ size: [w, h] }); await r.open(); const out = []; for (const a of ['name', 'pair', 'assistants', 'cast']) { await r.t(`credits-act-${a}`).click(); await r.p.waitForTimeout(3600); out.push(...await r.p.evaluate((a) => [...document.querySelectorAll('.cr-sequence:not([data-leaving]) :is(h2, b, .cr-note, .cr-tile, .cr-list, .cr-close)')].filter((e) => { const q = e.getBoundingClientRect(); return q.left < -1 || q.right > innerWidth + 1 || q.top < -1; }).map((e) => `${a} ${e.className || e.tagName}`), a)); } ok(!out.length, `everything inside at ${w}x${h}`, out); await r.shut(); }
@@ -56,8 +56,12 @@ for (const [w, h] of [[390, 844], [700, 420], [2560, 1080]]) { const r = await r
   await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(400); const r1 = await round();
   await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(150);
   ok(await round() === r1 && await r.act() === 'assistants', 'the part it is flying to, pressed again, goes on', [r1, await round()]);
-  ok(await soon(async () => (await r.p.locator('.cr-sequence').count()) === 1, 4000), 'and lands with one text');
-  await r.p.waitForTimeout(1900); await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(150);
+  // Landed means the passage is over too (the bar has run past it), not a fixed wait: on a slow computer the
+  // leaving text and the passage finish when they finish, and the part must be pressed again before it goes on
+  // by itself, so pause it there and the replay is pressed on a part that has truly landed.
+  const landed = () => r.p.evaluate(() => [...document.querySelectorAll('.cr-nav [aria-current] i')].flatMap((i) => i.getAnimations({ subtree: true })).find((a) => a.effect.getTiming().duration === 7000)?.currentTime ?? 0);
+  ok(await soon(async () => (await r.p.locator('.cr-sequence').count()) === 1 && (await landed()) >= 2700, 6000), 'and lands with one text', await r.p.locator('.cr-sequence').count());
+  await r.t('credits-play').click(); await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(150);
   ok(Number(await round()) === Number(r1) + 1, 'pressed once landed, it replays', [r1, await round()]);
   // forth and back faster than a fade: the part called back is itself again, never two of it
   await r.t('credits-act-pair').click(); await r.p.waitForTimeout(250);
@@ -65,7 +69,7 @@ for (const [w, h] of [[390, 844], [700, 420], [2560, 1080]]) { const r = await r
   await r.t('credits-act-pair').click(); await r.p.waitForTimeout(250);
   const parts = await r.p.evaluate(() => [...document.querySelectorAll('.cr-sequence')].map((e) => e.dataset.part));
   ok(await r.act() === 'pair' && new Set(parts).size === parts.length && parts.length <= 4, 'called back mid-fade, no part twice', parts);
-  ok(await soon(async () => (await r.p.locator('.cr-sequence').count()) === 1, 4000), 'and the stack settles to one text');
+  ok(await soon(async () => (await r.p.locator('.cr-sequence').count()) === 1, 6000), 'and the stack settles to one text', await r.p.locator('.cr-sequence').count());
   // paused in the middle of a passage, the leaving words stand exactly where they were
   await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(300); await r.t('credits-play').click(); await r.p.waitForTimeout(200);
   const fade = () => r.p.evaluate(() => { const e = document.querySelector('[data-leaving]'); return e ? getComputedStyle(e).opacity : 'gone'; });

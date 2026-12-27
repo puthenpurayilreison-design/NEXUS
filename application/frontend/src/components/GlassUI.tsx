@@ -1309,9 +1309,11 @@ export const GlassButton: React.FC<
   const self = useRef<HTMLButtonElement>(null);
   // A primary button is a filled pane that bends what is behind it at its
   // edge, while it is on screen (utils/pointerLight.ts). The other variants
-  // wear the same pane drawn, so a page of them stays light.
+  // wear the same pane drawn, so a page of them stays light; they are not
+  // registered at all, because registering "no" is a veto, and one filled
+  // pane on a page with no primary (home) still bends.
   useEffect(
-    () => heroGlass(self.current, variant === 'primary' && !disabled && !loading),
+    () => (variant === 'primary' ? heroGlass(self.current, !disabled && !loading) : undefined),
     [variant, disabled, loading],
   );
 

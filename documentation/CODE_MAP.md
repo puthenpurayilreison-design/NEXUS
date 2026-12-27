@@ -137,7 +137,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `cleaner/Ring.tsx` | 100 | Dust drawn into the middle for as long as files are really being taken away. |
 | `cleaner/TidyTab.tsx` | 98 | System Cleaner › Tidy: the files of a folder go into folders by kind, by month or by your own rules. |
 | `cleaner/TwinsTab.tsx` | 115 | The same file in several places. |
-| `cleaner/useCleaner.ts` | 143 | Takes what was moved out of a list, so the page needs no new scan. |
+| `cleaner/useCleaner.ts` | 151 | Takes what was moved out of a list, so the page needs no new scan. |
 | `cleaner/XrayTab.tsx` | 263 | Fills a rectangle with pieces as square as they can be, the largest first. |
 | `count/Clock.tsx` | 54 | NX COUNT: the digits. |
 | `count/Dates.tsx` | 124 | NX COUNT and calendars: dates from a calendar, a list of contacts or a table, to choose from; and a calendar file with your own. |
@@ -245,7 +245,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `media/ResultCard.tsx` | 443 | Media Downloader: what was found at a link, with the choice of format and quality. |
 | `media/SponsorOptions.tsx` | 98 | One saved YouTube chapter preference shared by the media card and Settings. |
 | `media/StageScene.tsx` | 126 | Media Downloader: the shelf behind the link. |
-| `media/stageThemes.ts` | 107 | Media Downloader: what the link stage says and wears for each platform. |
+| `media/stageThemes.ts` | 109 | Media Downloader: what the link stage says and wears for each platform. |
 | `MediaDownloader.tsx` | 391 | Media Downloader page: the link, the world of its platform, the options, the queue and the library. |
 | `mediaProviderTheme.ts` | 118 | Part E — Brand-aware provider design tokens for the Media Downloader. |
 | `MyAis.tsx` | 168 | My AIs: your own AI services with their API key. |
@@ -316,7 +316,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `study/Session.tsx` | 164 | Study: one question at a time. |
 | `study/Study.tsx` | 211 | NEXUS AI › Study: your sets of questions, what waits today, and the days before a test. |
 | `study/take.ts` | 40 | The words of a file for Study: documents by the engine, photos and scanned pages read here, on this computer. |
-| `SystemCleaner.tsx` | 265 | System Cleaner page: clean, X-ray of the disk, duplicates, tidy a folder, rename many files, and what was moved to the bin. |
+| `SystemCleaner.tsx` | 268 | System Cleaner page: clean, X-ray of the disk, duplicates, tidy a folder, rename many files, and what was moved to the bin. |
 | `TempMail.tsx` | 1426 | Temp Mail page: disposable addresses, their mail, codes found in it, and the services behind them. |
 | `TempNumber.tsx` | 820 | Temp Number page: public numbers that receive SMS, the messages, and the sources they come from. |
 | `transfers/Jobs.tsx` | 50 | Every link that was made: what it holds, until when, and what can be done with it. |
@@ -348,7 +348,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `AboutModal.tsx` | 168 | The credits: a film in four parts through space, with its controls. |
+| `AboutModal.tsx` | 172 | The credits: a film in four parts through space, with its controls. |
 | `ActionMenu.tsx` | 226 | The "more" button of a row. |
 | `ActivityRing.tsx` | 34 | A ring like the Activity rings on a Mac or an Apple Watch, made for NEXUS: a soft track, a gradient arc with round ends that fills on a spring, and the end of the arc a little brighter so the direction reads at a glance. |
 | `AiMarkdown.tsx` | 1219 | The answers of NEXUS AI as text: headings, lists, tables, code with copy and save. |
@@ -363,7 +363,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `CreditsShow.tsx` | 92 | The words of the credits, over the flight through space (tool3d/cosmos.ts). |
 | `DropAnywhere.tsx` | 176 | "What to do with it?" for everything that arrives and belongs to no page: files, a link or words let go or pasted anywhere, files and folders sent from Explorer, what was copied in another program. |
 | `GlassLights.tsx` | 28 | The soft lights behind the glass theme. |
-| `GlassUI.tsx` | 2267 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
+| `GlassUI.tsx` | 2269 | The shared pieces: GlassButton, GlassModal, ConfirmDialog, SegmentedGlassBar, page transitions and the error guard. |
 | `LiveChart.tsx` | 690 | Live chart of one or more measurements over time. |
 | `MediaTransport.tsx` | 384 | MediaTransport — custom video/audio playback controls wired to the real HTMLMediaElement state (no simulated playback, no fake buffering). |
 | `Moment.tsx` | 140 | The moment when something ends: a small stage at the bottom of the window shows the file itself and what was done to it, in depth; a spark, a check, and it is drawn up into the island, which swallows it. |
@@ -436,12 +436,12 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 
 | File | Lines | What it is |
 |---|---:|---|
-| `access.css` | 36 | What the system asks for on top of the theme (Apple: Reduce Transparency, Increase Contrast), and the marks of the browser in the colours of the theme. |
+| `access.css` | 47 | What the system asks for on top of the theme (Apple: Reduce Transparency, Increase Contrast), and the marks of the browser in the colours of the theme. |
 | `ai.css` | 236 | NEXUS AI: one window, from the bar above to the bottom edge. |
 | `analyzer.css` | 334 | the drawing of the computer |
-| `buttons.css` | 204 | Every button is a piece of coloured glass, keeping its own colour. |
+| `buttons.css` | 229 | Every button is a piece of coloured glass, keeping its own colour. |
 | `classic.css` | 56 | Apple Classic: the look of a Mac app. |
-| `cleaner.css` | 209 | System Cleaner |
+| `cleaner.css` | 211 | System Cleaner |
 | `clip.css` | 49 | The scissors of the Converter (modules/files/ClipEditor.tsx): the film, its strip with two handles, the choices. |
 | `count.css` | 348 | NX COUNT (modules/NxCount.tsx). |
 | `credits.css` | 162 | The credits: a dark room in every theme, space behind (tool3d/cosmos.ts) and the words in front. |
@@ -449,7 +449,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `files.css` | 257 | Converter and Compressor: one bench for both |
 | `font.css` | 18 | Inter (SIL Open Font License), inside the app: the same letters on every computer. |
 | `glass.css` | 89 | Glassmorphism. |
-| `home-widgets.css` | 581 | Home (modules/home/): the page the widgets lie on, their materials, and what is in them. |
+| `home-widgets.css` | 600 | Home (modules/home/): the page the widgets lie on, their materials, and what is in them. |
 | `home.css` | 268 | Home. Every size below follows the width of the page itself, not of the window: with the sidebar open and closed the same window is two layouts. |
 | `humanizer.css` | 49 | Humanizer uses the current theme; a change is identified by markup as well as colour. |
 | `imgworkshop.css` | 187 | NEXUS ImgWorkshop (modules/ImgWorkshop.tsx): a before/after viewer like Photos, and a poster editor laid out like Keynote: tools on top, canvas in the middle, inspector right. |
@@ -529,7 +529,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `lean.ts` | 67 | Things that lean a little toward the pointer, near ones more than far ones. |
 | `lettering.ts` | 13 | The text of a file in whatever alphabet it was saved: UTF-8, UTF-16, or the one of old Windows, which Excel still writes. |
 | `links.ts` | 13 | The address in a piece of text, when the text is an address and nothing else. |
-| `liquid.ts` | 353 | Liquid Glass: the edge of a small pane bends what passes behind it, as thick glass does. |
+| `liquid.ts` | 363 | Liquid Glass: the edge of a small pane bends what passes behind it, as thick glass does. |
 | `missing.ts` | 22 | A piece of the page that did not arrive. |
 | `motion.ts` | 65 | The one answer to "may this move?". |
 | `next.ts` | 49 | What makes sense next with a file, whichever tool it comes from: one list for Home, for finished jobs, for the library and for the search. |
@@ -540,7 +540,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `phone.ts` | 7 | NEXUS opened from a phone, through the address of the computer on the Wi-Fi, and not inside its own window on the computer. |
 | `places.ts` | 8 | A File that stands for a file of this computer: its place is known, so its bytes need not pass through the window. |
 | `platformDetect.ts` | 304 | Returns `true` only when `rawInput` contains a valid HTTP(S)/domain host explicitly followed by `/` (e.g. |
-| `pointerLight.ts` | 344 | What answers the hand, once for the whole window: - a pressed button is held in a lens, that bends its edge and leans to the finger (`.nx-press`); - every button is told what kind of glass it is (`dat |
+| `pointerLight.ts` | 541 | What answers the hand, once for the whole window: - a pressed button is held in a lens, that bends its edge and leans to the finger (`.nx-press`); - every button is told what kind of glass it is (`dat |
 | `power.ts` | 18 | Plugged in or on battery: on battery what only decorates rests sooner, and the small graphics card is asked for. |
 | `restart.ts` | 23 | NEXUS closes and opens again by itself. |
 | `reveal.ts` | 45 | Changes the look of the whole window: the new one opens as a circle from the place that was clicked. |
@@ -800,7 +800,7 @@ Written by `scripts/codemap.mjs` from the code itself: the sentence is the first
 | `copies.mjs` | 144 | Settings › Copies: everything in one locked file, put back here and on another computer, and back again. |
 | `count.mjs` | 288 | NX COUNT through the real engine: adds every kind by hand, finds a film (qa/mock_tmdb.mjs in the place of TMDB), changes, copies, pins, orders, searches, deletes; the clock, the moment itself with its |
 | `credits_film.mjs` | 29 | The whole film of the credits in 3D, picture by picture, with a clock the test moves: no flash, no black picture, no jump, neither when it runs by itself nor when the parts are pressed one after the o |
-| `credits_life.mjs` | 100 | The credits as a thing that lives: opened again and again, paused, hidden, pressed like mad, resized, without 3D, without its pictures, with the graphics card taken away. |
+| `credits_life.mjs` | 104 | The credits as a thing that lives: opened again and again, paused, hidden, pressed like mad, resized, without 3D, without its pictures, with the graphics card taken away. |
 | `credits_stills.mjs` | 11 | The four standing pictures of the credits (application/frontend/public/credits/scene-N.webp and -gold), taken from the 3D itself: seen while it gets ready, and the whole film on a computer without 3D. |
 | `credits.mjs` | 25 | Verify the editorial sequence, keyboard controls and actual visible dimensions of the original logos. |
 | `css_order.mjs` | 26 | Rules for a narrow window that a later rule for every width takes back: the page is right in a large window and broken in a small one. |
@@ -1287,4 +1287,4 @@ Besides `/api/rpc`, the program has its own addresses in `nexus-host/src/main.rs
 
 ---
 
-767 files, 221,433 lines. Made from the code of version 1.0.0.80.
+767 files, 221,720 lines. Made from the code of version 1.0.0.80.

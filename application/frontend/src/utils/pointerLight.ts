@@ -7,9 +7,16 @@
  *  - a hero button (the download, a primary) bends what is behind it while it is on screen (`heroGlass`);
  *  - windows and theme changes start from the last press (`lastPress`).
  * The sidebar is never touched: no tag, no lens, no drop inside `.nx-side`.
+ *
+ * Cost, kept down on purpose: a class or aria change that changes nothing the
+ * glass cares about is ignored without measuring anything; when buttons are
+ * read again they are read together (every measurement first, every write
+ * after), so the browser lays the page out once, not once per button; and at
+ * most four hero lenses bend at once, lightly, because a backdrop lens is the
+ * dearest thing on the page — fourteen of them made whole pages crawl.
  */
 import { Motor, Spring } from '../island/spring';
-import { capsule, liquid } from './liquid';
+import { bendNow, canLiquid, capsule, liquid, watchBend } from './liquid';
 import { isMotionDisabled } from './motion';
 
 let press = { x: 0, y: 0, at: -1e9 };
@@ -31,9 +38,25 @@ const ROW = '.nx-menu-row, .nx-spot-row, .nx-act-open, .md-choice, .md-item, .rw
  *  (a disabled Read, a quiet Read again). Their colour is in buttons.css. */
 const PANE = '.nx-btn:not([data-variant="ghost"]), .md-get-main, .md-read, .md-engine-pill, .md-field-btn:not(.md-field-clear), .md-open, .rw-btn, .hx-pill, .hx-round';
 const THIN = '.nx-icon-btn, .nx-btn[data-variant="ghost"], .md-field-clear, .md-more';
+/** Filled buttons that matter, even when nobody registered them: the main
+ *  action of a widget bends like a primary does. Registration (`heroGlass`)
+ *  still wins the few places, and can say no (a busy download, a quiet Read). */
+const HERO_AUTO = ".md-get-main, .nx-btn[data-variant='primary'], .accent-glow-btn, .hx-pill[data-main], .hx-round[data-main]";
+/** How much a filled button wants the lens: 1 a main action, 2 any other
+ *  filled pane of a sensible size (one of those bends too, so a page with
+ *  no primary on it — home, say — still has a hero; a primary that arrives
+ *  takes its place), 0 never. Measured while deciding, with the rest. */
+const heroTier = (el: HTMLElement, kind: Kind | null): number => {
+  if (kind !== 'full' || el.matches(':disabled, [aria-disabled="true"]') || el.matches(OWN)) return 0;
+  if (el.matches(HERO_AUTO)) return 1;
+  const w = el.clientWidth, h = el.clientHeight;
+  return !el.closest('.nx-bar') && w >= 24 && w <= 360 && h >= 24 && h <= 64 ? 2 : 0;
+};
+const CHOSEN = '[aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"])';
 
 /* ---- every button is of glass ---- */
 type Rgb = [number, number, number, number];
+type Kind = 'full' | 'thin' | 'none' | 'rim';
 /** A computed colour, however Chromium writes it: rgb(), color(srgb …) for a
  *  color-mix, oklch() for a Tailwind colour. */
 const parse = (c: string): Rgb | null => {
@@ -67,203 +90,373 @@ const chroma = ([r, g, b]: Rgb): number => Math.max(r, g, b) - Math.min(r, g, b)
 const lightOf = ([r, g, b]: Rgb): number => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 const css = ([r, g, b]: Rgb): string => `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`;
 
+const AUTO_VARS = ['--g-tint-auto', '--g-tint-2-auto', '--g-fill-auto', '--g-floor-auto', '--g-floor-p-auto'];
 function clearAuto(el: HTMLElement): void {
-  for (const v of ['--g-tint-auto', '--g-tint-2-auto', '--g-fill-auto', '--g-floor-auto', '--g-floor-p-auto']) el.style.removeProperty(v);
+  for (const v of AUTO_VARS) el.style.removeProperty(v);
   el.removeAttribute('data-g-auto');
 }
 
 /** The colour a plain button already wears, handed to the recipe. A family
  *  button already said its colour in CSS (--g-tint) and is left alone; a
  *  neutral button keeps no colour here, so a theme change cannot strand it
- *  with yesterday's grey. Only a near-black or near-white body is its own. */
-function tint(el: HTMLElement, s: CSSStyleDeclaration): void {
-  if (s.getPropertyValue('--g-tint').trim()) return;
+ *  with yesterday's grey. Only a near-black or near-white body is its own.
+ *  Returns the variables to write; nothing is written while reading. */
+function tintVars(s: CSSStyleDeclaration): [string, string][] {
+  if (s.getPropertyValue('--g-tint').trim()) return [];
   const ink = parse(s.color);
   const darkInk = ink ? lightOf(ink) < 0.45 : false;
-  const set = (fill: number, colour?: Rgb, second?: Rgb, floor?: string, floorP?: number) => {
-    el.style.setProperty('--g-fill-auto', `${fill}%`);
-    if (colour) el.style.setProperty('--g-tint-auto', css(colour));
-    if (second) el.style.setProperty('--g-tint-2-auto', css(second));
-    if (floor) el.style.setProperty('--g-floor-auto', floor);
-    if (floorP) el.style.setProperty('--g-floor-p-auto', `${floorP}%`);
-    el.setAttribute('data-g-auto', '');
+  const set = (fill: number, colour?: Rgb, second?: Rgb, floor?: string, floorP?: number): [string, string][] => {
+    const out: [string, string][] = [['--g-fill-auto', `${fill}%`]];
+    if (colour) out.push(['--g-tint-auto', css(colour)]);
+    if (second) out.push(['--g-tint-2-auto', css(second)]);
+    if (floor) out.push(['--g-floor-auto', floor]);
+    if (floorP) out.push(['--g-floor-p-auto', `${floorP}%`]);
+    return out;
   };
   const gradient = coloursOf(s.backgroundImage);
   const solid = gradient.find((c) => chroma(c) > 28 && c[3] >= 0.5) ?? gradient[0];
   if (solid && s.backgroundImage !== 'none') {
     if (chroma(solid) > 28) {
       const second = gradient.find((c) => c !== solid && chroma(c) > 28);
-      set(84, solid, second, darkInk ? '#ffffff' : '#020617');
-    } else if (Math.max(...solid.slice(0, 3)) < 32 || Math.min(...solid.slice(0, 3)) > 235) {
-      set(84, solid, undefined, darkInk ? '#ffffff' : '#020617');
-    } else set(72);
-    return;
+      return set(84, solid, second, darkInk ? '#ffffff' : '#020617');
+    }
+    if (Math.max(...solid.slice(0, 3)) < 32 || Math.min(...solid.slice(0, 3)) > 235) return set(84, solid, undefined, darkInk ? '#ffffff' : '#020617');
+    return set(72);
   }
   const bg = parse(s.backgroundColor);
-  if (!bg || bg[3] <= 0.03) return;
+  if (!bg || bg[3] <= 0.03) return [];
   const extreme = Math.max(bg[0], bg[1], bg[2]) < 32 || Math.min(bg[0], bg[1], bg[2]) > 235;
   if (chroma(bg) > 28) {
     // A wash of colour (danger, a tint) stays a wash, a little fuller so the
     // bevel reads; a solid colour stays solid enough for its words.
-    if (bg[3] < 0.5) set(Math.min(44, Math.max(22, Math.round(bg[3] * 100) + 16)), bg, undefined, undefined, 88);
-    else if (bg[3] < 0.85) set(72, bg, undefined, darkInk ? '#ffffff' : '#020617');
-    else set(84, bg, undefined, darkInk ? '#ffffff' : '#020617');
-  } else if (extreme && bg[3] >= 0.5) set(84, bg, undefined, darkInk ? '#ffffff' : '#020617');
-  else if (bg[3] < 0.5) set(42, undefined, undefined, undefined, 72);
-  else set(72);
+    if (bg[3] < 0.5) return set(Math.min(44, Math.max(22, Math.round(bg[3] * 100) + 16)), bg, undefined, undefined, 88);
+    if (bg[3] < 0.85) return set(72, bg, undefined, darkInk ? '#ffffff' : '#020617');
+    return set(84, bg, undefined, darkInk ? '#ffffff' : '#020617');
+  }
+  if (extreme && bg[3] >= 0.5) return set(84, bg, undefined, darkInk ? '#ffffff' : '#020617');
+  if (bg[3] < 0.5) return set(42, undefined, undefined, undefined, 72);
+  return set(72);
 }
 
-function tag(el: Element): void {
-  if (!(el instanceof HTMLElement) || el.dataset.g) return;
-  if (el.matches(OWN)) {
-    // In case it was tagged before it moved into the sidebar.
+interface Decision { el: HTMLElement; kind: Kind | null; vars: [string, string][]; drop: boolean; hero: number }
+/** What kind of glass this button is, read with the recipe off it. Reading
+ *  only: the caller writes every decision after measuring them all. */
+function decide(el: HTMLElement): Decision {
+  if (el.matches(OWN)) return { el, kind: null, vars: [], drop: false, hero: 0 };
+  let s: CSSStyleDeclaration | null = null;
+  const style = () => (s ??= getComputedStyle(el));
+  const inlinePicture = /url\(/.test(el.style.backgroundImage) || (/url\(/.test(style().backgroundImage) && !el.matches(PANE));
+  const inlineColour = !!el.style.backgroundColor || !!el.style.background;
+  let kind: Kind;
+  if (el.matches(DRAWING) || inlinePicture || (inlineColour && el.getAttribute('role') === 'radio')) kind = 'rim';
+  else if (el.matches(ROW)) kind = 'none';
+  else if (el.matches(THIN) && !(el.classList.contains('nx-icon-btn') && el.closest('li, [role="listitem"]'))) kind = 'thin';
+  else {
+    const body = (parse(style().backgroundColor)?.[3] ?? 0) > 0.03 || style().backgroundImage !== 'none';
+    if (body || el.matches(PANE)) {
+      // A big coloured card that is a button is a card, not a pane.
+      kind = !el.matches(PANE) && el.clientWidth > 360 && el.clientHeight > 96 ? 'rim' : 'full';
+    } else {
+      // Transparent and nobody named it: a pill with room in it is a thin
+      // pane, a word or a wide row is glass only under the hand. A ghost
+      // named by its family above is thin the same way, and the thin recipe
+      // has a floor under it, so it is never fully clear.
+      const w = el.clientWidth, h = el.clientHeight;
+      const radius = parseFloat(style().borderTopLeftRadius) || 0;
+      kind = h >= 28 && h <= 64 && w > 0 && w <= 360 && radius >= 8 && !el.closest('li, [role="listitem"]') ? 'thin' : 'none';
+    }
+  }
+  // What is chosen is a drop, unless it is a pane already (its fill says it)
+  // or it wears a ring of its own that says "this one".
+  const drop = (kind === 'none' || kind === 'rim') && el.matches(CHOSEN) && !el.matches('.nx-nav-row, [role="switch"], .st-theme')
+    && !/inset|0px 0px 0px [1-9]/.test(style().boxShadow);
+  return { el, kind, vars: kind === 'full' ? tintVars(style()) : [], drop, hero: heroTier(el, kind) };
+}
+
+/** Everything about a button the glass cares about, in one string. A mutation
+ *  that leaves this unchanged (a slider's bars, a tab's aria, a class set to
+ *  what it already was) costs no measurement at all. */
+const signatures = new WeakMap<HTMLElement, string>();
+const signature = (el: HTMLElement): string => [
+  el.className, el.dataset.variant ?? '', el.getAttribute('role') ?? '',
+  el.getAttribute('aria-checked') ?? '', el.getAttribute('aria-selected') ?? '',
+  el.getAttribute('aria-pressed') ?? '', el.getAttribute('aria-current') ?? '',
+  el.getAttribute('aria-disabled') ?? '', el.hasAttribute('disabled') ? 'd' : '',
+  el.hasAttribute('data-main') ? 'm' : '', el.style.background, el.style.backgroundColor, el.style.backgroundImage,
+].join('|');
+
+/** Measure a set of buttons together, then write them together. */
+function applyAll(els: HTMLElement[]): void {
+  const fresh = [...new Set(els)].filter((el) => el.isConnected);
+  if (!fresh.length) return;
+  const decisions = fresh.map(decide);
+  let heroesChanged = false;
+  for (const { el, kind, vars, drop, hero } of decisions) {
+    if (!kind) {
+      // In case it was tagged before it moved into the sidebar.
+      el.removeAttribute('data-g');
+      el.removeAttribute('data-drop');
+      clearAuto(el);
+    } else {
+      el.dataset.g = kind;
+      clearAuto(el);
+      for (const [k, v] of vars) el.style.setProperty(k, v);
+      if (vars.length) el.setAttribute('data-g-auto', '');
+      if (drop) el.setAttribute('data-drop', '');
+      else el.removeAttribute('data-drop');
+    }
+    signatures.set(el, signature(el));
+    heroesChanged = heroAuto(el, hero) || heroesChanged;
+  }
+  if (heroesChanged) heroPump();
+}
+
+/** Read buttons again: their class changed, or the theme did. The recipe is
+ *  taken off all of them first, so what is read is the colour underneath it,
+ *  and the page is laid out once for the whole set. */
+function retagAll(els: HTMLElement[]): void {
+  const list = [...new Set(els)].filter((el) => el.matches(BUTTONS));
+  for (const el of list) {
     el.removeAttribute('data-g');
     el.removeAttribute('data-drop');
     clearAuto(el);
-    return;
   }
-  const s = getComputedStyle(el);
-  const inlinePicture = /url\(/.test(el.style.backgroundImage) || (/url\(/.test(s.backgroundImage) && !el.matches(PANE));
-  const inlineColour = !!el.style.backgroundColor || !!el.style.background;
-  if (el.matches(DRAWING) || inlinePicture || (inlineColour && el.getAttribute('role') === 'radio')) {
-    el.dataset.g = 'rim';
-    return;
-  }
-  if (el.matches(ROW)) {
-    el.dataset.g = 'none';
-    return;
-  }
-  const body = (parse(s.backgroundColor)?.[3] ?? 0) > 0.03 || s.backgroundImage !== 'none';
-  if (el.matches(THIN) && !(el.classList.contains('nx-icon-btn') && el.closest('li, [role="listitem"]'))) {
-    el.dataset.g = 'thin';
-    return;
-  }
-  if (body || el.matches(PANE)) {
-    // A big coloured card that is a button is a card, not a pane.
-    if (!el.matches(PANE) && el.clientWidth > 360 && el.clientHeight > 96) {
-      el.dataset.g = 'rim';
-      return;
-    }
-    el.dataset.g = 'full';
-    tint(el, s);
-    return;
-  }
-  // Transparent and nobody named it: a pill with room in it is a thin pane,
-  // a word or a wide row is glass only under the hand.
-  const w = el.clientWidth, h = el.clientHeight;
-  const radius = parseFloat(s.borderTopLeftRadius) || 0;
-  el.dataset.g = h >= 28 && h <= 64 && w > 0 && w <= 360 && radius >= 8 && !el.closest('li, [role="listitem"]') ? 'thin' : 'none';
-}
-
-/** Read a button again: its class changed, or the theme did. The recipe is
- *  taken off first, so what is read is the colour underneath it. */
-function retag(el: Element): void {
-  if (!(el instanceof HTMLElement) || !el.matches(BUTTONS)) return;
-  el.removeAttribute('data-g');
-  clearAuto(el);
-  tag(el);
-  drop(el);
-}
-
-/* ---- what is chosen ---- */
-const CHOSEN = '[aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"])';
-function drop(el: Element): void {
-  if (!(el instanceof HTMLElement) || !el.matches(BUTTONS) || el.matches(OWN)) return;
-  el.removeAttribute('data-drop');
-  // A ring that says "this one" stays; only what has no edge of its own gets the one of a drop. The page in the sidebar has its piece behind it.
-  if (el.matches(CHOSEN) && !el.matches('.nx-nav-row, [role="switch"], .st-theme') && !/inset|0px 0px 0px [1-9]/.test(getComputedStyle(el).boxShadow)) el.setAttribute('data-drop', '');
+  applyAll(list);
 }
 
 /* ---- the hero lens: real bend, a few at a time --------------------------- */
 /** Filled buttons that matter bend what is behind them at their edge. Only
- *  while on screen, only so many at once; the rest wear the drawn pane. */
-const HERO_MAX = 14;
-const heroSeen = new Set<HTMLElement>();
+ *  while on screen, only four at once and lightly (one displacement, no
+ *  colour split), never in Gold, never with the bend off or transparency
+ *  reduced, never under an opaque modal or while a film plays; the rest
+ *  wear the same pane drawn with gradients. */
+const HERO_MAX = 4;
+interface Hero { explicit: boolean; veto: boolean; auto: boolean; tier: number; seen: boolean; ratio: number }
+const heroes = new Map<HTMLElement, Hero>();
 const heroLive = new Map<HTMLElement, () => void>();
 let heroWatch: IntersectionObserver | null = null;
-function heroPump(): void {
-  for (const el of heroSeen) {
-    if (heroLive.size >= HERO_MAX) return;
-    if (heroLive.has(el) || !el.isConnected) continue;
-    if (document.documentElement.dataset.nexusTheme === 'gold') continue;
-    el.setAttribute('data-g-hero', '');
-    heroLive.set(el, liquid(el, { edge: 10, bend: 26, blur: 2, split: 0.04, always: true }));
-  }
-}
+let heroScanAt = 0;
+let heroRetry: ReturnType<typeof setTimeout> | null = null;
+const lessTransparency = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-transparency: reduce)') : null;
+
 function heroOff(el: HTMLElement): void {
   heroLive.get(el)?.();
   heroLive.delete(el);
   el.removeAttribute('data-g-hero');
 }
-/** For a ref or an effect: glass that bends while `el` is on the page. */
-export function heroGlass(el: HTMLElement | null, on = true): (() => void) | undefined {
-  if (!el || !on || el.closest('.nx-side')) return undefined;
-  heroWatch ??= new IntersectionObserver(
-    (all) => {
-      for (const e of all) {
-        const b = e.target as HTMLElement;
-        if (e.isIntersecting) heroSeen.add(b);
-        else {
-          heroSeen.delete(b);
-          heroOff(b);
+function heroForget(el: HTMLElement): void {
+  heroOff(el);
+  heroWatch?.unobserve(el);
+  heroes.delete(el);
+}
+function heroEntry(el: HTMLElement): Hero {
+  let h = heroes.get(el);
+  if (!h) {
+    h = { explicit: false, veto: false, auto: false, tier: 0, seen: false, ratio: 0 };
+    heroes.set(el, h);
+    heroWatch ??= new IntersectionObserver(
+      (all) => {
+        for (const e of all) {
+          const entry = heroes.get(e.target as HTMLElement);
+          if (!entry) continue;
+          entry.seen = e.isIntersecting;
+          entry.ratio = e.intersectionRatio;
         }
-      }
-      heroPump();
-    },
-    { threshold: 0.1 },
-  );
-  heroWatch.observe(el);
+        heroPump();
+      },
+      { threshold: [0, 0.25, 0.6, 1] },
+    );
+    heroWatch.observe(el);
+  }
+  return h;
+}
+/** A filled button nobody registered. Returns whether anything changed. */
+function heroAuto(el: HTMLElement, tier: number): boolean {
+  const h = heroes.get(el);
+  if (tier) {
+    if (h?.auto && h.tier === tier) return false;
+    const entry = heroEntry(el);
+    entry.auto = true;
+    entry.tier = tier;
+    return true;
+  }
+  if (!h?.auto) return false;
+  h.auto = false;
+  h.tier = 0;
+  if (!h.explicit && !h.veto) heroForget(el);
+  return true;
+}
+const modalNow = (): Element | null =>
+  document.querySelector('.nexus-modal-backdrop:not([aria-hidden="true"]) [aria-modal="true"], [aria-modal="true"]:not([aria-hidden="true"])');
+function heroPump(): void {
+  // Buttons that left the page for good do not hold a place.
+  for (const [el, h] of heroes) if (!el.isConnected && !h.explicit && !h.veto) heroForget(el);
+  const root = document.documentElement;
+  const allowed = canLiquid() && bendNow() !== 'off' && root.dataset.nexusTheme !== 'gold'
+    && !root.hasAttribute('data-film') && !lessTransparency?.matches;
+  if (!allowed) {
+    for (const el of [...heroLive.keys()]) heroOff(el);
+    return;
+  }
+  const modal = heroes.size ? modalNow() : null;
+  const eligible = [...heroes].filter(([el, h]) =>
+    h.seen && (h.explicit || h.auto) && !h.veto && el.isConnected && (!modal || modal.contains(el)));
+  const rank = ([el, h]: [HTMLElement, Hero]) => (h.explicit ? 0 : h.tier === 1 ? (el.matches('.md-get-main, .nx-btn, .accent-glow-btn') ? 1 : 2) : 3);
+  eligible.sort((a, b) => rank(a) - rank(b) || b[1].ratio - a[1].ratio);
+  // Four at most, and only one of them merely a filled pane.
+  const wanted = new Set<HTMLElement>();
+  let filled = 0;
+  for (const [el, h] of eligible) {
+    if (wanted.size >= HERO_MAX) break;
+    if (!h.explicit && h.tier === 2 && (filled += 1) > 1) continue;
+    wanted.add(el);
+  }
+  // Self-heal: a page whose hero was registered while it had no size, or
+  // never registered at all, still bends. Scan once in a while, only when
+  // nothing is bending, for the best filled pane actually on screen.
+  if (!wanted.size && performance.now() - heroScanAt <= 500 && !heroRetry) {
+    heroRetry = setTimeout(() => { heroRetry = null; heroPump(); }, 550);
+  }
+  if (!wanted.size && performance.now() - heroScanAt > 500) {
+    heroScanAt = performance.now();
+    let best: HTMLElement | null = null, bestTier = 3;
+    for (const el of document.querySelectorAll<HTMLElement>('button[data-g="full"]')) {
+      const h = heroes.get(el);
+      if (h?.veto || el.matches(':disabled, [aria-disabled="true"]') || el.closest('.nx-side, .nx-bar')) continue;
+      const tier = el.matches(HERO_AUTO) ? 1 : 2;
+      if (tier > bestTier) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 24 || r.width > 720 || r.height < 24 || r.height > 64) continue;
+      if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+      if (modal && !modal.contains(el)) continue;
+      best = el; bestTier = tier;
+      if (tier === 1) break;
+    }
+    if (best) {
+      const entry = heroEntry(best);
+      entry.auto = true;
+      entry.tier = bestTier;
+      entry.seen = true;
+      entry.ratio = 1;
+      wanted.add(best);
+    }
+  }
+  for (const el of [...heroLive.keys()]) if (!wanted.has(el)) heroOff(el);
+  for (const el of wanted) {
+    if (heroLive.has(el)) continue;
+    el.setAttribute('data-g-hero', '');
+    heroLive.set(el, liquid(el, { edge: 14, bend: 44, blur: 0.4, split: 0, always: true, now: true }));
+  }
+}
+/** For a ref or an effect: glass that bends while `el` is on the page.
+ *  Saying no is remembered too, so a busy download or a quiet Read is not
+ *  promoted behind its back; the cleanup forgets both. */
+export function heroGlass(el: HTMLElement | null, on = true): (() => void) | undefined {
+  if (!el || el.closest('.nx-side')) return undefined;
+  const h = heroEntry(el);
+  h.explicit = on;
+  h.veto = !on;
+  heroPump();
   return () => {
-    heroWatch?.unobserve(el);
-    heroSeen.delete(el);
-    heroOff(el);
+    const entry = heroes.get(el);
+    if (!entry) return;
+    entry.explicit = false;
+    entry.veto = false;
+    if (!entry.auto) heroForget(el);
     heroPump();
   };
 }
 
 export function startPointerLight(): () => void {
-  document.querySelectorAll(BUTTONS).forEach(tag);
-  document.querySelectorAll(CHOSEN).forEach(drop);
-  // Class and theme changes are read again, together, before the next picture:
-  // a button that becomes chosen, or a page that turns light, keeps its colour.
-  const again = new Set<Element>();
+  applyAll([...document.querySelectorAll<HTMLElement>(BUTTONS)]);
+  // Class and state changes are read again, together, before the next
+  // picture — but only a button whose glass could actually change, and
+  // never the sidebar, the strips, the island or the player.
+  const again = new Set<HTMLElement>();
   let queued = 0;
-  const queue = (el: Element) => {
+  const queue = (el: HTMLElement) => {
     again.add(el);
     if (queued) return;
     queued = requestAnimationFrame(() => {
       queued = 0;
       const all = [...again];
       again.clear();
-      all.forEach(retag);
+      retagAll(all);
     });
   };
   const seen = new MutationObserver((all) => {
+    const born: HTMLElement[] = [];
+    let heroesGone = false;
     for (const m of all) {
       if (m.type === 'attributes') {
-        // Chosen is a colour too: read the button again under its new state.
-        queue(m.target as Element);
+        const el = m.target as HTMLElement;
+        if (!el.matches(BUTTONS)) continue;
+        if (el.matches(OWN)) {
+          if (el.dataset.g) queue(el);
+          continue;
+        }
+        if (signatures.get(el) !== signature(el)) queue(el);
         continue;
       }
       for (const n of m.addedNodes) {
         if (!(n instanceof Element)) continue;
-        if (n.matches(BUTTONS)) {
-          tag(n);
-          if (n.matches(CHOSEN)) drop(n);
-        }
-        if (n.firstElementChild) {
-          n.querySelectorAll(BUTTONS).forEach(tag);
-          n.querySelectorAll(CHOSEN).forEach(drop);
-        }
+        if (n.matches(BUTTONS)) born.push(n as HTMLElement);
+        if (n.firstElementChild) born.push(...n.querySelectorAll<HTMLElement>(BUTTONS));
+      }
+      for (const n of m.removedNodes) {
+        if (n instanceof Element && (n.hasAttribute('data-g-hero') || n.querySelector('[data-g-hero]'))) heroesGone = true;
       }
     }
+    if (born.length) {
+      // New buttons are tagged; ones that were only moved keep their glass
+      // and just have their hero place looked at again.
+      const fresh = born.filter((el) => !el.dataset.g || el.matches(OWN));
+      applyAll(fresh);
+      // One that changed while it was away from the page is read again.
+      const stale = born.filter((el) => el.dataset.g && !el.matches(OWN) && signatures.get(el) !== signature(el));
+      if (stale.length) retagAll(stale);
+      let changed = false;
+      for (const el of born) if (el.dataset.g) changed = heroAuto(el, heroTier(el, el.dataset.g as Kind)) || changed;
+      if (changed) heroPump();
+    }
+    if (heroesGone) heroPump();
   });
-  seen.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-checked', 'aria-selected', 'aria-pressed', 'aria-current', 'class', 'data-variant'] });
-  const theme = new MutationObserver(() => {
-    document.querySelectorAll('[data-g-auto]').forEach(queue);
+  seen.observe(document.body, {
+    childList: true, subtree: true, attributes: true,
+    attributeFilter: ['aria-checked', 'aria-selected', 'aria-pressed', 'aria-current', 'aria-disabled', 'class', 'data-variant', 'data-main', 'disabled', 'role'],
+  });
+  // A theme change can strand a captured colour; a film or Gold takes the
+  // hero lenses away and gives them back. A style variable changing on
+  // <html> (the wallpaper veil, an accent) does neither, and must not make
+  // every captured button be measured again on every tick of a slider.
+  const theme = new MutationObserver((all) => {
+    if (all.some((m) => m.attributeName !== 'data-film' && m.oldValue !== (m.target as Element).getAttribute(m.attributeName!))) {
+      document.querySelectorAll<HTMLElement>('[data-g-auto]').forEach(queue);
+    }
     heroPump();
   });
-  theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-nexus-theme', 'data-glass-theme', 'style'] });
+  theme.observe(document.documentElement, {
+    attributes: true, attributeOldValue: true,
+    attributeFilter: ['data-theme', 'data-nexus-theme', 'data-glass-theme', 'data-film'],
+  });
+  // An opaque modal opening or closing: the lenses under it rest.
+  let modalWas: Element | null = modalNow();
+  const modalWatch = new MutationObserver((all) => {
+    const touches = all.some((m) => m.type === 'attributes'
+      ? (m.target as Element).closest('.nexus-modal-backdrop, [aria-modal="true"]')
+      : [...m.addedNodes, ...m.removedNodes].some((n) => n instanceof Element && (n.matches('[aria-modal="true"], .nexus-modal-backdrop') || n.querySelector('[aria-modal="true"]'))));
+    if (!touches) return;
+    const now = modalNow();
+    if (now !== modalWas) {
+      modalWas = now;
+      heroPump();
+    }
+  });
+  modalWatch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-hidden'] });
+  const stopBend = watchBend(heroPump);
+  const onTransparency = () => heroPump();
+  lessTransparency?.addEventListener?.('change', onTransparency);
+  heroPump();
 
   const down = (e: PointerEvent) => { press = { x: e.clientX, y: e.clientY, at: performance.now() }; };
   window.addEventListener('pointerdown', down, true);
@@ -271,9 +464,13 @@ export function startPointerLight(): () => void {
   return () => {
     seen.disconnect();
     theme.disconnect();
+    modalWatch.disconnect();
+    stopBend();
+    lessTransparency?.removeEventListener?.('change', onTransparency);
     if (queued) cancelAnimationFrame(queued);
     window.removeEventListener('pointerdown', down, true);
     stopHand();
+    for (const el of [...heroes.keys()]) heroForget(el);
   };
 }
 

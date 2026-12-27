@@ -31,8 +31,10 @@ export interface PlatformStageTheme {
  * colour reads at 4.9:1 or better solid, and the floor only darkens it).
  */
 export function buttonLook(t: PlatformStageTheme | null, light: boolean): React.CSSProperties {
+  // --g-edge-f 0.746: the edge keeps 78% opacity, the middle under the words
+  // stays fuller (styles/buttons.css). 78% chosen by Reison, 2026-12-27.
   const glass = (tint: string, color: string, floor: string) =>
-    ({ '--g-tint': tint, '--g-tint-2': tint, '--g-fill': '84%', '--g-floor': floor, color }) as React.CSSProperties;
+    ({ '--g-tint': tint, '--g-tint-2': tint, '--g-fill': '84%', '--g-floor': floor, '--g-edge-f': 0.746, color }) as React.CSSProperties;
   if (!t) return glass('var(--cta-fill, var(--nexus-royal))', 'var(--cta-text, #FFFFFF)', 'var(--cta-floor, #020617)');
   // X is white on dark, and white on white is not a button: a white pane,
   // dark words, a white floor so a dark page cannot grey it.

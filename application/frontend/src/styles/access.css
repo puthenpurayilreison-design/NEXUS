@@ -11,11 +11,22 @@
     --glass-surface: var(--solid-card-elevated) !important; --glass-surface-hover: var(--solid-card-elevated) !important;
   }
   *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  /* The hero lens is said with !important in buttons.css, so it is taken
+     back the same way, only more so: nothing bends, nothing blurs. */
+  html [data-g-hero][data-g-hero][data-g-hero] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .nx-side, .nx-bar .nx-search, .nx-bar-group, .nx-menu, .ai-list > div, .ai-main > header { background-color: var(--solid-card-elevated) !important; }
   /* A glass button in one full colour: the floor under its tint becomes
-     solid, so the pane is opaque and a wash stays a wash over the card. */
-  [data-g='full'] { --g-floor-p: 100%; --g-top: 10%; --g-bot: 6%; }
-  [data-g='thin'] { background-color: var(--solid-card-elevated) !important; }
+     solid, so the pane is opaque and a wash stays a wash over the card.
+     The light drawn over it goes too. Said more strongly than the pane
+     itself (buttons.css), which is !important so inline colours become
+     glass; here the system has asked for no glass at all. */
+  html [data-g='full'][data-g][data-g][data-g] { --g-floor-p: 100% !important; --g-edge-f: 1 !important; --g-top: 10%; --g-bot: 6%; background-image: none !important; }
+  html [data-g='thin'][data-g][data-g][data-g] { background-color: var(--solid-card-elevated) !important; background-image: none !important; }
+  /* Its tint is the input colour, translucent in some themes: solid here. */
+  html .nx-search[data-g][data-g][data-g] { background-color: var(--solid-card-elevated) !important; }
+  html [data-g='none'][data-g][data-g][data-g]:is(:hover, :focus-visible, [aria-checked='true'], [aria-selected='true'], [aria-pressed='true'], [aria-current]:not([aria-current='false'])) {
+    background-color: var(--solid-card-elevated) !important; background-image: none !important;
+  }
 }
 
 /* More contrast: quiet text becomes text, hairlines become lines. */
@@ -30,6 +41,6 @@
 /* The high-contrast colours of Windows: what a background said, a border says. */
 @media (forced-colors: active) {
   :is(.nx-card, .hw-card, .nx-menu, [role='dialog']) { border: 1px solid CanvasText; }
-  :is([data-g='full'], [data-g='thin']) { border: 1px solid ButtonText; }
+  html :is([data-g='full'], [data-g='thin'])[data-g][data-g] { border: 1px solid ButtonText !important; }
   :is([aria-pressed='true'], [aria-current], [aria-checked='true'], [aria-selected='true']) { outline: 2px solid Highlight; outline-offset: -2px; }
 }

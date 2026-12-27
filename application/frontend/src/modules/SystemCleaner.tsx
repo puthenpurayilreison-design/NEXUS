@@ -185,6 +185,9 @@ export const SystemCleaner: React.FC<{ notify: Notify }> = ({ notify }) => {
         </div>
       </PageHead>
 
+      {c.binWrong && !stuck && (
+        <p className="cl-why" role="alert" data-testid="cleaner-bin-wrong">{c.binWrong}</p>
+      )}
       {tab === 'cleanup' && stuck && !report && (
         <div className="nx-card md-empty" data-testid="cleaner-stuck">
           <Search className="w-9 h-9" strokeWidth={1.5} />

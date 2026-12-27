@@ -377,7 +377,7 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
   let fov0 = 42, lean0 = 0, lean = 0, day0 = 1, day = 1, calm0 = 1, calm = 1;
   let galGo = 1, galGo0 = 1, galShow = 0, galShow0 = 0, starMix = 0, star0 = 0, ringFade = 1, ringFade0 = 1;
   let pairR = 3.5, pairR0 = 3.5, sweepK = 0, sweepK0 = 0, sweepP = 0, sweepP0 = 0, sweepWay = 1, sweepWay0 = 1;
-  let heartOf = 0, heart0 = 0, flare = 0, flare0 = 0;
+  let heartOf = 0, heart0 = 0, flare = 0, flare0 = 0, ward = 1, ward0 = 1;
   const stays = [false, false, false, false];
   let swing = SWING[0], back = 1;
   const V = (a: [number, number, number]) => new THREE.Vector3(...a);
@@ -457,7 +457,7 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
         galGo0 = galGo; galShow0 = galShow; star0 = starMix; ringFade0 = ringFade;
         pairR0 = pairR; sweepK0 = sweepK; sweepP0 = sweepP; sweepWay0 = sweepWay;
         sweepC0.copy(sweepM.uniforms.uC.value);
-        heart0 = heartOf; flare0 = flare;
+        heart0 = heartOf; flare0 = flare; ward0 = ward;
         // What is in the picture does not vanish because somebody pressed twice: it goes out of sight by itself.
         stays[0] = sun.visible;
         stays[1] = pair.visible;
@@ -496,6 +496,15 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
       before.copy(at);
       wasTo.copy(to);
       camera.position.copy(at);
+      // A passage cut short can send the camera straight past the star on its way somewhere else, and the star
+      // fills the picture and is gone in one step. Bend around it, except on the star's own passage, where the
+      // close pass is the point and the sweep of light covers it. The bend is captured and blended like every
+      // veil above, so pressing again in the middle of it never snaps the camera.
+      const sunPass = Math.min(act, from) === 0 && Math.max(act, from) === 1 && act !== from;
+      ward = flying ? mix(ward0, sunPass ? 0 : 1, smooth(0, 0.15, k)) : sunPass ? 0 : 1;
+      rel.copy(at).sub(sun.position);
+      const sunD = rel.length();
+      if (ward > 0 && sunD > 0.001 && sunD < 12) camera.position.addScaledVector(rel, (ward * 1.2 * (12 - sunD) ** 2) / (12 * sunD));
       camera.position.x += (f.px * 1.1 + Math.sin(tt * 0.17) * 0.5) * calm;
       camera.position.y += (f.py * 0.7 + Math.sin(tt * 0.23) * 0.3) * calm;
       camera.lookAt(to);
