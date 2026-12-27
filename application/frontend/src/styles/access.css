@@ -20,7 +20,7 @@
      The light drawn over it goes too. Said more strongly than the pane
      itself (buttons.css), which is !important so inline colours become
      glass; here the system has asked for no glass at all. */
-  html [data-g='full'][data-g][data-g][data-g] { --g-floor-p: 100% !important; --g-edge-f: 1 !important; --g-top: 10%; --g-bot: 6%; background-image: none !important; }
+  html [data-g='full'][data-g][data-g][data-g] { --g-floor-p: 100% !important; --g-edge-f: 1 !important; --g-top: 10%; --g-bot: 6%; background-image: none !important; --g-split-a: transparent !important; --g-split-b: transparent !important; }
   html [data-g='thin'][data-g][data-g][data-g] { background-color: var(--solid-card-elevated) !important; background-image: none !important; }
   /* Its tint is the input colour, translucent in some themes: solid here. */
   html .nx-search[data-g][data-g][data-g] { background-color: var(--solid-card-elevated) !important; }

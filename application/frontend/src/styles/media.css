@@ -138,6 +138,12 @@
 .md-take { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .md-get { display: flex; align-items: center; gap: 16px; min-height: 56px; }
 .md-get-main { position: relative; display: grid; place-items: center; width: 100%; height: 56px; flex-shrink: 0; border-radius: var(--r-lg); border: 1px solid transparent; font-size: var(--t-5); font-weight: 600; letter-spacing: -0.008em; overflow: hidden; white-space: nowrap; transition: width var(--d-4) var(--e-spring), border-radius var(--d-4) var(--e-spring), background-color var(--d-2), box-shadow var(--d-2), filter var(--d-1), transform var(--d-1) var(--nexus-ease-spring); }
+/* Tagged as glass (buttons.css), its transition is said in full here: the
+   pane recipe keeps background-color out of every button's transition, and
+   its list would take width with it — Download would vanish and a ring
+   appear instead of one button shrinking into the ring and growing back
+   into Open. No background-color here either: the pane arrives whole. */
+html .md-get .md-get-main[data-g] { transition: width var(--d-4) cubic-bezier(0.22, 1.12, 0.36, 1), border-radius var(--d-4) cubic-bezier(0.22, 1.12, 0.36, 1), box-shadow var(--d-2), filter var(--d-1), transform var(--d-1) var(--nexus-ease-spring), opacity var(--d-2), color var(--d-2), border-color var(--d-2) !important; }
 .md-get-main:hover:not(:disabled) { filter: brightness(1.07); }
 .md-get-main:active:not(:disabled) { transform: scale(0.985); }
 .md-get-main:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -145,7 +151,9 @@
 .md-get[data-step='busy'] .md-get-main { width: 56px; border-radius: var(--r-xl); background: transparent; color: var(--text-primary); }
 .md-get[data-step='done'] .md-get-main { width: 172px; }
 .md-get-label { display: inline-flex; align-items: center; gap: 10px; }
-.md-get-label em { font-style: normal; font-weight: 500; font-size: var(--t-4); opacity: 0.86; font-variant-numeric: tabular-nums; }
+/* 0.92, not 0.86: at 0.86 the size words fell under 4.5:1 on the
+   Facebook blue in light appearance, measured on the real pixels. */
+.md-get-label em { font-style: normal; font-weight: 500; font-size: var(--t-4); opacity: 0.92; font-variant-numeric: tabular-nums; }
 .md-get-label em::before { content: ''; display: inline-block; width: 1px; height: 15px; margin-right: 10px; vertical-align: -2px; background: currentColor; opacity: 0.45; }
 .md-get-ring { display: grid; place-items: center; }
 .md-get-side { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; }
@@ -373,6 +381,9 @@ html[data-user-motion-off='true'] .md-engine-bar i { animation: none; }
 html[data-user-motion-off='true'] .md-get-main,
 html[data-user-motion-off='true'] .md-tile-art,
 html[data-user-motion-off='true'] .md-batch-meter b { transition: none; }
+/* Said as strongly as the morph above, or motion-off would still shrink. */
+html[data-user-motion-off='true'] .md-get .md-get-main[data-g] { transition: none !important; }
+html[data-user-motion-off='true'] .md-get-main:active:not(:disabled) { transform: none; }
 
 /* ==========================================================================
    r43 Download Manager: the same parts, for plain files.

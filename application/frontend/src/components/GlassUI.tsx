@@ -689,9 +689,12 @@ export function SegmentedGlassBar<T extends string>({
     return best;
   };
 
-  /** Something is chosen: the piece is there, and the drop of glass around it, too, moving or not. */
+  /** Something is chosen: the piece is there, and the drop of glass around it, too, moving or not.
+   *  Nothing chosen: both go — the drop alone, sized from an unplaced pill,
+   *  sat at the strip's corner as a grey dash. */
   const seen = (yes: boolean) => {
     if (pillRef.current) pillRef.current.style.opacity = yes ? '1' : '0';
+    if (dropRef.current) dropRef.current.style.opacity = yes ? '1' : '0';
     containerRef.current?.toggleAttribute('data-chosen', yes);
   };
 
@@ -837,7 +840,7 @@ export function SegmentedGlassBar<T extends string>({
       places.current.clear();
       // The page behind it changes with the choice, and the strip a little with it: a movement on its way goes on, to where the word is now.
       if (valueRef.current !== null && !s.dragging) snapTo(s.running ? pendingRef.current ?? valueRef.current : valueRef.current, { instant: !s.running });
-      seen(valueRef.current !== null && geomFor(valueRef.current) !== null);
+      seen(valueRef.current !== null && (geomFor(valueRef.current)?.width ?? 0) > 0);
     });
     if (containerRef.current) ro.observe(containerRef.current);
     btnRefs.current.forEach((el) => el && ro.observe(el));
@@ -853,7 +856,7 @@ export function SegmentedGlassBar<T extends string>({
     const s = springRef.current;
     setPendingVal(value);
     if (!s.placed && value !== null) return; // the first place comes from the observer above
-    seen(value !== null && geomFor(value) !== null);
+    seen(value !== null && (geomFor(value)?.width ?? 0) > 0);
     if (s.dragging) {
       s.pendingTarget = value;
       return;
@@ -1274,7 +1277,7 @@ export function SegmentedGlassBar<T extends string>({
         />
         <span className="seg-sheen" aria-hidden="true" />
       </span>
-      {!reduced && <span ref={dropAt} className="seg-drop" aria-hidden="true" />}
+      {!reduced && <span ref={dropAt} className="seg-drop" aria-hidden="true" style={{ opacity: value === null ? 0 : undefined }} />}
       {trailing ? <div role="tablist" aria-label={ariaLabel} className="contents">{tabs}</div> : tabs}
       {trailing}
     </div>

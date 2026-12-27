@@ -11,6 +11,7 @@ Arena, Claude and Google Antigravity work on the same repository with the same r
 | Arena | this file, `ARENA.md` | its own Linux computer | the one its session gives (`arena/…`): never another | `./nexus …` |
 | Claude | `CLAUDE.md`, which includes this file | Linux in the cloud | `./nexus new 1.0.0.XX claude` from `main` | `./nexus …` |
 | Antigravity | this file, `.agents/skills/` | Reison's Windows PC | `./nexus new 1.0.0.XX antigravity` from `main` | `.\nexus.cmd …` in PowerShell |
+| Muse | this file, `.arena/PROGRESS.md` | Reison's Muse computer (Linux) | `./nexus new 1.0.0.XX muse` from `main` (light sparse clone: `blob:none`, old installers/`archive/` out, ≥3 GB free; check no deleted files in `installers/` or `archive/` before any push) | `./nexus …`; CI reports read-only from the `ci-reports` branch; never work around the GitHub `workflows` permission |
 
 - **One AI at a time.** A version belongs to who started it, until `./nexus deliver`. Before starting, read "Chi ci sta lavorando" in `.arena/PROGRESS.md`; if another AI has not delivered yet, stop and ask Reison. Two versions at once stop each other: the second cannot move `main` any more.
 - **The memory is shared.** `.arena/PROGRESS.md` is for all three, not only for Arena.

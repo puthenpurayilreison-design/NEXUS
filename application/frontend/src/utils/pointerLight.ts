@@ -16,8 +16,8 @@
  * dearest thing on the page — fourteen of them made whole pages crawl.
  */
 import { Motor, Spring } from '../island/spring';
-import { bendNow, canLiquid, capsule, liquid, watchBend } from './liquid';
-import { isMotionDisabled } from './motion';
+import { bendNow, bendTired, canLiquid, capsule, liquid, watchBend } from './liquid';
+import { NX_SPRING, isMotionDisabled } from './motion';
 
 let press = { x: 0, y: 0, at: -1e9 };
 
@@ -26,7 +26,10 @@ export function lastPress(): { x: number; y: number } | null {
   return performance.now() - press.at < 900 ? { x: press.x, y: press.y } : null;
 }
 
-const BUTTONS = 'button, [role="button"], a.nx-btn, summary';
+/** Anchors that are buttons in everything but tag — the Open link beside a
+ *  phone message, the drag-to-bookmarks pill — are glass like the rest.
+ *  A plain link in a sentence is not a button and stays a link. */
+const BUTTONS = 'button, [role="button"], a.nx-btn, a.rw-btn, a.dl-bookmark, summary';
 /** These have a glass of their own. The sidebar first: its look, drop and
  *  movement are exactly as they were, and no lens ever bends its rows. */
 const OWN = '.nx-side, .nx-side *, .st-nav *, .liquid-segmented-strip [role="tab"], .liquid-segmented-strip .liquid-active-pill, .nx-light, .nx-island, .is-root *, .nx-player *, .la-full *';
@@ -36,7 +39,7 @@ const DRAWING = '.nx-card, .home-tile, .home-app, .st-theme, .pc-part, .sc-tile,
 const ROW = '.nx-menu-row, .nx-spot-row, .nx-act-open, .md-choice, .md-item, .rw-row, .vt-link, .md-link, .md-have, .home-more, .cl-link, .cl-names button, .ai-list li > button';
 /** Families that are a pane even when they happen to be transparent just now
  *  (a disabled Read, a quiet Read again). Their colour is in buttons.css. */
-const PANE = '.nx-btn:not([data-variant="ghost"]), .md-get-main, .md-read, .md-engine-pill, .md-field-btn:not(.md-field-clear), .md-open, .rw-btn, .hx-pill, .hx-round';
+const PANE = '.nx-btn:not([data-variant="ghost"]), .md-get-main, .md-read, .md-engine-pill, .md-field-btn:not(.md-field-clear), .md-open, .rw-btn, .dl-bookmark, .hx-pill, .hx-round';
 const THIN = '.nx-icon-btn, .nx-btn[data-variant="ghost"], .md-field-clear, .md-more';
 /** Filled buttons that matter, even when nobody registered them: the main
  *  action of a widget bends like a primary does. Registration (`heroGlass`)
@@ -292,7 +295,7 @@ function heroPump(): void {
   // Buttons that left the page for good do not hold a place.
   for (const [el, h] of heroes) if (!el.isConnected && !h.explicit && !h.veto) heroForget(el);
   const root = document.documentElement;
-  const allowed = canLiquid() && bendNow() !== 'off' && root.dataset.nexusTheme !== 'gold'
+  const allowed = canLiquid() && bendNow() !== 'off' && !bendTired() && root.dataset.nexusTheme !== 'gold'
     && !root.hasAttribute('data-film') && !lessTransparency?.matches;
   if (!allowed) {
     for (const el of [...heroLive.keys()]) heroOff(el);
@@ -479,17 +482,25 @@ function hand(): () => void {
   lens.className = 'nx-press';
   lens.setAttribute('aria-hidden', 'true');
   document.body.append(lens);
-  const glass = capsule(lens, { edge: 12, bend: 22 });
+  // The lens only exists while a button is held, so it bends harder than
+  // the resting hero lens: pressed glass gives, and the edge shows it.
+  const glass = capsule(lens, { edge: 12, bend: 34 });
 
-  // ---- the lens on a pressed button
+  // ---- the lens on a pressed button: the button's own glass bending, in
+  // the button's exact shape. It is never bigger than the button and
+  // carries no ring of its own — a lens standing proud of a wide button
+  // read as a second outline nearly touching the card's edge.
   const s = new Spring(1, 0.3, 0.5), dx = new Spring(0, 0.3, 0.55), dy = new Spring(0, 0.3, 0.55);
-  let held: { x: number; y: number; cx: number; cy: number; w: number; h: number } | null = null, fade = 0;
+  // qx/qy follow the button's squash, so lens and button keep one outline
+  // while held and spring back together.
+  const qx = new Spring(1, 0.3, 0.55), qy = new Spring(1, 0.3, 0.55);
+  let held: { x: number; y: number; cx: number; cy: number; w: number; h: number; el: HTMLElement; squash: Animation | null } | null = null, fade = 0;
   const drawLens = () => {
     if (!held) return;
-    const sx = 1 + Math.abs(dx.v) / 90, sy = 1 + Math.abs(dy.v) / 70;
-    lens.style.transform = `translate3d(${(held.cx - held.w / 2 + dx.v).toFixed(2)}px, ${(held.cy - held.h / 2 + dy.v).toFixed(2)}px, 0) scale(${(s.v * sx / Math.sqrt(sy)).toFixed(4)}, ${(s.v * sy / Math.sqrt(sx)).toFixed(4)})`;
+    const lean = 1 + Math.abs(dx.v) / 400;
+    lens.style.transform = `translate3d(${(held.cx - held.w / 2 + dx.v).toFixed(2)}px, ${(held.cy - held.h / 2 + dy.v).toFixed(2)}px, 0) scale(${(s.v * qx.v * lean).toFixed(4)}, ${(s.v * qy.v).toFixed(4)})`;
   };
-  const runLens = new Motor(() => [s, dx, dy], drawLens);
+  const runLens = new Motor(() => [s, dx, dy, qx, qy], drawLens);
   const grab = (e: PointerEvent) => {
     if (e.button !== 0 || isMotionDisabled() || !(e.target instanceof Element)) return;
     const b = e.target.closest<HTMLElement>(BUTTONS);
@@ -497,16 +508,42 @@ function hand(): () => void {
     // In a list of pages the rows touch: a lens there bends the icon at its end, the row beside it and the empty space between two groups.
     if (b.closest('.nx-side, .nx-nav, .st-nav')) return;
     const box = b.getBoundingClientRect();
-    if (box.width > 340 || box.height > 60 || box.width < 18 || box.height < 16) return;
+    // Wide buttons are held too — Download is 507 wide and was left out by
+    // an old size cap, so it never squashed. Only a card-sized button is
+    // not a thing the hand holds. The capsule lens is drawn in three
+    // parts, so width costs it nothing.
+    if (box.width > 920 || box.height > 72 || box.width < 18 || box.height < 16) return;
     const over = document.fullscreenElement ?? document.body;
     if (lens.parentElement !== over) over.append(lens);
-    const W = Math.round(Math.max(box.width, box.height) + 10), H = Math.round(box.height + 8);
-    held = { x: e.clientX, y: e.clientY, cx: box.left + box.width / 2, cy: box.top + box.height / 2, w: W, h: H };
+    // Exact size and corners of the button, every size: the bend belongs
+    // to this piece of glass, not to a halo around it.
+    const W = Math.round(box.width), H = Math.round(box.height);
+    held = { x: e.clientX, y: e.clientY, cx: box.left + box.width / 2, cy: box.top + box.height / 2, w: W, h: H, el: b, squash: null };
     lens.style.width = `${W}px`;
     lens.style.height = `${H}px`;
+    lens.style.borderRadius = `${parseFloat(getComputedStyle(b).borderTopLeftRadius) || 0}px`;
     glass.size(W, H);
+    qx.jump(1); qy.jump(1);
+    // The button itself gives under the finger: a slight squash, wider as
+    // it gets shorter, transform only. A button positioned or turned by
+    // its transform, or mid-entrance, is left to that movement — only the
+    // lens answers. A plain press scale of its own (:active) is taken
+    // over from where it stands, so Download squashes like the rest.
+    const worn = getComputedStyle(b).transform;
+    // matrix(1, 0, 0, 1, 0, 0) is a press scale in its first frame.
+    const plain = worn === 'none' || /^matrix\((?:0\.9\d+|1(?:\.0\d+)?), 0, 0, (?:0\.9\d+|1(?:\.0\d+)?), 0, 0\)$/.test(worn);
+    // A running CSS transition is the button's own :active scale arriving;
+    // the squash takes over from it. An entrance animation is left alone.
+    if (plain && typeof b.animate === 'function' && !b.getAnimations().some((a) => a.playState === 'running' && !(a instanceof CSSTransition))) {
+      const sy = 1 - Math.min(0.055, 3.4 / box.height), sx = 1 + (1 - sy) * 0.35;
+      held.squash = b.animate(
+        [{ transform: worn === 'none' ? 'scale(1, 1)' : worn }, { transform: `scale(${sx.toFixed(4)}, ${sy.toFixed(4)})` }],
+        { duration: 150, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+      );
+      qx.aim(sx); qy.aim(sy);
+    }
     window.clearTimeout(fade);
-    s.jump(0.9); s.aim(1.05); dx.jump(0); dy.jump(0);
+    s.jump(0.97); s.aim(1); dx.jump(0); dy.jump(0);
     lens.setAttribute('data-on', '');
     drawLens();
     runLens.wake();
@@ -521,14 +558,32 @@ function hand(): () => void {
   };
   function release(): void {
     if (!held || !lens.hasAttribute('data-on')) return;
-    s.aim(1); dx.aim(0); dy.aim(0);
+    s.aim(1); dx.aim(0); dy.aim(0); qx.aim(1); qy.aim(1);
     runLens.wake();
+    // The squash springs back soft, from wherever it had got to — a quick
+    // click released mid-squash does not jump. The spring overshoots a
+    // hair past rest, as held glass does when let go.
+    if (held.squash && held.el.isConnected) {
+      const el = held.el, from = getComputedStyle(el).transform;
+      held.squash.cancel();
+      const back = el.animate(
+        [{ transform: from === 'none' ? 'scale(1, 1)' : from }, { transform: 'scale(1, 1)' }],
+        { duration: 460, easing: NX_SPRING },
+      );
+      back.onfinish = () => back.cancel();
+    }
+    held.squash = null;
     // A quick click is seen, too.
     fade = window.setTimeout(() => lens.removeAttribute('data-on'), Math.max(0, 130 - (performance.now() - press.at)));
   }
 
+  // Only the window losing focus lets go: a field losing focus to the
+  // pressed button blur-bubbles to the window too, and that released the
+  // lens and the squash in the same frame the finger landed (Download
+  // after typing a link never squashed).
+  const blur = (e: Event): void => { if (e.target === window) release(); };
   const passive = { passive: true, capture: true };
-  const all: [string, (e: never) => void][] = [['pointermove', pull], ['pointerdown', grab], ['pointerup', release], ['pointercancel', release], ['scroll', release], ['blur', release]];
+  const all: [string, (e: never) => void][] = [['pointermove', pull], ['pointerdown', grab], ['pointerup', release], ['pointercancel', release], ['scroll', release], ['blur', blur]];
   for (const [k, f] of all) window.addEventListener(k, f as EventListener, passive);
   return () => {
     for (const [k, f] of all) window.removeEventListener(k, f as EventListener, true);

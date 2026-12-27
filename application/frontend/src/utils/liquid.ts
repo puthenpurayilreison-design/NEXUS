@@ -18,6 +18,48 @@ const glassy = (): boolean => document.documentElement.dataset.glassTheme === 't
 const panes = new Set<() => void>();
 let theme: MutationObserver | null = null;
 
+/**
+ * A computer that cannot bend the glass and stay smooth keeps the plain
+ * pane: the bend rests for the session, as the cards already did, but for
+ * every lens — a software renderer painting a 244x780 displacement
+ * backdrop made Settings answer clicks in seconds, longtasks of 9-19s,
+ * while the same page with the bend off clicked in under two. The first
+ * seconds after the first lens are watched (the app arriving is given its
+ * grace); sustained frames slower than ~18 a second rest the glass.
+ * Choosing a bend in Settings afterwards is the user's word and wins.
+ */
+let tired = false;
+let watched = false;
+const resters = new Set<() => void>();
+export const bendTired = (): boolean => tired;
+function restGlass(): void {
+  if (tired) return;
+  tired = true;
+  resters.forEach((f) => f());
+  told.forEach((f) => f());
+  look();
+}
+function watchFrames(): void {
+  if (watched || tired || chosen === 'off' || typeof requestAnimationFrame === 'undefined') return;
+  watched = true;
+  const gaps: number[] = [];
+  let last = 0;
+  const start = performance.now();
+  const step = (now: number): void => {
+    if (tired) return;
+    if (last) gaps.push(now - last);
+    last = now;
+    const elapsed = now - start;
+    if (elapsed >= 1800) {
+      const recent = gaps.slice(-12);
+      const med = recent.length ? [...recent].sort((a, b) => a - b)[recent.length >> 1] : 0;
+      if ((recent.length >= 12 && med > 55) || (elapsed > 3600 && gaps.length < 40)) return restGlass();
+    }
+    if (elapsed < 5200) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 let home: SVGSVGElement | null = null;
 let count = 0;
 
@@ -39,7 +81,7 @@ function lensOf(w: number, h: number, r: number, edge: number): string {
  * shows what lies further inside. Only the border is worked out. Large panes at half the size: the bend is soft.
  */
 function lens(width: number, height: number, radius: number, border: number, raw = false): string | HTMLCanvasElement {
-  const by = width * height > 90_000 ? 0.5 : 1, w = Math.max(2, Math.round(width * by)), h = Math.max(2, Math.round(height * by)), r = radius * by, edge = border * by;
+  const area = width * height, by = area > 160_000 ? 0.34 : area > 36_000 ? 0.5 : 1, w = Math.max(2, Math.round(width * by)), h = Math.max(2, Math.round(height * by)), r = radius * by, edge = border * by;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -162,7 +204,7 @@ export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number
   };
   const make = (): void => {
     if (!o.always && !glassy()) return;
-    if (chosen === 'off') return plain();
+    if (chosen === 'off' || tired) return plain();
     const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
     // Large panes would cost more than they show.
     window.clearTimeout(wait);
@@ -193,6 +235,8 @@ export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number
     ro.observe(el);
   };
   panes.add(again);
+  resters.add(plain);
+  watchFrames();
   if (!theme) {
     let was = glassy();
     theme = new MutationObserver(() => {
@@ -204,6 +248,7 @@ export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number
   }
   return () => {
     panes.delete(again);
+    resters.delete(plain);
     window.clearTimeout(wait);
     ro.disconnect();
     plain();
@@ -238,8 +283,11 @@ export function capsule(el: HTMLElement, o: { edge?: number; bend?: number } = {
   f.id = `nx-liquid-${(count += 1)}`;
   for (const [k, v] of Object.entries({ x: 0, y: 0, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, String(v));
   let high = 0, wide = 0, how = '', cap = 0;
+  const plain = (): void => { high = 0; wide = 0; how = ''; el.style.removeProperty('--liquid'); };
+  resters.add(plain);
+  watchFrames();
   const size = (w: number, h: number): void => {
-    if (chosen === 'off') return void el.style.removeProperty('--liquid');
+    if (chosen === 'off' || tired) return plain();
     if (h < 14 || h > 120) return;
     if (h !== high || how !== chosen) {
       const edge = Math.min(Math.round(o.edge ?? 11), Math.floor(h / 2));
@@ -264,7 +312,7 @@ export function capsule(el: HTMLElement, o: { edge?: number; bend?: number } = {
     f.children[0].setAttribute('width', String(n - cap * 2 + 2));
     f.children[2].setAttribute('x', String(n - cap));
   };
-  return { size, stop: () => { f.remove(); el.style.removeProperty('--liquid'); } };
+  return { size, stop: () => { resters.delete(plain); f.remove(); el.style.removeProperty('--liquid'); } };
 }
 
 /** For a `ref`: glass while the element is on the page. */
@@ -275,7 +323,7 @@ export const liquidRef = (o?: Parameters<typeof liquid>[1]) => (el: HTMLElement 
 /** Every card that lies on the background, not the ones on another card: those have nothing behind them to bend. */
 const CARDS = '.nx-card, .md-stage, .nexus-card-standard, .hw-tile:not([data-full], [data-skin="bare"], [data-skin="color"]) .hw-card';
 const cards = new Map<HTMLElement, () => void>();
-let tired = false, main: HTMLElement | null = null;
+let main: HTMLElement | null = null;
 const wanted = (): boolean => able() && glassy() && chosen !== 'off' && !tired && document.documentElement.hasAttribute('data-wall');
 
 /**
@@ -343,9 +391,7 @@ export function bendCards(page: HTMLElement | null): () => void {
       const mid = gaps.sort((x, y) => x - y)[12];
       poor = mid > 24 ? poor + 1 : 0;
       if (poor < 3) return;
-      tired = true;
-      look();
-      told.forEach((f) => f());
+      restGlass();
     };
     requestAnimationFrame(step);
   }, 4000);

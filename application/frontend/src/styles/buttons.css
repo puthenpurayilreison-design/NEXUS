@@ -58,6 +58,10 @@
   --g-tint: var(--nexus-accent); --g-fill: 30%; --g-floor-p: 88%; --g-edge-f: 0.746; }
 .dc-where button[aria-pressed='true'] { --g-tint: #ffffff; --g-fill: 84%; --g-floor: #ffffff; --g-edge-f: 0.746; }
 .nx-search { --g-tint: var(--glass-input); --g-fill: 58%; }
+/* The drag-to-bookmarks pill is an anchor wearing the checked colour with
+   dark words: the same pane, over a white floor so the sky stays bright
+   enough for those words (a dark floor would grey it under them). */
+.dl-bookmark { --g-tint: var(--control-checked-bg); --g-fill: 84%; --g-floor: #ffffff; --g-edge-f: 0.746; }
 /* Media Downloader, the quiet pieces around the coloured one. */
 :is(.md-engine-pill, .md-field-btn, .md-more, .md-open, .md-langs button:not([aria-pressed='true'])) {
   --g-tint: var(--g-neutral); --g-fill: 58%; }
@@ -80,6 +84,17 @@ html [data-g='full'][data-g][data-g]:not(.nx-side *) {
     var(--g-tint-s) calc((var(--g-fill, var(--g-fill-auto, 76%)) + var(--g-boost, 0%)) * var(--g-edge-f, 0.746)),
     color-mix(in srgb, var(--g-floor, var(--g-floor-auto, var(--solid-card-bg))) calc(var(--g-floor-p, var(--g-floor-p-auto, 55%)) * var(--g-edge-f, 0.746)), transparent)) !important;
   background-image:
+    /* Two lights caught on the side edges, when a button brings them
+       (--g-split-a/b, TikTok cyan/pink): strong at the rim, gone before
+       the middle, so the words keep the plain body under them. Unset,
+       this layer is transparent and costs nothing. */
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--g-split-a, transparent) 42%, transparent) 0%,
+      color-mix(in srgb, var(--g-split-a, transparent) 16%, transparent) 12%,
+      transparent 30%,
+      transparent 70%,
+      color-mix(in srgb, var(--g-split-b, transparent) 16%, transparent) 88%,
+      color-mix(in srgb, var(--g-split-b, transparent) 42%, transparent) 100%),
     radial-gradient(ellipse 95% 170% at 50% 50%,
       color-mix(in srgb,
         var(--g-tint-s) calc((var(--g-fill, var(--g-fill-auto, 76%)) + var(--g-boost, 0%)) * (1 - var(--g-edge-f, 0.746))),
@@ -102,6 +117,8 @@ html [data-g='full'][data-g][data-g]:not(.nx-side *) {
     inset 0 0 0 0.75px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 48%, var(--g-edge-mix)),
     inset 0 13px 15px -13px rgba(255, 255, 255, 0.5),
     inset 0 -13px 15px -13px rgba(0, 0, 0, 0.42),
+    inset 16px 0 20px -16px color-mix(in srgb, var(--g-split-a, transparent) 80%, transparent),
+    inset -16px 0 20px -16px color-mix(in srgb, var(--g-split-b, transparent) 80%, transparent),
     0 7px 16px -9px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 52%, rgba(0, 4, 20, 0.72)) !important;
 }
 [data-theme='light'] [data-g='full'][data-g][data-g]:not(.nx-side *) {
@@ -113,11 +130,16 @@ html [data-g='full'][data-g][data-g]:not(.nx-side *) {
     inset 0 0 0 0.75px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 40%, rgba(24, 48, 96, 0.22)),
     inset 0 13px 15px -13px rgba(255, 255, 255, 0.75),
     inset 0 -13px 15px -13px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 34%, transparent),
+    inset 16px 0 20px -16px color-mix(in srgb, var(--g-split-a, transparent) 80%, transparent),
+    inset -16px 0 20px -16px color-mix(in srgb, var(--g-split-b, transparent) 80%, transparent),
     0 6px 14px -8px color-mix(in srgb, var(--g-tint, var(--g-tint-auto, var(--g-neutral))) 40%, rgba(20, 40, 84, 0.5)) !important;
 }
 /* Gold: no bend, no blur, no see-through edge; the rim is the polished edge. */
 [data-nexus-theme='gold'] [data-g='full'][data-g][data-g]:not(.nx-side *) {
   --g-edge-f: 1 !important;
+  /* Polished metal carries no split lights and no rim colour of its own:
+     the gold rim below is the whole edge, also on the white X button. */
+  --g-split-a: transparent !important; --g-split-b: transparent !important;
   --g-tint-s: var(--g-tint, var(--g-tint-auto, var(--g-neutral))) !important;
   box-shadow:
     inset 0 1px 0.5px color-mix(in srgb, #fff 40%, var(--g-edge-mix)),
@@ -149,6 +171,11 @@ html [data-g='full'][data-g][data-g][data-g]:disabled:not(.nx-side *), html [dat
 html [data-g='full']:not(.nx-side *), html [data-g='thin']:not(.nx-side *) {
   transition-property: transform, opacity, color, border-color, box-shadow, filter !important;
 }
+/* One button's width is its life: Download shrinks into the ring and grows
+   back into Open — media.css says that transition in full, more strongly
+   than the list above, or the morph is a jump and the button vanishes. */
+[data-nexus-theme='gold'][data-theme='dark'] [data-g='full'][data-g][data-g] { --g-edge-mix: rgba(236, 204, 130, 0.55) !important; }
+[data-nexus-theme='gold'][data-theme='light'] [data-g='full'][data-g][data-g] { --g-edge-mix: rgba(190, 150, 70, 0.55) !important; }
 /* The hero lens: the edge really bends what is behind the button. At most
    four on screen at once, lightly (pointerLight), never in Gold, never with
    the bend off or transparency reduced, never under an opaque modal, and
@@ -220,9 +247,12 @@ html .nx-nav-pill.nx-nav-pill { border-radius: 999px; box-shadow: var(--g-rim); 
 .nx-switch { box-shadow: inset 0 1px 2px rgba(0, 4, 20, 0.28), inset 0 0 0 0.75px color-mix(in srgb, currentColor 10%, var(--g-edge-mix)); }
 .nx-switch span { box-shadow: inset 0 1px 0.5px #fff, inset 0 -1px 1px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.35); }
 
-/* The lens that holds a pressed button. */
-.nx-press { position: fixed; left: 0; top: 0; z-index: 2147482001; opacity: 0; pointer-events: none; will-change: transform; border-radius: 999px; transition: opacity 260ms ease; backdrop-filter: var(--liquid, none); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -1px 1px rgba(255, 255, 255, 0.26), inset 0 0 0 0.75px rgba(255, 255, 255, 0.3), 0 8px 18px -8px rgba(0, 6, 24, 0.5); }
-[data-theme='light'] .nx-press { box-shadow: inset 0 1px 1px #fff, inset 0 -1px 1px rgba(255, 255, 255, 0.8), inset 0 0 0 0.75px rgba(24, 48, 96, 0.2), 0 8px 18px -8px rgba(20, 40, 84, 0.45); }
+/* The lens that holds a pressed button: the button's own glass bending,
+   in its exact shape (pointerLight sizes it). No ring and no outer
+   shadow — those drew a second outline around wide buttons. Only the
+   light on the top and bottom bevel, inside the one outline. */
+.nx-press { position: fixed; left: 0; top: 0; z-index: 2147482001; opacity: 0; pointer-events: none; will-change: transform; border-radius: 999px; transition: opacity 260ms ease; backdrop-filter: var(--liquid, none); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -1px 1px rgba(255, 255, 255, 0.2); }
+[data-theme='light'] .nx-press { box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.8), inset 0 -1px 1px rgba(255, 255, 255, 0.55); }
 .nx-press[data-on] { opacity: 1; transition-duration: 40ms; }
-[data-nexus-theme='gold'] .nx-press { backdrop-filter: none; background: color-mix(in srgb, var(--nexus-accent) 16%, transparent); box-shadow: inset 0 0 0 1.25px var(--nexus-accent); }
+[data-nexus-theme='gold'] .nx-press { backdrop-filter: none; background: color-mix(in srgb, var(--nexus-accent) 16%, transparent); box-shadow: inset 0 1px 1px color-mix(in srgb, var(--nexus-accent) 55%, transparent); }
 html[data-user-motion-off='true'] .nx-press { display: none; }

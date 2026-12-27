@@ -67,11 +67,15 @@ export function track(entries: MediaHistoryEntry[]): Tracked {
   return none;
 }
 
+// The words change inside a pane that never leaves: the button shrinks
+// into the ring and grows back into Open (width in media.css), so the
+// label only softens and settles — it must not vanish and reappear, or
+// the morph reads as one button dying and another being born.
 const swap = {
-  initial: { opacity: 0, scale: 0.86 },
+  initial: { opacity: 0, scale: 0.92 },
   animate: { opacity: 1, scale: 1 },
-  exit: { opacity: 0, scale: 0.86 },
-  transition: { duration: 0.18 },
+  exit: { opacity: 0, scale: 0.92, transition: { duration: 0.12 } },
+  transition: { duration: 0.22, delay: 0.05 },
 };
 
 /**

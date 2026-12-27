@@ -4,29 +4,36 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.80 (attuale)
+## 1.0.0.80 (in preparazione, non ancora uscita)
 
-Ogni bottone è di vetro liquido del suo colore, e i crediti scorrono come un solo movimento di telecamera.
+Bottoni di vetro colorato e crediti come un solo movimento di telecamera. Questa voce distingue **ordinato**, **fatto** e **provato**: la versione non è ancora uscita e le prove complete su GitHub non sono ancora verdi.
 
-### Bottoni di vetro colorato
+### Bottoni di vetro colorato — provato finora
 
-- **Ogni bottone è una lastra spessa di vetro del suo colore:** traslucida, con il bordo chiaro smussato, la luce sopra e la profondità sotto. Il rosso di YouTube resta rosso, il rosa di Instagram resta rosa, X resta bianco con le parole scure: cambia il materiale, non il colore.
-- **Il bottone di download di ogni sito** è di quel vetro in ogni stato: pronto, mentre scarica (anello di stop), finito (Open), fallito (Try again) e disattivato. Lo stesso per Read, Paste, la X che cancella il link, Engine ready e l'icona che apre il link.
-- **Tutti gli altri bottoni** (principali, colorati, secondari, di pericolo, fantasma, solo icona) nelle pagine, nelle schede, nei menu, nelle finestre, nei widget di Home, in Settings, Vault, Player e Dynamic Island usano la stessa ricetta. Quelli grandi in vista piegano davvero quello che c'è dietro al bordo; i piccoli e quelli ripetuti hanno lo stesso aspetto disegnato, perché centinaia di lenti vere costerebbero la pagina.
-- **La barra laterale non è cambiata:** stesso aspetto, stessa goccia, stesso movimento, nessuna lente sulle righe. E la luce che seguiva il mouse non è tornata.
-- **Temi:** in Gold niente sfocatura e niente piega, solo il bordo dorato lucido sul colore del bottone; con «meno trasparenza» i bottoni diventano pieni. La forza della piega (forte, morbida, spenta) si rispetta.
-- **Media Downloader:** sulla barra Video / Audio / Cover restava un contorno arancione intorno a Video anche scegliendo Audio con il mouse. Era l'anello del fuoco da tastiera rimasto acceso dopo il trascinamento: ora con il mouse sparisce, con la tastiera si vede ancora.
+- **Vetro al 78%, scelto da Reison** tra le foto reali al 60%, 70% e 78%: trasparenza soprattutto vicino ai bordi (al bordo il colore copre il 78%), centro sotto la scritta più pieno (85,1%), bordo che piega quello che passa dietro, niente fondo quasi marrone. Per tenere il rosso YouTube rosso anche su sfondi blu/viola si alza la saturazione di ciò che passa dietro, non l'opacità.
+- **Foto reali dell'app vera** (Media Downloader, tema Glassmorphism chiaro e scuro, sfondo dell'utente): YouTube, TikTok, Instagram, Facebook e X. I dati del link nelle foto sono inventati dalla demo, perché la demo non legge link veri; app, componenti, CSS e browser sono quelli veri. Nelle foto il rosso di YouTube resta rosso (al centro, su bianco, `rgb(188, 11, 44)`), non rosa e non bordeaux, e il basso non è marrone.
+- **Contrasto della scritta misurato** dal colore calcolato al centro del bottone, nel caso peggiore su bianco: YouTube 6,53:1, TikTok 12,18:1, Instagram 6,64:1, Facebook 5,66:1, X scuro (bianco, scritta scura) 12,83:1 su nero e 18,27:1 su bianco, X chiaro 12,18:1. È una misura sul colore calcolato, non ancora sui pixel veri con velo e trasparenza della scritta: quella rimisura è ancora da fare, e Facebook è il margine più sottile.
+- **Sottoinsieme fedele della prova `hand` nella demo:** 372 bottoni su 19 pagine, `bad=0` (88 pieni, 174 sottili, 57 solo bordo, 53 senza vetro), barra laterale intoccata, 17 bottoni in vista con la lente vera, piega spenta rispettata, colore nuovo `#345` e rosso `#D9262B` diventati vetro del loro colore: 6 controlli ok, 0 falliti. La prova `hand` intera non gira nella demo (vuole il motore vero: `vault_initialize` risponde che è la demo con dati inventati), quindi **non è ancora provata per intero**.
+- **Cursori (`sliders`, Gold chiaro, Settings):** 8 barre e 1 cursore provati nella demo, **81 ok, 0 falliti**, senza il blocco che c'era su GitHub. Da confermare ancora su GitHub.
+- **Barra laterale e luce del mouse:** nessuna lente sulle righe della barra laterale e nessuna luce che segue il mouse, verificato nel codice e nel sottoinsieme `hand` qui sopra.
 
-### Crediti
+### Bottoni — fatto, non ancora provato o non ancora approvato
 
-- **Da una parte all'altra è un solo movimento:** le parole che vanno via e quelle che arrivano si sovrappongono nella stessa direzione della telecamera, senza buco, senza salto e senza attesa. Telecamera, parole, sfondo e luce si muovono insieme.
-- **Premere in mezzo a un passaggio** (frecce, clic, pausa e ripresa, pressioni veloci) continua da dove le cose sono adesso: niente ritorno indietro, niente ripartenza. Anche aprire e chiudere è morbido allo stesso modo.
-- Stesse scene, stessi testi, stessi nomi, stessi colori e stessa lunghezza. Con il movimento spento tutto sta fermo; senza 3D e in Gold le immagini ferme si dissolvono nello stesso tempo del volo.
+- La piega vera di quello che sta dietro ce l'hanno solo i bottoni grandi in vista (al massimo 4 insieme); gli altri hanno lo stesso aspetto disegnato. Che **ogni** bottone abbia la piega vera **non è vero così com'è e non è provato**: è un punto aperto.
+- X in tema chiaro nelle foto è ancora nero con scritta bianca e TikTok è ancora una pillola nera senza i suoi colori ciano/rosa: ordinato di correggerli (X bianco con scritta scura in entrambi i temi), **non ancora fatto né provato** in questa voce.
+- Il bottone Download largo (507×56) non ha ancora la lente che si schiaccia premendo, e il passaggio Download → anello → Open non è ancora provato in foto.
+- In Gold niente piega e niente trasparenza al bordo, solo bordo lucido; con «meno trasparenza» i bottoni diventano pieni: verificato nel codice, non ancora in foto di tutti i temi.
+- **Media Downloader:** il contorno arancione che restava intorno a Video scegliendo Audio con il mouse è stato tolto nel codice (anello da tastiera tenuto); in foto **non è ancora provato**.
 
-### Prove
+### Crediti — fatto, non ancora provato
 
-- Nuova prova: ogni bottone visibile di ogni pagina ha il vetro, con l'elenco esplicito delle eccezioni, e la barra laterale è identica a prima.
-- Crediti provati fotogramma per fotogramma in avanti, indietro e interrotti a metà.
+- **Ordinato e fatto nel codice:** da una parte all'altra un solo movimento di telecamera, parole che vanno e vengono sovrapposte nella stessa direzione, premere in mezzo a un passaggio (frecce, clic, pausa, pressioni veloci) continua da dove le cose sono. Correzioni fatte: la telecamera gira intorno alla stella invece di sfiorarla (nella simulazione matematica la distanza minima passa da 5,4 a 9,4), e la deriva finale non è più un'animazione infinita ma una transizione finita che torna a riposo.
+- **Non ancora provato:** i crediti **non sono ancora stati provati nel browser né su GitHub** (`credits`, `credits_film`, `credits_life`, `credits_stills` da confermare), e non ci sono ancora foto o video del volo. Finché quelle prove non passano, questa parte non va detta funzionante.
+
+### Prove — stato onesto
+
+- Provati qui: foto reali dei 5 Download chiaro/scuro, sottoinsieme `hand` (372 bottoni, `bad=0`), `sliders` Gold chiaro (81 ok), contrasto misurato come sopra, tipi TypeScript a posto.
+- **Non ancora verdi:** le prove complete su GitHub (suite 1/2/3 erano rosse sul commit precedente) e i crediti nel browser. Nessuna prova è stata tolta, saltata o ammorbidita per farla passare.
 
 ## 1.0.0.79
 

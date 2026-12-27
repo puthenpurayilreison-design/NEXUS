@@ -30,15 +30,23 @@ export interface PlatformStageTheme {
  * over a dark floor, so the white words keep their contrast (every site
  * colour reads at 4.9:1 or better solid, and the floor only darkens it).
  */
-export function buttonLook(t: PlatformStageTheme | null, light: boolean): React.CSSProperties {
+export function buttonLook(t: PlatformStageTheme | null, _light: boolean): React.CSSProperties {
   // --g-edge-f 0.746: the edge keeps 78% opacity, the middle under the words
   // stays fuller (styles/buttons.css). 78% chosen by Reison, 2026-12-27.
-  const glass = (tint: string, color: string, floor: string) =>
-    ({ '--g-tint': tint, '--g-tint-2': tint, '--g-fill': '84%', '--g-floor': floor, '--g-edge-f': 0.746, color }) as React.CSSProperties;
+  const glass = (tint: string, color: string, floor: string, extra: Record<string, string> = {}) =>
+    ({ '--g-tint': tint, '--g-tint-2': tint, '--g-fill': '84%', '--g-floor': floor, '--g-edge-f': 0.746, color, ...extra }) as React.CSSProperties;
   if (!t) return glass('var(--cta-fill, var(--nexus-royal))', 'var(--cta-text, #FFFFFF)', 'var(--cta-floor, #020617)');
-  // X is white on dark, and white on white is not a button: a white pane,
-  // dark words, a white floor so a dark page cannot grey it.
-  if (t.id === 'x' && !light) return glass('#F2F4F7', '#0B0D13', '#FFFFFF');
+  // X is a white button with dark words on both appearances, as Reison
+  // ordered: a white pane over a white floor, so neither a dark page greys
+  // it nor a light page swallows it — the rim is drawn in a neutral grey
+  // (--g-edge-mix) so the edge still reads on white, and the depth at the
+  // bottom is kept faint (--g-bot), never a grey-blue plastic band.
+  if (t.id === 'x') return glass('#F7F8FA', '#0B0D13', '#FFFFFF', { '--g-edge-mix': 'rgba(52, 58, 68, 0.42)', '--g-bot': '5%' });
+  // TikTok keeps its near-black body, but the glass carries its two lights:
+  // cyan caught on the left edge, pink on the right (--g-split-a/b in
+  // styles/buttons.css), gone by the middle so the white words sit on the
+  // dark body alone and keep their contrast.
+  if (t.id === 'tiktok') return glass(t.button, '#FFFFFF', '#020617', { '--g-split-a': '#25F4EE', '--g-split-b': '#FE2C55' });
   return glass(t.button, '#FFFFFF', '#020617');
 }
 
