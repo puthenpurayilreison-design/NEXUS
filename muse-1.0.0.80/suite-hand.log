@@ -1,0 +1,36 @@
+# Every button
+  FAIL 254 buttons on 19 pages, each one is glass {"full":60,"thin":108,"none":11,"rim":75}, sidebar untouched home: opaque thin nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:pointer-events-none px-4 py-2 text-sm rounded-xl gap-2 bg-transparent glass-hover text-[var(--text-secondary)] hover:text-[var(--text-primary)]  oklab(0 0 0 / 0) | home: opaque full nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:pointer-events-none px-4 py-2 text-sm rounded-xl gap-2 nexus-card-standard nexus-card-standard-interactive text-[var(--text-primary)] font-medium  oklab(0.984146 -0.00124145 -0.00314122 / 0.1) | home: opaque thin nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:pointer-events-none px-4 py-2 text-sm rounded-xl gap-2 bg-transparent glass-hover text-[var(--text-secondary)] hover:text-[var(--text-primary)]  oklab(0 0 0 / 0) | home: opaque full nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:pointer-events-none px-4 py-2 text-sm rounded-xl gap-2 nexus-card-standard nexus-card-standard-interactive text-[var(--text-primary)] font-medium  oklab(0.984146 -0.00124145 -0.00314122 / 0.1) | home: opaque full hx-pill oklab(0.869196 -0.0135823 -0.0631388 / 0.14902) | home: opaque full nx-btn relative overflow-hidden inline-flex items-center justify-center transition-colors duration-150 select-none disabled:pointer-events-none px-4 py-2 text-sm rounded-xl gap-2 liquid-cta-tinted font-medium  oklab(0.753499 -0.0842682 -0.11049 / 0.160784) | ai: opaque thin  oklab(0 0 0 / 0) | ai: opaque thin  oklab(0 0 0 / 0)
+  ok   hero buttons bend their edge (10 seen) 
+  ok   media: Read, Paste, clear, More and Engine ready are glass 
+  ok   a drag across the strip leaves no ring on the old word 
+  ok   the keyboard keeps its ring on the strip 
+  FAIL a hero button really bends no-hero
+  ok   bend off: no lens anywhere 
+  FAIL and so is one that nobody told about 
+  FAIL a red button stays red glass, words readable over white {"g":"full","tint":"rgb(217 38 43)","a":1,"ratio":4.926718994690234}
+# The light
+  ok   no light follows the hand 
+  ok   pressed, a lens holds it 
+  ok   and lets it go 
+  ok   the click arrives, once 
+  ok   a button that goes away leaves no lens behind 
+  ok   to cleaner: straight, whole, never past its row 
+  ok   to media: straight, whole, never past its row 
+  ok   to settings: straight, whole, never past its row 
+  ok   to home: straight, whole, never past its row 
+# Living Art
+  ok   it does not light up under the hand: 33.4 to 33.8 of 255 
+# The password
+  ok   a bead for every character 
+  ok   and nothing says which 
+  ok   the dial has a light for each 
+  ok   one is taken back 
+  ok   the caret in the middle: the field shows its own dots 
+  ok   at the end the beads are back 
+  ok   a wrong one is told 
+  ok   the beads are gone 
+  ok   they fell 
+  ok   the dial turns around its middle 
+  ok   the right one opens it 
+  ok   no errors 
+27 ok, 4 failed
