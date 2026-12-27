@@ -1,0 +1,101 @@
+Process completed with exit code 1.
+=== E2E SUMMARY ===
+send_more: PASS (53 ok, 0 failed) in 65 s
+share_page: PASS (70 ok, 0 failed) in 5 s
+count: PASS (42 ok, 0 failed) in 340 s
+widgets: PASS (86 ok, 0 failed) in 338 s
+hand: attempts=2
+hand: CRASH exit=1 in 186 s
+menu: PASS (4 ok, 0 failed) in 14 s
+pages: PASS (57 ok, 0 failed) in 159 s
+phone: PASS (24 ok, 0 failed) in 15 s
+copies: PASS (29 ok, 0 failed) in 47 s
+smooth: PASS (30 ok, 0 failed) in 169 s
+looks: PASS (264 ok, 0 failed) in 661 s
+vault_codes: PASS (35 ok, 0 failed) in 44 s
+clean_real: PASS (29 ok, 0 failed) in 79 s
+--- the end of hand ---
+  ok   no light follows the hand 
+  ok   pressed, a lens holds it 
+  ok   and lets it go 
+  ok   the click arrives, once 
+  ok   a button that goes away leaves no lens behind 
+  ok   to cleaner: straight, whole, never past its row 
+  FAIL to media: straight, whole, never past its row {"off":[],"lens":0,"y":264,"end":[21,286.67816162109375,222,32]}
+  FAIL to settings: straight, whole, never past its row {"off":[],"lens":0,"y":621,"end":[21,613.58349609375,222,32]}
+  FAIL to home: straight, whole, never past its row {"off":[],"lens":0,"y":67,"end":[21,621,222,32]}
+# Living Art
+  ok   it does not light up under the hand: 33.5 to 33.8 of 255 
+# The password
+  ok   a bead for every character 
+  ok   and nothing says which 
+  ok   the dial has a light for each 
+  ok   one is taken back 
+  ok   the caret in the middle: the field shows its own dots 
+  ok   at the end the beads are back 
+  ok   a wrong one is told 
+  ok   the beads are gone 
+  ok   they fell 
+  ok   the dial turns around its middle 
+  ok   the right one opens it 
+  ok   no errors 
+21 ok, 3 failed
+!!   FAIL to media: straight, whole, never past its row {"off":[],"lens":0,"y":264,"end":[21,286.67816162109375,222,32]}
+!!   FAIL to settings: straight, whole, never past its row {"off":[],"lens":0,"y":621,"end":[21,613.58349609375,222,32]}
+!!   FAIL to home: straight, whole, never past its row {"off":[],"lens":0,"y":67,"end":[21,621,222,32]}
+  ok   the one before can still be found 
+  ok   saved 
+# Nothing of it stays
+  ok   a closed vault gives no codes 
+  ok   and nothing of it is readable in the data files 
+  ok   nothing wrong in the console 
+35 ok, 0 failed
+=== suite: clean_real (timeout 900s) ===
+  ok three clean-ups listed
+  ok a single file comes back
+  ok the bin is empty
+  ok the list says what is gone
+  ok deleted for good and free at once
+  ok nothing of it lies in the bin
+  ok documents are untouched
+  ok looking again finds nothing of it
+
+29 ok, 0 failed
+=== E2E SUMMARY ===
+send_more: PASS (53 ok, 0 failed) in 65 s
+share_page: PASS (70 ok, 0 failed) in 5 s
+count: PASS (42 ok, 0 failed) in 340 s
+widgets: PASS (86 ok, 0 failed) in 338 s
+hand: attempts=2
+hand: CRASH exit=1 in 186 s
+menu: PASS (4 ok, 0 failed) in 14 s
+pages: PASS (57 ok, 0 failed) in 159 s
+phone: PASS (24 ok, 0 failed) in 15 s
+copies: PASS (29 ok, 0 failed) in 47 s
+smooth: PASS (30 ok, 0 failed) in 169 s
+looks: PASS (264 ok, 0 failed) in 661 s
+vault_codes: PASS (35 ok, 0 failed) in 44 s
+clean_real: PASS (29 ok, 0 failed) in 79 s
+--- the end of hand ---
+  ok   no light follows the hand 
+  ok   pressed, a lens holds it 
+  ok   and lets it go 
+  ok   the click arrives, once 
+  ok   a button that goes away leaves no lens behind 
+  ok   to cleaner: straight, whole, never past its row 
+  FAIL to media: straight, whole, never past its row {"off":[],"lens":0,"y":264,"end":[21,286.67816162109375,222,32]}
+  FAIL to settings: straight, whole, never past its row {"off":[],"lens":0,"y":621,"end":[21,613.58349609375,222,32]}
+  FAIL to home: straight, whole, never past its row {"off":[],"lens":0,"y":67,"end":[21,621,222,32]}
+# Living Art
+  ok   it does not light up under the hand: 33.5 to 33.8 of 255 
+# The password
+  ok   a bead for every character 
+  ok   and nothing says which 
+  ok   the dial has a light for each 
+  ok   one is taken back 
+  ok   the caret in the middle: the field shows its own dots 
+  ok   at the end the beads are back 
+  ok   a wrong one is told 
+  ok   the beads are gone 
+  ok   they fell 
+  ok   the dial turns around its 
