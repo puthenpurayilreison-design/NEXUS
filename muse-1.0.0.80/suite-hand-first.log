@@ -1,0 +1,55 @@
+# Every button
+  home: 19 buttons (stable after 5771 ms, readings 25,25,19,19)
+  ai: 17 buttons (stable after 2603 ms, readings 5,15,17,17)
+  analyzer: 16 buttons (stable after 2825 ms, readings 5,6,6)
+  count: 16 buttons (stable after 1414 ms, readings 5,16,16)
+  media: 14 buttons (stable after 1859 ms, readings 5,14,14)
+  transfers: 11 buttons (stable after 2359 ms, readings 5,11,11)
+  converter: 11 buttons (stable after 1922 ms, readings 5,11,11)
+  compressor: 12 buttons (stable after 2269 ms, readings 5,5,12,12)
+  images-pdf: 5 buttons (stable after 1474 ms, readings 5,5)
+  security: 7 buttons (stable after 1379 ms, readings 5,5,7,7)
+  imgworkshop: 6 buttons (stable after 1625 ms, readings 5,6,6)
+  vault: 7 buttons (stable after 1866 ms, readings 5,7,7)
+  cleaner: 6 buttons (stable after 1919 ms, readings 5,6,6)
+  settings: 18 buttons (stable after 2036 ms, readings 5,18,18)
+  live: 18 buttons (stable after 1785 ms, readings 5,13,18,18)
+  tempmail: 10 buttons (stable after 1458 ms, readings 5,5,5,5)
+  tempnumber: 11 buttons (stable after 2181 ms, readings 5,11,11,11)
+  qr: 27 buttons (stable after 1853 ms, readings 5,27,27)
+  downloads: 11 buttons (stable after 2952 ms, readings 5,11,11)
+  FAIL 242 buttons on 19 pages, each one is glass {"full":64,"thin":110,"rim":55,"none":13}, sidebar untouched 
+  ok   hero buttons bend their edge (19 seen) 
+  ok   media: Read, Paste, clear, More and Engine ready are glass 
+  ok   a drag across the strip leaves no ring on the old word 
+  ok   the keyboard keeps its ring on the strip 
+  ok   a hero button really bends 
+  ok   bend off: no lens anywhere 
+  ok   and so is one that nobody told about 
+  ok   a red button stays red glass, words readable over white 
+# The light
+  ok   no light follows the hand 
+  FAIL pressed, a lens holds it {"on":true,"o":1,"f":"none","x":660.0000305175781,"w":122.30401611328125}
+  ok   and lets it go 
+  ok   the click arrives, once 
+  ok   a button that goes away leaves no lens behind 
+  ok   to cleaner: straight, whole, never past its row 
+  ok   to media: straight, whole, never past its row 
+  ok   to settings: straight, whole, never past its row 
+  ok   to home: straight, whole, never past its row 
+# Living Art
+  ok   it does not light up under the hand: 33.6 to 32.5 of 255 
+# The password
+  ok   a bead for every character 
+  ok   and nothing says which 
+  ok   the dial has a light for each 
+  ok   one is taken back 
+  ok   the caret in the middle: the field shows its own dots 
+  ok   at the end the beads are back 
+  ok   a wrong one is told 
+  ok   the beads are gone 
+  ok   they fell 
+  ok   the dial turns around its middle 
+  ok   the right one opens it 
+  ok   no errors 
+29 ok, 2 failed

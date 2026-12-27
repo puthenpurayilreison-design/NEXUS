@@ -1,0 +1,27 @@
+  ok   all of it: never black 
+  ok   all of it: never a white flash 
+  FAIL all of it: no jump in 251 pictures 3800 ms: 59.6 beside 16.1
+  ok   all of it: no errors 
+  ok   all of it: only one text at the end 
+  ok   pressed fast: never black 
+  ok   pressed fast: never a white flash 
+  ok   pressed fast: no jump in 91 pictures 
+  ok   pressed fast: no errors 
+  ok   pressed fast: only one text at the end 
+  ok   backwards: never black 
+  ok   backwards: never a white flash 
+  ok   backwards: no jump in 161 pictures 
+  ok   backwards: no errors 
+  ok   backwards: only one text at the end 
+  ok   again: never black 
+  ok   again: never a white flash 
+  ok   again: no jump in 96 pictures 
+  ok   again: no errors 
+  ok   again: only one text at the end 
+  ok   interrupted: never black 
+  ok   interrupted: never a white flash 
+  ok   interrupted: no jump in 111 pictures 
+  ok   interrupted: no errors 
+  ok   interrupted: only one text at the end 
+
+24 ok, 1 failed
