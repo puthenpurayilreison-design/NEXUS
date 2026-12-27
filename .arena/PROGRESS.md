@@ -1,15 +1,17 @@
 # PROGRESS: memoria del lavoro
 
-Aggiornata il 26 dicembre 2026: l'ultima versione è la 1.0.0.79, consegnata se è nella pagina Releases. Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
+Aggiornata il 27 dicembre 2026: l'ultima versione è la 1.0.0.79, consegnata nella pagina Releases. In corso la 1.0.0.80 (Muse). Chi lavora a NEXUS (Arena, Claude o Antigravity) legge questa pagina all'inizio e la aggiorna dopo ogni passo: cosa è fatto, cosa manca, su quale branch.
 La memoria vecchia della 1.0.0.51 (parti A–M) e il suo prompt sono in `archive/arena/`: è storia, non serve per lavorare.
 
 ## Chi ci sta lavorando
 
 Una AI alla volta (Arena, Claude o Antigravity). Chi comincia scrive qui nome, versione e branch; chi ha finito `./nexus deliver` rimette "nessuno" nel commit della versione.
 
-- **Adesso:** nessuno, se la 1.0.0.79 è nella pagina Releases. Se non c'è ancora: Claude, 1.0.0.79, branch `claude-1.0.0.79`.
+- **Adesso:** Muse, 1.0.0.80, branch `muse-1.0.0.80` (dal 27 dicembre 2026).
 
 ## Dove siamo
+
+- **1.0.0.80 (Muse), branch `muse-1.0.0.80`, parte dalla 1.0.0.79.** Richieste di Reison: ogni bottone in vetro liquido colorato vero (colore suo, barra laterale intoccata, niente luce del mouse), difetto del contorno arancione su Video/Audio/Cover, transizioni dei crediti come un solo movimento di telecamera. Clone leggero sparse (installer vecchi e archive fuori): prima di ogni push controllare `git status` che non ci siano file cancellati in `installers/` o `archive/`.
 
 - **1.0.0.79 (Claude), branch `claude-1.0.0.79`, parte dalla 1.0.0.78.** Richieste di Reison: qualità invece di funzioni, Vault e Media Downloader per primi; goccia di vetro anche da ferma; via la luce del mouse; barra laterale e cursori senza difetti. **Il registro dei difetti e i prossimi passi stanno in `documentation/QUALITY.md`: si aggiorna a ogni versione.**
   - Vault: ogni sessione nasce in `open_session`; categoria, cartella ed etichette stanno nel contenuto cifrato (`Place`), le colonne dicono `sealed`. Dopo una cancellazione si chiama `db.settle()`.
