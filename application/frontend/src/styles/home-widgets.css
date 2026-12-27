@@ -127,7 +127,7 @@ html[data-wall] .gl-lights { display: none; }
 .hw-text .nc-clock [data-part='d'] b { font-size: 40px; }
 .hw-text .nc-clock [data-part='d'] small { color: rgba(255, 255, 255, 0.9); }
 [data-size='small'] .hw-text .nc-clock[data-last='true'] [data-part='t'] { font-size: 27px; }
-@container (max-height: 154px) { .hw-text h3 { -webkit-line-clamp: 1; } .hw-text { padding-top: 12px; padding-bottom: 11px; } } /* on a phone: the time stays whole */
+@container (max-height: 154px) { .hw-text h3 { -webkit-line-clamp: 1; } .hw-text { padding-top: 10px; padding-bottom: 9px; } .hw-text .nc-clock [data-part='d'] b { font-size: 32px; } } /* on a phone: the time stays whole */
 [data-size='large'] .hw-text { padding: 20px 22px; }
 [data-size='large'] .hw-text h3 { font-size: var(--t-7); margin-top: 5px; }
 [data-size='large'] .hw-text .nc-clock [data-part='d'] b { font-size: 68px; }
@@ -276,6 +276,28 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
   .hx-world li span { flex: 1; }
   .hx-world li b { font-size: var(--t-6); }
 }
+/* Short and narrow (a phone): four rows of dial, city and time are taller than the card,
+   so the places stay side by side, smaller, and nothing is cut above or below. */
+@container (max-height: 199px) {
+  .hx-world { padding: 9px 12px; }
+  .hx-world ul { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-content: stretch; }
+  .hx-world li { flex-direction: column; gap: 3px; text-align: center; }
+  .hx-world .hx-dial { width: min(46px, 32cqh); }
+  .hx-world li span { flex: none; }
+  .hx-world li b { font-size: var(--t-4); }
+}
+@container (max-height: 199px) and (max-width: 220px) { .hx-world li b { font-size: var(--t-3); } }
+/* Five to eight places in a short card: eight columns are ~24px each and the time
+   is cut, so they stand four by two, smaller, without the day line. */
+@container (max-height: 199px) {
+  .hx-world:has(> ul > li:nth-child(5)) { padding: 8px 12px; }
+  .hx-world:has(> ul > li:nth-child(5)) ul { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 4px 8px; }
+  .hx-world:has(> ul > li:nth-child(5)) li { gap: 2px; }
+  .hx-world:has(> ul > li:nth-child(5)) .hx-dial { width: min(24px, 17cqh); }
+  .hx-world:has(> ul > li:nth-child(5)) li strong { font-size: var(--t-2); }
+  .hx-world:has(> ul > li:nth-child(5)) li small { display: none; }
+  .hx-world:has(> ul > li:nth-child(5)) li b { font-size: var(--t-3); line-height: 1.15; }
+}
 
 /* the month */
 .hx-days { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); align-items: center; justify-items: center; margin: 7px -4px 3px; min-height: 0; }
@@ -291,11 +313,20 @@ html[data-user-motion-off='true'] .hx-dial i { transition: none; }
 .hx-gone ul { flex: 1; display: grid; align-content: space-evenly; gap: 5px; margin-top: 4px; min-height: 0; }
 .hx-gone li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 3px 10px; }
 .hx-gone li span { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
-.hx-gone strong { font-size: var(--t-3); font-weight: 600; white-space: nowrap; }
-.hx-gone small { font-size: var(--t-2); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hx-gone strong { min-width: 0; overflow: hidden; font-size: var(--t-3); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.hx-gone small { min-width: 0; font-size: var(--t-2); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hx-gone b { font-size: var(--t-3); font-weight: 600; font-variant-numeric: tabular-nums; }
 .hx-gone li > i { grid-column: 1 / -1; position: relative; height: 5px; border-radius: 3px; background: var(--nx-track); overflow: hidden; }
 .hx-gone em { position: absolute; inset: 0; border-radius: 3px; background: linear-gradient(90deg, var(--nexus-accent), color-mix(in srgb, var(--nexus-accent) 55%, #9b7bff)); transform: scaleX(var(--p, 0)); transform-origin: left; }
+/* Short (a phone): the four spans share the height there is, so the last one is not cut. */
+@container (max-height: 199px) {
+  .hx-gone { padding-block: 9px; }
+  .hx-gone .hx-top { min-height: 16px; }
+  .hx-gone ul { gap: 1px; margin-top: 2px; }
+  .hx-gone li { gap: 2px 8px; }
+  .hx-gone :is(strong, b) { line-height: 1.15; }
+  .hx-gone li > i { height: 4px; }
+}
 
 /* the study timer */
 .hx-focus { flex-direction: row; align-items: center; gap: 18px; --f: #ff7a4d; }

@@ -9,6 +9,13 @@ fs.mkdirSync('s-hand', { recursive: true }); await setTheme(theme, mode, { reduc
 const PASS = 'lampada-sul-molo-verde-9'; if (!(await rpc('vault_status')).initialized) await rpc('vault_initialize', { master_password: PASS }); await rpc('vault_lock');
 const b = await launch(), p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); const t = (x) => p.getByTestId(x);
 await p.addInitScript(() => localStorage.setItem('nexus.livingart.v1', JSON.stringify({ enabled: true, scene: 'crystal', size: 'medium', side: 'right', autoEvolve: false })));
+// The hero lenses are checked under Strong, chosen by the test as in
+// sliders.mjs (nexus.glass.v1): the user's choice wins over tired, so a
+// slow computer cannot rest them and url(...) below is mandatory, with no
+// rested escape. Set once here, not in an init script, so the bend-off
+// check further down can still choose off and reload.
+await p.goto(`${BASE}/?home#home`);
+await p.evaluate(() => localStorage.setItem('nexus.glass.v1', 'strong')); await p.reload();
 
 console.log('# Every button');
 // The explicit exceptions, and only these: the sidebar (never touched), the
@@ -16,30 +23,44 @@ console.log('# Every button');
 // player, Living Art full screen and the window lights. Everything else is
 // tagged: full (a coloured pane), thin (an icon or ghost), none (a word or
 // a row, glass under the hand) or rim (a drawing: swatch, photo, card).
-let n = 0, heroes = 0; const plain = [], kinds = {};
+let checked = 0, total = 0, heroes = 0; const plain = [], kinds = {};
 const OWN = '.nx-side *, .st-nav *, .liquid-segmented-strip [role="tab"], .liquid-segmented-strip .liquid-active-pill, .nx-light, .nx-island, .is-root *, .nx-player *, .la-full *';
+// The total is counted exactly as in 1.0.0.79, with that version's own list
+// and the sidebar in it, and the >300 below is on that total, as it was
+// then. The glass check itself is on the buttons outside the sidebar (OWN
+// above), every one of them, and the sidebar must stay untouched: counted
+// in the total, never tagged. A page with no checked button fails too.
+const OWN79 = '.liquid-segmented-strip *, .nx-light, .nx-island, .is-root *, .nx-player *';
 // Wait for the fact, not for a time: lists arrive after the page, and on a slow
 // computer a fixed 1300 ms counts a half-drawn page (222 buttons one try, 240
-// the next, none of them plain). Poll the visible count until two readings in
-// a row agree, never sooner than the old 1300 ms, giving up after a declared
-// 15 s and counting what is there anyway: the >300 and plain checks below do
-// not move. SLOW throttles the page CPU (lib.mjs), not this clock, so the
-// settle, the gap between readings and the timeout all grow with it.
+// the next, none of them plain). A page counts only once its tool is mounted
+// -- main holding more than 40 characters, as smoke.mjs asks -- and two
+// readings in a row agree on both counts, checked and total: five stable
+// buttons are the shell before the tool, not a ready page. Never sooner than
+// the old 1300 ms, giving up after a declared 15 s and counting what is
+// there anyway, a tool that never mounted failing below: the >300, plain
+// and empty-page checks do not move. SLOW throttles the page CPU (lib.mjs),
+// not this clock, so the settle, the gap between readings and the timeout
+// all grow with it.
 const SLOW = Math.max(1, Number(process.env.SLOW ?? 0) || 1);
 const SETTLE = 1300 * SLOW, GAP = 300 * SLOW, STABLE_TIMEOUT = 15000 * SLOW;
-const visible = () => p.evaluate((own) => [...document.querySelectorAll('button')].filter((e) => e.offsetWidth && !e.matches(own)).length, OWN);
+const visible = () => p.evaluate(([own, own79]) => {
+  const buttons = [...document.querySelectorAll('button')].filter((e) => e.offsetWidth);
+  return [buttons.filter((e) => !e.matches(own)).length, buttons.filter((e) => !e.matches(own79)).length,
+    document.querySelector('main')?.innerText.trim().length ?? 0];
+}, [OWN, OWN79]);
 for (const m of MODULES.map((x) => x.id ?? x)) {
   await p.goto(`${BASE}/?${m}#${m}`);
   const t0 = Date.now(), readings = []; let stable = false;
   for (;;) {
     readings.push(await visible());
     const [a, b] = readings.slice(-2);
-    if (readings.length > 1 && a === b && a > 0 && Date.now() - t0 >= SETTLE) { stable = true; break; }
+    if (readings.length > 1 && a[2] > 40 && b[2] > 40 && a[0] === b[0] && a[1] === b[1] && a[0] > 0 && a[1] > 0 && Date.now() - t0 >= SETTLE) { stable = true; break; }
     if (Date.now() - t0 >= STABLE_TIMEOUT) break;
     await p.waitForTimeout(GAP);
   }
   const waited = Date.now() - t0;
-  const r = await p.evaluate((own) => {
+  const r = await p.evaluate(([own, own79]) => {
     const alpha = (c) => { const v = /(?:rgba?|color|oklch|oklab)\(([^)]+)\)/.exec(c); if (!v) return 1; const q = v[1].replace(/^srgb\s+/, '').split(/[\s,/]+/).filter(Boolean).map((x) => (x.endsWith('%') ? parseFloat(x) / 100 : Number(x))); return q[3] ?? 1; };
     const all = [...document.querySelectorAll('button')].filter((e) => e.offsetWidth && !e.matches(own));
     const bad = [];
@@ -54,17 +75,21 @@ for (const m of MODULES.map((x) => x.id ?? x)) {
       } else if (g === 'rim' && !e.matches('[aria-checked="true"], [aria-selected="true"]') && !/inset/.test(s.boxShadow)) bad.push(`rim without bevel ${e.className}`);
     }
     const side = [...document.querySelectorAll('.nx-side button')];
-    return { n: all.length, bad, kinds: all.reduce((k, e) => ((k[e.dataset.g] = (k[e.dataset.g] ?? 0) + 1), k), {}),
-      heroes: document.querySelectorAll('[data-g-hero]').length,
+    return { n: all.length, total: [...document.querySelectorAll('button')].filter((e) => e.offsetWidth && !e.matches(own79)).length, bad, kinds: all.reduce((k, e) => ((k[e.dataset.g] = (k[e.dataset.g] ?? 0) + 1), k), {}),
+      heroes: document.querySelectorAll('[data-g-hero]').length, text: document.querySelector('main')?.innerText.trim().length ?? 0,
       sideTouched: side.filter((e) => e.dataset.g || e.hasAttribute('data-drop') || e.hasAttribute('data-g-hero')).map((e) => e.className) };
-  }, OWN);
-  console.log(`  ${m}: ${r.n} buttons (${stable ? `stable after ${waited} ms` : `NOT stable in ${STABLE_TIMEOUT} ms`}, readings ${readings.join(',')})`);
-  n += r.n; heroes += r.heroes;
+  }, [OWN, OWN79]);
+  console.log(`  ${m}: ${r.n} checked, ${r.total} total, main text ${r.text} (${stable ? `stable after ${waited} ms` : `NOT stable in ${STABLE_TIMEOUT} ms`}, readings checked/total/text ${readings.map(([c, t, x]) => `${c}/${t}/${x}`).join(',')})`);
+  checked += r.n; total += r.total; heroes += r.heroes;
   for (const [k, v] of Object.entries(r.kinds)) kinds[k] = (kinds[k] ?? 0) + v;
+  if (r.text <= 40) plain.push(`${m}: the tool never mounted, main text ${r.text}`);
+  if (!r.n) plain.push(`${m}: no checked button, the page is empty`);
   for (const x of r.bad) plain.push(`${m}: ${x}`);
   for (const x of r.sideTouched) plain.push(`${m}: sidebar touched ${x}`);
 }
-is(n > 300 && !plain.length, `${n} buttons on ${MODULES.length} pages, each one is glass ${JSON.stringify(kinds)}, sidebar untouched`, plain.slice(0, 8).join(' | '));
+is(total > 300 && !plain.length, `${total} buttons on ${MODULES.length} pages counted as in 1.0.0.79, ${checked} checked outside the sidebar, each one is glass ${JSON.stringify(kinds)}, sidebar untouched, no page empty`, plain.slice(0, 8).join(' | '));
+// Strong was chosen above, so tired cannot rest the hero lenses however slow
+// the computer: outside Gold they must be there, no rested escape.
 is(gold ? heroes === 0 : heroes > 0, `hero buttons ${gold ? 'wear no lens in Gold' : 'bend their edge'} (${heroes} seen)`, 'none on any page');
 
 // The Media Downloader at rest: Read (disabled), Paste, the clear cross,
@@ -90,10 +115,11 @@ is(keyRing.role === 'tab' && keyRing.outline !== 'none' && !keyRing.marked, 'the
 // Bend off means off, on the hero lens too; then back as it was.
 await p.goto(`${BASE}/?home#home`); await p.waitForTimeout(1300);
 const heroFilter = () => p.evaluate(() => { const e = document.querySelector('[data-g-hero]'); return e ? getComputedStyle(e).backdropFilter : 'no-hero'; });
-is(gold ? (await heroFilter()) === 'none' || (await heroFilter()) === 'no-hero' : /url\(/.test(await heroFilter()), `a hero button ${gold ? 'wears no lens in Gold' : 'really bends'}`, await heroFilter());
+const hf = await heroFilter();
+is(gold ? hf === 'none' || hf === 'no-hero' : /url\(/.test(hf), `a hero button ${gold ? 'wears no lens in Gold' : 'really bends, Strong chosen'}`, hf);
 await p.evaluate(() => localStorage.setItem('nexus.glass.v1', 'off')); await p.reload(); await p.waitForTimeout(1300);
 is(await p.evaluate(() => document.documentElement.dataset.bend === 'off') && !/url\(/.test(await heroFilter()), 'bend off: no lens anywhere', await heroFilter());
-await p.evaluate(() => localStorage.removeItem('nexus.glass.v1')); await p.reload(); await p.waitForTimeout(900);
+await p.evaluate(() => localStorage.setItem('nexus.glass.v1', 'strong')); await p.reload(); await p.waitForTimeout(900);
 await p.evaluate(() => { const x = document.createElement('button'); x.id = 'fresh'; x.textContent = 'New'; x.style.cssText = 'position:fixed;left:600px;top:420px;width:120px;height:40px;border-radius:20px;background:#345;z-index:99'; const h = document.createElement('div'); h.id = 'holder'; h.append(x); document.body.append(h); });
 is(await soon(() => p.evaluate(() => { const e = document.getElementById('fresh'), s = getComputedStyle(e); return e.dataset.g === 'full' && /inset/.test(s.boxShadow) && /linear-gradient/.test(s.backgroundImage); })), 'and so is one that nobody told about');
 // A flat red button nobody told about keeps its red as a pane, and its white

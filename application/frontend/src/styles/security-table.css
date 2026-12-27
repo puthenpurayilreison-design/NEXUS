@@ -56,8 +56,12 @@ html:not([data-user-motion-off='true']) .sf-thumb img { animation: sf-in 260ms e
 .sf-bad { color: var(--status-danger-text, #ff6961); flex-shrink: 0; }
 .sf-answer { padding: 2px 8px; border-radius: var(--r-full); font-size: var(--t-1); font-weight: 600; white-space: nowrap; color: var(--sv-ink); background: color-mix(in srgb, var(--sv-tone) 17%, transparent); }
 .sf-row[data-on] .sf-answer { color: var(--text-primary); background: color-mix(in srgb, var(--sv-tone) 38%, transparent); }
-.sf-row > .sf-out { position: absolute; top: 50%; right: 6px; width: 26px; height: 26px; margin-top: -13px; opacity: 0; background: var(--solid-card-elevated, var(--solid-card-bg)); box-shadow: 0 1px 5px rgba(0, 0, 0, 0.22); }
-.sf-row:is(:hover, :has(:focus-visible)) > .sf-out { opacity: 1; }
+/* The X takes the place of the last column, so that column is never narrower
+   than the X: a long name ends before it, at any width, hover or not. */
+html:not(.nexus-touch) .sf-row:has(> .sf-out) > :is(button:first-child, div) { grid-template-columns: auto minmax(0, 1fr) minmax(26px, auto); }
+html:not(.nexus-touch) .sf-row:has(> .sf-out) > :is(button:first-child, div) > :nth-child(3):last-child { justify-self: end; }
+.sf-row > .sf-out { position: absolute; top: 50%; right: 6px; width: 26px; height: 26px; margin-top: -13px; opacity: 0; pointer-events: none; background: var(--solid-card-elevated, var(--solid-card-bg)); box-shadow: 0 1px 5px rgba(0, 0, 0, 0.22); }
+.sf-row:is(:hover, :has(:focus-visible)) > .sf-out { opacity: 1; pointer-events: auto; }
 .sf-row:is(:hover, :has(:focus-visible)) > button:first-child > :is(.sf-gives, .sf-ok, .sf-answer, svg) { opacity: 0; }
 html.nexus-touch .sf-row > .sf-out { opacity: 1; position: static; margin: 0; }
 html.nexus-touch .sf-row { display: flex; align-items: center; }

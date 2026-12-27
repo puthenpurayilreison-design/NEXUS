@@ -348,7 +348,7 @@ function heroPump(): void {
   for (const el of wanted) {
     if (heroLive.has(el)) continue;
     el.setAttribute('data-g-hero', '');
-    heroLive.set(el, liquid(el, { edge: 14, bend: 44, blur: 0.4, split: 0, always: true, now: true }));
+    heroLive.set(el, liquid(el, { edge: 14, bend: 44, blur: 0.4, split: 0, always: true, now: true, rest: true }));
   }
 }
 /** For a ref or an effect: glass that bends while `el` is on the page.

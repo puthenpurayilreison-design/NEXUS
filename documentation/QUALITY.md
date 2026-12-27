@@ -6,7 +6,7 @@ Kept from version to version: what was found, how sure we are, what is still ope
 
 ## 1.0.0.80 (in preparation, not released)
 
-Ordered ≠ done ≠ proved. The version is not out, the full GitHub suites are not green yet (suites 1/2/3 were red on commit `49b2b45`), and no test was removed, skipped or softened. A checkpoint of buttons+credits+pages is saved online on branch `muse-1.0.0.80` (commit `8921198`); that is a save, not a release. The reviewer approved that checkpoint statically; the art director did **not** approve it for release. Both approvals are required.
+Ordered ≠ done ≠ proved. The version is not out. Commit `03ed8f28` (27 Dec 18:12) full report 19:47 RED: group 3 + pages (liquid `tired`, hand count, css_order, smoke cleaner 39px, hard 390, broken slow, moves 115/154); groups 1/2/4/5, engine and pictures green, `credits_life` resolved in CI. Fixes for all reds are local, in the one-browser queue (world8, smoke, hard 390, sliders glassmorphism dark, moves, broken, 3 hard themes); no test removed, skipped or softened. `release.yml` online says `V: 1.0.0.80` (Reison, commit `2e376230`); never touch it, 1.0.0.79 must not be overwritten.
 
 ### Closed / proved in 1.0.0.80 so far
 
@@ -21,20 +21,31 @@ Ordered ≠ done ≠ proved. The version is not out, the full GitHub suites are 
 | Credits code fixes: camera ward around the star (math simulation: pressed-fast minimum distance 5.4 → 9.4, other scenarios unchanged), final drift is a finite transform-only transition instead of `cr-drift 16s infinite alternate`, `credits_life` waits for the fact (`soon`) instead of fixed times, no assertion removed or softened | OBSERVED in code + simulation only; NOT proved in browser or CI — see Open |
 | Pages code fixes: System Cleaner says why the bin refresh failed (`binWrong`, cleared on first success, no auto-scan added), Home long tab names ellipsis, Home list rows share the height there is, study day/percent ellipsis | OBSERVED in code, `tsc -b` exit 0; NOT proved in browser pictures or CI |
 
+| X white with dark words light+dark; TikTok cyan/pink split in glass; Download press squash with same-shape lens, morph to ring then Open; contrast on real pixels label+em all ≥4.96:1 | VERIFIED real-app pictures + pixel measure |
+| Grey dash above site bar: unplaced liquid-active-pill when platform became non-null without strip resize; fix place immediately, opacity 0 until placed | VERIFIED before/after real pictures, site taps + Paste work, 0 pageerrors |
+| Poster Studio grey corners (border painted as two stacked boxes mid-height) fixed with inset shadow ring; PNG/JPG/PDF blue glass on the buttons, contrast dark 8.51 light 5.14 gold-dark 6.40 gold-light 5.36 | VERIFIED real pictures + pixel contrast; export click NOT TESTED |
+| `tired` rests only cards + new hero lenses, never capsule/bars/sliders/.nx-press; Strong/Soft choice wins (as v1.0.0.79); hidden/unfocused frames not counted; auto→Strong/Soft during watch bails | VERIFIED CPU throttle 8x probe: auto-slow rested heroes0 capsule/slider/press url(...), strong/soft rested=null heroes1, hidden→visible no false rest |
+| Arrival container clip only during arrival (onfinish/oncancel/unmount/safety duration+300 cancels slide first; motion-off never clips) | VERIFIED rate1 19/19 pages 50ms maxOver0 rest clip removed; rate5 worst 6 maxOver0; 12 rapid switches clip gone, edge menu visible/hit, motion-off never |
+| Home 390 widgets cut (card 140 vs content 174/168) container fix; Security X covering file name, reserved column + nth-child(3) arriving-error | VERIFIED 390/1024/1440 cuts 0; security 390/1280 overlap negative. World8 browser NOT TESTED yet, hard themes in queue |
+| Short local queue 27 Dec build 21:41:42: sliders glassmorphism dark home,media,settings RED (home drop still=false off0.304; browser closed at settings), hard long nexus-dark 390x844 home GREEN 1 page 0 failed, Next up card140 digits minFree 11px | VERIFIED local demo; sliders NOT green |
+| sliders, moves 115/154, broken slow compressor | RED in locale 27 Dec, causa non dimostrata (hero off 113/154, hero+retag off 119/154: bottoni innocenti); plain glassmorphism-light 1000x640 non provata in locale; GitHub prova di notte |
+| Hand count: total counted exactly as 1.0.0.79 (sidebar included) >300, glass checked outside sidebar, ≥1 checked/page; subset 19 pages glassmorphism dark total775 checked326 plain0 | VERIFIED subset + line-by-line diff vs v1.0.0.79; full hand needs real engine, GitHub only |
+
 ### Open in 1.0.0.80
 
 | What | How sure |
 |---|---|
-| Credits in the browser and on GitHub: `credits`, `credits_film` (pressed-fast), `credits_life`, `credits_stills` after the `cosmos.ts` change; no stills/video of the single camera move yet, final rest not seen | NOT TESTED |
-| X in light theme is still a black button with white words (`stageThemes.ts`); ordered white with dark words in both themes | VERIFIED in pictures (`app-x-light.png`), fix ordered, not done/proved |
-| TikTok button is a plain black pill with no cyan/pink identity; its accent is not used in the button | VERIFIED in pictures, fix ordered, not done/proved |
+| Credits: `credits_life` resolved in CI on `03ed8f28`; real video 57.7s + final cast picture taken. Local 12-openings block passes empty (Tool3D tooSlow, 3D never returns) | VERIFIED CI/video; 12-openings local note for 1.0.0.81 |
 | Real backdrop bend only on hero buttons (max 4); thin/none/tinted buttons are drawn glass. "Every button 78% + real bend" is not true as it stands | VERIFIED in code (art director), open |
-| Wide Download button (507×56) is excluded from the press lens/squash (`width>340 \|\| height>60`); Download → ring → Open states not proved in pictures; the morph was instant because the pane transition dropped `width` | OBSERVED in code, fix ordered, not proved |
-| Contrast on real pixels including veil + `em` opacity 0.86, all platforms/themes | NOT TESTED |
-| Orange outline on Video/Audio/Cover: removed in code, keyboard ring kept | OBSERVED in code; NOT proved in pictures |
 | Whole-app pictures: nexus/classic/gold themes, pressed state, keyboard/mouse focus, motion-off stillness, pages/Home | NOT TESTED |
-| `release.yml` online still says `V: 1.0.0.79`: pushing it was refused, exact errors: snapshot `403 Resource not accessible by integration` (git/trees) and single file `403 refusing to allow a GitHub App to create or update workflow \`.github/workflows/release.yml\` without \`workflows\` permission`. Never work around it; do not launch the release while online still says 1.0.0.79 (it would overwrite the published 1.0.0.79) | VERIFIED, BLOCKED on the `workflows` permission Reison is granting |
 | Binary installers of 1.0.0.79 not yet moved to `installers/old/` online (the snapshot route does not support binaries/deletions); only the new `SHA256SUMS` there is saved | VERIFIED |
+
+### For 1.0.0.81 (Reison, 27 December, local note only)
+
+| What | How sure |
+|---|---|
+| `credits_life` 12 openings locally pass empty: Tool3D `tooSlow` session flag, `askedFor()` bypass does not cover it, on=false every opening, heap flat | VERIFIED locally 10 ok 0 failed but empty pass; fix in 1.0.0.81 |
+| Hero/lens bend rests on slow software renderers (frame watchdog in `liquid.ts`), so local SwiftShader pictures show no true bend at rest; full `hand` subset to rerun on an unloaded machine; ring frame `seq-3` to recapture | VERIFIED locally; note for 1.0.0.81 |
 
 ### Doubtful CI errors — origine non verificata
 

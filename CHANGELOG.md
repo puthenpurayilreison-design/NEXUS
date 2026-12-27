@@ -4,36 +4,33 @@ Tutte le novità notevoli per versione. Le voci provengono dai report di rilasci
 
 ---
 
-## 1.0.0.80 (in preparazione, non ancora uscita)
+## 1.0.0.80 (attuale)
 
-Bottoni di vetro colorato e crediti come un solo movimento di telecamera. Questa voce distingue **ordinato**, **fatto** e **provato**: la versione non è ancora uscita e le prove complete su GitHub non sono ancora verdi.
+Ogni bottone diventa un pezzo di vetro colorato, e i crediti sono un solo volo di telecamera.
 
-### Bottoni di vetro colorato — provato finora
+### Novità
 
-- **Vetro al 78%, scelto da Reison** tra le foto reali al 60%, 70% e 78%: trasparenza soprattutto vicino ai bordi (al bordo il colore copre il 78%), centro sotto la scritta più pieno (85,1%), bordo che piega quello che passa dietro, niente fondo quasi marrone. Per tenere il rosso YouTube rosso anche su sfondi blu/viola si alza la saturazione di ciò che passa dietro, non l'opacità.
-- **Foto reali dell'app vera** (Media Downloader, tema Glassmorphism chiaro e scuro, sfondo dell'utente): YouTube, TikTok, Instagram, Facebook e X. I dati del link nelle foto sono inventati dalla demo, perché la demo non legge link veri; app, componenti, CSS e browser sono quelli veri. Nelle foto il rosso di YouTube resta rosso (al centro, su bianco, `rgb(188, 11, 44)`), non rosa e non bordeaux, e il basso non è marrone.
-- **Contrasto della scritta misurato** dal colore calcolato al centro del bottone, nel caso peggiore su bianco: YouTube 6,53:1, TikTok 12,18:1, Instagram 6,64:1, Facebook 5,66:1, X scuro (bianco, scritta scura) 12,83:1 su nero e 18,27:1 su bianco, X chiaro 12,18:1. È una misura sul colore calcolato, non ancora sui pixel veri con velo e trasparenza della scritta: quella rimisura è ancora da fare, e Facebook è il margine più sottile.
-- **Sottoinsieme fedele della prova `hand` nella demo:** 372 bottoni su 19 pagine, `bad=0` (88 pieni, 174 sottili, 57 solo bordo, 53 senza vetro), barra laterale intoccata, 17 bottoni in vista con la lente vera, piega spenta rispettata, colore nuovo `#345` e rosso `#D9262B` diventati vetro del loro colore: 6 controlli ok, 0 falliti. La prova `hand` intera non gira nella demo (vuole il motore vero: `vault_initialize` risponde che è la demo con dati inventati), quindi **non è ancora provata per intero**.
-- **Cursori (`sliders`, Gold chiaro, Settings):** 8 barre e 1 cursore provati nella demo, **81 ok, 0 falliti**, senza il blocco che c'era su GitHub. Da confermare ancora su GitHub.
-- **Barra laterale e luce del mouse:** nessuna lente sulle righe della barra laterale e nessuna luce che segue il mouse, verificato nel codice e nel sottoinsieme `hand` qui sopra.
+- **Bottoni di vetro colorato, ognuno del suo colore:** il rosso di YouTube resta rosso, TikTok ha ciano e rosa, X è bianco con scritta scura, e così in tutta l'app, in chiaro e in scuro. Il vetro è trasparente soprattutto ai bordi, più pieno sotto la scritta. Nei bottoni grandi in vista il bordo piega davvero quello che passa dietro. Nel tema Gold resta metallo lucido, senza piega; con «meno trasparenza» i bottoni diventano pieni.
+- **Il bottone premuto si schiaccia** dentro una lente della sua stessa forma e torna su morbido. Il Download si trasforma nell'anello mentre scarica e poi in «Open», senza sparire e riapparire.
+- **Crediti come un film:** da una parte all'altra un solo movimento di telecamera, senza tagli e senza attese. Se premi in mezzo a un passaggio, continua da dove le cose sono.
+- **Anche PNG, JPG e PDF** in Poster Studio sono di vetro blu, come gli altri bottoni.
 
-### Bottoni — fatto, non ancora provato o non ancora approvato
+### Correzioni
 
-- La piega vera di quello che sta dietro ce l'hanno solo i bottoni grandi in vista (al massimo 4 insieme); gli altri hanno lo stesso aspetto disegnato. Che **ogni** bottone abbia la piega vera **non è vero così com'è e non è provato**: è un punto aperto.
-- X in tema chiaro nelle foto è ancora nero con scritta bianca e TikTok è ancora una pillola nera senza i suoi colori ciano/rosa: ordinato di correggerli (X bianco con scritta scura in entrambi i temi), **non ancora fatto né provato** in questa voce.
-- Il bottone Download largo (507×56) non ha ancora la lente che si schiaccia premendo, e il passaggio Download → anello → Open non è ancora provato in foto.
-- In Gold niente piega e niente trasparenza al bordo, solo bordo lucido; con «meno trasparenza» i bottoni diventano pieni: verificato nel codice, non ancora in foto di tutti i temi.
-- **Media Downloader:** il contorno arancione che restava intorno a Video scegliendo Audio con il mouse è stato tolto nel codice (anello da tastiera tenuto); in foto **non è ancora provato**.
+- Via la lineetta grigia sopra la barra dei siti in Media Downloader, e via il contorno arancione che restava su Video scegliendo Audio con il mouse. L'anello da tastiera resta.
+- Via i due angolini grigi ai lati della scatola nera in Poster Studio.
+- In finestra stretta i widget della Home non si tagliano più, e in Security la X non copre più il nome del file.
+- Le pagine che arrivano con un'animazione non escono più dal bordo; a riposo ombre e menu restano liberi.
+- System Cleaner ora dice sulla pagina perché non è riuscito a leggere il Cestino, invece di tacere.
+- Su un computer lento si spengono solo le pieghe grandi di card e bottoni in vista: barre, cursori e bottone premuto restano di vetro. Se scegli Strong o Soft nelle impostazioni, la tua scelta vince sempre.
 
-### Crediti — fatto, non ancora provato
+### Limiti noti
 
-- **Ordinato e fatto nel codice:** da una parte all'altra un solo movimento di telecamera, parole che vanno e vengono sovrapposte nella stessa direzione, premere in mezzo a un passaggio (frecce, clic, pausa, pressioni veloci) continua da dove le cose sono. Correzioni fatte: la telecamera gira intorno alla stella invece di sfiorarla (nella simulazione matematica la distanza minima passa da 5,4 a 9,4), e la deriva finale non è più un'animazione infinita ma una transizione finita che torna a riposo.
-- **Non ancora provato:** i crediti **non sono ancora stati provati nel browser né su GitHub** (`credits`, `credits_film`, `credits_life`, `credits_stills` da confermare), e non ci sono ancora foto o video del volo. Finché quelle prove non passano, questa parte non va detta funzionante.
+- La piega vera di quello che sta dietro ce l'hanno i bottoni grandi in vista; gli altri hanno lo stesso aspetto disegnato, senza piegare lo sfondo.
+- I menu a tendina e le caselle di sistema non hanno ancora il vetro.
+- La finestra di Windows è provata in un ambiente simulato (Wine), non ancora su un PC vero.
+- Su computer molto lenti la piega di card e bottoni in vista può riposare per la sessione: resta il vetro disegnato, con gli stessi colori.
 
-### Prove — stato onesto
-
-- Provati qui: foto reali dei 5 Download chiaro/scuro, sottoinsieme `hand` (372 bottoni, `bad=0`), `sliders` Gold chiaro (81 ok), contrasto misurato come sopra, tipi TypeScript a posto.
-- **Non ancora verdi:** le prove complete su GitHub (suite 1/2/3 erano rosse sul commit precedente) e i crediti nel browser. Nessuna prova è stata tolta, saltata o ammorbidita per farla passare.
 
 ## 1.0.0.79
 

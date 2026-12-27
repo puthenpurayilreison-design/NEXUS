@@ -8,9 +8,9 @@
 .iw { container: iw fw / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; overflow-x: clip; }
 /* ImgWorkshop arrives turned and enlarged (arrivals.ts rotate(1.4deg) scale(1.05))
    and its view slides in from the right: together they pushed the page past both
-   edges of the window. The clip above keeps the view inside; these 6px keep the
-   turned page itself inside the padding of the window. */
-@media (min-width: 900px) { .nx-page:has(> .iw) { margin-inline: 6px; } }
+   edges of the window. The clip above keeps the view inside; the box around the
+   page clips sideways during every arrival (GlassUI ToolCascadeStage), so the
+   turned page needs no permanent 6px margin narrowing it at rest. */
 .iw .md-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .iw-view { display: grid; gap: 16px; }
 .iw-view[hidden] { display: none; }
@@ -81,12 +81,22 @@ html:not([data-user-motion-off='true']) .iw-scan { animation: iw-scan 1.4s linea
 .iw-pick:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
 .iw-wh { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-3); color: var(--text-muted); }
 .iw-wh input { width: 70px; height: 32px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--solid-card-border); font: inherit; font-size: var(--t-3); font-variant-numeric: tabular-nums; color: var(--text-primary); background: var(--glass-input); }
-.iw-export { display: flex; padding: 3px; gap: 2px; border-radius: var(--r-md); background: linear-gradient(180deg, #1a6fe8, #0a5fe6); box-shadow: 0 6px 18px -8px rgba(10, 95, 230, 0.7), inset 0 0.5px 0 rgba(255, 255, 255, 0.35); }
-.iw-export button { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border: 0; border-radius: var(--r-sm); font: inherit; font-size: var(--t-3); font-weight: 600; color: #fff; background: none; cursor: pointer; transition: background var(--d-1); }
-.iw-export button:hover { background: rgba(255, 255, 255, 0.16); }
-.iw-export button:disabled { opacity: 0.55; cursor: default; }
+/* The blue lives on each button, not on the strip around them: a colour on
+   the strip left the buttons transparent, so the glass recipe (buttons.css)
+   could only tag them thin over a flat blue slab. Worn by the button, the
+   same blue is read by pointerLight into --g-tint-auto and each of PNG, JPG
+   and PDF becomes a full pane of its own — hover, pressed, disabled, Gold
+   and reduced transparency all come from that recipe, not from here. */
+.iw-export { display: flex; gap: 6px; }
+.iw-export button { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px; border: 0; border-radius: var(--r-sm); font: inherit; font-size: var(--t-3); font-weight: 600; color: #fff; background: linear-gradient(180deg, #1a6fe8, #0a5fe6); cursor: pointer; }
+.iw-export button:disabled { cursor: default; }
 .iw-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 10px; min-height: 0; }
-.iw-stage { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; border-radius: var(--r-md); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--text-primary) 6%, transparent), transparent 70%), var(--surface-code); border: 1px solid var(--solid-card-border); }
+/* The ring is an inset shadow, not a border: with a real border the stage
+   (tall, rounded, overflow hidden, under the view's entrance animation) was
+   painted as two stacked boxes — grey corner arcs and a gap at mid height,
+   at rest, after the animation. Same 1px line, same colour, no border to
+   fragment. (.iw-piece below already rings itself this way.) */
+.iw-stage { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; border-radius: var(--r-md); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--text-primary) 6%, transparent), transparent 70%), var(--surface-code); box-shadow: inset 0 0 0 1px var(--solid-card-border); }
 @container iw (max-width: 860px) { .iw-body { grid-template-columns: minmax(0, 1fr); } .iw-studio { height: auto; } .iw-stage { min-height: 420px; } }
 .iw-paper { line-height: 0; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.14); }
 .iw-stage[data-transparent] .iw-paper { background: repeating-conic-gradient(#d9dde3 0% 25%, #fff 0% 50%) 0 0 / 16px 16px; }

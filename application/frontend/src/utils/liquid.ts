@@ -19,13 +19,15 @@ const panes = new Set<() => void>();
 let theme: MutationObserver | null = null;
 
 /**
- * A computer that cannot bend the glass and stay smooth keeps the plain
- * pane: the bend rests for the session, as the cards already did, but for
- * every lens — a software renderer painting a 244x780 displacement
- * backdrop made Settings answer clicks in seconds, longtasks of 9-19s,
- * while the same page with the bend off clicked in under two. The first
+ * A computer that cannot bend the glass and stay smooth gives up only what
+ * 1.0.0.80 added on top: the cards (as already in 1.0.0.79) and the new hero
+ * lenses, whose drawn glass stays. It never rests a lens that was already
+ * there — capsule() (segmented bars, sliders, the .nx-press lens), the bars
+ * and every other liquid() pane keep bending, however slow the start: turning
+ * those off broke the sliders' bends and the pressed lens. Only a pane made
+ * with `rest: true` (cards, heroes) is given back its plain glass. The first
  * seconds after the first lens are watched (the app arriving is given its
- * grace); sustained frames slower than ~18 a second rest the glass.
+ * grace); sustained frames slower than ~18 a second rest cards and heroes.
  * Choosing a bend in Settings afterwards is the user's word and wins.
  */
 let tired = false;
@@ -35,27 +37,47 @@ export const bendTired = (): boolean => tired;
 function restGlass(): void {
   if (tired) return;
   tired = true;
+  /* Said on <html> too, so a test (or Settings) can declare the rest instead of guessing it. */
+  document.documentElement.dataset.bendRested = '1';
   resters.forEach((f) => f());
   told.forEach((f) => f());
   look();
 }
 function watchFrames(): void {
-  if (watched || tired || chosen === 'off' || typeof requestAnimationFrame === 'undefined') return;
+  /* Only "auto" may rest, as in 1.0.0.79: a Strong or Soft chosen by the user wins. */
+  if (watched || tired || chosen !== 'auto' || typeof requestAnimationFrame === 'undefined') return;
   watched = true;
-  const gaps: number[] = [];
+  let gaps: number[] = [];
   let last = 0;
-  const start = performance.now();
+  let start = performance.now();
+  const born = start;
+  /* A hidden or minimised window paints no frames: that silence is not slowness.
+     Forget what was counted and watch again from when it is seen. */
+  const seen = (): void => { gaps = []; last = 0; start = performance.now(); };
+  const done = (): void => { watched = false; document.removeEventListener('visibilitychange', seen); };
+  document.addEventListener('visibilitychange', seen);
   const step = (now: number): void => {
-    if (tired) return;
+    /* The user may choose Strong/Soft/Off while this watch is running: their
+       word wins at once, so the watch ends instead of resting against it. */
+    if (tired || chosen !== 'auto') return done();
+    /* Hidden, minimised or unfocused (1.0.0.79 checked hasFocus too): frames
+       are throttled by the window, not by the glass. Count none of them. */
+    if (document.hidden || !document.hasFocus()) {
+      /* But not forever: half a minute unseen and the watch simply ends,
+         undecided — no rest, no listener, no rAF left running. */
+      if (now - born > 30_000) return done();
+      seen(); requestAnimationFrame(step); return;
+    }
     if (last) gaps.push(now - last);
     last = now;
     const elapsed = now - start;
     if (elapsed >= 1800) {
       const recent = gaps.slice(-12);
       const med = recent.length ? [...recent].sort((a, b) => a - b)[recent.length >> 1] : 0;
-      if ((recent.length >= 12 && med > 55) || (elapsed > 3600 && gaps.length < 40)) return restGlass();
+      if ((recent.length >= 12 && med > 55) || (elapsed > 3600 && gaps.length < 40)) { done(); return restGlass(); }
     }
     if (elapsed < 5200) requestAnimationFrame(step);
+    else done();
   };
   requestAnimationFrame(step);
 }
@@ -129,6 +151,7 @@ export const watchBend = (f: () => void): (() => void) => (told.add(f), () => vo
 export function setBend(v: Bend): void {
   chosen = v;
   tired = false;
+  delete document.documentElement.dataset.bendRested;
   try {
     localStorage.setItem(KEY, v);
   } catch {
@@ -138,6 +161,8 @@ export function setBend(v: Bend): void {
   panes.forEach((ask) => ask());
   told.forEach((f) => f());
   look();
+  /* Back to auto after Strong/Soft: watch again now, not at the next new pane. */
+  watchFrames();
 }
 
 function defs(): SVGSVGElement {
@@ -193,8 +218,8 @@ const letGo = (key: string): void => {
   if (k) k.users -= 1;
 };
 
-/** Makes `el` liquid glass for as long as it lives. Gives back how to stop. `always`: also in the themes without glass (the bar over a film). `split`: how far the edge takes the colours apart, as a prism does; for small panes, it bends three times. `now`: measured at once, for what must be there with the first picture. */
-export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number; blur?: number; always?: boolean; split?: number; large?: boolean; now?: boolean } = {}): () => void {
+/** Makes `el` liquid glass for as long as it lives. Gives back how to stop. `always`: also in the themes without glass (the bar over a film). `split`: how far the edge takes the colours apart, as a prism does; for small panes, it bends three times. `now`: measured at once, for what must be there with the first picture. `rest`: this pane may be given back its plain glass on a slow computer (cards, heroes); without it, never. */
+export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number; blur?: number; always?: boolean; split?: number; large?: boolean; now?: boolean; rest?: boolean } = {}): () => void {
   if (!el || !able()) return () => undefined;
   let last = '', wait = 0, asked = 0, mine = '';
   const plain = () => {
@@ -204,7 +229,7 @@ export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number
   };
   const make = (): void => {
     if (!o.always && !glassy()) return;
-    if (chosen === 'off' || tired) return plain();
+    if (chosen === 'off' || (tired && o.rest)) return plain();
     const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
     // Large panes would cost more than they show.
     window.clearTimeout(wait);
@@ -235,7 +260,7 @@ export function liquid(el: HTMLElement | null, o: { edge?: number; bend?: number
     ro.observe(el);
   };
   panes.add(again);
-  resters.add(plain);
+  if (o.rest) resters.add(plain);
   watchFrames();
   if (!theme) {
     let was = glassy();
@@ -284,10 +309,9 @@ export function capsule(el: HTMLElement, o: { edge?: number; bend?: number } = {
   for (const [k, v] of Object.entries({ x: 0, y: 0, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, String(v));
   let high = 0, wide = 0, how = '', cap = 0;
   const plain = (): void => { high = 0; wide = 0; how = ''; el.style.removeProperty('--liquid'); };
-  resters.add(plain);
   watchFrames();
   const size = (w: number, h: number): void => {
-    if (chosen === 'off' || tired) return plain();
+    if (chosen === 'off') return plain();
     if (h < 14 || h > 120) return;
     if (h !== high || how !== chosen) {
       const edge = Math.min(Math.round(o.edge ?? 11), Math.floor(h / 2));
@@ -312,7 +336,7 @@ export function capsule(el: HTMLElement, o: { edge?: number; bend?: number } = {
     f.children[0].setAttribute('width', String(n - cap * 2 + 2));
     f.children[2].setAttribute('x', String(n - cap));
   };
-  return { size, stop: () => { resters.delete(plain); f.remove(); el.style.removeProperty('--liquid'); } };
+  return { size, stop: () => { f.remove(); el.style.removeProperty('--liquid'); } };
 }
 
 /** For a `ref`: glass while the element is on the page. */
@@ -353,7 +377,7 @@ export function look(): void {
     const small = el.offsetWidth * el.offsetHeight < 110_000;
     el.setAttribute('data-lens', '');
     uncover(el);
-    cards.set(el, liquid(el, { edge: small ? 30 : 40, bend: small ? 96 : 130, blur: 1.4, split: small ? 0.05 : 0, large: true, now: true }));
+    cards.set(el, liquid(el, { edge: small ? 30 : 40, bend: small ? 96 : 130, blur: 1.4, split: small ? 0.05 : 0, large: true, now: true, rest: true }));
   }
 }
 

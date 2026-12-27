@@ -249,22 +249,42 @@ export const ToolCascadeStage: React.FC<{
     const own = subtle ? undefined : ARRIVALS[moduleKey as keyof typeof ARRIVALS];
     const far = (subtle ? 10 : 30) * wayRef.current;
     if (own?.o) el.style.transformOrigin = own.o;
+    /* Some arrivals carry the whole page past the window's padding (cleaner
+       54px and a skew, transfers 76px and a turn): sampled mid-arrival the
+       page is wider than the window, and a slow computer is sampled exactly
+       then. The box immediately around the page clips sideways for the
+       arrival only — the movement is unchanged, and once it lands the clip
+       goes, so shadows, menus and windows are never cut at rest. */
+    const box = el.parentElement;
+    const boxOverflow = box?.style.overflowX ?? '';
+    if (box) box.style.overflowX = 'clip';
+    const unclip = () => { if (box) box.style.overflowX = boxOverflow; };
     // Lists that can be put in another order come in only now (styles/moves.css).
     el.dataset.arriving = '';
     const settled = window.setTimeout(() => delete el.dataset.arriving, 2400);
+    const duration = own?.ms ?? (subtle ? 300 : 560);
     const slide = el.animate(
       own ? [{ transform: own.from }, ...(own.via ? [{ transform: own.via, offset: 0.6 }] : []), { transform: 'none' }] : [{ transform: `translate3d(0, ${far}px, 0) scale(${subtle ? 1 : 0.988})` }, { transform: 'translate3d(0, 0, 0) scale(1)' }],
-      { duration: own?.ms ?? (subtle ? 300 : 560), easing: own ? (own.via ? 'cubic-bezier(0.22, 1, 0.36, 1)' : easeOf(own)) : subtle ? NX_SNAP : NX_SPRING, id: own?.id }
+      { duration, easing: own ? (own.via ? 'cubic-bezier(0.22, 1, 0.36, 1)' : easeOf(own)) : subtle ? NX_SNAP : NX_SPRING, id: own?.id }
     );
+    /* Safety net: a cancelled animation never fires onfinish, and on a very
+       slow computer the timeline can sit at the first frame for seconds.
+       At duration + 300ms the slide is cancelled first — the page is back
+       where it rests, nothing outside the window — and only then the clip
+       goes. Unclipping alone would expose the still-arriving page. */
+    const safety = window.setTimeout(() => { slide.cancel(); el.style.transformOrigin = ''; unclip(); }, duration + 300);
     // Glass inside something that fades sees nothing of what lies behind it. Over a background of yours each card fades
     // by itself, and bends it from the first picture on.
     look();
     const lenses = [...el.querySelectorAll<HTMLElement>('[data-lens]')], soft = { duration: subtle ? 160 : 240, easing: 'ease-out' };
     const fades = (lenses.length ? lenses : [el]).map((x) => { const a = x.animate([{ opacity: 0 }, { opacity: 1 }], soft); a.onfinish = () => a.cancel(); return a; });
     // Finished is not gone: left here, they would keep the page's way out off the graphics card.
-    slide.onfinish = () => { slide.cancel(); el.style.transformOrigin = ''; };
+    slide.onfinish = () => { window.clearTimeout(safety); slide.cancel(); el.style.transformOrigin = ''; unclip(); };
+    slide.oncancel = () => { window.clearTimeout(safety); el.style.transformOrigin = ''; unclip(); };
     return () => {
       window.clearTimeout(settled);
+      window.clearTimeout(safety);
+      unclip();
       slide.cancel();
       fades.forEach((a) => a.cancel());
     };
@@ -855,7 +875,12 @@ export function SegmentedGlassBar<T extends string>({
   useEffect(() => {
     const s = springRef.current;
     setPendingVal(value);
-    if (!s.placed && value !== null) return; // the first place comes from the observer above
+    // First place after nothing chosen: the observer above only speaks when a
+    // size changes, and choosing a site resizes nothing — waiting for it left
+    // the unplaced pill (8x0, opacity 1) at the strip's corner as a grey dash,
+    // with no pill on the chosen word. Place it here, where the word already
+    // has its size; if it has none yet (hidden), the observer still will.
+    if (!s.placed && value !== null && (geomFor(value)?.width ?? 0) > 0) snapTo(value, { instant: true });
     seen(value !== null && (geomFor(value)?.width ?? 0) > 0);
     if (s.dragging) {
       s.pendingTarget = value;
@@ -1263,7 +1288,8 @@ export function SegmentedGlassBar<T extends string>({
           width: 0,
           top: 0,
           height: 0,
-          opacity: value === null ? 0 : 1,
+          // Never seen before it is placed: unplaced it is 8x0 at the corner.
+          opacity: value === null || !springRef.current.placed ? 0 : 1,
           ...(fusionColors && !reduced ? {} : (accentStyle ?? {})),
         }}
       >
