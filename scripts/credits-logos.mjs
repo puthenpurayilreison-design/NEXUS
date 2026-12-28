@@ -17,7 +17,7 @@ for (const [, id, name] of text.matchAll(/(\w+): \{ name: '[^']+', logo: '\.\/cr
   const round = (v) => Number(v.toFixed(5));
   out[id] = { width: round(scale * 100), x: round((0.5 - (x + w / 2) / W) * 100), y: round((0.5 - (y + h / 2) / H) * 100) };
 }
-if (Object.keys(out).length !== 6) throw Error('Expected six original logos');
+if (Object.keys(out).length !== 7) throw Error('Expected seven original logos');
 const marker = '// Generated optical placements (scripts/credits-logos.mjs).';
 fs.writeFileSync(
   source,

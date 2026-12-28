@@ -2,12 +2,14 @@
  * The words of the credits, over the flight through space (tool3d/cosmos.ts). Everything here moves with CSS animations
  * of opacity and transform only: the graphics card draws them, so they stay smooth while the planets are being drawn.
  * A part that leaves stays for a moment (`data-leaving`) and hands over to the next one; one called back while it is
- * still leaving (`data-returning`) retraces its fade from exactly as far as it had got, in the same section.
+ * still leaving (`data-returning`) retraces its fade from exactly as far as it had got, in the same section. Each
+ * section carries the signals of the flight that brought it in (`flightVars`, frozen at mount), so the letters sweep
+ * in early — there is never a moment without words — and each name lights at the instant the light touches its world.
  */
-import React from 'react';
+import React, { useState } from 'react';
 import { NexusLogoMark } from './GlassUI';
 import { Face } from './CreditsFace';
-import { ACTS, type Act } from './creditsFilm';
+import { ACTS, flightVars, stillFlight, type Act, type Flight } from './creditsFilm';
 import { OPEN_SOURCE, PEOPLE, ROLES, TEXT } from '../content/credits';
 
 const at = (o: Record<string, string | number>) => o as React.CSSProperties;
@@ -29,15 +31,20 @@ const Letters: React.FC<{ text: string }> = ({ text }) => {
 };
 
 /** What each part of the flight is, in space. */
-const NOTE: Record<Act, string> = { name: 'The star everything turns around', pair: 'Two worlds, one orbit', assistants: 'Three moons that lit the way', cast: '' };
+const NOTE: Record<Act, string> = { name: 'The star everything turns around', pair: 'Three worlds, one orbit', assistants: 'Three moons that lit the way', cast: '' };
 
-export function CreditsShow({ act, quiet, version, leaving = false, skip = 0, back = null, dir = 1, out = 1 }: { act: Act; quiet: boolean; version: string; leaving?: boolean; /** ms into its fade this leaving begins */ skip?: number; /** ms into its fade this part had got when it was called back */ back?: number | null; /** the way this part arrived, fixed when it mounted */ dir?: number; /** the way it leaves, or was leaving when called back */ out?: number }) {
+export function CreditsShow({ act, quiet, version, leaving = false, skip = 0, back = null, dir = 1, out = 1, flight }: { act: Act; quiet: boolean; version: string; leaving?: boolean; /** ms into its fade this leaving begins */ skip?: number; /** ms into its fade this part had got when it was called back */ back?: number | null; /** the way this part arrived, fixed when it mounted */ dir?: number; /** the way it leaves, or was leaving when called back */ out?: number; /** the passage that brought this part in: its words start at that flight's signals */ flight?: Flight }) {
   const final = act === 'cast', rows = quiet ? ROLES : final ? [] : [ROLES[ACTS.indexOf(act)]];
+  // Frozen at mount: this section keeps its key while it leaves and if it is called back mid-fade, and changing an
+  // animation delay under a running entrance would make the words jump. The flight it arrived on is its timing for life.
+  const [arrived] = useState(() => flight ?? stillFlight(act));
   return (
     <section
       className="cr-sequence"
-      style={at({ '--dir': dir, '--out': out, ...(leaving ? { '--skip': `${skip}ms` } : back !== null ? { '--back': `${back}ms` } : {}) })}
+      style={at({ '--dir': dir, '--out': out, ...flightVars(arrived), ...(leaving ? { '--skip': `${skip}ms` } : back !== null ? { '--back': `${back}ms` } : {}) })}
       data-part={quiet ? undefined : act}
+      data-flight={quiet ? undefined : arrived.kind}
+      data-way={quiet ? undefined : arrived.way}
       data-final={final || undefined}
       data-quiet={quiet || undefined}
       data-leaving={leaving || undefined}
@@ -52,8 +59,8 @@ export function CreditsShow({ act, quiet, version, leaving = false, skip = 0, ba
           <div className="cr-people">
             {r.who.map((w, k) => (
               <React.Fragment key={w}>
-                {r.together && k === 1 && <span aria-hidden="true" className="cr-join"><i /><em>×</em></span>}
-                <div className="cr-person" style={at({ '--k': k, '--way': r.together ? (k ? 1 : -1) : k - (r.who.length - 1) / 2 })}>
+                {r.together && k > 0 && <span aria-hidden="true" className="cr-join" style={at({ '--ignite': `var(--ignite-${k + 1})` })}><i /><em>×</em></span>}
+                <div className="cr-person" style={at({ '--k': k, '--way': k - (r.who.length - 1) / 2, '--ignite': `var(--ignite-${k + 1})` })}>
                   <span className="cr-orbit">
                     {!quiet && <svg viewBox="0 0 120 120" aria-hidden="true"><circle className="cr-ring" cx="60" cy="60" r="56" pathLength="1" /><g className="cr-round"><circle className="cr-sat" cx="60" cy="4" r="3.4" /></g></svg>}
                     <Face who={w} />

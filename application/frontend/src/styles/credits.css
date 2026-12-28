@@ -14,14 +14,14 @@
 .cr-space::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(3, 4, 12, 0.88), rgba(3, 4, 12, 0.62) 30%, transparent 56%); }
 .cr-space::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 900ms ease; background: linear-gradient(to top, rgba(3, 4, 12, 0.9), transparent 22%), radial-gradient(560px 82% at 50% 46%, rgba(3, 4, 12, 0.76), rgba(3, 4, 12, 0.5) 55%, transparent); }
 .cr[data-act='cast'] .cr-space::before { opacity: 1; transition-delay: 700ms; }
-.cr-night { position: absolute; inset: 0; overflow: hidden; transform: scale(1); transition: transform 2600ms var(--e-land); background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(38, 74, 190, 0.3), transparent 70%), radial-gradient(52vmax 38vmax at 14% 86%, rgba(26, 104, 140, 0.26), transparent 70%), #04050c; }
+.cr-night { position: absolute; inset: 0; overflow: hidden; transform: scale(1); transition: transform var(--passage, 2600ms) var(--e-land); background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(38, 74, 190, 0.3), transparent 70%), radial-gradient(52vmax 38vmax at 14% 86%, rgba(26, 104, 140, 0.26), transparent 70%), #04050c; }
 .cr[data-gold] .cr-night { background: radial-gradient(58vmax 36vmax at 78% 12%, rgba(150, 96, 30, 0.26), transparent 70%), #0b0804; }
 .cr-night img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* One slow drift out while the film runs, and back to rest over the last passage: the end stands still. */
 .cr-night[data-drift] { transform: scale(1.07); transition: transform 16s ease-in-out; }
-.cr-night[data-moving] img { animation: cr-melt 2600ms var(--e-land) both; }
+.cr-night[data-moving] img { animation: cr-melt var(--passage, 2600ms) var(--e-land) both; }
 .cr-night[data-moving] img[data-first] { animation: cr-first 700ms ease both; }
-.cr-night[data-moving] img[data-out] { animation: cr-out 2600ms var(--e-land) both; }
+.cr-night[data-moving] img[data-out] { animation: cr-out var(--passage, 2600ms) var(--e-land) both; }
 @keyframes cr-melt { from { opacity: 0; transform: translateX(calc(var(--dir) * 3%)) scale(1.05); } }
 @keyframes cr-first { from { opacity: 0; } }
 @keyframes cr-out { to { transform: translateX(calc(var(--dir) * -3%)) scale(1.05); } }
@@ -32,15 +32,26 @@
 .cr-sequence[data-final] { align-self: center; padding-bottom: 86px; }
 .cr-sequence[data-quiet] { gap: 18px; }
 .cr-role, .cr-finale { display: grid; justify-items: center; gap: 12px; }
-.cr-role h2 { font-size: clamp(30px, 5.2vw, 66px); font-weight: 680; letter-spacing: -0.045em; line-height: 1.04; }
+.cr-role h2 { font-size: clamp(30px, 5.2vw, 66px); font-weight: 680; letter-spacing: -0.045em; line-height: 1.04; transition: opacity 420ms ease, transform 650ms var(--e-land); }
+/* The handover of the titles: both sections stand in the same cell at the same height, so
+   without this the old title and the new one sit on the very same line, unreadable, for
+   most of a second (measured: same top, 34px of overlap at 640px, 31px at 390px). The
+   arriving block rises from below while the leaving title lifts away and is gone in
+   420ms — just as the first new letters land — so the two titles cross at different
+   heights and never share a line. A part called back retraces it by the same transition. */
+[data-part] .cr-role { animation: cr-role-in 700ms var(--e-land) backwards; }
+@keyframes cr-role-in { from { opacity: 0; transform: translateY(30px); } }
+[data-part][data-leaving] .cr-role h2 { opacity: 0; transform: translateY(-36px); }
 .cr-word { display: inline-block; white-space: nowrap; }
 .cr-letter { display: inline-block; }
 .cr-people { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: clamp(14px, 4vw, 58px); margin-top: 12px; }
 .cr-person { display: grid; justify-items: center; gap: 12px; min-width: 72px; }
-.cr-person b { font-size: clamp(15px, 2vw, 21px); font-weight: 600; }
+.cr-person b { font-size: clamp(15px, 2vw, 21px); font-weight: 600; white-space: nowrap; }
 .cr-note { font-size: var(--t-4); font-weight: 500; color: rgba(238, 242, 253, 0.88); }
 .cr-join { position: relative; display: grid; place-items: center; width: clamp(40px, 9vw, 120px); margin-bottom: 27px; }
 .cr-join i { position: absolute; width: 100%; height: 2px; background: linear-gradient(90deg, transparent, #7cc0ff 20%, #ffb27a 80%, transparent); }
+/* The second join runs from Claude's orange to Muse's electric blue and pearl white. */
+.cr-people .cr-join:nth-child(4) i { background: linear-gradient(90deg, transparent, #ffb27a 20%, #006eef 58%, #f4f6fc 80%, transparent); }
 .cr-join em { position: relative; padding: 2px 9px; border-radius: 50%; font-style: normal; font-size: var(--t-6); color: #f4f6fc; background: rgba(8, 11, 24, 0.86); }
 
 .cr-face { --side: clamp(56px, 7vw, 92px); position: relative; display: inline-block; width: var(--side); height: var(--side); flex-shrink: 0; cursor: pointer; touch-action: manipulation; }
@@ -53,7 +64,7 @@
 .cr-ring { fill: none; stroke: rgba(255, 255, 255, 0.34); stroke-width: 0.9; }
 .cr-sat { fill: #fff; }
 
-html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion-off='true'] .cr * { transition: none; }
+html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion-off='true'] .cr * { transition: none !important; animation: none !important; }
 /* With motion off all three roles stand above the end, smaller. */
 .cr-sequence[data-quiet] .cr-role { gap: 5px; }
 .cr-sequence[data-quiet] .cr-role h2 { font-size: var(--t-5); font-weight: 600; letter-spacing: -0.01em; color: var(--text-secondary); }
@@ -88,7 +99,7 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 /* 1. The star lights the letters, from the middle outwards. */
 [data-part='name'] .cr-letter { animation: cr-lit 900ms var(--e-land) calc(var(--wait) + max(var(--c), -1 * var(--c)) * 420ms) both; }
 @keyframes cr-lit { from { opacity: 0; transform: translateY(0.32em) scale(0.92); } }
-/* 2. Two halves come from the two worlds and meet. */
+/* 2. The words meet in the middle, like the three worlds. */
 [data-part='pair'] .cr-letter { animation: cr-meet 1000ms var(--e-land) var(--wait) both; }
 @keyframes cr-meet { from { opacity: 0; transform: translateX(calc(var(--c) * var(--dir) * 1.6em)); } }
 /* 3. The letters rise one after the other, like the moons. */
@@ -101,10 +112,15 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 [data-part='name'] .cr-person { animation: cr-land 1000ms var(--e-land) calc(var(--wait) + 460ms) both; }
 @keyframes cr-land { from { opacity: 0; transform: translateY(34px) scale(0.72); } }
 [data-part='pair'] .cr-person { animation: cr-side 1150ms var(--e-land) calc(var(--wait) + 300ms) both; }
-@keyframes cr-side { from { opacity: 0; transform: translateX(calc(var(--way) * var(--dir) * 130px)) scale(0.72); } }
+/* The two sides slide in from their worlds; the centre one (--way: 0) rises where it stands.
+   The slide is capped by the window's width, so even the first frame of the entrance stands
+   inside it at every size: a fixed 130px slide put the side tiles at -8 and 648 in a 640px
+   window (the row's margin there is only about 103px), and wholly outside at 390px. */
+.cr-sequence { --slide: min(130px, 9vw); --aside: min(110px, 8vw); }
+@keyframes cr-side { from { opacity: 0; transform: translate(calc(var(--way) * var(--dir) * var(--slide, 130px)), calc((1 - abs(var(--way))) * 26px)) scale(0.72); } }
 /* On an arc: the whole turns around a point below, and each one turns back to stay upright. */
 [data-part='assistants'] .cr-person { transform-origin: 50% 420px; animation: cr-arc 1250ms var(--e-land) calc(var(--wait) + 320ms + var(--k) * 150ms) both; }
-@keyframes cr-arc { from { opacity: 0; transform: rotate(calc(var(--dir) * -30deg)); } }
+@keyframes cr-arc { from { opacity: 0; transform: rotate(calc(var(--dir) * var(--arc, -30deg))); } }
 .cr-ring { stroke-dasharray: 1; }
 [data-part] .cr-ring { animation: cr-draw 1400ms var(--e-land) calc(var(--wait) + 620ms + var(--k) * 150ms) both; }
 @keyframes cr-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
@@ -122,12 +138,57 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 [data-part='cast'] :is(.cr-ver, .cr-list, .cr-oss, .cr-copy) { animation: cr-lift2 900ms var(--e-land) calc(var(--wait) + 700ms + var(--i) * 140ms) both; }
 @keyframes cr-lift2 { from { opacity: 0; transform: translateY(30px); } }
 
+/* ---- the words ride the same flight as the camera (signals from creditsFilm.ts, transform and opacity only) ----
+   The letters always sweep in early, before the part before has finished leaving (950ms), so there is never a
+   moment without words; the names light at their signal and are then fully readable for at least four seconds
+   of the part's stay (name 6.2s, pair and assistants 7s). A jump, a replay and the opening keep the timings
+   above, which already land every name by 2.3s. Going back, the signals are already mirrored by flightVars. */
+/* Slingshot, name to pair: the ribbon sweeps the title, then touches Arena, Claude and Muse in turn. */
+[data-part='pair'][data-flight='slingshot'] .cr-letter { animation-delay: calc(var(--approach) - 220ms + (var(--c) + 1) * 180ms); }
+[data-part='pair'][data-flight='slingshot'] .cr-person { animation-duration: 950ms; animation-delay: var(--ignite); }
+[data-part='pair'][data-flight='slingshot'] :is(.cr-ring, .cr-round) { animation-delay: calc(var(--ignite) + 320ms); }
+[data-part='pair'][data-flight='slingshot'] .cr-join i { animation-delay: var(--ignite); }
+[data-part='pair'][data-flight='slingshot'] .cr-join em { animation-delay: calc(var(--ignite) + 250ms); }
+[data-part='pair'][data-flight='slingshot'] .cr-note { animation-delay: calc(var(--ignite-3) + 250ms); }
+/* Slingshot retraced, pair back to name: the star takes the light back as the first world goes dark. */
+[data-part='name'][data-flight='slingshot'] .cr-letter { animation-delay: calc(var(--signal-1) - 640ms + max(var(--c), -1 * var(--c)) * 300ms); }
+[data-part='name'][data-flight='slingshot'] .cr-person { animation-duration: 900ms; animation-delay: var(--signal-1); }
+[data-part='name'][data-flight='slingshot'] :is(.cr-ring, .cr-round) { animation-delay: calc(var(--signal-1) + 320ms); }
+[data-part='name'][data-flight='slingshot'] .cr-note { animation-delay: calc(var(--signal-1) + 450ms); }
+/* Eclipse, pair to assistants: the title converges as the worlds align, the moons rise through the thread. */
+[data-part='assistants'][data-flight='eclipse'] .cr-letter { animation-delay: calc(var(--align) - 560ms + max(var(--c), -1 * var(--c)) * 220ms); }
+[data-part='assistants'][data-flight='eclipse'] .cr-person { animation-duration: 1050ms; animation-delay: calc(var(--thread) + var(--k) * 120ms); }
+[data-part='assistants'][data-flight='eclipse'] :is(.cr-ring, .cr-round) { animation-delay: calc(var(--thread) + 320ms + var(--k) * 120ms); }
+[data-part='assistants'][data-flight='eclipse'] .cr-note { animation-delay: calc(var(--thread) + 400ms); }
+/* Eclipse retraced, assistants back to pair: the three flare together, then stand lit again, last world first. */
+[data-part='pair'][data-flight='eclipse'] .cr-letter { animation-delay: calc(var(--flare) - 220ms + max(var(--c), -1 * var(--c)) * 200ms); }
+[data-part='pair'][data-flight='eclipse'] .cr-person { animation-duration: 950ms; animation-delay: calc(var(--flare) + (2 - var(--k)) * 140ms); }
+[data-part='pair'][data-flight='eclipse'] :is(.cr-ring, .cr-round) { animation-delay: calc(var(--flare) + 320ms + (2 - var(--k)) * 140ms); }
+[data-part='pair'][data-flight='eclipse'] .cr-join i { animation-delay: calc(var(--flare) + 420ms); }
+[data-part='pair'][data-flight='eclipse'] .cr-join em { animation-delay: calc(var(--flare) + 670ms); }
+[data-part='pair'][data-flight='eclipse'] .cr-note { animation-delay: calc(var(--flare) + 700ms); }
+/* Dissolve, assistants to cast: the name opens as the ring melts, the rest settles wide and calm at the merge. */
+[data-part='cast'][data-flight='dissolve'] .cr-letter { animation-duration: 1250ms; animation-delay: calc(var(--pull) + max(var(--c), -1 * var(--c)) * 260ms); }
+[data-part='cast'][data-flight='dissolve'] .cr-icon { animation-delay: calc(var(--pull) - 150ms); }
+[data-part='cast'][data-flight='dissolve'] :is(.cr-ver, .cr-list, .cr-oss, .cr-copy) { animation-delay: calc(var(--merge) + var(--i) * 140ms); }
+/* Dissolve retraced, cast back to assistants: the galaxy gathers, the moons stand again at the merge. */
+[data-part='assistants'][data-flight='dissolve'] .cr-letter { animation-delay: calc(var(--merge) - 700ms + var(--n) * 38ms); }
+[data-part='assistants'][data-flight='dissolve'] .cr-person { animation-duration: 1050ms; animation-delay: calc(var(--merge) + var(--k) * 120ms); }
+[data-part='assistants'][data-flight='dissolve'] :is(.cr-ring, .cr-round) { animation-delay: calc(var(--merge) + 320ms + var(--k) * 120ms); }
+[data-part='assistants'][data-flight='dissolve'] .cr-note { animation-delay: calc(var(--merge) + 400ms); }
+/* Home, cast back to name: the galaxy falls together and the star lights the name again. */
+[data-part='name'][data-flight='home'] .cr-letter { animation-delay: calc(var(--signal-1) - 300ms + max(var(--c), -1 * var(--c)) * 300ms); }
+[data-part='name'][data-flight='home'] .cr-person { animation-duration: 900ms; animation-delay: var(--signal-1); }
+[data-part='name'][data-flight='home'] :is(.cr-ring, .cr-round) { animation-delay: calc(var(--signal-1) + 320ms); }
+[data-part='name'][data-flight='home'] .cr-note { animation-delay: calc(var(--signal-1) + 450ms); }
+
 /* ---- and how it leaves: it follows the camera while the next one is already arriving ---- */
 .cr-sequence[data-leaving] { pointer-events: none; }
 [data-part='name']:is([data-leaving], [data-returning]) { transform-origin: 50% 20%; animation: cr-past var(--leave) var(--e-go) both; }
 @keyframes cr-past { to { opacity: 0; transform: translate(calc(var(--out) * -60px), 46px) scale(1.16); } }
 [data-part='pair']:is([data-leaving], [data-returning]) { animation: cr-aside var(--leave) var(--e-go) both; }
-@keyframes cr-aside { to { opacity: 0; transform: translateX(calc(var(--out) * 110px)) scale(1.04); } }
+/* --aside is capped by the window too: 110px carried the leaving pair's tile to 442px in a 390px window. */
+@keyframes cr-aside { to { opacity: 0; transform: translateX(calc(var(--out) * var(--aside, 110px))) scale(1.04); } }
 [data-part='assistants']:is([data-leaving], [data-returning]) { transform-origin: 50% 0; animation: cr-below var(--leave) var(--e-go) both; }
 @keyframes cr-below { to { opacity: 0; transform: translate(calc(var(--out) * 50px), 70px) rotate(calc(var(--out) * -2.5deg)); } }
 [data-part='cast']:is([data-leaving], [data-returning]) { animation: cr-back var(--leave) var(--e-go) both; }
@@ -154,8 +215,19 @@ html[data-user-motion-off='true'] :is(.cr, .cr *)::before, html[data-user-motion
 .cr-key { margin-right: 6px; width: 36px; color: #fff; }
 .cr-key:hover { background: rgba(255, 255, 255, 0.12); }
 
+/* The moons' arc turns around a point 420px below: at -30deg that throws the first tile
+   about 210px sideways, outside a 640px window. A gentler arc on a narrower window keeps
+   the whole entrance inside it, first frame included. */
+@media (max-width: 900px) { .cr-sequence { --arc: -14deg; } }
 @media (max-width: 560px) {
   .cr-list > div { grid-template-columns: 1fr; gap: 2px; text-align: center; }
   .cr-list dt { text-align: center; }
+}
+/* Three names with their two × on one line, even at 390px: the joins give way, never the names. */
+@media (max-width: 480px) {
+  .cr-people { gap: 10px; }
+  .cr-join { width: 30px; }
+  /* Entrances stay inside the window from their first frame, not only once landed. */
+  .cr-sequence { --slide: 32px; --arc: -7deg; }
 }
 @media (max-height: 520px) { .cr-sequence:not([data-final]) { padding-bottom: 64px; } .cr-sequence:not([data-final]) .cr-role { gap: 6px; } .cr-face { --side: 48px; } }

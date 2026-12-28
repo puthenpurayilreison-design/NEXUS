@@ -70,12 +70,15 @@ for (const [w, h] of [[390, 844], [700, 420], [2560, 1080]]) { const r = await r
   const parts = await r.p.evaluate(() => [...document.querySelectorAll('.cr-sequence')].map((e) => e.dataset.part));
   ok(await r.act() === 'pair' && new Set(parts).size === parts.length && parts.length <= 4, 'called back mid-fade, no part twice', parts);
   ok(await soon(async () => (await r.p.locator('.cr-sequence').count()) === 1, 6000), 'and the stack settles to one text', await r.p.locator('.cr-sequence').count());
-  // paused in the middle of a passage, the leaving words stand exactly where they were
-  await r.t('credits-act-assistants').click(); await r.p.waitForTimeout(300); await r.t('credits-play').click(); await r.p.waitForTimeout(200);
-  const fade = () => r.p.evaluate(() => { const e = document.querySelector('[data-leaving]'); return e ? getComputedStyle(e).opacity : 'gone'; });
-  const f1 = await fade(); await r.p.waitForTimeout(700);
-  ok(f1 !== 'gone' && await fade() === f1 && await r.act() === 'assistants', 'paused mid-passage, the fade stands still', [f1, await fade()]);
-  await r.t('credits-play').click();
+  // Paused in the middle of a passage, the leaving words stand exactly where they were. The two presses happen
+  // in the page, on its own clock: a Playwright click waits for a still button, and on a slow computer that wait
+  // can outlast the part itself — the film reaches the end, the button turns into Play again, and the click
+  // restarts the film instead of pausing it (seen twice as ["1", "gone"]: the leaving cast, not the pair).
+  const fade = () => r.p.evaluate(() => { const e = document.querySelector('[data-leaving]'); return e ? [e.dataset.part, getComputedStyle(e).opacity, !!document.querySelector('.cr').dataset.held] : 'gone'; });
+  await r.p.evaluate(async () => { document.querySelector('[data-testid="credits-act-assistants"]').click(); await new Promise((res) => setTimeout(res, 300)); document.querySelector('[data-testid="credits-play"]').click(); });
+  await r.p.waitForTimeout(200); const f1 = await fade(); await r.p.waitForTimeout(700);
+  ok(f1 !== 'gone' && f1[0] === 'pair' && f1[2] && JSON.stringify(await fade()) === JSON.stringify(f1) && await r.act() === 'assistants', 'paused mid-passage, the fade stands still', [f1, await fade(), await r.act()]);
+  await r.p.evaluate(() => document.querySelector('[data-testid="credits-play"]').click());
   ok(await soon(async () => (await r.p.locator('[data-leaving]').count()) === 0, 3000), 'and finishes when it goes on');
   // closed and opened again inside the fade: the same part goes on; after the fade, the film starts anew
   await r.t('credits-act-pair').click(); await r.p.waitForTimeout(600);

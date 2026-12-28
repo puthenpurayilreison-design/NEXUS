@@ -27,7 +27,10 @@ const release = (me: symbol): void => {
   owner = opened[opened.length - 1] ?? null;
   for (const f of waiting) f();
 };
-/** This computer was too slow for one: no more of them until NEXUS is opened again. */
+/** This computer was too slow for one: no more of them until NEXUS is opened again.
+ *  Unless it was asked for outright (`nexus.tool3d=always`, the tests): that already
+ *  overrules a processor-drawn picture, and it overrules this too, or a test that
+ *  asks to see the 3D twelve times would be refused from the second opening on. */
 let tooSlow = false;
 
 /** The tests have no graphics card and still want to see it. */
@@ -84,7 +87,7 @@ export function shotOf<K extends ToolId>(id: K, data: ToolData[K], w: number, h:
 
 /** A picture that stands still is also for who has motion off, or a computer too slow for the moving one. */
 export const shotWorks = (): boolean => webgl2Available() && (!drawnByProcessor() || askedFor());
-export const tool3dWorks = (): boolean => !tooSlow && !isMotionDisabled() && webgl2Available() && (!drawnByProcessor() || askedFor());
+export const tool3dWorks = (): boolean => (!tooSlow || askedFor()) && !isMotionDisabled() && webgl2Available() && (!drawnByProcessor() || askedFor());
 
 interface Props<K extends ToolId> {
   id: K;
@@ -200,7 +203,7 @@ export function Tool3D<K extends ToolId>({ id, data, className = '', testId, chi
         }
         // Under 16 pictures a second for two and a half seconds: this computer has better things to do.
         if (frames > 4) slow = raw > 0.06 ? slow + raw : Math.max(0, slow - raw * 2);
-        if (slow > 2.5) {
+        if (slow > 2.5 && !askedFor()) {
           tooSlow = true;
           el.dataset.why = 'slow';
           over = true;

@@ -1,11 +1,11 @@
 /**
- * The credits, as a flight: a star that gives the light, two worlds that turn around each other,
- * a giant with rings and three moons, and at the end a galaxy.
+ * The credits, as a flight: a star that gives the light, three worlds that chase each other
+ * around one figure of eight, a giant with rings and three moons, and at the end a galaxy.
  *
  * Every passage belongs to what it joins. From the star the camera swings past the surface and its
- * light sweeps over the picture. From the two worlds it goes close behind one of them, which covers
- * the view like a hand and gives it back. The dust of the giant's rings then lifts off and becomes
- * the arms of the galaxy; and to begin again, the galaxy falls together into the star.
+ * light sweeps over the picture, and the three worlds light up one after the other as it reaches
+ * them. From the three worlds it flies on to the giant; the dust of the giant's rings then lifts
+ * off and becomes the arms of the galaxy; and to begin again, the galaxy falls together into the star.
  *
  * Where the camera is depends only on the clock of the film (creditsFilm.ts), never on how many
  * pictures were drawn. All that is complicated (clouds of gas, faces of the planets) is painted
@@ -25,10 +25,24 @@ const NOISE = /* glsl */ `
 /** Where the camera stands and what it looks at, for each part. */
 const STOPS: { at: [number, number, number]; to: [number, number, number] }[] = [
   { at: [0, 1.2, 15], to: [0, -0.4, 0] },
-  { at: [62, 3, -40], to: [62, -0.6, -58] },
+  // Close enough that at the arrival (below) Arena and Muse stand over their names: at
+  // 1280x800 their centres land 8px inside the name centres, Claude dead centre, Arena's rim
+  // about 38px above the title and no rim nearer than 44px to the top while the names are
+  // readable. Narrower or wider windows shrink the whole eight to keep that (see resize).
+  { at: [62, 4.45, -45.4], to: [62, 1.15, -58] },
   { at: [8, 6.5, -118], to: [2, 0.4, -140] },
   { at: [-60, 40, -186], to: [-60, -3, -240] },
 ];
+
+/**
+ * Signal instants for whoever moves the words, as stable fractions of the 2.6s passage
+ * (LONG below), so words and camera stay one flight on the one clock of creditsFilm.ts:
+ * `ignite` — on the star-to-worlds passage each world flares in turn (Arena, Claude, Muse);
+ * `eclipse` — on the worlds-to-giant passage all three flare together as the camera leaves them;
+ * `merge` — on the giant-to-galaxy passage the ring dust is halfway into the galaxy's arms.
+ * The flares below are driven by these very numbers, so the words can land on the light itself.
+ */
+export const COSMOS_SIGNALS = { ignite: [0.38, 0.53, 0.68], eclipse: 0.78, merge: 0.55 } as const;
 
 const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
   const { THREE, renderer } = kit;
@@ -46,6 +60,8 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
     while (todo.length && todo[0].part <= part) todo.shift()!.paint();
   };
   const STRIPS = 8;
+  /** Every face-painting shader, kept until it has been compiled (below). */
+  const painters: { m: T.ShaderMaterial; rt: T.WebGLRenderTarget }[] = [];
   /** A map of a whole ball, from a colour for each direction. `part`: the first part of the film that shows it. */
   const globe = (part: number, w: number, body: string): T.Texture => {
     const rt = kit.own(new THREE.WebGLRenderTarget(w, w / 2, { generateMipmaps: part === 0, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false }));
@@ -72,7 +88,8 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
       renderer.autoClear = clear;
       if (to === 1) m.dispose();
     };
-    if (part === 0) paint(0, 1);
+    painters.push({ m, rt });
+    if (part === 0) todo.push({ part, paint: () => paint(0, 1) });
     else for (let i = 0; i < STRIPS; i += 1) todo.push({ part, paint: () => paint(i / STRIPS, (i + 1) / STRIPS) });
     return rt.texture;
   };
@@ -188,15 +205,28 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
     return { o, w: Number(w), a: o.rotation.y };
   });
   const sunLight = new THREE.PointLight('#ffd7a6', 420, 60, 1.6);
-  sun.add(sunLight);
+  // In the scene, not in the sun's group: the sun is hidden once the camera has left it, and a
+  // light inside a hidden group leaves the light count, so every lit material would recompile
+  // its shader at that moment and the light would pop. Standing in the scene at the sun's
+  // place, it is counted from the first picture to the last and simply fades with distance.
+  sunLight.position.copy(sun.position);
+  scene.add(sunLight);
 
   /* ---- worlds with a face, a day side and air ---- */
   const light = new THREE.DirectionalLight('#fff2df', 3.4);
   light.position.set(-30, 14, 30);
   scene.add(light, light.target, new THREE.AmbientLight('#5a74b8', 0.24));
-  const world = (part: number, r: number, face: string, air: string, power: number): T.Group => {
+  /** Every world's air, so its light can be kept true as the day of a passage dims and returns. */
+  const rims: { m: T.ShaderMaterial; power: number }[] = [];
+  const world = (part: number, r: number, face: string, air: string, power: number, extra?: { lit?: string; rough?: number }): T.Group => {
     const g = new THREE.Group(), map = globe(part, r > 1 ? 1024 : 512, face);
-    const ball = new THREE.Mesh(kit.own(new THREE.SphereGeometry(r, 56, 36)), kit.own(new THREE.MeshStandardMaterial({ map, roughness: 0.85 })));
+    // A world can carry a second painted face that shines by itself (`lit`), so markings on
+    // it stay lit on the shadow side too; it is painted and compiled like every other face.
+    const ball = new THREE.Mesh(kit.own(new THREE.SphereGeometry(r, 56, 36)), kit.own(new THREE.MeshStandardMaterial({
+      map,
+      roughness: extra?.rough ?? 0.85,
+      ...(extra?.lit ? { emissive: new THREE.Color('#ffffff'), emissiveMap: globe(part, 1024, extra.lit), emissiveIntensity: 0.85 } : {}),
+    })));
     ball.name = 'ball';
     const rim = new THREE.Mesh(kit.own(new THREE.SphereGeometry(r * 1.045, 48, 30)), kit.own(new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
@@ -205,27 +235,66 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
       fragmentShader: 'uniform vec3 uC, uL; uniform float uP; varying vec3 vN, vV, vW; void main() { float k = smoothstep(0.0, 0.42, -dot(vN, vV)); float d = 0.12 + 0.88 * smoothstep(-0.35, 0.7, dot(vW, uL)); gl_FragColor = vec4(uC * k * k * d * uP, 1.0); }',
     })));
     rim.scale.setScalar(1.06);
+    rims.push({ m: rim.material as T.ShaderMaterial, power });
     g.add(ball, rim);
     return g;
   };
 
-  /* ---- 1: two that turn around the same point ---- */
+  /* ---- 1: three worlds on one figure of eight, a third of the loop apart ---- */
   const pair = new THREE.Group();
-  pair.position.set(62, 1.3, -58);
-  pair.rotation.set(0.2, 0, 0.07);
+  // Half a unit higher than the old group, and the whole eight tilted 33 degrees (0.57 rad)
+  // toward the camera, fixed while the names are readable: Claude rides high in the centre,
+  // Arena and Muse lower at the sides, each over its own name at the arrival (below).
+  pair.position.set(62, 2.85, -58);
+  pair.rotation.set(-0.57, 0, 0.03);
   scene.add(pair);
-  const blue = world(1, 1.85, `float l = fb(d * 2.3 + 5.0), m = fb(d * 6.0 + l * 2.0), cl = fb(d * 3.6 + vec3(0.0, fb(d * 5.0) * 1.8, 0.0) + 17.0);
+  const blue = world(1, 1.4, `float l = fb(d * 2.3 + 5.0), m = fb(d * 6.0 + l * 2.0), cl = fb(d * 3.6 + vec3(0.0, fb(d * 5.0) * 1.8, 0.0) + 17.0);
     float land = smoothstep(0.5, 0.54, l + (m - 0.5) * 0.22); c = mix(mix(vec3(0.01, 0.07, 0.24), vec3(0.02, 0.26, 0.42), smoothstep(0.4, 0.52, l)), mix(vec3(0.1, 0.24, 0.12), vec3(0.46, 0.38, 0.24), smoothstep(0.42, 0.66, m)), land);
     c = mix(c, vec3(0.88, 0.93, 1.0), smoothstep(0.78, 0.9, abs(d.y) + (m - 0.5) * 0.25)); c = mix(c, vec3(0.95), smoothstep(0.5, 0.72, cl) * 0.86);`, '#4aa4ff', 1.5);
-  const amber = world(1, 1.62, `float w = fb(d * 2.6 + 2.0), m = fb(d * 7.0 + w * 2.6), e = 1.0 - abs(2.0 * fb(d * 4.0 + w + 8.0) - 1.0);
+  const amber = world(1, 1.15, `float w = fb(d * 2.6 + 2.0), m = fb(d * 7.0 + w * 2.6), e = 1.0 - abs(2.0 * fb(d * 4.0 + w + 8.0) - 1.0);
     c = mix(vec3(0.42, 0.13, 0.05), vec3(0.86, 0.46, 0.2), smoothstep(0.34, 0.66, m)); c = mix(c, vec3(0.97, 0.77, 0.52), smoothstep(0.56, 0.78, w)); c *= 0.62 + 0.5 * smoothstep(0.6, 0.95, e); c = mix(c, vec3(1.0, 0.93, 0.85), smoothstep(0.86, 0.93, abs(d.y) + (m - 0.5) * 0.2));`, '#ff9a5a', 1.3);
-  pair.add(blue, amber);
-  // light that passes from one to the other, always on the same endless path
+  // Muse: a pearl-white world, mostly light — no clouds, no continents, no land at all.
+  // Electric-blue currents (the blue of its icon, #006eef) stream over the pearl surface,
+  // and the same currents are painted again as the shining face, so they stay lit even
+  // where the world turns its shadow side to us. Its air is ice-white, never blue.
+  const currents = `float w = fb(d * 2.8 + 23.0), m = fb(d * 6.5 + w * 2.2 + 31.0);
+    float lon = atan(d.z, d.x);
+    float ribbon = smoothstep(0.78, 0.985, 0.5 + 0.5 * sin(lon * 3.0 + d.y * 5.2 + (w - 0.5) * 4.4));
+    float thread = smoothstep(0.92, 0.997, 0.5 + 0.5 * sin(lon * 5.0 - d.y * 7.0 + (m - 0.5) * 5.0));
+    float cur = clamp(ribbon * 0.85 + thread * 0.65, 0.0, 1.0);`;
+  const muse = world(1, 1.35, `${currents}
+    c = mix(vec3(0.8, 0.85, 0.92), vec3(0.97, 0.98, 1.0), smoothstep(0.28, 0.72, w));
+    c = mix(c, vec3(0.88, 0.93, 0.99), smoothstep(0.45, 0.8, m) * 0.55);
+    c = mix(c, vec3(0.0, 0.43, 0.94), cur * 0.92);
+    c = mix(c, vec3(0.35, 0.72, 1.0), thread * ribbon * 0.55);`, '#eaf6ff', 1.15, {
+    lit: `${currents} c = vec3(0.0, 0.43, 0.94) * cur + vec3(0.2, 0.55, 1.0) * thread * ribbon * 0.6;`,
+    rough: 0.55,
+  });
+  pair.add(blue, amber, muse);
+  /**
+   * The eight itself (a lemniscate of Gerono, lifted into depth so the crossing passes one
+   * world in front of another): x = 4.503 cos u, y = 0.7 sin u cos u, z = 2.05 sin u, the
+   * three worlds a third of the loop apart. At the arrival u = 90 degrees Claude stands at
+   * 90, Arena at 210 and Muse at 330, so Arena and Muse are 7.8 apart, left and right over
+   * their names, and the whole eight is tilted 33 degrees as above. It turns very slowly —
+   * 0.032 rad/s, under 13 degrees in the whole pair part — so while the names are readable
+   * the order Arena, Claude, Muse never changes and nobody drifts off their name. Radii
+   * 1.4, 1.15 and 1.35, none over 1.5. Measured over the whole loop, the closest any two
+   * centres ever come is 3.60, a clear gap of at least 0.85 beyond touching; the arrival
+   * only ever widens the eight a touch (pairS between 1 and 1.02), so that never shrinks.
+   */
+  const trio = [
+    { g: blue, phase: TAU / 3, spin: 0.12, trail: [0.25, 0.55, 1], flare: glow('#5aa8ff', 4.6, 0, blue), flareSize: 4.6, line: [-4.3, 1.3, -0.8] as [number, number, number] },
+    { g: amber, phase: 0, spin: -0.1, trail: [1, 0.55, 0.25], flare: glow('#ffb27a', 4.0, 0, amber), flareSize: 4.0, line: [0, 1.65, 0.4] as [number, number, number] },
+    { g: muse, phase: (2 * TAU) / 3, spin: 0.09, trail: [0.82, 0.92, 1], flare: glow('#d9efff', 4.3, 0, muse), flareSize: 4.3, line: [4.3, 1.3, 1.5] as [number, number, number] },
+  ];
+  // their shared trail: dust all along the eight, coloured by whichever world is nearest on the
+  // loop and blending into the next colour between them, so the path itself carries all three
   const NB = kit.n(1500), bp = new Float32Array(NB * 3), bc = new Float32Array(NB * 3), seed = Float32Array.from({ length: NB * 3 }, () => kit.rnd());
   const bg = kit.own(new THREE.BufferGeometry());
   bg.setAttribute('position', new THREE.BufferAttribute(bp, 3));
   bg.setAttribute('color', new THREE.BufferAttribute(bc, 3));
-  const bridge = new THREE.Points(bg, kit.own(new THREE.PointsMaterial({ size: 0.13, map: spot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+  const bridge = new THREE.Points(bg, kit.own(new THREE.PointsMaterial({ size: 0.19, map: spot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
   bridge.frustumCulled = false;
   pair.add(bridge);
 
@@ -325,6 +394,31 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
   const heart = glow(warm ? '#ffd48a' : '#ffcf9a', 30, 0, galaxy), heart2 = glow('#ffffff', 9, 0, galaxy);
   scene.add(galaxy);
 
+  /* The face-painting shaders live on the little page above, never in the main scene, so the
+   * compileAsync that Tool3D runs on the scene never sees them: left alone, each one compiles
+   * on its first strip, in the middle of a passage, and the flight hitches. Compile them all
+   * here instead, Muse's included, under the very state they paint in — NoToneMapping with
+   * their own render target bound — because the program cache keys on both: compiled any other
+   * way, the first strip would miss the cache and compile again anyway. The opening pays for
+   * it, once, while the flat picture is still up; no passage ever waits for a shader. */
+  {
+    const tone = renderer.toneMapping;
+    renderer.toneMapping = THREE.NoToneMapping;
+    const jobs = painters.map(({ m, rt }) => {
+      quad.material = m;
+      renderer.setRenderTarget(rt);
+      return renderer.compileAsync(page, flat);
+    });
+    await Promise.all(jobs);
+    renderer.setRenderTarget(null);
+    renderer.toneMapping = tone;
+    // The three worlds are painted whole here too, while the flat picture is still up:
+    // left to the strip-by-strip painting below, a slow computer can reach the passage
+    // to them with strips still missing, and finishing them in the first frame of the
+    // passage (paintFor at the change of part) makes the faces jump into being.
+    paintFor(1);
+  }
+
   /* ---- a probe that is on its way too ---- */
   const probe = new THREE.Group();
   {
@@ -365,7 +459,9 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
   /** The curve of each passage, from the lower part to the higher one: how far it swings out, and how much it leans. */
   const SWING: { by: [number, number, number]; look: [number, number, number]; lean: number }[] = [
     { by: [-9, 0.5, -3], look: [-6, 0.6, 6], lean: -0.16 },
-    { by: [13, -2.2, 1], look: [3, -0.5, 4], lean: 0.17 },
+    // The eclipse swing lifts over the eight (by y 4, not down through it): unbended it
+    // passes 5.3 from their centre, beside Claude, and the bend below is only a guard.
+    { by: [13, 4, 1], look: [3, -0.5, 4], lean: 0.17 },
     { by: [9, -3, 5], look: [-2, 2, -6], lean: -0.14 },
   ];
   const HOME = { by: [0, 26, 34] as [number, number, number], look: [0, 0, 0] as [number, number, number], lean: 0.1 };
@@ -376,9 +472,27 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
    *  veil is captured where it stands and blended into the new passage, never switched. */
   let fov0 = 42, lean0 = 0, lean = 0, day0 = 1, day = 1, calm0 = 1, calm = 1;
   let galGo = 1, galGo0 = 1, galShow = 0, galShow0 = 0, starMix = 0, star0 = 0, ringFade = 1, ringFade0 = 1;
-  let pairR = 3.5, pairR0 = 3.5, sweepK = 0, sweepK0 = 0, sweepP = 0, sweepP0 = 0, sweepWay = 1, sweepWay0 = 1;
+  let pairS = 1, pairS0 = 1, sweepK = 0, sweepK0 = 0, sweepP = 0, sweepP0 = 0, sweepWay = 1, sweepWay0 = 1;
   let heartOf = 0, heart0 = 0, flare = 0, flare0 = 0, ward = 1, ward0 = 1;
+  /** How far the three worlds have left the eight for the eclipse line (0 on the eight,
+   *  1 in a line), captured when a part begins like every veil, so a press in the middle
+   *  of the aligning never snaps them from one shape to the other. */
+  let align = 0, align0 = 0;
+  /** Where the eight stands on its loop, and how far that is from where the film wants it:
+   *  the error is captured when a part begins and melts away over the passage, so every
+   *  arrival at the worlds lands on the same picture (Claude 90, Arena 210, Muse 330)
+   *  however the film was pressed, and nothing ever jumps. */
+  let uNow = Math.PI / 2, phaseErr = 0, phaseErr0 = 0;
+  /** How much the camera sways: almost none while the names stand, so the worlds stay
+   *  fixed over them; captured and blended like every veil, never switched. */
+  let swayF = 1, swayF0 = 1;
+  /** How much the whole eight shrinks for the shape of the window (see resize). */
+  let sResp = 1, sTo = 1;
   const stays = [false, false, false, false];
+  /** How much of the countable dust is drawn, and how much the pacer asked for: it is
+   *  eased to in update, so losing sharpness on a slow computer thins the galaxy and
+   *  the stars out over a moment instead of switching a share of them off in one frame. */
+  let share = 1, shareTo = 1;
   let swing = SWING[0], back = 1;
   const V = (a: [number, number, number]) => new THREE.Vector3(...a);
   const at = V(STOPS[act].at), to = V(STOPS[act].to), p0 = at.clone(), v0 = new THREE.Vector3(), l0 = to.clone(), w0 = new THREE.Vector3(), p1 = new THREE.Vector3(), l1 = new THREE.Vector3(), by = new THREE.Vector3(), look = new THREE.Vector3(), before = at.clone(), wasTo = to.clone(), speed = new THREE.Vector3(), turnBy = new THREE.Vector3(), p = new THREE.Vector3(), hold = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -404,14 +518,22 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
     settle() {
       paintFor(3);
     },
-    ease(share) {
-      starG.setDrawRange(0, Math.round(NS * share) * 2);
-      galG.setDrawRange(0, Math.round(NG * share));
+    ease(asked) {
+      shareTo = asked;
     },
     resize(w, h) {
       wideTo = w / h;
       tallTo = Math.max(1, Math.min(1.75, 1.35 / wideTo));
-      if (!sized) { sized = true; wide = wideTo; tall = tallTo; }
+      // The eight shrinks just enough for the window: never wider than 0.9 of the
+      // half-width (at 390x844 that is a shrink to 0.59, rim included, nothing cut), and
+      // on a wide window just enough that Arena and Muse still stand over their names,
+      // whose centres the words place by the same sums as credits.css.
+      const person = Math.max(72, Math.min(92, Math.max(56, w * 0.07)));
+      const join = w <= 480 ? 30 : Math.min(120, Math.max(40, w * 0.09));
+      const gap = w <= 480 ? 10 : Math.min(58, Math.max(14, w * 0.04));
+      const nameAt = ((3 * person + 2 * join + 4 * gap) / 2 - person / 2) / (w / 2);
+      sTo = Math.min(1, 0.73 * tallTo * wideTo, (nameAt * tallTo * wideTo) / 0.747);
+      if (!sized) { sized = true; wide = wideTo; tall = tallTo; sResp = sTo; }
       starM.uniforms.uSize.value = Math.max(1.4, h / 420);
       galM.uniforms.uH.value = renderer.getDrawingBufferSize(size).y;
     },
@@ -421,9 +543,22 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
       if (tt < 0) tt = f.t;
       else if (!d.held) tt += f.dt;
       // A new shape for the window is flown to, not jumped to, and only while the film runs.
-      if (step > 0) { const g = follow(2.5, step); tall += (tallTo - tall) * g; wide += (wideTo - wide) * g; }
+      if (step > 0) { const g = follow(2.5, step); tall += (tallTo - tall) * g; wide += (wideTo - wide) * g; sResp += (sTo - sResp) * g; }
+      // The dust thins or thickens over about a second of film, never in one frame.
+      if (share !== shareTo) {
+        share += (shareTo - share) * (step > 0 ? follow(2.5, step) : 1);
+        if (Math.abs(shareTo - share) < 0.002) share = shareTo;
+        starG.setDrawRange(0, Math.round(NS * share) * 2);
+        galG.setDrawRange(0, Math.round(NG * share));
+      }
       // A part asked for again where it stands: the clock of the film began anew (a new reading of it), so the
       // camera glides out from where it is and back to the same place instead of snapping to its start.
+      // Where the eight wants to stand in each part, on the film's own clock: the arrival
+      // picture (u = 90 degrees) at the end of the passage into the worlds, turning at
+      // 0.032 rad/s from there, and the same line read backwards into the star part and
+      // forwards into the giant and the galaxy, so the ordinary film never has an error
+      // to melt and a press only ever bends the turn, never breaks it.
+      const phaseWant = (a: number, t: number): number => Math.PI / 2 + 0.032 * (a === 0 ? t - 8.8 : a === 1 ? t - LONG : a === 2 ? 4.4 + t : 11.4 + t);
       const again = d.act === act && !!d.time && !!seenTime && d.time !== seenTime;
       seenTime = d.time;
       if (d.act !== act || again) {
@@ -455,9 +590,10 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
         day0 = day;
         calm0 = calm;
         galGo0 = galGo; galShow0 = galShow; star0 = starMix; ringFade0 = ringFade;
-        pairR0 = pairR; sweepK0 = sweepK; sweepP0 = sweepP; sweepWay0 = sweepWay;
+        pairS0 = pairS; sweepK0 = sweepK; sweepP0 = sweepP; sweepWay0 = sweepWay;
         sweepC0.copy(sweepM.uniforms.uC.value);
-        heart0 = heartOf; flare0 = flare; ward0 = ward;
+        heart0 = heartOf; flare0 = flare; ward0 = ward; swayF0 = swayF; align0 = align;
+        phaseErr0 = ((uNow - phaseWant(d.act, since) + Math.PI) % TAU + TAU) % TAU - Math.PI;
         // What is in the picture does not vanish because somebody pressed twice: it goes out of sight by itself.
         stays[0] = sun.visible;
         stays[1] = pair.visible;
@@ -466,7 +602,10 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
         const near = Math.abs(act - from) === 1, i = Math.min(act, from);
         swing = replay ? (act < 3 ? SWING[act] : HOME) : near ? SWING[i] : HOME;
         back = !replay && near && act < from ? -1 : 1;
-        paintFor(act);
+        // Paint the next part's faces now, while they are still out of the picture, not
+        // when their own passage begins: finishing a face in the first frame that shows
+        // it is a jump (the film test caught one at the start of the last passage).
+        paintFor(Math.min(3, act + 1));
       } else if (f.dt && todo.length) todo.shift()!.paint();
       const s = STOPS[act], k = passed ? 1 : clamp01(since / LONG), homeAct = act === from, flying = !homeAct || replay;
       l1.set(s.to[0], s.to[1], s.to[2]);
@@ -477,13 +616,44 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
         // The opening comes a little nearer, slowly.
         if (d.time && act === 0) at.z += 2.6 * (1 - smooth(0, 5, since)) ** 2;
       } else {
-        const out = k * (1 - k) * 4, bump = out * out * (1 + (0.5 - k) * 0.5);
-        glide(at, p0, v0, p1, k).addScaledVector(by.set(swing.by[0] * back, swing.by[1], swing.by[2]), bump);
-        glide(to, l0, w0, l1, Math.min(1, k * 1.12)).addScaledVector(look.set(swing.look[0], swing.look[1], swing.look[2]), bump * (back > 0 ? 1 : 0.4));
+        // The camera does not cross a passage at an even pace: it is staged so the
+        // signals happen in front of it, not behind it. Measured on the old even pace,
+        // at the first ignite (0.32) the worlds were still 82 away — 13px tall in a
+        // 640x400 window, invisible while their names lit — and at the eclipse align
+        // (0.38) the camera had already flown past the worlds and was looking away
+        // from them (121 degrees), so no alignment could ever be seen. Now: to the
+        // worlds the flight is front-loaded and the arrival is a long slow approach
+        // (at the ignites — moved to 0.38/0.53/0.68, when the camera is truly near — the worlds stand about 68, 55 and 22 away, the first lit by its flare); back to the star it
+        // lingers while the light is taken back, then leaves; to the giant it first
+        // only pulls back a little and watches the worlds align and the camera thread
+        // their line at 0.55, and only then flies on; coming back it mirrors that.
+        // The curve itself is the same, only its timing: kk is where along it we are.
+        const ss = (x: number): number => { const c = clamp01(x); return c * c * c * (10 + c * (-15 + 6 * c)); };
+        const eclipseKk = (x: number): number => (x < 0.55 ? 0.18 * ss(x / 0.55) : 0.18 + 0.82 * ss((x - 0.55) / 0.45));
+        // To the worlds in three beats, because a plain front-load whipped past the sun
+        // so fast the picture jumped (the film test: diff 76 at 700ms, the sun filling
+        // the frame at 300ms and gone at 400ms): linger on the slingshot past the sun,
+        // rush to the worlds, then a long slow settle onto the names.
+        const slingshotKk = (x: number): number => (x < 0.3 ? x : x < 0.5 ? 0.3 + 0.12 * ss((x - 0.3) / 0.2) : x < 0.85 ? 0.42 + 0.5 * ss((x - 0.5) / 0.35) : 0.92 + 0.08 * ss((x - 0.85) / 0.15));
+        const kk = replay || Math.abs(act - from) !== 1 ? k
+          : from === 0 && act === 1 ? slingshotKk(k)
+          : from === 1 && act === 0 ? k ** 2.6
+          : from === 1 && act === 2 ? eclipseKk(k)
+          : from === 2 && act === 1 ? 1 - eclipseKk(1 - k)
+          : k;
+        const out = kk * (1 - kk) * 4;
+        // A replay swings out and back to the same place: gentler, or the sun fills the
+        // frame and leaves it in one picture (the film test caught diff 52 at 1600ms).
+        const bump = out * out * (1 + (0.5 - kk) * 0.5) * (replay ? 0.55 : 1);
+        glide(at, p0, v0, p1, kk).addScaledVector(by.set(swing.by[0] * back, swing.by[1], swing.by[2]), bump);
+        glide(to, l0, w0, l1, Math.min(1, kk * 1.12)).addScaledVector(look.set(swing.look[0], swing.look[1], swing.look[2]), bump * (back > 0 ? 1 : 0.4));
         if (k >= 1) passed = true;
       }
       if (act === 3) at.z -= 9 * smooth(0, 1, clamp01((since - LONG) / 16)) * (d.time ? 1 : 0);
       const fresh = flying ? 1 - smooth(0, 0.4, k) : 0, blend = flying ? 1 - fresh : 1;
+      phaseErr = flying ? phaseErr0 * (1 - smooth(0, 1, k)) : 0;
+      uNow = d.time ? phaseWant(act, since) + phaseErr : Math.PI / 2;
+      swayF = mix(swayF0, act === 1 ? 0.08 : 1, blend);
       lean = flying ? swing.lean * back * Math.sin(k * Math.PI) ** 2 + lean0 * fresh : 0;
       calm = !flying ? smooth(0, 2, since) : Math.max(calm0 * fresh, smooth(LONG * 0.75, LONG + 1.4, since));
       if (d.held || !d.time) { speed.set(0, 0, 0); turnBy.set(0, 0, 0); }
@@ -501,12 +671,32 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
       // close pass is the point and the sweep of light covers it. The bend is captured and blended like every
       // veil above, so pressing again in the middle of it never snaps the camera.
       const sunPass = Math.min(act, from) === 0 && Math.max(act, from) === 1 && act !== from;
-      ward = flying ? mix(ward0, sunPass ? 0 : 1, smooth(0, 0.15, k)) : sunPass ? 0 : 1;
+      // Even on the sun's own passage the bend keeps most of its strength: a closer pass
+      // filled the frame with the sun and then lost it in one picture (diff 53).
+      ward = flying ? mix(ward0, sunPass ? 0.8 : 1, smooth(0, 0.15, k)) : sunPass ? 0.8 : 1;
       rel.copy(at).sub(sun.position);
       const sunD = rel.length();
       if (ward > 0 && sunD > 0.001 && sunD < 12) camera.position.addScaledVector(rel, (ward * 1.2 * (12 - sunD) ** 2) / (12 * sunD));
-      camera.position.x += (f.px * 1.1 + Math.sin(tt * 0.17) * 0.5) * calm;
-      camera.position.y += (f.py * 0.7 + Math.sin(tt * 0.23) * 0.3) * calm;
+      camera.position.x += (f.px * 1.1 + Math.sin(tt * 0.17) * 0.5) * calm * swayF;
+      camera.position.y += (f.py * 0.7 + Math.sin(tt * 0.23) * 0.3) * calm * swayF;
+      // On a narrow window the eight also sits lower, so it does not float far above the
+      // title once it has shrunk to fit; the drop follows the smoothed shape, no jump.
+      pair.position.y = 2.85 - 9.5 * clamp01((0.65 - wide) / 0.65);
+      pair.scale.setScalar(sResp);
+      // The eclipse passage flies beside the three worlds, never through them. The swing
+      // itself passes 5.3 from their centre going forwards and 11.9 coming back, and this
+      // bend around the whole eight is the guard for every other way in — a jump, a press
+      // in the middle of a passage, any speed the glide was captured with, any shape of
+      // window: the push fades to nothing 12 away with no step in it, and wherever the
+      // camera was headed it ends at least 8.17 from their centre, which is at least 3.58
+      // from every world's centre (none stands farther than 4.60 from the middle) and at
+      // least 2.03 clear of the nearest rim, at every moment of the loop.
+      rel.copy(camera.position).sub(pair.position);
+      const pairD = rel.length();
+      if (pairD < 12) {
+        if (pairD > 0.001) camera.position.addScaledVector(rel, (9.4 * (1 - pairD / 12) ** 2) / pairD);
+        else camera.position.add(hold.set(0, 3.1, 8.8));
+      }
       camera.lookAt(to);
       if (lean) camera.quaternion.multiply(q.setFromAxisAngle(hold.set(0, 0, 1), lean));
       const go = flying ? Math.sin(k * Math.PI) ** 2 : 0, fast = Math.min(1, speed.length() / 90) * (k < 1 ? 1 : 0);
@@ -542,42 +732,109 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
         sweepM.uniforms.uA.value = wide;
         sweepM.uniforms.uC.value.lerpColors(sweepC0, first01 ? warmLight : blueLight, swept ? blend : 1);
       }
-      // Dawn on the worlds that come: their day begins when the camera arrives.
-      day = homeAct ? 1 : 1 - 0.75 * smooth(0, 0.3, k) * (1 - smooth(0.42, 1, k)) + (day0 - 1) * fresh;
+      // Dawn on the worlds that come: their day begins when the camera arrives. On the
+      // two passages that belong to the three worlds the dimming is shallower (0.42, not
+      // 0.75): at full depth the worlds were at a quarter of their light exactly while
+      // they were meant to ignite and to align, and could not be read at all.
+      const worldPassage = Math.abs(act - from) === 1 && Math.min(act, from) <= 1 && Math.max(act, from) <= 2 && act !== from;
+      day = homeAct ? 1 : 1 - (worldPassage ? 0.42 : 0.75) * smooth(0, 0.3, k) * (1 - smooth(0.42, 1, k)) + (day0 - 1) * fresh;
       light.intensity = dayLight * day;
+      // The air of every world and the giant's rings take their light from the same place the
+      // balls do, refreshed every picture — giant included, visible or not, so the eclipse
+      // never shows a ring lit from where the light used to be — and they dim with the day of
+      // the passage instead of glowing on through the eclipse at full strength.
+      const dim = 0.65 + 0.35 * day;
+      for (const rim of rims) {
+        rim.m.uniforms.uL.value.copy(light.position).sub(light.target.position).normalize();
+        rim.m.uniforms.uP.value = rim.power * dim;
+      }
+      rings.updateWorldMatrix(true, false);
+      ringM.uniforms.uL.value.copy(light.position).sub(light.target.position).applyQuaternion(rings.getWorldQuaternion(q).invert());
 
       flare = mix(flare0, act === 0 && d.time ? Math.exp(-Math.max(0, since - (homeAct ? 0.25 : LONG * 0.8)) * 1.5) * smooth(0, homeAct ? 0.35 : LONG * 0.9, since) : 0, blend);
+      sunLight.intensity = sunShine * (1 + flare * 0.5);
       if (sun.visible) {
         sunM.uniforms.uT.value = corona.uniforms.uT.value = tt;
         corona.uniforms.uF.value = 1 + flare * 0.5;
-        sunLight.intensity = sunShine * (1 + flare * 0.5);
         for (const x of small) x.o.rotation.y = x.a + tt * x.w;
         for (let i = 0; i < arcs.length; i += 1) arcs[i].scale.y = 1 + 0.035 * Math.sin(tt * 0.9 + i * 2) + flare * 0.2;
         sun.rotation.y = tt * 0.02;
       }
       if (pair.visible) {
-        const a = Math.sin(tt * 0.16) * 0.55 + 0.12, R = pairR = mix(pairR0, act === 1 ? mix(5.4, 3.5, smooth(LONG * 0.3, LONG + 1.4, since)) : 3.5, blend);
-        blue.position.set(Math.cos(a) * -R, 0, Math.sin(a) * -R * 0.62);
-        amber.position.set(Math.cos(a) * R, 0, Math.sin(a) * R * 0.62);
-        blue.children[0].rotation.y = tt * 0.12;
-        amber.children[0].rotation.y = -tt * 0.1;
+        // The eight stands where the film's clock puts it (uNow, above): on arrival Claude
+        // at 90 degrees in the centre, Arena at 210 on the left, Muse at 330 on the right,
+        // then under 13 degrees of turn in the whole part, so the order holds while the
+        // names are readable. It settles in from a touch wider, never narrower, and is
+        // exactly its measured size at the arrival itself.
+        const u0 = uNow, S = pairS = mix(pairS0, act === 1 ? mix(1.02, 1, smooth(0, LONG, since)) : 1, blend);
+        const onEight = (u: number, out: T.Vector3): void => {
+          out.set(4.503 * Math.cos(u) * S, 0.7 * Math.sin(u) * Math.cos(u) * S, 2.05 * Math.sin(u) * S);
+        };
+        // The eclipse line: leaving for the giant, the three worlds leave the eight and
+        // stand in a line — Arena, Claude, Muse, the middle one a touch higher and each
+        // a step nearer — by the align signal (0.38), hold it while the camera threads
+        // the line at 0.55, and only then fall behind. Coming back they start in the
+        // line and open onto the eight again as the camera settles. The dust of the
+        // eight fades as they leave it, so no trail hangs where no world is.
+        const alignTo = act === 2 && from === 1 ? smooth(0.05, 0.38, k)
+          : act === 1 && from === 2 ? 1 - smooth(0.35, 0.85, k)
+          : act === 2 ? 1 : 0;
+        align = mix(align0, alignTo, blend);
+        (bridge.material as T.PointsMaterial).opacity = 1 - align * 0.88;
+        // The signal flares: each world lights as the camera arrives from the star, all
+        // three together as the camera threads their line on the way to the giant (the
+        // thread, 0.55 — at the old eclipse instant, 0.78, the camera is long past them
+        // and looking at the giant, so that flare was never seen), together again as it
+        // comes back, and out one by one, last lit first, on the way back to the star.
+        // A wide, soft bell, never a switch, and a strong one: at the first ignite the
+        // world itself is still small, and the flare is the light the name lands on.
+        const arriving = act === 1 && from === 0, leaving = act === 2 && from === 1;
+        const returning = act === 1 && from === 2, goingDark = act === 0 && from === 1;
+        for (let wI = 0; wI < trio.length; wI += 1) {
+          const w = trio[wI];
+          onEight(u0 + w.phase, w.g.position);
+          if (align > 0.001) {
+            w.g.position.x = mix(w.g.position.x, w.line[0] * S, align);
+            w.g.position.y = mix(w.g.position.y, w.line[1] * S, align);
+            w.g.position.z = mix(w.g.position.z, w.line[2] * S, align);
+          }
+          w.g.children[0].rotation.y = tt * w.spin;
+          const at = arriving ? COSMOS_SIGNALS.ignite[wI] : leaving ? 0.55 : returning ? COSMOS_SIGNALS.eclipse : goingDark ? 1 - COSMOS_SIGNALS.ignite[wI] : -9;
+          const dK = (k - at) / 0.15, bell = flying && at > 0 ? Math.exp(-dK * dK) : 0;
+          w.flare.material.opacity = 0.85 * bell;
+          w.flare.scale.setScalar(w.flareSize * (1 + 1.6 * bell));
+        }
         for (let i = 0; i < NB; i += 1) {
-          const u = seed[i * 3] * TAU + tt * (0.5 + seed[i * 3 + 1] * 0.25), den = 1 + Math.sin(u) ** 2, x = (Math.cos(u) / den) * R * 1.72, z = ((Math.sin(u) * Math.cos(u)) / den) * R * 1.65, j = seed[i * 3 + 2] - 0.5, w = 0.42 + 0.3 * Math.abs(Math.sin(u));
-          bp[i * 3] = x * Math.cos(a) - z * Math.sin(a) * 0.62 + j * w;
-          bp[i * 3 + 1] = Math.sin(u * 2 + a) * 0.5 + (seed[i * 3 + 1] - 0.5) * w;
-          bp[i * 3 + 2] = x * Math.sin(a) * 0.62 + z * Math.cos(a) + (seed[i * 3] * 7 % 1 - 0.5) * w;
-          const side = clamp01(0.5 + Math.cos(u) * 0.62), b = 0.35 + 0.65 * seed[i * 3 + 2];
-          bc[i * 3] = mix(0.3, 1, side) * b;
-          bc[i * 3 + 1] = mix(0.62, 0.55, side) * b;
-          bc[i * 3 + 2] = mix(1, 0.26, side) * b;
+          const v = seed[i * 3] * TAU + tt * 0.03, j = seed[i * 3 + 2] - 0.5, spread = 0.2 + 0.3 * seed[i * 3 + 1];
+          onEight(v, hold);
+          bp[i * 3] = hold.x + j * spread;
+          bp[i * 3 + 1] = hold.y + (seed[i * 3 + 1] - 0.5) * spread;
+          bp[i * 3 + 2] = hold.z + ((seed[i * 3] * 7) % 1 - 0.5) * spread;
+          // The whole eight is lit, coloured by whichever world is nearest on the loop —
+          // Arena blue, Claude orange, Muse pearl-white and electric — blending into the
+          // next colour between them, and brighter than it was. But the dust fades out as
+          // it reaches a world, so no dot ever sits on a face: the trail passes behind
+          // each world and comes out the other side.
+          let rC = 0, gC = 0, bC = 0, wSum = 0, nearest = 0;
+          for (const w of trio) {
+            const cos = Math.cos(v - u0 - w.phase), near = Math.max(0, cos) ** 6;
+            nearest = Math.max(nearest, cos);
+            rC += w.trail[0] * near;
+            gC += w.trail[1] * near;
+            bC += w.trail[2] * near;
+            wSum += near;
+          }
+          const fade = 0.08 + 0.92 * (1 - smooth(0.82, 0.985, nearest));
+          const b = (0.55 + 0.85 * Math.min(1, wSum)) * (0.55 + 0.45 * seed[i * 3 + 2]) * fade;
+          bc[i * 3] = (rC / Math.max(wSum, 0.001)) * b;
+          bc[i * 3 + 1] = (gC / Math.max(wSum, 0.001)) * b;
+          bc[i * 3 + 2] = (bC / Math.max(wSum, 0.001)) * b;
         }
         bg.attributes.position.needsUpdate = bg.attributes.color.needsUpdate = true;
       }
       if (giant.visible) {
         big.children[0].rotation.y = tt * 0.05;
         belt.rotation.y = tt * 0.018;
-        rings.updateWorldMatrix(true, false);
-        ringM.uniforms.uL.value.copy(light.position).applyQuaternion(rings.getWorldQuaternion(q).invert());
         for (const m of moons) {
           const a = m.a + tt * m.w * 0.5;
           m.g.position.set(giant.position.x + Math.cos(a) * m.r, giant.position.y + m.y * Math.sin(a + 0.6), giant.position.z + Math.abs(Math.sin(a)) * m.r * 0.8 + 2);
@@ -605,7 +862,7 @@ const cosmos: ToolBuilder<CosmosData> = async (kit, first) => {
       heart.material.opacity = heartOf * 0.46;
       heart2.material.opacity = heartOf * 0.62;
       ringFade = mix(ringFade0, rise ? 1 - smooth(0.05, 0.5, k) * 0.75 : 1, blend);
-      ringM.uniforms.uFade.value = ringFade;
+      ringM.uniforms.uFade.value = ringFade * (0.65 + 0.35 * day);
 
       // The probe travels with the camera, off to a side, and changes side while the picture is busy with something else.
       probeAt.lerp(p.set(...PROBE[act]), homeAct || !d.time ? 1 : follow(2.2, step));

@@ -332,11 +332,11 @@ export const NexusLogoMark: React.FC<{
 }> = ({ size = 38, processing = false, interactive = true, className = '' }) => (
   <motion.div
     data-testid="nexus-brand-icon"
-    initial={{ opacity: 0, scale: 0.94 }}
+    initial={isMotionDisabled() ? false : { opacity: 0, scale: 0.94 }}
     animate={{ opacity: 1, scale: 1 }}
     whileHover={interactive && !isMotionDisabled() ? { scale: 1.05, y: -1 } : undefined}
     whileTap={interactive && !isMotionDisabled() ? { scale: 0.96 } : undefined}
-    transition={{ type: 'spring', ...SPRING.quick }}
+    transition={isMotionDisabled() ? { duration: 0 } : { type: 'spring', ...SPRING.quick }}
     style={{ width: size, height: size }}
     className={`relative shrink-0 select-none inline-flex items-center justify-center leading-none align-middle ${className}`}
   >
