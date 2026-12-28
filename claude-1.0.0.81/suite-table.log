@@ -1,0 +1,60 @@
+  ok   an empty table says what to do
+  ok   when it was taken, with its time zone
+  ok   the other dates, and what the date of the disk is worth
+  ok   the device, its lens and how it was set
+  ok   who made it
+  ok   the point, the altitude, the direction, the precision
+  ok   the nearest town is said apart from what is written
+  ok   nobody was asked anything so far
+  ok   the map comes closer with the keyboard
+  ok   the map follows the hand
+  ok   the coordinates are copied
+  ok   the address comes when you ask for it, with its source
+  ok   one question, and NEXUS says who it is
+  ok   the streets come when you switch them on
+  ok   every field is there (39)
+  ok   a field is found by what it says, with its real name
+  ok   and what is not there is said
+  ok   only the place is chosen
+  ok   the copy was read again and compared
+  ok   the rest stays where it was
+  ok   and what stays is said
+  ok   the copy has a name that says nothing
+  ok   none of the known words is anywhere in the copy
+  ok   the picture itself is the same, byte for byte
+  ok   a report without the values
+  ok   a report with the values
+  ok   every file is read, the broken ones too
+  ok   all of them beside each other, on one map
+  ok   the same file twice is noticed
+  ok   a name that lies is noticed
+  ok   what is not in the file is “not available”, never made up
+  ok   author, last hand and company of a document
+  ok   all that can be cleaned is cleaned and checked
+  ok   and what cannot says why
+  ok   the list says how it went
+  ok   the words of a document
+  ok   addresses, numbers and amounts in it
+  ok   its table stays a table
+  ok   and is saved as one
+  ok   a public page: its title, the way there, the rules of the site
+  ok   what it says about itself
+  ok   addresses of people are left out
+  ok   who else is called by it
+  ok   nothing of the page is run
+  ok   a page the site keeps closed is not even asked for
+  ok   behind a door NEXUS stops
+  ok   refused: http://192.168.1.1/
+  ok   refused: http://localhost:4173/
+  ok   refused: file:///etc/passwd
+  ok   refused: http://169.254.169.254/latest/meta-data/
+  ok   a picture that says itself how it was made
+  ok   with how often the check is right
+  ok   a photo is not taken for one
+  ok   what it cannot do is said before anything is checked
+  ok   words that a chat leaves behind are found
+  ok   and a short text gives no answer
+  ok   after the page is loaded again the table is as it was
+  ok   taken off the table, the copies NEXUS worked on are deleted
+  ok   nothing wrong in the console
+59 ok, 0 failed

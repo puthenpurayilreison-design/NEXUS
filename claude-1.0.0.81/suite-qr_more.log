@@ -1,0 +1,60 @@
+an event
+  ok an end one hour later is proposed
+  ok another reader finds the date
+  ok NEXUS says it in words
+  ok what was written is still there
+  ok whole days, the last one included
+  ok an end before the beginning is told
+messages
+  ok a text message
+  ok WhatsApp
+  ok WhatsApp without the country says what is missing
+a transfer
+  ok a wrong IBAN is told
+  ok written in groups of four
+  ok as the European rules want it
+  ok NEXUS reads it and warns
+a place
+  ok the link of a map fills both fields
+  ok two numbers pasted together
+bar codes
+  ok ean13
+  ok ean8
+  ok itf14
+  ok code128
+  ok gs1
+  ok a wrong last digit says which one is right
+  ok as a drawing
+  ok on a page
+codes drawn by another program
+  ok ean
+  ok aztec
+  ok datamatrix
+  ok pdf417
+  ok code39
+to the other tools
+  ok on a poster
+many at once
+  ok it says how many and how many sheets
+  ok two sheets, 26 codes, all of them readable
+  ok with their names
+  ok labels already used are left empty
+  ok counting up
+  ok a broken pattern is told
+  ok thirty pictures in one ZIP, by name
+  ok as drawings
+  ok the lines that cannot be are told, the others are made
+  ok the columns of a table find their place by name
+  ok and again when another kind is chosen
+  ok two contacts
+  ok the same view after another tool, still at work
+  ok a true count
+  ok stopped, and nothing half-made left
+your list
+  ok the new kinds are in it, in words
+  ok "Associazione" goes back into its form
+  ok "Cena" goes back into its form
+  ok "Scaffale" goes back into its form
+  ok "wa.me" goes back into its form
+
+49 ok, 0 failed

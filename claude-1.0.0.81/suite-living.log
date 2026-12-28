@@ -1,0 +1,139 @@
+moon moved after 1509 ms
+moon {"state":"running","r":"nvt3d","frames":22,"gl":"ready","tier":"low","err":0}
+  ok   moon: it moves, also with Windows animations off 4 frames waited for
+  ok   moon: draws while nobody touches it 
+  ok   moon: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.08, worst {"alone":0.49,"pointer":1.23,"full":8.66,"size":0.06,"phase":0.08,"theme":0.05}, frames 189
+  ok   moon: never goes black 0.77
+  ok   moon: no errors 
+  ok   moon: moves again after another page 4273 ms
+sun moved after 502 ms
+sun {"state":"running","r":"nvt3d","frames":24,"gl":"ready","tier":"low","err":0}
+  ok   sun: it moves, also with Windows animations off 4 frames waited for
+  ok   sun: draws while nobody touches it 
+  ok   sun: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.21, worst {"alone":0.68,"pointer":2.15,"full":8.16,"size":0.23,"phase":0.35,"theme":0.16}, frames 179
+  ok   sun: never goes black 0.83
+  ok   sun: no errors 
+  ok   sun: moves again after another page 4584 ms
+jellyfish moved after 503 ms
+jellyfish {"state":"running","r":"nvt3d","frames":24,"gl":"ready","tier":"low","err":0}
+  ok   jellyfish: it moves, also with Windows animations off 4 frames waited for
+  ok   jellyfish: draws while nobody touches it 
+  ok   jellyfish: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 1.35, worst {"alone":1.43,"pointer":1.52,"full":4.56,"size":1.35,"phase":1.85,"theme":0.62}, frames 192
+  ok   jellyfish: never goes black 0.86
+  ok   jellyfish: no errors 
+  ok   jellyfish: moves again after another page 5079 ms
+planets moved after 503 ms
+planets {"state":"running","r":"nvt3d","frames":21,"gl":"ready","tier":"low","err":0}
+  ok   planets: it moves, also with Windows animations off 4 frames waited for
+  ok   planets: draws while nobody touches it 
+  ok   planets: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.18, worst {"alone":0.8,"pointer":1.29,"full":5.2,"size":0.1,"phase":0.15,"theme":0.1}, frames 193
+  ok   planets: never goes black 0.98
+  ok   planets: no errors 
+  ok   planets: moves again after another page 4030 ms
+butterflies moved after 506 ms
+butterflies {"state":"running","r":"nvt2d","frames":32,"gl":"unavailable","tier":"low","err":0}
+  ok   butterflies: it moves, also with Windows animations off 6 frames waited for
+  ok   butterflies: draws while nobody touches it 
+  ok   butterflies: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.90, worst {"alone":0.95,"pointer":1.53,"full":1.1,"size":1.16,"phase":1.05,"theme":0.69}, frames 169
+  ok   butterflies: never goes black 0.98
+  ok   butterflies: no errors 
+  ok   butterflies: moves again after another page 2872 ms
+lifeforms moved after 504 ms
+lifeforms {"state":"running","r":"nvt2d","frames":32,"gl":"unavailable","tier":"low","err":0}
+  ok   lifeforms: it moves, also with Windows animations off 4 frames waited for
+  ok   lifeforms: draws while nobody touches it 
+  ok   lifeforms: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.27, worst {"alone":0.37,"pointer":0.21,"full":1.22,"size":0.18,"phase":0.31,"theme":0.09}, frames 166
+  ok   lifeforms: never goes black 0.98
+  ok   lifeforms: no errors 
+  ok   lifeforms: moves again after another page 2875 ms
+aurora moved after 503 ms
+aurora {"state":"running","r":"nvt2d","frames":35,"gl":"unavailable","tier":"low","err":0}
+  ok   aurora: it moves, also with Windows animations off 6 frames waited for
+  ok   aurora: draws while nobody touches it 
+  ok   aurora: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.09, worst {"alone":0.15,"pointer":0.09,"full":1.16,"size":0.18,"phase":0.34,"theme":0.07}, frames 163
+  ok   aurora: never goes black 1.00
+  ok   aurora: no errors 
+  ok   aurora: moves again after another page 2771 ms
+nebula moved after 501 ms
+nebula {"state":"running","r":"nvt2d","frames":33,"gl":"unavailable","tier":"low","err":0}
+  ok   nebula: it moves, also with Windows animations off 5 frames waited for
+  ok   nebula: draws while nobody touches it 
+  ok   nebula: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.04, worst {"alone":0.06,"pointer":0.04,"full":2.38,"size":0.25,"phase":0.75,"theme":0.03}, frames 152
+  ok   nebula: never goes black 1.00
+  ok   nebula: no errors 
+  ok   nebula: moves again after another page 2248 ms
+koi moved after 501 ms
+koi {"state":"running","r":"nvt2d","frames":28,"gl":"unavailable","tier":"low","err":0}
+  ok   koi: it moves, also with Windows animations off 5 frames waited for
+  ok   koi: draws while nobody touches it 
+  ok   koi: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.16, worst {"alone":0.23,"pointer":0.19,"full":1.75,"size":0.15,"phase":0.23,"theme":0.18}, frames 159
+  ok   koi: never goes black 1.00
+  ok   koi: no errors 
+  ok   koi: moves again after another page 2151 ms
+whale moved after 502 ms
+whale {"state":"running","r":"nvt2d","frames":32,"gl":"unavailable","tier":"low","err":0}
+  ok   whale: it moves, also with Windows animations off 4 frames waited for
+  ok   whale: draws while nobody touches it 
+  ok   whale: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.13, worst {"alone":0.13,"pointer":0.22,"full":0.63,"size":0.41,"phase":0.45,"theme":0.13}, frames 167
+  ok   whale: never goes black 0.99
+  ok   whale: no errors 
+  ok   whale: moves again after another page 2121 ms
+starlings moved after 503 ms
+starlings {"state":"running","r":"nvt2d","frames":33,"gl":"unavailable","tier":"low","err":0}
+  ok   starlings: it moves, also with Windows animations off 6 frames waited for
+  ok   starlings: draws while nobody touches it 
+  ok   starlings: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.47, worst {"alone":0.65,"pointer":0.45,"full":1.31,"size":0.38,"phase":0.85,"theme":0.34}, frames 170
+  ok   starlings: never goes black 0.99
+  ok   starlings: no errors 
+  ok   starlings: moves again after another page 2118 ms
+forest moved after 507 ms
+forest {"state":"running","r":"nvt2d","frames":29,"gl":"unavailable","tier":"low","err":0}
+  ok   forest: it moves, also with Windows animations off 4 frames waited for
+  ok   forest: draws while nobody touches it 
+  ok   forest: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.01, worst {"alone":0.02,"pointer":0.03,"full":1.08,"size":0.03,"phase":0.03,"theme":0.03}, frames 166
+  ok   forest: never goes black 0.99
+  ok   forest: no errors 
+  ok   forest: moves again after another page 2169 ms
+crystal moved after 502 ms
+crystal {"state":"running","r":"nvt2d","frames":31,"gl":"unavailable","tier":"low","err":0}
+  ok   crystal: it moves, also with Windows animations off 5 frames waited for
+  ok   crystal: draws while nobody touches it 
+  ok   crystal: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.74, worst {"alone":0.95,"pointer":1.48,"full":2.22,"size":1,"phase":0.84,"theme":0.28}, frames 168
+  ok   crystal: never goes black 0.84
+  ok   crystal: no errors 
+  ok   crystal: moves again after another page 2173 ms
+stardust moved after 502 ms
+stardust {"state":"running","r":"nvt2d","frames":32,"gl":"unavailable","tier":"low","err":0}
+  ok   stardust: it moves, also with Windows animations off 5 frames waited for
+  ok   stardust: draws while nobody touches it 
+  ok   stardust: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.07, worst {"alone":0.1,"pointer":0.14,"full":1.1,"size":0.07,"phase":0.13,"theme":0.06}, frames 153
+  ok   stardust: never goes black 0.99
+  ok   stardust: no errors 
+  ok   stardust: moves again after another page 2162 ms
+wolf moved after 503 ms
+wolf {"state":"running","r":"nvt3d","frames":18,"gl":"ready","tier":"low","err":0}
+  ok   wolf: it moves, also with Windows animations off 4 frames waited for
+  ok   wolf: draws while nobody touches it 
+  ok   wolf: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.22, worst {"alone":0.67,"pointer":3.97,"full":3.38,"size":1.26,"phase":1.02,"theme":0.21}, frames 172
+  ok   wolf: never goes black 0.99
+  ok   wolf: no errors 
+  ok   wolf: moves again after another page 4255 ms
+blackhole moved after 504 ms
+blackhole {"state":"running","r":"nvt3d","frames":22,"gl":"ready","tier":"low","err":0}
+  ok   blackhole: it moves, also with Windows animations off 3 frames waited for
+  ok   blackhole: draws while nobody touches it 
+  ok   blackhole: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.05, worst {"alone":0.05,"pointer":0.64,"full":4.29,"size":1.03,"phase":0.87,"theme":0.12}, frames 143
+  ok   blackhole: never goes black 0.89
+  ok   blackhole: no errors 
+  ok   blackhole: moves again after another page 3926 ms
+clockwork moved after 1014 ms
+clockwork {"state":"running","r":"nvt3d","frames":16,"gl":"ready","tier":"low","err":0}
+  ok   clockwork: it moves, also with Windows animations off 5 frames waited for
+  ok   clockwork: draws while nobody touches it 
+  ok   clockwork: no jumps (not judged here: too few pictures a second, see world_steps.mjs) normal 0.69, worst {"alone":0.69,"pointer":3.03,"full":6.61,"size":2.74,"phase":3.47,"theme":0.31}, frames 166
+  ok   clockwork: never goes black 0.66
+  ok   clockwork: no errors 
+  ok   clockwork: moves again after another page 7508 ms
+  ok   Still picture: it stands still nvt3d
+
+103 ok, 0 failed
