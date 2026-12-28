@@ -1,0 +1,42 @@
+  ok   all of it: never black 
+  ok   all of it: never a white flash 
+  ok   all of it: no jump in 251 pictures 
+  ok   all of it: no errors 
+  ok   all of it: only one text at the end 
+     linkProgram: 27 before the film started, 0 after (KHR_parallel_shader_compile faked, as on a real PC)
+  ok   all of it: the shaders are compiled in the opening, as on a real PC 
+  ok   all of it: no linkProgram after the film started 
+  ok   pressed fast: never black 
+  ok   pressed fast: never a white flash 
+  FAIL pressed fast: no jump in 91 pictures 1400 ms: 19.6 beside 4.8 | 2400 ms: 47.9 beside 10.7
+  ok   pressed fast: no errors 
+  ok   pressed fast: only one text at the end 
+     linkProgram: 27 before the film started, 0 after (KHR_parallel_shader_compile faked, as on a real PC)
+  ok   pressed fast: the shaders are compiled in the opening, as on a real PC 
+  ok   pressed fast: no linkProgram after the film started 
+  ok   backwards: never black 
+  ok   backwards: never a white flash 
+  ok   backwards: no jump in 161 pictures 
+  ok   backwards: no errors 
+  ok   backwards: only one text at the end 
+     linkProgram: 27 before the film started, 0 after (KHR_parallel_shader_compile faked, as on a real PC)
+  ok   backwards: the shaders are compiled in the opening, as on a real PC 
+  ok   backwards: no linkProgram after the film started 
+  ok   again: never black 
+  ok   again: never a white flash 
+  ok   again: no jump in 96 pictures 
+  ok   again: no errors 
+  ok   again: only one text at the end 
+     linkProgram: 27 before the film started, 0 after (KHR_parallel_shader_compile faked, as on a real PC)
+  ok   again: the shaders are compiled in the opening, as on a real PC 
+  ok   again: no linkProgram after the film started 
+  ok   interrupted: never black 
+  ok   interrupted: never a white flash 
+  ok   interrupted: no jump in 111 pictures 
+  ok   interrupted: no errors 
+  ok   interrupted: only one text at the end 
+     linkProgram: 27 before the film started, 0 after (KHR_parallel_shader_compile faked, as on a real PC)
+  ok   interrupted: the shaders are compiled in the opening, as on a real PC 
+  ok   interrupted: no linkProgram after the film started 
+
+34 ok, 1 failed
