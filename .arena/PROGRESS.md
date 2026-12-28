@@ -197,3 +197,5 @@ Il dettaglio di ogni versione è in `CHANGELOG.md`.
 - **Living Art:** una scena nuova va in `laTypes.ts`, `scenes/index.ts`, `nvt/nvtPhaseGraphs.ts`, `qa/living.mjs`, `qa/scenes.mjs`. La prova vuole: nessuno scatto (peggiore < max(9, calma × 6)), mai nera (> 0,6), nessun errore. Ai clic e al puntatore la scena deve cambiare piano, non di colpo.
 - **Due release sullo stesso numero** si pestano i piedi nel passo `collect` (conflitto sugli installer). Prima di un altro `[release]`: `git pull --rebase` del commit `[skip ci]` degli installer.
 - **I tre pallini di Apple Classic** funzionano solo nella finestra vera di Windows (`window_act`); nel browser non si vedono. Qui sono provati con Wine e con la build di Windows su GitHub, non su un PC vero.
+
+- CI verde 0af72071, release 1.0.0.80 in corso.
