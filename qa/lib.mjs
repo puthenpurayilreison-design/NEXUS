@@ -113,8 +113,9 @@ export async function everyDrop(p, within = 'body') {
 
 /** The theme on a page of the demo, through its own menu: an address with ?theme= does nothing, and a test that trusted it only ever saw one theme. */
 export async function wear(p, theme, mode) {
-  await p.getByTestId('topbar-theme-picker-btn').click();
-  await p.getByTestId(`topbar-select-theme-${theme}`).click();
+  // A slow machine may take a while to answer a click; the theme worn at the end is still checked exactly below.
+  await p.getByTestId('topbar-theme-picker-btn').click({ timeout: 60000 });
+  await p.getByTestId(`topbar-select-theme-${theme}`).click({ timeout: 60000 });
   await p.keyboard.press('Escape');
   const now = () => p.evaluate(() => [document.documentElement.dataset.nexusTheme, document.documentElement.dataset.theme].join(' '));
   await p.waitForTimeout(500);

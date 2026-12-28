@@ -37,7 +37,9 @@ await setTheme('nexus', 'dark', { reduced_motion: false, animation_intensity: 'f
 // Content present is not yet a movement seen: on a slow computer the animations stand running at time 0 while no frame is
 // drawn, and going on to the next page unmounts them before their start is ever told. So for the pages whose movements were
 // the ones missed, go() also waits for those very movements to be seen, the same declared 15 s, before the 1100 ms: if they
-// never happen the wait ends, the page says so, and the count below fails as before.
+// never happen the wait ends, the page says so, and the count below fails as before. The new-page dialog is the same fact:
+// choosing a start 420 ms after opening it took the dialog away before its words, body, cross and start cards (90-140 ms
+// delays) had begun on a slow computer, so the choice now waits until those movements have been seen, same 15 s.
 const CONTENT = {
   home: ['.hw-tile'], ai: ['.ai-fold'], analyzer: ['.pc-board > *', '.pc-facts > *'],
   count: ['.nc-grid > .nc-card', '.nc-chips > *', '.nc-text > *', '.nc-bar'],
@@ -51,6 +53,7 @@ const CONTENT = {
 }, EXPECT = {
   analyzer: ['t-part', 't-part-fact'], count: ['t-count-card', 't-count-chip', 't-count-text', 't-count-bar'],
   media: ['t-media-card', 't-example'], security: ['t-security-row', 't-security-card'], qr: ['t-qr-code'],
+  transfers: ['t-transfer-row'], downloads: ['t-download-row'],
   tempmail: ['t-mail-address', 't-mail-code', 't-mail-last', 't-mail-art', 't-mail-words'],
 }, CONTENT_LIMIT = 15000, SPEED_DEFECT = 5000, slowPages = [];
 const go = async (id) => {
@@ -85,7 +88,7 @@ if (VAULT) {
   const e = await p.locator('.hw-tile:not([data-panel]) .hw-edge[data-side="rb"]').first().boundingBox(); if (e) { await p.mouse.move(e.x + 14, e.y + 14); await p.mouse.down(); await p.mouse.move(e.x + 170, e.y + 60, { steps: 12 }); await rest(80); await p.mouse.up(); await rest(900); }
   await press('[data-testid="home-add-btn"], [data-testid="home-widgets-btn"], .hb button:has-text("Widgets"), button:has-text("Widgets")'); await rest(400);
   for (let i = 0; i < 7; i += 1) { await press(`[data-testid="widget-topic-${i}"]`); for (const c of await p.locator('[data-testid="widget-add-confirm"]:not([disabled])').all()) { await c.click({ timeout: 1500 }).catch(() => {}); await rest(120); } }
-  await p.keyboard.press('Escape'); await rest(300); await press('[data-testid="widget-remove"]'); await soon(() => seen.has('t-widget-puff'), CONTENT_LIMIT); await rest(500); await press('[data-testid="home-page-new"]'); await press('[data-testid="start-school"]'); await rest(1200); await press('[data-testid="home-pages"] [role="tab"], [data-testid="home-pages"] button', 0); await rest(1000); await press('[data-testid="home-pages"] [role="tab"], [data-testid="home-pages"] button', 1); await rest(900); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await press('[data-testid="home-organize-btn"]'); await rest(700);
+  await p.keyboard.press('Escape'); await rest(300); await press('[data-testid="widget-remove"]'); await soon(() => seen.has('t-widget-puff'), CONTENT_LIMIT); await rest(500); await press('[data-testid="home-page-new"]'); { const t0 = Date.now(), seenDialog = await soon(() => ['t-dialog-title', 't-dialog-text', 't-dialog-body', 't-dialog-close', 't-start-card'].every((n) => seen.has(n)), CONTENT_LIMIT); console.log(`  dialog: movements ${seenDialog ? `seen after ${Date.now() - t0} ms` : `NOT seen in ${CONTENT_LIMIT} ms`}${Date.now() - t0 > SPEED_DEFECT ? ' SPEED DEFECT (>5 s)' : ''}`); } await press('[data-testid="start-school"]'); await rest(1200); await press('[data-testid="home-pages"] [role="tab"], [data-testid="home-pages"] button', 0); await rest(1000); await press('[data-testid="home-pages"] [role="tab"], [data-testid="home-pages"] button', 1); await rest(900); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await press('[data-testid="home-organize-btn"]'); await rest(700);
   // What depends on what one has (a city, a battery, one's own pictures, something that went wrong): the same markup, made up.
   await p.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<span class="hx-is"><svg width="9" height="9"></svg></span><ul class="hx-hours"><li>1</li></ul><ul class="hx-week"><li>1</li></ul><div class="hx-photo"><img alt=""></div><div class="hx-battery"><span class="hx-cell">1</span></div><div class="md-notice"><svg width="9" height="9"></svg></div><div class="md-empty"><svg width="9" height="9"></svg><h3>a</h3><p>b</p><button>c</button></div><div class="nx-menu"><p class="nx-menu-title">a</p></div>'; document.body.append(d); setTimeout(() => d.remove(), 600); }); await rest(750);
   // The drop of glass under the hand, on a slider.

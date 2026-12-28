@@ -117,7 +117,7 @@
   html:not([data-user-motion-off='true']) :is(.ai-send svg) { animation: t-ai-send 380ms var(--nx-bounce) backwards; }
   @keyframes t-ai-send { from { opacity: 0; transform: translateY(10px); } }
   /* ---- Files, downloads, films ---- */
-  html:not([data-user-motion-off='true']) .nx-page[data-arriving] .dl-list > .dl-row { animation: t-download-row 440ms calc(60ms + var(--k) * 34ms) var(--nx-spring) backwards; }
+  html:not([data-user-motion-off='true']) .nx-page[data-arriving] .dl-list > .dl-row:not([data-entered]) { animation: t-download-row 440ms calc(60ms + var(--k) * 34ms) var(--nx-spring) backwards; }
   @keyframes t-download-row { from { opacity: 0; transform: translateX(-26px); } }
   html:not([data-user-motion-off='true']) :is(.dl-dial > svg) { animation: t-download-dial 760ms 60ms var(--e-out) backwards; }
   @keyframes t-download-dial { from { opacity: 0; transform: rotate(-70deg) scale(0.86); } }
@@ -139,7 +139,7 @@
   @keyframes t-qr-look { from { opacity: 0; transform: scale(0.7); } }
   html:not([data-user-motion-off='true']) :is(.tr-pick-do > *) { animation: t-transfer-pick 420ms calc(120ms + var(--k) * 50ms) var(--nx-spring) backwards; }
   @keyframes t-transfer-pick { from { opacity: 0; transform: translateY(14px); } }
-  html:not([data-user-motion-off='true']) .nx-page[data-arriving] .tr-layout .tr-job { animation: t-transfer-row 440ms calc(80ms + var(--k) * 40ms) var(--nx-spring) backwards; }
+  html:not([data-user-motion-off='true']) .nx-page[data-arriving] .tr-layout .tr-job:not([data-entered]) { animation: t-transfer-row 440ms calc(80ms + var(--k) * 40ms) var(--nx-spring) backwards; }
   @keyframes t-transfer-row { from { opacity: 0; transform: translateX(26px); } }
   /* ---- Vault, counts, mail, numbers ---- */
   html:not([data-user-motion-off='true']) :is(.vt-list li) { animation: t-key-row 360ms calc(40ms + var(--k) * 22ms) var(--e-out) backwards; }
@@ -150,7 +150,7 @@
   @keyframes t-key-detail { from { opacity: 0; transform: translateY(12px); } }
   html:not([data-user-motion-off='true']) :is(button[aria-pressed='true'] > svg.lucide-star) { animation: t-key-star 560ms var(--nx-bounce) backwards; }
   @keyframes t-key-star { from { opacity: 0; transform: scale(0.3) rotate(-72deg); } }
-  html:not([data-user-motion-off='true']) .nx-page[data-arriving] .nc-grid > .nc-card { animation: t-count-card 560ms calc(40ms + var(--k) * 48ms) var(--nx-spring) backwards; }
+  html:not([data-user-motion-off='true']) .nx-page[data-arriving] .nc-grid > .nc-card:not([data-entered]) { animation: t-count-card 560ms calc(40ms + var(--k) * 48ms) var(--nx-spring) backwards; }
   @keyframes t-count-card { from { opacity: 0; transform: translateY(34px) scale(0.95); } }
   html:not([data-user-motion-off='true']) :is(.nc-chips > *) { animation: t-count-chip 380ms calc(60ms + var(--k) * 28ms) var(--nx-spring) backwards; }
   @keyframes t-count-chip { from { opacity: 0; transform: translateY(-12px); } }

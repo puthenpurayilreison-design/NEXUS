@@ -260,8 +260,25 @@ export const ToolCascadeStage: React.FC<{
     if (box) box.style.overflowX = 'clip';
     const unclip = () => { if (box) box.style.overflowX = boxOverflow; };
     // Lists that can be put in another order come in only now (styles/moves.css).
+    /* The gate is not a clock: on a slow computer the cards can be there at
+       once and their movement still not have begun seconds later, and taking
+       data-arriving away at a fixed 2400 ms cancelled that movement before it
+       ever started (count cards: there 283 ms after the gate opened, gate shut
+       before the first picture that would have started them, so they simply
+       appeared). The gate stays until the list movement has really ended --
+       each row that has come in is marked, so putting it in another order
+       later does not bring it in again -- and a list whose content is still
+       on its way keeps the gate until it comes in. 20 s is only the safety
+       net for a movement that never comes. */
     el.dataset.arriving = '';
-    const settled = window.setTimeout(() => delete el.dataset.arriving, 2400);
+    const LIST_MOVES = new Set(['t-count-card', 't-download-row', 't-transfer-row']);
+    let entered = false, minDone = false, cap = 0;
+    const pending = () => el.getAnimations({ subtree: true }).some((a) => LIST_MOVES.has((a as Animation & { animationName?: string }).animationName ?? '') && a.playState !== 'finished' && a.playState !== 'idle');
+    const closeGate = () => { window.clearTimeout(cap); el.removeEventListener('animationend', onEnd); delete el.dataset.arriving; };
+    const checkGate = () => { if (minDone && entered && !pending()) closeGate(); };
+    const onEnd = (e: AnimationEvent) => { if (!LIST_MOVES.has(e.animationName)) return; (e.target as HTMLElement).dataset.entered = ''; entered = true; checkGate(); };
+    el.addEventListener('animationend', onEnd);
+    const settled = window.setTimeout(() => { minDone = true; checkGate(); if (el.dataset.arriving !== undefined) cap = window.setTimeout(closeGate, 17600); }, 2400);
     const duration = own?.ms ?? (subtle ? 300 : 560);
     const slide = el.animate(
       own ? [{ transform: own.from }, ...(own.via ? [{ transform: own.via, offset: 0.6 }] : []), { transform: 'none' }] : [{ transform: `translate3d(0, ${far}px, 0) scale(${subtle ? 1 : 0.988})` }, { transform: 'translate3d(0, 0, 0) scale(1)' }],
@@ -283,6 +300,8 @@ export const ToolCascadeStage: React.FC<{
     slide.oncancel = () => { window.clearTimeout(safety); el.style.transformOrigin = ''; unclip(); };
     return () => {
       window.clearTimeout(settled);
+      window.clearTimeout(cap);
+      el.removeEventListener('animationend', onEnd);
       window.clearTimeout(safety);
       unclip();
       slide.cancel();

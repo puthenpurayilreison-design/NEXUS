@@ -113,7 +113,7 @@ const Shown = React.memo<{ w: Item; cols: number; rows: number; live: boolean; h
  */
 const Tile = React.memo<TileProps>(({ w, at, box, held, chosen, editing, flying, fresh, skin, panel, onHeight, hands, places }) => {
   const still = isMotionDisabled(), k = kindOf(w.kind)!, el = useRef<HTMLElement>(null), here = useRef<Box | null>(null), run = useRef<{ a: Animation; from: Box } | null>(null);
-  const leaving = useRef(0), [there, gone] = usePresence(), [isNew] = useState(fresh);
+  const leaving = useRef(0), leaveGen = useRef(0), [there, gone] = usePresence(), [isNew] = useState(fresh);
   /** Where it is seen now, also in the middle of a movement: worked out, not asked of the page, which would have to be laid out for every widget. */
   const seen = (): Box => {
     const to = here.current ?? box, r = run.current;
@@ -156,6 +156,7 @@ const Tile = React.memo<TileProps>(({ w, at, box, held, chosen, editing, flying,
       own?.style.removeProperty('transform-origin');
       el.current?.querySelector('.hw-puff')?.remove();
       window.clearTimeout(leaving.current);
+      leaveGen.current += 1;
       return;
     }
     if (still || !el.current) return gone();
@@ -165,8 +166,17 @@ const Tile = React.memo<TileProps>(({ w, at, box, held, chosen, editing, flying,
     dust.append(...Array.from({ length: 7 }, (_, i) => { const d = document.createElement('i'); d.style.setProperty('--a', `${i * 51}deg`); return d; }));
     el.current.append(dust);
     body.style.transformOrigin = '0 0';
-    body.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.03)', opacity: 1, offset: 0.2 }, { transform: 'scale(0.06) rotate(-10deg)', opacity: 0 }], { duration: 300, easing: 'cubic-bezier(0.5, 0, 0.7, 0.4)', fill: 'forwards', id: 't-widget-away' });
-    leaving.current = window.setTimeout(gone, 430);
+    const away = body.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.03)', opacity: 1, offset: 0.2 }, { transform: 'scale(0.06) rotate(-10deg)', opacity: 0 }], { duration: 300, easing: 'cubic-bezier(0.5, 0, 0.7, 0.4)', fill: 'forwards', id: 't-widget-away' });
+    /* Gone when the movement has really finished, not 430 ms of wall clock:
+       on a slow computer no picture may be drawn in those 430 ms, and the
+       dust (130 ms delay) was taken away before it ever began. 20 s is only
+       the safety net for a movement that never comes; undoing the removal
+       (above) makes this one stale, so it cannot take the widget away. */
+    const gen = ++leaveGen.current;
+    const finish = () => { if (gen === leaveGen.current) gone(); };
+    leaving.current = window.setTimeout(finish, 20000);
+    const dustMoves = [...dust.querySelectorAll('i')].flatMap((d) => d.getAnimations());
+    void Promise.allSettled([away.finished, ...dustMoves.map((a) => a.finished)]).then(() => { if (gen === leaveGen.current) window.clearTimeout(leaving.current); finish(); });
   }, [there]);
   const own = Boolean(k.own), alone = editing;
   return (
